@@ -29,15 +29,15 @@ object DayPlan {
     private class Placed(val item: Item, val place: Place, val at: Long = 0, val then: Int = 0)
 
     /**
-     * The [days] days from today at [now] (milliseconds), each with its items. Days with nothing are
-     * left out. The day is the phone's, in [zone].
+     * The [days] days from [from] (today when not given) at [now] (milliseconds), each with its items. Days with
+     * nothing are left out. The day is the phone's, in [zone].
      * - Which events count, and under which day, is [Agenda.group]'s: all-day events come before what
      *   has a time, and an event that has ended is gone.
      * - A reminder shows from now on, a repeating one on each day it falls on, once a day
      *   ([times]). A snoozed one is at its new time, as the store has it.
      * - An open todo shows on its due day, at its time, or last in the day when it has none. One whose
      *   time has passed stays in its place until the day is over. From the next day it is overdue: first
-     *   under today, the oldest first, and only there. Todos without a day, and done ones, don't show.
+     *   under today, the oldest first, and only there: a later [from] leaves them out. Todos without a day, and done ones, don't show.
      * - A todo with Remind me has a reminder of its own at the same time. The todo stands for both.
      */
     fun group(
@@ -47,25 +47,30 @@ object DayPlan {
         zone: ZoneId,
         now: Long,
         days: Int,
+        from: LocalDate = dayOf(now, zone),
     ): List<Pair<LocalDate, List<Item>>> {
         val today = dayOf(now, zone)
-        val last = today.plusDays(days.toLong() - 1)
+        val last = from.plusDays(days.toLong() - 1)
         val byDay = sortedMapOf<LocalDate, MutableList<Placed>>()
         fun put(day: LocalDate, placed: Placed) {
             byDay.getOrPut(day) { ArrayList() } += placed
         }
-        for ((day, list) in Agenda.group(events, zone, today, days, now)) for (e in list) {
+        for ((day, list) in Agenda.group(events, zone, from, days, now)) for (e in list) {
             put(day, Placed(Event(e), if (e.allDay) Place.ALL_DAY else Place.TIMED, e.begin))
         }
         // A todo's own reminder carries the todo's words, at the todo's time (TodoStore).
         val own = todos.mapNotNullTo(HashSet()) { t -> TodoReminder.due(t, zone)?.let { it to t.text } }
         for (r in reminders) {
             if (r.repeat == null && (r.at to r.text) in own) continue
-            for (at in times(r, zone, now, last)) put(dayOf(at, zone), Placed(Remind(r, at), Place.TIMED, at))
+            for (at in times(r, zone, now, last)) {
+                val day = dayOf(at, zone)
+                if (!day.isBefore(from)) put(day, Placed(Remind(r, at), Place.TIMED, at))
+            }
         }
         for (t in todos) {
             val due = t.dueDay ?: continue
-            if (t.done || due.isAfter(last)) continue
+            // An overdue one is under today: gone when today isn't one of the days.
+            if (t.done || due.isAfter(last) || maxOf(due, today).isBefore(from)) continue
             val time = t.dueTime
             when {
                 TodoDue.overdue(due, today) -> {

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:34]
+// LAST_UPDATED: [2026-12-24 Thu 11:35]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -383,6 +383,7 @@ class ProductivityCommandsTest {
         assertNotNull(line.ctx.values[LogContext.EVENT]?.toLongOrNull())
 
         assertEquals(listOf("Nothing left on your calendar today"), run("agenda 1"))
+        assertTrue(run("agenda someday").single().startsWith("Usage: agenda"))
         assertEquals(listed.take(2), run("agenda 2"))
 
         // Reminders and todos with a due day join the events, in the order of the day.

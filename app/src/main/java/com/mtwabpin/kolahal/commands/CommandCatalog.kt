@@ -125,10 +125,10 @@ object CommandCatalog {
         ),
         CommandSpec(
             "unlocks",
-            "unlocks [<days> | week | month]",
+            "unlocks [<days> | yesterday | week | month]",
             "Unlock counts; week and month as a chart",
             short = "Unlock counts",
-            args = "<days> · week · month",
+            args = "<days> · yesterday · week · month",
             sensitive = false
         ),
         CommandSpec(
@@ -370,13 +370,14 @@ object CommandCatalog {
             args = "<days> · <app> · summary · week · month · year · full",
             uses = listOf(
                 "usage" to "time per app today",
+                "usage yesterday" to "time per app yesterday",
                 "usage <days>" to "time per app over 1 to 30 days",
                 "usage <app>" to "one app: today by hour, and its last 7 days",
                 "usage summary" to "each level: how far back, and the time a day",
                 "usage week" to "a row a week: its total and its time a day; the change; the top apps",
                 "usage month" to "the same, a row a month",
                 "usage year" to "a row a year, its top apps, and apps used less or new",
-                "usage month <app>" to "one app: a row a month, its share of screen time, when last used",
+                "usage <app> month" to "one app: a row a month, its share of screen time, when last used",
                 "usage full" to "the summary and every level",
             ),
             aka = listOf("screentime"),
@@ -1029,10 +1030,10 @@ object CommandCatalog {
         ),
         CommandSpec(
             "agenda",
-            "agenda [<days>]",
-            "Upcoming calendar events, reminders and todos (tap to open one)",
+            "agenda [<days>|<day>]",
+            "Upcoming calendar events, reminders and todos (tap to open one) · tomorrow · fri · 14 march · week · next week",
             short = "Upcoming events",
-            args = "<days>",
+            args = "<days> · tomorrow · fri · week · next week",
             sensitive = false
         ),
     )

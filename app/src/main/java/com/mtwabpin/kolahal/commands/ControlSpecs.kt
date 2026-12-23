@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:13]
+// LAST_UPDATED: [2026-12-24 Thu 11:35]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -114,10 +114,10 @@ object ControlSpecs {
         CommandSpec("nfc", "nfc", "NFC panel", short = "NFC panel", sensitive = true),
         CommandSpec(
             "data",
-            "data [today | month]",
-            "Internet / mobile data panel; with today or month, the data each app used",
+            "data [today | yesterday | week | month]",
+            "Internet / mobile data panel; with today, yesterday, week or month, the data each app used",
             short = "Mobile data panel",
-            args = "today · month",
+            args = "today · yesterday · week · month",
             sensitive = true
         ),
         CommandSpec(

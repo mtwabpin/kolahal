@@ -726,8 +726,8 @@ class Completer(private val context: Context, private val data: Data) {
             ) else null
 
             "crashes" -> if (place == 1) usageChoice(cmd, parts, also = listOf("ls"), except = setOf("clear")) else null
-            "data" -> if (place == 1) FixedList(listOf("today", "month")) else null
-            "unlocks" -> if (place == 1) FixedList(listOf("week", "month")) else null
+            "data" -> if (place == 1) FixedList(listOf("today", "yesterday", "week", "month")) else null
+            "unlocks" -> if (place == 1) FixedList(listOf("yesterday", "week", "month")) else null
             "log" -> if (place == 1) usageChoice(cmd, parts) else null
             "backup" -> if (place == 1) usageChoice(cmd, parts, also = listOf("auto", "folder")) else null
             "restart" -> if (place == 1) usageChoice(cmd, parts, also = listOf("launcher", "plugin", "scripts", "script")) else null
@@ -1244,14 +1244,14 @@ class Completer(private val context: Context, private val data: Data) {
                 arg
             ) { it.profile.kind == ProfileKind.PERSONAL }
 
-            "data" -> if (parts.size == 2) words(listOf("today", "month")) else emptyList()
+            "data" -> if (parts.size == 2) words(listOf("today", "yesterday", "week", "month")) else emptyList()
             "usage", "unlocks" -> if (parts.size == 2) listOf("1", "7", "14", "30")
                 .filter { it.starts(last) }.map {
                     Suggestion.Completion(
                         if (it == "1") "today" else "$it days",
                         "$head $it"
                     )
-                } +
+                } + words(listOf("yesterday")) +
                     (if (cmd == "unlocks") words(
                         listOf(
                             "week",
@@ -1942,7 +1942,7 @@ class Completer(private val context: Context, private val data: Data) {
                         if (it == "1") "today" else "$it days",
                         "$head $it"
                     )
-                } else emptyList()
+                } + listOf("tomorrow", "week", "next week", "weekend").filter { it.starts(sub) }.map { Suggestion.Completion(it, "$head $it") } else emptyList()
 
             else -> emptyList()
         }

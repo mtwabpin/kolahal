@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 15:32]
+// LAST_UPDATED: [2026-12-24 Thu 11:35]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -36,16 +36,19 @@ class UsageCommands(context: Context) : CommandGroup(context) {
         // Unlocks are counted without usage access too: while Kolahal runs.
         if (name == "unlocks") return unlocks(args)
         // Screen time says itself how to allow usage access.
-        if (name == "usage" || name == "screentime") return if (UsageWords.of(args) is UsageWords.Asked.Summary) summary.run(
-            args
-        ) else usage(args)
+        if (name == "usage" || name == "screentime") return when (val asked = asked(args)) {
+            is UsageWords.Asked.Summary -> summary.run(asked.args)
+            else -> usage(asked)
+        }
         if (!com.mtwabpin.kolahal.usage.UsageAccess.granted(context)) return fix(
             "${if (name == "data") "Data use" else "Storage per app"} needs usage access\nTap to allow it",
             "allow usage"
         )
         when (name) {
             "data" -> when (args.firstOrNull()?.lowercase()) {
-                "today" -> dataToday()
+                "today" -> dataSince(LocalDate.now(), "today")
+                "yesterday" -> dataSince(LocalDate.now().minusDays(1), "yesterday", LocalDate.now())
+                "week" -> dataSince(LocalDate.now().minusDays(6), "in 7 days")
                 "month" -> dataMonth()
                 else -> usage("data")
             }
@@ -60,12 +63,12 @@ class UsageCommands(context: Context) : CommandGroup(context) {
 
     private fun startOf(day: LocalDate) = day.atStartOfDay(zone).toInstant().toEpochMilli()
 
-    /** `data`: today's mobile and Wi-Fi data, then each app's, biggest first. */
-    private fun dataToday() {
-        val s = DataUsage(context).between(startOf(LocalDate.now()), System.currentTimeMillis())
+    /** `data today`, `yesterday` and `week`: the mobile and Wi-Fi data from [first] on, up to [end] or now, then each app's, biggest first. [said] is when that is. */
+    private fun dataSince(first: LocalDate, said: String, end: LocalDate? = null) {
+        val s = DataUsage(context).between(startOf(first), end?.let(::startOf) ?: System.currentTimeMillis())
         val big = listOfNotNull(
-            s.mobile?.let { bytes(it) to "mobile today" },
-            bytes(s.wifi) to "Wi-Fi today"
+            s.mobile?.let { bytes(it) to "mobile $said" },
+            bytes(s.wifi) to "Wi-Fi $said"
         )
         out(StyledText.stats(big))
         appTable(s)
@@ -177,13 +180,13 @@ class UsageCommands(context: Context) : CommandGroup(context) {
     // ---- screen time ----------------------------------------------------------------------
 
     /** `usage [days]`: the foreground time per app from UsageStats. `usage <app>`: one app in detail ([appUsage]). Needs Usage Access. The words go to [UsageSummaryCommands] before this. */
-    private fun usage(args: List<String>) {
+    private fun usage(words: UsageWords.Asked) {
         if (!com.mtwabpin.kolahal.usage.UsageAccess.granted(context)) {
             fix("Screen time needs usage access\nTap to allow it", "allow usage")
             return
         }
-        val words = UsageWords.of(args)
         if (words is UsageWords.Asked.App) {
+            val args = words.words
             // Without a profile flag, the personal app first: Android gives Kolahal only its use.
             val matches =
                 apps.search(CommandParsing.withoutFlags(args), ProfileKind.fromFlags(args))
@@ -193,6 +196,7 @@ class UsageCommands(context: Context) : CommandGroup(context) {
             typedFor(app.profile)
             return appUsage(app)
         }
+        if (words is UsageWords.Asked.Yesterday) return usageYesterday()
         val asked = (words as? UsageWords.Asked.Days)?.days ?: 1
         val reader = com.mtwabpin.kolahal.usage.AppUsage(context)
         // Only the days Android has data for: a day before its usage history begins is left out
@@ -202,8 +206,6 @@ class UsageCommands(context: Context) : CommandGroup(context) {
         val today = LocalDate.now()
         val start = reader.startOf(dataDays.first())
         val read = reader.read(start)
-        // Each app by its name in the app list, the personal app first; a package with no name counts toward "Other apps".
-        val byPkg = apps.byPackage()
         val times = reader.times(read.sessions)
         val sum = times.total
         if (sum < 60_000) return info("No app usage recorded ${if (days == 1) "today" else "in $days days"}")
@@ -229,6 +231,30 @@ class UsageCommands(context: Context) : CommandGroup(context) {
         out(StyledText.stats(big))
         if (days == 1) UsageLimits.screenTimeWords(sum, limit)?.let { info(StyledText.capitalized(it)) }
         if (days < asked) info("$days of $asked days")
+        appRows(times)
+    }
+
+    /** What [args] ask for ([UsageWords]). An app's whole name means the app, also when it ends in a word such as `week`. */
+    private fun asked(args: List<String>) = UsageWords.of(args) { words ->
+        val name = CommandParsing.withoutFlags(words)
+        apps.apps.value.any { it.label.equals(name, ignoreCase = true) }
+    }
+
+    /** `usage yesterday`: the whole day, as `usage` shows today. */
+    private fun usageYesterday() {
+        val reader = com.mtwabpin.kolahal.usage.AppUsage(context)
+        val today = LocalDate.now()
+        val times = reader.times(reader.read(reader.startOf(today.minusDays(1)), reader.startOf(today)).sessions)
+        if (times.total < 60_000) return info("No app usage recorded yesterday")
+        out(StyledText.stats(listOf(duration(times.total) to "screen time yesterday")))
+        appRows(times)
+    }
+
+    /** A line for each of the 12 apps used most in [times], its time with a bar, then one for the rest. */
+    private fun appRows(times: com.mtwabpin.kolahal.usage.AppUsage.Times) {
+        val sum = times.total
+        // Each app by its name in the app list, the personal app first; a package with no name counts toward "Other apps".
+        val byPkg = apps.byPackage()
         val named = times.apps.map { Triple(it.label, byPkg[it.pkg], it.ms) }
         val shown = named.take(12)
         val other = sum - shown.sumOf { it.third }
@@ -401,6 +427,12 @@ class UsageCommands(context: Context) : CommandGroup(context) {
         when (args.firstOrNull()?.lowercase()) {
             "week" -> return unlocksChart(7)
             "month" -> return unlocksChart(30)
+            "yesterday" -> {
+                if (!com.mtwabpin.kolahal.usage.UsageAccess.granted(context)) noAccessNote()
+                val yesterday = LocalDate.now().minusDays(1)
+                val count = unlocks.history(2).firstOrNull { it.first == yesterday }?.second ?: return info("No unlocks counted yesterday")
+                return out(StyledText.stats(listOf(count.toString() to if (count == 1) "unlock yesterday" else "unlocks yesterday")))
+            }
         }
         val days = args.firstOrNull()?.toIntOrNull()?.coerceIn(1, 30) ?: 1
         if (!com.mtwabpin.kolahal.usage.UsageAccess.granted(context)) noAccessNote()

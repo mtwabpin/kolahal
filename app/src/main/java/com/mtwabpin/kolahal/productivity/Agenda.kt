@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:54]
+// LAST_UPDATED: [2026-12-24 Thu 11:35]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
@@ -8,10 +8,12 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.provider.CalendarContract
 import com.mtwabpin.kolahal.data.StyledText
+import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZoneOffset
+import java.time.temporal.TemporalAdjusters
 
 /** A calendar instance as [Agenda.query] reads it. [where] is its place, and [calendar] the id of its calendar. */
 data class AgendaEvent(
@@ -100,6 +102,29 @@ object Agenda {
         }
         return out
     }
+
+    /**
+     * Pure. The days that the words after `agenda` ask for, seen from [today]: the first one and how many. None are
+     * [standard] days from today. A number is that many (up to 31), `week` and `month` 7 and 31, `next week` the seven
+     * from Monday, `weekend` its two days, and a day (`tomorrow`, `fri`, `14 march`) is that day. Null when they name none.
+     */
+    fun daysOf(words: List<String>, today: LocalDate, standard: Int): Pair<LocalDate, Int>? {
+        val w = words.map { it.lowercase() }
+        val text = w.joinToString(" ")
+        SPAN.matchEntire(text)?.let { return today to it.groupValues[1].toInt().coerceIn(1, 31) }
+        return when (text) {
+            "" -> today to standard
+            "week", "this week" -> today to 7
+            "month", "this month" -> today to 31
+            "next week" -> today.with(TemporalAdjusters.next(DayOfWeek.MONDAY)) to 7
+            "weekend", "this weekend" ->
+                if (today.dayOfWeek == DayOfWeek.SUNDAY) today to 1 else today.with(TemporalAdjusters.nextOrSame(DayOfWeek.SATURDAY)) to 2
+
+            else -> TimeSpec.parseDue(words, today.atStartOfDay())?.takeIf { it.consumed == words.size && it.time == null }?.let { it.day to 1 }
+        }
+    }
+
+    private val SPAN = Regex("^(?:next )?(\\d{1,4})(?: ?d| days?)?$")
 
     /**
      * Pure. Groups events by day for [days] days from [from]. Days without events are left out.

@@ -35,8 +35,8 @@ To filter a command's output or run several commands in a row, see [Pipes](/gett
 | `unpin <app>` | `unfav` | remove a favorite |
 | `pins` | `favs` | show a grid of pinned apps |
 | `rename <app> = <name>` | | give an app your own label; `rename <app> =` restores the original |
-| `usage [<days> \| <app>]` | `screentime` | screen time for each app, named as Android names it (1–30 days), or one app in detail: today by hour and its last 7 days (needs Usage Access) |
-| `usage [summary \| week \| month \| year \| full] [<app>]` | `screentime` | screen time over Android's weeks, months and years: `summary`, a line for each with its time a day; `full` shows all; with an app after `week`, `month` or `year`, that app alone. A word is the word only on its own or before an app: `usage weekly` is the app Weekly (needs Usage Access) |
+| `usage [<days> \| yesterday \| <app>]` | `screentime` | screen time for each app, named as Android names it (1–30 days, or yesterday), or one app in detail: today by hour and its last 7 days (needs Usage Access) |
+| `usage [summary \| week \| month \| year \| full] [<app>]` | `screentime` | screen time over Android's weeks, months and years: `summary`, a line for each with its time a day; `full` shows all; with an app before or after `week`, `month` or `year` (`usage youtube month`), that app alone. A word is the word only on its own or before an app: `usage weekly` is the app Weekly (needs Usage Access) |
 | `gui usage` | | open the [Usage screen](/guides/apps/#usage-screen): a chart of Android's own usage buckets for days, weeks, months and years, as Android keeps them, in UTC; tap a bar for its apps, tap an app for its page (needs Usage Access) |
 | `storage` | | free space, the largest apps with their cache, and apps not opened for 30 days (needs Usage Access) |
 | `installs [<n>]` | `updates` | recent app installs, updates and uninstalls |
@@ -117,7 +117,7 @@ See [Media and device controls](/guides/media-and-controls/).
 | `wifi` | | Wi-Fi panel |
 | `bt` | `bluetooth` | Bluetooth settings |
 | `nfc` | | NFC panel |
-| `data [today \| month]` | | Internet / mobile data panel; with `today` or `month`, the data each app used |
+| `data [today \| yesterday \| week \| month]` | | Internet / mobile data panel; with one of the words, the data each app used (`week` is the last 7 days) |
 | `toggles` | | the state of every toggle; tap a line to change it |
 
 ## Productivity
@@ -149,7 +149,7 @@ See [Productivity](/guides/productivity/), and [Text editor](/guides/text-editor
 | `timer <5m\|1h30m\|25> [<label>]` | | start a timer in the clock app (with no arguments, show timers). `timer 10 min tea` and `timer tea 10m` work too |
 | `alarm [<days>] <HH:MM\|7am> [<label>]` | | set an alarm in the clock app (with no arguments, show alarms): `alarm in 8h`, or on days that repeat, `alarm weekdays 6:30 gym` |
 | `alarms` / `stopwatch` | | open the clock app |
-| `agenda [<days>]` | | upcoming calendar events, reminders and todos with a due day (3 days by default, up to 31); tap an event to open it, a todo to mark it done. `allow calendar` asks for calendar access |
+| `agenda [<days>\|<day>]` | | upcoming calendar events, reminders and todos with a due day (3 days by default, up to 31), or those of a day: `agenda tomorrow`, `agenda fri`, `agenda next week`; tap an event to open it, a todo to mark it done. `allow calendar` asks for calendar access |
 | `gui agenda` | | open the [Agenda screen](/guides/productivity/#agenda-screen): your events, reminders and todos of the next 14 days, by day; tap one to open it |
 
 ## Plugins
@@ -279,7 +279,7 @@ See [Widgets](/guides/widgets/).
 | `setup [text]` | | setup checklist page (`text`: print it in the log) |
 | `tour` | | a page-by-page tour of how Kolahal works, with a few first settings |
 | `source` | | Kolahal's source code on GitHub |
-| `unlocks [<days> \| week \| month]` | | unlock counts (1–30 days); `week` and `month` as a chart; `month` also with the trend and a line per week |
+| `unlocks [<days> \| yesterday \| week \| month]` | | unlock counts (1–30 days, or yesterday); `week` and `month` as a chart; `month` also with the trend and a line per week |
 | `fetch` | `neofetch`, `fastfetch` | a summary of this phone and Kolahal, in fastfetch style, under `name@device` (`user.name`). It shows Kolahal's icon next to the Android version, device, kernel, uptime, Kolahal's version, apps, plugins, feeds, theme, font, display, CPU, memory, storage, battery, network and today's unlocks, then the theme's colors |
 | `allow [<what>]` | | the Android permissions Kolahal can use, each with whether it is allowed; tap one to allow it. `allow <what>` asks for one, or opens its page in Android's settings ([below](#allow)) |
 | `crashes [share\|clear] [<n>]` | | crash reports kept on this phone, newest first (tap one to share it). `share` opens the share sheet with report `n` (by default, the newest). `clear` deletes all reports. See [Privacy](/reference/privacy/#crash-reports) |

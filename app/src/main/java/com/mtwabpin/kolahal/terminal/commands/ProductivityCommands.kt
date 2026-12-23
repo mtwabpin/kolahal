@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:34]
+// LAST_UPDATED: [2026-12-24 Thu 11:35]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -579,25 +579,35 @@ class ProductivityCommands(context: Context, private val ui: TerminalUi) : Comma
      * those either, or with them turned off (`agenda.todos`), the ask is all there is.
      */
     private fun agenda(rest: String) {
-        val arg = words(rest).firstOrNull()
-        val allowed = Agenda.hasPermission(context)
-        val plans = conf[Keys.AGENDA_PLANS]
-        val days = arg?.toIntOrNull()?.coerceIn(1, 31) ?: DEFAULT_AGENDA_DAYS
         val zone = ZoneId.systemDefault()
         val today = LocalDate.now(zone)
+        val (from, days) = Agenda.daysOf(words(rest), today, DEFAULT_AGENDA_DAYS)
+            ?: return error("Usage: agenda [<days>|<day>]\nDay: tomorrow, fri, 14 march, week, next week or weekend")
+        val allowed = Agenda.hasPermission(context)
+        val plans = conf[Keys.AGENDA_PLANS]
         val grouped = DayPlan.group(
-            if (allowed) Agenda.query(context, today, days, zone) else emptyList(),
+            if (allowed) Agenda.query(context, from, days, zone) else emptyList(),
             if (plans) reminders.all() else emptyList(),
             if (plans) todos.open() else emptyList(),
             zone,
             System.currentTimeMillis(),
             days,
+            from,
         )
         if (!allowed && grouped.isEmpty()) {
             return fix("Agenda needs calendar access\nTap to allow it", "allow calendar")
         }
         if (grouped.isEmpty()) {
-            return info(if (days == 1) "Nothing left on your calendar today" else "Nothing on your calendar in the next $days days")
+            val day = TimeFormats.dayFormat()
+            return info(
+                when {
+                    from == today && days == 1 -> "Nothing left on your calendar today"
+                    from == today -> "Nothing on your calendar in the next $days days"
+                    days > 1 -> "Nothing on your calendar from ${day.format(from)} to ${day.format(from.plusDays(days - 1L))}"
+                    from == today.plusDays(1) -> "Nothing on your calendar tomorrow"
+                    else -> "Nothing on your calendar on ${day.format(from)}"
+                }
+            )
         }
         val is24h = conf[Keys.CLOCK_24H]
         val timeFmt = TimeFormats.clockFormat(is24h)

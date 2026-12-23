@@ -387,6 +387,8 @@ answer sets a [reminder](#reminders) for that time.
 ```sh
 agenda                    # today and the next two days
 agenda 7                  # a week (up to 31 days)
+agenda tomorrow           # one day: also fri, 14 march
+agenda next week          # Monday to Sunday (also week, month, weekend)
 ```
 
 ```
