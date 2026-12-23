@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:46]
+// LAST_UPDATED: [2026-12-23 Wed 18:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -58,12 +58,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
-import androidx.core.view.WindowCompat
 import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.terminal.ShaderRow
 import com.mtwabpin.kolahal.ui.DialogBars
 import com.mtwabpin.kolahal.ui.Labeled
 import com.mtwabpin.kolahal.ui.SheetPager
+import com.mtwabpin.kolahal.ui.barIcons
 import com.mtwabpin.kolahal.ui.theme.Term
 import com.mtwabpin.kolahal.ui.theme.page
 import com.mtwabpin.kolahal.ui.tty.rememberShaderPreview
@@ -127,13 +127,7 @@ internal fun ShaderFullScreen(rows: List<ShaderRow>, start: String, onClose: (St
         // The bars' icons as home has them: dark on a light theme.
         val view = LocalView.current
         DisposableEffect(view) {
-            (view.parent as? DialogWindowProvider)?.window?.let { window ->
-                val light = Term.bg.luminance() > 0.5f
-                WindowCompat.getInsetsController(window, window.decorView).apply {
-                    isAppearanceLightStatusBars = light
-                    isAppearanceLightNavigationBars = light
-                }
-            }
+            (view.parent as? DialogWindowProvider)?.window?.barIcons(dark = Term.bg.luminance() > 0.5f)
             onDispose { }
         }
         // Exit full screen goes after a moment, so nothing covers the shader, and comes back with any touch. With a

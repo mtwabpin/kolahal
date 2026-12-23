@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 21:48]
+// LAST_UPDATED: [2026-12-23 Wed 18:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -49,8 +49,8 @@ import androidx.compose.ui.unit.min
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
-import androidx.core.view.WindowCompat
 import com.mtwabpin.kolahal.ui.DialogBars
+import com.mtwabpin.kolahal.ui.barIcons
 import com.mtwabpin.kolahal.ui.home.LocalHomeWindow
 import com.mtwabpin.kolahal.widgets.CodePicture
 import com.mtwabpin.kolahal.widgets.WidgetSizes
@@ -247,12 +247,7 @@ private fun FullCode(picture: CodePicture, title: String?, label: String?, onClo
             }
             brightness(WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_FULL)
             // Dark icons in the bars: the page is white in every theme.
-            window?.let {
-                WindowCompat.getInsetsController(it, it.decorView).apply {
-                    isAppearanceLightStatusBars = true
-                    isAppearanceLightNavigationBars = true
-                }
-            }
+            window?.barIcons(dark = true)
             onDispose { before?.let(::brightness) }
         }
         val type = MaterialTheme.typography
