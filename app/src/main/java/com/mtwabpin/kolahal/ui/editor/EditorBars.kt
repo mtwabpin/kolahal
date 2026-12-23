@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 02:31]
+// LAST_UPDATED: [2026-12-23 Wed 23:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.editor
 
@@ -338,7 +338,7 @@ private fun BarButton(
         modifier = Modifier
             .heightIn(min = 48.dp)
             .widthIn(min = 48.dp)
-            .clickable(onClickLabel = description, onClick = onClick)
+            .clickable(onClickLabel = description, role = Role.Button, onClick = onClick)
             .padding(horizontal = 8.dp),
     ) {
         Text(label, style = Term.phoneText.copy(color = color, fontWeight = FontWeight.Bold))

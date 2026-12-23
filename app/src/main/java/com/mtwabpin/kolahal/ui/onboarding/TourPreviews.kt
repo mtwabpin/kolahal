@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:46]
+// LAST_UPDATED: [2026-12-23 Wed 23:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.onboarding
 
@@ -64,6 +64,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
@@ -287,7 +288,7 @@ private fun QuickDollar(transition: InfiniteTransition, onQuick: () -> Unit) {
             .size(40.dp)
             .testTag("tour-quick-dollar")
             .semantics { contentDescription = "Quick actions" }
-            .clickable(onClickLabel = "Open", onClick = onQuick),
+            .clickable(onClickLabel = "Open", role = Role.Button, onClick = onQuick),
     ) {
         Box(
             Modifier
@@ -571,7 +572,7 @@ private fun QuickRow(action: LogAction, onTap: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 40.dp)
-            .clickable(onClick = onTap)
+            .clickable(role = Role.Button, onClick = onTap)
             .padding(horizontal = 14.dp)
             .testTag("tour-quick ${action.label}"),
     ) {

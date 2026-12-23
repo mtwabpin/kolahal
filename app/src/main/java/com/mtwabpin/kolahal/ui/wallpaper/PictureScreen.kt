@@ -508,7 +508,7 @@ private fun PictureComposer(name: String, config: Config, onBack: () -> Unit, on
             preview, look,
             Modifier
                 .fillMaxSize()
-                .clickable { full = false }
+                .clickable(role = Role.Button) { full = false }
                 .semantics { contentDescription = "Picture of ${meta?.title ?: name}, full screen. Tap to close" }
                 .testTag("picture-full"),
         )

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:40]
+// LAST_UPDATED: [2026-12-23 Wed 23:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -514,7 +514,7 @@ private fun TableLine(
             .width(width)
             .heightIn(min = ROW_HEIGHT)
             .background(if (tinted) MaterialTheme.colorScheme.surfaceContainerLow else Color.Transparent)
-            .clickable(onClickLabel = "Show the whole row", onClick = onOpen)
+            .clickable(onClickLabel = "Show the whole row", role = Role.Button, onClick = onOpen)
             .clearAndSetSemantics { contentDescription = Tables.says(columns, row) },
     ) { i, place ->
         row.cells.getOrNull(i)?.let { cell ->

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-19 Sat 19:00]
+// LAST_UPDATED: [2026-12-23 Wed 23:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -28,6 +28,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
@@ -255,7 +256,7 @@ fun LogFilterBar(
         Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier
-                .clickable(onClick = onClear)
+                .clickable(role = Role.Button, onClick = onClear)
                 .semantics { contentDescription = "Show every line" }
                 .heightIn(min = 48.dp)
                 .padding(horizontal = 16.dp),

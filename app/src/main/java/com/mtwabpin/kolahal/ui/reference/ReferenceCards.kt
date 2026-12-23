@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:40]
+// LAST_UPDATED: [2026-12-23 Wed 23:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.reference
 
@@ -299,7 +299,7 @@ internal fun WidgetExampleRow(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 64.dp)
-            .clickable(onClickLabel = "Open", onClick = onOpen)
+            .clickable(onClickLabel = "Open", role = Role.Button, onClick = onOpen)
             .padding(start = 16.dp, end = 12.dp, top = 8.dp, bottom = 8.dp)
             .testTag("widget-row ${ex.name}"),
     ) {
@@ -342,7 +342,7 @@ internal fun LogExampleRow(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 64.dp)
-            .clickable(onClickLabel = "Open", onClick = onOpen)
+            .clickable(onClickLabel = "Open", role = Role.Button, onClick = onOpen)
             .padding(start = 16.dp, end = 12.dp, top = 10.dp, bottom = 10.dp)
             .testTag("log-row ${ex.name}"),
     ) {

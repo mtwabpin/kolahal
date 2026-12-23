@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:23]
+// LAST_UPDATED: [2026-12-23 Wed 23:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -73,6 +73,7 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
@@ -453,7 +454,7 @@ internal fun GuiHome(
                                     style = Term.text.copy(color = Term.dim),
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .clickable(onClickLabel = "show earlier output") { calls.onShowHidden() }
+                                        .clickable(onClickLabel = "show earlier output", role = Role.Button) { calls.onShowHidden() }
                                         .heightIn(min = 48.dp)
                                         .wrapContentHeight(),
                                 )
@@ -484,7 +485,7 @@ internal fun GuiHome(
                             modifier = Modifier
                                 .testTag("jump-latest")
                                 .heightIn(min = 48.dp)
-                                .clickable(onClickLabel = "scroll to the bottom") {
+                                .clickable(onClickLabel = "scroll to the bottom", role = Role.Button) {
                                     state.scroll.followNewest =
                                         true; scope.launch { state.scroll.list.animateScrollToItem(0) }
                                 }
@@ -530,7 +531,7 @@ internal fun GuiHome(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .background(Term.surface)
-                                .heightIn(min = 44.dp)
+                                .heightIn(min = 48.dp)
                                 .padding(start = 12.dp)
                                 .testTag("undo-row")
                                 .semantics { liveRegion = LiveRegionMode.Polite },
@@ -547,8 +548,8 @@ internal fun GuiHome(
                                 "Undo",
                                 style = Term.text.copy(color = Term.prompt, fontWeight = FontWeight.Bold),
                                 modifier = Modifier
-                                    .clickable(onClick = calls.onUndo)
-                                    .heightIn(min = 44.dp)
+                                    .clickable(role = Role.Button, onClick = calls.onUndo)
+                                    .heightIn(min = 48.dp)
                                     .wrapContentHeight()
                                     .padding(horizontal = 16.dp),
                             )

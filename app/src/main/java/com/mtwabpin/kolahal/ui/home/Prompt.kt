@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 02:06]
+// LAST_UPDATED: [2026-12-23 Wed 23:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -52,8 +52,10 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -340,7 +342,7 @@ internal fun Prompt(
             modifier = Modifier
                 .testTag("prompt-quick")
                 .semantics { contentDescription = "Quick actions" }
-                .clickable(onClickLabel = "Open", onClick = onQuick)
+                .clickable(onClickLabel = "Open", role = Role.Button, onClick = onQuick)
                 // Past a rounded corner, the `$` moves in; the target still reaches the screen edge.
                 .room(atStart = true) { ends.first }
                 .fillMaxHeight()
@@ -423,7 +425,7 @@ internal fun Prompt(
                 modifier = Modifier
                     .testTag("prompt-clear")
                     .fillMaxHeight()
-                    .clickable(onClickLabel = "clear the prompt") { vm.escape() }
+                    .clickable(onClickLabel = "clear the prompt", role = Role.Button) { vm.escape() }
                     .padding(start = 16.dp, end = 8.dp),
             ) {
                 Image(
@@ -441,7 +443,9 @@ internal fun Prompt(
             modifier = Modifier
                 .testTag("keybar-toggle")
                 .fillMaxHeight()
-                .clickable(onClickLabel = "toggle key bar", onClick = onToggleKeyBar)
+                .clickable(onClickLabel = "toggle key bar", role = Role.Button, onClick = onToggleKeyBar)
+                // Its color alone says whether the bar shows.
+                .semantics { stateDescription = if (keyBarOn) "On" else "Off" }
                 // Past a rounded corner, the icon moves in; the target still reaches the screen edge.
                 .room(atStart = false) { ends.second }
                 .padding(start = 8.dp, end = PROMPT_PAD),

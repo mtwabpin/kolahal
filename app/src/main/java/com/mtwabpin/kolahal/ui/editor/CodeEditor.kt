@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 23:52]
+// LAST_UPDATED: [2026-12-23 Wed 23:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.editor
 
@@ -76,6 +76,9 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.drawText
@@ -791,14 +794,16 @@ internal fun CodeEditor(
                     modifier = Modifier
                         .heightIn(min = 48.dp)
                         .widthIn(min = 48.dp)
-                        .clickable(onClickLabel = if (s == "Ln") "Go to line" else null) {
+                        .clickable(onClickLabel = if (s == "Ln") "Go to line" else "Insert", role = Role.Button) {
                             if (s == "Ln") state.gotoOpen = true else state.insert(s)
                         }
                         .padding(horizontal = 12.dp),
                 ) {
                     Text(
                         if (s == "  ") "⇥" else s,
-                        style = Term.phoneText.copy(color = Term.fg, fontWeight = FontWeight.Bold)
+                        style = Term.phoneText.copy(color = Term.fg, fontWeight = FontWeight.Bold),
+                        // The arrow's own name says nothing of what it types.
+                        modifier = if (s == "  ") Modifier.semantics { contentDescription = "Indent" } else Modifier,
                     )
                 }
             }

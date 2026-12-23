@@ -52,6 +52,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -682,7 +683,7 @@ private fun AppPicker(apps: List<AppEntry>, clearable: Boolean, onDismiss: () ->
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .heightIn(min = 56.dp)
-                                .clickable { onPick(app) }
+                                .clickable(role = Role.Button) { onPick(app) }
                                 .padding(horizontal = 4.dp),
                         ) {
                             AppIcon(app, 40.dp)

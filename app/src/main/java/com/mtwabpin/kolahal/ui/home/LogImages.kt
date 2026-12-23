@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:45]
+// LAST_UPDATED: [2026-12-23 Wed 23:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -43,6 +43,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -685,6 +686,7 @@ fun LogImage(url: String, modifier: Modifier = Modifier, script: String? = null)
                             )
                             .clickable(
                                 onClickLabel = "open image",
+                                role = Role.Button,
                                 onClick = { openPicture(context, url) },
                             )
                             .testTag(TOP_OF_PICTURE_TAG),

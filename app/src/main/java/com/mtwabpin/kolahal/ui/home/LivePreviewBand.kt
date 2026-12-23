@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 19:59]
+// LAST_UPDATED: [2026-12-23 Wed 23:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -18,6 +18,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -89,6 +90,7 @@ private fun PromptBand(
                 .then(
                     if (onClick != null) Modifier.clickable(
                         onClickLabel = clickLabel,
+                        role = Role.Button,
                         onClick = onClick
                     ) else Modifier
                 )

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 01:08]
+// LAST_UPDATED: [2026-12-23 Wed 23:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.tty
 
@@ -375,7 +375,7 @@ private fun TtyList(
                 val block = remember(text, cols, rtl) { hiddenLinesBlock(hiddenLines, cols, rtl) }
                 TtyText(
                     block, grid, originX, Modifier
-                        .clickable(onClickLabel = "show earlier output") { onShowHidden() }
+                        .clickable(onClickLabel = "show earlier output", role = Role.Button) { onShowHidden() }
                         .semantics { this.text = AnnotatedString(text) })
             }
         }

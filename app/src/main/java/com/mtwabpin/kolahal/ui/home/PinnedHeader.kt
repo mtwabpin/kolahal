@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 00:37]
+// LAST_UPDATED: [2026-12-23 Wed 23:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -286,6 +286,7 @@ private fun PinLine(
             .fillMaxWidth()
             .testTag("pinned-${line.name}")
             .combinedClickable(
+                role = Role.Button,
                 onLongClickLabel = "actions",
                 onLongClick = { onLongPress(line.name) }) { onTap(line.name) }
             .semantics { contentDescription = "${line.name}: ${line.text}" },

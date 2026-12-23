@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:44]
+// LAST_UPDATED: [2026-12-23 Wed 23:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.editor
 
@@ -39,6 +39,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
@@ -429,7 +430,7 @@ fun ScriptEditor(
                                         .heightIn(min = 48.dp)
                                         .widthIn(min = 48.dp)
                                         // Keep the editor (and the soft keyboard) focused while tapping.
-                                        .clickable { accept(d); runCatching { state.focus.requestFocus() } }
+                                        .clickable(onClickLabel = "Insert", role = Role.Button) { accept(d); runCatching { state.focus.requestFocus() } }
                                         .padding(horizontal = 12.dp),
                                 ) {
                                     Text(

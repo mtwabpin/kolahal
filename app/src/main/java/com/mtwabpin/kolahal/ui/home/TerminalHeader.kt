@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 13:59]
+// LAST_UPDATED: [2026-12-23 Wed 23:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -26,6 +26,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.Role
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -420,7 +421,7 @@ internal fun Header(
             modifier = Modifier
                 .fillMaxHeight()
                 .testTag("header-$tag")
-                .clickable(onClickLabel = label, onClick = onClick)
+                .clickable(onClickLabel = label, role = Role.Button, onClick = onClick)
                 .then(if (description != null) Modifier.semantics {
                     contentDescription = description
                 } else Modifier)

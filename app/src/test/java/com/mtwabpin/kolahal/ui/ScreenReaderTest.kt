@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:40]
+// LAST_UPDATED: [2026-12-23 Wed 23:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -49,6 +49,29 @@ class ScreenReaderTest {
             ".saysValue(" in it.arguments || ("contentDescription =" in it.arguments && "stateDescription =" in it.arguments)
         }
         assertEquals("add saysValue(name, value)", emptyList<String>(), silent.map { it.at })
+    }
+
+    /** What takes a tap says what it is: a button, or a [Role] of its own. Text, a page or a card that takes one is what it shows. */
+    @Test
+    fun whatTakesATapSaysItsRole() {
+        val content = mapOf(
+            "CodeEditor.kt" to 2, // the code, and a message under it
+            "LogView.kt" to 1, // a line of the log
+            "Prompt.kt" to 1, "TtyPrompt.kt" to 1, // the line around the text field
+            "TourPreviews.kt" to 2, "TtySheet.kt" to 1, // what is behind a sheet, and the tour's log line
+            "PictureScreen.kt" to 1, // its role is in its semantics
+            "FullScene.kt" to 1, "ScriptWidgets.kt" to 1, "WidgetCode.kt" to 2, "WidgetKinds.kt" to 1, "WidgetsArrangedPage.kt" to 1, // whole cards
+        )
+        val bare = Regex("""^(?!\s*(?:\*|//|import|.*\bfun )).*\b(?:combinedClickable|clickable)( \{|\()""", RegexOption.MULTILINE)
+        val silent = root.walkTopDown().filter { it.extension == "kt" }.mapNotNull { file ->
+            val text = file.readText()
+            val without = bare.findAll(text).filter { tap ->
+                val arguments = if (tap.value.endsWith("(")) inBrackets(text, tap.range.last + 1) else ""
+                !Regex("""\brole( =|,)""").containsMatchIn(arguments)
+            }.map { text.substring(0, it.range.last).count { c -> c == '\n' } + 1 }.toList()
+            if (without.size == (content[file.name] ?: 0)) null else "${file.name}:$without"
+        }.toList()
+        assertEquals("add role = Role.Button", emptyList<String>(), silent)
     }
 
     /** A sheet's title is a heading, as [SheetTitle] is: any other text of a title's size says so itself. */

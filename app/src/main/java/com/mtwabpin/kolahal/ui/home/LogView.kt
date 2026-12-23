@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:53]
+// LAST_UPDATED: [2026-12-23 Wed 23:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -1058,6 +1058,8 @@ private fun AppChip(
             // The press ripple keeps to the chip's rounded corners.
             .clip(RoundedCornerShape(4.dp))
             .combinedClickable(
+                role = Role.Button,
+                onLongClickLabel = "actions",
                 onClick = { onTap(app) },
                 onLongClick = {
                     haptics.play(Haptic.PRESS)

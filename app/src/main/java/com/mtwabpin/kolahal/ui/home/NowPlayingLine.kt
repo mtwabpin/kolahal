@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:18]
+// LAST_UPDATED: [2026-12-23 Wed 23:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -44,6 +44,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
@@ -128,6 +129,7 @@ internal fun NowPlayingLine(
                     .weight(1f)
                     // A screen reader hears what a tap and a long press do: "Pause" or "Play", "Actions" or "Next track".
                     .combinedClickable(
+                        role = Role.Button,
                         onClickLabel = if (np.playing) "Pause" else "Play",
                         onLongClickLabel = if (onLongPress != null) "Actions" else "Next track",
                         onClick = onToggle,
@@ -168,6 +170,7 @@ internal fun NowPlayingLine(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
                     .clickable(
+                        role = Role.Button,
                         onClickLabel = "next track",
                         onClick = onNext
                     )

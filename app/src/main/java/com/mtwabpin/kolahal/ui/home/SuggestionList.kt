@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:45]
+// LAST_UPDATED: [2026-12-23 Wed 23:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -38,6 +38,7 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
@@ -174,8 +175,10 @@ private fun SuggestionRow(
             .alpha(if (s is Suggestion.App && s.app.profile.quiet) QUIET_ALPHA else 1f)
             .background(if (first) color.copy(alpha = 0.16f) else Color.Transparent)
             .combinedClickable(
+                role = Role.Button,
                 onClick = { onPick(s) },
                 onLongClick = (s as? Suggestion.App)?.let { app -> { onAppLongPress(app.app) } },
+                onLongClickLabel = "actions".takeIf { s is Suggestion.App },
             ),
     ) {
         // A bar marks the row that Enter / TAB act on.
@@ -394,7 +397,7 @@ private fun SuggestionChip(s: Suggestion, onPick: (Suggestion) -> Unit, icons: B
                 )
                 // The press ripple keeps to the chip's rounded corners.
                 .clip(RoundedCornerShape(4.dp))
-                .clickable { onPick(s) }
+                .clickable(role = Role.Button) { onPick(s) }
                 .padding(horizontal = 12.dp, vertical = (if (Term.chipHeight < 40) 2 else 8).dp),
         ) {
             // suggestions.icons: the app's icon comes first. Its badge marks work / private apps.

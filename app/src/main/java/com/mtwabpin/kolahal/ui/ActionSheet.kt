@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 23:47]
+// LAST_UPDATED: [2026-12-23 Wed 23:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -46,6 +46,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -356,7 +357,7 @@ private fun WordRows(actions: List<LogAction>, menuStyle: TextStyle, divided: Bo
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 48.dp)
-                .clickable { run(action) }
+                .clickable(role = Role.Button) { run(action) }
                 .padding(horizontal = 16.dp, vertical = 14.dp),
         ) {
             if (iconColumn) {

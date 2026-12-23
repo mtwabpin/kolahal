@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:45]
+// LAST_UPDATED: [2026-12-23 Wed 23:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -75,6 +75,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.semantics
@@ -1446,7 +1447,7 @@ private fun SelectorRow(
                     }
                 }
             }
-            .combinedClickable(enabled = enabled, onClick = onClick, onLongClick = onLongClick)
+            .combinedClickable(enabled = enabled, role = Role.Button, onClick = onClick, onLongClick = onLongClick, onLongClickLabel = "actions")
             .then(if (spoken == null) Modifier else Modifier.semantics { contentDescription = spoken })
             // Room on the strip's side, between the row's end and the bubble.
             .fromEdgePadding(edge, 12.dp),
@@ -1610,6 +1611,6 @@ private fun TtySelectorRow(
                 text = androidx.compose.ui.text.AnnotatedString(app.label)
                 spokenWithProfile(app)?.let { contentDescription = it }
             }
-            .combinedClickable(enabled = enabled, onClick = onClick, onLongClick = onLongClick),
+            .combinedClickable(enabled = enabled, role = Role.Button, onClick = onClick, onLongClick = onLongClick, onLongClickLabel = "actions"),
     )
 }

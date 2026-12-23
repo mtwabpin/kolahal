@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:40]
+// LAST_UPDATED: [2026-12-23 Wed 23:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.reference
 
@@ -45,6 +45,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
@@ -443,7 +444,7 @@ private fun GroupHead(g: ReferenceSearch.Group, onPick: (ApiDoc) -> Unit) {
     Column(
         Modifier
             .fillMaxWidth()
-            .then(if (head != null) Modifier.clickable(onClickLabel = LocalTapVerb.current) { onPick(head) } else Modifier)
+            .then(if (head != null) Modifier.clickable(onClickLabel = LocalTapVerb.current, role = Role.Button) { onPick(head) } else Modifier)
             .semantics(mergeDescendants = true) { heading() }
             .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 6.dp),
     ) {
@@ -479,7 +480,7 @@ private fun EntryRow(
         Modifier
             .fillMaxWidth()
             .heightIn(min = 48.dp)
-            .clickable(onClickLabel = LocalTapVerb.current) { onPick(d) }
+            .clickable(onClickLabel = LocalTapVerb.current, role = Role.Button) { onPick(d) }
             .padding(horizontal = 16.dp, vertical = 9.dp),
     ) {
         Text(marked(d.signature, words), style = codeStyle())
@@ -516,7 +517,7 @@ private fun ExampleCode(code: String, modifier: Modifier, onExample: (String) ->
             .heightIn(min = 48.dp)
             .clip(RoundedCornerShape(12.dp))
             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-            .clickable(onClickLabel = "${LocalTapVerb.current} the example") { onExample(code) }
+            .clickable(onClickLabel = "${LocalTapVerb.current} the example", role = Role.Button) { onExample(code) }
             .then(modifier)
             .padding(horizontal = 12.dp, vertical = 10.dp),
         contentAlignment = Alignment.CenterStart,
@@ -541,7 +542,7 @@ private fun DirectiveRow(
         Modifier
             .fillMaxWidth()
             .heightIn(min = 48.dp)
-            .clickable(onClickLabel = LocalTapVerb.current) { onDirective("$comment @${d.name}" + if (d.args.isEmpty()) "\n" else " ") }
+            .clickable(onClickLabel = LocalTapVerb.current, role = Role.Button) { onDirective("$comment @${d.name}" + if (d.args.isEmpty()) "\n" else " ") }
             .padding(horizontal = 16.dp, vertical = 9.dp),
     ) {
         Text(marked("$comment @${d.name} ${d.args}".trimEnd(), words), style = codeStyle())
@@ -594,7 +595,7 @@ private fun FormEntryRow(
         Modifier
             .fillMaxWidth()
             .heightIn(min = 48.dp)
-            .clickable(onClickLabel = LocalTapVerb.current) { onCode(e.code(lang)) }
+            .clickable(onClickLabel = LocalTapVerb.current, role = Role.Button) { onCode(e.code(lang)) }
             .padding(horizontal = 16.dp, vertical = 9.dp)
             .testTag("form ${e.group} ${e.name}"),
     ) {
@@ -615,7 +616,7 @@ private fun FormExample(lang: ScriptLang, onCode: (String) -> Unit) {
     Column(
         Modifier
             .fillMaxWidth()
-            .clickable(onClickLabel = LocalTapVerb.current) { onCode(code) }
+            .clickable(onClickLabel = LocalTapVerb.current, role = Role.Button) { onCode(code) }
             .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 14.dp)
             .testTag("form example"),
     ) {
@@ -715,11 +716,12 @@ private fun breakable(name: String): String = name.replace("_", "_​")
 private fun iconTaps(name: String, onIcon: (String) -> Unit): Modifier {
     val verb = LocalTapVerb.current
     return if (MaterialSymbols.isName(name) && !name.endsWith(MaterialSymbols.FILL)) Modifier.combinedClickable(
+        role = Role.Button,
         onClickLabel = verb,
         onLongClickLabel = "$verb filled",
         onLongClick = { onIcon(name + MaterialSymbols.FILL) },
     ) { onIcon(name) }
-    else Modifier.clickable(onClickLabel = verb) { onIcon(name) }
+    else Modifier.clickable(onClickLabel = verb, role = Role.Button) { onIcon(name) }
 }
 
 /** What a tap on an entry does, for TalkBack: Insert in the editor, Copy over home. */

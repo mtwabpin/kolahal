@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 00:37]
+// LAST_UPDATED: [2026-12-23 Wed 23:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.tty
 
@@ -16,6 +16,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -171,7 +172,7 @@ internal fun TtyJumpLatest(onClick: () -> Unit) {
                 .offset { IntOffset(x, 0) }
                 .exactSize(cells.cols * m.cellW, height)
                 .testTag("jump-latest")
-                .clickable(onClickLabel = "scroll to the bottom", onClick = onClick)
+                .clickable(onClickLabel = "scroll to the bottom", role = Role.Button, onClick = onClick)
                 .drawBehind { paintCells(frame.grid, (if (layoutDirection == LayoutDirection.Rtl) cells.mirrored else cells).grid, 0f, top.toFloat()) },
         )
     }
