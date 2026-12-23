@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:56]
+// LAST_UPDATED: [2026-12-23 Wed 21:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -126,6 +126,8 @@ class ShortcutsWriteTest {
     fun theFilesThatOpenHomesPreferencesAreKnown() {
         val known = setOf(
             "LauncherApp.kt",
+            // Only reads whether Kolahal was in use before (`intro_shown`): the shaders of 1.15 are for such a phone.
+            "shader/Shaders.kt",
             "terminal/TerminalViewModel.kt",
             "ui/onboarding/OnboardingScreen.kt",
             "widgets/Shortcuts.kt"

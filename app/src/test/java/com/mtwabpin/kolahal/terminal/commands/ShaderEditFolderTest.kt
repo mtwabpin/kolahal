@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:24]
+// LAST_UPDATED: [2026-12-23 Wed 21:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -41,10 +41,10 @@ class ShaderEditFolderTest {
         )
     }
 
-    /** The wallpaper is the one chosen while it exists; Kolahal's own when it is gone, or none was chosen, as the writer draws. */
+    /** The wallpaper is the one chosen while it is installed; else the pond, where that is, as the writer draws. */
     @Test
     fun theWallpaperIsTheOneDrawn() {
-        val there = setOf("dunes")
+        val there = setOf("dunes", WallpaperChoice.DEFAULT)
         assertEquals("dunes", WallpaperChoice.drawn("dunes") { it in there })
         assertEquals(WallpaperChoice.DEFAULT, WallpaperChoice.drawn("removed") { it in there })
         assertEquals(WallpaperChoice.DEFAULT, WallpaperChoice.drawn(null) { it in there })

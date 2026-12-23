@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:24]
+// LAST_UPDATED: [2026-12-23 Wed 21:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -141,10 +141,11 @@ class ShaderPageTest {
         assertEquals(listOf("From owner/shaders", "Edited"), notes(other))
     }
 
+    /** The page names the version to update to, and no source: nearly all are from kolahal-scripts. */
     @Test
     fun aNewerVersionShows() {
         val newer = shared.copy(origin = ScriptCatalog.Copy(edited = false, newer = true))
-        assertEquals(listOf("From ${ScriptCatalog.SOURCE}", "Update to 1.1"), notes(newer))
+        assertEquals(listOf("Update to 1.1"), notes(newer))
         assertEquals("Update available", ShaderPage.update(newer.copy(latest = null)))
         assertEquals("Update available", ShaderPage.update(newer.copy(latest = newer.latest!!.copy(version = ""))))
     }

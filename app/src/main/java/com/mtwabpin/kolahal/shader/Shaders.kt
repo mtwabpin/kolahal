@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:41]
+// LAST_UPDATED: [2026-12-23 Wed 21:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -83,7 +83,7 @@ object Shaders {
     @Volatile
     private var theBox: ShaderBox? = null
 
-    /** The shaders of 1.15, for a phone that had it ([ShaderBox]). `intro_shown` is set by the first start (`TerminalViewModel`). */
+    /** The shaders of 1.15, for a phone that had it ([ShaderBox]). `intro_shown` is set by the first start, and only read here. */
     private fun box(context: Context): ShaderBox = theBox ?: synchronized(this) {
         theBox ?: (context.applicationContext ?: context).let { app ->
             ShaderBox(
