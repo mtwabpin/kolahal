@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 23:12]
+// LAST_UPDATED: [2026-12-23 Wed 15:21]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -118,10 +118,12 @@ fun DialogBars() {
  * - [LocalHiddenBars] stands in for the activity in tests, as for [DialogBars].
  */
 @Composable
-fun keptStatusBars(): WindowInsets {
-    val bars = LocalHiddenBars.current?.invoke() ?: (LocalActivity.current as? HidesBars)?.hiddenBars ?: HiddenBars.NONE
-    return if (bars.status) NO_INSETS else WindowInsets.statusBars
-}
+fun keptStatusBars(): WindowInsets = if (activityBars().status) NO_INSETS else WindowInsets.statusBars
+
+/** The bars that this window's activity hides ([HidesBars]), or what a test says ([LocalHiddenBars]). */
+@Composable
+internal fun activityBars(): HiddenBars =
+    LocalHiddenBars.current?.invoke() ?: (LocalActivity.current as? HidesBars)?.hiddenBars ?: HiddenBars.NONE
 
 /** No inset on any side. */
 private val NO_INSETS = WindowInsets(0, 0, 0, 0)

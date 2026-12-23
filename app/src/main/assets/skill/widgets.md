@@ -61,7 +61,7 @@ These need `@requires 1.12.0`:
 - `share`: `items`, 1 to 6 `{ label, value, text, color }` (`value` a number); `value`, `unit`, `label`: the whole.
 - `trip`: `from`, `to` (`{ name, code, at }`: `name` or `code`; `at` in seconds moves it), `progress` (0 to 1), `left`, `status` (24), `statusColor`, `facts` (up to 4 `{ label, value }`).
 - `deck`: `items`, 1 to 10 `{ title, text, back, icon, color, button }`; `title` (80) needed; `button`: `{ icon, tap }`. No `tap`: a tap turns to `back`, then the next.
-- `shader`: 1.15.0. `shader` (its name) and `alt` (200) needed; `params` (`{ name = number or word }`), `data` (`{ name = numbers }`), `value` (40, large), `label` (60), `caption` (60). It moves only on a page (not with `moves = false`), with up to 3 `sliders` `{ param, label, min, max, step, value, unit, color }`.
+- `shader`: 1.15.0. `shader` (a name), `alt` (200) needed; `params` (`{ name = number or word }`), `data` (`{ name = numbers }`), `value` (40), `label`, `caption` (60). On a page it moves (unless `moves = false`), a tap opens it full screen; up to 3 `sliders` `{ param, label, min, max, step, value, unit, color }`.
 
 A tap has one of: `{ args = "add 1" }` runs the plugin with those words (`event.name` is `"action"`); `{ url = "https://…" }` opens a link. It may add `label` (24, spoken) and, with `args`, `page = "log"` to show the log, `form` (fields a sheet asks for first; the run gets `event.values`) and `danger = true` (red, for removing). Without `tap`, a tap refreshes.
 

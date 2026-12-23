@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 11:23]
+// LAST_UPDATED: [2026-12-23 Wed 15:21]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -762,6 +762,7 @@ sealed interface WidgetSpec {
      * - [params] are values for its parameters, by name, each as text: a number or a word. [data] are lists of numbers
      *   for its `@data` lists. Home checks both against the shader's header as it draws ([ShaderCard]).
      * - [moves] and [sliders] count on a plugin's page. A widget is one still frame, without sliders.
+     * - On a page a tap opens the scene over the whole screen, unless the card has a tap of its own.
      */
     data class Shader(
         override val base: WidgetBase,

@@ -893,7 +893,8 @@ The facts are in =shader/=, part of the Model and plain Kotlin where it can be:
 - =ShaderStill=: Keep shaders still (=screen.shader-still=): which moving shaders are drawn as one frame,
   at which moment, and what shows another one (a plugin's =shader.redraw=).
 - =ShaderCard= (=widgets/=, pure): what a plugin gives a shader on a card or in a picture, against the shader's header.
-  =WidgetShader.kt= draws the card, and =ui/wallpaper/PluginPicture.kt= the picture of =shader.picture=, in the =:script=
+  =WidgetShader.kt= draws the card, [[src:ui/widgets/FullScene.kt::internal class FullScene][FullScene]] opens its scene over the whole screen from a tap on a plugin's
+  page (one scene and one clock, so the card stands still meanwhile), and =ui/wallpaper/PluginPicture.kt= the picture of =shader.picture=, in the =:script=
   process, so a driver's crash ends the run and not home. =PluginPictureProvider= hands it to the runs there
   (=PluginPictures.drawer=), as =script/= can't name =ui/=.
 - =ShaderPlay=: one-off shaders (=@once=) that play for some seconds over home (=shader play=, a

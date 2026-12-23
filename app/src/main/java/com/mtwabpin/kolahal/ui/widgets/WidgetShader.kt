@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 15:12]
+// LAST_UPDATED: [2026-12-23 Wed 15:21]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -42,6 +42,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -49,10 +50,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
@@ -162,28 +165,40 @@ internal fun rememberSceneControls(spec: WidgetSpec.Shader): SceneControls {
  * - On the widgets page it is one still frame, at the shader's `@still` moment.
  * - Where the scene can't be drawn (Android 12 and older, a shader that isn't there, doesn't compile or was turned off
  *   after a crash), the card has its texts alone. Kolahal's log says once what is wrong with a shader.
- * - The scene takes no touch, so a sideways swipe on it turns the page.
+ * - The scene takes no touch, so a sideways swipe on it turns the page. On a page a tap opens it over the whole screen
+ *   ([FullScene]), with this card's scene, clock and controls: the card then stands still under it.
  */
 @Composable
 internal fun ShaderCardBody(
     title: String?, spec: WidgetSpec.Shader, footer: WidgetWords.Footer?, box: WidgetSizes.Box, script: String?, colors: LookColors,
 ) {
     val controls = LocalSceneControls.current
+    val full = LocalFullScene.current
     val name = title?.ifBlank { null }
     val texts = listOfNotNull(spec.value, spec.label, spec.caption, name).isNotEmpty()
     val large = box == WidgetSizes.Box.LARGE
-    Box(Modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxSize().then(if (full != null) Modifier.onGloballyPositioned(full::placed) else Modifier)) {
         val drawn = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) rememberScene(spec, controls) else null
         val scene = drawn?.scene
         val clock = remember(scene, drawn?.spec?.moves) { SceneClock(scene?.let { ShaderStill.moment(it.meta, 0) } ?: 0f) }
         if (drawn != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            SceneSurface(drawn.scene, drawn.spec, drawn.controls, clock, colors.card)
+            val draw = sceneDrawing(drawn, clock, colors.card)
+            val move = @Composable {
+                if (drawn.controls != null && drawn.spec.moves && drawn.scene.meta.animated) MoveScene(drawn.scene, drawn.controls, clock, cardSeen())
+            }
+            SceneSurface(drawn.scene, full, draw)
+            if (full?.open != true) move()
+            else FullSceneView(full, spec, name, box, colors, controls, drawn.scene.meta.animated, clock.rests, draw, move)
             // The words read over any scene: its foot fades to the card's own color.
             if (texts) Box(
                 Modifier
                     .fillMaxSize()
                     .background(Brush.verticalGradient(SCRIM_FROM to Color.Transparent, 1f to colors.card.copy(alpha = SCRIM_FOOT)))
             )
+        }
+        if (full != null) {
+            val here = scene?.failed == false
+            SideEffect { full.drawn(here) }
         }
         val moves = controls != null && spec.moves && scene?.meta?.animated == true
         val button = moves && clock.rests == null
@@ -194,9 +209,7 @@ internal fun ShaderCardBody(
                 .padding(start = side, end = if (button) 60.dp else side, bottom = if (large) 18.dp else 10.dp)
         ) {
             SceneWords(spec, name, box, colors)
-            if (moves) clock.rests?.let {
-                Text("Paused $it", style = MaterialTheme.typography.bodySmall, color = colors.muted, modifier = Modifier.padding(top = 4.dp))
-            }
+            if (moves) clock.rests?.let { SceneRests(it, colors) }
             if (large) {
                 val note = spec.base.note?.let { FootLead(AnnotatedString(it), MaterialTheme.typography.labelMedium, roleColor(spec.base)) }
                 if (script != null) FooterRow(note, script, footer, colors.muted, Modifier.padding(top = 4.dp), end = false)
@@ -209,14 +222,18 @@ internal fun ShaderCardBody(
         spec.base.badge?.takeIf { box != WidgetSizes.Box.SMALL }?.let {
             CardBadge(it, roleColor(spec.base), Modifier.align(Alignment.TopEnd).padding(side))
         }
-        // In a box of its own: a tooltip's modifier goes to its content, so an align there does nothing.
-        if (button && controls != null) Box(Modifier.align(Alignment.BottomEnd).padding(8.dp)) { PlayButton(controls, colors.muted) }
+        if (button && controls != null) PlayButton(controls, colors.muted, Modifier.align(Alignment.BottomEnd).padding(8.dp))
     }
 }
 
+/** Why a scene stands still on this phone now, [why] as [ShaderClock.rests] says it, under its words. */
+@Composable
+internal fun SceneRests(why: String, colors: LookColors) =
+    Text("Paused $why", style = MaterialTheme.typography.bodySmall, color = colors.muted, modifier = Modifier.padding(top = 4.dp))
+
 /** How far down the card the fade under the words starts, and how strong it is at the foot. */
-private const val SCRIM_FROM = 0.45f
-private const val SCRIM_FOOT = 0.7f
+internal const val SCRIM_FROM = 0.45f
+internal const val SCRIM_FOOT = 0.7f
 
 /** The words of [spec] without its scene, at the foot of the room: where a card draws no scene ([KindBody]). */
 @Composable
@@ -231,7 +248,7 @@ internal fun ShaderTexts(spec: WidgetSpec.Shader, box: WidgetSizes.Box) =
  * (`fmt.mono`) stands to its label as in `shader.picture`. Each line's first letter is on one edge. A small card has no caption.
  */
 @Composable
-private fun ColumnScope.SceneWords(spec: WidgetSpec.Shader, title: String?, box: WidgetSizes.Box, colors: LookColors) {
+internal fun ColumnScope.SceneWords(spec: WidgetSpec.Shader, title: String?, box: WidgetSizes.Box, colors: LookColors) {
     val type = MaterialTheme.typography
     val large = box == WidgetSizes.Box.LARGE
     val mono = spec.value?.let(::inMono) == true
@@ -286,19 +303,22 @@ private const val SYMBOL = 4
 
 /** Pause while the scene moves, and Play: the icon alone in the caption's [color], as a filled button draws the eye from the scene. */
 @Composable
-private fun PlayButton(controls: SceneControls, color: Color) {
+internal fun PlayButton(controls: SceneControls, color: Color, modifier: Modifier) {
     val word = if (controls.playing) "Pause" else "Play"
-    Labeled(word) {
-        IconButton(
-            onClick = {
-                controls.touchedAt = SystemClock.uptimeMillis()
-                controls.playing = !controls.playing
-            },
-            shapes = IconButtonDefaults.shapes(),
-            colors = IconButtonDefaults.iconButtonColors(contentColor = color),
-            modifier = Modifier.size(48.dp).testTag(SCENE_PLAY_TAG),
-        ) {
-            Icon(painterResource(if (controls.playing) R.drawable.ic_pause else R.drawable.ic_play), word, Modifier.size(24.dp))
+    // [modifier] goes to a box of its own: a tooltip gives its modifier to its content, so an align would do nothing.
+    Box(modifier) {
+        Labeled(word) {
+            IconButton(
+                onClick = {
+                    controls.touchedAt = SystemClock.uptimeMillis()
+                    controls.playing = !controls.playing
+                },
+                shapes = IconButtonDefaults.shapes(),
+                colors = IconButtonDefaults.iconButtonColors(contentColor = color),
+                modifier = Modifier.size(48.dp).testTag(SCENE_PLAY_TAG),
+            ) {
+                Icon(painterResource(if (controls.playing) R.drawable.ic_pause else R.drawable.ic_play), word, Modifier.size(24.dp))
+            }
         }
     }
 }
@@ -411,17 +431,14 @@ private fun rememberScene(spec: WidgetSpec.Shader, controls: SceneControls?): Dr
     return drawn[0]
 }
 
-/** Draws [scene], and moves its [clock] on a page ([controls]). [card] is the color it draws on, the card's own. */
+/** What draws [drawn] on the card and on the whole screen alike, at the moment of [clock]. [card] is the color it draws on, the card's own. */
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
 @Composable
-private fun SceneSurface(scene: Scene, spec: WidgetSpec.Shader, controls: SceneControls?, clock: SceneClock, card: Color) {
+private fun sceneDrawing(drawn: DrawnScene, clock: SceneClock, card: Color): DrawScope.() -> Unit {
+    val scene = drawn.scene
+    val spec = drawn.spec
+    val controls = drawn.controls
     val context = LocalContext.current.applicationContext
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
-    val safety = remember(context) { ShaderSafety.get(context) }
-    val seen = cardSeen()
-    ArmWhileShown(scene.id, safety, lifecycle, ShaderSafety.Mark.PAGE)
-    ProveWhenShown(scene.id, safety, lifecycle, ShaderSafety.Mark.PAGE, seen)
-    if (controls != null && spec.moves && scene.meta.animated) MoveScene(scene, controls, clock, seen)
     val grid = rememberTtyGrid()
     val palette = Term.palette
     val uniforms = remember(scene, spec.data, grid, palette, card) {
@@ -439,18 +456,36 @@ private fun SceneSurface(scene: Scene, spec: WidgetSpec.Shader, controls: SceneC
         }
     }
     val plugin = LocalPictureScript.current
+    return {
+        val seconds = clock.seconds
+        val values = params
+        drawIntoCanvas { canvas ->
+            scene.draw(canvas.nativeCanvas, size.width, size.height, seconds, uniforms, card.toArgb(), values)?.let { why ->
+                if (plugin != null) Shaders.reportCard(context, plugin, spec.shader, scene.id, why)
+            }
+        }
+    }
+}
+
+/**
+ * [scene] on its card, drawn by [draw]. Its marks in [ShaderSafety] stay while it is open over the whole screen
+ * ([full]), and count for it there. The card then keeps one frame, drawn again as the scene comes back to it.
+ */
+@RequiresApi(Build.VERSION_CODES.TIRAMISU)
+@Composable
+private fun SceneSurface(scene: Scene, full: FullScene?, draw: DrawScope.() -> Unit) {
+    val context = LocalContext.current.applicationContext
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val safety = remember(context) { ShaderSafety.get(context) }
+    ArmWhileShown(scene.id, safety, lifecycle, ShaderSafety.Mark.PAGE)
+    ProveWhenShown(scene.id, safety, lifecycle, ShaderSafety.Mark.PAGE, cardSeen())
     Box(
         Modifier
             .fillMaxSize()
             .testTag(SCENE_TAG)
             .drawBehind {
-                val seconds = clock.seconds
-                val values = params
-                drawIntoCanvas { canvas ->
-                    scene.draw(canvas.nativeCanvas, size.width, size.height, seconds, uniforms, card.toArgb(), values)?.let { why ->
-                        if (plugin != null) Shaders.reportCard(context, plugin, spec.shader, scene.id, why)
-                    }
-                }
+                if (full?.open == true && !full.closing) Snapshot.withoutReadObservation { draw() }
+                else draw()
             }
     )
 }
@@ -509,7 +544,10 @@ private fun MoveScene(scene: Scene, controls: SceneControls, clock: SceneClock, 
 private class Scene @RequiresApi(Build.VERSION_CODES.TIRAMISU) constructor(val id: String, val meta: ShaderMeta, private val runtime: RuntimeShader) {
     private val paint = Paint().apply { shader = runtime }
     private val frame = ShaderFrame()
-    private var failed = false
+
+    /** Android refused to draw it. */
+    var failed by mutableStateOf(false)
+        private set
 
     /** No text is on the surface it reads, as in the live wallpaper, so it draws there what `shader.picture` draws. */
     @RequiresApi(Build.VERSION_CODES.TIRAMISU)

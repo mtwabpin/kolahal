@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 14:55]
+// LAST_UPDATED: [2026-12-23 Wed 15:21]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -193,6 +193,7 @@ internal object PageSaid {
  * - A long-press on a card, a row or an event with a menu opens it in the long-press sheet, as on the
  *   widgets page but without Arrange widgets ([CardMenus]); a screen reader has its entries as
  *   actions. An entry runs as a tap on the page does.
+ * - A tap on a shader's card opens its scene over the whole screen ([FullScene]).
  * - The buttons at the bottom, within reach of a thumb ([PageButtons]). One with a form opens its
  *   sheet over the page ([FormHost]); one with a link opens it, with the mark for a link out. A
  *   page's previous and next are beside or over its button ([PluginPage.Pager]), and a sideways swipe
@@ -413,7 +414,9 @@ private fun PluginPageBody(vm: TerminalViewModel, state: PluginPageState?, snack
 
                         PageStage.FAILED -> shownFailure?.let { PageFailure(it, padding) }
                         PageStage.SHOWN -> if (state != null && page != null) PageColumn {
-                            PageCards(state, page.cards, padding, onTap, onWebTap, menus)
+                            CompositionLocalProvider(
+                                LocalFullScenePage provides FullScenePage(turns, page.previous?.label, page.next?.label, lasting, snackbar)
+                            ) { PageCards(state, page.cards, padding, onTap, onWebTap, menus) }
                         }
                     }
                 }
@@ -564,7 +567,10 @@ private fun PageCards(
                         }
                         // A shader's sliders are under its card, and change its scene with no run ([SceneControls]).
                         val controls = if (spec is WidgetSpec.Shader) rememberSceneControls(spec) else null
-                        CompositionLocalProvider(LocalSceneControls provides controls, LocalWebArea provides web) {
+                        // A tap on a scene opens it over the whole screen, unless the card has a tap of its own.
+                        val full = if (spec is WidgetSpec.Shader) rememberFullScene(description) else null
+                        val opens = full?.takeIf { it.opens(tap) }
+                        CompositionLocalProvider(LocalSceneControls provides controls, LocalFullScene provides full, LocalWebArea provides web) {
                             Column {
                                 WidgetCard(
                                     title = title,
@@ -573,8 +579,8 @@ private fun PageCards(
                                     note = null,
                                     description = description,
                                     modifier = Modifier.testTag(pageCardTag(i)),
-                                    onClick = tap?.let { t -> { onTap(t) } },
-                                    onClickLabel = tap?.label,
+                                    onClick = tap?.let { t -> { onTap(t) } } ?: opens?.let { it::show },
+                                    onClickLabel = if (opens != null) FullScene.OPEN else tap?.label,
                                     onTap = onTap,
                                     menus = menus,
                                     stamp = stamp,
