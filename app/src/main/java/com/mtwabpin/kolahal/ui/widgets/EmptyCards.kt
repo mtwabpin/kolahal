@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 21:48]
+// LAST_UPDATED: [2026-12-23 Wed 23:21]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
@@ -29,6 +30,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -36,6 +38,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -105,7 +108,7 @@ internal fun EmptyCard(words: String, detail: String?, icon: String?, box: Widge
                         .weight(1f)
                 ) {
                     InTile {
-                        EmptyLarge(words, detail, icon, role, Modifier.padding(horizontal = 12.dp, vertical = 12.dp))
+                        EmptyLarge(words, detail, icon, role, Modifier.padding(horizontal = 16.dp, vertical = 12.dp))
                     }
                 }
             }
@@ -115,7 +118,9 @@ internal fun EmptyCard(words: String, detail: String?, icon: String?, box: Widge
         }
 
         WidgetSizes.Box.WIDE -> UndoCorner(role) {
-            SplitWhole {
+            SplitWhole { BoxWithConstraints(Modifier.fillMaxSize()) {
+                // The name keeps its own width, at the card's end: the words have all the rest.
+                val most = maxWidth * 0.36f
                 Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
                     if (icon != null) {
                         EmptyEmblem(icon, role, EMBLEM_LINE)
@@ -131,11 +136,11 @@ internal fun EmptyCard(words: String, detail: String?, icon: String?, box: Widge
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier
                                 .padding(start = 12.dp)
-                                .weight(0.6f, fill = false)
+                                .widthIn(max = most)
                         )
                     }
                 }
-            }
+            } }
         }
 
         WidgetSizes.Box.SMALL -> UndoCorner(role) {
@@ -196,7 +201,7 @@ private fun EmptyLarge(words: String, detail: String?, icon: String?, role: Colo
 
 /**
  * An empty card's [words], and its [detail] under them, smaller and muted: on [lines] lines at most
- * each, cut with "…". In a tall card, [widthDp] wide, no word is broken ([fitWords]). Bold has the words in the text color, semibold; the other looks in the quiet color.
+ * each, cut with "…". A detail that takes more than one breaks between its parts ([DotLines]). In a tall card, [widthDp] wide, no word is broken ([fitWords]). Bold has the words in the text color, semibold; the other looks in the quiet color.
  */
 @Composable
 private fun EmptyWords(words: String, detail: String?, centered: Boolean, lines: Int, small: Boolean = false, widthDp: Float? = null) {
@@ -214,15 +219,40 @@ private fun EmptyWords(words: String, detail: String?, centered: Boolean, lines:
         maxLines = lines,
         overflow = TextOverflow.Ellipsis,
     )
-    if (detail != null) Text(
-        detail,
-        style = if (small) type.labelSmall else type.bodySmall,
-        color = c.muted,
-        textAlign = align,
-        maxLines = lines,
-        overflow = TextOverflow.Ellipsis,
-        modifier = Modifier.padding(top = 2.dp),
-    )
+    if (detail == null) return
+    val style = if (small) type.labelSmall else type.bodySmall
+    val measurer = rememberTextMeasurer()
+    BoxWithConstraints(Modifier.padding(top = 2.dp)) {
+        val room = constraints.maxWidth
+        val broken = remember(detail, style, room, lines, measurer) {
+            DotLines.wrap(detail, lines) { measurer.measure(it, style, maxLines = 1, softWrap = false).size.width <= room }
+        }
+        Text(broken, style = style, color = c.muted, textAlign = align, maxLines = lines, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/**
+ * Where a line of parts joined with " · " breaks when it takes more than one line: between two parts, with no dot at the
+ * line's end, never inside one ("Next: IND v NZ · Sat" over "14:00"). Pure, so it is unit tested.
+ */
+internal object DotLines {
+    /**
+     * [text] with its line breaks, on up to [lines] lines, as many parts on each as [fits]. Where a part alone is wider
+     * than a line it wraps as any text, but the parts that do fit are not broken. As it is where it is one line, or where
+     * the parts need more lines.
+     */
+    fun wrap(text: String, lines: Int, fits: (String) -> Boolean): String {
+        if (lines < 2 || DotJoin.DOT !in text || fits(text)) return text
+        val parts = text.split(DotJoin.DOT)
+        // A space that doesn't break, inside a part that fits.
+        if (!parts.all(fits)) return parts.joinToString(DotJoin.DOT) { if (fits(it)) it.replace(' ', '\u00A0') else it }
+        val broken = mutableListOf<String>()
+        for (part in parts) {
+            val joined = broken.lastOrNull()?.let { it + DotJoin.DOT + part }
+            if (joined != null && fits(joined)) broken[broken.lastIndex] = joined else broken += part
+        }
+        return if (broken.size > lines) text else broken.joinToString("\n")
+    }
 }
 
 /**
