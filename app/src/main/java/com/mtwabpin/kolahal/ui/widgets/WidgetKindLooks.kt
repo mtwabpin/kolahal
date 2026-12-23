@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:16]
+// LAST_UPDATED: [2026-12-23 Wed 23:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -530,7 +530,10 @@ internal fun TitleAndIcon(title: String?, icon: String?, color: Color, role: Col
 private val TITLE_ICON = 18.dp
 private val TITLE_ICON_GAP = 6.dp
 
-/** A text that fills its room: as large as [largest], and smaller until all of it fits, down to 11 sp. */
+/**
+ * A text that fills its room: as large as [largest], and smaller until all of it fits, down to 11 sp. Its lines get closer
+ * with its size ([fittedLineHeight]), so a smaller size has room for more of them: a note at 2x1 has a third line.
+ */
 @Composable
 internal fun FittedText(
     text: AnnotatedString,
@@ -546,12 +549,23 @@ internal fun FittedText(
             stepSize = 1.sp
         )
     }
+    val scaled = remember(style, largest) { style.copy(lineHeight = fittedLineHeight(style.lineHeight, largest)) }
     Text(
         text,
-        style = style,
+        style = scaled,
         color = color,
         autoSize = auto,
         overflow = TextOverflow.Ellipsis,
         modifier = modifier
     )
 }
+
+/**
+ * [lineHeight] as a share of a text's size, for a text at most [largest] ([FittedText]): what it is at that size, but no
+ * closer than [CLOSEST]. A height that is a share already stays. Pure.
+ */
+internal fun fittedLineHeight(lineHeight: TextUnit, largest: TextUnit): TextUnit =
+    if (lineHeight.isSp && largest.isSp && largest.value > 0f) maxOf(lineHeight.value / largest.value, CLOSEST).em else lineHeight
+
+/** The least height of a line as a share of its type's size, for a text of several lines. */
+private const val CLOSEST = 1.1f
