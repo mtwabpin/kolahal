@@ -48,8 +48,9 @@ Kolahal is young, and its code is still being reviewed. Treat it as beta softwar
     once every 15 minutes when you didn't start it. It can't read the wallpaper you have.
   - It gets something from another app only when you share it: you choose **Kolahal plugin** in the share menu, then
     the plugin. Another app can open that sheet, but only your tap on it runs a plugin.
-  - It gets internet access only if its code uses the internet. A command it runs in Termux counts, as
-    it can reach any site.
+  - It gets internet access only with an `@uses internet` line and your approval of **Internet**. A plugin that runs
+    commands, in Kolahal or in Termux, asks for it too, as they can reach any site. Installed plugins that used the internet
+    before Kolahal 1.16.0 keep it without the line until their code changes.
   - It gets a place at the top of home only when you pin it.
   - Each of these has a switch for each plugin ([switching access off](/scripting/overview/#switching-access-off)).
 - **A plugin with internet access can reach your local network.** As with any Android app, internet access includes this phone

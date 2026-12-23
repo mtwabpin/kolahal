@@ -45,7 +45,8 @@ databases are SQLite files, which many programs can open. Use **Import a backup*
   "aliases": { "m": "open maps" },
   "apps":    { "hidden": [], "labels": {}, "pinned": [] },
   "scripts": [ { "name": "hn", "lang": "lua", "code": "...", "every": 30,
-                 "at": ["08:00"], "notify": true, "enabled": true } ],
+                 "at": ["08:00"], "notify": true, "enabled": true,
+                 "keepsInternet": false } ],
   "data":    { "prefs": { … }, "tables": { "todos": [ … ], "feeds": [ … ], "logs": [ … ] },
                "scriptStores": { "hn": { "seen": "…" } } } }
 ```
@@ -74,6 +75,8 @@ When you import a file:
 - **New plugins are imported switched off.** This lets you review them before they run on a timer.
 - A plugin that already exists (same name and language) keeps its `enabled` flag only if its code
   hasn't changed. If its code changed, it is also imported switched off.
+- A plugin that used the internet before it needed the [`@uses internet`](/scripting/overview/#what-a-plugin-may-use) line
+  keeps it without the line, also from a backup of Kolahal 1.15.0 or older. You allow it when you turn the plugin on.
 - Plugins with the same name as a built-in command are skipped.
 - A plugin with the same name as an existing plugin but a different language is skipped.
 - Restored log lines keep their text. When you tap them, they can't run commands, open app shortcuts

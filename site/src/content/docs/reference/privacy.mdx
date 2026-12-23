@@ -35,7 +35,7 @@ Kolahal itself makes network requests in exactly seven cases:
    - A [web card](/scripting/api/#a-web-card-on-a-page) on a plugin's page has no internet: Kolahal shows it in a process
      that Android gives none. It uses the phone's WebView, with its usage statistics and Safe Browsing off, so WebView sends
      nothing about you or the page. An `https` link in it opens in your browser when you tap it.
-   - A plugin has internet access only if its code makes requests, puts links on its lines or runs commands. You can switch
+   - A plugin has internet access only if it asks for it with an `@uses` line and you allow it. You can switch
      it off ([switching access off](/scripting/overview/#switching-access-off)).
 2. **Feeds** you subscribe to: one request for each feed when it is due.
    - The Feeds window (`gui feeds`) shows the items' pictures a feed names, and the Feeds tab's list

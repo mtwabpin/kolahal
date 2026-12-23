@@ -40,6 +40,7 @@ Checks several sites at the same time. It notifies you only when a site goes dow
 
 ```js
 // uptime.js — plugin every uptime 15m · plugin notify uptime on
+// @uses internet
 // @desc Site uptime checker
 
 const SITES = ["https://example.com", "https://github.com", "https://lwn.net"];
@@ -109,6 +110,7 @@ so runs in that time make no new request.
 
 ```js
 // stars.js
+// @uses internet
 // @command
 // @desc GitHub stars: stars <owner/repo>
 
@@ -132,7 +134,7 @@ and the battery level.
 ```lua
 -- morning.lua — plugin at morning 07:30 · plugin notify morning on
 -- @desc Morning summary
--- @uses notifications
+-- @uses internet, notifications
 
 local parts = {}
 

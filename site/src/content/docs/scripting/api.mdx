@@ -191,7 +191,8 @@ line:
 
 A link or a picture counts as a network request:
 
-- If internet is switched off for the plugin, both are removed from the line.
+- It needs `@uses internet`. Without the line, both are left out, and the log says so once a run.
+- If internet is switched off for the plugin, both are left out too.
 - If one contains a secret, it must go over https to the site that the `@secret` line names.
 
 Other keys are dropped. Whatever keys the launcher uses itself, a plugin can't add a line that runs
@@ -200,6 +201,7 @@ a command or dials a number when you tap it.
 <Tabs syncKey="lang">
 <TabItem label="Lua">
 ```lua
+-- @uses internet
 log(
   "neovim/neovim",
   "Nvim 0.11.4",
@@ -254,6 +256,7 @@ print("print() also logs", 42)   -- arguments joined with tabs
 </TabItem>
 <TabItem label="JavaScript">
 ```js
+// @uses internet
 log(
   "neovim/neovim",
   "Nvim 0.11.4",
@@ -352,6 +355,7 @@ text from the web inside `md.log`, so that it still shows exactly as written.
 <Tabs syncKey="lang">
 <TabItem label="Lua">
 ```lua
+-- @uses internet
 local item = {
   title = "Show HN: Kolahal, a launcher",
   link = "https://example.com/hn",
@@ -371,6 +375,7 @@ md.log(
 </TabItem>
 <TabItem label="JavaScript">
 ```js
+// @uses internet
 const item = {
   title: "Show HN: Kolahal, a launcher",
   link: "https://example.com/hn",
@@ -438,6 +443,7 @@ Where styles work:
 <Tabs syncKey="lang">
 <TabItem label="Lua">
 ```lua
+-- @uses internet
 local item = {
   score = 128,
   title = "A launcher that is a terminal",
@@ -470,6 +476,7 @@ log(
 </TabItem>
 <TabItem label="JavaScript">
 ```js
+// @uses internet
 const item = {
   score: 128,
   title: "A launcher that is a terminal",
@@ -598,8 +605,8 @@ line does what a tap on the line does (opens its `url`, if it has one).
 - A line can have several links, in its title and its body: a story and its comments, release
   notes and a diff.
 - Links are in the link color and underlined.
-- They follow the rules of a line's `url`: web links only (http and https), none when internet is
-  off for the plugin, and none that carries a secret anywhere but the sites its `@secret` line
+- They follow the rules of a line's `url`: web links only (http and https), none without `@uses internet` or
+  when internet is off for the plugin, and none that carries a secret anywhere but the sites its `@secret` line
   names. A link that breaks a rule shows its text as plain text.
 - Long-press the line for **Open "…"** for each link (up to 4).
 - In `md.log`, `[text](https://…)` makes a link too.
@@ -608,6 +615,7 @@ line does what a tap on the line does (opens its `url`, if it has one).
 <Tabs syncKey="lang">
 <TabItem label="Lua">
 ```lua
+-- @uses internet
 local item = {
   title = "A launcher that is a terminal",
   comments = "https://example.com/c",
@@ -630,6 +638,7 @@ md.log(
 </TabItem>
 <TabItem label="JavaScript">
 ```js
+// @uses internet
 const item = {
   title: "A launcher that is a terminal",
   comments: "https://example.com/c",
@@ -1004,6 +1013,7 @@ in place, where it is in the log. In Lua, `line:set(…)` works too.
 <Tabs syncKey="lang">
 <TabItem label="Lua">
 ```lua
+-- @uses internet
 local sites = { "https://example.com", "https://example.org" }
 local line = log(fmt.color("muted", "Checking…"))
 local up = 0
@@ -1017,6 +1027,7 @@ line.set(up .. " of " .. #sites .. " sites up")
 </TabItem>
 <TabItem label="JavaScript">
 ```js
+// @uses internet
 const sites = ["https://example.com", "https://example.org"];
 const line = log(fmt.color("muted", "Checking…"));
 let up = 0;
@@ -1057,11 +1068,13 @@ reminders need room.
 <Tabs syncKey="lang">
 <TabItem label="Lua">
 ```lua
+-- @uses internet
 notify("Build finished", "main is green", { url = "https://ci.example.org" })
 ```
 </TabItem>
 <TabItem label="JavaScript">
 ```js
+// @uses internet
 notify("Build finished", "main is green", { url: "https://ci.example.org" });
 ```
 </TabItem>
@@ -1072,6 +1085,7 @@ A reminder with a button that marks it done:
 <Tabs syncKey="lang">
 <TabItem label="Lua">
 ```lua
+-- @uses internet
 -- @requires 1.14.0
 -- @notify
 -- @at 09:00
@@ -1090,6 +1104,7 @@ end
 </TabItem>
 <TabItem label="JavaScript">
 ```js
+// @uses internet
 // @requires 1.14.0
 // @notify
 // @at 09:00
@@ -1324,8 +1339,8 @@ if (p) wallpaper.set(p.file, { where: "both" });
 
 Returns whether this plugin may use `what`. `what` is one of:
 
-- `"internet"`, `"header"`, `"widget"`,
-- an `@uses` item: `"notifications"`, `"clipboard"`, `"apps"`, `"commands"`, `"dnd"`, `"todos"`,
+- `"header"`, `"widget"`,
+- an `@uses` item: `"internet"`, `"notifications"`, `"clipboard"`, `"apps"`, `"commands"`, `"dnd"`, `"todos"`,
   `"notes"`, `"reminders"`, `"calendar"`, `"feeds"`, `"usage"`, `"tty"`, `"effects"`, `"termux"`, `"backup"`,
   `"schedule"`, `"files"`, `"wallpaper"`, `"add"`, `"work"`,
 - an `@on` event, such as `"unlock"`.
@@ -1334,11 +1349,8 @@ You switch these on and off for each plugin
 ([switching access off](/scripting/overview/#switching-access-off)). When one is off, the plugin
 can do something else instead.
 
-- A plugin has `"internet"` only if its code uses `http`, `rss`, `url`, `image`, `fmt.link`,
-  `launcher.run`, `termux.run` or `web.open`. A word in a comment or a text doesn't count
-  ([what counts](/scripting/overview/#switching-access-off)).
-- `"header"` means you pinned the plugin, so its status line shows at the top of home. A plugin has
-  it only if it calls `status`.
+- `commands` and `termux` include `"internet"`: it is a switch of its own for such a plugin too.
+- `"header"` means you pinned the plugin, so its status line shows at the top of home.
 - `"widget"` means you placed the plugin's [widget](#widgets) on the widgets page. A plugin has it
   only if it has an `@widget` line. It has no switch: placing the widget turns it on, and removing
   the widget turns it off.
@@ -2266,6 +2278,7 @@ A picture at the start of each row, round with avatars:
 <Tabs syncKey="lang">
 <TabItem label="Lua">
 ```lua
+-- @uses internet
 widget.show{
   kind = "list",
   title = "Calls",
@@ -2295,6 +2308,7 @@ widget.show{
 </TabItem>
 <TabItem label="JavaScript">
 ```js
+// @uses internet
 widget.show({
   kind: "list",
   title: "Calls",
@@ -3383,6 +3397,7 @@ A list. A tap on a row opens its article:
 <Tabs syncKey="lang">
 <TabItem label="Lua">
 ```lua
+-- @uses internet
 widget.show{
   kind = "list",
   title = "Reading list",
@@ -3426,6 +3441,7 @@ widget.show{
 </TabItem>
 <TabItem label="JavaScript">
 ```js
+// @uses internet
 widget.show({
   kind: "list",
   title: "Reading list",
@@ -3681,6 +3697,7 @@ as it likes, and calls `widget.show` at each step. This one goes from "Disconnec
 <TabItem label="Lua">
 ```lua
 -- @title Server
+-- @uses internet
 -- @widget buttons 2x1
 -- @connects example.com
 
@@ -3729,6 +3746,7 @@ show(state)
 <TabItem label="JavaScript">
 ```js
 // @title Server
+// @uses internet
 // @widget buttons 2x1
 // @connects example.com
 
@@ -3900,6 +3918,7 @@ Buttons. Start and Stop run the plugin again with their own arguments, and Help 
 <Tabs syncKey="lang">
 <TabItem label="Lua">
 ```lua
+-- @uses internet
 -- A work timer: Start keeps the time, and
 -- Stop logs how long it ran.
 local started = tonumber(store.get("started"))
@@ -3942,6 +3961,7 @@ widget.show{
 </TabItem>
 <TabItem label="JavaScript">
 ```js
+// @uses internet
 // A work timer: Start keeps the time, and
 // Stop logs how long it ran.
 const now = Math.floor(Date.now() / 1000);
@@ -4372,6 +4392,7 @@ An agenda with two events tomorrow and a trip the day after:
 <Tabs syncKey="lang">
 <TabItem label="Lua">
 ```lua
+-- @uses internet
 local t = os.date("*t")
 
 -- A time on the day `day` days from today.
@@ -4424,6 +4445,7 @@ widget.show{
 </TabItem>
 <TabItem label="JavaScript">
 ```js
+// @uses internet
 const t = new Date();
 
 // A time on the day `day` days from today.
@@ -4480,6 +4502,7 @@ An agenda over more days, with a menu on an event:
 <Tabs syncKey="lang">
 <TabItem label="Lua">
 ```lua
+-- @uses internet
 local t = os.date("*t")
 
 -- A time on the day `day` days from
@@ -4544,6 +4567,7 @@ widget.show{
 </TabItem>
 <TabItem label="JavaScript">
 ```js
+// @uses internet
 const t = new Date();
 
 // A time on the day `day` days from
@@ -4685,6 +4709,7 @@ picture.
 -- @title Picture of the day
 -- @widget image 4x2
 
+-- @uses internet
 -- The address answers with the picture of
 -- the day: its url, title, description and
 -- page.
@@ -4714,6 +4739,7 @@ widget.show{
 // @title Picture of the day
 // @widget image 4x2
 
+// @uses internet
 // The address answers with the picture of
 // the day: its url, title, description and
 // page.
@@ -4745,6 +4771,7 @@ A whole comic, not cropped:
 <Tabs syncKey="lang">
 <TabItem label="Lua">
 ```lua
+-- @uses internet
 -- The latest xkcd comic. "fit" shows all of
 -- it, where a card without it crops.
 local res = http.cached(
@@ -4771,6 +4798,7 @@ widget.show{
 </TabItem>
 <TabItem label="JavaScript">
 ```js
+// @uses internet
 // The latest xkcd comic. "fit" shows all of
 // it, where a card without it crops.
 const res = await http.cached(
@@ -5319,6 +5347,7 @@ A home's sensors, one of them with a tap of its own:
 <Tabs syncKey="lang">
 <TabItem label="Lua">
 ```lua
+-- @uses internet
 widget.show{
   kind = "tiles",
   title = "Home",
@@ -5361,6 +5390,7 @@ widget.show{
 </TabItem>
 <TabItem label="JavaScript">
 ```js
+// @uses internet
 widget.show({
   kind: "tiles",
   title: "Home",
@@ -6038,6 +6068,7 @@ A program that ended with a failure:
 <Tabs syncKey="lang">
 <TabItem label="Lua">
 ```lua
+-- @uses internet
 -- Without running there is no cursor: the
 -- program has ended.
 widget.show{
@@ -6060,6 +6091,7 @@ widget.show{
 </TabItem>
 <TabItem label="JavaScript">
 ```js
+// @uses internet
 // Without running there is no cursor: the
 // program has ended.
 widget.show({
@@ -6960,6 +6992,7 @@ The day's things. A tap turns to the next, and a button acts on the one that sho
 <Tabs syncKey="lang">
 <TabItem label="Lua">
 ```lua
+-- @uses internet
 -- The second card's button runs this plugin
 -- with "done".
 if args[1] == "done" then
@@ -7007,6 +7040,7 @@ widget.show{
 </TabItem>
 <TabItem label="JavaScript">
 ```js
+// @uses internet
 // The second card's button runs this plugin
 // with "done".
 if (args[0] === "done") {
@@ -8617,6 +8651,7 @@ A response is `{ status, ok, body, headers }`:
 
 Requests:
 
+- They need `@uses internet`. Without it, the run stops with the line to add.
 - Kolahal sends the `User-Agent` `Kolahal-Launcher/0.1 (+https://github.com/mtwabpin)` unless you
   set your own.
 - A network error raises an error (Lua) or rejects the promise (JS).
@@ -8642,6 +8677,7 @@ Requests:
 <Tabs syncKey="lang">
 <TabItem label="Lua">
 ```lua
+-- @uses internet
 local r = http.get("https://api.github.com/repos/neovim/neovim", { Accept = "application/json" })
 if not r.ok then error("HTTP " .. r.status) end
 local repo = json.decode(r.body)
@@ -8650,6 +8686,7 @@ return repo.stargazers_count
 </TabItem>
 <TabItem label="JavaScript">
 ```js
+// @uses internet
 const r = await http.get("https://api.github.com/repos/neovim/neovim", { Accept: "application/json" });
 if (!r.ok) throw new Error("HTTP " + r.status);
 return JSON.parse(r.body).stargazers_count;
@@ -8683,6 +8720,7 @@ Sends a request with any method. `opts` is `{ url, method, body, contentType, he
 <Tabs syncKey="lang">
 <TabItem label="Lua">
 ```lua
+-- @uses internet
 -- @secret API_TOKEN api.example.com Your token
 -- @secret DAV_PASSWORD dav.example.com Your password
 -- @option user "" Your user name
@@ -8720,6 +8758,7 @@ log("Saved notes.txt")
 </TabItem>
 <TabItem label="JavaScript">
 ```js
+// @uses internet
 // @secret API_TOKEN api.example.com Your token
 // @secret DAV_PASSWORD dav.example.com Your password
 // @option user "" Your user name
@@ -8787,7 +8826,7 @@ This plugin saves a picture in its folder, and sends a copy to a server:
 -- @command
 -- @desc Saves a picture and uploads a copy
 -- @connects picsum.photos *.picsum.photos dav.example.com
--- @uses files
+-- @uses internet, files
 -- @requires 1.13.0
 local r = http.request{
   url = "https://picsum.photos/1080/2400",
@@ -8810,7 +8849,7 @@ log("Uploaded photo.jpg")
 // @command
 // @desc Saves a picture and uploads a copy
 // @connects picsum.photos *.picsum.photos dav.example.com
-// @uses files
+// @uses internet, files
 // @requires 1.13.0
 const r = await http.request({
   url: "https://picsum.photos/1080/2400",
@@ -8844,6 +8883,7 @@ of this run, such as a saved answer's `file`, or the name of a file in the plugi
 <Tabs syncKey="lang">
 <TabItem label="Lua">
 ```lua
+-- @uses internet
 -- @connects httpbin.org
 -- @requires 1.13.0
 local zip = files.zip(true, { { name = "hello.txt", text = "Hello" } })
@@ -8857,6 +8897,7 @@ if not r.ok then error("HTTP " .. r.status) end
 </TabItem>
 <TabItem label="JavaScript">
 ```js
+// @uses internet
 // @connects httpbin.org
 // @requires 1.13.0
 const zip = files.zip(true, [{ name: "hello.txt", text: "Hello" }]);
@@ -8887,6 +8928,7 @@ old (default 600).
 <Tabs syncKey="lang">
 <TabItem label="Lua">
 ```lua
+-- @uses internet
 -- One request every 6 hours at most.
 local r = http.cached(
   "https://open.er-api.com/v6/latest/USD",
@@ -8899,6 +8941,7 @@ log("1 USD", rates.JPY .. " JPY")
 </TabItem>
 <TabItem label="JavaScript">
 ```js
+// @uses internet
 // One request every 6 hours at most.
 const r = await http.cached(
   "https://open.er-api.com/v6/latest/USD",
@@ -8938,6 +8981,7 @@ Downloads and parses a feed.
 <Tabs syncKey="lang">
 <TabItem label="Lua">
 ```lua
+-- @uses internet
 local ok, feed = pcall(rss.fetch,
   "https://lobste.rs/rss")
 if not ok then
@@ -8951,6 +8995,7 @@ end
 </TabItem>
 <TabItem label="JavaScript">
 ```js
+// @uses internet
 try {
   const feed = await rss.fetch(
     "https://lobste.rs/rss",
@@ -8972,6 +9017,7 @@ Parses feed XML that you already have. It is synchronous in both languages.
 <Tabs syncKey="lang">
 <TabItem label="Lua">
 ```lua
+-- @uses internet
 -- The feed, loaded once an hour at most.
 local r = http.cached(
   "https://lobste.rs/rss", 3600)
@@ -8982,6 +9028,7 @@ log(feed.title, #feed.items .. " stories")
 </TabItem>
 <TabItem label="JavaScript">
 ```js
+// @uses internet
 // The feed, loaded once an hour at most.
 const r = await http.cached(
   "https://lobste.rs/rss", 3600);
@@ -9003,6 +9050,7 @@ Works like `rss.fetch`, but returns only the items this plugin hasn't seen befor
 <Tabs syncKey="lang">
 <TabItem label="Lua">
 ```lua
+-- @uses internet
 local feed = rss.fresh("https://lobste.rs/rss")
 for i, item in ipairs(feed.items) do
   if i > 5 then break end
@@ -9012,6 +9060,7 @@ end
 </TabItem>
 <TabItem label="JavaScript">
 ```js
+// @uses internet
 const feed = await rss.fresh("https://lobste.rs/rss");
 for (const item of feed.items.slice(0, 5)) log(item.title, { url: item.link });
 ```
@@ -9088,6 +9137,7 @@ returns the value itself. Until you set the value, it returns `nil` / `null`.
 <Tabs syncKey="lang">
 <TabItem label="Lua">
 ```lua
+-- @uses internet
 -- @secret GH_TOKEN api.github.com A GitHub token with read access
 local token = secrets.get("GH_TOKEN")
 if not token then return "set GH_TOKEN in the plugin's sheet" end
@@ -9098,6 +9148,7 @@ log(#json.decode(r.body) .. " unread on GitHub")
 </TabItem>
 <TabItem label="JavaScript">
 ```js
+// @uses internet
 // @secret GH_TOKEN api.github.com A GitHub token with read access
 const token = secrets.get("GH_TOKEN");
 if (!token) return "set GH_TOKEN in the plugin's sheet";
@@ -9392,7 +9443,7 @@ the event moves, the next look replaces the waiting run, as the id is the same:
 -- @desc Reminds you 10 minutes before the next event
 -- @every 1h
 -- @notify
--- @uses schedule
+-- @uses internet, schedule
 -- @requires 1.12.0
 if event and event.name == "schedule" then
   notify(store.get("title"), "Starts at " .. fmt.clock(event.at + 600))
@@ -9414,7 +9465,7 @@ end
 // @desc Reminds you 10 minutes before the next event
 // @every 1h
 // @notify
-// @uses schedule
+// @uses internet, schedule
 // @requires 1.12.0
 if (event && event.name === "schedule") {
   notify(store.get("title"), "Starts at " + fmt.clock(event.at + 600));
@@ -9746,7 +9797,7 @@ This plugin puts another picture on the lock screen each morning:
 -- @desc A new picture on the lock screen each morning
 -- @at 07:00
 -- @connects picsum.photos *.picsum.photos
--- @uses wallpaper
+-- @uses internet, wallpaper
 -- @requires 1.13.0
 local r = http.request{
   url = "https://picsum.photos/1080/2400",
@@ -9761,7 +9812,7 @@ wallpaper.set(r.file, { where = "lock" })
 // @desc A new picture on the lock screen each morning
 // @at 07:00
 // @connects picsum.photos *.picsum.photos
-// @uses wallpaper
+// @uses internet, wallpaper
 // @requires 1.13.0
 const r = await http.request({
   url: "https://picsum.photos/1080/2400",
@@ -10781,7 +10832,7 @@ if (s) {
 ### launcher.run(command)
 
 Runs a terminal command as if you typed it. This includes another plugin's command. Needs
-`@uses commands`.
+`@uses commands`, which includes the internet.
 
 - It works **only when the plugin was started from the prompt**: a command plugin, `plugin run`, or
   a one-liner. In timer and event runs, it logs an error and returns `false`.
@@ -10789,8 +10840,7 @@ Runs a terminal command as if you typed it. This includes another plugin's comma
   you. For these, it logs an error and returns `false`.
 - The same applies when the plugin has no internet access, to:
   - `search`, `yt`, `wiki`, `maps` and `play` with search words,
-  - another `@command` plugin that goes online, shows a picture from the web or runs commands in Termux
-    (`http`, `rss`, `image`, an `@connects` line with a site, `@uses termux`) when it gets words.
+  - another `@command` plugin that may go online (`@uses internet`, `commands` or `termux`) when it gets words.
 
   These send the words to a site.
 - `tts` speaks a text aloud: `launcher.run('tts "Tea is ready"')`. In quotes, a text is always spoken, also one such as `stop`.
@@ -10829,8 +10879,8 @@ for that link. Returns `true` if the link went to open, `false` if it didn't.
 - The link is an `http` or `https` address, up to 2000 characters. Anything else is an error, and
   nothing opens: another kind of address (`intent:`, `tel:`, `content:`, `file:`, `javascript:` and
   so on), an empty link, one with spaces, or a longer one.
-- It needs the plugin's internet access, as every link does: an address can carry data to its site.
-  Without it, the run stops at the call, as at a request.
+- It needs `@uses internet`, as every link does: an address can carry data to its site.
+  Without it, or with its switch off, the run stops at the call, as at a request.
 - A run opens at most 3 links. Past that, it logs an error once and returns `false`. A link that
   holds one of the plugin's [secrets](#secretsgetname) doesn't open either.
 - It needs Kolahal 0.5.20 or newer. A plugin that calls it has `@requires 0.5.20`.
@@ -10838,6 +10888,7 @@ for that link. Returns `true` if the link went to open, `false` if it didn't.
 <Tabs syncKey="lang">
 <TabItem label="Lua">
 ```lua
+-- @uses internet
 -- @command
 -- @desc Open a page in the browser
 -- @requires 0.5.20
@@ -10846,6 +10897,7 @@ web.open("https://example.org")
 </TabItem>
 <TabItem label="JavaScript">
 ```js
+// @uses internet
 // @command
 // @desc Open a page in the browser
 // @requires 0.5.20
@@ -11045,6 +11097,7 @@ This one keeps the links you share. Run by its name, it lists them:
 <Tabs syncKey="lang">
 <TabItem label="Lua">
 ```lua
+-- @uses internet
 -- @requires 1.14.0
 -- @command
 -- @share link
@@ -11062,6 +11115,7 @@ end
 </TabItem>
 <TabItem label="JavaScript">
 ```js
+// @uses internet
 // @requires 1.14.0
 // @command
 // @share link
@@ -11097,7 +11151,7 @@ plugin's sheet.
 - A non-zero `code` is no error: check it.
 - A plugin can't open a Termux session: that is for `t open` at the prompt.
 - A line that holds one of the plugin's [secrets](#secretsgetname) stops the run.
-- A command in Termux can reach any site, so it counts as internet use: the plugin gets an
+- A command in Termux can reach any site, so `@uses termux` includes the internet: the plugin has an
   **Internet** switch, and with it off, `termux.run` stops the run. Its `@connects` lines don't limit
   what a command reaches.
 - What a command prints can be your Termux files. So the plugin's sheet
@@ -11164,7 +11218,7 @@ backup**, on the plugin's sheet.
 <TabItem label="Lua">
 ```lua
 -- @desc Uploads your backup to a WebDAV folder every day
--- @uses backup
+-- @uses internet, backup
 -- @every 1d
 -- @option url https://dav.example.com/kolahal/ The folder's address, ending in /
 -- @option user "" Your user name
@@ -11185,7 +11239,7 @@ log("Backup uploaded")
 <TabItem label="JavaScript">
 ```js
 // @desc Uploads your backup to a WebDAV folder every day
-// @uses backup
+// @uses internet, backup
 // @every 1d
 // @option url https://dav.example.com/kolahal/ The folder's address, ending in /
 // @option user "" Your user name
@@ -11223,7 +11277,7 @@ Makes your whole backup as one zip, what **Settings → Backup → Export everyt
 <TabItem label="Lua">
 ```lua
 -- @desc Uploads your backup to a WebDAV folder every day
--- @uses backup
+-- @uses internet, backup
 -- @every 1d
 -- @option url https://dav.example.com/kolahal/ The folder's address, ending in /
 -- @option user "" Your user name
@@ -11243,7 +11297,7 @@ log("Backup uploaded")
 <TabItem label="JavaScript">
 ```js
 // @desc Uploads your backup to a WebDAV folder every day
-// @uses backup
+// @uses internet, backup
 // @every 1d
 // @option url https://dav.example.com/kolahal/ The folder's address, ending in /
 // @option user "" Your user name

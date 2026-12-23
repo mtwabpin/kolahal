@@ -38,8 +38,8 @@ On **Add plugin → From the library**, each row has a code button (`<>`) beside
 opens the plugin:
 
 - what it is, its version and its author;
-- how it runs (a command, a timer, daily times, events), what private things it uses, and whether
-  it uses the internet;
+- how it runs (a command, a timer, daily times, events), and what it uses, such as the internet or
+  your notifications;
 - its code, as Kolahal would install it, colored as in the editor. It is read-only: you can
   select a part to copy, but not change it.
 
@@ -63,8 +63,8 @@ The plugins that do something come first; the [templates](#templates) come after
   | Command | you run by typing their name |
   | Timer | suggest a timer: every hour, or daily at a set time |
   | Event | run when something happens on the phone, such as plugging in the charger |
-  | Internet | use the internet. Once installed, they have the **Internet** switch |
-  | Offline | never use the internet |
+  | Internet | declare the internet (`@uses internet`). Once installed, they have the **Internet** switch |
+  | Offline | don't, so they never go online |
 
 - With several chips on, the list shows the plugins of any of them: **Widget** and **Template**
   show every widget and every template. Swipe the row sideways to see all the chips.
@@ -73,7 +73,7 @@ The plugins that do something come first; the [templates](#templates) come after
 - To see every plugin again, tap × in the search field and tap the chips that are on. Back empties
   the search too.
 - You don't set these kinds: Kolahal reads them from each plugin, from its `@widget`, `@command`,
-  `@every`, `@at` and `@on` lines and from what its code uses.
+  `@every`, `@at`, `@on` and `@uses` lines.
 
 People who use Kolahal share more plugins. Find them in **Plugins → Add plugin → Get more plugins**
 or with `plugin get` ([getting plugins from others](/scripting/overview/#getting-plugins-from-others)).

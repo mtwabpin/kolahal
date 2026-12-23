@@ -183,6 +183,7 @@ widget.show{ events = calendar.events(3), days = 3, empty = "Nothing planned" }
 
 ```js
 // @title Comic
+// @uses internet
 // @connects xkcd.com imgs.xkcd.com
 // @widget image 2x2
 // @every 6h
@@ -223,6 +224,7 @@ widget.show{
 
 ```js
 // @title Sun
+// @uses internet
 // @connects api.sunrise-sunset.org
 // @widget sky 2x2
 // @every 6h

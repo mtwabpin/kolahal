@@ -515,6 +515,7 @@ Add `@command` in a comment, and the plugin becomes a terminal command with the 
 ```lua
 -- weather.lua
 -- @command
+-- @uses internet
 -- @desc Current weather: weather [city]
 -- @usage [<city>]
 local city = argline ~= "" and argline or "London"
@@ -757,8 +758,8 @@ outside service may name it too, so About this service can say what it is:
   already keeps for that address shows as it is.
 - A link that you tap, and [`web.open`](/scripting/api/#webopenurl), aren't covered: the plugin
   sends nothing through them.
-- A plugin that makes requests without the line may reach any site its Internet
-  access allows, as with `*`; its page reads "Internet: any website you give it". Declaring it adds
+- A plugin with [`@uses internet`](#what-a-plugin-may-use) and without this line may reach any site,
+  as with `*`; its page reads "Internet: any website you give it". Declaring it adds
   the hosts on the plugin's page and card, [About this service](#about-this-service) before the
   plugin gets its access, and a block on every other host.
 - The plugin's sheet and its card's details list the hosts under Internet. `*` reads "any website
@@ -819,22 +820,25 @@ Plugins run in a separate `:script` process. If an engine crashes, the home scre
 
 ## What a plugin may use
 
-Some things need permission. A plugin can use your notifications, the clipboard, the list of your
+Some things need permission. A plugin can use the internet, your notifications, the clipboard, the list of your
 apps, running commands, Do Not Disturb, your own lists (todos, notes, reminders, the calendar,
 feeds), adding to your todos, notes and reminders, your app usage, a full-screen screen, Termux, your full backup, choosing when it runs, a folder for its files,
 your wallpaper and the work profile only if it asks for them with a
 `@uses` line at the top:
 
 ```lua
--- @uses notifications, clipboard
+-- @uses internet, notifications, clipboard
 ```
+
+Kolahal doesn't look for these in the code: what a plugin may ask for is what this line names.
 
 | `@uses` | allows |
 | --- | --- |
+| `internet` | every request ([`http`](/scripting/api/#http) and [`rss`](/scripting/api/#rss-and-atom)), the links and pictures on its lines, notifications, widgets and pages (`url`, `image`, `fmt.link`), and [`web.open`](/scripting/api/#webopenurl). [`@connects`](#the-sites-a-plugin-reaches) lists the sites its requests may go to |
 | `notifications` | [`notifications.recent`](/scripting/api/#notificationsrecentn) and the [`@on notification`](#notifications-from-some-apps) trigger |
 | `clipboard` | [`clipboard.get` and `clipboard.set`](/scripting/api/#clipboardget--clipboardsettext) |
 | `apps` | [`apps.list`](/scripting/api/#appslist) |
-| `commands` | [`launcher.run`](/scripting/api/#launcherruncommand): terminal commands, and other plugins by name, when you start the plugin from the prompt |
+| `commands` | [`launcher.run`](/scripting/api/#launcherruncommand): terminal commands, and other plugins by name, when you start the plugin from the prompt. It includes `internet`, as a search sends its words to a site |
 | `dnd` | [`device.dnd` and `device.setDnd`](/scripting/api/#devicednd--devicesetdndmode): reading and setting Do Not Disturb |
 | `todos` | [`todos.list`](/scripting/api/#todoslist) and [`todos.setDone`](/scripting/api/#todossetdoneid-done): reading your todos, and marking one done or open again |
 | `notes` | [`notes.list`](/scripting/api/#noteslistn): reading your notes |
@@ -844,7 +848,7 @@ your wallpaper and the work profile only if it asks for them with a
 | `usage` | [`usage.today`](/scripting/api/#usagetodayn), [`usage.days`](/scripting/api/#usagedaysn), [`usage.data`](/scripting/api/#usagedatasince), [`usage.unused`](/scripting/api/#usageunuseddays), [`usage.summary`](/scripting/api/#usagesummaryperiod-app): your screen time, data use and the apps you don't open |
 | `tty` | [`tty.screen`](/scripting/api/#ttyscreenspec): a full-screen screen of its own over home, with the taps and keys there, when you start the plugin. Such a plugin is a command, with no timer, event or widget |
 | `effects` | [`shader.play`](/scripting/api/#shaderplayname-seconds): a one-off shader, such as hearts, over home for some seconds |
-| `termux` | [`termux.run`](/scripting/api/#termux): a command line run in [Termux](/guides/termux/), with what it prints. Its switch is **Run commands in Termux**, and Kolahal also needs Termux's permission |
+| `termux` | [`termux.run`](/scripting/api/#termux): a command line run in [Termux](/guides/termux/), with what it prints. Its switch is **Run commands in Termux**, and Kolahal also needs Termux's permission. It includes `internet`, as a command can reach any site |
 | `backup` | [`backup.text`, `backup.zip` and `backup.files`](/scripting/api/#your-backup): your whole backup, what Export everything saves, to upload somewhere. Its switch is **Your full backup** |
 | `schedule` | [`schedule.at`, `schedule.list` and `schedule.cancel`](/scripting/api/#schedule): setting its own next runs, such as 10 minutes before a match. Its switch is **Choose when it runs** |
 | `files` | [`files.list`, `files.read`, `files.write` and `files.delete`](/scripting/api/#files), and a file name in [`http.request`](/scripting/api/#save-an-answer-send-a-file), `http.base64`, `files.zip`, `db.export` or `wallpaper.set`: files in one folder you pick. Its switch is **A folder for its files** |
@@ -852,15 +856,20 @@ your wallpaper and the work profile only if it asks for them with a
 | `add` | [`todos.add`](/scripting/api/#todosaddtext-opts), [`notes.add`](/scripting/api/#notesaddtext-opts) and [`reminders.add`](/scripting/api/#remindersaddtext-time-opts): adding todos, notes and reminders, without reading those you have. Its switch is **Add todos, notes and reminders** |
 | `work` | [`device.work` and `device.setWork`](/scripting/api/#devicework--devicesetworkon): reading, pausing and resuming the work profile |
 
-- If a plugin calls one of these without its `@uses` line, it stops with an error. The error says
-  what to add.
+- If a plugin calls one of these without its `@uses` line, it stops with an error, which gives the line
+  to add: ``http.get needs a `-- @uses internet` line``. A link or a picture on a line without it is
+  left out, and one line in the log says so.
+- When you write a plugin in the editor, you add the line once: saving allows what it names, while the
+  plugin is on. The editor points out a call whose line is missing, but blocks nothing.
 - Each item is separate. A plugin with `@uses notes` can't read your todos or your calendar.
 - With `todos` a plugin can also mark a todo done or open again. With `add` it can add todos, notes
   and reminders. It can't edit or delete one, and `add` doesn't let it read any.
 - Code you type at the prompt (`lua`, `js`, `=`) may use everything.
-- Internet access has no `@uses` line. With
-  [`@connects`](#the-sites-a-plugin-reaches) lines it covers only the hosts they list. Without the
-  line, or with `@connects *`, that is every address, this phone and your local network too ([HTTP](/scripting/api/#http)).
+- With [`@connects`](#the-sites-a-plugin-reaches) lines, `internet` covers only the hosts they list. Without
+  one, or with `@connects *`, that is every address, this phone and your local network too ([HTTP](/scripting/api/#http)).
+- Until Kolahal 1.15.0, the internet needed no line. A plugin that used it then keeps it without the line
+  until its code changes. An older Kolahal ignores the name `internet`, so a plugin with the line works
+  there too.
 
 ### Widget and page
 
@@ -890,24 +899,15 @@ Open a plugin's sheet (Plugins → tap the plugin). It has two groups:
 
 The pills in the card's details switch the same things, in the same two groups.
 
-Kolahal reads what a plugin uses from its code:
+The switches are:
 
-- **Internet**: when it uses `http` or `rss`, puts links or pictures on its lines (`url`, `image`,
-  `fmt.link`), runs commands (`launcher.run`, because a search goes to a site), runs commands in
-  Termux (`termux.run`, which can reach any site), or opens links (`web.open`).
-- **Pinned at the top**: when it calls `status`.
-- **Post notifications**: when it calls `notify`.
-- Everything its `@uses` line names.
+- one for each thing its `@uses` line names, **Internet** first;
+- **Pinned at the top**, when its code calls `status`;
+- **Post notifications**, when its code calls `notify`.
 
-A plugin gets only these. For example, a plugin whose code never names `http` can't make a request.
-
-A name counts where it is code. It doesn't count in a comment, or as a word in a text, such as
-`print("phone off, launcher not running")`. A text that is only the name counts, as in `_G["http"]`. When the
-code runs text as code (`load` in Lua, `eval` or `Function` in JavaScript), every word in its texts counts.
-
-If the code builds a name from parts, Kolahal can't see it. The plugin then has no internet and no switch
-for it, and a line in the log says so. Write the name out, such as `http.get`. The
-[Plugin check](/tools/script-check/) shows what Kolahal reads from your code.
+What a plugin may do comes only from its header and these switches. Its code is never searched for it, only
+to decide whether to show the last two. The [Plugin check](/tools/script-check/) shows the switches a
+plugin will have, and the calls whose line is missing.
 
 When a switch is off, a call returns nothing if that is a valid result. Otherwise the plugin stops:
 
@@ -983,6 +983,7 @@ A plugin that needs an API key or a token doesn't keep it in its code. Instead, 
 with an `@secret` line, and you set the value on the phone:
 
 ```lua
+-- @uses internet
 -- @secret OWM_KEY api.openweathermap.org Your OpenWeather API key
 local key = secrets.get("OWM_KEY")
 if not key then return "set OWM_KEY in the plugin's sheet" end
@@ -1040,6 +1041,7 @@ plugin, it stops getting the library's updates. If you only change its options, 
 them.
 
 ```lua
+-- @uses internet
 -- @option city London The city to show
 -- @option units metric|imperial Units for temperatures
 local r = http.get("https://wttr.in/" .. options.city .. "?format=3&" .. (options.units == "metric" and "m" or "u"))

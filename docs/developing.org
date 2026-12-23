@@ -163,9 +163,12 @@ processes, is [[file:codebase-guide.org::*The big picture][codebase-guide.org â†
   The run leaves its worker when home shows the screen (=ScreenRuns=), as Android stops a worker after about
   ten minutes; home's binding then keeps the process. A script with =@uses tty= is a command only
   (=ScriptMeta.isScreen=).
-- Access :: =ScriptAccess= decides what a run may use: each =@uses= item only once the user allows
-  it; the internet and pinning at the top only if the code names them (=ScriptMeta.usesInternet=,
-  =setsStatus=, which search what =CodeText.names= leaves of it, without comments and prose in strings; pinning stays off until the user pins it), and code from outside that starts using the internet starts with it off.
+- Access :: =ScriptAccess= decides what a run may use from the header and the user's switches alone: each
+  =@uses= item, the internet included, only once the user allows it, and pinning at the top only once the user
+  pins it. The code is never searched for it. =ScriptMeta.setsStatus= and =postsNotifications= search what
+  =CodeText.names= leaves of it, without comments and prose in strings, only to decide whether a switch shows, and
+  =ScriptCheck= points out a missing =@uses= line. A plugin from before the internet had a line keeps it until
+  its code changes (=KeptInternet=, the =keeps_internet= column that database version 17 fills in).
   =secrets.get= returns a stand-in; =HostApi.fillSecrets= puts the value in a request only for the
   =@secret= line's sites, over https. Lines a script logs keep only =url=, =image=, =copy=, =mono=
   and =gap= from their context, and their buttons (=actions=).

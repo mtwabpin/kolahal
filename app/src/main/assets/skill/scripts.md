@@ -84,7 +84,7 @@ For a further widget, `event.instance` is its number as text (`"2"`).
 | `md.escape(text)` | → the text with Markdown marks escaped, for web text in `md.log`. |
 | `notify(title, body, ctx?)` | → bool. Posts one if its notifications are on; `ctx.url` opens on a tap; `ctx.actions` (1.14.0): up to 3 buttons, each `{ label, args }` (runs the plugin) or `{ label, url }`, by name. At most 10 a run. |
 | `status(text, opts?)` | Sets its status line (first line, 80 characters): on its card, in `status`, and at the top of home once pinned. `opts.progress` (0 to 1) adds a bar, `opts.color` is its role, `opts.refresh` (10 to 3600 s) runs it again while shown. `status(nil)` clears it. 20 changes a run. |
-| `allowed(what)` | → bool: may it use `what`: `"internet"`, `"header"` (pinned), `"widget"` (placed), an `@uses` item or an `@on` event. |
+| `allowed(what)` | → bool: may it use `what`: `"header"` (pinned), `"widget"` (placed), an `@uses` item or an `@on` event. |
 
 `ctx` (a table): `url` (a tap opens it), `copy` (what Copy text copies: part of what the line shows, or its url), `image` (a picture's http(s) link, shown under the line), `mono = "1"` (terminal font, for columns), `gap = true` (a small space above), `actions` (up to 3 buttons, each `{ "Snooze", "snooze 30" }`: label, then the words this plugin runs with on a tap; or `{ label, args, form }`).
 
@@ -220,10 +220,11 @@ Without usage access, usage calls return nil. Switched off, list calls return em
 
 ### What a plugin may use
 
-Internet has no `@uses` line: code naming `http`, `rss`, `url`, `image`, `web`, `fmt.link`, `launcher.run` or `termux.run` has it unless switched off. Each `@uses` item has a switch.
+Each has a switch, asked for when the plugin is turned on. `commands` and `termux` include `internet`.
 
 | `@uses` | Allows | Also needs |
 | --- | --- | --- |
+| `internet` | `http`, `rss`, `web.open`, any link or picture | |
 | `notifications` | `notifications.recent`, `@on notification` | notification access: `allow read-notifications` |
 | `clipboard` | `clipboard.get`, `clipboard.set` | |
 | `apps` | `apps.list` | |

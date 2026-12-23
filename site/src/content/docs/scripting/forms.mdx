@@ -218,6 +218,7 @@ refuses the values:
 <Tabs syncKey="lang">
 <TabItem label="Lua">
 ```lua
+-- @uses internet
 -- The form has a text field named "repo", such as neovim/neovim.
 local v = event and event.values
 if v then
@@ -233,6 +234,7 @@ end
 </TabItem>
 <TabItem label="JavaScript">
 ```js
+// @uses internet
 // The form has a text field named "repo", such as neovim/neovim.
 const v = event && event.values;
 if (v) {
