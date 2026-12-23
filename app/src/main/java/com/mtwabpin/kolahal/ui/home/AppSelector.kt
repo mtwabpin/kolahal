@@ -78,6 +78,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.hideFromAccessibility
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.TextStyle
@@ -173,6 +176,19 @@ private class SelectorState {
      * - -1 before the first touch.
      */
     var letter by mutableIntStateOf(-1)
+
+    /** Opens the whole list from its start, as a list to scroll and tap: for a screen reader, which can't slide on the strip. */
+    fun openAll() {
+        contact = Float.NaN
+        letter = -1
+        padTop = 0f
+        padBottom = 0f
+        shiftPx = 0f
+        listY = 0f
+        scrollPx = 0f
+        mode = Mode.OPEN
+        interaction++
+    }
 
     fun close() {
         mode = Mode.CLOSED
@@ -421,9 +437,11 @@ fun AppSelector(
     LaunchedEffect(showList) {
         if (showList) state.mode = Mode.OPEN else if (state.mode == Mode.OPEN) state.close()
     }
-    // When left open, the list closes after a few idle seconds (scrolling counts as use). A preview never closes.
-    LaunchedEffect(state.mode, state.interaction, showList) {
-        if (state.mode != Mode.OPEN || showList) return@LaunchedEffect
+    // When left open, the list closes after a few idle seconds (scrolling counts as use). A preview never closes, nor
+    // does it with a screen reader, where a few seconds go into hearing one row.
+    val screenReader = rememberScreenReader()
+    LaunchedEffect(state.mode, state.interaction, showList, screenReader) {
+        if (state.mode != Mode.OPEN || showList || screenReader) return@LaunchedEffect
         snapshotFlow { listState.isScrollInProgress }.collectLatest { scrolling ->
             if (!scrolling) {
                 delay(IDLE_MS.milliseconds)
@@ -626,6 +644,8 @@ fun AppSelector(
                     modifier = Modifier
                         .width(panelW)
                         .height(with(density) { panelHPx.toDp() })
+                        // Said as it opens.
+                        .semantics { paneTitle = "App list" }
                         .testTag("app-selector-panel")
                         // An invisible clip. The list already hides rows above and below it (the fisheye moves rows
                         // there). This also keeps anything from drawing past its side, next to the strip.
@@ -742,12 +762,14 @@ fun AppSelector(
                             .fromEdgePadding(edge, 3.dp)
                             .graphicsLayer { alpha = handleAlpha.value },
                     ) {
+                        // The strip under them says what they are for.
+                        val silent = Modifier.semantics { hideFromAccessibility() }
                         val small = text.copy(
                             color = Term.dim.copy(alpha = 0.45f),
                             fontSize = 8.sp,
                             lineHeight = 9.sp
                         )
-                        Text("A", style = small)
+                        Text("A", style = small, modifier = silent)
                         Box(
                             Modifier
                                 .padding(vertical = 2.dp)
@@ -756,7 +778,7 @@ fun AppSelector(
                                 .testTag("app-selector-handle")
                                 .background(Term.dim.copy(alpha = 0.55f), RoundedCornerShape(2.dp))
                         )
-                        Text("Z", style = small)
+                        Text("Z", style = small, modifier = silent)
                     }
                 }
             }
@@ -883,6 +905,14 @@ fun AppSelector(
                     .semantics {
                         contentDescription =
                             "App selector: slide along the edge to a letter, then onto the list to pick an app"
+                        role = Role.Button
+                        onClick("open the app list") {
+                            if (count > 0) {
+                                state.openAll()
+                                listState.requestScrollToItem(0)
+                            }
+                            count > 0
+                        }
                     }
                     // At most 200dp: Android ignores exclusion beyond 200dp per edge.
                     .systemGestureExclusion { c ->

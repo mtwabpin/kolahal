@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:42]
+// LAST_UPDATED: [2026-12-23 Wed 23:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -13,6 +13,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
@@ -28,6 +29,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeUp
@@ -661,6 +663,18 @@ class AppSelectorTest {
         compose.mainClock.advanceTimeBy(6_000)
         compose.waitForIdle()
         compose.onNodeWithTag("app-selector-panel").assertIsDisplayed()
+    }
+
+    /** A screen reader's double tap on the strip opens the whole list, from its first app. */
+    @Test
+    fun aScreenReaderOpensTheList() {
+        show(left = false, position = "bottom", filter = true)
+        compose.onNodeWithTag("app-selector").performSemanticsAction(SemanticsActions.OnClick)
+        compose.waitForIdle()
+        compose.onNodeWithTag("app-selector-panel").assertIsDisplayed()
+        // Every letter's apps, not one letter's alone.
+        val first = compose.onAllNodesWithText(entries.first().item.label, substring = true, useUnmergedTree = true)
+        assertTrue(first.fetchSemanticsNodes().isNotEmpty())
     }
 
     private val entries
