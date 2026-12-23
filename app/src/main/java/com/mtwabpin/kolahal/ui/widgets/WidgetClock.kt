@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 16:37]
+// LAST_UPDATED: [2026-12-23 Wed 18:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -113,7 +113,7 @@ private const val STRIPS_FROM_DP = 300
  * - Under or beside each place, its difference from the phone's time: "5h 30m behind",
  *   "Same time", "Here", with its day when that is not the day here. The card writes them in one
  *   form, the longest that fits whole for every place, down to "−5:30", or none where one place
- *   has no room for it ([WidgetWords.oneForm]).
+ *   has no room for it ([PlaceForms]).
  * - Small, or one place: that place's time, large, over its name.
  * - Wide: the places side by side, as many as fit ([WidgetWords.clockColumns]).
  * - Large: one row for each place, its name at the start and its time at the end. A row with room
@@ -143,7 +143,7 @@ internal fun ClockBody(
 }
 
 /**
- * The form a clock card writes its places' words in ([WidgetWords.oneForm]): each place's row tells
+ * The form a clock card writes its places' words in ([WidgetWords.placeLines]): each place's row tells
  * the first of its forms that fits its room ([placeForm]), and every row writes the shortest of
  * those, so a card never mixes "+3:30 · Tomorrow" with "5h 30m behind". A row that has more room
  * than another keeps the other's form. The form changes only when a row's words or room do.
@@ -151,7 +151,7 @@ internal fun ClockBody(
 private class PlaceForms {
     private val levels = mutableStateMapOf<Any, Int>()
 
-    /** The card's form: the shortest of its rows' ([WidgetWords.oneForm]'s level). */
+    /** The card's form: the shortest of its rows', as [WidgetWords.formAt]'s level. */
     val level: Int get() = levels.values.maxOrNull() ?: 0
 
     fun tell(row: Any, level: Int) {

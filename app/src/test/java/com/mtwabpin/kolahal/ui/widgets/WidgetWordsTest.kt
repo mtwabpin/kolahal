@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:45]
+// LAST_UPDATED: [2026-12-23 Wed 18:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -1268,17 +1268,16 @@ class WidgetWordsTest {
         val now = at(20, 20, 30, 5) * 1000
         assertEquals(
             listOf(
-                WidgetWords.ZoneTime("Adelaide", "07:00", "tomorrow", "+1", ahead = 630, dayName = weekday(DayOfWeek.MONDAY)),
-                WidgetWords.ZoneTime("New York", "15:30", null, null, ahead = -300),
-                WidgetWords.ZoneTime("UTC", "20:30", null, null, ahead = 0, here = true),
-                WidgetWords.ZoneTime("+05:45", "02:15", "tomorrow", "+1", ahead = 345, dayName = weekday(DayOfWeek.MONDAY)),
+                WidgetWords.ZoneTime("Adelaide", "07:00", "tomorrow", ahead = 630, dayName = weekday(DayOfWeek.MONDAY)),
+                WidgetWords.ZoneTime("New York", "15:30", null, ahead = -300),
+                WidgetWords.ZoneTime("UTC", "20:30", null, ahead = 0, here = true),
+                WidgetWords.ZoneTime("+05:45", "02:15", "tomorrow", ahead = 345, dayName = weekday(DayOfWeek.MONDAY)),
             ),
             WidgetWords.zoneTimes(places, now, utc, clockFormat(true)),
         )
         // Seen from Tokyo it is the 21st already, so New York and UTC are a day behind.
         val tokyo = WidgetWords.zoneTimes(places, now, ZoneId.of("Asia/Tokyo"), clockFormat(true))
         assertEquals(listOf(null, "yesterday", "yesterday", null), tokyo.map { it.day })
-        assertEquals(listOf(null, "−1", "−1", null), tokyo.map { it.dayShort })
         val sunday = weekday(DayOfWeek.SUNDAY)
         assertEquals(listOf(null, sunday, sunday, null), tokyo.map { it.dayName })
         assertEquals(listOf(90, -840, -540, -195), tokyo.map { it.ahead })
@@ -1464,36 +1463,9 @@ class WidgetWordsTest {
         )
     }
 
-    /** A card writes its places' words in one form: the longest in which every place's words fit. */
+    /** A place's first form that fits, the last where none does, and a form past a place's last. */
     @Test
-    fun aCardWritesOneFormForAllItsPlaces() {
-        val (adelaide, london, kathmandu) =
-            seenFrom("Australia/Adelaide", adelaideMorning, "Australia/Adelaide", "Europe/London", "Asia/Kathmandu")
-        val places = listOf(adelaide, london, kathmandu).map(WidgetWords::placeLines)
-        val thu = weekday(DayOfWeek.THURSDAY)
-        // Room for every long form: each place has its own.
-        assertEquals(
-            listOf("Here", "10h 30m behind · Yesterday", "4h 45m behind"),
-            WidgetWords.oneForm(places) { _, _ -> true })
-        // London's long form doesn't fit: Kathmandu, which would fit "4h 45m behind", is "−4:45" too.
-        assertEquals(
-            listOf("Here", "−10:30 · Yesterday", "−4:45"),
-            WidgetWords.oneForm(places) { _, words -> words.length <= 20 })
-        // Less room: the day by name, not "−1".
-        assertEquals(
-            listOf("Here", "−10:30 · $thu", "−4:45"),
-            WidgetWords.oneForm(places) { _, words -> words.length <= 13 })
-        // The room is a place's own: only London's row is narrow, and then no place writes a
-        // difference. London, on another day, keeps the day's name; never a bare "−1".
-        assertEquals(
-            listOf("", thu, ""),
-            WidgetWords.oneForm(places) { i, words -> i != 1 || words.length <= 9 })
-        // Where nothing fits, the same: empty words always fit.
-        assertEquals(
-            listOf("", thu, ""),
-            WidgetWords.oneForm(places) { _, _ -> false })
-        assertEquals(emptyList<String>(), WidgetWords.oneForm(emptyList()) { _, _ -> true })
-        // A place's first form that fits, and a form past a place's last.
+    fun aPlaceTakesTheFirstFormThatFits() {
         assertEquals(1, WidgetWords.firstFitting(listOf("long", "s")) { it.length < 2 })
         assertEquals(1, WidgetWords.firstFitting(listOf("long", "short")) { false })
         assertEquals("s", WidgetWords.formAt(listOf("long", "s"), 3))

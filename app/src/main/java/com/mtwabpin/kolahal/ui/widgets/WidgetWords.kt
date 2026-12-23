@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:45]
+// LAST_UPDATED: [2026-12-23 Wed 18:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -669,8 +669,8 @@ internal object WidgetWords {
 
     /**
      * One place of a clock as its card writes it.
-     * - [day] is "tomorrow" or "yesterday" when the day there is not the day here, and [dayShort]
-     *   the same in little room: "+1" or "−1". [dayName] is then the day there by name: "Tue".
+     * - [day] is "tomorrow" or "yesterday" when the day there is not the day here, and [dayName]
+     *   is then the day there by name: "Tue".
      * - [ahead] is how far the place's clocks are ahead of the phone's, in minutes. It is below 0
      *   for a place that is behind.
      * - [here] is true for the phone's own time zone.
@@ -679,7 +679,6 @@ internal object WidgetWords {
         val label: String,
         val time: String,
         val day: String?,
-        val dayShort: String?,
         val ahead: Int = 0,
         val here: Boolean = false,
         val dayName: String? = null
@@ -691,7 +690,7 @@ internal object WidgetWords {
     /** What a card says under a place whose clocks show the phone's time. */
     const val SAME_TIME = "Same time"
 
-    /** The minus sign of a short difference and of a day: "−5:30", "−1". */
+    /** The minus sign of a short difference: "−5:30". */
     private const val MINUS = "−"
 
     /**
@@ -747,8 +746,9 @@ internal object WidgetWords {
     /**
      * What a card writes beside or under a place, in four forms from the longest to the shortest:
      * its [difference], and its day when that is not the day here. A card writes one form for all
-     * its places ([oneForm]). The forms line up between places, so a card that writes one place's
-     * difference as "−5:30" writes every place's so.
+     * its places: the longest in which every place's words fit ([firstFitting]). The forms
+     * line up between places, so a card that writes one place's difference as "−5:30" writes every
+     * place's so.
      * - "5h 30m behind", "−5:30", "−5:30", then nothing.
      * - "10h 30m behind · Yesterday", "−10:30 · Yesterday", "−10:30 · Mon", then "Mon" alone.
      * - "Same time", "±0:00", "±0:00", then nothing. "Here", then nothing.
@@ -770,19 +770,6 @@ internal object WidgetWords {
 
     /** A place's [lines] ([placeLines]) in a card's form, [level]. */
     fun formAt(lines: List<String>, level: Int): String = lines[level.coerceIn(0, lines.lastIndex)]
-
-    /**
-     * The words a card writes under each of its places, in one form for all of them: the longest
-     * form in which every place's words fit ([fits], for the place's index and the words). A card
-     * never writes "+3:30 · Tomorrow" over "5h 30m behind": both are "+3:30 · Tomorrow" and "−5:30".
-     * Empty words write nothing, and always fit.
-     */
-    fun oneForm(places: List<List<String>>, fits: (place: Int, words: String) -> Boolean): List<String> {
-        val level = places.withIndex().maxOfOrNull { (i, lines) ->
-            firstFitting(lines) { it.isEmpty() || fits(i, it) }
-        } ?: 0
-        return places.map { formAt(it, level) }
-    }
 
     /** A place's name. Without a label it is the last part of the zone's name: "Asia/Tokyo" is "Tokyo". */
     fun zoneLabel(zone: WidgetSpec.Zone): String =
@@ -842,7 +829,6 @@ internal object WidgetWords {
                     zoneLabel(zone),
                     there.format(format),
                     "tomorrow",
-                    "+1",
                     ahead,
                     isHere,
                     there.format(weekday)
@@ -852,13 +838,12 @@ internal object WidgetWords {
                     zoneLabel(zone),
                     there.format(format),
                     "yesterday",
-                    "${MINUS}1",
                     ahead,
                     isHere,
                     there.format(weekday)
                 )
 
-                else -> ZoneTime(zoneLabel(zone), there.format(format), null, null, ahead, isHere)
+                else -> ZoneTime(zoneLabel(zone), there.format(format), null, ahead, isHere)
             }
         }
     }

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 23:37]
+// LAST_UPDATED: [2026-12-23 Wed 18:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -344,31 +344,5 @@ internal fun WidgetsStrip(
             if (places.nameWidth > 0) namePlaced?.place(places.nameX, (h - namePlaced.height) / 2)
             marksPlaced?.place(places.marksX, (h - marksPlaced.height) / 2)
         }
-    }
-}
-
-/**
- * The strip's line as it shows under the status bar: [name] at the start corner and the [marks] at the
- * end corner, in line with the cards' sides, 20 dp tall. For pictures of the widgets page, where there
- * is no pager.
- */
-@Composable
-internal fun WidgetsStripLine(name: String, marks: List<PageMark>, modifier: Modifier = Modifier) {
-    androidx.compose.foundation.layout.Row(
-        modifier
-            .fillMaxWidth()
-            .height(STRIP_HEIGHT)
-            .padding(horizontal = WidgetLayout.GAP_DP.dp),
-        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(NAME_GAP),
-        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-    ) {
-        Text(
-            name,
-            Modifier.weight(1f, fill = true),
-            style = nameStyle(),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        if (marks.isNotEmpty()) WidgetPageDots(marks)
     }
 }

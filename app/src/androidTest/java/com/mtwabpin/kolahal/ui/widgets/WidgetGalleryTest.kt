@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 11:23]
+// LAST_UPDATED: [2026-12-23 Wed 18:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -11,14 +11,19 @@ import android.os.SystemClock
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.lerp
@@ -28,6 +33,7 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -333,7 +339,7 @@ class WidgetGalleryTest {
                             .background(Term.bg)
                             .padding(vertical = 8.dp),
                     ) {
-                        WidgetsStripLine("Widgets", listOf(PageMark(PageKind.WIDGETS, current = true), PageMark(PageKind.LOG, current = false)))
+                        StripLine("Widgets", listOf(PageMark(PageKind.WIDGETS, current = true), PageMark(PageKind.LOG, current = false)))
                         WidgetGrid(
                             WidgetLayout.GAP_DP.dp,
                             Modifier
@@ -2056,5 +2062,24 @@ class WidgetGalleryTest {
             WidgetKind.TILES, WidgetKind.COLUMNS, WidgetKind.TABLE, WidgetKind.CODE, WidgetKind.TERMINAL, WidgetKind.CHOICE,
             WidgetKind.COUNTER, WidgetKind.SHARE, WidgetKind.TRIP, WidgetKind.DECK, WidgetKind.SHADER, WidgetKind.WEB -> WidgetLook.PLAIN
         }
+    }
+}
+
+/**
+ * The line at the top of a widgets page as it shows under the status bar ([WidgetsStrip]), for a picture
+ * without home's pager: [name] at the start corner and the [marks] at the end corner, in line with the
+ * cards' sides, 20 dp tall.
+ */
+@Composable
+private fun StripLine(name: String, marks: List<PageMark>) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .height(20.dp)
+            .padding(horizontal = WidgetLayout.GAP_DP.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(name, Modifier.weight(1f), style = Term.small.copy(color = Term.prompt, fontWeight = FontWeight.Bold), maxLines = 1)
+        WidgetPageDots(marks)
     }
 }
