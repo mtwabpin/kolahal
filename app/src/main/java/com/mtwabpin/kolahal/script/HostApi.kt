@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:27]
+// LAST_UPDATED: [2026-12-23 Wed 19:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -125,7 +125,7 @@ class HostApi(
 ) {
     class Secrets(val declared: List<ScriptMeta.Secret>, val values: Map<String, String>)
 
-    /** When the run must end ([startClock]). Host calls that wait stop by then. */
+    /** When the run must end ([startClock]), on [RunClock] as every time here. Host calls that wait stop by then. */
     @Volatile
     private var deadline = Long.MAX_VALUE
     private var timeoutS = 0L
@@ -150,7 +150,7 @@ class HostApi(
      */
     fun startClock(timeoutMs: Long, screenCall: Boolean = false) {
         timeoutS = timeoutMs / 1000
-        val now = System.currentTimeMillis()
+        val now = RunClock.now()
         deadline = now + timeoutMs
         stretchedTo = 0L
         mayStretch = !screenCall
@@ -164,7 +164,7 @@ class HostApi(
     @Synchronized
     private fun stretchFor(waitMs: Long) {
         if (!mayStretch) return
-        val to = stretchedEnd(System.currentTimeMillis(), waitMs, deadline, startedAt)
+        val to = stretchedEnd(RunClock.now(), waitMs, deadline, startedAt)
         if (to > deadline) {
             deadline = to
             stretchedTo = to
@@ -193,7 +193,7 @@ class HostApi(
 
     /** The time left in the run, for host calls that wait (sleep, a request). If no time is left, the run stops. */
     private fun remainingMs(): Long =
-        (deadline - System.currentTimeMillis()).takeIf { it > 0 } ?: timedOut()
+        (deadline - RunClock.now()).takeIf { it > 0 } ?: timedOut()
 
     /** `sleep(ms)`: up to [SLEEP_MAX_MS], and never past the end of the run. */
     fun sleep(ms: Long) {
@@ -764,7 +764,7 @@ class HostApi(
         // No longer than the time the run has left (the client's own limit is 30 s), redirects included.
         // One that saves or sends a file may take all of that, as its size is what takes the time.
         val files = save != null || sending != null || marked != null
-        val ends = System.currentTimeMillis() + minOf(remainingMs(), timeoutMs ?: if (files) MAX_RUN_MS else Net.CALL_TIMEOUT_MS)
+        val ends = RunClock.now() + minOf(remainingMs(), timeoutMs ?: if (files) MAX_RUN_MS else Net.CALL_TIMEOUT_MS)
         val calls = ArrayList<okhttp3.Call>()
         // Redirects too: every hop is checked, with what it carries, before its host is looked up.
         // So a host that `@connects` doesn't list is never connected to.
@@ -777,7 +777,7 @@ class HostApi(
         }, credentials = holdsSecret) { hop ->
             // The run may have been stopped since the last hop.
             live()
-            val left = ends - System.currentTimeMillis()
+            val left = ends - RunClock.now()
             if (left <= 0) throw java.io.InterruptedIOException("timeout")
             hopClient.newCall(hop).apply {
                 timeout().timeout(left, TimeUnit.MILLISECONDS)

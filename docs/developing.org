@@ -176,7 +176,8 @@ processes, is [[file:codebase-guide.org::*The big picture][codebase-guide.org â†
   why; =ScriptPrivacyTest= fails on one in neither. A script allowed the internet together with a
   private item gets a warning wherever its access shows or is given (=privateWithInternet=,
   =warning=, =warningHint=); nothing is blocked.
-- Run limits :: =HostApi= keeps the run's clock (=sleep= and requests never wait past it), refuses
+- Run limits :: every limit is counted on =RunClock=, which the time of day can't move and which stands
+  still while the phone sleeps. =HostApi= keeps the run's clock (=sleep= and requests never wait past it), refuses
   side effects once the run is over (=finish=), and caps what one run does: 500 log lines (256 K
   characters), 10 notifications, 20 status-line changes, 20 =widget.show= calls, a 100,000-character
   clip. A script's store holds at most 16 MB in bytes (=KvStore=).

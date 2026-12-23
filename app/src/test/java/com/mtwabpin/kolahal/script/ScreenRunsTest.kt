@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-28 Sat 16:30]
+// LAST_UPDATED: [2026-12-23 Wed 19:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -138,7 +138,7 @@ class ScreenRunsTest {
     @Test
     fun theLimitMovesWhenARunIsStretched() {
         // Each run's limit moves to 400 ms from its own start.
-        fun moved() = System.currentTimeMillis() + 400
+        fun moved() = RunClock.now() + 400
         val a = moved()
         assertEquals("late", within { ScreenRuns.limited(50, null, { a }) { delay(250); "late" } })
         val b = moved()

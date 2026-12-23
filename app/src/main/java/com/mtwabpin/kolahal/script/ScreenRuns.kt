@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-28 Sat 16:30]
+// LAST_UPDATED: [2026-12-23 Wed 19:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -61,7 +61,7 @@ internal class ScreenRuns(private val scope: CoroutineScope, private val failed:
         /**
          * Runs [block] with at most [ms] for the script's code, up to [ScreenHandover.codeDone] when there
          * is a [handover]. The screen that follows has no limit. The limit ends no earlier than [until]
-         * says (a request that asked to wait longer moves it, [HostApi.stretchedTo]). Past it, this throws
+         * says, on [RunClock] (a request that asked to wait longer moves it, [HostApi.stretchedTo]). Past it, this throws
          * what withTimeout throws.
          */
         suspend fun <T> limited(
@@ -71,9 +71,9 @@ internal class ScreenRuns(private val scope: CoroutineScope, private val failed:
             block: suspend () -> T,
         ): T = coroutineScope {
             val run = async { block() }
-            val end = System.currentTimeMillis() + ms
+            val end = RunClock.now() + ms
             while (true) {
-                val left = maxOf(end, until()) - System.currentTimeMillis()
+                val left = maxOf(end, until()) - RunClock.now()
                 val done = withTimeoutOrNull(left.coerceAtLeast(0)) {
                     select<Unit> {
                         run.onJoin {}
@@ -83,7 +83,7 @@ internal class ScreenRuns(private val scope: CoroutineScope, private val failed:
                 }
                 if (done == true) break
                 // Past the end, unless it moved meanwhile.
-                if (maxOf(end, until()) <= System.currentTimeMillis()) withTimeout(0L) {}
+                if (maxOf(end, until()) <= RunClock.now()) withTimeout(0L) {}
             }
             run.await()
         }

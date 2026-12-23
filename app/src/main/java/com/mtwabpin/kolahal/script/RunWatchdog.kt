@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 18:56]
+// LAST_UPDATED: [2026-12-23 Wed 19:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -36,9 +36,9 @@ internal class RunWatchdog(
     @Volatile
     private var baseline = Debug.getNativeHeapAllocatedSize()
 
-    /** When the run is past its time, for the thread below. [call] and [rest] move it. */
+    /** When the run is past its time, on [RunClock], for the thread below. [call] and [rest] move it. */
     @Volatile
-    private var killAt = System.currentTimeMillis() + timeoutMs + GRACE_MS
+    private var killAt = RunClock.now() + timeoutMs + GRACE_MS
 
     /** [killAt], or later if a request that asked to wait longer moved the run's end ([HostApi.stretchedTo]). */
     private fun endsAt() = maxOf(killAt, host.stretchedTo + GRACE_MS)
@@ -61,7 +61,7 @@ internal class RunWatchdog(
             // hundred wake-ups a second. A call of a screen's ends that sleep.
             val idle = nativeLimitMb == null || resting
             if (idle) every = WATCH_EVERY_MS
-            val wait = if (idle) maxOf(WATCH_EVERY_MS, endsAt() - System.currentTimeMillis()) else every
+            val wait = if (idle) maxOf(WATCH_EVERY_MS, endsAt() - RunClock.now()) else every
             LockSupport.parkNanos(wait * 1_000_000L)
             if (closed) return@thread
             val heap = Debug.getNativeHeapAllocatedSize()
@@ -72,7 +72,7 @@ internal class RunWatchdog(
             last = heap
             val reason = when {
                 nativeLimitMb != null && !resting && heap - baseline > nativeLimitMb * 1024L * 1024 -> "used over $nativeLimitMb MB"
-                System.currentTimeMillis() > endsAt() -> "still running after timeout"
+                RunClock.now() > endsAt() -> "still running after timeout"
                 else -> null
             } ?: continue
             runCatching { host.logStopped("${host.scriptName}: $reason, killed plugin process") }
@@ -91,14 +91,14 @@ internal class RunWatchdog(
      */
     fun call(ms: Long) {
         if (nativeLimitMb != null) baseline = Debug.getNativeHeapAllocatedSize()
-        killAt = System.currentTimeMillis() + ms + GRACE_MS
+        killAt = RunClock.now() + ms + GRACE_MS
         resting = false
         LockSupport.unpark(thread)
     }
 
     /** The screen waits for home now, up to [ms]. The thread sleeps until then, or until the next [call]. */
     fun rest(ms: Long) {
-        killAt = System.currentTimeMillis() + ms + GRACE_MS
+        killAt = RunClock.now() + ms + GRACE_MS
         resting = true
     }
 

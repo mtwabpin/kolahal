@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:08]
+// LAST_UPDATED: [2026-12-23 Wed 19:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -31,7 +31,7 @@ class LuaEngine : ScriptEngine {
     ): String? = withContext(Dispatchers.IO) {
         val ctx = coroutineContext
         // When the script is stopped. A screen of its own moves it on, for each call of the script's.
-        var deadline = System.currentTimeMillis() + timeoutMs
+        var deadline = RunClock.now() + timeoutMs
         val lua = Lua54()
         host.lang = ScriptLang.LUA
         host.startClock(timeoutMs)
@@ -46,7 +46,7 @@ class LuaEngine : ScriptEngine {
             lua.openLibraries()
             lua.push(guarded("plugin stopped") { l ->
                 // A request that asked to wait longer may have moved the end ([HostApi.stretchedTo]).
-                if (!ctx.isActive || System.currentTimeMillis() > maxOf(deadline, host.stretchedTo)) {
+                if (!ctx.isActive || RunClock.now() > maxOf(deadline, host.stretchedTo)) {
                     host.stopForTimeout()
                     l.push("plugin timed out after ${timeoutMs / 1000}s")
                     -1
@@ -79,7 +79,7 @@ class LuaEngine : ScriptEngine {
                 override suspend fun call(callback: String, cols: Int, rows: Int, args: List<Any?>, limitMs: Long): Boolean {
                     watchdog.call(limitMs)
                     host.startClock(limitMs, screenCall = true)
-                    deadline = System.currentTimeMillis() + limitMs
+                    deadline = RunClock.now() + limitMs
                     val top = lua.top
                     lua.getGlobal("__kolahal_screen")
                     lua.push(callback)

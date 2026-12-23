@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:27]
+// LAST_UPDATED: [2026-12-23 Wed 19:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -287,7 +287,7 @@ internal object ScriptRun {
         // The run still ends as one that could open its page, so a page left loading shows what it wrote.
         host.pages = pageRun && script?.pageOn == true
         val engine = ScriptEngine.forLang(lang)
-        val started = System.currentTimeMillis()
+        val started = RunClock.now()
         val errorCtx = LogContext(
             (if (script != null) mapOf(LogContext.SCRIPT to script.name) else emptyMap()) +
                     (from?.let { mapOf(LogContext.FROM to it.toString()) } ?: emptyMap())
@@ -327,7 +327,7 @@ internal object ScriptRun {
                 logs.add(LogKind.INFO, "$name ran: nothing to show", name, errorCtx)
             }
             host.commit()
-            "ok in ${System.currentTimeMillis() - started}ms"
+            "ok in ${RunClock.now() - started}ms"
         } catch (e: CancellationException) {
             host.flush()
             // Only our own timeout is a script failure. WorkManager stopping the worker must propagate.
