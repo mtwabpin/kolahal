@@ -357,6 +357,10 @@ Background sources (scripts, feeds, notifications, app events) write to the log 
 | Which install wrote the database                        | =noBackupFilesDir/install-id= (=data/ThisInstall.kt=)                                                                                                                                       |
 | A damaged =kolahal.db= or =feeds.db=                    | =databases/damaged/<name>-<time>= with its =-wal= and =-shm= (=data/DamagedDb.kt=); =.done= beside it once a backup was imported                                                            |
 
+=ReleasedDbUpgradeTest= updates the databases of released versions, kept as SQL in =app/src/androidTest/assets/databases/=.
+A release that raises the =VERSION= in =data/Db.kt= or =feeds/FeedDb.kt= adds its own file there: the =CREATE= statements
+as that version makes them, its number, and a row in every table.
+
 Every preferences file and key-value scope is declared in =data/Stores.kt=, with whether it goes
 into Kolahal's backup, Android's cloud backup and a transfer to a new phone.
 

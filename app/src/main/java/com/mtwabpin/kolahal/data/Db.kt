@@ -161,7 +161,8 @@ class Db internal constructor(context: Context, name: String) : KeptDb(context, 
      * downgrade) is kept as it is. Android's default throws instead, at every open, so home would
      * crash at every start. Newer versions only add tables, columns and indexes, which an older
      * one doesn't read. Its version number goes down to this one's, so the next update runs the
-     * steps above it again: each step in [upgrade] must be safe to run twice.
+     * steps above it again: each step in [upgrade] must be safe to run twice, and may only add. A
+     * test runs them on the databases of released versions (ReleasedDbUpgradeTest).
      */
     override fun onDowngrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
 
