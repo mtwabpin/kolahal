@@ -65,14 +65,17 @@ Kolahal is young, and its code is still being reviewed. Treat it as beta softwar
   plugin couldn't have written isn't taken.
 - **Imported plugins start switched off.** A plugin from a file, a folder or a backup asks for permission before it runs.
   If an update asks for more (including internet access), the new access starts off.
-- **Only kolahal-scripts is reviewed.** Get more plugins can also read
+- **Plugins and shaders come from one place.** The app comes with no plugins. Get plugins and
+  Get shaders download them from kolahal-scripts, over https from GitHub Pages, when you ask. Each file must match the
+  checksum in the list, or it isn't installed, and you see what a plugin uses and its code first.
+- **Only kolahal-scripts is reviewed.** Get plugins can also read
   [sources you add](/scripting/overview/#your-own-plugins-repository). Kolahal doesn't check their plugins, so only add
   repositories you trust. A plugin from one still shows what it uses before you install it, and must match the checksum
   in its list.
-- **Only reviewed plugins update by themselves.** Once a day, plugins you installed from kolahal-scripts and never edited
-  update to the newer version ([automatic updates](/scripting/overview/#automatic-updates)). Each must match the checksum
-  in the list, and anything new it asks for starts off. Plugins from sources you added update only when you ask.
-  `plugins.auto-update off` turns it off.
+- **Only reviewed plugins and shaders update by themselves.** At most once a day, when the home screen shows, those you
+  installed from kolahal-scripts and never edited update to the newer version
+  ([automatic updates](/scripting/overview/#automatic-updates)). Each must match the checksum in the list, and anything new a plugin asks for starts off. Those from sources you added update only when you ask.
+  `config plugins.auto-update off` turns it off: then the list is read only when you ask.
 - **A plugin never holds your keys.** `secrets.get` gives the plugin a placeholder. The real value goes only to the
   sites that its `@secret` line names, over https. Values are encrypted with a key kept in Android's
   Keystore, and they are not included in backups ([API keys and other secrets](/scripting/overview/#api-keys-and-other-secrets)).

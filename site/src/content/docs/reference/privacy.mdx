@@ -24,7 +24,8 @@ Kolahal itself makes network requests in exactly seven cases:
    (`@widget image`), or a row of its list has a picture, the home screen downloads the picture when the widgets page
    comes into view. The pictures on a plugin's page download when the page opens.
    - Plugins connect only to the URLs in their code.
-   - The [library plugins](/scripting/library/) use wttr.in, Open-Meteo (`api.open-meteo.com`,
+   - None come with Kolahal. [Kolahal's own](/scripting/library/), which you install from Get plugins,
+     use wttr.in, Open-Meteo (`api.open-meteo.com`,
      `geocoding-api.open-meteo.com`, `air-quality-api.open-meteo.com`), `api.waqi.info`, CoinGecko, open.er-api.com,
      api.ipify.org, Wikipedia, Wiktionary (`en.wiktionary.org`), xkcd.com, ZenQuotes, GitHub (`github.com`,
      `api.github.com`), hnrss.org, `lobste.rs` and ESPN (`site.api.espn.com`, `site.web.api.espn.com`). `headlines` and
@@ -45,14 +46,18 @@ Kolahal itself makes network requests in exactly seven cases:
      for new items download no pictures.
 3. **Currency conversion** with `= 100 usd in eur`: a request to open.er-api.com for the base
    currency. The result is cached for six hours.
-4. **Getting plugins and shaders**: when you open Get more plugins or Get more shaders, refresh it, or run `plugin get`
-   or `shader get`, Kolahal downloads the list of shared plugins and shaders from mtwabpin.github.io and from each
-   [source you added](/scripting/overview/#your-own-plugins-repository) (and keeps each for an hour).
-   It asks each for the list of its own version first, and for the general list when there is none.
-   It also downloads the file of a plugin or shader you look at or install.
-5. **Plugin updates**: once a day while you use Kolahal, when the home screen shows, Kolahal downloads the list of
-   kolahal-scripts from mtwabpin.github.io, and the file of each plugin it [updates](/scripting/overview/#automatic-updates).
-   Nothing else is read: not the sources you added. The `plugins.auto-update` setting turns it off.
+4. **Getting plugins and shaders**: Kolahal gets them from GitHub Pages (mtwabpin.github.io), and from the
+   [sources you added](/scripting/overview/#your-own-plugins-repository), if any.
+   - When you open Get plugins or Get shaders, refresh it, or run `plugin get` or `shader get`, it downloads the list of
+     shared plugins and shaders from each. It keeps each list for an hour. It asks each for the list of its own version
+     first, and for the general list when there is none.
+   - It downloads the file of a plugin or shader when you look at it, install it or update it, and when you compare your
+     copy with a newer version.
+5. **Updates of plugins and shaders**: at most once a day, when the home screen shows, Kolahal downloads the list of
+   kolahal-scripts from GitHub Pages, and the file of each plugin and shader it
+   [updates](/scripting/overview/#automatic-updates). It does this also when you installed none,
+   and tries a check that failed again later. Nothing else is read: not the sources you added. To turn it off, switch off **Update plugins and shaders automatically** in the Plugins tab, or run
+   `config plugins.auto-update off`.
 6. **Kolahal updates**, in the full build only, and only when you run them. `update` asks GitHub for the
    latest release, and `update install` downloads its APK from GitHub. Nothing checks in the background.
 7. **The [Assistant](/guides/assistant/)**, in the full build only, and only when you ask it something: a request to
