@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:56]
+// LAST_UPDATED: [2026-12-23 Wed 19:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -664,15 +664,8 @@ private fun SharedPage(
         bringsWords(e.files.map { it.name })?.let { Fact("Brings", it) }
         if (e.tags.isNotEmpty()) Fact("Tags", e.tags.joinToString(", "))
         addedSource(e)?.let { Fact("From", "$it, a source you added") }
-        // Installed, it gets the internet its code uses and what you allow of its @uses items.
-        text?.let { t ->
-            PrivateOnlineWarning(
-                remember(t) {
-                    ScriptAccess.privateWithInternet(uses + listOfNotNull(ScriptAccess.INTERNET.takeIf { ScriptMeta.usesInternet(t) }))
-                },
-                Modifier.padding(top = 8.dp),
-            )
-        }
+        // Installed, it gets what you allow of its @uses items.
+        if (text != null) PrivateOnlineWarning(ScriptAccess.privateWithInternet(uses), Modifier.padding(top = 8.dp))
 
         Spacer(Modifier.height(16.dp))
         SharedCode(code) {
@@ -687,10 +680,7 @@ private fun SharedPage(
             "Install ${e.name}.${e.lang.ext}?",
             uses,
             "Install",
-            // A new script that uses the internet has it from the start: the line counts it.
-            has = listOfNotNull(ScriptAccess.INTERNET.takeIf {
-                code?.getOrNull()?.let(ScriptMeta::usesInternet) == true
-            }),
+            hosts = code?.getOrNull()?.let(ScriptAccess::internetHelp),
             takesShares = code?.getOrNull()?.let(ScriptMeta::shares).orEmpty().isNotEmpty(),
             onDismiss = { asking = false }) { choices ->
             asking = false

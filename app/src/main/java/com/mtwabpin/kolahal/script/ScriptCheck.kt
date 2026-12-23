@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 14:17]
+// LAST_UPDATED: [2026-12-23 Wed 19:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -74,6 +74,11 @@ object ScriptCheck {
 
     /** What each `@uses` name allows a script to call. Every name of [ScriptMeta.USES] has its calls here (ScriptUsesTest). */
     internal val NEEDS = linkedMapOf(
+        // The calls that go online, and the fields that hold a link or a picture (`{ url = link }`).
+        ScriptAccess.INTERNET to Regex(
+            """(?<![.\w])(http\s*\.\s*(get|request|cached)|rss\s*\.\s*(fetch|fresh)|web\s*\.\s*open|fmt\s*\.\s*link)\b""" +
+                """|(?<=[{,]\s{0,60})(url|image)\b(?=\s*(:|=(?![=>])))"""
+        ),
         "notifications" to Regex("""(?<![.\w])notifications\s*\.\s*recent\b"""),
         "clipboard" to Regex("""(?<![.\w])clipboard\s*\.\s*\w+"""),
         "apps" to Regex("""(?<![.\w])apps\s*\.\s*list\b"""),
@@ -174,12 +179,14 @@ object ScriptCheck {
     /** The `@` lines a script with a screen of its own can't have ([ScriptMeta.isScreen]). */
     internal val SCREEN_REFUSES = setOf("every", "at", "on", "widget", "share")
 
+    /** The line that declares [use], as [lang] writes a comment: `-- @uses internet`. A run's error gives it too ([HostApi.may]). */
+    fun usesLine(lang: ScriptLang, use: String): String = (if (lang == ScriptLang.LUA) "--" else "//") + " @uses $use"
+
     private val directive = Regex("""^\s*(--|//)\s*@(\w+)\b[ \t]*(.*)$""")
 
     fun check(code: String, lang: ScriptLang): List<Issue> {
         val lines = code.lines()
         val out = ArrayList<Issue>()
-        val comment = if (lang == ScriptLang.LUA) "--" else "//"
         // The lines of which only the first counts, as they come.
         val seen = HashSet<String>()
 
@@ -290,12 +297,12 @@ object ScriptCheck {
             val hit = call.find(body) ?: continue
             out += Issue(
                 lineOf(hit.range.first),
-                "${hit.value.replace(Regex("\\s"), "")} needs a `$comment @uses $use` line"
+                "${hit.value.replace(Regex("\\s"), "")} needs a `${usesLine(lang, use)}` line"
             )
         }
 
         if (PluginFolders.USES !in uses) for ((offset, what) in namedFiles(code, body)) {
-            out += Issue(lineOf(offset), "$what needs a `$comment @uses ${PluginFolders.USES}` line")
+            out += Issue(lineOf(offset), "$what needs a `${usesLine(lang, PluginFolders.USES)}` line")
         }
 
         val docs = ApiDocs.all.filter { lang in it.langs }

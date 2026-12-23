@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 18:30]
+// LAST_UPDATED: [2026-12-23 Wed 19:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -271,7 +271,7 @@ class ScriptScreenHomeTest {
     fun withoutItsLineItIsAnError() {
         val vm = show()
         val s = script("bare", ScriptLang.LUA, "tty.screen{ start = function(g) end }")
-        refuses(vm, "needs `@uses tty`") { ScriptScheduler.runNow(app, s) }
+        refuses(vm, "needs a `-- @uses tty` line") { ScriptScheduler.runNow(app, s) }
     }
 
     /** You may: by its name (it is a command without saying so), with a tap on a button, and with typed code. */

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:46]
+// LAST_UPDATED: [2026-12-23 Wed 19:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -182,7 +182,7 @@ class ScriptActionsTest {
     /** Pinning is a switch of its own, off until you pin; unpinned, the line stays, for its card and `status`. */
     @Test
     fun unpinningKeepsTheLine() {
-        val s = create("sa-one", "status('sa line')\nreturn http.get('https://example.com')")
+        val s = create("sa-one", "-- @uses internet\nstatus('sa line')\nreturn http.get('https://example.com')")
         status.set("sa-one", "sa line")
         assertFalse(s.grants.allows(ScriptAccess.HEADER))
         actions.setScriptAccess(s, ScriptAccess.HEADER, true)

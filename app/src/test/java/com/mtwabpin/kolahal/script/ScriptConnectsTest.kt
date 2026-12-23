@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 17:03]
+// LAST_UPDATED: [2026-12-23 Wed 19:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -12,7 +12,7 @@ import org.junit.Test
 
 /** The `@connects`, `@service`, `@terms` and `@content` lines ([ScriptMeta.connects], [ScriptMeta.service]). */
 class ScriptConnectsTest {
-    private val fetch = "local r = http.get('https://api.example.com/x')\n"
+    private val fetch = "-- @uses internet\nlocal r = http.get('https://api.example.com/x')\n"
 
     @Test
     fun hostsComeFromEveryLineInLowercase() {
@@ -28,10 +28,10 @@ class ScriptConnectsTest {
     }
 
     @Test
-    fun withoutALineARequestReachesAnyAddressAndALinkNone() {
+    fun withoutALineItReachesAnyAddress() {
         assertEquals(ScriptMeta.Connects(listOf("*"), false), ScriptMeta.connects(fetch))
         assertEquals(ScriptMeta.Connects(listOf("*"), false), ScriptMeta.connects("log('x', nil, { image = 'https://a.com/p.png' })"))
-        assertEquals(ScriptMeta.Connects(emptyList(), false), ScriptMeta.connects("log('x', nil, { url = 'https://a.com' })"))
+        assertEquals(ScriptMeta.Connects(listOf("*"), false), ScriptMeta.connects("log('x', nil, { url = 'https://a.com' })"))
     }
 
     @Test
@@ -111,7 +111,7 @@ class ScriptConnectsTest {
         fun lua(code: String) = ScriptCheck.check(code, ScriptLang.LUA).map { it.text }
         assertEquals(emptyList<String>(), lua(fetch))
         assertEquals(emptyList<String>(), lua("-- @connects api.example.com\n$fetch"))
-        assertEquals(emptyList<String>(), lua("log('x', nil, { url = 'https://a.com' })"))
+        assertEquals(emptyList<String>(), lua("-- @uses internet\nlog('x', nil, { url = 'https://a.com' })"))
         assertEquals(
             listOf("@connects https://a.com isn't a host: no scheme, path or port, such as api.example.com"),
             lua("-- @connects https://a.com\n"),

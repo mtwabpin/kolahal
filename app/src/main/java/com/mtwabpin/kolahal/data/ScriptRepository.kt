@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 14:17]
+// LAST_UPDATED: [2026-12-23 Wed 19:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -7,6 +7,7 @@ import android.content.Context
 import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import androidx.core.database.sqlite.transaction
+import com.mtwabpin.kolahal.script.KeptInternet
 import com.mtwabpin.kolahal.script.PluginDb
 import com.mtwabpin.kolahal.script.PluginFolders
 import com.mtwabpin.kolahal.script.PluginParts
@@ -64,8 +65,10 @@ data class Script(
      * turning the script on shows the notice first ([ServiceNotice.due]).
      */
     val serviceSeen: String? = null,
+    /** It has no `@uses internet` line and may have the internet all the same, as it did before the line was needed ([KeptInternet]). */
+    val keepsInternet: Boolean = false,
 ) {
-    val grants: ScriptAccess.Grants get() = ScriptAccess.grants(code, access)
+    val grants: ScriptAccess.Grants get() = ScriptAccess.grants(code, access, keepsInternet)
 
     /** Its widget is on: Add widget offers it, and its cards show ([PluginParts]). */
     val widgetOn: Boolean get() = PluginParts.widgetOn(access)
@@ -103,6 +106,7 @@ class ScriptRepository private constructor(private val context: Context) {
      * - A script created switched on (one of yours, a library install) may use what it declares.
      * - Code from a file, a folder or a backup comes with [enabled] false, and asks when switched on.
      * - [serviceSeen]: the fingerprint of the service lines you just read About this service for, if you did.
+     * - [keepsInternet]: it comes from a backup and had the internet before the line was needed ([KeptInternet.fromBackup]).
      */
     fun create(
         name: String,
@@ -110,6 +114,7 @@ class ScriptRepository private constructor(private val context: Context) {
         code: String,
         enabled: Boolean = true,
         serviceSeen: String? = null,
+        keepsInternet: Boolean = false,
     ): Script {
         // Nothing from an earlier script with this name carries over: no status line a run left behind, no widget content, no values.
         StatusLines.clear(context, name)
@@ -133,6 +138,7 @@ class ScriptRepository private constructor(private val context: Context) {
             )
             put("changed_at", System.currentTimeMillis())
             serviceSeen?.let { put("service_seen", it) }
+            put(KeptInternet.COLUMN, if (keepsInternet) 1 else 0)
         })
         changed()
         return byName(name)!!
@@ -186,13 +192,14 @@ class ScriptRepository private constructor(private val context: Context) {
      *   it is your choice of where its line shows, not something the code may do.
      * - Its place on the widgets page ([ScriptAccess.WIDGET]) stays in the same way: the placed list decides it.
      *   Code that gains a `@widget` line while a widget of its name waits on the page has it on at once.
+     * - Changed code has the internet only with its `@uses` line, also when the code before had it without ([KeptInternet]).
      * - Code that no longer declares `files` gives its folder up ([PluginFolders]).
      * - Its service lines (`@connects`, `@service`, `@terms`, `@content`): yours count as read. Code from
      *   elsewhere that changes them, in a switched-on script you haven't read them for, switches it off,
      *   and a line offers to read About this service and turn it on ([ServiceNotice.due]). Code that
      *   gains its first `@connects` stays on: it reached any address before, and the line only narrows
      *   that. Its notice shows when it is next turned on. Code from elsewhere that drops the line, and
-     *   still makes requests, may reach any website: a switched-on script is switched off, and a line
+     *   still declares the internet, may reach any website: a switched-on script is switched off, and a line
      *   offers to turn it on ([ScriptAccess.askToTurnOnWithoutConnects]).
      */
     fun saveCode(id: Long, code: String, byUser: Boolean = false) {
@@ -202,26 +209,17 @@ class ScriptRepository private constructor(private val context: Context) {
         var serviceOff = false
         var connectsGone = false
         val s = change(id) { found ->
-            val declared = ScriptAccess.items(code).toSet()
-            val kept =
-                found.copy(access = found.access.filter { (item, on) -> !on || item in declared || item == ScriptAccess.HEADER || item == ScriptAccess.WIDGET })
-            val newUses = ScriptMeta.uses(code) - ScriptMeta.uses(kept.code) - kept.access.keys
-            val newEvents =
-                ScriptMeta.events(code) - ScriptMeta.events(kept.code).toSet() - kept.access.keys
-            val newInternet = newInternet(kept, code)
-            val access = when {
-                byUser -> if (kept.enabled) kept.access + newUses.filterNot(ScriptAccess::needsFolder).associateWith { true } else kept.access
-                else -> kept.access + (newEvents + newInternet).associateWith { false }
-            } + placed
+            val change = ScriptAccess.saved(found, code, byUser)
             put("code", code)
-            put("access", ScriptAccess.encode(access))
+            put("access", ScriptAccess.encode(change.access + placed))
             put("changed_at", System.currentTimeMillis())
+            put(KeptInternet.COLUMN, if (change.keepsInternet) 1 else 0)
             // You gave it a screen of its own: its timers go. (An update's go later, as you may undo it: [dropScreenTimers].)
             if (byUser && ScriptMeta.isScreen(code)) {
                 put("interval_min", 0)
                 putNull("at_times")
             }
-            asks = newUses.toList() + newEvents + newInternet
+            asks = change.asks
             val service = ScriptMeta.parse(code).service.fingerprint
             // The lines before the change: null for code without `@connects`, which reached any address.
             val before = ScriptMeta.parse(found.code).service.fingerprint
@@ -230,7 +228,7 @@ class ScriptRepository private constructor(private val context: Context) {
             } else if (found.enabled && before != null && service != before && ServiceNotice.due(code, found.serviceSeen)) {
                 put("enabled", 0)
                 serviceOff = true
-            } else if (found.enabled && before != null && service == null && ScriptMeta.makesRequests(code)) {
+            } else if (found.enabled && before != null && service == null && ScriptAccess.INTERNET in ScriptMeta.uses(code)) {
                 // Code that drops its `@connects` may reach any website: a wider change than a new host.
                 put("enabled", 0)
                 connectsGone = true
@@ -288,15 +286,6 @@ class ScriptRepository private constructor(private val context: Context) {
         return read
     }
 
-    /**
-     * The internet item, if [code] starts to use it ([ScriptAccess.startsInternet]).
-     * Code you didn't write that starts making requests starts with internet off, like a new `@uses`.
-     * So an update to a script that was allowed your clipboard or notifications can't send them out
-     * without asking.
-     */
-    private fun newInternet(s: Script, code: String): List<String> =
-        listOf(ScriptAccess.INTERNET).filter { ScriptAccess.startsInternet(s.code, code, s.access) }
-
     /** Forgets the values of `@secret` lines that the code no longer has, instead of keeping them unseen. */
     private fun forgetRemovedSecrets(script: String, code: String) {
         SecretStore(context).forgetUndeclared(script, ScriptMeta.secrets(code).map { it.name })
@@ -313,23 +302,21 @@ class ScriptRepository private constructor(private val context: Context) {
      * - What it was allowed goes back to undecided, so switching it on asks again. What you switched
      *   off stays off. Its place on the widgets page ([ScriptAccess.WIDGET]) stays: the placed list decides it.
      *   New code with a `@widget` line has it on when a widget of its name waits on the page.
-     * - Internet that it didn't use before starts off.
+     * - It has the internet only with its `@uses` line, unless the code is the same as before, or [keepsInternet]: it
+     *   comes from a backup and had the internet before the line was needed ([KeptInternet.fromBackup]).
      * - Its secret values ([com.mtwabpin.kolahal.script.SecretStore]) stay for the sites they were set
      *   for, except for `@secret` lines it no longer has.
      * - Its folder ([PluginFolders]) stays while it declares `files`, for when you allow that again.
      */
-    fun replaceCode(id: Long, code: String) {
+    fun replaceCode(id: Long, code: String, keepsInternet: Boolean = false) {
         val placed = placedAccess(byId(id)?.name ?: return, code)
         val s = change(id) { now ->
+            val change = ScriptAccess.replaced(now, code, keepsInternet)
             put("code", code)
             put("enabled", 0)
-            put(
-                "access",
-                ScriptAccess.encode(now.access.filter { (item, on) -> !on || item == ScriptAccess.WIDGET } + newInternet(
-                    now,
-                    code
-                ).associateWith { false } + placed))
+            put("access", ScriptAccess.encode(change.access + placed))
             put("changed_at", System.currentTimeMillis())
+            put(KeptInternet.COLUMN, if (change.keepsInternet) 1 else 0)
         } ?: return
         // Its timers follow a changed `@every` or `@at` line, as after an edit. A timer set in its sheet stays.
         setInterval(id, ScriptMeta.intervalAfter(s.code, code, s.intervalMin))
@@ -395,6 +382,7 @@ class ScriptRepository private constructor(private val context: Context) {
                 "changed_at",
                 before.changedAt
             )
+            put(KeptInternet.COLUMN, if (before.keepsInternet) 1 else 0)
         }
     }
 
@@ -420,7 +408,7 @@ class ScriptRepository private constructor(private val context: Context) {
             put("enabled", if (enabled) 1 else 0)
             if (enabled && grant) put(
                 "access",
-                ScriptAccess.encode(ScriptAccess.allowUndecided(now.code, now.access))
+                ScriptAccess.encode(ScriptAccess.allowUndecided(now.code, now.access, now.keepsInternet))
             )
         } ?: return
         // Clear its status line either way. If switched off, the line would come back stale. If switched on,
@@ -756,6 +744,7 @@ class ScriptRepository private constructor(private val context: Context) {
                 )
             },
             serviceSeen = getString(getColumnIndexOrThrow("service_seen")),
+            keepsInternet = getInt(getColumnIndexOrThrow(KeptInternet.COLUMN)) != 0,
         )
         // A script with a screen of its own has no timers, whatever was stored before it had the screen.
         val timed = script.intervalMin > 0 || script.atTimes.isNotEmpty()

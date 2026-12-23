@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:45]
+// LAST_UPDATED: [2026-12-23 Wed 19:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -246,7 +246,6 @@ internal class ScriptCode(code: String, name: String) {
     val isScreen = p.isScreen
     val usage = if (isCommand) p.usage(name) else null
     val events = p.events
-    val uses = p.uses
     val secrets = p.secrets
     val notifies = p.postsNotifications
 
@@ -254,12 +253,6 @@ internal class ScriptCode(code: String, name: String) {
     val hasWidget = p.widget != null
     val hasPage = p.hasPage
     val shares = p.shares.isNotEmpty()
-
-    /** Whether it uses the internet and a status line ([ScriptAccess.base]). */
-    val base = ScriptAccess.base(code).toSet()
-
-    /** The items its sheet and expanded card list: first its access, then its events ([ScriptAccess.switchable]). */
-    val accessItems = ScriptAccess.switchable(code)
 
     /** `@version`. Only the script's sheet shows it, so it is read when the sheet first asks. */
     val version get() = p.version
@@ -284,7 +277,6 @@ internal class ScriptInfo(val script: Script, private val code: ScriptCode) {
     val isScreen = code.isScreen
     val usage = code.usage
     val events = code.events
-    val uses = code.uses
     val timed = script.intervalMin > 0 || script.atTimes.isNotEmpty()
     val secrets = code.secrets
     val notifies = code.notifies
@@ -294,7 +286,12 @@ internal class ScriptInfo(val script: Script, private val code: ScriptCode) {
     /** It takes what you share with it (`@share`). */
     val shares = code.shares
     val grants = script.grants
-    val accessItems = code.accessItems
+
+    /** What it may be allowed: its `@uses` names, and the internet it kept from before the line ([com.mtwabpin.kolahal.script.KeptInternet]). */
+    val uses = grants.declared
+
+    /** The items its sheet and expanded card list: first its access, then its events ([ScriptAccess.switchable]). */
+    val accessItems = ScriptAccess.switchable(script)
 
     /** The private items it may read while it may use the internet too: its card is marked and its sheet warns ([ScriptAccess.privateWithInternet]). */
     val privateOnline = ScriptAccess.privateWithInternet(grants)
@@ -744,6 +741,7 @@ fun ScriptsScreen(vm: TerminalViewModel) {
                 "Turn on ${s.name}.${s.lang.ext}?",
                 grants.undecided,
                 "Turn on",
+                hosts = ScriptAccess.internetHelp(s.code),
                 // The internet and the private items it has on already count with the dialog's switches.
                 has = (ScriptAccess.PRIVATE.keys + ScriptAccess.INTERNET).filter(grants::allows),
                 takesShares = ScriptMeta.parse(s.code).shares.isNotEmpty(),

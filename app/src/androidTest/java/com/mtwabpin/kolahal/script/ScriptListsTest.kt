@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-19 Sat 18:57]
+// LAST_UPDATED: [2026-12-23 Wed 19:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -184,11 +184,11 @@ class ScriptListsTest {
             for (h in listOf({ host() }, { host(*others) }, { host("clipboard", "apps") })) {
                 assertTrue(
                     "lua $call: ${luaError(call, h())}",
-                    luaError(call, h()).contains("needs `@uses $item`")
+                    luaError(call, h()).contains("needs a `-- @uses $item` line")
                 )
                 assertTrue(
                     "js $call: ${jsError(call, h())}",
-                    jsError(call, h()).contains("needs `@uses $item`")
+                    jsError(call, h()).contains("needs a `// @uses $item` line")
                 )
             }
         }
@@ -203,9 +203,9 @@ class ScriptListsTest {
             luaError(
                 "todos.setDone($id, true)",
                 host("notes")
-            ).contains("needs `@uses todos`")
+            ).contains("needs a `-- @uses todos` line")
         )
-        assertTrue(jsError("todos.setDone($id, true)", host()).contains("needs `@uses todos`"))
+        assertTrue(jsError("todos.setDone($id, true)", host()).contains("needs a `// @uses todos` line"))
         assertFalse(todos.all().first { it.id == id }.done)
         assertEquals(before, todos.changes.value)
     }

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 18:56]
+// LAST_UPDATED: [2026-12-23 Wed 19:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -345,7 +345,7 @@ class ScriptScreenTest {
         for ((lang, code) in opens) {
             val host = host(grants = ScriptAccess.Grants(emptySet(), emptyMap()))
             val error = runCatching { run(lang, code, host) }.exceptionOrNull()
-            assertTrue("$lang: $error", error != null && "needs `@uses tty`" in error.toString())
+            assertTrue("$lang: $error", error != null && "needs a `${ScriptCheck.usesLine(lang, "tty")}` line" in error.toString())
             assertFalse(host.hasScreen)
         }
     }

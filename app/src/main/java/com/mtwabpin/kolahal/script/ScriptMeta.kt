@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:07]
+// LAST_UPDATED: [2026-12-23 Wed 19:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -20,7 +20,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
  *                            empty when there are none. Used for suggestions and `launch.instant`
  *   -- @on <event>[, ...]  — run when a device event happens (see [EVENTS]); the payload is `event`.
  *                            `notification <package> …` runs only for those apps ([notificationApps])
- *   -- @uses <what>[, ...] — what it needs (see [USES]); without it, those calls fail
+ *   -- @uses <what>[, ...] — what it needs, the internet too (see [USES]); without it, those calls fail
  *   -- @secret <NAME> <site> <description> — a key you set, read with secrets.get, sent only to <site> ([Secret])
  *   -- @option <name> <default> <description> — a setting you change without editing the code, read as options.<name> ([Option])
  *   -- @connects <host> [<host> ...] — the hosts its requests go to; a request to another one stops the run ([connects])
@@ -71,7 +71,6 @@ object ScriptMeta {
         val shaders by lazy { shaders(code) }
         val web by lazy { web(code) }
         val goesOnline get() = names.online
-        val usesInternet get() = names.internet
         val connects by lazy { connects(code) }
         val service by lazy { service(code) }
         val setsStatus get() = names.status
@@ -108,7 +107,9 @@ object ScriptMeta {
     private val spaces = Regex("\\s+")
 
     /**
-     * What a script may ask for with `@uses`:
+     * What a script may ask for with `@uses`. This line alone says what it may ask for: its code is never searched for it.
+     * - `internet`: requests (http.*, rss.*), pictures by address, links in its output, and web.open. `commands` and
+     *   `termux` bring it along ([withInternet])
      * - `notifications`: notifications.recent and the `@on notification` trigger
      * - `clipboard`
      * - `apps`: apps.list
@@ -141,6 +142,7 @@ object ScriptMeta {
      * ScriptUsesTest checks the first three and the two tables, ScriptPrivacyTest the last.
      */
     val USES = listOf(
+        ScriptAccess.INTERNET,
         "notifications",
         "clipboard",
         "apps",
@@ -163,11 +165,20 @@ object ScriptMeta {
         PluginItems.USES,
     )
 
-    /** Known names from every `@uses` line. Unknown names are ignored. */
+    /** Known names from every `@uses` line, with the internet that some of them need ([withInternet]). Unknown names are ignored. */
     fun uses(code: String): Set<String> {
-        val named = usesLine.findAll(code).flatMap { m -> usesNames(m.groupValues[2]) }.toSet()
+        val named = withInternet(usesLine.findAll(code).flatMap { m -> usesNames(m.groupValues[2]) }.toSet())
         return USES.filterTo(LinkedHashSet()) { it in named }
     }
+
+    /**
+     * [names] with `internet` when one of them needs it: `commands`, as a search sends its words to a site, and
+     * `termux`, as a command there reaches any site. So an author needn't write both.
+     */
+    fun withInternet(names: Set<String>): Set<String> =
+        if (names.any { it in NEED_INTERNET }) names + ScriptAccess.INTERNET else names
+
+    private val NEED_INTERNET = setOf("commands", HostApi.TERMUX)
 
     /** The names on one `@uses` line, after `@uses`. They can be separated by commas, spaces or tabs, in any case. */
     fun usesNames(rest: String): List<String> =
@@ -213,7 +224,6 @@ object ScriptMeta {
 
     /** The names in the code of a script, all read from one scan of it ([bare]). */
     private class Names(code: String) {
-        val internet: Boolean
         val status: Boolean
         val notify: Boolean
         val online: Boolean
@@ -221,7 +231,6 @@ object ScriptMeta {
 
         init {
             val bare = bare(code)
-            internet = internetRef.containsMatchIn(bare)
             status = statusRef.containsMatchIn(bare)
             notify = notifyRef.containsMatchIn(bare)
             online = onlineRef.containsMatchIn(bare)
@@ -293,55 +302,29 @@ object ScriptMeta {
     /** Whether the code opens a screen of its own (`tty.screen`): its run may go on as long as the screen does. */
     fun opensScreen(code: String) = screenCall.containsMatchIn(bare(code))
 
-    private val internetRef = Regex("""\b(http|rss|image|web)\b|(?<!\bevent\??\.)\burl\b|\b(launcher|termux)\s*(\.\s*run\b|\?\.|\[)|[=(,]\s*(launcher|termux)\b|["'`\[](launcher|termux)["'`\]]|\bfmt["'`\]\s]*((\?\.|\.)\s*link\b|(\?\.\s*)?\[\s*(["'`]|\[=*\[)\s*link\b)|\{[^{}]{0,200}\blink\b[^{}]{0,200}\}\s*=\s*fmt\b""")
-
     // Not the name of a table's field: `status = "On time"` in Lua, `status: "On time"` after `{` or `,` in JavaScript.
     private val statusRef = Regex("""(?<![.:\w])(?:status\b(?!\s*(?::|=(?!=)))|(?<![{,]\s{0,60})status\s*:)""")
     private val notifyRef = Regex("""(?<![.:\w@])notify\b""")
 
     /**
-     * What a script uses beyond `@uses`, read from the names in its code. [ScriptAccess] switches and
-     * allows only these:
-     * - the internet, for `http` and `rss`, for the links and pictures its lines carry (`url`,
-     *   `image`, `fmt.link`), for `launcher.run` (a search sends its words to a site), for `termux.run` (a
-     *   command in Termux reaches any site), and for `web` (`web.open`: an address can carry data to
-     *   its site),
-     * - its header line, for `status`,
-     * - posting notifications, for `notify`.
-     * Any mention of the name in the code counts (`local status`, `const {open} = web`), so a script that
-     * calls one by name always has it. A comment doesn't count, nor prose in a string. A string that is the name
-     * does (`_G["http"]`, `{ "url": link }`), and so does all text where the code can run text (`load("return http")`):
-     * [CodeText.names]. A field such as `res.status`, a table's own
-     * (`status = "On time"`, as a trip has), or the `@notify` line, doesn't count. Nor does `event.url`, the link
-     * that you shared with it: reading it sends nothing.
-     * `launcher` and `termux` are words in prose too: each counts as `launcher.run`, `launcher?.`,
-     * `launcher[`, or after `=`, `(` or `,` (`const {run} = launcher`), and the same for `termux`.
-     * `link` alone is a common word too: it counts only as `fmt.link`, `fmt["link"]` or `const {link} = fmt`.
-     *
-     * The answer is what a run may do, not only what is shown: a run of code that names none of these has no
-     * internet ([ScriptAccess.Grants.allows]), however it gets at the call, and says so ([HostApi.UNNAMED]).
+     * Whether the code names `status`, for its header line, or `notify`, for posting notifications. It decides which
+     * switches and menu items are shown for the script, never what the script may do ([ScriptAccess]).
+     * Any mention of the name in the code counts (`local show = status`). A comment doesn't, nor prose in a string
+     * ([CodeText.names]). A field such as `res.status`, a table's own (`status = "On time"`, as a trip has), or the
+     * `@notify` line, doesn't count either.
      */
-    fun usesInternet(code: String) = internetRef.containsMatchIn(bare(code))
-
     fun setsStatus(code: String) = statusRef.containsMatchIn(bare(code))
-
-    private val requestRef = Regex("""\b(http|rss|image)\b""")
-
-    /**
-     * Whether the script makes requests of its own: `http`, `rss`, or a picture (`image`) that home
-     * fetches for its line or widget. A link that a person taps isn't one. Any mention counts, as in
-     * [usesInternet]. Only such a script needs `@connects` ([connects]).
-     */
-    fun makesRequests(code: String) = requestRef.containsMatchIn(bare(code))
 
     fun postsNotifications(code: String) = notifyRef.containsMatchIn(bare(code))
 
     /**
-     * Whether a run of the script can send something out by itself: it uses the internet, and has a host for its
-     * requests ([connects]) or runs commands in Termux.
+     * Whether a run of the script can send something out by itself: it declares the internet, or [keepsInternet]
+     * ([KeptInternet]), and has a host for its requests ([connects]) or runs commands in Termux.
      */
-    fun sendsOut(code: String): Boolean =
-        parse(code).run { usesInternet && (connects.hosts.isNotEmpty() || HostApi.TERMUX in uses) }
+    fun sendsOut(code: String, keepsInternet: Boolean = false): Boolean = parse(code).run {
+        (keepsInternet || ScriptAccess.INTERNET in uses) &&
+            (connects.hosts.isNotEmpty() || HostApi.TERMUX in uses)
+    }
 
     /** `@connects *`: any address, for a script that fetches the addresses you give it. */
     const val ANY_HOST = "*"
@@ -352,8 +335,8 @@ object ScriptMeta {
     /**
      * The hosts a script's own requests go to, from its `@connects` lines ([connects]).
      * - [hosts]: each one in lowercase: `api.github.com`, `*.example.com`, or `*` for any address.
-     * - [declared]: the script has a `@connects` line. A script that uses the internet without one
-     *   reaches any address, as with `*`; the editor's check asks for the line.
+     * - [declared]: the script has a `@connects` line. A script without one reaches any address, as with
+     *   `*`, once it has the internet.
      */
     data class Connects(val hosts: List<String>, val declared: Boolean) {
         /** Whether a request may go to [host] ([hostAllowed]). */
@@ -393,12 +376,11 @@ object ScriptMeta {
 
     /**
      * The script's `@connects` hosts ([Connects]). Several lines add up; a word that isn't a host
-     * ([isHostPattern]) is left out, and the editor's check names it. Without a line, a script that
-     * makes requests ([makesRequests]) reaches any address, and one that doesn't reaches none.
+     * ([isHostPattern]) is left out, and the editor's check names it. Without a line, any address.
      */
     fun connects(code: String): Connects {
         val declared = connectsLine.containsMatchIn(code)
-        if (!declared) return Connects(if (makesRequests(code)) listOf(ANY_HOST) else emptyList(), false)
+        if (!declared) return Connects(listOf(ANY_HOST), false)
         val hosts = connectsWords(code).filter(::isHostPattern).map { it.trimEnd('.') }.distinct()
         return Connects(hosts, true)
     }

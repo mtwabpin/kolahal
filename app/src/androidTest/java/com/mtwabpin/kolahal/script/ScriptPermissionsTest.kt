@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:39]
+// LAST_UPDATED: [2026-12-23 Wed 19:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -71,19 +71,19 @@ class ScriptPermissionsTest {
             "apps.list()" to "apps"
         )) {
             val error = luaError(call, script())
-            assertTrue("$call: $error", error.orEmpty().contains("needs `@uses $what`"))
+            assertTrue("$call: $error", error.orEmpty().contains("needs a `-- @uses $what` line"))
             // Declaring something else doesn't help.
             assertTrue(
                 call,
-                luaError(call, script("dnd")).orEmpty().contains("needs `@uses $what`")
+                luaError(call, script("dnd")).orEmpty().contains("needs a `-- @uses $what` line")
             )
         }
         assertTrue(
-            jsError("clipboard.set('x')", script()).orEmpty().contains("needs `@uses clipboard`")
+            jsError("clipboard.set('x')", script()).orEmpty().contains("needs a `// @uses clipboard` line")
         )
         assertTrue(
             jsError("notifications.recent(5)", script()).orEmpty()
-                .contains("needs `@uses notifications`")
+                .contains("needs a `// @uses notifications` line")
         )
     }
 
@@ -96,7 +96,7 @@ class ScriptPermissionsTest {
         fun offline() = HostApi(
             context, "permtest", scriptId = null, notifyEnabled = false,
             grants = ScriptAccess.Grants(
-                setOf(HostApi.TERMUX),
+                setOf(HostApi.TERMUX, ScriptAccess.INTERNET),
                 mapOf(HostApi.TERMUX to true, ScriptAccess.INTERNET to false),
             ),
         )

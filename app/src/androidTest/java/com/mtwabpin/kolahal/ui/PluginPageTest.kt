@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:56]
+// LAST_UPDATED: [2026-12-23 Wed 19:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -272,7 +272,7 @@ class PluginPageTest {
         }
     }
 
-    /** A plugin whose code hides that it shows a web card has no internet access to see, so no link of its page opens. */
+    /** A plugin without the `@uses` line for the internet may show a web card, but no link of its page opens. */
     @Test
     fun aLinkNeedsInternetAccess() {
         val chrome = WebView.getCurrentWebViewPackage()?.versionName?.substringBefore('.')?.toIntOrNull() ?: 0

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 22:38]
+// LAST_UPDATED: [2026-12-23 Wed 19:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -133,7 +133,7 @@ class PluginFolderRunTest {
     private fun plugin(lang: ScriptLang, uses: String = "files", withFolder: Boolean = true): Script {
         val name = "pf-" + lang.name.lowercase()
         scripts.byName(name)?.let { scripts.delete(it.id) }
-        val script = scripts.create(name, lang, head(lang, uses) + "http.get")
+        val script = scripts.create(name, lang, head(lang, "internet, $uses") + "http.get")
         if (withFolder) {
             PluginFolders.remember(app, script.id, folder.tree)
             scripts.setAccess(script.id, "files", true)
@@ -272,7 +272,7 @@ class PluginFolderRunTest {
     fun withoutItsLineItIsAnError() {
         for (lang in ScriptLang.entries) {
             val script = plugin(lang, uses = "wallpaper", withFolder = false)
-            assertFails("files.list needs `@uses files`", run(script, "files.list()"))
+            assertFails("files.list needs a `${ScriptCheck.usesLine(lang, "files")}` line", run(script, "files.list()"))
         }
     }
 
@@ -412,7 +412,7 @@ class PluginFolderRunTest {
         PluginFolders.clear(app, plain.id)
         assertFails("This plugin has no folder yet", run(plain, request("save = 'a.png'")))
         val without = plugin(ScriptLang.LUA, uses = "wallpaper", withFolder = false)
-        assertFails("needs `@uses files`", run(without, request("save = 'a.png'")))
+        assertFails("needs a `-- @uses files` line", run(without, request("save = 'a.png'")))
         assertEquals(0, server.got.size)
         assertEquals("not yours", File(base, "outside.txt").readText())
         assertEquals(emptyList<String>(), inFolder())

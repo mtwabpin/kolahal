@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:56]
+// LAST_UPDATED: [2026-12-23 Wed 19:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -782,11 +782,11 @@ class Completer(private val context: Context, private val data: Data) {
         lastPins?.takeIf { it.list === list } ?: Pins(list).also { lastPins = it }
 
     /** What `script set`, `secret`, `allow` and `deny` complete from a script's code. */
-    private class CodeWords(val code: String) {
+    private class CodeWords(val code: String, val keepsInternet: Boolean) {
         val options by lazy { ScriptMeta.options(code) }
         val secrets by lazy { ScriptMeta.secrets(code).map { it.name } }
         val switches by lazy {
-            ScriptAccess.switchable(code) + listOfNotNull("notify".takeIf {
+            ScriptAccess.switchable(code, keepsInternet) + listOfNotNull("notify".takeIf {
                 ScriptMeta.postsNotifications(
                     code
                 )
@@ -799,7 +799,7 @@ class Completer(private val context: Context, private val data: Data) {
     private var lastWords: CodeWords? = null
 
     private fun wordsOf(s: Script): CodeWords =
-        lastWords?.takeIf { it.code == s.code } ?: CodeWords(s.code).also { lastWords = it }
+        lastWords?.takeIf { it.code == s.code && it.keepsInternet == s.keepsInternet } ?: CodeWords(s.code, s.keepsInternet).also { lastWords = it }
 
     /**
      * Each shader's parameters, read off the main thread once for each version of the shader files: a

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 00:30]
+// LAST_UPDATED: [2026-12-23 Wed 19:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -17,16 +17,17 @@ import org.junit.Test
  * - The internet is the access itself: no address is looked at.
  */
 class ScriptPrivacyTest {
-    /** Every access a script can have: what `@uses` names, what Kolahal reads from the code, posting notifications and the events. */
+    /** Every access a script can have: what `@uses` names, pinning, its widget, posting notifications and the events. */
     private val accesses =
-        ScriptMeta.USES + listOf(ScriptAccess.INTERNET, ScriptAccess.HEADER, ScriptAccess.WIDGET, "notify") + ScriptMeta.EVENTS
+        ScriptMeta.USES + listOf(ScriptAccess.HEADER, ScriptAccess.WIDGET, "notify") + ScriptMeta.EVENTS
 
-    /** Code that declares [uses] and makes a request, so it has the internet unless switched off. */
+    /** Code that declares the internet and [uses], and makes a request. */
     private fun online(vararg uses: String) =
-        (if (uses.isEmpty()) "" else "-- @uses ${uses.joinToString(", ")}\n") + "local r = http.get(\"https://example.com\")"
+        "-- @uses ${(listOf(ScriptAccess.INTERNET) + uses).joinToString(", ")}\nlocal r = http.get(\"https://example.com\")"
 
+    /** The pair of [code] with [values], and the internet allowed unless they say otherwise. */
     private fun pair(code: String, values: Map<String, Boolean>) =
-        ScriptAccess.privateWithInternet(ScriptAccess.grants(code, values))
+        ScriptAccess.privateWithInternet(ScriptAccess.grants(code, mapOf(ScriptAccess.INTERNET to true) + values))
 
     @Test
     fun everyAccessIsPrivateOrNot() {
@@ -74,7 +75,7 @@ class ScriptPrivacyTest {
         )
     }
 
-    /** No internet, no warning: the code doesn't use it, or it is switched off. */
+    /** No internet, no warning: the script doesn't declare it, or it is switched off. */
     @Test
     fun nothingWithoutTheInternet() {
         assertEquals(emptyList<String>(), pair("-- @uses notifications\nlog(#notifications.recent())", mapOf("notifications" to true)))
@@ -88,7 +89,6 @@ class ScriptPrivacyTest {
     @Test
     fun nothingWithTheInternetAlone() {
         assertEquals(emptyList<String>(), pair(online(), emptyMap()))
-        assertTrue(ScriptAccess.grants(online(), emptyMap()).allows(ScriptAccess.INTERNET))
         // Pinned, notifying, an event: still nothing private.
         assertEquals(
             emptyList<String>(),

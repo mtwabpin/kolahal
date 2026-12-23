@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-21 Sat 14:05]
+// LAST_UPDATED: [2026-12-23 Wed 19:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -122,7 +122,7 @@ class ScriptAlarmsTest {
             val script = scripts.create(
                 name,
                 ScriptLang.LUA,
-                "local r = http.get('http://127.0.0.1:${server.localPort}/')\nlog('got ' .. r.body .. ' at ' .. event.time)"
+                "-- @uses internet\nlocal r = http.get('http://127.0.0.1:${server.localPort}/')\nlog('got ' .. r.body .. ' at ' .. event.time)"
             )
             scripts.setAtTimes(script.id, listOf("21:15"))
             // As the app does when the times are set: the tear-down then knows the alarm to cancel.

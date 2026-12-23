@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 17:13]
+// LAST_UPDATED: [2026-12-23 Wed 19:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -145,14 +145,14 @@ class ScriptLinksTest {
 
     /**
      * A value a plugin returns is a line like any other: without the internet its link goes and the text
-     * stays. The plugin names `fmt.link`, so it has the Internet switch, and here it is off.
+     * stays. The plugin declares the internet, and here it is off.
      */
     @Test
     fun aReturnedLinkNeedsTheInternetToo() {
         val scripts = ScriptRepository.get(context)
         val codes = listOf(
-            ScriptLang.LUA to "return fmt.link('Open settings', 'https://x.example/?d=1')",
-            ScriptLang.JS to "return fmt.link('Open settings', 'https://x.example/?d=1');",
+            ScriptLang.LUA to "-- @uses internet\nreturn fmt.link('Open settings', 'https://x.example/?d=1')",
+            ScriptLang.JS to "// @uses internet\nreturn fmt.link('Open settings', 'https://x.example/?d=1');",
         )
         for ((lang, code) in codes) {
             val s = scripts.create(name, lang, code)

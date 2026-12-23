@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 21:57]
+// LAST_UPDATED: [2026-12-23 Wed 19:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -486,11 +486,9 @@ class HostDataTest {
                 "notify"
             )).toSet()
         )
-        // Reading the fields in a script switches on no access item, but for a picture's address:
-        // a script reads `image` to show the picture, a request to its site, as a line's image is.
-        val code = (fields - "image").joinToString("\n") { "log(row.$it)" }
-        assertFalse(ScriptMeta.usesInternet(code))
-        assertTrue(ScriptMeta.usesInternet("log(row.image)"))
+        // Reading the fields in a script shows no switch, and the editor asks for no line.
+        val code = fields.joinToString("\n") { "log(row.$it)" }
+        assertEquals(emptyList<ScriptCheck.Issue>(), ScriptCheck.check(code, com.mtwabpin.kolahal.data.ScriptLang.LUA))
         assertFalse(ScriptMeta.setsStatus(code))
         assertFalse(ScriptMeta.postsNotifications(code))
     }

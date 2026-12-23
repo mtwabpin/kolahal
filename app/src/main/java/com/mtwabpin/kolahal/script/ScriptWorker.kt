@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:56]
+// LAST_UPDATED: [2026-12-23 Wed 19:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -214,9 +214,7 @@ internal object ScriptRun {
         runCatching { RunFiles.clean(ctx) }
         val host = HostApi(
             ctx, name, script?.id,
-            // Its switch shows only when its code calls notify. So a script that hides the call can't post.
-            notifyEnabled = script?.let { it.notify && ScriptMeta.parse(it.code).postsNotifications }
-                ?: true,
+            notifyEnabled = script?.notify ?: true,
             interactive = repl || interactive,
             byScript = inputData.getBoolean(ScriptWorker.KEY_BY_SCRIPT, false),
             from = from,
@@ -247,8 +245,7 @@ internal object ScriptRun {
         val pageRun = script != null && inputData.getBoolean(ScriptWorker.KEY_PAGE, false)
         // With its page switched off ([PluginParts]), page.show returns false and the plugin writes to the log.
         // The run still ends as one that could open its page, so a page left loading shows what it wrote.
-        // Its switch shows only when its code has a page ([ScriptMeta.hasPage]). So a plugin that hides the call opens none.
-        host.pages = pageRun && script?.pageOn == true && ScriptMeta.parse(code).hasPage
+        host.pages = pageRun && script?.pageOn == true
         val engine = ScriptEngine.forLang(lang)
         val started = System.currentTimeMillis()
         val errorCtx = LogContext(

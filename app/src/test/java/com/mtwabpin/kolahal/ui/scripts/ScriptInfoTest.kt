@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-22 Sun 23:10]
+// LAST_UPDATED: [2026-12-23 Wed 19:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -18,7 +18,7 @@ import org.junit.Test
 class ScriptInfoTest {
     private val codes = listOf(
         "print('hi')",
-        "-- @uses clipboard, notifications\n-- @on unlock\nlocal r = http.get('https://example.com')\nheader.set('x')",
+        "-- @uses internet, clipboard, notifications\n-- @on unlock\nlocal r = http.get('https://example.com')\nheader.set('x')",
         "// @uses apps\n// @on charging, unlock\nnotify('done')",
         "-- @on notification\n-- @uses notifications\nreturn 1",
     )
@@ -46,11 +46,22 @@ class ScriptInfoTest {
             )
             val info = ScriptInfo(s, ScriptCode(code, s.name))
             assertEquals(code, ScriptAccess.items(code), info.accessItems)
+            assertEquals(code, ScriptMeta.uses(code), info.uses)
             assertEquals("$code $access", s.grants.undecided, info.grants.undecided)
             for (item in info.accessItems + ScriptAccess.INTERNET + ScriptAccess.HEADER + "dnd") {
                 assertEquals("$code $access $item", s.grants.allows(item), info.grants.allows(item))
             }
         }
+    }
+
+    /** A script that keeps the internet from before it had to be declared has its switch, as one with the line. */
+    @Test
+    fun theKeptInternetHasItsSwitch() {
+        val code = "-- @uses clipboard\nhttp.get('https://example.com')"
+        val s = Script(1, "s", ScriptLang.LUA, code, 0, true, false, null, null, keepsInternet = true)
+        val info = ScriptInfo(s, ScriptCode(code, s.name))
+        assertEquals(listOf(ScriptAccess.INTERNET, "clipboard"), info.accessItems)
+        assertEquals(setOf("clipboard", ScriptAccess.INTERNET), info.uses)
     }
 
     /** The sheet's lines come from the info: the name line, what it is, and its secrets. */

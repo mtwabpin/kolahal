@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:46]
+// LAST_UPDATED: [2026-12-23 Wed 19:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -113,7 +113,7 @@ class ScriptCardsTest {
         val s = scripts.create(
             "scpills",
             ScriptLang.LUA,
-            "-- @uses clipboard\nif false then notify(\"a\", http.get(\"https://example.com\").body) end"
+            "-- @uses internet, clipboard\nif false then notify(\"a\", http.get(\"https://example.com\").body) end"
         )
         scripts.setAccess(s.id, "clipboard", true)
         show()
@@ -129,8 +129,8 @@ class ScriptCardsTest {
     }
 
     /**
-     * Only what its code uses: no internet, pinning or notifications for one that doesn't go online, set a line or
-     * notify. The events it runs on are on the line about when it runs, above its access.
+     * Only what it declares and what its code has: no internet, pinning or notifications for one that doesn't declare
+     * it, set a line or notify. The events it runs on are on the line about when it runs, above its access.
      */
     @Test
     fun aCardShowsOnlyWhatTheScriptUses() {
@@ -168,9 +168,9 @@ class ScriptCardsTest {
         val s = scripts.create(
             "scpills",
             ScriptLang.LUA,
-            "-- @uses notifications\nif false then log(http.get(\"https://example.com\").body) end"
+            "-- @uses internet, notifications\nif false then log(http.get(\"https://example.com\").body) end"
         )
-        scripts.create("scplain", ScriptLang.LUA, "if false then log(http.get(\"https://example.com\").body) end")
+        scripts.create("scplain", ScriptLang.LUA, "-- @uses internet\nif false then log(http.get(\"https://example.com\").body) end")
         show(details = false)
         val mark = hasContentDescription("Can read private data and use the internet")
         fun card(name: String) = hasTestTag("script-card") and hasText(name)
@@ -198,9 +198,9 @@ class ScriptCardsTest {
         scripts.create(
             "scpills",
             ScriptLang.LUA,
-            "-- @uses clipboard\nif false then log(http.get(\"https://example.com\").body) end"
+            "-- @uses internet, clipboard\nif false then log(http.get(\"https://example.com\").body) end"
         )
-        scripts.create("scplain", ScriptLang.LUA, "if false then log(http.get(\"https://example.com\").body) end")
+        scripts.create("scplain", ScriptLang.LUA, "-- @uses internet\nif false then log(http.get(\"https://example.com\").body) end")
         show(details = false)
         compose.onNodeWithContentDescription("Filters").performClick()
         compose.onNodeWithTag("filter:private-online").performScrollTo().performClick()

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 17:01]
+// LAST_UPDATED: [2026-12-23 Wed 19:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -56,6 +56,7 @@ class ServiceNoticeFlowTest {
     private lateinit var vm: TerminalViewModel
 
     private val code = """
+        -- @uses internet
         -- @connects api.urbandictionary.com
         -- @service Urban Dictionary
         -- @terms https://www.urbandictionary.com/tos.php
@@ -98,6 +99,12 @@ class ServiceNoticeFlowTest {
         compose.onNode(isToggleable() and hasAnyAncestor(card)).performClick()
     }
 
+    /** The access dialog that follows the notice, as the plugin declares the internet: allows it. */
+    private fun allowAccess() {
+        compose.waitForNode(isDialog() and androidx.compose.ui.test.hasAnyDescendant(hasText("Turn on $NAME.lua?")))
+        compose.onNode(hasText("Turn on") and hasAnyAncestor(isDialog())).performClick()
+    }
+
     private fun noticeShown() = compose.onAllNodes(hasTestTag(SERVICE_NOTICE_TAG)).fetchSemanticsNodes().isNotEmpty()
 
     @Test
@@ -123,6 +130,7 @@ class ServiceNoticeFlowTest {
         tapSwitch()
         compose.waitForNode(hasTestTag(SERVICE_NOTICE_TAG))
         compose.onNodeWithTag(SERVICE_AGREE_TAG).performClick()
+        allowAccess()
         compose.waitFor("on") { script().enabled }
         assertEquals(ScriptMeta.service(code).fingerprint, script().serviceSeen)
 
@@ -144,6 +152,7 @@ class ServiceNoticeFlowTest {
         compose.waitForNode(hasTestTag(SERVICE_NOTICE_TAG))
         compose.onNodeWithText("Answers are written by an AI and can be wrong.").assertExists()
         compose.onNodeWithTag(SERVICE_AGREE_TAG).performClick()
+        allowAccess()
         compose.waitFor("on") { script().enabled }
     }
 
@@ -187,13 +196,13 @@ class ServiceNoticeFlowTest {
     /** Code that gains its first `@connects` stays on: the line only narrows where it may go. */
     @Test
     fun aFirstConnectsLineKeepsItOn() {
-        val s = scripts.create(NAME, ScriptLang.LUA, "local r = http.get('https://api.urbandictionary.com')", enabled = true)
+        val s = scripts.create(NAME, ScriptLang.LUA, "-- @uses internet\nlocal r = http.get('https://api.urbandictionary.com')", enabled = true)
         scripts.saveCode(s.id, code)
         assertTrue(script().enabled)
     }
 
     /**
-     * An update that drops `@connects` from code that still makes requests switches it off: it may
+     * An update that drops `@connects` from code that still declares the internet switches it off: it may
      * reach any website now. Its line turns it on, with no notice, as there is none to show.
      */
     @Test

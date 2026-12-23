@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 15:50]
+// LAST_UPDATED: [2026-12-23 Wed 19:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -9,6 +9,7 @@ import com.dokar.quickjs.binding.asyncFunction
 import com.dokar.quickjs.binding.define
 import com.dokar.quickjs.binding.function
 import com.dokar.quickjs.binding.toJsObject
+import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.data.StyledText
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Semaphore
@@ -32,6 +33,7 @@ class JsEngine : ScriptEngine {
         event: Map<*, *>?,
     ): String? {
         val js = synchronized(lifecycle) { QuickJs.create(Dispatchers.IO) }
+        host.lang = ScriptLang.JS
         host.startClock(timeoutMs)
         // QuickJS stops a run at its timeout only at points where the bytecode checks. Some built-ins
         // never check (Array.prototype.includes over 2^53 slots). Promise jobs that queue one another

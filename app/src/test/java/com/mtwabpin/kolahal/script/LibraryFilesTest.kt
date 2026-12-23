@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 02:10]
+// LAST_UPDATED: [2026-12-23 Wed 19:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -35,9 +35,7 @@ class LibraryFilesTest {
     }
 
     /**
-     * unlock-chart asks for nothing: the unlock counts need no access. A word such as `url` or
-     * `status` anywhere in its text, even in a comment, would give it a switch
-     * ([ScriptMeta.usesInternet], [ScriptMeta.setsStatus]).
+     * unlock-chart asks for nothing: the unlock counts need no access.
      */
     @Test
     fun unlockChartAsksForNoAccess() {
@@ -61,7 +59,6 @@ class LibraryFilesTest {
             val code = file!!.first.readText()
             assertEquals(name, emptySet<String>(), ScriptMeta.uses(code))
             assertEquals(name, emptyList<ScriptMeta.Secret>(), ScriptMeta.secrets(code))
-            assertFalse(name, ScriptMeta.usesInternet(code))
             assertEquals(name, emptyList<String>(), ScriptAccess.asksFor(code))
             assertEquals(name, emptyMap<String, Boolean>(), ScriptAccess.allowUndecided(code, emptyMap()))
         }

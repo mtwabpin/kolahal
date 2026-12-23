@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 00:30]
+// LAST_UPDATED: [2026-12-23 Wed 19:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -18,6 +18,7 @@ import com.mtwabpin.kolahal.script.ScriptMeta
 
 /** Short names for what scripts use, shown in chips and in a card's pills. */
 internal val USES_SHORT = mapOf(
+    "internet" to "internet",
     "notifications" to "notifications",
     "clipboard" to "clipboard",
     "apps" to "apps",

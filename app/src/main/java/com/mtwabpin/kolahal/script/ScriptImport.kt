@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 13:37]
+// LAST_UPDATED: [2026-12-23 Wed 19:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -70,6 +70,7 @@ internal class ScriptImport(private val context: Context) {
      *   then gets the timers its code suggests.
      * - [accessOff]: also switch off what [settings] lists as off under `access` (a backup). What a
      *   script may use is only allowed on this phone, so nothing is ever switched on from there.
+     * - [keepsInternet]: it had the internet before the `@uses` line for it was needed ([KeptInternet.fromBackup]).
      * - [otherFiles]: the files that come with it ([PluginPack]) aren't those the plugin has here. They are reviewed as other
      *   code is, and it no longer counts as the copy installed from Get more plugins.
      * - [resync]: set its timers again even when the import changed nothing. A picked file passes
@@ -81,6 +82,7 @@ internal class ScriptImport(private val context: Context) {
         code: String,
         settings: Map<*, *>? = null,
         accessOff: Boolean = false,
+        keepsInternet: Boolean = false,
         otherFiles: Boolean = false,
         resync: Boolean = true,
     ): Outcome {
@@ -97,10 +99,10 @@ internal class ScriptImport(private val context: Context) {
             is ImportPlan.Place -> p
         }
         val script = when (plan.step) {
-            ImportPlan.Step.CREATE -> scripts.create(name, lang, code, enabled = false)
+            ImportPlan.Step.CREATE -> scripts.create(name, lang, code, enabled = false, keepsInternet = keepsInternet)
             // The script is switched off, to be reviewed like a new one. Its own timers stay, unless
             // its `@every` or `@at` lines changed (replaceCode handles that).
-            ImportPlan.Step.REPLACE -> existing!!.also { scripts.replaceCode(it.id, code) }
+            ImportPlan.Step.REPLACE -> existing!!.also { scripts.replaceCode(it.id, code, keepsInternet) }
             ImportPlan.Step.KEEP -> existing!!
         }
         if (plan.step != ImportPlan.Step.KEEP) changedHere += name

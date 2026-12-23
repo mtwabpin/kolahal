@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 14:06]
+// LAST_UPDATED: [2026-12-23 Wed 19:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -44,13 +44,13 @@ class LibraryTagsTest {
             listOf(EVENT, OFFLINE),
             tags("charger", "-- @on charger, unplug\nlog(event.name)")
         )
-        assertEquals(listOf(INTERNET), tags("fetch", "local r = http.get('https://example.com')"))
+        assertEquals(listOf(INTERNET), tags("fetch", "-- @uses internet\nlocal r = http.get('https://example.com')"))
     }
 
     /** The tags are in the order of the chips, whatever the order of the lines. */
     @Test
     fun aScriptCanHaveSeveralTags() {
-        val code = "// @every 15m\n// @widget stat 4x1\n// @command\nconst r = await http.get(u);"
+        val code = "// @every 15m\n// @widget stat 4x1\n// @command\n// @uses internet\nconst r = await http.get(u);"
         assertEquals(listOf(WIDGET, COMMAND, TIMER, INTERNET), tags("cricket", code))
         assertEquals(
             listOf(TEMPLATE, WIDGET, COMMAND, TIMER, INTERNET),
@@ -82,16 +82,17 @@ class LibraryTagsTest {
     }
 
     /**
-     * Internet is what gives a script its Internet switch ([ScriptAccess]): a web request, a feed,
-     * or a link or a picture on one of its lines. Every script is Internet or Offline, never both.
+     * Internet is what gives a script its Internet switch ([ScriptAccess]): its `@uses` line. Every script is Internet or Offline, never both.
      */
     @Test
     fun internetIsTheScriptsInternetSwitch() {
         for (code in listOf(
+            "-- @uses internet\nhttp.get(u)",
+            "// @uses clipboard, Internet",
+            "-- @uses termux",
+            "-- @uses commands",
+            "-- @uses clipboard",
             "http.get(u)",
-            "rss.fresh(u)",
-            "log('x', { url = 'https://example.com' })",
-            "log('x', { image = u })",
             "log('offline')"
         )) {
             val switch = ScriptAccess.INTERNET in ScriptAccess.items(code)

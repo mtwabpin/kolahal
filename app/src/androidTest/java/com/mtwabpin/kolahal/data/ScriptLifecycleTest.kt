@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:43]
+// LAST_UPDATED: [2026-12-23 Wed 19:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -151,13 +151,13 @@ class ScriptLifecycleTest {
         val s = repo.create(
             "lc-a",
             ScriptLang.LUA,
-            "-- @uses clipboard\nreturn http.get(\"https://example.com\")"
+            "-- @uses internet, clipboard\nreturn http.get(\"https://example.com\")"
         )
         repo.setAccess(s.id, "internet", false)
         status.set("lc-a", "a line")
         assertTrue(repo.byId(s.id)!!.grants.allows("clipboard"))
 
-        repo.replaceCode(s.id, "-- @uses clipboard\nreturn http.get(\"https://example.org\")")
+        repo.replaceCode(s.id, "-- @uses internet, clipboard\nreturn http.get(\"https://example.org\")")
         val now = repo.byId(s.id)!!
         assertFalse(now.enabled)
         assertEquals(listOf("clipboard"), now.grants.undecided)
@@ -167,51 +167,69 @@ class ScriptLifecycleTest {
     }
 
     private val offline = "-- makes no http requests\nlog(\"ok\")"
+
+    /** Code from before the `@uses` line for the internet, and the same with it. */
     private val online = "http.get(\"https://example.com\")"
+    private val declared = "-- @uses internet\n$online"
 
-    /**
-     * An installed plugin whose comment gave it an Internet switch before 1.15.0, with the switch as it was stored:
-     * none, on or off. It keeps running, and asks once when an update of it goes online, not at each later one.
-     */
-    @Test
-    fun aSwitchThatACommentGaveAsksWhenTheCodeGoesOnline() {
-        for ((stored, name) in listOf(null to "lc-a", true to "lc-b", false to "lc-c")) {
-            val s = repo.create(name, ScriptLang.LUA, offline)
-            stored?.let { repo.setAccess(s.id, "internet", it) }
-            repo.saveCode(s.id, "$offline -- 2")
-            repo.byId(s.id)!!.let {
-                assertTrue(it.enabled)
-                assertFalse(it.grants.allows("internet"))
-                // What you switched off is kept; an allowance of what the code no longer has goes.
-                assertEquals("$stored", stored.takeIf { on -> on == false }, it.access["internet"])
-            }
-            repo.saveCode(s.id, online)
-            assertFalse("$stored", repo.byId(s.id)!!.grants.allows("internet"))
-            // Turned on, it stays on through the updates that follow.
-            repo.setAccess(s.id, "internet", true)
-            repo.saveCode(s.id, "$online -- 3")
-            assertTrue("$stored", repo.byId(s.id)!!.grants.allows("internet"))
-        }
-    }
+    private fun mayGoOnline(name: String) = repo.byName(name)!!.grants.allows("internet")
 
-    /** One that used the internet before still does, with no switch stored or with it on, and after your own edit. */
+    /** An update that adds the line asks, once. Until you allow it, the plugin has no internet. */
     @Test
-    fun oneThatWasOnlineStaysOnline() {
-        for ((stored, name) in listOf(null to "lc-a", true to "lc-b")) {
-            val s = repo.create(name, ScriptLang.LUA, online)
-            stored?.let { repo.setAccess(s.id, "internet", it) }
-            assertTrue(repo.byId(s.id)!!.grants.allows("internet"))
-            repo.saveCode(s.id, "-- 2\n$online")
-            assertTrue("$stored", repo.byId(s.id)!!.grants.allows("internet"))
-        }
+    fun anUpdateThatAddsTheLineAsks() {
+        val s = repo.create("lc-a", ScriptLang.LUA, offline)
+        repo.saveCode(s.id, declared)
+        assertFalse(mayGoOnline("lc-a"))
+        assertEquals(listOf("internet"), repo.byId(s.id)!!.grants.undecided)
+        // Allowed, it stays so through the updates that follow, and goes with the line.
+        repo.setAccess(s.id, "internet", true)
+        repo.saveCode(s.id, "$declared -- 2")
+        assertTrue(mayGoOnline("lc-a"))
+        repo.saveCode(s.id, online)
+        assertFalse(mayGoOnline("lc-a"))
+        assertNull(repo.byId(s.id)!!.access["internet"])
+        // What you switched off stays off.
+        repo.setAccess(s.id, "internet", false)
+        repo.saveCode(s.id, declared)
+        assertFalse(mayGoOnline("lc-a"))
+        assertEquals(emptyList<String>(), repo.byId(s.id)!!.grants.undecided)
+        // Your own edit allows it as you save.
         val mine = repo.create("lc-c", ScriptLang.LUA, offline)
-        repo.saveCode(mine.id, online, byUser = true)
-        assertTrue(repo.byId(mine.id)!!.grants.allows("internet"))
+        repo.saveCode(mine.id, declared, byUser = true)
+        assertTrue(mayGoOnline("lc-c"))
+    }
+
+    /** A plugin that keeps the internet without the line keeps it through a rename, off and on, and an undo. Changed code needs the line. */
+    @Test
+    fun theKeptInternetStaysUntilTheCodeChanges() {
+        val s = repo.create("lc-a", ScriptLang.LUA, online, keepsInternet = true)
+        assertEquals(listOf("internet"), s.grants.undecided)
+        repo.setEnabled(s.id, true, grant = true)
+        assertTrue(mayGoOnline("lc-a"))
+        assertTrue(repo.rename(s.id, "lc-b"))
+        assertTrue(mayGoOnline("lc-b"))
+        repo.setEnabled(s.id, false)
+        repo.setEnabled(s.id, true)
+        assertTrue(mayGoOnline("lc-b"))
+        // An update without the line takes it, and undo brings it back.
+        val before = repo.byId(s.id)!!
+        repo.saveCode(s.id, "$online -- 2")
+        assertFalse(mayGoOnline("lc-b"))
+        repo.putBack(before)
+        assertTrue(mayGoOnline("lc-b"))
+        assertTrue(repo.byId(s.id)!!.keepsInternet)
+        // An update that only adds the line changes nothing for you.
+        repo.saveCode(s.id, declared)
+        assertTrue(mayGoOnline("lc-b"))
+        assertFalse(repo.byId(s.id)!!.keepsInternet)
+        // Another plugin made under a name it had starts from its own header.
+        repo.create("lc-a", ScriptLang.LUA, online)
+        assertFalse(mayGoOnline("lc-a"))
     }
 
     /**
-     * A backup from before 1.15.0, which holds the switches that are off, one that a comment gave among them: the plugins come back as they were, and one
-     * switched off stays off. Here for a phone without them, and for one that has them.
+     * A backup of 1.15.0 or older, which holds the switches that are off and says nothing of the `@uses` line: a plugin that used the internet
+     * without it keeps it, one switched off stays off, and the rest have none. Here for a phone without them, and for one that has them.
      */
     @Test
     fun aBackupFromBeforeKeepsTheSwitches() {
@@ -234,7 +252,8 @@ class ScriptLifecycleTest {
                 for (name in names) assertEquals("$name $again $result", if (name in setOf("lc-a", "lc-b")) offline else online, repo.byName(name)?.code)
                 // New ones wait for a review, as before; you turn them on here.
                 for (name in names) repo.setEnabled(repo.byName(name)!!.id, true, grant = true)
-                assertEquals(listOf(false, false, true, false), names.map { repo.byName(it)!!.grants.allows("internet") })
+                assertEquals(listOf(false, false, true, false), names.map { mayGoOnline(it) })
+                assertEquals(listOf(false, false, true, true), names.map { repo.byName(it)!!.keepsInternet })
                 assertEquals(false, repo.byName("lc-b")!!.access["internet"])
             }
         } finally {

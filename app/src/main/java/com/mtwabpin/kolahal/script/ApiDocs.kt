@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 16:54]
+// LAST_UPDATED: [2026-12-23 Wed 19:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -176,9 +176,9 @@ object ApiDocs {
     )
 
     private val LOG_FIELDS = listOf(
-        f("ctx.url", "A web link. A tap on the line opens it"),
+        f("ctx.url", "A web link. A tap on the line opens it (needs @uses internet)"),
         f("ctx.copy", "What Copy text copies: a part of what the line shows, or its url. Anything else is dropped"),
-        f("ctx.image", "A web link to a picture, shown under the line"),
+        f("ctx.image", "A web link to a picture, shown under the line (needs @uses internet)"),
         f("ctx.actions", "Up to ${HostApi.MAX_ACTIONS} buttons under the line. A tap runs this plugin again. Only on the lines of a saved plugin"),
         f("ctx.actions.label", "Needed. The button's text, up to ${HostApi.MAX_ACTION_LABEL} characters"),
         f("ctx.actions.args", "What the plugin runs with, up to ${HostApi.MAX_ACTION_ARGS} characters"),
@@ -240,7 +240,7 @@ object ApiDocs {
 
     private const val REQUEST =
         "Send a request with any method. The response is the one http.get gives. " +
-                "A PUT, PATCH or DELETE isn't followed on a 301, 302 or 303 redirect: that is its answer, with ok false"
+                "A PUT, PATCH or DELETE isn't followed on a 301, 302 or 303 redirect: that is its answer, with ok false (needs @uses internet)"
 
     private val REQUEST_FIELDS = listOf(
         f("url", "Needed. An http or https address"),
@@ -273,7 +273,7 @@ object ApiDocs {
     )
 
     private val TERMUX_FIELDS = listOf(
-        f("line", "The command line. It can reach any site, so it counts as internet use. One with a secret of the plugin stops the run"),
+        f("line", "The command line. It can reach any site, so @uses termux declares the internet too. One with a secret of the plugin stops the run"),
         f("timeout", "How many seconds to wait, 1 to ${HostApi.MAX_REQUEST_TIMEOUT_S}, ${Termux.PLUGIN_WAIT_MS / 1000} without it"),
         f("stdout", "What it printed"),
         f("stderr", "What it printed as errors"),
@@ -378,7 +378,7 @@ object ApiDocs {
         ApiDoc(
             "fmt.link",
             "fmt.link(text, url) -> string",
-            "Text that opens a link when tapped. A line can have several",
+            "Text that opens a link when tapped. A line can have several (needs @uses internet)",
             fields = listOf(f("url", "A web link, as log's ctx.url")),
         ),
         ApiDoc(
@@ -454,7 +454,7 @@ object ApiDocs {
             "notify(title, body, ctx?) -> bool",
             "Post a notification if this plugin's notifications are on. true when it was posted. At most ${HostApi.MAX_NOTIFY_PER_RUN} a run",
             fields = listOf(
-                f("ctx.url", "A web link that a tap opens"),
+                f("ctx.url", "A web link that a tap opens (needs @uses internet)"),
                 f("ctx.actions", "Up to ${HostApi.MAX_ACTIONS} buttons, each with args or url. Needs Kolahal 1.14.0"),
                 f("ctx.actions.label", "Needed. The button's text, up to ${HostApi.MAX_ACTION_LABEL} characters"),
                 f("ctx.actions.args", "A tap runs the plugin with these words, up to ${HostApi.MAX_ACTION_ARGS} characters. Only for a saved plugin"),
@@ -478,7 +478,6 @@ object ApiDocs {
             "Whether this plugin may use what you name: one of these, or an @on event such as unlock",
             // Every `@uses` item is named, from the list itself: a new item can't be left out here.
             fields = listOf(
-                f(ScriptAccess.INTERNET, "Going online"),
                 f(ScriptAccess.HEADER, "Its status line at the top of home, once you pin it"),
                 f(ScriptAccess.WIDGET, "Its widget: true once you placed it"),
             ) + ScriptMeta.USES.map { f(it, ScriptAccess.label(it)) },
@@ -626,28 +625,28 @@ object ApiDocs {
         ApiDoc(
             "http.get",
             "http.get(url, headers?) -> { status, ok, body, headers }",
-            "HTTP GET. Returns the response",
+            "HTTP GET. Returns the response (needs @uses internet)",
             LUA,
             fields = RESPONSE_FIELDS,
         ),
         ApiDoc(
             "http.get",
             "await http.get(url, headers?) -> { status, ok, body, headers }",
-            "HTTP GET (async). Returns the response",
+            "HTTP GET. Returns the response (async, needs @uses internet)",
             JS,
             fields = RESPONSE_FIELDS,
         ),
         ApiDoc(
             "http.cached",
             "http.cached(url, seconds?=600) -> response",
-            "GET, reusing this plugin's stored response while it is fresh. The response is the one http.get gives, with cached. Only one with ok true is stored",
+            "GET, reusing this plugin's stored response while it is fresh. The response is the one http.get gives, with cached. Only one with ok true is stored (needs @uses internet)",
             LUA,
             fields = CACHED_FIELDS,
         ),
         ApiDoc(
             "http.cached",
             "await http.cached(url, seconds?=600) -> response",
-            "GET (async), reusing this plugin's stored response while it is fresh. The response is the one http.get gives, with cached. Only one with ok true is stored",
+            "GET (async), reusing this plugin's stored response while it is fresh. The response is the one http.get gives, with cached. Only one with ok true is stored (needs @uses internet)",
             JS,
             fields = CACHED_FIELDS,
         ),
@@ -677,27 +676,27 @@ object ApiDocs {
         ApiDoc(
             "rss.fetch",
             "rss.fetch(url) -> { title, link, icon, items }",
-            "Download and read an RSS or Atom feed",
+            "Download and read an RSS or Atom feed (needs @uses internet)",
             LUA,
             fields = FEED_FIELDS,
         ),
         ApiDoc(
             "rss.fetch",
             "await rss.fetch(url) -> { title, link, icon, items }",
-            "Download and read an RSS or Atom feed (async)",
+            "Download and read an RSS or Atom feed (async, needs @uses internet)",
             JS,
             fields = FEED_FIELDS,
         ),
         ApiDoc(
             "rss.fresh",
             "rss.fresh(url) -> { title, link, icon, items }",
-            "Like rss.fetch, with only the items not returned before. They count as seen if the run succeeds",
+            "Like rss.fetch, with only the items not returned before. They count as seen if the run succeeds (needs @uses internet)",
             LUA,
         ),
         ApiDoc(
             "rss.fresh",
             "await rss.fresh(url) -> { title, link, icon, items }",
-            "Like rss.fetch (async), with only the items not returned before. They count as seen if the run succeeds",
+            "Like rss.fetch (async), with only the items not returned before. They count as seen if the run succeeds (needs @uses internet)",
             JS,
         ),
         ApiDoc(
@@ -1038,14 +1037,14 @@ object ApiDocs {
         ApiDoc(
             "termux.run",
             "termux.run(line, { timeout }?) -> { stdout, stderr, code }",
-            "Run a command line in Termux's shell, in the background, and wait for it (needs @uses termux, and the internet)",
+            "Run a command line in Termux's shell, in the background, and wait for it (needs @uses termux)",
             LUA,
             fields = TERMUX_FIELDS,
         ),
         ApiDoc(
             "termux.run",
             "await termux.run(line, { timeout }?) -> { stdout, stderr, code }",
-            "Run a command line in Termux's shell, in the background, and wait for it (async, needs @uses termux, and the internet)",
+            "Run a command line in Termux's shell, in the background, and wait for it (async, needs @uses termux)",
             JS,
             fields = TERMUX_FIELDS,
         ),
@@ -1168,7 +1167,7 @@ object ApiDocs {
         ApiDoc(
             "web.open",
             "web.open(url) -> bool",
-            "Open a web link in your browser or the app for it. true when it went to open. Only in a run you started, not one another plugin started, and at most ${WebOpen.MAX_PER_RUN} a run. It needs the internet",
+            "Open a web link in your browser or the app for it. true when it went to open. Only in a run you started, not one another plugin started, and at most ${WebOpen.MAX_PER_RUN} a run (needs @uses internet)",
             fields = listOf(f("url", "http or https, up to ${WebOpen.MAX_LENGTH} characters, never with a secret of the plugin")),
         ),
 

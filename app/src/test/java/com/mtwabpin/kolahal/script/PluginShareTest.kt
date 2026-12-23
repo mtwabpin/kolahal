@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 02:31]
+// LAST_UPDATED: [2026-12-23 Wed 19:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -29,16 +29,14 @@ class PluginShareTest {
         assertEquals(emptySet<String>(), ScriptMeta.shares("-- @uses tty\n-- @share link"))
     }
 
-    /** The word `image` on the line is no picture that the plugin fetches. */
+    /** The word `image` on the line is no picture that the plugin fetches, and reading the link you shared isn't the internet. */
     @Test
     fun theLineAloneIsNoInternetUse() {
-        assertFalse(ScriptMeta.usesInternet("-- @share image\nlog('x')"))
-        // Reading the link you shared isn't the internet; a link of its own on a line is.
-        assertFalse(ScriptMeta.usesInternet("-- @share link\nstore.set('last', event.url)"))
-        assertFalse(ScriptMeta.usesInternet("// @share link\nstore.set('last', event?.url)"))
-        assertTrue(ScriptMeta.usesInternet("-- @share link\nlog('Saved', { url = event.url })"))
-        assertFalse(ScriptMeta.makesRequests("-- @share image\nlog('x')"))
-        assertTrue(ScriptMeta.usesInternet("-- @share image\nhttp.get('https://example.com')"))
+        fun hints(code: String) = ScriptCheck.check(code, com.mtwabpin.kolahal.data.ScriptLang.LUA).map { it.text }
+        assertEquals(emptyList<String>(), hints("-- @share image, link\nstore.set('last', event.url)"))
+        // A link of its own on a line is.
+        assertEquals(listOf("url needs a `-- @uses internet` line"), hints("-- @share link\nlog('Saved', nil, { url = event.url })"))
+        assertEquals(emptyList<String>(), ScriptAccess.asksFor("-- @share image\nlog('x')"))
     }
 
     @Test

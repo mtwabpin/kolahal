@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:54]
+// LAST_UPDATED: [2026-12-23 Wed 19:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -66,7 +66,7 @@ class ScriptBoundsTest {
     /** `plugin ls` shows the status in Kolahal's own line, so a link in an error is only its text there. */
     @Test
     fun aLinkInAnErrorIsPlainInTheStatus() {
-        val s = scripts.create("bounds", ScriptLang.LUA, "error(fmt.link('Fix it', 'https://x.example/'), 0)")
+        val s = scripts.create("bounds", ScriptLang.LUA, "-- @uses internet\nerror(fmt.link('Fix it', 'https://x.example/'), 0)")
         runBlocking { ScriptRun.run(context, workDataOf(ScriptWorker.KEY_SCRIPT_ID to s.id)) }
         assertEquals("error: Fix it", scripts.byId(s.id)!!.lastStatus)
     }
@@ -122,7 +122,7 @@ class ScriptBoundsTest {
         val off = HostApi(
             context, "bounds", scriptId = null, notifyEnabled = false, interactive = true,
             grants = ScriptAccess.Grants(
-                setOf("commands"),
+                setOf("commands", ScriptAccess.INTERNET),
                 mapOf("commands" to true, ScriptAccess.INTERNET to false)
             ),
         )
@@ -147,14 +147,14 @@ class ScriptBoundsTest {
         val online = scripts.create(
             "bounds-online",
             ScriptLang.LUA,
-            "-- @command\nhttp.get('https://example.com/' .. argline)"
+            "-- @command\n-- @uses internet\nhttp.get('https://example.com/' .. argline)"
         )
         val local = scripts.create("bounds-local", ScriptLang.LUA, "-- @command\nlog(argline)")
         // A picture's address is fetched by home, so it goes out too.
         val picture = scripts.create(
             "bounds-picture",
             ScriptLang.LUA,
-            "-- @command\nlog('x', { image = 'https://example.com/' .. argline })"
+            "-- @command\n-- @uses internet\nlog('x', { image = 'https://example.com/' .. argline })"
         )
         // A command line in Termux reaches any site.
         val termux = scripts.create(
@@ -165,7 +165,7 @@ class ScriptBoundsTest {
         val off = HostApi(
             context, "bounds", scriptId = null, notifyEnabled = false, interactive = true,
             grants = ScriptAccess.Grants(
-                setOf("commands"),
+                setOf("commands", ScriptAccess.INTERNET),
                 mapOf("commands" to true, ScriptAccess.INTERNET to false)
             ),
         )

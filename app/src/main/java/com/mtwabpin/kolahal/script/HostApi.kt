@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 15:55]
+// LAST_UPDATED: [2026-12-23 Wed 19:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -10,6 +10,7 @@ import com.mtwabpin.kolahal.data.KvStore
 import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogKind
 import com.mtwabpin.kolahal.data.LogRepository
+import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.data.ScriptRepository
 import com.mtwabpin.kolahal.data.StatusLines
 import com.mtwabpin.kolahal.data.Stores
@@ -273,11 +274,18 @@ class HostApi(
      */
     internal fun may(what: String, call: String): Boolean {
         val g = grants ?: return true
-        if (what !in g.declared) throw IllegalStateException("$call needs `@uses $what`\nAdd it at the top of the plugin")
+        if (what !in g.declared) throw undeclared(call, what)
         // Its files are left out: their error has the tap to allow them, and allowing takes a folder too ([folder]).
         if (!g.allows(what) && what in g.undecided && !ScriptAccess.needsFolder(what)) undecided += what
         return g.allows(what)
     }
+
+    /** The language of the code this run has. The engine sets it, and an error that names a line to add writes it that way. */
+    internal var lang = ScriptLang.LUA
+
+    /** The error of [call] without the `@uses` line it needs, with that line. */
+    private fun undeclared(call: String, what: String) =
+        IllegalStateException("$call needs a `${ScriptCheck.usesLine(lang, what)}` line\nAdd it at the top of the plugin")
 
     /** `allowed(what)` for scripts: whether the user lets this script use [what]. */
     fun allowed(what: String): Boolean = grants?.allows(what.trim().lowercase()) ?: true
@@ -285,30 +293,31 @@ class HostApi(
     /** Items that are declared, not yet decided, and asked for in this run. The worker offers to allow them. */
     val undecided = LinkedHashSet<String>()
 
-    /**
-     * Stops the run when it has no internet: its switch is off, or its code doesn't name what it uses the internet for
-     * ([ScriptAccess.Grants.namesInternet]). Then there is no switch, and the error says what to write ([UNNAMED]).
-     */
-    private fun needInternet() {
-        if (grants == null || grants.allows(ScriptAccess.INTERNET)) return
-        if (!grants.namesInternet) throw IllegalStateException(UNNAMED)
-        deny(ScriptAccess.INTERNET, "internet is off for this plugin")
+    /** Stops the run at [call] when it has no internet: it doesn't declare it, or its switch is off. */
+    private fun needInternet(call: String) {
+        if (!may(ScriptAccess.INTERNET, call)) deny(ScriptAccess.INTERNET, "internet is off for this plugin")
     }
 
-    /** Whether this run said that a link was left out, as its code names none ([saysUnnamed]). */
-    private var linkUnnamed = false
+    /** Whether this run said that a link was left out ([linkLeftOut]). */
+    private var saidLeftOut = false
 
     /**
-     * Whether this run made a link with `fmt.link`: only then is a link left out of a text worth a line. Its name can be out of the code's sight
-     * (`local f = fmt`). Markdown may come from anywhere.
+     * Whether this run made a link with `fmt.link`: only then is a link left out of a text worth a line, as Markdown
+     * may come from anywhere.
      */
     internal var madeLink = false
 
-    /** Says once a run that [link] was left out because the code never names `url`, `image` or `fmt.link`. */
-    private fun saysUnnamed(link: String) {
-        if (linkUnnamed || grants == null || grants.namesInternet || Net.webUrl(link) == null) return
-        linkUnnamed = true
-        logError(LINK_UNNAMED)
+    /**
+     * [link] was left out, as this run may not use it. Without the `@uses` line for the internet, says so once a run,
+     * with the line. With one that nobody decided on yet, the worker offers to allow it ([undecided]).
+     */
+    private fun linkLeftOut(link: String) {
+        val g = grants ?: return
+        if (Net.webUrl(link) == null) return
+        if (ScriptAccess.INTERNET in g.undecided) undecided += ScriptAccess.INTERNET
+        if (ScriptAccess.INTERNET in g.declared || saidLeftOut) return
+        saidLeftOut = true
+        logError("Left a link out\nLinks need a `${ScriptCheck.usesLine(lang, ScriptAccess.INTERNET)}` line")
     }
 
     /** Stops the run because [item] is switched off. The worker says so, with a tap to allow it. */
@@ -429,10 +438,10 @@ class HostApi(
      * [text] with each link (`fmt.link`, `[text](url)` in `md.log`) checked as a line's `url` is
      * ([safeCtx]): only web links, none with internet switched off for the script, and none that
      * carries a secret anywhere but the sites its `@secret` line names. A link that fails keeps its
-     * text, as plain text. One made with `fmt.link`, but under another name, says so ([saysUnnamed]).
+     * text, as plain text. One made with `fmt.link` may say why ([linkLeftOut]).
      */
     private fun safeLinks(text: String): String = StyledText.mapLinks(text) { link ->
-        safeWebUrl(link).also { if (it == null && madeLink) saysUnnamed(link) }
+        safeWebUrl(link).also { if (it == null && madeLink) linkLeftOut(link) }
     }
 
     /**
@@ -514,7 +523,7 @@ class HostApi(
                 m[key] = it
             } ?: run {
                 m.remove(key)
-                saysUnnamed(link)
+                linkLeftOut(link)
             }
         }
         m[LogContext.COPY]?.let {
@@ -602,7 +611,7 @@ class HostApi(
             return false
         }
         // Opening the link sends what it holds to its site.
-        val url = values[LogContext.URL]?.let { link -> safeWebUrl(link).also { if (it == null) saysUnnamed(link) } }
+        val url = values[LogContext.URL]?.let { link -> safeWebUrl(link).also { if (it == null) linkLeftOut(link) } }
         val posted = Notifier.post(
             context,
             scriptName,
@@ -636,12 +645,14 @@ class HostApi(
         save: Save? = null,
         /** `file`: what to send as the body, a saved answer's `file` or a name in its folder. */
         file: String? = null,
+        /** The call the plugin made, for the error that it needs the internet. */
+        call: String = "http.request",
     ): Map<String, Any?> {
         live()
         runWidget.goesOn()
         flush() // show what was logged before a slow request
         // Don't return a made-up empty response: a script would take it for real data.
-        needInternet()
+        needInternet(call)
         // A script names the site, not the server it lives on. A Host header of its own could send a request
         // (and a secret meant for the site) to another site behind the same address.
         if (Json.toStringMap(headers).keys.any { it.equals("Host", ignoreCase = true) }) {
@@ -1114,7 +1125,7 @@ class HostApi(
         return id
     }
 
-    fun httpGet(url: String, headers: Map<*, *>? = null) = httpRequest(url, headers = headers)
+    fun httpGet(url: String, headers: Map<*, *>? = null, call: String = "http.get") = httpRequest(url, headers = headers, call = call)
 
     /**
      * `http.request(opts)`: `{ url, method, body, headers, contentType, timeout, auth, save, file }`. A body that isn't
@@ -1138,13 +1149,13 @@ class HostApi(
 
     fun rssParse(xml: String): Map<String, Any?> = RssParser.parse(xml).toMap()
 
-    fun rssFetch(url: String): Map<String, Any?> = fetchFeed(url).toMap()
+    fun rssFetch(url: String): Map<String, Any?> = fetchFeed(url, "rss.fetch").toMap()
 
     /** Seen-id updates from `rss.fresh`. [commit] applies them only if the script finishes successfully. */
     private val pendingSeen = LinkedHashMap<String, List<String>>()
 
     fun rssFresh(url: String): Map<String, Any?> {
-        val feed = fetchFeed(url)
+        val feed = fetchFeed(url, "rss.fresh")
         val key = runSecrets.urlKey("rss.seen:", url)
         // JavaScript runs host calls side by side, so two rss.fresh calls that finish together must not lose ids.
         val fresh = synchronized(pendingSeen) {
@@ -1179,8 +1190,8 @@ class HostApi(
         pendingSeen.clear()
     }
 
-    private fun fetchFeed(url: String): RssParser.Feed {
-        val resp = httpGet(url)
+    private fun fetchFeed(url: String, call: String): RssParser.Feed {
+        val resp = httpGet(url, call = call)
         if (resp["ok"] != true) throw IllegalStateException("rss: HTTP ${resp["status"]} for $url")
         return RssParser.parse(resp["body"] as String)
     }
@@ -1488,7 +1499,7 @@ class HostApi(
                 ).take(80)
             }'"
         )
-        needInternet()
+        needInternet("a widget's link")
         // This throws for a link that carries a secret to a site its @secret line doesn't name.
         val web =
             safeWebUrl(link) ?: throw IllegalArgumentException("widget: this link can't be used")
@@ -1536,7 +1547,7 @@ class HostApi(
         }
         check(interactive) { "tty.screen only opens when you start the plugin\nNot on a timer or an event" }
         check(!byScript) { "tty.screen only opens when you start the plugin\nNot when another plugin starts it" }
-        check(screens) { "tty.screen needs `@uses tty`\nTyped code that says tty.screen can open it too" }
+        check(screens) { "tty.screen needs a `${ScriptCheck.usesLine(lang, "tty")}` line\nTyped code that says tty.screen can open it too" }
         check(screen == null) { "tty.screen: a run opens one screen" }
         screen = ScreenSession(
             scriptName,
@@ -1901,7 +1912,7 @@ class HostApi(
             // request, with a picture that home fetches for its line or widget, or in a command line it
             // runs in Termux, which reaches any site.
             val other = ScriptRepository.get(context).byName(verb)
-            if (other != null && ScriptMeta.isCommand(other.code) && ScriptMeta.sendsOut(other.code)) {
+            if (other != null && ScriptMeta.isCommand(other.code) && ScriptMeta.sendsOut(other.code, other.keepsInternet)) {
                 logError("launcher.run refused '$verb'\nIt goes online\nThis plugin has no internet access")
                 return false
             }
@@ -1927,7 +1938,7 @@ class HostApi(
         runWidget.goesOn()
         if (!may(TERMUX, "termux.run")) deny(TERMUX, "Running commands in Termux is off for this plugin")
         // A command in Termux reaches any site, so it needs the internet, as a request does.
-        needInternet()
+        needInternet("termux.run")
         if (line.isBlank()) throw IllegalArgumentException("termux.run expects a command line")
         // The line goes to Termux's shell, and from there anywhere: it must never hold a secret.
         if (redact(line) != line) throw IllegalArgumentException("termux.run refused the line\nIt contains one of this plugin's secrets")
@@ -2068,7 +2079,7 @@ class HostApi(
     fun webOpen(url: String): Boolean {
         live()
         val link = WebOpen.address(url, ::redact)
-        needInternet()
+        needInternet("web.open")
         when (val turn = webOpens.next(holdsSecret = redact(link) != link)) {
             is WebOpen.Turn.Refused -> {
                 turn.line?.let(::logError)
@@ -2105,7 +2116,7 @@ class HostApi(
                 "cached" to true
             )
         }
-        val resp = httpGet(url)
+        val resp = httpGet(url, call = "http.cached")
         // A body near the store's value cap isn't cached, because the store would refuse it anyway.
         val body = resp["body"] as? String
         // A site can send a key back, and a store goes into backups, so a body that holds a key isn't kept.
@@ -2402,12 +2413,6 @@ class HostApi(
         /** What `status(text, opts)` takes in opts. */
         private val STATUS_OPTIONS = listOf("progress", "refresh", "color")
         const val ACTION_RUN_COMMAND = "com.mtwabpin.kolahal.RUN_COMMAND"
-
-        /** Stops a run at an internet call that its code never names, such as one it built the name of. */
-        internal const val UNNAMED = "the code doesn't name what it uses the internet for\nWrite it out, such as http.get, to get the Internet switch"
-
-        /** Said once a run when a line's or notification's link is dropped, because the code never names `url`, `image` or `fmt.link`. */
-        internal const val LINK_UNNAMED = "Left a link out: the code doesn't name url, image or fmt.link\nWrite the name out to get the Internet switch"
 
         const val EXTRA_COMMAND = "command"
 

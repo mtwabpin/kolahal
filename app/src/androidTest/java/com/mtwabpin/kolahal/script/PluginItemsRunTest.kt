@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 00:30]
+// LAST_UPDATED: [2026-12-23 Wed 19:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -87,13 +87,13 @@ class PluginItemsRunTest {
     fun addingAndReadingAreApart() {
         for (call in listOf("todos.add('$mark')", "notes.add('$mark')", "reminders.add('$mark', 1)")) {
             val readers = { host("todos", "notes", "reminders") }
-            assertTrue(call, "needs `@uses add`" in error { lua(call, readers()) })
-            assertTrue(call, "needs `@uses add`" in error { js(call, readers()) })
+            assertTrue(call, "needs a `-- @uses add` line" in error { lua(call, readers()) })
+            assertTrue(call, "needs a `// @uses add` line" in error { js(call, readers()) })
             // Switched off, the run stops: a plugin must not believe that it added something.
             assertTrue(call, PluginItems.OFF in error { lua(call, host("add", on = false)) })
             assertTrue(call, PluginItems.OFF in error { js(call, host("add", on = false)) })
         }
-        for (ns in listOf("todos", "notes", "reminders")) assertTrue(ns, "needs `@uses $ns`" in error { lua("$ns.list()") })
+        for (ns in listOf("todos", "notes", "reminders")) assertTrue(ns, "needs a `-- @uses $ns` line" in error { lua("$ns.list()") })
         assertEquals(0, myTodos().size + myNotes().size + myReminders().size)
     }
 

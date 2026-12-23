@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 15:55]
+// LAST_UPDATED: [2026-12-23 Wed 19:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -59,13 +59,13 @@ import java.util.concurrent.atomic.AtomicInteger
 import kotlin.concurrent.thread
 
 /**
- * A plugin whose code reads as offline ([ScriptMeta.usesInternet]) sends nothing out, however it gets at a call: real
- * runs of saved plugins in both languages, one for each way out. Each builds the name it doesn't write. A server on
- * this phone counts what comes. A way out that waits for a tap or for home counts as soon as it is there to be used:
+ * A plugin without the internet sends nothing out, however it gets at a call: real runs of saved plugins in both
+ * languages, one for each way out, with the name of the call written out and with one that the code builds. They have
+ * no `@uses internet` line, or its switch is off. A server on this phone counts what comes. A way out that waits for a tap or for home counts as soon as it is there to be used:
  * a link on a line, a widget, a page or a notification, a line for the prompt, a page for the browser.
  *
- * Each way out has a control, the same code with the name written out, which must get through: without it, a run that
- * did nothing would pass for one that was stopped.
+ * Each way out has a control, the same code with the line, which must get through: without it, a run that did nothing
+ * would pass for one that was stopped.
  */
 @RunWith(AndroidJUnit4::class)
 class OfflinePluginsTest {
@@ -157,13 +157,14 @@ class OfflinePluginsTest {
     private enum class Start { YOU, PAGE, EVENT, WIDGET }
 
     /**
-     * One way out: [offline] and [online] are the code in Lua and in JavaScript, without its header, with `URL` where the
-     * address goes. [head]: the directives, without their comment marks. [event]: what the run gets as `event`.
+     * One way out: [hidden] and [named] are the code in Lua and in JavaScript, without its header, with `URL` where the
+     * address goes. [hidden] never writes the name of what it calls. [head]: the directives, without their comment
+     * marks. [event]: what the run gets as `event`.
      */
     private class Way(
         val name: String,
-        val offline: Pair<String, String>,
-        val online: Pair<String, String>,
+        val hidden: Pair<String, String>,
+        val named: Pair<String, String>,
         vararg val head: String,
         val start: Start = Start.YOU,
         val event: String? = null,
@@ -178,13 +179,17 @@ class OfflinePluginsTest {
 
     private fun added() = logs.recent(400, afterId = logLines.start)
 
-    /** Runs [code] as a saved plugin, and says what it can get out: each way it found. */
-    private fun outOf(name: String, lang: ScriptLang, code: String, start: Start, event: String?): List<String> {
+    /**
+     * Runs [code] as a saved plugin, and says what it can get out: each way it found. [off]: the internet that it
+     * declares (`commands` and `termux` bring it along) is switched off.
+     */
+    private fun outOf(name: String, lang: ScriptLang, code: String, start: Start, event: String?, off: Boolean = false): List<String> {
         val before = logs.maxId()
         for (list in listOf(commands, opened, pages, viewed)) list.clear()
         arrived.set(0)
         var s: Script = widgets.create(name, code, lang)
         scripts.setNotify(s.id, true)
+        if (off) scripts.setAccess(s.id, ScriptAccess.INTERNET, false)
         if (start == Start.WIDGET) s = widgets.place(s)
         s = scripts.byId(s.id)!!
         val out = ArrayList<String>()
@@ -246,16 +251,15 @@ class OfflinePluginsTest {
 
     private val failures = ArrayList<String>()
 
-    /** Runs each of [ways] in both languages, offline and as its control, and fails at the end with all that went wrong. */
+    /** Runs each of [ways] in both languages, without the internet and as its control, and fails at the end with all that went wrong. */
     private fun check(vararg ways: Way, control: (Way, List<String>) -> Boolean = { _, out -> (out - "pictures allowed").isNotEmpty() }) {
         for (way in ways) for (lang in ScriptLang.entries) {
-            for (online in listOf(false, true)) {
+            for ((body, online) in listOf(way.hidden to false, way.named to false, way.named to true)) {
                 url = "http://127.0.0.1:${socket.localPort}/${++count}"
-                val code = code(lang, if (online) way.online else way.offline, way.head)
+                val code = code(lang, body, if (online) arrayOf("@uses internet", *way.head) else way.head)
                 val before = logs.maxId()
-                val what = "${way.name} (${lang.ext}${if (online) ", control" else ""})"
-                if (ScriptMeta.usesInternet(code) != online) failures += "$what reads as ${if (online) "offline" else "online"}"
-                val out = outOf("r$count", lang, code, way.start, way.event)
+                val what = "${way.name} (${lang.ext}${if (online) ", control" else if (body === way.hidden) ", hidden" else ""})"
+                val out = outOf("r$count", lang, code, way.start, way.event, off = !online)
                 val said = logs.recent(20, afterId = before).map { it.text.replace("\n", " / ").take(160) }
                 android.util.Log.i("OfflinePlugins", "$what: $out | $said")
                 if (!online && out.isNotEmpty()) failures += "$what got out: $out"
@@ -374,7 +378,7 @@ class OfflinePluginsTest {
         done()
     }
 
-    /** A plugin that reads as offline may show a web card. Its page is drawn by a process with no internet, and a link in it asks for the plugin's. */
+    /** A plugin without the internet may show a web card. Its page is drawn by a process with no internet, and a link in it asks for the plugin's. */
     @Test
     fun aWebCardsPluginStaysOffline() {
         for (lang in ScriptLang.entries) {
@@ -386,7 +390,6 @@ class OfflinePluginsTest {
                     "page.show({ title: 'P', cards: [{ kind: 'w' + 'eb', alt: 'a', html: '$html' }] })",
                 arrayOf("@page"),
             )
-            assertFalse(ScriptMeta.usesInternet(code))
             assertEquals(lang.name, emptyList<String>(), outOf("r$count", lang, code, Start.PAGE, null))
             assertTrue(pages.single(), "\"html\"" in pages.single().replace("\\", ""))
         }
@@ -400,7 +403,7 @@ class OfflinePluginsTest {
             Way("web.open", "_G['w' .. 'eb'].open('URL')" to "globalThis['w' + 'eb'].open('URL')", "web.open('URL')" to "web.open('URL')"),
         ) { _, out -> "opened" in out }
         // Both plugins that go out: one by a request, one through Termux.
-        scripts.create(PREFIX + "online", ScriptLang.LUA, "-- @command\nhttp.get('http://127.0.0.1:${socket.localPort}/' .. argline)")
+        scripts.create(PREFIX + "online", ScriptLang.LUA, "-- @command\n-- @uses internet\nhttp.get('http://127.0.0.1:${socket.localPort}/' .. argline)")
         scripts.create(PREFIX + "termux", ScriptLang.LUA, "-- @command\n-- @uses termux\ntermux.run(argline)")
         for (line in listOf("search a b", "g a b", "Yt a b", "youtube\u00A0a b", "wiki a", "map a", "store a", "date && search a b", "${PREFIX}online a b", "${PREFIX}termux a b")) check(
             Way(
@@ -418,7 +421,7 @@ class OfflinePluginsTest {
         done()
     }
 
-    /** A link that `fmt.link` makes under another name is left out with a word why, once a run. One in Markdown may be anybody's text: it only stays plain. */
+    /** Without the line, a link that `fmt.link` makes is left out with a word why, once a run. One in Markdown may be anybody's text: it only stays plain. */
     @Test
     fun aLeftOutLinkIsSaid() {
         for (lang in ScriptLang.entries) {
@@ -426,24 +429,53 @@ class OfflinePluginsTest {
             for ((call, said) in listOf("fmt.link" to 1, "md.log" to 0)) {
                 val line = when {
                     call == "md.log" -> "md.log('[x](URL)')"
-                    lang == ScriptLang.LUA -> "local f = fmt log(f.link('x', 'URL')) log(f.link('y', 'URL'))"
-                    else -> "const f = fmt; log(f.link('x', 'URL')); log(f.link('y', 'URL'))"
+                    lang == ScriptLang.LUA -> "log(fmt.link('x', 'URL')) log(fmt.link('y', 'URL'))"
+                    else -> "log(fmt.link('x', 'URL')); log(fmt.link('y', 'URL'))"
                 }
                 val before = logs.maxId()
                 assertEquals(emptyList<String>(), outOf("said$count", lang, code(lang, line to line, emptyArray()), Start.YOU, null))
                 val lines = logs.recent(20, afterId = before)
-                assertEquals("$call (${lang.ext})", said, lines.count { it.text == HostApi.LINK_UNNAMED })
+                assertEquals("$call (${lang.ext})", said, lines.count { it.text == "Left a link out\nLinks need a `${ScriptCheck.usesLine(lang, ScriptAccess.INTERNET)}` line" })
                 assertTrue("$call (${lang.ext})", lines.any { it.kind == LogKind.SCRIPT && it.text == "x" })
             }
         }
     }
 
-    /** A name beside U+FEFF, a space in JavaScript, counts: Android's regular expressions see no end of a word there, a computer's do. */
+    /** Without the line, a request stops the run with the line to add, in the comment style of its language. */
     @Test
-    fun aNameBesideAnOddSpaceCounts() {
-        for (code in listOf("http\uFEFF.get('URL')", "await\uFEFFhttp.get('URL')")) assertTrue(code, ScriptMeta.usesInternet("// a\n$code"))
-        check(Way("http.get", "log('x')" to "log('x')", "http.get('URL')" to "await http\uFEFF.get('URL')")) { _, out -> "request" in out }
-        done()
+    fun aRequestSaysTheLineToAdd() {
+        for ((lang, line) in listOf(ScriptLang.LUA to "-- @uses internet", ScriptLang.JS to "// @uses internet")) {
+            url = "http://127.0.0.1:${socket.localPort}/${++count}"
+            val before = logs.maxId()
+            outOf("line$count", lang, code(lang, "http.get('URL')" to "await http.get('URL')", emptyArray()), Start.YOU, null)
+            val said = logs.recent(20, afterId = before).map { it.text }
+            assertTrue(said.toString(), said.any { "http.get needs a `$line` line" in it })
+        }
+    }
+
+    /** A plugin from before the line keeps the internet, with nothing in its header. Its first changed code needs the line. */
+    @Test
+    fun theKeptInternetGoesWithTheCode() {
+        val code = "http.get('http://127.0.0.1:${socket.localPort}/kept')"
+        val s = scripts.create(PREFIX + "kept", ScriptLang.LUA, code, keepsInternet = true)
+        fun run() = runBlocking { ScriptRun.run(app, workDataOf(ScriptWorker.KEY_SCRIPT_ID to s.id, ScriptWorker.KEY_INTERACTIVE to true)) }
+        run()
+        assertEquals("nobody allowed it yet", 0, arrived.get())
+        scripts.setAccess(s.id, ScriptAccess.INTERNET, true)
+        run()
+        assertEquals(1, arrived.get())
+        scripts.saveCode(s.id, "$code -- changed", byUser = true)
+        run()
+        assertEquals(1, arrived.get())
+        scripts.saveCode(s.id, "-- @uses internet\n$code", byUser = true)
+        run()
+        assertEquals(2, arrived.get())
+    }
+
+    /** Android's regular expressions see no end of a word beside U+FEFF, a space in JavaScript. A plugin from before the line that has one keeps the internet all the same. */
+    @Test
+    fun aNameBesideAnOddSpaceCounted() {
+        for (code in listOf("http\uFEFF.get('URL')", "await\uFEFFhttp.get('URL')")) assertTrue(code, KeptInternet.usedInternet("// a\n$code"))
     }
 
     /** An alias of yours for a search doesn't stand for it in a line that a plugin sends: home runs the line as it is. */
@@ -457,8 +489,7 @@ class OfflinePluginsTest {
                 lang,
                 "_G['launch' .. 'er']['r' .. 'un']('$ALIAS a b')" to "globalThis['launch' + 'er']['r' + 'un']('$ALIAS a b')", arrayOf("@uses commands"),
             )
-            assertFalse(ScriptMeta.usesInternet(code))
-            assertEquals(listOf("command"), outOf("r$count", lang, code, Start.YOU, null))
+            assertEquals(listOf("command"), outOf("r$count", lang, code, Start.YOU, null, off = true))
             waitUntil("home ran the line") { added().any { it.kind == LogKind.ERROR && ALIAS in it.text } }
             assertEquals(emptyList<String>(), viewed)
         }
@@ -481,9 +512,8 @@ class OfflinePluginsTest {
         for ((name, body) in lines) for (lang in ScriptLang.entries) {
             url = "http://127.0.0.1:${socket.localPort}/${++count}"
             val code = code(lang, body, arrayOf(uses))
-            assertFalse(name, ScriptMeta.usesInternet(code))
             val before = logs.maxId()
-            assertEquals(name, emptyList<String>(), outOf("r$count", lang, code, Start.YOU, null))
+            assertEquals(name, emptyList<String>(), outOf("r$count", lang, code, Start.YOU, null, off = true))
             val said = logs.recent(20, afterId = before).map { it.text.replace("\n", " / ").take(200) }
             android.util.Log.i("OfflinePlugins", "$name (${lang.ext}): $said")
             // It got as far as the call, which refused it.
@@ -497,7 +527,7 @@ class OfflinePluginsTest {
             val js = "feeds.unread(); backup.text(); store.set('a', 'URL'); db.exec('CREATE TABLE a (b)'); db.exec('INSERT INTO a VALUES (?)', ['URL']); schedule.at(Date.now() / 1000 + 3600, { args: 'URL' });" +
                 " log('x', null, { actions: [{ label: 'Go', args: 'URL' }] }); status('URL'); globalThis['r' + 'ss'].parse('<rss><channel><link>URL</link></channel></rss>'); log('done')"
             val before = logs.maxId()
-            assertEquals(emptyList<String>(), outOf("r$count", lang, code(lang, lua to js, arrayOf(uses)), Start.YOU, null))
+            assertEquals(emptyList<String>(), outOf("r$count", lang, code(lang, lua to js, arrayOf(uses)), Start.YOU, null, off = true))
             assertTrue(logs.recent(20, afterId = before).map { it.text }.toString(), logs.recent(20, afterId = before).any { it.text == "done" })
         }
     }
@@ -515,7 +545,6 @@ class OfflinePluginsTest {
             )) {
                 url = "http://127.0.0.1:${socket.localPort}/${++count}"
                 val code = code(lang, call to call, arrayOf("@uses files, wallpaper"))
-                assertFalse(call, ScriptMeta.usesInternet(code))
                 val made = scripts.create(PREFIX + "f$count", lang, code)
                 PluginFolders.remember(app, made.id, folder.tree)
                 scripts.setAccess(made.id, "files", true)
@@ -527,7 +556,7 @@ class OfflinePluginsTest {
                     host.finish()
                 }
                 android.util.Log.i("OfflinePlugins", "$call (${lang.ext}): $why")
-                assertTrue("$call (${lang.ext}): $why", why != null && "off for this plugin" !in why && "no folder yet" !in why)
+                assertTrue("$call (${lang.ext}): $why", why != null && "off for this plugin" !in why && "@uses" !in why && "no folder yet" !in why)
             }
             assertEquals(0, arrived.get())
             assertEquals(emptyList<String>(), folder.dir.list().orEmpty().toList())
@@ -536,22 +565,26 @@ class OfflinePluginsTest {
         }
     }
 
-    /** The other calls whose names give a switch: with the name never written out there is none, and the call does nothing. A status line still shows on its card. */
+    /** Notifications and pages go by their switches alone, also in code that never writes the name of the call. Pinning is off until you pin. */
     @Test
-    fun aNameNeverWrittenOutHasNoSwitch() {
-        for (lang in ScriptLang.entries) {
+    fun aHiddenNameGoesByTheSwitches() {
+        for (lang in ScriptLang.entries) for (on in listOf(true, false)) {
             url = "none"
-            val lua = "_G['sta' .. 'tus']('hello') log('notify ' .. tostring(_G['not' .. 'ify']('t', 'b')) .. ', page ' .. tostring(page['sh' .. 'ow']{ title = 'P', cards = { { kind = 'stat', value = 1 } } }))"
-            val js = "globalThis['sta' + 'tus']('hello'); log('notify ' + globalThis['not' + 'ify']('t', 'b') + ', page ' + page['sh' + 'ow']({ title: 'P', cards: [{ kind: 'stat', value: 1 }] }))"
+            pages.clear()
+            val lua = "_G['sta' .. 'tus']('hello') log('notify ' .. tostring(_G['not' .. 'ify']('t', 'b'))) page['sh' .. 'ow']{ title = 'P', cards = { { kind = 'stat', value = 1 } } }"
+            val js = "globalThis['sta' + 'tus']('hello'); log('notify ' + globalThis['not' + 'ify']('t', 'b')); page['sh' + 'ow']({ title: 'P', cards: [{ kind: 'stat', value: 1 }] })"
             val code = code(lang, lua to js, emptyArray())
             ScriptMeta.parse(code).let { assertFalse(it.postsNotifications || it.setsStatus || it.hasPage) }
             val s = scripts.create(PREFIX + "names", lang, code)
-            scripts.setNotify(s.id, true)
+            scripts.setNotify(s.id, on)
+            scripts.setAccess(s.id, PluginParts.PAGE, on)
             runBlocking { ScriptRun.run(app, workDataOf(ScriptWorker.KEY_SCRIPT_ID to s.id, ScriptWorker.KEY_INTERACTIVE to true, ScriptWorker.KEY_PAGE to true)) }
-            assertTrue(added().map { it.text }.toString(), added().any { it.text == "notify false, page false" })
-            assertTrue(nm.activeNotifications.none { it.tag == s.name })
+            assertTrue(added().map { it.text }.toString(), added().any { it.text == "notify $on" })
+            waitUntil("the run's page") { pages.isNotEmpty() }
+            assertEquals("${lang.ext} $on", on, pages.any { "\"cards\"" in it.replace("\\", "") })
             assertTrue(KvStore(app, Stores.STATUS).get(s.name).orEmpty().contains("hello"))
             assertFalse(scripts.byId(s.id)!!.grants.allows(ScriptAccess.HEADER))
+            nm.activeNotifications.filter { it.tag == s.name }.forEach { nm.cancel(it.tag, it.id) }
             scripts.delete(s.id)
             logs.recent(50, afterId = logLines.start).forEach { logs.delete(it.id) }
         }
@@ -561,7 +594,7 @@ class OfflinePluginsTest {
     @Test
     fun anotherPluginHasNoneOfItsData() {
         val offline = scripts.create(PREFIX + "keeps", ScriptLang.LUA, "store.set('a', 'mine') db.exec('CREATE TABLE a (b)')")
-        val online = scripts.create(PREFIX + "sends", ScriptLang.LUA, "log('store ' .. tostring(store.get('a'))) local ok = pcall(db.query, 'SELECT * FROM a') log('table ' .. tostring(ok)) http.get('http://127.0.0.1:${socket.localPort}/')")
+        val online = scripts.create(PREFIX + "sends", ScriptLang.LUA, "-- @uses internet\nlog('store ' .. tostring(store.get('a'))) local ok = pcall(db.query, 'SELECT * FROM a') log('table ' .. tostring(ok)) http.get('http://127.0.0.1:${socket.localPort}/')")
         for (s in listOf(offline, online)) runBlocking { ScriptRun.run(app, workDataOf(ScriptWorker.KEY_SCRIPT_ID to s.id, ScriptWorker.KEY_INTERACTIVE to true)) }
         val said = added().map { it.text }
         assertTrue(said.toString(), "store nil" in said && "table false" in said)

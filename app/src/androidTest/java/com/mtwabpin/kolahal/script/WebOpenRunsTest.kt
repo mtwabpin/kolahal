@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 18:56]
+// LAST_UPDATED: [2026-12-23 Wed 19:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -71,8 +71,8 @@ class WebOpenRunsTest {
     }
 
     private val code = mapOf(
-        ScriptLang.LUA to "-- @on unlock\nlog(\"webopen \" .. tostring(web.open(\"https://example.org\")))\nweb.open(\"https://example.org\")",
-        ScriptLang.JS to "// @on unlock\nlog(\"webopen \" + web.open(\"https://example.org\"));\nweb.open(\"https://example.org\");",
+        ScriptLang.LUA to "-- @on unlock\n-- @uses internet\nlog(\"webopen \" .. tostring(web.open(\"https://example.org\")))\nweb.open(\"https://example.org\")",
+        ScriptLang.JS to "// @on unlock\n// @uses internet\nlog(\"webopen \" + web.open(\"https://example.org\"));\nweb.open(\"https://example.org\");",
     )
 
     @Before

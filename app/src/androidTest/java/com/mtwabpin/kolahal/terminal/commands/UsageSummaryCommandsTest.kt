@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:56]
+// LAST_UPDATED: [2026-12-23 Wed 19:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -171,8 +171,7 @@ class UsageSummaryCommandsTest {
                 context, "summarytest", scriptId = null, notifyEnabled = false,
                 grants = com.mtwabpin.kolahal.script.ScriptAccess.Grants(
                     uses,
-                    uses.associateWith { true },
-                    emptySet()
+                    uses.associateWith { true }
                 )
             )
         return runCatching {

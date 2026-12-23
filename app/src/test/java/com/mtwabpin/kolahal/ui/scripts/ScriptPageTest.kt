@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 11:54]
+// LAST_UPDATED: [2026-12-23 Wed 19:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -330,18 +330,19 @@ class ScriptPageTest {
      */
     @Test
     fun theInternetWithPrivateDataFollowsTheSwitches() {
-        val code = "-- @uses notifications, effects\nlocal r = http.get('https://example.com')"
+        val code = "-- @uses internet, notifications, effects\nlocal r = http.get('https://example.com')"
         fun of(access: Map<String, Boolean>) =
             infos(Script(1, "reader", ScriptLang.LUA, code, 0, true, false, null, null, access = access)).single()
 
-        val both = of(mapOf("notifications" to true, "effects" to true))
+        val both = of(mapOf("internet" to true, "notifications" to true, "effects" to true))
         assertEquals(listOf("notifications"), both.privateOnline)
         val facts = ScriptPage.facts(listOf(both), emptyMap(), emptyMap(), emptyMap(), emptySet())
         assertTrue(facts.single().privateOnline)
         // Either side off, or not allowed yet: nothing.
         for (access in listOf(
             mapOf("notifications" to true, "internet" to false),
-            mapOf("notifications" to false),
+            mapOf("internet" to true, "notifications" to false),
+            mapOf("notifications" to true),
             emptyMap(),
         )) {
             val info = of(access)

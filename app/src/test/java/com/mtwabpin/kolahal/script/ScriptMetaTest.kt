@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 15:55]
+// LAST_UPDATED: [2026-12-23 Wed 19:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -438,28 +438,9 @@ class ScriptMetaTest {
         assertFalse(ScriptMeta.goesOnline("log(\"see https://example.com\")"))
     }
 
-    /** The internet for requests, feeds, links and pictures; pinning for status; notifications for notify. */
+    /** The switches that show for what the code names: pinning for status, notifications for notify. */
     @Test
-    fun whatTheCodeUsesIsReadFromIt() {
-        assertTrue(ScriptMeta.usesInternet("local r = http.get(u)"))
-        assertTrue(ScriptMeta.usesInternet("local h = http\nh.get(u)"))
-        assertTrue(ScriptMeta.usesInternet("const f = await rss.fetch(u);"))
-        assertTrue(ScriptMeta.usesInternet("log(t, nil, { url = link })"))
-        assertTrue(ScriptMeta.usesInternet("log(t, \"\", { image: pic });"))
-        assertFalse(ScriptMeta.usesInternet("-- @uses dnd\ndevice.setDnd('on')\nlog('see https://example.com')"))
-        // Commands can hand words to a site (a search).
-        assertTrue(ScriptMeta.usesInternet("-- @uses commands\nlauncher.run('yt ' .. args[1])"))
-        // However launcher.run is reached, as it would be refused a search otherwise, with no switch to allow it.
-        for (code in listOf(
-            "const { run } = launcher; run(\"yt cats\");",
-            "local l = launcher\nl.run('yt cats')",
-            "launcher[\"run\"](\"yt cats\");",
-            "launcher?.run(\"yt cats\");",
-            "go(launcher)",
-        )) assertTrue(code, ScriptMeta.usesInternet(code))
-        // But launcher is a word in prose too.
-        assertFalse(ScriptMeta.usesInternet("-- Only the default launcher can pause the work profile\nlog('Kolahal must be the default launcher (type home)')"))
-
+    fun theCodeSaysWhichSwitchesShow() {
         assertTrue(ScriptMeta.setsStatus("status(\"HN: 3 new\")"))
         assertTrue(ScriptMeta.setsStatus("status(nil)"))
         assertTrue(ScriptMeta.setsStatus("if (line) status(`Sun ${'$'}{rise}`);"))
@@ -483,50 +464,27 @@ class ScriptMetaTest {
     fun wordsInCommentsAndStringsAreNoUse() {
         val prose = "http.get, rss, image, web, url, launcher.run, termux.run, status, notify, page.show, tty.screen, args"
         for (code in listOf("-- $prose\nlog(\"$prose\")", "// $prose\nlog(`$prose`); /* $prose */")) {
-            assertFalse(ScriptMeta.usesInternet(code))
-            assertFalse(ScriptMeta.makesRequests(code))
             assertFalse(ScriptMeta.goesOnline(code))
             assertFalse(ScriptMeta.setsStatus(code))
             assertFalse(ScriptMeta.postsNotifications(code))
             assertFalse(ScriptMeta.opensScreen(code))
             assertFalse(ScriptMeta.hasPage(code))
-            assertEquals(ScriptMeta.Connects(emptyList(), false), ScriptMeta.connects(code))
             assertEquals("hn", ScriptMeta.usage(code, "hn"))
-            assertFalse(ScriptAccess.Grants(emptySet(), emptyMap(), ScriptAccess.base(code).toSet()).allows(ScriptAccess.INTERNET))
+            assertEquals(emptyList<String>(), ScriptAccess.items(code))
         }
-    }
-
-    /** A plugin whose only link is one of `fmt.link` has the internet for it. `link` is a common word: alone it is no use. */
-    @Test
-    fun aLinkOfFmtLinkUsesTheInternet() {
-        for (code in listOf(
-            "log(fmt.link('x', 'http://example.com'))", "-- a\nlog(fmt . link('x', a))", "-- a\nlog(fmt['link']('x', a))", "-- a\nlog(fmt[ [[link]] ]('x', a))",
-            "// a\nlog(fmt?.link('x', a))", "// a\nlog(fmt?.['link']('x', a))", "// a\nlog(globalThis['fmt'].link('x', a))", "// a\nconst { tag, link: l } = fmt",
-        )) {
-            assertTrue(code, ScriptMeta.usesInternet(code))
-            // A link waits for a tap: the plugin makes no request of its own.
-            assertFalse(code, ScriptMeta.makesRequests(code))
-        }
-        for (code in listOf(
-            "-- fmt.link\nlog('the fmt.link call')", "local link = event.url\nlog(link)", "log(fmt.tag('link'))", "log('x', nil, { actions = { { label = 'Go', style = 'link' } } })",
-            "// a\nconst { bar } = fmt, { link } = item", "-- a\nlog(fmt.links, t.link)",
-        )) assertFalse(code, ScriptMeta.usesInternet(code))
-    }
-
-    /** The names are looked for in one pass, also in text made to be slow. */
-    @Test(timeout = 20_000)
-    fun oddTextIsSearchedInOnePass() {
-        for (unit in listOf("fmt ", "fmt]", "fmt[ ", "{link ", "link ", "{ link } ", "{", "}= ", "launcher ")) ScriptMeta.usesInternet("-- a\n{" + unit.repeat(256 * 1024 / unit.length))
     }
 
     /** What an offline plugin may not start: a command that has the internet, however it names its requests. */
     @Test
     fun aPluginSendsOutThroughItsHostsOrTermux() {
-        assertTrue(ScriptMeta.sendsOut("-- @command\nhttp.get(args[1])"))
-        assertTrue(ScriptMeta.sendsOut("-- @connects a.com\nlocal h = _G['ht' .. 'tp']\nlog('a', { url = h.get('https://a.com').body })"))
-        assertTrue(ScriptMeta.sendsOut("-- @uses termux\ntermux.run('ls')"))
-        assertFalse(ScriptMeta.sendsOut("-- @command\nweb.open(args[1])"))
-        assertFalse(ScriptMeta.sendsOut("-- @connects a.com\nlog('nothing')"))
+        assertTrue(ScriptMeta.sendsOut("-- @command\n-- @uses internet\nhttp.get(args[1])"))
+        assertTrue(ScriptMeta.sendsOut("-- @uses internet\n-- @connects a.com\nlocal h = _G['ht' .. 'tp']\nh.get('https://a.com')"))
+        assertTrue(ScriptMeta.sendsOut("-- @uses termux\n-- @connects\ntermux.run('ls')"))
+        // Without the line it is stopped at its request, unless it keeps the internet from before the line.
+        assertFalse(ScriptMeta.sendsOut("-- @command\nhttp.get(args[1])"))
+        assertTrue(ScriptMeta.sendsOut("-- @command\nhttp.get(args[1])", keepsInternet = true))
+        // It lists no host, so it reaches none.
+        assertFalse(ScriptMeta.sendsOut("-- @uses internet\n-- @connects\nhttp.get(args[1])"))
     }
 
     /** `script get` names the internet and each `@uses` before a shared script is switched on; events and pinning don't count. */
@@ -542,11 +500,11 @@ class ScriptMetaTest {
         )
         assertEquals(
             listOf(ScriptAccess.INTERNET),
-            ScriptAccess.asksFor("local r = http.get(u)\nlog(r.body)")
+            ScriptAccess.asksFor("-- @uses internet\nlocal r = http.get(u)\nlog(r.body)")
         )
         assertEquals(
             listOf(ScriptAccess.INTERNET, "notifications", "apps"),
-            ScriptAccess.asksFor("-- @uses apps, notifications\nlocal r = http.get(u)"),
+            ScriptAccess.asksFor("-- @uses apps, notifications, internet\nlocal r = http.get(u)"),
         )
     }
 
@@ -561,9 +519,9 @@ class ScriptMetaTest {
         assertTrue(quiet.allows("dnd"))
         assertTrue(quiet.allows("unlock"))
 
-        val online = "local r = http.get(u)\nstatus(r.body)"
+        val online = "-- @uses internet\nlocal r = http.get(u)\nstatus(r.body)"
         assertEquals(listOf(ScriptAccess.INTERNET, ScriptAccess.HEADER), ScriptAccess.items(online))
-        assertTrue(ScriptAccess.grants(online, emptyMap()).allows(ScriptAccess.INTERNET))
+        assertTrue(ScriptAccess.grants(online, mapOf(ScriptAccess.INTERNET to true)).allows(ScriptAccess.INTERNET))
         assertFalse(
             ScriptAccess.grants(online, mapOf(ScriptAccess.INTERNET to false))
                 .allows(ScriptAccess.INTERNET)
@@ -769,7 +727,7 @@ class ScriptMetaTest {
                 "apps",
                 "unlock"
             ),
-            ScriptAccess.items("-- @widget list\n-- @uses apps\n-- @on unlock\nstatus(http.get(u).body)"),
+            ScriptAccess.items("-- @widget list\n-- @uses apps, internet\n-- @on unlock\nstatus(http.get(u).body)"),
         )
     }
 

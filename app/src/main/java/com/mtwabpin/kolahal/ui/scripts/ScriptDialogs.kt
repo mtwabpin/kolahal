@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 02:31]
+// LAST_UPDATED: [2026-12-23 Wed 19:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -279,8 +279,8 @@ internal fun UpdateAllDialog(
  * - installs a shared script.
  * Each item ([items], [ScriptAccess] names) has a switch, and all start on. The user can switch off
  * what they don't want before [confirm]. The script's Access switches can change them later.
- * - [has]: what the script has on already, outside these switches (the internet, items allowed
- *   before). With the switches that are on, it decides the line about the internet together with
+ * - [hosts]: the words under the internet's switch, with the hosts it goes to ([ScriptAccess.internetHelp]).
+ * - [has]: what the script has on already, outside these switches (items allowed before). With the switches that are on, it decides the line about the internet together with
  *   private data ([PrivateOnlineWarning]), which goes as soon as a switch takes one side away.
  * - [takesShares]: it has a `@share` line. A line says so, with no switch: you choose at each share.
  */
@@ -289,6 +289,7 @@ internal fun AccessDialog(
     title: String,
     items: List<String>,
     confirm: String,
+    hosts: String? = null,
     has: Collection<String> = emptyList(),
     takesShares: Boolean = false,
     onDismiss: () -> Unit,
@@ -315,7 +316,11 @@ internal fun AccessDialog(
                 items.forEach { item ->
                     SwitchRow(
                         ScriptAccess.label(item),
-                        if (item == PluginFolders.USES) FOLDER_NEEDED else ScriptAccess.help(item),
+                        when (item) {
+                            PluginFolders.USES -> FOLDER_NEEDED
+                            ScriptAccess.INTERNET -> hosts ?: ScriptAccess.help(item)
+                            else -> ScriptAccess.help(item)
+                        },
                         choices[item] == true,
                         color = Color.Transparent
                     ) { choices[item] = it }

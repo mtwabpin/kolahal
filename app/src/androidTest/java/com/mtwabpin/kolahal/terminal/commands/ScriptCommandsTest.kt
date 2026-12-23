@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 22:38]
+// LAST_UPDATED: [2026-12-23 Wed 19:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -307,10 +307,10 @@ class ScriptCommandsTest {
     @Test
     fun theInternetWithPrivateDataIsSaidWhereItIsGiven() {
         val pair = "\nIt can read your clipboard and use the internet\nOnly allow both for a plugin you trust"
-        val s = create("pair", "-- @uses clipboard\nlocal r = http.get('https://example.com')", enabled = false)
+        val s = create("pair", "-- @uses internet, clipboard\nlocal r = http.get('https://example.com')", enabled = false)
         // A timer switches it on without allowing what it declares: the line that asks says what allowing it means.
         assertEquals(
-            listOf("${s.name} requests clipboard\nTap to allow$pair", "${s.name}: runs every 1h"),
+            listOf("${s.name} requests internet, clipboard\nTap to allow$pair", "${s.name}: runs every 1h"),
             run("script every ${s.name} 1h"),
         )
         run("script off ${s.name}")
@@ -326,7 +326,7 @@ class ScriptCommandsTest {
      */
     @Test
     fun aTimerLeavesOffAScriptWithAnUnreadNotice() {
-        val s = create("svc", "-- @connects example.com\nlocal r = http.get('https://example.com')", enabled = false)
+        val s = create("svc", "-- @uses internet\n-- @connects example.com\nlocal r = http.get('https://example.com')", enabled = false)
         val stillOff = "${s.name}: still off\nThe timer starts once it is on\nTap to read About this service and turn it on"
         assertEquals(listOf(stillOff, "${s.name}: runs every 1h"), run("script every ${s.name} 1h"))
         assertFalse(scripts.byId(s.id)!!.enabled)
@@ -405,7 +405,7 @@ class ScriptCommandsTest {
     fun accessAllowAndDeny() {
         val s = create(
             "acc",
-            "-- @uses clipboard\n-- @on unlock\nlocal r = http.get('https://example.com')\nstatus('x')"
+            "-- @uses internet, clipboard\n-- @on unlock\nlocal r = http.get('https://example.com')\nstatus('x')"
         )
         val listed = run("script access ${s.name}")
         for (item in listOf(
@@ -448,7 +448,7 @@ class ScriptCommandsTest {
         val plain = create("acc2", "return 1")
         assertTrue(
             run("script access ${plain.name}").single()
-                .endsWith("has no access switches\nNo internet, status line to pin, notifications, @uses or @on")
+                .endsWith("has no access switches\nNo status line to pin, notifications, @uses or @on")
         )
     }
 
@@ -645,7 +645,7 @@ class ScriptCommandsTest {
             desc.startsWith("manual") && "on unlock" in desc && desc.endsWith("never run")
         )
         // The internet together with private data: a tag after the name, as the Scripts screen marks it.
-        val pair = create("ls2", "-- @uses notes\nlocal r = http.get('https://example.com')")
+        val pair = create("ls2", "-- @uses internet, notes\nlocal r = http.get('https://example.com')")
         assertTrue(
             lines("script ls").any { com.mtwabpin.kolahal.data.StyledText.plain(it.text) == "${pair.name}.lua internet and private data" })
         val triggers = lines("script triggers")

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 16:37]
+// LAST_UPDATED: [2026-12-23 Wed 19:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -275,7 +275,7 @@ class PluginPageRuns(
     fun webTap(state: PluginPageState, tap: WidgetTap) {
         if (tap.url == null) return tap(state, tap)
         host.io {
-            val online = scripts.byName(state.script)?.let { ScriptAccess.grants(it.code, it.access).allows(ScriptAccess.INTERNET) } == true
+            val online = scripts.byName(state.script)?.let { it.grants.allows(ScriptAccess.INTERNET) } == true
             host.onMain { if (online) tap(state, tap) else host.say("${state.script} has no internet access, so its links don't open") }
         }
     }

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 19:11]
+// LAST_UPDATED: [2026-12-23 Wed 19:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -35,7 +35,7 @@ class PluginPartsTest {
         val access = mapOf(ScriptAccess.INTERNET to false, "clipboard" to true)
         val off = PluginParts.set(access, PluginParts.PAGE, false)
         assertEquals(access + (PluginParts.PAGE to false), off)
-        val grants = ScriptAccess.grants("-- @uses clipboard\nhttp.get('x')", off)
+        val grants = ScriptAccess.grants("-- @uses clipboard, internet\nhttp.get('x')", off)
         assertFalse(grants.allows(ScriptAccess.INTERNET))
         assertTrue(grants.allows("clipboard"))
     }

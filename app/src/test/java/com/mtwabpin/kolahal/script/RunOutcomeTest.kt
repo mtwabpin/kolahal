@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 14:17]
+// LAST_UPDATED: [2026-12-23 Wed 19:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -35,11 +35,11 @@ class RunOutcomeTest {
         assertFalse(o.switchOff)
     }
 
-    /** A plugin that built the name of what it called has no Internet switch to turn on: the line says what to write. */
+    /** A plugin without the `@uses` line has no Internet switch to turn on: the line says what to write, with the call's place. */
     @Test
-    fun aCallTheCodeNeverNamesSaysWhatToWrite() {
-        val o = outcome(IllegalStateException(HostApi.UNNAMED), line = 3)
-        assertEquals("hn: the code doesn't name what it uses the internet for\nWrite it out, such as http.get, to get the Internet switch\nTap to edit line 3", o.line)
+    fun aCallWithoutItsUsesLineSaysWhatToWrite() {
+        val o = outcome(IllegalStateException("http.get needs a `-- @uses internet` line\nAdd it at the top of the plugin"), line = 3)
+        assertEquals("hn: http.get needs a `-- @uses internet` line\nAdd it at the top of the plugin\nTap to edit line 3", o.line)
         assertFalse(o.switchOff)
     }
 

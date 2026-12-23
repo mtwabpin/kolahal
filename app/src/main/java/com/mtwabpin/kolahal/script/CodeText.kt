@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 15:50]
+// LAST_UPDATED: [2026-12-23 Wed 19:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -6,7 +6,7 @@ import com.mtwabpin.kolahal.data.ScriptLang
 
 /**
  * Tells a plugin's code from its comments and strings, for everything that searches the code for names:
- * what a plugin uses ([ScriptMeta]) and the editor's check ([ScriptCheck]).
+ * which switches show for a plugin ([ScriptMeta.setsStatus]) and the editor's check ([ScriptCheck]).
  *
  * It reads the text once, as the engines do: Lua 5.4 (LuaJava) and QuickJS. It never takes code for a comment or a
  * string: at the first place it isn't sure of, [names] stops, and all that follows counts as code. Such places are:

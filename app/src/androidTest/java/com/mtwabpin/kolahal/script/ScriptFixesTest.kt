@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 17:16]
+// LAST_UPDATED: [2026-12-23 Wed 19:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -139,7 +139,7 @@ class ScriptFixesTest {
             val r = edits.save(s.id, com.mtwabpin.kolahal.terminal.SaveRequest(code, base = scripts.byId(s.id)!!.code))
             return (r as com.mtwabpin.kolahal.terminal.CodeSave.Done).changed
         }
-        val code = "-- @uses notes\nif false then log(http.get('https://example.com').body) end"
+        val code = "-- @uses notes, internet\nif false then log(http.get('https://example.com').body) end"
         try {
             assertEquals("it can read your notes and use the internet", save(code))
             assertTrue(scripts.byId(s.id)!!.grants.allows("notes"))

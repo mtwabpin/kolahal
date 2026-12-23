@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-24 Tue 09:15]
+// LAST_UPDATED: [2026-12-23 Wed 19:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -27,10 +27,10 @@ enum class LibraryTag(val label: String) {
     /** It runs when something happens on the phone: an `@on` line. */
     EVENT("Event"),
 
-    /** It uses the internet. Once installed, it has the Internet switch ([ScriptAccess.INTERNET]). */
+    /** It declares the internet. Once installed, it has the Internet switch ([ScriptAccess.INTERNET]). */
     INTERNET("Internet"),
 
-    /** It never uses the internet: it has no Internet switch. Every script is this or [INTERNET]. */
+    /** It doesn't declare the internet: it has no Internet switch. Every script is this or [INTERNET]. */
     OFFLINE("Offline");
 
     /** Its name in saved state and in tests: `widget`. */
@@ -47,11 +47,10 @@ object LibraryTags {
      * the order of [LibraryTag].
      * - The directives are read as everywhere else ([ScriptMeta]): a `@widget` line of a kind Kolahal
      *   doesn't draw is no widget, and an `@on` line needs an event Kolahal knows.
-     * - Internet is what [ScriptAccess] reads from the code ([ScriptMeta.usesInternet]), so the chip
-     *   and the script's Internet switch always agree.
+     * - Internet is what the script declares ([ScriptMeta.uses]), so the chip and its Internet switch always agree.
      */
     fun of(name: String, code: String): Set<LibraryTag> {
-        val internet = ScriptMeta.usesInternet(code)
+        val internet = ScriptAccess.INTERNET in ScriptMeta.uses(code)
         return LibraryTag.entries.filterTo(LinkedHashSet()) { tag ->
             when (tag) {
                 LibraryTag.TEMPLATE -> name.startsWith(TEMPLATE_PREFIX)

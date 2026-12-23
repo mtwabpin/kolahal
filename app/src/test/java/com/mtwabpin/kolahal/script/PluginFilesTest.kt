@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 23:45]
+// LAST_UPDATED: [2026-12-23 Wed 19:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -90,7 +90,9 @@ class PluginFilesTest {
         assertEquals("can read your files in its folder and use the internet", ScriptAccess.canRead(listOf("files")))
     }
 
-    private fun issues(code: String, lang: ScriptLang = ScriptLang.LUA) = ScriptCheck.check(code, lang).map { it.line to it.text }
+    /** What the editor says of [code], but for the internet, which each request needs too. */
+    private fun issues(code: String, lang: ScriptLang = ScriptLang.LUA) =
+        ScriptCheck.check(code, lang).map { it.line to it.text }.filterNot { "@uses internet" in it.second }
 
     @Test
     fun theEditorSaysWhichCallNeedsTheLine() {

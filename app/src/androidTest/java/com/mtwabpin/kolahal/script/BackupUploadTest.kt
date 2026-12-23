@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 12:42]
+// LAST_UPDATED: [2026-12-23 Wed 19:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -239,7 +239,7 @@ class BackupUploadTest {
     }
 
     private fun lua(url: String) = """
-        -- @uses backup
+        -- @uses backup, internet
         local text = backup.text()
         local r = http.request{ url = "$url", method = "PUT", body = text, contentType = "application/json",
           auth = { user = "you", password = "pw" }, timeout = 60 }
@@ -247,14 +247,14 @@ class BackupUploadTest {
     """.trimIndent()
 
     private fun js(url: String) = """
-        // @uses backup
+        // @uses backup, internet
         const text = backup.text();
         const r = await http.request({ url: "$url", method: "PUT", body: text, contentType: "application/json",
           auth: { user: "you", password: "pw" }, timeout: 60 });
         return r.status + " " + text.length;
     """.trimIndent()
 
-    private fun host(code: String, values: Map<String, Boolean> = mapOf("backup" to true)) = HostApi(
+    private fun host(code: String, values: Map<String, Boolean> = mapOf("backup" to true, "internet" to true)) = HostApi(
         context, "bkupload", scriptId = null, notifyEnabled = false, grants = ScriptAccess.grants(code, values),
     )
 
@@ -347,7 +347,8 @@ class BackupUploadTest {
 
             val bare = call.substringAfter('\n')
             val undeclared = runCatching { runBlocking { engine.run(bare, "bkupload", host(bare, emptyMap()), 10_000, false) } }.exceptionOrNull()
-            assertTrue("$lang: $undeclared", undeclared?.message.orEmpty().contains("backup.text needs `@uses backup`"))
+            val line = if (lang == "lua") "-- @uses backup" else "// @uses backup"
+            assertTrue("$lang: $undeclared", undeclared?.message.orEmpty().contains("backup.text needs a `$line` line"))
 
             val twice = if (lang == "lua") "$call\nlocal u = backup.text()" else "$call\nconst u = backup.text();"
             val second = runCatching { runBlocking { engine.run(twice, "bkupload", host(twice), 10_000, false) } }.exceptionOrNull()

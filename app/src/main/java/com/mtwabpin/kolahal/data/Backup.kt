@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:44]
+// LAST_UPDATED: [2026-12-23 Wed 19:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -13,6 +13,7 @@ import com.mtwabpin.kolahal.commands.TtyCommands
 import com.mtwabpin.kolahal.data.Backup.Companion.REVIEW
 import com.mtwabpin.kolahal.script.Files
 import com.mtwabpin.kolahal.script.Json
+import com.mtwabpin.kolahal.script.KeptInternet
 import com.mtwabpin.kolahal.script.PluginDb
 import com.mtwabpin.kolahal.script.PluginPack
 import com.mtwabpin.kolahal.script.ScriptCatalog
@@ -44,6 +45,7 @@ import com.mtwabpin.kolahal.widgets.Shortcuts
  *   "scripts": [ { "name": "hn", "lang": "lua", "code": "...", "every": 30,
  *                  "at": ["08:00"], "notify": true, "enabled": true, "widget": true, "page": true,
  *                  "access": { "header": false },                         // only "false" is restored
+ *                  "keepsInternet": false,                                // [KeptInternet]; none in a backup of 1.15.0 or older
  *                  "shaders": { "rings": "..." } } ],                     // only for a plugin that brought some
  *   "data":    { ... },                                     // everything else: [FullBackup]
  *   "font":    { "name": "...", "base64": "..." },          // an imported terminal font
@@ -110,6 +112,7 @@ class Backup(private val context: Context) {
                     "page" to it.pageOn,
                     // Only what you switched off. What a script may use must be allowed on each phone.
                     "access" to it.access.filterValues { allowed -> !allowed } - com.mtwabpin.kolahal.script.PluginParts.KEYS,
+                    KeptInternet.KEY to it.keepsInternet,
                 ) + PluginPack.saved(context, it.name)
             },
             // Everything else: todos, notes, reminders, feeds, script stores, log and history.
@@ -336,7 +339,7 @@ class Backup(private val context: Context) {
             val own = listOfNotNull(m["shaders"] as? Map<*, *>, m["web"] as? Map<*, *>)
             val files = PluginPack.read(own)
             val otherFiles = !files.isNullOrEmpty() && files != PluginPack.all(context, name)
-            when (val outcome = importer.add(name, lang, code, settings = m, accessOff = true, otherFiles = otherFiles)) {
+            when (val outcome = importer.add(name, lang, code, settings = m, accessOff = true, keepsInternet = KeptInternet.fromBackup(m, code), otherFiles = otherFiles)) {
                 is ScriptImport.Outcome.Skipped -> {
                     skipped += when (val why = outcome.why) {
                         is ScriptImport.Why.NeedsNewer -> "plugin $name (needs Kolahal ${why.version})"

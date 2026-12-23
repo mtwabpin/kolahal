@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:56]
+// LAST_UPDATED: [2026-12-23 Wed 19:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -138,8 +138,8 @@ class GetScriptsScreenTest {
         "cy",
         "0.1",
         listOf("tools"),
-        code = "-- @uses clipboard\nif false then log(http.get('https://example.com').body) end\n",
-        uses = listOf("clipboard"),
+        code = "-- @uses internet, clipboard\nif false then log(http.get('https://example.com').body) end\n",
+        uses = listOf("internet", "clipboard"),
     )
     private val newer = Shared(
         "gsnewer",

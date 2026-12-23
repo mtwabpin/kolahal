@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:43]
+// LAST_UPDATED: [2026-12-23 Wed 19:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -10,15 +10,16 @@ import com.mtwabpin.kolahal.data.Script
 
 /**
  * What a script may do, as the user set it. The user sets this with the script's Access switches in
- * the Scripts screen, or with `script allow|deny <name> <what>`. There are five kinds of items:
+ * the Scripts screen, or with `script allow|deny <name> <what>`. What a script may do comes from the
+ * lines of its header and these switches, never from a search of its code. A search only decides whether
+ * a switch is shown ([HEADER], posting notifications). There are four kinds of items:
  * - [ScriptMeta.USES]: the script declares them with `@uses`. Each is off until allowed. Switching
  *   a script on allows the ones not decided yet (the Scripts screen asks first, with everything on),
  *   but for its files, which are allowed only together with a folder you pick ([needsFolder]).
  *   If code from outside declares more, the new ones stay off.
- * - [INTERNET]: a script whose code uses it ([ScriptMeta.usesInternet]) has it unless it is switched
- *   off. A script that doesn't use it never has it, so the switches shown are all it may do. Its
- *   requests go only to the hosts its `@connects` lines list ([ScriptMeta.connects]). A command it
- *   runs in Termux reaches any host, so `termux.run` needs the internet too.
+ *   [INTERNET] is one of them. Its requests go only to the hosts its `@connects` lines list
+ *   ([ScriptMeta.connects]). `commands` and `termux` bring it along ([ScriptMeta.withInternet]). A script
+ *   from before the internet had to be declared may have it without the line ([KeptInternet]).
  * - [HEADER], pinned at the top: a script that sets a status line ([ScriptMeta.setsStatus]) shows it
  *   at the top of home only after you pin it (`script pin`, or its menus). No script pins itself.
  * - [WIDGET], on the widgets page: a script with a `@widget` line has it only while its widget is
@@ -42,35 +43,40 @@ object ScriptAccess {
     /** Its widget is placed on the widgets page. Off until you place it there. */
     const val WIDGET = "widget"
 
-    /** Which of [INTERNET], [HEADER] and [WIDGET] the [code] uses. */
-    internal fun base(code: String): List<String> = listOfNotNull(
-        INTERNET.takeIf { ScriptMeta.parse(code).usesInternet },
-        HEADER.takeIf { ScriptMeta.parse(code).setsStatus },
-        WIDGET.takeIf { ScriptMeta.parse(code).widget != null },
-    )
+    /**
+     * What a shared script asks for, named before `script get` switches it on: what it declares with
+     * `@uses`. Empty when it declares nothing: then it may arrive switched on. (Pinning is off until
+     * you pin, and events only start runs.)
+     */
+    fun asksFor(code: String): List<String> = ScriptMeta.parse(code).uses.toList()
 
     /**
-     * What a shared script asks for, named before `script get` switches it on: the internet when
-     * its [code] uses it, then what it declares with `@uses`. Empty when it asks for none of that:
-     * then it may arrive switched on. (Pinning is off until you pin, and events only start runs.)
+     * Everything a script with [code] can be switched for, in display order: the internet, pinning when its code sets
+     * a status line, its widget, what else it declares, and its events. [keepsInternet] is [Script.keepsInternet].
      */
-    fun asksFor(code: String): List<String> =
-        listOfNotNull(INTERNET.takeIf { ScriptMeta.parse(code).usesInternet }) + ScriptMeta.USES.filter {
-            it in ScriptMeta.parse(
-                code
-            ).uses
-        }
+    fun items(code: String, keepsInternet: Boolean = false): List<String> {
+        val parsed = ScriptMeta.parse(code)
+        val declared = declared(code, keepsInternet)
+        return listOfNotNull(
+            INTERNET.takeIf { it in declared },
+            HEADER.takeIf { parsed.setsStatus },
+            WIDGET.takeIf { parsed.widget != null },
+        ) + (declared - INTERNET) + parsed.events
+    }
 
-    /** Everything a script with [code] can be switched for, in display order. Only what it uses is included. */
-    fun items(code: String): List<String> =
-        base(code) + ScriptMeta.parse(code).uses + ScriptMeta.parse(code).events
+    /** What a script with [code] may be allowed: its `@uses` names, and the internet when it [keepsInternet] without the line. */
+    private fun declared(code: String, keepsInternet: Boolean): Set<String> =
+        ScriptMeta.parse(code).uses.let { if (keepsInternet) it + INTERNET else it }
 
     /**
      * The items a user switches by hand: the script's sheet and card, `script access` and
      * `script allow|deny`. [WIDGET] isn't one: placing the widget turns it on, and removing it turns
      * it off ([com.mtwabpin.kolahal.widgets.WidgetHost.placeScript]).
      */
-    fun switchable(code: String): List<String> = items(code) - WIDGET
+    fun switchable(code: String, keepsInternet: Boolean = false): List<String> = items(code, keepsInternet) - WIDGET
+
+    /** [switchable] of the script [s]. */
+    fun switchable(s: Script): List<String> = switchable(s.code, s.keepsInternet)
 
     fun label(item: String): String = when (item) {
         INTERNET -> "Internet"
@@ -145,13 +151,13 @@ object ScriptAccess {
 
     /**
      * The hosts on the card of the script with [code], under its Internet pill: "Internet: api.github.com",
-     * or "Internet: any website you give it" for a script that makes requests without `@connects`.
-     * A script with `@uses termux` adds [THROUGH_TERMUX]: "Internet: api.github.com, any website through Termux".
+     * or "Internet: any website you give it" for a script without `@connects`. A script with `@connects`
+     * and `@uses termux` adds [THROUGH_TERMUX]: "Internet: api.github.com, any website through Termux".
      */
     fun internetHosts(code: String): String {
         val parsed = ScriptMeta.parse(code)
         val hosts = listOf(ServiceNotice.hostsText(parsed.connects)).filter { it.isNotEmpty() } +
-            listOfNotNull(THROUGH_TERMUX.takeIf { HostApi.TERMUX in parsed.uses })
+            listOfNotNull(THROUGH_TERMUX.takeIf { HostApi.TERMUX in parsed.uses && !parsed.connects.any })
         return "Internet: " + hosts.joinToString(", ").ifEmpty { "no hosts" }
     }
 
@@ -213,33 +219,28 @@ object ScriptAccess {
     const val NOTIFICATIONS_FROM_APPS = "Runs on notifications from these apps (@on notification)"
 
     /**
-     * A script's access. It combines what its code declares with `@uses`, which of [INTERNET] and
-     * [HEADER] it uses ([base]), and what the user decided. [HEADER] is off until pinned, and
-     * [WIDGET] is off until its widget is placed.
+     * A script's access. It combines what its header declares and what the user decided. [HEADER] is off
+     * until pinned, and [WIDGET] is off until its widget is placed: [widget] says that it has a `@widget` line.
      */
     class Grants(
         val declared: Set<String>,
         private val values: Map<String, Boolean>,
-        private val base: Set<String> = setOf(INTERNET, HEADER)
+        private val widget: Boolean = false,
     ) {
         fun allows(item: String): Boolean = when (item) {
             in ScriptMeta.USES -> item in declared && values[item] == true
-            INTERNET -> item in base && values[item] != false
-            HEADER -> item in base && values[item] == true
-            // Its own case: the last one would make it "on unless switched off".
-            WIDGET -> item in base && values[item] == true
+            // Their own cases: the last one would make them "on unless switched off".
+            HEADER -> values[item] == true
+            WIDGET -> widget && values[item] == true
             else -> values[item] != false
         }
-
-        /** Whether the code names what it uses the internet for ([ScriptMeta.usesInternet]). Without it there is no switch to turn on. */
-        val namesInternet: Boolean get() = INTERNET in base
 
         /** Items that are declared but not yet allowed or switched off. Switching the script on asks for these. */
         val undecided: List<String> get() = declared.filter { it !in values }
     }
 
-    fun grants(code: String, values: Map<String, Boolean>) =
-        Grants(ScriptMeta.parse(code).uses, values, base(code).toSet())
+    fun grants(code: String, values: Map<String, Boolean>, keepsInternet: Boolean = false) =
+        Grants(declared(code, keepsInternet), values, ScriptMeta.parse(code).widget != null)
 
     /** A private item: the words the warning names it by, after "your" ([what]), and why it counts ([why]). */
     class Reads(val what: String, val why: String)
@@ -340,23 +341,48 @@ object ScriptAccess {
     fun warningHint(items: List<String>): String =
         if (items.isEmpty()) "" else "\nIt ${canRead(items)}\n$TRUST"
 
-    /**
-     * Whether an update from [old] to [new] starts to use the internet, with the access [values], so that it asks
-     * first. Not when it is switched off already. Switched on doesn't count: until 1.15.0 a comment that said
-     * `http` was enough for the switch, so it may have been on for code that never went online.
-     */
-    fun startsInternet(old: String, new: String, values: Map<String, Boolean>): Boolean =
-        ScriptMeta.parse(new).usesInternet && !ScriptMeta.parse(old).usesInternet && values[INTERNET] != false
-
     /** Whether [item] is never allowed by itself, only together with a folder that you pick ([PluginFolders]). */
     fun needsFolder(item: String): Boolean = item == PluginFolders.USES
 
     /**
-     * [values], plus everything [code] declares that nobody has decided yet, set to allowed. What needs a folder
-     * first ([needsFolder]) stays undecided.
+     * [values], plus everything [code] declares that nobody has decided yet, set to allowed, and the internet when it
+     * [keepsInternet] without the line. What needs a folder first ([needsFolder]) stays undecided.
      */
-    fun allowUndecided(code: String, values: Map<String, Boolean>): Map<String, Boolean> =
-        values + ScriptMeta.parse(code).uses.filter { it !in values && !needsFolder(it) }.associateWith { true }
+    fun allowUndecided(code: String, values: Map<String, Boolean>, keepsInternet: Boolean = false): Map<String, Boolean> =
+        values + declared(code, keepsInternet).filter { it !in values && !needsFolder(it) }.associateWith { true }
+
+    /**
+     * What new code does to a script's access: its [access] then, whether it still [keepsInternet] without the
+     * line ([KeptInternet]), and what the new code [asks] for that the old one didn't, in the order it is shown.
+     */
+    class Changed(val access: Map<String, Boolean>, val keepsInternet: Boolean, val asks: List<String> = emptyList())
+
+    /**
+     * [code] is saved over the code of [s]: yours from the editor ([byUser]), or an update from elsewhere. The rules are
+     * [com.mtwabpin.kolahal.data.ScriptRepository.saveCode]'s.
+     */
+    internal fun saved(s: Script, code: String, byUser: Boolean): Changed {
+        val keepsInternet = s.keepsInternet && code == s.code
+        val declared = items(code, keepsInternet).toSet()
+        val kept = s.access.filter { (item, on) -> !on || item in declared || item == HEADER || item == WIDGET }
+        val newUses = ScriptMeta.uses(code) - ScriptMeta.uses(s.code) - kept.keys
+        val newEvents = ScriptMeta.events(code) - ScriptMeta.events(s.code).toSet() - kept.keys
+        val access = when {
+            !byUser -> kept + newEvents.associateWith { false }
+            s.enabled -> kept + newUses.filterNot(::needsFolder).associateWith { true }
+            else -> kept
+        }
+        return Changed(access, keepsInternet, newUses.toList() + newEvents)
+    }
+
+    /**
+     * [code] from a file, a folder or a backup takes the place of the code of [s]. What was allowed is undecided again,
+     * and what you switched off stays off. The rules are [com.mtwabpin.kolahal.data.ScriptRepository.replaceCode]'s.
+     */
+    internal fun replaced(s: Script, code: String, keepsInternet: Boolean): Changed = Changed(
+        s.access.filter { (item, on) -> !on || item == WIDGET },
+        keepsInternet || (s.keepsInternet && code == s.code),
+    )
 
     /**
      * [values] with the [WIDGET] item as the placed list says: on while the script's widget is on the

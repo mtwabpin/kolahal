@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:44]
+// LAST_UPDATED: [2026-12-23 Wed 19:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -723,6 +723,52 @@ class BackupAndLibraryTest {
             assertTrue(columns.toString(), "changed_at" in columns)
             db.rawQuery("SELECT changed_at FROM scripts WHERE name = 'old'", null)
                 .use { c -> assertTrue(c.moveToFirst() && c.isNull(0)) }
+        } finally {
+            db.close()
+        }
+    }
+
+    /**
+     * Updating from 1.15.0 (version 16) keeps the internet of the plugins that had it without a `@uses` line, and only
+     * theirs. One that was switched off stays off, and one that is off itself is asked when it is turned on.
+     */
+    @Test
+    fun pluginsKeepTheInternetOnUpdate() {
+        val db = android.database.sqlite.SQLiteDatabase.create(null)
+        try {
+            db.execSQL("CREATE TABLE scripts (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL UNIQUE, code TEXT NOT NULL, enabled INTEGER NOT NULL DEFAULT 1, access TEXT)")
+            fun add(name: String, code: String, enabled: Boolean = true, access: String? = null) = db.execSQL(
+                "INSERT INTO scripts (name, code, enabled, access) VALUES (?, ?, ?, ?)", arrayOf<Any?>(name, code, if (enabled) 1 else 0, access),
+            )
+            add("on", "http.get('https://example.com')", access = "{\"clipboard\":true}")
+            add("denied", "http.get('https://example.com')", access = "{\"internet\":false}")
+            add("off", "http.get('https://example.com')", enabled = false)
+            add("offline", "-- no http here\nlog('x')")
+            add("declared", "-- @uses internet\nhttp.get('https://example.com')")
+            add("termux", "-- @uses termux\ntermux.run('ls')", access = "{\"termux\":true}")
+            // An update that was interrupted runs the step again.
+            Db.get(context).upgrade(db, 16)
+            Db.get(context).upgrade(db, 16)
+            val rows = db.rawQuery("SELECT name, keeps_internet, access FROM scripts ORDER BY id", null).use { c ->
+                buildList { while (c.moveToNext()) add(Triple(c.getString(0), c.getInt(1), com.mtwabpin.kolahal.script.ScriptAccess.parse(c.getString(2)))) }
+            }
+            assertEquals(
+                listOf(
+                    Triple("on", 1, mapOf("clipboard" to true, "internet" to true)),
+                    Triple("denied", 1, mapOf("internet" to false)),
+                    Triple("off", 1, emptyMap<String, Boolean>()),
+                    Triple("offline", 0, emptyMap<String, Boolean>()),
+                    Triple("declared", 0, mapOf("internet" to true)),
+                    Triple("termux", 0, mapOf("termux" to true, "internet" to true)),
+                ),
+                rows,
+            )
+            // A plugin whose code changed since isn't looked at again.
+            db.execSQL("UPDATE scripts SET keeps_internet = 0, access = NULL WHERE name = 'on'")
+            Db.get(context).upgrade(db, 16)
+            db.rawQuery("SELECT keeps_internet, access FROM scripts WHERE name = 'on'", null).use { c ->
+                assertTrue(c.moveToFirst() && c.getInt(0) == 0 && c.isNull(1))
+            }
         } finally {
             db.close()
         }

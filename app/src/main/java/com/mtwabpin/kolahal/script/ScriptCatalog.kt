@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:56]
+// LAST_UPDATED: [2026-12-23 Wed 19:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -414,7 +414,8 @@ class ScriptCatalog(private val context: Context) {
         // What installing grants comes from the file, so the file must declare what the list (and the sheet) says.
         val uses = ScriptMeta.uses(code)
         val brings = (ScriptMeta.shaders(code) + ScriptMeta.web(code)).toSet()
-        if (uses != e.uses.toSet() || brings != e.files.map { it.name }.toSet() || brings != files.keys)
+        // The internet is left out: a list that an older tool made doesn't know the name. The sheet and `plugin get` ask by the file.
+        if (uses - ScriptAccess.INTERNET != e.uses.toSet() - ScriptAccess.INTERNET || brings != e.files.map { it.name }.toSet() || brings != files.keys)
             throw IllegalStateException("${e.name} doesn't match the plugin list; refresh it and try again")
         if (ScriptMeta.needsNewer(
                 code,

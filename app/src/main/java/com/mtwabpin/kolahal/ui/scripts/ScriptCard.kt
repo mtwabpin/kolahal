@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 00:30]
+// LAST_UPDATED: [2026-12-23 Wed 19:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -529,8 +529,8 @@ private fun ScriptDetails(
             }
         }
 
-        // Everything the script may do, as in its sheet: internet, pinning and notifications when
-        // its code uses them, and what it declares with @uses.
+        // Everything the script may do, as in its sheet: what it declares with @uses, with the internet first,
+        // and pinning and notifications when its code has them.
         if (access.isNotEmpty() || info.notifies) IconLine(R.drawable.ic_shield, PILL_HEIGHT) {
             Pills {
                 // Notifications come after internet and pinning, as in the sheet.

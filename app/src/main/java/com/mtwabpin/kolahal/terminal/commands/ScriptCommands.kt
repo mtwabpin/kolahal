@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:43]
+// LAST_UPDATED: [2026-12-23 Wed 19:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -324,7 +324,9 @@ class ScriptCommands(
             "data" -> data(args.drop(1))
             "access" -> withScript(target) { listAccess(it) }
             "pin", "unpin" -> withScript(target) { s ->
-                if (!ScriptMeta.setsStatus(s.code)) return error("${s.name} has no status line to pin\nIt never calls status()")
+                // A pin that its code no longer has a line for can still go.
+                val pinned = sub == "unpin" && s.grants.allows(ScriptAccess.HEADER)
+                if (!pinned && !ScriptMeta.setsStatus(s.code)) return error("${s.name} has no status line to pin\nIt never calls status()")
                 // A script that is off never runs, so its pinned line would show nothing. Unpinning still works.
                 if (sub == "pin" && !s.enabled) return error(
                     "${s.name} is off\n'plugin on ${s.name}' turns it on, then pin it",
@@ -822,10 +824,10 @@ class ScriptCommands(
     /** `script access <name>`: lists each switch, whether it is on or off, and where it comes from. Tap one to change it. */
     private fun listAccess(s: Script) {
         val grants = s.grants
-        val items = ScriptAccess.switchable(s.code)
+        val items = ScriptAccess.switchable(s)
         if (items.isEmpty() && !ScriptMeta.postsNotifications(s.code)) {
             return info(
-                "${s.name}.${s.lang.ext} has no access switches\nNo internet, status line to pin, notifications, @uses or @on",
+                "${s.name}.${s.lang.ext} has no access switches\nNo status line to pin, notifications, @uses or @on",
                 scriptCtx(s)
             )
         }
@@ -836,7 +838,8 @@ class ScriptCommands(
         )
         fun row(item: String) {
             val from = when (item) {
-                in ScriptMeta.USES -> " · @uses $item"
+                // The internet without the line comes from before it was needed ([com.mtwabpin.kolahal.script.KeptInternet]).
+                in ScriptMeta.USES -> if (item == ScriptAccess.INTERNET && s.keepsInternet) "" else " · @uses $item"
                 in ScriptMeta.EVENTS -> " · @on $item"
                 else -> ""
             }
@@ -893,7 +896,7 @@ class ScriptCommands(
 
     /** `script allow|deny <name> <what…>`. `notify` is the notifications switch. */
     private fun setAccess(s: Script, items: List<String>, on: Boolean) {
-        val all = ScriptAccess.switchable(s.code)
+        val all = ScriptAccess.switchable(s)
         if (ScriptAccess.WIDGET in items && ScriptAccess.WIDGET in ScriptAccess.items(s.code)) {
             return error("${s.name}'s widget is on while it is placed\nAdd or remove it on the widgets page")
         }

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 23:45]
+// LAST_UPDATED: [2026-12-23 Wed 19:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -58,7 +58,7 @@ class PluginDbRunTest {
     private fun plugin(lang: ScriptLang = ScriptLang.LUA, name: String = PREFIX + lang.ext): Script {
         scripts.byName(name)?.let { scripts.delete(it.id) }
         val comment = if (lang == ScriptLang.LUA) "--" else "//"
-        val script = scripts.create(name, lang, "$comment @uses backup\nhttp.get")
+        val script = scripts.create(name, lang, "$comment @uses backup, internet\nhttp.get")
         scripts.setAccess(script.id, "backup", true)
         return scripts.byId(script.id)!!
     }

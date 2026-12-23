@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 17:02]
+// LAST_UPDATED: [2026-12-23 Wed 19:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -67,11 +67,16 @@ class PictureReachTest {
     /** A script that is off, or has its Internet off, gets no pictures fetched, as it makes no requests. */
     @Test
     fun aScriptOffOrWithoutTheInternetFetchesNone() {
-        val code = "-- @connects img.example.com\nlog('x', nil, { image = u })"
-        val on = Script(1, "pics", ScriptLang.LUA, code, 0, true, false, null, null)
+        val code = "-- @uses internet\n-- @connects img.example.com\nlog('x', nil, { image = u })"
+        val on = Script(1, "pics", ScriptLang.LUA, code, 0, true, false, null, null, access = mapOf(ScriptAccess.INTERNET to true))
         assertEquals(code, PictureReach.fetchableCode(on))
         assertNull(PictureReach.fetchableCode(on.copy(enabled = false)))
         assertNull(PictureReach.fetchableCode(on.copy(access = mapOf(ScriptAccess.INTERNET to false))))
+        assertNull(PictureReach.fetchableCode(on.copy(access = emptyMap())))
+        // Without the line there is no internet, whatever the access says. One from before the line keeps it.
+        val old = on.copy(code = "log('x', nil, { image = u })")
+        assertNull(PictureReach.fetchableCode(old))
+        assertEquals(old.code, PictureReach.fetchableCode(old.copy(keepsInternet = true)))
         assertNull(PictureReach.fetchableCode(null))
     }
 

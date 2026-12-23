@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 22:38]
+// LAST_UPDATED: [2026-12-23 Wed 19:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -238,7 +238,7 @@ class ScriptSheetTest {
     /** The Access and Events switches change what the script may do and what it runs on. */
     @Test
     fun theAccessSwitchesChangeWhatItMayDo() {
-        create("-- @uses clipboard\n-- @on unlock\nif false then notify(\"a\", http.get(\"https://example.com\").body) end")
+        create("-- @uses internet, clipboard\n-- @on unlock\nif false then notify(\"a\", http.get(\"https://example.com\").body) end")
         openSheet()
         compose.onNodeWithText("Internet").performScrollTo().performClick()
         compose.waitFor("internet off") { !script().grants.allows("internet") }
@@ -290,7 +290,7 @@ class ScriptSheetTest {
      */
     @Test
     fun theSheetWarnsOfTheInternetWithPrivateData() {
-        create("-- @uses notifications, effects\nif false then log(http.get(\"https://example.com\").body) end")
+        create("-- @uses internet, notifications, effects\nif false then log(http.get(\"https://example.com\").body) end")
         openSheet()
         val line =
             "This plugin can read your notifications and use the internet. Only allow both for a plugin you trust."
@@ -313,7 +313,7 @@ class ScriptSheetTest {
     @Test
     fun noLineWithoutBothSides() {
         create("-- @uses clipboard\nclipboard.get()")
-        create("if false then http.get(\"https://example.com\") end", name = "sstother")
+        create("-- @uses internet\nif false then http.get(\"https://example.com\") end", name = "sstother")
         openSheet()
         compose.onNodeWithText("Clipboard").performScrollTo().assertExists()
         compose.onNodeWithTag("private-online").assertDoesNotExist()
@@ -397,7 +397,7 @@ class ScriptSheetTest {
      */
     @Test
     fun switchingOnSaysWhatThePairMeans() {
-        create("-- @uses clipboard\nif false then http.get(\"https://example.com\") end", enabled = false)
+        create("-- @uses internet, clipboard\nif false then http.get(\"https://example.com\") end", enabled = false)
         openSheet()
         compose.onNodeWithText("Enabled").performClick()
         val title = "Turn on sstest.lua?"

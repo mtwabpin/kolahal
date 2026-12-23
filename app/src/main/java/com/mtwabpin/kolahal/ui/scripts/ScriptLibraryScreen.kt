@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:45]
+// LAST_UPDATED: [2026-12-23 Wed 19:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -544,19 +544,13 @@ private fun LibrarySheet(
                 if (uses.isEmpty()) "nothing private" else uses.joinToString(", ") {
                     ScriptAccess.label(it).lowercase()
                 })
-            Fact("Internet", if (ScriptMeta.usesInternet(text)) "yes" else "no")
             ScriptMeta.secrets(text).takeIf { it.isNotEmpty() }?.let { keys ->
                 Fact(
                     "Keys",
                     keys.joinToString(", ") { "${it.name} (you set it; sent only to ${it.hosts.joinToString()})" })
             }
-            // Install allows what it declares, and it has the internet its code uses.
-            PrivateOnlineWarning(
-                remember(text) {
-                    ScriptAccess.privateWithInternet(uses + listOfNotNull(ScriptAccess.INTERNET.takeIf { ScriptMeta.usesInternet(text) }))
-                },
-                Modifier.padding(top = 8.dp),
-            )
+            // Install allows what it declares.
+            PrivateOnlineWarning(ScriptAccess.privateWithInternet(uses), Modifier.padding(top = 8.dp))
         }
         Spacer(Modifier.height(16.dp))
         androidx.compose.foundation.layout.Box(Modifier.testTag("library-sheet-install")) {

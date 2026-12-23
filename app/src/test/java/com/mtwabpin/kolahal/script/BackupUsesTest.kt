@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 12:42]
+// LAST_UPDATED: [2026-12-23 Wed 19:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -37,8 +37,8 @@ class BackupUsesTest {
     /** A backup holds your notes, the log and what other plugins saved: with the internet on too, the sheet warns. */
     @Test
     fun withTheInternetItWarns() {
-        val upload = "-- @uses backup\nhttp.request{ url = \"https://dav.example.com/k.json\", method = \"PUT\", body = backup.text() }\n"
-        val grants = ScriptAccess.grants(upload, mapOf("backup" to true))
+        val upload = "-- @uses backup, internet\nhttp.request{ url = \"https://dav.example.com/k.json\", method = \"PUT\", body = backup.text() }\n"
+        val grants = ScriptAccess.grants(upload, mapOf("backup" to true, ScriptAccess.INTERNET to true))
         assertEquals(listOf("backup"), ScriptAccess.privateWithInternet(grants))
         assertEquals("can read your full backup and use the internet", ScriptAccess.canRead(listOf("backup")))
         // It says what a backup holds, and what it doesn't.

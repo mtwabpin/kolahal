@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 00:30]
+// LAST_UPDATED: [2026-12-23 Wed 19:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -34,6 +34,7 @@ class ScriptUsesTest {
     fun theListsComeAfterTheOlderItems() {
         assertEquals(
             listOf(
+                "internet",
                 "notifications",
                 "clipboard",
                 "apps",
@@ -94,7 +95,7 @@ class ScriptUsesTest {
         assertEquals(lists, ScriptAccess.asksFor(code))
         assertEquals(
             listOf("internet", "calendar"),
-            ScriptAccess.asksFor("// @uses calendar\nawait http.get(u)")
+            ScriptAccess.asksFor("// @uses calendar, internet\nawait http.get(u)")
         )
         // The call without its line asks for nothing, and gives nothing: the run stops with an error.
         assertTrue(ScriptAccess.asksFor("log(#todos.list())").isEmpty())
@@ -105,7 +106,6 @@ class ScriptUsesTest {
     fun aListIsNoOtherItem() {
         assertEquals(lists, ScriptAccess.items(code))
         assertEquals(lists, ScriptAccess.switchable(code))
-        assertFalse(ScriptMeta.usesInternet(code))
         assertFalse(ScriptMeta.setsStatus(code))
         assertFalse(ScriptMeta.postsNotifications(code))
     }
@@ -130,9 +130,8 @@ class ScriptUsesTest {
             ScriptAccess.help("todos"),
             "marks to-dos done or open" in ScriptAccess.help("todos")
         )
-        // No item has the name of an event, or of an item Kolahal reads from the code.
+        // No item has the name of an event, or of a switch that no `@uses` line has.
         val others = ScriptMeta.EVENTS + listOf(
-            ScriptAccess.INTERNET,
             ScriptAccess.HEADER,
             ScriptAccess.WIDGET,
             "notify"
@@ -156,6 +155,13 @@ class ScriptUsesTest {
             "todos.add('x')" to "add",
             "notes.add('x')" to "add",
             "reminders.add('x', 1)" to "add",
+            "http.get('x')" to "internet",
+            "http.request({})" to "internet",
+            "http.cached('x', 60)" to "internet",
+            "rss.fetch('x')" to "internet",
+            "rss.fresh('x')" to "internet",
+            "web.open('x')" to "internet",
+            "fmt.link('x', 'y')" to "internet",
         )
         for ((call, item) in calls) {
             val name = call.substringBefore('(')

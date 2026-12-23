@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 14:17]
+// LAST_UPDATED: [2026-12-23 Wed 19:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -113,7 +113,7 @@ class ScriptCheckTest {
     fun notEverythingIsAnIssue() {
         assertTrue(lua("-- http.gte is a typo of mine\nlog(1)").isEmpty())
         assertTrue(lua("local store = {}\nstore.thing = 1").isEmpty())
-        assertTrue(lua("-- @every 1h\n-- @at 07:00, 18:30\n-- @on unlock\n-- @connects x\nlog(http.get('x').status)").isEmpty())
+        assertTrue(lua("-- @every 1h\n-- @at 07:00, 18:30\n-- @on unlock\n-- @uses internet\n-- @connects x\nlog(http.get('x').status)").isEmpty())
     }
 
     /** `@widget <kind> [<size>]`: a kind or a size that doesn't exist is pointed out. */
@@ -228,6 +228,28 @@ class ScriptCheckTest {
             listOf(ScriptCheck.Issue(1, "http.gte isn't in the API: http.get?")),
             js("const a = \"notes.txt\" + await http.gte('x');"),
         )
+    }
+
+    /** What goes online without the line: the calls, and the fields that hold a link or a picture. */
+    @Test
+    fun theInternetNeedsItsLine() {
+        fun lua(code: String) = this.lua(code).map { it.text }
+        fun js(code: String) = this.js(code).map { it.text }
+        val missing = listOf("http.get needs a `-- @uses internet` line")
+        assertEquals(missing, lua("local r = http.get('https://a.com')\nlog('x', nil, { url = r.url })"))
+        assertEquals(listOf("rss.fetch needs a `// @uses internet` line"), js("const f = await rss.fetch(u);"))
+        assertEquals(listOf("url needs a `-- @uses internet` line"), lua("log('x', nil, {\n  url = link })"))
+        assertEquals(listOf("image needs a `// @uses internet` line"), js("log('x', '', { copy: a, image: pic });"))
+        // The line, or one that brings the internet along, and there is nothing to say.
+        for (uses in listOf("internet", "commands", "termux", "apps, Internet")) {
+            assertEquals(uses, emptyList<String>(), lua("-- @uses $uses\nlocal r = http.get('https://a.com')"))
+        }
+        // No request: reading a feed's text, a file's Base64, a field of an answer, a variable of the script's own.
+        for (code in listOf(
+            "local f = rss.parse(text)", "local b = http.base64(file)", "local url = 'a'", "log(event.url, item.image)",
+            "-- http.get\nlog('http.get, { url = x }')", "local ok = f(a, url == b)",
+        )) assertEquals(code, emptyList<String>(), lua(code))
+        assertEquals(emptyList<String>(), js("const pick = (a, url) => url;\nconst { title, image } = item;"))
     }
 
     /** A template's `${ … }` is code, with strings and templates of its own; the text around it isn't. */

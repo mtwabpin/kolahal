@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:44]
+// LAST_UPDATED: [2026-12-23 Wed 19:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -144,7 +144,7 @@ class ScriptConnectsRequestsTest {
     @Test
     fun aLinesPictureRedirectedToAnUnlistedHostIsNotFetchedFromIt() {
         TinyServer("HTTP/1.1 302 Found\r\nLocation: http://localhost:PORT/x\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").use { server ->
-            withScript("connpics", "-- @connects 127.0.0.1\nlog('x', nil, { image = 'p' })") {
+            withScript("connpics", "-- @uses internet\n-- @connects 127.0.0.1\nlog('x', nil, { image = 'p' })") {
                 val url = server.url + "a.png"
                 assertNull(LogImages.load(context, url, 100, script = "connpics"))
                 // Only the first hop, to 127.0.0.1: localhost, on the same port, got no connection.
@@ -159,7 +159,7 @@ class ScriptConnectsRequestsTest {
     @Test
     fun aPictureFromAListedHostIsFetched() {
         TinyServer().use { server ->
-            withScript("connpics", "-- @connects 127.0.0.1\nlog('x', nil, { image = 'p' })") {
+            withScript("connpics", "-- @uses internet\n-- @connects 127.0.0.1\nlog('x', nil, { image = 'p' })") {
                 // "ok" is no picture, but it was fetched.
                 assertNull(LogImages.load(context, server.url + "b.png", 100, script = "connpics"))
                 assertEquals(1, server.accepted.get())
@@ -171,12 +171,12 @@ class ScriptConnectsRequestsTest {
     @Test
     fun aPictureOfAScriptThatIsOffIsNotFetched() {
         TinyServer().use { server ->
-            withScript("connpicsoff", "-- @connects 127.0.0.1\nlog('x', nil, { image = 'p' })", enabled = false) {
+            withScript("connpicsoff", "-- @uses internet\n-- @connects 127.0.0.1\nlog('x', nil, { image = 'p' })", enabled = false) {
                 val url = server.url + "d.png"
                 assertNull(LogImages.load(context, url, 100, script = "connpicsoff"))
                 assertEquals(0, server.accepted.get())
                 val scripts = ScriptRepository.get(context)
-                scripts.setEnabled(scripts.byName("connpicsoff")!!.id, true)
+                scripts.setEnabled(scripts.byName("connpicsoff")!!.id, true, grant = true)
                 // "ok" is no picture, but it was fetched.
                 assertNull(LogImages.load(context, url, 100, script = "connpicsoff"))
                 assertEquals(1, server.accepted.get())

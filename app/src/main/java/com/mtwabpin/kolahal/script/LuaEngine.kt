@@ -1,7 +1,8 @@
-// LAST_UPDATED: [2026-12-23 Wed 15:50]
+// LAST_UPDATED: [2026-12-23 Wed 19:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
+import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.data.StyledText
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
@@ -32,6 +33,7 @@ class LuaEngine : ScriptEngine {
         // When the script is stopped. A screen of its own moves it on, for each call of the script's.
         var deadline = System.currentTimeMillis() + timeoutMs
         val lua = Lua54()
+        host.lang = ScriptLang.LUA
         host.startClock(timeoutMs)
         // The hook cannot interrupt long-running C functions (e.g. pathological string.find patterns), and
         // withContext cannot cancel blocking JNI. As a last resort, the watchdog kills the isolated :script process.
