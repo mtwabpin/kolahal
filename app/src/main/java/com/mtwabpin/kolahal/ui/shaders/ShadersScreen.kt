@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 09:04]
+// LAST_UPDATED: [2026-12-23 Wed 10:29]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -28,6 +28,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.ModalBottomSheet
@@ -66,6 +67,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.commands.Access
 import com.mtwabpin.kolahal.commands.Accesses
+import com.mtwabpin.kolahal.data.ConfigKey
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.SettingTitles
 import com.mtwabpin.kolahal.shader.ShaderCatalog
@@ -135,8 +137,8 @@ private const val PHONE_CHECK_MS = 5_000L
  * - Over the list, Sort by ([SortBy]) and the filter chips ([ShaderPage.Filter]); the search is behind its button.
  *   Each group is in alphabetical order by title, or in Kolahal's order ([ShaderPage.Sort]). The order, the chips and
  *   the search last while the page does; Show all clears the chips and the search, not the order.
- * - Under the chips, over the groups, React to touch ([TouchSwitch]): it is about every shader. Not while the search
- *   or a chip narrows the list, nor where no shader is drawn (Android 12 and older).
+ * - Under the chips, over the groups, React to touch and Keep shaders still ([ShaderSwitch]): they are about every shader. Not
+ *   while the search or a chip narrows the list, nor where no shader is drawn (Android 12 and older).
  * - A shader's sheet swipes to the others in the page's order. Its Edit opens the shader's code in the editor
  *   ([onEdit]).
  * - Add shader: Get more shaders, Import a file, Read the script folder again, Start from a template
@@ -346,7 +348,12 @@ fun ShadersScreen(
                 }
             }
             // About every shader, so over all the groups, and seen at once when Settings' search opens the tab.
-            if (!looking && Shaders.supported) animatedItem(key = "touch") { TouchSwitch(actions) }
+            if (!looking && Shaders.supported) animatedItem(key = "touch") {
+                Column(Modifier.padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
+                    ShaderSwitch(Keys.SHADER_TOUCH, 0, actions, "shader-touch", actions::touch, actions::setTouch)
+                    ShaderSwitch(Keys.SHADER_STILL, 1, actions, "shader-still", actions::still, actions::setStill)
+                }
+            }
             if (looking && found.isEmpty()) animatedItem(key = "none-found") {
                 Column {
                     NoMatchNote("No shader matches")
@@ -548,19 +555,21 @@ private fun SortBy(sort: ShaderPage.Sort, onSort: (ShaderPage.Sort) -> Unit) {
 }
 
 /**
- * React to touch (`screen.shader-touch`), over the list: a switch, as a setting's row in Settings, built as
+ * A setting about every shader, over the list: React to touch (`screen.shader-touch`) and Keep shaders still
+ * (`screen.shader-still`), the row [index] of the two. A switch, as a setting's row in Settings, built as
  * [OverAppsSwitch]'s. One tap changes it, and home and the live wallpaper follow at once. It needs no access.
  */
 @Composable
-private fun TouchSwitch(actions: ShaderActions) {
-    val key = Keys.SHADER_TOUCH
+private fun ShaderSwitch(
+    key: ConfigKey.Bool, index: Int, actions: ShaderActions, tag: String, read: () -> Boolean, set: (Boolean) -> Unit,
+) {
     val title = SettingTitles[key.key] ?: key.key
     val settings by actions.settings.collectAsStateWithLifecycle()
-    val on = remember(settings) { actions.touch() }
+    val on = remember(settings) { read() }
     SegmentedListItem(
         checked = on,
-        onCheckedChange = { actions.setTouch(it) },
-        shapes = segShapes(0, 1),
+        onCheckedChange = set,
+        shapes = segShapes(index, 2),
         colors = segColors(),
         supportingContent = {
             Column {
@@ -574,9 +583,7 @@ private fun TouchSwitch(actions: ShaderActions) {
             }
         },
         trailingContent = { Switch(checked = on, onCheckedChange = null) },
-        modifier = Modifier
-            .padding(bottom = 8.dp)
-            .testTag("shader-touch"),
+        modifier = Modifier.testTag(tag),
     ) { Text(title) }
 }
 

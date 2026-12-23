@@ -140,7 +140,7 @@ ui/tty/         GridMetrics.kt  GridPainter.kt  BoxGlyphs.kt  TtyPalette.kt  Tty
                 TtyShader.kt  OverShader.kt  ShaderCache.kt  LiveTilt.kt
 shader/         the shaders' Model: Shaders, ShaderCatalog, ShaderMeta, ShaderScene, ShaderUniforms, ShaderParam(s),
                 ParamTarget, ShaderValues, UsageValues, UsageWatch, ShaderPlay, ShaderWords, ShaderSuits,
-                ShaderSafety, ShaderClock, ShaderTilt, ShaderDate, ShaderPhone, ShaderStore, SharedShaders,
+                ShaderSafety, ShaderClock, ShaderStill, ShaderTilt, ShaderDate, ShaderPhone, ShaderStore, SharedShaders,
                 ShaderOverApps, WallpaperChoice
 ui/shaders/     the Shaders screen, a shader's details, Get more shaders, ShaderOverlay
 ui/wallpaper/   ShaderWallpaper (the live wallpaper service), WallpaperState, WallpaperWriter, Picture*
@@ -683,7 +683,12 @@ Screens, is the reference).
   nothing runs: a surface that had to stop waits for a touch or a change of the battery. A still shader is
   drawn again at each change; an animated one reads the lean as it draws, and follows it only while its
   clock stands still. The preview in Settings follows it too.
-- *A still scene as a picture*: a still shader with `half4 scene(float2 xy)` that reads neither `content`, the touch nor
+- *Keep shaders still* (`screen.shader-still`): `shader/ShaderStill.kt` says which shaders it holds (`keeps`, those that
+  can be a wallpaper) and at which moment of their clock (`moment`: `@still` or 40 s, then steps of 37.3 s, 16 of them).
+  `count` is the moment's number: a plugin's `shader.redraw` raises it, and it is kept, so a look or a restart doesn't
+  change the picture. The live wallpaper gets it as `WallpaperState.redraw`. What a still shader
+  is drawn again for keeps the moment, so a slider doesn't make the picture jump. No frame loop, touch or sensor runs.
+- *A still scene as a picture*: a still shader, or one kept still, with `half4 scene(float2 xy)` that reads neither `content`, the touch nor
   the lean is made into two programs (`ShaderScene`, pure): one draws only the scene, into a hardware bitmap as large as
   the surface; the other is the shader with the scene read from it. `KeepScene` makes the picture 0.3 s after what it
   shows last changed (`SceneKey`), off the main thread; until then, and when anything fails, the whole shader is drawn.
@@ -899,6 +904,9 @@ first time. Not a one-off and not an `@text` shader; Android 13 and newer.
 - It draws over a page of the theme's color (`wallpaper` is 1), only while it is visible; a moving
   shader follows `ShaderClock.moves` at 30 frames a second or its header's pace (`ShaderClock.frameMs`,
   §7.4), a still one is drawn when something it shows changes. A followed parameter glides with a 0.6 s time constant (`GLIDE_S`), not home's 2 s.
+- Home covers it on a page that lets none of it through while the window still shows the wallpaper for another page
+  (`log.wallpaper`, `widgets.wallpaper`): `CoverWallpaper` tells the engine with `sendWallpaperCommand`, and it stops
+  until home says otherwise or is left (`WallpaperSight`, pure). The window's flag stays, as changing it lays home out again.
 - Its own guard (`WallpaperGuard`): a shader that was started and not proven (10 s) in three processes
   in a row (`MAX_TRIES`) is not tried again until its code changes; the page shows alone. A process
   counts a shader once, however many engines Android makes for it (the preview, the picker's pictures).
@@ -924,7 +932,7 @@ bands, selector cells), `ParityTest` (§8.2), `LayoutPerformanceTest` (§2.8), `
 `screens/LogDecodeTest`, `screens/ScriptScreenTest`, `LineModelTest` over `LogCorpus`
 (`terminal/`), `ScreenSaverTest`, `TtyPartsTest`, LayersTest's two assertions, and for shaders
 `ShaderMetaTest`, `ShaderParamTest`, `ShaderValuesTest`, `UsageValuesTest`, `ShaderPlayTest`,
-`ShaderWordsTest`, `ShaderSafetyTest`, `ShaderClockTest`, `ShaderDateTest`, `ShaderTiltTest`,
+`ShaderWordsTest`, `ShaderStillTest`, `ShaderSafetyTest`, `ShaderClockTest`, `ShaderDateTest`, `ShaderTiltTest`,
 `ShaderCatalogTest`, `SharedShadersTest` and `WallpaperStateTest`.
 
 ### 8.2 Keeping the two renderers from drifting

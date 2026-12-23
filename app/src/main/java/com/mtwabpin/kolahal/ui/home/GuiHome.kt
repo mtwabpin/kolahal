@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:47]
+// LAST_UPDATED: [2026-12-23 Wed 10:29]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -114,6 +114,7 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 import com.mtwabpin.kolahal.ui.tty.rememberTtyGrid
 import com.mtwabpin.kolahal.ui.tty.rememberTtyShader
+import com.mtwabpin.kolahal.ui.wallpaper.CoverWallpaper
 
 /**
  * Home as text, chips and cards: the header, the pinned line, the log, the suggestions, the prompt
@@ -214,6 +215,11 @@ internal fun GuiHome(
     if (scrambleWaves != null) ScrambleWaves(scrambleWaves, state.scroll.list, rows.firstOrNull()?.key)
     val played = rememberPlayedOnHome(on = !preview)
     val shaderMeta = rememberShaderMeta(if (preview) previewShader else shaderName)
+    val share = WallpaperChoice.homeShare(
+        remember(configVersion) { config[Keys.LOG_WALLPAPER] }, shaderMeta.takeIf { shader != Modifier }
+    )
+    // Nothing of the phone's wallpaper shows on this page: a live one needn't draw behind it.
+    if (!preview) CoverWallpaper(share == 0 && Term.bg.alpha == 1f && LocalTerminalShown.current)
 
     Column(
         Modifier
@@ -223,9 +229,7 @@ internal fun GuiHome(
             // Marked while a shader reads it, so text and pictures keep their colors ([ShaderMeta.PAGE_ALPHA]).
             .page(
                 // A scene brings its own ground: the phone's wallpaper doesn't show through it ([WallpaperChoice.homeShare]).
-                wallpaper = WallpaperChoice.homeShare(
-                    remember(configVersion) { config[Keys.LOG_WALLPAPER] }, shaderMeta.takeIf { shader != Modifier }
-                ),
+                wallpaper = share,
                 marked = shader != Modifier || played != Modifier,
             )
             .then(if (decode == null) Modifier else decodeArea.only)

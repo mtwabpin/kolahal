@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 16:53]
+// LAST_UPDATED: [2026-12-23 Wed 11:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -735,6 +735,15 @@ object Keys {
         true,
         "Shaders react to touch, such as a ripple where you tap.\nOff: a touch changes nothing in a shader"
     )
+    /**
+     * A moving shader is drawn as one frame, and again only when something it shows changes, or when a
+     * plugin asks (shader/ShaderStill.kt): on home, the full-screen screens, the widgets pages and the live wallpaper. The Shaders tab sets it.
+     */
+    val SHADER_STILL = ConfigKey.Bool(
+        "screen.shader-still",
+        false,
+        "A moving shader is drawn as a still picture, to save battery.\nIt is drawn again when something it shows changes or a plugin asks, and doesn't react to touch"
+    )
     /** A one-off shader that a notification's word plays is drawn over the app in front (shader/ShaderOverApps.kt). Only in a build that has it ([ALL]). The Shaders tab sets it. */
     val SHADER_OVER_APPS = ConfigKey.Bool(
         "screen.shader-over-apps",
@@ -1134,6 +1143,7 @@ object Keys {
         HOME_ASK_DEFAULT,
         SCREEN_SHADER,
         SHADER_TOUCH,
+        SHADER_STILL,
         // A build without drawing over other apps (BuildConfig.SHADER_OVER_APPS) has no setting for it.
         *listOfNotNull(SHADER_OVER_APPS.takeIf { com.mtwabpin.kolahal.BuildConfig.SHADER_OVER_APPS }).toTypedArray(),
         LOG_SPACING,
@@ -1238,6 +1248,7 @@ object Keys {
         TTY_MENU,
         SCREEN_SHADER,
         SHADER_TOUCH,
+        SHADER_STILL,
         SHADER_OVER_APPS,
     )
 

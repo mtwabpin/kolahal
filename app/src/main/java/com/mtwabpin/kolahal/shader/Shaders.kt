@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:46]
+// LAST_UPDATED: [2026-12-23 Wed 11:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -92,6 +92,7 @@ object Shaders {
                 runCatching { ShaderParams.load(app) }
                 if (!supported) runCatching { WallpaperChoice.load(app) }
                 runCatching { ShaderValues.load(app) }
+                runCatching { ShaderStill.load(app) }
             }) { read -> scope.launch { read() } }
         }
         mine = dir(context).list().orEmpty().mapNotNull(ShaderCatalog::nameOf).distinct().sorted()

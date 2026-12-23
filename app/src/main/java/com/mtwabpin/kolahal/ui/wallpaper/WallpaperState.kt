@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:47]
+// LAST_UPDATED: [2026-12-23 Wed 11:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.wallpaper
 
@@ -27,6 +27,10 @@ data class WallpaperState(
     val cellH: Float,
     /** A touch reaches the shader (`screen.shader-touch`). A file written before there was the setting has none: on. */
     val touch: Boolean = true,
+    /** It is kept still (`screen.shader-still`, [com.mtwabpin.kolahal.shader.ShaderStill]). A file written before there was the setting has none: off. */
+    val still: Boolean = false,
+    /** Which moment a shader that is kept still shows ([ShaderStill.count], `shader.redraw`); 0 while it isn't. */
+    val redraw: Int = 0,
     /**
      * What tells the shader's photo from another ([com.mtwabpin.kolahal.shader.ShaderImages.stamp]): 0 for none. The
      * wallpaper reads the photo's file itself, again when this changes.
@@ -44,6 +48,7 @@ data class WallpaperState(
             "name" to name, "code" to code, "set" to set, "follows" to follows, "formulas" to formulas, "given" to given,
             "dark" to dark.mapValues { it.value.toString() }, "light" to light.mapValues { it.value.toString() },
             "alwaysDark" to alwaysDark, "cellW" to cellW.toDouble(), "cellH" to cellH.toDouble(), "touch" to touch,
+            "still" to still, "redraw" to redraw.toString(),
             "photo" to photo.toString(), "phoneTheme" to phoneTheme,
         )
     )
@@ -60,6 +65,8 @@ data class WallpaperState(
                 dark = colors("dark"), light = colors("light"), alwaysDark = all["alwaysDark"] == true,
                 cellW = (all["cellW"] as Number).toFloat(), cellH = (all["cellH"] as Number).toFloat(),
                 touch = all["touch"] != false,
+                still = all["still"] == true,
+                redraw = all["redraw"]?.toString()?.toIntOrNull() ?: 0,
                 photo = all["photo"]?.toString()?.toLongOrNull() ?: 0L,
                 phoneTheme = all["phoneTheme"]?.toString().orEmpty(),
             )

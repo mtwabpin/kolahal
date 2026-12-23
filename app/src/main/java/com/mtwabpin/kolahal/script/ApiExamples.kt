@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 02:31]
+// LAST_UPDATED: [2026-12-23 Wed 10:29]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -361,6 +361,17 @@ object ApiExamples {
             if (open.length === 0) {
               shader.play("hearts", 3);
             }
+            """,
+        )
+        add(
+            "shader.redraw",
+            lua = """
+            -- @every 1h
+            shader.redraw()
+            """,
+            js = """
+            // @every 1h
+            shader.redraw();
             """,
         )
         add(

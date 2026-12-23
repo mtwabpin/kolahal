@@ -1,10 +1,10 @@
-// LAST_UPDATED: [2026-12-23 Wed 09:52]
+// LAST_UPDATED: [2026-12-23 Wed 10:29]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
 /**
- * The two programs Kolahal makes of a still shader that has its scene in a function of its own,
- * `half4 scene(float2 xy)`, so that the scene is worked out once and kept as a picture:
+ * The two programs Kolahal makes of a shader that stands still, a moving one only while it is kept still ([ShaderStill]),
+ * and has its scene in a function of its own, `half4 scene(float2 xy)`, so that the scene is worked out once and kept as a picture:
  * - [scene] draws only the scene, with nothing over it: the picture;
  * - [over] is the shader with the scene read from that picture ([PICTURE]). The rest of it, what it does to the
  *   text too, is as it was.
@@ -90,6 +90,8 @@ data class SceneKey(
     val height: Float,
     /** The year, the month, the day and the minute of the day; null for a shader without `date`. */
     val minute: List<Int>?,
+    /** The shader's clock: 0 for one that isn't `@animated`, and the moment that a moving one is kept still at ([ShaderStill]). */
+    val seconds: Float,
     val battery: Float,
     val charging: Float,
     val corner: Float,
@@ -103,6 +105,7 @@ data class SceneKey(
         fun of(frame: ShaderFrame, params: List<Float>, photo: Any?): SceneKey = SceneKey(
             frame.width, frame.height,
             frame.date?.let { listOf(it[0].toInt(), it[1].toInt(), it[2].toInt(), (it[3] / 60f).toInt()) },
+            frame.seconds,
             frame.battery, frame.charging, frame.corner, frame.cutout.toList(), params, photo,
         )
     }

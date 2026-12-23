@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 02:31]
+// LAST_UPDATED: [2026-12-23 Wed 10:29]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -19,6 +19,7 @@ import com.mtwabpin.kolahal.notify.NotificationActions
 import com.mtwabpin.kolahal.notify.Notifier
 import com.mtwabpin.kolahal.shader.ShaderCatalog
 import com.mtwabpin.kolahal.shader.ShaderPlay
+import com.mtwabpin.kolahal.shader.ShaderStill
 import com.mtwabpin.kolahal.shader.ShaderValues
 import com.mtwabpin.kolahal.widgets.FormField
 import com.mtwabpin.kolahal.widgets.PageJson
@@ -63,6 +64,7 @@ import kotlin.time.Duration.Companion.milliseconds
  *   device.dnd() / device.setDnd(mode), device.work() / device.setWork(on) -> Do Not Disturb, the work profile
  *   shader.play(name, seconds?) -> a one-off shader over home
  *   shader.give(name, value) -> a value that shaders' parameters can follow
+ *   shader.redraw()          -> home's shader and the live wallpaper show another moment, while they are kept still
  *   widget.show(desc) / widget.clear() -> this script's widget on the widgets page
  *   web.open(url)               -> open a web link, in a run you started ([WebOpen])
  *   termux.run(line, opts)      -> { stdout, stderr, code }: a command line run in Termux ([termuxRun])
@@ -1245,6 +1247,26 @@ class HostApi(
 
     /** This run asked for a one-off shader. */
     private var played = false
+
+    /**
+     * `shader.redraw()`: while shaders are kept still (`screen.shader-still`), home's and the live wallpaper's are drawn
+     * again, at another moment ([ShaderStill]). No plugin can animate with it: a run can ask once, and runs the user
+     * didn't start get it at most once a minute. A call too many does nothing.
+     */
+    fun shaderRedraw() {
+        live()
+        effects++
+        if (scriptId == null) {
+            log("shader.redraw() only works in saved plugins")
+            return
+        }
+        if (redrawn) return
+        redrawn = true
+        ShaderStill.request(context, interactive)
+    }
+
+    /** This run asked for the shader to be drawn again. */
+    private var redrawn = false
 
     // ---- its widget ----------------------------------------------------------------------
 

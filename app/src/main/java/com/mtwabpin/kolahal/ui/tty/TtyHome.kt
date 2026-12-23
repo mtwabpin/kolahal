@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:47]
+// LAST_UPDATED: [2026-12-23 Wed 10:29]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.tty
 
@@ -72,6 +72,7 @@ import com.mtwabpin.kolahal.terminal.UndoOffer
 import com.mtwabpin.kolahal.ui.home.HeldNotice
 import com.mtwabpin.kolahal.ui.home.HomeCalls
 import com.mtwabpin.kolahal.ui.home.HomeState
+import com.mtwabpin.kolahal.ui.home.LocalTerminalShown
 import com.mtwabpin.kolahal.ui.home.LogArea
 import com.mtwabpin.kolahal.ui.home.rememberHasPinned
 import com.mtwabpin.kolahal.ui.home.rememberNoticeRoom
@@ -81,6 +82,7 @@ import com.mtwabpin.kolahal.ui.home.rememberFontSizeToast
 import com.mtwabpin.kolahal.ui.home.rememberLineSwipes
 import com.mtwabpin.kolahal.ui.theme.Term
 import com.mtwabpin.kolahal.ui.theme.page
+import com.mtwabpin.kolahal.ui.wallpaper.CoverWallpaper
 import kotlinx.coroutines.launch
 
 /**
@@ -162,6 +164,11 @@ internal fun TtyHome(
 
     val played = rememberPlayedOnHome(frame.cols, frame.originX, on = !preview)
     val shaderMeta = rememberShaderMeta(if (preview) previewShader else shaderName)
+    val share = WallpaperChoice.homeShare(
+        remember(configVersion) { config[Keys.LOG_WALLPAPER] }, shaderMeta.takeIf { shader != Modifier }
+    )
+    // Nothing of the phone's wallpaper shows on this page: a live one needn't draw behind it.
+    if (!preview) CoverWallpaper(share == 0 && Term.bg.alpha == 1f && LocalTerminalShown.current)
 
     CompositionLocalProvider(LocalTtyFrame provides frame) {
         Column(
@@ -172,9 +179,7 @@ internal fun TtyHome(
                 // Marked while a shader reads it, so text and pictures keep their colors ([ShaderMeta.PAGE_ALPHA]).
                 .page(
                     // A scene brings its own ground: the phone's wallpaper doesn't show through it ([WallpaperChoice.homeShare]).
-                    wallpaper = WallpaperChoice.homeShare(
-                        remember(configVersion) { config[Keys.LOG_WALLPAPER] }, shaderMeta.takeIf { shader != Modifier }
-                    ),
+                    wallpaper = share,
                     marked = shader != Modifier || played != Modifier,
                 )
                 .windowInsetsPadding(WindowInsets.statusBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Horizontal))

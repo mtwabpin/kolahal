@@ -97,6 +97,7 @@ each function. A tap on an example copies it, or puts it in the plugin you are e
 | [`widget.clear()`](#widgetclear) | nothing; empties its widget |
 | [`shader.give(name, value)`](#shadergivename-value) | nothing; gives a value that shaders' parameters can follow |
 | [`shader.play(name, seconds?)`](#shaderplayname-seconds) | nothing; plays a one-off shader over home |
+| [`shader.redraw()`](#shaderredraw) | nothing; draws a shader that is kept still again |
 | [`tty.screen(spec)`](#ttyscreenspec) | nothing; opens a full-screen [screen of its own](#screens) |
 | [`page.show(page)`](#pageshowpage) | `true` if its [page](#pages) opens |
 | [`page.log(page)`](#pagelogpage) | nothing; writes the same page to the log as one line |
@@ -1214,6 +1215,34 @@ if event and (event.text or ""):find("Alex", 1, true) then shader.play("hearts")
 // @on notification com.example.chat
 // @uses notifications, effects
 if (event && (event.text ?? "").includes("Alex")) shader.play("hearts");
+```
+</TabItem>
+</Tabs>
+
+### shader.redraw()
+
+Draws the shader on home and the live wallpaper again, at another moment, while
+[Keep shaders still](/scripting/shaders/#keep-shaders-still) is on. Otherwise it does nothing.
+
+- It works only in saved plugins.
+- A run can ask once. Runs you didn't start, such as timers, can ask once a minute, all plugins together. A call too many does
+  nothing.
+- The live wallpaper follows while Kolahal is your home app or open.
+- Needs Kolahal 1.15.0. A plugin that uses it has `@requires 1.15.0`.
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+-- @requires 1.15.0
+-- @every 1h
+shader.redraw()
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+// @requires 1.15.0
+// @every 1h
+shader.redraw();
 ```
 </TabItem>
 </Tabs>

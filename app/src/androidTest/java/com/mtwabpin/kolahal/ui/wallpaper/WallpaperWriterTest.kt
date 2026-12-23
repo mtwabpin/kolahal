@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:47]
+// LAST_UPDATED: [2026-12-23 Wed 11:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.wallpaper
 
@@ -13,6 +13,7 @@ import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.MaterialYou
 import com.mtwabpin.kolahal.shader.ShaderParams
+import com.mtwabpin.kolahal.shader.ShaderStill
 import com.mtwabpin.kolahal.shader.Shaders
 import com.mtwabpin.kolahal.shader.WallpaperChoice
 import com.mtwabpin.kolahal.ui.theme.MaterialYouPalettes
@@ -85,6 +86,30 @@ class WallpaperWriterTest {
             waitFor("touch isn't on") { it.touch }
         } finally {
             config.reset(Keys.SHADER_TOUCH)
+        }
+    }
+
+    /** `screen.shader-still` goes over at once, and so does a plugin's `shader.redraw`, only while it is on. */
+    @Test
+    fun itFollowsKeepShadersStill() {
+        val config = Config.get(context)
+        scope.launch { WallpaperWriter.run(context) }
+        WallpaperChoice.set(context, "dunes")
+        try {
+            ShaderStill.load(context)
+            ShaderStill.request(context, byUser = true)
+            ShaderStill.load(context)
+            waitFor("a redraw goes over while it is off") { it.name == "dunes" && !it.still && it.redraw == 0 }
+            config.set(Keys.SHADER_STILL, "on")
+            waitFor("still isn't on") { it.still }
+            ShaderStill.request(context, byUser = true)
+            val asked = ShaderStill.count.value + 1
+            ShaderStill.load(context)
+            waitFor("the redraw doesn't go over") { it.redraw == asked }
+            config.set(Keys.SHADER_STILL, "off")
+            waitFor("still isn't off") { !it.still }
+        } finally {
+            config.reset(Keys.SHADER_STILL)
         }
     }
 

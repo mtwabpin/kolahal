@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 21:29]
+// LAST_UPDATED: [2026-12-23 Wed 11:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.wallpaper
 
@@ -20,6 +20,7 @@ import android.hardware.HardwareBuffer
 import android.media.ImageReader
 import android.os.BatteryManager
 import android.os.Build
+import android.os.Bundle
 import android.os.FileObserver
 import android.os.Handler
 import android.os.Looper
@@ -37,13 +38,16 @@ import com.mtwabpin.kolahal.shader.ShaderImages
 import com.mtwabpin.kolahal.shader.ShaderMeta
 import com.mtwabpin.kolahal.shader.ShaderParams
 import com.mtwabpin.kolahal.shader.ShaderPhone
+import com.mtwabpin.kolahal.shader.ShaderStill
 import com.mtwabpin.kolahal.shader.ShaderTilt
 import com.mtwabpin.kolahal.shader.ShaderUniforms
 import com.mtwabpin.kolahal.shader.ShaderValues
 import com.mtwabpin.kolahal.ui.tty.OnGravity
 import com.mtwabpin.kolahal.ui.tty.PhoneGravity
 import java.io.File
+import java.time.LocalDateTime
 import java.time.LocalTime
+import java.time.temporal.ChronoUnit
 import kotlin.math.abs
 import kotlin.math.exp
 
@@ -51,7 +55,8 @@ import kotlin.math.exp
  * A shader as the phone's live wallpaper, behind any launcher and on the lock screen. It runs in a process of
  * its own (`:wallpaper`) and draws what home handed over ([WallpaperState]), over a page of the theme's color.
  *
- * - It draws only while it can be seen: an app in front or the screen off stops it.
+ * - It draws only while it can be seen: an app in front or the screen off stops it, and so does home when it covers it
+ *   ([CoverWallpaper]).
  * - A shader that moves is drawn [ShaderClock.FPS] times a second, or as often as its `@fps` and `@settles`
  *   say ([ShaderClock.frameMs]), under the same conditions as on home ([ShaderClock.moves]); one that stands
  *   still, when something it shows changes.
@@ -61,6 +66,10 @@ import kotlin.math.exp
  * - With `screen.shader-touch` off ([WallpaperState.touch]) no touch reaches it: it is drawn as before the first one,
  *   and a touch neither draws it nor hurries or starts its frames. A touch still keeps a moving shader going, as on
  *   home; a still one that doesn't lean asks Android for no touches ([WallpaperDraws.wantsTouches]).
+ * - With `screen.shader-still` on ([WallpaperState.still]) it draws one frame of a moving shader, at a moment that
+ *   [ShaderStill] picks, and nothing more until something it shows changes. Android keeps the frame on the screen. It
+ *   shows another moment when a plugin asks ([WallpaperState.redraw]), not each time it is seen. No touch and no
+ *   lean reaches the shader then.
  * - A shader that crashed it [WallpaperGuard.MAX_TRIES] times in a row isn't tried again until its code
  *   changes: then the page shows alone.
  */
@@ -116,7 +125,12 @@ class ShaderWallpaper : WallpaperService() {
         private var elapsed = ShaderClock.Elapsed()
         private val paint = Paint()
 
+        /** It draws now ([sight]). */
         private var seen = false
+        private val sight = WallpaperSight()
+
+        /** What the last frame of a shader kept still shows ([shows]); null when the next look draws it in any case. */
+        private var shown: List<Any?>? = null
         private var ready = false
 
         /** It moves now, and is drawn again and again. */
@@ -157,8 +171,11 @@ class ShaderWallpaper : WallpaperService() {
         /** Whether it asks Android for touches now ([WallpaperDraws.wantsTouches]); null before it first says. */
         private var touches: Boolean? = null
 
+        /** It is kept still (`screen.shader-still`, [WallpaperState.still]). */
+        private val kept: Boolean get() = meta?.let { ShaderStill.keeps(state?.still == true, it) } == true
+
         /** A touch reaches the shader (`screen.shader-touch`, [WallpaperState.touch]). */
-        private val reaches: Boolean get() = state?.touch != false
+        private val reaches: Boolean get() = state?.touch != false && !kept
 
         private var params = FloatArray(0)
         private var aims = FloatArray(0)
@@ -224,6 +241,7 @@ class ShaderWallpaper : WallpaperService() {
             val night = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
             dark = next?.alwaysDark == true || night
             state = next
+            shown = null
             val compiled = next != null && (next.code != before?.code || runtime == null)
             if (next != null) {
                 ShaderParams.restore(next.name, next.set, next.follows, next.formulas)
@@ -286,7 +304,7 @@ class ShaderWallpaper : WallpaperService() {
          */
         private fun askForTouches() {
             val set = uniforms
-            val wants = WallpaperDraws.wantsTouches(reaches, set?.usesClock == true && !pace.stands, set?.usesTilt == true)
+            val wants = WallpaperDraws.wantsTouches(reaches, set?.usesClock == true && !pace.stands && !kept, set?.usesTilt == true && !kept)
             if (touches == wants) return
             touches = wants
             setTouchEventsEnabled(wants)
@@ -336,13 +354,27 @@ class ShaderWallpaper : WallpaperService() {
 
         override fun onSurfaceDestroyed(holder: SurfaceHolder) {
             ready = false
+            shown = null
             super.onSurfaceDestroyed(holder)
         }
 
         override fun onVisibilityChanged(visible: Boolean) {
-            if (seen == visible) return
-            seen = visible
-            if (visible) {
+            sight.visible(visible)
+            look()
+        }
+
+        /** Home covers it, or doesn't any more ([CoverWallpaper]). */
+        override fun onCommand(action: String?, x: Int, y: Int, z: Int, extras: Bundle?, resultRequested: Boolean): Bundle? {
+            sight.command(action, isPreview)
+            look()
+            return super.onCommand(action, x, y, z, extras, resultRequested)
+        }
+
+        /** Starts or stops it when it can be seen now and couldn't before, or the other way around. */
+        private fun look() {
+            if (seen == sight.seen) return
+            seen = sight.seen
+            if (seen) {
                 touchedAt = SystemClock.uptimeMillis()
                 restart()
             } else stop()
@@ -409,6 +441,11 @@ class ShaderWallpaper : WallpaperService() {
 
         /** Draws once, and goes on while it moves. */
         private fun wake() {
+            // Android still shows the last frame: when an app closes, a shader kept still isn't drawn again for nothing.
+            if (kept) {
+                if (shown != shows()) draw()
+                return
+            }
             draw()
             val set = uniforms ?: return
             if (!seen) return
@@ -486,6 +523,7 @@ class ShaderWallpaper : WallpaperService() {
             val uptime = SystemClock.uptimeMillis()
             // A touch says that someone is looking ([allowed]), also when it doesn't reach the shader.
             touchedAt = uptime
+            if (kept) return
             if (reaches) {
                 lastTouch = uptime
                 touchX = event.x
@@ -523,7 +561,7 @@ class ShaderWallpaper : WallpaperService() {
         private fun phone() = ShaderValues.Phone(battery, charging, LocalTime.now())
 
         /**
-         * Where the parameters are to be: at once when [now], or when people set them; else they glide there.
+         * Where the parameters are to be: at once when [now], when people set them or when it is [kept] still; else they glide there.
          * True when one is to be somewhere else, so the picture changes.
          */
         private fun aim(now: Boolean = false): Boolean {
@@ -543,7 +581,7 @@ class ShaderWallpaper : WallpaperService() {
                 if (target != aims[i]) changed = true
                 aims[i] = target
                 val far = abs(aims[i] - params[i]) > (p.max - p.min) * 0.02f
-                if (fresh || followed == null || p.choices.isNotEmpty() || !far) params[i] = aims[i] else gliding = true
+                if (fresh || kept || followed == null || p.choices.isNotEmpty() || !far) params[i] = aims[i] else gliding = true
             }
             return changed
         }
@@ -571,6 +609,22 @@ class ShaderWallpaper : WallpaperService() {
             } finally {
                 runCatching { surfaceHolder.surface.unlockCanvasAndPost(canvas) }
             }
+            shown = if (kept) shows() else null
+        }
+
+        /** The moment of its clock that a shader kept still shows. */
+        private fun moment(): Float = meta?.let { ShaderStill.moment(it, state?.redraw ?: 0) } ?: 0f
+
+        /** All that makes a frame of a shader kept still another one, besides what [load] and the surface bring. */
+        private fun shows(): List<Any?> {
+            val set = uniforms
+            return listOf(
+                if (set?.usesClock == true) moment() else 0f,
+                if (set?.usesDate == true) LocalDateTime.now().truncatedTo(ChronoUnit.MINUTES) else null,
+                if (set?.usesBattery == true) battery else null,
+                if (set?.usesCharging == true) charging else null,
+                params.toList(),
+            )
         }
 
         /** The shader, or the page alone when there is none to draw. */
@@ -580,8 +634,9 @@ class ShaderWallpaper : WallpaperService() {
             if (set == null) return canvas.drawColor(page)
             frame.battery = battery
             frame.charging = if (charging) 1f else 0f
-            frame.tiltX = tilt.x
-            frame.tiltY = tilt.y
+            frame.seconds = if (kept) moment() else elapsed.seconds
+            frame.tiltX = if (kept) 0f else tilt.x
+            frame.tiltY = if (kept) 0f else tilt.y
             WallpaperDraws.fillTouch(frame, reaches, touchX, touchY, touchSeconds, down, meta?.animated == true)
             val drawn = runCatching {
                 set.set(frame) { params.getOrElse(it) { 0f } }

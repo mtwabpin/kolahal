@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 16:53]
+// LAST_UPDATED: [2026-12-23 Wed 11:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.wallpaper
 
@@ -44,6 +44,18 @@ class WallpaperStateTest {
         assertNotEquals(state, off)
         val before = state.encode().replace(",\"touch\":true", "").replace("\"touch\":true,", "")
         assertFalse("touch" in before)
+        assertEquals(state, WallpaperState.decode(before))
+    }
+
+    /** Keep shaders still and a plugin's `shader.redraw` go over; a file written before there were the fields has neither. */
+    @Test
+    fun keepingStillGoesOver() {
+        assertFalse(state.still)
+        val still = state.copy(still = true, redraw = 3)
+        assertEquals(still, WallpaperState.decode(still.encode()))
+        assertNotEquals(state, still)
+        val before = state.encode().replace(",\"still\":false", "").replace(",\"redraw\":\"0\"", "")
+        assertFalse("still" in before || "redraw" in before)
         assertEquals(state, WallpaperState.decode(before))
     }
 

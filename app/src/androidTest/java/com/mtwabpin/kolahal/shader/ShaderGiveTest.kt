@@ -1,13 +1,15 @@
-// LAST_UPDATED: [2026-12-10 Thu 18:56]
+// LAST_UPDATED: [2026-12-23 Wed 11:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.mtwabpin.kolahal.LogLinesSince
+import com.mtwabpin.kolahal.data.KvStore
 import com.mtwabpin.kolahal.data.Script
 import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.data.ScriptRepository
+import com.mtwabpin.kolahal.data.Stores
 import com.mtwabpin.kolahal.script.HostApi
 import com.mtwabpin.kolahal.script.ScriptEngine
 import com.mtwabpin.kolahal.script.ScriptMeta
@@ -138,6 +140,29 @@ class ShaderGiveTest {
         assertNull(ShaderPlay.current.value)
         scripts.saveCode(s.id, "shader.play('hearts')", byUser = true)
         assertThrows(IllegalStateException::class.java) { host(scripts.byName("giver")!!).shaderPlay("hearts", null) }
+    }
+
+    /** `shader.redraw` counts home's moment on: once a run, and in runs the user didn't start once a minute. */
+    @Test
+    fun aScriptDrawsAStillShaderAgain() {
+        KvStore(context, Stores.SHADER_PLAY).set("redraw", null)
+        ShaderStill.load(context)
+        val before = ShaderStill.count.value
+        val s = script("shader.redraw()\nshader.redraw()")
+        run(s)
+        ShaderStill.load(context)
+        assertEquals(before + 1, ShaderStill.count.value)
+        scripts.delete(s.id)
+        run(script("shader.redraw();", ScriptLang.JS))
+        ShaderStill.load(context)
+        assertEquals("twice in a minute", before + 1, ShaderStill.count.value)
+        // A minute later.
+        KvStore(context, Stores.SHADER_PLAY).set("redraw", (System.currentTimeMillis() - ShaderStill.EVERY_MS).toString())
+        ShaderStill.load(context)
+        val then = ShaderStill.count.value
+        run(scripts.byName("giver")!!)
+        ShaderStill.load(context)
+        assertEquals(then + 1, ShaderStill.count.value)
     }
 
     /** The parameter is the value's while there is one; then the slider's. */

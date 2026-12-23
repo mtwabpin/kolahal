@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 09:04]
+// LAST_UPDATED: [2026-12-23 Wed 10:29]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -374,6 +374,15 @@ private fun ShaderDetails(
         }
         if (row.meta.once != null) ShaderWordsField(row.name, actions, onAskNotifications, Modifier.padding(top = 16.dp))
         if (row.meta.suits.isNotEmpty()) SuitsRow(row.meta.suits, Modifier.padding(top = 16.dp))
+        val settings by actions.settings.collectAsStateWithLifecycle()
+        if (remember(settings) { actions.still() }) ShaderPage.needsTouch(row.meta)?.let {
+            Text(
+                it,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 16.dp),
+            )
+        }
         if (row.turnedOff) SheetError(ShaderPage.turnedOff(row))
         problem?.let { SheetError("Can't be used: $it") }
         ShaderActions.wallpaperWarning(row.meta, row.name, actions.wallpaper())?.let { SheetError(it) }

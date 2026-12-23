@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 02:31]
+// LAST_UPDATED: [2026-12-23 Wed 11:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -774,6 +774,7 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
             linesRead = status
             _lines.value = StatusLines.all(context)
             com.mtwabpin.kolahal.shader.ShaderValues.load(context)
+            com.mtwabpin.kolahal.shader.ShaderStill.load(context)
             com.mtwabpin.kolahal.shader.ShaderPlay.load(context)?.let {
                 logs.add(LogKind.ERROR, "No one-off shader '$it'\n'shader' lists them", ctx = LogContext.of(LogContext.COPY to "shader"))
             }

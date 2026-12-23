@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 02:31]
+// LAST_UPDATED: [2026-12-23 Wed 10:29]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -538,7 +538,7 @@ object ApiDocs {
                 f("field", "The name of the field it shows under. Without it, under the form's title"),
             ),
         ),
-        ApiDoc("shader", "shader", "Values that shaders' parameters can follow, and one-off shaders: give, play", kind = NS),
+        ApiDoc("shader", "shader", "Values that shaders' parameters can follow, one-off shaders, and a new picture of a shader kept still: give, play, redraw", kind = NS),
         ApiDoc(
             "shader.give",
             "shader.give(name, value)",
@@ -553,6 +553,12 @@ object ApiDocs {
             "shader.play(name, seconds?)",
             "Play a one-off shader, such as hearts, over home once. One a run (needs @uses effects)",
             fields = listOf(f("seconds", "How long it plays, 1 to 10. Without it, the shader's own time")),
+        ),
+        ApiDoc(
+            "shader.redraw",
+            "shader.redraw()",
+            "Draw the shader on home and the live wallpaper again, at another moment, while Keep shaders still is on. " +
+                "Once a run, and once a minute in runs you didn't start. Needs Kolahal 1.15.0",
         ),
         ApiDoc("tty", "tty", "A full-screen screen of its own over home, drawn on the character grid: screen", kind = NS),
         ApiDoc(

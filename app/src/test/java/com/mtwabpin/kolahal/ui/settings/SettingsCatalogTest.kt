@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 18:08]
+// LAST_UPDATED: [2026-12-23 Wed 10:29]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -136,6 +136,7 @@ class SettingsCatalogTest {
         for (q in listOf(
             "shaders", "shader", "CRT", "effect", "paper effect", "screen.shader", "screen.shader-over-apps", "over other apps",
             "screen.shader-touch", "react to touch", "shader touch",
+            "screen.shader-still", "keep shaders still", "shader battery",
         )) {
             assertTrue(q, row.matches(q))
         }
@@ -144,6 +145,8 @@ class SettingsCatalogTest {
         assertTrue(Keys.SCREEN_SHADER in Keys.CONFIG_ONLY)
         assertTrue(Keys.SHADER_TOUCH in Keys.CONFIG_ONLY)
         assertEquals("React to touch", SettingTitles[Keys.SHADER_TOUCH.key])
+        assertTrue(Keys.SHADER_STILL in Keys.CONFIG_ONLY)
+        assertEquals("Keep shaders still", SettingTitles[Keys.SHADER_STILL.key])
     }
 
     /** Automatic plugin updates: on by default, in the Plugins tab (not a row of the main list), and search finds them. */

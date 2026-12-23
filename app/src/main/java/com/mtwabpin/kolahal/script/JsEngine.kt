@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 00:30]
+// LAST_UPDATED: [2026-12-23 Wed 10:29]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -220,6 +220,7 @@ class JsEngine : ScriptEngine {
         js.define("shader") {
             function("give") { args -> host.shaderGive(args.req(), args.getOrNull(1)) }
             function("play") { args -> host.shaderPlay(args.req(), args.getOrNull(1)) }
+            function("redraw") { host.shaderRedraw() }
         }
         js.define("launcher") { function("run") { args -> host.runCommand(args.req()) } }
         // await termux.run(line, { timeout: 30 }): it waits for Termux, as a request waits, and gives { stdout, stderr, code }.

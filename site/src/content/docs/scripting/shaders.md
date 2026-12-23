@@ -27,6 +27,8 @@ between **Name** and **Kolahal's order**. **Show all** clears the search and the
 Turn it off and no shader changes with a touch, on home, the screens or the
 [live wallpaper](#as-a-live-wallpaper). `config set screen.shader-touch off` does the same.
 
+**Keep shaders still**, under it, is off at first. It saves battery: see [Keep shaders still](#keep-shaders-still).
+
 Each row shows what the shader looks like and what it is: in use, yours or from a
 [shared list](#getting-shaders-from-others), animated, using [tilt](#tilt-and-power), edited, turned off (and why),
 or with an update. Tap a row for its details: a preview, its version and author, and what you can do with it.
@@ -282,6 +284,20 @@ most 15 times a second. A line at the top of the **Shaders** tab says when they 
 and why, and so does `shader`. Shaders that follow the phone's lean stop following
 it [at the same times](#tilt-and-power).
 
+### Keep shaders still
+
+A moving shader is drawn many times a second, which uses battery. Turn on **Keep shaders still** on the **Shaders** tab
+(`config set screen.shader-still on`), and it is drawn once, as a still picture. This works on home, the full-screen
+screens, behind the widgets pages and as the [live wallpaper](#as-a-live-wallpaper).
+
+- It stays the same picture when you unlock the phone, turn the screen on or close an app.
+- It is drawn again when something it shows changes: its settings, the theme, a [value it follows](#values-to-follow), the
+  battery, or the minute for a shader that shows the time.
+- A plugin can ask for another moment with [`shader.redraw`](/scripting/api/#shaderredraw).
+- It reacts to neither touch nor tilt. A shader that shows nothing without a touch, such as `ink`, stays empty, and its
+  details say so.
+- [One-off shaders](#one-off-shaders), shaders that change text and the previews on the **Shaders** tab move as always.
+
 ## Adding your own
 
 A shader is a text file that ends in `.agsl`. Its name is the file's name in lowercase: `My Glow.agsl`
@@ -455,7 +471,7 @@ Good to know:
 ### A scene of its own
 
 A shader that isn't `@animated` still runs again over the whole screen each time something on home changes, such as a
-letter you type or a line that scrolls. Put what it draws behind the text in a function of its own, and Kolahal
+letter you type or a line that scrolls. So does one that is [kept still](#keep-shaders-still). Put what it draws behind the text in a function of its own, and Kolahal
 works it out once, keeps it as a picture and reads it from there:
 
 ```glsl
@@ -615,6 +631,9 @@ A person can turn touch off with **React to touch** on the **Shaders** tab (`scr
 gets a touch, on home, the screens or the live wallpaper: `touch` stays `-1, -1`, `touchAge` 1000 and `pressed` 0, as
 before the first touch, and a touch doesn't draw a shader again. A shader whose only clock is `touchAge`, with
 `@settles`, stands still. So draw something worth seeing before the first touch too.
+
+With [Keep shaders still](#keep-shaders-still) on, an `@animated` shader is drawn at one `time`, with no touch and no tilt. The first
+is 40 seconds, or what a `// @still 41.5` line in its header says (0 to 120), and later ones are up to about ten minutes on.
 
 A shader that isn't `@animated` and declares `battery` or `charging` is drawn again when they change. `corner`
 stays the same while the screen does.

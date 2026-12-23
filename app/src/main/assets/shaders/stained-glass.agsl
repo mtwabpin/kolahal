@@ -200,24 +200,9 @@ float picture(float3 c, float3 page, float3 ink, float3 faint) {
     return smoothstep(0.015, 0.045, off);
 }
 
-half4 main(float2 xy) {
-    float4 under = float4(content.eval(xy));
-    float y = xy.y / resolution.y;
-    // Over the log the floor runs out into the page, where the newest lines are, as much as fade says.
-    float shown = 1.0 - (1.0 - wallpaper) * clamp(fade, 0.0, 1.0) * smoothstep(0.62, 0.88, y);
-    if (shown <= 0.0) return half4(under);
-
-    // Not over text: a pixel that differs from the page is text or a line, and an opaque one is covered.
-    // Faint text over the scene gets more of its own contrast; a picture keeps its colors.
-    float3 page = float3(bg.rgb) * under.a;
-    float ink = length(under.rgb - page);
-    float full = length(float3(fg.rgb) - float3(bg.rgb));
-    float gain = 1.0 + (clamp(full * 0.85 / max(ink, 0.001), 1.0, 2.1) - 1.0) * shown * (1.0 - wallpaper);
-    if (gain > 1.0 && ink > 0.008) gain = mix(gain, 1.0, picture(under.rgb, page, float3(fg.rgb) * under.a, float3(dim.rgb) * under.a));
-    float3 letters = clamp(page + (under.rgb - page) * gain, 0.0, 1.0);
-    float amount = (1.0 - clamp(ink * 5.0, 0.0, 1.0)) * (1.0 - step(0.999, under.a)) * shown;
-    if (amount <= 0.0) return half4(float4(letters, under.a));
-
+// The scene at xy, without what is over it. It reads neither content nor a touch, so Kolahal can keep it as a
+// picture and work it out again only when something it shows changes.
+half4 scene(float2 xy) {
     // The light. The sun goes from one end of the hall to the other; the moon follows when it has set.
     float h = date.w / 3600.0;
     bool day = h > 5.1 && h < 19.4;
@@ -368,5 +353,27 @@ half4 main(float2 xy) {
     }
     // Dither, so the long gradients have no bands.
     color = clamp(color + (hash2(xy + 17.0) - 0.5) / 255.0, 0.0, 1.0);
+    return half4(half3(color), 1.0);
+}
+
+half4 main(float2 xy) {
+    float4 under = float4(content.eval(xy));
+    float y = xy.y / resolution.y;
+    // Over the log the floor runs out into the page, where the newest lines are, as much as fade says.
+    float shown = 1.0 - (1.0 - wallpaper) * clamp(fade, 0.0, 1.0) * smoothstep(0.62, 0.88, y);
+    if (shown <= 0.0) return half4(under);
+
+    // Not over text: a pixel that differs from the page is text or a line, and an opaque one is covered.
+    // Faint text over the scene gets more of its own contrast; a picture keeps its colors.
+    float3 page = float3(bg.rgb) * under.a;
+    float ink = length(under.rgb - page);
+    float full = length(float3(fg.rgb) - float3(bg.rgb));
+    float gain = 1.0 + (clamp(full * 0.85 / max(ink, 0.001), 1.0, 2.1) - 1.0) * shown * (1.0 - wallpaper);
+    if (gain > 1.0 && ink > 0.008) gain = mix(gain, 1.0, picture(under.rgb, page, float3(fg.rgb) * under.a, float3(dim.rgb) * under.a));
+    float3 letters = clamp(page + (under.rgb - page) * gain, 0.0, 1.0);
+    float amount = (1.0 - clamp(ink * 5.0, 0.0, 1.0)) * (1.0 - step(0.999, under.a)) * shown;
+    if (amount <= 0.0) return half4(float4(letters, under.a));
+
+    float3 color = float3(scene(xy).rgb);
     return half4(float4(mix(letters, color, amount), mix(under.a, 1.0, amount)));
 }

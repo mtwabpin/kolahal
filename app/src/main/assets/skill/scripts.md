@@ -205,6 +205,7 @@ Without usage access, usage calls return nil. Switched off, list calls return em
 | --- | --- |
 | `shader.give(name, value)` | Gives a value named on the `@gives` line: a number (0 to 1 spreads over a shader parameter's range) or a word; nil/null takes it away. Shaders see it as `<plugin>.<name>`. 40 changes a run. |
 | `shader.play(name, seconds?)` | Plays a one-off shader (like `hearts`) over home once, 1 to 10 s. |
+| `shader.redraw()` | With `screen.shader-still` on, draws home's shader and the live wallpaper again at another moment. Once a run; once a minute in runs the user didn't start. `@requires 1.15.0`. |
 | `widget.show{ kind, title, … }` | Fills its widget (JS: `widget.show({ … })`); → true when placed, false when only checked. See "Widgets". |
 | `widget.clear()` | Empties its widget. |
 | `form.error(message, field?)` | In a form's run: the sheet stays open, the message under that field. Elsewhere: an error line. |

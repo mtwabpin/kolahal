@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 09:52]
+// LAST_UPDATED: [2026-12-23 Wed 10:29]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -76,7 +76,7 @@ class ShaderSceneTest {
 
     @Test
     fun theseOfKolahalsHaveOne() {
-        for (name in listOf("starry", "kintsugi", "windows")) {
+        for (name in listOf("starry", "kintsugi", "windows", "dunes", "seismograph", "plant-shadow", "stained-glass", "hourglass")) {
             val source = sourceFile("src/main/assets/shaders/$name.agsl").readText()
             val made = checkNotNull(of(source)) { name }
             assertFalse(name, Regex("""content\s*\.\s*eval""").containsMatchIn(made.scene))
@@ -98,7 +98,7 @@ class ShaderSceneTest {
     private fun key(params: List<Float> = listOf(0.5f), photo: Any? = null, change: ShaderFrame.() -> Unit = {}) =
         SceneKey.of(frame(change), params, photo)
 
-    /** The seconds, a touch, the lean and the clock don't make the picture stale. */
+    /** The seconds of the minute, a touch and the lean don't make the picture stale. */
     @Test
     fun thePictureHoldsWhileWhatItShowsIsTheSame() {
         assertEquals(key(), key())
@@ -106,7 +106,6 @@ class ShaderSceneTest {
         assertEquals(key(), key { touched(5f, 6f, 0f, animated = false) })
         assertEquals(key(), key { pressed = true })
         assertEquals(key(), key { tiltX = 0.4f })
-        assertEquals(key(), key { seconds = 3f })
     }
 
     @Test
@@ -116,6 +115,7 @@ class ShaderSceneTest {
             "height" to key { height = 2000f },
             "minute" to key { date = floatArrayOf(2026f, 12f, 23f, 36_060f) },
             "day" to key { date = floatArrayOf(2026f, 12f, 24f, 36_005f) },
+            "the moment of the clock" to key { seconds = 3f },
             "battery" to key { battery = 0.4f },
             "charging" to key { charging = 1f },
             "corner" to key { corner = 90f },

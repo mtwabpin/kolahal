@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 09:52]
+// LAST_UPDATED: [2026-12-23 Wed 11:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.tty
 
@@ -66,6 +66,7 @@ import com.mtwabpin.kolahal.shader.ShaderPhone
 import com.mtwabpin.kolahal.shader.ShaderPlay
 import com.mtwabpin.kolahal.shader.ShaderSafety
 import com.mtwabpin.kolahal.shader.ShaderScene
+import com.mtwabpin.kolahal.shader.ShaderStill
 import com.mtwabpin.kolahal.shader.ShaderUniforms
 import com.mtwabpin.kolahal.shader.ShaderValues
 import com.mtwabpin.kolahal.shader.Shaders
@@ -133,6 +134,20 @@ private fun rememberShaderTouch(): Boolean {
     return remember(config, version) { config[Keys.SHADER_TOUCH] }
 }
 
+/**
+ * The moment of its clock that a shader with [meta] is kept still at (`screen.shader-still`, [ShaderStill]), read again
+ * when the setting changes. Null while it isn't kept still.
+ */
+@Composable
+private fun rememberKeptStill(meta: ShaderMeta): Float? {
+    val context = LocalContext.current.applicationContext
+    val config = remember(context) { Config.get(context) }
+    val version by config.version.collectAsStateWithLifecycle()
+    val on = remember(config, version) { config[Keys.SHADER_STILL] }
+    val count by ShaderStill.count.collectAsStateWithLifecycle()
+    return if (ShaderStill.keeps(on, meta)) ShaderStill.moment(meta, count) else null
+}
+
 /** What a shader's drawing asks of the phone: its [phone] state for [ShaderClock], and where its [gravity] comes from. A test has its own. */
 internal class ShaderSources(
     val phone: (Context) -> ShaderClock.Phone = ShaderPhone::of,
@@ -163,8 +178,8 @@ internal val LocalShaderSources = staticCompositionLocalOf { ShaderSources() }
  * - One that declares `corner` gets the window's rounded corners when the surface is the whole window
  *   ([WindowCorner]); it is drawn no more often for it. One that declares `cutout` gets the camera's
  *   cutout at the top of the window the same way.
- * - A still shader with its scene in a function of its own ([ShaderScene]) has it worked out once, kept as a picture and
- *   read from there until something the scene shows changes ([KeepScene]). Only here: a preview, a card and a widgets
+ * - A still shader, or one kept still, with its scene in a function of its own ([ShaderScene]) has it worked out once,
+ *   kept as a picture and read from there until something the scene shows changes ([KeepScene]). Only here: a preview, a card and a widgets
  *   page's background are hardly drawn again for what is over them.
  * - [ShaderSafety] turns one off that Kolahal crashed with. A slow one is the user's to turn off.
  * - Two fingers held still for a second turn the shader off, whatever it does to the screen.
@@ -172,6 +187,9 @@ internal val LocalShaderSources = staticCompositionLocalOf { ShaderSources() }
  *   one ([ShaderFrame.untouched]), a touch doesn't draw it again or hurry its frames, and one whose only clock is the
  *   touch never moves ([ShaderClock.Pace.stands]). A touch still says that someone is looking ([ShaderClock.moves]),
  *   and the hold with two fingers still works. A change takes effect at once.
+ * - With `screen.shader-still` on ([rememberKeptStill]) a moving shader is drawn as one frame, as a still one: again only
+ *   when something it shows changes, and with another moment of its clock when [ShaderStill.count] goes up. It gets
+ *   neither touch nor lean, and a parameter takes the value it follows at once.
  * - A shader loaded before is kept ([ShaderCache]): composed again, the surface doesn't read and compile
  *   it again, and has it in its first frame once it has been proven in this process.
  *
@@ -238,7 +256,9 @@ private fun shaderLayer(name: String, grid: TtyGrid, cols: Int, left: Int, home:
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val touch = remember(shader) { ShaderTouch() }
     val clock = remember(shader) { ShaderTime() }
-    val touchOn = rememberShaderTouch()
+    val still = rememberKeptStill(shader.meta)
+    val kept = still != null
+    val touchOn = rememberShaderTouch() && !kept
     // Turned off, the last touch goes: turned on again, the shader starts as if never touched.
     LaunchedEffect(touch, touchOn) { if (!touchOn) touch.forget() }
     // Under a full-screen screen home isn't seen: its shader stands still there, and the screen draws its own.
@@ -246,22 +266,22 @@ private fun shaderLayer(name: String, grid: TtyGrid, cols: Int, left: Int, home:
     ActiveMark(shader.name)
     ArmWhileShown(shader.id, safety, lifecycle)
     ProveWhenShown(shader.id, safety, lifecycle)
-    if (shader.meta.animated) AnimateShader(shader, clock, touch, hidden, touchOn)
+    if (shader.meta.animated && !kept) AnimateShader(shader, clock, touch, hidden, touchOn)
     val day = remember(shader) { ShaderDay() }
-    if (!shader.meta.animated && shader.meta.uses(ShaderDate.NAME)) FollowDate(shader, day, hidden)
-    if (shader.meta.tilt) FollowTilt(shader, touch)
+    if ((!shader.meta.animated || kept) && shader.meta.uses(ShaderDate.NAME)) FollowDate(shader, day, hidden)
+    if (shader.meta.tilt && !kept) FollowTilt(shader, touch)
     val battery = rememberShaderBattery(shader)
-    val params = rememberLiveParams(shader)
+    val params = rememberLiveParams(shader, glides = !kept)
     val corner = rememberWindowCorner()
 
     val inputs = remember(shader, grid, cols, left) {
         ShaderInputs(shader, grid, cols, left, params, shader.meta.once) { Shaders.report(context, shader.name, shader.id, it) }
     }
     BindPhoto(shader, inputs)
-    if (shader.scene != null) KeepScene(inputs, hidden)
+    if (shader.scene != null && (!shader.meta.animated || kept)) KeepScene(inputs, hidden)
     if (over != null) DrawOverShader(over, shader.meta)
     return (over?.surface ?: Modifier)
-        .shaderEffect(inputs, clock, touch, battery, corner, day, hidden, touchOn)
+        .shaderEffect(inputs, clock, touch, battery, corner, day, hidden, touchOn, still)
         .pointerInput(shader, touchOn) {
             watchTouches(
                 // Off, a touch only says that someone is looking: the shader gets neither where nor when.
@@ -272,15 +292,15 @@ private fun shaderLayer(name: String, grid: TtyGrid, cols: Int, left: Int, home:
         }
 }
 
-/** The effect of [inputs] over what this modifier is on. [hidden] and [touchOn]: as [ShaderInputs.effect]. */
+/** The effect of [inputs] over what this modifier is on. [hidden], [touchOn] and [still]: as [ShaderInputs.effect]. */
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
 private fun Modifier.shaderEffect(
     inputs: ShaderInputs, clock: ShaderTime, touch: ShaderTouch, battery: ShaderBattery, corner: WindowCorner,
-    day: ShaderDay? = null, hidden: Boolean = false, touchOn: Boolean = true,
+    day: ShaderDay? = null, hidden: Boolean = false, touchOn: Boolean = true, still: Float? = null,
 ): Modifier =
     graphicsLayer {
         renderEffect = if (size.width > 0f && size.height > 0f) {
-            inputs.effect(size.width, size.height, clock, touch, battery, corner, day, hidden, touchOn)
+            inputs.effect(size.width, size.height, clock, touch, battery, corner, day, hidden, touchOn, still)
         } else null
         clip = true
     }
@@ -345,6 +365,7 @@ internal class ShaderLayers(val look: Modifier, val touches: Modifier)
  * [rememberShaderPreview] in two parts ([ShaderLayers]), for a shader drawn behind what takes the touches: a widgets
  * page's background ([com.mtwabpin.kolahal.ui.widgets.rememberPageShader]). Touches reach it as on home, under
  * `screen.shader-touch`. With [moves] off it stands still. [minute]: as [rememberShaderPreview]'s.
+ * With [keeps], `screen.shader-still` keeps it still as it keeps home's.
  *
  * With a [mark], it is marked in [ShaderSafety] as the shader on home is, under that mark: before it compiles, and
  * while it is drawn, until it has been [seen] in front long enough. One that was drawn when Kolahal crashed or hung
@@ -353,10 +374,10 @@ internal class ShaderLayers(val look: Modifier, val touches: Modifier)
 @Composable
 internal fun rememberShaderLayers(
     name: String, code: String, grid: TtyGrid, moves: Boolean, minute: Long?, mark: ShaderSafety.Mark? = null,
-    seen: Boolean = true,
+    seen: Boolean = true, keeps: Boolean = false,
 ): ShaderLayers? {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return null
-    return previewParts(name, code, grid, 0, 0, moves, null, minute, touches = true, mark = mark, seen = seen)
+    return previewParts(name, code, grid, 0, 0, moves, null, minute, touches = true, mark = mark, seen = seen, keeps = keeps)
 }
 
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
@@ -368,13 +389,13 @@ private fun previewLayer(
 
 /**
  * [previewLayer], its look and the watch on its touches apart ([ShaderLayers]). Without [touches], the watch is none.
- * [mark] and [seen]: as [rememberShaderLayers]'s; without a mark, nothing is marked.
+ * [mark], [seen] and [keeps]: as [rememberShaderLayers]'s; without a mark, nothing is marked.
  */
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
 @Composable
 private fun previewParts(
     name: String, code: String, grid: TtyGrid, cols: Int, left: Int, moves: Boolean, over: OverShader?, minute: Long?,
-    touches: Boolean, mark: ShaderSafety.Mark? = null, seen: Boolean = true,
+    touches: Boolean, mark: ShaderSafety.Mark? = null, seen: Boolean = true, keeps: Boolean = false,
 ): ShaderLayers? {
     if (rememberScreenReader()) return null
     val context = LocalContext.current.applicationContext
@@ -404,15 +425,17 @@ private fun previewParts(
     }
     val touch = remember(shader) { ShaderTouch() }
     // Without touches it is drawn as it always was here; with them, as home draws it.
-    val touchOn = if (touches) rememberShaderTouch() else true
+    val still = if (keeps) rememberKeptStill(shader.meta) else null
+    val kept = still != null
+    val touchOn = if (touches) rememberShaderTouch() && !kept else true
     // Turned off, the last touch goes, as on home.
     if (touches) LaunchedEffect(touch, touchOn) { if (!touchOn) touch.forget() }
     // A one-off shader shows what it is at a moment in the middle, until it moves: again and again here.
     val clock = remember(shader) { ShaderTime((shader.meta.once ?: 0f) * 0.4f) }
-    if (shader.meta.animated && moves) AnimateShader(shader, clock, touch, touchOn = touchOn)
-    if (shader.meta.tilt && moves) FollowTilt(shader, touch)
+    if (shader.meta.animated && moves && !kept) AnimateShader(shader, clock, touch, touchOn = touchOn)
+    if (shader.meta.tilt && moves && !kept) FollowTilt(shader, touch)
     val battery = rememberShaderBattery(shader)
-    val params = rememberLiveParams(shader)
+    val params = rememberLiveParams(shader, glides = !kept)
     // The sample in a shader's details is smaller than the window: its corner is 0. Settings' preview of home is the whole window.
     val corner = rememberWindowCorner()
     val inputs = remember(shader, grid, cols, left) { ShaderInputs(shader, grid, cols, left, params, shader.meta.once) { } }
@@ -421,7 +444,7 @@ private fun previewParts(
     val day = remember(shader) { ShaderDay() }
     if (minute != null) SideEffect { day.minute = minute.toInt() }
     if (over != null) DrawOverShader(over, shader.meta)
-    val look = (over?.surface ?: Modifier).shaderEffect(inputs, clock, touch, battery, corner, day.takeIf { minute != null }, touchOn = touchOn)
+    val look = (over?.surface ?: Modifier).shaderEffect(inputs, clock, touch, battery, corner, day.takeIf { minute != null }, touchOn = touchOn, still = still)
     if (!touches) return ShaderLayers(look, Modifier)
     return ShaderLayers(look, Modifier.pointerInput(shader, touchOn) {
         watchTouches(
@@ -597,6 +620,8 @@ private fun BindPhoto(shader: LoadedShader, inputs: ShaderInputs) {
 @Composable
 private fun KeepScene(inputs: ShaderInputs, hidden: Boolean) {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
+    // No longer kept still, a moving shader doesn't need it.
+    DisposableEffect(inputs) { onDispose { inputs.dropScene() } }
     LaunchedEffect(inputs, hidden) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             try {
@@ -746,8 +771,8 @@ private suspend fun untilTouch(touch: ShaderTouch, ms: Long?) {
 }
 
 /**
- * Draws a still shader that declares `date` again at each full minute, while home is in front: a sky
- * follows the day without a frame loop. No timer runs behind another screen or app, or while the
+ * Draws a still shader, or one kept still, that declares `date` again at each full minute, while home is in front:
+ * a sky follows the day without a frame loop. No timer runs behind another screen or app, or while the
  * surface is [hidden] under a full-screen screen.
  */
 @Composable
@@ -850,11 +875,11 @@ private class LiveParams(start: List<Float>) {
 /**
  * [shader]'s parameters: what people set ([ShaderParams]), at once, as a slider is dragged; and for one that
  * follows a value ([ShaderValues]), that value, to which it glides in [GLIDE_MS] when it changes. One of
- * several words changes at once.
+ * several words changes at once, and so does each without [glides].
  */
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
 @Composable
-private fun rememberLiveParams(shader: LoadedShader): LiveParams {
+private fun rememberLiveParams(shader: LoadedShader, glides: Boolean = true): LiveParams {
     val context = LocalContext.current.applicationContext
     val params = shader.meta.params
     val status = remember(context) { DeviceStatus.get(context).status }
@@ -864,10 +889,10 @@ private fun rememberLiveParams(shader: LoadedShader): LiveParams {
     }
     if (params.isEmpty()) return live
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(shader, live) {
+    LaunchedEffect(shader, live, glides) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             val aims = live.all().toFloatArray()
-            val glides = arrayOfNulls<Job>(params.size)
+            val running = arrayOfNulls<Job>(params.size)
             // The time of day moves each minute.
             val minutes = flow {
                 while (true) {
@@ -883,11 +908,11 @@ private fun rememberLiveParams(shader: LoadedShader): LiveParams {
                         val aim = followed ?: ShaderParams.of(shader.name, param)
                         if (aim == aims[i]) return@forEachIndexed
                         aims[i] = aim
-                        glides[i]?.cancel()
+                        running[i]?.cancel()
                         // A step too small to see, such as a minute of the day, isn't worth frames.
                         val far = abs(aim - live[i]) > (param.max - param.min) * 0.02f
-                        if (followed == null || param.choices.isNotEmpty() || !far) live[i] = aim
-                        else glides[i] = launch { animate(live[i], aim, animationSpec = tween(GLIDE_MS)) { x, _ -> live[i] = x } }
+                        if (!glides || followed == null || param.choices.isNotEmpty() || !far) live[i] = aim
+                        else running[i] = launch { animate(live[i], aim, animationSpec = tween(GLIDE_MS)) { x, _ -> live[i] = x } }
                     }
                 }
         }
@@ -1055,7 +1080,7 @@ private class ShaderTouch {
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
 private class LoadedShader(
     val id: String, val name: String, val meta: ShaderMeta, val runtime: RuntimeShader,
-    /** Its scene apart from the rest, for one that stands still and has it in a function of its own. Only [load] looks for it. */
+    /** Its scene apart from the rest, for one that has it in a function of its own. Read from its picture only while it stands still. Only [load] looks for it. */
     val scene: ShaderScene? = null,
 ) {
     /**
@@ -1092,7 +1117,7 @@ private class LoadedShader(
                 return null
             }
             val meta = ShaderMeta.parse(source)
-            return LoadedShader(id, name, meta, runtime, if (meta.animated) null else ShaderScene.of(source))
+            return LoadedShader(id, name, meta, runtime, ShaderScene.of(source))
         }
 
         /**
@@ -1217,18 +1242,21 @@ private class ShaderInputs(
      * A [hidden] surface (home under a full-screen screen) takes the lean as it is, and isn't drawn again when it changes.
      * With [touchOn] off (`screen.shader-touch`) the touch isn't read at all: the shader gets what it has before the first
      * one ([ShaderFrame.untouched]), and a touch doesn't draw it again.
+     * [still]: the moment of its clock that it is kept still at (`screen.shader-still`), without the lean; null when it isn't.
      */
     fun effect(
         w: Float, h: Float, clock: ShaderTime, touch: ShaderTouch, battery: ShaderBattery, corner: WindowCorner,
-        day: ShaderDay? = null, hidden: Boolean = false, touchOn: Boolean = true,
+        day: ShaderDay? = null, hidden: Boolean = false, touchOn: Boolean = true, still: Float? = null,
     ): androidx.compose.ui.graphics.RenderEffect? {
         if (failed) return null
-        val seconds = if (uniforms.usesClock) clock.seconds else 0f
+        val seconds = if (uniforms.usesClock) still ?: clock.seconds else 0f
         val touched = touchOn && uniforms.usesTouch && touch.atSeconds >= 0f
         return try {
             frame.width = w
             frame.height = h
             frame.seconds = seconds
+            // Now, unless the scene's picture sets it ([overScene]).
+            frame.date = null
             frame.untouched()
             if (touched) frame.touched(touch.x, touch.y, touch.atSeconds, animated)
             if (touchOn && uniforms.usesPressed) frame.pressed = touch.pressed
@@ -1236,7 +1264,9 @@ private class ShaderInputs(
             if (uniforms.usesCharging) frame.charging = battery.charging
             if (uniforms.usesCorner) frame.corner = corner.of(w, h)
             if (uniforms.usesCutout) corner.cutout(w, h, frame.cutout)
-            if (uniforms.usesTilt) {
+            frame.tiltX = 0f
+            frame.tiltY = 0f
+            if (uniforms.usesTilt && still == null) {
                 // A shader that moves is drawn anyway, and takes the lean as it is. One that stands still
                 // is drawn again when the lean changes.
                 if (!hidden && (!uniforms.usesClock || !clock.moving)) LiveTilt.follow()
@@ -1245,7 +1275,7 @@ private class ShaderInputs(
             }
             // Read, so the minute's change draws a still shader again.
             if (uniforms.usesDate) day?.minute
-            overScene()?.let { return it.asComposeRenderEffect() }
+            if (!animated || still != null) overScene()?.let { return it.asComposeRenderEffect() }
             uniforms.photo(photo)
             uniforms.set(frame) { params[it] }
             RenderEffect.createRuntimeShaderEffect(runtime, ShaderMeta.INPUT).asComposeRenderEffect()
@@ -1285,10 +1315,12 @@ private class ShaderInputs(
      * stood for [SCENE_MS]: while a slider is dragged or a parameter glides, the whole shader is drawn, as each frame
      * needs another scene anyway. On the main thread.
      */
-    suspend fun keepScene() = wanted.collectLatest { key ->
-        if (key == null || kept?.key == key) return@collectLatest
-        delay(SCENE_MS)
-        drawScene(key)?.let { kept = it }
+    suspend fun keepScene() {
+        wanted.collectLatest { key ->
+            if (key == null || kept?.key == key) return@collectLatest
+            delay(SCENE_MS)
+            drawScene(key)?.let { kept = it }
+        }
     }
 
     /** Lets the scene's picture go. */

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:47]
+// LAST_UPDATED: [2026-12-23 Wed 11:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.wallpaper
 
@@ -12,6 +12,7 @@ import com.mtwabpin.kolahal.shader.ShaderCatalog
 import com.mtwabpin.kolahal.shader.ShaderImages
 import com.mtwabpin.kolahal.shader.ShaderMeta
 import com.mtwabpin.kolahal.shader.ShaderParams
+import com.mtwabpin.kolahal.shader.ShaderStill
 import com.mtwabpin.kolahal.shader.ShaderValues
 import com.mtwabpin.kolahal.shader.Shaders
 import com.mtwabpin.kolahal.shader.WallpaperChoice
@@ -45,7 +46,7 @@ object WallpaperWriter {
         val config = Config.get(context)
         combine(
             WallpaperChoice.name,
-            merge(ShaderParams.values, ShaderParams.follows, ShaderParams.formulas, ShaderValues.given, phoneColors()),
+            merge(ShaderParams.values, ShaderParams.follows, ShaderParams.formulas, ShaderValues.given, ShaderStill.count, phoneColors()),
             Shaders.version, config.version, ShaderImages.version,
         ) { name, _, _, _, _ -> name }
             .debounce(TOGETHER_MS)
@@ -64,6 +65,7 @@ object WallpaperWriter {
         // Both are sizes of text, as home's grid takes them.
         fun px(size: Int) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, size.toFloat(), metrics)
         val (cellW, cellH) = WallpaperState.cell(px(config[Keys.FONT_SIZE]), px(config[Keys.LOG_LINE_HEIGHT]))
+        val still = config[Keys.SHADER_STILL]
         val state = WallpaperState(
             name = name,
             code = code,
@@ -78,6 +80,8 @@ object WallpaperWriter {
             cellW = cellW,
             cellH = cellH,
             touch = config[Keys.SHADER_TOUCH],
+            still = still,
+            redraw = if (still) ShaderStill.count.value else 0,
             // The wallpaper reads the photo's file itself: this tells it when it is another.
             photo = ShaderMeta.parse(code).image?.let { ShaderImages.stamp(context, name, it.name) } ?: 0L,
         )

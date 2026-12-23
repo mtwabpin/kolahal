@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 09:52]
+// LAST_UPDATED: [2026-12-23 Wed 11:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.tty
 
@@ -49,7 +49,9 @@ import com.mtwabpin.kolahal.shader.ShaderCatalog
 import com.mtwabpin.kolahal.shader.ShaderClock
 import com.mtwabpin.kolahal.shader.ShaderPlay
 import com.mtwabpin.kolahal.shader.ShaderSafety
+import com.mtwabpin.kolahal.shader.ShaderMeta
 import com.mtwabpin.kolahal.shader.ShaderScene
+import com.mtwabpin.kolahal.shader.ShaderStill
 import com.mtwabpin.kolahal.shader.Shaders
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.home.HomeScreenOverlay
@@ -93,7 +95,7 @@ class TtyShaderTest {
     private val commands = CommandRunner(app)
 
     /** This class's own files: none is left behind. */
-    private val mine = listOf("zz-fine", "zz-broken", "zz-wrong", "zz-lean", "zz-press", "zz-fill", "zz-fill-text", "zz-touch", "zz-ink", "zz-scene")
+    private val mine = listOf("zz-fine", "zz-broken", "zz-wrong", "zz-lean", "zz-press", "zz-fill", "zz-fill-text", "zz-touch", "zz-ink", "zz-scene", "zz-still")
 
     @Before
     fun setUp() {
@@ -660,7 +662,7 @@ class TtyShaderTest {
     fun aStillShadersSceneIsReadFromItsPicture() {
         needsAndroid13()
         val own = (ShaderCatalog.BUNDLED).mapNotNull { name -> ShaderScene.of(Shaders.bundled(app, name))?.let { name to it } }
-        assertTrue("${own.map { it.first }}", own.map { it.first }.containsAll(listOf("starry", "kintsugi", "windows")))
+        assertTrue("${own.map { it.first }}", own.map { it.first }.containsAll(listOf("starry", "kintsugi", "windows", "dunes", "seismograph", "plant-shadow", "stained-glass", "hourglass")))
         for ((name, parts) in own) {
             assertNull("$name, the scene", Shaders.compileError(parts.scene))
             assertNull("$name, the rest", Shaders.compileError(parts.over))
@@ -688,6 +690,43 @@ class TtyShaderTest {
             assertTrue("the new picture looks different", isBlue(homeColor()))
         } finally {
             commands.run("shader reset zz-scene")
+        }
+    }
+
+    /**
+     * `screen.shader-still`: a moving shader is one frame, past its start; a touch and the time change nothing, and it
+     * shows another moment when a plugin asks (`shader.redraw`). Its scene is read from a picture. Turned off, it moves again.
+     */
+    @Test
+    fun keptStillAMovingShaderIsOneFrame() {
+        needsAndroid13()
+        fun code(red: String) = "// @animated\nuniform shader content;\nuniform float time;\n" +
+            "half4 scene(float2 xy) { float t = $red; return half4(t, 0.0, 1.0 - t, 1.0); }\n" +
+            "half4 main(float2 xy) { return scene(xy) + content.eval(xy) * 0.0; }"
+        val meta = ShaderMeta.parse(code("0.0"))
+        val at = ShaderStill.count.value
+        val first = ShaderStill.moment(meta, at)
+        val mid = (first + ShaderStill.moment(meta, at + 1)) / 2
+        // Blue at the moment now, red at the next one, also when the moments start over there.
+        Shaders.save(app, "zz-still", code(if (first < mid) "step($mid, time)" else "step(time, $mid)"))
+        config.set(Keys.SHADER_STILL, "on")
+        try {
+            val start = ActiveShaders.fromPicture
+            ttyHome(sources)
+            config.set(Keys.SCREEN_SHADER, "zz-still")
+            compose.waitFor("it isn't drawn at its moment") { "zz-still" in drawn() && isBlue(homeColor()) }
+            compose.waitFor("its scene isn't read from a picture") { ActiveShaders.fromPicture > start }
+            touchHome()
+            compose.waitForIdle()
+            assertTrue("it moves", "zz-still" !in ActiveShaders.moving.value)
+            assertTrue("a touch reached it", isBlue(homeColor()))
+            ShaderStill.request(app, byUser = true)
+            ShaderStill.load(app)
+            compose.waitFor("no other moment after a plugin asked") { isRed(homeColor()) }
+            config.set(Keys.SHADER_STILL, "off")
+            compose.waitFor("it doesn't move again") { "zz-still" in ActiveShaders.moving.value }
+        } finally {
+            config.reset(Keys.SHADER_STILL)
         }
     }
 

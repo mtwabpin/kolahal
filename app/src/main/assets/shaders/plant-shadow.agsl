@@ -158,24 +158,10 @@ float plant(float2 v, float px) {
     return light;
 }
 
-half4 main(float2 xy) {
-    float4 seen = float4(content.eval(xy));
-    float down = xy.y / resolution.y;
-    if (down > 0.84 && wallpaper < 0.5 && fade >= 1.0) return half4(seen);
-
-    // Not over text: a pixel that differs from the background is text or a line. Faint text over the
-    // scene gets more of its own contrast, up to the full text's, as the page behind it is busier now.
-    float under = ground(down) * (1.0 - wallpaper);
-    float3 page = float3(bg.rgb) * seen.a;
-    float ink = length(seen.rgb - page);
-    float full = length(float3(fg.rgb) - float3(bg.rgb));
-    float gain = 1.0 + (clamp(full * 0.85 / max(ink, 0.001), 1.0, 2.1) - 1.0) * (1.0 - under);
-    // A picture keeps its own colors: only text gets more contrast.
-    if (gain > 1.0 && ink > 0.008) gain = mix(gain, 1.0, picture(seen.rgb, page, float3(fg.rgb) * seen.a, float3(dim.rgb) * seen.a));
-    float3 letters = clamp(page + (seen.rgb - page) * gain, 0.0, 1.0);
-    // Text and pictures are opaque, and Kolahal draws the page a step under opaque.
-    float amount = (1.0 - clamp(ink * 5.0, 0.0, 1.0)) * (1.0 - step(0.999, seen.a));
-    if (amount <= 0.0) return half4(float4(letters, seen.a));
+// The scene at xy, without what is over it. It reads neither content nor a touch, so Kolahal can keep it as a
+// picture and work it out again only when something it shows changes.
+half4 scene(float2 xy) {
+    float under = ground(xy.y / resolution.y) * (1.0 - wallpaper);
 
     // The scene's unit is a phone's width. On home it is smaller and higher, so the pot stands above the
     // newest lines.
@@ -256,6 +242,28 @@ half4 main(float2 xy) {
     // Dither, so the long gradients have no bands.
     color += (hash2(xy) - 0.5) / 255.0;
     color = clamp(color, 0.0, 1.0);
+    return half4(half3(color), 1.0);
+}
 
+half4 main(float2 xy) {
+    float4 seen = float4(content.eval(xy));
+    float down = xy.y / resolution.y;
+    if (down > 0.84 && wallpaper < 0.5 && fade >= 1.0) return half4(seen);
+
+    // Not over text: a pixel that differs from the background is text or a line. Faint text over the
+    // scene gets more of its own contrast, up to the full text's, as the page behind it is busier now.
+    float under = ground(down) * (1.0 - wallpaper);
+    float3 page = float3(bg.rgb) * seen.a;
+    float ink = length(seen.rgb - page);
+    float full = length(float3(fg.rgb) - float3(bg.rgb));
+    float gain = 1.0 + (clamp(full * 0.85 / max(ink, 0.001), 1.0, 2.1) - 1.0) * (1.0 - under);
+    // A picture keeps its own colors: only text gets more contrast.
+    if (gain > 1.0 && ink > 0.008) gain = mix(gain, 1.0, picture(seen.rgb, page, float3(fg.rgb) * seen.a, float3(dim.rgb) * seen.a));
+    float3 letters = clamp(page + (seen.rgb - page) * gain, 0.0, 1.0);
+    // Text and pictures are opaque, and Kolahal draws the page a step under opaque.
+    float amount = (1.0 - clamp(ink * 5.0, 0.0, 1.0)) * (1.0 - step(0.999, seen.a));
+    if (amount <= 0.0) return half4(float4(letters, seen.a));
+
+    float3 color = float3(scene(xy).rgb);
     return half4(float4(mix(letters, color, amount), mix(seen.a, 1.0, amount)));
 }
