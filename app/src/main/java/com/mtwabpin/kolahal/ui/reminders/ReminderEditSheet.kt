@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:40]
+// LAST_UPDATED: [2026-12-23 Wed 23:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.reminders
 
@@ -29,6 +29,7 @@ import com.mtwabpin.kolahal.productivity.ReminderPhrase
 import com.mtwabpin.kolahal.ui.GuiSheet
 import com.mtwabpin.kolahal.ui.SheetTitle
 import com.mtwabpin.kolahal.ui.rememberSheetCloser
+import com.mtwabpin.kolahal.ui.shrinkToFit
 
 /**
  * The sheet that changes a reminder ([r]), with the composer's parts: its words, the When and Repeat
@@ -128,14 +129,14 @@ private fun ReminderSheet(
                         .weight(1f)
                         .height(SHEET_BUTTON)
                         .testTag("$tag-delete"),
-                ) { Text("Delete") }
+                ) { Text("Delete", maxLines = 1, autoSize = shrinkToFit()) }
                 FilledTonalButton(
                     shapes = ButtonDefaults.shapes(),
                     onClick = { closer.close() },
                     modifier = Modifier
                         .weight(1f)
                         .height(SHEET_BUTTON),
-                ) { Text("Cancel") }
+                ) { Text("Cancel", maxLines = 1, autoSize = shrinkToFit()) }
                 Button(
                     shapes = ButtonDefaults.shapes(),
                     enabled = look.line.isNotBlank(),
@@ -144,7 +145,7 @@ private fun ReminderSheet(
                         .weight(1f)
                         .height(SHEET_BUTTON)
                         .testTag("$tag-save"),
-                ) { Text(save) }
+                ) { Text(save, maxLines = 1, autoSize = shrinkToFit()) }
             }
         },
     ) {

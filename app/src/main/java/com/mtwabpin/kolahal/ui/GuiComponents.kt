@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:40]
+// LAST_UPDATED: [2026-12-23 Wed 23:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -314,6 +314,13 @@ internal fun SheetTitle(title: String, modifier: Modifier = Modifier, maxLines: 
         modifier = modifier.semantics { heading() },
     )
 }
+
+/**
+ * Whether text is so large that a row's words need its whole width: its buttons then go under them. Up to this size they
+ * are beside the words.
+ */
+@Composable
+internal fun largeText(): Boolean = LocalDensity.current.fontScale > 1.3f
 
 /** The title over a group of rows on a sheet, a heading for a screen reader. A page uses [GroupHeader]. */
 @Composable

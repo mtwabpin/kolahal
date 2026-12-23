@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:24]
+// LAST_UPDATED: [2026-12-23 Wed 23:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -67,6 +67,7 @@ import com.mtwabpin.kolahal.script.ScriptWorker
 import com.mtwabpin.kolahal.ui.LabeledIconButton
 import com.mtwabpin.kolahal.ui.editor.EditorLogic
 import com.mtwabpin.kolahal.ui.home.scriptColor
+import com.mtwabpin.kolahal.ui.largeText
 import com.mtwabpin.kolahal.ui.relative
 import com.mtwabpin.kolahal.ui.turned
 import com.mtwabpin.kolahal.ui.theme.Term
@@ -96,6 +97,8 @@ private val LINE_ICON = 14.dp
  * - [ttyOnly]: it draws a full screen and home is in the gui style, which doesn't offer screens. The
  *   card is faded as an off script's, says "TTY style only", and has no Run; its switch can't be
  *   changed there. The script keeps its switch for the tty style, and its sheet still opens.
+ * - With large text ([largeText]) the title and the summary take the card's width and more lines, and Run, the
+ *   arrow, the switch and the pills go under them.
  */
 @Composable
 internal fun ScriptCard(
@@ -129,6 +132,7 @@ internal fun ScriptCard(
     val failed = s.failed()
     // Whether the card looks like a script that is on.
     val live = s.enabled && !ttyOnly
+    val large = largeText()
     // Each part starts with a capital: "Command · Daily 00:05 · Never run".
     val summary = buildAnnotatedString {
         fun part(text: String, color: Color? = null) {
@@ -183,6 +187,25 @@ internal fun ScriptCard(
     )
     val titleColor by animateColorAsState(if (live) colors.onPrimaryContainer else colors.outline, effects, label = "title")
     val fileColor by animateColorAsState(if (live) scriptColor(s.name) else colors.outline, effects, label = "file")
+    val controls = @Composable {
+        if (info.isCommand && live) TextButton(
+            shapes = ButtonDefaults.shapes(),
+            onClick = onRun
+        ) { Text("Run") }
+        LabeledIconButton(
+            R.drawable.ic_expand_more,
+            if (expanded) "Hide details" else "Show details",
+            onClick = onExpand,
+            iconModifier = Modifier.turned(expanded),
+        )
+        // Named after the plugin, as a feed's switch is: a screen reader reads it apart from the card's text.
+        Switch(
+            checked = s.enabled,
+            onCheckedChange = onEnabled,
+            modifier = Modifier.semantics { contentDescription = info.title ?: s.name },
+            enabled = !ttyOnly,
+        )
+    }
     CardSurface(
         onClick = onClick,
         color = container,
@@ -206,7 +229,7 @@ internal fun ScriptCard(
                         info.title ?: s.name,
                         style = MaterialTheme.typography.titleMedium,
                         color = titleColor,
-                        maxLines = 1,
+                        maxLines = if (large) 3 else 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                     // The file, and where it came from. A long name is
@@ -240,23 +263,7 @@ internal fun ScriptCard(
                         )
                     }
                 }
-                if (info.isCommand && live) TextButton(
-                    shapes = ButtonDefaults.shapes(),
-                    onClick = onRun
-                ) { Text("Run") }
-                LabeledIconButton(
-                    R.drawable.ic_expand_more,
-                    if (expanded) "Hide details" else "Show details",
-                    onClick = onExpand,
-                    iconModifier = Modifier.turned(expanded),
-                )
-                // Named after the plugin, as a feed's switch is: a screen reader reads it apart from the card's text.
-                Switch(
-                    checked = s.enabled,
-                    onCheckedChange = onEnabled,
-                    modifier = Modifier.semantics { contentDescription = info.title ?: s.name },
-                    enabled = !ttyOnly,
-                )
+                if (!large) controls()
             }
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -266,21 +273,26 @@ internal fun ScriptCard(
                     summary,
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.onSurfaceVariant,
-                    maxLines = if (expanded) 3 else 1,
+                    maxLines = if (large) 6 else if (expanded) 3 else 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
-                pills.firstOrNull()?.let { CardPill(it) }
+                if (!large) pills.firstOrNull()?.let { CardPill(it) }
             }
             // A second pill gets a line of its own, so the summary keeps its room.
-            if (pills.size > 1) {
+            for (pill in if (large) pills else pills.drop(1)) {
                 Row(
                     Modifier
                         .fillMaxWidth()
                         .padding(top = 4.dp),
                     horizontalArrangement = Arrangement.End
-                ) { CardPill(pills[1]) }
+                ) { CardPill(pill) }
             }
+            if (large) Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically,
+            ) { controls() }
             if (expanded) ScriptDetails(
                 info,
                 line,
@@ -335,7 +347,8 @@ private fun CardPill(pill: Pill) {
             .testTag("script-pill"),
     ) {
         pill.label?.let {
-            Text(it, style = text, color = colors.onSurfaceVariant, maxLines = 1)
+            // Two lines with large text, rather than taking the action's room.
+            Text(it, style = text, color = colors.onSurfaceVariant, maxLines = 2, modifier = Modifier.weight(1f, fill = false))
             Box(
                 Modifier
                     .padding(horizontal = 8.dp)
@@ -573,7 +586,7 @@ private fun runTime(at: Long): String =
 @Composable
 private fun TextStyle.lineHeightDp(): Dp = with(LocalDensity.current) { lineHeight.toDp() }
 
-/** How tall a pill looks. Its touch area is taller (48 dp) and spills over the space around it. */
+/** How tall a pill looks at the usual text size. Its touch area is taller (48 dp) and spills over the space around it. */
 private val PILL_HEIGHT = 32.dp
 
 /**
@@ -601,7 +614,7 @@ private fun IconLine(
 
 /**
  * A problem, or a copy that differs from its source: an [icon] in [iconColor], the [text] (with a
- * smaller [hint] under it), and extra small text buttons at the right end ([TextAction]).
+ * smaller [hint] under it), and extra small text buttons at the right end ([TextAction]), or under it with large text.
  */
 @Composable
 private fun ProblemLine(
@@ -613,9 +626,10 @@ private fun ProblemLine(
     buttons: @Composable () -> Unit = {},
 ) {
     val type = MaterialTheme.typography
+    val large = largeText()
     IconLine(icon, type.bodyMedium.lineHeightDp(), tint = iconColor) {
-        Row {
-            Column(Modifier.weight(1f)) {
+        val words = @Composable { modifier: Modifier ->
+            Column(modifier) {
                 Text(text, style = type.bodyMedium, color = textColor)
                 hint?.let {
                     Text(
@@ -625,6 +639,12 @@ private fun ProblemLine(
                     )
                 }
             }
+        }
+        if (large) Column {
+            words(Modifier)
+            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { buttons() }
+        } else Row {
+            words(Modifier.weight(1f))
             // Each button has its own padding: that is the room between them.
             Row(Modifier.padding(start = 4.dp)) { buttons() }
         }
@@ -634,25 +654,25 @@ private fun ProblemLine(
 /**
  * An extra small text button, in the theme color. It takes the height of the line of text beside
  * it, so a problem's line is no taller than its text: its 32 dp and its 48 dp touch area spill over
- * the space around it.
+ * the space around it. With large text it is under the text, and as tall as its words need.
  */
 @Composable
 private fun TextAction(label: String, onClick: () -> Unit) {
     val size = ButtonDefaults.ExtraSmallContainerHeight
     val line = MaterialTheme.typography.bodyMedium.lineHeightDp()
+    val large = largeText()
+    val besideText = if (large) Modifier else Modifier.layout { measurable, constraints ->
+        val p = measurable.measure(constraints.copy(minHeight = 0))
+        val h = minOf(p.height, line.roundToPx())
+        layout(p.width, h) { p.place(0, (h - p.height) / 2) }
+    }
     TextButton(
         onClick = onClick,
         shapes = ButtonDefaults.shapesFor(size),
         contentPadding = ButtonDefaults.contentPaddingFor(size),
-        modifier = Modifier
-            .layout { measurable, constraints ->
-                val p = measurable.measure(constraints.copy(minHeight = 0))
-                val h = minOf(p.height, line.roundToPx())
-                layout(p.width, h) { p.place(0, (h - p.height) / 2) }
-            }
-            .heightIn(min = size),
+        modifier = besideText.heightIn(min = size),
     ) {
-        Text(label, style = ButtonDefaults.textStyleFor(size), maxLines = 1)
+        Text(label, style = ButtonDefaults.textStyleFor(size), maxLines = if (large) 2 else 1)
     }
 }
 
@@ -728,12 +748,18 @@ private fun OutlinedAction(label: String, icon: Int, iconTint: Color? = null, on
 @Composable
 private fun AccessPill(label: String, on: Boolean, icon: Int?, onToggle: () -> Unit) {
     val colors = MaterialTheme.colorScheme
+    val large = largeText()
+    val close = if (large) Modifier else Modifier.layout { measurable, constraints ->
+        val p = measurable.measure(constraints.copy(minHeight = 0))
+        val h = minOf(p.height, PILL_HEIGHT.roundToPx())
+        layout(p.width, h) { p.place(0, (h - p.height) / 2) }
+    }
     FilterChip(
         selected = on,
         onClick = onToggle,
         shapes = FilterChipDefaults.shapes(),
-        // One line: a long label is cut, so a pill never grows to two lines and breaks the row.
-        label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        // One line: a long label is cut, so a pill never grows to two lines and breaks the row. Large text needs the second.
+        label = { Text(label, maxLines = if (large) 2 else 1, overflow = TextOverflow.Ellipsis) },
         leadingIcon = icon?.let {
             {
                 Icon(
@@ -755,13 +781,7 @@ private fun AccessPill(label: String, on: Boolean, icon: Int?, onToggle: () -> U
             selected = on,
             borderColor = colors.outlineVariant
         ),
-        modifier = Modifier
-            .layout { measurable, constraints ->
-                val p = measurable.measure(constraints.copy(minHeight = 0))
-                val h = minOf(p.height, PILL_HEIGHT.roundToPx())
-                layout(p.width, h) { p.place(0, (h - p.height) / 2) }
-            }
-            .semantics { stateDescription = if (on) "on" else "off" },
+        modifier = close.semantics { stateDescription = if (on) "on" else "off" },
     )
 }
 

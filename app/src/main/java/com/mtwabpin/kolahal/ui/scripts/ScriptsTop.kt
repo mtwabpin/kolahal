@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:40]
+// LAST_UPDATED: [2026-12-23 Wed 23:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -10,7 +10,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -350,7 +350,7 @@ private fun ColumnScope.FilterGroups(
                         counts[chip.id] ?: 0,
                         on = chip.id in chosen,
                         modifier = Modifier
-                            .height(FilterChipDefaults.Height)
+                            .heightIn(min = FilterChipDefaults.Height)
                             .testTag("filter:${chip.id}"),
                     ) { onToggle(chip.id) }
                 }

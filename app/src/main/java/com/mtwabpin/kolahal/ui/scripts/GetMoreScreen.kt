@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:40]
+// LAST_UPDATED: [2026-12-23 Wed 23:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -86,6 +86,7 @@ import com.mtwabpin.kolahal.ui.NoMatchNote
 import com.mtwabpin.kolahal.ui.OnSettled
 import com.mtwabpin.kolahal.ui.PageBack
 import com.mtwabpin.kolahal.ui.PageHint
+import com.mtwabpin.kolahal.ui.largeText
 import com.mtwabpin.kolahal.ui.placeOf
 import com.mtwabpin.kolahal.ui.produceIo
 import com.mtwabpin.kolahal.ui.rememberNoticeSnackbar
@@ -492,7 +493,7 @@ private fun SharedRow(
     onUninstall: () -> Unit,
     onClick: () -> Unit
 ) {
-    val under = LocalDensity.current.fontScale > BUTTON_BESIDE_UP_TO
+    val under = largeText()
     val button: @Composable () -> Unit = { RowButton(e, shared, busy, wordsRoom, onGet, onUninstall) }
     SegmentedListItem(
         onClick = onClick,
@@ -527,9 +528,6 @@ private fun SharedRow(
         } ?: Modifier,
     ) { Text(e.title) }
 }
-
-/** The largest text with which a row's button is beside the words. */
-private const val BUTTON_BESIDE_UP_TO = 1.3f
 
 private const val INSTALL = "Install"
 private const val UPDATE = "Update"
