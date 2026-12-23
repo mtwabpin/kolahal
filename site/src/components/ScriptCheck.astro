@@ -590,9 +590,10 @@
 				const access = h.access.map((a: string) => (ACCESS_LABELS as Record<string, string>)[a] ?? a);
 				out.push(item(access.length ? `Access: ${access.join(', ')}` : 'Access: none'));
 				if (h.internet) {
+					const any = h.reach.includes('*');
 					const hosts = [
-						...(h.reach.includes('*') ? ['any website you give it'] : h.reach),
-						...(h.uses.includes('termux') ? ['any website through Termux'] : []),
+						...(any ? ['any website you give it'] : h.reach),
+						...(h.uses.includes('termux') && !any ? ['any website through Termux'] : []),
 					];
 					out.push(item(hosts.length ? `Internet: ${hosts.join(', ')}` : 'Internet: no requests of its own'));
 				} else out.push(item('Internet: no'));

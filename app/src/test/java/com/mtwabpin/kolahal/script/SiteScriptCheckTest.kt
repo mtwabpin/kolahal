@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 14:17]
+// LAST_UPDATED: [2026-12-23 Wed 19:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -104,7 +104,7 @@ class SiteScriptCheckTest {
     @Test
     fun theRulesHaveTheAccessesWords() {
         fun words(name: String) = Regex("""(\w+): '([^']*)'""").findAll(block(name)).map { it.groupValues[1] to it.groupValues[2] }.toList()
-        val labels = (listOf(ScriptAccess.INTERNET, ScriptAccess.HEADER) + ScriptMeta.USES).associateWith(ScriptAccess::label)
+        val labels = (listOf(ScriptAccess.HEADER) + ScriptMeta.USES).associateWith(ScriptAccess::label)
         assertEquals("ACCESS_LABELS", labels, words("ACCESS_LABELS").toMap() - "notify")
         assertEquals("PRIVATE", ScriptAccess.PRIVATE.map { (item, reads) -> item to reads.what }, words("PRIVATE"))
     }
@@ -122,17 +122,14 @@ class SiteScriptCheckTest {
             val reads = case.words("reads")
             val uses = case.words("uses")
             assertEquals(about, reads, listOfNotNull(
-                "internet".takeIf { ScriptMeta.usesInternet(code) },
-                "requests".takeIf { ScriptMeta.makesRequests(code) },
                 "status".takeIf { ScriptMeta.setsStatus(code) },
                 "notify".takeIf { ScriptMeta.postsNotifications(code) },
             ))
-            // One read of the code for all of them, which is what a run is held to.
+            // One read of the code for both of them.
             val parsed = ScriptMeta.Parsed(code)
-            assertEquals(about, listOf("internet", "status", "notify").map { it in reads },
-                listOf(parsed.usesInternet, parsed.setsStatus, parsed.postsNotifications))
-            assertEquals(about, listOf("internet" to "internet", "status" to "header").filter { it.first in reads }.map { it.second } + uses,
-                ScriptAccess.switchable(code))
+            assertEquals(about, listOf("status", "notify").map { it in reads }, listOf(parsed.setsStatus, parsed.postsNotifications))
+            val (internet, others) = uses.partition { it == ScriptAccess.INTERNET }
+            assertEquals(about, internet + listOfNotNull(ScriptAccess.HEADER.takeIf { "status" in reads }) + others, ScriptAccess.switchable(code))
             val lang = ScriptLang.entries.first { it.ext == case.getString("lang") }
             val said = ScriptCheck.check(code, lang).map { it.text }
             assertEquals(about, case.words("needs"), ScriptMeta.USES.filter { use -> said.any { it.endsWith("@uses $use` line") } })

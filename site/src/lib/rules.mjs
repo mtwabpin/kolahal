@@ -1,4 +1,4 @@
-// Copied from mtwabpin/kolahal-scripts (1.15.0, e0ef4d4c3812), tools/rules.mjs, by scripts/copy-rules.mjs: change it there.
+// Copied from mtwabpin/kolahal-scripts (1.16.0, f2b6b7436b9a), tools/rules.mjs, by scripts/copy-rules.mjs: change it there.
 // The rules a Kolahal script (Lua or JavaScript) or shader (AGSL) is checked by, as plain functions of its
 // text: no file system, no compiler, no dependencies. It runs in Node and in a browser.
 //
@@ -25,7 +25,9 @@
 /** What may stand before a header line's comment mark, on its line. As `^\s*`, which would read blank lines over and over. */
 const LINE_START = '^[^\\S\\n\\r\\u2028\\u2029]*';
 // As Kolahal's ScriptMeta.USES: what `@uses` may name.
-export const USES = ['notifications', 'clipboard', 'apps', 'commands', 'dnd', 'work', 'todos', 'notes', 'reminders', 'calendar', 'feeds', 'usage', 'tty', 'effects', 'termux', 'backup', 'schedule', 'files', 'wallpaper', 'add'];
+export const USES = ['internet', 'notifications', 'clipboard', 'apps', 'commands', 'dnd', 'work', 'todos', 'notes', 'reminders', 'calendar', 'feeds', 'usage', 'tty', 'effects', 'termux', 'backup', 'schedule', 'files', 'wallpaper', 'add'];
+// As Kolahal's ScriptMeta.withInternet: they need the internet, so naming one declares it too.
+const NEED_INTERNET = ['commands', 'termux'];
 // As Kolahal's ScriptMeta.EVENTS: what `@on` may name.
 export const EVENTS = ['unlock', 'charger', 'unplug', 'wifi', 'offline', 'vpn', 'notification', 'boot', 'headset'];
 // As Kolahal's ScriptCheck.DIRECTIVES: every `@` line a script's header may have, in its order.
@@ -38,6 +40,8 @@ export const SHARES = ['text', 'link', 'image'];
 const PACKAGE = /^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$/;
 // As Kolahal's ScriptCheck.NEEDS: calls Kolahal stops unless the script declares them with `@uses`.
 export const NEEDS = [
+  // The calls that go online, and the fields that hold a link or a picture (`{ url = link }`).
+  ['internet', /(?<![.\w])(http\s*\.\s*(get|request|cached)|rss\s*\.\s*(fetch|fresh)|web\s*\.\s*open|fmt\s*\.\s*link)\b|(?<=[{,]\s{0,60})(url|image)\b(?=\s*(:|=(?![=>])))/],
   ['notifications', /(?<![.\w])notifications\s*\.\s*recent\b/],
   ['clipboard', /(?<![.\w])clipboard\s*\.\s*\w+/],
   ['apps', /(?<![.\w])apps\s*\.\s*list\b/],
@@ -157,13 +161,8 @@ const REQUIRED = ['title', 'desc', 'author', 'version'];
 // As Kolahal's ScriptMeta.secrets: `@secret NAME site[,site] description`.
 const SECRET_NAME = /^[A-Za-z][A-Za-z0-9_]{0,39}$/;
 const HOST = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/;
-// As Kolahal's ScriptMeta.usesInternet, makesRequests, setsStatus and postsNotifications, looked for in [namesIn]: a
-// script that names one of these may reach the internet. A link of fmt.link is one, but the word `link` alone is
-// not. launcher.run may search a site, and a command that
-// termux.run runs may reach any website (Kolahal 1.10.1 counts it). `event.url` is the link that was shared with
-// it: reading it sends nothing.
-export const INTERNET = /\b(http|rss|image|web)\b|(?<!\bevent\??\.)\burl\b|\b(launcher|termux)\s*(\.\s*run\b|\?\.|\[)|[=(,]\s*(launcher|termux)\b|["'`\[](launcher|termux)["'`\]]|\bfmt["'`\]\s]*((\?\.|\.)\s*link\b|(\?\.\s*)?\[\s*(["'`]|\[=*\[)\s*link\b)|\{[^{}]{0,200}\blink\b[^{}]{0,200}\}\s*=\s*fmt\b/;
-export const REQUESTS = /\b(http|rss|image)\b/;
+// As Kolahal's ScriptMeta.setsStatus, postsNotifications and hasPage, looked for in [namesIn]: they decide which switches
+// Kolahal shows, never what a script may do. That comes from its header lines alone.
 export const STATUS = /(?<![.:\w])(?:status\b(?!\s*(?::|=(?!=)))|(?<![{,]\s{0,60})status\s*:)/;
 export const NOTIFY = /(?<![.:\w@])notify\b/;
 export const PAGE_CALL = /(?<![.:\w])page\.show\b/;
@@ -821,9 +820,10 @@ export function languageOf(fileName, code = '') {
   return /\b(const|let|function|=>)\b|;[ \t]*$/m.test(code) ? 'js' : 'lua';
 }
 
-/** As Kolahal's ScriptMeta.uses: the known names of every `@uses` line, in USES order. */
+/** As Kolahal's ScriptMeta.uses: the known names of every `@uses` line, and the internet that some of them need, in USES order. */
 export const usesOf = (code) => {
   const named = new Set([...code.matchAll(new RegExp(`${LINE_START}(--|//)\\s*@uses\\b(.*)$`, 'gm'))].flatMap((m) => usesNames(m[2])));
+  if (NEED_INTERNET.some((u) => named.has(u))) named.add('internet');
   return USES.filter((u) => named.has(u));
 };
 /** The hosts on one `@connects` line, after it, in lower case: hosts compare without case. */
@@ -831,15 +831,13 @@ const hostsOf = (rest) => rest.toLowerCase().split(/[\s,]+/).filter(Boolean);
 /** The hosts of every `@connects` line: several lines add up. */
 const connectsOf = (code) => [...new Set(every(code, 'connects').flatMap(({ rest }) => hostsOf(rest)))];
 /**
- * What a script reaches and may do by the names in its code ([namesIn]), as Kolahal's ScriptMeta.Parsed reads them, and
- * as a run is held to them: one whose code names nothing of the internet has none, however it gets at the call.
+ * What Kolahal shows a switch for by the names in a script's code ([namesIn]), as its ScriptMeta.Parsed reads them. What
+ * the script may do isn't here: its `@uses` line says that ([usesOf]).
  */
 export function readsOf(code) {
   // Where the language isn't known, the word image on an @share line would count: it isn't a picture that it fetches.
   const names = namesIn(commentLang(code) ? code : code.replace(SHARE_LINE, ''));
   return {
-    internet: INTERNET.test(names),
-    requests: REQUESTS.test(names),
     status: STATUS.test(names),
     notifies: NOTIFY.test(names),
     page: has(code, 'page') || PAGE_CALL.test(names),
@@ -847,12 +845,13 @@ export function readsOf(code) {
 }
 /** The switches on a script's page in Kolahal, in its order, but for its events ([ACCESS_LABELS]). [reads]: [readsOf]'s. */
 export const accessOf = (code, reads = readsOf(code)) => [
-  ...(reads.internet ? ['internet'] : []), ...(reads.status ? ['header'] : []), ...(reads.notifies ? ['notify'] : []), ...usesOf(code),
+  ...usesOf(code).filter((u) => u === 'internet'), ...(reads.status ? ['header'] : []), ...(reads.notifies ? ['notify'] : []),
+  ...usesOf(code).filter((u) => u !== 'internet'),
 ];
-/** As Kolahal's ScriptMeta.connects: the hosts its requests may go to. Without an @connects line, any address when it makes requests. */
-export const reachOf = (code, reads = readsOf(code)) => (has(code, 'connects')
+/** As Kolahal's ScriptMeta.connects: the hosts its requests may go to. Without an @connects line, any address once it declares the internet. */
+export const reachOf = (code) => (has(code, 'connects')
   ? [...new Set(every(code, 'connects').flatMap(({ rest }) => usesNames(rest)).filter(isHostPattern).map((h) => h.replace(/\.+$/, '')))]
-  : reads.requests ? ['*'] : []);
+  : usesOf(code).includes('internet') ? ['*'] : []);
 /** As Kolahal's ScriptAccess.warning, for everything the script asks for: the words about private data with the internet, or null. */
 export function privateWarning(access) {
   const items = access.includes('internet') ? Object.keys(PRIVATE).filter((u) => access.includes(u)).map((u) => PRIVATE[u]) : [];
@@ -1514,13 +1513,12 @@ export function scriptHeader(code) {
     at,
     notify: has(code, 'notify'),
     uses,
-    internet: reads.internet,
-    requests: reads.requests,
+    internet: uses.includes('internet'),
     status: reads.status,
     notifies: reads.notifies,
     hasPage: reads.page,
     access,
-    reach: reachOf(code, reads),
+    reach: reachOf(code),
     warning: privateWarning(access),
     connects: connectsOf(code),
     service: value(code, 'service'),
