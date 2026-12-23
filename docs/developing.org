@@ -198,7 +198,8 @@ processes, is [[file:codebase-guide.org::*The big picture][codebase-guide.org â†
   sleeps wait at once. =RunWatchdog= stops what the interrupt doesn't reach: built-ins that never
   poll, promise jobs that keep queuing one another.
 - Scheduling ::
-  - Interval jobs are periodic work, with Android's 15-minute minimum.
+  - Interval jobs are periodic work, with Android's 15-minute minimum. WorkManager may have 50 jobs
+    waiting at once (=LauncherApp.workManagerConfiguration=), and each plugin's timer keeps one.
   - Each daily time is an AlarmManager alarm (=ScriptAlarms=), exact when Alarms & reminders is
     allowed. Its receiver takes what is due (=DueTimes=: each due moment once, also after a late alarm
     or with the phone off), sets the next day's alarm, then starts =ScriptRunService=, a short foreground

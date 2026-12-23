@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:23]
+// LAST_UPDATED: [2026-12-23 Wed 19:36]
 // REVIEWED: no
 package com.mtwabpin.kolahal
 
@@ -67,6 +67,9 @@ class LauncherApp : Application(), Configuration.Provider {
         get() = Configuration.Builder()
             // Scheduling happens in the UI process. ScriptWorker itself runs in :script.
             .setDefaultProcessName(packageName)
+            // How many jobs Android holds for us at once: 50 is the most WorkManager takes, 20 its usual. Each plugin
+            // with a timer keeps one, and work beyond the limit isn't started until another ends.
+            .setMaxSchedulerLimit(50)
             .build()
 
     /**
