@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 22:43]
+// LAST_UPDATED: [2026-12-23 Wed 23:25]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -340,17 +340,22 @@ class ShaderActions(
         }
     }
 
-    /** Removes the user's shader [name]. Undo puts it back, with where it came from, its photos, and on if it was. */
+    /**
+     * Removes shader [name]: the user's own, or one from a list that they edited, which is uninstalled and keeps its photos.
+     * Undo puts it back, with where it came from, its photos, and on if it was.
+     */
     fun remove(name: String) {
         host.fileOp("remove") {
             val code = Shaders.source(context, name) ?: return@fileOp
             val from = store.recorded(name)
-            val photos = ShaderImages.bytes(context, name)
+            val listed = store.origin(name) != null
+            val photos = if (listed) emptyMap() else ShaderImages.bytes(context, name)
             val was = inUse() == name
+            val uses = ShaderUses.now(context)
             if (!Shaders.remove(context, name)) throw IllegalStateException("$name can't be removed")
             forgetProblems(listOf(name))
             host.notice(
-                "Removed $name",
+                if (listed) ShaderCommands.uninstalled(listOf(name), name.takeIf { was }, uses) else "Removed $name",
                 undo = {
                     putBack(name, code, from, photos)
                     if (was) host.io { config.set(Keys.SCREEN_SHADER, name) }
@@ -388,7 +393,7 @@ class ShaderActions(
                 val origin = store.origin(name) ?: continue
                 val code = Shaders.source(context, name)?.takeIf(origin::isCode) ?: continue
                 val from = store.recorded(name) ?: origin.text()
-                if (Shaders.remove(context, name, keepPhotos = true)) gone[name] = code to from
+                if (Shaders.remove(context, name)) gone[name] = code to from
             }
             if (gone.isEmpty()) throw IllegalStateException("nothing can be removed")
             forgetProblems(gone.keys)

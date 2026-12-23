@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 22:45]
+// LAST_UPDATED: [2026-12-23 Wed 23:25]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -960,6 +960,26 @@ class ShadersScreenTest {
         compose.onNodeWithText("Cancel").performClick()
         compose.waitForIdle()
         assertTrue(Shaders.exists("lcd"))
+    }
+
+    /** One the user edited is uninstalled without its photo, which stays for the next install. Undo brings the edited code back. */
+    @Test
+    fun uninstallingAnEditedOneKeepsItsPhoto() {
+        val mine = "${InstalledShaders.shaderCode("lcd")}\n// mine"
+        Shaders.save(app, "lcd", mine)
+        val photo = android.graphics.Bitmap.createBitmap(8, 8, android.graphics.Bitmap.Config.ARGB_8888)
+        com.mtwabpin.kolahal.shader.ShaderImages.save(app, "lcd", "photo", photo)
+        try {
+            val vm = show()
+            compose.runOnUiThread { vm.shaderActions.remove("lcd") }
+            compose.waitForText("Uninstalled lcd")
+            assertFalse(Shaders.exists("lcd"))
+            assertTrue(com.mtwabpin.kolahal.shader.ShaderImages.has(app, "lcd", "photo"))
+            compose.onNodeWithText("Undo").performClick()
+            compose.waitFor("it isn't back") { Shaders.source(app, "lcd") == mine }
+        } finally {
+            com.mtwabpin.kolahal.shader.ShaderImages.removeAll(app, "lcd")
+        }
     }
 
     /** Uninstall all asks once, with the number, and leaves the one in use, the edited one and the user's own. */

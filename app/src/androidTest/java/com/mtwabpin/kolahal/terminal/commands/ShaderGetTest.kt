@@ -1,7 +1,9 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:24]
+// LAST_UPDATED: [2026-12-23 Wed 23:25]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
+import android.graphics.Bitmap
+import android.graphics.Color
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.mtwabpin.kolahal.BuildConfig
@@ -17,11 +19,13 @@ import com.mtwabpin.kolahal.data.LogRepository
 import com.mtwabpin.kolahal.data.StyledText
 import com.mtwabpin.kolahal.script.ScriptCatalog
 import com.mtwabpin.kolahal.script.ScriptSources
+import com.mtwabpin.kolahal.shader.ShaderImages
 import com.mtwabpin.kolahal.shader.ShaderStore
 import com.mtwabpin.kolahal.shader.Shaders
 import com.mtwabpin.kolahal.waitUntil
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -140,6 +144,27 @@ class ShaderGetTest {
         Shaders.remove(context, "sg-glow")
         assertNull(lists.store.recorded("sg-glow"))
         assertEquals(ScriptCatalog.State.NOT_INSTALLED, lists.store.state(entry("sg-glow")))
+    }
+
+    /** One from a list, edited too, leaves its photo for when it is installed again. The user's own takes its photo along. */
+    @Test
+    fun onlyTheUsersOwnTakesItsPhotoAlong() {
+        fun photo(shader: String) = ShaderImages.save(
+            context, shader, "photo", Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.RED) },
+        )
+        try {
+            lists.installed(glow)
+            Shaders.save(context, "sg-glow", "$code\n// mine")
+            Shaders.save(context, "sg-own", code)
+            photo("sg-glow")
+            photo("sg-own")
+            run("shader rm sg-glow", "Uninstalled sg-glow")
+            run("shader rm sg-own", "Removed your sg-own")
+            assertTrue(ShaderImages.has(context, "sg-glow", "photo"))
+            assertFalse(ShaderImages.has(context, "sg-own", "photo"))
+        } finally {
+            ShaderImages.removeAll(context, "sg-glow")
+        }
     }
 
     /** A file that can't be used, or that needs a newer Kolahal than its list says, isn't installed. */

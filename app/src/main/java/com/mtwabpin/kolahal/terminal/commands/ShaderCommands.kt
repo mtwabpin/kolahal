@@ -517,23 +517,20 @@ class ShaderCommands(
     }
 
     /**
-     * `shader rm <name>…`: one installed from a list and never edited is uninstalled, and keeps its settings and photos for
-     * when it is installed again. One of the user's own, or edited, is removed with its photos.
+     * `shader rm <name>…`: one installed from a list is uninstalled, also when it was edited, and keeps its settings and
+     * photos for when it is installed again. One of the user's own is removed with its photos.
      */
     private fun remove(names: List<String>) {
         names.firstOrNull { !Shaders.exists(it) }?.let {
             return error("No shader '$it' is installed\n'shader' lists them", copy("shader"))
         }
-        val gone = names.partition { name ->
-            val code = Shaders.source(context, name)
-            code != null && store.origin(name)?.isCode(code) == true
-        }
+        val (listed, own) = names.partition { store.origin(it) != null }
         val on = conf[Keys.SCREEN_SHADER].takeIf { it in names }
         // Where those that go are in use.
         val uses = ShaderUses.now(context)
-        val failed = names.filterNot { Shaders.remove(context, it, keepPhotos = it in gone.first) }
-        val uninstalled = gone.first - failed.toSet()
-        val removed = gone.second - failed.toSet()
+        val failed = names.filterNot { Shaders.remove(context, it) }
+        val uninstalled = listed - failed.toSet()
+        val removed = own - failed.toSet()
         if (uninstalled.isNotEmpty()) {
             val again = Shaders.getCommand(uninstalled)
             info(

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:24]
+// LAST_UPDATED: [2026-12-23 Wed 23:25]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -249,10 +249,11 @@ object Shaders {
 
     /**
      * Deletes shader [name], and where it came from ([ShaderStore]). False when there is none. One that was on is off
-     * then: a file of the same name that comes later doesn't turn itself on. Its photos ([ShaderImages]) go too, unless
-     * [keepPhotos]: one that is only uninstalled finds them again when it is installed. Its parameters stay in any case.
+     * then: a file of the same name that comes later doesn't turn itself on. The photos ([ShaderImages]) of the user's own go
+     * too; one from a list, edited or not, finds them again when it is installed. Its parameters stay in any case.
      */
-    fun remove(context: Context, name: String, keepPhotos: Boolean = false): Boolean {
+    fun remove(context: Context, name: String): Boolean {
+        val listed = ShaderStore(context).origin(name) != null
         val conf = Config.get(context)
         val on = conf[Keys.SCREEN_SHADER] == name
         val gone = synchronized(this) {
@@ -267,7 +268,7 @@ object Shaders {
         if (gone) {
             if (on) conf.reset(Keys.SCREEN_SHADER)
             ShaderStore(context).forget(name)
-            if (!keepPhotos) ShaderImages.removeAll(context, name)
+            if (!listed) ShaderImages.removeAll(context, name)
         }
         load(context)
         return gone

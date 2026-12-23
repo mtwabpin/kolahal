@@ -781,7 +781,7 @@ its long side at most the screen's or 2048 px, which home and the TTY home (`Tty
 process of its own, through `WallpaperWriter` and `ShaderWallpaper`), Lab's pictures and one-offs over other apps
 (`ShaderOverApps`) bind; a card's still binds none. The backup file carries the photos (`Backup`, `shaderImages`),
 and one restored from it with a side over 2048 px is made smaller to 2048 (`ShaderImages.restore`); Android's cloud
-backup leaves the folder out. `shader rm` removes a user shader's photos; `shader reset` keeps them.
+backup leaves the folder out. `shader rm` removes the photos of a shader of the user's own, and keeps those of one from a list; `shader reset` keeps them.
 
 The user-facing page, `site/src/content/docs/scripting/shaders.md`, lists the same uniforms and
 types.
