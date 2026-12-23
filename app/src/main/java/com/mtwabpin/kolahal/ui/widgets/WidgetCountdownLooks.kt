@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 21:48]
+// LAST_UPDATED: [2026-12-23 Wed 23:16]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -224,9 +224,12 @@ private fun NarrowShapeCountdown(
     }
 }
 
-/** Under a bar, its start and its end ([ends]): on one line, or the end under the start where they don't fit beside each other. */
+/**
+ * Under a bar, its start and its end ([ends]): on one line, or the end under the start where they don't fit beside each
+ * other. Without [stacks] the end alone is there then, at the bar's end.
+ */
 @Composable
-private fun BarEnds(ends: Pair<String, String>, style: TextStyle, color: Color, modifier: Modifier = Modifier) {
+private fun BarEnds(ends: Pair<String, String>, style: TextStyle, color: Color, modifier: Modifier = Modifier, stacks: Boolean = true) {
     Layout(
         content = {
             Text(ends.first, style = style, color = color, maxLines = 1)
@@ -236,9 +239,10 @@ private fun BarEnds(ends: Pair<String, String>, style: TextStyle, color: Color, 
     ) { texts, constraints ->
         val (start, end) = texts.map { it.measure(constraints.copy(minWidth = 0, minHeight = 0)) }
         val width = constraints.maxWidth
-        val under = start.width + 8.dp.roundToPx() + end.width > width
+        val beside = start.width + 8.dp.roundToPx() + end.width <= width
+        val under = stacks && !beside
         layout(width, if (under) start.height + end.height else maxOf(start.height, end.height)) {
-            start.placeRelative(0, 0)
+            if (beside || under) start.placeRelative(0, 0)
             end.placeRelative(width - end.width, if (under) start.height else 0)
         }
     }
@@ -261,7 +265,7 @@ private fun NarrowSplitCountdown(
     val type = MaterialTheme.typography
     val role = roleColor(spec.base)
     val c = lookColors(WidgetLook.SPLIT, role)
-    val all by rememberTimeParts(spec, count, moment, now)
+    val all by rememberTimeParts(spec, count, moment, now, narrow = true)
     val tile = (linesDp(type.titleLarge, type.labelSmall) + 14).dp
     // The first tile keeps 110 dp.
     val parts = all.take(((height - 110.dp) / (tile + SplitCorners.GAP)).toInt().coerceAtLeast(0))
@@ -285,8 +289,7 @@ private fun NarrowSplitCountdown(
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         BigText(value, type.titleLarge)
-                        // The label is in the first tile.
-                        if (caption.isNotEmpty() && caption != spec.label) OneLine(caption, type.labelSmall, c.muted)
+                        if (caption.isNotEmpty()) OneLine(caption, type.labelSmall, c.muted)
                     }
                 }
             }
@@ -296,15 +299,17 @@ private fun NarrowSplitCountdown(
 
 /**
  * What Split has in its small tiles, each a value and its words. With days left: the hours and the
- * minutes after them, which change with the minute. Else the [moment] and the label.
+ * minutes after them, which change with the minute. Else the [moment] and the label, which is left out
+ * where it names the same day ([CountdownMoment]). With [narrow] tiles the moment's year is under its day.
  */
 @Composable
 private fun rememberTimeParts(
     spec: WidgetSpec.Countdown,
     count: State<WidgetWords.Count>,
     moment: String?,
-    now: LongState
-): State<List<Pair<String, String>>> = remember(spec.to, count, moment, spec.label) {
+    now: LongState,
+    narrow: Boolean = false
+): State<List<Pair<String, String>>> = remember(spec.to, count, moment, spec.label, narrow) {
     derivedStateOf {
         if (count.value.unit?.startsWith("day") == true) {
             val left = kotlin.math.abs(spec.to - now.longValue)
@@ -313,7 +318,10 @@ private fun rememberTimeParts(
                 "%02d".format((left % 3_600) / 60) to "Minutes"
             )
         } else {
-            listOfNotNull(moment?.let { it to (spec.label ?: "") })
+            listOfNotNull(moment?.let {
+                if (narrow) CountdownMoment.short(it, null).let { short -> short.day to short.under.orEmpty() }
+                else it to spec.label.takeUnless { label -> CountdownMoment.said(label, it) }.orEmpty()
+            })
         }
     }
 }
@@ -375,6 +383,29 @@ private fun CountWords(
 }
 
 /**
+ * The top line of a countdown: the [title] small, the card's [badge] after it where the title leaves it room
+ * ([BadgedLine]), and the [moment] at the end. The moment's year is left out where the title would be cut beside it.
+ */
+@Composable
+internal fun TitleAndMoment(title: String?, moment: String?, c: LookColors, role: Color, badge: String?) {
+    val style = MaterialTheme.typography.labelMedium
+    val wide = widestText(listOfNotNull(title), smallTitleStyle()) + widestText(listOfNotNull(moment), style) + MOMENT_GAP
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val shown = moment?.let { if (wide <= maxWidth) it else CountdownMoment.parts(it).first }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            if (badge != null) BadgedLine(badge, role, Modifier.weight(1f)) { SmallTitle(title, c.content) }
+            else SmallTitle(title, c.content, Modifier.weight(1f))
+            shown?.let {
+                Text(it, style = style, color = c.muted, maxLines = 1, modifier = Modifier.padding(start = MOMENT_GAP))
+            }
+        }
+    }
+}
+
+/** The room between a countdown's title and its moment ([TitleAndMoment]). */
+private val MOMENT_GAP = 8.dp
+
+/**
  * Bold's countdown: the title small with the moment at its end, the number as big as it fits in the
  * role's color, and the bar or the label under it. A badge is at the top end, before the moment; it
  * goes when the title leaves no room for it ([BadgedLine]). A small card has none.
@@ -392,21 +423,7 @@ private fun BoldCountdown(
     val c = lookColors(WidgetLook.BOLD, role)
     val title = LocalUntitled.current
     val badge = spec.cardBadge
-    val top: @Composable () -> Unit = {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            if (badge != null) BadgedLine(badge, role, Modifier.weight(1f)) { SmallTitle(title, c.content) }
-            else SmallTitle(title, c.content, Modifier.weight(1f))
-            moment?.let {
-                Text(
-                    it,
-                    style = type.labelMedium,
-                    color = c.muted,
-                    maxLines = 1,
-                    modifier = Modifier.padding(start = 8.dp)
-                )
-            }
-        }
-    }
+    val top: @Composable () -> Unit = { TitleAndMoment(title, moment, c, role, badge) }
     when (box) {
         WidgetSizes.Box.LARGE -> Column(Modifier.fillMaxSize()) {
             top()
@@ -482,7 +499,7 @@ private fun BoldCountdown(
  * Split's countdown: a big tile with the title, the icon and the time left, over small tiles. With
  * days left they have the hours and the minutes after the days ("07 hours", "41 minutes"); else the
  * moment and the label. A 1-row card has the moment in a tile beside the time; a small one under it.
- * A badge is at the top end of the big tile, before the icon ([BadgedTitleAndIcon]). A small card has none.
+ * A badge is at the top end of the big tile, before the icon ([TitleAndIcon]). A small card has none.
  */
 @Composable
 private fun SplitCountdown(
@@ -515,7 +532,7 @@ private fun SplitCountdown(
                             .fillMaxSize()
                             .padding(horizontal = 16.dp, vertical = 12.dp)
                     ) {
-                        BadgedTitleAndIcon(title, spec.base.icon, c.content, role, spec.cardBadge)
+                        TitleAndIcon(title, spec.base.icon, c.content, role, spec.cardBadge)
                         Spacer(Modifier.weight(1f))
                         CountWords(
                             count,
@@ -586,7 +603,7 @@ private fun SplitCountdown(
                         .fillMaxSize()
                         .padding(horizontal = 14.dp, vertical = 8.dp)
                 ) {
-                    BadgedTitleAndIcon(title, spec.base.icon, c.content, role, spec.cardBadge)
+                    TitleAndIcon(title, spec.base.icon, c.content, role, spec.cardBadge)
                     Box(
                         Modifier
                             .weight(1f)
@@ -607,8 +624,10 @@ private fun SplitCountdown(
                         .padding(horizontal = 6.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    moment?.let { BigText(it, type.titleMedium) }
-                    spec.label?.let {
+                    val short = moment?.let { CountdownMoment.short(it, spec.label) }
+                    short?.let { BigText(it.day, type.titleMedium) }
+                    val under = if (short != null) short.under else spec.label
+                    under?.let {
                         Text(
                             it,
                             style = type.labelSmall,
@@ -650,13 +669,16 @@ private fun SplitCountdown(
                         .fillMaxWidth()
                         .weight(1f)
                 ) {
-                    Text(
-                        it,
-                        style = type.labelSmallEmphasized,
-                        color = c.content,
-                        maxLines = 1,
-                        modifier = Modifier.align(Alignment.Center)
-                    )
+                    val style = type.labelSmallEmphasized
+                    BoxWithConstraints(Modifier.align(Alignment.Center).padding(horizontal = 4.dp)) {
+                        // Without its year where the tile would cut it.
+                        Text(
+                            if (widestText(listOf(it), style) <= maxWidth) it else CountdownMoment.parts(it).first,
+                            style = style,
+                            color = c.content,
+                            maxLines = 1
+                        )
+                    }
                 }
             }
         }
@@ -718,8 +740,9 @@ private fun ShapedCountdown(
 }
 
 /**
- * Shape's countdown in a wide card: the number and its unit in a sun, and beside it the title over the bar (with its ends) or
- * the label and the moment.
+ * Shape's countdown in a wide card: the number and its unit in a sun, and beside it the title over the bar (with its ends,
+ * or its end alone where both don't fit) or the label and the moment. The moment is left out where the label names the same
+ * day ([CountdownMoment]). The title takes a second line where the card has the height for it.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -743,20 +766,30 @@ private fun ShapeBesideCountdown(
             modifier = Modifier.padding(horizontal = side / 6)
         )
     }) {
-        SmallTitle(LocalUntitled.current, c.content)
-        if (bar != null) {
-            LevelBar(bar, moving = false, role, Modifier.padding(top = 8.dp), wavy = true)
-            ends?.let { BarEnds(it, type.bodySmall, c.muted, Modifier.padding(top = 2.dp)) }
-        } else {
-            // "to 27 January · 27 Jan 2027" where it fits on one line, else the label over the moment.
-            DetailAndName(
-                spec.label?.let(::AnnotatedString),
-                moment,
-                type.bodySmall,
-                c.muted,
-                Modifier.padding(top = 3.dp),
-                maxLines = 2
-            )
+        val title = smallTitleStyle()
+        val said = moment.takeUnless { it != null && CountdownMoment.said(spec.label, it) }
+        // What is under the title: the bar, 10 dp and 8 over it, and its ends; or the label and the moment.
+        val under = if (bar != null) 20 + linesDp(type.bodySmall)
+        else 3 + linesDp(type.bodySmall) * listOfNotNull(spec.label, said).size
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val lines = if (maxHeight >= (linesDp(title, title) + under).dp) 2 else 1
+            Column {
+                SmallTitle(LocalUntitled.current, c.content, lines = lines)
+                if (bar != null) {
+                    LevelBar(bar, moving = false, role, Modifier.padding(top = 8.dp), wavy = true)
+                    ends?.let { BarEnds(it, type.bodySmall, c.muted, Modifier.padding(top = 2.dp), stacks = false) }
+                } else {
+                    // "Winter tour · 27 Jan 2027" where it fits on one line, else the label over the moment.
+                    DetailAndName(
+                        spec.label?.let(::AnnotatedString),
+                        said,
+                        type.bodySmall,
+                        c.muted,
+                        Modifier.padding(top = 3.dp),
+                        maxLines = 2
+                    )
+                }
+            }
         }
     }
 }

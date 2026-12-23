@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 21:48]
+// LAST_UPDATED: [2026-12-23 Wed 23:16]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -265,10 +265,7 @@ private fun PlainDots(
     val value = StyledText.capitalized(count.value)
     when (box) {
         WidgetSizes.Box.LARGE -> Column(Modifier.fillMaxSize()) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                BadgedTitle(title, c.content, badge, c.accent, Modifier.weight(1f))
-                Text(moment, style = type.labelMedium, color = c.muted, maxLines = 1, modifier = Modifier.padding(start = 8.dp))
-            }
+            TitleAndMoment(title, moment, c, c.accent, badge)
             Box(Modifier.weight(1f).fillMaxWidth().padding(vertical = 8.dp)) {
                 if (dots != null) DayDots(dots, c.accent, c.content, Modifier.fillMaxSize())
             }
@@ -379,10 +376,7 @@ private fun SplitDots(
         box == WidgetSizes.Box.LARGE -> Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(gap)) {
             Tile(SplitCorners.inColumn(0, 2), c.tile, Modifier.fillMaxWidth().weight(1.5f)) {
                 Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp)) {
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        BadgedTitle(title, c.content, badge, c.accent, Modifier.weight(1f))
-                        Text(moment, style = type.labelMedium, color = c.muted, maxLines = 1, modifier = Modifier.padding(start = 8.dp))
-                    }
+                    TitleAndMoment(title, moment, c, c.accent, badge)
                     DayDots(dots, c.accent, c.content, Modifier.weight(1f).fillMaxWidth().padding(top = 6.dp))
                 }
             }
@@ -672,12 +666,12 @@ private fun PageWords(page: CountdownDays.Page, title: String?, c: LookColors, b
         }
     }
     BadgedLine(badge.takeIf { title == null }, c.accent, Modifier.fillMaxWidth()) {
-        Text(
-            page.left,
-            style = (if (large) type.headlineSmall else type.titleMedium).copy(fontWeight = FontWeight.Bold),
-            color = c.accent,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
+        // Smaller before it is cut: "In 26 days" beside a page in a tile.
+        FittedLines(
+            AnnotatedString(page.left),
+            (if (large) type.headlineSmall else type.titleMedium).copy(fontWeight = FontWeight.Bold),
+            c.accent,
+            maxLines = 1
         )
     }
     Text(page.weekday, style = type.bodySmall, color = c.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 12:40]
+// LAST_UPDATED: [2026-12-23 Wed 23:16]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -78,7 +78,7 @@ internal fun SmallTitle(
 
 /** The type of a card's title in the looks without a title line ([SmallTitle], [WrappedTitle]). */
 @Composable
-private fun smallTitleStyle(): TextStyle = MaterialTheme.typography.labelMedium.copy(
+internal fun smallTitleStyle(): TextStyle = MaterialTheme.typography.labelMedium.copy(
     fontSize = 13.sp,
     fontWeight = FontWeight.Bold
 )
@@ -489,29 +489,46 @@ internal fun BoldValue(
     BoxWithConstraints { if (NarrowCard.isNarrow(maxWidth, maxHeight)) stacked() else line() }
 }
 
-/** A row of a title in [color] and the card's [icon] in its [role] color at the end: the top of a Split tile. */
+/**
+ * A row of a title in [color] and the card's [icon] in its [role] color at the end: the top of a Split tile.
+ * The icon gives way where the title would be cut beside it and is whole without it. The card's [badge]
+ * is at the end of the title's room, before the icon, where the title leaves it room ([BadgedLine]).
+ */
 @Composable
-internal fun TitleAndIcon(title: String?, icon: String?, color: Color, role: Color) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            title.orEmpty(),
-            style = MaterialTheme.typography.labelMediumEmphasized,
-            color = color,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f)
-        )
-        icon?.let {
-            WidgetIconText(
-                it,
-                MaterialTheme.typography.titleMedium,
-                role,
-                size = 18.dp,
-                modifier = Modifier.padding(start = 6.dp)
-            )
+internal fun TitleAndIcon(title: String?, icon: String?, color: Color, role: Color, badge: String? = null) {
+    val style = MaterialTheme.typography.labelMediumEmphasized
+    val wide = if (title == null || icon == null) 0.dp else widestText(listOf(title), style)
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val shown = icon.takeUnless { wide > maxWidth - TITLE_ICON - TITLE_ICON_GAP && wide <= maxWidth }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            val words: @Composable (Modifier) -> Unit = { modifier ->
+                Text(
+                    title.orEmpty(),
+                    style = style,
+                    color = color,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = modifier
+                )
+            }
+            if (badge == null) words(Modifier.weight(1f))
+            else BadgedLine(badge, role, Modifier.weight(1f)) { words(Modifier) }
+            shown?.let {
+                WidgetIconText(
+                    it,
+                    MaterialTheme.typography.titleMedium,
+                    role,
+                    size = TITLE_ICON,
+                    modifier = Modifier.padding(start = TITLE_ICON_GAP)
+                )
+            }
         }
     }
 }
+
+/** The icon after a Split tile's title ([TitleAndIcon]), and the room before it. */
+private val TITLE_ICON = 18.dp
+private val TITLE_ICON_GAP = 6.dp
 
 /** A text that fills its room: as large as [largest], and smaller until all of it fits, down to 11 sp. */
 @Composable

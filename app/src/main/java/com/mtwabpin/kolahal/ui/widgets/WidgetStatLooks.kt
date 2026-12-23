@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 12:40]
+// LAST_UPDATED: [2026-12-23 Wed 23:16]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -323,7 +323,7 @@ private fun BoldStat(spec: WidgetSpec.Stat, box: WidgetSizes.Box) {
  * - A target is in the big tile under the value: "of 8,000 · Steps", or "of 8,000" alone where a
  *   bar or the line takes the label's place. Past it the bar has its mark ([StatBar]), and a large
  *   card writes the share under it ([TargetShare]).
- * - A badge is at the top end of the big tile, before the icon ([BadgedTitleAndIcon]).
+ * - A badge is at the top end of the big tile, before the icon ([TitleAndIcon]).
  * - A small card has neither.
  */
 @Composable
@@ -382,7 +382,7 @@ private fun SplitStat(spec: WidgetSpec.Stat, box: WidgetSizes.Box) {
                             .fillMaxSize()
                             .padding(horizontal = 16.dp, vertical = 12.dp)
                     ) {
-                        BadgedTitleAndIcon(title, spec.base.icon, c.content, role, badge)
+                        TitleAndIcon(title, spec.base.icon, c.content, role, badge)
                         // With a line, the value goes up under the title and the line takes the room under it.
                         if (!spark) Spacer(Modifier.weight(1f))
                         value(type.displaySmall.copy(fontSize = 44.sp))
@@ -466,7 +466,7 @@ private fun SplitStat(spec: WidgetSpec.Stat, box: WidgetSizes.Box) {
                             .fillMaxSize()
                             .padding(horizontal = 14.dp, vertical = 8.dp)
                     ) {
-                        BadgedTitleAndIcon(title, spec.base.icon, c.content, role, badge)
+                        TitleAndIcon(title, spec.base.icon, c.content, role, badge)
                         val progress = spec.progress
                         // The target under the value: with the label where it shows, else alone.
                         val under: @Composable () -> Unit = {
@@ -754,36 +754,6 @@ private fun ShapeBesideStat(spec: WidgetSpec.Stat, box: WidgetSizes.Box) {
             lines()
             TargetShare(spec, c.muted)
         } else WholeLines(content = lines)
-    }
-}
-
-/**
- * [TitleAndIcon] with the card's [badge] at the end of the title's room, before the icon: the top
- * of a Split tile. The badge goes when the title leaves no room for it ([BadgedLine]). Without a
- * badge it is [TitleAndIcon] as it is.
- */
-@Composable
-internal fun BadgedTitleAndIcon(title: String?, icon: String?, color: Color, role: Color, badge: String?) {
-    if (badge == null) return TitleAndIcon(title, icon, color, role)
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        BadgedLine(badge, role, Modifier.weight(1f)) {
-            Text(
-                title.orEmpty(),
-                style = MaterialTheme.typography.labelMediumEmphasized,
-                color = color,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-        icon?.let {
-            WidgetIconText(
-                it,
-                MaterialTheme.typography.titleMedium,
-                role,
-                size = 18.dp,
-                modifier = Modifier.padding(start = 6.dp)
-            )
-        }
     }
 }
 
