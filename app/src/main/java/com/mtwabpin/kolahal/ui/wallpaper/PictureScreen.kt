@@ -189,11 +189,16 @@ private fun PictureComposer(name: String, config: Config, onBack: () -> Unit, on
     var minute by remember(name) { mutableIntStateOf(LocalTime.now().let { it.hour * 60 + it.minute }) }
     var seed by remember(name) { mutableIntStateOf(0) }
     var sizeId by remember(name) { mutableStateOf<String?>(null) }
-    val params = remember(name) { PictureParams(app, name) { LocalTime.of(minute / 60, minute % 60) } }
+    // One picture has one phone and one day: as they were when the page opened, for the scene's own battery and for a
+    // parameter that follows it. So the picture stays the one that was saved until something on the page changes.
+    val opened = remember(name) { ShaderActions.phone(app) }
+    val day = remember(name) { LocalDate.now() }
+    val params = remember(name) { PictureParams(app, name, opened) { LocalTime.of(minute / 60, minute % 60) } }
+    // At the hour picked.
+    val phone = remember(params, minute) { params.phone() }
     val set by params.values.collectAsStateWithLifecycle()
     val follows by params.follows.collectAsStateWithLifecycle()
     val formulas by params.formulas.collectAsStateWithLifecycle()
-    val phone = remember { ShaderActions.phone(app) }
     val theme = remember(version) { config[Keys.THEME] }
     val colors = remember(theme, dark) { WallpaperWriter.colors(Palettes.named(theme, dark)) }
     // The scene's photo, when it takes one: read off the main thread, again when one is picked.
@@ -201,10 +206,10 @@ private fun PictureComposer(name: String, config: Config, onBack: () -> Unit, on
     val photo by produceState<Bitmap?>(null, name, meta, photos) {
         value = meta?.let { m -> withContext(Dispatchers.IO) { ShaderImages.read(app, name, m) } }
     }
-    val look = remember(meta, set, follows, formulas, time, minute, dark, seed, colors, cell, photo) {
+    val look = remember(meta, set, follows, formulas, time, phone, day, dark, seed, colors, cell, photo) {
         meta?.let { m ->
             PictureLook(
-                colors, dark, params.now(m.params), time, PictureMath.date(LocalDate.now(), minute),
+                colors, dark, params.now(m.params), time, PictureMath.date(day, minute),
                 seed.toFloat(), screen.width(), cell.first, cell.second, phone.battery, phone.charging, photo,
                 screenH = screen.height(),
             )
@@ -401,7 +406,7 @@ private fun PictureComposer(name: String, config: Config, onBack: () -> Unit, on
         shown?.let { p -> problemItem(p, onEdit.takeIf { p is PictureProblem.Compile }) }
         val m = meta ?: return@GuiListPage
         if (m.ownParams.isNotEmpty()) {
-            item(key = "params") { ShaderParamRows(name, m.ownParams, params) }
+            item(key = "params") { ShaderParamRows(name, m.ownParams, params, at = phone) }
         }
         if (PictureMath.hasFrame(m)) {
             item(key = "h:frame") { GroupHeader("Frame") }

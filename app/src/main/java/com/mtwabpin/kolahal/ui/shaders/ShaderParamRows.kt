@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:43]
+// LAST_UPDATED: [2026-12-23 Wed 22:53]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -118,6 +118,9 @@ import com.mtwabpin.kolahal.ui.typeValueAction
  * Parameters that follow a row of values, such as the eight blocks of today's screen time ([ShaderSeries]), are
  * one row with a small chart of their values; a tap shows their own rows under it. Which are open is kept in
  * [opened] while the details are open.
+ *
+ * [at] is the phone the values that Kolahal gives are worked out for, where it isn't the phone as it is now: a picture's
+ * has the hour picked for it.
  */
 @Composable
 internal fun ShaderParamRows(
@@ -126,13 +129,14 @@ internal fun ShaderParamRows(
     actions: ParamTarget,
     modifier: Modifier = Modifier,
     opened: MutableMap<String, Boolean> = remember { mutableStateMapOf<String, Boolean>() },
+    at: ShaderValues.Phone? = null,
 ) {
     val all by actions.values.collectAsStateWithLifecycle()
     val set = all[shader].orEmpty()
     val follows by actions.follows.collectAsStateWithLifecycle()
     val given by ShaderValues.given.collectAsStateWithLifecycle()
     val formulas by actions.formulas.collectAsStateWithLifecycle()
-    val phone = remember(given, follows, formulas) { actions.phone() }
+    val phone = remember(given, follows, formulas, at) { at ?: actions.phone() }
     // A run is found from what the header says each parameter follows, so it stays one row whatever is picked.
     val runs = remember(params) { ShaderSeries.runs(params.map { p -> p.follow.takeIf { p.choices.isEmpty() } }) }
     val inRun = remember(runs) { runs.flatMap { it.indices }.toSet() }
@@ -186,9 +190,9 @@ internal fun ShaderParamRows(
             else {
                 val name = opener(run)
                 val open = opened[name] == true
-                val at = k++
+                val place = k++
                 key(i, true) {
-                    SeriesRow(run, params, now, open = open, segShapes(at, total)) {
+                    SeriesRow(run, params, now, open = open, segShapes(place, total)) {
                         opened[name] = opened[name] != true
                     }
                 }
@@ -202,7 +206,7 @@ internal fun ShaderParamRows(
                         // While they close, each keeps the place it had in the open group.
                         val of = if (open) total else total + run.indices.count()
                         Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
-                            run.indices.forEachIndexed { j, c -> key(c, false) { Param(c, at + 1 + j, of) } }
+                            run.indices.forEachIndexed { j, c -> key(c, false) { Param(c, place + 1 + j, of) } }
                         }
                     }
                 }

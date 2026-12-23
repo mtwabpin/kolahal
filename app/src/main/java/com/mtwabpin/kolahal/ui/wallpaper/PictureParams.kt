@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-27 Fri 23:39]
+// LAST_UPDATED: [2026-12-23 Wed 22:53]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.wallpaper
 
@@ -19,9 +19,15 @@ import java.time.LocalTime
 /**
  * A picture's own parameters ([ParamTarget]): at first what home has for [shader], then what is changed in the
  * composer. They stay with the picture: nothing is kept, and the values home and the live wallpaper use stay as
- * they are. [time] is the hour the picture shows, for the values that follow the time of day.
+ * they are. [phone] is the phone as it was when the composer opened: a battery that goes down doesn't change the picture
+ * between Save and Set as wallpaper. [time] is the hour the picture shows, for the values that follow the time of day.
  */
-internal class PictureParams(private val context: Context, private val shader: String, private val time: () -> LocalTime) : ParamTarget {
+internal class PictureParams(
+    private val context: Context,
+    private val shader: String,
+    private val phone: ShaderValues.Phone,
+    private val time: () -> LocalTime,
+) : ParamTarget {
     private val _values = MutableStateFlow(mapOf(shader to ShaderParams.values.value[shader].orEmpty()))
     private val _follows = MutableStateFlow(mapOf(shader to ShaderParams.follows.value[shader].orEmpty()))
     private val _formulas = MutableStateFlow(mapOf(shader to ShaderParams.formulas.value[shader].orEmpty()))
@@ -48,11 +54,14 @@ internal class PictureParams(private val context: Context, private val shader: S
         _formulas.update { it - name }
     }
 
-    /** The phone as it is now, at the picture's hour. */
-    override fun phone(): ShaderValues.Phone = ShaderActions.phone(context).copy(time = time())
+    /** The picture's phone, at the picture's hour. */
+    override fun phone(): ShaderValues.Phone = phone.copy(time = time())
 
-    override suspend fun sources(): List<ShaderValues.Source> =
-        withContext(Dispatchers.IO) { ShaderActions.sources(context, series = false, fresh = true) }
+    /** The values there are to follow, each as the picture has it: the hour and the battery are the picture's. */
+    override suspend fun sources(): List<ShaderValues.Source> = withContext(Dispatchers.IO) {
+        ShaderActions.sources(context, series = false, fresh = true)
+            .map { s -> if (s.id in ShaderValues.BUILT_IN) s.copy(value = ShaderValues.of(s.id, emptyMap(), phone())) else s }
+    }
 
     /** The value of each of [params] in the picture, in order ([PictureMath.values]). */
     fun now(params: List<ShaderParam>): List<Float> = PictureMath.values(
