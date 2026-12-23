@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:36]
+// LAST_UPDATED: [2026-12-23 Wed 19:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -28,19 +28,20 @@ import kotlin.concurrent.withLock
  * have the moved file open, while the path has the new, sound one. So nobody moves what is at the path before it is
  * checked there ([isDamaged]), and the check, the move and every opening wait for each other ([alone]). The orders:
  * - One process finds it, moves it and opens a new one. The other finds it later, in the old file it still has open: the
- *   path has a sound file, which stays. It only closes the old one. A slow thread of the first process does the same.
+ *   path has a sound file, which stays, and it opens that. A slow thread of the first process does the same.
  * - Both find it at once: the second waits. Then the path has a sound file, or none yet, and nothing is moved.
  * - One is making the new file while the other finds the damage: that one waits until the file is whole.
  * - The other never reads the damaged page: it would go on writing to the old file. [KeptDb] sees that the path has
  *   another file, and opens that.
- * - The one that closes the old file last must not delete the new one's `-wal`, as an older Android's SQLite may do, by path
- *   too: [keepOpen] sees to it that nobody is the last.
+ * - Nobody closes the old file, in either process ([letGo]). A thread may be in the middle of using it. And who closes a
+ *   file last deletes its `-wal`, which an older Android's SQLite may do by path too: that is the new one's by then.
+ * - It is met in the middle of an upgrade: the upgrade fails, the file is moved, and the opening starts again.
  * - A false alarm (a read that went wrong once, the wrong file): the check finds nothing, and nothing is moved. The same
  *   when the check can't be made, or the other process can't be waited for.
  *
  * While a damaged database waits for its owner ([held]), nothing that follows from the empty one may delete what is left
- * elsewhere: plugins' databases, older backups, a plugin folder's files. A full import ends that, or `backup start-over`
- * ([startOver]). The moved files stay after it too.
+ * elsewhere: plugins' databases, older backups, a plugin folder's files. A full import ends that, unless the backup was made
+ * meanwhile and so lacks the same ([Backup.DAMAGED]), or `backup start-over` ([startOver]). The moved files stay after it too.
  */
 object DamagedDb {
     const val MAIN = "kolahal.db"
@@ -55,8 +56,12 @@ object DamagedDb {
     /** A moved database: `kolahal.db-20261223-201455-038`. */
     private val MOVED = Regex("""(.+)-\d{8}-\d{6}-\d{3}""")
 
-    /** How long an opening, or one who found damage, waits for the other process. */
-    private const val WAIT_MS = 5_000L
+    /**
+     * How long an opening, or one who found damage, waits for the other process: as long as SQLite waits for a lock.
+     * After it waited for nothing, nobody waits again for [NO_WAIT_MS].
+     */
+    private const val WAIT_MS = 2_500L
+    private const val NO_WAIT_MS = 30_000L
     private const val STEP_MS = 10L
     private const val TAG = "Kolahal"
 
@@ -90,24 +95,36 @@ object DamagedDb {
         (if (name == FEEDS) "The feeds' database was damaged" else "Kolahal's database was damaged") +
             "\nIt was set aside, and an empty one is in use\nTap for Settings → Backup → Import a backup\nWithout a backup, run '$START_OVER'"
 
+    /** What a backup made while a database is [held] says of itself, wherever it is made. */
+    internal const val WITHOUT = "Without what was in the damaged database"
+
     internal const val START_OVER = "backup start-over"
 
     // ---- when damage is found --------------------------------------------------------------
 
-    /** For the database [name]: Android calls it with the connection that met the damage, on any thread of either process. */
-    internal fun handler(context: Context, name: String) = DatabaseErrorHandler { db ->
+    /**
+     * For the database [name]: Android calls it with the connection that met the damage, on any thread of either process.
+     * It leaves that connection open. [KeptDb] opens the new file at the next use, once the old one was moved.
+     */
+    internal fun handler(context: Context, name: String) = DatabaseErrorHandler { met(context, name) }
+
+    /** Someone met damage in the database [name]: moves it when that is so. */
+    internal fun met(context: Context, name: String) {
         Log.e(TAG, "$name: SQLite found damage")
+        // Without its file there is no lock, and without the lock nothing is moved.
+        val lock = lockFile(context, name)
+        if (!make(lock)) {
+            makeRoom(context)
+            make(lock)
+        }
         alone(context, name) { alone ->
-            keepOpen(context, name)
-            // One that isn't open was being opened. Android opens it again after this, and couldn't if it was closed here.
-            if (db.isOpen) try {
-                db.close()
-            } catch (e: SQLiteException) {
-                Log.w(TAG, "$name: closing it failed", e)
-            }
             if (alone) setAside(context, name)
+            gates.getValue(name).met++
         }
     }
+
+    /** How often damage was met in the database [name], by this process. */
+    internal fun timesMet(name: String): Int = gates[name]?.met ?: 0
 
     /** Moves the database [name] to [folder] when it is there and damaged. Only under [alone]. */
     private fun setAside(context: Context, name: String) {
@@ -130,7 +147,6 @@ object DamagedDb {
             moved += end
         }
         Log.e(TAG, "$name: damaged, moved to ${to.name}")
-        keepOpen(context, name)
     }
 
     /**
@@ -151,8 +167,8 @@ object DamagedDb {
 
     /**
      * Whether [line], the first that SQLite's integrity_check gives, tells of damage. `ok` doesn't. Nor does a page that
-     * couldn't be read (error 10) or had no room in memory (7): the next read may work. A file that ends before its page
-     * (522, one of the kinds of 10) is damaged.
+     * couldn't be read (10) or had no room in memory (7): the next read may work. A file that ends before its page (522, one
+     * of the kinds of 10) is damaged. SQLite writes both `error code=10` and `error code 10`.
      */
     internal fun tellsOfDamage(line: String): Boolean {
         if (line == "ok") return false
@@ -160,27 +176,28 @@ object DamagedDb {
         return code == 522 || code and 0xff !in setOf(7, 10)
     }
 
-    private val ERROR = Regex("""error code=(\d+)""")
+    private val ERROR = Regex("""error code[= ](\d+)""")
 
     /** A connection that only reads, and leaves the file alone whatever it finds. */
     private fun reader(file: File): SQLiteDatabase =
         SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READONLY, DatabaseErrorHandler { })
 
-    /** The moved databases this process has open for good, by file name. Null for one that can't be opened. */
-    private val kept = HashMap<String, SQLiteDatabase?>()
+    /** The connections to moved files that this process still had. Never closed, and held here, as Android closes a lost one. */
+    private val left = ArrayList<SQLiteDatabase>()
+
+    /** [db]'s file was moved. Its [KeptDb] closes it after this, and it stays open all the same, for the threads that use it. */
+    internal fun letGo(db: SQLiteDatabase) = synchronized(left) {
+        db.acquireReference()
+        left += db
+    }
 
     /**
-     * Opens each moved database once more, until the process ends. Who closes a database last deletes its `-wal`. An
-     * older Android's SQLite may do that at the path the database had, which is the new one's by then. With this connection
-     * open, no other is the last. Before a connection to a moved file is closed, and before a new file is made.
+     * Frees what the phone can do without: the cache, whose pictures and files are fetched or made again. A move needs no
+     * room, but the new database does, and Android's way would have given it the damaged one's.
      */
-    internal fun keepOpen(context: Context, name: String) = synchronized(kept) {
-        for (file in moved(context, name)) if (file.name !in kept) kept[file.name] = try {
-            // The first read takes the lock that says it is open.
-            reader(file).also { it.number("SELECT COUNT(*) FROM sqlite_master") }
-        } catch (_: SQLiteException) {
-            null
-        }
+    internal fun makeRoom(context: Context) {
+        Log.w(TAG, "no room for a new database: the cache is emptied")
+        context.cacheDir.listFiles()?.forEach { it.deleteRecursively() }
     }
 
     // ---- one at a time ---------------------------------------------------------------------
@@ -188,29 +205,51 @@ object DamagedDb {
     /** Held in this process by one thread at a time ([mine]), and against the other process ([theirs]). */
     private class Gate {
         val mine = ReentrantLock()
+
+        // The rest is written only by who has [mine].
         var theirs: FileLock? = null
+
+        /** When someone waited for the other process for nothing ([System.nanoTime]). */
+        var waitedAt: Long? = null
+
+        @Volatile
+        var met = 0
     }
 
     private val gates = ConcurrentHashMap<String, Gate>()
+
+    /** In no backup, and never deleted. */
+    private fun lockFile(context: Context, name: String) = File(context.noBackupFilesDir, "$name.lock")
+
+    /** Makes the empty [file] if it isn't there. Returns whether it is there. */
+    private fun make(file: File): Boolean = file.exists() || try {
+        file.createNewFile()
+        true
+    } catch (_: IOException) {
+        false
+    }
 
     /**
      * Runs [block] while nobody else opens, checks or moves the database [name], in this process or the other. It is told
      * whether that is so: false when the other process can't be waited for, or the lock file can't be opened. An opening
      * goes on then, as no lock may keep home from starting. A thread that is in here may come in again: Android finds
      * damage while it opens.
+     *
+     * [already] is asked once this process's other threads are done, before the other process is waited for: what one of
+     * them did may be all that [block] was for. Then that is returned, and [block] doesn't run.
      */
-    internal fun <T> alone(context: Context, name: String, block: (Boolean) -> T): T {
+    internal fun <T : Any> alone(context: Context, name: String, already: () -> T? = { null }, block: (Boolean) -> T): T {
         val gate = gates.computeIfAbsent(name) { Gate() }
         return gate.mine.withLock {
             if (gate.mine.holdCount > 1) return@withLock block(gate.theirs != null)
-            // In no backup, and never deleted.
+            already()?.let { return@withLock it }
             val channel = try {
-                RandomAccessFile(File(context.noBackupFilesDir, "$name.lock"), "rw").channel
+                RandomAccessFile(lockFile(context, name), "rw").channel
             } catch (_: IOException) {
                 null
             }
             try {
-                gate.theirs = channel?.let(::lock)
+                gate.theirs = channel?.let { lock(it, gate) }
                 block(gate.theirs != null)
             } finally {
                 gate.theirs = null
@@ -220,15 +259,23 @@ object DamagedDb {
         }
     }
 
-    private fun lock(channel: FileChannel): FileLock? {
-        val end = System.nanoTime() + WAIT_MS * 1_000_000
+    private fun lock(channel: FileChannel, gate: Gate): FileLock? {
+        val start = System.nanoTime()
+        val waits = gate.waitedAt?.let { start - it > NO_WAIT_MS * 1_000_000 } ?: true
+        val end = if (waits) start + WAIT_MS * 1_000_000 else start
         while (true) {
             try {
-                channel.tryLock()?.let { return it }
+                channel.tryLock()?.let {
+                    gate.waitedAt = null
+                    return it
+                }
             } catch (_: IOException) {
                 return null
             }
-            if (System.nanoTime() >= end) return null
+            if (System.nanoTime() >= end) {
+                if (waits) gate.waitedAt = System.nanoTime()
+                return null
+            }
             Thread.sleep(STEP_MS)
         }
     }

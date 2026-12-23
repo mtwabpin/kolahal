@@ -1,9 +1,13 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:36]
+// LAST_UPDATED: [2026-12-23 Wed 19:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
+import android.app.ActivityManager
+import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteException
+import android.database.sqlite.SQLiteFullException
+import android.os.Process
 import androidx.documentfile.provider.DocumentFile
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -11,6 +15,7 @@ import com.mtwabpin.kolahal.LogLinesSince
 import com.mtwabpin.kolahal.feeds.FeedDb
 import com.mtwabpin.kolahal.script.PluginDb
 import com.mtwabpin.kolahal.script.ScriptFolder
+import com.mtwabpin.kolahal.script.ScriptScheduler
 import com.mtwabpin.kolahal.waitUntil
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -26,8 +31,8 @@ import java.io.RandomAccessFile
 
 /**
  * A damaged database is set aside whole, and a sound one is never touched, whoever says it is damaged ([DamagedDb]). Each
- * test has a real file whose pages were overwritten. The two processes are two [Db] objects here: what matters between
- * them is which file each has open, and that is the same.
+ * test has a real file whose pages were overwritten. The two processes are two [Db] objects here, as what matters between
+ * them is mostly which file each has open. Only [theOtherProcessWaitsWhileHomeHasTheLock] has `:script` itself.
  */
 @RunWith(AndroidJUnit4::class)
 class KeptDbTest {
@@ -75,15 +80,23 @@ class KeptDbTest {
     private fun note(db: SQLiteDatabase): String? =
         db.rawQuery("SELECT text FROM notes", null).use { if (it.moveToFirst()) it.getString(0) else null }
 
-    /** Makes the database with a note and [LINES] log lines. [sound] false: with pages in its middle overwritten. */
-    private fun make(sound: Boolean = false) {
+    /**
+     * Makes the database with a note and [LINES] log lines, or as many plugins and the number of an [older] version. [sound] false: with
+     * pages in its middle overwritten.
+     */
+    private fun make(sound: Boolean = false, older: Int? = null) {
         val db = Db(context, name)
         db.writableDatabase.apply {
             beginTransaction()
             execSQL("INSERT INTO notes (text, created) VALUES ('milk', 1)")
-            repeat(LINES) { add(this, "line $it ".repeat(40)) }
+            repeat(LINES) {
+                val text = "line $it ".repeat(40)
+                if (older == null) add(this, text)
+                else execSQL("INSERT INTO scripts (name, lang, code) VALUES (?, 'lua', ?)", arrayOf("p$it", text))
+            }
             setTransactionSuccessful()
             endTransaction()
+            if (older != null) version = older
         }
         // The last connection puts the log beside the file into it.
         db.close()
@@ -198,6 +211,108 @@ class KeptDbTest {
         Thread.sleep(1_200)
         assertEquals(1, lines(second.writableDatabase))
         waitForTheLine()
+    }
+
+    /** Home stopped when one of its threads closed the old database while another was in the middle of using it. */
+    @Test
+    fun aThreadThatUsesTheOldOneGoesOn() {
+        make()
+        val first = open()
+        val second = open()
+        val inUse = second.writableDatabase
+        inUse.beginTransaction()
+        meetDamage(first.writableDatabase)
+        add(first.writableDatabase, "after")
+        Thread.sleep(1_200)
+        // Another thread, as this one is in a transaction, which ends where it began.
+        var other: SQLiteDatabase? = null
+        Thread { other = second.writableDatabase }.apply { start() }.join(10_000)
+        assertEquals(1, lines(other!!))
+        assertEquals("milk", note(inUse))
+        inUse.setTransactionSuccessful()
+        inUse.endTransaction()
+        assertEquals("milk", note(inUse))
+        assertEquals("out of its transaction, this one has the new file too", 1, lines(second.writableDatabase))
+        waitForTheLine()
+    }
+
+    /** An update from version 16 reads every plugin, and meets the damage in its transaction. */
+    @Test
+    fun damageMetInAnUpgradeIsSetAsideToo() {
+        make(older = 16)
+        val db = open().writableDatabase
+        assertEquals(1, moved().size)
+        assertEquals(0L, db.number("SELECT COUNT(*) FROM scripts"))
+        waitForTheLine()
+    }
+
+    /** A database that finds no room for its tables until the cache is empty. */
+    private class Cramped(context: Context, name: String, private val taken: File) : KeptDb(context, name, 1) {
+        override fun onCreate(db: SQLiteDatabase) {
+            if (taken.exists()) throw SQLiteFullException("database or disk is full")
+            db.execSQL("CREATE TABLE logs (text TEXT)")
+        }
+
+        override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+    }
+
+    /** Android's way freed the damaged file's room for the new one. This one keeps it, so the cache goes. */
+    @Test
+    fun onAFullPhoneTheCacheMakesRoomForTheNewOne() {
+        val taken = File(context.cacheDir, "kept-test/taken").apply { parentFile!!.mkdirs(); writeText("room") }
+        val cramped = Cramped(context, name, taken).also { opened += it }
+        try {
+            cramped.writableDatabase
+            fail("no database was damaged, so the cache stays")
+        } catch (_: SQLiteFullException) {
+        }
+        assertTrue(taken.exists())
+
+        val aside = File(DamagedDb.folder(context), "$name-20010203-040506-007").apply { parentFile!!.mkdirs(); writeText("") }
+        assertEquals(0, lines(cramped.writableDatabase))
+        assertFalse(taken.exists())
+        assertTrue("the damaged one stays", aside.exists())
+        waitForTheLine()
+    }
+
+    /** A thread that waited for another of its process has what that one opened. It doesn't go on to wait for the other process. */
+    @Test
+    fun aThreadThatWaitedLooksAgain() {
+        var ran = false
+        assertEquals("open", DamagedDb.alone(context, name, already = { "open" }) { ran = true; "opened again" })
+        assertFalse(ran)
+    }
+
+    /**
+     * `:script` is another process: it opens its database at a run's start, and waits while home has the lock, as home
+     * would be checking or moving the file then.
+     */
+    @Test
+    fun theOtherProcessWaitsWhileHomeHasTheLock() {
+        val manager = context.getSystemService(ActivityManager::class.java)
+        fun other() = manager.runningAppProcesses.orEmpty().firstOrNull { it.processName.endsWith(":script") }?.pid
+        val scripts = ScriptRepository.get(context)
+        val logs = LogRepository.get(context)
+        val script = scripts.create("kept-lock-test", ScriptLang.LUA, "log('ran')")
+        fun ran() = logs.recent(200, afterId = logLines.start).any { it.source == script.name }
+        try {
+            other()?.let { pid ->
+                Process.killProcess(pid)
+                waitUntil(":script doesn't end") { other() != pid }
+            }
+            DamagedDb.alone(context, DamagedDb.MAIN) { locked ->
+                assertTrue("the lock is free", locked)
+                ScriptScheduler.runNow(context, script)
+                waitUntil(":script doesn't start", 30_000) { other() != null }
+                // Less than it waits at most.
+                Thread.sleep(1_500)
+                assertFalse("it didn't wait", ran())
+            }
+            waitUntil("it doesn't go on", 30_000) { ran() }
+        } finally {
+            ScriptScheduler.cancel(context, script.id)
+            scripts.delete(script.id)
+        }
     }
 
     /** Someone says it is damaged, and it isn't: it stays, with all that is in it. */

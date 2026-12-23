@@ -1,14 +1,17 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:36]
+// LAST_UPDATED: [2026-12-23 Wed 19:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteDatabaseCorruptException
+import android.database.sqlite.SQLiteDatabaseLockedException
+import android.database.sqlite.SQLiteException
 import android.database.sqlite.SQLiteOpenHelper
 import android.os.SystemClock
 import android.system.ErrnoException
 import android.system.Os
+import android.system.OsConstants
 
 /**
  * A database of Kolahal's own: kolahal.db ([Db]) and feeds.db ([com.mtwabpin.kolahal.feeds.FeedDb]). Home and the
@@ -25,9 +28,13 @@ abstract class KeptDb(context: Context, protected val name: String, version: Int
     }
 
     /** The open database, and which file that is ([inode]): the path may come to have another. */
-    private class Opened(val db: SQLiteDatabase, val inode: Long?) {
+    private class Opened(val db: SQLiteDatabase, val inode: Long?, @Volatile var timesMet: Int) {
         @Volatile
         var lookedAt = SystemClock.elapsedRealtime()
+
+        /** Once the path has another file, or none. */
+        @Volatile
+        var isReplaced = false
     }
 
     @Volatile
@@ -36,50 +43,77 @@ abstract class KeptDb(context: Context, protected val name: String, version: Int
     override fun getWritableDatabase(): SQLiteDatabase = get(writable = true)
     override fun getReadableDatabase(): SQLiteDatabase = get(writable = false)
 
-    private fun get(writable: Boolean): SQLiteDatabase {
-        val now = opened?.takeIf { it.db.isOpen && (!writable || !it.db.isReadOnly) }
-        if (now != null && !isReplaced(now)) return now.db
-        return DamagedDb.alone(app, name) {
-            if (now != null && opened === now) {
-                DamagedDb.keepOpen(app, name)
+    private fun get(writable: Boolean): SQLiteDatabase =
+        current(writable) ?: DamagedDb.alone(app, name, already = { current(writable) }) {
+            opened?.takeIf { it.db.isOpen && it.isReplaced }?.let {
+                DamagedDb.letGo(it.db)
                 close()
+                opened = null
             }
-            val db = try {
-                open(writable)
-            } catch (_: SQLiteDatabaseCorruptException) {
-                // Met just after opening, as the version was read or the tables were upgraded. The file is set aside by now.
-                open(writable)
-            }
+            val db = openAnyway(writable)
             if (opened?.db !== db) {
                 // Made while there is room for a folder: the move itself needs none.
                 DamagedDb.folder(app).mkdirs()
-                opened = Opened(db, inode())
+                opened = Opened(db, inode(), DamagedDb.timesMet(name))
                 if (DamagedDb.held(app, name)) tell()
             }
             db
         }
-    }
 
-    private fun open(writable: Boolean): SQLiteDatabase =
-        if (writable) super.getWritableDatabase() else super.getReadableDatabase()
+    /** The database when it is open, for writing if asked, and still the one at the path. */
+    private fun current(writable: Boolean): SQLiteDatabase? =
+        opened?.takeIf { it.db.isOpen && (!writable || !it.db.isReadOnly) && !isReplaced(it) }?.db
 
     /**
-     * Whether the other process set the file aside that [now] has open, and made a new one. It looks once a second at
-     * most. Not in the middle of this thread's transaction, which ends in the file it began in.
+     * Opens the file at the path. When that fails, it tries again, once for each of these:
+     * - Damage was met after the file opened, as its version was read or its tables were upgraded. It is set aside by then,
+     *   and the next try makes a new one.
+     * - The new one can't be made: the phone may be full, as it often is when a database gets damaged. The cache goes first.
      */
-    private fun isReplaced(now: Opened): Boolean {
-        val time = SystemClock.elapsedRealtime()
-        if (time - now.lookedAt < LOOK_MS) return false
-        now.lookedAt = time
-        val there = inode() ?: return false
-        return now.inode != null && there != now.inode && !now.db.inTransaction()
+    private fun openAnyway(writable: Boolean): SQLiteDatabase {
+        val before = DamagedDb.moved(app, name).size
+        var newFile = false
+        var room = false
+        while (true) try {
+            return if (writable) super.getWritableDatabase() else super.getReadableDatabase()
+        } catch (e: SQLiteException) {
+            // Android tells its handler of most damage, but not of what it meets as it prepares a statement.
+            if (e is SQLiteDatabaseCorruptException && !newFile && DamagedDb.moved(app, name).size == before) DamagedDb.met(app, name)
+            when {
+                !newFile && (e is SQLiteDatabaseCorruptException || DamagedDb.moved(app, name).size > before) -> newFile = true
+                !room && e !is SQLiteDatabaseCorruptException && e !is SQLiteDatabaseLockedException && DamagedDb.held(app, name) -> {
+                    room = true
+                    DamagedDb.makeRoom(app)
+                }
+
+                else -> throw e
+            }
+        }
     }
 
-    /** Which file is at the path, or null when there is none. */
+    /**
+     * Whether the file that [now] has open was set aside, by this process or the other. It looks once a second at most, and
+     * at once after this process met damage. Not in the middle of this thread's transaction, which ends in the file it
+     * began in.
+     */
+    private fun isReplaced(now: Opened): Boolean {
+        if (!now.isReplaced) {
+            val time = SystemClock.elapsedRealtime()
+            val timesMet = DamagedDb.timesMet(name)
+            if (timesMet == now.timesMet && time - now.lookedAt < LOOK_MS) return false
+            now.timesMet = timesMet
+            now.lookedAt = time
+            val there = inode()
+            now.isReplaced = now.inode != null && there != null && there != now.inode
+        }
+        return now.isReplaced && !now.db.inTransaction()
+    }
+
+    /** Which file is at the path: [NONE] when there is none, null when that can't be told. */
     private fun inode(): Long? = try {
         Os.stat(app.getDatabasePath(name).path).st_ino
-    } catch (_: ErrnoException) {
-        null
+    } catch (e: ErrnoException) {
+        if (e.errno == OsConstants.ENOENT) NONE else null
     }
 
     /** On a thread of its own: the log is in a [KeptDb] too, which may be the one being opened. */
@@ -102,5 +136,8 @@ abstract class KeptDb(context: Context, protected val name: String, version: Int
 
     private companion object {
         const val LOOK_MS = 1_000L
+
+        /** No file has this number. */
+        const val NONE = 0L
     }
 }

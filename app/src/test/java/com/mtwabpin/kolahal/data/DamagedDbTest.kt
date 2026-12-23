@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:36]
+// LAST_UPDATED: [2026-12-23 Wed 19:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -14,10 +14,14 @@ class DamagedDbTest {
     @Test
     fun onlyDamageIsDamage() {
         assertFalse(DamagedDb.tellsOfDamage("ok"))
-        // The phone couldn't read a page (10, 266), or had no memory for it (7).
-        for (code in listOf(10, 266, 7)) assertFalse("$code", DamagedDb.tellsOfDamage("Tree 4 page 9: btreeInitPage() returns error code $code"))
-        // A page that makes no sense (11), and a file that ends before its page (522).
-        for (code in listOf(11, 522)) assertTrue("$code", DamagedDb.tellsOfDamage("Tree 4 page 9: btreeInitPage() returns error code $code"))
+        // Both ways SQLite writes it, under the line that names the database.
+        for (text in listOf("unable to get the page. error code=", "btreeInitPage() returns error code ")) {
+            val line = "*** in database main ***\nTree 4 page 9: $text"
+            // The phone couldn't read a page (10, 266), or had no memory for it (7).
+            for (code in listOf(10, 266, 7)) assertFalse("$text$code", DamagedDb.tellsOfDamage("$line$code"))
+            // A page that makes no sense (11), and a file that ends before its page (522).
+            for (code in listOf(11, 522)) assertTrue("$text$code", DamagedDb.tellsOfDamage("$line$code"))
+        }
         assertTrue(DamagedDb.tellsOfDamage("row 12 missing from index logs_kind_ts"))
     }
 
