@@ -578,6 +578,7 @@
 				for (const o of h.options) out.push(item(`Option: ${o.name}, ${o.choices.length ? o.choices.join(' or ') : o.default || '""'}`));
 				for (const s of h.secrets) out.push(item(`Key: ${s.name}, sent only to ${s.hosts.join(', ')}`));
 				if (h.gives.length) out.push(item(`Gives shaders: ${h.gives.join(', ')}`));
+				if (h.shaders.length) out.push(item(`Brings shaders: ${h.shaders.join(', ')}`));
 				if (h.notify) out.push(item('Suggests allowing notifications'));
 				const asks = [...(h.internet ? ['internet'] : []), ...h.uses].map((a) => (ACCESS_LABELS as Record<string, string>)[a] ?? a);
 				out.push(item(asks.length ? `Asks for: ${asks.join(', ')}` : 'Asks for no access'));

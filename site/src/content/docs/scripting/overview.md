@@ -646,6 +646,7 @@ them, and the [library](/scripting/library/) plugins have them too.
 | `@every <15m\|1h\|1d>`, `@at <HH:mm>[, …]` | The suggested timer. Kolahal sets it when you add the plugin from a file, a folder or the library. |
 | `@notify` | Suggests notifications. Kolahal switches them on when you add the plugin. |
 | `@gives <name>[, …]` | The values it gives [shaders](/scripting/shaders/#values-to-follow) with `shader.give`. |
+| `@shaders <name>[, …]` | The [shaders the plugin brings](#shaders-a-plugin-brings) with it. |
 | `@widget <kind> [<size>]` | The plugin has a [widget](#widgets) for the widgets page, of this kind. The size is the one it starts with. |
 | `@page [<args>]` | The plugin has a [page](/scripting/api/#pages): `gui <name>` runs it with these arguments to open it. |
 | `@share <kind>[, …]` | The plugin takes what you [share with it](#share-with-a-plugin): `text`, `link`, `image`. |
@@ -654,6 +655,27 @@ them, and the [library](/scripting/library/) plugins have them too.
 
 The [Plugin check](/tools/script-check/) reads a plugin's header and syntax in your browser, as the
 editor would, before the plugin goes on the phone.
+
+## Shaders a plugin brings
+
+A plugin in Get more plugins can bring [shaders](/scripting/shaders/) of its own, up to 8, for its page
+and its pictures:
+
+```lua
+-- @shaders shells, lattice, spectrum
+-- @requires 1.15.0
+```
+
+- Its sheet says how many it brings, and **Show code** shows their code below the plugin's.
+- They are installed, updated, renamed and deleted with the plugin. A backup has them too.
+- They are for that plugin only, so the Shaders tab doesn't list them. A name in the plugin's code means its
+  own shader first, then one of the Shaders tab's.
+- In the repository, each is a file beside the plugin, such as `scripts/atoms/shaders/shells.agsl`. The
+  [contributing guide](https://github.com/mtwabpin/kolahal-scripts/blob/main/CONTRIBUTING.md#a-plugin-that-brings-shaders)
+  has the rules.
+- A plugin you write on the phone, or add from a file or a folder, can't bring shaders. Add the shader in the
+  Shaders tab and use its name in the plugin.
+- Needs Kolahal 1.15.0.
 
 <span id="the-sites-a-script-reaches"></span>
 

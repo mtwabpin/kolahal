@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 23:45]
+// LAST_UPDATED: [2026-12-23 Wed 10:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -513,10 +513,11 @@ class ScriptCommands(
         }
         val update = scripts.byName(entry.name) != null
         val code = catalog.download(entry)
+        val shaders = entry.shaders.associate { it.name to catalog.download(entry, it) }
         val asks = ScriptAccess.asksFor(code)
         // One with About this service arrives off too: `script on` shows it first.
         val notice = ServiceNotice.of(entry.name, code)
-        val s = catalog.install(entry, code, replace = replace, switchOn = asks.isEmpty() && notice == null)
+        val s = catalog.install(entry, code, replace = replace, switchOn = asks.isEmpty() && notice == null, shaders = shaders)
         if (update) {
             info("Updated ${s.name}.${s.lang.ext} to ${entry.version}", scriptCtx(s))
             return

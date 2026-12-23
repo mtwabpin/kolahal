@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 02:31]
+// LAST_UPDATED: [2026-12-23 Wed 10:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -64,6 +64,7 @@ import com.mtwabpin.kolahal.script.PlannedRuns
 import com.mtwabpin.kolahal.script.PluginData
 import com.mtwabpin.kolahal.script.PluginFolders
 import com.mtwabpin.kolahal.script.PluginParts
+import com.mtwabpin.kolahal.script.PluginShaders
 import com.mtwabpin.kolahal.script.ScriptAccess
 import com.mtwabpin.kolahal.script.ScriptMeta
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
@@ -364,6 +365,14 @@ private fun ScriptSheetPage(
                 desc
             )
                 .joinToString(" · "),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        val shaders by produceIo(0, s.name, s.code, what = "Counting a plugin's shaders") {
+            PluginShaders.all(context, s.name).size
+        }
+        if (shaders > 0) Text(
+            "Brings ${bringsShaders(shaders)}",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

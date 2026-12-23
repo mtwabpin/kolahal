@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 02:31]
+// LAST_UPDATED: [2026-12-23 Wed 10:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -10,6 +10,7 @@ import androidx.core.database.sqlite.transaction
 import com.mtwabpin.kolahal.script.PluginDb
 import com.mtwabpin.kolahal.script.PluginFolders
 import com.mtwabpin.kolahal.script.PluginParts
+import com.mtwabpin.kolahal.script.PluginShaders
 import com.mtwabpin.kolahal.script.PluginWallpaper
 import com.mtwabpin.kolahal.script.ScriptAccess
 import com.mtwabpin.kolahal.script.ScriptCatalog
@@ -560,6 +561,7 @@ class ScriptRepository private constructor(private val context: Context) {
      * Renames a script. Check the name first (`ScriptNames.invalid`).
      * - Its secrets and its status line (with its bar and refresh), stored by name, move with it.
      * - So does everything its widgets keep: what each one shows, and each further widget's own options.
+     * - So do the shaders it brought ([PluginShaders]).
      * - A copy from the library or from Get more scripts becomes yours. It no longer gets their updates.
      * - Lines already in the log keep the old name.
      */
@@ -616,6 +618,7 @@ class ScriptRepository private constructor(private val context: Context) {
                 scope
             )
         }
+        PluginShaders.rename(context, s.name, to)
         forgetOrigin(s.name)
         changed()
         // Its placed widgets follow the name. The list of placed widgets belongs to the main process.
@@ -682,7 +685,7 @@ class ScriptRepository private constructor(private val context: Context) {
     fun delete(id: Long) {
         // Its timers, secrets, options, status line and widget content are deleted with it.
         ScriptScheduler.cancel(context, id)
-        byId(id)?.let {
+        val name = byId(id)?.also {
             SecretStore(context).clear(it.name)
             // Its options, and what you set for each of its further widgets.
             val (options, args) = namedOrFurther(
@@ -700,13 +703,14 @@ class ScriptRepository private constructor(private val context: Context) {
             // The ids it gave its widgets go too, unless one of them is still placed.
             runCatching { widgetsPage?.scriptDeleted(it.name) }
             forgetOrigin(it.name)
-        }
+        }?.name
         db.writableDatabase.delete("scripts", "id = ?", arrayOf(id.toString()))
         db.writableDatabase.delete("kv", "scope = ?", arrayOf(scopeOf(id)))
         // By its id, which the next plugin may get. After its row is gone, so no run of it finds them again.
         PluginFolders.clear(context, id)
         PluginWallpaper.forget(context, id)
         PluginDb.delete(context, id)
+        name?.let { PluginShaders.delete(context, it) }
         changed()
     }
 

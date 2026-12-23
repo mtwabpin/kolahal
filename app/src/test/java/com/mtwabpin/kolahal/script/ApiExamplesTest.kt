@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 02:31]
+// LAST_UPDATED: [2026-12-23 Wed 10:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -121,6 +121,7 @@ class ApiExamplesTest {
             assertEquals("https://example.com/terms", ScriptMeta.terms(code))
             assertEquals(ScriptMeta.Content.DATA, ScriptMeta.service(code).content)
             assertEquals(listOf("battery", "steps"), ScriptMeta.gives(code))
+            assertEquals(listOf("rings", "waves"), ScriptMeta.shaders(code))
             assertEquals(setOf("link", "image"), ScriptMeta.shares(code))
             assertEquals(30, ScriptMeta.every(code))
             assertEquals(listOf("07:30", "21:00"), ScriptMeta.at(code))

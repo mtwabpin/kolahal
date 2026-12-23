@@ -1,0 +1,127 @@
+// LAST_UPDATED: [2026-12-23 Wed 10:37]
+// REVIEWED: no
+package com.mtwabpin.kolahal.script
+
+import android.net.Uri
+import androidx.core.content.edit
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.mtwabpin.kolahal.data.Backup
+import com.mtwabpin.kolahal.data.ScriptRepository
+import com.mtwabpin.kolahal.data.Stores
+import com.mtwabpin.kolahal.data.sha256Hex
+import com.mtwabpin.kolahal.shader.Shaders
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+import java.io.IOException
+
+/** A shared plugin that brings shaders: they come, change and go with it ([PluginShaders]). */
+@RunWith(AndroidJUnit4::class)
+class PluginPackTest {
+    private val context = InstrumentationRegistry.getInstrumentation().targetContext
+    private val repo = ScriptRepository.get(context)
+    private val catalog = ScriptCatalog(context)
+    private val cache = File(context.filesDir, "script-catalog.json")
+    private val prefs = Stores.SCRIPT_CATALOG.open(context)
+    private val hadCache = cache.takeIf { it.exists() }?.readBytes()
+    private val hadFetched = prefs.getLong("fetched", -1)
+    private val served = HashMap<String, String>()
+
+    private val code = "-- @shaders pk-shells, pk-lattice\nlog('v1')"
+
+    @Before
+    fun setUp() {
+        ScriptCatalog.reader = { url -> (served[url] ?: throw ScriptSources.Missing("HTTP 404")).toByteArray() }
+    }
+
+    @After
+    fun tearDown() {
+        ScriptCatalog.reader = null
+        for (name in listOf("pk-atoms", "pk-moved")) repo.byName(name)?.let { repo.delete(it.id) }
+        hadCache?.let { cache.writeBytes(it) } ?: cache.delete()
+        prefs.edit(commit = true) { if (hadFetched >= 0) putLong("fetched", hadFetched) else remove("fetched") }
+    }
+
+    /** kolahal-scripts' list has pk-atoms with [shaders], and answers with its files. Its entry there. */
+    private fun listed(code: String = this.code, vararg shaders: Pair<String, String>): ScriptCatalog.Entry {
+        val base = ScriptSources.DEFAULT.folderBase(null)
+        fun file(path: String, text: String) = JSONObject().put("path", path).put("size", text.toByteArray().size)
+            .put("sha256", sha256Hex(text.toByteArray())).also { served[base + path] = text }
+        val item = file("scripts/pk-atoms/pk-atoms.lua", code).put("name", "pk-atoms").put("lang", "lua").put("version", "1.0")
+            .put("shaders", JSONArray(shaders.map { (n, text) -> file("scripts/pk-atoms/shaders/$n.agsl", text).put("name", n) }))
+        catalog.keep(ScriptSources.DEFAULT, JSONObject().put("format", 1).put("scripts", JSONArray(listOf(item))).toString())
+        return catalog.cached(ScriptSources.DEFAULT)!!.single()
+    }
+
+    private fun install(e: ScriptCatalog.Entry) =
+        catalog.install(e, catalog.download(e), shaders = e.shaders.associate { it.name to catalog.download(e, it) })
+
+    private fun own(plugin: String = "pk-atoms") = PluginShaders.all(context, plugin)
+
+    @Test
+    fun theyComeChangeAndGoWithIt() {
+        val first = listed(code, "pk-shells" to "one", "pk-lattice" to "two")
+        val s = install(first)
+        assertEquals(mapOf("pk-lattice" to "two", "pk-shells" to "one"), own())
+        assertEquals("one", PluginShaders.source(context, "pk-atoms", "pk-shells"))
+        assertNull(PluginShaders.source(context, "pk-other", "pk-shells"))
+        assertFalse("the Shaders tab doesn't list it", Shaders.exists("pk-shells"))
+        assertEquals(ScriptCatalog.State.INSTALLED, catalog.state(first, repo.all()))
+
+        // Only a shader changed: an update all the same.
+        val second = listed(code, "pk-shells" to "three", "pk-lattice" to "two")
+        assertEquals(ScriptCatalog.State.UPDATE_AVAILABLE, catalog.state(second, repo.all()))
+        assertTrue(catalog.copy(s, second)!!.newer)
+        install(second)
+        assertEquals("three", own()["pk-shells"])
+        assertEquals(ScriptCatalog.State.INSTALLED, catalog.state(second, repo.all()))
+
+        repo.rename(s.id, "pk-moved")
+        assertEquals(emptyMap<String, String>(), own())
+        assertEquals("three", own("pk-moved")["pk-shells"])
+        repo.delete(s.id)
+        assertFalse(PluginShaders.dir(context, "pk-moved").exists())
+    }
+
+    /** A file that isn't the list's, or a shader that is missing, changes nothing. */
+    @Test
+    fun aBrokenDownloadChangesNothing() {
+        val first = listed(code, "pk-shells" to "one", "pk-lattice" to "two")
+        install(first)
+        val second = listed("$code\nlog('v2')", "pk-shells" to "three", "pk-lattice" to "four")
+        served.keys.filter { it.endsWith("pk-lattice.agsl") }.forEach { served[it] = "fiv5" }
+        assertThrows(IOException::class.java) { install(second) }
+        assertThrows(IllegalStateException::class.java) {
+            catalog.install(second, catalog.download(second), shaders = mapOf("pk-shells" to "three"))
+        }
+        assertEquals(code, repo.byName("pk-atoms")!!.code)
+        assertEquals(mapOf("pk-lattice" to "two", "pk-shells" to "one"), own())
+    }
+
+    @Test
+    fun aBackupHasThem() {
+        val s = install(listed(code, "pk-shells" to "one", "pk-lattice" to "two"))
+        val file = File(context.cacheDir, "kolahal-backup-pack.zip")
+        try {
+            Backup(context).export(Uri.fromFile(file))
+            repo.delete(s.id)
+            assertEquals(emptyMap<String, String>(), own())
+            val result = Backup(context).import(Uri.fromFile(file))
+            assertEquals(emptyList<String>(), result.skipped.filter { "pk-atoms" in it })
+            assertEquals(code, repo.byName("pk-atoms")!!.code)
+            assertEquals(mapOf("pk-lattice" to "two", "pk-shells" to "one"), own())
+        } finally {
+            file.delete()
+        }
+    }
+}

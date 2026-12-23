@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 23:45]
+// LAST_UPDATED: [2026-12-23 Wed 10:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -60,6 +60,16 @@ class StoresTest {
     @Test
     fun thePluginsDatabasesStayOutOfTheCloud() {
         val rule = """<exclude domain="database" path="plugins" />"""
+        val rules = sourceFile("src/main/res/xml/data_extraction_rules.xml").readText()
+        assertTrue(rule in rules.substringBefore("</cloud-backup>"))
+        assertFalse(rule in rules.substringAfter("<device-transfer>"))
+        assertTrue(rule in sourceFile("src/main/res/xml/backup_rules.xml").readText())
+    }
+
+    /** The shaders plugins brought go where the plugins do: to a new phone, not to the cloud. */
+    @Test
+    fun thePluginsShadersStayOutOfTheCloud() {
+        val rule = """<exclude domain="file" path="plugin-shaders/" />"""
         val rules = sourceFile("src/main/res/xml/data_extraction_rules.xml").readText()
         assertTrue(rule in rules.substringBefore("</cloud-backup>"))
         assertFalse(rule in rules.substringAfter("<device-transfer>"))

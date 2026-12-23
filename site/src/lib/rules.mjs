@@ -1,4 +1,4 @@
-// Copied from mtwabpin/kolahal-scripts (1.14.0, 4064c568a438), tools/rules.mjs, by scripts/copy-rules.mjs: change it there.
+// Copied from mtwabpin/kolahal-scripts (1.15.0, 4064c568a438), tools/rules.mjs, by scripts/copy-rules.mjs: change it there.
 // The rules a Kolahal script (Lua or JavaScript) or shader (AGSL) is checked by, as plain functions of its
 // text: no file system, no compiler, no dependencies. It runs in Node and in a browser.
 //
@@ -27,7 +27,7 @@ export const USES = ['notifications', 'clipboard', 'apps', 'commands', 'dnd', 'w
 // As Kolahal's ScriptMeta.EVENTS: what `@on` may name.
 export const EVENTS = ['unlock', 'charger', 'unplug', 'wifi', 'offline', 'notification', 'boot', 'headset'];
 // As Kolahal's ScriptCheck.DIRECTIVES: every `@` line a script's header may have, in its order.
-export const DIRECTIVES = ['command', 'desc', 'usage', 'on', 'uses', 'secret', 'option', 'title', 'author', 'version', 'tags', 'every', 'at', 'notify', 'requires', 'widget', 'page', 'share', 'gives', 'icon', 'connects', 'service', 'terms', 'content'];
+export const DIRECTIVES = ['command', 'desc', 'usage', 'on', 'uses', 'secret', 'option', 'title', 'author', 'version', 'tags', 'every', 'at', 'notify', 'requires', 'widget', 'page', 'shaders', 'share', 'gives', 'icon', 'connects', 'service', 'terms', 'content'];
 // As Kolahal's ScriptCheck.SCREEN_REFUSES: a script with a screen of its own runs only when you start it.
 export const SCREEN_REFUSES = ['every', 'at', 'on', 'widget', 'share'];
 // As Kolahal's ScriptMeta.SHARES: what an @share line may take from another app's share menu.
@@ -106,6 +106,11 @@ export const WIDGET_SIZES_OF = {
 // As Kolahal's ShaderValues: a value's name on a `@gives` line, and how many a script may give.
 const GIVES_NAME = /^[a-z][a-z0-9_-]{0,19}$/;
 const GIVES_MAX = 8;
+// As Kolahal's PluginShaders: the shaders a plugin brings, in its folder's shaders/ and named on its `@shaders` line. At
+// most so many, and so many bytes together; one alone has MAX_BYTES.
+const PACK_NAME = /^[a-z0-9][a-z0-9-]{0,39}$/;
+export const PACK_MAX = 8;
+export const PACK_BYTES = 256 * 1024;
 // As Kolahal's WidgetIcons.isName, in shape only: an icon's name is lower-case letters, digits and _, perhaps with
 // .fill, at most 48 characters with it (MaterialSymbols.MAX_NAME). Whether the font has the name isn't checked:
 // its 4,000 names stay in the app, so `@icon sunn` passes here and Kolahal's editor points it out.
@@ -204,6 +209,7 @@ const SINCE = {
   zip: '1.13.0', // backup.zip, backup.files, files.zip
   base64: '1.13.0', // http.base64
   requestFiles: '1.13.0', // http.request's save and file: an older Kolahal leaves them out
+  pack: '1.15.0', // @shaders, shader.redraw, shader.picture, and a card of kind shader
   requestAuth: '1.12.0', // http.request's auth: an older Kolahal sends the request without it
   widgetKinds: '1.12.0', // the widget kinds of KINDS_NEW, and a countdown's since
 };
@@ -382,6 +388,10 @@ const STILL_MAX = 120;
 const IMAGE_LINE = /^([A-Za-z_]\w*)(?:\s+(.*))?$/;
 const IMAGE_REQUIRED = /(?:^|\s)required$/i;
 const IMAGE_SINCE = '1.4.0';
+// As Kolahal's ShaderMeta: `// @data electrons 8`, numbers a plugin gives a shader, read as `uniform float electrons[8];`.
+const DATA_LINE = /^([A-Za-z_]\w{0,39})\s+(\d{1,4})$/;
+const DATA_MAX = 4;
+const DATA_NUMBERS_MAX = 64;
 
 // ---- helpers ------------------------------------------------------------------------------------------
 
@@ -681,6 +691,12 @@ function editorIssues(code, lang, api) {
       if (!words.length) add(i + 1, `@share needs what it takes: ${SHARES.join(', ')}`);
       const bad = words.find((w) => !SHARES.includes(w));
       if (bad !== undefined) add(i + 1, `@share ${bad} isn't valid: ${SHARES.join(', ')}`);
+    }
+    if (name === 'shaders') {
+      const names = usesNames(rest);
+      if (!names.length) add(i + 1, '@shaders needs the names of the shaders it brings, such as rings, waves');
+      const bad = names.find((n) => !PACK_NAME.test(n));
+      if (bad !== undefined) add(i + 1, `@shaders ${bad} isn't a name: small letters, digits and -, at most 40`);
     }
     if (name === 'gives') {
       const bad = usesNames(rest).find((g) => !GIVES_NAME.test(g));
@@ -1054,6 +1070,14 @@ function libraryIssues(name, code, lang) {
   if (uses.includes('files')) needs(lineOf(code, 'uses'), 'It uses files', SINCE.files);
   if (uses.includes('wallpaper')) needs(lineOf(code, 'uses'), 'It uses wallpaper', SINCE.wallpaper);
   if (uses.includes('add')) needs(lineOf(code, 'uses'), 'It uses add', SINCE.add);
+  // The shaders it brings. Whether the files are there is [packIssues]' to say: a plugin alone has none to look at.
+  if (has(code, 'shaders')) needs(lineOf(code, 'shaders'), 'It has an @shaders line', SINCE.pack);
+  const brings = every(code, 'shaders').flatMap(({ rest }) => usesNames(rest));
+  if (new Set(brings).size > PACK_MAX) add(lineOf(code, 'shaders'), `@shaders names ${new Set(brings).size} shaders\nAt most ${PACK_MAX}`);
+  const twice = brings.find((n, i) => brings.indexOf(n) !== i);
+  if (twice) add(lineOf(code, 'shaders'), `@shaders names ${twice} twice`);
+  const shaderCard = firstHit(new RegExp(`${NOT_DECLARED}kind["']?\\s*[:=]\\s*["'\`]\\s*shader\\s*["'\`]`, 'i'));
+  if (shaderCard) needs(shaderCard, 'It has a shader card', SINCE.pack);
   if (has(code, 'share')) needs(lineOf(code, 'share'), 'It has an @share line', SINCE.share);
   const buttons = callArguments(body, /(?<![.:\w])notify\s*\(/g).find(({ text }) => givesField('actions').test(text));
   if (buttons) needs(lineAt(body, buttons.index), 'Its notification has buttons', SINCE.notifyActions);
@@ -1153,6 +1177,7 @@ function libraryIssues(name, code, lang) {
     ['backup', 'zip|files', SINCE.zip],
     ['files', 'zip', SINCE.zip],
     ['http', 'base64', SINCE.base64],
+    ['shader', 'redraw|picture', SINCE.pack],
   ]) {
     const hit = new RegExp(`(?<![.\\w])${ns}\\s*\\.\\s*(${names})\\b`).exec(body);
     if (hit) needs(lineAt(body, hit.index), `It calls ${ns}.${hit[1]}`, version);
@@ -1260,6 +1285,7 @@ export function scriptHeader(code) {
         const choices = !raw.startsWith('"') && raw.includes('|') ? [...new Set(raw.split('|').filter(Boolean))] : [];
         return { name: n, default: choices[0] ?? raw.replace(/^"(.*)"$/, '$1'), choices, desc };
       }),
+    shaders: [...new Set(every(code, 'shaders').flatMap(({ rest }) => usesNames(rest)).filter((n) => PACK_NAME.test(n)))],
     gives: [...new Set(every(code, 'gives').flatMap(({ rest }) => usesNames(rest)).filter((g) => GIVES_NAME.test(g)))].slice(0, GIVES_MAX),
   };
 }
@@ -1278,6 +1304,23 @@ export function checkScript({ name, code, lang, fileName, api } = {}) {
     library: libraryIssues(name, code, l),
     header: scriptHeader(code),
   };
+}
+
+/**
+ * What is wrong between a plugin's `@shaders` line and [files], the shaders in its folder's shaders/ as { name, bytes }:
+ * each one named has its file, each file is named, and together they aren't too large. Each shader itself is
+ * [checkShader]'s, with `pack`.
+ */
+export function packIssues(code, files) {
+  const out = [];
+  const line = lineOf(code, 'shaders');
+  const add = (text) => out.push(issue(line, text, 'library'));
+  const named = scriptHeader(code).shaders;
+  for (const n of named) if (!files.some((f) => f.name === n)) add(`@shaders names ${n}, and there is no shaders/${n}.agsl`);
+  for (const f of files) if (!named.includes(f.name)) add(`shaders/${f.name}.agsl isn't on the plugin's @shaders line`);
+  const bytes = files.reduce((n, f) => n + f.bytes, 0);
+  if (bytes > PACK_BYTES) add(`The shaders are ${bytes} bytes together\nThe library takes at most ${PACK_BYTES}`);
+  return out;
 }
 
 // ---- shaders --------------------------------------------------------------------------------------------
@@ -1369,6 +1412,20 @@ function readImage(text) {
   return { name, label, size: `${name}Size`, required };
 }
 
+/** The header's `@data` lines, in order: their line, what follows `@data`, and the { name, count } it says, or null when it can't be read. */
+function dataLines(code) {
+  const lines = [];
+  linesOf(code).forEach((l, i) => {
+    const m = /^\s*\/\/\s*@data\b[ \t]*(.*)$/i.exec(l);
+    if (!m) return;
+    const text = m[1].trim();
+    const [, name, count] = DATA_LINE.exec(text) ?? [];
+    const read = name && name !== 'content' && !(name in UNIFORMS) && Number(count) >= 1 && Number(count) <= DATA_NUMBERS_MAX;
+    lines.push({ line: i + 1, text, data: read ? { name, count: Number(count) } : null });
+  });
+  return lines;
+}
+
 /** The photo [code]'s first `@image` line says, or null. */
 const imageOf = (code) => { const first = imageLines(code)[0]; return first ? readImage(first.text) : null; };
 
@@ -1411,6 +1468,7 @@ export function shaderHeader(code) {
   };
   const seconds = String(pace.settles);
   const image = imageOf(code);
+  const data = dataLines(code).map((d) => d.data).filter(Boolean);
   const isImage = (n) => image !== null && (n === image.name || n === image.size);
   return {
     title: said('name', 'title'),
@@ -1425,8 +1483,9 @@ export function shaderHeader(code) {
     params,
     uniforms,
     image,
+    data,
     sets: uniforms.map((u) => u.name).filter((n) => n in UNIFORMS || isImage(n)),
-    unset: uniforms.map((u) => u.name).filter((n) => n !== 'content' && !(n in UNIFORMS) && !isImage(n) && !params.some((p) => p.name === n)),
+    unset: uniforms.map((u) => u.name).filter((n) => n !== 'content' && !(n in UNIFORMS) && !isImage(n) && !params.some((p) => p.name === n) && !data.some((d) => d.name === n)),
     tilt: uses('tilt'),
     suits: readSuits(said('suits')),
     redrawn: !animated ? null
@@ -1479,6 +1538,18 @@ function shaderAppIssues(code) {
     else if (!all.some((u) => u.name === p.name && floatsOf(u) === 1)) add(line, `the parameter '${p.name}' needs 'uniform float ${p.name};'`);
     seen.add(p.name);
   }
+  // The numbers a plugin gives: each line needs its array, of that size.
+  const data = dataLines(code);
+  if (data.length > DATA_MAX) add(data[DATA_MAX].line, `it has ${data.length} @data lines, and can have ${DATA_MAX}`);
+  const given = new Set();
+  for (const { line, text, data: d } of data) {
+    if (!d) { add(line, `'@data ${text}' can't be read: write '@data electrons 8', a name that Kolahal doesn't set and 1 to ${DATA_NUMBERS_MAX} numbers`); continue; }
+    if (given.has(d.name) || seen.has(d.name)) add(line, `'${d.name}' is there twice`);
+    else if (!new RegExp(`\\buniform\\s+float\\s+${d.name}\\s*\\[\\s*${d.count}\\s*\\]\\s*;`).test(uncommented(code))) {
+      add(line, `'@data ${d.name}' needs 'uniform float ${d.name}[${d.count}];'`);
+    }
+    given.add(d.name);
+  }
   // The header's lines that can't be read: left out, and the shader works without them.
   const tags = shaderTags(code);
   const quoted = (n, s) => (s ? `'@${n} ${s}'` : `'@${n}'`);
@@ -1496,11 +1567,16 @@ function shaderAppIssues(code) {
   return out.sort((a, b) => a.line - b.line);
 }
 
-/** What this repository asks of a shader it shares, besides what keeps Kolahal from using it ([shaderAppIssues]). */
-function shaderLibraryIssues(name, code) {
+/**
+ * What this repository asks of a shader it shares, besides what keeps Kolahal from using it ([shaderAppIssues]).
+ * [pack]: a plugin brings it. It has the plugin's author, version, license and @requires, and no one picks a photo for it.
+ */
+function shaderLibraryIssues(name, code, pack) {
   const out = [];
   const add = (line, text, level) => out.push(issue(line, text, 'library', level));
-  if (name !== undefined && name !== null) {
+  if (pack) {
+    if (!PACK_NAME.test(name)) add(1, `${name} isn't a name the library takes\nSmall letters, digits and -, at most 40, starting with a letter or digit`);
+  } else if (name !== undefined && name !== null) {
     if (!SHADER_NAME.test(name)) add(1, `${name} isn't a name the library takes\nSmall letters, digits, - and _, at most 40, starting with a letter or digit`);
     if (SHADER_WORDS.includes(name)) add(1, `${name} is a word of the shader command`);
     if (SHADER_BUNDLED.includes(name)) add(1, `${name} comes with Kolahal\nShare it under another name`);
@@ -1509,8 +1585,8 @@ function shaderLibraryIssues(name, code) {
   out.push(...oddBreaks(code, 'library'));
   const tags = shaderTags(code);
   const said = (...names) => names.map((n) => tags.get(n)?.value).find((v) => v) ?? null;
-  const missing = SHADER_REQUIRED.filter((names) => !said(...names)).map((names) => `@${names[0]}`);
-  if (missing.length) add(1, `No ${missing.join(', ')} line${missing.length > 1 ? 's' : ''}\nThe library needs @name, @description, @author, @version, @license and @requires`);
+  const missing = (pack ? SHADER_REQUIRED.slice(0, 1) : SHADER_REQUIRED).filter((names) => !said(...names)).map((names) => `@${names[0]}`);
+  if (missing.length) add(1, `No ${missing.join(', ')} line${missing.length > 1 ? 's' : ''}\n${pack ? 'A shader that a plugin brings needs @name' : 'The library needs @name, @description, @author, @version, @license and @requires'}`);
   const version = said('version');
   if (version && !VERSION.test(version)) add(tags.get('version').line, `@version ${version} isn't a version: numbers like 1.2`);
   const requires = said('requires');
@@ -1523,7 +1599,11 @@ function shaderLibraryIssues(name, code) {
   if (image && requires && VERSION.test(requires) && older(requires, IMAGE_SINCE)) {
     add(tags.get('requires').line, `It has an @image line, so it needs \`// @requires ${IMAGE_SINCE}\` or newer\nKolahal before ${IMAGE_SINCE} refuses its photo's uniform`);
   }
+  if (image && pack) add(imageLines(code)[0].line, 'A shader that a plugin brings can\'t have an @image line\nPeople pick a photo in the Shaders tab, which doesn\'t list it');
   const header = shaderHeader(code);
+  if (header.data.length && requires && VERSION.test(requires) && older(requires, SINCE.pack)) {
+    add(tags.get('requires').line, `It has an @data line, so it needs \`// @requires ${SINCE.pack}\` or newer`);
+  }
   linesOf(code).forEach((l, i) => {
     const m = /^\s*\/\/\s*@([A-Za-z]+)\b[ \t]*(.*)$/.exec(l);
     const p = m && m[1].toLowerCase() === 'param' && readParam(m[2].trim());
@@ -1531,7 +1611,7 @@ function shaderLibraryIssues(name, code) {
     if (problem) add(i + 1, `@param ${p.name} @follow ${p.follow}: ${problem}\nKolahal leaves it out`, 'warning');
   });
   for (const u of header.uniforms) {
-    if (u.name === 'content' || header.params.some((p) => p.name === u.name)) continue;
+    if (u.name === 'content' || header.params.some((p) => p.name === u.name) || header.data.some((d) => d.name === u.name)) continue;
     if (image && (u.name === image.name || u.name === image.size)) continue;
     if (!(u.name in UNIFORMS) && u.type !== 'shader') add(u.line, `uniform ${u.name}: Kolahal doesn't set it, so it stays 0\nMake it a const, or a @param`);
     if (u.color && floatsOf(u) < 3) add(u.line, `uniform ${u.name}: layout(color) needs three or four numbers`);
@@ -1544,12 +1624,15 @@ function shaderLibraryIssues(name, code) {
   return out.sort((a, b) => a.line - b.line);
 }
 
-/** Checks a shader, as [checkScript] a script. [name]: its file's name without `.agsl`; without one, the rules for names are left out. */
-export function checkShader({ name, code } = {}) {
+/**
+ * Checks a shader, as [checkScript] a script. [name]: its file's name without `.agsl`; without one, the rules for names are
+ * left out. [pack]: a plugin brings it ([shaderLibraryIssues]).
+ */
+export function checkShader({ name, code, pack = false } = {}) {
   return {
     lang: 'agsl',
     kolahal: shaderAppIssues(code),
-    library: shaderLibraryIssues(name, code),
+    library: shaderLibraryIssues(name, code, pack),
     header: shaderHeader(code),
   };
 }

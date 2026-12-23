@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 23:45]
+// LAST_UPDATED: [2026-12-23 Wed 10:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -14,6 +14,7 @@ import com.mtwabpin.kolahal.data.Backup.Companion.REVIEW
 import com.mtwabpin.kolahal.script.Files
 import com.mtwabpin.kolahal.script.Json
 import com.mtwabpin.kolahal.script.PluginDb
+import com.mtwabpin.kolahal.script.PluginShaders
 import com.mtwabpin.kolahal.script.ScriptCatalog
 import com.mtwabpin.kolahal.script.ScriptImport
 import com.mtwabpin.kolahal.script.ScriptScheduler
@@ -42,7 +43,8 @@ import com.mtwabpin.kolahal.widgets.Shortcuts
  *   "apps":    { "hidden": ["<component>#<user>"], "labels": { "<component>#<user>": "Name" }, "pinned": [...] },
  *   "scripts": [ { "name": "hn", "lang": "lua", "code": "...", "every": 30,
  *                  "at": ["08:00"], "notify": true, "enabled": true, "widget": true, "page": true,
- *                  "access": { "header": false } } ],                     // only "false" is restored
+ *                  "access": { "header": false },                         // only "false" is restored
+ *                  "shaders": { "rings": "..." } } ],                     // only for a plugin that brought some
  *   "data":    { ... },                                     // everything else: [FullBackup]
  *   "font":    { "name": "...", "base64": "..." },          // an imported terminal font
  *   "widgets": [ ... ],                                     // so the app can offer to add them again
@@ -108,7 +110,7 @@ class Backup(private val context: Context) {
                     "page" to it.pageOn,
                     // Only what you switched off. What a script may use must be allowed on each phone.
                     "access" to it.access.filterValues { allowed -> !allowed } - com.mtwabpin.kolahal.script.PluginParts.KEYS,
-                )
+                ) + PluginShaders.all(context, it.name).let { own -> if (own.isEmpty()) emptyMap() else mapOf("shaders" to own) }
             },
             // Everything else: todos, notes, reminders, feeds, script stores, log and history.
             "data" to FullBackup.export(context),
@@ -343,6 +345,10 @@ class Backup(private val context: Context) {
                     // New or changed scripts from a backup arrive switched off. Review them before they run.
                     if (outcome.off) disabled++
                     if (outcome.timersFailed) skipped += "timers of plugin $name"
+                    // The shaders it brought. Without any in the file, those here stay.
+                    (m["shaders"] as? Map<*, *>)?.let { own ->
+                        if (!PluginShaders.restore(context, name, own)) skipped += "shaders of plugin $name"
+                    }
                     count++
                 }
             }

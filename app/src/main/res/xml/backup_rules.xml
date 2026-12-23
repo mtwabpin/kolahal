@@ -38,6 +38,8 @@
     <!-- The photos picked for shaders: your own pictures, not in Android's backup or transfer (Android 11 and
          older). Kolahal's own backup carries them. -->
     <exclude domain="file" path="shader-images/" />
+    <!-- The shaders plugins brought: they go where the plugins do, which are in kolahal.db. -->
+    <exclude domain="file" path="plugin-shaders/" />
     <!-- What the live wallpaper is handed (its shader, colors, and the values it follows, your screen
          time and unlocks among them): this phone's, and home writes it again at start. -->
     <exclude domain="file" path="wallpaper/" />

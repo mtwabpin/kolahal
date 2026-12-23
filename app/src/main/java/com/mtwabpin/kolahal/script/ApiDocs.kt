@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 10:29]
+// LAST_UPDATED: [2026-12-23 Wed 10:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -1332,6 +1332,7 @@ object ApiDocs {
             ),
         ),
         Directive("gives", "<name>, …", "The values it gives with shader.give, for shaders' parameters to follow", example = "@gives battery, steps"),
+        Directive("shaders", "<name>, …", "The shaders it brings, for its own page and pictures. Only a plugin from Get more plugins can bring some", example = "@shaders rings, waves"),
         Directive("every", "<15m|1h|1d>", "The timer it suggests, set when it is added: 15m at the shortest, a week at most, or off", example = "@every 30m"),
         Directive("at", "<HH:mm>, …", "The daily times it suggests", example = "@at 07:30, 21:00"),
         Directive("notify", "", "Suggests allowing notifications", example = "@notify"),

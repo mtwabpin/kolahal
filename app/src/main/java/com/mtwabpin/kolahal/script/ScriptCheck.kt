@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 02:31]
+// LAST_UPDATED: [2026-12-23 Wed 10:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -24,7 +24,7 @@ object ScriptCheck {
     /** Every `@` line the header may have ([ScriptMeta]). */
     internal val DIRECTIVES = setOf(
         "command", "desc", "usage", "on", "uses", "secret", "option",
-        "title", "author", "version", "tags", "every", "at", "notify", "requires", "widget", "page", "share", "gives", "icon",
+        "title", "author", "version", "tags", "every", "at", "notify", "requires", "widget", "page", "shaders", "share", "gives", "icon",
         "connects", "service", "terms", "content",
     )
 
@@ -227,6 +227,13 @@ object ScriptCheck {
                     if (words.isEmpty()) out += Issue(i + 1, "@share needs what it takes: $kinds")
                     words.firstOrNull { it !in ScriptMeta.SHARES }
                         ?.let { out += Issue(i + 1, "@share $it isn't valid: $kinds") }
+                }
+
+                "shaders" -> {
+                    val names = ScriptMeta.usesNames(rest)
+                    if (names.isEmpty()) out += Issue(i + 1, "@shaders needs the names of the shaders it brings, such as rings, waves")
+                    names.firstOrNull { !PluginShaders.valid(it) }
+                        ?.let { out += Issue(i + 1, "@shaders $it isn't a name: small letters, digits and -, at most 40") }
                 }
 
                 "gives" -> ScriptMeta.usesNames(rest).firstOrNull { !ShaderValues.NAME.matches(it) }

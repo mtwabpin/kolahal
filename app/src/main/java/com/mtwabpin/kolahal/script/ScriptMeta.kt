@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 02:31]
+// LAST_UPDATED: [2026-12-23 Wed 10:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -40,6 +40,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
  *                            set when it is added from a file or the library
  *   -- @requires <x.y.z>   — the oldest Kolahal it works with; older versions don't import it
  *   -- @gives <name>[, ...] — the values it gives shaders ([gives])
+ *   -- @shaders <name>[, ...] — the shaders it brings ([shaders], [PluginShaders])
  *   -- @widget <kind> [<size>] — it has a widget for the widgets page ([Widget]): `@widget stat 2x1`
  *   -- @page [<args>]      — it has a page (`page.show`): `gui <name>` runs it with these arguments ([page])
  *   -- @share <kind>[, ...] — it takes what you share from another app: text, link, image ([shares], [PluginShare])
@@ -65,6 +66,7 @@ object ScriptMeta {
         val options by lazy { options(code) }
         val widget by lazy { widget(code) }
         val gives by lazy { gives(code) }
+        val shaders by lazy { shaders(code) }
         val goesOnline by lazy { goesOnline(code) }
         val usesInternet by lazy { usesInternet(code) }
         val connects by lazy { connects(code) }
@@ -556,6 +558,12 @@ object ScriptMeta {
     fun gives(code: String): List<String> =
         givesLine.findAll(code).flatMap { usesNames(it.groupValues[2]) }
             .filter(ShaderValues.NAME::matches).distinct().take(ShaderValues.MAX).toList()
+
+    private val shadersLine = Regex("""^\s*(--|//)\s*@shaders\b(.*)$""", RegexOption.MULTILINE)
+
+    /** The names of the shaders it brings with it, from its `@shaders` lines ([PluginShaders]). A word that can't be a shader's name is left out. */
+    fun shaders(code: String): List<String> =
+        shadersLine.findAll(code).flatMap { usesNames(it.groupValues[2]) }.filter(PluginShaders::valid).distinct().toList()
 
     fun title(code: String): String? = value(code, "title")
 

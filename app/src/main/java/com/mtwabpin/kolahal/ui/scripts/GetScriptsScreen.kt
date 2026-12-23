@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 09:21]
+// LAST_UPDATED: [2026-12-23 Wed 10:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -59,6 +59,8 @@ import com.mtwabpin.kolahal.script.ScriptAccess
 import com.mtwabpin.kolahal.script.ScriptCatalog
 import com.mtwabpin.kolahal.script.ScriptMeta
 import com.mtwabpin.kolahal.script.ScriptSources
+import com.mtwabpin.kolahal.shader.ShaderCatalog
+import com.mtwabpin.kolahal.ui.editor.Syntax
 import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.terminal.ServiceAsks
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
@@ -574,6 +576,13 @@ internal fun SharedPageFrame(
     }
 }
 
+/** What Get more scripts downloads of one script: its code, and the code of each shader it brings, by name. */
+private class SharedFiles(val code: String, val shaders: Map<String, String>)
+
+/** What a plugin's sheets say of the [count] shaders it brings, after "Brings". */
+internal fun bringsShaders(count: Int): String =
+    "${ScriptSources.shaderCount(count)}, for its own page and pictures"
+
 /**
  * One shared script's page of the sheet: what it is, how it runs, what it uses, its code, and
  * Install or Update. [place] is where it is in the list ("3 of 40"). It scrolls on its own.
@@ -591,9 +600,11 @@ private fun SharedPage(
     // The service lines read in About this service before the access dialog, to remember with the install.
     var installSeen by remember(e.key) { mutableStateOf<String?>(null) }
     // Download the file and check it against the list, so the user can read it before installing.
-    val code by produceState<Result<String>?>(null, e.sha256) {
-        value = runCatching { vm.scriptActions.sharedScriptCode(e) }
+    // So are the shaders it brings: it is ready to install when it has them all.
+    val files by produceState<Result<SharedFiles>?>(null, e.stamp) {
+        value = runCatching { SharedFiles(vm.scriptActions.sharedScriptCode(e), vm.scriptActions.sharedScriptShaders(e)) }
     }
+    val code = files?.map { it.code }
     // About this service comes first, when it is due: before a new install, and before an update or a
     // replace that changes the service lines ([ServiceAsks.before]). Cancel installs nothing.
     fun afterNotice(then: (String?) -> Unit) {
@@ -644,6 +655,7 @@ private fun SharedPage(
                 "Keys",
                 keys.joinToString(", ") { "${it.name} (you set it; sent only to ${it.hosts.joinToString()})" })
         }
+        if (e.shaders.isNotEmpty()) Fact("Brings", bringsShaders(e.shaders.size))
         if (e.tags.isNotEmpty()) Fact("Tags", e.tags.joinToString(", "))
         addedSource(e)?.let { Fact("From", "$it, a source you added") }
         // Installed, it gets the internet its code uses and what you allow of its @uses items.
@@ -657,7 +669,18 @@ private fun SharedPage(
         }
 
         Spacer(Modifier.height(16.dp))
-        SharedCode(code) { ReadOnlyCode(it, e.lang) }
+        SharedCode(code) {
+            ReadOnlyCode(it, e.lang)
+            files?.getOrNull()?.shaders?.forEach { (name, shader) ->
+                Text(
+                    "$name.${ShaderCatalog.EXT}",
+                    style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 16.dp, bottom = 8.dp),
+                )
+                ReadOnlyCode(shader, Syntax.AGSL)
+            }
+        }
     }
 
     if (asking) {
