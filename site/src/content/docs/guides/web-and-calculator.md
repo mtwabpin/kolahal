@@ -86,20 +86,32 @@ If the text after `=` is anything else, Kolahal evaluates it as a **Lua expressi
 = 3 cups in ml
 = 1.5 gib to mb
 = 90 kmh in mph
+= 5 ft 10 in in cm    # or 5'10" in cm
+= 12*3 km in mi       # the amount can be a calculation
+= 5 km                # alone: the answer is in miles
 ```
 
 | Kind | Units |
 | --- | --- |
-| length | `mm` `cm` `m` `km` `in` `ft` `yd` `mi` `nmi` |
-| mass | `mg` `g` `kg` `t` `oz` `lb` `st` |
-| volume | `ml` `l` `tsp` `tbsp` `cup` `floz` `pt` `gal` |
-| speed | `m/s` `km/h` (`kmh`, `kph`) `mph` `kn` |
-| data | `b` `kb` `mb` `gb` `tb` `kib` `mib` `gib` |
-| time | `ms` `s` `min` `h` `d` `wk` `yr` |
-| area | `m2` `km2` `ft2` `acre` `ha` |
+| length | `nm` `um` `mm` `cm` `m` `km` `in` `ft` `yd` `mi` `nmi` `ly` |
+| mass | `ug` `mg` `g` `kg` `t` `oz` `lb` `st` `tola` |
+| volume | `ml` `cl` `dl` `l` `cm3` (`cc`) `m3` `in3` `ft3` `tsp` `tbsp` `cup` `floz` `pt` `qt` `gal`, and the imperial `uk pt` and `uk gal` |
+| speed | `m/s` `km/h` (`kmh`, `kph`) `mph` `kn` `ft/s` |
+| data | `bit` `b` (bytes) `kb` `mb` `gb` `tb` `kib` `mib` `gib` `tib` |
+| data rate | `kbps` `mbps` `gbps` `kb/s` `mb/s` `gb/s` `mib/s` |
+| time | `ms` `s` `min` `h` `d` `wk` `month` `yr` |
+| area | `cm2` `m2` `km2` `in2` `ft2` `yd2` `mi2` `acre` `ha` |
+| pressure | `pa` `hpa` (`mbar`) `kpa` `bar` `atm` `psi` `mmhg` `inhg` |
+| energy | `j` `kj` `mj` `cal` `kcal` `wh` `kwh` `btu` |
+| power | `w` `kw` `mw` (megawatt) `hp` `ps` |
+| fuel use | `mpg` `uk mpg` `km/l` `l/100km` |
+| angle | `deg` `rad` |
 | temperature | `c` `f` `k` |
 
-- Long names and plurals work too (`kilometers`, `pounds`, `celsius`, …).
+- Long names and plurals work too (`kilometers`, `pounds`, `celsius`, …), and so do names of two words: `sq ft`,
+  `cubic meters`, `fl oz`, `miles per hour`.
+- `calories` are the ones on a food label, which are `kcal`.
+- `= how many cm in a foot` works too.
 - `in` is both a unit (inches) and a connecting word: `= 5 in to cm`, `= 12 cm in in`.
 - Long-press a result to copy the number.
 

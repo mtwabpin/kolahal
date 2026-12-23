@@ -197,7 +197,7 @@ object CommandCatalog {
         CommandSpec(
             "=",
             "= <expr>",
-            "Calculator · = 15% of 80 · = 5 km in mi · = 100 usd in eur",
+            "Calculator · = 15% of 80 · = 5 km in mi · = 5 ft 10 in in cm · = 100 usd in eur",
             short = "Calculator",
             args = "15% of 80 · 5 km in mi · 100 usd in eur",
             sensitive = true

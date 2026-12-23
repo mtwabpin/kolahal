@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 00:06]
+// LAST_UPDATED: [2026-12-24 Thu 11:34]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -11,7 +11,7 @@ import com.mtwabpin.kolahal.apps.Fuzzy
 import com.mtwabpin.kolahal.apps.NamedShortcut
 import com.mtwabpin.kolahal.apps.ProfileKind
 import com.mtwabpin.kolahal.apps.ShortcutSearch
-import com.mtwabpin.kolahal.commands.Calc
+import com.mtwabpin.kolahal.commands.CalcLine
 import com.mtwabpin.kolahal.commands.Chains
 import com.mtwabpin.kolahal.commands.CommandCatalog
 import com.mtwabpin.kolahal.commands.CommandParsing
@@ -20,7 +20,6 @@ import com.mtwabpin.kolahal.commands.InstantRun
 import com.mtwabpin.kolahal.commands.LogFilter
 import com.mtwabpin.kolahal.commands.SkillText
 import com.mtwabpin.kolahal.commands.TtyCommands
-import com.mtwabpin.kolahal.commands.Units
 import com.mtwabpin.kolahal.commands.UsageLine
 import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.ConfigKey
@@ -832,18 +831,11 @@ class Completer(private val context: Context, private val data: Data) {
      */
     private fun calcSuggestions(text: String): List<Suggestion> {
         val expr = text.trimStart().drop(1).trim()
-        val converted =
-            Units.parse(expr)?.let { (amount, from, to) -> Units.convert(amount, from, to) }
-        val answer =
-            converted?.let { it to it.substringAfter("= ").substringBefore(' ').replace(",", "") }
-                ?: runCatching { Calc.answer(expr) }.getOrNull()?.let { "= $it" to it }
-        val row = answer?.takeIf { it.second != expr }?.let { (label, value) ->
+        val row = runCatching { CalcLine.read(expr) }.getOrNull()?.takeIf { it.next != expr }?.let {
             // Large, as Enter will show it in the log: the value, and what it answers under it.
-            val shown = converted?.substringAfter("= ") ?: value
-            val of = converted?.substringBefore(" = ") ?: expr
             Suggestion.Completion(
-                label, "= $value", help = "the answer · tap to continue from it",
-                big = (shown to "$of · tap to continue").takeIf { shown.length <= ANSWER_MAX },
+                if (it.line == it.value) "= ${it.value}" else it.line, "= ${it.next}", help = "the answer · tap to continue from it",
+                big = (it.value to "${it.of} · tap to continue").takeIf { big -> big.first.length <= ANSWER_MAX },
             )
         }
         return (listOfNotNull(row) + historySuggestions(text)).distinctBy { it.key }

@@ -1,9 +1,9 @@
-// LAST_UPDATED: [2026-12-10 Thu 19:04]
+// LAST_UPDATED: [2026-12-24 Thu 11:34]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
 import android.content.Context
-import com.mtwabpin.kolahal.commands.Calc
+import com.mtwabpin.kolahal.commands.CalcLine
 import com.mtwabpin.kolahal.commands.Units
 import com.mtwabpin.kolahal.data.KvStore
 import com.mtwabpin.kolahal.data.LogContext
@@ -33,31 +33,24 @@ class CalcCommands(
 
     /** `= 2^10`, `= 5 km in mi`, `= 72 f to c`, `= 100 usd in inr`. Currency uses live rates, cached for 6h. */
     fun calc(expr: String) {
-        val conversion = Units.parse(expr)
-        if (conversion != null) {
-            val (amount, from, to) = conversion
-            Units.convert(amount, from, to)?.let {
-                return answer(
-                    it.substringAfter("= "),
-                    it.substringBefore(" = "),
-                    fallback = it
-                )
-            }
-            if (Units.looksLikeCurrency(from) && Units.looksLikeCurrency(to)) {
-                return background("convert") { currency(amount, from.uppercase(), to.uppercase()) }
-            }
-        }
-        // Arithmetic is answered here at once. Anything else (Lua code) goes to Lua.
+        // Arithmetic and units are answered here at once. Anything else (Lua code) goes to Lua.
         val answer = try {
-            Calc.answer(expr)
+            CalcLine.read(expr)
         } catch (e: ArithmeticException) {
             return error("$expr: ${e.message}")
         }
         if (answer != null) return answer(
-            answer,
-            expr.trim().takeIf { it.length <= ANSWER_LABEL_MAX }.orEmpty(),
-            fallback = answer
+            answer.value,
+            answer.of.takeIf { it.length <= ANSWER_LABEL_MAX }.orEmpty(),
+            fallback = answer.line
         )
+        val money = Units.parse(expr)
+        if (money != null) {
+            val (amount, from, to) = money
+            if (Units.looksLikeCurrency(from) && Units.looksLikeCurrency(to)) {
+                return background("convert") { currency(amount, from.uppercase(), to.uppercase()) }
+            }
+        }
         eval(ScriptLang.LUA, expr)
     }
 

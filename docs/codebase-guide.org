@@ -93,7 +93,7 @@ layer (the view model, its helpers and the command handlers), and every other pa
 Model. Things to know:
 - The command facts live in =commands/=, which is part of the Model: the catalog (=CommandCatalog=,
   =CommandSpec=, the device controls' =ControlSpecs=), =InstantRun=, =CommandsOff=, =LogFilter=,
-  =CommandParsing=, =Pipes=, =UsageLine=, =Calc= and =Units=. They are plain objects, so the Model
+  =CommandParsing=, =Pipes=, =UsageLine=, =CalcLine=, =Calc= and =Units=. They are plain objects, so the Model
   may read them (backups check names against the catalog, scripts check sensitive commands). The
   handlers that run commands (=CommandProcessor=, =ControlCommands=, …) are in =terminal/commands/=.
   The Model never reads =terminal/= or =ui/=.
@@ -1472,7 +1472,7 @@ from "fixing" deliberate choices, and from copying shortcuts where they don't fi
 3. *Singletons instead of dependency injection.* =Thing.get(context)= is simple and has no
    framework, but you can't easily swap a fake repository into a test. Kolahal's answer is to
    pull logic into pure functions and objects that need no Android at all (=buildRows=,
-   =lineModel=, =InstantRun=, =Pipes=, =Units=, =Calc=, =TimeSpec=, =Repeat=, =Fuzzy=,
+   =lineModel=, =InstantRun=, =Pipes=, =Units=, =Calc=, =CalcLine=, =TimeSpec=, =Repeat=, =Fuzzy=,
    =CodeText=, =ScriptCheck=, =Tips=, =WidgetModel=, =WidgetParser=, =SelectorMath=, =ScreenSaver=, the grid's
    layout and its screens) and test those on the JVM; to give the ViewModel's helpers a =Host= a
    test can fake; and to test the rest on a device with real singletons.
