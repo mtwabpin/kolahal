@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 15:20]
+// LAST_UPDATED: [2026-12-23 Wed 19:23]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.theme
 
@@ -14,11 +14,12 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.tappableElement
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MotionScheme
-import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -634,26 +635,23 @@ fun applyTermSettings(
 fun darkTheme(config: Config, phone: Configuration): Boolean =
     config[Keys.THEME_ALWAYS_DARK] || (phone.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
 
-/** The terminal's Material theme: the palette's colors, with the Expressive motion of the GUI screens ([GuiTheme]). */
+/** The terminal's Material theme: the palette's colors ([termScheme]), with the Expressive motion of the GUI screens ([GuiTheme]). */
 @Composable
 fun KolahalTheme(content: @Composable () -> Unit) {
     val p = Term.palette
     MaterialExpressiveTheme(
         motionScheme = MotionScheme.expressive(),
-        colorScheme = darkColorScheme(
-            background = p.bg,
-            surface = p.surface,
-            surfaceContainer = p.surface,
-            onSurface = p.fg,
-            onBackground = p.fg,
-            primary = p.prompt,
-            onPrimary = onColor(p.prompt, p),
-            error = p.error,
-            onError = onColor(p.error, p),
-        ),
+        colorScheme = remember(p) { termScheme(p) },
         content = content,
     )
 }
+
+/**
+ * The terminal's color scheme: the GUI screens' ([schemeOf]), on the terminal's own surface color. Every color comes from
+ * the palette, because a sheet or a dialog that a page opens beside its [GuiTheme] is drawn with these. One left out would
+ * be Material's own dark purple, also in a light theme.
+ */
+internal fun termScheme(p: Palette): ColorScheme = schemeOf(p).copy(surface = p.surface, surfaceContainer = p.surface)
 
 /**
  * Top and side padding that keeps content clear of the status bar and any camera cutout. When the

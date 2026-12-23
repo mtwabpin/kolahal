@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:51]
+// LAST_UPDATED: [2026-12-23 Wed 19:23]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.theme
 
@@ -44,7 +44,7 @@ private val LocalGuiPalette = staticCompositionLocalOf<Palette?> { null }
 @Volatile
 private var lastScheme: Pair<Palette, ColorScheme>? = null
 
-private fun schemeOf(palette: Palette): ColorScheme =
+internal fun schemeOf(palette: Palette): ColorScheme =
     lastScheme?.takeIf { it.first === palette }?.second ?: schemeFrom(palette).also {
         lastScheme = palette to it
     }

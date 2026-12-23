@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 15:20]
+// LAST_UPDATED: [2026-12-23 Wed 19:23]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.theme
 
@@ -62,5 +62,24 @@ class OnColorsTest {
         assertEquals(Color.White, readableOn(Color.Black, Color.Black, Color.White))
         assertEquals(21f, contrastRatio(Color.Black, Color.White), 0.01f)
         assertEquals(1f, contrastRatio(Color.Gray, Color.Gray), 0.0001f)
+    }
+
+    /**
+     * A sheet or a dialog that a page opens beside its GuiTheme has the terminal's scheme: its text reads on each of the
+     * containers it may have, in a light theme too, and none of them is Material's own dark color.
+     */
+    @Test
+    fun theTerminalsSchemeComesFromThePaletteToo() {
+        val material = androidx.compose.material3.darkColorScheme()
+        for (name in Keys.BUILT_IN_THEMES) for (dark in listOf(true, false)) {
+            val p = Palettes.named(name, dark)
+            val s = termScheme(p)
+            val what = "$name, ${if (dark) "dark" else "light"}"
+            for ((role, container) in listOf("Low" to s.surfaceContainerLow, "High" to s.surfaceContainerHigh, "Highest" to s.surfaceContainerHighest)) {
+                assertTrue("$what, $role: ${contrastRatio(s.onSurface, container)}", contrastRatio(s.onSurface, container) >= 0.7f * contrastRatio(p.fg, p.bg))
+            }
+            assertEquals(what, p.dim, s.onSurfaceVariant)
+            assertTrue(what, s.surfaceContainerLow != material.surfaceContainerLow && s.secondaryContainer != material.secondaryContainer)
+        }
     }
 }
