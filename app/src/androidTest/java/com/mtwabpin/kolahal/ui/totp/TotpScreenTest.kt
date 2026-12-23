@@ -1,10 +1,12 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:45]
+// LAST_UPDATED: [2026-12-23 Wed 18:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.totp
 
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -278,7 +280,7 @@ class TotpScreenTest {
     @Test
     fun theAddSheetShowsAnErrorForABadSecret() {
         show(TotpListStyle.ROWS)
-        compose.onNodeWithTag("totp-add").performClick()
+        compose.onNode(hasTestTag("totp-add") and hasContentDescription("Add account")).performClick()
         compose.waitFor("the sheet opens") { shown("totp-add-secret") }
         compose.onNodeWithTag("totp-add-name").performTextInput("me@example.com")
         compose.onNodeWithTag("totp-add-secret").performTextInput("0000000000000000")

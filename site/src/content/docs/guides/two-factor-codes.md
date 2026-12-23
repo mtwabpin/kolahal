@@ -59,14 +59,14 @@ The bar at the bottom has:
 - **Search**, which puts a search field in the bar, above the keyboard. It keeps the accounts whose
   issuer or name has every word you type. Back or ✕ closes it.
 - **Settings**, the [2FA settings](#2fa-settings).
-- **Add**.
+- **Add account**.
 
 Long-press an account for **Rename**, **Move up**, **Move down** and **Remove**. Remove shows **Undo**
 for a while.
 
 ## Adding an account
 
-**Add** opens a sheet with two ways:
+**Add account** opens a sheet with two ways:
 
 - **Paste a link**: the `otpauth://totp/…` link a site's QR code holds.
 - **Or type it in**: the issuer (optional), the name, and the secret key. **Options** has the

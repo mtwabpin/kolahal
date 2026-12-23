@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:45]
+// LAST_UPDATED: [2026-12-23 Wed 18:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.totp
 
@@ -461,8 +461,8 @@ private fun CodesPage(
             {
                 SmallExtendedFloatingActionButton(
                     onClick = { adding = true },
-                    icon = { Icon(painterResource(R.drawable.ic_add), "Add") },
-                    text = { Text("Add") },
+                    icon = { Icon(painterResource(R.drawable.ic_add), "Add account") },
+                    text = { Text("Add account") },
                     modifier = Modifier.testTag("totp-add"),
                 )
             }
