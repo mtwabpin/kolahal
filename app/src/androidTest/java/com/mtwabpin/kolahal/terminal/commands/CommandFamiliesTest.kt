@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:34]
+// LAST_UPDATED: [2026-12-24 Thu 11:35]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -136,6 +136,14 @@ class CommandFamiliesTest {
         assertTrue(cls.toString(), cls.first().trim() == "clear" && "Also known as cls" in cls)
         assertTrue(run("help tod").toString(), "todo" in run("help tod"))
         assertTrue(run("help zzzzzz").single().startsWith("No command called 'zzzzzz'"))
+        // A command by what it does, also in more than one word.
+        assertTrue(run("help flashlight").toString(), "torch" in run("help flashlight"))
+        assertTrue("brightness" in run("help change the brightness"))
+        // Another word for a command: the line that does it, to tap.
+        with(commands.lines("flashlight on").single()) {
+            assertEquals("Command not found: flashlight\nDid you mean 'torch on'?\nTap to put it in the prompt", text)
+            assertEquals("torch on ", ctx.values[LogContext.COMMAND])
+        }
     }
 
     /** Arithmetic is answered at once, the number large with the sum under it; what has no answer says why. */

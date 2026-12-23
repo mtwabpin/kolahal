@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:34]
+// LAST_UPDATED: [2026-12-24 Thu 11:35]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -9,6 +9,7 @@ import com.mtwabpin.kolahal.apps.AppPrefs
 import com.mtwabpin.kolahal.commands.CommandCatalog
 import com.mtwabpin.kolahal.commands.CommandCatalog.HELP_SECTIONS
 import com.mtwabpin.kolahal.commands.CommandParsing
+import com.mtwabpin.kolahal.commands.CommandSearch
 import com.mtwabpin.kolahal.commands.CommandSpec
 import com.mtwabpin.kolahal.commands.CommandsOff
 import com.mtwabpin.kolahal.commands.InstantRun
@@ -125,8 +126,10 @@ class HelpCommands(
     /**
      * `help todo`: that command in full. Its name large, what it does, then each way to use it
      * ([CommandSpec.uses], or its usage line), its other names, and a link to more in the guide.
+     * [words] that name no command find the commands by what they do ([CommandSearch]): `help flashlight`, `help turn off sound`.
      */
-    fun commandHelp(word: String) {
+    fun commandHelp(words: List<String>) {
+        val word = words.first()
         val typed = word.lowercase()
         val off = off()
         if (CommandsOff.isOff(
@@ -187,12 +190,14 @@ class HelpCommands(
         }
         scripts.all().firstOrNull { it.name == typed && ScriptMeta.isCommand(it.code) }
             ?.let { return helpLine(it) }
-        // Not a command. Show the commands it may be the start of, or a typo of.
-        val near =
-            offered.filter { it.name.startsWith(typed) || CommandParsing.isNear(typed, it.name) }
-        if (near.isEmpty()) return error("No command called '$word'\n'help' lists them all", LogContext.of(LogContext.COPY to "help"))
-        info("No command called '$word'; nearest:")
-        near.take(8).let { shown ->
+        // Not a command. Show the commands it may be the start of, or a typo of, and those about it.
+        val query = words.joinToString(" ")
+        val about = CommandSearch.find(offered, query)
+        val near = if (words.size > 1) emptyList()
+        else offered.filter { it.name.startsWith(typed) || CommandParsing.isNear(typed, it.name) }
+        if (near.isEmpty() && about.isEmpty()) return error("No command called '$query'\n'help' lists them all", LogContext.of(LogContext.COPY to "help"))
+        info(if (near.isEmpty()) "Commands about '$query':" else "No command called '$word'; nearest:")
+        (near + about).distinctBy { it.name }.take(8).let { shown ->
             shown.forEach {
                 helpLine(
                     it,

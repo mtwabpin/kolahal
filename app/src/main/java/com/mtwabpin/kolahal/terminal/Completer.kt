@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:34]
+// LAST_UPDATED: [2026-12-24 Thu 11:35]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -16,6 +16,7 @@ import com.mtwabpin.kolahal.commands.CalcLine
 import com.mtwabpin.kolahal.commands.Chains
 import com.mtwabpin.kolahal.commands.CommandCatalog
 import com.mtwabpin.kolahal.commands.CommandParsing
+import com.mtwabpin.kolahal.commands.CommandSearch
 import com.mtwabpin.kolahal.commands.CommandsOff
 import com.mtwabpin.kolahal.commands.InstantRun
 import com.mtwabpin.kolahal.commands.LogFilter
@@ -886,16 +887,12 @@ class Completer(private val context: Context, private val data: Data) {
      */
     private fun described(word: String, shown: Set<String>): List<Suggestion> {
         if (word.length < (if (word.all(Char::isDigit)) 2 else 3)) return emptyList()
-        fun says(text: String) = words(text).any { it.startsWith(word, ignoreCase = true) }
+        fun says(text: String) = CommandSearch.says(text, word)
         val tty = tty()
         // The commands the style offers: none left out by this build or offered to nobody.
         val builtIn = TtyCommands.offered(tty).asSequence()
             .filter { it.name !in shown && it.name != word }
-            // The options in its usage line count too (`ring … silent`), but not short ones such as `on`.
-            .filter { spec ->
-                says(spec.help) || says(KEYWORDS[spec.name].orEmpty()) || words(spec.usage).asSequence()
-                    .drop(1).any { it.length >= 4 && it.startsWith(word, ignoreCase = true) }
-            }
+            .filter { CommandSearch.says(it, word) }
             .map { Suggestion.Completion(it.name, "${it.name} ", help = it.help) }
         val scripted = data.scriptDescriptions.asSequence()
             .filter { (name, desc) -> name !in shown && !unofferedScript(name, tty) && says(desc) }
@@ -1954,41 +1951,6 @@ class Completer(private val context: Context, private val data: Data) {
     companion object {
         /** The most app shortcuts among the suggestions: the apps matter more. */
         private const val SHORTCUT_ROWS = 3
-
-        /** The separator that splits a description into words. */
-        private val NOT_WORD = Regex("[^\\p{L}\\p{N}]+")
-
-        /** Descriptions split into words, once each, because typing searches all of them on every key. */
-        private val wordsOf = java.util.concurrent.ConcurrentHashMap<String, List<String>>()
-
-        private fun words(text: String): List<String> {
-            // Edited scripts leave old descriptions behind. Only a few hundred are in use at once.
-            if (wordsOf.size > 2_000) wordsOf.clear()
-            return wordsOf.getOrPut(text) { text.split(NOT_WORD) }
-        }
-
-        /** Everyday words for what a command does, which its description doesn't use. */
-        private val KEYWORDS = mapOf(
-            "media" to "music song player",
-            "volume" to "sound loud quiet",
-            "brightness" to "light dim",
-            "data" to "mobile cellular",
-            "usage" to "screen time month year history",
-            "wifi" to "wireless network internet",
-            "bt" to "bluetooth headphones",
-            "=" to "math sum",
-            "date" to "clock",
-            "theme" to "colors colours dark light",
-            "tty" to "screen matrix clock pipes decode sl top boot screensaver memory",
-            "gui" to "screen page notes reader",
-            "shader" to "effect agsl glsl crt rain paper glow",
-            "matrix" to "screen rain",
-            "pipes" to "screen",
-            "sl" to "screen train locomotive",
-            "allow" to "permission access grant usage notifications accessibility battery exact",
-            "toggles" to "quick",
-            "tts" to "say read voice",
-        )
 
         /** Profile flags typed after an app name (`-w`, `-p`). They are removed before searching. */
         private val FLAGS = Regex("\\s-\\w+")

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:34]
+// LAST_UPDATED: [2026-12-24 Thu 11:35]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -17,6 +17,7 @@ import com.mtwabpin.kolahal.commands.ApiCommand
 import com.mtwabpin.kolahal.commands.Chains
 import com.mtwabpin.kolahal.commands.CommandCatalog.PRODUCTIVITY
 import com.mtwabpin.kolahal.commands.CommandParsing
+import com.mtwabpin.kolahal.commands.CommandSearch
 import com.mtwabpin.kolahal.commands.CommandsOff
 import com.mtwabpin.kolahal.commands.InstantRun
 import com.mtwabpin.kolahal.commands.Pipes
@@ -276,7 +277,7 @@ class CommandProcessor(context: Context, private val ui: TerminalUi) : CommandGr
                 in UsageCommands.NAMES -> usageCommands.run(name, args)
                 // `data` alone opens the mobile data panel; `data today` and `data month` show the data each app used.
                 "data" if args.isNotEmpty() -> usageCommands.run(name, args)
-                "help", "?" -> if (args.isEmpty()) helpCommands.help() else helpCommands.commandHelp(args.first())
+                "help", "?" -> if (args.isEmpty()) helpCommands.help() else helpCommands.commandHelp(args)
                 // Offered to nobody (CommandCatalog.HIDDEN): it runs only when typed in full.
                 "skill.md" -> helpCommands.skill(rest)
                 "fetch", "neofetch", "fastfetch" -> systemCommands.fetch()
@@ -497,11 +498,15 @@ class CommandProcessor(context: Context, private val ui: TerminalUi) : CommandGr
             else error("Command not found: $text\n$name is turned off in Settings → Commands")
         }
         val tty = tty()
+        // `flashlight on`: another word for a command.
+        CommandSearch.instead(text, TtyCommands.offeredNames(tty) - off)?.let { return didYouMean(head, it) }
         val candidates = TtyCommands.offeredNames(tty) - off + prefs.aliases().keys +
                 scripts.all().filter { ScriptMeta.isCommand(it.code) && TtyCommands.offersScript(it.code, tty) }.map { it.name }
         val best = CommandParsing.nearest(head, candidates)
         if (best == null) {
-            error("Command not found: $text\n'help' lists the commands", LogContext.of(LogContext.COPY to "help"))
+            // The commands about it, if there are any: `help sound`.
+            if (CommandSearch.knows(head, TtyCommands.offeredNames(tty) - off)) fix("Command not found: $text\nTap to see the commands about '$head'", "help $head")
+            else error("Command not found: $text\n'help' lists the commands", LogContext.of(LogContext.COPY to "help"))
         } else {
             didYouMean(head, "$best $rest".trim())
         }

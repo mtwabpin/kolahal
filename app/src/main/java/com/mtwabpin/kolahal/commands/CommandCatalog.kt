@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:34]
+// LAST_UPDATED: [2026-12-24 Thu 11:35]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -17,10 +17,15 @@ object CommandCatalog {
     val COMMANDS = listOf(
         CommandSpec(
             "help",
-            "help [<command>]",
+            "help [<command>|<words>]",
             "Show this list, or just one command",
             short = "This list",
-            args = "<command>",
+            args = "<command> · <what it does>",
+            uses = listOf(
+                "help" to "every command",
+                "help todo" to "one command in full",
+                "help flashlight" to "the commands about something",
+            ),
             aka = listOf("?"),
             sensitive = false
         ),
