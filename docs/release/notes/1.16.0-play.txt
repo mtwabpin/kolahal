@@ -1,0 +1,13 @@
+What's new:
+• Plugins and shaders no longer come with the app. You can add them from one page, Get more. What you have stays.
+• Shaders update by themselves, as plugins do.
+• Settings has a page for plugins and one for shaders.
+• Undo brings a deleted plugin back with its data.
+
+Changed:
+• Plugins ask before they use the internet.
+• Icons are outlined.
+
+Fixed:
+• Home starts when the phone's storage is full.
+• Apps open at once while a command is running.
