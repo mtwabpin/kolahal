@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-26 Thu 17:49]
+// LAST_UPDATED: [2026-12-25 Fri 00:32]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.assistant
 
@@ -21,7 +21,7 @@ import com.mtwabpin.kolahal.script.Markdown
  * [block]: list items and headings too (an answer); without, styles within lines only (a label).
  */
 internal fun answerText(text: String, block: Boolean, code: Color): AnnotatedString {
-    val clean = StyledText.strip(text)
+    val clean = StyledText.strip(text).replace(LONG_CODE, "`$1`")
     val marked = if (!block) Markdown.inline(clean) else Markdown.block(
         clean.lines().joinToString("\n") { line ->
             HEADING.find(line)?.let { "**${it.groupValues[1].trim()}**" } ?: line
@@ -38,6 +38,9 @@ internal fun answerText(text: String, block: Boolean, code: Color): AnnotatedStr
         }
     }
 }
+
+/** Code within a line between two or three marks a side: read as between one ([Markdown] knows that only). */
+private val LONG_CODE = Regex("(?<!`)`{2,}([^`\n]+)`{2,}(?!`)")
 
 private val HEADING = Regex("^#{1,6}\\s+(.+)$")
 

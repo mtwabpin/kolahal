@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-03 Thu 23:49]
+// LAST_UPDATED: [2026-12-25 Fri 00:32]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.assistant
 
@@ -70,8 +70,11 @@ internal fun answerParts(text: String): List<Part> {
     return parts
 }
 
-/** An opening fence: up to three spaces, then three or more ``` or ~~~. */
-private val FENCE = Regex("^( {0,3})(`{3,}|~{3,})")
+/**
+ * An opening fence: three or more ``` or ~~~, indented as far as the list item it is in. One of ``` has no
+ * other ` on its line: "```npm install```" is code within a line, and opens nothing.
+ */
+private val FENCE = Regex("^(\\s*)(`{3,}(?=[^`]*$)|~{3,})")
 
 /** A table's cell of dashes, `:` at either end for its alignment. */
 private val DASHES = Regex(":?-+:?")

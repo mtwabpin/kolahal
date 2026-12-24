@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-03 Thu 23:49]
+// LAST_UPDATED: [2026-12-25 Fri 00:32]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.assistant
 
@@ -27,6 +27,22 @@ class AnswerPartsTest {
         assertEquals(listOf(Part.Prose("Code:"), Part.Code("a\nb")), answerParts("Code:\n```\na\nb"))
         assertEquals(listOf(Part.Code("x\n```js")), answerParts("~~~\nx\n```js\n~~~~"))
         assertEquals(listOf(Part.Prose("- step:"), Part.Code("run\n  more")), answerParts("- step:\n  ```\n  run\n    more\n  ```"))
+    }
+
+    /** A block in a list in a list is indented by more than three spaces, and is code all the same. */
+    @Test
+    fun aBlockDeepInAListIsCode() {
+        assertEquals(
+            listOf(Part.Prose("1. Install\n   - Linux:"), Part.Code("sudo apt *\n  more"), Part.Prose("2. Run it")),
+            answerParts("1. Install\n   - Linux:\n     ```sh\n     sudo apt *\n       more\n     ```\n2. Run it"),
+        )
+    }
+
+    /** Three marks around words on one line are code within the line: what comes after them is still prose. */
+    @Test
+    fun aFenceClosedOnItsLineOpensNothing() {
+        val text = "Run this:\n```npm install```\nThen **restart** it."
+        assertEquals(listOf(Part.Prose(text)), answerParts(text))
     }
 
     @Test
