@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-29 Sun 13:35]
+// LAST_UPDATED: [2026-12-24 Thu 18:26]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -43,6 +43,7 @@ class NotificationAccessTest {
         compose.onNodeWithText("Let Kolahal read your notifications?").assertExists()
         compose.onNodeWithText("which app, the title and the text", substring = true).assertExists()
         compose.onNodeWithText("They stay on this phone", substring = true).assertExists()
+        compose.onNodeWithText("Plugins can read them only if you allow it", substring = true).assertExists()
         compose.onNodeWithText("Not now").performClick()
         assertEquals(false, answer)
         compose.onNodeWithText("Allow").performClick()

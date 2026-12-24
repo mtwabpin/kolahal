@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 19:04]
+// LAST_UPDATED: [2026-12-24 Thu 18:26]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -41,10 +41,13 @@ fun NotificationAccessDialog(onAllow: () -> Unit, onDismiss: () -> Unit) {
                     Text("With notification access, Kolahal reads the notifications your apps post: which app, the title and the text.")
                     Text(
                         "• They show in the log as they arrive, and with notifs.\n" +
-                                "• Media controls see what's playing.\n" +
-                                "• A plugin gets them only if you allow it, with @uses notifications.",
+                                "• Media controls see what's playing.",
                     )
-                    Text("They stay on this phone, with the rest of the log: Kolahal sends them nowhere. You can turn access off at any time in Android's settings.")
+                    Text(
+                        "They stay on this phone, with the rest of the log. Kolahal doesn't send them anywhere. " +
+                                "Plugins can read them only if you allow it.",
+                    )
+                    Text("You can turn access off at any time in Android's settings.")
                     Text(
                         "Android's Notification access screen opens next: turn Kolahal on there.",
                         style = MaterialTheme.typography.bodySmall,
