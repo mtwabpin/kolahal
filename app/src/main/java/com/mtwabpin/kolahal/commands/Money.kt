@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:39]
+// LAST_UPDATED: [2026-12-25 Fri 00:18]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -68,7 +68,7 @@ object Money {
      */
     fun read(text: String, home: String? = home()): Exchange? {
         if (!Lab.has(Lab.Feature.ANSWERS)) return null
-        val line = text.trim()
+        val line = CommandParsing.plainDigits(text.trim())
         val connector = CONNECTOR.findAll(line).lastOrNull()
         if (connector != null) {
             val to = code(line.substring(connector.range.last + 1)) ?: return null

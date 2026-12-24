@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 13:47]
+// LAST_UPDATED: [2026-12-25 Fri 00:18]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
@@ -25,6 +25,14 @@ class TimeSpecAnswersTest {
     private fun parse(s: String) = TimeSpec.parseWhen(s.split(" "), now)
 
     private fun every(s: String) = TimeSpec.parseRepeat(s.split(" "), now)
+
+    /** The Arabic, Persian and Hindi keyboards type digits of their own. On Android they threw here. */
+    @Test
+    fun digitsOfOtherScripts() {
+        assertEquals(TimeSpec.Parsed(now.plusMinutes(20), 3), parse("in ٢٠ min call mom"))
+        assertEquals(5_400L, TimeSpec.relativeSeconds("in १.५ hours".split(" ")))
+        assertEquals(5_400L, TimeSpec.relativeSeconds("۹۰mins tea".split(" ")))
+    }
 
     /** After `in`, a number and its unit may be two words: `in 20 min call mom`. Without `in`, the number is text. */
     @Test

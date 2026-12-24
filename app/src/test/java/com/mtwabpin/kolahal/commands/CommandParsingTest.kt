@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:25]
+// LAST_UPDATED: [2026-12-25 Fri 00:18]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -90,6 +90,13 @@ class CommandParsingTest {
     }
 
     /** A week at most; a number too big to multiply is refused, not wrapped round to some other time. */
+    @Test
+    fun digitsOfOtherScriptsAreNumbers() {
+        assertEquals("5+3", CommandParsing.plainDigits("٥+٣"))
+        assertEquals("1.5h, 42 चाय", CommandParsing.plainDigits("१.५h, ۴۲ चाय"))
+        assertEquals("5 km in mi", CommandParsing.plainDigits("5 km in mi"))
+    }
+
     @Test
     fun anIntervalPastAWeekIsRefused() {
         assertEquals(10_080, CommandParsing.parseInterval("7d"))

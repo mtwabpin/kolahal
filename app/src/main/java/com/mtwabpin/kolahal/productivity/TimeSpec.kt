@@ -1,7 +1,8 @@
-// LAST_UPDATED: [2026-12-24 Thu 13:47]
+// LAST_UPDATED: [2026-12-25 Fri 00:18]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
+import com.mtwabpin.kolahal.commands.CommandParsing
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -121,7 +122,7 @@ object TimeSpec {
     }
 
     private fun part(tokens: List<String>, i: Int, twoWords: Boolean): Part? {
-        val word = tokens.getOrNull(i)?.lowercase() ?: return null
+        val word = CommandParsing.plainDigits(tokens.getOrNull(i)?.lowercase() ?: return null)
         parseDuration(word)?.let { seconds ->
             val unit = when (word.last()) {
                 's' -> 1L

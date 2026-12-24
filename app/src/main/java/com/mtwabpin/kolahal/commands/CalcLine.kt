@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:39]
+// LAST_UPDATED: [2026-12-25 Fri 00:18]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -22,7 +22,9 @@ object CalcLine {
      * Throws [ArithmeticException] when the arithmetic has no answer.
      * Without Lab's Answers it reads a number of one unit in another (`5 km in mi`) and arithmetic alone.
      */
-    fun read(expr: String, now: LocalTime = LocalTime.now()): Answer? {
+    fun read(expr: String, now: LocalTime = LocalTime.now()): Answer? = readPlain(CommandParsing.plainDigits(expr), now)
+
+    private fun readPlain(expr: String, now: LocalTime): Answer? {
         Units.parse(expr)?.let { (amount, from, to) -> Units.convert(amount, from, to) }?.let {
             return of(it.substringBefore(" = "), it.substringAfter("= "))
         }

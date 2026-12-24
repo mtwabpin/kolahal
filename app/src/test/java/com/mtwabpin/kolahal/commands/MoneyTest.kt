@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:39]
+// LAST_UPDATED: [2026-12-25 Fri 00:18]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -48,6 +48,11 @@ class MoneyTest {
         assertEquals(Exchange(100.0, "GBP", "USD"), read("£100", home = null))
         assertEquals("GBP", Money.home(Locale.UK))
         assertNull(Money.home(Locale.ENGLISH))
+    }
+
+    @Test
+    fun digitsOfOtherScripts() {
+        assertEquals(Exchange(100.0, "USD", "INR"), read("१०० usd in inr"))
     }
 
     @Test

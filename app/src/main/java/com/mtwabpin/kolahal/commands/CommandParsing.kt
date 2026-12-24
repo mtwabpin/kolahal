@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:25]
+// LAST_UPDATED: [2026-12-25 Fri 00:18]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -67,6 +67,13 @@ object CommandParsing {
      */
     fun spaces(line: String): String = if (line.none { it.isWhitespace() && it != ' ' }) line
     else buildString(line.length) { line.forEach { append(if (it.isWhitespace()) ' ' else it) } }
+
+    /**
+     * [text] with every script's digits as 0 to 9: the Arabic, Persian and Hindi keyboards type `٥` and `५`. Android's
+     * `\d` and `isDigit` take them for digits, and `toDouble` throws on them, so a number is read from this.
+     */
+    fun plainDigits(text: String): String = if (text.none { it > '9' && it.isDigit() }) text
+    else buildString(text.length) { text.forEach { append(if (it.isDigit()) '0' + Character.digit(it, 10) else it) } }
 
     /** The longest timer or feed interval: one week. Backup import allows the same. */
     const val MAX_INTERVAL_MIN = 7L * 24 * 60

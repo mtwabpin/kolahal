@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:39]
+// LAST_UPDATED: [2026-12-25 Fri 00:18]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -25,6 +25,15 @@ class CalcLineTest {
         assertEquals(CalcLine.Answer("1024", "2^10"), CalcLine.read(" 2^10 "))
         assertThrows(ArithmeticException::class.java) { CalcLine.read("1/0") }
         assertNull(line("math.random(6)"))
+    }
+
+    /** The Arabic, Persian and Hindi keyboards type digits of their own. On Android a span in them threw while it was typed. */
+    @Test
+    fun digitsOfOtherScripts() {
+        assertEquals("8", value("٥+٣"))
+        assertEquals("3.1069 mi", value("५ km in mi"))
+        assertEquals("6h 30m", value("۵h + 1h30m"))
+        assertEquals("8h 30m", value("١٨:٠٠ - ٩:٣٠"))
     }
 
     @Test

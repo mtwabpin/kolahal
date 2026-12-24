@@ -1,9 +1,10 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:34]
+// LAST_UPDATED: [2026-12-25 Fri 00:18]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
 import android.content.Context
 import com.mtwabpin.kolahal.commands.CalcLine
+import com.mtwabpin.kolahal.commands.CommandParsing
 import com.mtwabpin.kolahal.commands.Money
 import com.mtwabpin.kolahal.commands.Units
 import com.mtwabpin.kolahal.data.KvStore
@@ -47,7 +48,7 @@ class CalcCommands(
         )
         Money.read(expr)?.let { (amount, from, to) -> return background("convert") { currency(amount, from, to) } }
         // A code this phone doesn't know may still have a rate.
-        val money = Units.parse(expr)
+        val money = Units.parse(CommandParsing.plainDigits(expr))
         if (money != null) {
             val (amount, from, to) = money
             if (Units.looksLikeCurrency(from) && Units.looksLikeCurrency(to)) {
