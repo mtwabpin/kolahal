@@ -64,6 +64,23 @@ While Kolahal has access, plugins can read recent notifications with
 notification arrives, with `@on notification`: for every app, or
 [only for the apps it names](/scripting/overview/#notifications-from-some-apps).
 
+### Muting an app for a while <Lab feature="mute-for" />
+
+`mute` keeps an app's notifications out of the log until the time you give. They still show in the notification shade.
+
+```sh
+mute whatsapp 1h
+mute whatsapp tomorrow     # until 9:00
+mute whatsapp fri 18:00
+mute                       # the muted apps, and until when
+unmute whatsapp
+```
+
+- The time is written as for [`remind`](/guides/productivity/#reminders). After an app's name, the suggestions offer
+  a few.
+- The mute ends by itself, also after a restart of the phone.
+- Without a time, the app stays muted until you unmute it. `notifs mute` takes a time too.
+
 ### Replying to a message <Lab feature="reply" />
 
 `reply` answers a message through its notification, as the reply box in the notification shade does. The app doesn't open.

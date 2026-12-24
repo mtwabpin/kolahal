@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 21:03]
+// LAST_UPDATED: [2026-12-25 Fri 00:53]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -84,6 +84,15 @@ object Lab {
                 "reply",
                 "Reply to messages",
                 "Answer a message from the prompt with reply, through its notification.\nTap and hold a notification's line for Reply and the notification's own buttons",
+            ),
+        ),
+
+        /** `mute <app> <time>` and `unmute`: an app's notifications stay out of the log for a while ([com.mtwabpin.kolahal.notifications.MuteTime]). */
+        MUTE_FOR(
+            switch = Switch(
+                "mute-for",
+                "Mute an app for a while",
+                "Type mute, an app and a time, as mute whatsapp 1h or mute whatsapp tomorrow, to keep its notifications out of the log until then.\nIt ends by itself, and unmute ends it sooner. The notifications still show in Android",
             ),
         ),
 

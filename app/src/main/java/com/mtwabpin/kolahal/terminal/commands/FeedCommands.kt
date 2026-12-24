@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:25]
+// LAST_UPDATED: [2026-12-25 Fri 00:53]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -6,13 +6,20 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import com.mtwabpin.kolahal.apps.AppRepository
+import com.mtwabpin.kolahal.apps.ProfileKind
 import com.mtwabpin.kolahal.commands.CommandParsing
+import com.mtwabpin.kolahal.data.Config
+import com.mtwabpin.kolahal.data.Keys
+import com.mtwabpin.kolahal.data.Lab
 import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogKind
 import com.mtwabpin.kolahal.data.LogRepository
 import com.mtwabpin.kolahal.data.ScriptLang
+import com.mtwabpin.kolahal.data.TimeFormats
+import com.mtwabpin.kolahal.notifications.MuteTime
 import com.mtwabpin.kolahal.productivity.TodoTags
 import com.mtwabpin.kolahal.script.ScriptScheduler
+import java.time.ZoneId
 
 /** The `feed` / `feeds`, `rss` and `notifs` commands. Like the other command groups, they live outside [CommandProcessor]. */
 class FeedCommands(
@@ -307,25 +314,36 @@ class FeedCommands(
                     )
                 }
             }
-            "unmute" -> args.drop(1).joinToString(" ").takeIf { it in prefs.muted.value }
+            "unmute" -> args.drop(1).joinToString(" ").takeIf { it in prefs.muted.value || it in prefs.mutedUntil() }
                 ?.let { pkg ->
                     prefs.unmute(pkg)
                     info("Unmuted ${apps.apps.value.firstOrNull { it.pkg == pkg }?.label ?: pkg}\n$WILL_APPEAR")
                 }
                 ?: appCommands.withApp(args.drop(1)) { app -> prefs.unmute(app.pkg); info("Unmuted ${app.label}\n$WILL_APPEAR") }
 
-            "mute" -> appCommands.withApp(args.drop(1)) { app ->
-                prefs.mute(app.pkg)
-                info("Muted ${app.label}\nIts notifications won't appear in the log")
+            "mute" -> muteTime(args.drop(1)).let { (named, until) ->
+                appCommands.withApp(named) { app ->
+                    if (until == null) {
+                        prefs.mute(app.pkg)
+                        info("Muted ${app.label}\nIts notifications won't appear in the log")
+                    } else {
+                        prefs.muteUntil(app.pkg, until)
+                        info("Muted ${app.label} until ${shortWhen(until)}\nIts notifications won't appear in the log until then")
+                    }
+                }
             }
 
             "muted" -> {
-                val muted = prefs.muted.value
+                val until = prefs.mutedUntil()
+                val muted = prefs.muted.value + until.keys
                 if (muted.isEmpty()) info("No muted apps")
                 muted.forEach { pkg ->
                     out(
                         apps.apps.value.firstOrNull { it.pkg == pkg }?.label ?: pkg,
-                        LogContext.of(LogContext.COMMAND to "notifs unmute $pkg")
+                        LogContext.of(
+                            LogContext.COMMAND to "notifs unmute $pkg",
+                            LogContext.DESC to until[pkg]?.let { "until ${shortWhen(it)}" },
+                        )
                     )
                 }
             }
@@ -347,6 +365,22 @@ class FeedCommands(
             else -> usage("notifs")
         }
     }
+
+    /**
+     * The app that `mute` names in [args], and until when ([MuteTime]). Without Lab's switch there is no time, and with an app
+     * whose whole name they are (one called Big Monday), they are its name.
+     */
+    private fun muteTime(args: List<String>): MuteTime.Read {
+        val forGood = MuteTime.Read(args, null)
+        if (!Lab.has(Lab.Feature.MUTE_FOR)) return forGood
+        val name = CommandParsing.withoutFlags(args)
+        if (apps.search(name, ProfileKind.fromFlags(args)).firstOrNull()?.label.equals(name, ignoreCase = true)) return forGood
+        return MuteTime.read(args, System.currentTimeMillis(), ZoneId.systemDefault())
+    }
+
+    /** [at] as the reminders say a time: `18:30`, `tomorrow 09:00`, `Fri 23 Oct 08:00`. */
+    private fun shortWhen(at: Long): String =
+        TimeFormats.whenLabel(at, System.currentTimeMillis(), ZoneId.systemDefault(), Config.get(context)[Keys.CLOCK_24H])
 
     companion object {
         /** The most browser tabs that one `feed open` opens. The other items stay unread. */

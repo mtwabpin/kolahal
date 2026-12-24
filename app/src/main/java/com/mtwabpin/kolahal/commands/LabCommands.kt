@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 15:09]
+// LAST_UPDATED: [2026-12-25 Fri 00:53]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -32,6 +32,33 @@ object LabCommands {
                     "reply" to "who can be answered: messages whose notification is still there",
                     "reply <who> <text>" to "send the text through the notification's app, once you press Enter",
                 ),
+                sensitive = true,
+            ),
+        ),
+        New(
+            Lab.Feature.MUTE_FOR, "notifs",
+            CommandSpec(
+                "mute",
+                "mute [<app> [<time>]]",
+                "Keep an app's notifications out of the log, for a while or until you unmute it. Alone, the muted apps",
+                short = "Mute an app in the log",
+                args = "<app> · <app> <time>",
+                uses = listOf(
+                    "mute <app> 1h" to "for an hour; also tomorrow, fri 18:00 or any time that remind takes",
+                    "mute <app>" to "until you unmute it",
+                    "mute" to "the muted apps, and until when",
+                ),
+                sensitive = true,
+            ),
+        ),
+        New(
+            Lab.Feature.MUTE_FOR, "notifs",
+            CommandSpec(
+                "unmute",
+                "unmute <app>",
+                "Let a muted app's notifications into the log again",
+                short = "End an app's mute",
+                args = "<app>",
                 sensitive = true,
             ),
         ),
@@ -116,6 +143,7 @@ object LabCommands {
                 args = "<days> · tomorrow · fri · week · next week",
             )
         },
+        Edit(Lab.Feature.MUTE_FOR, "notifs") { uses("notifs mute <app>", "notifs mute <app> 1h" to "for a while: 1h, tomorrow, fri 18:00") },
         Edit(Lab.Feature.LOG_SEARCH, "log") {
             says("log only <kind>", "only commands, plugins, feeds, notifications, apps, calls, reminders, links or starred lines")
         },

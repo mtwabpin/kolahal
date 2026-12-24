@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:31]
+// LAST_UPDATED: [2026-12-25 Fri 00:53]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -1269,6 +1269,13 @@ class Completer(private val context: Context, private val data: Data) {
                 else -> emptyList()
             }
 
+            "mute" if Lab.has(Lab.Feature.MUTE_FOR) -> muteRows(head, parts)
+            "unmute" if Lab.has(Lab.Feature.MUTE_FOR) -> NotifPrefs.get(context).let { prefs ->
+                // Before a name is typed, the muted apps.
+                if (noName(arg)) appRows(head, appsRepo.apps.value.filter { prefs.isMuted(it.pkg) }.sortedBy { it.lower }.take(cap))
+                else appCompletions(head, arg) { prefs.isMuted(it.pkg) }
+            }
+
             "alias", "unalias" -> if (parts.size == 2) appPrefs.aliases()
                 .filterKeys { it.startsWith(last, ignoreCase = true) }.map { (name, command) ->
                     val eager = appPrefs.isEager(name)
@@ -1653,6 +1660,17 @@ class Completer(private val context: Context, private val data: Data) {
             appsRepo.search(arg.replace(FLAGS, "").trim(), includeHidden = includeHidden)
                 .filter { only == null || only(it) }.take(cap)
         )
+
+    /** `mute <app> <time>`: the apps the words name, and after an app's name and a space, how long. An app's whole name leaves only the times. */
+    private fun muteRows(head: String, parts: List<String>): List<Suggestion> {
+        val arg = parts.drop(1).joinToString(" ")
+        val name = parts.subList(1, parts.size - 1).joinToString(" ").replace(FLAGS, "").trim()
+        val app = if (name.isEmpty()) null else appsRepo.search(name).firstOrNull()
+        if (app == null) return appCompletions(head, arg)
+        val before = parts.dropLast(1).joinToString(" ")
+        val times = MUTE_TIMES.filter { it.starts(parts.last()) }.map { Suggestion.Completion(it, "$before $it") }
+        return if (app.label.equals(name, ignoreCase = true) && times.isNotEmpty()) times else appCompletions(head, arg) + times
+    }
 
     /** `usage s`: the words of [com.mtwabpin.kolahal.terminal.commands.UsageWords.WORDS] that start with the second word, each with a few words on what it shows. */
     private fun usageWords(head: String, parts: List<String>): List<Suggestion> =
@@ -2149,6 +2167,9 @@ class Completer(private val context: Context, private val data: Data) {
         private val SCRIPT_SPELLINGS = listOf(
             "list", "events", "folder", "install", "enable", "disable", "delete", "rename", "show", "option", "options", "secrets",
         )
+
+        /** How long `mute <app>` offers. Any other time is typed. */
+        private val MUTE_TIMES = listOf("30m", "1h", "2h", "8h", "tomorrow")
 
         /** Timer intervals offered for `script every`. `feed every` gets the same, without "off". */
         private val INTERVALS = listOf("15m", "30m", "1h", "2h", "6h", "12h", "1d", "off")

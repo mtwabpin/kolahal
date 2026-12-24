@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:39]
+// LAST_UPDATED: [2026-12-25 Fri 00:53]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -31,6 +31,18 @@ class LabCatalogTest {
         lists().forEach { assertFalse("reply" in it) }
         assertEquals(names, CommandCatalog.COMMAND_NAMES)
         assertSame("made once", CommandCatalog.COMMANDS, CommandCatalog.COMMANDS)
+    }
+
+    /** `mute` and `unmute` are commands only with their switch, after `notifs`, and no script may send them. */
+    @Test
+    fun muteIsACommandOnlyWithItsSwitch() {
+        assertTrue(CommandCatalog.RESERVED_NAMES.none { it == "mute" || it == "unmute" })
+        withLab(Lab.Feature.MUTE_FOR) {
+            assertEquals(listOf("notifs", "mute", "unmute"), CommandCatalog.HELP_SECTIONS.getValue("feeds").takeLast(3))
+            assertTrue(InstantRun.isSensitive("mute maps 1h") && InstantRun.isSensitive("unmute maps"))
+            assertTrue("notifs mute <app> 1h" in CommandCatalog.COMMANDS.single { it.name == "notifs" }.uses.toMap())
+        }
+        assertEquals(names, CommandCatalog.COMMAND_NAMES)
     }
 
     /** A feature that adds to a command changes its words in `help` while it is on, and no other's. */
