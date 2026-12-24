@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:25]
+// LAST_UPDATED: [2026-12-24 Thu 11:58]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -630,6 +630,42 @@ class BackupAndLibraryTest {
             assertEquals(a.url, feeds.all().last().url)
         } finally {
             dropFeeds("bk-feed-order")
+        }
+    }
+
+    /**
+     * A feed's tags come back with it. A backup from before feeds had tags still loads, its feeds without
+     * any, and tags an edited file writes another way are put right, so a filter finds them.
+     */
+    @Test
+    fun feedTagsComeBack() {
+        val feeds = com.mtwabpin.kolahal.feeds.FeedRepository.get(context)
+        val a = feeds.add("https://example.com/bk-feed-tags-a.xml")
+        try {
+            feeds.setEnabled(a.id, false)
+            feeds.changeTags(a.id, add = listOf("bktech", "bknews"))
+            val data = FullBackup.export(context)
+            fun tags() = feeds.byUrl(a.url)!!.tags
+            feeds.changeTags(a.id, add = listOf("bkother"), remove = listOf("bktech", "bknews"))
+            FullBackup.importRaw(context, data)
+            assertEquals(listOf("bktech", "bknews"), tags())
+
+            /** The backup with each feed's row put through [change]. */
+            fun changed(change: (Map<String, Any?>) -> Map<String, Any?>): Map<String, Any?> {
+                @Suppress("UNCHECKED_CAST") val tables = (data["tables"] as Map<String, Any?>).toMutableMap()
+                @Suppress("UNCHECKED_CAST") val rows = tables["feeds"] as List<Map<String, Any?>>
+                tables["feeds"] = rows.map { if (it["url"] == a.url) change(it) else it }
+                return data.toMutableMap().apply { put("tables", tables) }
+            }
+            FullBackup.importRaw(context, changed { it + ("tags" to " BKTech, #bknews 42 ") })
+            assertEquals(listOf("bktech", "bknews"), tags())
+            assertEquals(0, feeds.items(tag = "bktech").size)
+
+            feeds.remove(a.id)
+            FullBackup.importRaw(context, changed { it - "tags" })
+            assertEquals(emptyList<String>(), tags())
+        } finally {
+            dropFeeds("bk-feed-tags")
         }
     }
 

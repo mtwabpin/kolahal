@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-19 Sat 18:57]
+// LAST_UPDATED: [2026-12-24 Thu 11:58]
 // REVIEWED: no
 package com.mtwabpin.kolahal.feeds
 
@@ -16,7 +16,7 @@ import org.junit.runner.RunWith
  * pictures, authors, durations, comment counts, times and icons. Items stored before get what they
  * lack at the next fetch. From 2 to 3, items get `saved`; from 3 to 4, feeds get `removed`; from 4
  * to 5, feeds get `position`, in the order of their ids; from 5 to 6, feeds get `history`, on, and
- * items `log_only`, off.
+ * items `log_only`, off; from 6 to 7, feeds get `tags`, none.
  */
 @RunWith(AndroidJUnit4::class)
 class FeedDbUpgradeTest {
@@ -276,6 +276,41 @@ class FeedDbUpgradeTest {
                 assertEquals(0, c.getInt(1))
                 assertEquals(0, c.getInt(2))
             }
+        } finally {
+            db.close()
+        }
+    }
+
+    /**
+     * From version 6 to 7: every feed stays as it was, without tags. Run again, also after a downgrade
+     * to 6 that kept the column, the step leaves the tags there are.
+     */
+    @Test
+    fun version6GetsTagsAndKeepsThem() {
+        val db = SQLiteDatabase.create(null)
+        fun rows() = db.rawQuery("SELECT url, notify, position, history, tags FROM feeds ORDER BY id", null).use { c ->
+            buildList { while (c.moveToNext()) add(listOf(c.getString(0), c.getString(1), c.getString(2), c.getString(3), c.getString(4))) }
+        }
+        try {
+            version4(db)
+            db.execSQL("ALTER TABLE feeds ADD COLUMN position INTEGER")
+            db.execSQL("ALTER TABLE feeds ADD COLUMN history INTEGER NOT NULL DEFAULT 1")
+            db.execSQL("ALTER TABLE items ADD COLUMN log_only INTEGER NOT NULL DEFAULT 0")
+            db.execSQL("INSERT INTO feeds (id, url, added_at, notify, position, history) VALUES (1, 'https://example.com/a', 1100, 1, 0, 0)")
+            FeedDb.upgrade(db, 6)
+            FeedDb.upgrade(db, 6)
+            assertEquals(listOf(listOf("https://example.com/a", "1", "0", "0", null)), rows())
+            db.execSQL("UPDATE feeds SET tags = 'linux tech' WHERE id = 1")
+            // As the older version adds a feed: it knows no tags.
+            db.execSQL("INSERT INTO feeds (id, url, added_at, position) VALUES (2, 'https://example.com/b', 1200, 1)")
+            FeedDb.upgrade(db, 6)
+            assertEquals(
+                listOf(
+                    listOf("https://example.com/a", "1", "0", "0", "linux tech"),
+                    listOf("https://example.com/b", "0", "1", "1", null),
+                ),
+                rows(),
+            )
         } finally {
             db.close()
         }

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:43]
+// LAST_UPDATED: [2026-12-24 Thu 11:58]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -144,7 +144,7 @@ object FullBackup {
                         "logs" -> withSafeCtx(row)
                         "reminders" -> withReadableRepeat(row)
                         "items" -> withWebLink(row)
-                        "feeds" -> withPosition(withHttpsIcon(row), index)
+                        "feeds" -> withReadableTags(withPosition(withHttpsIcon(row), index))
                         "notes" -> com.mtwabpin.kolahal.productivity.NoteText.withUpdated(row)
                         else -> row
                     }
@@ -423,6 +423,18 @@ object FullBackup {
      */
     private fun withPosition(row: Map<*, *>, index: Int): Map<*, *> =
         if (row["position"] is Number) row else row.toMutableMap().apply { put("position", index.toLong()) }
+
+    /**
+     * A feed's tags as Kolahal writes them ([com.mtwabpin.kolahal.productivity.TodoTags.write]): a query
+     * looks for one as it is written, so those of an edited file are put right. A backup made before
+     * feeds had tags has none, and gives its feeds without.
+     */
+    private fun withReadableTags(row: Map<*, *>): Map<*, *> {
+        val tags = row["tags"] ?: return row
+        return row.toMutableMap().apply {
+            put("tags", com.mtwabpin.kolahal.productivity.TodoTags.let { it.write(it.read(tags.toString())) })
+        }
+    }
 
     /**
      * A restored line must not do more on a tap than the line it claims to be: no commands that

@@ -1,11 +1,13 @@
-// LAST_UPDATED: [2026-12-17 Thu 10:37]
+// LAST_UPDATED: [2026-12-24 Thu 11:58]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
+import java.text.Normalizer
 import java.util.Locale
 
 /**
  * A todo's tags ([Todo.tags]): short lower-case words, such as `work` or `errands`. Pure.
+ * A feed's tags follow the same rules ([com.mtwabpin.kolahal.feeds.FeedTags]).
  * - A tag is letters, digits, `-` and `_`, and starts with a letter; at most [MAX_LENGTH] characters.
  *   A todo has at most [MAX] of them.
  * - Typed in a todo's text, a word that is `#` and a tag makes it one ([split]): "Buy milk #errands"
@@ -27,6 +29,24 @@ object TodoTags {
     fun of(word: String): String? {
         val tag = word.trim().removePrefix("#").lowercase(Locale.ROOT)
         return tag.takeIf { TAG.matches(it) }
+    }
+
+    /** What a tag can't hold, in a [name]. */
+    private val OTHER = Regex("[^\\p{L}\\p{Nd}_-]+")
+
+    /** A letter with a mark of its own (a vowel sign), which a tag can't hold: without it the word is another. */
+    private val MARKED = Regex("\\p{L}\\p{M}")
+
+    /**
+     * The tag for [name], a name from elsewhere that may have spaces and signs, such as a folder in
+     * another reader's file: "Tech News" is `tech-news`, "News & Politics" `news-politics`. Longer ones
+     * are cut. Null when no tag can say it: "2024", or a name in a script written with vowel signs.
+     */
+    fun named(name: String): String? {
+        val text = Normalizer.normalize(name, Normalizer.Form.NFC)
+        if (MARKED.containsMatchIn(text)) return null
+        return text.replace("'", "").replace("’", "").replace(OTHER, "-").trim('-', '_')
+            .take(MAX_LENGTH).trimEnd('-', '_').let(::of)
     }
 
     /** Whether [word] is a tag as it is typed in a todo's text: `#` and a tag ([of]). */
@@ -74,7 +94,10 @@ object TodoTags {
         if (tag == null) list else list.filter { tag in it.tags }
 
     /** Every tag on a todo of [list], open or done, in the order of the alphabet. */
-    fun all(list: List<Todo>): List<String> = list.flatMap { it.tags }.distinct().sorted()
+    fun all(list: List<Todo>): List<String> = inOrder(list.map { it.tags })
+
+    /** The tags in [lists], the tags of one thing each, once, in the order of the alphabet. */
+    fun inOrder(lists: List<List<String>>): List<String> = lists.flatten().distinct().sorted()
 
     /** For each tag on a todo of [list] ([all]), in that order: how many open todos have it. A tag on done todos alone has 0. */
     fun openCounts(list: List<Todo>): List<Pair<String, Int>> =
@@ -84,8 +107,11 @@ object TodoTags {
     fun shown(list: List<Todo>, wanted: String?): String? = wanted?.takeIf { w -> list.any { w in it.tags } }
 
     /** The tags most used first, then in the order of the alphabet: the order the suggestions take ([suggested]). */
-    fun byUse(list: List<Todo>): List<String> =
-        list.flatMap { it.tags }.groupingBy { it }.eachCount().entries
+    fun byUse(list: List<Todo>): List<String> = mostUsed(list.map { it.tags })
+
+    /** The tags in [lists], the tags of one thing each: most used first, then in the order of the alphabet. */
+    fun mostUsed(lists: List<List<String>>): List<String> =
+        lists.flatten().groupingBy { it }.eachCount().entries
             .sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { it.key })
             .map { it.key }
 
