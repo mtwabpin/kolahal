@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 20:22]
+// LAST_UPDATED: [2026-12-24 Thu 20:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -73,6 +73,7 @@ import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.terminal.ServiceAsks
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.LineWithPlace
+import com.mtwabpin.kolahal.ui.SearchPageBack
 import com.mtwabpin.kolahal.ui.SheetTitle
 import com.mtwabpin.kolahal.ui.animatedItem
 import com.mtwabpin.kolahal.ui.animatedItemsIndexed
@@ -84,7 +85,6 @@ import com.mtwabpin.kolahal.ui.IconLabel
 import com.mtwabpin.kolahal.ui.LabeledIconButton
 import com.mtwabpin.kolahal.ui.NoMatchNote
 import com.mtwabpin.kolahal.ui.OnSettled
-import com.mtwabpin.kolahal.ui.PageBack
 import com.mtwabpin.kolahal.ui.PageHint
 import com.mtwabpin.kolahal.ui.announced
 import com.mtwabpin.kolahal.ui.largeText
@@ -142,7 +142,7 @@ internal fun GetMoreScreen(vm: TerminalViewModel, kind: SharedKind) {
     var open by rememberSaveable { mutableStateOf<String?>(null) }
     // The plugin that Uninstall asks about, by its name.
     var removing by rememberSaveable { mutableStateOf<String?>(null) }
-    PageBack(own = query.isNotEmpty()) { if (query.isNotEmpty()) query = "" else vm.closeScreen() }
+    SearchPageBack(query, onEmpty = { query = "" }, onBack = vm::closeScreen)
 
     // The state of each: installed, edited, has an update, and so on. The name checks read the app list and the
     // shaders' states read their files, so this runs off the main thread.

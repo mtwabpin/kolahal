@@ -1,9 +1,10 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:56]
+// LAST_UPDATED: [2026-12-24 Thu 20:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
 import android.app.Application
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
@@ -12,6 +13,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollToKeyAction
 import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -22,16 +24,24 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.click
 import androidx.compose.ui.unit.dp
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.UiDevice
 import com.mtwabpin.kolahal.data.Config
+import com.mtwabpin.kolahal.eventually
+import com.mtwabpin.kolahal.keyboardDown
 import com.mtwabpin.kolahal.searchList
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
+import com.mtwabpin.kolahal.ui.LocalFirstPage
+import com.mtwabpin.kolahal.waitFor
 import com.mtwabpin.kolahal.widgets.ProviderEntry
 import com.mtwabpin.kolahal.widgets.TestWidgets
 import com.mtwabpin.kolahal.widgets.WidgetLayout
@@ -337,11 +347,44 @@ class WidgetPickerScreenTest {
         scrollTo(card(clock))
         compose.searchList("zzqx kolahal")
         compose.onNodeWithText("No widget matches “zzqx kolahal”").assertExists()
+        // The keyboard may come up with the words; it has a test of its own.
+        compose.keyboardDown(compose.activity.window.decorView)
         compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
         compose.onNodeWithText("No widget matches “zzqx kolahal”").assertDoesNotExist()
         scrollTo(card(clock))
         compose.runOnIdle { assertEquals(Screen.WIDGET_PICKER, vm.screen.value) }
         compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
         compose.runOnIdle { assertEquals(Screen.WIDGETS, vm.screen.value) }
+    }
+
+    /**
+     * Back with the keyboard up closes the keyboard and keeps the words typed, as on the Plugins and Shaders tabs; the next
+     * empties the search. On the window's first page, as from home: there the page asks for Back only once a letter is typed,
+     * after the keyboard came up, so Android gives Back to the page and not to the keyboard.
+     */
+    @Test
+    fun backClosesTheKeyboardAndKeepsTheWords() {
+        lateinit var vm: TerminalViewModel
+        compose.runOnUiThread {
+            vm = vms.terminal(app)
+            vm.openScreen(Screen.WIDGET_PICKER)
+        }
+        compose.setContent { CompositionLocalProvider(LocalFirstPage provides true) { WidgetPickerScreen(vm) { } } }
+        val view = compose.activity.window.decorView
+        val keyboard = { ViewCompat.getRootWindowInsets(view)?.isVisible(WindowInsetsCompat.Type.ime()) == true }
+        val field = compose.onNode(hasSetTextAction())
+        field.performClick()
+        assumeTrue("this phone shows no keyboard", eventually(5_000) { keyboard() })
+        field.performTextInput("battery")
+        compose.waitForIdle()
+        val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+        device.pressBack()
+        compose.waitFor("the keyboard is still up") { !keyboard() }
+        compose.onNode(hasSetTextAction() and hasText("battery")).assertExists()
+        device.pressBack()
+        compose.waitFor("the search isn't empty") {
+            compose.onAllNodes(hasSetTextAction() and hasText("battery")).fetchSemanticsNodes().isEmpty()
+        }
+        compose.runOnIdle { assertEquals(Screen.WIDGET_PICKER, vm.screen.value) }
     }
 }

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 17:07]
+// LAST_UPDATED: [2026-12-24 Thu 20:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -75,8 +75,8 @@ import com.mtwabpin.kolahal.terminal.WidgetScript
 import com.mtwabpin.kolahal.ui.EmptyNote
 import com.mtwabpin.kolahal.ui.GuiListPage
 import com.mtwabpin.kolahal.ui.NoMatchNote
-import com.mtwabpin.kolahal.ui.PageBack
 import com.mtwabpin.kolahal.ui.SearchField
+import com.mtwabpin.kolahal.ui.SearchPageBack
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
 import com.mtwabpin.kolahal.widgets.PlacedIds
 import com.mtwabpin.kolahal.widgets.ProviderEntry
@@ -317,7 +317,7 @@ fun WidgetPickerScreen(vm: TerminalViewModel, onPick: (ProviderEntry) -> Unit) {
         onPauseOrDispose {}
     }
     val snackbar = rememberWidgetMessages(widgets)
-    PageBack(own = query.isNotEmpty()) { if (query.isNotEmpty()) query = "" else vm.closeScreen() }
+    SearchPageBack(query, onEmpty = { query = "" }, onBack = vm::closeScreen)
     // Free the pictures when the picker closes, and also when Android asks (the app is hidden or
     // memory is low). The more memory Kolahal holds, the more likely Android is to close it.
     // Cards decode their pictures again when the user returns.
