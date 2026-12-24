@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:42]
+// LAST_UPDATED: [2026-12-24 Thu 12:14]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -614,7 +614,7 @@ fun TerminalScreen(vm: TerminalViewModel, preview: TerminalViewModel.Peek? = nul
         )
         // [/selector]
     }
-    val searchChips: @Composable () -> Unit = { if (preview == null) SearchChips(vm, tty) }
+    val searchChips: @Composable () -> Unit = { if (preview == null && Lab.has(Lab.Feature.LOG_SEARCH)) SearchChips(vm, tty) }
     val selector: @Composable () -> Unit = {
         // [selector] selector.rail: fluid full-list app selector on an edge of the log, keyboard down only.
         HomeAppSelector(
@@ -779,7 +779,7 @@ private fun PromptSuggestions(
 }
 
 /**
- * The chips over the prompt while the log is searched (`/words`): a day, links, starred lines and the kinds of
+ * Lab's chips over the prompt while the log is searched (`/words`): a day, links, starred lines and the kinds of
  * source. They are read from the prompt's text and written to it, so a typed `@yesterday` marks its chip.
  */
 @Composable

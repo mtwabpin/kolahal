@@ -1,7 +1,8 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:33]
+// LAST_UPDATED: [2026-12-24 Thu 12:14]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
+import com.mtwabpin.kolahal.data.Lab
 import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogEntry
 import com.mtwabpin.kolahal.data.LogKind
@@ -135,12 +136,15 @@ sealed class LogFilter {
                 each.flatMap { it.args })
         }
 
+        /** The kinds that can be asked for: [Kind.LINKS] only with Lab's search by day and kind. */
+        private fun kinds(): List<Kind> = if (Lab.has(Lab.Feature.LOG_SEARCH)) Kind.entries else Kind.entries - Kind.LINKS
+
         /** Parses `xkcd`, `@feeds`, `Hacker News`. A kind's word gives that kind. Anything else is a name. */
         fun parse(text: String): LogFilter? {
             val name = text.trim().removePrefix("@").trim()
             if (key(name).isEmpty()) return null
             val word = name.lowercase()
-            return Kind.entries.firstOrNull { it.word == word || it.former == word }?.let(::OfKind) ?: Named(
+            return kinds().firstOrNull { it.word == word || it.former == word }?.let(::OfKind) ?: Named(
                 name
             )
         }
@@ -182,7 +186,7 @@ sealed class LogFilter {
         /** Returns the kinds, then [names] (the log's sources, newest first), that start with [typed]. */
         fun suggestions(typed: String, names: List<String>): List<LogFilter> {
             val start = key(typed)
-            val kinds = Kind.entries.map(::OfKind)
+            val kinds = kinds().map(::OfKind)
             val named = names.filter { key(it).isNotEmpty() && it !in KIND_SOURCES }.map(::Named)
             return (kinds + named).filter { it.word.startsWith(start) }.distinctBy { it.word }
         }

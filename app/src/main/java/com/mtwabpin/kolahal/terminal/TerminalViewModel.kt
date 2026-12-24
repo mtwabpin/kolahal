@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:03]
+// LAST_UPDATED: [2026-12-24 Thu 12:14]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -34,6 +34,7 @@ import com.mtwabpin.kolahal.data.ConfigKey
 import com.mtwabpin.kolahal.data.FontFiles
 import com.mtwabpin.kolahal.data.HomeStyles
 import com.mtwabpin.kolahal.data.Keys
+import com.mtwabpin.kolahal.data.Lab
 import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogEntry
 import com.mtwabpin.kolahal.data.LogKind
@@ -914,6 +915,9 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
         /** True when nothing is typed yet (or only `@`). Then a hint shows instead of results. */
         val isEmpty: Boolean get() = query.isEmpty
 
+        /** The results scroll back to the newest when this changes: with Lab's search by day and kind, for all that is asked for. */
+        val scrollsFor: Any get() = if (Lab.has(Lab.Feature.LOG_SEARCH)) query else words
+
         /** True when something was asked for and no line has it. A screen reader says so as it shows. */
         val foundNothing: Boolean get() = !isEmpty && total == 0
     }
@@ -1213,10 +1217,12 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
 
     fun suggestions(text: String): List<Suggestion> {
         if (searchWords(text) == null) return completer.suggestions(text)
-        // `/@xk`: suggest the sources to search in. `/@fr`: and the days.
+        // `/@xk`: suggest the sources to search in. `/@fr`: and the days, with Lab's search by day and kind.
         val token = text.removePrefix("/").substringAfterLast(' ')
         if (!token.startsWith("@")) return emptyList()
         val before = text.dropLast(token.length)
+        if (!Lab.has(Lab.Feature.LOG_SEARCH)) return LogFilter.suggestions(token, logSources).take(12)
+            .map { Suggestion.Completion("@${it.word}", "$before@${it.word} ", ownFrom = if (it is LogFilter.Named) 0 else null) }
         val (kinds, named) = LogFilter.suggestions(token, logSources).partition { it is LogFilter.OfKind }
         val today = java.time.LocalDate.now()
         val days = LogQuery.dayWords(token).map {

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:03]
+// LAST_UPDATED: [2026-12-24 Thu 12:14]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -30,6 +30,19 @@ class LabCatalogTest {
         lists().forEach { assertFalse("reply" in it) }
         assertEquals(names, CommandCatalog.COMMAND_NAMES)
         assertSame("made once", CommandCatalog.COMMANDS, CommandCatalog.COMMANDS)
+    }
+
+    /** A feature that adds to a command changes its words in `help` while it is on, and no other's. */
+    @Test
+    fun aFeatureChangesTheWordsOfItsCommand() {
+        fun help(name: String) = CommandCatalog.COMMANDS.single { it.name == name }.let { it.usage + it.help + it.args + it.uses }
+        val plain = CommandCatalog.COMMANDS
+        assertFalse("links" in help("log"))
+        withLab(Lab.Feature.LOG_SEARCH) {
+            assertTrue("links" in help("log"))
+            assertEquals(plain.filter { it.name != "log" }, CommandCatalog.COMMANDS.filter { it.name != "log" })
+        }
+        assertSame(plain, CommandCatalog.COMMANDS)
     }
 
     /** What is stored or read back doesn't depend on a switch: a plugin of yours called reply comes back from a backup. */

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:03]
+// LAST_UPDATED: [2026-12-24 Thu 12:14]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -507,7 +507,7 @@ object CommandCatalog {
             args = "only <name|kind> · all",
             uses = listOf(
                 "log only <name>" to "only one plugin's, feed's or app's lines",
-                "log only <kind>" to "only commands, plugins, feeds, notifications, apps, calls, reminders, links or starred lines",
+                "log only <kind>" to "only commands, plugins, feeds, notifications, apps, calls, reminders or starred lines",
                 "log all" to "every line again",
             ),
             sensitive = false,

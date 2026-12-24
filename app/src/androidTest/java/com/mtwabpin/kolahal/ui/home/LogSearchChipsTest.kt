@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:33]
+// LAST_UPDATED: [2026-12-24 Thu 12:14]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -29,10 +29,12 @@ import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.mtwabpin.kolahal.ConfigReset
+import com.mtwabpin.kolahal.LabOn
 import com.mtwabpin.kolahal.LogLinesSince
 import com.mtwabpin.kolahal.TestViewModels
 import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Keys
+import com.mtwabpin.kolahal.data.Lab
 import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogEntry
 import com.mtwabpin.kolahal.data.LogKind
@@ -62,6 +64,10 @@ class LogSearchChipsTest {
 
     @get:Rule
     val configReset = ConfigReset()
+
+    @get:Rule
+    val lab = LabOn(Lab.Feature.LOG_SEARCH)
+
     private val app =
         InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as Application
     private val logs = LogRepository.get(app)
@@ -150,6 +156,25 @@ class LogSearchChipsTest {
 
     @Test
     fun chipsAndTypedWordsAreOneInTheTtyStyle() = chipsAndTypedWordsAreOne("tty")
+
+    private fun withoutLabASearchHasNoChips(style: String) {
+        Config.get(app).set(Keys.LAB_ON, "off")
+        val now = add("newer", 0)
+        val vm = show(style)
+        type(vm, "/$token")
+        compose.waitUntil(5_000) { exists("line-$now") }
+        assertTrue(!exists("search-chips"))
+        type(vm, "/$token late")
+        compose.waitUntil(5_000) { summary() == "No line has “$token late” · Esc or back to close" }
+        assertTrue(vm.suggestions("/@yest").isEmpty())
+    }
+
+    /** With Lab off a search has its words and its sources alone, in both styles. */
+    @Test
+    fun withoutLabASearchHasNoChipsInTheGuiStyle() = withoutLabASearchHasNoChips("gui")
+
+    @Test
+    fun withoutLabASearchHasNoChipsInTheTtyStyle() = withoutLabASearchHasNoChips("tty")
 
     /** Lines of more than one day come under their days, today's too; today's alone need no heading. */
     @Test

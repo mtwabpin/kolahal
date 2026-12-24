@@ -1,11 +1,13 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:33]
+// LAST_UPDATED: [2026-12-24 Thu 12:14]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
 import com.mtwabpin.kolahal.commands.LogFilter.Kind
+import com.mtwabpin.kolahal.data.Lab
 import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogKind
 import com.mtwabpin.kolahal.logEntry
+import com.mtwabpin.kolahal.withLab
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -92,9 +94,18 @@ class LogFilterTest {
             LogFilter.suggestions("@s", emptyList()).map { it.word })
     }
 
+    /** Without Lab's search by day and kind, `links` is a name like another, and no list has it. */
+    @Test
+    fun withoutLabLinksIsAName() {
+        assertEquals(LogFilter.Named("links"), LogFilter.parse("@links"))
+        assertEquals(emptyList<LogFilter>(), LogFilter.suggestions("@lin", emptyList()))
+        assertEquals(Kind.entries.size - 1, LogFilter.suggestions("@", emptyList()).size)
+        withLab(Lab.Feature.LOG_SEARCH) { assertEquals(Kind.entries.size, LogFilter.suggestions("@", emptyList()).size) }
+    }
+
     /** `@links`: what opens a link, and what has a web address in its text or its body. */
     @Test
-    fun linksIsEveryLineWithALink() {
+    fun linksIsEveryLineWithALink() = withLab(Lab.Feature.LOG_SEARCH) {
         val links = LogFilter.parse("@links")!!
         assertEquals(LogFilter.OfKind(Kind.LINKS), links)
         assertTrue(links.matches(line(LogKind.SCRIPT, "hn", LogContext.URL to "https://example.com")))

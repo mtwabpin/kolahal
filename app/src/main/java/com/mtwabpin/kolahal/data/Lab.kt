@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:10]
+// LAST_UPDATED: [2026-12-24 Thu 12:14]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -93,6 +93,15 @@ object Lab {
                 "remind-line",
                 "Remind me of this line",
                 "Tap and hold a notification, a feed item, a link or a result in the log to be reminded of it later, or to add it to your todos",
+            ),
+        ),
+
+        /** `/@yesterday`, `/@links` and the chips over the prompt while the log is searched ([com.mtwabpin.kolahal.commands.LogQuery]). */
+        LOG_SEARCH(
+            switch = Switch(
+                "log-search",
+                "Search the log by day and kind",
+                "While you search with /, chips over the prompt narrow it to a day, links, starred lines or a kind.\nTyped, they are @yesterday, @fri, @12dec, @links",
             ),
         ),
 

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:03]
+// LAST_UPDATED: [2026-12-24 Thu 12:14]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -37,12 +37,27 @@ object LabCommands {
     /** Whether [command] is `reply`, while Lab has it: the whole line after it is a message, no part of it a command or a filter. */
     fun isReply(command: String): Boolean = command.equals("reply", ignoreCase = true) && Lab.has(Lab.Feature.REPLY)
 
-    /** The features that change the catalog itself ([catalog]). */
-    val CHANGING: Set<Lab.Feature> = NEW.mapTo(HashSet()) { it.feature }
+    /** What a feature changes in the words of [command] ([to]), as the features before it left them. */
+    private class Edit(val feature: Lab.Feature, val command: String, val to: CommandSpec.() -> CommandSpec)
 
-    /** The catalog's commands ([specs]) with those of the features [on] among them. */
+    /** The spec with the use shown as [line] saying [says] instead. */
+    private fun CommandSpec.says(line: String, says: String) = copy(uses = uses.map { if (it.first == line) line to says else it })
+
+    private val EDITS: List<Edit> = listOf(
+        Edit(Lab.Feature.LOG_SEARCH, "log") {
+            says("log only <kind>", "only commands, plugins, feeds, notifications, apps, calls, reminders, links or starred lines")
+        },
+    )
+
+    /** The features that change the catalog itself ([catalog]). */
+    val CHANGING: Set<Lab.Feature> = NEW.mapTo(HashSet()) { it.feature } + EDITS.map { it.feature }
+
+    /** The catalog's commands ([specs]) with those of the features [on] among them, and the words they change. */
     fun catalog(specs: List<CommandSpec>, on: Set<Lab.Feature>): List<CommandSpec> =
-        specs.flatMap { spec -> listOf(spec) + added(spec.name, on) }
+        specs.flatMap { spec -> listOf(edited(spec, on)) + added(spec.name, on) }
+
+    private fun edited(spec: CommandSpec, on: Set<Lab.Feature>): CommandSpec =
+        EDITS.filter { it.command == spec.name && it.feature in on }.fold(spec) { now, edit -> edit.to(now) }
 
     /** The sections of `help` ([sections]) with the commands of the features [on] in them. */
     fun sections(sections: Map<String, List<String>>, on: Set<Lab.Feature>): Map<String, List<String>> =

@@ -1,10 +1,11 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:33]
+// LAST_UPDATED: [2026-12-24 Thu 12:14]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
 import android.content.Context
 import com.mtwabpin.kolahal.apps.AppRepository
 import com.mtwabpin.kolahal.commands.LogFilter
+import com.mtwabpin.kolahal.data.Lab
 import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.terminal.TerminalUi
 
@@ -70,7 +71,7 @@ class LogCommands(context: Context, private val ui: TerminalUi) : CommandGroup(c
         when (args.firstOrNull()) {
             "only" -> ui.filterLog(
                 LogFilter.parse(args.drop(1).joinToString(" "))
-                    ?: return error("Usage: log only <name|kind>\nName: a plugin, feed or app\nKind: commands, plugins, feeds, notifications, apps, calls, reminders, links, starred")
+                    ?: return error("Usage: log only <name|kind>\nName: a plugin, feed or app\nKind: commands, plugins, feeds, notifications, apps, calls, reminders, ${if (Lab.has(Lab.Feature.LOG_SEARCH)) "links, " else ""}starred")
             )
 
             "all" -> ui.filterLog(null)
