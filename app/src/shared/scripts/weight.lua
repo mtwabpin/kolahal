@@ -5,7 +5,7 @@
 -- @title Weight trend
 -- @icon monitor_weight
 -- @author Kolahal
--- @version 1.7
+-- @version 1.8
 -- @widget chart 2x2
 -- @page weeks
 -- @option unit kg|lb The unit you weigh in
@@ -21,9 +21,9 @@
 --   gui weight year             the page of the last year, a point for each week
 --
 -- Its widget, once you placed it on the widgets page, shows the newest weight large, over a line
--- through your entries of the last 8 weeks, and the change since the first of them. With a goal
--- set, the goal is a dashed line across. A tap on it opens its page. Before the first entry, it
--- says what to type.
+-- through your entries of the last 8 weeks, and the change since the first of them. With no entry in
+-- that time, it shows the newest one and its day. With a goal set, the goal is a dashed line across.
+-- A tap on it opens its page. Before the first entry, it says what to type.
 --
 -- The page shows a line through the entries of the last 8 weeks, or of the last year as a point for
 -- each week (its average), with the goal as a dashed line, from a second entry on; the newest weight
@@ -62,7 +62,8 @@ local function dayMonth(d)
   if d == today then return "Today" end
   local y, m, dd = d:match("^(%d+)-(%d+)-(%d+)$")
   local t = os.time({ year = tonumber(y), month = tonumber(m), day = tonumber(dd), hour = 12 })
-  return tonumber(dd) .. " " .. os.date("%b", t)
+  -- With the year when it is most of a year back.
+  return tonumber(dd) .. " " .. os.date("%b", t) .. (d < day(330) and " " .. y or "")
 end
 
 local function trim(s) return ((s or ""):gsub("^%s+", ""):gsub("%s+$", "")) end
@@ -135,6 +136,14 @@ local function fillWidget()
   }
   if #recent == 0 then
     card.points = {}
+    if #entries > 0 then
+      -- The entries are older than the line: the newest of them, and its day.
+      local newest = entries[#entries]
+      card.value = weightText(inUnit(newest))
+      card.label = "Last entry " .. dayMonth(newest.day)
+      card.summary = "Weight " .. card.value .. " on " .. dayMonth(newest.day) .. ", no entry in the last 8 weeks."
+      return widget.show(card)
+    end
     card.value = "No entries"
     card.label = "Type weight 78.4 to start"
     card.summary = "No weight saved yet." .. (goal and (" Goal " .. short(goal) .. ".") or "")
@@ -195,12 +204,14 @@ end
 -- no line. Add saves today's weight. The page is old at midnight, when "Today" moves
 -- on. Returns false where no page can open.
 local function showPage(view)
+  -- What the form starts with: the newest weight, when the form takes it.
+  local start = #entries > 0 and inUnit(entries[#entries]) or nil
+  if start and (start < 1 or start > 999) then start = nil end
   local add = {
     label = "Add", icon = "add", args = "add " .. view,
     form = {
       title = "Today's weight",
-      fields = { { name = "weight", kind = "number", label = "Weight", unit = unit, decimals = 1, min = 1, max = 999,
-        value = #entries > 0 and inUnit(entries[#entries]) or nil } },
+      fields = { { name = "weight", kind = "number", label = "Weight", unit = unit, decimals = 1, min = 1, max = 999, value = start } },
     },
   }
   if #entries == 0 then
@@ -239,7 +250,8 @@ local function showPage(view)
   -- The way to the goal. The lowest and the highest are the line's own callouts.
   if goal then
     local away = inUnit(newest) - goal
-    stat.more = { { value = math.abs(away) < 0.05 and "Reached" or (short(math.abs(away)) .. " " .. unit), label = "to the goal" } }
+    local there = math.abs(away) < 0.05
+    stat.more = { { value = there and "Reached" or (short(math.abs(away)) .. " " .. unit), label = there and "the goal" or "to the goal" } }
   end
   -- The newest 14 entries of the time the view shows, the newest first, and how many it has. A
   -- change is in the good color toward the goal and the warning color away from it; without a goal
@@ -337,8 +349,8 @@ if first ~= "" then
   -- weight 78.4 typed, or the page's Add, whose form gives the weight.
   local values = (event and event.values) or {}
   local v = (first == "add" and values.weight ~= nil) and tonumber(values.weight) or number(word)
-  -- A weight in kilograms or pounds is under 1,000.
-  if not v or v <= 0 or v >= 1000 then
+  -- What the page's form takes too.
+  if not v or v < 1 or v > 999 then
     if event and event.values then return form.error("A weight from 1 to 999", "weight") end
     return log(fmt.color("muted", "Usage: weight [<number>|undo|weeks|year]"), "Such as weight 78.4")
   end

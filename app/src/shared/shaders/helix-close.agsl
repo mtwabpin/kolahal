@@ -1,0 +1,254 @@
+// @name Close pass
+// @description A lens close to a strand of DNA: dark strands wound with fine wire sweep past, and the pairs between them glow
+// @author Kolahal
+// @version 1.0
+// @license MIT
+// @requires 1.12.0
+// @tags biology, dna, helix, science
+// @suits dark good, light good, wallpaper poor
+// @param fade 0.0..1.0 = 1.0 Fade toward the newest lines
+// @animated
+// @fps 8
+//
+// A camera stands close to the molecule, its lens wide open. The two strands are black lacquer wound with wire,
+// and the pairs between them let the light through that stands behind. What is not at the depth in focus is
+// soft, as in a photo. The molecule turns once in nine and a half minutes: 11 turns until Kolahal's clock starts
+// over after 6283 seconds, so the picture goes on without a jump.
+//
+// The colors are the theme's: its background for the dark, its accent for the light. The strand that crosses
+// the lower half is dimmer, and over the log its wire is smoothed away toward the newest lines.
+//
+// What it costs: a pixel follows its ray in at most STEPS steps, and only between the points where it enters and
+// leaves the cylinder around the molecule. The blur is gathered on the way: near an edge that is out of focus
+// a step covers only a part of the pixel. The slope of a surface is worked out, not measured with more steps,
+// and eight frames a second are plenty for a turn this slow.
+
+uniform shader content;
+uniform float2 resolution;
+uniform float time;
+uniform float dark;
+uniform float wallpaper;
+uniform float fade;
+layout(color) uniform half4 bg;
+layout(color) uniform half4 fg;
+layout(color) uniform half4 accent;
+layout(color) uniform half4 warn;
+
+const float TAU = 6.2831853;
+
+// The molecule has radius 1. Between two pairs it rises by RISE and turns by TURN, 10.5 pairs to a whole turn.
+// The second strand stands APART radians from the first, so one groove is wide and one is narrow.
+const float RISE = 0.34;
+const float TURN = 0.5983986;
+const float APART = 2.35;
+const float PITCH = 3.57;       // the rise of a whole turn
+const float SLOPE = 0.568183;   // the rise of one radian
+const float LEAN = 0.86945;     // the cosine of a strand's slope
+
+const float FAT = 0.20;         // a strand's radius
+const float WIDE = 0.17;        // half a pair's width
+const float THICK = 0.055;      // half its thickness
+
+const float ZOOM = 0.95;
+const float FOCUS = 2.15;       // the depth that is sharp
+const int STEPS = 48;
+
+// A number from 0 to 1 that looks random for each p.
+float hash1(float2 p) {
+    p = fract(p * float2(123.34, 456.21));
+    p += dot(p, p + 45.32);
+    return fract(p.x * p.y);
+}
+
+// The same for a pixel's place, which is a large number (Dave Hoskins' hash without sine).
+float hash2(float2 p) {
+    float3 q = fract(float3(p.xyx) * 0.1031);
+    q += dot(q, q.yzx + 33.33);
+    return fract((q.x + q.y) * q.z);
+}
+
+// Five colors, one after the other, for t from 0 to 1.
+float3 ramp(float3 a, float3 b, float3 c, float3 d, float3 e, float t) {
+    t = clamp(t, 0.0, 1.0) * 4.0;
+    return t < 1.0 ? mix(a, b, t) : (t < 2.0 ? mix(b, c, t - 1.0) : (t < 3.0 ? mix(c, d, t - 2.0) : mix(d, e, t - 3.0)));
+}
+
+// The nearest part of the molecule at p: its distance (x), what it is (y: 1 a strand, 2 a pair), and the place on
+// it (z and w): the angle around the axis and the height over the strand's middle, or along and across the pair.
+float4 molecule(float3 p) {
+    float th = atan(p.y, p.x);
+    float u0 = p.z - SLOPE * th;
+    float u1 = u0 + SLOPE * APART;
+    u0 -= PITCH * floor(u0 / PITCH + 0.5);
+    u1 -= PITCH * floor(u1 / PITCH + 0.5);
+    float r = length(p.xy);
+    float v = (abs(u0) < abs(u1) ? u0 : u1) * LEAN;
+    float strand = length(float2(r - 1.0, v)) - FAT;
+
+    float k = floor(p.z / RISE + 0.5);
+    float a = TURN * k + 0.5 * APART;
+    float ca = cos(a);
+    float sa = sin(a);
+    float3 b = float3(p.x * ca + p.y * sa - 0.383, p.y * ca - p.x * sa, p.z - k * RISE);
+    // A pair is two blocks, a long one and a short one, with a gap between them.
+    float g = hash1(float2(mod(k, 999.0), 1.0)) > 0.5 ? 0.12 : -0.12;
+    float side = b.y > g ? 1.0 : -1.0;
+    b.y -= 0.5 * (side * 0.93 + g) + side * 0.02;
+    float3 e = abs(b) - float3(WIDE, 0.5 * (0.93 - side * g) - 0.02, THICK) + 0.035;
+    float pair = length(max(e, 0.0)) + min(max(e.x, max(e.y, e.z)), 0.0) - 0.035;
+    // The next pair up or down may be nearer, and is at least this far: a step must not jump into it.
+    if (r < 1.1) pair = min(pair, RISE - THICK - abs(p.z - k * RISE));
+    if (pair < strand) return float4(pair, 2.0, b.y, b.x);
+    return float4(strand, 1.0, th, v);
+}
+
+// Which way the surface faces at p, for what molecule() found there.
+float3 facing(float3 p, float4 m) {
+    if (m.y < 1.5) {
+        float r = max(length(p.xy), 0.01);
+        float3 up = float3(p.y, -p.x, 0.0) * (SLOPE / (r * r)) + float3(0.0, 0.0, 1.0);
+        return normalize((r - 1.0) * float3(p.xy / r, 0.0) + m.w * LEAN * up);
+    }
+    float k = floor(p.z / RISE + 0.5);
+    float a = TURN * k + 0.5 * APART;
+    float ca = cos(a);
+    float sa = sin(a);
+    // The ends are inside the strands, so only the four long faces count.
+    float2 b = float2(m.w, p.z - k * RISE);
+    float2 e = abs(b) - float2(WIDE, THICK) + 0.035;
+    float2 n = max(e, 0.0) + 0.0001;
+    if (max(e.x, e.y) <= 0.0) n = e.x > e.y ? float2(1.0, 0.0) : float2(0.0, 1.0);
+    n = normalize(n) * float2(b.x < 0.0 ? -1.0 : 1.0, b.y < 0.0 ? -1.0 : 1.0);
+    return float3(n.x * ca, n.x * sa, n.y);
+}
+
+// The light at q, in widths of a phone from the middle, y up. px is the size of a pixel there, and calm is how
+// much of the wire is smoothed away.
+float scene(float2 q, float px, float calm) {
+    float3 eye = float3(2.1, -0.9, 0.9);
+    float3 ahead = normalize(float3(-2.1, 1.0, 0.5));
+    float3 right = normalize(cross(ahead, float3(-0.35, -0.1, 0.93)));
+    float3 up = cross(right, ahead);
+    float2 s = q - float2(0.0, 0.10);
+    float3 ray = normalize(right * s.x + up * s.y + ahead * ZOOM);
+    float3 lamp = normalize(right * -0.42 + up * 0.62 + ahead * 0.95);
+    float2 off = s - float2(-0.40, 0.62);
+    float glow = exp(-dot(off, off) * 2.0);
+
+    // The camera goes around instead of the molecule.
+    float a = -mod(time * 0.011, TAU);
+    float ca = cos(a);
+    float sa = sin(a);
+    eye.xy = float2(ca * eye.x - sa * eye.y, sa * eye.x + ca * eye.y);
+    ray.xy = float2(ca * ray.x - sa * ray.y, sa * ray.x + ca * ray.y);
+    lamp.xy = float2(ca * lamp.x - sa * lamp.y, sa * lamp.x + ca * lamp.y);
+
+    // A strand right in front of the lamp has no glint: it would look like a notch in its edge.
+    float glint = 0.85 * smoothstep(0.06, 0.13, sqrt(max(0.5 - 0.5 * dot(ray, lamp), 0.0)));
+
+    float clear = 1.0;      // what can still be seen through
+    float light = 0.0;
+    // Where the ray enters and leaves a cylinder a little wider than the molecule.
+    float qa = max(dot(ray.xy, ray.xy), 0.00001);
+    float qb = dot(eye.xy, ray.xy) / qa;
+    float qc = qb * qb - (dot(eye.xy, eye.xy) - 1.5876) / qa;
+    if (qc > 0.0) {
+        float t = max(-qb - sqrt(qc), 0.25);
+        float last = min(-qb + sqrt(qc), 11.0);
+        for (int i = 0; i < STEPS; i++) {
+            if (t > last || clear < 0.02) break;
+            float3 p = eye + ray * t;
+            float4 m = molecule(p);
+            float w = t * px / ZOOM + 0.025 * abs(t / FOCUS - 1.0) * min(t, 3.0);
+            if (m.x >= w) {
+                t += (m.x - 0.6 * w) * 0.78 + 0.002;
+                continue;
+            }
+            float cover = clamp(0.5 - 0.5 * m.x / w, 0.0, 1.0);
+            if (cover > 0.02) {
+                float3 n = facing(p, m);
+                float c;
+                if (m.y < 1.5) {
+                    // The wire: turns wound around the strand, with a dark gap between two of them.
+                    float seen = (1.0 - smoothstep(0.012, 0.045, w)) * (1.0 - calm);
+                    float f = fract(m.z / TAU * 84.0 + atan(m.w, length(p.xy) - 1.0) / TAU * 2.0) - 0.5;
+                    float gap = 1.0 - seen * 0.75 * smoothstep(0.30, 0.5, abs(f));
+                    n = normalize(n + seen * f * 0.9 * normalize(float3(-p.y, p.x, SLOPE)));
+                    float edge = clamp(1.0 + dot(n, ray), 0.0, 1.0);
+                    float nl = dot(n, lamp);
+                    float fall = max(nl, 0.0);
+                    float shine = pow(max(dot(n, normalize(lamp - ray)), 0.0), 60.0);
+                    float e3 = edge * edge * edge;
+                    c = 0.010 + gap * (1.10 * fall * e3 + glint * shine + 0.16 * fall) + 0.05 * e3
+                        + 1.05 * pow(edge, 1.6) * smoothstep(0.05, 0.75, nl) * (0.45 + 0.55 * gap);
+                } else {
+                    // A pair lets the light through, more of it at its thin edges.
+                    float shine = pow(max(dot(n, normalize(lamp - ray)), 0.0), 60.0);
+                    float into = max(dot(ray, lamp), 0.0);
+                    float thin = smoothstep(0.35, 1.0, abs(m.w) / WIDE);
+                    float grain = 0.8 + 0.2 * sin(m.z * 150.0) * (1.0 - smoothstep(0.006, 0.02, w)) * (1.0 - calm);
+                    c = 0.02 + grain * (0.95 * into * into * into * (0.40 + 0.9 * thin) + 0.55 * max(dot(n, lamp), 0.0)) + 0.35 * shine;
+                }
+                // The farther away, the more of the air's own light.
+                c *= exp(-max(t - 1.6, 0.0) * 0.22);
+                c = mix(c, 0.10 + 0.30 * glow, 1.0 - exp(-max(t - 2.4, 0.0) * 0.20));
+                light += clear * cover * c;
+                clear *= 1.0 - cover;
+            }
+            t += max(abs(m.x) * 0.7, 0.55 * w + 0.004);
+        }
+    }
+    light += clear * (0.035 + 0.42 * glow);
+    return light * mix(0.26, 1.0, smoothstep(-0.75, 0.10, q.y));
+}
+
+// How much of the page is the theme's own toward the newest lines, over the log, with fade counted in.
+float ground(float y) {
+    return clamp(fade, 0.0, 1.0) * smoothstep(0.32, 0.80, y);
+}
+
+half4 main(float2 xy) {
+    float4 under = float4(content.eval(xy));
+    float y = xy.y / resolution.y;
+    if (y > 0.80 && wallpaper < 0.5 && fade >= 1.0) return half4(under);
+    // Text and pictures are opaque, and Kolahal draws the page a step under opaque. The color test keeps
+    // the soft edges of letters. Nothing is drawn over either.
+    float3 back = float3(bg.rgb);
+    float amount = (1.0 - clamp(length(under.rgb - back * under.a) * 5.0, 0.0, 1.0)) * (1.0 - step(0.999, under.a));
+    if (amount <= 0.0) return half4(under);
+
+    float px = 1.0 / min(resolution.x, resolution.y * 0.62);
+    float2 q = float2(xy.x - 0.5 * resolution.x, 0.5 * resolution.y - xy.y) * px;
+    float calm = wallpaper < 0.5 ? 0.85 * smoothstep(0.35, 0.65, y) : 0.0;
+    float light = 1.0 - exp(-scene(q, px, calm) * 1.8);
+
+    // The theme's own colors, from the dark to the light.
+    float3 tint = float3(accent.rgb);
+    float3 warm = mix(tint, float3(warn.rgb), 0.30);
+    float3 color;
+    if (dark > 0.5) {
+        // A theme with a gray background is taken darker, so the picture keeps its depth.
+        float3 deep = back * min(1.0, 0.10 / max(dot(back, float3(0.30, 0.59, 0.11)), 0.001));
+        float3 dim = deep * 1.2 + tint * 0.07;
+        float3 high = warm * 0.97;
+        color = ramp(deep * 0.5, dim, mix(dim, high, 0.45), high, mix(warm, float3(1.0, 0.96, 0.87), 0.88), light);
+    } else {
+        float3 ink = float3(fg.rgb);
+        color = ramp(mix(back, mix(ink, tint, 0.2), 0.55), mix(back, mix(ink, tint, 0.5), 0.34), mix(back, tint, 0.14),
+            back, mix(back, float3(1.0), 0.75), pow(light, 0.75));
+        color = mix(color, mix(back, tint, 0.10), 0.45 * (1.0 - smoothstep(-0.7, 0.1, q.y)));
+    }
+
+    if (wallpaper < 0.5) {
+        // Behind text it is never bright under light letters or dark under dark ones, and it sinks into the
+        // page lower down.
+        float3 part = (color - back) * mix(0.50, 0.80, dark);
+        float l = max(dot(part, float3(0.30, 0.59, 0.11)), 0.0);
+        color = max(back + part / (1.0 + 1.9 * l * dark), 0.0);
+        amount *= 1.0 - ground(y);
+    }
+    // Dither, last of all, so the long gradients have no steps: noise of one level of the screen to either side.
+    color = mix(under.rgb, clamp(color, 0.0, 1.0), amount) + (hash2(xy) + hash2(xy + 41.0) - 1.0) / 255.0;
+    float alpha = mix(under.a, 1.0, amount);
+    return half4(float4(clamp(color, 0.0, alpha), alpha));
+}

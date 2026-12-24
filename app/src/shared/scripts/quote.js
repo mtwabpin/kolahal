@@ -5,7 +5,7 @@
 // @title Quote of the day
 // @icon quote
 // @author Kolahal
-// @version 1.3
+// @version 1.4
 // @requires 0.5.38
 // @widget text 2x2
 // @page show
@@ -24,8 +24,8 @@
 //   gui quote             the last quote's page
 //
 // At its daily time it also sends the quote as a notification. Its widget, once you placed it on
-// the widgets page, shows the last quote; a tap on it opens its page, and New quote in its menu (a
-// long-press) asks for a new one.
+// the widgets page, shows the last quote, and asks for a new one itself only when the last is over a
+// day old; a tap on it opens its page, and New quote in its menu (a long-press) asks for a new one.
 //
 // The page shows the whole quote, which the card may cut, with its author under it, and New quote
 // at the bottom asks for another, which the card shows too. With its page switched off on its
@@ -53,19 +53,25 @@ const fail = (what, why) => {
   return log(fmt.color("bad", what), why);
 };
 
-// The quote the widget shows, kept so that its page shows the same one: { text, author, source }.
+// Over its limit ZenQuotes still answers HTTP 200: a "quote" by zenquotes.io that says so.
+const NOTICE = "zenquotes.io";
+
+// The quote the widget shows, kept so that its page and every card show the same one:
+// { text, author, source, at }, at being when it came, in ms (none up to 1.3).
 const kept = () => {
   try {
     const q = JSON.parse(store.get("quote") || "null");
-    return q && q.text ? q : null;
+    return q && q.text && q.author !== NOTICE ? q : null;
   } catch (e) {
     return null;
   }
 };
 
-// show: the kept quote. Anything else, or show before there is one: a new quote from ZenQuotes,
-// kept for the widget and its page.
-let quote = cmd === "show" ? kept() : null;
+// show: the kept quote. The widgets page asks each hour: it gets the kept quote too, until that is
+// over a day old (25 hours, as the daily run may come up to an hour late). Anything else, or before
+// there is one: a new quote from ZenQuotes, kept for the widget and its page.
+let quote = cmd === "show" || started === "widget" ? kept() : null;
+if (started === "widget" && quote && !(Date.now() - quote.at < 25 * 3600000)) quote = null;
 const fresh = !quote;
 if (fresh) {
   let r;
@@ -83,13 +89,14 @@ if (fresh) {
     return fail("No quote", "ZenQuotes sent something unexpected");
   }
   if (!q || !q.q) return fail("No quote", "ZenQuotes sent an empty answer");
-  quote = { text: q.q.trim(), author: String(q.a || "").trim() || "Unknown", source: "ZenQuotes" };
+  if (q.a === NOTICE) return fail("No quote", "ZenQuotes has had too many requests\nTry again in a minute");
+  quote = { text: q.q.trim(), author: String(q.a || "").trim() || "Unknown", source: "ZenQuotes", at: Date.now() };
   store.set("quote", JSON.stringify(quote));
 }
 
 // Its widget: the quote, and who said it under it. No quotation marks: the badge's icon says it is
 // a quote. A tap opens the page with the whole quote; New quote in its menu asks for another.
-if (fresh && typeof widget !== "undefined") {
+if ((fresh || started === "widget") && typeof widget !== "undefined") {
   widget.show({
     icon: "quote",
     text: quote.text,

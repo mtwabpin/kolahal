@@ -2,7 +2,7 @@
 // @icon chess_knight
 // @desc Live chess from Lichess broadcasts: the event option's game as its status line, to pin at the top of home; chess games lists the rounds, gui chess opens a page of every board
 // @author Kolahal
-// @version 2.11
+// @version 2.12
 // @command
 // @usage [now|games|board|live|<player>|round [<round id>] [<player>]]
 // @widget versus 4x1
@@ -193,9 +193,17 @@ const plies = (g) => (Number((g.fen || "").split(" ")[5]) || 1) * 2 - 2 + toMove
 // the move as Lichess sends it with the position ("b2-b3").
 function lastMove(g) {
   const n = plies(g);
-  if (!n) return "No moves yet";
+  if (!n) return live(g) ? "No moves yet" : "No moves played";
   const move = g.moves.length === n ? g.moves[n - 1] : (g.lastMove || "").replace(/^(..)(..)/, "$1-$2");
   return `${Math.ceil(n / 2)}${n % 2 ? "." : "..."} ${move}`;
+}
+// How an ended game went: "Gukesh won in 41 moves", "Drawn in 30 moves". One decided without play, as
+// when a player doesn't come, has no moves.
+function outcome(g) {
+  const n = Math.ceil(plies(g) / 2);
+  const winner = g.status === "1-0" ? short(side(g, 0)) : g.status === "0-1" ? short(side(g, 1)) : null;
+  const how = winner ? `${winner} won` : /^(½|1\/2)/.test(g.status || "") ? "Drawn" : `Result ${g.status || "unknown"}`;
+  return n ? `${how} in ${n} ${n === 1 ? "move" : "moves"}` : `${how}, no moves played`;
 }
 const state = (g) => (live(g) ? lastMove(g) : g.status);
 const line = (g) => `${pair(g)} · ${state(g)}`;
@@ -398,7 +406,7 @@ async function showLive() {
   const on = (top.active || []).filter((b) => b.round && b.round.ongoing);
   if (!on.length) return show(fmt.color("muted", "No broadcasts on Lichess now"));
   const rows = on.map((b) => [cut(b.tour.name, 24), b.round.name]);
-  show(`${on.length} broadcasts on`, `${fmt.table(rows)}\n'plugin set chess event <words>' follows one`);
+  show(`${on.length} ${on.length === 1 ? "broadcast" : "broadcasts"} on`, `${fmt.table(rows)}\n'plugin set chess event <words>' follows one`);
 }
 
 // The event's rounds: in a match each game's players and result, from the event's PGN (one
@@ -439,13 +447,11 @@ function showOne(at, board) {
     return show(`${pair(g)}: ${state(g)}`, [...rows, "  a b c d e f g h"].join("\n"), { mono: "1", ...url });
   }
   const s = score(g, game);
-  const n = Math.ceil(plies(g) / 2);
-  const winner = g.status === "1-0" ? short(side(g, 0)) : g.status === "0-1" ? short(side(g, 1)) : null;
   const numbers = live(g) ? [0, 1].map((i) => [clock(g, i), short(side(g, i)) + (i === toMove(g) ? " to move" : "")]) : [];
   if (s) numbers.push([s, "match"]);
   const next = !live(g) && at.t && nextRound(at.t);
   const body = [
-    live(g) ? "" : winner ? `${winner} won in ${n} moves` : `Drawn in ${n} moves`,
+    live(g) ? "" : outcome(g),
     numbers.length ? fmt.stats(numbers) : "",
     next ? `${next.name}: ${when(next.startsAt)}` : "",
     ...[0, 1].map((i) => {
@@ -557,8 +563,7 @@ async function showGamePage(roundId, gameId) {
     return row;
   });
   const n = Math.ceil(plies(g) / 2);
-  const winner = g.status === "1-0" ? short(side(g, 0)) : g.status === "0-1" ? short(side(g, 1)) : null;
-  const played = live(g) ? `${n} ${n === 1 ? "move" : "moves"} played` : winner ? `${winner} won in ${n} moves` : `Drawn in ${n} moves`;
+  const played = live(g) ? `${n} ${n === 1 ? "move" : "moves"} played` : outcome(g);
   const p = {
     title: "Chess",
     subtitle: subtitleOf(t, r),

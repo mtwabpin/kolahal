@@ -5,7 +5,7 @@
 -- @title Countdowns
 -- @icon calendar
 -- @author Kolahal
--- @version 1.7
+-- @version 1.8
 -- @requires 0.5.38
 -- @widget countdown 2x1
 -- @page list
@@ -240,7 +240,7 @@ end
 
 -- Its widget counts to the nearest saved date that is still to come. Kolahal counts the days
 -- itself, to the start of that day, so this plugin only runs again to move on to the next date.
--- With no date to come, the widget is emptied. A tap opens the page of the whole list.
+-- With no date to come, it asks for one. A tap opens the page of the whole list, where Add saves one.
 local function fillWidget(list)
   if not widget then return end
   local nearestTime, nearestName, nearestItem, nearestDate, nearestYearly
@@ -255,13 +255,35 @@ local function fillWidget(list)
       end
     end
   end
-  if not nearestTime then return widget.clear() end
+  local tap = { args = "list", page = "plugin", label = "Open the list" }
+  if not nearestTime then
+    return widget.show{ kind = "stat", title = "Countdowns", icon = "calendar", value = "–",
+      label = "Tap to add a date", tap = tap }
+  end
   local to = dayStart(nearestTime)
   widget.show{
     title = nearestName, icon = "calendar", label = toDay(nearestTime), style = "days", reached = "Today",
     to = to, from = waitStart(nearestItem, nearestDate, nearestYearly, nearestTime, to),
-    tap = { args = "list", page = "plugin", label = "Open the list" },
+    tap = tap,
   }
+end
+
+-- The nearest date to come as the status line, or none. Every change of the list calls it, so a
+-- countdown you removed doesn't stay at the top of home until the next day.
+local function pinNearest(list)
+  local time, text
+  for _, item in ipairs(list) do
+    local date = parseDate(item.date)
+    if date then
+      local yearly = item.yearly or not date.year
+      local t = nextTime(date, yearly)
+      local days = daysUntil(t)
+      if days >= 0 and (time == nil or t < time) then
+        time, text = t, describe(days, title(item.label, date, yearly, t))
+      end
+    end
+  end
+  status(text)
 end
 
 -- [s] cut to [n] characters with "…", never in the middle of a letter.
@@ -372,6 +394,7 @@ if cmd == "add" then
   list[#list + 1] = { id = newId(), date = date, label = label, yearly = yearly or nil, added = os.time() }
   save(sorted(list))
   fillWidget(list)
+  pinNearest(list)
   if started == "page" then return showPage(list) end
   local t = nextTime(parsed, yearly)
   local note = yearly and "Saved · every year · countdown lists them" or "Saved · countdown lists them"
@@ -392,6 +415,7 @@ if cmd == "rm" then
   local removed = table.remove(list, n)
   save(list)
   fillWidget(list)
+  pinNearest(list)
   if started == "page" then return showPage(list) end
   return log("Removed " .. removed.label, removed.date .. (removed.yearly and " · every year" or ""))
 end
@@ -409,10 +433,10 @@ end
 local noLog = started == "widget" or started == "at" or started == "every"
 local list = sorted(load())
 fillWidget(list)
+pinNearest(list)
 local asked = started == "page" or ((started == nil or started == "action") and cmd == "list")
 local shown = asked and showPage(list)
 if #list == 0 then
-  status(nil)
   if noLog or shown then return end
   return log(fmt.color("muted", "No countdowns yet: countdown add 2026-12-25 Christmas"))
 end
@@ -420,7 +444,7 @@ end
 -- One table: each countdown with its date and when it is, colored by how near (past ones muted).
 -- The number is the one `countdown rm` takes.
 local rows = { { "#", "Countdown", "Date", "When" } }
-local nearest, nearestBig = nil, nil
+local nearestBig = nil
 for i, item in ipairs(list) do
   local date = parseDate(item.date)
   if date then
@@ -430,8 +454,7 @@ for i, item in ipairs(list) do
     local name = title(item.label, date, yearly, t)
     local function quiet(text) return days < 0 and fmt.color("muted", text) or text end
     rows[#rows + 1] = { tostring(i), quiet(name), quiet(dateText(item, date)), tint(days, when(days)) }
-    if days >= 0 and nearest == nil then
-      nearest = describe(days, name)
+    if days >= 0 and nearestBig == nil then
       nearestBig = big(days, t, "to " .. item.label)
     end
   end
@@ -440,4 +463,3 @@ end
 if not noLog and not shown then
   log("Countdowns", (nearestBig and (nearestBig .. "\n") or "") .. fmt.table(rows, { header = true, align = "rllr" }))
 end
-status(nearest)

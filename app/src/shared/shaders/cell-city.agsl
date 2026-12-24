@@ -1,0 +1,401 @@
+// @name Cell city
+// @description Inside a living cell: folded sheets cradle the open nucleus, and small lights travel out along threads
+// @author Kolahal
+// @version 1.0
+// @license MIT
+// @requires 1.12.0
+// @tags biology, cell, calm
+// @suits dark good, light good, wallpaper poor
+// @param fade 0.0..1.0 = 1.0 Fade toward the newest lines
+//
+// The nucleus is cut open: outside, its skin with the pores in it; inside, the threads of the chromosomes and the
+// nucleolus, where a cell builds the parts of its ribosomes. The sheets of the reticulum lie round it, fold behind
+// fold, and the small beads on them are ribosomes. The orange ones between them are mitochondria with their inner
+// folds, the bowed stack on the left is the Golgi apparatus, and the threads start from the centrosome beside the
+// nucleus. At the top the skin of the cell itself runs across, two layers thick.
+//
+// It stands still: it has no `time`, so it is drawn again once a minute, for the date. Then the lights on the
+// threads, small bubbles with goods in them, are a little farther on.
+//
+// What it costs: 14 sheets from the front to the back, and a pixel stops at the first that covers it. The rest is
+// one ball, eleven threads and a stack of six.
+
+uniform shader content;
+uniform float2 resolution;
+uniform float4 date;
+uniform float dark;
+uniform float wallpaper;
+uniform float fade;
+layout(color) uniform half4 bg;
+
+const float TAU = 6.2831853;
+const float PHI = 1.6180339887;
+// Where the nucleus is, and how large.
+const float2 CORE = float2(0.135, 0.375);
+const float SIZE = 0.285;
+// Toward the light.
+const float3 LAMP = float3(-0.5145, 0.6860, 0.5145);
+
+// A number from 0 to 1 that looks random for each p (Dave Hoskins' hash without sine).
+float hash(float2 p) {
+    float3 q = fract(float3(p.xyx) * 0.1031);
+    q += dot(q, q.yzx + 33.33);
+    return fract((q.x + q.y) * q.z);
+}
+
+// Smooth noise, 0 to 1.
+float noise(float2 p) {
+    float2 i = floor(p), f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash(i), hash(i + float2(1.0, 0.0)), f.x), mix(hash(i + float2(0.0, 1.0)), hash(i + float2(1.0, 1.0)), f.x), f.y);
+}
+
+// The nearest of n points set evenly on a ball, as the seeds of a sunflower (after Keinert), and how far it is.
+float pore(float3 p, float n) {
+    float m = 1.0 - 1.0 / n;
+    float phi = atan(p.y, p.x), ct = clamp(p.z, -1.0, 1.0);
+    float k = max(2.0, floor(log(n * 3.14159265 * 2.2360680 * max(1.0 - ct * ct, 0.0001)) / log(PHI + 1.0)));
+    float Fk = pow(PHI, k) / 2.2360680;
+    float2 F = float2(floor(Fk + 0.5), floor(Fk * PHI + 0.5));
+    float2 ka = 2.0 * F / n;
+    float2 kb = TAU * (fract((F + 1.0) * PHI) - (PHI - 1.0));
+    float2x2 inv = float2x2(ka.y, -ka.x, kb.y, -kb.x) / (ka.y * kb.x - ka.x * kb.y);
+    float2 c = floor(inv * float2(phi, ct - m));
+    float a = 9.0;
+    for (int s = 0; s < 4; s++) {
+        float fs = float(s);
+        float i = clamp(dot(F, float2(mod(fs, 2.0), floor(fs / 2.0)) + c), 0.0, n - 1.0);
+        float f = TAU * fract(i * PHI), z = m - 2.0 * i / n, r = sqrt(max(1.0 - z * z, 0.0));
+        a = min(a, length(float3(cos(f) * r, sin(f) * r, z) - p));
+    }
+    return a;
+}
+
+// The edge of the sheet i at the angle th round the nucleus, 0 straight down: how far from its middle.
+// The sheets lie as a cradle, open to the upper left. z is how near the sheet is, x the way along it.
+float crest(float th, float i, float z, float base) {
+    float n = hash(float2(i, 5.0)), m = hash(float2(i, 8.0));
+    float X = th * base / z * 2.3 + n * 40.0 + i * 3.1;
+    float w = X * (2.0 + 1.0 * m) + 0.8 * sin(X * 0.9 + n * 6.0);
+    float swell = sin(X * 0.80 + m * 6.0) * 0.6 + sin(X * 1.7 + n * 9.0) * 0.25;
+    float open = max(th < 0.0 ? -th - 0.95 : th - 1.30, 0.0);
+    float rise = 0.072 * pow(abs(cos(w)), 0.55) + 0.050 * swell + 0.003 * cos(w * 5.3 + 1.0);
+    return base - rise * z * smoothstep(0.0, 3.0, i + 0.6) + 0.95 * open * open;
+}
+
+// The color of a surface: albedo a in so much light, and in so much of the dim light from all around.
+float3 dye(float3 a, float lit, float around) {
+    float3 night = a * (float3(1.0, 0.90, 0.82) * lit * 1.35 + float3(0.155, 0.130, 0.205) * around);
+    float3 day = mix(mix(float3(0.330, 0.280, 0.430), a, 0.40), mix(float3(1.0, 0.985, 0.960), a, 0.42), 1.0 - exp(-1.7 * lit - 0.30 * around));
+    return mix(day, night / (1.0 + 0.24 * night), dark);
+}
+
+// A mitochondrion of the size z at the origin, long along x: cover in w.
+float4 mitochondrion(float2 q, float z, float n, float px) {
+    float L = (0.026 + 0.024 * n) * z, r = 0.0155 * z;
+    q.y += (n - 0.4) * 5.0 / z * q.x * q.x;
+    float d = length(float2(max(abs(q.x) - L, 0.0), q.y)) - r;
+    if (d > px) return float4(0.0);
+    // Cut open: the outer skin, the inner one, and its folds, which reach in from both sides in turn.
+    float per = 0.0112 * z, w = px / per, fold = 0.0;
+    for (int k = 0; k < 2; k++) {
+        float side = float(k), y = k == 0 ? q.y : -q.y;
+        float s = q.x / per + 0.5 * side + 0.20 * sin(q.y * 150.0 / z + n * 9.0 + side);
+        float deep = r * (0.75 + 0.80 * hash(float2(floor(s), side + n)));
+        float wide = 0.15 * sqrt(clamp((y - r * 0.80 + deep) / (0.25 * r), 0.0, 1.0));
+        fold = max(fold, (1.0 - smoothstep(wide - 0.7 * w, wide + 0.7 * w, abs(fract(s) - 0.5))) * step(0.001, wide));
+    }
+    fold = mix(fold, 0.40, smoothstep(0.30, 0.70, w));
+    float skin = smoothstep(-0.21 * r - px, -0.21 * r, d);
+    float gap = 1.0 - smoothstep(0.0, 0.05 * r + px, abs(d + 0.21 * r));
+    float round = clamp(0.5 + 0.5 * q.y / r, 0.0, 1.0);
+    float lit = 0.16 + 0.44 * max(fold, skin) * (0.55 + 0.6 * round) - 0.16 * gap;
+    float3 c = dye(mix(float3(0.82, 0.30, 0.16), float3(1.0, 0.60, 0.30), max(fold, skin)), max(lit, 0.0), 1.0);
+    return float4(c, 1.0 - smoothstep(-px, px, d));
+}
+
+// The nucleus at q, in its own size, where a pixel is e wide.
+float3 nucleus(float2 q, float e) {
+    float rr = min(dot(q, q), 1.0), z = sqrt(1.0 - rr);
+    float3 n = float3(q, z);
+    // The opening: a cap toward the lower right of the eye, with an uneven edge.
+    const float3 CAP = float3(0.2900, -0.2200, 0.9314);
+    float edge = dot(n, CAP) - 0.700 - 0.030 * sin(atan(q.y + 0.22, q.x - 0.29) * 5.0) - 0.05 * (noise(q * 5.0 + 3.0) - 0.5);
+    float slant = e / max(z, 0.25);
+    float3 skin = float3(0.62, 0.50, 0.80);
+    if (edge < 0.0) {
+        float cell = pore(float3(n.x, n.z, n.y), 420.0);
+        float w = slant * 0.8;
+        float hole = 1.0 - smoothstep(0.026 - w, 0.026 + w, cell), ring = 1.0 - smoothstep(0.012, 0.012 + 1.5 * w, abs(cell - 0.041));
+        float fine = 1.0 - smoothstep(0.018, 0.05, w);
+        float bump = noise(n.xy * 6.0 + n.z * 3.0) - 0.5;
+        float lit = max(dot(n, LAMP) + 0.18 * bump, 0.0);
+        float around = 0.75 + 0.4 * n.y;
+        float3 c = dye(mix(skin, float3(0.80, 0.62, 0.84), ring * fine), lit * (0.72 + 0.30 * ring * fine) * (1.0 - 0.8 * hole * fine), around * (1.0 - 0.75 * hole * fine));
+        // The two membranes, cut: a bright line, a dark one, and a bright one.
+        float cut = -edge;
+        float line = max(1.0 - smoothstep(0.006, 0.006 + slant, abs(cut - 0.008)), 1.0 - smoothstep(0.005, 0.005 + slant, abs(cut - 0.036)));
+        float dent = 1.0 - smoothstep(0.004, 0.004 + slant, abs(cut - 0.022));
+        c = mix(c, dye(float3(0.98, 0.78, 0.86), 0.62, 1.0), line * 0.85);
+        c = mix(c, dye(skin, 0.0, 0.5), dent * 0.7);
+        float rim = 1.0 - z;
+        return c + float3(0.20, 0.16, 0.30) * rim * rim * rim * dark;
+    }
+    // Inside: the far wall, threads at three depths, and the nucleolus among them.
+    float shade = smoothstep(0.0, 0.22, edge);
+    float3 deep = dye(float3(0.36, 0.30, 0.62), 0.10 + 0.20 * max(-dot(q, LAMP.xy), 0.0), 0.75);
+    float3 c = deep;
+    float2 o = q - float2(0.20, -0.10);
+    float ro = length(o) / 0.255;
+    for (int i = 0; i < 3; i++) {
+        float fi = float(i), fr = fi / 2.0;         // from the far one to the near one
+        if (i == 2) {
+            float ball = 1.0 - smoothstep(1.0 - 2.0 * e / 0.255, 1.0 + 2.0 * e / 0.255, ro + 0.10 * (noise(o * 14.0) - 0.5));
+            float bz = sqrt(max(1.0 - ro * ro, 0.0));
+            float grain = noise(o * 34.0 + 2.0);
+            float bl = max(dot(float3(o / 0.255, bz), LAMP), 0.0);
+            float dense = smoothstep(0.34, 0.74, 0.6 * noise(float2(0.8 * o.x - 0.6 * o.y, 0.6 * o.x + 0.8 * o.y) * 12.0 + 8.0) + 0.4 * noise(o.yx * 23.0));
+            c += mix(float3(0.10, 0.02, 0.0), float3(0.42, 0.15, 0.13), dark) * exp(-max(ro - 0.8, 0.0) * 2.6) * (1.0 - ball);
+            c = mix(c, dye(mix(float3(1.0, 0.52, 0.42), float3(0.78, 0.26, 0.34), dense), (0.28 + 0.72 * bl) * (0.8 + 0.4 * grain), 1.2), ball);
+        }
+        // A tangle: where two warped noises are both near their middle, a thread runs.
+        float2 u = q * mix(1.25, 0.95, fr) * 4.2 + fi * 23.7 + 1.37;
+        u += 0.9 * (float2(noise(u * 0.8 + 3.0), noise(u * 0.8 + 11.0)) - 0.5) * 2.0;
+        float a = noise(u) - 0.5, b = noise(u * 1.9 + 31.0) - 0.5;
+        float t = abs(a + 0.30 * b), w = mix(0.050, 0.075, fr), soft = e * 6.0;
+        float thread = 1.0 - smoothstep(w - soft, w + soft, t);
+        float around = 1.0 - smoothstep(w, w + 0.10, t);
+        float h = sqrt(max(1.0 - t * t / (w * w), 0.0));
+        float bead = 0.72 + 0.28 * sin((u.x - u.y) * 13.0) * sin((u.x + u.y) * 11.0) * (1.0 - smoothstep(0.02, 0.06, e * 4.0));
+        float clear = i == 2 ? smoothstep(0.92, 1.25, ro) : 1.0;
+        c = mix(c, c * mix(0.86, 0.55, dark), around * 0.7 * clear);
+        float3 dna = mix(float3(0.30, 0.36, 0.74), float3(0.46, 0.68, 0.90), fr);
+        float l = h * bead * mix(0.22, 0.62, fr) * (0.75 + 0.5 * dot(q, LAMP.xy));
+        c = mix(c, dye(dna, l, 0.55 + 0.6 * fr), thread * clear * mix(0.75, 1.0, fr));
+    }
+    // The skin throws its shadow in over the edge nearest to the light.
+    float over = 1.0 - (1.0 - shade) * (0.45 + 0.40 * smoothstep(-0.3, 0.5, dot(q - float2(0.29, -0.22), LAMP.xy)));
+    return mix(dye(float3(0.34, 0.26, 0.50), 0.0, 0.8), c, over);
+}
+
+// The picture at p, where a pixel is px wide, over a page of the color `back`.
+float3 scene(float2 p, float px, float3 back) {
+    float2 v = p - CORE;
+    float r = length(v), th = atan(v.x, -v.y);
+    float glow = exp(-max(r - SIZE, 0.0) * 3.2);
+    float lamp = exp(-1.5 * length((p - float2(-0.55, 0.95)) * float2(1.0, 0.85)));
+    // The water of the cell, and what lies beyond its skin.
+    float3 night = mix(back, float3(0.150, 0.110, 0.200), 0.45) * 0.80 + float3(0.22, 0.140, 0.190) * lamp + float3(0.100, 0.070, 0.135) * glow;
+    float3 day = mix(back * float3(0.870, 0.850, 0.915), float3(1.0, 0.970, 0.940), clamp(0.80 * lamp + 0.12 * glow, 0.0, 1.0));
+    float3 sky = mix(day, night, dark);
+    float3 color = float3(0.0);
+    float left = 1.0;                               // how much of the pixel is still open
+
+    // The skin of the cell: a circle so large that only its top is in the picture.
+    float skin = length(p - float2(0.02, -0.33)) - 1.290;
+    float outside = smoothstep(-px, px, skin);
+
+    if (outside < 1.0) {
+        // The sheets, the nearest first.
+        for (int j = 0; j < 14; j++) {
+            float i = 13.0 - float(j), fr = i / 13.0, z = 1.0 + i * 0.12;
+            float base = SIZE + 0.040 + 0.040 * i + 0.0042 * i * i;
+            // The mitochondrion that stands behind this sheet, over the next.
+            float mth = i > 1.5 ? (hash(float2(i, 21.0)) - 0.5) * 0.7 + (mod(i, 2.0) < 0.5 ? 0.36 : -0.42) : 9.0;
+            mth *= 1.0 / (1.0 + 0.055 * i);
+            if (r < base - 0.16 * z) continue;
+            float edge = crest(th, i, z, base), dd = r - edge;
+            float cover = smoothstep(-px, px, dd);
+            float4 m = float4(0.0);
+            if (mth < 5.0 && abs(th - mth) < 0.5) {
+                float n = hash(float2(i, 33.0));
+                float mr = crest(mth, i, z, base) - 0.004 * z;
+                float2 dir = float2(sin(mth), -cos(mth));
+                float2 q = v - dir * mr;
+                float tilt = mth + (n - 0.5) * 0.7;
+                q = float2(q.x * cos(tilt) + q.y * sin(tilt), -q.x * sin(tilt) + q.y * cos(tilt));
+                m = mitochondrion(q, z, n, px);
+                float far = mix(0.10, 0.45, fr * fr);
+                m.rgb = mix(m.rgb, sky * mix(0.95, 0.45, dark), far);
+            }
+            if (cover < 0.004 && m.a < 0.004) continue;
+            float3 c = float3(0.0);
+            if (cover > 0.004) {
+                float x = th * base;
+                // Which way the edge looks: what turns to the light is lit.
+                float slope = (crest(th + 0.004 / base, i, z, base) - edge) / 0.004;
+                float2 out1 = v / max(r, 0.001), n2 = normalize(-out1 + float2(-out1.y, out1.x) * slope);
+                float face = clamp(0.42 + 0.62 * dot(n2, normalize(LAMP.xy)), 0.0, 1.0);
+                float near1 = exp(-0.9 * max(r - SIZE - 0.05, 0.0)) * mix(0.62, 1.0, face);
+                float body = exp(-dd / (0.060 * z));
+                // Sheets under the edge follow it, closer together toward it.
+                float gap = 0.0150 * z;
+                float u = pow(max(dd + 0.010 * z * sin(x * 9.0 / z + i) * smoothstep(0.0, 0.1, dd), 0.0) / gap, 0.86);
+                float lid = floor(u), lf = (u - lid - 0.5) * gap * 1.16 * pow(max(u, 0.05), 0.163);
+                float broken = smoothstep(0.20, 0.50, noise(float2(x * 2.2 / z + lid * 3.7, lid + i * 9.0)));
+                float line = (1.0 - smoothstep(0.0012 * z, 0.0012 * z + 1.3 * px, abs(lf))) * broken;
+                // Ribosomes on them, and a row along the edge itself.
+                float bw = 0.0078 * z, bs = x / bw + hash(float2(lid, i)) * 7.0;
+                float small = px / bw;
+                float bead = (1.0 - smoothstep(0.0018 * z, 0.0018 * z + 1.2 * px, length(float2((fract(bs) - 0.5) * bw, lf - (hash(float2(lid + i * 7.0, floor(bs))) < 0.62 ? 0.0034 : -0.0034) * z)))) * step(0.42, hash(float2(floor(bs), lid + i * 20.0)));
+                bead = mix(bead, 0.20, smoothstep(0.16, 0.36, small)) * broken;
+                float row = 1.0 - smoothstep(0.0024 * z, 0.0024 * z + 1.2 * px, length(float2((fract(x / bw) - 0.5) * bw, dd - 0.0068 * z)));
+                row = mix(row, 0.25 * (1.0 - smoothstep(0.0, 0.0045 * z, abs(dd - 0.0068 * z))), smoothstep(0.16, 0.36, small));
+                float rim = 1.0 - smoothstep(0.0, 0.0022 * z + 1.2 * px, dd);
+                float3 sheet = mix(float3(0.66, 0.42, 0.58), float3(0.46, 0.36, 0.62), fr);
+                float lit = near1 * (0.42 * face * body + 0.06);
+                c = dye(sheet, lit, (0.42 + 0.60 * body) * mix(1.0, 0.75, fr));
+                c = mix(c, dye(float3(0.96, 0.70, 0.74), 0.55 * near1, 1.0), clamp(line * 0.50 * (0.25 + 0.75 * body) + rim * 0.85, 0.0, 1.0));
+                c = mix(c, dye(float3(0.98, 0.80, 0.66), 0.75 * near1, 1.0), clamp(bead * 0.55 * (0.25 + 0.75 * body) + row * 0.75, 0.0, 1.0));
+                // Water between the folds: pale far off, dark near by.
+                c = mix(c, sky * mix(1.0, 1.10, dark), 0.42 * smoothstep(0.0, 0.16 * z, dd) * (1.0 - smoothstep(0.05, 0.70, fr)));
+                // The next sheet toward the eye throws a soft shade on the foot of this one.
+                c *= 1.0 - mix(0.06, 0.30, dark) * smoothstep(0.03 * z, 0.20 * z, dd);
+            }
+            c = mix(m.rgb, c, cover);
+            cover = max(cover, m.a);
+            color += left * cover * c;
+            left *= 1.0 - cover;
+            if (left < 0.01) break;
+        }
+    }
+
+    if (left > 0.0) {
+        float3 c = sky;
+        // Grains in the water.
+        float2 g = p * 26.0;
+        float2 id = floor(g);
+        float n = hash(id + 9.0);
+        float gd = length(fract(g) - 0.5 - (float2(hash(id + 3.0), hash(id + 5.0)) - 0.5) * 0.7);
+        c = mix(c, dye(float3(0.90, 0.72, 0.72), 0.35, 1.0), step(0.62, n) * (1.0 - smoothstep(0.035 * n, 0.035 * n + 26.0 * px, gd)) * 0.45 * (0.3 + lamp + glow));
+
+        // The threads from the centrosome go behind the nucleus.
+        float2 q0 = float2(-0.262, 0.395), q = p - q0;
+        float rq = length(q), minute = floor(date.w / 60.0);
+        for (int k = 0; k < 11; k++) {
+            float fk = float(k), a = fk * TAU / 11.0 + 0.5 * hash(float2(fk, 2.0)), be = (hash(float2(fk, 3.0)) - 0.5) * 1.3;
+            float2 d = float2(cos(a), sin(a));
+            float al = dot(q, d), ac = dot(q, float2(-d.y, d.x)) - be * al * al * 0.5;
+            if (al < 0.0) continue;
+            float sl = sqrt(1.0 + be * be * al * al), w = 0.0016 + 0.0012 * al;
+            float off = abs(ac) / sl;
+            if (off > 0.05) continue;
+            float l = 1.0 - smoothstep(w - 0.5 * px, w + 0.8 * px, off);
+            c = mix(c, dye(float3(0.70, 0.62, 0.78), 0.20 + 0.30 * exp(-rq * 2.0), 1.1), l * 0.75);
+            // A bubble on each, a little farther every minute.
+            float go = hash(float2(fk, 7.0)), at = fract((go > 0.5 ? 1.0 : -1.0) * minute / floor(24.0 + 30.0 * hash(float2(fk, 6.0))) + go * 5.0) * 1.05 + 0.05;
+            float br = 0.0085 + 0.006 * hash(float2(fk, 13.0));
+            float2 bq = float2(al - at, ac / sl - br);
+            float bd = length(bq) / br;
+            if (bd < 5.0) {
+                float bz = sqrt(max(1.0 - bd * bd, 0.0));
+                c = mix(c, mix(float3(1.0, 0.90, 0.72), float3(1.0, 0.66, 0.38), dark), 0.20 * exp(-1.1 * max(bd - 1.0, 0.0)));
+                c = mix(c, dye(float3(1.0, 0.72, 0.40), 0.25 + 0.65 * max(bq.y / br * 0.7 - bq.x / br * 0.4 + bz * 0.5, 0.0), 1.2), 1.0 - smoothstep(1.0 - px / br, 1.0 + px / br, bd));
+            }
+        }
+        // The centrosome: two short barrels at a right angle, in a cloud.
+        if (rq < 0.12) {
+            c = mix(c, mix(float3(1.0, 0.97, 0.92), float3(0.95, 0.70, 0.62), dark), 0.55 * exp(-rq * rq * 900.0));
+            for (int k = 0; k < 2; k++) {
+                float a = k == 0 ? 0.55 : 2.12;
+                float2 d = float2(cos(a), sin(a)), o = q - (k == 0 ? float2(-0.009, -0.006) : float2(0.013, 0.008));
+                float al = dot(o, d), ac = dot(o, float2(-d.y, d.x));
+                float box = max(abs(al) - 0.0155, abs(ac) - 0.0072);
+                float rib = 0.5 + 0.5 * cos(asin(clamp(ac / 0.0072, -1.0, 1.0)) * 9.0);
+                c = mix(c, dye(float3(0.96, 0.78, 0.60), (0.25 + 0.65 * rib) * (0.6 + 0.4 * ac / 0.0072), 1.2), 1.0 - smoothstep(-px, px, box));
+            }
+        }
+
+        // The Golgi apparatus: a stack of bowed sacs, thick at their ends, with bubbles that leave them.
+        float2 s = p - float2(-0.300, 0.655);
+        s = float2(0.906 * s.x + 0.423 * s.y, -0.423 * s.x + 0.906 * s.y);
+        if (length(s) < 0.26) {
+            for (int k = 0; k < 6; k++) {
+                float fk = float(k), len = 0.108 - 0.007 * abs(fk - 2.0) * abs(fk - 2.0);
+                float2 o = s - float2(0.007 * sin(fk * 2.4), 0.0205 * (fk - 2.5));
+                o.y += 2.6 * o.x * o.x - 0.012;
+                float end1 = smoothstep(len * 0.55, len, abs(o.x));
+                float h = 0.0052 + 0.0052 * end1 + 0.0008 * sin(o.x * 90.0 + fk);
+                float d = length(float2(max(abs(o.x) - len, 0.0), o.y)) - h;
+                float lit = clamp(0.5 + 0.6 * o.y / h - 0.2 * o.x / len, 0.0, 1.0);
+                float lumen = 1.0 - smoothstep(-0.55 * h - px, -0.55 * h + px, d);
+                float3 sac = dye(mix(float3(0.88, 0.70, 0.36), float3(0.50, 0.68, 0.52), fk / 5.0), (0.16 + 0.55 * lit) * (1.0 - 0.45 * lumen), 1.1);
+                c = mix(c, c * mix(0.92, 0.70, dark), 0.8 * (1.0 - smoothstep(0.0, 0.010, d)));
+                c = mix(c, sac, 1.0 - smoothstep(-px, px, d));
+            }
+            for (int k = 0; k < 8; k++) {
+                float fk = float(k), a = hash(float2(fk, 41.0)), b = hash(float2(fk, 43.0));
+                float2 o = s - float2((mod(fk, 2.0) < 0.5 ? -1.0 : 1.0) * (0.128 + 0.045 * a), (b - 0.62) * 0.15);
+                float br = 0.0060 + 0.0045 * hash(float2(fk, 47.0)), d = length(o) / br;
+                c = mix(c, dye(float3(0.86, 0.72, 0.44), 0.15 + 0.65 * max(0.5 + 0.5 * (o.y - 0.5 * o.x) / br, 0.0), 1.1), 1.0 - smoothstep(1.0 - px / br, 1.0 + px / br, d));
+            }
+        }
+
+        // The nucleus.
+        float shadow = smoothstep(SIZE, SIZE + 0.05, length(v - float2(0.020, -0.026)));
+        c *= mix(1.0, mix(mix(0.90, 0.60, dark), 1.0, shadow), 1.0);
+        float ball = 1.0 - smoothstep(-px, px, r - SIZE);
+        if (ball > 0.0) c = mix(c, nucleus(v / SIZE, px / SIZE), ball);
+
+        // The skin of the cell: heads of fat on both sides, tails between, and proteins through it.
+        if (skin > -0.10) {
+            float3 beyond = mix(mix(back * float3(0.820, 0.810, 0.870), back, 0.15), back * 0.34, dark) + float3(0.10, 0.06, 0.08) * lamp * dark;
+            c = mix(c, beyond, outside);
+            c = mix(c, mix(float3(1.0, 0.98, 0.95), float3(0.46, 0.27, 0.36), dark), 0.40 * exp(-abs(skin) * (skin > 0.0 ? 60.0 : 26.0)));
+            float2 k = p - float2(0.02, -0.33);
+            float x = atan(k.x, k.y) * 1.290;
+            const float STEP = 0.0098;
+            float hx = (fract(x / STEP) - 0.5) * STEP, hy = abs(skin) - 0.0135;
+            float head = 1.0 - smoothstep(0.0043 - 0.5 * px, 0.0043 + 0.8 * px, length(float2(hx, hy)));
+            float tails = (1.0 - smoothstep(0.0095, 0.0115, abs(skin))) * smoothstep(0.0008, 0.0022, abs(skin)) * (1.0 - smoothstep(0.0009, 0.0009 + px, abs(abs(hx) - 0.0019)));
+            float sunny = 1.0 - 0.65 * smoothstep(-0.55, 0.75, x);
+            c = mix(c, dye(float3(0.80, 0.52, 0.56), 0.18 * sunny, 1.0), 0.55 * (1.0 - smoothstep(0.012, 0.015, abs(skin))));
+            c = mix(c, dye(float3(0.94, 0.72, 0.66), 0.35 * sunny, 1.0), tails * 0.7);
+            c = mix(c, dye(float3(0.98, 0.66, 0.62), sunny * (0.45 + 60.0 * (skin > 0.0 ? hy : -hy)), 1.1), head);
+            // Channels, one in some places.
+            float cx = floor(x / 0.105), hn = hash(float2(cx, 71.0));
+            if (hn > 0.35) {
+                float2 o = float2(x - (cx + 0.5 + (hn - 0.67) * 0.7) * 0.105, skin);
+                float a = length(float2(abs(o.x) - 0.0082, o.y * 0.42)) - 0.0085;
+                float lit = 0.25 + 0.6 * clamp(0.5 - o.x / 0.030 + o.y / 0.05, 0.0, 1.0);
+                c = mix(c, dye(float3(0.46, 0.66, 0.74), lit * sunny, 1.1), 1.0 - smoothstep(-px, px, a));
+            }
+        }
+        color += left * c;
+    }
+    // Low on the screen it is calm.
+    float low = 1.0 - smoothstep(-0.95, 0.0, p.y);
+    return mix(color, mix(back * 0.90, back * 0.42, dark), low * mix(0.45, 0.58, dark));
+}
+
+// How much of the page is the theme's own toward the newest lines, over the log, with fade counted in.
+float ground(float y) {
+    return clamp(fade, 0.0, 1.0) * smoothstep(0.32, 0.80, y);
+}
+
+half4 main(float2 xy) {
+    float4 under = float4(content.eval(xy));
+    float y = xy.y / resolution.y;
+    if (y > 0.80 && wallpaper < 0.5 && fade >= 1.0) return half4(under);
+    // Text and pictures are opaque, and Kolahal draws the page a step under opaque. The color test keeps
+    // the soft edges of letters. Nothing is drawn over either.
+    float3 back = float3(bg.rgb);
+    float amount = (1.0 - clamp(length(under.rgb - back * under.a) * 5.0, 0.0, 1.0)) * (1.0 - step(0.999, under.a));
+    if (amount <= 0.0) return half4(under);
+
+    // From the middle of the screen, in widths of a phone, y up. A wide screen shows more to both sides.
+    float unit = min(resolution.x, resolution.y * 0.5);
+    float3 color = scene(float2(xy.x - 0.5 * resolution.x, 0.5 * resolution.y - xy.y) / unit, 1.0 / unit, back);
+    if (wallpaper < 0.5) {
+        // Behind text the scene keeps its shapes but not its contrast. It is never bright under light text or
+        // dark under dark text, and it sinks into the page lower down.
+        float3 part = (color - back) * mix(0.50, 0.58, dark);
+        float l = max(dot(part, float3(0.30, 0.59, 0.11)), 0.0);
+        color = max(back + part / (1.0 + 1.9 * l * dark), 0.0);
+        amount *= 1.0 - ground(y);
+    }
+    // Dither, last of all, so the long gradients have no steps: noise of one level of the screen to either side.
+    color = mix(under.rgb, clamp(color, 0.0, 1.0), amount) + (hash(xy) + hash(xy + 41.0) - 1.0) / 255.0;
+    float alpha = mix(under.a, 1.0, amount);
+    return half4(float4(clamp(color, 0.0, alpha), alpha));
+}

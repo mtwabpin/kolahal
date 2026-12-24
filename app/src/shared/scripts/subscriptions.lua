@@ -5,7 +5,7 @@
 -- @title Subscriptions
 -- @icon calendar
 -- @author Kolahal
--- @version 1.7
+-- @version 1.8
 -- @widget list 4x2
 -- @page list
 -- @option currency $ The sign before each price, such as $, € or £
@@ -22,7 +22,7 @@
 --   subscriptions add 120 2027-01-10 yearly Domain
 --                                                  every year, from that day
 --   subscriptions add 9.99 2026-12-20 monthly Video
---                                                  every month, on the 20th
+--                                                  every month, on the 20th, from that day
 --   subscriptions rm 2                             delete #2 of the list
 --
 -- The renewal day is a day of the month (15) for a monthly one, or a date (03-03, or 2027-03-03)
@@ -37,7 +37,8 @@
 -- The page shows what they cost a month and a year in all, and every subscription with its price
 -- and when it renews, the next renewal first and named in the line under the title. A long-press
 -- on a row removes it (it asks first), and Add adds one: its name, price, monthly or yearly, and
--- its next renewal, whose day of the month (monthly) or date (yearly) it keeps. With its page switched off on its sheet, a tap writes the list in the log. A
+-- its next renewal, from which it renews on that day of each month (monthly) or on that date each
+-- year (yearly). With its page switched off on its sheet, a tap writes the list in the log. A
 -- typed command writes to the log; gui subscriptions opens the page.
 --
 -- Its currency option is the sign written before each price ($). Nothing is fetched and nothing is
@@ -132,7 +133,8 @@ local function parseDay(s)
   return { year = y, month = m, day = d }
 end
 
--- The next renewal of [sub], today or later. A yearly one with a first year doesn't renew before it.
+-- The next renewal of [sub], today or later. One with a first date doesn't renew before it: a yearly
+-- one with a year, or a monthly one with a year and a month (a trial that ends in March).
 local function nextRenewal(sub)
   if sub.yearly then
     local y = now.year
@@ -140,6 +142,10 @@ local function nextRenewal(sub)
     local t = onDay(y, sub.month, sub.day)
     if t < today then t = onDay(y + 1, sub.month, sub.day) end
     return t
+  end
+  if sub.year and sub.month then
+    local first = onDay(sub.year, sub.month, sub.day)
+    if first > today then return first end
   end
   local t = onDay(now.year, now.month, sub.day)
   if t < today then t = onDay(now.year, now.month + 1, sub.day) end
@@ -183,7 +189,8 @@ local function newId()
   return id
 end
 
--- The list, kept as JSON: { id, name, price, day, month (yearly), year (yearly, from when), yearly }.
+-- The list, kept as JSON: { id, name, price, day, month, year, yearly }. A yearly one has a month, and
+-- a year when it was given one: from when. A monthly one has both when it was given a whole date.
 -- The id stays with a subscription, so Remove on a page opened before another change still finds
 -- the right one. One saved up to 1.6 has none, and gets one here.
 local function load()
@@ -337,7 +344,8 @@ if cmd == "add" and values then
   local list = load()
   if #list >= MAX then return form.error("The list has " .. MAX .. " subscriptions already") end
   local sub = { id = newId(), name = name, price = math.floor(price * 100 + 0.5) / 100, day = tonumber(d) }
-  if values.period == "yearly" then sub.yearly, sub.month, sub.year = true, tonumber(m), tonumber(y) end
+  sub.month, sub.year = tonumber(m), tonumber(y)
+  if values.period == "yearly" then sub.yearly = true end
   list[#list + 1] = sub
   save(list)
   local at
@@ -363,14 +371,15 @@ if cmd == "add" then
   local list = load()
   if #list >= MAX then return log("The list has " .. MAX .. " subscriptions already", "'subscriptions rm <n>' deletes one") end
   local sub = { id = newId(), name = name, price = price, day = day.day, yearly = yearly or nil }
-  if yearly then sub.month, sub.year = day.month, day.year end
+  if yearly or day.year then sub.month, sub.year = day.month, day.year end
   list[#list + 1] = sub
   save(list)
   local at
   list, at = sorted(list)
   fillWidget(list, at)
   local next = when(at[sub])
-  if next == "Today" or next == "Tomorrow" then next = next:lower() end
+  -- In the middle of a line: "next tomorrow", "next in 6 days"; a date keeps its capital.
+  if daysUntil(at[sub]) < 7 then next = next:lower() end
   return log("Added " .. name .. ": " .. money(price) .. (yearly and " a year" or " a month"),
     "Renews " .. renews(sub) .. ", next " .. next .. "\nMonthly total " .. money(monthly(list)))
 end
@@ -391,7 +400,7 @@ if cmd == "rm" then
   if started == "page" then return showPage(list, at) end
   -- What puts it back, as it would be typed: a date for a yearly one, else the day of the month.
   local day = tostring(sub.day)
-  if sub.yearly then
+  if sub.yearly or sub.year then
     day = (sub.year and (sub.year .. "-") or "") .. string.format("%02d-%02d", sub.month, sub.day)
   end
   local again = "subscriptions add " .. string.format("%.2f", sub.price) .. " " .. day ..

@@ -5,7 +5,7 @@
 -- @title Days since
 -- @icon check
 -- @author Kolahal
--- @version 1.9
+-- @version 1.10
 -- @widget list 4x2
 -- @page list
 -- @tags days since, reminder, chores, list
@@ -75,8 +75,8 @@ local function parseDay(s)
   return t
 end
 
--- The whole days from [t]'s day to today.
-local function daysAgo(t) return math.floor(os.difftime(today, t) / DAY + 0.5) end
+-- The whole days from [t]'s day to today: 0 for a day ahead, as after a flight west over midnight.
+local function daysAgo(t) return math.max(0, math.floor(os.difftime(today, t) / DAY + 0.5)) end
 
 -- The day as the other plugins write it: "2 Nov", with the year when it isn't this one.
 local function dayMonth(t)
@@ -210,15 +210,12 @@ local function canUndo()
 end
 
 -- A thing's menu, on a long-press on its row. Each entry names the thing by its id ("@3"), so it
--- still finds the right one after an rm on another card. Rename refuses the other things' names.
+-- still finds the right one after an rm on another card. Rename refuses the other things' names once
+-- it runs: every name in every row's form would make a page of about 35 things too large to open.
 -- The row whose day the last change set (a tap, Done or Set a day) starts with Undo, as the usual
 -- slip is a tap on the wrong row: 5 entries at most, of the 6 a menu may have.
 local function rowMenu(item)
   local ref = "@" .. item.id
-  local others = {}
-  for _, it in ipairs(list) do
-    if it.id ~= item.id then others[#others + 1] = it.what end
-  end
   local menu = {}
   if canUndo() and undo.id == item.id then menu[1] = { label = "Undo", args = "undo" } end
   for _, entry in ipairs({
@@ -229,7 +226,7 @@ local function rowMenu(item)
       { name = "every", kind = "number", label = "Due every", value = item.every, min = 1, max = 3650, unit = "days", optional = true },
     } } },
     { label = "Rename", args = "rename " .. ref, form = { title = titled("Rename ", item.what, ""), button = "Rename", fields = {
-      { name = "what", kind = "text", label = "What", value = item.what, max = 80, notIn = others },
+      { name = "what", kind = "text", label = "What", value = item.what, max = 80 },
     } } },
     { label = "Remove", args = "rm " .. ref, danger = true,
       form = { title = titled("Remove ", item.what, "?"), button = "Remove" } },

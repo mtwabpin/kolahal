@@ -2,7 +2,7 @@
 // @icon dictionary
 // @desc Slang from Urban Dictionary, written by anyone and sometimes crude: urban <term>
 // @author Kolahal
-// @version 1.4
+// @version 1.5
 // @command
 // @usage <term>
 // @tags dictionary, slang, words
@@ -39,19 +39,30 @@ const term = line;
 if (!term) return log(fmt.color("muted", "Usage: urban <term>"));
 if (term.length > 100) return fail("No definition", "The term is too long: at most 100 characters");
 
-let r;
-try {
-  r = await http.get(`https://api.urbandictionary.com/v0/define?term=${encodeURIComponent(term)}`);
-} catch (e) {
-  return fail("No definition", `Network error: ${e.message || e}`);
-}
-if (!r.ok) return fail("No definition", `Urban Dictionary answered HTTP ${r.status}`);
-
+// The last term's definitions are kept, so Next definition goes on in the same list without asking again.
 let list;
-try {
-  list = JSON.parse(r.body).list;
-} catch (e) {
-  return fail("No definition", "Urban Dictionary sent something unexpected");
+if (next) {
+  try {
+    const last = JSON.parse(store.get("last") || "null");
+    if (last && last.term === term) list = last.list;
+  } catch (e) {
+    // Unreadable: ask again.
+  }
+}
+if (!list) {
+  let r;
+  try {
+    r = await http.get(`https://api.urbandictionary.com/v0/define?term=${encodeURIComponent(term)}`);
+  } catch (e) {
+    return fail("No definition", `Network error: ${e.message || e}`);
+  }
+  if (!r.ok) return fail("No definition", `Urban Dictionary answered HTTP ${r.status}`);
+  try {
+    list = JSON.parse(r.body).list;
+  } catch (e) {
+    return fail("No definition", "Urban Dictionary sent something unexpected");
+  }
+  if (Array.isArray(list) && list.length > 0) store.set("last", JSON.stringify({ term, list }));
 }
 if (!Array.isArray(list) || list.length === 0) return log(fmt.color("muted", `No Urban Dictionary entry for '${term}'`));
 

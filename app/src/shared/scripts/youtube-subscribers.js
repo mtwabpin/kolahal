@@ -3,7 +3,7 @@
 // @desc The subscribers of a YouTube channel, set by its channel option: a widget, and a page of their course
 // @usage [channel [<@handle|UC…>]]
 // @author Kolahal
-// @version 1.5
+// @version 1.6
 // @widget stat 2x1
 // @page channel
 // @every 1h
@@ -53,9 +53,11 @@ const TITLE = "YouTube subscribers";
 
 // A failure: what didn't work, in the theme's bad color, and why under it. In a run for the
 // widget it is an error instead, so the run counts as failed and the card says so. The card keeps
-// the number it had. A page that opens loading shows the line, with Try again.
+// the number it had. On its hourly timer it says nothing, or a wrong key would add a line an hour: the
+// card says it when it shows. A page that opens loading shows the line, with Try again.
 const fail = (what, why) => {
   if (quiet) throw new Error(`${what}: ${why}`);
+  if (event && event.name === "every") return;
   log(fmt.color("bad", what), why);
 };
 
@@ -78,9 +80,17 @@ if (!key) {
   widget.show({ title: TITLE, icon: "play", value: "–", label: "Set its YOUTUBE_API_KEY secret, then tap here" });
   return;
 }
-// The channel: "@name", "name", an address such as youtube.com/@name or …/channel/UC…, or the ID.
+// The channel: "@name", "name", an address such as youtube.com/@name?si=… or …/channel/UC…, or the ID.
 // The page's words can name another channel; the card shows only its own.
-const clean = (s) => (s || "").trim().replace(/^https?:\/\/(www\.|m\.)?youtube\.com\//i, "").replace(/^channel\//i, "").replace(/\/.*$/, "");
+// A browser copies a handle in another script as %XX.
+const clean = (s) => {
+  const name = (s || "").trim().replace(/^(https?:\/\/)?(www\.|m\.)?youtube\.com\//i, "").replace(/^channel\//i, "").replace(/[\/?#].*$/, "");
+  try {
+    return decodeURIComponent(name);
+  } catch (e) {
+    return name;
+  }
+};
 const raw = clean(args[1] || options.channel);
 const own = raw.toLowerCase() === clean(options.channel).toLowerCase();
 if (raw === "") {
@@ -90,7 +100,8 @@ if (raw === "") {
 }
 const byId = /^UC[\w-]{22}$/.test(raw);
 const handle = raw.replace(/^@/, "");
-if (!byId && !/^[\w.-]{3,30}$/.test(handle)) return fail("No subscribers", "Its channel option must be a handle (@name) or a channel ID (UC…)");
+// Letters of any script: YouTube has handles in Japanese, Hindi and others.
+if (!byId && !/^[^\s\/?#&@%<>"']{1,30}$/.test(handle)) return fail("No subscribers", "Its channel option must be a handle (@name) or a channel ID (UC…)");
 
 const which = byId ? `id=${raw}` : `forHandle=${encodeURIComponent("@" + handle)}`;
 let r;
@@ -172,7 +183,8 @@ const over = `${span} day${span === 1 ? "" : "s"}`;
 const delta = moved == null ? undefined : `${moved}, ${over}`;
 // The change since a kept day [n] days back, as "+1.2K", or null when that day has no count.
 const since = (n) => {
-  const then = dayOf(new Date(Date.now() - n * 86400000));
+  // From noon, so that the hour a clock change adds or takes doesn't move the day.
+  const then = dayOf(new Date(at(today) - n * 86400000));
   const kept = days.find(([d]) => d === then);
   return kept ? signed(count - kept[1]) : null;
 };

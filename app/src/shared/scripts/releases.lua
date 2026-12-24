@@ -5,7 +5,7 @@
 -- @title GitHub releases
 -- @icon new_releases
 -- @author Kolahal
--- @version 1.9
+-- @version 1.10
 -- @requires 0.5.38
 -- @widget list 4x2
 -- @page list
@@ -107,17 +107,22 @@ local function ownerPicture(repo)
   return owner and ("https://github.com/" .. owner .. ".png?size=96") or nil
 end
 
--- A repo's newest release, as the last check, the card or its page found it: { tag, date, link },
--- or nil before the first. The page of repos shows it without asking GitHub.
-local function newestOf(repo)
-  local tag, date, link = (store.get("newest:" .. repo) or ""):match("^([^\t]*)\t([^\t]*)\t(.*)$")
-  if tag then return { tag = tag, date = date, link = link } end
-end
-
--- The tag of a release, the end of its link (…/releases/tag/v1.2.0), else its title.
+-- The tag of a release, the end of its link (…/releases/tag/v1.2.0), else its title. The link writes
+-- some characters as %XX: %40scope%2Fname%401.2.0 is @scope/name@1.2.0.
 local function tagOf(item)
   local link = (item.link or ""):match("^https?://%S+$")
-  return link and link:match("/releases/tag/([^/?#]+)$") or item.title or "?"
+  local tag = link and link:match("/releases/tag/([^/?#]+)$")
+  if not tag then return item.title or "?" end
+  local plain = tag:gsub("%%(%x%x)", function(h) return string.char(tonumber(h, 16)) end)
+  return utf8.len(plain) and not plain:find("%c") and plain or tag
+end
+
+-- A repo's newest release, as the last check, the card or its page found it: { tag, date, link },
+-- or nil before the first. The page of repos shows it without asking GitHub.
+-- The tag is read from the link again: up to 1.9 it was kept with its %XX.
+local function newestOf(repo)
+  local tag, date, link = (store.get("newest:" .. repo) or ""):match("^([^\t]*)\t([^\t]*)\t(.*)$")
+  if tag then return { tag = tagOf{ link = link, title = tag }, date = date, link = link } end
 end
 
 -- Keeps a repo's newest release from its feed's first item.
@@ -176,7 +181,10 @@ local function showList(repos)
     row.tap = { args = "repo " .. repo, page = "plugin", label = "Show its releases" }
     row.menu = {
       { label = "Open on GitHub", url = "https://github.com/" .. repo .. "/releases" },
-      { label = "Stop watching", args = "rm " .. repo, danger = true },
+      {
+        label = "Stop watching", args = "rm " .. repo, danger = true,
+        form = { title = "Stop watching " .. (repo:match("/(.+)$") or repo) .. "?", button = "Stop" },
+      },
     }
     entries[i] = { row = row, time = newest and timeOf(newest.date) }
   end
@@ -264,14 +272,16 @@ if cmd == "add" or cmd == "rm" then
     saveRepos(repos)
     -- From the page, the page shows it; typed, a line says so.
     if started == "page" and showList(repos) then return end
-    return log("Watching " .. arg, #repos .. " repos", { url = "https://github.com/" .. arg .. "/releases" })
+    return log("Watching " .. arg, plural(#repos, "repo", "repos"), { url = "https://github.com/" .. arg .. "/releases" })
   else
     if not i then return hint(arg .. " isn't watched") end
-    table.remove(repos, i)
+    -- As it was added: its capitals may differ from the typed ones. Added again later, its first
+    -- check is a first one again, and announces no release that came out meanwhile.
+    arg = table.remove(repos, i)
     saveRepos(repos)
-    store.set("newest:" .. arg, nil)
+    for _, key in ipairs({ "newest:", "init:", "failed:" }) do store.set(key .. arg, nil) end
     if started == "page" and showList(repos) then return end
-    return log("Stopped watching " .. arg, #repos .. " repos left")
+    return log("Stopped watching " .. arg, plural(#repos, "repo", "repos") .. " left")
   end
 end
 
@@ -345,18 +355,24 @@ local firstChecked = {}
 for _, repo in ipairs(repos) do
   local url = "https://github.com/" .. repo .. "/releases.atom"
   local ok, feed = pcall(rss.fresh, url)
+  local failedKey = "failed:" .. repo
   if not ok then
-    log(repo, fmt.color("bad", "Couldn't fetch its releases") .. ": " .. tostring(feed))
+    -- On the timer, once for a repo until it can be read again: one that was deleted or made private
+    -- would add a line every 3 hours.
+    if started ~= "every" or store.get(failedKey) == nil then
+      log(repo, fmt.color("bad", "Couldn't fetch its releases") .. ": " .. tostring(feed))
+    end
+    if started == "every" then store.set(failedKey, "1") end
   else
+    store.set(failedKey, nil)
     local items = feed.items or {}
     local firstKey = "init:" .. repo
     -- Its newest, for the page. rss.fresh gives only new releases: none on a later check says nothing.
     keepNewest(repo, items[1])
-    if #items == 0 and store.get(firstKey) == nil then
-      store.set("newest:" .. repo, "\t\t")
-    elseif #items == 0 and newestOf(repo) == nil then
-      -- A repo checked before its newest release was kept: rss.fresh gives nothing until its next
-      -- release, so its feed is read once with rss.fetch, which counts nothing as seen.
+    if #items == 0 and newestOf(repo) == nil then
+      -- A repo without releases, or one whose releases were all seen before (it was watched once, then
+      -- not, and added again): rss.fresh gives nothing for either, so its feed is read once with
+      -- rss.fetch, which counts nothing as seen.
       local read, all = pcall(rss.fetch, url)
       if read then
         local first = (all.items or {})[1]

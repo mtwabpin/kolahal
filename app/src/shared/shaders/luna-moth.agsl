@@ -1,0 +1,357 @@
+// @name Luna moth
+// @description A luna moth crosses the full moon, which shines through its pale green wings, the long tails trailing after it
+// @author Kolahal
+// @version 1.0
+// @license MIT
+// @requires 1.12.0
+// @tags nature, biology, moth
+// @suits dark good, light good, wallpaper poor
+// @param fade 0.0..1.0 = 1.0 Fade toward the newest lines
+// @animated
+// @fps 30
+//
+// Actias luna, a male, from above: the feathered antennae are his, to find a female by her scent. The front edge of the
+// wings is maroon, each wing has one eyespot with a clear pane in it, and the hindwings end in long twisted tails, which
+// lead a hunting bat's hearing astray. He has no mouth and lives for about a week.
+//
+// The wings are flat shapes from a few curves, one side mirrored to the other. A beat turns them about the body: the
+// pixel's place is turned back onto the flat wing before anything is drawn, with a little perspective at the tip.
+//
+// Every motion makes whole turns in the 6283 seconds after which Kolahal's clock begins again, so it never jumps.
+// Over the log it is calmer and sinks into the page toward the newest lines, as much as `fade` says.
+//
+// What it costs: no marching. A pixel works out the wing, the body or an antenna only where it is.
+
+uniform shader content;
+uniform float2 resolution;
+uniform float time;
+uniform float dark;
+uniform float wallpaper;
+uniform float fade;
+layout(color) uniform half4 bg;
+
+const float TAU = 6.2831853;
+// Times a whole number, this is a motion that ends where it began when the clock begins again.
+const float WHOLE = 0.001000029;
+
+float square(float x) {
+    return x * x;
+}
+
+// A number from 0 to 1 that looks random for each p (Dave Hoskins' hash without sine).
+float hash2(float2 p) {
+    float3 q = fract(float3(p.xyx) * 0.1031);
+    q += dot(q, q.yzx + 33.33);
+    return fract((q.x + q.y) * q.z);
+}
+
+float noise(float2 p) {
+    float2 i = floor(p);
+    float2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash2(i), hash2(i + float2(1.0, 0.0)), f.x),
+               mix(hash2(i + float2(0.0, 1.0)), hash2(i + float2(1.0, 1.0)), f.x), f.y);
+}
+
+// Four octaves, the grid turned at each, so that no squares show.
+float cloudy(float2 p) {
+    float sum = 0.0;
+    float part = 0.5;
+    for (int i = 0; i < 4; i++) {
+        sum += part * noise(p);
+        p = float2(1.6 * p.x - 1.2 * p.y, 1.2 * p.x + 1.6 * p.y) + 7.3;
+        part *= 0.5;
+    }
+    return sum / 0.9375;
+}
+
+float2 turned(float2 p, float a) {
+    float c = cos(a);
+    float s = sin(a);
+    return float2(c * p.x + s * p.y, c * p.y - s * p.x);
+}
+
+float smax(float a, float b, float k) {
+    float h = max(k - abs(a - b), 0.0) / k;
+    return max(a, b) + h * h * k * 0.25;
+}
+
+// Forewing: negative inside. x outward from the body, y toward the head, in half spans.
+float costa(float x) {
+    return 0.165 + 0.86 * x - 0.52 * x * x;
+}
+
+float fore(float2 m) {
+    float up = (m.y - costa(m.x)) / sqrt(1.0 + square(0.86 - 1.04 * m.x));
+    float yy = m.y;
+    float outer = (m.x - (0.715 + 0.42 * yy + 0.36 * yy * yy)) * 0.90;
+    float low = -(m.y - (0.030 - 0.045 * m.x));
+    return smax(smax(up, outer, 0.09), low, 0.10);
+}
+
+float tailX(float d, float ph) {
+    float s = smoothstep(0.45, 1.65, d);
+    return 0.265 + 0.10 * s + 0.075 * sin(clamp((d - 0.5) / 1.15, 0.0, 1.0) * 3.1416) + s * 0.085 * sin(ph - 1.1 - d * 1.7);
+}
+
+float tailW(float d) {
+    return 0.052 + 0.016 * sin(d * 5.4 + 1.0) * smoothstep(0.6, 0.9, d) + 0.022 * smoothstep(1.25, 1.5, d);
+}
+
+float hind(float2 m, float ph) {
+    float d = -m.y;
+    float c = tailX(d, ph);
+    float w = tailW(d);
+    float o = c + w + 0.375 * (1.0 - smoothstep(0.05, 0.80, d));
+    float i = c - w - 0.175 * (1.0 - smoothstep(0.10, 0.66, d));
+    float so = 0.375 * 1.7 * smoothstep(0.05, 0.3, d) * (1.0 - smoothstep(0.55, 0.80, d));
+    float a = (m.x - o) / sqrt(1.0 + so * so);
+    float b = (i - m.x) * 0.95;
+    return smax(max(a, b), max(d - 1.60, -0.12 - d), 0.09);
+}
+
+// One eyespot: a clear pane, a yellow ring, a dark crescent on the inner side.
+float3 eye(float3 c, float2 q, float r, float e, float3 behind, float3 ink, float3 gold, float3 pale) {
+    float d = length(q);
+    float edge = e / r;
+    q /= r;
+    d /= r;
+    c = mix(c, ink, (1.0 - smoothstep(1.0 - edge, 1.0 + edge, length(q + float2(0.12, -0.02)))) * 0.92);
+    c = mix(c, pale, (1.0 - smoothstep(0.88 - edge, 0.88 + edge, length(q - float2(0.10, 0.0)))) * 0.95);
+    c = mix(c, gold, 1.0 - smoothstep(0.72 - edge, 0.72 + edge, length(q - float2(0.10, 0.0))));
+    c = mix(c, behind, (1.0 - smoothstep(0.34 - edge, 0.34 + edge, length((q - float2(0.12, 0.0)) * float2(1.0, 0.72)))) * 0.85);
+    return c;
+}
+
+// Veins as a fan from the wing's root that forks past the closed cell.
+float veins(float2 v, float n, float a0, float a1, float cell, float e) {
+    float r = length(v);
+    float a = (atan(v.y, v.x) - a0) / (a1 - a0);
+    a += 0.030 * sin(r * 7.0 + a * 4.0);
+    float g = a * n;
+    float f = abs(fract(g) - 0.5);
+    float lane = (a1 - a0) / n * r;
+    float d1 = (0.5 - f) * lane;
+    float g2 = a * n * 0.333;
+    float f2 = 0.5 - abs(fract(g2) - 0.5);
+    float d2 = f2 * lane * 3.0;
+    float out1 = smoothstep(cell - 0.05, cell + 0.03, r);
+    float ring = abs(r - cell - 0.05 * sin(a * 9.0));
+    float d = min(mix(d2, d1, out1), max(ring, 0.0) + (abs(a - 0.5) > 0.34 ? 1.0 : 0.0));
+    return clamp((0.0050 - d) / e + 0.55, 0.0, 1.0);
+}
+
+// The picture at p, in widths of a phone from the middle of the screen, y up. px is a pixel.
+float3 paint(float2 p, float px) {
+    float3 back = float3(bg.rgb);
+    float beat = time * WHOLE;
+
+    float3 abyss = mix(mix(float3(0.800, 0.830, 0.870), back, 0.30), mix(float3(0.008, 0.012, 0.026), back * 0.26, 0.35), dark);
+    float3 night = mix(float3(0.430, 0.590, 0.770), float3(0.030, 0.060, 0.115), dark);
+    float3 haze = mix(float3(0.930, 0.955, 0.965), float3(0.230, 0.340, 0.450), dark);
+    float3 moonC = mix(float3(1.000, 0.992, 0.965), float3(0.930, 0.945, 0.900), dark);
+    float3 green = mix(float3(0.560, 0.770, 0.560), float3(0.480, 0.725, 0.520), dark);
+    float3 deepG = mix(float3(0.130, 0.390, 0.300), float3(0.014, 0.075, 0.085), dark);
+    float3 pale = mix(float3(0.930, 0.970, 0.860), float3(0.880, 0.970, 0.780), dark);
+    float3 maroon = mix(float3(0.480, 0.160, 0.280), float3(0.420, 0.105, 0.205), dark);
+    float3 gold = mix(float3(0.930, 0.770, 0.360), float3(0.930, 0.740, 0.330), dark);
+    float3 ink = mix(float3(0.190, 0.130, 0.200), float3(0.040, 0.020, 0.045), dark);
+
+    float2 mo = float2(0.200, 0.640);
+    float mr = length(p - mo);
+    float MR = 0.175;
+    float ph = beat * 900.0;    // one beat in 7 seconds
+    float open = 0.36 + 0.40 * sin(ph - 0.35 * sin(ph));    // the wing's angle to the picture
+    float S = 0.450;
+    float e = px / S;
+    float2 at = float2(-0.035 + 0.010 * sin(beat * 130.0), 0.335 - 0.014 * sin(ph - 0.6));
+    float2 q = turned(p - at, -0.20 + 0.03 * sin(beat * 170.0)) / S;
+    float sg = q.x < 0.0 ? -1.0 : 1.0;
+    float ang = open + sg * 0.10;
+    float cs = cos(ang);
+    float sn = sin(ang);
+    float2 m = float2(abs(q.x), q.y);
+    // Undo the turn of the wing about the body, with a little perspective at the tip.
+    m.x = m.x / (cs + 0.16 * sn * m.x);
+    m.y = m.y / (1.0 + 0.16 * sn * m.x) + 0.05 * sn * m.x;
+    float2 ld = normalize(float2(sg * 0.42, 0.90));
+    float through = exp(-max(mr - MR * 0.8, 0.0) * 4.2);    // the moon behind the wing
+    float fallL = clamp(1.22 * exp(-max(mr - 0.12, 0.0) * 1.35), 0.0, 1.0);
+
+    float dh = hind(m, ph);
+    float df = fore(m);
+    // Well inside a wing, away from its clear pane and the thin tail.
+    bool hidden = min(dh, df) < -2.0 * e && (df < -2.0 * e || m.y > -0.60);
+
+    // Sky: the moon, its halo, thin cloud lit near it.
+    float3 color = mix(night, abyss, (1.0 - smoothstep(-0.45, 0.55, p.y)));
+    float cl = 0.5;
+    // Not where a wing hides it.
+    if (!hidden) {
+        float2 cp = turned(p, 0.22) * float2(2.0, 5.5) + float2(3.0 + 0.5 * sin(beat * 9.0), 0.0);
+        cl = cloudy(cp + 1.4 * noise(cp * 0.8 + 9.0));
+    }
+    float cloud = smoothstep(0.42, 0.80, cl);
+    float halo = exp(-max(mr - MR, 0.0) * 3.4);
+    color = mix(color, haze, clamp(halo * (0.42 + 0.75 * cloud), 0.0, 1.0));
+    if (mr < MR + px) {
+        float maria = smoothstep(0.42, 0.68, cloudy((p - mo) * 9.5 + 22.4));
+        float3 face = moonC * (1.0 - 0.26 * maria) * mix(1.0, 0.93, smoothstep(0.6, 1.0, mr / MR));
+        face = mix(face, haze, 0.28 * cloud);
+        color = mix(color, face, 1.0 - smoothstep(MR - px, MR + px, mr));
+    }
+    float3 sky = color;
+
+    // Leaves out of focus round the edges, so that the moth has a wood to fly in.
+    float lf = hidden ? 0.0 : cloudy(p * 7.0 + 40.0);
+    float frame = smoothstep(0.30, 0.62, abs(p.x + 0.05) + 0.30 * smoothstep(0.75, 1.1, p.y) - 0.10 * (1.0 - smoothstep(-0.5, 0.3, p.y)));
+    float leaf = smoothstep(0.52, 0.68, lf * 0.75 + frame * 0.42);
+    color = mix(color, mix(abyss, night, 0.30), leaf * mix(0.45 * smoothstep(-0.40, 0.10, p.y), 0.85, dark)
+        * (1.0 - 0.6 * (1.0 - smoothstep(0.0, 0.35, mr - MR))));
+
+    // Air glow near the edge of the wings against the dark.
+    color += pale * 0.05 * exp(-max(min(dh, df), 0.0) * 9.0) * dark;
+
+    for (int w = 0; w < 2; w++) {
+        float d = w == 0 ? dh : df;
+        float cov = clamp(-d / e + 0.5, 0.0, 1.0);
+        if (cov <= 0.0) continue;
+        float2 root = w == 0 ? float2(0.02, 0.06) : float2(0.00, 0.10);
+        float2 v = m - root;
+        float r = length(v);
+        float a = atan(v.y, v.x);
+        float vn = w == 0 ? veins(v, 9.0, -1.62, 0.15, 0.30, e) : veins(v, 9.0, -0.16, 0.62, 0.46, e);
+        float down = -m.y;
+        float tl = w == 0 ? smoothstep(0.62, 0.90, down) : 0.0;
+        vn *= 1.0 - tl;
+        // The sheet sags between its veins and is grained along them.
+        float g = w == 0 ? (a + 1.62) / 1.77 * 9.0 : (a + 0.16) / 0.78 * 9.0;
+        float sag = sin((g + 0.27 * sin(r * 7.0 + g * 0.44)) * TAU) * smoothstep(0.25, 0.5, r) * (1.0 - tl);
+        float grain = noise(float2(a * 70.0, r * 16.0)) * 0.6 + noise(float2(a * 170.0, r * 34.0)) * 0.4;
+        float lit = 0.46 + 0.10 * sag * ld.x + 0.16 * (grain - 0.5) + 0.22 * fallL + 0.20 * sn * (sg > 0.0 ? -0.6 : 1.0);
+        if (w == 0) {
+            float c = tailX(down, ph);
+            float u = (m.x - c) / tailW(down);
+            float tw = cos(down * 5.4 + 1.0 + 0.5 * sin(ph - down * 2.0));
+            lit += tl * (0.20 * u * tw + 0.10 * cos(u * 14.0 + tw * 3.0) * (1.0 - abs(u)));
+            // Shadow of the forewing on the hindwing.
+            lit -= 0.26 * (1.0 - smoothstep(0.0, 0.17, df));
+        }
+        lit = clamp(lit * mix(1.0, fallL * 0.95 + 0.10, dark), 0.0, 1.0);
+        float3 c = mix(deepG, green, smoothstep(0.02, 0.80, lit));
+        c = mix(c, pale, 0.60 * smoothstep(0.55, 1.05, lit));
+        // White scales near the body.
+        c = mix(c, pale * mix(1.0, 0.86, dark), 0.50 * exp(-r * r * 26.0));
+        // A faint line across the wing, inside the outer edge.
+        float line = w == 0 ? abs(dh + 0.085 + 0.012 * sin(a * 16.0)) + tl + 1.0
+            - smoothstep(0.30, 0.36, r) : abs((m.x - (0.715 + 0.42 * m.y + 0.36 * m.y * m.y)) * 0.90 + 0.100 + 0.010 * sin(m.y * 40.0));
+        c = mix(c, deepG, 0.38 * clamp((0.0065 - line) / e + 0.5, 0.0, 1.0));
+        c = mix(c, mix(pale, green, 0.30), vn * mix(0.45, 0.50, dark) * (0.4 + 0.6 * fallL));
+        // Moonlight through the wing: brighter, warmer, veins dark against it.
+        float3 glow = mix(pale, moonC, 0.25);
+        c = mix(c, glow, through * mix(0.52, 0.78, dark) * (1.0 - 0.60 * vn) * (0.85 + 0.3 * grain));
+        // The pale rim, then the maroon front edge.
+        c = mix(c, mix(gold, pale, 0.55), 0.60 * smoothstep(-0.013, -0.003, d) * fallL);
+        if (w == 1) {
+            float up = costa(m.x) - m.y;
+            float band = 0.030 * (1.0 - 0.72 * smoothstep(0.25, 1.0, m.x));
+            float cb = clamp((band - up) / e + 0.5, 0.0, 1.0);
+            c = mix(c, maroon * (0.70 + 0.75 * grain) + 0.18 * through * maroon, cb * 0.95);
+            c = mix(c, mix(maroon, pale, 0.55), 0.55 * clamp((0.005 - abs(up - 0.003)) / e + 0.4, 0.0, 1.0));
+            // The stem that ties the eyespot to the front edge.
+            float2 es = m - float2(0.520, 0.325);
+            float st = abs(es.x + 0.035 - 0.10 * es.y) + step(es.y, 0.0) + step(costa(m.x), m.y);
+            c = mix(c, maroon, 0.75 * clamp((0.011 - st) / e + 0.5, 0.0, 1.0));
+            c = eye(c, turned(es, 0.35) * float2(1.0, 1.25), 0.046, e, sky, ink, gold, pale);
+        } else {
+            c = eye(c, turned(m - float2(0.335, -0.225), -0.5) * float2(1.0, 1.10), 0.050, e, mix(sky, deepG, 0.3), ink, gold, pale);
+        }
+        color = mix(color, c, cov * mix(1.0, 0.80, tl * smoothstep(1.0, 1.6, down)));
+    }
+
+    float2 b = q;
+    b.x += 0.012 * sin(ph - 1.0) * (1.0 - smoothstep(-0.4, 0.0, b.y));
+    // Antennae: a curved shaft, with two rows of long teeth on each side.
+    {
+        float2 o = float2(abs(b.x) - 0.018, b.y - 0.265);
+        float2 ax = normalize(float2(0.80, 0.60));
+        float s = dot(o, ax);
+        float n = dot(o, float2(-ax.y, ax.x)) - 0.42 * s * (0.26 - s) + 0.01;
+        float len = 0.285;
+        float k = s / len;
+        if (k > 0.0 && k < 1.05) {
+            float wd = 0.056 * pow(clamp(k * 5.0, 0.0, 1.0), 0.8) * pow(max(1.0 - k * k * 0.98, 0.0), 0.6);
+            float un = abs(n);
+            float comb = (s - un * 0.62) * 105.0;
+            float tooth = abs(fract(comb) - 0.5) / 105.0;
+            float cv = clamp((0.0021 - tooth) / e + 0.62, 0.0, 1.0) * clamp((wd - un) / e + 0.5, 0.0, 1.0) * 0.80;
+            cv = max(cv, clamp((0.0060 * (1.2 - k) - un) / e + 0.6, 0.0, 1.0) * step(k, 1.0));
+            float3 ac = mix(mix(gold, green, 0.35) * mix(0.72, 0.62, dark), pale, 0.45 * smoothstep(0.0, 0.055, n) + 0.3 * through);
+            color = mix(color, ac, cv);
+        }
+    }
+    // The body: head, broad thorax, abdomen, all in fur.
+    {
+        float y = b.y;
+        float tor = 0.092 * sqrt(max(1.0 - square((y - 0.115) / 0.135), 0.0));
+        float abd = y < 0.10 ? 0.070 * sqrt(clamp((y + 0.345) / 0.10, 0.0, 1.0)) * (1.0 - 0.30 * (1.0 - smoothstep(-0.34, 0.0, y))) : 0.0;
+        float hd = 0.046 * sqrt(max(1.0 - square((y - 0.248) / 0.040), 0.0));
+        float wd = max(max(tor, abd), hd);
+        float hair = noise(float2(b.x * 90.0 + y * 20.0 * sg, y * 60.0 + abs(b.x) * 90.0));
+        float hair2 = noise(float2(b.x * 190.0, y * 48.0 + abs(b.x) * 150.0));
+        float edge = wd + (wd > 0.0 ? 0.024 * (hair - 0.35) : 0.0);
+        float cv = smoothstep(-0.012, 0.006, edge - abs(b.x)) * step(0.001, wd);
+        // Contact shadow on the wings.
+        color = mix(color, deepG * 0.5, 0.45 * exp(-max(abs(b.x) - wd, 0.0) * 26.0) * smoothstep(-0.40, -0.25, y)
+            * (1.0 - smoothstep(0.20, 0.26, y)) * (1.0 - cv));
+        float rnd = b.x / max(wd, 0.01);
+        float seg = y < 0.0 ? 0.5 + 0.5 * cos((y - 0.02 * rnd * rnd) * 118.0) : 0.6;
+        float l = 0.34 + 0.36 * rnd * 0.8 + 0.26 * (1.0 - rnd * rnd) + 0.42 * (0.6 * hair + 0.4 * hair2 - 0.5) + 0.12 * (seg - 0.5);
+        l *= 0.40 + 0.60 * smoothstep(-0.4, 0.25, y);
+        float3 fur = mix(mix(float3(0.62, 0.64, 0.62), float3(0.110, 0.135, 0.150), dark),
+            mix(float3(1.0, 0.995, 0.96), float3(0.930, 0.930, 0.830), dark), smoothstep(0.0, 0.85, l));
+        // The maroon collar runs on from the front edges of the wings.
+        fur = mix(fur, maroon * (0.7 + 0.7 * hair), 0.85 * (1.0 - smoothstep(0.010, 0.022, abs(y - 0.212 + 0.5 * b.x * b.x))));
+        // Eyes at the sides of the head.
+        float2 ey = float2(abs(b.x) - 0.043, y - 0.250);
+        fur = mix(fur, ink, 1.0 - smoothstep(0.009, 0.013, length(ey)));
+        fur = mix(fur, pale, 0.12 * (1.0 - smoothstep(0.001, 0.005, length(ey - float2(0.003, 0.004)))));
+        color = mix(color, fur, cv);
+    }
+    color = mix(color, abyss, (1.0 - smoothstep(-0.95, -0.10, p.y)) * 0.55);
+    return color;
+}
+
+// How much of the page is the theme's own toward the newest lines, over the log, with fade counted in.
+float ground(float y) {
+    return clamp(fade, 0.0, 1.0) * smoothstep(0.32, 0.80, y);
+}
+
+half4 main(float2 xy) {
+    float4 under = float4(content.eval(xy));
+    float y = xy.y / resolution.y;
+    if (y > 0.80 && wallpaper < 0.5 && fade >= 1.0) return half4(under);
+    // Text and pictures are opaque, and Kolahal draws the page a step under opaque. The color test keeps
+    // the soft edges of letters. Nothing is drawn over either.
+    float3 back = float3(bg.rgb);
+    float amount = (1.0 - clamp(length(under.rgb - back * under.a) * 5.0, 0.0, 1.0)) * (1.0 - step(0.999, under.a));
+    if (amount <= 0.0) return half4(under);
+
+    // A wide screen shows more to both sides, and a low one a little less at the top.
+    float px = 1.0 / min(resolution.x, resolution.y * 0.62);
+    float2 p = float2(xy.x - 0.5 * resolution.x, 0.5 * resolution.y - xy.y) * px;
+    p.y += 0.55 * max(1.0 - 0.5 * resolution.y * px, 0.0);
+    float3 color = paint(p, px);
+    if (wallpaper < 0.5) {
+        // Behind text it keeps its shapes but not its contrast: never bright under light text or dark under
+        // dark text. And it sinks into the page lower down.
+        float3 over = color - back;
+        float l = abs(dot(over, float3(0.30, 0.59, 0.11)));
+        color = back + over * mix(0.60, 0.80, dark) / (1.0 + 1.7 * l);
+        amount *= 1.0 - ground(y);
+    }
+    // Dither, last of all, so the long gradients have no steps: noise of one level of the screen to either side.
+    color = mix(under.rgb, clamp(color, 0.0, 1.0), amount) + (hash2(xy) + hash2(xy + 41.0) - 1.0) / 255.0;
+    float alpha = mix(under.a, 1.0, amount);
+    return half4(float4(clamp(color, 0.0, alpha), alpha));
+}

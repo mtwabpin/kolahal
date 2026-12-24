@@ -4,7 +4,7 @@
 -- @title Charge reminder
 -- @icon battery_charging_full
 -- @author Kolahal
--- @version 1.1
+-- @version 1.2
 -- @requires 0.5.0
 -- @notify
 -- @option low 30 Warn when unplugged below this battery %
@@ -39,8 +39,12 @@ end
 
 if event.name == "unplug" then
   status(nil)
-  local since, from = tonumber(store.get("since")), tonumber(store.get("from"))
+  local since = tonumber(store.get("since"))
+  -- Without its time, a level kept (up to 1.1) is an earlier charge's.
+  local from = since and tonumber(store.get("from")) or nil
+  -- Both go: a start kept from an earlier charge would be counted into the next one.
   store.set("since", nil)
+  store.set("from", nil)
   local line = "Unplugged at " .. pct(level)
   local detail = nil
   if since and level and from then
@@ -65,6 +69,6 @@ if event.name == "unplug" then
   end
   log(fmt.color(colour, line), body)
   if level and level < LOW then
-    notify("Battery at " .. pct(level), "Unplugged before it was charged — plug in again soon")
+    notify("Battery at " .. pct(level), "Unplugged before it was charged. Plug in again soon")
   end
 end

@@ -5,7 +5,7 @@
 // @title xkcd
 // @icon comic_bubble
 // @author Kolahal
-// @version 1.9
+// @version 1.10
 // @requires 0.5.38
 // @widget image 4x2
 // @page comic
@@ -72,7 +72,15 @@ async function comic(num) {
   }
   if (r.status === 404 && num) throw new Error(`xkcd has no comic #${num}`);
   if (!r.ok) throw new Error(`xkcd.com sent an error\nHTTP ${r.status}`);
-  const c = JSON.parse(r.body);
+  let c = null;
+  try {
+    c = JSON.parse(r.body);
+  } catch (e) {
+    // Not a comic: said below.
+  }
+  if (!c || !c.num) throw new Error("xkcd.com sent something unexpected\nTry again later");
+  // A comic to play with, such as #1663, has no picture: its img is the folder alone.
+  if (/\/$/.test(c.img || "")) c.img = "";
   if (!num && c.num) store.set("newest", String(c.num));
   return c;
 }
@@ -150,13 +158,14 @@ if (forPage && (started == null || started === "action" || started === "page") &
 // Its widget, for the latest comic (no arguments): the whole comic, with its number and title under
 // it. Home fetches the picture itself, and only over https. The comic's own words are what a screen
 // reader says. A tap opens its page; a long-press shows Open on xkcd.com.
-if (arg === "" && !forPage && c.img) {
+// One without a picture is a card with its title.
+if (arg === "" && !forPage) {
+  const shown = c.img
+    ? { image: String(c.img).replace(/^http:/, "https:"), alt: c.alt || name, caption: `#${c.num} ${name}`, fit: "fit" }
+    : { kind: "text", text: name, caption: `#${c.num}, a comic to open on xkcd.com` };
   widget.show({
     icon: "book",
-    image: String(c.img).replace(/^http:/, "https:"),
-    alt: c.alt || name,
-    caption: `#${c.num} ${name}`,
-    fit: "fit",
+    ...shown,
     tap: { args: "comic", page: "plugin", label: "Read here" },
     menu: [{ label: "Open on xkcd.com", url: link }],
     staleAfter: 6 * 3600,
@@ -176,7 +185,7 @@ if (started === "every" && !isNew) return;
 log(`#${c.num} ${name}, ${dayOf(c)}`, c.alt, {
   url: link,
   copy: link,
-  image: c.img,
+  ...(c.img ? { image: c.img } : {}),
 });
 
 // One notification for each new comic.

@@ -1,0 +1,292 @@
+// @name Virus
+// @description A single adenovirus turns in light from the side, its shell of small blocks and its twelve fibers half in shadow
+// @author Kolahal
+// @version 1.0
+// @license MIT
+// @requires 1.12.0
+// @tags biology, virus, dark, calm
+// @suits dark good, light good, wallpaper poor
+// @param fade 0.0..1.0 = 1.0 Fade toward the newest lines
+// @animated
+// @fps 5
+//
+// An adenovirus is about 90 nanometers across. Its shell has 20 flat faces, built of 240 six-sided blocks, each with
+// a hollow top. A base with five sides sits at each of the 12 corners, and a fiber with a knob stands on it. Two more
+// drift far off. One turn takes 17 minutes.
+//
+// What it costs: only the shell is marched, from a ball just around it, and one sixtieth of it is enough, since
+// mirrors fold the rest onto it. The fibers and their shadows are worked out directly. At 5 frames a second a step
+// of the turn is about half a pixel.
+
+uniform shader content;
+uniform float2 resolution;
+uniform float time;
+uniform float dark;
+uniform float wallpaper;
+uniform float fade;
+layout(color) uniform half4 bg;
+
+const float TAU = 6.2831853;
+// The mirror that, with the three planes of the axes, folds all 20 faces onto a part of one.
+const float3 MIRROR = float3(-0.5, -0.80901699, 0.30901699);
+// A corner, the middle of the face beside it, and the two directions in that face.
+const float3 CORNER = float3(0.52573111, 0.0, 0.85065081);
+const float3 FACE = float3(0.0, 0.35682209, 0.93417236);
+const float3 ALONG = float3(0.86602540, -0.46708618, 0.17841104);
+const float3 ACROSS = float3(0.5, 0.80901699, -0.30901699);
+// Toward the lamp; z comes out of the picture.
+const float3 LAMP = float3(-0.8437, 0.3896, 0.3697);
+
+// A number from 0 to 1 that looks random for each p (Dave Hoskins' hash without sine).
+float hash(float2 p) {
+    float3 q = fract(float3(p.xyx) * 0.1031);
+    q += dot(q, q.yzx + 33.33);
+    return fract((q.x + q.y) * q.z);
+}
+
+float3 fold(float3 p) {
+    for (int i = 0; i < 5; i++) {
+        p.xy = abs(p.xy);
+        p -= 2.0 * min(0.0, dot(p, MIRROR)) * MIRROR;
+    }
+    return p;
+}
+
+// The shell: how far q is from it, how deep q lies between the blocks (0 to 1), and 1 at a corner's base.
+float3 shell(float3 q) {
+    float3 s = fold(q);
+    float h = dot(s, FACE) - 0.7947;
+    if (h > 0.17) return float3(h - 0.10, 0.0, 0.0);
+    float3 t = s * (0.7947 / max(dot(s, FACE), 0.2));
+    float2 g = float2(dot(t, ALONG) - 0.607, dot(t, ACROSS));
+    // The blocks stand as cells in a honeycomb, 0.2103 apart: the nearest one.
+    const float2 C = float2(0.3642, 0.2103);
+    float2 a = g - C * floor(g / C + 0.5);
+    float2 b = g - C * (floor(g / C) + 0.5);
+    float2 l = dot(a, a) < dot(b, b) ? a : b;
+    float deep = clamp((0.055 - h) * 16.0, 0.0, 1.0);
+    if (dot(g, g) < 0.011) {
+        // A corner: a low cone with a collar.
+        float al = dot(s, CORNER);
+        float r = length(s - CORNER * al);
+        float base = max(r - 0.070 + 0.55 * max(al - 0.965, 0.0), al - 1.035);
+        base = min(base, length(float2(max(r - 0.052, 0.0), al - 0.985)) - 0.026);
+        return float3(min(base, h - 0.004) * 0.8, clamp((0.99 - al) * 9.0, 0.0, 1.0), 1.0);
+    }
+    float2 m = abs(l);
+    float hex = max(m.y, m.y * 0.5 + m.x * 0.8660254);
+    float r = length(l);
+    float hollow = 0.020 * (1.0 - smoothstep(0.008, 0.046, r));
+    float2 e = float2(mix(hex, r, 0.30) - 0.076 + 0.18 * max(h - 0.02, 0.0), h - 0.040 + hollow);
+    float d = min(max(e.x, e.y), 0.0) + length(max(e, 0.0)) - 0.021;
+    return float3(min(h - 0.004, d) * 0.82, max(deep, hollow * 26.0), 0.0);
+}
+
+// How near the ray from o along d comes to the fiber on the corner v: the distance, the place along the ray and the
+// place along the fiber.
+float3 nearest(float3 o, float3 d, float3 v, float a, float b) {
+    float3 w = o - v * a;
+    float k = dot(d, v), s = (dot(v, w) - k * dot(d, w)) / max(1.0 - k * k, 0.0001);
+    s = clamp(s, 0.0, b - a);
+    float t = dot(v * s - w, d);
+    return float3(length(w + d * t - v * s), t, s + a);
+}
+
+// The corner number i of 12, in the shell's own frame.
+float3 corner(float i) {
+    float2 c = float2(mod(i, 2.0) < 0.5 ? 0.52573111 : -0.52573111, mod(floor(i / 2.0), 2.0) < 0.5 ? 0.85065081 : -0.85065081);
+    return i < 3.5 ? float3(c.x, 0.0, c.y) : (i < 7.5 ? float3(c.y, c.x, 0.0) : float3(0.0, c.y, c.x));
+}
+
+// The color of a surface: albedo a in so much light, and in so much of the dim light from all around.
+float3 dye(float3 a, float lit, float around) {
+    float3 night = a * (float3(1.0, 0.93, 0.86) * lit * 1.55 + float3(0.085, 0.082, 0.135) * around);
+    float3 day = mix(mix(float3(0.300, 0.260, 0.420), a, 0.40), mix(float3(1.0, 0.985, 0.955), a, 0.42), 1.0 - exp(-1.9 * lit - 0.24 * around));
+    return mix(day, night / (1.0 + 0.24 * night), dark);
+}
+
+// The picture at p, where a pixel is px wide, over a page of the color `back`.
+float3 scene(float2 p, float px, float3 back) {
+    float2 lampAt = float2(-0.70, 0.86);
+    float glow = exp(-1.7 * length((p - lampAt) * float2(1.0, 0.75)));
+    float up = smoothstep(-1.0, 0.9, p.y);
+    float3 night = back * mix(0.24, 0.72, up) + float3(0.34, 0.215, 0.215) * glow;
+    float3 day = mix(back * float3(0.875, 0.865, 0.905), back * float3(0.925, 0.915, 0.945), up);
+    day = mix(day, float3(1.0, 0.965, 0.925), 0.9 * glow);
+    float3 sky = mix(day, night, dark);
+    float3 color = sky;
+
+    // Proteins adrift, seen only where the light is.
+    for (int i = 0; i < 2; i++) {
+        float s = i == 0 ? 8.0 : 15.0;
+        float2 q = float2(0.8 * p.x - 0.6 * p.y, 0.6 * p.x + 0.8 * p.y) * s + 7.3 * float(i);
+        float2 id = floor(q);
+        float n = hash(id + 3.0);
+        if (n < 0.78) continue;
+        float2 o = (float2(hash(id * 1.7 + 11.0), hash(id * 2.3 + 23.0)) - 0.5) * 0.9;
+        float r = (0.4 + 2.2 * (n - 0.78)) * 0.0026 * s;
+        float c = 1.0 - smoothstep(r * 0.55, r + 1.2 * px * s, length(fract(q) - 0.5 - o));
+        color = mix(color, mix(float3(1.0), float3(0.72, 0.52, 0.48), dark), c * (0.10 + 0.75 * glow));
+    }
+
+    float turn = time / 6283.0 * TAU * 6.0 + 0.6;
+    float c1 = cos(turn), s1 = sin(turn);
+    // From the picture to the shell's own frame.
+    float3x3 R = float3x3(c1, 0.0, -s1, 0.0, 1.0, 0.0, s1, 0.0, c1)
+        * float3x3(0.9131, 0.4078, 0.0, -0.4078, 0.9131, 0.0, 0.0, 0.0, 1.0);
+
+    // Two far ones.
+    for (int i = 0; i < 2; i++) {
+        float3 f = i == 0 ? float3(-0.33, -0.36, 0.034) : float3(0.33, 0.965, 0.020);
+        float2 q = (p - f.xy) / f.z;
+        float r = length(q);
+        if (r > 2.2) continue;
+        float an = atan(q.y, q.x) + 0.3 + float(i) + 0.4 * sin(time / 6283.0 * TAU * 5.0);
+        float a6 = mod(an, TAU / 6.0) - TAU / 12.0;
+        float d = r * mix(1.0, cos(a6) / 0.8660254, 0.85) - 1.0;
+        float lit = smoothstep(-0.25, 0.9, dot(q, normalize(LAMP.xy)));
+        float spike = 1.0 - smoothstep(0.03, 0.03 + 1.6 * px / f.z, abs(mod(an + TAU / 12.0, TAU / 6.0) - TAU / 12.0) * r);
+        spike *= step(0.9, r) * (1.0 - smoothstep(1.50, 1.62, r));
+        float body = 1.0 - smoothstep(-px / f.z, px / f.z, d);
+        color = mix(color, mix(sky, dye(float3(0.86, 0.60, 0.54), lit * 0.55, 0.7), 0.62), max(body, spike * 0.6));
+    }
+
+    float2 at = float2(0.075, 0.345);
+    float3 o = float3(0.0, 0.0, 6.0);
+    float3 d = normalize(float3((p - at) * 0.42, -1.0));
+    float pw = px * 2.4;                            // a pixel at the shell
+    float b = dot(o, d);
+    float all = b * b - 36.0 + 2.72;
+    if (all > 0.0) {
+        float ball = b * b - 36.0 + 1.0816;
+        // The fibers behind, the shell, and the fibers before it.
+        float tHit = 1000.0, cover = 0.0;
+        float3 body = float3(0.0);
+        if (ball > 0.0) {
+            float t = -b - sqrt(ball), end = -b + 0.62, close = 1.0, tc = t;
+            float3 qo = R * o, qd = R * d;
+            float hit = 0.0;
+            for (int i = 0; i < 44; i++) {
+                float h = shell(qo + qd * t).x;
+                if (h < close) { close = h; tc = t; }
+                if (h < 0.0011) { hit = 1.0; break; }
+                t += h;
+                if (t > end) break;
+            }
+            // Steps used up while it still skims along a block: it is as good as on it.
+            if (t <= end && close < 0.006 && hit < 0.5) { hit = 1.0; tc = t; }
+            cover = max(hit, 1.0 - smoothstep(0.0, pw, close));
+            if (cover > 0.0) {
+                if (hit < 0.5 || close > 0.0011) t = tc;
+                tHit = t;
+                float3 q = qo + qd * t;
+                float2 e = float2(0.0018, -0.0018);
+                float3 kind = shell(q);
+                float3 n = normalize(e.xyy * shell(q + e.xyy).x + e.yyx * shell(q + e.yyx).x + e.yxy * shell(q + e.yxy).x + e.xxx * shell(q + e.xxx).x);
+                float3 l = R * LAMP;
+                float nl = dot(n, l), shade = 1.0;
+                if (nl > 0.0) {
+                    float s = 0.018;
+                    for (int i = 0; i < 9; i++) {
+                        float h = shell(q + n * 0.004 + l * s).x;
+                        shade = min(shade, 12.0 * h / s);
+                        s += clamp(h, 0.012, 0.07);
+                        if (shade < 0.02) break;
+                    }
+                    shade = clamp(shade, 0.0, 1.0);
+                    // The shadows the fibers throw on it.
+                    for (int i = 0; i < 12; i++) {
+                        float3 v = corner(float(i));
+                        if (dot(v, l) < -0.3) continue;
+                        float3 k = nearest(q, l, v, 1.0, 1.57);
+                        if (k.y < 0.02) continue;
+                        float soft = 0.006 + 0.03 * k.y;
+                        shade *= 1.0 - (1.0 - smoothstep(0.013 - soft * 0.4, 0.013 + soft, k.x)) * min(1.0, 0.013 / soft + 0.35);
+                    }
+                }
+                float open = 1.0 - 0.75 * kind.y;
+                float rim = 1.0 - max(dot(n, -qd), 0.0);
+                float3 skin = kind.z > 0.5 ? float3(0.98, 0.52, 0.42) : mix(float3(0.93, 0.70, 0.60), float3(0.72, 0.36, 0.34), kind.y);
+                float lit = max(nl, 0.0) * shade * mix(0.55, 1.0, open);
+                body = dye(skin, lit, open * (0.75 + 0.45 * dot(n, R * float3(0.1, 0.8, 0.5))));
+                float shine = pow(max(dot(n, normalize(l - qd)), 0.0), 26.0) * shade;
+                body += mix(float3(0.10), float3(0.26, 0.21, 0.18), dark) * shine;
+                // A second light, weak and far behind on the right, finds the edge of the night side.
+                float behind = max(dot(n, R * float3(0.79, -0.24, -0.56)), 0.0) + 0.30 * max(dot(n, R * float3(0.86, -0.38, 0.34)), 0.0);
+                body += mix(float3(0.02, 0.03, 0.05), float3(0.20, 0.19, 0.36), dark) * behind * open;
+                body += mix(float3(0.0), float3(0.10, 0.085, 0.14), dark) * rim * rim * rim * open;
+            }
+        }
+        float3 front = float3(0.0);
+        float inFront = 0.0, tFront = 1000.0;
+        for (int i = 0; i < 12; i++) {
+            float3 v = corner(float(i)) * R;        // the corner in the picture's frame
+            float3 k = nearest(o, d, v, 1.0, 1.60);
+            if (k.x > 0.06) continue;
+            // A beaded shaft, and the knob at its end.
+            float3 kn = o - v * 1.60;
+            float kt = -dot(kn, d), kd = length(kn + d * kt);
+            float bead = k.z * 105.0;
+            float w = 0.0125 + 0.0026 * cos(bead);
+            float cs = 1.0 - smoothstep(w - 0.5 * pw, w + 0.5 * pw, k.x), ck = 1.0 - smoothstep(0.045 - 0.5 * pw, 0.045 + 0.5 * pw, kd);
+            float c = max(cs, ck);
+            if (c < 0.004) continue;
+            float3 n, q;
+            float t;
+            if (ck > 0.0) {
+                t = kt - sqrt(max(0.045 * 0.045 - kd * kd, 0.0));
+                q = o + d * t;
+                n = normalize(q - v * 1.60);
+            } else {
+                t = k.y - sqrt(max(w * w - k.x * k.x, 0.0));
+                q = o + d * t;
+                n = normalize(q - v * k.z);
+                n = normalize(n + v * 0.36 * sin(bead));
+            }
+            // The shell stands between it and the lamp.
+            float bl = dot(q, LAMP);
+            float sun = bl > 0.0 ? 1.0 : smoothstep(0.80, 0.98, length(q - LAMP * bl));
+            float lit = max(dot(n, LAMP), 0.0) * sun;
+            float3 f = dye(float3(0.98, 0.50, 0.42), lit, 0.9 + 0.4 * n.y);
+            f += float3(0.30, 0.24, 0.20) * pow(max(dot(n, normalize(LAMP - d)), 0.0), 30.0) * sun * mix(0.4, 1.0, dark);
+            f += mix(float3(0.0), float3(0.16, 0.15, 0.27), dark) * max(dot(n, float3(0.79, -0.24, -0.56)), 0.0);
+            if (v.z < 0.0) color = mix(color, mix(f, sky, 0.22), c);
+            else if (t < tHit + 0.01 && (t < tFront || c > inFront)) { front = f; inFront = c; tFront = t; }
+        }
+        color = mix(color, body, cover);
+        color = mix(color, front, inFront);
+    }
+    return color;
+}
+
+// How much of the page is the theme's own toward the newest lines, over the log, with fade counted in.
+float ground(float y) {
+    return clamp(fade, 0.0, 1.0) * smoothstep(0.32, 0.80, y);
+}
+
+half4 main(float2 xy) {
+    float4 under = float4(content.eval(xy));
+    float y = xy.y / resolution.y;
+    if (y > 0.80 && wallpaper < 0.5 && fade >= 1.0) return half4(under);
+    // Text and pictures are opaque, and Kolahal draws the page a step under opaque. The color test keeps
+    // the soft edges of letters. Nothing is drawn over either.
+    float3 back = float3(bg.rgb);
+    float amount = (1.0 - clamp(length(under.rgb - back * under.a) * 5.0, 0.0, 1.0)) * (1.0 - step(0.999, under.a));
+    if (amount <= 0.0) return half4(under);
+
+    // From the middle of the screen, in widths of a phone, y up. A wide screen shows more to both sides.
+    float unit = min(resolution.x, resolution.y * 0.5);
+    float3 color = scene(float2(xy.x - 0.5 * resolution.x, 0.5 * resolution.y - xy.y) / unit, 1.0 / unit, back);
+    if (wallpaper < 0.5) {
+        // Behind text the scene keeps its shapes but not its contrast. It is never bright under light text or
+        // dark under dark text, and it sinks into the page lower down.
+        float3 part = (color - back) * mix(0.50, 0.58, dark);
+        float l = max(dot(part, float3(0.30, 0.59, 0.11)), 0.0);
+        color = max(back + part / (1.0 + 1.9 * l * dark), 0.0);
+        amount *= 1.0 - ground(y);
+    }
+    // Dither, last of all, so the long gradients have no steps: noise of one level of the screen to either side.
+    color = mix(under.rgb, clamp(color, 0.0, 1.0), amount) + (hash(xy) + hash(xy + 41.0) - 1.0) / 255.0;
+    float alpha = mix(under.a, 1.0, amount);
+    return half4(float4(clamp(color, 0.0, alpha), alpha));
+}

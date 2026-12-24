@@ -2,7 +2,7 @@
 // @icon dictionary
 // @desc A word's meanings from Wiktionary, in any language: wiktionary <word>
 // @author Kolahal
-// @version 1.2
+// @version 1.3
 // @command
 // @usage <word>
 // @tags dictionary, words, languages
@@ -34,14 +34,20 @@ if (!word) return log(fmt.color("muted", "Usage: wiktionary <word>"));
 if (word.length > 60) return fail("No entry", "That's too long for a word");
 const lang = (options.lang || "").trim() || "English";
 
+// The letter of a number, above 65,535 too; nothing for a number that is none.
+const letter = (n) => (n > 0 && n <= 0x10ffff ? String.fromCodePoint(n) : "");
+
 // Wiktionary sends meanings as HTML: keep the text, decode the few entities it uses.
 // A meaning's sub-meanings come nested in it as a list, often left open; they follow as meanings
 // of their own.
 function text(html) {
   return (html || "")
+    // Some meanings carry the page's style sheet, which is no text.
+    .replace(/<style[\s>][\s\S]*?<\/style>/gi, "")
     .replace(/<(ol|ul|dl)[\s>][\s\S]*/, "")
     .replace(/<[^>]*>/g, "")
-    .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n)))
+    .replace(/&#(\d{1,7});/g, (_, n) => letter(parseInt(n, 10)))
+    .replace(/&#x([\da-f]{1,6});/gi, (_, n) => letter(parseInt(n, 16)))
     .replace(/&quot;/g, '"')
     .replace(/&#39;|&apos;/g, "'")
     .replace(/&lt;/g, "<")

@@ -1,0 +1,272 @@
+// @name Bloodstream
+// @description Red blood cells tumble slowly past through a small vessel, out of the dark and into the light
+// @author Kolahal
+// @version 1.0
+// @license MIT
+// @requires 1.12.0
+// @tags biology, blood, cell, calm
+// @suits dark good, light good, wallpaper poor
+// @param fade 0.0..1.0 = 1.0 Fade toward the newest lines
+// @animated
+// @fps 20
+//
+// The cells are to scale: discs 7.8 thousandths of a millimeter across, hollow on both faces, with the measured
+// profile of Evans and Fung. The vessel is some ten cells wide, and its wall is paved with long flat cells that lie
+// along the flow. Now and then a white cell rolls along the wall, larger and far slower than the rest.
+//
+// What it costs: nothing is marched through the open. Space is a grid with at most one cell in a box, so a pixel
+// goes from box to box, some twenty of them, and marches only inside a cell's own ball, a few steps. The shadows
+// that cells throw on each other look at the next few boxes toward the light. The wall is a formula.
+
+uniform shader content;
+uniform float2 resolution;
+uniform float time;
+uniform float dark;
+uniform float wallpaper;
+uniform float fade;
+layout(color) uniform half4 bg;
+
+const float TAU = 6.2831853;
+// The size of a box of the grid, in radii of a cell: a cell stays inside its box however it turns.
+const float BOX = 2.36;
+// How wide the vessel is, from the middle to the wall.
+const float VESSEL = 9.6;
+const float3 LAMP = float3(0.6860, 0.6237, -0.3742);
+
+// A number from 0 to 1 that looks random for each p (Dave Hoskins' hash without sine).
+float hash(float2 p) {
+    float3 q = fract(float3(p.xyx) * 0.1031);
+    q += dot(q, q.yzx + 33.33);
+    return fract((q.x + q.y) * q.z);
+}
+
+float3x3 turned(float a, float b) {
+    float c = cos(a), s = sin(a), d = cos(b), e = sin(b);
+    return float3x3(c, s * d, s * e, -s, c * d, c * e, 0.0, -e, d);
+}
+
+// Half the thickness of a cell, r away from its middle.
+float disc(float3 q) {
+    float r = length(q.xy);
+    if (r > 0.70) return length(float2(r - 0.70, q.z)) - 0.3277;
+    float r2 = r * r;
+    return abs(q.z) - 0.5 * sqrt(1.0 - r2) * (0.207 + 2.003 * r2 - 1.123 * r2 * r2);
+}
+
+// Whether there is a cell in the box id: its two random numbers, or -1.
+float2 cell(float3 id, float2 white) {
+    float2 at = (id.xy + 0.5) * BOX;
+    // The way straight ahead is left open, and the room round the white cell.
+    if ((max(abs(id.x), abs(id.y)) < 1.5 && (id.y < 0.5 || abs(id.x) < 0.5)) || length(at) > VESSEL - 1.05 || length(at - white) < 2.7) return float2(-1.0);
+    float z = mod(id.z, 64.0);
+    float2 k = id.xy + float2(z * 7.0, z * 3.0) + 40.0;
+    // Fewer of them low on the screen.
+    if (hash(k) > 0.46 - 0.18 * step(at.y, -1.0) - 0.10 * step(at.y, -6.0)) return float2(-1.0);
+    return float2(hash(k + 7.7), hash(k + 19.1));
+}
+
+float3 middle(float3 id, float2 n) {
+    return (id + 0.5) * BOX + (float3(n, fract(n.x * 9.1)) - 0.5) * 0.28;
+}
+
+float3x3 pose(float2 n) {
+    float w = time / 6283.0 * TAU;
+    return turned(n.x * TAU + w * floor(10.0 + n.y * 40.0), n.y * TAU + w * floor(16.0 + n.x * 34.0));
+}
+
+// The color of a surface: albedo a in so much light, and in so much of the dim light from all around.
+float3 dye(float3 a, float lit, float around) {
+    float3 night = a * (float3(1.0, 0.92, 0.86) * lit * 1.9 + float3(0.150, 0.105, 0.150) * around);
+    float3 day = mix(mix(float3(0.330, 0.170, 0.290), a, 0.45), mix(float3(1.0, 0.965, 0.945), a, 0.58), 1.0 - exp(-1.9 * lit - 0.34 * around));
+    return mix(day, night / (1.0 + 0.24 * night), dark);
+}
+
+// The light on the red cell n in the box id, at q in the grid, seen along d.
+float3 red(float3 id, float2 n, float3 q, float3 d, float2 white, float wide) {
+    float3 c = middle(id, n);
+    float3x3 m = pose(n);
+    float3 o = (q - c) * m;
+    float2 e = float2(wide, -wide);
+    float3 g = normalize(e.xyy * disc(o + e.xyy) + e.yyx * disc(o + e.yyx) + e.yxy * disc(o + e.yxy) + e.xxx * disc(o + e.xxx));
+    float3 normal = m * g;
+    float nl = dot(normal, LAMP), sun = 1.0;
+    float hollow = 1.0 - smoothstep(0.10, 0.72, length(o.xy));
+    if (nl > -0.1) {
+        // Its own raised edge shades the hollow when the light comes in low.
+        float3 l = LAMP * m;
+        sun = 1.0 - hollow * (1.0 - smoothstep(0.15, 0.55, abs(l.z)));
+        // The next few boxes toward the light: does a disc stand in the way?
+        float3 f = q / BOX, box = floor(f), way = sign(LAMP), step3 = BOX / abs(LAMP);
+        float3 next = (way * 0.5 + 0.5 - (f - box)) * way * step3;
+        for (int i = 0; i < 5; i++) {
+            if (next.x < next.y && next.x < next.z) { box.x += way.x; next.x += step3.x; }
+            else if (next.y < next.z) { box.y += way.y; next.y += step3.y; }
+            else { box.z += way.z; next.z += step3.z; }
+            float2 k = cell(box, white);
+            if (k.x < 0.0) continue;
+            float3 w = middle(box, k) - q;
+            float3x3 mk = pose(k);
+            float3 lk = LAMP * mk, wk = w * mk;
+            float along = dot(w, LAMP);
+            // Where the light crosses the middle of the disc, no farther off than its thickness allows.
+            float slant = max(abs(lk.z), 0.30);
+            float s = clamp(wk.z * sign(lk.z) / slant, along - 1.0, along + 1.0);
+            float r = length(lk * s - wk);
+            sun *= smoothstep(0.80, 1.02 + 0.06 * along, r);
+        }
+    }
+    float lam = max(nl, 0.0) * sun;
+    float edge = 1.0 - max(dot(normal, -d), 0.0);
+    edge = edge * edge * sqrt(edge);
+    // Light goes through the thin middle and the edge.
+    float through = (0.5 + 0.5 * dot(d, LAMP)) * (0.30 * hollow + 0.80 * edge) * smoothstep(-1.0, 0.3, nl);
+    float3 a = float3(0.80, 0.150, 0.160);
+    float3 color = dye(a, lam * mix(lam, 1.0, 0.35), (0.75 + 0.55 * normal.y - 0.35 * normal.z) * (1.0 - 0.35 * hollow));
+    color += mix(float3(0.10, 0.02, 0.0), float3(0.42, 0.050, 0.045), dark) * through;
+    color += float3(0.42, 0.29, 0.26) * pow(max(dot(normal, normalize(LAMP - d)), 0.0), 34.0) * sun * mix(0.55, 1.0, dark);
+    return color + float3(0.10, 0.045, 0.075) * edge * dark;
+}
+
+// The picture at p, where a pixel is px wide, over a page of the color `back`.
+float3 scene(float2 p, float px, float3 back) {
+    // The grid comes toward the eye: 512 boxes in the clock's round, eight times its own length.
+    float gone = mod(time / 6283.0 * 512.0, 64.0) * BOX;
+    float3 white = float3(-6.3, 4.6, 48.0 - fract(time * 9.0 / 6283.0 + 0.43) * 50.0);
+    float3 eye = float3(BOX * 0.5, BOX * 0.5, 0.0);
+    float3 d = normalize(float3(p - float2(0.10, 0.20), 1.05));
+    float light = smoothstep(-0.5, 1.0, p.y + 0.6 * min(p.x, 0.7));
+    float glow = exp(-2.2 * length((p - float2(0.62, 1.05)) * float2(1.0, 0.8)));
+    float3 night = mix(back, float3(0.105, 0.030, 0.045), 0.62) * mix(0.34, 0.95, light) + float3(0.36, 0.125, 0.125) * glow;
+    float3 day = mix(back, float3(0.945, 0.840, 0.835), 0.60) * mix(0.90, 0.985, light);
+    day = mix(day, float3(1.0, 0.960, 0.930), 0.9 * glow);
+    float3 sky = mix(day, night, dark);
+
+    // The wall.
+    float A = dot(d.xy, d.xy) + 0.000001, B = dot(eye.xy, d.xy), C = dot(eye.xy, eye.xy) - VESSEL * VESSEL;
+    float wall = (-B + sqrt(max(B * B - A * C, 0.0))) / A;
+    float3 color = sky;
+    if (wall < 60.0) {
+        float3 q = eye + d * wall, n = float3(-q.xy / VESSEL, 0.0);
+        // 44 cells round, long along the flow.
+        float2 c = float2(atan(q.y, q.x) / TAU * 44.0, (q.z + gone) / BOX / 4.0);
+        c.y += hash(float2(mod(floor(c.x), 44.0), 3.0)) + 0.18 * sin(c.x * 3.0 * TAU / 6.0);
+        c.x += 0.22 * sin(c.y * TAU);
+        float2 f = fract(c) - 0.5;
+        float wd = 0.5 - abs(f.x);
+        float w = wall * px * 44.0 / (TAU * VESSEL) / max(abs(dot(d, n)), 0.15);
+        float seam = 1.0 - smoothstep(0.02, 0.06 + w, min(wd, 0.5 - abs(f.y)));
+        float core = exp(-(f.x * f.x * 26.0 + f.y * f.y * 60.0));
+        float3 nn = normalize(n + float3(-n.y, n.x, 0.0) * (f.x * 0.9 - core * f.x * 4.8));
+        float l = max(dot(nn, LAMP), 0.0), fine = 1.0 - smoothstep(0.15, 0.6, w);
+        float3 paved = dye(float3(0.46, 0.170, 0.200), 0.42 * l * l * mix(1.0, (1.0 - 0.6 * seam) * (0.8 + 0.5 * core), fine), 0.7);
+        color = mix(sky, paved, exp(-wall / 17.0) * mix(0.55, 1.0, dark));
+    }
+
+    // From box to box. The first cell the pixel touches, and the one behind it where the first is only an edge.
+    float3 at = eye + float3(0.0, 0.0, gone);
+    float3 f = at / BOX, box = floor(f), way = float3(d.x < 0.0 ? -1.0 : 1.0, d.y < 0.0 ? -1.0 : 1.0, 1.0);
+    float3 stride = BOX / max(abs(d), 0.0001);
+    float3 next = (way * 0.5 + 0.5 - (f - box)) * way * stride;
+    float end = min(wall, 36.0), gonePast = 0.0;
+    float3 idA = float3(0.0), idB = float3(0.0);
+    float2 nA = float2(-1.0), nB = float2(-1.0);
+    float tA = 1000.0, tB = 1000.0, cA = 0.0;
+    for (int i = 0; i < 30; i++) {
+        if (gonePast > end) break;
+        float2 n = cell(box, white.xy);
+        if (n.x >= 0.0) {
+            float3 w = at - middle(box, n);
+            float b = dot(w, d), q2 = b * b - dot(w, w) + 1.0;
+            if (q2 > 0.0 && b < -1.3) {
+                q2 = sqrt(q2);
+                float3x3 m = pose(n);
+                float3 o = w * m, r = d * m;
+                // Only the slab the disc lies in.
+                float k = 1.0 / (abs(r.z) < 0.0001 ? 0.0001 : r.z);
+                float s1 = (-0.33 - o.z) * k, s2 = (0.33 - o.z) * k;
+                float t = max(-b - q2, min(s1, s2)), last = min(-b + q2, max(s1, s2));
+                if (t < last + 0.02) {
+                    float close = 1000.0, tc = t;
+                    for (int j = 0; j < 18; j++) {
+                        float h = disc(o + r * t);
+                        if (h < close) { close = h; tc = t; }
+                        if (h < 0.0006 * t || t > last) break;
+                        t += 0.88 * h;
+                    }
+                    // A ray that still skims along the disc when the steps are used up is taken as on it.
+                    if (t <= last) { close = 0.0; tc = t; }
+                    float wide = px * tc;
+                    float c = close < 0.0006 * tc ? 1.0 : 1.0 - smoothstep(0.0, wide * 1.2, close);
+                    if (c > 0.02) {
+                        if (nA.x < 0.0) { idA = box; nA = n; tA = tc; cA = c; }
+                        else { idB = box; nB = n; tB = tc; }
+                        if (c > 0.98 || nB.x >= 0.0) break;
+                    }
+                }
+            }
+        }
+        if (next.x < next.y && next.x < next.z) { gonePast = next.x; box.x += way.x; next.x += stride.x; }
+        else if (next.y < next.z) { gonePast = next.y; box.y += way.y; next.y += stride.y; }
+        else { gonePast = next.z; box.z += way.z; next.z += stride.z; }
+    }
+
+    if (nB.x >= 0.0) {
+        float air = exp(-max(tB - 5.0, 0.0) / 13.0);
+        color = mix(mix(color, sky, 0.9), red(idB, nB, at + d * tB, d, white.xy, 0.004 + 0.8 * px * tB), air);
+    }
+    // The white cell, a ball with a ruffled skin.
+    float3 w = eye - white;
+    float b = dot(w, d), q2 = b * b - dot(w, w) + 2.7;
+    if (q2 > 0.0 && b < -1.7) {
+        float t = -b - sqrt(q2);
+        float3 n = (w + d * t) / 1.643;
+        float3 e = n * 8.0 + float3(0.0, white.z * 0.6, 0.0);
+        float3 ruffle = float3(cos(e.x + 1.3 * sin(e.y)), cos(e.y + 1.3 * sin(e.z)), cos(e.z + 1.3 * sin(e.x)));
+        float3 g = normalize(n + 0.34 * ruffle);
+        float edge = 1.0 - max(dot(n, -d), 0.0);
+        float3 c = dye(float3(0.74, 0.64, 0.66), max(dot(g, LAMP), 0.0) * smoothstep(-0.1, 0.4, dot(n, LAMP)), 1.0 + 0.4 * n.y);
+        c += float3(0.12, 0.09, 0.12) * edge * edge * dark;
+        float cover = smoothstep(0.0, 1.0, sqrt(q2) / max(px * t * 6.0, 0.02));
+        if (t < tB) color = mix(color, mix(mix(color, sky, 0.9), c, exp(-max(t - 5.0, 0.0) / 13.0)), cover);
+        if (t < tA) cA = 0.0;
+    }
+    if (nA.x >= 0.0 && cA > 0.0) {
+        float air = exp(-max(tA - 5.0, 0.0) / 13.0);
+        color = mix(color, mix(mix(color, sky, 0.9), red(idA, nA, at + d * tA, d, white.xy, 0.004 + 0.8 * px * tA), air), cA);
+    }
+    // The light comes from above on the right. Low on the screen it hardly reaches.
+    color = mix(sky, color, mix(0.45, 1.0, smoothstep(-0.80, 0.0, p.y)));
+    return color + float3(0.14, 0.055, 0.055) * glow * dark;
+}
+
+// How much of the page is the theme's own toward the newest lines, over the log, with fade counted in.
+float ground(float y) {
+    return clamp(fade, 0.0, 1.0) * smoothstep(0.32, 0.80, y);
+}
+
+half4 main(float2 xy) {
+    float4 under = float4(content.eval(xy));
+    float y = xy.y / resolution.y;
+    if (y > 0.80 && wallpaper < 0.5 && fade >= 1.0) return half4(under);
+    // Text and pictures are opaque, and Kolahal draws the page a step under opaque. The color test keeps
+    // the soft edges of letters. Nothing is drawn over either.
+    float3 back = float3(bg.rgb);
+    float amount = (1.0 - clamp(length(under.rgb - back * under.a) * 5.0, 0.0, 1.0)) * (1.0 - step(0.999, under.a));
+    if (amount <= 0.0) return half4(under);
+
+    // From the middle of the screen, in widths of a phone, y up. A wide screen shows more to both sides.
+    float unit = min(resolution.x, resolution.y * 0.5);
+    float3 color = scene(float2(xy.x - 0.5 * resolution.x, 0.5 * resolution.y - xy.y) / unit, 1.0 / unit, back);
+    if (wallpaper < 0.5) {
+        // Behind text the scene keeps its shapes but not its contrast. It is never bright under light text or
+        // dark under dark text, and it sinks into the page lower down.
+        float3 part = (color - back) * mix(0.50, 0.58, dark);
+        float l = max(dot(part, float3(0.30, 0.59, 0.11)), 0.0);
+        color = max(back + part / (1.0 + 1.9 * l * dark), 0.0);
+        amount *= 1.0 - ground(y);
+    }
+    // Dither, last of all, so the long gradients have no steps: noise of one level of the screen to either side.
+    color = mix(under.rgb, clamp(color, 0.0, 1.0), amount) + (hash(xy) + hash(xy + 41.0) - 1.0) / 255.0;
+    float alpha = mix(under.a, 1.0, amount);
+    return half4(float4(clamp(color, 0.0, alpha), alpha));
+}

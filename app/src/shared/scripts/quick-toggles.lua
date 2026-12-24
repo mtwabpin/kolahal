@@ -3,7 +3,7 @@
 -- @icon toggle_on
 -- @desc Switches for Do Not Disturb and the work profile: a widget
 -- @author Kolahal
--- @version 1.2
+-- @version 1.3
 -- @widget toggles 4x1
 -- @uses dnd, work
 -- @tags dnd, do not disturb, work profile, switches
@@ -30,6 +30,10 @@ if word ~= nil and word ~= "dnd" and word ~= "work" then
   return log(fmt.color("muted", "Usage: plugin run quick-toggles [dnd|work]"))
 end
 
+-- What you let it use, by its switches. Without one, that switch isn't on the widget: a refused Do Not
+-- Disturb reads as nothing, and "off" would be a guess.
+local mayDnd, mayWork = allowed("dnd"), allowed("work")
+
 local function dndOn() return (device.dnd() or "off") ~= "off" end
 
 -- Android applies a change a moment after it is asked for. This waits until `done()` is true, for
@@ -46,7 +50,9 @@ end
 -- state as it is: so the run counts as failed, and the switch still leaves "working".
 local problem
 
-if word == "dnd" then
+if (word == "dnd" and not mayDnd) or (word == "work" and not mayWork) then
+  problem = (word == "dnd" and "Do Not Disturb" or "The work profile") .. " is off for this plugin. To allow it: plugin allow quick-toggles " .. word
+elseif word == "dnd" then
   local was = dndOn()
   if not device.setDnd(was and "off" or "on") then
     problem = "Couldn't change Do Not Disturb. Kolahal needs Do Not Disturb access: type allow dnd"
@@ -76,16 +82,23 @@ local work = device.work()
 -- Its widget: a switch for each, with its state as it is now. Kolahal never guesses a new state:
 -- this is where it comes from, also after a change that didn't work.
 if widget then
-  local items = { { label = "Do Not Disturb", icon = "moon", on = dnd, tap = { args = "dnd" } } }
+  local items = {}
+  if mayDnd then items[1] = { label = "Do Not Disturb", icon = "moon", on = dnd, tap = { args = "dnd" } } end
   if work then
-    items[2] = { label = "Work profile", icon = "work", on = work == "on", tap = { args = "work" } }
+    items[#items + 1] = { label = "Work profile", icon = "work", on = work == "on", tap = { args = "work" } }
   end
-  widget.show{ items = items, staleAfter = 60 }
+  if #items > 0 then
+    widget.show{ items = items, staleAfter = 60 }
+  else
+    widget.show{ kind = "text", title = "Quick toggles", icon = "toggle_on", staleAfter = 60,
+      text = mayWork and "Allow Do Not Disturb on this plugin's sheet" or "Allow its switches on this plugin's sheet" }
+  end
 end
 
 if problem then error(problem, 0) end
 
 -- A run by hand: both states in the log. A run for the widgets page or for a tap logs nothing.
 if started == nil then
-  log("Quick toggles", "Do Not Disturb " .. (dnd and "on" or "off") .. (work and ("\nWork profile " .. work) or "\nNo work profile on this phone"))
+  log("Quick toggles", "Do Not Disturb " .. (not mayDnd and "is off for this plugin" or dnd and "on" or "off")
+    .. "\n" .. (not mayWork and "The work profile is off for this plugin" or work and ("Work profile " .. work) or "No work profile on this phone"))
 end

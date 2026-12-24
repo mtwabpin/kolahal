@@ -1,0 +1,263 @@
+// @name Cell division
+// @description A cell divides once an hour: its chromosomes gather in the middle and are drawn apart to two bright poles
+// @author Kolahal
+// @version 1.0
+// @license MIT
+// @requires 1.12.0
+// @tags biology, cell, clock
+// @suits dark good, light good, wallpaper poor
+// @param fade 0.0..1.0 = 1.0 Fade toward the newest lines
+//
+// The minute of the hour is how far the cell has come. At the full hour only the threads stand between the poles.
+// Then the chromosomes appear in the middle in pairs, let go of each other at about ten past, and travel with
+// their arms trailing. In the last minutes they loosen into a glow, and the next hour begins with the same picture
+// this one ended with.
+//
+// True to the real thing: threads that take hold of every chromosome, threads from both poles that overlap in the
+// middle, short ones out into the cell, and 23 chromosomes to each side.
+//
+// It stands still: it has no `time`, so it is drawn again once a minute, for the date. Over the log it is calmer
+// and gives way to the page lower down, as much as `fade` says.
+//
+// What it costs: one half is the mirror of the other, so a pixel looks at 23 chromosomes and not 46, and only
+// where they are. A sheet of threads is one sum, however many threads it has.
+
+uniform shader content;
+uniform float2 resolution;
+uniform float4 date;
+uniform float dark;
+uniform float wallpaper;
+uniform float fade;
+layout(color) uniform half4 bg;
+layout(color) uniform half4 fg;
+layout(color) uniform half4 dim;
+layout(color) uniform half4 accent;
+
+// The way from the lower pole to the upper one, and the middle between them.
+const float2 AXIS = float2(0.47133, 0.88196);
+const float2 MIDDLE = float2(0.03, 0.29);
+
+// A number from 0 to 1 that looks random for each p (Dave Hoskins' hash without sine).
+float hash2(float2 p) {
+    float3 q = fract(float3(p.xyx) * 0.1031);
+    q += dot(q, q.yzx + 33.33);
+    return fract((q.x + q.y) * q.z);
+}
+
+// Smooth noise, 0 to 1.
+float noise(float2 p) {
+    float2 i = floor(p);
+    float2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash2(i), hash2(i + float2(1.0, 0.0)), f.x),
+               mix(hash2(i + float2(0.0, 1.0)), hash2(i + float2(1.0, 1.0)), f.x), f.y);
+}
+
+float sq(float x) {
+    return x * x;
+}
+
+// Fine lines at the whole numbers of x, each with its own strength, where a pixel is w of x. Lines too fine to
+// draw turn into their average.
+float threads(float x, float w, float thick, float seed) {
+    float i = floor(x + 0.5);
+    float n = hash2(float2(i, seed));
+    float t = thick * (0.4 + n);
+    float l = 1.0 - smoothstep(max(t - w, 0.0), t + w, abs(x - i));
+    return mix(l * n * n * 1.8, thick, smoothstep(0.35, 0.9, w));
+}
+
+// The picture at p, where a pixel is px wide.
+float3 paint(float2 p, float px) {
+    float ph = fract(date.w / 3600.0);
+    float born = smoothstep(0.0, 0.05, ph);
+    float gone = smoothstep(0.90, 1.0, ph);
+    float part = smoothstep(0.16, 0.86, ph);
+
+    // u goes along the line between the poles and v across it. The poles move apart a little too, and back in
+    // time for the next hour.
+    float2 q = p - MIDDLE;
+    float u = dot(q, AXIS);
+    float v = dot(q, float2(-AXIS.y, AXIS.x));
+    float pole = 0.47 + 0.09 * part * (1.0 - gone * gone);
+    float side = u > 0.0 ? 1.0 : -1.0;
+    float U = abs(u);
+    float2 toPole = float2(U - pole, v);
+    float rp = length(toPole);
+    float bright = mix(0.55, 1.0, smoothstep(-0.5, 0.5, u));
+
+    // The light is the theme's accent, made paler. The chromosomes keep the rose they are stained with.
+    float3 back = float3(bg.rgb);
+    float3 light = float3(accent.rgb) / max(max(accent.r, max(accent.g, accent.b)), 0.01);
+    float3 warm = dark > 0.5 ? mix(light, float3(1.0, 0.80, 0.72), 0.5) : float3(1.0, 0.76, 0.70);
+    float3 cool = dark > 0.5 ? mix(float3(dim.rgb), float3(0.62, 0.52, 0.72), 0.5) : float3(0.62, 0.52, 0.72);
+    float3 night = dark > 0.5 ? mix(back * 0.62, float3(0.062, 0.054, 0.088), 0.4) : float3(0.062, 0.054, 0.088);
+
+    float body = exp(-7.0 * v * v / (0.02 + 0.32 * max(1.0 - U * U / (pole * pole), 0.02))) * (1.0 - smoothstep(pole * 0.7, pole * 1.12, U));
+    float3 color = night * mix(0.60, 1.0, smoothstep(-1.1, 0.8, p.y));
+    color += warm * 0.17 * body + max(warm * 0.075 / (0.10 + rp) - 0.05, 0.0) * bright * exp(-rp * 2.2);
+    color += cool * 0.02 * exp(-length(float2(U + pole, v)) * 1.6);
+    // The cell's own edge, far out: one long curve that leaves the picture.
+    float rim = length(float2(u * 0.86, v)) - 0.80 + 0.02 * sin(atan(v, u) * 5.0 + 1.0);
+    color *= mix(1.0, 0.62, smoothstep(-0.01, 0.03, rim));
+    color += cool * (0.10 * exp(-abs(rim) * 55.0) + 0.05 * exp(-abs(rim) * 260.0)) * (0.35 + 0.65 * smoothstep(-0.6, 0.9, p.y));
+
+    // Threads from each pole out into the cell.
+    float a = atan(toPole.y, toPole.x);
+    a += 0.10 * sin(rp * 7.0 + a * 3.0) * rp;
+    for (int i = 0; i < 2; i++) {
+        float n = i == 0 ? 17.0 : 31.0;
+        float set = float(i);
+        float reach = 0.30 + 0.34 * hash2(float2(floor(a * n + 0.5), 13.0 + side + set * 5.0));
+        float l = threads(a * n, px * n / max(rp, 0.004), 0.035 * (0.5 + 0.10 / (rp + 0.05)), 17.0 + side * 2.0 + set);
+        color += mix(cool, warm, 0.4) * l * exp(-rp * 3.6) * (1.0 - smoothstep(reach * 0.6, reach, rp)) * bright * 0.50
+            * smoothstep(-0.9, 0.3, toPole.x / (rp + 0.0001) + 0.6);
+    }
+
+    // Threads between the poles, each an arc from one to the other: k says which arc a point is on.
+    float x = clamp(U / pole, 0.0, 1.0);
+    float narrow = pow(max(1.0 - x * x, 0.0), 0.72) + 0.012;
+    float inside = 1.0 - smoothstep(0.985, 1.0, U / pole);
+    if (inside > 0.0 && abs(v) < 0.45 * narrow + 0.01) {
+        float near1 = 0.42 + 0.9 * exp(-rp * 6.5);
+        for (int i = 0; i < 4; i++) {
+            float fi = float(i);
+            float n = 62.0 + 34.0 * fi;
+            float k = v / narrow * (1.0 + 0.07 * sin(fi * 2.1 + u * (2.0 + fi))) + 0.012 * sin(u * 9.0 + fi * 2.4);
+            float l = threads(k * n, n * px / narrow, 0.15, 20.0 + fi);
+            // The ones from one side end a little past the middle: only there do the two sides overlap.
+            float h = hash2(float2(floor(k * n + 0.5), 40.0 + fi));
+            float own = h > 0.5 ? 1.0 : -1.0;
+            float len = i < 2 ? 1.0 - smoothstep(0.02, 0.08, -u * own - 0.05 - 0.16 * h) : 1.0;
+            float k2 = k * k / 0.075625;
+            color += mix(warm, cool, 0.25 * fi) * l * len * exp(-k2 * k2) * inside * near1 * bright * (0.62 - 0.10 * fi);
+        }
+    }
+    color += warm * bright * 0.00081 / (rp * rp + 0.0007);
+
+    // The chromosomes, 23 to a side. The waist leads and the arms trail.
+    float mass = 0.0;
+    float along = mix(0.013, pole - 0.115, part);
+    if (U < pole + 0.05 && abs(v) < 0.36 && born * (1.0 - gone) > 0.0) {
+        for (int i = 0; i < 23; i++) {
+            float fi = float(i);
+            float n = hash2(float2(fi, 61.0));
+            float m = hash2(float2(fi, 73.0));
+            float across = fract(fi * 7.0 / 23.0 + 0.02) * 2.0 - 1.0 + (n - 0.5) * 0.05;
+            float2 c = float2(along + (n - 0.5) * 0.085 * sin(part * 3.14159), 0.0);
+            c.y = across * (0.268 * pow(max(1.0 - sq(c.x / pole), 0.0), 0.72) + 0.030 * part);
+            // All are as far from the pole, so their row curves around it.
+            c.x += part * 0.5 * c.y * c.y / max(pole - along, 0.1);
+            float len = mix(0.042, 0.112, m * m);
+            // Before they let go they lie across each other, each pair a little askew.
+            float loose = 1.0 - smoothstep(0.02, 0.35, part);
+            c.x += 0.026 * m * loose;
+            float2 r = float2(U, v) - c;
+            if (abs(r.x) > len * 1.5 + 0.03 || abs(r.y) > len * 1.1 + 0.04) continue;
+
+            float askew = (hash2(float2(fi, 89.0)) - 0.5) * 2.4 * loose;
+            r = float2(cos(askew) * r.x + sin(askew) * r.y, cos(askew) * r.y - sin(askew) * r.x);
+
+            // Two arms from the waist, each a curve of five short pieces that sweeps back toward the middle.
+            float cut = mix(0.28, 0.72, n);
+            float s2 = r.y >= 0.0 ? 1.0 : -1.0;
+            float arm = (s2 > 0.0 ? cut : 1.0 - cut) * len * 1.5;
+            float bend = 1.0 - 0.88 * loose;
+            float best = 1000.0;
+            float bestAt = 0.0;
+            float2 off = float2(1.0, 0.0);
+            float2 last = float2(0.0);
+            float2 at = float2(r.x, abs(r.y));
+            for (int j = 1; j <= 5; j++) {
+                float s = float(j) / 5.0;
+                float2 b = arm * float2(-bend * (0.95 * s * s + 0.18 * s), mix(1.0, 0.62, bend) * s * (1.0 - 0.33 * bend * s));
+                b += float2(0.0045, 0.006) * sin(s * 5.0 + fi * 2.0 + s2) * s;
+                float2 ab = b - last;
+                float2 ap = at - last;
+                float w = clamp(dot(ap, ab) / max(dot(ab, ab), 0.0000001), 0.0, 1.0);
+                float2 d2 = ap - ab * w;
+                if (dot(d2, d2) < best) {
+                    best = dot(d2, d2);
+                    bestAt = (s - 0.2 + w * 0.2) * arm;
+                    off = d2;
+                }
+                last = b;
+            }
+            float d = sqrt(max(best, 0.0));
+            float th = 0.0092 * (0.86 + 0.28 * m) * (1.0 - 0.34 * exp(-bestAt * bestAt / 0.00003));
+            th += 0.0011 * (sin(bestAt * 520.0 + fi) * 0.6 + noise(float2(bestAt * 260.0, fi + s2 + 1.0)) - 0.5);
+            th *= 1.0 + 1.2 * gone;
+            float soft = px + 0.012 * gone + 0.006 * (1.0 - born);
+            float cover = (1.0 - smoothstep(-soft, soft, d - th)) * born * (1.0 - gone);
+            if (cover < 0.003) continue;
+
+            // A round body lit from its pole, and a dark shape against the threads everywhere else.
+            float2 dir = off / max(d, 0.00001);
+            dir.y *= s2;
+            float z = clamp(d / th, 0.0, 1.0);
+            float2 way = float2(pole, 0.0) - c;
+            float lam = max(dot(dir, normalize(way + float2(0.0, 0.0001))) * z * 0.95 + 0.16 * (1.0 - z), 0.0);
+            float band = 0.80 + 0.20 * sin(bestAt * 900.0 + n * 20.0) * (1.0 - smoothstep(0.3, 1.0, 300.0 * px));
+            float3 paint1 = night * 0.62 * (0.7 + 0.6 * fract(fi * 0.618));
+            paint1 += float3(0.92, 0.50, 0.52) * lam * lam * (0.35 + 1.2 * exp(-3.2 * length(way))) * band * bright * 2.1;
+            paint1 += float3(0.40, 0.23, 0.30) * smoothstep(0.55, 1.0, z) * 0.75 * bright;
+            color = mix(color, paint1, cover * 0.97);
+            mass = max(mass * (1.0 - cover), cover);
+            // One small light where the threads take hold.
+            float hold = 1.0 - smoothstep(0.0022, 0.0022 + 1.5 * px, length(r - float2(th * 0.75, 0.0)));
+            color += warm * hold * 0.9 * bright * (1.0 - gone) * born;
+        }
+    }
+    // The last minutes: they loosen into a soft light.
+    float2 cloud = float2((U - pole + 0.10) * 1.25, v * 0.9);
+    color += float3(0.72, 0.42, 0.44) * exp(-dot(cloud, cloud) * 160.0) * gone * (1.0 - gone) * 1.6 * bright;
+    color *= mix(0.72, 1.0, smoothstep(-1.0, -0.1, p.y));
+    color = max(color, 0.0);
+    color /= 1.0 + 0.28 * color;
+    if (dark > 0.5) return color;
+
+    // A light theme: the same light on paper, from the page's color a little deeper up to white.
+    float l = dot(color, float3(0.30, 0.55, 0.15));
+    float3 paper = mix(mix(back, float3(fg.rgb), 0.17), float3(0.850, 0.800, 0.870), 0.5);
+    float3 shape = mix(back, float3(fg.rgb), 0.68);
+    float3 pale = mix(mix(paper, shape, 0.9 * mass), float3(1.0, 0.975, 0.945), smoothstep(0.0, 0.86, pow(max(l, 0.0), mix(0.72, 0.60, 0.9 * mass))));
+    return pale + (color - l) * 0.35;
+}
+
+// How much of the page is the theme's own toward the newest lines, over the log, with fade counted in.
+float ground(float y) {
+    return clamp(fade, 0.0, 1.0) * smoothstep(0.32, 0.80, y);
+}
+
+// The scene at xy, without what is over it. It reads neither content nor a touch, so Kolahal can keep it as a
+// picture and work it out again only when something it shows changes.
+half4 scene(float2 xy) {
+    // Measured in widths of a phone from the middle, y up. A wide screen shows more to the sides.
+    float px = 1.0 / min(resolution.x, resolution.y * 0.62);
+    float2 p = float2(xy.x - 0.5 * resolution.x, 0.5 * resolution.y - xy.y) * px;
+    float3 color = paint(p, px);
+    if (wallpaper < 0.5) {
+        // Behind text it keeps its shapes but not its contrast: never bright under light text or dark under
+        // dark text. And it sinks into the page lower down.
+        float3 back = float3(bg.rgb);
+        float3 over = color - back;
+        float l = abs(dot(over, float3(0.30, 0.59, 0.11)));
+        color = back + over * mix(0.60, 0.80, dark) / (1.0 + 1.7 * l);
+        color = mix(color, back, ground(xy.y / resolution.y));
+    }
+    return half4(half3(clamp(color, 0.0, 1.0)), 1.0);
+}
+
+half4 main(float2 xy) {
+    float4 under = float4(content.eval(xy));
+    if (xy.y > 0.80 * resolution.y && wallpaper < 0.5 && fade >= 1.0) return half4(under);
+    // Text and pictures are opaque, and Kolahal draws the page a step under opaque. The color test keeps
+    // the soft edges of letters. Nothing is drawn over either.
+    float amount = (1.0 - clamp(length(under.rgb - float3(bg.rgb) * under.a) * 5.0, 0.0, 1.0)) * (1.0 - step(0.999, under.a));
+    if (amount <= 0.0) return half4(under);
+    float3 color = float3(scene(xy).rgb);
+    // Dither, last of all, so the long gradients have no steps: noise of one level of the screen to either side.
+    color = mix(under.rgb, color, amount) + (hash2(xy) + hash2(xy + 41.0) - 1.0) / 255.0;
+    float alpha = mix(under.a, 1.0, amount);
+    return half4(float4(clamp(color, 0.0, alpha), alpha));
+}

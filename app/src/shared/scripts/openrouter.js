@@ -1,7 +1,7 @@
 // @title OpenRouter
 // @desc Ask any of OpenRouter's models a question with your own OpenRouter API key: openrouter <question>
 // @author Kolahal
-// @version 1.4
+// @version 1.5
 // @command
 // @usage <question>
 // @secret OPENROUTER_API_KEY openrouter.ai An OpenRouter API key: openrouter.ai → Keys
@@ -86,15 +86,17 @@ if (!r.ok || error) {
     const set = "plugin secret openrouter OPENROUTER_API_KEY";
     return fail("OpenRouter didn't accept the API key", [`Set it again: ${set}`], set);
   }
-  if (httpStatus === 402) return fail("The OpenRouter account has no credit left", ["Add some at openrouter.ai, then try again"]);
-  // A moderation or guardrail block.
-  if (httpStatus === 403) return fail(`${model} declined to answer this`, message ? [message.slice(0, 300)] : []);
+  if (httpStatus === 402) return fail("The OpenRouter account or key has no credit left", ["Add some at openrouter.ai, then try again"]);
+  // The key's own limit, what the key may do, or a moderation or guardrail block: the message says which.
+  if (httpStatus === 403) return fail(`${NAME} refused the question`, [message ? message.slice(0, 300) : "Check the key's limits at openrouter.ai → Keys"]);
   if (httpStatus === 429) return fail(`Too many questions to ${model} for now`, ["Try again in a moment, or choose another model"]);
+  // The model is there, but the account's privacy settings or guardrails leave no company to ask.
+  if (httpStatus === 404 && /data policy|privacy|guardrail/i.test(message)) return fail(`Your ${NAME} settings don't allow ${model}`, [message.slice(0, 300)]);
   if (httpStatus === 404 || /not a valid model|no endpoints found/i.test(message)) {
     return fail(`${NAME} has no model called ${model}`, ["Choose another: plugin set openrouter model <model>"], "plugin set openrouter model ");
   }
   if (httpStatus >= 500) return fail(`${model} is busy`, ["Try again in a moment, or choose another model"]);
-  return fail(`${NAME} answered with an error (HTTP ${httpStatus})`, message ? [message.slice(0, 300)] : []);
+  return fail(`${NAME} answered with an error${httpStatus ? ` (HTTP ${httpStatus})` : ""}`, message ? [message.slice(0, 300)] : []);
 }
 if (!json) return fail(`${NAME} sent something unexpected`, ["Try again"]);
 

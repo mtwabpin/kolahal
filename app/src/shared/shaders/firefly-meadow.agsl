@@ -1,0 +1,407 @@
+// @name Firefly meadow
+// @description Fireflies over tall grass after dusk, their flashes running through the field in waves
+// @author Kolahal
+// @version 1.0
+// @license MIT
+// @requires 1.12.0
+// @tags nature, biology, fireflies
+// @suits dark good, light good, wallpaper poor
+// @param fade 0.0..1.0 = 1.0 Fade toward the newest lines
+// @animated
+// @fps 10
+//
+// Some fireflies flash together, and in a large field the flash runs from one side to the other like a wave: here one
+// every five seconds. Each draws a short hook of light as it flies, and the grass beside it lights up. Near the eye a
+// male has settled on a stalk of timothy, the lantern under the tip of his tail; he keeps the same time.
+//
+// Six depths of grass, the farthest first. In each, a blade and a firefly keep to a lane of their own, so a pixel asks
+// a few of them and not the whole field. `flash` says how bright a lantern is at a place in the field.
+//
+// Every motion makes whole turns in the 6283 seconds after which Kolahal's clock begins again, so it never jumps.
+// Over the log it is calmer and sinks into the page toward the newest lines, as much as `fade` says.
+//
+// What it costs: no marching. Grass behind closed grass is not worked out.
+
+uniform shader content;
+uniform float2 resolution;
+uniform float time;
+uniform float dark;
+uniform float wallpaper;
+uniform float fade;
+layout(color) uniform half4 bg;
+
+const float TAU = 6.2831853;
+// Times a whole number, this is a motion that ends where it began when the clock begins again.
+const float WHOLE = 0.001000029;
+
+float square(float x) {
+    return x * x;
+}
+
+float hash1(float n) {
+    n = fract(n * 0.1031);
+    n *= n + 33.33;
+    n *= n + n;
+    return fract(n);
+}
+
+// A number from 0 to 1 that looks random for each p (Dave Hoskins' hash without sine).
+float hash2(float2 p) {
+    float3 q = fract(float3(p.xyx) * 0.1031);
+    q += dot(q, q.yzx + 33.33);
+    return fract((q.x + q.y) * q.z);
+}
+
+float noise(float2 p) {
+    float2 i = floor(p);
+    float2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash2(i), hash2(i + float2(1.0, 0.0)), f.x),
+               mix(hash2(i + float2(0.0, 1.0)), hash2(i + float2(1.0, 1.0)), f.x), f.y);
+}
+
+// Four octaves, the grid turned at each, so that no squares show.
+float cloudy(float2 p) {
+    float sum = 0.0;
+    float part = 0.5;
+    for (int i = 0; i < 4; i++) {
+        sum += part * noise(p);
+        p = float2(1.6 * p.x - 1.2 * p.y, 1.2 * p.x + 1.6 * p.y) + 7.3;
+        part *= 0.5;
+    }
+    return sum / 0.9375;
+}
+
+float2 turned(float2 p, float a) {
+    float c = cos(a);
+    float s = sin(a);
+    return float2(c * p.x + s * p.y, c * p.y - s * p.x);
+}
+
+// How much of a line `w` wide to each side covers a pixel e wide, t from its middle. One thinner than a pixel and
+// a half is drawn that wide and fainter instead, so that it doesn't flicker as it moves.
+float strand(float t, float w, float e) {
+    return clamp((max(w, 0.75 * e) - t) / e + 0.5, 0.0, 1.0) * min(1.0, w / (0.75 * e));
+}
+
+const float HOR = 0.135;
+// How near the grass of depth i is: about 1 for the nearest.
+float scaleOf(int i) {
+    return i == 0 ? 0.13 : (i == 1 ? 0.21 : (i == 2 ? 0.33 : (i == 3 ? 0.50 : (i == 4 ? 0.74 : 1.08))));
+}
+
+// Where the grass of depth i closes, from the height of the eye. The nearest stands higher at the sides of the picture.
+float tops(float x, float side, int i) {
+    return -0.10 + 0.10 * sin(x * 1.3 + float(i)) + (i == 5 ? 0.42 * smoothstep(0.18, 0.55, abs(side)) - 0.16 : 0.0);
+}
+
+// The wave: how long ago a lantern was lit at this place in the field (x across, y away), in its five seconds.
+float since(float2 at, float g) {
+    return fract(time * 1256.0 / 6283.0 - 0.75 * at.x - 0.05 * at.y - 0.09 * g + 0.566);
+}
+
+// How bright it is then: lit at once, gone slowly.
+float flash(float a) {
+    return smoothstep(0.0, 0.045, a) * exp(-a * 3.8);
+}
+
+float seg(float2 p, float2 a, float2 b) {
+    float2 d = b - a;
+    return length(p - a - d * clamp(dot(p - a, d) / max(dot(d, d), 1e-6), 0.0, 1.0));
+}
+
+// The picture at p, in widths of a phone from the middle of the screen, y up. px is a pixel.
+float3 paint(float2 p, float px) {
+    float3 back = float3(bg.rgb);
+    float beat = time * WHOLE;
+
+    float3 abyss = mix(mix(float3(0.800, 0.825, 0.790), back, 0.30), mix(float3(0.006, 0.010, 0.013), back * 0.26, 0.35), dark);
+    float3 zen = mix(float3(0.480, 0.640, 0.780), float3(0.012, 0.024, 0.055), dark);
+    float3 low = mix(float3(0.985, 0.930, 0.780), float3(0.085, 0.165, 0.185), dark);
+    float3 fogC = mix(float3(0.900, 0.915, 0.880), float3(0.050, 0.100, 0.110), dark);
+    float3 lampC = mix(float3(0.800, 0.780, 0.120), float3(0.780, 0.960, 0.200), dark);
+    float3 coreC = mix(float3(1.000, 0.980, 0.640), float3(1.000, 1.000, 0.740), dark);
+    float3 leafN = mix(float3(0.225, 0.340, 0.205), float3(0.008, 0.016, 0.015), dark);
+    float3 leafL = mix(float3(0.560, 0.660, 0.380), float3(0.300, 0.420, 0.085), dark);
+
+    // Sky, a few stars, the edge of a wood in two depths, mist lying on the grass.
+    float up = p.y - HOR;
+    float3 color = mix(low, zen, smoothstep(0.0, 0.72, up + 0.05 * (noise(float2(p.x * 2.0, p.y * 7.0) + 2.0) - 0.5)));
+    {
+        float2 g = p * 21.0;
+        float2 id = floor(g);
+        float h = hash2(id + 9.0);
+        float2 o = fract(g) - 0.2 - 0.6 * float2(hash2(id + 3.0), hash2(id + 27.0));
+        if (h > 0.80) color += float3(0.55, 0.65, 0.75) * dark * (1.0 - smoothstep(0.02, 0.02 + 21.0 * px, length(o))) * (h - 0.78) * 4.0
+            * smoothstep(0.30, 0.8, up);
+    }
+    for (int i = 0; i < 2; i++) {
+        float k = float(i);
+        float x = p.x * (1.0 + 0.4 * (1.0 - k)) + 5.0 * k;
+        float crown = 0.10 + 0.06 * k + 0.15 * noise(float2(x * 3.6, k)) + 0.055 * noise(float2(x * 11.0, 4.0 + k)) + 0.026
+            * (abs(up - 0.21) < 0.16 ? noise(float2(x * 60.0, p.y * 54.0)) * 0.5 + noise(float2(x * 130.0, p.y * 110.0)) * 0.4 : 0.5)
+                + 0.10 * k * smoothstep(0.1, 0.55, abs(p.x + 0.06));
+        float soft = 0.004 + 0.004 * k;
+        color = mix(color, mix(mix(low, zen, 0.45), abyss, 0.30 + 0.45 * k), (1.0 - smoothstep(-soft, soft, up - crown)) * (0.72 + 0.20 * k));
+    }
+    float mist = exp(-square((up - 0.035) * 13.0)) * (abs(up - 0.035) < 0.22 ? 0.55 + 0.7
+        * cloudy(float2(p.x * 3.0 + 0.6 * sin(beat * 20.0), p.y * 16.0)) : 0.0);
+    color = mix(color, mix(low, fogC, 0.4), clamp(mist, 0.0, 0.85));
+
+    // The nearest grass that is closed at this pixel hides all that stands behind it.
+    int first = 0;
+    for (int i = 0; i < 6; i++) {
+        float s = scaleOf(i);
+        if (tops(p.x / s + float(i) * 3.31, p.x, i) - (p.y - HOR) / s > 0.40) first = i;
+    }
+    for (int i = 0; i < 6; i++) {
+        float k = float(i);
+        float s = scaleOf(i);
+        if (i < first) continue;
+        float e = px / s;
+        float haze = exp(-s * 4.5);
+        float2 q = float2(p.x / s + k * 3.31, (p.y - HOR) / s);    // q.y = 0 at the eye's height
+        float hgt = tops(q.x, p.x, i);
+
+        // Lamps of this depth, and what they shed on its grass.
+        float3 add = float3(0.0);
+        float shed = 0.0;
+        float hot = 0.0;
+        if (q.y > hgt - 0.60 && q.y < 1.05) for (int r = 0; r < 2; r++) {
+            float rk = float(r);
+            float cw = (i == 5 ? 0.50 : 0.27) + 0.07 * rk;
+            float c = floor(q.x / cw + 0.5 * rk);
+            for (int j = 0; j < 3; j++) {
+                float id = c + float(j) - 1.0;
+                float g = hash1(id + k * 31.0 + rk * 77.0 + 5.0);
+                float g2 = hash1(id + k * 53.0 + rk * 19.0 + 240.0);
+                if (g2 > 0.93) continue;
+                float2 at = float2((id + 0.5 - 0.5 * rk + 0.5 * (g - 0.5)) * cw, 0.02 + 0.40 * g2 * g2 + 0.16 * rk + 0.10 * s * g);
+                float2 gone = q - at;
+                gone.x *= 1.1;
+                // Above the grass only the glow counts, and it ends sooner.
+                if (dot(gone, gone) > (q.y > hgt + 0.45 ? 0.26 : 0.85)) continue;
+                at += float2(0.050 * sin(beat * (60.0 + floor(50.0 * g)) + g * 40.0), 0.035
+                    * sin(beat * (80.0 + floor(50.0 * g2)) + g2 * 40.0));
+                float ago = since(float2((at.x - k * 3.31) * s, k), g);
+                float fl = flash(ago);
+                // The hook of light: down, then up, as the flash fades.
+                float a = min(ago * 1.14, 1.0);
+                float sg = g > 0.5 ? 1.0 : -1.0;
+                float2 h0 = at + 0.085 * float2(sg * a, 1.5 * a * a - 0.9 * a);
+                float2 b = max(a - 0.22, 0.0) < 0.001 ? at : at + 0.085
+                    * float2(sg * (a - 0.22), 1.5 * (a - 0.22) * (a - 0.22) - 0.9 * (a - 0.22));
+                float d = length(q - h0);
+                float dt = seg(q, h0, b);
+                float rad = 0.0105;
+                float I = 0.03 + fl;
+                hot = max(hot, (1.0 - smoothstep(rad * 0.4, rad + e, d)) * smoothstep(0.03, 0.40, fl) * min(1.0, rad / e + 0.35));
+                hot = max(hot, 0.65 * (1.0 - smoothstep(0.003, 0.008 + e, dt)) * clamp(fl * 1.6 - 0.1, 0.0, 1.0));
+                // Every light is gone before it is left out, or a dim edge shows in the sky and in the grass.
+                float near1 = 1.0 - smoothstep(0.03, i == 5 ? 0.26 : 0.135, dot(gone, gone));
+                add += lampC * I * near1 * (0.85 * exp(-d / 0.030) + 0.17 * exp(-d / 0.120));
+                float2 v = q - h0;
+                v.y *= 0.8;
+                shed += I / (1.0 + 42.0 * dot(v, v)) * max(1.0 - dot(gone, gone) / 0.85, 0.0);
+            }
+        }
+
+        float low1 = smoothstep(-0.60, -0.42, q.y - hgt);
+        shed *= low1;
+        add *= low1 * (1.0 - smoothstep(0.85, 1.05, q.y));
+
+        // Blades, bent by the same slow wind.
+        float below = hgt + 0.44 - q.y;
+        if (below > 0.0 && p.y > -0.62) {
+            float D = i == 5 ? 0.062 : 0.050;
+            float cov = 0.0;
+            float3 gc = leafN;
+            float lit = clamp(shed * 1.25, 0.0, 1.0);
+            // Under the tops the grass closes to one mass.
+            float mass = smoothstep(0.02, 0.34, hgt - q.y - 0.05 * noise(float2(q.x * 30.0, q.y * 6.0)));
+            float3 mc = lit * mass < 0.01 ? leafN : mix(leafN, leafL, lit * 0.30
+                * noise(float2(q.x * 46.0 + 4.0 * sin(q.y * 5.0), q.y * 3.0)));
+            color = mix(color, mix(mc, fogC, haze), mass);
+            for (int j = 0; j < 6; j++) {
+                float set = j > 2 ? 1.0 : 0.0;
+                float jj = float(j) - 3.0 * set;
+                float bend = 0.10 * sin(q.x * 2.1 + k * 2.0 + set * 2.4) + 0.030 * sin(beat * 360.0 + q.x * 2.6 + k) + 0.012
+                    * sin(beat * 820.0 + q.x * 6.0);
+                float f0 = clamp((q.y - hgt + 0.62) / 1.0, 0.0, 1.2);
+                float x = q.x - bend * f0 * f0 + set * 0.021;
+                float id = floor(x / D) + jj - 1.0;
+                float g = hash1(id + k * 43.0 + set * 400.0 + 11.0);
+                float g2 = hash1(id + k * 67.0 + set * 170.0 + 90.0);
+                float hb = 0.70 + 0.36 * g;
+                float f = (q.y - hgt + 0.62) / hb;
+                if (f > 1.0) continue;
+                if (abs(x / D - id - 0.5) > 1.75) continue;
+                float bx = (id + 0.5 + 0.6 * (g2 - 0.5)) * D + (g - 0.5) * 0.11 * f * f;
+                float u = x - bx;
+                if (abs(u) > 0.017 + e) continue;
+                float w = 0.0;
+                float c = 0.0;
+                float shade = 0.5 + 0.5 * clamp(u / 0.007, -1.0, 1.0);
+                if (g2 > 0.66) {
+                    // Timothy: a bare stalk with a dense, bristled head.
+                    float hd = smoothstep(0.800, 0.815, f) * (1.0 - smoothstep(0.985, 1.0, f));
+                    float br = hd > 0.0 ? noise(float2(u * 330.0 + 80.0 * f, q.y * 150.0)) : 0.4;
+                    w = 0.0021 + hd * (0.0086 + 0.0050 * (br - 0.4)) * sqrt(clamp((1.0 - f) * 9.0, 0.0, 1.0));
+                    c = strand(abs(u), w, e);
+                    shade = mix(shade, 0.25 + 0.75 * br * (0.6 + 0.6 * abs(u) / 0.010), hd);
+                } else {
+                    w = 0.0085 * pow(max(1.0 - f, 0.0), 0.75) * (0.7 + 0.6 * g);
+                    c = strand(abs(u), w, e);
+                    shade *= 0.75 + 0.25 * step(0.0, u);
+                }
+                float3 b = mix(leafN * (0.8 + 0.5 * g), leafL, clamp(lit * (0.25 + 0.95 * shade), 0.0, 1.0));
+                b += mix(float3(0.0), low * 0.10 * shade, dark) * (1.0 - set * 0.5) * smoothstep(0.55, 1.0, f);
+                color = mix(color, mix(b, fogC, haze), c * 0.96 * smoothstep(-0.62, -0.40, p.y));
+            }
+        }
+        color = mix(color, abyss, (1.0 - smoothstep(-0.42, 0.02, p.y)) * (0.35 + 0.5 * s));
+        if (dark > 0.5) color += (1.0 - color) * (1.0 - exp(-add * mix(0.70, 1.0, s) * (1.0 - 0.45 * haze)));
+        else color = mix(color, lampC, clamp(add.g * 0.85, 0.0, 0.75));
+        color = mix(color, coreC, hot);
+    }
+
+    color = mix(abyss, color, smoothstep(-0.60, -0.25, p.y));
+
+    // The stalk near the eye, with its head of timothy bending over.
+    float wind = 0.010 * sin(beat * 330.0) + 0.004 * sin(beat * 790.0 + 1.0);
+    float sy = p.y + 0.75;
+    float sx = 0.335 - 0.085 * sy - 0.048 * sy * sy + wind * sy * sy;
+    float slope = -0.085 - 0.096 * sy + 2.0 * wind * sy;
+    float fl = flash(since(float2(0.15, 6.0), 0.3));
+    float I = 0.10 + fl;
+    float2 fc = float2(0.0, 0.352); {
+        float y = fc.y + 0.75;
+        fc.x = 0.335 - 0.085 * y - 0.048 * y * y + wind * y * y - 0.012;
+    }
+    float S = 0.088;
+    float2 u = turned(p - fc, atan(-0.085 - 0.096 * (fc.y + 0.75)) * -1.0) / S;    // u.y toward the head
+    float2 tail = float2(0.02, -0.66);
+    float lt = length(u - tail);
+    float shine = I / (1.0 + 1.3 * lt * lt);
+    {
+        float n = sqrt(1.0 + slope * slope);
+        float d = (p.x - sx) / n;
+        float hd = smoothstep(0.585, 0.600, p.y) * (1.0 - smoothstep(0.785, 0.800, p.y));
+        float br = noise(float2(d * 420.0 + p.y * 90.0, p.y * 190.0 - abs(d) * 190.0));
+        float w = 0.0036 + hd * (0.0100 + 0.0056 * (br - 0.4)) * sqrt(clamp((0.800 - p.y) * 26.0, 0.0, 1.0))
+            * sqrt(clamp((p.y - 0.580) * 40.0, 0.0, 1.0));
+        float cv = clamp((w - abs(d)) / px + 0.5, 0.0, 1.0) * step(p.y, 0.800) * smoothstep(-0.55, -0.10, p.y);
+        float rnd = d / w;
+        float l = clamp(shine * 1.15 * (0.55 + 0.45 * sqrt(max(1.0 - rnd * rnd, 0.0))), 0.0, 1.0);
+        float3 c = mix(leafN * 1.4, leafL * 1.25, l) + low * mix(0.0, 0.30, dark) * smoothstep(0.2, 1.0, -rnd) * smoothstep(-0.1, 0.4, p.y);
+        c = mix(c, mix(leafN * 1.2, low * mix(0.75, 0.75, dark), br * br * (0.5 + 0.5 * abs(rnd))), hd * 0.9);
+        c = mix(c, abyss, (1.0 - smoothstep(-0.6, 0.0, p.y)) * 0.75);
+        color = mix(color, c, cv);
+    }
+    if (dark > 0.5) color += lampC * I * (0.50 * exp(-lt * 2.6) + 0.17 * exp(-lt * 0.75));
+    else color = mix(color, lampC, clamp(I * 0.55 * exp(-lt * 1.6), 0.0, 0.8));
+    if (abs(u.x) < 1.0 && abs(u.y) < 1.4) {
+        float e = px / S;
+        float ax = abs(u.x);
+        float sg = u.x > 0.0 ? 1.0 : -1.0;
+        float3 ink = mix(float3(0.200, 0.170, 0.150), float3(0.020, 0.017, 0.018), dark);
+        float3 pale = mix(float3(0.850, 0.760, 0.500), float3(0.420, 0.360, 0.190), dark);
+        float3 pink = mix(float3(0.850, 0.480, 0.360), float3(0.480, 0.180, 0.110), dark);
+        float3 sk = low * mix(0.5, 1.5, dark);
+        // Six legs, jointed, holding the stalk.
+        float lg = 9.0;
+        for (int i = 0; i < 3; i++) {
+            float k = float(i);
+            float y = 0.26 - 0.20 * k;
+            float2 a = float2(0.10, y);
+            float2 kn = float2(0.31 + 0.02 * k + 0.02 * sg, y + 0.16 - 0.17 * k);
+            float2 ft = float2(0.20 - 0.02 * k, y + 0.36 - 0.36 * k);
+            lg = min(lg, min(seg(float2(ax, u.y), a, kn) - 0.017, seg(float2(ax, u.y), kn, ft) - 0.011));
+        }
+        color = mix(color, mix(ink, leafL * 0.6, clamp(shine * 0.5, 0.0, 0.6)), clamp(-lg / e + 0.5, 0.0, 1.0));
+        // Antennae: thin, of eleven joints, moving a little.
+        {
+            float yy = u.y - 0.50;
+            float wv = 0.05 * sin(beat * 500.0 + sg);
+            float x = 0.045 + 0.52 * yy - 0.28 * yy * yy + wv * yy;
+            float d = abs(ax - x) / 1.12 - 0.013 * (0.8 + 0.4 * cos(yy * 118.0));
+            color = mix(color, ink * 1.3 + sk * 0.10, clamp(-d / e + 0.5, 0.0, 1.0) * step(0.0, yy) * step(yy, 0.50));
+        }
+        // The lantern: the last two segments, below the ends of the wing cases.
+        float ly = (u.y + 0.50) / 0.24;
+        float lw = 0.165 * sqrt(max(1.0 - ly * ly, 0.0));
+        float lc = clamp((lw - ax) / e + 0.5, 0.0, 1.0) * step(0.001, lw);
+        float band = 1.0 - 0.45 * exp(-square((u.y + 0.605 + 0.25 * u.x * u.x) * 60.0));
+        float3 lcC = mix(mix(pale, lampC, 0.4), coreC, clamp(0.25 + 1.3 * fl, 0.0, 1.0)) * band;
+        color = mix(color, lcC, lc);
+        // Wing cases: long, soft, charcoal, with a pale edge and seam.
+        float ey = (u.y + 0.13) / 0.45;
+        float ew = 0.205 * pow(max(1.0 - pow(abs(ey), 3.2), 0.0), 0.5) * (1.0 + 0.10 * ey * -1.0);
+        float split = 0.030 * (1.0 - smoothstep(-0.58, -0.25, u.y));
+        float ec = clamp((ew - ax) / e + 0.5, 0.0, 1.0) * clamp((ax - split) / e + 0.5, 0.0, 1.0) * step(0.001, ew);
+        if (ec > 0.0) {
+            float r = ax / max(ew, 0.01);
+            float nx = u.x / max(ew, 0.01);
+            float rib = 0.5 + 0.5 * cos(r * 15.0);
+            float gr = noise(u * 60.0);
+            float3 c = ink * (0.8 + 0.5 * gr + 0.25 * rib);
+            // Sky on the left shoulder, his own light round the lower rim.
+            // Each case is rounded by itself.
+            c *= 0.55 + 0.9 * sqrt(max(1.0 - square((r - 0.45) / 0.56), 0.0));
+            c += sk * (nx < 0.0 ? 0.42 : 0.17) * exp(-square((r - 0.42) * 5.0)) * (0.5 + 0.5 * smoothstep(-0.6, 0.3, u.y)) * (0.7 + 0.5 * gr);
+            c = mix(c, pale * (0.55 + 0.45 * (1.0 - smoothstep(-0.4, 0.4, u.x))), 0.70 * smoothstep(0.82, 0.92, r));
+            c = mix(c, pale * 0.7, 0.75 * (1.0 - smoothstep(0.006, 0.016, ax - split)));
+            c += lampC * fl * (0.06 * r * r + 0.60 * (1.0 - smoothstep(-0.62, -0.26, u.y))) * mix(0.3, 1.0, dark);
+            color = mix(color, c, ec);
+        }
+        // The shield over the head: pink and pale, a dark spot in it.
+        float hy = (u.y - 0.36) / 0.19;
+        float hw = 0.185 * sqrt(max(1.0 - hy * hy * (hy > 0.0 ? 1.0 : 0.55), 0.0)) * step(-0.80, hy);
+        float hc = clamp((hw - ax) / e + 0.5, 0.0, 1.0) * step(0.001, hw);
+        if (hc > 0.0) {
+            float r = length(float2(ax / 0.185, hy));
+            float3 c = mix(pink, pale, smoothstep(0.62, 0.88, r));
+            c = mix(c, ink, 0.92 * (1.0 - smoothstep(0.20, 0.52, length(float2(ax / 0.13, (hy + 0.10) * 0.62)))));
+            c *= 0.62 + 0.55 * (1.0 - smoothstep(-0.16, 0.16, u.x));
+            c += sk * 0.22 * exp(-dot(u - float2(-0.07, 0.42), u - float2(-0.07, 0.42)) * 190.0);
+            c = mix(c, ink, 0.7 * (1.0 - smoothstep(-0.78, -0.55, hy)));
+            c *= mix(1.0, 0.78, dark);
+            color = mix(color, c, hc);
+        }
+    }
+    return color;
+}
+
+// How much of the page is the theme's own toward the newest lines, over the log, with fade counted in.
+float ground(float y) {
+    return clamp(fade, 0.0, 1.0) * smoothstep(0.32, 0.80, y);
+}
+
+half4 main(float2 xy) {
+    float4 under = float4(content.eval(xy));
+    float y = xy.y / resolution.y;
+    if (y > 0.80 && wallpaper < 0.5 && fade >= 1.0) return half4(under);
+    // Text and pictures are opaque, and Kolahal draws the page a step under opaque. The color test keeps
+    // the soft edges of letters. Nothing is drawn over either.
+    float3 back = float3(bg.rgb);
+    float amount = (1.0 - clamp(length(under.rgb - back * under.a) * 5.0, 0.0, 1.0)) * (1.0 - step(0.999, under.a));
+    if (amount <= 0.0) return half4(under);
+
+    // A wide screen shows more to both sides, and a low one a little less at the top.
+    float px = 1.0 / min(resolution.x, resolution.y * 0.62);
+    float2 p = float2(xy.x - 0.5 * resolution.x, 0.5 * resolution.y - xy.y) * px;
+    p.y += 0.55 * max(1.0 - 0.5 * resolution.y * px, 0.0);
+    float3 color = paint(p, px);
+    if (wallpaper < 0.5) {
+        // Behind text it keeps its shapes but not its contrast: never bright under light text or dark under
+        // dark text. And it sinks into the page lower down.
+        float3 over = color - back;
+        float l = abs(dot(over, float3(0.30, 0.59, 0.11)));
+        color = back + over * mix(0.60, 0.80, dark) / (1.0 + 1.7 * l);
+        amount *= 1.0 - ground(y);
+    }
+    // Dither, last of all, so the long gradients have no steps: noise of one level of the screen to either side.
+    color = mix(under.rgb, clamp(color, 0.0, 1.0), amount) + (hash2(xy) + hash2(xy + 41.0) - 1.0) / 255.0;
+    float alpha = mix(under.a, 1.0, amount);
+    return half4(float4(clamp(color, 0.0, alpha), alpha));
+}

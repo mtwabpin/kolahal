@@ -1,0 +1,377 @@
+// @name Anglerfish
+// @description An anglerfish a thousand meters down, lit by nothing but the lure she carries before her own teeth
+// @author Kolahal
+// @version 1.0
+// @license MIT
+// @requires 1.12.0
+// @tags ocean, anglerfish, biology, dark
+// @suits dark good, light good, wallpaper poor
+// @param fade 0.0..1.0 = 1.0 Fade toward the newest lines
+// @animated
+// @fps 10
+//
+// A humpback anglerfish, Melanocetus. The first ray of her back fin has become a rod, and bacteria glow in the bulb at
+// its end. In a dark theme that is the only light there is: it falls on the teeth, the lips and the brow, less with the
+// square of the distance, and the rest of her stays in the black. In a light theme she has come up into pale water, dark
+// as she is, and the lure is a bright place in it.
+//
+// Every motion makes whole turns in the 6283 seconds after which Kolahal's clock begins again, so it never jumps.
+// Over the log it is calmer and sinks into the page toward the newest lines, as much as `fade` says.
+//
+// What it costs: the fish is marched, in at most 40 steps, and only where she is; the teeth are measured only at the
+// mouth and the fins only behind it. The rod, the lure and its glow are drawn flat. She hardly moves, so ten frames a
+// second are enough.
+
+uniform shader content;
+uniform float2 resolution;
+uniform float time;
+uniform float dark;
+uniform float wallpaper;
+uniform float fade;
+layout(color) uniform half4 bg;
+
+const float TAU = 6.2831853;
+// Times a whole number, this is a motion that ends where it began when the clock begins again.
+const float WHOLE = 0.001000029;
+
+float sat(float x) {
+    return clamp(x, 0.0, 1.0);
+}
+
+float hash1(float n) {
+    n = fract(n * 0.1031);
+    n *= n + 33.33;
+    n *= n + n;
+    return fract(n);
+}
+
+// A number from 0 to 1 that looks random for each p (Dave Hoskins' hash without sine).
+float hash2(float2 p) {
+    float3 q = fract(float3(p.xyx) * 0.1031);
+    q += dot(q, q.yzx + 33.33);
+    return fract((q.x + q.y) * q.z);
+}
+
+float noise(float2 p) {
+    float2 i = floor(p);
+    float2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash2(i), hash2(i + float2(1.0, 0.0)), f.x),
+               mix(hash2(i + float2(0.0, 1.0)), hash2(i + float2(1.0, 1.0)), f.x), f.y);
+}
+
+// The nearer of two distances, with a soft seam `k` wide between the two shapes.
+float blend(float a, float b, float k) {
+    float h = max(k - abs(a - b), 0.0) / k;
+    return min(a, b) - h * h * k * 0.25;
+}
+
+// Specks that drift down through the light, at two depths.
+float3 specks(float3 color, float2 p, float px, float3 tint, float amount) {
+    if (amount <= 0.0) return color;
+    float beat = time * WHOLE;
+    for (int i = 0; i < 2; i++) {
+        float k = float(i);
+        float many = i == 0 ? 13.0 : 6.0;
+        float rows = i == 0 ? 624.0 : 452.0;    // how many go by until the clock begins again
+        float2 g = p * many + float2(0.35 * sin(beat * 40.0 + k), rows * time / 6283.0);
+        float2 id = float2(floor(g.x), mod(floor(g.y), rows));
+        float h = hash2(id + 60.0 + k * 9.0);
+        if (h > 0.70) {
+            float2 off = fract(g) - 0.25 - 0.5 * float2(hash2(id + 5.0), hash2(id + 17.0));
+            float size = (i == 0 ? 0.018 : 0.013) * (0.5 + 3.0 * (h - 0.70));
+            color = mix(color, tint, (1.0 - smoothstep(size, size + many * px * 1.3, length(off))) * amount);
+        }
+    }
+    return color;
+}
+
+// The eye's axes in the fish's own frame, where z runs forward out of her mouth and y up: right, up, and toward the eye.
+const float3 RIGHT = float3(0.777573, 0.000000, -0.628793);
+const float3 UP = float3(0.062473, 0.995052, 0.077256);
+const float3 EYE = float3(0.625682, -0.099355, 0.773725);
+
+// The place P measured from the mouth's middle, which looks a little upward, with its corners farther back.
+float3 atMouth(float3 P) {
+    float3 c = P - float3(0.0, 0.03, 0.70);
+    float2 bow = float2(0.20, 0.62) * c.x * c.x;
+    return float3(c.x, 0.935897 * c.y - 0.352274 * c.z + bow.x, 0.935897 * c.z + 0.352274 * c.y + bow.y);
+}
+
+// Her body, brow and lips without teeth or fins: how far P is from it (x), and whether the mouth's inside is nearest (y).
+float2 trunk(float3 P) {
+    float back = smoothstep(-0.1, 1.5, -P.z);
+    float girth = mix(0.80, 0.17, back * back * (3.0 - 2.0 * back));
+    float d = (length(float3(P.x / 0.88, P.y - 0.02 - 0.05 * back, max(P.z - 0.02, 0.0) / 1.02 + max(-1.35 - P.z, 0.0))) - girth) * 0.88;
+    float inside = 0.0;
+    if (P.z > -0.10) {
+        float3 m = atMouth(P);
+        float2 u = m.xy / float2(0.60, 0.40);
+        float k = max(length(u), 0.001);
+        float lip = (k - 1.0) * mix(0.42, 0.55, abs(u.x) / k) - 0.02;
+        d = blend(d, length(float2(lip, m.z * 0.9)) - (0.085 + 0.045 * smoothstep(-0.2, 0.9, -u.y / k)), 0.16);
+        d = blend(d, length(float3(abs(P.x), P.y, P.z) - float3(0.36, 0.56, 0.36)) - 0.12, 0.16);
+        float hole = 0.36 - 0.36 * length(float3(m.x / 0.56, m.y / 0.37, (m.z + 0.06) / 0.62));
+        if (hole > d) {
+            d = hole;
+            inside = 1.0;
+        }
+    }
+    // Loose, warty skin.
+    if (inside < 0.5 && d < 0.10) d -= 0.010 * sin(P.x * 23.0 + 2.0 * sin(P.y * 9.0)) * sin(P.y * 25.0 + P.z * 7.0) * sin(P.z * 21.0);
+    return float2(d, inside);
+}
+
+// A fan of rays from a root: v is the place from it, backward and up.
+float fan(float2 v, float across, float middle, float open, float far_, float rays) {
+    float r = length(v);
+    float a = atan(v.y, v.x) - middle;
+    return max(across, max(r - far_ - 0.05 * far_ * cos(a * rays), (abs(a) - open) * max(r, 0.2)) * 0.6);
+}
+
+// The whole fish: how far P is from her (x), and from what (y): 0 skin, 1 a tooth, 2 the mouth's inside, 3 a fin.
+float2 fish(float3 P, float wave) {
+    float2 t = trunk(P);
+    float d = t.x;
+    float what = 2.0 * t.y;
+    if (P.z > 0.0) {
+        float3 m = atMouth(P);
+        if (abs(m.z) < 0.42 && d < 0.40) {
+            // Needles around the lip, long and short by turns, that point inward and a little back.
+            float2 u = m.xy / float2(0.60, 0.40);
+            float k = length(u);
+            float a = atan(u.y, u.x);
+            float inward = (1.0 - k) * mix(0.42, 0.55, abs(cos(a))) + 0.03;
+            float count = a / TAU * 34.0;
+            float id = floor(count);
+            float g = hash1(id + 71.0);
+            float g2 = hash1(id + 13.0);
+            float up = smoothstep(0.02, 0.75, abs(sin((id + 0.5) / 34.0 * TAU)));
+            float len = (0.10 + 0.36 * g * g + 0.10 * step(0.6, g2)) * up + 0.015;
+            float side = (fract(count) - 0.5 - 0.35 * (g2 - 0.5)) / 34.0 * TAU * 0.44 * max(k, 0.25) + 0.16 * inward * (g2 - 0.5);
+            float thick = 0.024 * (1.0 - inward / len) + 0.001;
+            float tooth = max(length(float2(side, m.z - 0.045 + 0.20 * inward - 0.5 * inward * inward)) - thick, max(inward - len, -inward - 0.05 * up * up)) * 0.55;
+            if (tooth < d) {
+                d = tooth;
+                what = 1.0;
+            }
+        }
+    }
+    // The fins: the tail, a soft one on the back, a small one on each side. In front of them it is enough to know that
+    // they are farther off.
+    if (P.z > 0.0) {
+        d = min(d, P.z + 0.22);
+    } else {
+        float r = length(P.zy + float2(1.35, -0.07));
+        float f = fan(float2(-P.z - 1.35, P.y - 0.07), abs(P.x - 0.10 * sin(r * 3.0 - wave) * r) - 0.014, 0.0, 0.62, 0.62, 26.0);
+        f = min(f, fan(float2(-P.z - 1.0, P.y - 0.30), abs(P.x) - 0.012, 0.95, 0.50, 0.50, 24.0));
+        float3 s = float3(abs(P.x) - 0.64, P.y + 0.10, P.z + 0.30);
+        s.xz = float2(0.852525 * s.x + 0.522687 * s.z, 0.852525 * s.z - 0.522687 * s.x);
+        f = min(f, fan(float2(-s.z, s.y), abs(s.x) - 0.012, 0.0, 0.75, 0.34, 26.0));
+        if (f < d) {
+            d = f * 0.9;
+            what = 3.0;
+        }
+    }
+    return float2(d * 0.95, what);
+}
+
+// The picture at p, in widths of a phone from the middle of the screen, y up. px is a pixel.
+float3 paint(float2 p, float px) {
+    float3 back = float3(bg.rgb);
+    float beat = time * WHOLE;
+    float3 abyss = mix(mix(float3(0.830, 0.895, 0.890), back, 0.30), mix(float3(0.004, 0.006, 0.011), back * 0.15, 0.30), dark);
+    float3 glow = mix(float3(0.930, 1.000, 0.975), float3(0.420, 0.940, 0.860), dark);
+
+    float size = 0.345;
+    float e = px / size;
+    float2 q = (p - float2(0.035, 0.240 + 0.008 * sin(beat * 300.0))) / size;
+    float3 lure = float3(0.10 + 0.06 * sin(beat * 420.0), 0.94 + 0.03 * sin(beat * 310.0), 1.30);
+    float2 bulbAt = float2(dot(lure, RIGHT), dot(lure, UP));
+    float away = length(q - bulbAt);
+
+    // The water, which only she lights. A light theme has the last of the day in it as well.
+    float3 night = abyss + glow * (float3(0.030, 0.060, 0.070) * exp(-away * 0.75) + float3(0.10, 0.16, 0.18) * exp(-away * 2.2));
+    float3 day = mix(float3(0.520, 0.740, 0.760), abyss, smoothstep(-1.0, 0.75, -p.y));
+    day = mix(day, float3(0.955, 0.995, 0.980), 0.90 * exp(-away * away * 0.55) + 0.10 * exp(-away * 0.6));
+    float3 color = mix(day, night, dark);
+    float3 water = color;
+
+    // Where she can be: a circle for the body, a box behind it for the tail.
+    float middle = length(q - float2(-0.08, 0.0));
+    if (middle < 0.95 || (q.x > 0.50 && q.x < 1.32 && abs(q.y - 0.15) < 0.67)) {
+        float3 o = RIGHT * q.x + UP * q.y;
+        float s = middle < 0.95 ? -sqrt(1.44 - middle * middle) : -0.25;
+        float last = q.x > 0.50 ? 1.75 : 0.70;
+        float best = 9.0;
+        float bestAt = s;
+        float2 m = float2(9.0, 0.0);
+        float hit = 0.0;
+        float wave = beat * 900.0;
+        for (int i = 0; i < 40; i++) {
+            m = fish(o - EYE * s, wave);
+            // The last steps are less strict, or a ray that only grazes her would never arrive.
+            float k = float(i);
+            if (m.x < 0.002 + 0.000012 * k * k) {
+                hit = 1.0;
+                break;
+            }
+            if (m.x < best) {
+                best = m.x;
+                bestAt = s;
+            }
+            s += m.x;
+            if (s > last) break;
+        }
+        float cover = max(hit, 1.0 - smoothstep(0.2 * e, 1.2 * e, best));
+        if (cover > 0.0) {
+            if (hit < 0.5) {
+                s = bestAt;
+                m = fish(o - EYE * s, wave);
+            }
+            float3 P = o - EYE * s;
+            float2 h = float2(0.006, 0.0);
+            float3 N = normalize(float3(fish(P + h.xyy, wave).x, fish(P + h.yxy, wave).x, fish(P + h.yyx, wave).x) - m.x + 0.000001);
+            float3 L = lure - P;
+            float dl = length(L);
+            L /= dl;
+            float fall = 1.0 / (0.22 + 0.80 * dl * dl);
+            float lit = sat(dot(N, L) * 0.85 + 0.15);
+            // Does the brow or a lip stand in the light's way?
+            float open = 1.0;
+            if (lit > 0.0) {
+                float far_ = 0.05;
+                for (int i = 0; i < 8; i++) {
+                    float c = trunk(P + L * far_).x;
+                    open = min(open, 3.5 * c / far_ + 0.35);
+                    far_ += clamp(c, 0.05, 0.24);
+                    if (far_ > dl) break;
+                }
+                open = sat(open);
+            }
+            float k = lit * fall * open;
+            float rim = pow(max(1.0 - sat(dot(N, EYE)), 0.0), 3.0);
+            float shine = sat(dot(N, normalize(L + EYE)));
+            float tight = pow(max(shine, 0.0001), 38.0);
+            float wide = pow(max(shine, 0.0001), 8.0);
+            float2 g = float2(atan(P.x, P.z) * 26.0, P.y * 30.0);
+            float pore = mix(0.5, 0.6 * noise(g) + 0.4 * noise(g * 2.25), smoothstep(0.05, 0.45, length(P.xz)));
+            // The day from above, for the light theme.
+            float sky = 0.5 + 0.5 * dot(N, float3(-0.10, 0.95, 0.295));
+            float3 skin = mix(float3(0.300, 0.192, 0.158), float3(0.200, 0.125, 0.105), dark) * (0.65 + 0.7 * pore);
+            float3 c = float3(0.0);
+            float3 d = float3(0.0);
+            if (m.y < 0.5) {
+                c = skin * glow * k * 2.3 + glow * ((tight * 0.55 + wide * 0.10) * fall * open * (0.5 + pore) + rim * fall * 0.16);
+                d = skin * (0.40 + 1.00 * sky * sky + 0.85 * k) + glow * ((tight * 0.22 + wide * 0.10) * fall * open * (0.5 + pore));
+                d = mix(d, water, 0.38 * rim * sky);
+            } else if (m.y < 1.5) {
+                c = float3(0.88, 0.95, 0.86) * glow * (0.10 + 1.25 * k + 0.45 * fall * rim) + glow * tight * fall;
+                d = float3(0.96, 0.95, 0.88) * (0.62 + 0.55 * sat(k)) + 0.3 * tight;
+            } else if (m.y < 2.5) {
+                c = float3(0.300, 0.080, 0.080) * glow * (k * 0.9 + 0.02);
+                d = float3(0.360, 0.110, 0.130) * (0.45 + 1.0 * k);
+            } else {
+                float2 f = P.z < -0.9 ? float2(P.z + 1.35, P.y - 0.07) : float2(P.z + 0.3, P.y + 0.10);
+                float ray = 0.5 + 0.5 * cos(atan(f.y, -f.x) * 26.0);
+                ray *= ray * ray;
+                c = skin * glow * (0.25 + 1.5 * ray) * (k + 0.10 * fall) * 1.6 + glow * ray * 0.012;
+                d = mix(water, float3(0.270, 0.165, 0.140), 0.66 + 0.34 * ray);
+            }
+            // What little she shows where the light does not reach.
+            c += float3(0.012, 0.022, 0.030) * (0.35 + 3.2 * rim);
+            c = mix(d, c, dark);
+            // The eye: small, she hardly needs it.
+            float3 ep = float3(abs(P.x), P.yz) - float3(0.425, 0.585, 0.440);
+            float ed = length(ep);
+            float glint = pow(max(dot(ep / max(ed, 0.00001), normalize(L + EYE)), 0.0001), 60.0);
+            float3 ball = float3(0.010, 0.016, 0.020) + glow * (0.20 * smoothstep(0.036, 0.058, ed) * fall + 0.9 * glint);
+            c = mix(c, ball, 1.0 - smoothstep(0.058, 0.070, ed));
+            color = mix(color, c, cover);
+        }
+    }
+
+    // The rod, from between the eyes up and forward: a curve in twenty straight pieces.
+    if (q.y > 0.70 && q.x < 0.15 && away < 1.10) {
+        float2 a = float2(dot(float3(0.0, 0.79, 0.30), RIGHT), dot(float3(0.0, 0.79, 0.30), UP));
+        float2 b = float2(dot(float3(0.02, 1.42, 0.72), RIGHT), dot(float3(0.02, 1.42, 0.72), UP));
+        float best = 9.0;
+        float at = 0.0;
+        float2 u0 = a;
+        for (int i = 1; i <= 20; i++) {
+            float k = float(i) / 20.0;
+            float2 u1 = mix(mix(a, b, k), mix(b, bulbAt, k), k);
+            float2 way = u1 - u0;
+            float h = sat(dot(q - u0, way) / dot(way, way));
+            float d = length(q - u0 - way * h);
+            if (d < best) {
+                best = d;
+                at = (float(i) - 1.0 + h) / 20.0;
+            }
+            u0 = u1;
+        }
+        float w = mix(0.027, 0.013, at);
+        float edge = smoothstep(0.4, 1.0, best / w);
+        float3 rod = float3(0.090, 0.075, 0.070) * (0.35 + 1.6 * at * at) + glow * (0.45 * pow(max(at, 0.0001), 6.0) + 0.05 * edge * at);
+        rod = mix(mix(float3(0.220, 0.140, 0.120), float3(0.560, 0.500, 0.480), at * at * at) + 0.10 * (1.0 - edge), rod, dark);
+        color = mix(color, rod, sat((w - best) / e + 0.5));
+    }
+    if (away < 1.45) {
+        // The lure: a bulb, brightest at its core, with five short threads.
+        float2 v = q - bulbAt;
+        float threads = 0.0;
+        if (away < 0.34) {
+            for (int i = 0; i < 5; i++) {
+                float k = float(i);
+                float turn = 2.2 + k * 0.62;
+                float2 way = float2(cos(turn), sin(turn));
+                float l = dot(v, way);
+                float t = abs(dot(v, float2(-way.y, way.x)) - 0.035 * sin(l * 16.0 - beat * 800.0 + k * 2.0) * smoothstep(0.05, 0.2, l));
+                threads += sat((max(0.007, 0.75 * e) - t) / e + 0.5) * min(1.0, 0.007 / (0.75 * e)) * step(0.05, l)
+                    * (1.0 - smoothstep(0.12, 0.27 + 0.05 * sin(k * 5.0), l));
+            }
+        }
+        color = mix(color, mix(float3(0.250, 0.560, 0.560), glow * 0.85, dark), sat(threads) * 0.6);
+        float pulse = 0.88 + 0.12 * sin(beat * 700.0 + 0.8 * sin(beat * 190.0));
+        float bulb = sat((0.105 - away) / e + 0.5);
+        float3 lamp = mix(mix(float3(0.330, 0.780, 0.740), float3(1.0), smoothstep(-0.105, -0.030, -away)),
+                          mix(glow, float3(1.0), sat(1.15 - away * 11.0)), dark);
+        color = mix(color, lamp, bulb);
+        color += glow * (dark * (0.62 * exp(-away * 6.0) + 0.20 * exp(-away * 2.3)) * pulse * (1.0 - 0.6 * bulb)
+            * (1.0 - smoothstep(0.75, 1.45, away)));    // gone where it is left out, or a circle shows
+    }
+    color = specks(color, p, px, mix(float3(0.350, 0.570, 0.590), glow, dark), 0.05 + 0.55 * exp(-0.9 * away));
+    return mix(color, abyss, (1.0 - smoothstep(-0.55, 0.0, p.y)) * 0.7);
+}
+
+// How much of the page is the theme's own toward the newest lines, over the log, with fade counted in.
+float ground(float y) {
+    return clamp(fade, 0.0, 1.0) * smoothstep(0.32, 0.80, y);
+}
+
+half4 main(float2 xy) {
+    float4 under = float4(content.eval(xy));
+    float y = xy.y / resolution.y;
+    if (y > 0.80 && wallpaper < 0.5 && fade >= 1.0) return half4(under);
+    // Text and pictures are opaque, and Kolahal draws the page a step under opaque. The color test keeps
+    // the soft edges of letters. Nothing is drawn over either.
+    float3 back = float3(bg.rgb);
+    float amount = (1.0 - clamp(length(under.rgb - back * under.a) * 5.0, 0.0, 1.0)) * (1.0 - step(0.999, under.a));
+    if (amount <= 0.0) return half4(under);
+
+    // A wide screen shows more of the water to both sides.
+    float px = 1.0 / min(resolution.x, resolution.y * 0.62);
+    float3 color = paint(float2(xy.x - 0.5 * resolution.x, 0.5 * resolution.y - xy.y) * px, px);
+    if (wallpaper < 0.5) {
+        // Behind text it keeps its shapes but not its contrast: never bright under light text or dark under
+        // dark text. And it sinks into the page lower down.
+        float3 over = color - back;
+        float l = abs(dot(over, float3(0.30, 0.59, 0.11)));
+        color = back + over * mix(0.60, 0.80, dark) / (1.0 + 1.7 * l);
+        amount *= 1.0 - ground(y);
+    }
+    // Dither, last of all, so the long gradients have no steps: noise of one level of the screen to either side.
+    color = mix(under.rgb, clamp(color, 0.0, 1.0), amount) + (hash2(xy) + hash2(xy + 41.0) - 1.0) / 255.0;
+    float alpha = mix(under.a, 1.0, amount);
+    return half4(float4(clamp(color, 0.0, alpha), alpha));
+}

@@ -2,7 +2,7 @@
 // @icon ball
 // @desc Live football scores from one league: the team option's live match as its status line, to pin at the top of home; football live lists them all, gui football opens a page of the day's matches
 // @author Kolahal
-// @version 2.11
+// @version 2.12
 // @command
 // @usage [live|<team>|match [<team>] [<YYYYMMDD>]]
 // @widget versus 4x1
@@ -94,6 +94,11 @@ const state = (event) => (event.status && event.status.type && event.status.type
 const homeAway = (e) => ["home", "away"].map((h) => sides(e).find((c) => c.homeAway === h) || {});
 const abbrOf = (c) => (c.team && c.team.abbreviation) || "?";
 
+// How a match that is over ended, as ESPN says it: "FT", "AET", "FT-Pens", "Postponed", "Abandoned".
+const ending = (e) => (e.status && e.status.type && e.status.type.shortDetail) || "FT";
+// A match that wasn't played: ESPN lists it as over, 0–0.
+const calledOff = (e) => state(e) === "post" && /postpone|cancel/i.test(ending(e));
+
 // How well a team named [name] plays in the match, by its name, short name or abbreviation:
 // 2 for the exact name, 1 for a longer name that starts with it ("Manchester" for "Manchester
 // City"), 0 when no team matches.
@@ -123,7 +128,8 @@ function line(event) {
   const [home, away] = homeAway(event);
   const type = (event.status && event.status.type) || {};
   const clock = state(event) === "in" && type.shortDetail !== "HT" ? event.status.displayClock : type.shortDetail;
-  return `${abbrOf(home)} ${home.score ?? ""}–${away.score ?? ""} ${abbrOf(away)}` + (clock ? ` · ${clock}` : "");
+  const score = calledOff(event) ? "v" : `${home.score ?? ""}–${away.score ?? ""}`;
+  return `${abbrOf(home)} ${score} ${abbrOf(away)}` + (clock ? ` · ${clock}` : "");
 }
 
 // Minutes played out of 90, 0 to 1; extra time stays full.
@@ -200,7 +206,7 @@ function scorers(event, c) {
 function card(event, live, every) {
   const [home, away] = homeAway(event);
   const type = (event.status && event.status.type) || {};
-  const clock = state(event) === "post" ? "FT"
+  const clock = state(event) === "post" ? ending(event)
     : type.shortDetail === "HT" ? "HT"
     : (event.status && event.status.displayClock) || "";
   const mark = marks(home, away);
@@ -210,7 +216,7 @@ function card(event, live, every) {
     icon: "ball",
     sides: [home, away].map((c, i) => {
       const t = c.team || {};
-      const side = { name: t.shortDisplayName || t.displayName || t.abbreviation || "?", score: String(c.score ?? "") || "–" };
+      const side = { name: t.shortDisplayName || t.displayName || t.abbreviation || "?", score: (!calledOff(event) && String(c.score ?? "")) || "–" };
       if (mark[i]) side.mark = mark[i];
       const scored = scorers(event, c);
       if (scored.length) side.lines = scored;
@@ -224,8 +230,10 @@ function card(event, live, every) {
     // A result changes no more. A live score is old after a minute out of view.
     staleAfter: live ? 60 : 900,
   };
-  if (clock) d.badge = clock;
-  const goal = lastGoal(event);
+  // A badge holds 8 characters: a longer word ("Postponed") is the last line instead.
+  const long = clock.length > 8;
+  if (clock && !long) d.badge = clock;
+  const goal = long ? clock : lastGoal(event);
   if (goal) d.caption = goal;
   if (!live) return d;
   d.color = "good";
@@ -279,11 +287,14 @@ function showNone() {
   widget.show(d);
 }
 
-// The followed match ({ league, id, ended }).
+// The followed match ({ league, id, team, ended }). [team] is the team option it was followed under: once
+// you set another team, the match of the one before is no longer followed. One kept by an older
+// version has no team, and is followed to its end.
+const TEAM = (options.team || "any").trim().toLowerCase();
 const kept = () => {
   try {
     const m = JSON.parse(store.get(MATCH) || "null");
-    return m && m.league === league ? m : null;
+    return m && m.league === league && (m.team == null || m.team === TEAM) ? m : null;
   } catch (e) {
     return null;
   }
@@ -307,7 +318,7 @@ async function update(match, all) {
 }
 
 function follow(event) {
-  store.set(MATCH, JSON.stringify({ league, id: event.id }));
+  store.set(MATCH, JSON.stringify({ league, id: event.id, team: TEAM }));
   showMatch(event);
 }
 
@@ -412,7 +423,7 @@ function bigCard(e) {
 // badge it is.
 function stateTag(e) {
   const type = (e.status && e.status.type) || {};
-  if (state(e) === "post") return fmt.tag("muted", type.shortDetail || "FT");
+  if (state(e) === "post") return fmt.tag("muted", ending(e));
   if (state(e) === "in") return fmt.tag("good", type.shortDetail === "HT" ? "HT" : (e.status && e.status.displayClock) || "LIVE");
   return "";
 }
@@ -428,7 +439,7 @@ function matchRow(e, day) {
     title: `${teamName(home)} v ${teamName(away)}`,
     tap: { args: gameArgs(e, day), page: "plugin", label: "Show this match" },
   };
-  const end = state(e) === "pre" ? kickoff(e) : `${home.score ?? ""}–${away.score ?? ""}`;
+  const end = state(e) === "pre" ? kickoff(e) : calledOff(e) ? "" : `${home.score ?? ""}–${away.score ?? ""}`;
   if (end) row.trailing = end;
   const tag = stateTag(e);
   if (tag) row.detail = tag;
@@ -484,7 +495,8 @@ function gamePage(data, id, day) {
       const side = named(g);
       const how = g.ownGoal ? "own goal" : g.penaltyKick ? "penalty" : "";
       const row = { title: who.displayName || who.shortName || "Goal", icon: "ball" };
-      const detail = [side && teamName(side), how].filter(Boolean).join(", ");
+      // Without a team's name it starts with "Own goal" or "Penalty".
+      const detail = side ? [teamName(side), how].filter(Boolean).join(", ") : how && how[0].toUpperCase() + how.slice(1);
       if (detail) row.detail = detail;
       if (g.clock && g.clock.displayValue) row.trailing = g.clock.displayValue;
       return row;
@@ -509,8 +521,8 @@ function logDay(all, day) {
     const [home, away] = homeAway(e);
     const type = (e.status && e.status.type) || {};
     const st = state(e);
-    const when = st === "pre" ? kickoff(e) : st === "post" ? "FT" : type.shortDetail === "HT" ? "HT" : (e.status && e.status.displayClock) || "";
-    return [abbrOf(home), st === "pre" ? "v" : `${home.score ?? ""}–${away.score ?? ""}`, abbrOf(away), when];
+    const when = st === "pre" ? kickoff(e) : st === "post" ? ending(e) : type.shortDetail === "HT" ? "HT" : (e.status && e.status.displayClock) || "";
+    return [abbrOf(home), st === "pre" || calledOff(e) ? "v" : `${home.score ?? ""}–${away.score ?? ""}`, abbrOf(away), when];
   });
   log(title, fmt.table(rows, { align: "rllr" }));
 }
@@ -575,20 +587,23 @@ const found = theirs.find((e) => state(e) === "in") || theirs[0];
 if (!found) return show(fmt.color("muted", `No match for ${words} in ${league}`), "football live lists the live ones");
 const starts = Date.parse(found.date);
 const when = state(found) === "pre" && Number.isFinite(starts) ? `${fmt.day(starts / 1000)} ${fmt.clock(starts / 1000)}` : "";
-const tag = { in: fmt.tag("bad", "LIVE"), post: fmt.tag("muted", "FT"), pre: fmt.tag("info", "UPCOMING") }[state(found)];
+const tag = { in: fmt.tag("bad", "LIVE"), post: fmt.tag("muted", ending(found)), pre: fmt.tag("info", "UPCOMING") }[state(found)];
 const p = state(found) === "in" ? progress(found) : null;
 const bar = p == null ? "" : fmt.bars([["Minute", p, (found.status && found.status.displayClock) || ""]], { max: 1, color: "good" });
 // Once it has started: the match by its teams' names as the title, then big numbers: the score
 // large, with the teams under it, and the minute (HT, or FT at the end) beside it.
 const [home, away] = homeAway(found);
 const nameOf = (c) => (c.team && c.team.displayName) || abbrOf(c);
-if (state(found) === "in" || state(found) === "post") {
+if (state(found) === "in" || (state(found) === "post" && !calledOff(found))) {
   const type = (found.status && found.status.type) || {};
-  const clock = state(found) === "post" ? ["FT", "full time"]
+  // An abandoned match has a score and no full time: its tag says how it ended.
+  const clock = state(found) === "post" ? (type.completed === false ? null : [ending(found), "full time"])
     : type.shortDetail === "HT" ? ["HT", "half time"]
     : [(found.status && found.status.displayClock) || "", "minute"];
-  const numbers = fmt.stats([[`${home.score ?? ""}–${away.score ?? ""}`, `${abbrOf(home)} v ${abbrOf(away)}`], clock]);
+  const numbers = fmt.stats([[`${home.score ?? ""}–${away.score ?? ""}`, `${abbrOf(home)} v ${abbrOf(away)}`], ...(clock ? [clock] : [])]);
   show([tag, `${nameOf(home)} v ${nameOf(away)}`].filter(Boolean).join(" "), [numbers, bar].filter(Boolean).join("\n"));
+} else if (calledOff(found)) {
+  show([tag, `${nameOf(home)} v ${nameOf(away)}`].filter(Boolean).join(" "));
 } else {
   show([tag, line(found)].filter(Boolean).join(" "), [[found.name, when].filter(Boolean).join(" · "), bar].filter(Boolean).join("\n"));
 }

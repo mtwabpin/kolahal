@@ -1,0 +1,213 @@
+// @name Heart fibers
+// @description The wall of a heart from close by: strands of muscle in layers, and a slow wave that tightens them as it goes by
+// @author Kolahal
+// @version 1.0
+// @license MIT
+// @requires 1.12.0
+// @tags biology, heart, nature
+// @suits dark good, light good, wallpaper poor
+// @param fade 0.0..1.0 = 1.0 Fade toward the newest lines
+// @animated
+// @fps 10
+//
+// The strands of each layer lie at another angle, as they do through the depth of a real heart's wall. They are
+// banded across (the sarcomeres), a darker step shows where one cell meets the next, and thin blood vessels run
+// between them. In the wave a strand thickens and its bands draw together. The warm light that runs ahead of
+// it is the calcium that sets it off. There is one beat in 14 seconds, and most of that is rest.
+//
+// What it costs: up to four layers from the front to the back, three strands looked at in each. Nothing is
+// marched, and a pixel stops at the first strand that covers it. Bands turn into their average before they are
+// thinner than a pixel.
+
+uniform shader content;
+uniform float2 resolution;
+uniform float time;
+uniform float dark;
+uniform float wallpaper;
+uniform float fade;
+layout(color) uniform half4 bg;
+const float TAU = 6.2831853;
+
+// A number from 0 to 1 that looks random for each p.
+float hash2(float2 p) {
+    p = fract(p * float2(123.34, 456.21));
+    p += dot(p, p + 45.32);
+    return fract(p.x * p.y);
+}
+
+// The same for a pixel's place, which is a large number: the one above repeats there and shows as a pattern.
+float grain(float2 p) {
+    float3 q = fract(float3(p.xyx) * 0.1031);
+    q += dot(q, q.yzx + 33.33);
+    return fract((q.x + q.y) * q.z);
+}
+
+// How far the beat has come at s, along the way it travels: one round is one beat. 448 beats fit the clock's round.
+float beat(float s) {
+    return fract(time * 448.0 / 6283.0 - s * 0.115);
+}
+
+// The colors at the end: never quite white, and in a light theme the same picture painted paler. `mass` is how
+// much of the pixel is muscle, which a light theme keeps darker than the air.
+float3 finish(float3 c, float mass) {
+    c = max(c, 0.0);
+    c = c / (1.0 + 0.28 * c);
+    if (dark > 0.5) return c;
+    float l = dot(c, float3(0.3, 0.55, 0.15));
+    float3 low = mix(float3(0.850, 0.812, 0.852), float3(0.610, 0.545, 0.635), mass);
+    return mix(low, float3(1.0, 0.975, 0.945), smoothstep(0.0, 0.86, pow(l, mix(0.72, 0.60, mass)))) + (c - l) * 0.35;
+}
+
+// Lays a color behind what is in front of it: w holds what can still be seen through.
+float4 behind(float4 seen, float3 color, float cover) {
+    return float4(seen.rgb + color * (seen.w * cover), seen.w * (1.0 - cover));
+}
+
+// The picture at p, where a pixel is px wide, over a page of the color `back`.
+float3 scene(float2 p, float px, float3 back) {
+    // The wall leans away toward the top, into haze and light. N points out of it, Y up along it.
+    const float LEAN = 0.92;
+    float3 N = float3(0.0, cos(LEAN), -sin(LEAN));
+    float3 Y = float3(0.0, sin(LEAN), cos(LEAN));
+    float3 ray = normalize(float3(p.x, p.y - 0.10, 1.05));
+    const float2 LAMP = float2(-0.6593, 0.7443);
+    const float3 WARM = float3(1.0, 0.78, 0.70);
+    float3 air = mix(back * float3(0.30, 0.24, 0.25), mix(float3(0.34, 0.225, 0.225), back, 0.12), smoothstep(-0.1, 1.15, p.y - 0.35 * p.x));
+    // Behind text the fine marks stand back.
+    float marks = mix(0.35, 1.0, wallpaper);
+
+    float4 seen = float4(0.0, 0.0, 0.0, 1.0);
+    float mass = 0.0;
+    float shade = 1.0;
+    float slant = -dot(ray, N);
+    for (int i = 0; i < 4; i++) {
+        if (slant < 0.02 || seen.w < 0.01) break;
+        float f = float(i);
+        float t = (2.55 + 0.62 * f) / slant;
+        float2 w = float2(ray.x * t, dot(ray * t, Y));
+        float fp = 0.5 * t * px;
+        // Each layer lies at its own angle: s runs along its strands, v across them, one strand to a whole number.
+        float angle = 1.12 - 0.62 * f;
+        float2 along = float2(cos(angle), sin(angle));
+        float2 across = float2(-along.y, along.x);
+        float s = dot(w, along);
+        float v = dot(w, across) * 2.7 + f * 3.7;
+        v += 0.42 * sin(s * 0.52 + f * 2.0) + 0.16 * sin(s * 1.35 + v * 0.7 + f);
+
+        // The wave runs up the wall through every layer: `tight` is the pull, `spark` the warmth ahead of it.
+        float phase = beat(dot(w, float2(0.35, 0.94)));
+        float tight = smoothstep(0.03, 0.24, phase) * (1.0 - smoothstep(0.26, 0.62, phase));
+        float spark = smoothstep(0.0, 0.12, phase) * (1.0 - smoothstep(0.12, 0.32, phase));
+
+        // Of the three strands that can reach this place, the one that stands highest. x runs from -1 to 1 across it.
+        float best = -1.0;
+        float x = 0.0;
+        float id = 0.0;
+        float radius = 0.5;
+        for (int j = -1; j <= 1; j++) {
+            float k = floor(v) + float(j);
+            float n = hash2(float2(k, f + 11.0));
+            float m = hash2(float2(k, f + 23.0));
+            float middle = k + 0.5 + 0.30 * sin(s * (0.75 + 0.6 * n) + m * TAU) + 0.10 * sin(s * 2.1 + n * 9.0);
+            float r = (0.37 + 0.15 * m + 0.07 * sin(s * 1.1 + n * 20.0)) * (1.0 + 0.17 * tight);
+            float o = (v - middle) / r;
+            if (abs(o) < 1.0) {
+                float high = sqrt(1.0 - o * o) * r + (m - 0.5) * 0.36 + 0.16 * sin(s * 0.9 + n * 30.0);
+                if (high > best) {
+                    best = high;
+                    x = o;
+                    id = k;
+                    radius = r;
+                }
+            }
+        }
+        if (best > -0.9) {
+            float cover = 1.0 - smoothstep(1.0 - min(5.0 * fp / radius, 0.9), 1.0, abs(x));
+            float n = hash2(float2(id, f + 31.0));
+            float z = sqrt(max(1.0 - x * x, 0.0));
+            // Fibrils along the strand: faint grooves.
+            float fibril = asin(clamp(x, -1.0, 1.0)) * 7.0 + n * 9.0 + 0.5 * sin(s * 2.3 + id);
+            float groove = abs(fract(fibril) - 0.5);
+            float fine = (1.0 - smoothstep(0.15, 0.6, fp * 7.0 / radius / max(z, 0.2))) * marks;
+            // Cells end to end along the strand, a little darker where two meet, each with its nucleus.
+            float len = 2.1 + n;
+            float cells = s / len + n * 5.0;
+            float c = fract(cells) - 0.5;
+            float disc = 1.0 - smoothstep(0.004, 0.012 + 1.5 * fp, abs(abs(c) - 0.5) * len);
+            float nucleus = 1.0 - smoothstep(0.60, 1.0, length(float2(c * len * 5.5, (x + 0.15) * 2.6)));
+            // Bands across it: rings around a round strand, thin dark lines between wide pale ones, and closer
+            // together where the wave pulls.
+            float bands = cells * len * 26.0 + 1.3 * sin(cells * TAU) * tight + 0.45 * z + 0.22 * sin(fibril * 0.9 + s * 1.7) + 0.10 * sin(fibril * 2.3 - s * 2.9);
+            float clear = (1.0 - smoothstep(0.16, 0.50, fp * 57.0)) * marks;
+            float wave = 0.5 + 0.5 * cos(bands * TAU);
+            float band = 1.0 - (1.0 - wave) * (1.0 - wave);
+
+            float3 n3 = normalize(float3(across * clamp(x + (groove - 0.25) * 0.42 * fine, -1.0, 1.0), max(z, 0.05)));
+            float lit = max(dot(n3, float3(LAMP * 0.91, 0.36)), 0.0);
+            // The lower strands lie in the shade of the higher ones.
+            float open = smoothstep(-0.25, 0.62, best);
+            float3 flesh = mix(float3(0.56, 0.235, 0.275), float3(0.74, 0.40, 0.41), n);
+            flesh *= mix(0.86, 0.75 + 0.17 * band, clear) * mix(1.0, 0.84 + 0.19 * smoothstep(0.02, 0.30, 0.5 - groove), fine);
+            flesh *= 1.0 - 0.40 * disc * marks;
+            flesh = mix(flesh, float3(0.42, 0.20, 0.30), nucleus * 0.45 * marks);
+            float3 color = flesh * (lit * lit * 2.2 * mix(0.25, 1.0, open) + 0.060) * shade * WARM * (1.0 + 0.7 * tight);
+            // A wet sheen, and the warmth of the wave.
+            float sheen = pow(max(dot(n3, normalize(float3(LAMP * 0.8, 0.9))), 0.0), 24.0);
+            color += float3(1.0, 0.72, 0.62) * sheen * 0.17 * open * shade;
+            color += float3(1.0, 0.56, 0.34) * spark * (0.17 + 0.12 * band * clear + 0.10 * (1.0 - z)) * shade;
+            float fog = 1.0 - exp(-max(t - 2.6, 0.0) * 0.20);
+            color = mix(color, air, fog * smoothstep(-0.7, 0.5, p.y));
+            mass += seen.w * cover * (1.0 - fog);
+            seen = behind(seen, color, cover);
+        }
+        // A thin blood vessel in the gaps of the first two layers.
+        if (i < 2 && seen.w > 0.05) {
+            const float WIDE = 0.055;
+            float o = abs(fract(v * 0.33 + 0.06 * sin(s * 3.1) + 0.03 * sin(s * 7.3)) - 0.5) / 0.33;
+            float cover = 1.0 - smoothstep(max(WIDE - 2.7 * fp, 0.0), WIDE + 2.7 * fp, o);
+            float3 color = float3(0.70, 0.20, 0.23) * (0.12 + 0.75 * sqrt(max(1.0 - o * o / (WIDE * WIDE), 0.0))) * shade;
+            float fog = 1.0 - exp(-max(t - 2.6, 0.0) * 0.20);
+            color = mix(color, air, fog * smoothstep(-0.7, 0.5, p.y));
+            mass += seen.w * cover * 0.8 * (1.0 - fog);
+            seen = behind(seen, color, cover);
+        }
+        shade *= 0.40;
+    }
+    float3 color = seen.rgb + air * seen.w * mix(0.25, 1.0, smoothstep(0.1, 0.9, p.y));
+    mass += 0.8 * seen.w;
+    // Quiet ground for text.
+    float quiet = mix(0.17, 1.0, smoothstep(-0.95, 0.12, p.y));
+    return finish(color * quiet, clamp(mass * mix(0.35, 1.0, quiet), 0.0, 1.0));
+}
+
+// How much of the page is the theme's own toward the newest lines, over the log, with fade counted in.
+float ground(float y) {
+    return clamp(fade, 0.0, 1.0) * smoothstep(0.32, 0.80, y);
+}
+
+half4 main(float2 xy) {
+    float4 under = float4(content.eval(xy));
+    float y = xy.y / resolution.y;
+    if (y > 0.80 && wallpaper < 0.5 && fade >= 1.0) return half4(under);
+    // Text and pictures are opaque, and Kolahal draws the page a step under opaque. The color test keeps
+    // the soft edges of letters. Nothing is drawn over either.
+    float3 back = float3(bg.rgb);
+    float amount = (1.0 - clamp(length(under.rgb - back * under.a) * 5.0, 0.0, 1.0)) * (1.0 - step(0.999, under.a));
+    if (amount <= 0.0) return half4(under);
+
+    // From the middle of the screen, in widths of a phone, y up. A wide screen shows more to both sides.
+    float unit = min(resolution.x, resolution.y * 0.5);
+    float3 color = scene(float2(xy.x - 0.5 * resolution.x, 0.5 * resolution.y - xy.y) / unit, 1.0 / unit, back);
+    if (wallpaper < 0.5) {
+        // Behind text the scene keeps its shapes but not its contrast. It is never bright under light text or
+        // dark under dark text, and it sinks into the page lower down.
+        float3 part = (color - back) * mix(0.36, 0.42, dark);
+        float l = max(dot(part, float3(0.30, 0.59, 0.11)), 0.0);
+        color = max(back + part / (1.0 + 2.4 * l * dark), 0.0);
+        amount *= 1.0 - ground(y);
+    }
+    // Dither, last of all, so the long gradients have no steps: noise of one level of the screen to either side.
+    color = mix(under.rgb, clamp(color, 0.0, 1.0), amount) + (grain(xy) + grain(xy + 41.0) - 1.0) / 255.0;
+    float alpha = mix(under.a, 1.0, amount);
+    return half4(float4(clamp(color, 0.0, alpha), alpha));
+}

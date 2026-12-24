@@ -1,0 +1,233 @@
+// @name Siphonophore
+// @description A colony of thousands hangs in the deep as one long glowing spiral, fishing with a curtain of threads
+// @author Kolahal
+// @version 1.0
+// @license MIT
+// @requires 1.12.0
+// @tags ocean, siphonophore, biology, calm
+// @suits dark good, light good, wallpaper poor
+// @param fade 0.0..1.0 = 1.0 Fade toward the newest lines
+// @animated
+// @fps 20
+//
+// Apolemia, a siphonophore: it looks like one animal and is thousands, grown from one egg and joined on one stem,
+// each with one task. At the outer end are those that swim, clear bells in two rows. Then, group after group, clear
+// leaves that shield, orange stomachs that eat for all, and threads that sting. The stem can be longer than any
+// whale, and it has been filmed lying in a spiral like this one, feeding.
+//
+// The spiral is solved the other way around: from how far a pixel is from the middle and at what angle follows
+// which turn of the stem it is next to, and how far along. Everything on the stem is then one leaf, one stomach and
+// one thread, repeated by the length along it. A pixel looks at the turn inside it and the one outside.
+//
+// Every motion makes whole turns in the 6283 seconds after which Kolahal's clock begins again, so it never jumps.
+// Over the log it is calmer and sinks into the page toward the newest lines, as much as `fade` says.
+//
+// What it costs: little. No marching, and away from the spiral a pixel is only water.
+
+uniform shader content;
+uniform float2 resolution;
+uniform float time;
+uniform float dark;
+uniform float wallpaper;
+uniform float fade;
+layout(color) uniform half4 bg;
+
+const float TAU = 6.2831853;
+// Times a whole number, this is a motion that ends where it began when the clock begins again.
+const float WHOLE = 0.001000029;
+
+float hash1(float n) {
+    n = fract(n * 0.1031);
+    n *= n + 33.33;
+    n *= n + n;
+    return fract(n);
+}
+
+// A number from 0 to 1 that looks random for each p (Dave Hoskins' hash without sine).
+float hash2(float2 p) {
+    float3 q = fract(float3(p.xyx) * 0.1031);
+    q += dot(q, q.yzx + 33.33);
+    return fract((q.x + q.y) * q.z);
+}
+
+float2 turned(float2 p, float a) {
+    float c = cos(a);
+    float s = sin(a);
+    return float2(c * p.x + s * p.y, c * p.y - s * p.x);
+}
+
+float noise(float2 p) {
+    float2 i = floor(p);
+    float2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash2(i), hash2(i + float2(1.0, 0.0)), f.x),
+               mix(hash2(i + float2(0.0, 1.0)), hash2(i + float2(1.0, 1.0)), f.x), f.y);
+}
+
+float sat(float x) {
+    return clamp(x, 0.0, 1.0);
+}
+
+float power(float x, float n) {
+    return pow(max(x, 0.0), n);
+}
+
+// Specks that drift up in the water, at two depths.
+float3 specks(float3 color, float2 p, float px, float3 tint, float amount) {
+    for (int i = 0; i < 2; i++) {
+        float k = float(i);
+        float many = i == 0 ? 13.0 : 6.0;
+        float rows = i == 0 ? 624.0 : 452.0;    // how many go by until the clock begins again
+        float2 g = p * many + float2(0.35 * sin(time * WHOLE * 40.0 + k), rows * time / 6283.0);
+        float2 id = float2(floor(g.x), mod(floor(g.y), rows));
+        float h = hash2(id + 60.0 + k * 9.0);
+        if (h > 0.70) {
+            float2 off = fract(g) - 0.25 - 0.5 * float2(hash2(id + 5.0), hash2(id + 17.0));
+            float size = (i == 0 ? 0.018 : 0.013) * (0.5 + 3.0 * (h - 0.70));
+            color = mix(color, tint, (1.0 - smoothstep(size, size + many * px * 1.3, length(off))) * amount);
+        }
+    }
+    return color;
+}
+
+// Where the stem ends, in turns from the middle.
+const float END = 3.30;
+
+// The picture at p, in widths of a phone from the middle of the screen, y up. px is a pixel.
+float3 paint(float2 p, float px) {
+    float3 back = float3(bg.rgb);
+    float beat = time * WHOLE;
+    float3 abyss = mix(mix(float3(0.800, 0.860, 0.930), back, 0.30), mix(float3(0.008, 0.011, 0.024), back * 0.25, 0.30), dark);
+    float3 sea = mix(float3(0.340, 0.560, 0.790), float3(0.022, 0.060, 0.115), dark);
+    float3 ice = mix(float3(0.740, 0.880, 0.980), float3(0.560, 0.800, 0.980), dark);
+    float3 white = mix(float3(1.0), float3(0.900, 0.970, 1.000), dark);
+    float3 warm = mix(float3(0.930, 0.330, 0.120), float3(1.000, 0.520, 0.260), dark);
+    float2 q = p - float2(0.018, 0.35);
+    float3 color = mix(abyss, sea, exp(-dot(q, q) * 2.6));
+    float3 specksColor = mix(float3(0.88, 0.95, 1.00), float3(0.24, 0.36, 0.48), dark);
+    float specksAmount = 0.45 * smoothstep(-1.1, 0.4, p.y);
+    if (dot(q, q) > 0.40) return specks(color, p, px, specksColor, specksAmount);
+
+    // Into the spiral's own plane, tilted from us and slowly bent by the water.
+    q += 0.012 * float2(sin(q.y * 7.0 + beat * 200.0), sin(q.x * 6.0 - beat * 170.0))
+       + 0.006 * float2(sin(q.y * 17.0 - beat * 260.0), sin(q.x * 15.0 + beat * 230.0));
+    const float SIZE = 1.12;
+    q = turned(q, -0.50) * SIZE;
+    float e = px * SIZE;
+    float closer = 0.5 - 0.5 * clamp(q.y / 0.5, -1.0, 1.0);     // 1 in the half nearer to us
+    q.y /= 0.70;
+    float r = length(q);
+    float an = atan(q.y, q.x) / TAU + 0.5;
+    float inner = floor(power((r - 0.040) / 0.118, 0.8696) - an);
+    float facing = mix(0.40, 1.0, closer);
+    float3 light = float3(0.0);
+    float3 body = float3(0.0);
+    float cover = 0.0;
+    for (int j = 0; j < 2; j++) {
+        float turns = inner + float(j) + an;
+        if (turns < 0.30 || turns > END) continue;
+        float seen = facing * smoothstep(0.30, 0.60, turns);    // the young end fades in
+        float s = r - 0.040 - 0.118 * power(turns, 1.15);       // across the stem, outward above 0
+        float arc = TAU * (0.040 * turns + 0.0549 * power(turns, 2.15));    // how far along it
+        float grow = smoothstep(0.30, 1.5, turns) * mix(0.72, 1.12, closer);
+        // The stem, thin where it is young.
+        float w = 0.0036 * mix(0.5, 1.0, grow);
+        float stem = sat((w - abs(s - 0.0035 * sin(arc * 90.0))) / (e * 1.15) + 0.5) * smoothstep(0.25, 0.45, turns);
+        cover = max(cover, stem * seen);
+        body += white * stem * seen * 0.85;
+        light += ice * exp(-abs(s) * 60.0) * 0.16 * seen * grow * (1.0 - smoothstep(END - 0.12, END, turns));
+        if (turns < END - 0.295) {
+            // Threads fall outward and trail behind. Never thinner than a pixel and a half: fainter instead.
+            if (s > 0.0 && s < 0.23) {
+                float cell = (arc + 1.25 * s + 6.0 * s * s + 0.008 * sin(s * 40.0 - beat * 500.0 + turns * 9.0)) * 92.0;
+                float id = floor(cell);
+                float len = (0.050 + 0.150 * hash1(id + 3.0)) * grow * (0.7 + 0.3 * sin(id * 0.21));
+                float lean = 1.25 + 12.0 * s;
+                float d = abs(fract(cell) - 0.5 - 0.5 * (hash1(id + 9.0) - 0.5)) / 92.0 / sqrt(1.0 + lean * lean);
+                float wide = max(0.0011, 0.75 * e);
+                float hair = sat((wide - d) / e + 0.5) * 0.0011 / wide * (1.0 - smoothstep(len * 0.45, max(len, 0.001), s));
+                float beads = 0.7 + 0.5 * power(0.5 + 0.5 * sin(s * 620.0 + id), 3.0);
+                body += mix(ice, warm, 0.18) * hair * beads * 0.95 * seen;
+                cover = max(cover, hair * 0.75 * seen);
+            }
+            // Leaves to both sides, clear, with a bright edge.
+            if (abs(s) < 0.075) for (int m = 0; m < 2; m++) {
+                float sg = m == 0 ? 1.0 : -1.0;
+                float at = arc * 19.0 + (m == 0 ? 0.0 : 0.5);
+                float id = floor(at);
+                float len = (0.030 + 0.012 * hash1(id + 31.0 * sg)) * max(grow, 0.25);
+                float2 b = turned(float2((fract(at) - 0.5) / 19.0, s * sg - 0.55 * len), -0.75 + 0.5 * hash1(id + 5.0));
+                b.y -= 3.0 * b.x * b.x;
+                b /= float2(0.40 * len * (1.0 - 0.30 * clamp(b.y / len, -1.0, 1.0)), 0.80 * len);
+                float d = length(b);
+                float on = sat((1.0 - d) * 0.55 * len / e + 0.5);
+                float rim = on * smoothstep(0.55, 1.0, d);
+                float lit = 0.5 + 0.5 * clamp(-b.x * 0.6 + b.y * 0.8, -1.0, 1.0);
+                float shine = sat(1.0 - length(b - float2(-0.3, 0.35)) * 2.6);
+                body += (ice * 0.20 + white * rim * (0.30 + 0.70 * lit) + white * shine * shine * 0.6) * on * seen;
+                cover = max(cover, on * (0.35 + 0.6 * rim) * seen);
+                // A stomach at the foot of each outer leaf.
+                if (m == 0) {
+                    float gd = length(float2((fract(at) - 0.24) / 19.0, s + 0.0035) / float2(0.0060, 0.0115)) / max(grow, 0.3);
+                    float gut = 1.0 - smoothstep(0.55, 1.25, gd);
+                    body += warm * gut * 1.05 * seen;
+                    cover = max(cover, gut * seen);
+                    light += warm * exp(-gd * 0.55) * 0.16 * seen;
+                }
+            }
+        } else if (abs(s) < 0.065) for (int m = 0; m < 2; m++) {
+            // The bells that swim, in two rows, smaller to the end. They beat one after another.
+            float sg = m == 0 ? 1.0 : -1.0;
+            float at = arc * 24.0 + (m == 0 ? 0.0 : 0.5);
+            float len = 0.052 * mix(0.22, 1.0, 1.0 - smoothstep(END - 0.20, END, turns));
+            float squeeze = 0.88 + 0.12 * sin(beat * 2600.0 + floor(at) * 0.9);
+            float2 b = float2((fract(at) - 0.5) / (0.46 * squeeze), (s * sg - 0.52 * len) / (0.50 * len));
+            float d = power(power(abs(b.x), 2.6) + power(abs(b.y), 2.6), 0.3846);
+            float on = sat((1.0 - d) * 0.45 * len / e + 0.5);
+            float rim = on * smoothstep(0.60, 1.0, d);
+            float hollow = 1.0 - smoothstep(0.30, 0.62, length(b - float2(0.0, 0.35)));
+            body += (ice * 0.26 + white * rim * 0.95 + ice * hollow * 0.35) * on;
+            cover = max(cover, on * (0.45 + 0.5 * rim));
+        }
+    }
+    cover = sat(cover);
+    // In the dark all this is light. In a light sea it is a pale, milky body with its orange parts.
+    float heat = sat((body.r - body.b) * 1.3);
+    float3 day = mix(mix(color, ice, 0.55), white, sat(body.b * 1.2));
+    day = mix(day, warm, heat);
+    color = mix(color, mix(day, color * 0.25 + body, dark), cover);
+    color += light * mix(0.10, 1.0, dark);
+    return specks(color, p, px, specksColor, specksAmount);
+}
+
+// How much of the page is the theme's own toward the newest lines, over the log, with fade counted in.
+float ground(float y) {
+    return clamp(fade, 0.0, 1.0) * smoothstep(0.32, 0.80, y);
+}
+
+half4 main(float2 xy) {
+    float4 under = float4(content.eval(xy));
+    float y = xy.y / resolution.y;
+    if (y > 0.80 && wallpaper < 0.5 && fade >= 1.0) return half4(under);
+    // Text and pictures are opaque, and Kolahal draws the page a step under opaque. The color test keeps
+    // the soft edges of letters. Nothing is drawn over either.
+    float3 back = float3(bg.rgb);
+    float amount = (1.0 - clamp(length(under.rgb - back * under.a) * 5.0, 0.0, 1.0)) * (1.0 - step(0.999, under.a));
+    if (amount <= 0.0) return half4(under);
+
+    // A wide screen shows more of the water to both sides.
+    float px = 1.0 / min(resolution.x, resolution.y * 0.62);
+    float3 color = paint(float2(xy.x - 0.5 * resolution.x, 0.5 * resolution.y - xy.y) * px, px);
+    if (wallpaper < 0.5) {
+        // Behind text it keeps its shapes but not its contrast: never bright under light text or dark under
+        // dark text. And it sinks into the page lower down.
+        float3 over = color - back;
+        float l = abs(dot(over, float3(0.30, 0.59, 0.11)));
+        color = back + over * mix(0.60, 0.80, dark) / (1.0 + 1.7 * l);
+        amount *= 1.0 - ground(y);
+    }
+    // Dither, last of all, so the long gradients have no steps: noise of one level of the screen to either side.
+    color = mix(under.rgb, clamp(color, 0.0, 1.0), amount) + (hash2(xy) + hash2(xy + 41.0) - 1.0) / 255.0;
+    float alpha = mix(under.a, 1.0, amount);
+    return half4(float4(clamp(color, 0.0, alpha), alpha));
+}

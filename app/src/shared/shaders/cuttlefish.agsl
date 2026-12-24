@@ -1,0 +1,320 @@
+// @name Cuttlefish
+// @description A cuttlefish hovers at night while dark bands run over its skin, made by thousands of tiny color cells
+// @author Kolahal
+// @version 1.0
+// @license MIT
+// @requires 1.12.0
+// @tags ocean, cuttlefish, biology, colors
+// @suits dark good, light good, wallpaper poor
+// @param fade 0.0..1.0 = 1.0 Fade toward the newest lines
+// @animated
+// @fps 14
+//
+// Sepia, hunting: the bands that run from head to tail are called the passing cloud. Each cell is a small bag of color
+// that muscles pull open or let shut, so a wave of dark is a wave of cells opening. Under them lies a layer that mirrors
+// the water, green and violet at a slant. A thin fin ripples around the whole body and holds it in place, and the pupil
+// is a W.
+//
+// Every motion makes whole turns in the 6283 seconds after which Kolahal's clock begins again, so it never jumps.
+// Over the log it is calmer and sinks into the page toward the newest lines, as much as `fade` says.
+//
+// What it costs: the animal is marched, in at most 44 steps, and only in a band around it; the arms and the fin are
+// measured only near them. The cells are drawn on the skin, and turn into their average where they would be too small.
+
+uniform shader content;
+uniform float2 resolution;
+uniform float time;
+uniform float dark;
+uniform float wallpaper;
+uniform float fade;
+layout(color) uniform half4 bg;
+
+const float TAU = 6.2831853;
+// Times a whole number, this is a motion that ends where it began when the clock begins again.
+const float WHOLE = 0.001000029;
+
+float sat(float x) {
+    return clamp(x, 0.0, 1.0);
+}
+
+float hash1(float n) {
+    n = fract(n * 0.1031);
+    n *= n + 33.33;
+    n *= n + n;
+    return fract(n);
+}
+
+// A number from 0 to 1 that looks random for each p (Dave Hoskins' hash without sine).
+float hash2(float2 p) {
+    float3 q = fract(float3(p.xyx) * 0.1031);
+    q += dot(q, q.yzx + 33.33);
+    return fract((q.x + q.y) * q.z);
+}
+
+float noise(float2 p) {
+    float2 i = floor(p);
+    float2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash2(i), hash2(i + float2(1.0, 0.0)), f.x),
+               mix(hash2(i + float2(0.0, 1.0)), hash2(i + float2(1.0, 1.0)), f.x), f.y);
+}
+
+float2 turned(float2 p, float a) {
+    float c = cos(a);
+    float s = sin(a);
+    return float2(c * p.x + s * p.y, c * p.y - s * p.x);
+}
+
+// The nearer of two distances, with a soft seam `k` wide between the two shapes.
+float blend(float a, float b, float k) {
+    float h = max(k - abs(a - b), 0.0) / k;
+    return min(a, b) - h * h * k * 0.25;
+}
+
+// Light that comes down in slow shafts from a place above the picture.
+float shafts(float2 p, float2 place, float beat) {
+    float2 d = p - place;
+    float a = atan(d.x, -d.y);
+    float s = 0.6 * noise(float2(a * 13.0 + 0.8 * sin(beat * 60.0), 1.0)) + 0.4 * noise(float2(a * 31.0 - 0.9 * sin(beat * 45.0), 5.0));
+    return exp(-length(d * float2(1.25, 1.0)) * 1.25) * (0.35 + 1.5 * s * s);
+}
+
+// Specks that drift down through the light, at two depths.
+float3 specks(float3 color, float2 p, float px, float3 tint, float amount) {
+    if (amount <= 0.0) return color;
+    float beat = time * WHOLE;
+    for (int i = 0; i < 2; i++) {
+        float k = float(i);
+        float many = i == 0 ? 13.0 : 6.0;
+        float rows = i == 0 ? 624.0 : 452.0;    // how many go by until the clock begins again
+        float2 g = p * many + float2(0.35 * sin(beat * 40.0 + k), rows * time / 6283.0);
+        float2 id = float2(floor(g.x), mod(floor(g.y), rows));
+        float h = hash2(id + 60.0 + k * 9.0);
+        if (h > 0.70) {
+            float2 off = fract(g) - 0.25 - 0.5 * float2(hash2(id + 5.0), hash2(id + 17.0));
+            float size = (i == 0 ? 0.018 : 0.013) * (0.5 + 3.0 * (h - 0.70));
+            color = mix(color, tint, (1.0 - smoothstep(size, size + many * px * 1.3, length(off))) * amount);
+        }
+    }
+    return color;
+}
+
+// The eye's axes in the animal's own frame, where x runs toward its arms and y up: right, up, and toward the eye.
+const float3 RIGHT = float3(0.813878, 0.000000, -0.581035);
+const float3 UP = float3(-0.308640, 0.847255, -0.432322);
+const float3 EYE = float3(0.492285, 0.531186, 0.689565);
+
+// Where the body's middle lies at x: it is never quite straight.
+float2 bow(float x, float beat) {
+    return float2(0.030 * sin(x * 2.2 + 0.6) - 0.012, 0.040 * sin(x * 1.9 - 0.4 + 0.5 * beat));
+}
+
+// How far P is from it (x), and from what (y): 0 the mantle, 1 the fin, 2 the head, 3 an arm, 4 an eye.
+float2 sepia(float3 P, float beat) {
+    P.yz -= bow(P.x, beat);
+    float x = P.x + 0.26;
+    float what = 0.0;
+    float d = 9.0;
+    // The mantle: broad behind the head, narrower toward the tail, with a tongue over the neck.
+    if (P.x > 0.62) {
+        d = P.x - 0.46;
+    } else {
+        float narrow = 1.0 + 0.24 * clamp(x, -0.9, 0.4) - 0.14 * max(x, 0.0);
+        float3 b = float3(x, P.y / (0.5 + 0.5 * narrow), P.z / narrow);
+        float3 r = float3(x < 0.0 ? 0.80 : 0.70, b.y > 0.0 ? 0.265 : 0.20, 0.375);
+        float k0 = length(b / r);
+        d = k0 * (k0 - 1.0) / max(length(b / (r * r)), 0.01);
+        d = max(d, x - 0.60 - 0.09 * (1.0 - smoothstep(0.0, 0.2, abs(P.z)))) * 0.92 - 0.012;
+        // The fin: a thin rim in the plane of the body, with waves of uneven height running along it.
+        float2 f = float2(x / 0.90, P.z / (0.500 * (0.35 + 0.65 * narrow)));
+        float fl = length(f);
+        float a = 3.1416 - abs(atan(f.y, f.x));    // 0 at the tail's end, where the waves of both sides meet
+        a = 3.1416 - sqrt(a * a + 0.08);
+        float tall = 0.050 + 0.020 * sin(a * 3.7 + 1.0 - beat);
+        float wave = P.y + 0.05 - tall * smoothstep(0.70, 1.02, fl) * sin(a * 11.0 + 1.1 * sin(a * 2.3) + beat * 3.0);
+        float fin = max(abs(wave) - 0.010, max((fl - 1.0 - 0.020 * sin(a * 7.0 + beat)) * 0.44, x - 0.60)) * 0.62;
+        if (fin < d) {
+            d = fin;
+            what = 1.0;
+        }
+    }
+    if (P.x < 0.10) return float2(min(d, 0.20 - P.x), what);
+    // The head, and an eye on each side.
+    float head = (length(float3(P.x - 0.50, P.y, P.z) / float3(0.26, 0.185, 0.235)) - 1.0) * 0.185;
+    if (head < d) what = 2.0;
+    d = blend(d, head, 0.05);
+    float ball = length(float3(P.x - 0.55, P.y - 0.055, abs(P.z) - 0.185)) - 0.090;
+    if (ball < d) what = 4.0;
+    d = blend(d, ball, 0.03);
+    // Eight arms around the mouth. They leave it side by side and part toward their tips; the upper two are raised.
+    float ax = P.x - 0.62;
+    if (ax < -0.12) return float2(min(d, 0.14 - ax), what);
+    float k = sat(ax / 0.66);
+    float2 a = float2(P.y + 0.02 + 0.20 * k * k, P.z);
+    float angle = atan(a.y, a.x) - 0.20 * k * sin(beat * 0.7 + 3.0 * k);
+    angle = mod(angle + 0.5 * TAU, TAU) - 0.5 * TAU;
+    float each = TAU / 8.0;
+    float id = clamp(floor(angle / each), -4.0, 3.0);
+    float g = hash1(id + 9.0);
+    float off = angle - (id + 0.5) * each - 0.26 * k * sin(id * 2.4 + 4.0 * k - beat);
+    float raised = 1.0 - step(1.0, abs(id + 0.5));
+    float ring = 0.112 * (1.0 - 0.34 * k) + k * k * (0.17 * raised + 0.10 * (g - 0.4));
+    ring += 0.018 * k * sin(k * 7.0 + id * 1.9 - beat);
+    float rad = length(a);
+    float len = 0.50 + 0.16 * g;
+    float w = 0.054 * (1.0 - sat(ax / len)) + 0.005;
+    float arm = length(float2(rad * cos(off) - ring, rad * sin(off))) - w;
+    arm = min(arm, rad - 0.084 + 0.30 * k);
+    arm = max(arm, max(-ax - 0.05, ax - len)) * (0.68 - 0.30 * k);
+    if (arm < d) what = 3.0;
+    // The next arm may be nearer than this one: go no farther than a little past the border between them.
+    arm = min(arm, rad * (0.5 * each - abs(angle - (id + 0.5) * each)) + 0.018);
+    return float2(blend(d, arm, 0.025), what);
+}
+
+// The picture at p, in widths of a phone from the middle of the screen, y up. px is a pixel.
+float3 paint(float2 p, float px) {
+    float3 back = float3(bg.rgb);
+    float slow = time * WHOLE;
+    float beat = slow * 900.0;
+    float3 abyss = mix(mix(float3(0.850, 0.870, 0.890), back, 0.30), mix(float3(0.010, 0.010, 0.022), back * 0.24, 0.30), dark);
+    float3 sea = mix(float3(0.560, 0.735, 0.810), float3(0.022, 0.060, 0.098), dark);
+    float2 g0 = p - float2(-0.05, 0.62);
+    float3 color = mix(abyss, sea, exp(-dot(g0, g0) * 1.7));
+    color = mix(color, mix(float3(0.950, 0.985, 0.985), float3(0.09, 0.22, 0.30), dark), 0.7 * shafts(p, float2(-0.35, 1.6), slow));
+
+    float size = 0.385;
+    float e = px / size;
+    float2 q = turned(p - float2(-0.045, 0.330 + 0.010 * sin(slow * 340.0)), 0.86) / size;
+    // It lies along a line in the picture, and slantwise in depth: a ray begins a little before it and ends behind.
+    float2 line = float2(1.96, -0.78);
+    float along = sat(dot(q - float2(-0.95, 0.34), line) / dot(line, line));
+    if (length(q - float2(-0.95, 0.34) - line * along) < 0.50) {
+        float3 o = RIGHT * q.x + UP * q.y;
+        float s = 0.12 - 1.12 * along;
+        float last = s + 1.00;
+        float best = 9.0;
+        float bestAt = s;
+        float hit = 0.0;
+        float2 m = float2(0.0);
+        for (int i = 0; i < 44; i++) {
+            m = sepia(o - EYE * s, beat);
+            float k = float(i);
+            if (m.x < 0.0016 + 0.000004 * k * k) {
+                hit = 1.0;
+                break;
+            }
+            if (m.x < best) {
+                best = m.x;
+                bestAt = s;
+            }
+            s += m.x;
+            if (s > last) break;
+        }
+        float cover = max(hit, 1.0 - smoothstep(0.2 * e, 1.2 * e, best));
+        if (cover > 0.0) {
+            if (hit < 0.5) {
+                s = bestAt;
+                m = sepia(o - EYE * s, beat);
+            }
+            float3 P = o - EYE * s;
+            float2 h = float2(0.005, 0.0);
+            float3 N = normalize(float3(sepia(P + h.xyy, beat).x, sepia(P + h.yxy, beat).x, sepia(P + h.yyx, beat).x) - m.x + 0.000001);
+            // From now on P is on the body as if it were straight, so that the marks keep their places as it bends.
+            P.yz -= bow(P.x, beat);
+
+            // The bands, bent over the body and ragged.
+            float warp = 0.30 * (noise(P.xz * float2(4.0, 5.0)) - 0.5) + 0.10 * (noise(P.xz * 15.0) - 0.5);
+            float wave = 0.5 + 0.5 * sin(P.x * 13.0 + 7.0 * P.z * P.z + 9.0 * warp + slow * 1300.0);
+            float band = smoothstep(0.30, 0.62, wave * (0.62 + 0.55 * (0.5 + 0.5 * sin(P.x * 3.4 + slow * 1300.0 + 1.0))));
+            if (m.y > 2.5) band = 0.30 + 0.45 * smoothstep(0.4, 0.7, wave) * sat(1.5 - (P.x - 0.62) * 2.5);
+            // The color cells: each a dot, wide where the band is dark.
+            float2 g = float2(P.x, atan(P.z, P.y + 0.12) * 0.32) * 62.0;
+            float2 id = floor(g);
+            float2 off = fract(g) - 0.5 - 0.56 * float2(hash2(id) - 0.5, hash2(id + 9.0) - 0.5);
+            float open = 0.12 + 0.62 * band + 0.10 * (hash2(id + 30.0) - 0.5);
+            float cell = 1.0 - smoothstep(open - 0.10, open + 0.10, length(off));
+            float cells = mix(band * 0.85, cell, 0.55 * (1.0 - smoothstep(0.004, 0.009, e)));
+            float3 cream = mix(float3(0.970, 0.880, 0.770), float3(0.900, 0.760, 0.620), dark);
+            float3 umber = mix(float3(0.300, 0.105, 0.095), float3(0.190, 0.050, 0.055), dark);
+            float3 rust = mix(float3(0.720, 0.350, 0.200), float3(0.640, 0.260, 0.130), dark);
+            float3 skin = mix(cream, mix(rust, umber, smoothstep(0.35, 0.95, band)), sat(cells * 1.05));
+            // White marks that stay where they are.
+            if (m.y < 0.5) skin = mix(skin, float3(0.96, 0.92, 0.86), 0.55 * smoothstep(0.66, 0.76, noise(P.xz * float2(10.0, 12.0) + 40.0)) * smoothstep(0.0, 0.15, P.y));
+            // Small raised knobs.
+            float3 rough = float3(noise(P.xz * 34.0), noise(P.xz * 34.0 + 50.0), noise(P.zx * 34.0 + 9.0)) - 0.5;
+            N = normalize(N + 0.22 * rough);
+
+            float3 L = float3(-0.461140, 0.851690, 0.248945);
+            float3 H = normalize(L + EYE);
+            float lit = sat(dot(N, L) * 0.80 + 0.20);
+            float rim = pow(max(1.0 - sat(dot(N, EYE)), 0.0), 2.6);
+            float3 key = mix(float3(1.0, 0.985, 0.960), float3(0.950, 0.900, 0.850), dark);
+            float3 c = skin * key * (mix(0.26, 0.10, dark) + mix(0.90, 1.02, dark) * lit * lit);
+            // The mirror layer under the cells.
+            float slant = dot(N, H);
+            float3 sheen = 0.5 + 0.5 * cos(TAU * (float3(0.05, 0.38, 0.62) + 1.3 * slant + 0.35 * P.x));
+            c += sheen * (mix(0.10, 0.20, dark) * (0.25 + rim * 1.6) * (0.4 + 0.6 * lit) * (1.0 - 0.5 * cells));
+            c += key * (0.30 * pow(max(slant, 0.0001), 40.0));
+            if (m.y > 0.5 && m.y < 1.5) {
+                // The fin is thin: light comes through, and a pale blue line runs near its edge.
+                float x = P.x + 0.26;
+                float narrow = 1.0 + 0.24 * clamp(x, -0.9, 0.4) - 0.14 * max(x, 0.0);
+                float2 f = float2(x / 0.90, P.z / (0.500 * (0.35 + 0.65 * narrow)));
+                float edge = (length(f) - 0.955 - 0.020 * sin(abs(atan(f.y, f.x)) * 7.0 + beat)) * 34.0;
+                float ray = 0.75 + 0.25 * cos(atan(f.y, f.x) * 90.0) * (1.0 - smoothstep(0.004, 0.010, e));
+                c = mix(mix(float3(0.700, 0.500, 0.460), float3(0.420, 0.260, 0.250), dark), skin, 0.35) * ((0.24 + 0.80 * lit) * ray);
+                c = mix(c, mix(float3(0.360, 0.720, 0.880), float3(0.46, 0.90, 1.00), dark), 0.72 * exp(-edge * edge));
+            }
+            // The eye: a W in a ring of silver and gold.
+            if (m.y > 3.5 && P.z > 0.0) {
+                float3 n = normalize(float3(P.x - 0.55, P.y - 0.055, P.z - 0.185));
+                float2 u = float2(dot(n, float3(0.940366, 0.0, -0.340132)), n.y - 0.06);
+                float r = length(u * float2(1.0, 1.25));
+                float soft = e / 0.09;
+                float bend = 0.16 * cos(u.x * 11.0) - 0.20 * u.x * u.x - 0.03;
+                float pupil = (1.0 - smoothstep(0.085, 0.085 + 2.0 * soft, abs(u.y - bend))) * (1.0 - smoothstep(0.52, 0.60, abs(u.x)));
+                float3 iris = mix(mix(float3(0.930, 0.800, 0.520), float3(0.80, 0.62, 0.34), dark), float3(0.62, 0.72, 0.70), 0.5 * r) * (0.35 + 0.8 * lit);
+                iris = mix(iris, float3(0.02, 0.02, 0.03), pupil);
+                iris += 0.9 * pow(max(dot(n, H), 0.0001), 90.0);
+                c = mix(c * 0.8, iris, 1.0 - smoothstep(0.74 - soft, 0.74 + soft, r));
+            }
+            // More water lies before the tail.
+            color = mix(color, mix(c, color, sat(0.17 + 0.34 * s)), cover);
+        }
+    }
+    color = specks(color, p, px, mix(float3(0.430, 0.560, 0.640), float3(0.28, 0.40, 0.46), dark), 0.40 * smoothstep(-1.1, 0.4, p.y));
+    return mix(color, abyss, (1.0 - smoothstep(-0.80, 0.0, p.y)) * 0.6);
+}
+
+// How much of the page is the theme's own toward the newest lines, over the log, with fade counted in.
+float ground(float y) {
+    return clamp(fade, 0.0, 1.0) * smoothstep(0.32, 0.80, y);
+}
+
+half4 main(float2 xy) {
+    float4 under = float4(content.eval(xy));
+    float y = xy.y / resolution.y;
+    if (y > 0.80 && wallpaper < 0.5 && fade >= 1.0) return half4(under);
+    // Text and pictures are opaque, and Kolahal draws the page a step under opaque. The color test keeps
+    // the soft edges of letters. Nothing is drawn over either.
+    float3 back = float3(bg.rgb);
+    float amount = (1.0 - clamp(length(under.rgb - back * under.a) * 5.0, 0.0, 1.0)) * (1.0 - step(0.999, under.a));
+    if (amount <= 0.0) return half4(under);
+
+    // A wide screen shows more of the water to both sides.
+    float px = 1.0 / min(resolution.x, resolution.y * 0.62);
+    float3 color = paint(float2(xy.x - 0.5 * resolution.x, 0.5 * resolution.y - xy.y) * px, px);
+    if (wallpaper < 0.5) {
+        // Behind text it keeps its shapes but not its contrast: never bright under light text or dark under
+        // dark text. And it sinks into the page lower down.
+        float3 over = color - back;
+        float l = abs(dot(over, float3(0.30, 0.59, 0.11)));
+        color = back + over * mix(0.60, 0.80, dark) / (1.0 + 1.7 * l);
+        amount *= 1.0 - ground(y);
+    }
+    // Dither, last of all, so the long gradients have no steps: noise of one level of the screen to either side.
+    color = mix(under.rgb, clamp(color, 0.0, 1.0), amount) + (hash2(xy) + hash2(xy + 41.0) - 1.0) / 255.0;
+    float alpha = mix(under.a, 1.0, amount);
+    return half4(float4(clamp(color, 0.0, alpha), alpha));
+}

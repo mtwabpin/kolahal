@@ -1,7 +1,7 @@
 // @title Ollama
 // @desc Ask a model on your own Ollama server a question: ollama <question>
 // @author Kolahal
-// @version 1.3
+// @version 1.4
 // @command
 // @usage <question>
 // @option url http://localhost:11434 Your Ollama server's address
@@ -40,10 +40,16 @@ if (!/^https?:\/\/[^\s/?#]+(\/[^\s?#]*)?$/.test(base)) {
   return fail(`${base} isn't a server's address`, ["Set one such as: plugin set ollama url http://localhost:11434"], "plugin set ollama url http://localhost:11434");
 }
 
-// A failed request: a timeout, or no server there.
+// Whether the server has answered in this run.
+let reached = false;
+
+// A failed request: a timeout, or no server there. A server that was never reached can time out too (a
+// firewall, a computer that is off), so only one that has answered is just slow.
 function unreachable(e) {
-  if (/time.?out/i.test(String(e.message || e))) {
-    return fail(`${model || NAME} took too long to answer`, ["Ask for a shorter answer", "Or try a smaller model"]);
+  if (model && /time.?out/i.test(String(e.message || e))) {
+    const hints = ["Ask for a shorter answer", "Or try a smaller model"];
+    if (!reached) hints.push(`Or check that Ollama runs at ${base}`);
+    return fail(`${model} took too long to answer`, hints);
   }
   return fail(`Couldn't reach Ollama at ${base}`, ["Check that it runs there and listens beyond its own computer", "Or set its address: plugin set ollama url <address>"], "plugin set ollama url ");
 }
@@ -53,6 +59,7 @@ if (!model) {
   let tags;
   try {
     tags = await http.get(`${base}/api/tags`);
+    reached = true;
   } catch (e) {
     return unreachable(e);
   }

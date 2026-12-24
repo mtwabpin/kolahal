@@ -1,13 +1,14 @@
 // @name Snowfall
 // @description Snow falls behind the text, for Christmas
 // @author Kolahal
-// @version 1.0
+// @version 1.1
 // @license MIT
 // @tags weather, winter, photo
 // @suits dark good, light fair, wallpaper good
 // @requires 1.4.0
 // @image photo Photo
 // @animated
+// @fps 60
 // @param amount 0.0..2.0 = 1.0 Amount of snow
 // @param size 0.5..1.5 = 1.0 Size of the flakes
 // @param lines 0.0..1.0 = 0.0 Fade toward the newest lines

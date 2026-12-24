@@ -1,0 +1,279 @@
+// @name Jellyfish bloom
+// @description Moon jellies at every depth under the last warm light of the day, near ones clear, far ones pale marks in the haze
+// @author Kolahal
+// @version 1.0
+// @license MIT
+// @requires 1.12.0
+// @tags ocean, jellyfish, biology, dusk, calm
+// @suits dark good, light good, wallpaper poor
+// @param fade 0.0..1.0 = 1.0 Fade toward the newest lines
+// @animated
+// @fps 12
+//
+// Moon jellies, Aurelia, come together in thousands: a bloom. Each has four pink horseshoes on top, a short fringe
+// at the hem and four frilled arms, and each is seen from its own side, some from above and some from below. Every
+// one beats in its own time.
+//
+// All are drawn by one function, from the farthest to the nearest, with more of the water's haze over those far
+// away. A bell is one ray against an ellipsoid: where the ray comes out is the far wall, where it goes in is the near
+// one. The fringe is one hair, repeated; on a small animal the hairs turn into their average.
+//
+// Every motion makes whole turns in the 6283 seconds after which Kolahal's clock begins again, so it never jumps.
+// Over the log it is calmer and sinks into the page toward the newest lines, as much as `fade` says.
+//
+// What it costs: most where the large ones are. An animal is worked out only near it, and most pixels are near none
+// or one. The beats are slow, so few frames are enough.
+
+uniform shader content;
+uniform float2 resolution;
+uniform float time;
+uniform float dark;
+uniform float wallpaper;
+uniform float fade;
+layout(color) uniform half4 bg;
+
+const float TAU = 6.2831853;
+// Times a whole number, this is a motion that ends where it began when the clock begins again.
+const float WHOLE = 0.001000029;
+
+float hash1(float n) {
+    n = fract(n * 0.1031);
+    n *= n + 33.33;
+    n *= n + n;
+    return fract(n);
+}
+
+// A number from 0 to 1 that looks random for each p (Dave Hoskins' hash without sine).
+float hash2(float2 p) {
+    float3 q = fract(float3(p.xyx) * 0.1031);
+    q += dot(q, q.yzx + 33.33);
+    return fract((q.x + q.y) * q.z);
+}
+
+float2 turned(float2 p, float a) {
+    float c = cos(a);
+    float s = sin(a);
+    return float2(c * p.x + s * p.y, c * p.y - s * p.x);
+}
+
+float noise(float2 p) {
+    float2 i = floor(p);
+    float2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash2(i), hash2(i + float2(1.0, 0.0)), f.x),
+               mix(hash2(i + float2(0.0, 1.0)), hash2(i + float2(1.0, 1.0)), f.x), f.y);
+}
+
+// Specks that drift up in the water, at two depths.
+float3 specks(float3 color, float2 p, float px, float3 tint, float amount) {
+    for (int i = 0; i < 2; i++) {
+        float k = float(i);
+        float many = i == 0 ? 13.0 : 6.0;
+        float rows = i == 0 ? 624.0 : 452.0;    // how many go by until the clock begins again
+        float2 g = p * many + float2(0.35 * sin(time * WHOLE * 40.0 + k), rows * time / 6283.0);
+        float2 id = float2(floor(g.x), mod(floor(g.y), rows));
+        float h = hash2(id + 60.0 + k * 9.0);
+        if (h > 0.70) {
+            float2 off = fract(g) - 0.25 - 0.5 * float2(hash2(id + 5.0), hash2(id + 17.0));
+            float size = (i == 0 ? 0.018 : 0.013) * (0.5 + 3.0 * (h - 0.70));
+            color = mix(color, tint, (1.0 - smoothstep(size, size + many * px * 1.3, length(off))) * amount);
+        }
+    }
+    return color;
+}
+
+// The angle from the top of a bell to its hem.
+const float HEM = 1.60;
+
+// One wall of a bell at the point P, seen along V; the bell is `wide` and `high`, and a pixel is e of it. Gives the
+// horseshoes (x), the canals (y), how much of the bell is there (z) and its bright edge (w).
+float4 wall(float3 P, float3 V, float wide, float high, float e, float spin) {
+    float a = atan(P.z, P.x) / TAU + 0.5 + spin;
+    float v = acos(clamp(P.y / high, -1.0, 1.0)) / HEM;    // 0 at the top, 1 at the hem
+    float hem = 0.985 - 0.035 * smoothstep(0.80, 1.0, abs(fract(a * 8.0) - 0.5) * 2.0);
+    float on = 1.0 - smoothstep(hem - e, hem + e, v);
+    if (on <= 0.0) return float4(0.0);
+    float3 N = normalize(float3(P.x / (wide * wide), P.y / (high * high), P.z / (wide * wide)));
+    float edge = pow(max(1.0 - abs(dot(N, V)), 0.0), 2.6);
+    float s = length(P.xz);
+    float k = (fract(a * 4.0) - 0.5) / 4.0 * TAU;
+    float2 h = float2(s * cos(k) - 0.330, s * sin(k));
+    float ha = atan(h.y, h.x);
+    float hr = length(h);
+    float bow = (hr - 0.155 - 0.007 * sin(ha * 11.0)) / (0.032 + e);
+    float shoe = exp(-bow * bow) * (1.0 - smoothstep(1.9, 2.5, abs(ha))) + 0.22 * (1.0 - smoothstep(0.10, 0.18, hr));
+    float g = abs(fract(a * 32.0) - 0.5) / 32.0 * TAU * s;
+    float canal = (1.0 - smoothstep(0.003, 0.012 + e, g)) * smoothstep(0.52, 0.62, v) * (1.0 - smoothstep(0.006, 0.020, e));
+    float line = (v - hem + 0.020) / (0.018 + e);
+    return float4(shoe, canal, on, edge + 0.55 * exp(-line * line));
+}
+
+// One moon jelly over the color: its middle, its size, how it leans, how far it is seen from below (above 0) or
+// from above, a number that makes it itself, and the haze in front of it.
+float3 jelly(float3 color, float2 p, float px, float2 at, float size, float lean, float up, float seed, float haze,
+             float3 sea, float3 pale, float3 rim, float3 mauve) {
+    float2 q = turned(p - at, lean) / size;
+    float3 behind = color;
+    float e = px / size;
+    float beat = time * WHOLE;
+    float stroke = beat * (700.0 + floor(hash1(seed) * 6.0) * 50.0) + seed * 2.1;
+    float shut = 0.5 + 0.5 * sin(stroke - 0.4 * sin(stroke));
+    float wide = 1.0 - 0.10 * shut;
+    float high = 0.50 + 0.10 * shut;
+    float hemY = high * cos(HEM);
+    float ce = cos(up);
+    float se = sin(up);
+    float spin = hash1(seed + 3.0);
+    float3 V = float3(0.0, se, ce);
+    float3 o = float3(q.x, q.y * ce, -q.y * se);
+    float3 L = float3(0.305503, 0.947058, 0.101834);
+    float3 S = float3(1.0 / wide, 1.0 / high, 1.0 / wide);
+    float3 os = o * S;
+    float3 vs = V * S;
+    float qa = dot(vs, vs);
+    float qb = dot(os, vs);
+    float disc = qb * qb - qa * (dot(os, os) - 1.0);
+    float reach = sqrt(max(disc, 0.0));
+    float skin = clamp(disc / qa / (2.0 * e), 0.0, 1.0);
+    if (disc > 0.0) {
+        float4 w = wall(o + V * (reach - qb) / qa, V, wide, high, e * 1.3, spin);
+        color = mix(color, mix(sea, pale, 0.30), w.z * skin * 0.20);
+        color = mix(color, mix(mauve, rim, 0.25), clamp(w.x * 0.50 + w.w * 0.22 + w.y * 0.10, 0.0, 1.0) * w.z * skin * step(-0.25, up));
+    }
+    // The fringe behind, the arms, and the fringe before.
+    float u = q.x / wide;
+    for (int i = 0; i < 2; i++) {
+        float far1 = i == 0 ? 1.0 : 0.0;
+        if (abs(u) < 1.0) {
+            float l = hemY * ce - wide * sqrt(1.0 - u * u) * (2.0 * far1 - 1.0) * se - q.y + 0.02;
+            if (l > 0.0 && l < 0.6) {
+                float x = clamp((q.x + l * 0.10 * sin(stroke - l * 4.0 + 1.0)) / (wide * (1.0 - 0.16 * l)), -1.0, 1.0);
+                float cell = (asin(x) / (TAU * 0.25) * 0.5 + 0.5) * 64.0;
+                float id = floor(cell);
+                float len = (0.20 + 0.30 * hash1(id + seed * 17.0 + far1 * 50.0)) * (0.8 + 0.3 * shut);
+                float lane = sqrt(max(1.0 - x * x, 0.02)) * TAU * 0.5 / 64.0 * wide;
+                float d = abs(fract(cell) - 0.5 + 0.35 * (hash1(id + 5.0) - 0.5)) * lane;
+                float hair = mix(clamp((0.0045 + 0.4 * e - d) / e + 0.3, 0.0, 1.0), 0.32, smoothstep(0.010, 0.030, e));
+                color = mix(color, mix(pale, rim, 0.35), hair * (1.0 - smoothstep(len * 0.25, len, l)) * mix(0.50, 0.24, far1));
+            }
+        }
+        float down = hemY * ce * 0.5 - q.y + 0.10;
+        if (i == 0 && down > 0.0 && down < 1.35 && abs(q.x) < 0.75) {
+            for (int j = 0; j < 4; j++) {
+                float k = float(j);
+                float g = hash1(k + seed * 5.0);
+                float len = 0.85 + 0.45 * g;
+                float s = q.x - cos((k + 0.5 + spin * 4.0) * TAU / 4.0) * (0.16 + 0.20 * down) - down * 0.13 * sin(down * 3.2 - stroke + g * 3.0);
+                float w = (0.040 + 0.060 * smoothstep(0.0, 0.35, down)) * (1.0 - 0.75 * smoothstep(0.35, len, down));
+                if (abs(s) > w * 1.6 + e || down > len) continue;
+                float run = down * 13.0 + k * 5.0 + (s > 0.0 ? 3.0 : 0.0);
+                float edge = w * (0.5 + 1.05 * (0.6 * noise(float2(run, k + seed)) + 0.4 * noise(float2(run * 2.6, k + 4.0))));
+                float c = clamp((edge - abs(s)) / e + 0.5, 0.0, 1.0);
+                if (c <= 0.0) continue;
+                float v = abs(s) / edge;
+                float fold = 0.5 + 0.5 * sin(run * 4.6 + v * 3.0);
+                float dens = 0.20 + 0.26 * fold * fold * v + 0.42 * smoothstep(0.65, 0.97, v);
+                color = mix(color, mix(pale, rim, 0.30 * (1.0 - v)), c * dens * (1.0 - smoothstep(len * 0.5, len, down)) * smoothstep(0.0, 0.2, down));
+            }
+        }
+    }
+    if (disc > 0.0) {
+        float3 P = o - V * (reach + qb) / qa;
+        float4 w = wall(P, V, wide, high, e, spin);
+        float3 N = normalize(float3(P.x / (wide * wide), P.y / (high * high), P.z / (wide * wide)));
+        float lit = clamp(dot(N, L) * 0.6 + 0.4, 0.0, 1.0);
+        float on = w.z * skin;
+        color = mix(color, mix(mix(sea, pale, 0.45), rim, 0.45 * lit * lit), on * (0.16 + 0.24 * lit * lit));
+        color = mix(color, mix(mauve, pale, 0.30 * lit * dark), clamp(w.x, 0.0, 1.0) * on * mix(0.74, 0.66, dark));
+        color = mix(color, pale, w.y * on * mix(0.32, 0.20, dark));
+        color = mix(color, mix(pale, rim, 0.60 * lit), clamp(w.w * (mix(0.45, 0.30, dark) + 0.85 * lit), 0.0, 1.0) * on * 0.92);
+        float shine = max(dot(N, normalize(L - V)), 0.0);
+        color = mix(color, rim, 0.35 * pow(shine, 24.0) * on);
+    }
+    return mix(color, behind, haze);
+}
+
+// The picture at p, in widths of a phone from the middle of the screen, y up. px is a pixel.
+float3 paint(float2 p, float px) {
+    float3 back = float3(bg.rgb);
+    float beat = time * WHOLE;
+    float3 abyss = mix(mix(float3(0.730, 0.765, 0.860), back, 0.30), mix(float3(0.016, 0.018, 0.038), back * 0.28, 0.30), dark);
+    float3 sea = mix(float3(0.420, 0.500, 0.700), float3(0.090, 0.105, 0.180), dark);
+    float3 dusk = mix(float3(1.000, 0.760, 0.620), float3(0.560, 0.330, 0.310), dark);
+    float3 pale = mix(float3(0.985, 0.985, 1.000), float3(0.700, 0.760, 0.880), dark);
+    float3 rim = mix(float3(1.000, 0.930, 0.870), float3(1.000, 0.760, 0.620), dark);
+    float3 mauve = mix(float3(0.740, 0.270, 0.460), float3(0.800, 0.480, 0.560), dark);
+
+    // The water, and the low sun's last shafts, which fan out from above the picture.
+    float2 fall = p - float2(0.12, 1.60);
+    float ang = atan(fall.x, -fall.y);
+    float shaft = 0.6 * noise(float2(ang * 10.0 + 0.7 * sin(beat * 55.0), 7.0)) + 0.4 * noise(float2(ang * 25.0 - 0.8 * sin(beat * 40.0), 3.0));
+    float3 color = mix(sea, abyss, smoothstep(mix(0.30, 0.18, dark), mix(0.90, 0.74, dark), clamp((1.10 - p.y) / 2.2, 0.0, 1.0)));
+    color = mix(color, dusk, clamp(1.75 * exp(-length(fall * float2(0.9, 1.0)) * 1.75) * (0.75 + 1.1 * shaft * shaft), 0.0, 0.92));
+
+    // Ten far ones, then five near ones with places of their own.
+    float bob = 0.010 * sin(beat * 160.0);
+    for (int i = 0; i < 15; i++) {
+        float k = float(i);
+        float2 at;
+        float size;
+        if (i < 10) {
+            float n = k / 10.0;
+            at = float2((fract(k * 0.618 + 0.31) - 0.5) * 1.08, -0.42 + 1.42 * fract(k * 0.382 + 0.13 + 0.09 * hash1(k)));
+            at += float2(0.012 * sin(beat * 90.0 + k), 0.014 * sin(beat * 130.0 + k * 2.0));
+            size = mix(0.018, 0.068, n * n);
+        }
+        else if (i == 10) { at = float2(0.345, 0.835 - bob); size = 0.100; }
+        else if (i == 11) { at = float2(0.330, 0.075 + bob); size = 0.110; }
+        else if (i == 12) { at = float2(-0.300, 0.720 - bob); size = 0.140; }
+        else if (i == 13) { at = float2(-0.235, 0.120 + bob); size = 0.175; }
+        else { at = float2(0.105, 0.445 - bob); size = 0.285; }
+        // Most pixels are near none of them. An animal hangs down, so its circle is a little below its middle.
+        float2 off = (p - at) / size;
+        if (dot(off, off) > 3.0) continue;
+        float lean = 1.3 * (hash1(k + 4.0) - 0.5);
+        float up = 1.5 * (hash1(k + 9.0) - 0.5);
+        float seed = k + 3.0;
+        float haze = mix(0.68, 0.36, k / 10.0);
+        if (i == 10) { lean = -0.50; up = 0.55; seed = 41.0; haze = 0.30; }
+        if (i == 11) { lean = -0.55; up = -0.45; seed = 44.0; haze = 0.26; }
+        if (i == 12) { lean = 0.55; up = -0.60; seed = 42.0; haze = 0.16; }
+        if (i == 13) { lean = 0.38; up = 0.38; seed = 43.0; haze = 0.06; }
+        if (i == 14) { lean = -0.30; up = -0.62; seed = 45.0; haze = 0.0; }
+        color = jelly(color, p, px, at, size, lean, up, seed, haze, sea, pale, rim, mauve);
+    }
+    color = specks(color, p, px, mix(float3(0.34, 0.38, 0.54), float3(0.62, 0.50, 0.50), dark), 0.40 * smoothstep(-1.1, 0.5, p.y));
+    return mix(color, abyss, (1.0 - smoothstep(-1.0, -0.10, p.y)) * mix(0.45, 0.58, dark));
+}
+
+// How much of the page is the theme's own toward the newest lines, over the log, with fade counted in.
+float ground(float y) {
+    return clamp(fade, 0.0, 1.0) * smoothstep(0.32, 0.80, y);
+}
+
+half4 main(float2 xy) {
+    float4 under = float4(content.eval(xy));
+    float y = xy.y / resolution.y;
+    if (y > 0.80 && wallpaper < 0.5 && fade >= 1.0) return half4(under);
+    // Text and pictures are opaque, and Kolahal draws the page a step under opaque. The color test keeps
+    // the soft edges of letters. Nothing is drawn over either.
+    float3 back = float3(bg.rgb);
+    float amount = (1.0 - clamp(length(under.rgb - back * under.a) * 5.0, 0.0, 1.0)) * (1.0 - step(0.999, under.a));
+    if (amount <= 0.0) return half4(under);
+
+    // A wide screen shows more of the water to both sides.
+    float px = 1.0 / min(resolution.x, resolution.y * 0.62);
+    float3 color = paint(float2(xy.x - 0.5 * resolution.x, 0.5 * resolution.y - xy.y) * px, px);
+    if (wallpaper < 0.5) {
+        // Behind text it keeps its shapes but not its contrast: never bright under light text or dark under
+        // dark text. And it sinks into the page lower down.
+        float3 over = color - back;
+        float l = abs(dot(over, float3(0.30, 0.59, 0.11)));
+        color = back + over * mix(0.60, 0.80, dark) / (1.0 + 1.7 * l);
+        amount *= 1.0 - ground(y);
+    }
+    // Dither, last of all, so the long gradients have no steps: noise of one level of the screen to either side.
+    color = mix(under.rgb, clamp(color, 0.0, 1.0), amount) + (hash2(xy) + hash2(xy + 41.0) - 1.0) / 255.0;
+    float alpha = mix(under.a, 1.0, amount);
+    return half4(float4(clamp(color, 0.0, alpha), alpha));
+}

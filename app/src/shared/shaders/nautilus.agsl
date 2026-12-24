@@ -1,0 +1,222 @@
+// @name Nautilus
+// @description A nautilus shell cut in half: chamber after chamber in one spiral, with a light in its heart, turning slowly
+// @author Kolahal
+// @version 1.0
+// @license MIT
+// @requires 1.12.0
+// @tags biology, shell, spiral, calm
+// @suits dark good, light good, wallpaper poor
+// @param fade 0.0..1.0 = 1.0 Fade toward the newest lines
+// @animated
+// @fps 5
+//
+// The shell grows three times as large with every turn, as the real one does, and always keeps its shape: that is
+// a logarithmic spiral. The animal lived in the large last room. The chambers behind it were its rooms before, and
+// it filled them with gas to float. The thin tube through all the walls is the siphuncle, which let it do so.
+//
+// The light in the smallest chambers shines out through the shell, and gets redder the more of it lies between.
+// It breathes, a faint wave of it goes outward, and the whole shell rocks by a few degrees in seven minutes.
+//
+// Over the log it is calmer and gives way to the page toward the newest lines, as much as `fade` says.
+//
+// What it costs: little. In a spiral like this the logarithm of the distance says at once which turn, which chamber
+// and which place in it a pixel is, so there is nothing to search. Lines thinner than a pixel get fainter.
+
+uniform shader content;
+uniform float2 resolution;
+uniform float time;
+uniform float dark;
+uniform float wallpaper;
+uniform float fade;
+layout(color) uniform half4 bg;
+
+const float TAU = 6.2831853;
+const float GROW = 0.17485;        // three times as large in a turn: the logarithm of 3, over TAU
+const float2 HEART = float2(0.095, 0.270);
+const float SIZE = 1.12;           // how far the lip is from the heart
+const float STEP = 0.369599;       // from wall to wall: a seventeenth of a turn
+const float ROOM = 2.35;           // how long the last room is, in radians
+const float LIP = 0.62;            // where the lip points
+
+// A number from 0 to 1 that looks random for each p (Dave Hoskins' hash without sine).
+float hash2(float2 p) {
+    float3 q = fract(float3(p.xyx) * 0.1031);
+    q += dot(q, q.yzx + 33.33);
+    return fract((q.x + q.y) * q.z);
+}
+
+float noise(float2 p) {
+    float2 i = floor(p);
+    float2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash2(i), hash2(i + float2(1.0, 0.0)), f.x),
+               mix(hash2(i + float2(0.0, 1.0)), hash2(i + float2(1.0, 1.0)), f.x), f.y);
+}
+
+// A color for the light theme and one for the dark.
+float3 tone(float3 light, float3 night) {
+    return mix(light, night, dark);
+}
+
+// The picture at p, in widths of a phone from the middle of the screen, y up. px is a pixel.
+float3 paint(float2 p, float px) {
+    float turn = TAU * time / 6283.0;
+    float2 q = p - HEART;
+    float r = max(length(q), 0.0001);
+    // How far back from the lip the outer wall over this place is, in radians: first within a turn, then with the
+    // whole turns further in. The shell opens counterclockwise.
+    float rock = 0.045 + 0.08 * sin(turn * 15.0);
+    float near0 = mod(LIP + rock - atan(q.y, q.x), TAU);
+    float turns = floor((log(SIZE / r) / GROW - near0) / TAU);
+    float back = near0 + TAU * turns;
+    float outer = SIZE * exp(-GROW * back);
+    float inner = outer / 3.0;
+    float gap = outer - inner;
+    float h = clamp((r - inner) / gap, 0.0, 1.0);    // 0 at the inner wall, 1 at the outer
+    float breath = 0.93 + 0.07 * sin(turn * 330.0);
+
+    // The dark around it, with the light that comes through the shell.
+    float off = max(r - SIZE * exp(-GROW * near0), 0.0);
+    float3 page = float3(bg.rgb);
+    float3 around = mix(mix(float3(0.945, 0.915, 0.895), page, 0.4), mix(float3(0.030, 0.027, 0.045), page * 0.30, 0.5), dark);
+    around = mix(around, tone(float3(1.0, 0.930, 0.860), float3(0.330, 0.170, 0.150)),
+                 (0.42 * exp(-off * 9.0) + 0.10 * exp(-off * 2.5)) * (0.35 + 0.65 * exp(-r * r * 3.0)) * breath);
+    around *= 1.0 + (noise(p * 3.0 + 4.0) - 0.5) * mix(0.03, 0.25, dark);
+    float3 color = around;
+
+    if (turns >= 0.0) {
+        // The walls between the chambers are bowed back in the middle. s is how far behind the last one we are.
+        float bow = 2.40 * h * (1.0 - h) * (1.0 - 0.25 * h) + 0.13 * h * h;
+        float s = back - ROOM - bow + 0.13;
+        float id = floor(s / STEP);
+        float f = s / STEP - id;    // 0 next to the wall nearer the lip, 1 at the next
+        bool room = s < 0.0;
+        float slant = 2.40 * (1.0 - 2.0 * h) / gap * r;
+        float square = 1.0 / sqrt(1.0 + slant * slant);
+        float wide = STEP * r;
+        float dn = room ? -s * r * square : min(f, 1.0 - f) * wide * square;    // how far the nearest wall is
+        float corner = min(h, 1.0 - h);
+        float bowl = 4.0 * h * (1.0 - h);
+
+        float heart = clamp(1.0 - exp(-max(back - 0.5, 0.0) * 0.27), 0.0, 1.0);
+        float lum = (0.10 + heart) * breath * (0.88 + 0.12 * sin(turn * 200.0 + back * 0.9));
+        // The colors of the light as it goes through more and more shell.
+        float3 hot = tone(float3(1.0, 0.985, 0.945), float3(1.0, 0.840, 0.640));
+        float3 mid = tone(float3(0.985, 0.875, 0.805), float3(0.800, 0.385, 0.265));
+        float3 deep = tone(float3(0.820, 0.735, 0.750), float3(0.135, 0.070, 0.105));
+
+        // The siphuncle: how far away it is, and half its width. It swells a little in each chamber.
+        float ds = abs(h - 0.43) * gap;
+        float tube = gap * 0.020 * (1.0 + 0.35 * sin(f * 3.14159)) + 0.0004;
+
+        float3 c;
+        if (room) {
+            // The last room is one long smooth hollow, lit from its last wall.
+            float t = -s;
+            float g = exp(-t * 1.55) * (0.42 + 0.58 * bowl) + 0.10 * bowl;
+            c = mix(deep * mix(1.08, 0.42, dark), mid, clamp(g * 0.95, 0.0, 1.0) * breath);
+            c = mix(c, hot, smoothstep(0.65, 1.05, g) * 0.45 * breath);
+            c *= mix(mix(0.88, 0.60, dark), 1.0, smoothstep(0.0, 0.22, corner));
+            // Lines of growth: where the lip was, day after day.
+            float day = t * 15.0 + bow * 6.0 + 1.2 * noise(float2(h * 4.0, t * 3.0));
+            float mark = 0.5 + 0.5 * cos(day * TAU);
+            c *= 1.0 - mark * mark * mark * (1.0 - smoothstep(0.2, 0.6, px / r * 15.0)) * mix(0.035, 0.16, dark)
+                * (0.4 + 0.6 * noise(float2(day * 0.5, 2.0)));
+            c += tone(float3(-0.020, 0.004, 0.016), float3(0.0, 0.016, 0.034))
+                * sin(h * 10.0 + t * 3.0 + 2.0 * noise(float2(h * 3.0, t * 2.0)));
+            c *= mix(mix(0.93, 0.50, dark), 1.0, smoothstep(-0.02, 0.34, back));
+        } else {
+            // A chamber is a bowl. Its floor is bright where the next wall throws light back, and near the tube, and
+            // its corners lie in shadow.
+            float g = 0.16 + 0.95 * pow(max(f, 0.0), 1.5) * (0.40 + 0.60 * bowl) + 0.55 * exp(-ds / (gap * 0.13));
+            g *= 0.80 + 0.35 * hash2(float2(id, 3.0));
+            g *= smoothstep(-0.05, 0.36, f) * (0.45 + 0.55 * smoothstep(0.0, 0.16, corner));
+            float glow = clamp(g * lum * 1.25, 0.0, 1.5);
+            c = mix(deep, mid, smoothstep(0.04, 0.55, glow));
+            c = mix(c, hot, smoothstep(0.55, 1.25, glow));
+            c *= mix(1.0, 0.40 + 0.75 * min(glow * 1.4, 1.0), dark);
+            // Fine lines on its floor along the wall, and a sheen of mother-of-pearl.
+            float lines = 0.5 + 0.5 * cos((f + 0.05 * noise(float2(h * 8.0, id))) * 15.0 * TAU);
+            lines = mix(lines, 0.5, smoothstep(0.25, 0.7, px / (wide * square) * 15.0));
+            c *= 1.0 + (lines - 0.5) * mix(0.05, 0.22, dark);
+            float pearl = sin(f * 7.0 + h * 9.0 + id * 0.7 + 3.0 * noise(float2(h * 3.0 + id, f * 2.0)));
+            c += tone(float3(-0.030, 0.004, 0.022), float3(-0.010, 0.030, 0.060)) * (pearl * (0.3 + 0.7 * heart));
+        }
+
+        // The cut walls: pale, lit through. Each gives off light to both its sides.
+        float3 cut = mix(tone(float3(0.985, 0.945, 0.915), float3(0.400, 0.255, 0.250)),
+                         tone(float3(1.0, 0.99, 0.965), float3(1.0, 0.880, 0.720)), clamp(lum * 1.05, 0.0, 1.0));
+        float rimmed = 2.0 * h - 1.0;
+        rimmed *= rimmed;
+        rimmed *= rimmed;
+        float ws = gap * 0.0085 * (1.0 + 1.2 * rimmed * rimmed) + 0.0003;
+        float wg = max(ws, 0.55 * px);
+        float part = s < -0.5 ? 0.0 : clamp((wg - dn) / px + 0.5, 0.0, 1.0) * ws / wg;
+        part *= smoothstep(tube * 1.7, tube * 2.3, ds);
+        if (s > -0.5) c += (hot - c) * exp(-dn / (gap * 0.030 + 0.001)) * 0.26 * lum * mix(0.6, 1.0, dark);
+        if (s > -0.2) {
+            float tg = max(tube, 0.55 * px);
+            float on = clamp((tg - ds) / px + 0.5, 0.0, 1.0) * tube / tg * smoothstep(-0.10, 0.0, s);
+            c = mix(c, hot, exp(-ds / (gap * 0.05)) * 0.35 * min(lum, 1.0) * smoothstep(-0.2, 0.0, s));
+            float under = smoothstep(0.0, 1.0, (0.43 - h) * gap / tube * 0.5 + 0.5);
+            c = mix(c, mix(cut, hot, 0.5) * (1.0 - 0.35 * under * dark), on * 0.92);
+        }
+        c = mix(c, cut, part);
+        // In the very middle, where a chamber is only a few pixels, all of it becomes one light.
+        c = mix(c, mix(mid, hot, 0.5), smoothstep(0.25, 0.6, px / wide));
+
+        // The spiral wall, in layers. The inner one is the outer wall of the next turn in.
+        float wall = outer * 0.0125 + 0.0008;
+        float thick = max(wall, px);
+        float thin = max((inner * 0.0125 + 0.0008) * 0.6, 0.6 * px);
+        float edge = outer - r;
+        float so = clamp((thick - edge * 0.985) / px + 0.5, 0.0, 1.0) * (turns < 0.5 ? wall / thick : 1.0);
+        float si = clamp((thin - (r - inner) * 0.985) / px + 0.5, 0.0, 1.0);
+        float layer = mix(clamp(edge / wall, 0.0, 1.0), 1.0, smoothstep(0.25, 0.6, px / wall));    // no layers in a thin one
+        c = mix(c, mix(cut * mix(0.90, 0.52, dark), cut, smoothstep(0.25, 0.55, layer)), so);
+        c = mix(c, cut, si * 0.9);
+        if (turns < 0.5) {
+            // The brown flames of the outside show at the rim of the last turn.
+            float flame = smoothstep(0.35, 0.60, noise(float2(back * 7.0, 2.0)));
+            c = mix(c, tone(float3(0.720, 0.520, 0.440), float3(0.260, 0.095, 0.070)),
+                    so * (1.0 - smoothstep(0.10, 0.35, layer)) * flame);
+            c = mix(around, c, clamp(edge / px + 0.5, 0.0, 1.0));
+        }
+        color = c;
+    }
+    // The heart glows over what is around it, and the picture gets darker toward its foot.
+    color += tone(float3(0.04, 0.03, 0.02), float3(0.62, 0.33, 0.19)) * (exp(-r * r * 46.0) * 0.55 * breath);
+    return color * (1.0 - 0.45 * dark * (1.0 - smoothstep(-1.05, -0.25, p.y)));
+}
+
+// How much of the page is the theme's own toward the newest lines, over the log, with fade counted in.
+float ground(float y) {
+    return clamp(fade, 0.0, 1.0) * smoothstep(0.32, 0.80, y);
+}
+
+half4 main(float2 xy) {
+    float4 under = float4(content.eval(xy));
+    float y = xy.y / resolution.y;
+    if (y > 0.80 && wallpaper < 0.5 && fade >= 1.0) return half4(under);
+    // Text and pictures are opaque, and Kolahal draws the page a step under opaque. The color test keeps
+    // the soft edges of letters. Nothing is drawn over either.
+    float3 back = float3(bg.rgb);
+    float amount = (1.0 - clamp(length(under.rgb - back * under.a) * 5.0, 0.0, 1.0)) * (1.0 - step(0.999, under.a));
+    if (amount <= 0.0) return half4(under);
+
+    // A wide screen shows more to both sides.
+    float px = 1.0 / min(resolution.x, resolution.y * 0.62);
+    float3 color = paint(float2(xy.x - 0.5 * resolution.x, 0.5 * resolution.y - xy.y) * px, px);
+    if (wallpaper < 0.5) {
+        // Behind text it keeps its shapes but not its contrast: never bright under light text or dark under
+        // dark text. And it sinks into the page lower down.
+        float3 over = color - back;
+        float l = abs(dot(over, float3(0.30, 0.59, 0.11)));
+        color = back + over * mix(0.60, 0.80, dark) / (1.0 + 1.7 * l);
+        amount *= 1.0 - ground(y);
+    }
+    // Dither, last of all, so the long gradients have no steps: noise of one level of the screen to either side.
+    color = mix(under.rgb, clamp(color, 0.0, 1.0), amount) + (hash2(xy) + hash2(xy + 41.0) - 1.0) / 255.0;
+    float alpha = mix(under.a, 1.0, amount);
+    return half4(float4(clamp(color, 0.0, alpha), alpha));
+}

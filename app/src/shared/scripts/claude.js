@@ -1,11 +1,11 @@
 // @title Claude
 // @desc Ask Claude a question with your own Anthropic API key: claude <question>
 // @author Kolahal
-// @version 1.3
+// @version 1.4
 // @command
 // @usage <question>
 // @secret ANTHROPIC_API_KEY api.anthropic.com An Anthropic API key: platform.claude.com → API keys
-// @option model claude-sonnet-5-5 The model: claude-sonnet-5-5, claude-opus-5-5, claude-haiku-5-5 or another
+// @option model claude-sonnet-5-6 The model: claude-sonnet-5-6, claude-opus-5-6, claude-haiku-5-5 or another
 // @option system "" Instructions for every answer (empty: short answers in plain text)
 // @tags ai, assistant
 // @requires 0.5.23
@@ -30,13 +30,18 @@ const NAME = "Claude";
 const SYSTEM = "Answer briefly, in plain text without Markdown: the answer is read on a phone.";
 // Sonnet and Opus take Anthropic's server-side fallback: a question one of them declines is asked again
 // of the model Anthropic picks for it.
-const FALLBACK = ["claude-sonnet-5-5", "claude-opus-5-5", "claude-opus-5", "claude-fable-5-2", "claude-fable-5-1"];
+const FALLBACK = [
+  "claude-sonnet-5-6", "claude-sonnet-5-5", "claude-opus-5-6", "claude-opus-5-5", "claude-opus-5",
+  "claude-fable-5-2", "claude-fable-5-1", "claude-fable-5",
+];
+// Haiku 4.5 refuses a request that sets an effort.
+const NO_EFFORT = /^claude-haiku-4-5/;
 
 // A failure: what went wrong, then a hint a line. Copy gives the command a hint suggests.
 const fail = (what, hints = [], copy) => log(fmt.color("bad", what), hints.join("\n") || null, copy ? { copy } : {});
 
 const question = (argline || "").trim();
-const model = (options.model || "").trim() || "claude-sonnet-5-5";
+const model = (options.model || "").trim() || "claude-sonnet-5-6";
 if (!question) return log(fmt.color("muted", "Usage: claude <question>"), `Model: ${model}`);
 
 const key = secrets.get("ANTHROPIC_API_KEY");
@@ -51,8 +56,8 @@ const body = {
   max_tokens: 8000,
   system: (options.system || "").trim() || SYSTEM,
   messages: [{ role: "user", content: question }],
-  output_config: { effort: "low" },
 };
+if (!NO_EFFORT.test(model)) body.output_config = { effort: "low" };
 const headers = { "x-api-key": key, "anthropic-version": "2026-10-21" };
 if (FALLBACK.includes(model)) {
   body.fallbacks = "default";

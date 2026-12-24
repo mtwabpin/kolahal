@@ -1,0 +1,348 @@
+// @name Motor protein
+// @description A walking protein draws a bubble many times its size along a track inside a cell, one small step after another
+// @author Kolahal
+// @version 1.0
+// @license MIT
+// @requires 1.12.0
+// @tags biology, cell, protein, calm
+// @suits dark good, light good, wallpaper poor
+// @param fade 0.0..1.0 = 1.0 Fade toward the newest lines
+// @animated
+// @fps 10
+//
+// A kinesin carries a vesicle along a microtubule, to scale. The track is 25 nanometers across: 13 rows of beads of
+// two kinds in turn, set off from row to row as a spiral. The kinesin has two feet, which pass each other, 16
+// nanometers at a time, a thin twisted stalk, and a hold on the bubble, whose skin is studded with other proteins.
+// A step takes three seconds here; in a cell it walks some hundred steps in one. The view goes along at an even pace.
+//
+// What it costs: the bubble, the track and the walker are marched each on their own, and only where the ray comes
+// near them. The bubble's skin is worked out directly, so its proteins need few steps. The far tracks are six lines.
+
+uniform shader content;
+uniform float2 resolution;
+uniform float time;
+uniform float dark;
+uniform float wallpaper;
+uniform float fade;
+layout(color) uniform half4 bg;
+
+const float TAU = 6.2831853;
+// How large the bubble is, in nanometers.
+const float BALL = 64.0;
+
+// A number from 0 to 1 that looks random for each p (Dave Hoskins' hash without sine).
+float hash(float2 p) {
+    float3 q = fract(float3(p.xyx) * 0.1031);
+    q += dot(q, q.yzx + 33.33);
+    return fract((q.x + q.y) * q.z);
+}
+
+float smin(float a, float b, float k) {
+    float h = max(k - abs(a - b), 0.0) / k;
+    return min(a, b) - h * h * k * 0.25;
+}
+
+float rod(float3 p, float3 a, float3 b) {
+    float3 q = p - a, d = b - a;
+    return length(q - d * clamp(dot(q, d) / dot(d, d), 0.0, 1.0));
+}
+
+// The protein nearest to q on the bubble, if there is one. The ball is laid out as the faces of a cube, 12 cells by
+// 12 on each. Returns its distance; `at` is the point of its middle line nearest to q, `kind` what it is (0 to 1),
+// and `edge` how far the next cell is.
+float protein(float3 q, out float3 at, out float kind, out float edge) {
+    float3 a = abs(q);
+    float side;
+    float2 uv;
+    float big = max(a.x, max(a.y, a.z));
+    if (a.x >= big) { uv = q.yz / a.x; side = q.x > 0.0 ? 1.0 : 2.0; }
+    else if (a.y >= big) { uv = q.xz / a.y; side = q.y > 0.0 ? 3.0 : 4.0; }
+    else { uv = q.xy / a.z; side = q.z > 0.0 ? 5.0 : 6.0; }
+    uv = atan(uv) * 7.6394373;
+    float2 id = floor(uv), f = uv - id - 0.5;
+    float n = hash(id + side * 31.7), m = hash(id * 1.3 + side * 17.1 + 5.0);
+    edge = (0.5 - max(abs(f.x), abs(f.y))) * 7.0 + 1.5;
+    kind = n;
+    at = q;
+    if (n < 0.40) return 1000.0;
+    float2 c = tan((id + 0.5 + (float2(m, fract(m * 7.7)) - 0.5) * 0.24) / 7.6394373);
+    float3 dir = normalize(side < 2.5 ? float3(side < 1.5 ? 1.0 : -1.0, c) : (side < 4.5 ? float3(c.x, side < 3.5 ? 1.0 : -1.0, c.y) : float3(c, side < 5.5 ? 1.0 : -1.0)));
+    float al = dot(q, dir), k = fract(n * 13.7);
+    float tall, wide;
+    if (n > 0.90) {
+        // A pump: a head on a neck.
+        float neck = length(q - dir * clamp(al, BALL, BALL + 7.0)) - 1.1;
+        at = dir * (BALL + 7.2);
+        float head = length(q - at) - 2.7;
+        if (neck < head) { at = dir * clamp(al, BALL, BALL + 7.0); return neck; }
+        return head;
+    }
+    tall = 0.3 + 3.0 * k * k;
+    wide = 1.3 + 1.3 * fract(n * 5.3);
+    at = dir * clamp(al, BALL - 1.0, BALL + tall);
+    return length(q - at) - wide;
+}
+
+// The track, along x. two: which of the two kinds of beads.
+float track(float3 p, float along, out float two) {
+    float r = length(p.yz);
+    float row = (atan(p.z, p.y) / TAU + 0.5) * 13.0, id = floor(row);
+    float x = (p.x + along) / 4.0 + (id + 0.5) * 3.0 / 13.0;
+    float n = floor(x);
+    two = mod(n, 2.0);
+    float3 l = float3((x - n - 0.5) * 4.0, (row - id - 0.5) * TAU / 13.0 * 10.8, r - 10.6);
+    return max(length(l * float3(1.05, 0.88, 1.0)) - 2.72, r - 13.2) * 0.85;
+}
+
+// The walker: its feet a and b, its hip, and the tail that holds the bubble.
+float walker(float3 p, float3 a, float3 b, float3 hip, float3 tail) {
+    float d = 1000.0;
+    if (p.y < 40.0) {
+        float3 q = p - a, w = p - b;
+        float bump = 0.32 * sin(p.x * 1.7 + 1.0) * sin(p.y * 1.5) * sin(p.z * 1.9 + 2.0);
+        d = min(smin(length(q * float3(0.82, 1.0, 1.05)) - 3.6, length(q - float3(1.8, 2.7, 0.6)) - 2.3, 1.8),
+                smin(length(w * float3(0.82, 1.0, 1.05)) - 3.6, length(w - float3(1.8, 2.7, 0.6)) - 2.3, 1.8)) + bump;
+        d = smin(d, min(rod(p, a + float3(1.0, 3.0, 0.0), hip), rod(p, b + float3(1.0, 3.0, 0.0), hip)) - 0.8, 0.8);
+    }
+    // The stalk: two strands wound round each other.
+    float3 ax = normalize(tail - hip);
+    float s = dot(p - hip, ax);
+    float3 u = normalize(cross(ax, float3(0.0, 0.0, 1.0))), v = cross(ax, u);
+    float3 o = (u * cos(s * 0.40) + v * sin(s * 0.40)) * 0.95;
+    d = min(d, (min(rod(p - o, hip, tail), rod(p + o, hip, tail)) - 0.95) * 0.8);
+    return min(d, min(length(p - tail - float3(2.8, 0.2, 0.0)) - 2.8, length(p - tail + float3(2.5, -0.4, 0.0)) - 3.0));
+}
+
+// How near the ray from o along d comes to the line from a to b.
+float passes(float3 o, float3 d, float3 a, float3 b, out float t) {
+    float3 v = b - a, w = o - a;
+    float vv = dot(v, v), k = dot(d, v);
+    float s = clamp((dot(v, w) - k * dot(d, w)) / max(vv - k * k, 0.001), 0.0, 1.0);
+    t = dot(v * s - w, d);
+    return length(w + d * t - v * s);
+}
+
+// The color of a surface: albedo a in so much light, and in so much of the dim light from all around.
+float3 dye(float3 a, float lit, float around) {
+    float3 night = a * (float3(1.0, 0.90, 0.83) * lit * 1.55 + float3(0.100, 0.092, 0.150) * around);
+    float3 day = mix(mix(float3(0.300, 0.260, 0.420), a, 0.40), mix(float3(1.0, 0.985, 0.955), a, 0.42), 1.0 - exp(-1.9 * lit - 0.24 * around));
+    return mix(day, night / (1.0 + 0.24 * night), dark);
+}
+
+// The picture at p, where a pixel is px wide, over a page of the color `back`.
+float3 scene(float2 p, float px, float3 back) {
+    // The walk: 2094 steps in the clock's round.
+    float T = time * 2094.0 / 6283.0, k = floor(T), f = T - k;
+    float e = smoothstep(0.30, 0.78, f), up = sin(e * 3.14159);
+    float side = mod(k, 2.0) * 2.0 - 1.0;
+    float along = 8.0 * (T - 2.0 * floor(T * 0.5)) + 4.0;
+    float3 still = float3(4.0 - 8.0 * f, 15.6, 0.0);
+    float3 swing = float3(-4.0 - 8.0 * f + 16.0 * e, 15.6 + 4.5 * up, side * 5.0 * up);
+    float3 hip = float3(6.4 * (e - f) + 1.0, 28.0 + 0.8 * up, 0.0);
+    float W = TAU / 6283.0;
+    float3 cargo = float3(-26.0, 131.0, 0.0) + float3(0.6 * sin(TAU * f), 0.8 * cos(W * time * 700.0), 0.8 * sin(W * time * 410.0));
+    float3 tail = cargo + normalize(float3(-6.0, 24.0, 0.0) - float3(-26.0, 131.0, 0.0)) * (BALL + 3.0);
+
+    // The eye, and the light from the upper right.
+    float3 fw = float3(0.7578, 0.0, -0.6524), rt = float3(0.6524, 0.0, 0.7578);
+    float3 o = float3(-4.0, 48.0, 0.0) - fw * 380.0;
+    float3 d = normalize(fw * 380.0 + rt * p.x * 178.0 + float3(0.0, p.y * 178.0, 0.0));
+    float3 lamp = normalize(rt * 0.76 + float3(0.0, 0.50, 0.0) - fw * 0.36);
+    float pw = px * 178.0;                          // a pixel at the walker
+
+    // The cell around it.
+    float glow = exp(-1.7 * length((p - float2(0.80, 0.70)) * float2(1.0, 0.72)));
+    float high = smoothstep(-1.0, 0.8, p.y);
+    float3 night = back * mix(0.24, 0.70, high) + float3(0.44, 0.285, 0.265) * glow;
+    float3 day = mix(back * float3(0.875, 0.865, 0.905), back * float3(0.925, 0.915, 0.945), high);
+    day = mix(day, float3(1.0, 0.965, 0.925), 0.9 * glow);
+    float3 sky = mix(day, night, dark);
+    float3 color = sky;
+    // Its nucleus, a far shore.
+    float shore = length(p - float2(-1.55, -2.05)) - 1.98;
+    color = mix(color, sky * mix(0.955, 0.62, dark), 1.0 - smoothstep(-0.012, 0.012, shore));
+    float lip = exp(-abs(shore) * (shore > 0.0 ? 22.0 : 55.0)) * smoothstep(-0.9, 0.35, p.x + p.y * 0.3);
+    color = mix(color, mix(float3(1.0, 0.98, 0.95), float3(0.62, 0.42, 0.44), dark), lip * mix(0.45, 0.24, dark));
+
+    // Tracks far off, each with a bubble of its own.
+    for (int i = 0; i < 6; i++) {
+        float fi = float(i), n = fract(0.37 + fi * 0.618);
+        float a = 0.30 + (n - 0.5) * 1.1;
+        float2 dir = float2(cos(a), sin(a)), q = p - float2(0.0, -0.66 + fi * 0.27);
+        float s = dot(q, dir), v = dot(q, float2(-dir.y, dir.x)) + 0.05 * s * s * (n - 0.3);
+        float w = (0.0022 + 0.0042 * fract(n * 5.7)) * max(1.0 - 0.35 * s, 0.2);
+        float at = fract(time * floor(3.0 + 5.0 * n) * 6.0 / 6283.0 + n * 3.0) * 2.6 - 1.3;
+        float2 c = float2(s - at, v - w * 6.6);
+        float r = w * 4.6, reach = length(c) - r;
+        if (abs(v) > w + px && reach > px) continue;
+        float line = 1.0 - smoothstep(w - px, w + px, abs(v));
+        float close = 0.35 + 0.65 * smoothstep(0.0015, 0.0065, w);
+        float3 tone = dye(float3(0.66, 0.48, 0.52), 0.55 * smoothstep(0.0, 1.0, v / w) * (0.2 + 1.2 * glow), 0.55);
+        color = mix(color, mix(sky, tone, 0.62 * close), line * 0.9);
+        float lit = smoothstep(0.05, 1.0, dot(c / r, float2(0.83, 0.55)));
+        tone = dye(float3(0.80, 0.50, 0.50), 0.55 * lit * (0.25 + 1.3 * glow), 0.6);
+        color = mix(color, mix(sky, tone, 0.66), 1.0 - smoothstep(-px, px, reach));
+    }
+
+    float seen = 100000.0;                          // how far the nearest thing yet lies
+    // The track: between where the ray meets a tube round it and where it leaves.
+    float A = dot(d.yz, d.yz), B = dot(o.yz, d.yz), C = dot(o.yz, o.yz) - 13.6 * 13.6;
+    float q2 = B * B - A * C;
+    if (q2 > 0.0) {
+        float t = (-B - sqrt(q2)) / A, end = -B / A + 2.0, close = 1000.0, tc = t, two;
+        for (int i = 0; i < 26; i++) {
+            float h = track(o + d * t, along, two);
+            if (h < close) { close = h; tc = t; }
+            if (h < 0.04 || t > end) break;
+            t += h;
+        }
+        // Steps used up while it still skims along a bead: it is as good as on it.
+        float cover = close < 0.04 || (t <= end && close < 0.5) ? 1.0 : 1.0 - smoothstep(0.0, pw * 1.2, close);
+        if (cover > 0.0) {
+            t = tc;
+            float3 q = o + d * t;
+            float2 g = float2(0.10, -0.10);
+            float z;
+            float3 n = normalize(g.xyy * track(q + g.xyy, along, z) + g.yyx * track(q + g.yyx, along, z) + g.yxy * track(q + g.yxy, along, z) + g.xxx * track(q + g.xxx, along, z));
+            track(q, along, two);
+            float deep = smoothstep(10.0, 13.0, length(q.yz));
+            // The bubble, and the feet, stand between it and the light.
+            float3 w = q - cargo;
+            float bl = dot(w, lamp), sun = bl > 0.0 ? 1.0 : smoothstep(BALL - 7.0, BALL + 9.0, length(w - lamp * bl));
+            float tt;
+            sun *= smoothstep(1.5, 5.0, passes(q + lamp * 2.0, lamp, still, hip, tt)) * smoothstep(1.5, 5.0, passes(q + lamp * 2.0, lamp, swing, hip, tt));
+            float lit = max(dot(n, lamp), 0.0) * sun * (0.35 + 0.65 * deep);
+            float3 skin = mix(float3(0.80, 0.60, 0.62), float3(0.56, 0.44, 0.60), two);
+            float3 c = dye(skin, lit * 0.92, deep * (0.8 + 0.5 * n.y));
+            c += float3(0.24, 0.19, 0.17) * pow(max(dot(n, normalize(lamp - d)), 0.0), 26.0) * sun * mix(0.4, 1.0, dark);
+            float rim = 1.0 - max(dot(n, -d), 0.0);
+            c += float3(0.17, 0.12, 0.15) * rim * rim * rim * deep * (0.35 + 2.0 * glow) * dark;
+            color = mix(color, mix(c, sky, 0.75 * (1.0 - exp(-max(t - 340.0, 0.0) / 330.0))), cover);
+            if (cover > 0.5) seen = t;
+        }
+    }
+
+    // The bubble: its skin directly, its proteins in the thin layer over it.
+    float3 oc = o - cargo;
+    B = dot(oc, d);
+    float mid = dot(oc, oc) - B * B, R1 = BALL + 10.6;
+    if (mid < R1 * R1) {
+        float t = -B - sqrt(R1 * R1 - mid), end = -B + sqrt(R1 * R1 - mid);
+        float skin = mid < BALL * BALL ? -B - sqrt(BALL * BALL - mid) : 100000.0;
+        float stop = min(skin, end), close = 1000.0, tc = t;
+        float3 at;
+        float kind, edge, hit = 0.0;
+        for (int i = 0; i < 30; i++) {
+            float h = protein(oc + d * t, at, kind, edge);
+            if (h < close) { close = h; tc = t; }
+            if (h < 0.05) { hit = 1.0; tc = t + min(h, 0.0); break; }
+            t += min(h, edge);
+            if (t > stop) break;
+        }
+        float knob = max(hit, 1.0 - smoothstep(0.0, pw * 1.2, close));
+        float ball = clamp((BALL - sqrt(mid)) / pw + 0.5, 0.0, 1.0);
+        // First the skin, then the protein over it.
+        for (int i = 0; i < 2; i++) {
+            float cover = i == 0 ? ball * (1.0 - hit) : knob;
+            if (cover <= 0.0) continue;
+            float tq = i == 0 ? min(skin, -B) : tc;
+            float3 q = oc + d * tq, n, alb;
+            float h = protein(q, at, kind, edge), open = 1.0;
+            if (i == 0) {
+                n = normalize(q);
+                open = 1.0 - (1.0 - smoothstep(-0.5, 3.5, h)) * smoothstep(0.5, 2.2, edge);
+                // The heads of the fats it is made of: a fine grain, gone before it is thinner than a pixel.
+                float3 g = q * 1.9;
+                float grain = sin(g.x) * sin(g.y) * sin(g.z) * (1.0 - smoothstep(0.35, 1.0, 1.9 * pw));
+                n = normalize(n + 0.20 * grain * float3(0.7, 0.6, -0.4));
+                alb = mix(float3(0.62, 0.37, 0.42), float3(0.70, 0.45, 0.47), 0.5 + 0.5 * grain);
+            } else {
+                n = h < 100.0 ? normalize(q - at + 0.0001) : normalize(q);
+                float r = length(q) - BALL;
+                open = smoothstep(-1.5, 5.0, r);
+                alb = kind > 0.90 ? float3(0.96, 0.66, 0.52) : mix(float3(0.88, 0.60, 0.58), float3(0.66, 0.50, 0.66), step(0.5, fract(kind * 29.0)));
+            }
+            float nl = dot(n, lamp), sun = smoothstep(-0.12, 0.14, dot(normalize(q), lamp));
+            if (nl > 0.0 && sun > 0.0) {
+                float s = 1.2, ed, kd;
+                float3 a2, base = q + n * 0.3;
+                for (int j = 0; j < 5; j++) {
+                    float3 w = base + lamp * s;
+                    float h2 = protein(w, a2, kd, ed);
+                    sun = min(sun, clamp(5.0 * h2 / s, 0.0, 1.0));
+                    if (sun < 0.02 || dot(w, w) > R1 * R1) break;
+                    s += clamp(min(h2, ed), 1.0, 6.0);
+                }
+            }
+            float rim = 1.0 - max(dot(n, -d), 0.0);
+            float3 c = dye(alb, max(nl, 0.0) * sun, (0.25 + 0.75 * open) * (0.85 + 0.45 * n.y));
+            c += float3(0.26, 0.20, 0.18) * pow(max(dot(n, normalize(lamp - d)), 0.0), 28.0) * sun * mix(0.4, 1.0, dark);
+            // Light that comes round the edge from the cell behind it.
+            c += float3(0.24, 0.16, 0.20) * rim * rim * rim * open * (0.30 + 1.6 * glow) * dark;
+            c += float3(0.07, 0.065, 0.13) * max(-dot(n, rt), 0.0) * open * dark;
+            color = mix(color, c, cover);
+            if (cover > 0.5) seen = min(seen, tq);
+        }
+    }
+
+    // The walker, near its own lines only.
+    float tw, tu;
+    float near1 = passes(o, d, float3(0.0, 18.0, 0.0), hip, tw), near2 = passes(o, d, hip, tail, tu);
+    if (near1 < 17.0 || near2 < 7.0) {
+        float t = min(near1 < 17.0 ? tw - 18.0 : 100000.0, near2 < 7.0 ? tu - 8.0 : 100000.0), end = max(near1 < 17.0 ? tw + 18.0 : 0.0, near2 < 7.0 ? tu + 8.0 : 0.0);
+        float close = 1000.0, tc = t;
+        for (int i = 0; i < 40; i++) {
+            float h = walker(o + d * t, still, swing, hip, tail);
+            if (h < close) { close = h; tc = t; }
+            if (h < 0.04 || t > end) break;
+            t += h;
+        }
+        float cover = close < 0.04 ? 1.0 : 1.0 - smoothstep(0.0, pw * 1.2, close);
+        if (cover > 0.0 && tc < seen + 5.0) {
+            float3 q = o + d * tc;
+            float2 g = float2(0.10, -0.10);
+            float3 n = normalize(g.xyy * walker(q + g.xyy, still, swing, hip, tail) + g.yyx * walker(q + g.yyx, still, swing, hip, tail) + g.yxy * walker(q + g.yxy, still, swing, hip, tail) + g.xxx * walker(q + g.xxx, still, swing, hip, tail));
+            float3 w = q - cargo;
+            float bl = dot(w, lamp), sun = bl > 0.0 ? 1.0 : smoothstep(BALL - 7.0, BALL + 9.0, length(w - lamp * bl));
+            float rim = 1.0 - max(dot(n, -d), 0.0);
+            float3 c = dye(float3(1.0, 0.56, 0.26), max(dot(n, lamp), 0.0) * sun + 0.05, 1.4 + 0.6 * n.y);
+            c += float3(0.34, 0.27, 0.20) * pow(max(dot(n, normalize(lamp - d)), 0.0), 26.0) * sun * mix(0.4, 1.0, dark);
+            c += float3(0.40, 0.20, 0.12) * rim * rim * rim * dark;
+            color = mix(color, c, cover);
+        }
+    }
+    // Low on the screen the light hardly reaches.
+    return mix(color, sky, 0.40 * (1.0 - smoothstep(-0.75, -0.25, p.y)));
+}
+
+// How much of the page is the theme's own toward the newest lines, over the log, with fade counted in.
+float ground(float y) {
+    return clamp(fade, 0.0, 1.0) * smoothstep(0.32, 0.80, y);
+}
+
+half4 main(float2 xy) {
+    float4 under = float4(content.eval(xy));
+    float y = xy.y / resolution.y;
+    if (y > 0.80 && wallpaper < 0.5 && fade >= 1.0) return half4(under);
+    // Text and pictures are opaque, and Kolahal draws the page a step under opaque. The color test keeps
+    // the soft edges of letters. Nothing is drawn over either.
+    float3 back = float3(bg.rgb);
+    float amount = (1.0 - clamp(length(under.rgb - back * under.a) * 5.0, 0.0, 1.0)) * (1.0 - step(0.999, under.a));
+    if (amount <= 0.0) return half4(under);
+
+    // From the middle of the screen, in widths of a phone, y up. A wide screen shows more to both sides.
+    float unit = min(resolution.x, resolution.y * 0.5);
+    float3 color = scene(float2(xy.x - 0.5 * resolution.x, 0.5 * resolution.y - xy.y) / unit, 1.0 / unit, back);
+    if (wallpaper < 0.5) {
+        // Behind text the scene keeps its shapes but not its contrast. It is never bright under light text or
+        // dark under dark text, and it sinks into the page lower down.
+        float3 part = (color - back) * mix(0.50, 0.58, dark);
+        float l = max(dot(part, float3(0.30, 0.59, 0.11)), 0.0);
+        color = max(back + part / (1.0 + 1.9 * l * dark), 0.0);
+        amount *= 1.0 - ground(y);
+    }
+    // Dither, last of all, so the long gradients have no steps: noise of one level of the screen to either side.
+    color = mix(under.rgb, clamp(color, 0.0, 1.0), amount) + (hash(xy) + hash(xy + 41.0) - 1.0) / 255.0;
+    float alpha = mix(under.a, 1.0, amount);
+    return half4(float4(clamp(color, 0.0, alpha), alpha));
+}

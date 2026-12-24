@@ -1,14 +1,14 @@
 // @name Rain
 // @description A calm rain in a soft light from the upper right, with mist and small splashes along the bottom. A touch holds it off
 // @author Kolahal
-// @version 1.0
+// @version 1.1
 // @license MIT
 // @tags weather, photo
 // @suits dark good, light good, wallpaper poor
 // @requires 1.4.0
 // @image photo Photo
 // @animated
-// @fps 30
+// @fps 60
 // @param amount 0.0..2.0 = 1.0 Amount of rain
 // @param speed 0.5..3.0 = 1.0 Speed
 // @param lines 0.0..1.0 = 0.0 Fade toward the newest lines

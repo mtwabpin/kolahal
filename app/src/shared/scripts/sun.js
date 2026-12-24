@@ -5,7 +5,7 @@
 // @title Sunrise and sunset
 // @icon sun
 // @author Kolahal
-// @version 1.10
+// @version 1.11
 // @requires 0.5.38
 // @widget sky 2x2
 // @page today
@@ -96,6 +96,8 @@ try {
 
   const lat = store.get("lat");
   const lng = store.get("lng");
+  // Its daily run has no place to look up yet, and doesn't say so each morning.
+  if ((!lat || !lng) && event && event.name === "at") return;
   if ((!lat || !lng) && quiet) throw new Error("No location yet: sun <city> or sun <lat> <lng>");
   // The page without a place: what to do, and its Place button.
   if ((!lat || !lng) && paged && page.show({
@@ -154,8 +156,15 @@ try {
   const sky = to > from && to - from < 86400000
     ? { kind: "sky", title: place, icon: "sun", color: "warn", rises: Math.floor((from - offset) / 1000), sets: Math.floor((to - offset) / 1000) }
     : { kind: "stat", title: place, icon: "sun", value: day || "–", label: "Of daylight" };
-  widget.show({ ...sky, staleAfter: 86400, tap });
+  // Old at the place's next midnight: a card kept for a whole day would show yesterday's sun, long set.
+  const untilMidnight = Math.max(60, 86400 - (Math.floor(now / 1000) % 86400));
+  widget.show({ ...sky, staleAfter: untilMidnight, tap });
   if (quiet) return;
+
+  // A day without a sunrise or a sunset: which it is. Open-Meteo then sends 00:00 for both.
+  const polar = secs === 0 || !(to > from) ? "night" : secs >= 86400 || to - from >= 86400000 ? "day" : null;
+  const polarName = polar === "night" ? "Polar night" : "Midnight sun";
+  const polarWhy = polar === "night" ? "The sun doesn't rise today" : "The sun doesn't set today";
 
   // The page: the change in the day's length on yesterday, the sun's path, the week's times, and
   // the year's day length.
@@ -177,17 +186,12 @@ try {
     const hours = [...Array(12)].map((_, m) => hoursOfDay(year, m, 15));
     const NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
     const cards = [];
-    // A day without a sunrise or a sunset: which it is, once, in place of the change and the path.
-    const polar = secs === 0 || !(to > from) ? "night" : secs >= 86400 || to - from >= 86400000 ? "day" : null;
     // The change on yesterday, large: "+2m 10s" longer, "−1m 5s" shorter, seconds and all, as it is
     // seconds a day near the solstices; the day's length beside it.
     const was = d.daylight_duration && t > 0 ? d.daylight_duration[t - 1] : null;
+    // A polar day says which it is, once, in place of the change and the path.
     if (polar) {
-      cards.push({
-        kind: "stat", icon: "sun",
-        value: polar === "night" ? "Polar night" : "Midnight sun",
-        label: polar === "night" ? "The sun doesn't rise today" : "The sun doesn't set today",
-      });
+      cards.push({ kind: "stat", icon: "sun", value: polarName, label: polarWhy });
     } else if (secs != null && was != null) {
       const diff = Math.round(secs - was);
       const a = Math.abs(diff);
@@ -204,12 +208,14 @@ try {
     }
     // The place is the line under the page's title, so the path has no title of its own here.
     if (!polar) cards.push({ ...sky, title: undefined, size: "4x2" });
-    // The week ahead, a row a day: its sunrise, sunset and length of daylight.
+    // The week ahead, a row a day: its sunrise, sunset and length of daylight. The day is the answer's
+    // own: near the poles a day's sunrise can come before its midnight. A day without them has "–".
     const week = [["Day", "Sunrise", "Sunset", "Daylight"]];
     for (let i = t; i < d.sunrise.length; i++) {
-      const noon = wall(`${String(d.sunrise[i] || "").slice(0, 10)}T12:00`);
+      const noon = wall(`${String((d.time && d.time[i]) || d.sunrise[i] || "").slice(0, 10)}T12:00`);
       const length = d.daylight_duration ? d.daylight_duration[i] : null;
-      week.push([noon == null ? "–" : fmt.day(noon), clock(d.sunrise[i]), clock(d.sunset[i]), length == null ? "–" : span(length)]);
+      const turn = length == null || (length > 0 && length < 86400);
+      week.push([noon == null ? "–" : fmt.day(noon), turn ? clock(d.sunrise[i]) : "–", turn ? clock(d.sunset[i]) : "–", length == null ? "–" : span(length)]);
     }
     // A week with no sunrise or sunset in it is left out: its rows would all be "00:00 00:00 0m".
     const turns = (d.daylight_duration || []).slice(t).some((s) => s > 0 && s < 86400);
@@ -230,6 +236,7 @@ try {
     if (shown) return;
   }
 
+  if (polar) return log(place, `${fmt.stats([[polarName, day ? `${day} of daylight` : ""]])}\n${polarWhy}`);
   const numbers = fmt.stats([first, [rise, "sunrise"], [set, "sunset"]].filter(Boolean));
   const share = to > from ? Math.min(1, Math.max(0, (now - from) / (to - from))) : null;
   const under = [

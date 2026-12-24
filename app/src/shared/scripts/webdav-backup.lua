@@ -5,7 +5,7 @@
 -- @title WebDAV backup
 -- @icon cloud_upload
 -- @author Kolahal
--- @version 1.3
+-- @version 1.4
 -- @requires 1.13.0
 -- @every 1d
 -- @notify
@@ -21,8 +21,10 @@
 -- the log (without notifications and calls), and what other plugins keep, their databases too: send
 -- it only to a server you trust. Talks to: the server at its url option only, over https.
 --
--- It writes one file, replaced each time. Nextcloud and ownCloud keep the older versions of a file
--- themselves (the file's Versions tab).
+-- It keeps one file, replaced each time. A new backup is first sent beside it, under the same name with
+-- .new at its end, and takes its place once the server has all of it: an upload that breaks off leaves
+-- the last good backup as it was. So the server needs room for two. A server that can't rename a file
+-- (WebDAV's MOVE) gets the backup straight over the old one.
 --
 -- To restore it: download the file, then Settings → Backup → Import a backup. The file is a zip,
 -- which Kolahal 1.12 and older can't import.
@@ -143,9 +145,13 @@ end
 -- The folder and the name, with exactly one slash between them.
 local target = folder:gsub("/+$", "") .. "/" .. encoded(file)
 
--- One request for the file, signed in: the answer, or nil after saying that the server can't be reached.
+-- Where a new backup goes first, to take the file's place once it is whole.
+local beside = target .. ".new"
+
+-- One request for the file, or for o.url, signed in: the answer, or nil after saying that the server can't
+-- be reached.
 local function request(o)
-  o.url = target
+  o.url = o.url or target
   -- Kolahal fills in the password and makes the Basic sign-in itself: the plugin never sees it.
   o.auth = { user = user, password = password }
   local sent, r = pcall(http.request, o)
@@ -159,7 +165,8 @@ local function moved(status, address)
   -- Without what may follow the path, such as a sign-in page's long query.
   address = (address or ""):gsub("[?#].*$", "")
   local at = address:match("^(https://.+/)[^/]+$")
-  if at and address:sub(#at + 1) == encoded(file) then
+  local name = at and address:sub(#at + 1)
+  if name == encoded(file) or name == encoded(file) .. ".new" then
     local set = "plugin set webdav-backup url " .. at
     return fail("The folder has another address", { "The server names " .. at, "To use it: " .. set }, set)
   end
@@ -179,6 +186,8 @@ local function refused(r)
     hint = "The folder must exist: make it on the server first"
   elseif status == 413 then
     hint = "The backup is too large for the server: raise the server's upload limit"
+  elseif status == 507 then
+    hint = "The server is full: it needs room for two backups, as a new one is sent beside the last"
   elseif status < 300 or status == 405 or status == 501 then
     -- A web page, or a server that doesn't know WebDAV's requests.
     hint = "Check the url option: it must be the folder's WebDAV address"
@@ -188,11 +197,11 @@ local function refused(r)
   fail("HTTP " .. status .. " from " .. host, { hint })
 end
 
--- Asks WebDAV for the file itself (PROPFIND, Depth 0). Returns "none" when the server has no such
+-- Asks WebDAV for the file at [url], or the backup's own (PROPFIND, Depth 0). Returns "none" when the server has no such
 -- file, its size in bytes as text, or "?" when the server doesn't say one. Nil after saying what
 -- went wrong. Only WebDAV answers 207, so a sign-in page that a redirect led to isn't taken for one.
-local function sizeThere()
-  local r = request{ method = "PROPFIND", headers = { Depth = "0" }, timeout = 20 }
+local function sizeThere(url)
+  local r = request{ url = url, method = "PROPFIND", headers = { Depth = "0" }, timeout = 20 }
   if not r then return nil end
   if r.status == 404 then return "none" end
   if r.status ~= 207 then return refused(r) end
@@ -230,21 +239,48 @@ end
 -- Its size in bytes as text, as the server says it: never with a ".0".
 local bytes = string.format("%d", made.size)
 store.set("sent", target .. " " .. there .. " " .. bytes)
--- The file goes out as it is read, so a large one doesn't fill the memory. It takes a while on a slow
--- line: wait up to a minute for the server.
-local r = request{ method = "PUT", file = made.file, contentType = "application/zip", timeout = 60 }
-if not r then return end
-if not r.ok then return refused(r) end
-
--- A WebDAV server says 201 or 204 once it has stored a file. After any other answer, such as a web
--- page, ask it for the file.
-if r.status ~= 201 and r.status ~= 204 then
-  local now = sizeThere()
+-- Sends the backup to [url]: true once the server has all of it, or nil after saying why not. The file goes
+-- out as it is read, so a large one doesn't fill the memory. It takes a while on a slow line: wait up to a
+-- minute for the server.
+local function send(url)
+  local r = request{ url = url, method = "PUT", file = made.file, contentType = "application/zip", timeout = 60 }
+  if not r then return end
+  if not r.ok then return refused(r) end
+  -- A WebDAV server says 201 or 204 once it has stored a file. After any other answer, such as a web page,
+  -- and before the last good backup is replaced, ask it for the file.
+  if url == target and (r.status == 201 or r.status == 204) then return true end
+  local now = sizeThere(url)
   if not now then return end
-  if now ~= bytes then
-    return fail("The server didn't store the backup", {
-      "Check the url option: it must be the folder's WebDAV address",
-    })
+  if now == bytes or (now == "?" and (r.status == 201 or r.status == 204)) then return true end
+  return fail("The server didn't store the backup", {
+    now ~= "none" and now ~= "?" and "It has " .. now .. " of " .. bytes .. " bytes"
+      or "Check the url option: it must be the folder's WebDAV address",
+  })
+end
+
+-- Takes away what an upload left beside the file. When that fails, the next backup writes over it.
+local function tidy()
+  pcall(http.request, { url = beside, method = "DELETE", auth = { user = user, password = password }, timeout = 20 })
+end
+
+if store.get("direct") == target then
+  -- A server that is known not to rename.
+  if not send(target) then return end
+else
+  if not send(beside) then return tidy() end
+  local r = request{ url = beside, method = "MOVE", headers = { Destination = target, Overwrite = "T" }, timeout = 60 }
+  if not r then return end
+  if r.status == 503 or r.status == 504 then
+    -- The server may still be at it. What it has is whole, under one name or the other.
+    return refused(r)
+  elseif r.status ~= 201 and r.status ~= 204 then
+    -- It doesn't rename: over the old file, with the whole one beside it until that is done.
+    if not send(target) then
+      return log("The whole backup is on the server as " .. file .. ".new")
+    end
+    tidy()
+    -- One without MOVE gets it that way from now on. Any other answer may be for today only.
+    if r.status == 405 or r.status == 501 then store.set("direct", target) end
   end
 end
 

@@ -1,0 +1,272 @@
+// @name Owl's eye
+// @description An eagle owl's eye from very close, with the moon in it. The pupil is wide at night and small by day, and now and then it blinks
+// @author Kolahal
+// @version 1.0
+// @license MIT
+// @requires 1.12.0
+// @tags nature, biology, owl, eye
+// @suits dark good, light good, wallpaper poor
+// @param fade 0.0..1.0 = 1.0 Fade toward the newest lines
+// @animated
+// @fps 30
+//
+// The iris is a shallow bowl behind the clear cornea, so its light falls on the side away from the moon. The cornea
+// bulges, and shows the night in front of the owl: sky, firs along a bent horizon, the moon. An owl blinks with its
+// upper lid. Around the eye the feathers of the face run outward in rings, each ring lying over the next.
+//
+// The hour (`date`) sets the pupil, and it is never quite at rest. Every motion makes whole turns in the 6283 seconds
+// after which Kolahal's clock begins again, so it never jumps. Over the log it is calmer and sinks into the page
+// toward the newest lines, as much as `fade` says.
+//
+// What it costs: no marching. The rings of feathers are gone through from the front, two feathers in each, and it
+// stops as soon as the pixel is covered. Where the light doesn't reach, no feather is drawn.
+
+uniform shader content;
+uniform float2 resolution;
+uniform float time;
+uniform float4 date;
+uniform float dark;
+uniform float wallpaper;
+uniform float fade;
+layout(color) uniform half4 bg;
+
+const float TAU = 6.2831853;
+// Times a whole number, this is a motion that ends where it began when the clock begins again.
+const float WHOLE = 0.001000029;
+// The middle of the eye, and how far out it goes.
+const float2 MIDDLE = float2(0.02, 0.36);
+const float EYE = 0.305;
+// Toward the moon.
+const float2 MOON = float2(-0.552, 0.834);
+
+float hash1(float n) {
+    n = fract(n * 0.1031);
+    n *= n + 33.33;
+    n *= n + n;
+    return fract(n);
+}
+
+// A number from 0 to 1 that looks random for each p (Dave Hoskins' hash without sine).
+float hash2(float2 p) {
+    float3 q = fract(float3(p.xyx) * 0.1031);
+    q += dot(q, q.yzx + 33.33);
+    return fract((q.x + q.y) * q.z);
+}
+
+float noise(float2 p) {
+    float2 i = floor(p);
+    float2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash2(i), hash2(i + float2(1.0, 0.0)), f.x),
+               mix(hash2(i + float2(0.0, 1.0)), hash2(i + float2(1.0, 1.0)), f.x), f.y);
+}
+
+// The same, but it meets itself after n steps along x: for what goes around a middle.
+float around(float2 p, float n) {
+    float2 i = floor(p);
+    float2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    float a = mod(i.x, n);
+    float b = mod(i.x + 1.0, n);
+    return mix(mix(hash2(float2(a, i.y)), hash2(float2(b, i.y)), f.x),
+               mix(hash2(float2(a, i.y + 1.0)), hash2(float2(b, i.y + 1.0)), f.x), f.y);
+}
+
+float sq(float x) {
+    return x * x;
+}
+
+// The eyeball at q from its middle; lidU and lidL are how far inside the two lids it is.
+float3 eyeball(float2 q, float r, float px, float lidU, float lidL) {
+    float beat = time * WHOLE;
+    float an = atan(q.y, q.x);
+    float a = an / TAU + 0.5;
+    float day = 0.5 - 0.5 * cos(date.w / 86400.0 * TAU);
+    float hole = mix(0.172, 0.082, smoothstep(0.12, 0.85, day)) + 0.007 * sin(beat * 830.0) + 0.005 * sin(beat * 1370.0 + 1.0);
+
+    float3 color = mix(float3(0.120, 0.095, 0.115), float3(0.004, 0.004, 0.008), dark);
+    if (r > hole - 0.004) {
+        // Fibers run outward, in and out of three sizes; faint folds go round.
+        float s = clamp((r - hole) / (EYE - hole), 0.0, 1.0);
+        float wave = 0.0012 * (around(float2(a * 40.0, s * 5.0), 40.0) - 0.5) + 0.0005 * sin(s * 31.0 + an * 14.0);
+        float wide = around(float2(a * 38.0, s * 2.2 + 3.0), 38.0);
+        float fiber = 0.42 * around(float2((a + wave) * 330.0, s * 5.0), 330.0)
+            + 0.36 * around(float2((a - wave) * 130.0, s * 3.4 + 7.0), 130.0) + 0.22 * wide;
+        float h = smoothstep(0.12, 0.88, fiber) * (0.90 + 0.10 * sin(s * 44.0 + 4.0 * wide)) + 0.22 * (noise(q * 190.0) - 0.5);
+        float3 ember = mix(float3(0.640, 0.230, 0.090), float3(0.300, 0.050, 0.006), dark);
+        float3 fire = mix(float3(0.940, 0.500, 0.150), float3(0.960, 0.330, 0.020), dark);
+        float3 gold = mix(float3(1.000, 0.810, 0.390), float3(1.000, 0.700, 0.190), dark);
+        float3 iris = mix(ember, fire, smoothstep(0.05, 0.62, h));
+        iris = mix(iris, gold, smoothstep(0.50, 1.05, h + 0.34 * exp(-sq((s - 0.30) * 3.2))) * 0.85);
+        float toMoon = dot(q / EYE, MOON);
+        float bowl = 0.50 + 0.62 * smoothstep(-0.9, 1.0, -toMoon) + 0.10 * toMoon;
+        iris *= mix(0.66 + 0.38 * bowl, bowl * 1.02, dark);
+        iris *= (1.0 - 0.70 * smoothstep(0.70, 1.0, s)) * (0.62 + 0.38 * smoothstep(0.0, 0.10, s));
+        float rag = 0.0022 * (around(float2(a * 150.0, 1.0), 150.0) - 0.5);
+        color = mix(color, iris, smoothstep(-px * 1.2, px * 1.2, r - hole - rag));
+    }
+
+    // What the cornea shows.
+    float2 m = q / EYE;
+    m += m * dot(m, m) * 0.42;
+    float horizon = -0.10 - 0.26 * m.x * m.x;
+    float sky = smoothstep(0.02, 0.10, m.y - horizon) * (1.0 - smoothstep(0.80, 1.22, length(m)));
+    if (sky > 0.0) {
+        for (int i = 0; i < 2; i++) {
+            float k = float(i);
+            float x = m.x * (i == 0 ? 9.0 : 15.0) + k * 3.7;
+            float side = abs(fract(x) - 0.5) * 2.0;
+            float tall = 0.13 + 0.26 * hash2(float2(floor(x), k + 5.0));
+            float top = horizon + tall * (1.0 - side * (1.15 + 0.25 * sin((m.y - horizon) * 95.0)));
+            sky *= 1.0 - smoothstep(-0.012, 0.012, top - m.y);
+        }
+        float away = length(m - float2(-0.44, 0.50));
+        color = mix(color, mix(float3(0.560, 0.700, 0.840), float3(0.120, 0.200, 0.300), dark), sky * mix(0.26, 0.17 + 0.30 * exp(-away * 2.4), dark));
+        color += mix(float3(0.35), float3(0.42, 0.50, 0.56), dark) * exp(-away * 7.5) * sky * 0.75;
+        color = mix(color, float3(1.0, 0.985, 0.94), 1.0 - smoothstep(0.066, 0.078, away));
+    }
+    // A wet line of light along the lower lid.
+    float wet = exp(-sq((lidL - 0.011) / 0.0042)) * smoothstep(0.1, 0.8, dot(q / max(r, 0.001), float2(0.35, -0.93)));
+    color += mix(float3(0.24), float3(0.42, 0.36, 0.32), dark) * wet * (0.4 + 0.6 * noise(float2(an * 30.0, 2.0)));
+    // It is round, and lies in the shade of the lid.
+    float ball = sqrt(max(1.0 - sq(r / (EYE * 1.06)), 0.0));
+    float shade = smoothstep(-0.02, 0.135, lidU) * (0.35 + 0.65 * smoothstep(0.0, 0.55, ball)) * (0.45 + 0.55 * smoothstep(0.0, 0.05, lidL));
+    return color * mix(mix(0.42, 1.0, shade), mix(0.10, 1.0, shade), dark);
+}
+
+// The feathers around it, front to back.
+float3 feathers(float2 q, float r, float px, float3 rust, float3 buff, float3 soot) {
+    float an = atan(q.y, q.x);
+    float a = an / TAU + 0.5;
+    float2 out1 = q / max(r, 0.001);
+    float sweep = a + 0.060 * sin(an * 2.0 + 0.6) * smoothstep(0.30, 1.0, r);
+    float rr = r + 0.020 * sin(an * 3.0 + 1.0);
+    float light = clamp(0.62 + 0.60 * dot(q, MOON) / (r + 0.12), 0.0, 1.2);
+    float2 across = float2(-out1.y, out1.x);
+    float toBill = smoothstep(0.15, 0.95, dot(out1, float2(-0.806, -0.592)));    // paler on that side
+    float3 sum = float3(0.0);
+    float room = 1.0;
+    for (int j = 0; j < 12; j++) {
+        float k = float(j);
+        float from0 = 0.288 + 0.030 * k + 0.0045 * k * k;
+        float len = 0.115 + 0.019 * k;
+        float sl = (rr - from0) / len;
+        if (sl < 0.0 || sl > 1.10 || room < 0.03) continue;
+        float n = floor(74.0 - 2.2 * k);
+        float place = sweep * n + mod(k, 2.0) * 0.5;
+        for (int i = 0; i < 2; i++) {
+            float c = floor(place) + (i == 0 ? 0.0 : (fract(place) > 0.5 ? 1.0 : -1.0));
+            float id = mod(c, n);
+            float g = hash2(float2(id, k));
+            float g2 = hash2(float2(id, k + 40.0));
+            float s = sl / (0.80 + 0.30 * g);
+            if (s > 1.0 || room < 0.03) continue;
+            float u = (place - c - 0.5 - 0.22 * (g2 - 0.5) - 0.30 * (g - 0.5) * s * s) * TAU * rr / n;
+            float wide = TAU * from0 / n * 0.92 * (0.62 + 0.50 * s) * sqrt(max(1.0 - s * s * s * s * s, 0.0));
+            if (abs(u) > wide * 1.35 + 0.003) continue;
+            // Barbs slant outward from the shaft, and the vane frays between them.
+            float hand = u > 0.0 ? 1.0 : -1.0;
+            float along = s * len - abs(u) * 1.5;
+            float barb = mix(noise(float2(along * 520.0, id * 3.0 + hand + k * 17.0)), 0.5, smoothstep(0.0012, 0.0030, px));
+            float clump = noise(float2(along * 95.0, id * 5.0 + hand * 2.0 + k * 7.0));
+            float edge = wide * (0.78 + 0.36 * clump * (0.5 + 0.5 * s) + 0.20 * barb);
+            float v = u / max(wide, 0.0001);
+            float cover = clamp((edge - abs(u)) / (px + 0.0022) + 0.35, 0.0, 1.0)
+                * (1.0 - smoothstep(0.86, 1.0, s + 0.16 * (barb - 0.5) + 0.20 * clump * min(abs(v), 1.0)));
+            if (cover <= 0.0) continue;
+            // Dark along the shaft and in broken bars.
+            float bar = smoothstep(0.35, 0.75, 0.5 + 0.5 * sin(s * (9.0 + 0.5 * k) + g * 5.0 + 2.2 * abs(v) + 2.0 * clump));
+            float3 f = mix(rust, buff, clamp(0.16 + 0.75 * toBill + 0.35 * g2 * g2 + 0.45 * smoothstep(0.55, 1.0, s) * g, 0.0, 1.0));
+            f = mix(f, soot, clamp(bar * (0.30 + 0.45 * smoothstep(0.42, 0.75, r)) + 0.75 * exp(-v * v * 34.0) * (1.0 - 0.6 * s) * (0.4 + 0.6 * g2), 0.0, 0.92));
+            float turn = clamp(0.62 + 0.50 * v * dot(across, MOON) - 0.22 * v * v, 0.0, 1.2);
+            float l = light * turn * (0.62 + 0.60 * barb) * (0.30 + 0.70 * smoothstep(-0.05, 0.42, s));
+            sum += f * mix(0.46 + 0.64 * l, l * 1.35, dark) * cover * room;
+            room *= 1.0 - cover;
+        }
+    }
+    return sum + soot * room;
+}
+
+// The picture at p, in widths of a phone from the middle of the screen, y up. px is a pixel.
+float3 paint(float2 p, float px) {
+    float3 back = float3(bg.rgb);
+    float3 base = mix(mix(float3(0.800, 0.740, 0.690), back, 0.35), mix(float3(0.009, 0.009, 0.013), back * 0.10, 0.5), dark);
+    float2 q = p - MIDDLE;
+    float r = length(q);
+
+    // A blink in about one of three beats of nine seconds: down quickly, up more slowly.
+    float beat = time / 6283.0 * 700.0;
+    float f = fract(beat);
+    float blink = hash1(mod(floor(beat), 700.0) + 11.0) < 0.36 ? smoothstep(0.50, 0.530, f) * (1.0 - smoothstep(0.540, 0.600, f)) : 0.0;
+    float x = q.x / EYE;
+    float arch = sqrt(max(1.0 - x * x * 0.86, 0.0));
+    float lidU = EYE * mix(0.80 * arch + 0.10 * x, -0.90 * arch, blink) - q.y;    // the brow presses it low on one side
+    float lidL = q.y + EYE * 0.985 * arch;
+    float open = min(min(lidU, lidL), EYE * 1.03 - r);    // above 0 inside
+    float outside = clamp(-open / px + 0.5, 0.0, 1.0);
+
+    float3 color = base;
+    if (outside < 1.0) color = eyeball(q, r, px, lidU, lidL);
+    if (outside > 0.0) {
+        float3 rust = mix(float3(0.660, 0.420, 0.250), float3(0.440, 0.215, 0.085), dark);
+        float3 buff = mix(float3(0.960, 0.850, 0.710), float3(0.840, 0.640, 0.420), dark);
+        float3 soot = mix(float3(0.270, 0.190, 0.160), float3(0.034, 0.022, 0.020), dark);
+        float fall = 1.0 - smoothstep(0.24, 0.92, length((p - float2(-0.12, 0.50)) * float2(0.86, 0.94)));
+        fall = fall * fall * (3.0 - 2.0 * fall);
+        float3 skin = soot;
+        if (r < EYE * 1.03) {
+            // The upper lid, set with down that points to its edge.
+            float down1 = 0.6 * noise(float2(q.x * 170.0, lidU * 34.0)) + 0.4 * noise(float2(q.x * 330.0 + 7.0, lidU * 60.0));
+            float tuft = noise(float2(q.x * 26.0, lidU * 30.0 + 5.0));
+            skin = mix(soot, mix(rust, buff, 0.55 * tuft), (0.45 + 0.35 * smoothstep(0.15, 0.85, down1)) * smoothstep(0.010, 0.050, abs(lidU)));
+            skin *= mix(1.0, 0.40 + 0.70 * smoothstep(-0.9, 0.9, dot(q / EYE, MOON)), dark);
+        } else if (fall > 0.0) {
+            skin = feathers(q, r, px, rust, buff, soot);
+        }
+        // The bare rim, dark, with a soft light along its turn.
+        float past = max(-open, 0.0);
+        float an = atan(q.y, q.x);
+        float bare = 1.0 - smoothstep(0.010, 0.026, past + 0.010 * (around(float2((an / TAU + 0.5) * 250.0, 3.0), 250.0) - 0.5));
+        float3 rim = soot * mix(1.0, 0.7, dark);
+        rim += mix(float3(0.16), float3(0.150, 0.105, 0.090), dark) * exp(-sq((past - 0.0075) / 0.0035)) * clamp(0.62 + 0.60 * dot(q, MOON) / (r + 0.12), 0.0, 1.2);
+        skin = mix(skin, rim, bare);
+        skin = mix(base, skin * mix(1.0, fall, dark), fall);
+        color = mix(color, skin, outside);
+    }
+    return mix(color, base, (1.0 - smoothstep(-0.55, 0.05, p.y)) * mix(0.60, 0.80, dark));
+}
+
+// How much of the page is the theme's own toward the newest lines, over the log, with fade counted in.
+float ground(float y) {
+    return clamp(fade, 0.0, 1.0) * smoothstep(0.32, 0.80, y);
+}
+
+half4 main(float2 xy) {
+    float4 under = float4(content.eval(xy));
+    float y = xy.y / resolution.y;
+    if (y > 0.80 && wallpaper < 0.5 && fade >= 1.0) return half4(under);
+    // Text and pictures are opaque, and Kolahal draws the page a step under opaque. The color test keeps
+    // the soft edges of letters. Nothing is drawn over either.
+    float3 back = float3(bg.rgb);
+    float amount = (1.0 - clamp(length(under.rgb - back * under.a) * 5.0, 0.0, 1.0)) * (1.0 - step(0.999, under.a));
+    if (amount <= 0.0) return half4(under);
+
+    // Measured in widths of a phone from the middle, y up. A wide screen shows more to both sides, and a low one
+    // a little less above.
+    float px = 1.0 / min(resolution.x, resolution.y * 0.62);
+    float2 p = float2(xy.x - 0.5 * resolution.x, 0.5 * resolution.y - xy.y) * px;
+    p.y += 0.55 * max(1.0 - 0.5 * resolution.y * px, 0.0);
+    float3 color = paint(p, px);
+    if (wallpaper < 0.5) {
+        // Behind text it keeps its shapes but not its contrast: never bright under light text or dark under
+        // dark text. And it sinks into the page lower down.
+        float3 over = color - back;
+        float l = abs(dot(over, float3(0.30, 0.59, 0.11)));
+        color = back + over * mix(0.60, 0.80, dark) / (1.0 + 1.7 * l);
+        amount *= 1.0 - ground(y);
+    }
+    // Dither, last of all, so the long gradients have no steps: noise of one level of the screen to either side.
+    color = mix(under.rgb, clamp(color, 0.0, 1.0), amount) + (hash2(xy) + hash2(xy + 41.0) - 1.0) / 255.0;
+    float alpha = mix(under.a, 1.0, amount);
+    return half4(float4(clamp(color, 0.0, alpha), alpha));
+}

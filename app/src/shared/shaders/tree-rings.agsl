@@ -1,0 +1,269 @@
+// @name Tree rings
+// @description The end of a felled trunk from close by, a ring for every year, in low light that rakes over the grain
+// @author Kolahal
+// @version 1.0
+// @license MIT
+// @requires 1.12.0
+// @tags biology, wood, nature
+// @suits dark good, light good, wallpaper poor
+// @param fade 0.0..1.0 = 1.0 Fade toward the newest lines
+//
+// Rings are wide in good years and thin as a hair in lean ones. The reddish heartwood is the old, dry middle, and
+// the paler sapwood around it is the part that still carried water. One side has a scar, as a fire leaves it, that later
+// rings closed over. The cracks came with drying. At the foot of the picture is the bark: a thin pale layer
+// that was alive, and thick plates of cork with furrows between them.
+//
+// It stands entirely still: it follows neither the time nor the hour, and is drawn again only when the page or the
+// theme changes. Over the log it is calmer and gives way to the page lower down, as much as `fade` says.
+//
+// What it costs: one surface and about thirty reads of noise, with no loop but the one for three cracks.
+
+uniform shader content;
+uniform float2 resolution;
+uniform float dark;
+uniform float wallpaper;
+uniform float fade;
+layout(color) uniform half4 bg;
+
+const float TAU = 6.2831853;
+// The middle of the first ring, and how far out the wood ends and the bark begins.
+const float2 PITH = float2(0.17, 0.44);
+const float BARK = 1.235;
+// Where the light comes from: low, from the upper left.
+const float2 LIGHT = float2(-0.86451, 0.50262);
+
+// A number from 0 to 1 that looks random for each p (Dave Hoskins' hash without sine).
+float hash2(float2 p) {
+    float3 q = fract(float3(p.xyx) * 0.1031);
+    q += dot(q, q.yzx + 33.33);
+    return fract((q.x + q.y) * q.z);
+}
+
+// Two such numbers.
+float2 hash22(float2 p) {
+    float3 q = fract(float3(p.xyx) * float3(0.1031, 0.1030, 0.0973));
+    q += dot(q, q.yzx + 33.33);
+    return fract((q.xx + q.yz) * q.zy);
+}
+
+// Smooth noise, 0 to 1.
+float noise(float2 p) {
+    float2 i = floor(p);
+    float2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash2(i), hash2(i + float2(1.0, 0.0)), f.x),
+               mix(hash2(i + float2(0.0, 1.0)), hash2(i + float2(1.0, 1.0)), f.x), f.y);
+}
+
+// Smooth noise that closes after n cells across, for what goes around a middle.
+float around(float2 p, float n) {
+    float2 i = floor(p);
+    float2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    float a = mod(i.x, n);
+    float b = mod(i.x + 1.0, n);
+    return mix(mix(hash2(float2(a, i.y)), hash2(float2(b, i.y)), f.x),
+               mix(hash2(float2(a, i.y + 1.0)), hash2(float2(b, i.y + 1.0)), f.x), f.y);
+}
+
+float sq(float x) {
+    return x * x;
+}
+
+// How far out a place is, as the tree grew: the trunk is not round.
+float grown(float2 p) {
+    float2 q = p - PITH;
+    float r = length(q);
+    float a = atan(q.y, q.x + 0.00001);
+    float k = 1.0 + 0.055 * sin(a + 0.7) + 0.045 * sin(2.0 * a + 1.9) + 0.020 * sin(3.0 * a + 0.4) * smoothstep(0.0, 0.5, r);
+    float2 q1 = float2(0.83 * q.x - 0.56 * q.y, 0.56 * q.x + 0.83 * q.y);
+    float2 q2 = float2(0.34 * q.x - 0.94 * q.y, 0.94 * q.x + 0.34 * q.y);
+    float w = (noise(q1 * 3.1 + 5.37) - 0.5) * 0.085 * smoothstep(0.02, 0.5, r) + (noise(q2 * 8.0 + 29.61) - 0.5) * 0.016
+        + (noise(q * 26.0 + 60.0) - 0.5) * 0.0026;
+    // The scar of a fire at one side.
+    float da = a + 2.35;
+    return r * k + w + 0.050 * exp(-da * da * 40.0) * exp(-abs(r - 0.60) * 7.0) * step(0.60, r);
+}
+
+// How many years old the tree was when it was r thick. The steeper this is, the thinner the rings.
+float years(float r) {
+    return r * 44.0 + 2.3 * noise(float2(r * 7.5, 3.0)) + 0.55 * noise(float2(r * 25.0, 8.0)) + 3.0 * smoothstep(0.55, 0.62, r);
+}
+
+// The picture at p, where a pixel is px wide.
+float3 paint(float2 p, float px) {
+    float2 q = p - PITH;
+    float r = length(q);
+    float a = atan(q.y, q.x + 0.00001);
+    float t = a / TAU + 0.5;
+    float R = grown(p);
+    float3 back = float3(bg.rgb);
+    float bk = R - BARK;
+
+    // A pool of light from the upper left, gone toward the bark.
+    float2 fromPool = (p - float2(-0.16, 0.50)) * float2(1.0, 0.80);
+    float pool = exp(-dot(fromPool, fromPool) * 2.6);
+    float2 dir = float2(grown(p + float2(0.002, 0.0)) - R, grown(p + float2(0.0, 0.002)) - R);
+    dir /= max(length(dir), 0.000001);
+    float3 color = float3(0.0);
+
+    if (bk < 0.02) {
+        // Pale spring wood, dark summer wood, then a sharp end to the year.
+        float y = years(R);
+        float f = fract(y);
+        float id = floor(y);
+        float fw = max(years(R + px) - y, 0.001);
+        float late = smoothstep(0.30 + 0.25 * hash2(float2(id, 4.0)), 0.96, f) * clamp((1.0 - f) / fw, 0.0, 1.0);
+        late = mix(late, 0.33, smoothstep(0.35, 0.9, fw));
+        float heart = 1.0 - smoothstep(0.70, 0.735, R + 0.012 * around(float2(t * 57.0, 2.0), 57.0));
+        float3 early = mix(float3(0.80, 0.60, 0.44), float3(0.64, 0.385, 0.27), heart);
+        float3 summer = mix(float3(0.42, 0.250, 0.17), float3(0.255, 0.120, 0.090), heart);
+        float3 c = mix(early, summer, late * (0.62 + 0.38 * hash2(float2(id, 19.0))));
+        c *= 0.90 + 0.20 * hash2(float2(id, 4.0));
+
+        // Rays run out from the pith. Farther out there are more of them, so they stay as fine.
+        float twice = exp2(floor(log2(max(R, 0.02) * 9.0)));
+        float n1 = floor(twice * 377.0);
+        float n2 = floor(twice * 1018.0);
+        c *= 1.0 + (around(float2(t * n2, R * 34.0), n2) - 0.5) * 0.20;
+        c = mix(c, early * 1.18, smoothstep(0.80, 0.97, around(float2(t * n1, R * 16.0), n1)) * 0.42);
+
+        // Pores in the spring wood, of one size all over.
+        float n3 = floor(twice * 214.0);
+        float2 pc = float2(t * n3, y * 2.0);
+        float2 pi = floor(pc);
+        float2 h = hash22(float2(mod(pi.x, n3), pi.y));
+        float2 e = (fract(pc) - 0.5 - (h - 0.5) * float2(0.5, 0.35)) * float2(R * TAU / n3, 0.5 / max(fw / px, 1.0));
+        float size = min(R * TAU / n3, 0.5 / max(fw / px, 1.0)) * (0.18 + 0.20 * h.y);
+        float on = step(fract(pc.y * 0.5), 0.5) * step(0.22, h.x);
+        float g = max(size, 0.6 * px);
+        float hole = clamp((g - length(e)) / px + 0.5, 0.0, 1.0) * size * size / (g * g) * on;
+        float lip = exp(-max(length(e) - size, 0.0) / (size * 0.5 + px)) * on
+            * max(-dot(normalize(e + 0.0000001), float2(dot(LIGHT, float2(-dir.y, dir.x)), dot(LIGHT, dir))), 0.0);
+
+        // Summer wood is hard and stands proud, and after it the edge falls to the next spring.
+        float face = dot(dir, LIGHT);
+        float lit = 1.0 + 0.85 * face * exp(-f / max(0.10, 1.2 * fw)) * (1.0 - smoothstep(0.3, 0.8, fw)) - 0.40 * face * late;
+        // The saw's marks, faint arcs across all, and broad soft swells.
+        lit *= 1.0 + 0.13 * (noise(float2(length(p - float2(-2.6, 1.6)) * 85.0, 1.0)) - 0.5) + 0.16 * (noise(p * float2(210.0, 190.0) + 500.0) - 0.5);
+        lit *= 1.0 + 0.9 * (noise(p * 2.3 + 13.0) - noise((p + LIGHT * 0.10) * 2.3 + 13.0));
+        c = c * lit * (1.0 - 0.72 * hole) + early * 0.22 * lip;
+
+        // Cracks from drying, widest between the pith and the bark.
+        float crack = 0.0;
+        float shine = 0.0;
+        for (int i = 0; i < 3; i++) {
+            float k = float(i);
+            float way = i == 0 ? -2.02 : (i == 1 ? 2.62 : -0.72);
+            float r0 = i == 0 ? 0.0 : (i == 1 ? 0.10 : 0.45);
+            float r1 = i == 0 ? 1.12 : (i == 1 ? 0.62 : 1.05);
+            if (R > r0 && R < r1) {
+                float da = a - way - 0.080 * (noise(float2(R * 4.3, k)) - 0.5)
+                    - (0.018 * (noise(float2(R * 23.0, k + 4.0)) - 0.5) + 0.010 * (noise(float2(R * 71.0, k + 6.0)) - 0.5)) / (0.35 + R);
+                da -= TAU * floor(da / TAU + 0.5);
+                float at = (R - r0) / (r1 - r0);
+                float w = (i == 0 ? 0.0088 : 0.0050) * sqrt(max(at * (1.0 - at), 0.0)) * 2.0 * (0.7 + 0.6 * noise(float2(R * 45.0, k + 8.0)));
+                float d = da * r;
+                crack = max(crack, clamp((w - abs(d)) / px + 0.5, 0.0, 1.0) * step(0.0005, w));
+                shine += exp(-abs(abs(d) - w) / 0.0035) * max(-sign(d) * dot(float2(-sin(way), cos(way)), LIGHT), 0.0) * step(w, abs(d)) * min(w * 160.0, 1.0);
+            }
+        }
+        c += early * shine * 0.45;
+        c = mix(c, summer * 0.55, 1.0 - smoothstep(0.006, 0.0105, R));
+
+        if (dark > 0.5) {
+            color = c * mix(float3(0.115, 0.105, 0.150), float3(1.10, 0.98, 0.86), pool);
+        } else {
+            float lum = dot(c, float3(0.35, 0.45, 0.20));
+            color = mix(float3(0.905, 0.865, 0.835), float3(1.0, 0.965, 0.92), pool) * (1.0 + (lum - 0.50) * mix(0.30, 0.62, pool))
+                + (c - lum) * mix(0.16, 0.34, pool);
+        }
+        color = mix(color, mix(float3(0.60, 0.50, 0.47), float3(0.018, 0.013, 0.020), dark), crack * mix(0.75, 1.0, dark));
+    }
+
+    if (bk > -0.03) {
+        // The bark. b is how far out in it a point is. Plates of two sizes: 0 in a plate's middle, 1 in the
+        // furrow beside it.
+        float b = bk + 0.005 * (around(float2(t * 213.0, 1.0), 213.0) - 0.5);
+        float n1 = 52.0;
+        float n2 = 137.0;
+        float u1 = t * n1 + 1.1 * around(float2(t * 41.0, 7.0), 41.0) + 0.16 * around(float2(t * 230.0, bk * 60.0 + 20.0), 230.0);
+        float u2 = t * n2 + 1.3 * around(float2(t * 97.0, 3.0), 97.0) + 0.30 * around(float2(t * 300.0, bk * 70.0 + 40.0), 300.0);
+        float large = hash2(float2(mod(floor(u1), n1), 31.0));
+        float small = hash2(float2(mod(floor(u2), n2), 37.0));
+        float x1 = fract(u1) * 2.0 - 1.0;
+        float x2 = fract(u2) * 2.0 - 1.0;
+        float f1 = x1 * x1;
+        float f2 = x2 * x2;
+        float rough = around(float2(t * 520.0, R * 60.0), 520.0) - 0.5;
+        // Where the bark ends: far out over a plate, close to the wood in a furrow.
+        float end = 0.036 + (0.070 + 0.034 * large) * sqrt(max(1.0 - f1 * f1 * f1, 0.0)) + 0.013 * (0.4 + small) * sqrt(max(1.0 - f2 * f2, 0.0)) + 0.008 * rough;
+        float in1 = end - b;
+
+        // Cork grows in thin layers that bend down into the furrows.
+        float layer = b + 0.030 * f1 * f1 + 0.008 * f2 + 0.007 * around(float2(t * 160.0, b * 40.0 + 9.0), 160.0);
+        float bands = 0.62 * noise(float2(layer * 210.0, large * 40.0)) + 0.38 * noise(float2(layer * 520.0 + 30.0, small * 40.0));
+        bands = mix(bands, 0.5, smoothstep(0.35, 0.9, px * 260.0));
+        float grain = around(float2(t * 700.0, b * 150.0 + 9.0), 700.0);
+        float cork = clamp(bands * 1.5 - 0.35 + 0.35 * (grain - 0.5), 0.0, 1.0);
+        float3 deep = mix(float3(0.560, 0.455, 0.425), float3(0.040, 0.026, 0.027), dark);
+        float3 high = mix(float3(0.815, 0.715, 0.655), float3(0.215, 0.145, 0.118), dark);
+        float3 c = mix(deep, high, cork);
+        // The sides of a plate that look at the light, and the furrows' shade.
+        float2 out1 = q / max(r, 0.001);
+        float turn = dot(float2(-out1.y, out1.x), LIGHT);
+        c *= 1.0 + mix(0.16, 0.50, dark) * turn * x1 * f1;
+        c *= mix(1.0, mix(0.80, 0.42, dark), f1 * f1 * smoothstep(0.02, 0.07, b));
+        c *= mix(1.0, mix(0.90, 0.68, dark), f2 * f2 * smoothstep(0.05, 0.10, b));
+        // The living layer inside is smooth and warmer, and a thin pale line parts it from the wood.
+        float live = 1.0 - smoothstep(0.014, 0.024, b + 0.006 * f1);
+        float3 bast = mix(float3(0.845, 0.700, 0.610), float3(0.235, 0.128, 0.092), dark) * (0.86 + 0.26 * noise(float2(b * 420.0, 5.0)));
+        c = mix(c, bast, live);
+        color = mix(color, c, smoothstep(-px, px, b));
+        color = mix(color, mix(float3(0.955, 0.865, 0.790), float3(0.300, 0.195, 0.150), dark), exp(-sq(b / 0.0030)) * 0.8);
+
+        // Outside: the page's own color, with the trunk's soft shade on it.
+        float3 ground1 = mix(back * 0.965, back * 0.42, dark);
+        ground1 *= mix(mix(0.84, 0.45, dark), 1.0, smoothstep(0.0, 0.10, bk - 0.10));
+        color = mix(ground1, color, smoothstep(-px, px, in1));
+    }
+    return color;
+}
+
+// How much of the page is the theme's own toward the newest lines, over the log, with fade counted in.
+float ground(float y) {
+    return clamp(fade, 0.0, 1.0) * smoothstep(0.32, 0.80, y);
+}
+
+// The scene at xy, without what is over it. It reads neither content nor a touch, so Kolahal can keep it as a
+// picture and work it out again only when something it shows changes.
+half4 scene(float2 xy) {
+    // Measured in widths of a phone from the middle, y up. A wide screen shows more to the sides.
+    float px = 1.0 / min(resolution.x, resolution.y * 0.62);
+    float2 p = float2(xy.x - 0.5 * resolution.x, 0.5 * resolution.y - xy.y) * px;
+    float3 color = paint(p, px);
+    if (wallpaper < 0.5) {
+        // Behind text it keeps its shapes but not its contrast: never bright under light text or dark under
+        // dark text. And it sinks into the page lower down.
+        float3 back = float3(bg.rgb);
+        float3 over = color - back;
+        float l = abs(dot(over, float3(0.30, 0.59, 0.11)));
+        color = back + over * mix(0.60, 0.80, dark) / (1.0 + 1.7 * l);
+        color = mix(color, back, ground(xy.y / resolution.y));
+    }
+    return half4(half3(clamp(color, 0.0, 1.0)), 1.0);
+}
+
+half4 main(float2 xy) {
+    float4 under = float4(content.eval(xy));
+    if (xy.y > 0.80 * resolution.y && wallpaper < 0.5 && fade >= 1.0) return half4(under);
+    // Text and pictures are opaque, and Kolahal draws the page a step under opaque. The color test keeps
+    // the soft edges of letters. Nothing is drawn over either.
+    float amount = (1.0 - clamp(length(under.rgb - float3(bg.rgb) * under.a) * 5.0, 0.0, 1.0)) * (1.0 - step(0.999, under.a));
+    if (amount <= 0.0) return half4(under);
+    float3 color = float3(scene(xy).rgb);
+    // Dither, last of all, so the long gradients have no steps: noise of one level of the screen to either side.
+    color = mix(under.rgb, color, amount) + (hash2(xy) + hash2(xy + 41.0) - 1.0) / 255.0;
+    float alpha = mix(under.a, 1.0, amount);
+    return half4(float4(clamp(color, 0.0, alpha), alpha));
+}

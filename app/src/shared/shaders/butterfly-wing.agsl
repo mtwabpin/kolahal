@@ -1,0 +1,227 @@
+// @name Butterfly wing
+// @description The wing of a blue butterfly from so near that you see its scales, with an eyespot laid in single ones
+// @author Kolahal
+// @version 1.0
+// @license MIT
+// @requires 1.12.0
+// @tags biology, butterfly, blue, calm
+// @suits dark good, light good, wallpaper poor
+// @param fade 0.0..1.0 = 1.0 Fade toward the newest lines
+// @animated
+// @fps 5
+//
+// A wing is covered with scales as a roof is with tiles, and each scale has one color. The blue is no pigment: fine
+// ridges along the scale throw back blue light, so its shade depends on where the light stands. Here the light goes
+// around once in two minutes, and the sheen sweeps over the wing with it. Brown, black and gold are pigments
+// and keep their color. Veins run under the scales and lift them.
+//
+// The scales themselves never move, only the light on them: that is why five pictures a second are enough.
+// Over the log the wing is calmer and gives way to the page toward the newest lines, as much as `fade` says.
+//
+// What it costs: a pixel looks at the rows that can cover it from the top one down, two scales in each, and stops
+// at the first that does. Then it works out the color of that one scale. Ridges finer than a pixel become their average.
+
+uniform shader content;
+uniform float2 resolution;
+uniform float time;
+uniform float dark;
+uniform float wallpaper;
+uniform float fade;
+layout(color) uniform half4 bg;
+
+const float TAU = 6.2831853;
+const float2 CELL = float2(0.031, 0.035);    // a scale's width, and the step from row to row
+const float2 SPOT = float2(0.068088, 0.485531);    // the middle of the eyespot on the wing
+
+// A number from 0 to 1 that looks random for each p (Dave Hoskins' hash without sine).
+float hash2(float2 p) {
+    float3 q = fract(float3(p.xyx) * 0.1031);
+    q += dot(q, q.yzx + 33.33);
+    return fract((q.x + q.y) * q.z);
+}
+
+// Two of them.
+float2 hash22(float2 p) {
+    float3 q = fract(float3(p.xyx) * float3(0.1031, 0.1030, 0.0973));
+    q += dot(q, q.yzx + 33.33);
+    return fract((q.xx + q.yz) * q.zy);
+}
+
+// The rows are gently waved, and each is shifted against the next.
+float wave(float x, float row) {
+    return 0.010 * sin(x * 7.0 + row * 0.13) + 0.004 * sin(x * 19.0 + row * 0.25);
+}
+
+float shift(float row) {
+    return 0.5 * mod(row, 2.0) + 0.35 * (hash2(float2(row, 2.0)) - 0.5);
+}
+
+// How far the nearest vein is, below 0 on its other side: they fan out from a place beyond the top.
+float vein(float2 q) {
+    float2 o = q - float2(-0.10, 3.1);
+    float a = atan(o.x, -o.y) / 0.172 + 0.36;
+    return (fract(a) - 0.5) * 0.172 * length(o);
+}
+
+// A color for the light theme and one for the dark.
+float3 tone(float3 light, float3 night) {
+    return mix(light, night, dark);
+}
+
+// The picture at p, in widths of a phone from the middle of the screen, y up. px is a pixel.
+float3 paint(float2 p, float px) {
+    // The wing leans away from the eye at the top, and it bulges.
+    float w = max(1.0 - 0.44 * p.y, 0.2);
+    float2 q = p / w;
+    q.y += 0.16 * q.x * q.x;
+    q.x += 0.05 * sin(q.y * 2.2);
+    float f = px / w * 1.15;
+    float light = TAU * mod(time * 52.0 / 6283.0, 1.0);
+
+    // Find the scale that lies on top. The rows nearer the wing's root cover the next ones, and of two neighbors
+    // the one with the higher number lies over the other. The edges above throw a shadow on it.
+    float2 id = float2(0.0);
+    float2 h = float2(0.0);
+    float x = 0.0;           // across the scale, -1 to 1
+    float t = 0.0;           // along it, 0 at the root and 1 at the tip
+    float e = 0.0;           // how far its edge is
+    float2 size = CELL;      // half its width there, and its length
+    float shadow = 1.0;
+    bool found = false;
+    for (int n = 3; n >= 0; n--) {
+        if (found) break;
+        float row = floor(q.y / CELL.y) + float(n);
+        float root = (row + 1.0) * CELL.y + wave(q.x, row);
+        float ux = q.x / CELL.x + shift(row);
+        float a = floor(ux);
+        float b = a + (fract(ux) < 0.5 ? -1.0 : 1.0);
+        float2 ha = hash22(float2(a, row));
+        float2 hb = hash22(float2(b, row));
+        for (int k = 0; k < 2; k++) {
+            if (found) break;
+            bool first = (hb.x > ha.x) == (k == 0);
+            float c = first ? b : a;
+            h = first ? hb : ha;
+            size.y = CELL.y * (2.05 + 0.42 * (h.y - 0.5));
+            float along = (root - q.y) / size.y;
+            float across = (ux - c - 0.5 - 0.10 * (h.x - 0.5)) * CELL.x + (h.y - 0.5) * 0.22 * (along - 0.5) * size.y;
+            t = clamp(along, 0.0, 1.0);
+            size.x = CELL.x * (0.40 + 0.26 * sin(1.9 * min(t, 0.82) + 0.15));
+            x = across / size.x;
+            // The tip is round and has three to five teeth.
+            float tooth = abs(fract((x * 0.5 + 0.5) * (3.0 + floor(h.x * 3.0))) - 0.5) * 2.0;
+            float tip = 1.0 - 0.17 * x * x * x * x - 0.05 * x * x - 0.070 * tooth * tooth;
+            e = min(size.x - abs(across), (tip - along) * size.y);
+            if (e > -0.5 * f) {
+                found = true;
+                id = float2(c, row);
+            } else {
+                shadow = min(shadow, 0.34 + 0.66 * smoothstep(0.0, 0.011, -e));
+            }
+        }
+    }
+
+    float3 color = tone(float3(0.80, 0.77, 0.80), float3(0.012, 0.011, 0.020));
+    if (found) {
+        // Where the scale sits: its color is one for the whole of it.
+        float2 at = float2((id.x + 0.5 - shift(id.y)) * CELL.x, 0.0);
+        at.y = (id.y + 1.0) * CELL.y + wave(at.x, id.y) - size.y * 0.75;
+        float r = length((at - SPOT) * float2(1.0, 0.88)) + (h.x - 0.5) * 0.010;
+        float ve = vein(at);
+
+        // The blue, from violet to a green-blue, by how the light stands to this scale.
+        float turned = 0.5 + 0.5 * sin(light + at.x * 2.6 - at.y * 1.7 + (h.x - 0.5) * 1.5 + x * 0.28);
+        float3 blue = mix(tone(float3(0.70, 0.695, 0.86), float3(0.105, 0.085, 0.330)),
+                          tone(float3(0.655, 0.785, 0.880), float3(0.055, 0.290, 0.560)), smoothstep(0.05, 0.55, turned));
+        blue = mix(blue, tone(float3(0.735, 0.900, 0.915), float3(0.190, 0.590, 0.700)), smoothstep(0.55, 1.0, turned));
+        float3 brown = tone(float3(0.835, 0.795, 0.800), float3(0.050, 0.038, 0.050)) * (0.86 + 0.30 * h.y);
+
+        // Toward the wing's margin the scales are dark. A few blue ones have strayed there.
+        float margin = at.y + 0.40 + 0.11 * sin(at.x * 5.0 + 1.0) + (h.y - 0.5) * 0.17;
+        float shine = smoothstep(-0.05, 0.05, margin);
+        shine = max(shine, step(0.985 - 0.10 * exp(min(margin, 0.0) * 5.0), h.x) * 0.55 * step(margin, 0.0));
+        float3 c = mix(brown, blue, shine);
+
+        // The eyespot, ring by ring, in whole scales.
+        float3 ink = tone(float3(0.565, 0.520, 0.575), float3(0.022, 0.017, 0.030));
+        if (r < 0.066) {
+            c = ink;
+            shine = 0.1;
+        } else if (r < 0.118) {
+            c = mix(ink, blue, 0.80);
+            shine = 0.9;
+        } else if (r < 0.205) {
+            c = ink;
+            shine = 0.12;
+        } else if (r < 0.262) {
+            c = tone(float3(0.955, 0.830, 0.640), float3(0.830, 0.500, 0.170)) * (0.86 + 0.28 * h.y);
+            shine = 0.0;
+        } else if (r < 0.300) {
+            c = mix(c, brown * 1.1, 0.80);
+            shine = 0.15;
+        }
+        if (length(at - SPOT - float2(-0.030, 0.050)) < 0.034) {
+            c = tone(float3(1.0, 0.99, 0.97), float3(0.90, 0.88, 0.86));
+            shine = 0.0;
+        }
+
+        // Nine ridges along it and finer ribs across, on a surface that is slightly arched.
+        float ridge = 0.5 + 0.5 * cos(x * 4.5 * TAU * (1.0 + 0.12 * (1.0 - t)));
+        ridge = mix(ridge, 0.5, smoothstep(0.35, 0.95, f / size.x * 4.5));
+        float rib = mix(0.5 + 0.5 * cos(t * 34.0 * TAU), 0.5, smoothstep(0.25, 0.5, f / size.y * 34.0));
+        float lit = 0.80 + 0.30 * (x * 0.75 - 0.10) * (cos(light) * 0.8 - 0.4) + 0.22 * t;
+        lit *= mix(0.74, 1.22, ridge) * mix(0.93, 1.06, rib);
+        c *= mix(1.0, lit, mix(0.42, 1.0, dark));
+
+        // A gleam that runs over it as the light turns, and the thin edge of the tip that catches it.
+        float g = (x - 0.9 * sin(light + (h.y - 0.5) * 2.5 + at.x * 3.0)) / 0.42;
+        g = exp(-g * g) * smoothstep(0.35, 0.95, t) * ridge;
+        c += tone(float3(0.16, 0.16, 0.15), float3(0.26, 0.42, 0.46)) * (g * shine * (0.25 + turned) * 0.62);
+        c += tone(float3(0.045), float3(0.060, 0.050, 0.052)) * (g * (1.0 - shine));
+        c *= 1.0 + exp(-abs(e) / (0.0016 + 0.5 * f)) * mix(0.10, 0.65, dark) * smoothstep(0.55, 0.95, t);
+
+        // Over a vein the wing swells, lit from the left.
+        float v = ve / 0.030;
+        c *= 1.0 - v * exp(-v * v * 0.5) * 1.65 * mix(0.09, 0.42, dark);
+        c *= 1.0 - mix(0.07, 0.27, dark) * exp(-ve * ve / 0.00012);
+        color = c * mix(1.0, shadow, mix(0.45, 1.0, dark));
+    }
+
+    // One light from the upper left, haze at the far end, and shade at the near one.
+    float2 d = (p - float2(-0.10, 0.44)) * float2(0.95, 0.72);
+    color *= mix(mix(0.965, 0.42, dark), mix(1.03, 1.18, dark), exp(-dot(d, d) * 2.9));
+    color = mix(color, tone(float3(0.930, 0.905, 0.900), float3(0.050, 0.055, 0.095)), 0.75 * smoothstep(0.55, 1.15, p.y));
+    return mix(color, float3(0.930, 0.900, 0.890), (1.0 - dark) * (0.10 + 0.30 * (1.0 - smoothstep(-0.9, 0.0, p.y))));
+}
+
+// How much of the page is the theme's own toward the newest lines, over the log, with fade counted in.
+float ground(float y) {
+    return clamp(fade, 0.0, 1.0) * smoothstep(0.32, 0.80, y);
+}
+
+half4 main(float2 xy) {
+    float4 under = float4(content.eval(xy));
+    float y = xy.y / resolution.y;
+    if (y > 0.80 && wallpaper < 0.5 && fade >= 1.0) return half4(under);
+    // Text and pictures are opaque, and Kolahal draws the page a step under opaque. The color test keeps
+    // the soft edges of letters. Nothing is drawn over either.
+    float3 back = float3(bg.rgb);
+    float amount = (1.0 - clamp(length(under.rgb - back * under.a) * 5.0, 0.0, 1.0)) * (1.0 - step(0.999, under.a));
+    if (amount <= 0.0) return half4(under);
+
+    // A wide screen shows more to both sides.
+    float px = 1.0 / min(resolution.x, resolution.y * 0.62);
+    float3 color = paint(float2(xy.x - 0.5 * resolution.x, 0.5 * resolution.y - xy.y) * px, px);
+    if (wallpaper < 0.5) {
+        // Behind text it keeps its shapes but not its contrast: never bright under light text or dark under
+        // dark text. And it sinks into the page lower down.
+        float3 over = color - back;
+        float l = abs(dot(over, float3(0.30, 0.59, 0.11)));
+        color = back + over * mix(0.60, 0.80, dark) / (1.0 + 1.7 * l);
+        amount *= 1.0 - ground(y);
+    }
+    // Dither, last of all, so the long gradients have no steps: noise of one level of the screen to either side.
+    color = mix(under.rgb, clamp(color, 0.0, 1.0), amount) + (hash2(xy) + hash2(xy + 41.0) - 1.0) / 255.0;
+    float alpha = mix(under.a, 1.0, amount);
+    return half4(float4(clamp(color, 0.0, alpha), alpha));
+}

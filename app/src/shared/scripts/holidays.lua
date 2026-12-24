@@ -2,7 +2,7 @@
 -- @icon calendar
 -- @desc The next public holidays of a country: holidays [code], without one its country option. Its page counts down to the next one and lists the year ahead
 -- @author Kolahal
--- @version 1.7
+-- @version 1.8
 -- @command
 -- @usage [<country code>]
 -- @page
@@ -21,8 +21,10 @@
 -- with how far off each is. With its country option set (`plugin set holidays country GB`),
 -- `holidays` alone is enough, and on a timer it pins the next holiday in the header.
 -- `gui holidays` opens its page, under the country's name: a countdown to the next holiday, with
--- its name and day, and a row for each holiday of the year ahead with its day. Its Country button shows another country's; a drag down at the top
--- looks again.
+-- its name and day, and a row for each holiday of the year ahead with its day, and the regions that
+-- have it when not all do (BW, BY). Its Country button shows another country's, and keeps it while the
+-- country option is empty; a drag down at the top looks again.
+-- It asks the site twice a day at most, and without internet shows the days it had last.
 
 local function trim(s) return (s:gsub("^%s+", ""):gsub("%s+$", "")) end
 
@@ -66,6 +68,8 @@ local paging = started == nil or started == "page"
 
 if not code:match("^%a%a$") then
   if picked then return form.error("Two letters, as in US, GB, DE or FR", "country") end
+  -- Its daily run has nothing to look up yet, and doesn't say so each morning.
+  if started == "at" then return end
   if paging and page.show{
     title = "Holidays",
     cards = { { kind = "list", items = {}, empty = "No country yet. Tap Country to pick one" } },
@@ -74,11 +78,19 @@ if not code:match("^%a%a$") then
   return log(fmt.color("muted", "Usage: holidays <country code>, or plugin set holidays country <code> to keep one"), "Two letters, as in US, GB, DE or FR")
 end
 
-local ok, r = pcall(http.get, "https://date.nager.at/api/v3/NextPublicHolidays/" .. code)
+-- The answer is kept for 12 hours: holidays don't move. Refresh asks again. Without internet, or when
+-- the site has a problem, the last answer that was kept shows, however old: its past days are left out below.
+local address = "https://date.nager.at/api/v3/NextPublicHolidays/" .. code
+local again = started == "page" and event.label == "Refresh"
+local ok, r = pcall(http.cached, address, again and 0 or 12 * 3600)
+if not ok or r.status >= 500 then
+  local okKept, kept = pcall(http.cached, address, 400 * 86400)
+  if okKept and kept.ok then ok, r = true, kept end
+end
 if not ok then return fail("No holidays", "Network error: " .. tostring(r)) end
 if r.status == 404 then return fail("No holidays", "date.nager.at doesn't know the country " .. code, "country") end
 -- A country it doesn't have holidays for (India, for one) comes back empty.
-if r.status == 204 then return fail("No holidays", "date.nager.at has no holidays for " .. code, "country") end
+if r.status == 204 or (r.ok and (r.body or "") == "") then return fail("No holidays", "date.nager.at has no holidays for " .. code, "country") end
 if not r.ok then return fail("No holidays", "date.nager.at answered HTTP " .. tostring(r.status)) end
 
 local okJson, list = pcall(json.decode, r.body or "")
@@ -94,6 +106,16 @@ local function noon(y, m, d) return os.time({ year = y, month = m, day = d, hour
 local now = os.date("*t")
 local today = noon(now.year, now.month, now.day)
 
+-- The regions that have a holiday when not the whole country does, from their codes ("DE-BW"):
+-- "only BW, BY, ST", or "only 10 regions" from seven on. Nil for the whole country.
+local function regionsOf(h)
+  if h.global ~= false or type(h.counties) ~= "table" or #h.counties == 0 then return nil end
+  if #h.counties > 6 then return "only " .. #h.counties .. " regions" end
+  local names = {}
+  for i, c in ipairs(h.counties) do names[i] = (tostring(c):gsub("^%a+%-", "")) end
+  return "only " .. table.concat(names, ", ")
+end
+
 -- Every holiday of the year ahead, as rows: the date at noon and at its midnight, the holiday's
 -- own name and its English one, and how far off it is.
 local rows = {}
@@ -103,17 +125,23 @@ for _, h in ipairs(list) do
     y, m, d = tonumber(y), tonumber(m), tonumber(d)
     local t = noon(y, m, d)
     local name = h.localName or h.name or "?"
-    rows[#rows + 1] = {
+    -- The site's day is UTC's: early in the day in Asia and Australia it still sends yesterday's holiday.
+    if t >= today then rows[#rows + 1] = {
+      regions = regionsOf(h),
       t = t, starts = os.time({ year = y, month = m, day = d, hour = 0 }),
       on = os.date("%a %d %b", t), own = name, english = (h.name and h.name ~= name) and h.name or nil,
       days = math.floor(os.difftime(t, today) / DAY + 0.5),
       dayMonth = d .. " " .. os.date("%b", t), weekday = os.date("%A", t),
-    }
+    } end
   end
 end
-if #rows == 0 then return fail("No holidays", "date.nager.at sent something unexpected") end
+if #rows == 0 then return fail("No holidays", "No holidays ahead for " .. code) end
+-- A country picked on the page is kept while the option is empty, so the page opens on it again.
+if picked and trim(options.country or "") == "" then store.set("country", code) end
 -- The name with its English one when it differs: "Fête nationale (National Day)".
 local function fullName(row) return row.english and (row.own .. " (" .. row.english .. ")") or row.own end
+-- With the regions that have it, when not all do: "Heilige Drei Könige (Epiphany), only BW, BY, ST".
+local function withRegions(text, row) return row.regions and (text .. ", " .. row.regions) or text end
 
 -- The country's name, "Germany", from date.nager.at, kept for a month; its code where that fails.
 local function countryName()
@@ -128,7 +156,7 @@ end
 if paging then
   local first = rows[1]
   local items = {}
-  for i, row in ipairs(rows) do items[i] = { title = row.own, detail = row.english, trailing = fmt.day(row.t) } end
+  for i, row in ipairs(rows) do items[i] = { title = row.own, detail = row.english and withRegions(row.english, row) or (row.regions and (row.regions:gsub("^o", "O"))) or nil, trailing = fmt.day(row.t) } end
   if page.show{
     title = "Holidays",
     subtitle = countryName(),
@@ -136,7 +164,7 @@ if paging then
     -- Holidays don't move: the page is old after a day.
     staleAfter = DAY,
     cards = {
-      { kind = "countdown", size = "4x1", icon = "calendar", label = first.days > 0 and (first.own .. ", " .. fmt.day(first.t)) or first.own,
+      { kind = "countdown", size = "4x1", icon = "calendar", label = withRegions(first.days > 0 and (first.own .. ", " .. fmt.day(first.t)) or first.own, first),
         style = "days", reached = "Today", to = first.starts },
       { kind = "list", title = "The year ahead", badge = tostring(#rows), items = items },
     },
@@ -157,17 +185,17 @@ local first = rows[1]
 local function soon(days, text) return days <= 7 and fmt.color("warn", text) or text end
 local count, under
 if first.days == 0 then
-  count, under = "Today", fullName(first)
+  count, under = "Today", withRegions(fullName(first), first)
 else
-  count, under = tostring(first.days), (first.days == 1 and "day to " or "days to ") .. fullName(first)
+  count, under = tostring(first.days), (first.days == 1 and "day to " or "days to ") .. withRegions(fullName(first), first)
 end
 local body = { fmt.stats({ { soon(first.days, count), under }, { first.dayMonth, first.weekday } }) }
 if rows[2] then
   local rest = {}
-  for i = 2, math.min(MAX, #rows) do rest[#rest + 1] = { rows[i].on, soon(rows[i].days, fullName(rows[i])), soon(rows[i].days, inDays(rows[i].days)) } end
+  for i = 2, math.min(MAX, #rows) do rest[#rest + 1] = { rows[i].on, soon(rows[i].days, withRegions(fullName(rows[i]), rows[i])), soon(rows[i].days, inDays(rows[i].days)) } end
   body[#body + 1] = fmt.table(rest, { align = "llr" })
 end
 log("Holidays in " .. code, table.concat(body, "\n"))
 
 -- The next holiday in the header, for the country you typed or the timer's.
-status(fullName(first) .. " " .. inDays(first.days))
+status(withRegions(fullName(first) .. " " .. inDays(first.days), first))

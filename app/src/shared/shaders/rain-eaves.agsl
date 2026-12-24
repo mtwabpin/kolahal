@@ -1,7 +1,7 @@
 // @name Rain from the eaves
 // @description You stand dry under an old roof. Drops gather along its edge, swell, let go and fall into a stone basin, in front of a wet garden. It follows the hour
 // @author Kolahal
-// @version 1.0
+// @version 1.1
 // @license MIT
 // @requires 1.16.0
 // @tags scene, weather, water
@@ -10,7 +10,7 @@
 // @param speed 0.5..2.0 = 1.0 Speed
 // @param fade 0.0..1.0 = 1.0 Fade toward the newest lines
 // @animated
-// @fps 30
+// @fps 60
 //
 // Three things rain here. Along the roof each place has a clock of its own: a drop gathers, swells, stretches and
 // lets go, one or two smaller ones follow it, and then the place rests while its neighbours run. Behind them the

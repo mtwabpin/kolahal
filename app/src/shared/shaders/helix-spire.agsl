@@ -1,0 +1,411 @@
+// @name Spire
+// @description A double helix built as a tower, taller than the weather: strands of girders with lit windows, bridges for pairs, a sea of cloud below
+// @author Kolahal
+// @version 1.0
+// @license MIT
+// @requires 1.12.0
+// @tags city, clouds, sun, clock, biology, dna, helix
+// @suits dark good, light good, wallpaper poor
+// @param fade 0.0..1.0 = 1.0 Fade toward the newest lines
+//
+// Three towers stand in a sea of cloud, each a molecule of DNA: ten and a half bridges to a turn, a narrow groove
+// and a wide one. The near tower is dark against the light, with windows lit in its plates. The two others are
+// days away, and the haze takes most of them. A person stands on the rock below and gives the size.
+//
+// The hour (`date`) moves the light. The sun comes out of the cloud at half past five, stands highest at half past
+// twelve and sinks behind the near tower in the evening. At night a small moon crosses in its place, the stars
+// come out and the windows burn brighter. Nothing else moves, so the picture is drawn once a minute at most.
+//
+// Over the log the picture lies higher, is calmer, and sinks into the page toward the newest lines, as much as
+// `fade` says. A light theme shows the same picture painted paler. The colors are the theme's own.
+//
+// What it costs: no steps along a ray. The towers are cylinders, so a pixel finds the four places where it meets
+// one by a formula, and at most six bridges between them. It looks from the front to the back and stops at what covers
+// it: under the top of the cloud nothing behind is worked out. Girders and windows turn into their average before
+// they are thinner than a pixel. The noise of the clouds is most of the rest.
+
+uniform shader content;
+uniform float2 resolution;
+uniform float4 date;
+uniform float dark;
+uniform float wallpaper;
+uniform float fade;
+layout(color) uniform half4 bg;
+layout(color) uniform half4 fg;
+layout(color) uniform half4 accent;
+layout(color) uniform half4 warn;
+
+const float TAU = 6.2831853;
+
+// The molecule, with a radius of 1: the second strand stands PHI after the first, a pair is RISE above the last one
+// and turned by TWIST, and a strand climbs CLIMB for each radian, which leans it so that its cosine is LEAN.
+const float PHI = 2.35;
+const float RISE = 0.34;
+const float TWIST = 0.5983986;
+const float CLIMB = 0.568183;
+const float LEAN = 0.86945;
+
+const float LENS = 2.3;
+const float HORIZON = -0.02;
+
+// The near tower: its place across the picture, how far it is, its radius, the eye's height in it, and its turn.
+const float NEAR_X = 0.125;
+const float NEAR_Z = 9.0;
+const float NEAR_R = 0.86;
+const float NEAR_EYE = 1.3;
+const float NEAR_TURN = 0.55;
+
+// A number from 0 to 1 that looks random for each p.
+float hash(float2 p) {
+    p = fract(p * float2(123.34, 456.21));
+    p += dot(p, p + 45.32);
+    return fract(p.x * p.y);
+}
+
+// The same for whole pixels, which are large numbers (Dave Hoskins' hash without sine).
+float grain(float2 p) {
+    float3 q = fract(float3(p.xyx) * 0.1031);
+    q += dot(q, q.yzx + 33.33);
+    return fract((q.x + q.y) * q.z);
+}
+
+// A direction for each corner of the squares that noise is made of.
+float2 slope(float2 p) {
+    float3 q = fract(float3(p.xyx) * float3(0.1031, 0.1030, 0.0973));
+    q += dot(q, q.yzx + 33.33);
+    return fract((q.xx + q.yz) * q.zy) * 2.0 - 1.0;
+}
+
+// Smooth noise around 0.5 (gradient noise). It has slopes at the corners and not heights, and blends them by a
+// curve with no kink, so its squares don't show in a slow, dark gradient.
+float noise(float2 p) {
+    float2 i = floor(p);
+    float2 f = p - i;
+    float2 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+    float a = dot(slope(i), f);
+    float b = dot(slope(i + float2(1.0, 0.0)), f - float2(1.0, 0.0));
+    float c = dot(slope(i + float2(0.0, 1.0)), f - float2(0.0, 1.0));
+    float d = dot(slope(i + float2(1.0, 1.0)), f - float2(1.0, 1.0));
+    return 0.5 + 0.95 * mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+}
+
+// Four sizes of noise, each turned by 37 degrees from the last, so no two have their squares in line, and none
+// has them in line with the screen.
+float fbm(float2 p) {
+    float s = 0.0;
+    float a = 0.5;
+    for (int i = 0; i < 4; i++) {
+        p = float2(0.7986 * p.x - 0.6018 * p.y, 0.6018 * p.x + 0.7986 * p.y);
+        s += a * noise(p);
+        p = p * 2.03 + float2(17.1, 5.3);
+        a *= 0.5;
+    }
+    return s;
+}
+
+// A line of half width h, with a pixel of w: never thinner than a pixel, only fainter.
+float line(float x, float h, float w) {
+    return clamp((max(h, 0.5 * w) - abs(x)) / w + 0.5, 0.0, 1.0) * min(1.0, 2.0 * h / w);
+}
+
+// The inside of a distance d, with a pixel of w.
+float inside(float d, float w) {
+    return clamp(0.5 - d / w, 0.0, 1.0);
+}
+
+float3 ramp(float3 a, float3 b, float3 c, float3 d, float3 e, float t) {
+    t = clamp(t, 0.0, 1.0) * 4.0;
+    return t < 1.0 ? mix(a, b, t) : (t < 2.0 ? mix(b, c, t - 1.0) : (t < 3.0 ? mix(c, d, t - 2.0) : mix(d, e, t - 3.0)));
+}
+
+// How solid the girder work of a strand is. s runs along it in cells, v across it from -1 to 1; a pixel is ws and w.
+// Cells smaller than a pixel give their average.
+float girder(float s, float v, float id, float w, float ws) {
+    float a = abs(v);
+    float rails = line(a - 0.94, 0.06, w) + line(a - 0.62, 0.035, w);
+    float plate = inside(a - 0.60, w);
+    float row = inside(abs(a - 0.30) - 0.17, w);
+    float rough = smoothstep(0.22, 0.60, ws);
+    float n = 0.0;
+    if (rough < 1.0) {
+        float x = abs(fract(s) - 0.5) * 2.0;
+        n = line(x - 1.0, 0.09, ws * 2.0);
+        if (a > 0.62) n += 0.9 * line((a - 0.62) / 0.32 - x, 0.12, w * 3.0 + ws * 2.0);
+        float hole = hash(float2(floor(s), id)) > 0.70 ? row * inside(x - 0.72, ws * 2.0) : 0.0;
+        n += plate * (1.0 - 0.9 * hole);
+    }
+    if (rough > 0.0) n = mix(n, 0.09 + 0.22 * step(0.62, a) + plate * (0.91 - 0.19 * row), rough);
+    return clamp(rails + n, 0.0, 1.0);
+}
+
+// Puts one tower in front of what is behind it. seen is the light so far, how much still shows through, and the
+// light of windows. at is the tower's foot, eye the height of the eye in it, in radii; it ends at top. mist is how
+// much of the haze lies before it, and air how bright that haze is.
+float3 tower(float3 seen, float3 ray, float2 at, float radius, float eye, float turn, float px, float mist, float air, float top, bool windows) {
+    float2 o = -at / radius;
+    float2 d = ray.xz;
+    float a = dot(d, d);
+    float b = dot(o, d);
+    float outer = b * b - a * (dot(o, o) - 1.0);
+    if (outer <= 0.0) return seen;
+    outer = sqrt(outer);
+    float inner = sqrt(max(b * b - a * (dot(o, o) - 0.76), 0.0));
+    float t0 = (-b - outer) / a;
+    float t1 = (-b + outer) / a;
+    float w = (-b / a) * px / LENS;
+
+    // The near half of the strands, the bridges, the far half.
+    for (int side = 0; side < 2; side++) {
+        if (side == 1) {
+            float first = ceil((eye + ray.y * t0) / RISE - 0.35);
+            float high = eye + ray.y * t1 + 0.35 * RISE;
+            for (int i = 0; i < 6; i++) {
+                float k = first + float(i);
+                if (k * RISE > high || seen.y < 0.02) break;
+                float an = TWIST * k + turn + 0.5 * PHI;
+                float2 e = float2(cos(an), sin(an));
+                float2 across = float2(-e.y, e.x);
+                if (ray.y > 0.02 && k * RISE < top) {
+                    // Its underside, as we look up at it.
+                    float t = (k * RISE - 0.05 - eye) / ray.y;
+                    if (t > t0 && t < t1) {
+                        float2 g = o + d * t;
+                        float n = inside(max(abs(dot(g, across)) - 0.93, abs(dot(g, e) - 0.383) - 0.040), w * 1.5);
+                        seen.x += seen.y * n * mix(0.018, air, 1.0 - (1.0 - mist) * (1.0 - 0.27 * (t - t0)));
+                        seen.y *= 1.0 - n;
+                    }
+                }
+                float facing = dot(d, e);
+                if (abs(facing) < 0.001) continue;
+                float t = (0.383 - dot(o, e)) / facing;
+                float u = dot(o + d * t, across);
+                float y = eye + ray.y * t - k * RISE;
+                if (abs(u) > 0.93 || t < t0 || abs(y) > 0.2 || k * RISE > top) continue;
+                // Its side: two rails, a truss between them, deeper at the ends, and two posts where the halves meet.
+                float wu = w / max(abs(facing), 0.08);
+                float tall = 0.050 + 0.030 * u * u;
+                float body = inside(abs(y) - tall, w);
+                float cu = u * 13.0;
+                float rough = smoothstep(0.22, 0.60, wu * 13.0);
+                float truss = line(abs(fract(cu) - 0.5) * 2.0 - (y / tall * 0.5 + 0.5), 0.14, wu * 26.0 + w / tall)
+                    + line(fract(cu) - 0.5, 0.05, wu * 13.0);
+                float n = line(y - tall, 0.012, w) + line(y + tall, 0.012, w) + body * mix(truss, 0.36, rough);
+                n += inside(max(abs(abs(u) - 0.10) - 0.055, abs(y) - tall * 1.5), w);
+                n = clamp(n, 0.0, 1.0);
+                if (windows && rough < 1.0) {
+                    float lit = step(0.72, hash(float2(floor(cu * 2.0), k))) * line(y - 0.018, 0.010, w);
+                    seen.z += seen.y * n * lit * line(fract(cu * 2.0) - 0.5, 0.2, wu * 26.0) * 0.8 * (1.0 - rough);
+                }
+                seen.x += seen.y * n * mix(0.018, air, 1.0 - (1.0 - mist) * (1.0 - 0.27 * (t - t0)));
+                seen.y *= 1.0 - n;
+            }
+        }
+        // A strand is a band with an outer face and an inner one.
+        for (int j = 0; j < 2; j++) {
+            bool outside = side == j;
+            float reach = outside ? outer : inner;
+            if (reach <= 0.0 || seen.y < 0.02) continue;
+            float t = (-b + (side == 0 ? -reach : reach)) / a;
+            float2 h = o + d * t;
+            float y = eye + ray.y * t;
+            float th = atan(h.y, h.x) - turn;
+            float graze = max(reach / sqrt(a) / (outside ? 1.0 : 0.8718), 0.06);
+            float ws = w / graze * 10.0;
+            float m = 1.0 - (1.0 - mist) * (1.0 - 0.27 * (t - t0));
+            for (int g = 0; g < 2; g++) {
+                float second = float(g);
+                float u = y / CLIMB - th + PHI * second;
+                float id = floor(u / TAU + 0.5);
+                u = (u - TAU * id) * CLIMB * LEAN / 0.215;
+                if (abs(u) > 1.0 + w * 5.0 || y + 0.5 * second + 0.10 * u > top) continue;
+                float s = (th + u * 0.105) / TAU * 63.0;
+                float n = girder(s, u, id + 20.0 * second, w / 0.215, ws) * inside(abs(u) - 1.0, w * 4.6);
+                if (!outside) n *= 0.8;
+                float rim = (0.5 * pow(1.0 - min(graze, 1.0), 5.0) + 0.35 * line(u - 0.96, 0.05, w * 4.6)) * air;
+                seen.x += seen.y * n * (mix(0.014, air, m) + rim * (1.0 - mist));
+                if (windows && outside && side == 0 && ws < 0.30) {
+                    // Rows of windows, in the plates.
+                    float2 c = float2(s * 4.0, u * 9.0);
+                    float lit = hash(floor(c) + float2(id * 7.0, second * 31.0));
+                    if (lit > 0.80 && abs(u) < 0.58) {
+                        seen.z += seen.y * n * line(fract(c.x) - 0.5, 0.22, ws * 4.0) * line(fract(c.y) - 0.5, 0.20, w * 42.0)
+                            * (0.3 + 0.7 * fract(lit * 91.0)) * (1.0 - smoothstep(0.15, 0.30, ws));
+                    }
+                }
+                seen.y *= 1.0 - n;
+            }
+        }
+    }
+    return seen;
+}
+
+// Roughly how much of the light the near tower takes at q, for the shafts of shadow it throws in the air. The
+// farther the shadow has come, the softer it is: soft is its width, in radii of the tower.
+float shade(float2 q, float soft) {
+    float r = NEAR_R / NEAR_Z * LENS;
+    float x = (q.x - NEAR_X) / r;
+    float a = (NEAR_EYE + (q.y - HORIZON) / r) / CLIMB + NEAR_TURN;
+    float2 at = float2(a, a + PHI);
+    float2 s = sin(at) / CLIMB;
+    float2 off = abs(x - cos(at)) / sqrt(1.0 + s * s);
+    float2 veil = exp(-off * off / (soft * soft));
+    return (veil.x + veil.y - veil.x * veil.y) * 0.26 / soft;
+}
+
+// How much of the page is the theme's own toward the newest lines, over the log, with fade counted in.
+float ground(float y) {
+    return clamp(fade, 0.0, 1.0) * smoothstep(0.32, 0.80, y);
+}
+
+half4 main(float2 xy) {
+    float4 under = float4(content.eval(xy));
+    float down = xy.y / resolution.y;
+    if (down > 0.80 && wallpaper < 0.5 && fade >= 1.0) return half4(under);
+    // Text and pictures are opaque, and Kolahal draws the page a step under opaque. The color test keeps
+    // the soft edges of letters. Nothing is drawn over either.
+    float3 back = float3(bg.rgb);
+    float amount = (1.0 - clamp(length(under.rgb - back * under.a) * 5.0, 0.0, 1.0)) * (1.0 - step(0.999, under.a));
+    if (amount <= 0.0) return half4(under);
+
+    // From the middle, in widths of a phone, y up. Over the log the picture lies higher.
+    float px = 1.0 / min(resolution.x, resolution.y * 0.62);
+    float2 q = float2(xy.x - 0.5 * resolution.x, resolution.y * (wallpaper > 0.5 ? 0.50 : 0.38) - xy.y) * px;
+    float up = q.y - HORIZON;
+
+    // The sun by day, the moon by night. Both rise out of the cloud and sink into it, one after the other.
+    float hour = date.w / 3600.0;
+    bool sun = hour > 5.5 && hour < 19.5;
+    float way = sun ? (hour - 5.5) / 14.0 : mod(hour - 19.5, 24.0) / 10.0;
+    float high = pow(max(sin(way * 0.5 * TAU), 0.0), 0.7);
+    float night = sun ? 0.5 * (1.0 - smoothstep(0.0, 0.45, high)) : 0.5 + 0.5 * smoothstep(0.0, 0.45, high);
+    float power = mix(1.0, mix(0.58, 0.42, dark), smoothstep(0.0, 1.0, night));
+    float2 lamp = sun ? float2(-0.17 + 0.10 * sin((hour - 13.0) / 24.0 * TAU), HORIZON - 0.10 + 0.80 * high)
+                      : float2(-0.26 + 0.12 * way, HORIZON - 0.08 + 0.56 * high);
+    float away = length(q - lamp);
+
+    float light = 0.0;
+    float windows = 0.0;
+    float open = 1.0;
+
+    // From the front to the back. First the rock, and the person on it.
+    float x = q.x + 0.5;
+    float rock = -2.0;
+    if (q.y < -0.50) rock = -0.585 - 0.42 * smoothstep(0.02, 0.62, x) - 0.05 * (fbm(float2(x * 7.0, 2.0)) - 0.5) - 0.034 * fbm(float2(x * 19.0, x * 8.0 + 5.0));
+    float2 m = (q - float2(-0.352, -0.640)) / 1.5;
+    float man = min(length(m - float2(0.0, 0.0232)) - 0.0034,
+                    max(abs(m.x) - 0.0042 + 0.10 * max(m.y - 0.012, 0.0), abs(m.y - 0.006) - 0.0145));
+    float ink = max(inside(q.y - rock, px * 1.6), inside(man, px * 1.3));
+    if (ink > 0.0) light = ink * (0.012 + 0.05 * power * exp(-max(rock - q.y, 0.0) * 90.0));
+    open -= ink;
+    // A little light hangs in the air behind them.
+    float2 g = q - float2(-0.30, -0.50);
+    light += open * 0.10 * power * exp(-dot(g, g * float2(3.0, 9.0)));
+
+    // The sea of cloud: six banks, each lit along its top, darker and calmer toward us.
+    if (up < 0.20) {
+        // The air drifts, so a crest doesn't throw its light straight down.
+        float2 drift = float2(noise(float2(q.x * 2.1 + q.y * 5.2, q.y * 4.3 - q.x * 1.3) + 3.0), noise(float2(q.x * 2.6 - q.y * 4.1, q.y * 5.0 + q.x * 1.7) + 11.0)) - 0.5;
+        for (int i = 0; i < 6; i++) {
+            if (open < 0.004) break;
+            float f = 5.0 - float(i);
+            float size = 6.5 / (1.0 + f * 0.85);
+            float top = HORIZON + 0.055 - 0.035 * f - 0.018 * f * f;
+            if (q.y > top + 0.20) continue;
+            float along = (q.x + 0.16 * drift.x) * size + f * 7.7;
+            float bank = top + (0.10 + 0.012 * f) / sqrt(size) * (fbm(float2(along, f * 3.1)) - 0.46) * 2.5
+                - 0.060 / size * abs(noise(float2(along * 4.0 + f, along * 3.0 - q.y * size * 3.0)) - 0.5);
+            float deep = bank - q.y;
+            float cover = smoothstep(-0.004 - 0.003 * f, 0.020 + 0.016 * f, deep);
+            if (cover <= 0.0) continue;
+            float close = f / 5.0;
+            float toward = exp(-(sqrt((q.x - lamp.x) * (q.x - lamp.x) + 0.03) - 0.12) * (1.6 + close));
+            float puff = fbm(float2(along * 1.7, (q.y + 0.07 * drift.y) * size * 3.4 + f));
+            float body = mix(0.46, 0.055, pow(close, 0.62)) * (0.55 + 0.55 * toward) * (0.72 + 0.55 * puff);
+            float lip = exp(-max(deep, 0.0) * (20.0 - 8.0 * close)) * (0.50 - 0.40 * close) * (0.25 + toward) * (0.5 + 0.8 * puff);
+            light += open * cover * (body + lip) * power;
+            open *= 1.0 - cover;
+        }
+    }
+
+    // Over the cloud: the towers before the sky.
+    if (open > 0.004) {
+        float low = 1.0 - smoothstep(-0.02, 0.42, up);
+        float sky = power * (0.10 + 0.62 * exp(-away * 2.6) + 0.20 * exp(-max(up, 0.0) * 2.4));
+        sky += 0.05 * power * (fbm(float2(q.x * 1.6 + q.y * 0.9, q.y * 6.0 - q.x * 0.8) + 3.0) - 0.5) * (1.0 - smoothstep(0.1, 0.9, up));
+        float air = sky * 0.92 + 0.02 * power;
+        float3 ray = float3(q.x, up, LENS);
+        float3 seen = float3(0.0, 1.0, 0.0);
+        seen = tower(seen, ray, float2(NEAR_X * NEAR_Z / LENS, NEAR_Z), NEAR_R, NEAR_EYE, NEAR_TURN, px, 0.10 + 0.62 * low * low, air, 99.0, true);
+        if (seen.y > 0.01) seen = tower(seen, ray, float2(-0.385 * 30.0 / LENS, 30.0), 0.95, 4.0, 2.2, px, 0.62 + 0.32 * low, air, 99.0, false);
+        if (seen.y > 0.01) seen = tower(seen, ray, float2(0.425 * 60.0 / LENS, 60.0), 1.0, 9.0, 4.0, px, 0.80 + 0.17 * low, air, 21.0, false);
+        if (seen.y > 0.01) {
+            float disc = 0.0;
+            if (sun) {
+                disc = power * 0.95 * inside(away - 0.105, px * 1.5);
+            } else if (away < 0.08) {
+                // The moon has its seas.
+                disc = 0.80 * inside(away - 0.066, px * 1.5) * (1.0 - 0.45 * smoothstep(0.30, 0.68, fbm((q - lamp) * 30.0 + 5.0)));
+            }
+            float star = 0.0;
+            if (night > 0.5 && up > 0.10 && away > 0.08) {
+                float2 cell = floor(q * 30.0);
+                float h = hash(cell + 61.0);
+                if (h > 0.80) {
+                    float2 at = 0.2 + 0.6 * float2(hash(cell + 17.0), hash(cell + 39.0));
+                    float size = max(0.030, 45.0 * px);
+                    star = (1.0 - smoothstep(0.0, size, length(q * 30.0 - cell - at))) * (0.10 + 1.6 * (h - 0.80));
+                    star *= 2.0 * (night - 0.5) * smoothstep(0.10, 0.50, up);
+                }
+            }
+            seen.x += seen.y * (sky + disc + star);
+        }
+        // Shafts: what the near tower takes from the light between it and us.
+        float taken = 0.0;
+        float jitter = 0.6 * (grain(xy + 7.0) - 0.5) - 0.5;
+        for (int i = 1; i <= 9; i++) {
+            float f = (float(i) + jitter) / 9.0;
+            taken += shade(q + (lamp - q) * 0.62 * f, 0.34 + 0.75 * f);
+        }
+        seen.x *= 1.0 - 0.34 * taken / 9.0 * (1.0 - smoothstep(0.2, 1.2, away));
+        seen.x += 0.10 * power * exp(-away * 3.4);
+        light += open * seen.x;
+        windows = open * clamp(seen.z, 0.0, 1.0);
+    }
+
+    // From light to the theme's colors: the hue of its background in the shadows, its accent and its yellow toward
+    // the light. A color times itself is a deeper one.
+    float t = 1.0 - exp(-light * 1.9);
+    float3 glow = mix(float3(accent.rgb), float3(fg.rgb), 0.75 * night);
+    float3 gold = float3(warn.rgb);
+    float3 color;
+    if (dark > 0.5) {
+        // Under light text the ramp stops a little past halfway, so the sun is a dim, warm disc there and not a gray one.
+        if (wallpaper < 0.5) t *= 0.58;
+        float3 hue = (back + 0.002) / (max(back.r, max(back.g, back.b)) + 0.002);
+        float3 rich = glow * glow;
+        float3 peach = mix(glow, gold, 0.15);
+        color = ramp(hue * 0.07, hue * 0.20 + rich * 0.045, hue * 0.23 + rich * 0.35,
+                     mix(peach, peach * peach, 0.5) * 0.97, mix(gold, float3(1.0), 0.66 + 0.16 * night), t);
+        color = mix(color, mix(gold, float3(1.0), 0.15), windows * mix(0.80, 0.95, night) * mix(0.55, 1.0, wallpaper));
+    } else {
+        t = mix(0.08 * smoothstep(0.0, 1.0, night), 1.0, pow(t, 0.75));
+        float3 shadow = mix(float3(fg.rgb), float3(accent.rgb), 0.35);
+        float3 blush = mix(float3(accent.rgb), float3(fg.rgb), mix(0.35, 0.8, night));
+        color = ramp(mix(back, shadow, 0.60), mix(back, shadow, 0.34), mix(back, blush, 0.18),
+                     mix(back, blush, 0.07), mix(back, float3(1.0), 0.75), t);
+        color = mix(float3(dot(color, float3(0.30, 0.59, 0.11))), color, 1.5);
+        color = mix(color, mix(gold, float3(1.0), 0.86), windows * 0.8);
+        color = mix(color, mix(back, shadow, 0.14), 0.52 * (1.0 - smoothstep(-0.45, 0.0, q.y)));
+    }
+
+    if (wallpaper < 0.5) {
+        // Behind text the picture keeps its shapes but not its contrast: never bright under light text or
+        // dark under dark text, and it sinks into the page lower down.
+        color = mix(back, color, mix(0.45, 0.85, dark));
+        amount *= 1.0 - ground(down);
+    }
+    // Dither, last of all, so the long gradients have no steps: noise of one level of the screen to either side.
+    color = mix(under.rgb, clamp(color, 0.0, 1.0), amount) + (grain(xy) + grain(xy + 41.0) - 1.0) / 255.0;
+    float alpha = mix(under.a, 1.0, amount);
+    return half4(float4(clamp(color, 0.0, alpha), alpha));
+}

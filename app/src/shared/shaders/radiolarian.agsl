@@ -1,0 +1,305 @@
+// @name Radiolarian
+// @description The glass skeleton of a plankton cell: three lattice spheres one within the other, turning slowly in the light
+// @author Kolahal
+// @version 1.0
+// @license MIT
+// @requires 1.12.0
+// @tags biology, sea, glass, nature
+// @suits dark good, light good, wallpaper poor
+// @param fade 0.0..1.0 = 1.0 Fade toward the newest lines
+// @animated
+// @fps 5
+//
+// It is modeled on Hexacontium, which is about a tenth of a millimeter across. Six bars hold the three spheres
+// together and go on outside as spines with three edges, with fine needles between them. The lamp stands at the
+// upper left. Its light goes in through the pores and shows the inner spheres. One turn takes 17 minutes.
+//
+// The pores are set as the seeds in a sunflower, so a pixel finds the ones next to it without a search.
+//
+// What it costs: nothing is marched. A pixel meets the walls one after the other, from the front to the back,
+// and most stop at the first. Each wall looks at nine pores. At 5 frames a second a step of the turn is less
+// than half a pixel.
+
+uniform shader content;
+uniform float2 resolution;
+uniform float time;
+uniform float dark;
+uniform float wallpaper;
+uniform float fade;
+layout(color) uniform half4 bg;
+
+const float TAU = 6.2831853;
+const float PHI = 1.6180339887;
+const float W = 6.2831853 / 6283.0;
+float hash1(float n) { n = fract(n * 0.1031); n *= n + 33.33; n *= n + n; return fract(n); }
+float hash2(float2 p) { float3 q = fract(float3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+float noise(float2 p) {
+    float2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash2(i), hash2(i + float2(1, 0)), f.x), mix(hash2(i + float2(0, 1)), hash2(i + float2(1, 1)), f.x), f.y);
+}
+
+// A direction for each corner of the squares that noise is made of.
+float2 slant(float2 p) {
+    float3 q = fract(float3(p.xyx) * float3(0.1031, 0.1030, 0.0973));
+    q += dot(q, q.yzx + 33.33);
+    return fract((q.xx + q.yz) * q.zy) * 2.0 - 1.0;
+}
+
+// Smooth noise around 0.5 (gradient noise), for what is wide and dim. It has slopes at the corners and not heights,
+// blends them by a curve with no kink, and is turned by 37 degrees, so its squares don't show.
+float billow(float2 p) {
+    p = float2(0.7986 * p.x - 0.6018 * p.y, 0.6018 * p.x + 0.7986 * p.y);
+    float2 i = floor(p);
+    float2 f = p - i;
+    float2 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+    float a = dot(slant(i), f);
+    float b = dot(slant(i + float2(1.0, 0.0)), f - float2(1.0, 0.0));
+    float c = dot(slant(i + float2(0.0, 1.0)), f - float2(0.0, 1.0));
+    float d = dot(slant(i + float2(1.0, 1.0)), f - float2(1.0, 1.0));
+    return 0.5 + 1.2 * mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+}
+
+// Pores set evenly on a ball, as seeds in a sunflower (inverse spherical Fibonacci, after Keinert).
+// The two nearest: their distances, and the direction to the nearest.
+float2 pores(float3 p, float n, out float3 to, out float id) {
+    float m = 1.0 - 1.0 / n;
+    float phi = atan(p.y, p.x), ct = clamp(p.z, -1.0, 1.0);
+    float k = max(2.0, floor(log(n * 3.14159265 * 2.2360680 * max(1.0 - ct * ct, 0.0001)) / log(PHI + 1.0)));
+    float Fk = pow(PHI, k) / 2.2360680;
+    float2 F = float2(floor(Fk + 0.5), floor(Fk * PHI + 0.5));
+    float2 ka = 2.0 * F / n;
+    float2 kb = TAU * (fract((F + 1.0) * PHI) - (PHI - 1.0));
+    float det = ka.y * kb.x - ka.x * kb.y;
+    float2x2 iB = float2x2(ka.y, -ka.x, kb.y, -kb.x) / det;
+    float2 c = floor(iB * float2(phi, ct - m) + 0.5);
+    float a = 9.0, b = 9.0; to = float3(0.0); id = 0.0;
+    for (int s = 0; s < 9; s++) {
+        float fs = float(s);
+        float2 uv = float2(mod(fs, 3.0) - 1.0, floor(fs / 3.0) - 1.0);
+        float i = dot(F, uv + c);
+        if (i < -0.5 || i > n - 0.5) continue;
+        float f = TAU * fract(i * PHI);
+        float z = m - 2.0 * i / n;
+        float r = sqrt(max(1.0 - z * z, 0.0));
+        float3 q = float3(cos(f) * r, sin(f) * r, z);
+        float d = length(q - p);
+        if (d < a) { b = a; a = d; to = q; id = i; }
+        else if (d < b) b = d;
+    }
+    return float2(a, b);
+}
+
+const float3 L = float3(-0.60, 0.66, -0.452);     // toward the lamp; z goes into the picture
+
+// One surface of a lattice ball. n: pores, P: point on the unit ball (in the picture's frame).
+// Returns cover in x, light in y, the ridge between pores in z.
+float3 net(float3x3 M, float3 P, float n, float open, float e, float side) {
+    float3 to; float id;
+    float3 Q = M * P;
+    float2 d = pores(Q, n, to, id);
+    float cell = sqrt(4.0 * 3.14159265 / n * 1.1547);
+    float rad = cell * open * (0.80 + 0.34 * hash1(id + n));
+    float f = max(e / max(abs(P.z), 0.16), 0.0005);
+    float cover = clamp((d.x - rad) / f + 0.5, 0.0, 1.0);
+    cover = mix(cover, 0.45, smoothstep(0.30, 0.8, f / cell));
+    // Each pore sits in a six-sided funnel: the ground slopes from the ridge down to the hole.
+    float ridge = 1.0 - smoothstep(0.0, cell * 0.30, d.y - d.x);
+    float3 lm = M * L;
+    float3 dir = normalize(to - Q + 0.00001);
+    float slope = 1.0 - smoothstep(0.25, 1.0, ridge);
+    float3 N = normalize(Q * side + dir * 0.95 * slope);
+    float lit = max(dot(N, lm), 0.0);
+    // The round lip of the hole catches a line of light.
+    float lip = exp(-pow((d.x - rad - 0.05 * cell) / max(0.045 * cell, f), 2.0));
+    lit += 0.5 * lip * max(dot(dir, lm), 0.0) + 0.16 * ridge * max(dot(Q * side, lm) + 0.25, 0.0);
+    return float3(cover, lit, ridge);
+}
+
+// A tapering needle from a to b, wide w at its foot: cover, side of the light.
+float2 needle(float2 p, float2 a, float2 b, float w, float e) {
+    float2 d = b - a;
+    float len = max(length(d), 0.0001);
+    d /= len;
+    float u = dot(p - a, d), v = dot(p - a, float2(-d.y, d.x));
+    float t = clamp(u / len, 0.0, 1.0);
+    float ww = w * (1.0 - t) * (1.0 + 0.5 * exp(-t * len * 9.0)) + 0.0004;
+    if (u < -w * 1.6 || u > len) return float2(0.0);
+    float off = length(float2(v, min(u, 0.0)));
+    float c = clamp((max(ww, 0.6 * e) - off) / e + 0.5, 0.0, 1.0) * min(1.0, 1.7 * ww / e);
+    float2 nn = float2(-d.y, d.x);
+    float s = v / max(ww, 0.5 * e);
+    // Three edges: two faces to the eye, one of them in the light, and a bright keel between.
+    float side = s * (dot(nn, L.xy) > 0.0 ? 1.0 : -1.0);
+    float l = smoothstep(-0.15, 0.10, side) * 0.75 + 0.45 * exp(-pow(side * 5.0, 2.0)) + 0.12;
+    return float2(c, l);
+}
+
+// The color of a wall: the side away from the lamp lies in the dark.
+float3 paint(float3 n, float3 P, float3 shade, float3 glass) {
+    float day = smoothstep(-0.55, 0.85, dot(P, L));
+    return mix(shade, glass, 1.0 - exp(-2.2 * max(n.y * (0.18 + 0.95 * day) + 0.05 * n.z, 0.0)));
+}
+
+// The picture at p, where a pixel is px wide, over a page of the color `back`.
+float3 scene(float2 p, float px, float3 back) {
+    float3 night = back * mix(float3(0.925, 0.932, 0.955), float3(0.19, 0.21, 0.28), dark);
+    float3 sea = mix(mix(float3(0.735, 0.815, 0.850), back, 0.15), mix(float3(0.060, 0.150, 0.220), back, 0.20), dark);
+    float3 glass = mix(float3(1.0, 0.990, 0.970), float3(0.930, 0.945, 0.920), dark);
+    float3 shade = mix(float3(0.475, 0.530, 0.635), float3(0.030, 0.048, 0.082), dark);
+    float3 warm = mix(float3(0.965, 0.780, 0.640), float3(0.950, 0.600, 0.420), dark);
+    float2 sun = float2(-0.62, 1.12);
+    // On a wide screen the light reaches farther to the sides.
+    float beside = abs(p.x - sun.x);
+    float past = clamp((beside - 0.65) / 0.60, 0.0, 1.0);
+    beside -= 0.195 * past * past + 0.65 * max(beside - 1.25, 0.0);    // with no kink, which would show as a line
+    float away = length(float2(beside, 0.85 * (p.y - sun.y)));
+    float bank = billow(p * float2(1.9, 2.4) + 3.0);
+    float3 sky = mix(night, sea, clamp(1.35 * exp(-away * 1.05) * (0.7 + 0.6 * bank), 0.0, 1.0));
+    sky = mix(sky, mix(float3(1.0, 0.985, 0.96), float3(0.36, 0.56, 0.62), dark), 0.55 * exp(-away * away * 2.6));
+    float3 color = sky;
+
+    float a = time * W * 6.0 + 0.55, b = 0.42;
+    float3x3 Ry = float3x3(cos(a), 0.0, -sin(a), 0.0, 1.0, 0.0, sin(a), 0.0, cos(a));
+    float3x3 Rx = float3x3(1.0, 0.0, 0.0, 0.0, cos(b), sin(b), 0.0, -sin(b), cos(b));
+    float3x3 Rz = float3x3(0.927, 0.375, 0.0, -0.375, 0.927, 0.0, 0.0, 0.0, 1.0);
+    float3x3 M = Ry * Rx * Rz;                    // from the picture to the shell
+
+    // Far relatives, no more than a ball of haze with needles.
+    for (int i = 0; i < 4; i++) {
+        float3 s = i == 0 ? float3(-0.37, -0.28, 0.034) : (i == 1 ? float3(0.28, -0.60, 0.022) : (i == 2 ? float3(-0.16, 1.00, 0.026) : float3(-0.24, -0.72, 0.015)));
+        float2 q = p - s.xy - 0.008 * float2(sin(time * W * 30.0 + float(i)), cos(time * W * 23.0 + float(i) * 2.0));
+        float r = length(q) / s.z;
+        if (r > 3.0) continue;
+        float an = atan(q.y, q.x);
+        float ray = pow(0.5 + 0.5 * cos(an * 9.0 + float(i)), 40.0) * step(1.0, r) * (1.0 - smoothstep(1.2, 2.8, r));
+        float ball = (1.0 - smoothstep(1.0 - px / s.z, 1.0 + px / s.z, r)) * (0.30 + 0.6 * pow(min(r, 1.0), 5.0)) * (0.65 + 0.6 * dot(q / s.z, L.xy));
+        ball *= 0.7 + 0.3 * sin(q.x / s.z * 13.0) * sin(q.y / s.z * 13.0);
+        color = mix(color, mix(glass, sea, dark > 0.5 ? 0.55 : 0.2), clamp((max(ball, 0.0) + 0.5 * ray) * 0.55, 0.0, 1.0));
+    }
+
+    const float R = 0.435;
+    float2 at = float2(0.115, 0.385);
+    float2 q = (p - at) / R;
+    float e = px / R;
+    float rr = dot(q, q);
+
+    // Behind the ball: the spines and needles that point away.
+    float3x3 T = float3x3(M[0][0], M[1][0], M[2][0], M[0][1], M[1][1], M[2][1], M[0][2], M[1][2], M[2][2]);
+    float2 fr = float2(0.0); float frZ = 0.0;
+    float2 bk = float2(0.0);
+    if (rr > 0.55 && rr < 2.1) {
+        for (int i = 0; i < 40; i++) {
+            float k = float(i);
+            float z = 1.0 - (2.0 * k + 1.0) / 40.0;
+            float s = sqrt(1.0 - z * z), f = k * 2.39996;
+            float3 d = T * float3(cos(f) * s, sin(f) * s, z);
+            float2 h = needle(q, d.xy, d.xy * (1.22 + 0.20 * hash1(k + 3.0)), 0.0085, e);
+            if (d.z > 0.05) { if (h.x > bk.x) bk = h; } else if (h.x > fr.x) fr = h;
+        }
+    }
+    float2 sb = float2(0.0), sf = float2(0.0); float inner = 0.0, innerL = 0.0, innerZ = 0.0;
+    for (int i = 0; i < 6; i++) {
+        float k = float(i);
+        float3 d = k < 1.5 ? float3(1, 0, 0) : (k < 3.5 ? float3(0, 1, 0) : float3(0, 0, 1));
+        if (mod(k, 2.0) > 0.5) d = -d;
+        d = T * d;
+        float len = 2.15 + 0.5 * hash1(k + 20.0);
+        float2 h = needle(q, d.xy * 0.98, d.xy * len, 0.056, e);
+        if (d.z > 0.0) { if (h.x > sb.x) sb = h; } else if (h.x > sf.x) sf = h;
+        // The bar inside, from the smallest ball to the largest.
+        float2 g = needle(q, d.xy * 0.24, d.xy * 1.6, 0.030, e);
+        if (g.x > inner && dot(q, q) < dot(d.xy, d.xy)) { inner = g.x; innerL = g.y; innerZ = d.z; }
+    }
+    float gloom = exp(-away * 0.62);
+    color = mix(color, mix(mix(shade, glass, bk.y * gloom * 0.9), sky, 0.45), bk.x * 0.8);
+    color = mix(color, mix(mix(shade, glass, sb.y * gloom * 1.1), sky, 0.25), sb.x);
+
+    if (rr < 1.0) {
+        // From the eye inward, until something shuts the view.
+        float3 sum = float3(0.0); float left = 1.0;
+        // Light that hangs inside the shells.
+        float3 mistIn = mix(sky, warm, mix(0.45, 0.30, dark)) * mix(1.02, 0.95, dark);
+        float z1 = sqrt(1.0 - rr);
+        float3 P = float3(q, -z1);
+        float3 n = net(M, P, 300.0, 0.345, e, 1.0);
+        sum += left * n.x * paint(n, P, shade, glass); left *= 1.0 - n.x;
+        if (left > 0.01) {
+            // The wall has a thickness: its inner surface, a little farther in.
+            const float R1 = 0.955;
+            float z = R1 * R1 - rr;
+            if (z > 0.0) {
+                P = float3(q, -sqrt(z)) / R1;
+                n = net(M, P, 300.0, 0.345, e / R1, 1.0);
+                n.x *= clamp((R1 - sqrt(rr)) / e, 0.0, 1.0);
+                float day = smoothstep(-0.3, 0.9, dot(P, L));
+                sum += left * n.x * mix(shade, glass, 0.10 + 0.20 * day); left *= 1.0 - n.x;
+            }
+        }
+        if (left > 0.01 && innerZ < 0.0) { sum += left * inner * mix(mix(shade, glass, innerL * 0.75), mistIn, 0.15); left *= 1.0 - inner; }
+        for (int i = 0; i < 2; i++) {
+            float Ri = i == 0 ? 0.60 : 0.27;
+            float z = Ri * Ri - rr;
+            if (left < 0.01 || z < 0.0) continue;
+            P = float3(q, -sqrt(z)) / Ri;
+            n = net(M, P, i == 0 ? 130.0 : 46.0, 0.34, e / Ri, 1.0);
+            n.x *= clamp((Ri - sqrt(rr)) / e, 0.0, 1.0);
+            sum += left * n.x * mix(paint(n, P, shade, glass), warm * (0.35 + 0.65 * n.y), i == 0 ? 0.28 : 0.62); left *= 1.0 - n.x;
+        }
+        for (int i = 0; i < 2; i++) {
+            float Ri = i == 0 ? 0.27 : 0.60;
+            float z = Ri * Ri - rr;
+            if (left < 0.01 || z < 0.0) continue;
+            P = float3(q, sqrt(z)) / Ri;
+            n = net(M, P, i == 0 ? 46.0 : 130.0, 0.34, e / Ri, -1.0);
+            n.x *= clamp((Ri - sqrt(rr)) / e, 0.0, 1.0);
+            sum += left * n.x * mix(mix(shade, warm, 0.25 + 0.6 * n.y), mistIn, 0.30); left *= 1.0 - n.x;
+        }
+        if (left > 0.01 && innerZ >= 0.0) { sum += left * inner * mix(mix(shade, glass, innerL * 0.5), mistIn, 0.35); left *= 1.0 - inner; }
+        if (left > 0.01) {
+            P = float3(q, z1);
+            n = net(M, P, 300.0, 0.345, e, -1.0);
+            float m = 0.42 * exp(-rr * 2.2);
+            sum += left * mix(mix(color, mistIn, m), mix(mix(shade, glass, 0.12 + 0.5 * n.y), mistIn, 0.35), n.x);
+        }
+        float on = clamp((1.0 - sqrt(rr)) / e + 0.5, 0.0, 1.0);
+        color = mix(color, sum, on);
+    }
+    color = mix(color, mix(shade, glass, fr.y * (0.2 + gloom)), fr.x);
+    color = mix(color, mix(shade, glass, clamp(sf.y * (0.10 + 1.15 * gloom), 0.0, 1.0)), sf.x);
+
+    float low = 1.0 - smoothstep(-1.0, 0.05, p.y);
+    color = mix(color, night, low * mix(0.45, 0.50, dark));
+    return color;
+}
+
+// How much of the page is the theme's own toward the newest lines, over the log, with fade counted in.
+float ground(float y) {
+    return clamp(fade, 0.0, 1.0) * smoothstep(0.32, 0.80, y);
+}
+
+half4 main(float2 xy) {
+    float4 under = float4(content.eval(xy));
+    float y = xy.y / resolution.y;
+    if (y > 0.80 && wallpaper < 0.5 && fade >= 1.0) return half4(under);
+    // Text and pictures are opaque, and Kolahal draws the page a step under opaque. The color test keeps
+    // the soft edges of letters. Nothing is drawn over either.
+    float3 back = float3(bg.rgb);
+    float amount = (1.0 - clamp(length(under.rgb - back * under.a) * 5.0, 0.0, 1.0)) * (1.0 - step(0.999, under.a));
+    if (amount <= 0.0) return half4(under);
+
+    // From the middle of the screen, in widths of a phone, y up. A wide screen shows more to both sides.
+    float unit = min(resolution.x, resolution.y * 0.5);
+    float3 color = scene(float2(xy.x - 0.5 * resolution.x, 0.5 * resolution.y - xy.y) / unit, 1.0 / unit, back);
+    if (wallpaper < 0.5) {
+        // Behind text the scene keeps its shapes but not its contrast. It is never bright under light text or
+        // dark under dark text, and it sinks into the page lower down.
+        float3 part = (color - back) * mix(0.52, 0.56, dark);
+        float l = max(dot(part, float3(0.30, 0.59, 0.11)), 0.0);
+        color = max(back + part / (1.0 + 1.9 * l * dark), 0.0);
+        amount *= 1.0 - ground(y);
+    }
+    // Dither, last of all, so the long gradients have no steps: noise of one level of the screen to either side.
+    color = mix(under.rgb, clamp(color, 0.0, 1.0), amount) + (hash2(xy) + hash2(xy + 41.0) - 1.0) / 255.0;
+    float alpha = mix(under.a, 1.0, amount);
+    return half4(float4(clamp(color, 0.0, alpha), alpha));
+}

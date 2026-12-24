@@ -3,7 +3,7 @@
 -- @title Lobsters
 -- @icon news
 -- @author Kolahal
--- @version 1.7
+-- @version 1.8
 -- @requires 0.5.38
 -- @every 1h
 -- @page front
@@ -41,13 +41,21 @@ local started = event and event.name
 -- gui lobsters runs it with "front": the page.
 local front = ((args or {})[1] or ""):lower() == "front" and (started == nil or started == "page")
 
-local function failed(why) log(fmt.color("bad", "Couldn't fetch Lobsters"), why) end
+-- A failure: on the timer the line comes once, until a run works again.
+local function failed(why)
+  if started == "every" then
+    if store.get("failed") then return end
+    store.set("failed", "1")
+  end
+  log(fmt.color("bad", "Couldn't fetch Lobsters"), why)
+end
 
 local ok, r = pcall(http.get, "https://lobste.rs/hottest.json")
 if not ok then return failed(tostring(r)) end
 if not r.ok then return failed("lobste.rs answered HTTP " .. tostring(r.status)) end
 local parsed, stories = pcall(json.decode, r.body)
 if not parsed or type(stories) ~= "table" then return failed("lobste.rs sent something unexpected") end
+store.set("failed", nil)
 
 local function plural(n, word) return n .. " " .. word .. (n == 1 and "" or "s") end
 

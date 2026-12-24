@@ -1,0 +1,254 @@
+// @name Iris
+// @description An eye's iris from very close, lit low from one side. The pupil is small at noon and wide at night
+// @author Kolahal
+// @version 1.0
+// @license MIT
+// @requires 1.12.0
+// @tags biology, eye, nature
+// @suits dark good, light good, wallpaper poor
+// @param eye blue|green|brown|gray = blue Eye color
+// @param fade 0.0..1.0 = 1.0 Fade toward the newest lines
+//
+// From the pupil outward: a dark beaded hem, a zone of fine threads, the collarette (the raised zigzag), and the
+// wide zone of cords with its open pits, called crypts, and the folds that form when the pupil opens. The hour
+// (`date`) sets the pupil, and the tissue is pushed together as it opens.
+//
+// It stands still: it has no `time`, so it is drawn again once a minute, for the date. Over the log it is calmer
+// and gives way to the page lower down, as much as `fade` says.
+//
+// What it costs: the whole eye is one map of heights, looked at six times for each pixel: three for the slope
+// and three for the shadow. That is much for a moving shader and little for one drawn once a minute.
+
+uniform shader content;
+uniform float2 resolution;
+uniform float4 date;
+uniform float dark;
+uniform float wallpaper;
+uniform float eye;
+uniform float fade;
+layout(color) uniform half4 bg;
+
+const float TAU = 6.2831853;
+// The middle of the pupil, how far out the iris goes, and how high its cords stand.
+const float2 MIDDLE = float2(0.07, 0.34);
+const float RIM = 1.42;
+const float RELIEF = 0.0155;
+
+// A number from 0 to 1 that looks random for each p (Dave Hoskins' hash without sine).
+float hash2(float2 p) {
+    float3 q = fract(float3(p.xyx) * 0.1031);
+    q += dot(q, q.yzx + 33.33);
+    return fract((q.x + q.y) * q.z);
+}
+
+// Smooth noise that closes after n cells across, for what goes around a middle.
+float around(float2 p, float n) {
+    float2 i = floor(p);
+    float2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    float a = mod(i.x, n);
+    float b = mod(i.x + 1.0, n);
+    return mix(mix(hash2(float2(a, i.y)), hash2(float2(b, i.y)), f.x),
+               mix(hash2(float2(a, i.y + 1.0)), hash2(float2(b, i.y + 1.0)), f.x), f.y);
+}
+
+float sq(float x) {
+    return x * x;
+}
+
+// Cords side by side, n around the eye, each rising and sinking on its way outward.
+float cords(float t, float s, float n, float k, float seed) {
+    float u = t * n;
+    float i = floor(u);
+    float f = fract(u) - 0.5;
+    float id = hash2(float2(mod(i, n), seed));
+    float w = 0.34 + 0.16 * id;
+    // Round on top, and never steeper at its side than a pixel can show.
+    float tube = max(1.0 - f * f / (w * w), 0.0);
+    tube *= 1.7 - 0.7 * tube;
+    return tube * (0.35 + 0.65 * around(float2(i + 0.5, s * k + id * 9.0), n));
+}
+
+// The height at p for a pupil this wide (x), how deep in a crypt that is (y), and the place against the collarette
+// (z: below 0 on the pupil's side).
+float3 relief(float2 p, float pupil) {
+    float2 q = p - MIDDLE;
+    float r = length(q);
+    float s = (r - pupil) / (RIM - pupil);
+    if (s < 0.0) return float3(-0.6, 0.0, -1.0);
+    float t0 = atan(q.y, q.x) / TAU + 0.5;
+    // The cords wander a little, the wide ones most.
+    float t = t0 + 0.0050 * (around(float2(t0 * 24.0, s * 5.0), 24.0) - 0.5)
+        + 0.0022 * (around(float2(t0 * 80.0, s * 13.0), 80.0) - 0.5);
+    float edge = 0.200 + 0.050 * (around(float2(t0 * 34.0, 3.0), 34.0) - 0.5)
+        + 0.028 * (around(float2(t0 * 90.0, 8.0), 90.0) - 0.5);
+    float ring = s - edge;
+
+    // Crypts: openings between cords, pointed at both ends, most of them beside the collarette.
+    float pit = 0.0;
+    float lip = 0.0;
+    float push = 0.0;
+    for (int j = 0; j < 2; j++) {
+        float n = j == 0 ? 17.0 : 31.0;
+        float row = j == 0 ? 0.155 : 0.205;
+        float v = (ring - 0.012) / row;
+        float iv = floor(v);
+        if (iv >= 0.0 && iv <= (j == 0 ? 2.0 : 3.0)) {
+            float u = t * n + 0.5 * mod(iv, 2.0);
+            float2 id = float2(mod(floor(u), n), iv + float(j) * 7.0 + 2.0);
+            if (hash2(id) <= (iv < 0.5 ? 0.74 : (iv < 1.5 ? 0.30 : 0.16))) {
+                float2 c = float2(0.5 + 0.22 * (hash2(id + 31.0) - 0.5), 0.5 + 0.12 * (hash2(id + 57.0) - 0.5));
+                float large = 0.65 + 0.35 * hash2(id + 83.0);
+                float x = fract(u) - c.x;
+                float y = (fract(v) - c.y) / (0.46 * large);
+                float rough = 0.62 + 0.76 * around(float2(t0 * 150.0, s * 26.0), 150.0);
+                float d = abs(x) - (0.13 + 0.15 * hash2(id + 11.0)) * large * max(1.0 - y * y, 0.0) * rough;
+                // It ends softly where the next row begins.
+                float fv = fract(v);
+                float soft = smoothstep(0.0, 0.08, fv) * (1.0 - smoothstep(0.92, 1.0, fv));
+                float inside = (1.0 - smoothstep(-0.07, 0.03, d)) * (1.0 - smoothstep(0.85, 1.0, abs(y))) * soft;
+                pit = max(pit, inside);
+                lip = max(lip, soft * (1.0 - inside) * 0.75 * exp(-sq((d - 0.05) * 13.0)) * (1.0 - smoothstep(0.7, 1.15, abs(y))));
+                push -= soft * x / n * 0.50 * exp(-sq(max(d, 0.0) * 7.0)) * (1.0 - smoothstep(0.3, 1.3, abs(y)));
+            }
+        }
+    }
+    t += push;
+
+    float fine = cords(t + 0.0007 * sin(s * 60.0), s, 420.0, 22.0, 1.0);
+    // The rest only where it shows: the wide cords from the collarette outward, the inner ones up to it.
+    float middling = ring > -0.012 ? cords(t, s, 190.0, 12.0, 2.0) : 0.0;
+    float wide = ring < -0.07 ? 0.0 : cords(t + 0.0016 * sin(s * 21.0 + t0 * TAU * 6.0), s, 86.0, 7.0, 3.0);
+    float outer = max(max(wide * 0.95, middling * 0.80), fine * 0.52);
+    float inner = ring > 0.020 ? 0.0 : max(cords(t, s, 230.0, 20.0, 5.0) * 0.55, fine * 0.42);
+    float h = mix(inner - 0.10, outer * 0.92, smoothstep(-0.012, 0.020, ring));
+    // Down in a crypt: a lower floor with thin cords of its own.
+    h = mix(h, -0.55 + 0.34 * middling * middling + 0.16 * fine, pit);
+    h += 0.24 * lip * (0.6 + 0.4 * middling);
+    // The collarette stands up like a ridge of knotted cord.
+    h += 0.62 * exp(-sq(ring * 46.0)) * (0.55 + 0.65 * wide);
+    // Folds around the eye, deeper when the pupil is open.
+    if (s > 0.36) {
+        float wave = s * 15.0 + 1.5 * around(float2(t0 * 9.0, 1.0), 9.0) + 0.5 * around(float2(t0 * 26.0, 4.0), 26.0);
+        float fold = pow(max(0.5 + 0.5 * cos(wave * TAU * 0.5), 0.0), 9.0) * smoothstep(0.36, 0.60, s);
+        fold *= smoothstep(0.35, 0.65, around(float2(t0 * 13.0, floor(wave * 0.5 + 0.5) * 3.0), 13.0));
+        h -= fold * (0.35 + 0.8 * pupil);
+    }
+    // The whole rolls a little, and falls toward the pupil and the rim.
+    h += 0.75 * (around(float2(t0 * 11.0, s * 4.0), 11.0) - 0.5);
+    h -= 0.55 * (1.0 - smoothstep(0.0, 0.075, s)) + 0.5 * smoothstep(0.80, 1.0, s);
+    return float3(h, pit, ring);
+}
+
+// The picture at p, where a pixel is px wide.
+float3 paint(float2 p, float px) {
+    float day = 0.5 - 0.5 * cos(date.w / 86400.0 * TAU);
+    float pupil = mix(0.335, 0.165, smoothstep(0.10, 0.85, day));
+    float2 q = p - MIDDLE;
+    float r = length(q);
+    float t = atan(q.y, q.x) / TAU + 0.5;
+    float s = (r - pupil) / (RIM - pupil);
+    float3 L = normalize(float3(-0.62, 0.60, 0.50));
+
+    float3 color = float3(0.0);
+    float lit = 0.0;
+    if (s > -0.02) {
+        float e = max(1.5 * px, 0.0011);
+        float3 seen = relief(p, pupil);
+        float h = seen.x;
+        float deep = seen.y;
+        float2 rise = float2(h - relief(p + float2(e, 0.0), pupil).x, h - relief(p + float2(0.0, e), pupil).x);
+        float3 n = normalize(float3(rise * RELIEF / e, 1.0));
+        lit = max(dot(n, L), 0.0);
+        // What stands toward the light throws a shadow.
+        float shade = 0.0;
+        for (int i = 0; i < 3; i++) {
+            float k = 1.2 + 1.7 * float(i);
+            float d = 0.0042 * k * (0.7 + 0.12 * k);
+            shade = max(shade, (relief(p + normalize(L.xy) * d, pupil).x - h - d * 0.58 / RELIEF) * (1.0 - 0.10 * k));
+        }
+        float sunny = 1.0 - smoothstep(0.02, 0.55, shade);
+
+        // Amber around the pupil, the eye's own color outside it, and the dark below both.
+        float amber = 1.0 - smoothstep(-0.02, 0.16, seen.z + 0.09 * (around(float2(t * 60.0, 2.0), 60.0) - 0.5));
+        amber = 0.86 * max(amber, 0.40 * smoothstep(0.66, 0.9, around(float2(t * 19.0, s * 6.0), 19.0)) * (1.0 - smoothstep(0.3, 0.6, s)));
+        if (dark > 0.5) {
+            float3 low = eye < 0.5 ? float3(0.115, 0.245, 0.330) : eye < 1.5 ? float3(0.105, 0.215, 0.150)
+                : eye < 2.5 ? float3(0.190, 0.095, 0.060) : float3(0.180, 0.205, 0.225);
+            float3 high = eye < 0.5 ? float3(0.560, 0.745, 0.790) : eye < 1.5 ? float3(0.560, 0.710, 0.470)
+                : eye < 2.5 ? float3(0.740, 0.480, 0.285) : float3(0.690, 0.725, 0.740);
+            float3 own = mix(low, high, smoothstep(-0.1, 1.05, h));
+            float3 gold = mix(float3(0.225, 0.120, 0.095), float3(0.930, 0.690, 0.420), smoothstep(-0.2, 0.9, h));
+            float open = clamp(0.62 + 0.42 * h, 0.12, 1.15);
+            // The light falls off away from the upper left.
+            float fall = 1.0 - 0.70 * smoothstep(0.35, 1.45, length((p - float2(-0.30, 0.62)) * float2(0.8, 1.0)));
+            color = mix(own, gold, amber) * (0.10 + 1.18 * lit * sunny) * open * fall;
+            float shine = pow(max(dot(n, normalize(L + float3(0.0, 0.0, 1.0))), 0.0), 34.0);
+            color += float3(0.75, 0.85, 0.90) * shine * 0.16 * sunny * fall;
+            color = mix(color, color * float3(0.30, 0.34, 0.46), deep * 0.55);
+            color *= 1.0 - 0.80 * smoothstep(0.66, 1.0, s);
+            color *= 1.0 - 0.50 * (1.0 - smoothstep(-1.0, -0.10, p.y));
+        } else {
+            // The same eye in full daylight.
+            float3 low = eye < 0.5 ? float3(0.620, 0.690, 0.740) : eye < 1.5 ? float3(0.630, 0.710, 0.620)
+                : eye < 2.5 ? float3(0.720, 0.600, 0.520) : float3(0.670, 0.685, 0.700);
+            float3 high = eye < 0.5 ? float3(0.930, 0.945, 0.940) : eye < 1.5 ? float3(0.925, 0.950, 0.890)
+                : eye < 2.5 ? float3(0.965, 0.910, 0.850) : float3(0.940, 0.945, 0.945);
+            float3 own = mix(low, high, smoothstep(-0.3, 1.0, h));
+            float3 gold = mix(float3(0.74, 0.60, 0.54), float3(0.985, 0.900, 0.770), smoothstep(-0.3, 0.9, h));
+            color = mix(own, gold, amber) * (0.74 + 0.33 * lit * sunny);
+            color = mix(color, low * float3(0.96, 0.89, 0.93), deep * 0.34);
+            color = mix(color, float3(0.940, 0.920, 0.905), 0.55 * (1.0 - smoothstep(-0.75, 0.10, p.y)));
+            color = mix(color, float3(0.80, 0.80, 0.83), 0.6 * smoothstep(0.75, 1.0, s));
+        }
+    }
+
+    // The beaded hem at the pupil's edge, and the pupil. A breath of light deep in it keeps it a hollow.
+    float bead = 0.0042 * sin(t * TAU * 74.0) + 0.007 * (around(float2(t * 40.0, 6.0), 40.0) - 0.5);
+    float hem = r - pupil - 0.013 - bead;
+    float3 brown = mix(float3(0.36, 0.27, 0.28), float3(0.085, 0.045, 0.045), dark);
+    brown *= 0.75 + 0.9 * lit * (1.0 - smoothstep(0.0, 0.013, abs(hem + 0.006)));
+    color = mix(color, brown, 1.0 - smoothstep(-px, px, hem));
+    float3 hole = mix(float3(0.175, 0.155, 0.215), float3(0.012, 0.011, 0.020), dark);
+    float breath = smoothstep(0.55, 1.0, r / pupil) * smoothstep(-0.4, 1.0, dot(q / max(r, 0.001), float2(0.65, -0.76)));
+    hole += breath * mix(float3(0.10), float3(0.015, 0.024, 0.030), dark);
+    return mix(color, hole, 1.0 - smoothstep(-px, px, r - pupil - 0.4 * bead));
+}
+
+// How much of the page is the theme's own toward the newest lines, over the log, with fade counted in.
+float ground(float y) {
+    return clamp(fade, 0.0, 1.0) * smoothstep(0.32, 0.80, y);
+}
+
+// The scene at xy, without what is over it. It reads neither content nor a touch, so Kolahal can keep it as a
+// picture and work it out again only when something it shows changes.
+half4 scene(float2 xy) {
+    // Measured in widths of a phone from the middle, y up. A wide screen shows more to the sides.
+    float px = 1.0 / min(resolution.x, resolution.y * 0.62);
+    float2 p = float2(xy.x - 0.5 * resolution.x, 0.5 * resolution.y - xy.y) * px;
+    float3 color = paint(p, px);
+    if (wallpaper < 0.5) {
+        // Behind text it keeps its shapes but not its contrast: never bright under light text or dark under
+        // dark text. And it sinks into the page lower down.
+        float3 back = float3(bg.rgb);
+        float3 over = color - back;
+        float l = abs(dot(over, float3(0.30, 0.59, 0.11)));
+        color = back + over * mix(0.60, 0.80, dark) / (1.0 + 1.7 * l);
+        color = mix(color, back, ground(xy.y / resolution.y));
+    }
+    return half4(half3(clamp(color, 0.0, 1.0)), 1.0);
+}
+
+half4 main(float2 xy) {
+    float4 under = float4(content.eval(xy));
+    if (xy.y > 0.80 * resolution.y && wallpaper < 0.5 && fade >= 1.0) return half4(under);
+    // Text and pictures are opaque, and Kolahal draws the page a step under opaque. The color test keeps
+    // the soft edges of letters. Nothing is drawn over either.
+    float amount = (1.0 - clamp(length(under.rgb - float3(bg.rgb) * under.a) * 5.0, 0.0, 1.0)) * (1.0 - step(0.999, under.a));
+    if (amount <= 0.0) return half4(under);
+    float3 color = float3(scene(xy).rgb);
+    // Dither, last of all, so the long gradients have no steps: noise of one level of the screen to either side.
+    color = mix(under.rgb, color, amount) + (hash2(xy) + hash2(xy + 41.0) - 1.0) / 255.0;
+    float alpha = mix(under.a, 1.0, amount);
+    return half4(float4(clamp(color, 0.0, alpha), alpha));
+}

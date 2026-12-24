@@ -1,0 +1,307 @@
+// @name Humpback and calf
+// @description A humpback whale and her calf pass overhead in blue haze, under shafts of light from the surface
+// @author Kolahal
+// @version 1.0
+// @license MIT
+// @requires 1.12.0
+// @tags ocean, whale, biology, calm
+// @suits dark good, light good, wallpaper poor
+// @param fade 0.0..1.0 = 1.0 Fade toward the newest lines
+// @animated
+// @fps 12
+//
+// She is about fifteen meters long, and seen from a little below. What makes a humpback one: flippers a third of her
+// length with knobs along the front, grooves from the chin to the middle of the belly, bumps on the head, and white
+// undersides. Sunlight that the waves gather runs in a net over her back. The flukes beat once in thirteen seconds, the
+// calf's in eight, and the bend runs through the whole body. The farther a part is, the more of the water is over it.
+//
+// Every motion makes whole turns in the 6283 seconds after which Kolahal's clock begins again, so it never jumps.
+// Over the log it is calmer and sinks into the page toward the newest lines, as much as `fade` says.
+//
+// What it costs: each whale is marched, in at most 44 steps, and only inside a slab around her; flippers and flukes are
+// measured only near them. The rest of the picture is a gradient and the shafts.
+
+uniform shader content;
+uniform float2 resolution;
+uniform float time;
+uniform float dark;
+uniform float wallpaper;
+uniform float fade;
+layout(color) uniform half4 bg;
+
+// Times a whole number, this is a motion that ends where it began when the clock begins again.
+const float WHOLE = 0.001000029;
+
+float sat(float x) {
+    return clamp(x, 0.0, 1.0);
+}
+
+// A number from 0 to 1 that looks random for each p (Dave Hoskins' hash without sine).
+float hash2(float2 p) {
+    float3 q = fract(float3(p.xyx) * 0.1031);
+    q += dot(q, q.yzx + 33.33);
+    return fract((q.x + q.y) * q.z);
+}
+
+float noise(float2 p) {
+    float2 i = floor(p);
+    float2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash2(i), hash2(i + float2(1.0, 0.0)), f.x),
+               mix(hash2(i + float2(0.0, 1.0)), hash2(i + float2(1.0, 1.0)), f.x), f.y);
+}
+
+float2 turned(float2 p, float a) {
+    float c = cos(a);
+    float s = sin(a);
+    return float2(c * p.x + s * p.y, c * p.y - s * p.x);
+}
+
+// The nearer of two distances, with a soft seam `k` wide between the two shapes.
+float blend(float a, float b, float k) {
+    float h = max(k - abs(a - b), 0.0) / k;
+    return min(a, b) - h * h * k * 0.25;
+}
+
+// Light that comes down in slow shafts from a place above the picture.
+float shafts(float2 p, float2 place, float beat) {
+    float2 d = p - place;
+    float a = atan(d.x, -d.y);
+    float s = 0.6 * noise(float2(a * 13.0 + 0.8 * sin(beat * 60.0), 1.0)) + 0.4 * noise(float2(a * 31.0 - 0.9 * sin(beat * 45.0), 5.0));
+    return exp(-length(d * float2(1.25, 1.0)) * 1.25) * (0.35 + 1.5 * s * s);
+}
+
+// Specks that drift down through the light, at two depths.
+float3 specks(float3 color, float2 p, float px, float3 tint, float amount) {
+    if (amount <= 0.0) return color;
+    float beat = time * WHOLE;
+    for (int i = 0; i < 2; i++) {
+        float k = float(i);
+        float many = i == 0 ? 13.0 : 6.0;
+        float rows = i == 0 ? 624.0 : 452.0;    // how many go by until the clock begins again
+        float2 g = p * many + float2(0.35 * sin(beat * 40.0 + k), rows * time / 6283.0);
+        float2 id = float2(floor(g.x), mod(floor(g.y), rows));
+        float h = hash2(id + 60.0 + k * 9.0);
+        if (h > 0.70) {
+            float2 off = fract(g) - 0.25 - 0.5 * float2(hash2(id + 5.0), hash2(id + 17.0));
+            float size = (i == 0 ? 0.018 : 0.013) * (0.5 + 3.0 * (h - 0.70));
+            color = mix(color, tint, (1.0 - smoothstep(size, size + many * px * 1.3, length(off))) * amount);
+        }
+    }
+    return color;
+}
+
+// How far the body is bent up at x, which runs from 1 at the nose to -1 at the flukes.
+float bend(float x, float beat) {
+    float b = 1.0 - smoothstep(-1.1, 0.25, x);
+    return 0.10 * b * b * sin(beat) - 0.05 * x * x;
+}
+
+// Half her thickness, from the nose at 0 to the flukes at 1.
+float girth(float s) {
+    float blunt = 1.0 - sat(s / 0.36);
+    return 0.182 * pow(max(1.0 - blunt * blunt, 0.0), 0.62) * (1.0 - 0.86 * smoothstep(0.34, 0.93, s));
+}
+
+// How far P is from her (x), and from what (y): 0 the body, 1 a flipper, 2 the flukes.
+float2 whale(float3 P, float beat) {
+    float3 q = float3(P.x, P.y - bend(P.x, beat), P.z);
+    float s = (1.0 - q.x) * 0.5;
+    float r = girth(sat(s));
+    // The head is a wedge: flat above, a deep jaw below.
+    float head = 1.0 - smoothstep(0.02, 0.30, s);
+    float d = length(float2(q.y * (q.y > 0.0 ? 1.0 + 0.55 * head : 1.0 - 0.10 * head), q.z * (1.02 - 0.12 * head))) - r;
+    d = max(d * 0.72, max(q.x - 1.0, -1.02 - q.x));
+    // The small fin on the back.
+    d = blend(d, length((q - float3(-0.34, r + 0.004, 0.0)) * float3(0.526, 1.0, 2.222)) * 0.45 - 0.016, 0.05);
+    float what = 0.0;
+    // The flippers.
+    float far_ = max(q.x - 0.62, -0.16 - q.x);
+    if (far_ > 0.12) {
+        d = min(d, far_);
+    } else {
+        float3 f = float3(q.x - 0.42, q.y + 0.075, abs(q.z) - 0.12);
+        float3 along = normalize(float3(-0.50, -0.62 + 0.20 * sin(beat - 0.8), 0.62));
+        float3 chord = normalize(cross(float3(0.15, 0.75, 0.60), along));
+        float l = dot(f, along);
+        float k = sat(l / 0.62);
+        float c = dot(f, chord) + 0.10 * k * k;
+        float n = dot(f, cross(along, chord)) + 0.06 * k * k;
+        float k2 = k * k;
+        float w = mix(0.072, 0.030, k) * sqrt(max(1.0 - k2 * k2 * k2 * k, 0.0))
+            + 0.0045 * sin(l * 62.0) * step(0.0, c) * smoothstep(0.1, 0.3, k);
+        float a = length(float2(max(abs(c) - w, 0.0), n)) - 0.013 * (1.0 - 0.6 * k);
+        a = max(a, max(-l - 0.04, l - 0.62)) * 0.75;
+        if (a < d) what = 1.0;
+        d = blend(d, a, 0.035);
+    }
+    // The flukes: flat, swept back, with a notch in the middle.
+    if (q.x > -0.70) return float2(min(d, q.x + 0.86), what);
+    float gx = q.x + 0.93;
+    float gy = q.y - 0.05 * sin(beat - 0.9) * smoothstep(0.9, 1.2, -q.x);
+    float z = abs(q.z) / 0.31;
+    float lead = 0.075 - 0.13 * z - 0.13 * z * z;
+    float hind = lead - 0.215 * sqrt(max(1.0 - z, 0.0)) + 0.060 * (1.0 - smoothstep(0.0, 0.20, z));
+    float a = max(gx - lead, hind - gx);
+    float b = length(float2(max(max(a * 0.8, abs(q.z) - 0.305), 0.0), gy)) - 0.012 * (1.0 - 0.75 * sat(z));
+    b *= 0.75;
+    if (b < d) what = 2.0;
+    return float2(blend(d, b, 0.03), what);
+}
+
+// One whale at q, in halves of her length: how light she is (x), how much water lies before her (y) and how much of
+// the pixel she covers (z). `right`, `up` and `eye` are the eye's axes in her own frame.
+float3 seen(float2 q, float e, float3 right, float3 up, float3 eye, float beat, float young) {
+    // Too far from the line of the body, and not where the flippers hang?
+    if (abs(q.x - 0.12) > 1.08 || q.y > 0.30 - 0.12 * q.x || q.y < (q.x < 0.36 ? -0.62 : -0.34)) return float3(0.0);
+    float3 o = right * q.x + up * q.y;
+    // The body lies slantwise in depth: the ray begins a little before it there and ends a little behind.
+    float s = 0.559 * q.x - 0.62;
+    float last = s + 1.17;
+    float best = 9.0;
+    float bestAt = s;
+    float hit = 0.0;
+    float2 m = float2(0.0);
+    for (int i = 0; i < 44; i++) {
+        m = whale(o - eye * s, beat);
+        float k = float(i);
+        if (m.x < 0.0011 + 0.000003 * k * k) {
+            hit = 1.0;
+            break;
+        }
+        if (m.x < best) {
+            best = m.x;
+            bestAt = s;
+        }
+        s += m.x;
+        if (s > last) break;
+    }
+    float cover = max(hit, 1.0 - smoothstep(0.2 * e, 1.2 * e, best));
+    if (cover <= 0.0) return float3(0.0);
+    if (hit < 0.5) {
+        s = bestAt;
+        m = whale(o - eye * s, beat);
+    }
+    float3 P = o - eye * s;
+    float2 h = float2(0.004, 0.0);
+    float3 N = normalize(float3(whale(P + h.xyy, beat).x, whale(P + h.yxy, beat).x, whale(P + h.yyx, beat).x) - m.x + 0.000001);
+    float y = P.y - bend(P.x, beat);
+    float along = (1.0 - P.x) * 0.5;
+    float a = atan(P.z, -y);    // 0 under the belly
+    float body = 1.0 - step(0.5, m.y);
+
+    // Grooves from the chin to the middle of the belly.
+    float groove = body * (1.0 - smoothstep(0.50, 0.62, along)) * (1.0 - smoothstep(0.95, 1.30, abs(a))) * smoothstep(0.03, 0.07, along)
+        * (1.0 - smoothstep(0.006, 0.014, e));
+    N = normalize(N + 0.30 * sin(a * 30.0) * groove * float3(0.0, sin(a), cos(a)));
+
+    // The skin: slate above, white below, with bumps on the head and old scratches.
+    float white = 0.0;
+    float bump = 0.0;
+    if (m.y < 0.5) {
+        white = 1.0 - smoothstep(0.60, 1.25, abs(a) + 0.5 * (noise(float2(P.x * 9.0, a * 4.0)) - 0.5) + 0.4 * smoothstep(0.45, 0.8, along));
+    } else if (m.y < 1.5) {
+        white = 0.80 - 0.5 * smoothstep(0.4, 0.75, noise(P.xz * 19.0));
+    } else {
+        white = 0.32 * smoothstep(0.1, 0.6, -N.y) * smoothstep(0.03, 0.09, abs(P.z));
+    }
+    float mouth = -0.012 - 0.10 * smoothstep(0.10, 0.23, along) + 0.03 * smoothstep(0.03, 0.12, along);
+    if (along < 0.24 && y > mouth && body > 0.5) {
+        float2 g = float2(P.x * 26.0, a * 7.0);
+        float2 id = floor(g);
+        bump = (1.0 - smoothstep(0.10, 0.24, length(fract(g) - 0.5 - 0.2 * (hash2(id) - 0.5)))) * step(0.45, hash2(id + 7.0));
+    }
+    float scratch = 0.25 * smoothstep(0.80, 0.90, noise(float2(P.x * 14.0 + P.y * 30.0, P.x * 60.0 + a * 6.0)));
+
+    // The light: from above, the net of the waves over the back, and a pale edge.
+    float lit = 0.5 + 0.5 * dot(N, float3(0.123, 0.967, 0.224));
+    float net = 0.0;
+    if (N.y > 0.45) {
+        float slow = time * WHOLE;
+        float2 w = P.xz * 8.5 + float2(1.2 * sin(slow * 170.0), cos(slow * 150.0));
+        net = 1.0 - abs(2.0 * noise(w + 1.3 * float2(noise(w * 0.7), noise(w * 0.7 + 7.0))) - 1.0);
+        net = pow(max(net, 0.0), 5.0) * smoothstep(0.45, 0.95, N.y);
+    }
+    float rim = pow(max(1.0 - sat(dot(N, eye)), 0.0), 3.0);
+    float lit2 = lit * lit;
+    float l = (0.110 + 0.72 * white + 0.12 * bump + 0.3 * scratch) * (0.20 + 1.25 * lit2)
+        + 0.55 * net + 0.34 * rim * (0.3 + lit) + 0.17 * lit2 * lit2 * lit;
+    l *= 1.0 - 0.40 * groove * smoothstep(0.2, 1.0, cos(a * 30.0));
+    float lip = (y - mouth) / 0.0065;
+    l *= 1.0 - 0.75 * body * (1.0 - smoothstep(0.23, 0.26, along)) * exp(-lip * lip);
+    // The eye, just over the corner of the mouth.
+    float2 v = float2(P.x - 0.535, y + 0.082);
+    l *= 1.0 - 0.8 * body * (1.0 - smoothstep(0.008, 0.013, length(v)));
+    v -= float2(0.002, 0.005);
+    l += 0.25 * body * exp(-dot(v, v) * 90000.0);
+    return float3(sat(l), sat(0.39 + 0.42 * s + 0.10 * young), cover);
+}
+
+// The picture at p, in widths of a phone from the middle of the screen, y up. px is a pixel.
+float3 paint(float2 p, float px) {
+    float3 back = float3(bg.rgb);
+    float beat = time * WHOLE;
+    float3 abyss = mix(mix(float3(0.800, 0.860, 0.910), back, 0.30), mix(float3(0.007, 0.014, 0.036), back * 0.24, 0.30), dark);
+    float3 sea = mix(float3(0.500, 0.700, 0.830), float3(0.016, 0.090, 0.195), dark);
+    float3 top = mix(float3(0.950, 0.985, 0.990), float3(0.200, 0.500, 0.680), dark);
+    float down = sat((1.05 - p.y) / 1.7);
+    float shaft = shafts(p, float2(0.18, 1.55), beat);
+    float3 water = mix(sea, abyss, smoothstep(0.05, 0.85, down + 0.12 * abs(p.x + 0.1)));
+    water = mix(water, top, sat(1.35 * shaft + 0.35 * exp(-down * 7.0)));
+    float3 color = water;
+    float3 pale = mix(float3(0.950, 0.980, 0.995), float3(0.520, 0.790, 0.900), dark);
+    float3 ink = mix(float3(0.055, 0.135, 0.235), float3(0.004, 0.016, 0.040), dark);
+    // Lower down there is less light on them.
+    float3 below = mix(water, abyss, 0.4);
+    float sink = 0.45 * (1.0 - smoothstep(-0.35, 0.25, p.y));
+
+    // The calf first, it is farther off.
+    float stroke = beat * 780.0 + 1.5;
+    float2 q = turned(p - float2(0.150, 0.640 + 0.010 * sin(stroke - 1.4)), -0.30) / 0.215;
+    float3 w = seen(q, px / 0.215, float3(-0.913089, 0.0, 0.407760), float3(0.088985, 0.975897, 0.199263), float3(0.397931, -0.218230, 0.891081), stroke, 1.0);
+    float3 c = mix(mix(mix(ink, pale, w.x), water, w.y * mix(0.62, 1.0, dark)), below, sink);
+    color = mix(color, c, w.z);
+
+    stroke = beat * 480.0;
+    q = turned(p - float2(-0.045, 0.290 + 0.010 * sin(stroke - 1.4)), -0.34) / 0.480;
+    w = seen(q, px / 0.480, float3(-0.867819, 0.0, 0.496880), float3(0.108434, 0.975897, 0.189384), float3(0.484904, -0.218230, 0.846902), stroke, 0.0);
+    c = mix(mix(mix(ink, pale, w.x), water, w.y * mix(0.62, 1.0, dark)), below, sink);
+    color = mix(color, c, w.z);
+
+    // The light between the eye and them, and what drifts in it.
+    color = mix(color, top, mix(0.10, 0.16, dark) * shaft);
+    color = specks(color, p, px, mix(float3(0.450, 0.590, 0.690), top * 0.8, dark), 0.30 * smoothstep(-1.1, 0.5, p.y));
+    return mix(color, abyss, (1.0 - smoothstep(-0.75, 0.05, p.y)) * mix(0.45, 0.70, dark));
+}
+
+// How much of the page is the theme's own toward the newest lines, over the log, with fade counted in.
+float ground(float y) {
+    return clamp(fade, 0.0, 1.0) * smoothstep(0.32, 0.80, y);
+}
+
+half4 main(float2 xy) {
+    float4 under = float4(content.eval(xy));
+    float y = xy.y / resolution.y;
+    if (y > 0.80 && wallpaper < 0.5 && fade >= 1.0) return half4(under);
+    // Text and pictures are opaque, and Kolahal draws the page a step under opaque. The color test keeps
+    // the soft edges of letters. Nothing is drawn over either.
+    float3 back = float3(bg.rgb);
+    float amount = (1.0 - clamp(length(under.rgb - back * under.a) * 5.0, 0.0, 1.0)) * (1.0 - step(0.999, under.a));
+    if (amount <= 0.0) return half4(under);
+
+    // A wide screen shows more of the water to both sides.
+    float px = 1.0 / min(resolution.x, resolution.y * 0.62);
+    float3 color = paint(float2(xy.x - 0.5 * resolution.x, 0.5 * resolution.y - xy.y) * px, px);
+    if (wallpaper < 0.5) {
+        // Behind text it keeps its shapes but not its contrast: never bright under light text or dark under
+        // dark text. And it sinks into the page lower down.
+        float3 over = color - back;
+        float l = abs(dot(over, float3(0.30, 0.59, 0.11)));
+        color = back + over * mix(0.60, 0.80, dark) / (1.0 + 1.7 * l);
+        amount *= 1.0 - ground(y);
+    }
+    // Dither, last of all, so the long gradients have no steps: noise of one level of the screen to either side.
+    color = mix(under.rgb, clamp(color, 0.0, 1.0), amount) + (hash2(xy) + hash2(xy + 41.0) - 1.0) / 255.0;
+    float alpha = mix(under.a, 1.0, amount);
+    return half4(float4(clamp(color, 0.0, alpha), alpha));
+}

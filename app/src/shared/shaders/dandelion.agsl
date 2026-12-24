@@ -1,0 +1,362 @@
+// @name Dandelion
+// @description A dandelion clock in front of the low sun, with every hair of its seeds drawn, letting some of them go on the wind
+// @author Kolahal
+// @version 1.0
+// @license MIT
+// @requires 1.12.0
+// @tags nature, biology, dandelion
+// @suits dark good, light good, wallpaper poor
+// @param fade 0.0..1.0 = 1.0 Fade toward the newest lines
+// @animated
+// @fps 10
+//
+// About two hundred seeds sit in rows round the head. Each has a brown fruit at its foot, a thin beak, and a parasol of
+// thirty hairs at the end. The wind has opened a gap at the upper right, where the pits in the bare seat show, and
+// seeds sail off from there with their fruits hanging down.
+//
+// The parasols lie on a ball that is seen from both sides: the far half first, then the beaks and the seat, then the
+// near half. A pixel finds its row and its place in the row, and asks the nine parasols around it. Hairs thinner than a
+// pixel are drawn fainter, by how wide a pixel is on the parasol's tilted plane.
+//
+// Every motion makes whole turns in the 6283 seconds after which Kolahal's clock begins again, so it never jumps.
+// Over the log it is calmer and sinks into the page toward the newest lines, as much as `fade` says.
+//
+// What it costs: no marching. The ball is the dear part, and only pixels on it pay for it.
+
+uniform shader content;
+uniform float2 resolution;
+uniform float time;
+uniform float dark;
+uniform float wallpaper;
+uniform float fade;
+layout(color) uniform half4 bg;
+
+const float TAU = 6.2831853;
+// Times a whole number, this is a motion that ends where it began when the clock begins again.
+const float WHOLE = 0.001000029;
+
+float square(float x) {
+    return x * x;
+}
+
+float hash1(float n) {
+    n = fract(n * 0.1031);
+    n *= n + 33.33;
+    n *= n + n;
+    return fract(n);
+}
+
+// A number from 0 to 1 that looks random for each p (Dave Hoskins' hash without sine).
+float hash2(float2 p) {
+    float3 q = fract(float3(p.xyx) * 0.1031);
+    q += dot(q, q.yzx + 33.33);
+    return fract((q.x + q.y) * q.z);
+}
+
+float noise(float2 p) {
+    float2 i = floor(p);
+    float2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash2(i), hash2(i + float2(1.0, 0.0)), f.x),
+               mix(hash2(i + float2(0.0, 1.0)), hash2(i + float2(1.0, 1.0)), f.x), f.y);
+}
+
+// Four octaves, the grid turned at each, so that no squares show.
+float cloudy(float2 p) {
+    float sum = 0.0;
+    float part = 0.5;
+    for (int i = 0; i < 4; i++) {
+        sum += part * noise(p);
+        p = float2(1.6 * p.x - 1.2 * p.y, 1.2 * p.x + 1.6 * p.y) + 7.3;
+        part *= 0.5;
+    }
+    return sum / 0.9375;
+}
+
+float2 turned(float2 p, float a) {
+    float c = cos(a);
+    float s = sin(a);
+    return float2(c * p.x + s * p.y, c * p.y - s * p.x);
+}
+
+// How much of a line `w` wide to each side covers a pixel e wide, t from its middle. One thinner than a pixel and
+// a half is drawn that wide and fainter instead, so that it doesn't flicker as it moves.
+float strand(float t, float w, float e) {
+    return clamp((max(w, 0.75 * e) - t) / e + 0.5, 0.0, 1.0) * min(1.0, w / (0.75 * e));
+}
+
+const float ROWS = 13.0;
+const float3 GAP = float3(0.560, 0.640, 0.526);
+// The seat's own pole leans back from the eye, so that no row runs level.
+float3 toHead(float3 v) {
+    v.xy = turned(v.xy, 0.35);
+    v.yz = turned(v.yz, 0.85);
+    return v;
+}
+
+float3 fromHead(float3 v) {
+    v.yz = turned(v.yz, -0.85);
+    v.xy = turned(v.xy, -0.35);
+    return v;
+}
+
+// The parasols on one wall of the clock (z > 0 the near one): x coverage, y hubs.
+float2 wall(float2 q, float side, float e, float stir) {
+    float r = length(q);
+    float2 c = r > 0.995 ? q * 0.995 / r : q;
+    float3 P = toHead(float3(c, side * sqrt(1.0 - dot(c, c))));
+    float la = acos(clamp(P.y, -1.0, 1.0)) / (TAU * 0.5) * ROWS;
+    float lo = atan(P.z, P.x) / TAU + 0.5;
+    float sum = 0.0;
+    float hub = 0.0;
+    for (int j = 0; j < 3; j++) {
+        float row = floor(la) + float(j) - 1.0;
+        if (row < 0.0 || row > ROWS - 1.0) continue;
+        float th = (row + 0.5) / ROWS * TAU * 0.5;
+        float n = floor(sin(th) * ROWS * 2.0 + 0.5);
+        float base = floor(lo * n + 0.5 * mod(row, 2.0));
+        for (int i = 0; i < 3; i++) {
+            float id = base + float(i) - 1.0;
+            float key = mod(id, n) + row * 41.0;
+            float g = hash1(key + 3.0);
+            float g2 = hash1(key + 77.0);
+            float az = (id + 0.5 - 0.5 * mod(row, 2.0) + 0.35 * (g - 0.5)) / n * TAU - TAU * 0.5;
+            float tt = th + 0.07 * (g2 - 0.5);
+            // Too far away on the ball, before anything dear is worked out.
+            float2 gone = float2(la * TAU * 0.5 / ROWS - tt, (lo * TAU - TAU * 0.5 - az) * sin(th));
+            if (dot(gone, gone) > 0.070 + 0.10 * smoothstep(0.80, 1.0, r)) continue;
+            float3 N = fromHead(float3(sin(tt) * cos(az), cos(tt), sin(tt) * sin(az)));
+            if (dot(N, GAP) > 0.76 + 0.16 * (g - 0.5)) continue;
+            N = normalize(N + stir * float3(sin(g * 40.0 + time * WHOLE * 900.0), cos(g2 * 40.0 + time * WHOLE * 700.0), 0.0));
+            float nz = side * max(side * N.z, 0.17);
+            float3 X = float3(q, (1.0 - dot(q, N.xy)) / nz) - N;
+            float lift = 1.0 + 0.06 * (g - 0.5);
+            float3 T = normalize(cross(N, float3(0.31, 0.93, 0.2)));
+            float3 B = cross(N, T);
+            float2 u = float2(dot(X, T), dot(X, B)) * lift;
+            float d = length(u);
+            float R = 0.215 + 0.035 * g2;
+            if (d > R) continue;
+            float k = 30.0;
+            float a = atan(u.y, u.x) / TAU * k + g * 9.0;
+            float hid = floor(a);
+            float gh = hash1(mod(hid, k) + key);
+            float hd = abs(fract(a) - 0.5 - 0.3 * (gh - 0.5)) / k * TAU * d;
+            // Edge-on parasols show their hairs closer together.
+            float w = 0.0026 + 0.0008 * g;
+            // How wide a pixel is across this hair, on its tilted plane.
+            float hw = (hid + 0.5 - g * 9.0) / k * TAU;
+            float3 V = B * cos(hw) - T * sin(hw);
+            float pe = e * clamp(length(V.xy - V.z * N.xy / nz), 0.35, 8.0);
+            float hair = clamp((w + 0.55 * pe - hd) / pe + 0.12, 0.0, 1.0) * clamp(w * 2.6 / pe + 0.12, 0.0, 1.0);
+            hair *= 1.0 - smoothstep(R * 0.80, R, d + 0.03 * gh);
+            sum = 1.0 - (1.0 - sum) * (1.0 - hair * 0.84 * (1.0 - smoothstep(1.02, 1.085, r)));
+            hub = max(hub, (1.0 - smoothstep(0.008, 0.012 + e, d)) * (1.0 - smoothstep(0.95, 1.0, r)));
+        }
+    }
+    return float2(sum, hub);
+}
+
+// The picture at p, in widths of a phone from the middle of the screen, y up. px is a pixel.
+float3 paint(float2 p, float px) {
+    float3 back = float3(bg.rgb);
+    float beat = time * WHOLE;
+
+    float3 abyss = mix(mix(float3(0.860, 0.820, 0.810), back, 0.30), mix(float3(0.016, 0.011, 0.020), back * 0.26, 0.35), dark);
+    float3 dusk = mix(float3(0.400, 0.530, 0.735), float3(0.055, 0.050, 0.105), dark);
+    float3 rose = mix(float3(0.905, 0.640, 0.560), float3(0.330, 0.130, 0.130), dark);
+    float3 fire = mix(float3(1.000, 0.850, 0.580), float3(1.000, 0.590, 0.250), dark);
+    float3 white = mix(float3(1.000, 0.985, 0.950), float3(1.000, 0.860, 0.660), dark);
+    float3 cool = mix(float3(0.985, 0.980, 0.990), float3(0.400, 0.360, 0.430), dark);
+    float3 brown = mix(float3(0.420, 0.290, 0.210), float3(0.200, 0.095, 0.050), dark);
+    float3 stemC = mix(float3(0.600, 0.560, 0.400), float3(0.085, 0.060, 0.045), dark);
+
+    // The low sun behind the head, haze over a far rise, and dark ground.
+    float2 sun = float2(-0.215, 0.075);
+    float sd = length((p - sun) * float2(1.0, 1.25));
+    float bank = cloudy(float2(p.x * 1.6 + 4.0 + 0.3 * sin(beat * 6.0), p.y * 9.0));
+    float3 color = mix(rose, dusk, smoothstep(0.02, 0.75, p.y + 0.12 * (bank - 0.5)));
+    color = mix(color, dusk * mix(0.96, 0.45, dark), smoothstep(0.55, 1.15, p.y));
+    color = mix(color, fire, clamp(exp(-sd * 3.6) * 0.80 + 0.10 * (bank - 0.4) * exp(-sd * 1.6), 0.0, 1.0));
+    color = mix(color, mix(fire, white, 0.75), 1.0 - smoothstep(0.050, 0.062, length(p - sun)));
+    color = mix(color, fire, 0.55 * smoothstep(0.52, 0.70, bank) * exp(-sd * 3.0));
+    float ridge = 0.030 + 0.022 * sin(p.x * 5.0 + 1.0) + 0.030 * cloudy(float2(p.x * 7.0, 3.0));
+    color = mix(color, mix(rose, abyss, 0.45), (1.0 - smoothstep(-0.010, 0.010, p.y - ridge)) * 0.85);
+    // Grass out of focus on the near rise.
+    for (int i = 0; i < 2; i++) {
+        float k = float(i);
+        float sc = 62.0 - 22.0 * k;
+        float x = p.x * sc + 3.0 * k + (p.y + 0.2) * (7.0 * sin(p.x * 9.0 + k * 2.0) + 2.0 * sin(p.x * 31.0) + 2.0
+            * sin(beat * 300.0 + p.x * 4.0));
+        float id = floor(x);
+        float top = -0.055 - 0.10 * k + (0.05 + 0.10 * noise(float2(p.x * 5.0, k * 7.0))) * hash1(id + 50.0 * k);
+        float wd = 0.30 * smoothstep(0.0, 0.10, top - p.y) + 0.02;
+        float cv = (1.0 - smoothstep(wd - 0.12, wd + 0.22, abs(fract(x) - 0.5))) * smoothstep(0.0, 0.03, top - p.y);
+        cv = max(cv, (1.0 - smoothstep(-0.16, -0.03, p.y + 0.10 * k + 0.02)));
+        color = mix(color, mix(mix(mix(float3(0.640, 0.500, 0.400), abyss, dark), rose, 0.34 - 0.20 * k), fire, 0.22 * exp(-sd * 5.0)), cv
+            * 0.92);
+    }
+    color = mix(color, abyss, (1.0 - smoothstep(-0.62, -0.08, p.y)));
+
+    float gust = 0.6 + 0.4 * sin(beat * 140.0);
+    float2 at = float2(-0.075 + 0.007 * sin(beat * 520.0), 0.385);
+    float R = 0.285;
+    float e = px / R;
+    float2 q = (p - at) / R;
+    float r = length(q);
+    float2 toSun = normalize(sun - at);
+    float near = exp(-length(p - sun) * 2.7);    // light that comes through from behind
+    float glowR = pow(clamp(r, 0.0, 1.0), 3.0);
+
+    // Stem: a hollow tube, lit on the sun's side.
+    {
+        float d = at.y - p.y;
+        float x = at.x + 0.055 * d * d + 0.012 * sin(d * 4.0);
+        float w = 0.0135 + 0.002 * smoothstep(0.0, 1.0, d);
+        float s = (p.x - x) / w;
+        float cv = clamp((1.0 - abs(s)) * w / px + 0.5, 0.0, 1.0) * step(0.04, d);
+        float l = exp(-square((s + 0.75) * 3.0)) * exp(-abs(p.y - sun.y) * 2.3);
+        float3 c = stemC * (1.0 - 0.35 * s * s) + fire * l * mix(0.25, 0.80, dark);
+        color = mix(color, mix(c, abyss, (1.0 - smoothstep(-1.0, -0.25, p.y)) * 0.8), cv);
+    }
+
+    // Loose light inside the ball.
+    float ball = 1.0 - smoothstep(0.90, 1.08, r);
+    color = mix(color, mix(cool, fire, clamp(near * 1.6, 0.0, 1.0)), ball * mix(0.22, 0.13, dark));
+
+    if (r < 1.2) {
+        float3 far = mix(cool * mix(0.93, 0.55, dark), fire, clamp(near * 1.3, 0.0, 0.9));
+        float2 b = wall(q, -1.0, e, 0.010 * gust);
+        color = mix(color, far, clamp(b.x * 0.60 + b.y * 0.3, 0.0, 0.85));
+    }
+    // Reflexed bracts under the seat.
+    {
+        float2 u = q - float2(0.0, -0.09);
+        for (int i = 0; i < 7; i++) {
+            float k = float(i) - 3.0;
+            float d = -u.y;
+            float x = k * 0.030 + k * 0.10 * d - 0.22 * k * d * d;
+            float w = 0.022 * (1.0 - smoothstep(0.12, 0.40 + 0.03 * k, d));
+            float cv = clamp((w - abs(u.x - x)) / e + 0.4, 0.0, 1.0) * step(0.0, d) * step(0.002, w);
+            color = mix(color, mix(stemC, fire, 0.25 * near * (1.0 - 0.2 * k)), cv * 0.95);
+        }
+    }
+    // Beaks from the seat to the parasols, with the brown fruits at their feet.
+    if (r < 1.0) {
+        float a = atan(q.y, q.x) / TAU + 0.5;
+        float gapA = atan(GAP.y, GAP.x) / TAU + 0.5;
+        for (int i = 0; i < 3; i++) {
+            float k = float(i);
+            float n = 46.0 + 12.0 * k;
+            float c = a * n + 0.3 * k;
+            float id = floor(c);
+            float g = hash1(id + 91.0 * k);
+            float g2 = hash1(id + 37.0 * k + 400.0);
+            float len = sqrt(1.0 - g * g * 0.94);
+            float da = abs(fract((id + 0.5) / n - gapA + 0.5) - 0.5);
+            if (da < 0.085 + 0.03 * g2 && len > 0.42) continue;
+            float d = abs(fract(c) - 0.5 - 0.5 * (g2 - 0.5)) / n * TAU * r;
+            float on = smoothstep(0.15 * len, 0.17 * len, r) * (1.0 - smoothstep(len * 0.95, len * 0.97, r));
+            float ln = strand(d, 0.0032, e) * on;
+            float f = r / len;
+            float sp = 0.0125 * (1.0 - square(abs((f - 0.245) / 0.085)));
+            float fruit = clamp((sp - d) / e + 0.4, 0.0, 1.0) * step(0.0, sp);
+            float l = clamp(near * 1.9 * (0.55 + 0.45 * dot(q / max(r, 0.01), toSun)) + 0.12, 0.0, 1.0);
+            color = mix(color, mix(cool * mix(0.72, 0.8, dark), white, l), ln * 0.55);
+            color = mix(color, mix(brown, fire, 0.35 * l), fruit * 0.92);
+        }
+    }
+    // The seat, pitted where the seeds have gone.
+    {
+        float2 u = q / 0.172;
+        float d = length(u);
+        if (d < 1.1) {
+            float3 P = float3(u, sqrt(max(1.0 - d * d, 0.0)));
+            float3 H = toHead(P);
+            float la = acos(clamp(H.y, -1.0, 1.0)) / (TAU * 0.5) * ROWS;
+            float row = floor(la);
+            float n = floor(sin((row + 0.5) / ROWS * TAU * 0.5) * ROWS * 2.0 + 0.5);
+            float2 c = float2(fract((atan(H.z, H.x) / TAU + 0.5) * n + 0.5 * mod(row, 2.0)) - 0.5, fract(la) - 0.5);
+            float pit = 1.0 - smoothstep(0.16, 0.34, length(c));
+            float l = 0.20 + 0.55 * square(clamp(dot(P, normalize(float3(toSun, -0.15))) * 0.5 + 0.5, 0.0, 1.0));
+            float3 s = mix(mix(float3(0.660, 0.600, 0.480), float3(0.120, 0.080, 0.060), dark), mix(white, fire, 0.4), l
+                * mix(0.7, 0.55, dark));
+            s = mix(s, brown * 0.7, pit * 0.75);
+            color = mix(color, s, clamp((1.0 - d) * 0.172 / e + 0.5, 0.0, 1.0));
+        }
+    }
+    if (r < 1.2) {
+        float2 f = wall(q, 1.0, e, 0.012 * gust);
+        float l = clamp(near * 1.55 + 0.24 * glowR * (0.5 + 0.5 * dot(q, toSun)), 0.0, 1.0);
+        float3 c = mix(cool, white, l);
+        color = mix(color, c, clamp(f.x * mix(0.80, 0.70 + 0.3 * l, dark), 0.0, 1.0));
+        color = mix(color, mix(brown, white, 0.35 + 0.5 * l), f.y * 0.75);
+    }
+
+    // The seeds that have let go.
+    for (int i = 0; i < 8; i++) {
+        float k = float(i);
+        float g = hash1(k + 5.0);
+        float g2 = hash1(k + 23.0);
+        float s = fract(k * 0.125 + 0.10 * g + beat / TAU * 200.0);
+        float ss = s * (0.55 + 0.45 * s);
+        float2 o = at + GAP.xy * R * 1.02 + float2(0.58 * ss + 0.07 * (g - 0.5) * s, (0.95 * fract(k * 0.618 + 0.2) - 0.10) * ss + 0.05
+            * sin(s * 9.0 + g * 6.0) * s);
+        float sz = R * (0.235 + 0.22 * s * (g - 0.35));
+        float2 u = (p - o) / sz;
+        if (dot(u + float2(0.0, 0.42), u + float2(0.0, 0.42)) > 1.75) continue;
+        u = turned(u, -0.50 + 0.55 * s + 0.24 * sin(s * 21.0 + k * 2.0));
+        float ue = px / sz;
+        float fan = 0.0;
+        float tip = 0.32 + 0.22 * g;
+        if (u.y > -0.12) for (int j = 0; j < 22; j++) {
+            float a = (float(j) + 0.4 * hash1(float(j) + k * 29.0)) / 22.0 * TAU;
+            float2 h = float2(cos(a), tip + 0.26 * sin(a)) * (0.92 + 0.12 * hash1(float(j) * 3.0 + k));
+            float m = clamp(dot(u, h) / dot(h, h), 0.0, 1.0);
+            float d = length(u - h * m - float2(0.0, -0.10 * m * (1.0 - m)));
+            fan = 1.0 - (1.0 - fan) * (1.0 - 0.62 * strand(d, 0.012, ue));
+        }
+        float ln = strand(abs(u.x - 0.03 * sin(u.y * 3.0)), 0.016, ue) * step(u.y, 0.0) * step(-1.05, u.y);
+        float sp = 0.062 * (1.0 - square(abs((u.y + 1.20) / 0.21)));
+        float fr = clamp((sp - abs(u.x)) / ue + 0.4, 0.0, 1.0) * step(0.0, sp);
+        float l = clamp(near * 1.6 + 0.45, 0.0, 1.0);
+        float vis = smoothstep(0.0, 0.04, s) * (1.0 - smoothstep(0.86, 1.0, s));
+        color = mix(color, mix(cool, white, l), max(fan * 0.85, ln * 0.6) * vis);
+        color = mix(color, mix(brown, fire, 0.30 * l), fr * vis);
+    }
+    return color;
+}
+
+// How much of the page is the theme's own toward the newest lines, over the log, with fade counted in.
+float ground(float y) {
+    return clamp(fade, 0.0, 1.0) * smoothstep(0.32, 0.80, y);
+}
+
+half4 main(float2 xy) {
+    float4 under = float4(content.eval(xy));
+    float y = xy.y / resolution.y;
+    if (y > 0.80 && wallpaper < 0.5 && fade >= 1.0) return half4(under);
+    // Text and pictures are opaque, and Kolahal draws the page a step under opaque. The color test keeps
+    // the soft edges of letters. Nothing is drawn over either.
+    float3 back = float3(bg.rgb);
+    float amount = (1.0 - clamp(length(under.rgb - back * under.a) * 5.0, 0.0, 1.0)) * (1.0 - step(0.999, under.a));
+    if (amount <= 0.0) return half4(under);
+
+    // A wide screen shows more to both sides, and a low one a little less at the top.
+    float px = 1.0 / min(resolution.x, resolution.y * 0.62);
+    float2 p = float2(xy.x - 0.5 * resolution.x, 0.5 * resolution.y - xy.y) * px;
+    p.y += 0.55 * max(1.0 - 0.5 * resolution.y * px, 0.0);
+    float3 color = paint(p, px);
+    if (wallpaper < 0.5) {
+        // Behind text it keeps its shapes but not its contrast: never bright under light text or dark under
+        // dark text. And it sinks into the page lower down.
+        float3 over = color - back;
+        float l = abs(dot(over, float3(0.30, 0.59, 0.11)));
+        color = back + over * mix(0.60, 0.80, dark) / (1.0 + 1.7 * l);
+        amount *= 1.0 - ground(y);
+    }
+    // Dither, last of all, so the long gradients have no steps: noise of one level of the screen to either side.
+    color = mix(under.rgb, clamp(color, 0.0, 1.0), amount) + (hash2(xy) + hash2(xy + 41.0) - 1.0) / 255.0;
+    float alpha = mix(under.a, 1.0, amount);
+    return half4(float4(clamp(color, 0.0, alpha), alpha));
+}

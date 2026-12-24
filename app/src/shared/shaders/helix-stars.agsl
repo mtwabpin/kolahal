@@ -1,0 +1,255 @@
+// @name River of stars
+// @description A double helix as large as an arm of a galaxy, all stars and dust, turns slowly as it runs away from you
+// @author Kolahal
+// @version 1.0
+// @license MIT
+// @requires 1.12.0
+// @tags space, stars, biology, dna, helix
+// @suits dark good, light good, wallpaper poor
+// @param fade 0.0..1.0 = 1.0 Fade toward the newest lines
+// @animated
+// @fps 10
+//
+// The shape is a real molecule's: ten and a half pairs a turn, and the second strand 135 degrees after the
+// first, so one groove is narrow and one is wide. It turns once in under nine minutes.
+//
+// The stars lie on seven thin shells around the axis, one star at most in a cell of a grid. How far a pixel is
+// from its star is measured on the screen, not on the shell, so every star is round, and never smaller than a
+// pixel and a half: one that is smaller would flicker as it moves. Where the cells get too small for that, far
+// away or seen from the side, larger cells and the glow of the dust take over.
+//
+// What it costs: a pixel of open sky stops after two far stars. On the river it takes 22 steps through the dust,
+// and looks for stars on each shell twice, in front of the axis and behind it.
+
+uniform shader content;
+uniform float2 resolution;
+uniform float time;
+uniform float dark;
+uniform float wallpaper;
+uniform float fade;
+layout(color) uniform half4 bg;
+layout(color) uniform half4 fg;
+layout(color) uniform half4 accent;
+const float TAU = 6.2831853;
+
+// The molecule, with a radius of 1: how far the second strand is behind the first, the height from pair to
+// pair and the turn between them, the climb in a radian and in a turn, and the cosine of the strand's slope.
+const float PHI = 2.35;
+const float RISE = 0.34;
+const float TWIST = 0.5983986;
+const float CLIMB = 0.568183;
+const float PITCH = 3.57;
+const float CA = 0.86945;
+
+// The eye and its lens, and the way it looks: ahead, right and up, with the head tilted.
+const float3 EYE = float3(-3.692745, -3.815833, -2.000378);
+const float3 AHEAD = float3(0.595604, 0.615457, 0.516190);
+const float LENS = 1.45;
+
+// Cells of the star grid: around one turn, and across a strand for a radius of the helix.
+const float AROUND = 150.0;
+const float ACROSS = 27.0;
+
+float hash2(float2 p) {
+    p = fract(p * float2(123.34, 456.21));
+    p += dot(p, p + 45.32);
+    return fract(p.x * p.y);
+}
+
+// The same for a pixel's place, which is a large number: the one above repeats there and shows as a weave.
+float grain(float2 p) {
+    float3 q = fract(float3(p.xyx) * 0.1031);
+    q += dot(q, q.yzx + 33.33);
+    return fract((q.x + q.y) * q.z);
+}
+
+float noise(float2 p) {
+    float2 i = floor(p);
+    float2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash2(i), hash2(i + float2(1.0, 0.0)), f.x),
+               mix(hash2(i + float2(0.0, 1.0)), hash2(i + float2(1.0, 1.0)), f.x), f.y);
+}
+
+// How far across from the middle of a strand p is, on its cylinder; `late` is the strand's angle behind.
+float across(float3 p, float angle, float late) {
+    float u = p.z - CLIMB * (angle - late);
+    return (u - PITCH * floor(u / PITCH + 0.5)) * CA;
+}
+
+// The star of the cell g is in. `metric` turns a step in cells into a distance on the screen, squared:
+// x*x, x*y and y*y. `least` is the smallest radius, and `keep` the part of the cells with a star.
+float star(float2 g, float3 metric, float least, float dim, float seed, float keep) {
+    float2 i = floor(g);
+    float h = hash2(i + seed);
+    float lit = smoothstep(1.0 - keep, 1.07 - keep, h);
+    if (lit <= 0.0) return 0.0;
+    float2 d = g - i - 0.3 - 0.4 * float2(hash2(i + seed + 3.7), hash2(i + seed + 8.1));
+    float m = fract(h * 97.0);
+    m = m * m * m;
+    float r = least * (1.0 + 0.7 * m);
+    float x = 1.0 - (metric.x * d.x * d.x + 2.0 * metric.y * d.x * d.y + metric.z * d.y * d.y) / (r * r);
+    return x > 0.0 ? x * x * (0.18 + 1.6 * m) * dim * lit : 0.0;
+}
+
+// The stars of a grid. They fade out where a cell is too small on the screen to hold one.
+float stars(float2 g, float3 metric, float least, float dim, float seed, float keep) {
+    float area = sqrt(max(metric.x * metric.z - metric.y * metric.y, 0.0));
+    float room = 0.3 * area / sqrt(max(metric.x, metric.z));
+    float single = smoothstep(0.45 * least, 1.1 * least, room);
+    return single > 0.0 ? single * star(g, metric, least, dim, seed, keep) : 0.0;
+}
+
+float3 ramp(float3 a, float3 b, float3 c, float3 d, float3 e, float t) {
+    t = clamp(t, 0.0, 1.0) * 4.0;
+    return t < 1.0 ? mix(a, b, t) : t < 2.0 ? mix(b, c, t - 1.0) : t < 3.0 ? mix(c, d, t - 2.0) : mix(d, e, t - 3.0);
+}
+
+// How much of the page is the theme's own toward the newest lines, over the log, with fade counted in.
+float ground(float y) {
+    return clamp(fade, 0.0, 1.0) * smoothstep(0.32, 0.80, y);
+}
+
+half4 main(float2 xy) {
+    float4 under = float4(content.eval(xy));
+    float y = xy.y / resolution.y;
+    if (y > 0.80 && wallpaper < 0.5 && fade >= 1.0) return half4(under);
+    // Text and pictures are opaque, and Kolahal draws the page a step under opaque. The color test keeps
+    // the soft edges of letters. Nothing is drawn over either.
+    float3 back = float3(bg.rgb);
+    float amount = (1.0 - clamp(length(under.rgb - back * under.a) * 5.0, 0.0, 1.0)) * (1.0 - step(0.999, under.a));
+    if (amount <= 0.0) return half4(under);
+
+    // From the middle of the screen, in widths of a phone, y up. A wide screen shows more to both sides.
+    float px = 1.0 / min(resolution.x, resolution.y * 0.62);
+    float2 q = float2(xy.x - 0.5 * resolution.x, 0.5 * resolution.y - xy.y) * px;
+    // A star's smallest radius. A screen of few pixels has larger stars, so they shine less.
+    float least = max(1.5 * px, 0.0016);
+    float dim = 0.0016 * 0.0016 / (least * least);
+
+    // The pixel's ray, turned against the helix, so that the helix itself stands still in its own numbers.
+    float3 e1 = normalize(float3(0.0, 0.0, 1.0) - AHEAD * AHEAD.z);
+    float3 e2 = cross(e1, AHEAD);
+    float2 s = q - float2(-0.12, 0.48);
+    float3 rd = normalize((0.78 * e1 + 0.626 * e2) * s.x + (0.78 * e2 - 0.626 * e1) * s.y + AHEAD * LENS);
+    float turn = TAU * fract(time / 523.59878);
+    float ct = cos(turn);
+    float st = sin(turn);
+    float3 o = float3(ct * EYE.x + st * EYE.y, ct * EYE.y - st * EYE.x, EYE.z);
+    float3 d = float3(ct * rd.x + st * rd.y, ct * rd.y - st * rd.x, rd.z);
+
+    // Where the ray meets a cylinder of radius r around the axis: (-b -+ sqrt(b*b - a*(cc - r*r))) / a.
+    float a = max(dot(d.xy, d.xy), 1e-5);
+    float b = dot(o.xy, d.xy);
+    float cc = dot(o.xy, o.xy);
+
+    float light = 0.0;
+    float open = 1.0;
+    float reach = b * b - a * (cc - 2.0);
+    if (reach > 0.0) {
+        float root = sqrt(reach);
+        float t0 = max((-b - root) / a, 0.02);
+        float t1 = min((-b + root) / a, 70.0);
+        if (t1 > t0) {
+            // The dust, from the front to the back.
+            float dt = (t1 - t0) / 22.0;
+            float t = t0 + dt * grain(xy + 0.3);
+            for (int i = 0; i < 22; i++) {
+                float3 p = o + d * t;
+                float r = length(p.xy);
+                float angle = atan(p.y, p.x);
+                float c0 = across(p, angle, 0.0);
+                float c1 = across(p, angle, PHI);
+                float away = min(c0 * c0, c1 * c1) + (r - 1.0) * (r - 1.0);
+                // A pair is a soft stream across.
+                float k = floor(p.z / RISE + 0.5);
+                float ka = TWIST * k + 0.5 * PHI;
+                float dz = p.z - k * RISE;
+                float dx = p.x * cos(ka) + p.y * sin(ka) - 0.383;
+                float beside = dz * dz + dx * dx + 3.0 * max(r - 0.94, 0.0) * max(r - 0.94, 0.0);
+                if (away < 0.09 || beside < 0.022) {
+                    float n = noise(float2(dot(p, float3(3.9, -2.6, 1.9)), dot(p, float3(1.7, 3.4, -2.7))))
+                        + 0.5 * noise(float2(dot(p, float3(-7.0, 8.2, 6.1)), dot(p, float3(9.0, 4.4, 7.7))));
+                    float dust = exp(-away * 58.0);
+                    float lane = dust * smoothstep(0.75, 1.15, n);
+                    dust *= 0.15 + 1.3 * n;
+                    float pair = exp(-beside * 230.0) * (0.3 + 1.6 * n);
+                    light += open * (dust * mix(0.62, 1.05, smoothstep(6.0, 16.0, t)) + pair * 1.15) * dt * exp(-t * 0.02);
+                    open *= exp(-(dust * 0.35 + lane * 3.2) * dt);
+                }
+                t += dt;
+            }
+        }
+        // The stars, on seven shells.
+        float veil = mix(1.0, open, 0.6);
+        for (int i = 0; i < 7; i++) {
+            float ro = 0.82 + 0.06 * float(i);
+            float re = b * b - a * (cc - ro * ro);
+            if (re <= 0.0) continue;
+            re = sqrt(re);
+            for (int side = 0; side < 2; side++) {
+                float t = (-b + (side == 0 ? -re : re)) / a;
+                if (t < 0.3 || t > 70.0) continue;
+                float3 p = o + d * t;
+                float angle = atan(p.y, p.x);
+                float facing = re / (sqrt(a) * ro);
+                float edge = smoothstep(0.0, 0.12, facing);
+                float gone = exp(-t * 0.02);
+                float deep = max(smoothstep(5.0, 11.0, t), 1.0 - smoothstep(0.2, 0.65, facing));
+                // One cell along the strand and one cell up, as the eye sees them.
+                float3 u = float3(-p.y, p.x, CLIMB) * (TAU / AROUND);
+                float3 v = float3(0.0, 0.0, 1.0 / (ACROSS * CA));
+                u = (u - d * dot(u, d)) * (LENS / t);
+                v = (v - d * dot(v, d)) * (LENS / t);
+                float3 metric = float3(dot(u, u), dot(u, v), dot(v, v));
+                for (int j = 0; j < 2; j++) {
+                    float late = j == 0 ? 0.0 : PHI;
+                    float w = across(p, angle, late);
+                    float den = exp(-(w * w + (ro - 1.0) * (ro - 1.0)) * 48.0);
+                    if (den < 0.03) continue;
+                    float lap = floor((p.z - CLIMB * (angle - late)) / PITCH + 0.5);
+                    float2 g = float2(mod(angle / TAU * AROUND, AROUND), w * ACROSS + 39.0 * lap);
+                    float seed = float(i) * 17.0 + float(j) * 5.0;
+                    float found = stars(g, metric, least, dim, seed, 0.15 + 0.75 * den);
+                    found += 1.8 * stars(g / 3.0, metric * 9.0, least * 1.15, dim, seed + 160.0, den * mix(0.22, 0.75, deep));
+                    light += found * (0.45 + den) * gone * veil * edge;
+                }
+            }
+        }
+    }
+    if (open > 0.02) {
+        // The sky: a breath of light, and stars far behind.
+        float3 one = float3(1.0, 0.0, 1.0);
+        light += open * (0.022 + 0.5 * star(q * 38.0, one / 1444.0, least, dim, 4.0, 0.16)
+            + 0.30 * star(q * 90.0 + 7.0, one / 8100.0, least, dim, 14.0, 0.10));
+    }
+    light *= mix(1.0, 0.40, 1.0 - smoothstep(-0.75, 0.05, q.y));
+    float t = 1.0 - exp(-light * 1.55);
+
+    float3 color;
+    float3 hue = float3(accent.rgb);
+    if (dark > 0.5) {
+        // From the night, a deeper tone of the page, to stars a little warmer than white.
+        float3 night = wallpaper > 0.5 ? back * 0.56 : back;
+        float3 dust = mix(back, mix(hue, float3(fg.rgb), 0.55), 0.47);
+        color = ramp(night, mix(night, dust, 0.30), dust, mix(hue, float3(fg.rgb), 0.25) * 0.96,
+                     mix(hue, float3(1.0, 0.98, 0.94), 0.85), t);
+    } else {
+        // The same picture by day: the sky a soft tone of the theme's ink, the stars the page's white.
+        float3 ink = mix(float3(fg.rgb), hue, 0.15);
+        color = ramp(mix(back, ink, 0.60), mix(back, ink, 0.40), mix(back, ink, 0.14), mix(back, float3(1.0), 0.35),
+                     float3(1.0), pow(t, 0.8));
+        color = mix(color, mix(back, ink, 0.10), 0.72 * (1.0 - smoothstep(-0.6, 0.1, q.y)));
+    }
+    if (wallpaper < 0.5) {
+        // Behind text the river keeps its shape but not its contrast, and it sinks into the page lower down.
+        float3 part = (color - back) * mix(0.42, 0.70, dark);
+        float l = max(dot(part, float3(0.30, 0.59, 0.11)), 0.0);
+        color = max(back + part / (1.0 + 1.9 * l * dark), 0.0);
+        amount *= 1.0 - ground(y);
+    }
+    // Dither, last of all, so the long gradients have no steps: noise of one level of the screen to either side.
+    color = mix(under.rgb, clamp(color, 0.0, 1.0), amount) + (grain(xy) + grain(xy + 41.0) - 1.0) / 255.0;
+    float alpha = mix(under.a, 1.0, amount);
+    return half4(float4(clamp(color, 0.0, alpha), alpha));
+}

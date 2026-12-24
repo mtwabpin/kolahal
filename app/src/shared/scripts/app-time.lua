@@ -3,7 +3,7 @@
 -- @icon timer
 -- @desc Today's time in one app, beside its daily average this week, over a line of the week: a widget. Its page shows an app over Android's weeks and months
 -- @author Kolahal
--- @version 1.9
+-- @version 1.10
 -- @widget stat 2x1
 -- @page app
 -- @every 1h
@@ -81,10 +81,11 @@ local function saveFollows()
   table.sort(kept)
   store.set("follows", table.concat(kept, "\n"))
 end
--- One no card asked for in 7 days is dropped, with its days.
+-- One no card asked for in the 30 days kept is dropped, with its days. A further card asks only when
+-- the widgets page shows it, so a week away from that page must not cost its days.
 local dropped = false
 for pkg, d, name in (store.get("follows") or ""):gmatch("([^\t\n]+)\t(%d+%-%d+%-%d+)\t([^\n]*)") do
-  if d >= day(DAYS - 1) then
+  if d >= day(KEEP - 1) then
     follows[pkg] = { day = d, name = name }
   else
     store.set("days:" .. pkg, nil)

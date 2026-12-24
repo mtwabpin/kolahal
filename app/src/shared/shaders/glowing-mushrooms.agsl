@@ -1,0 +1,372 @@
+// @name Glowing mushrooms
+// @description A tuft of mushrooms that shine by themselves on a rotting log, their gills the only light in the wood
+// @author Kolahal
+// @version 1.0
+// @license MIT
+// @requires 1.12.0
+// @tags nature, biology, mushrooms
+// @suits dark good, light good, wallpaper poor
+// @param fade 0.0..1.0 = 1.0 Fade toward the newest lines
+// @animated
+// @fps 10
+//
+// Mycena chlorophos, seen from the height of the log, a little under the caps: the gills are there, and the gills shine
+// the most. Long ones run from the stem to the rim, and shorter ones begin further out. The caps are wet, ribbed and
+// half clear, so some of the light comes up through them. Bark and moss are lit by nothing else.
+//
+// Each mushroom is three flat shapes with the shading of round ones: the dome, an ellipse for the gills, and a bent
+// stem. `capOf` and `footOf` say where each stands, the farthest first.
+//
+// Every motion makes whole turns in the 6283 seconds after which Kolahal's clock begins again, so it never jumps.
+// Over the log it is calmer and sinks into the page toward the newest lines, as much as `fade` says.
+//
+// What it costs: no marching. A pixel works out only the mushrooms it is on, and the bark only where the log is.
+
+uniform shader content;
+uniform float2 resolution;
+uniform float time;
+uniform float dark;
+uniform float wallpaper;
+uniform float fade;
+layout(color) uniform half4 bg;
+
+const float TAU = 6.2831853;
+// Times a whole number, this is a motion that ends where it began when the clock begins again.
+const float WHOLE = 0.001000029;
+
+float square(float x) {
+    return x * x;
+}
+
+float hash1(float n) {
+    n = fract(n * 0.1031);
+    n *= n + 33.33;
+    n *= n + n;
+    return fract(n);
+}
+
+// A number from 0 to 1 that looks random for each p (Dave Hoskins' hash without sine).
+float hash2(float2 p) {
+    float3 q = fract(float3(p.xyx) * 0.1031);
+    q += dot(q, q.yzx + 33.33);
+    return fract((q.x + q.y) * q.z);
+}
+
+float noise(float2 p) {
+    float2 i = floor(p);
+    float2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash2(i), hash2(i + float2(1.0, 0.0)), f.x),
+               mix(hash2(i + float2(0.0, 1.0)), hash2(i + float2(1.0, 1.0)), f.x), f.y);
+}
+
+// Four octaves, the grid turned at each, so that no squares show.
+float cloudy(float2 p) {
+    float sum = 0.0;
+    float part = 0.5;
+    for (int i = 0; i < 4; i++) {
+        sum += part * noise(p);
+        p = float2(1.6 * p.x - 1.2 * p.y, 1.2 * p.x + 1.6 * p.y) + 7.3;
+        part *= 0.5;
+    }
+    return sum / 0.9375;
+}
+
+float2 turned(float2 p, float a) {
+    float c = cos(a);
+    float s = sin(a);
+    return float2(c * p.x + s * p.y, c * p.y - s * p.x);
+}
+
+// How much of a line `w` wide to each side covers a pixel e wide, t from its middle. One thinner than a pixel and
+// a half is drawn that wide and fainter instead, so that it doesn't flicker as it moves.
+float strand(float t, float w, float e) {
+    return clamp((max(w, 0.75 * e) - t) / e + 0.5, 0.0, 1.0) * min(1.0, w / (0.75 * e));
+}
+
+// Cap: middle of the rim (x, y), radius, tilt. The farthest comes first.
+float4 capOf(int i) {
+    if (i == 0) return float4(-0.115, 0.545, 0.098, 0.16);
+    if (i == 1) return float4(0.262, 0.410, 0.105, -0.20);
+    if (i == 2) return float4(-0.385, 0.075, 0.070, 0.26);
+    if (i == 3) return float4(0.300, 0.150, 0.128, -0.24);
+    if (i == 4) return float4(-0.245, 0.265, 0.158, 0.20);
+    if (i == 5) return float4(0.058, 0.365, 0.205, -0.06);
+    if (i == 6) return float4(0.150, 0.010, 0.062, -0.16);
+    if (i == 7) return float4(-0.165, 0.030, 0.052, 0.14);
+    return float4(0.392, -0.055, 0.034, -0.10);
+}
+
+// Foot of the stem (x, y), the height of the dome, how open the cap is to the eye.
+float4 footOf(int i) {
+    if (i == 0) return float4(-0.030, -0.120, 0.92, 0.20);
+    if (i == 1) return float4(0.045, -0.120, 0.86, 0.22);
+    if (i == 2) return float4(-0.270, -0.135, 1.00, 0.24);
+    if (i == 3) return float4(0.085, -0.140, 0.80, 0.28);
+    if (i == 4) return float4(-0.075, -0.140, 0.76, 0.28);
+    if (i == 5) return float4(0.012, -0.150, 0.70, 0.29);
+    if (i == 6) return float4(0.108, -0.165, 0.95, 0.27);
+    if (i == 7) return float4(-0.128, -0.165, 1.00, 0.25);
+    return float4(0.375, -0.170, 1.25, 0.20);
+}
+
+float logTop(float x) {
+    return -0.115 + 0.030 * sin(x * 3.1 + 0.6) + 0.030 * (cloudy(float2(x * 7.0, 2.0)) - 0.5);
+}
+
+// The picture at p, in widths of a phone from the middle of the screen, y up. px is a pixel.
+float3 paint(float2 p, float px) {
+    float3 back = float3(bg.rgb);
+    float beat = time * WHOLE;
+
+    float3 abyss = mix(mix(float3(0.800, 0.830, 0.805), back, 0.30), mix(float3(0.006, 0.011, 0.014), back * 0.26, 0.35), dark);
+    float3 wood = mix(float3(0.560, 0.690, 0.650), float3(0.018, 0.042, 0.052), dark);
+    float3 mist = mix(float3(0.950, 0.985, 0.930), float3(0.045, 0.110, 0.115), dark);
+    float3 glow = mix(float3(0.660, 0.900, 0.560), float3(0.300, 0.920, 0.450), dark);
+    float3 core = mix(float3(0.960, 1.000, 0.900), float3(0.860, 1.000, 0.620), dark);
+    float3 skin = mix(float3(0.270, 0.500, 0.380), float3(0.016, 0.175, 0.170), dark);
+    float3 bark = mix(float3(0.480, 0.385, 0.300), float3(0.105, 0.085, 0.066), dark);
+    float3 hole = mix(float3(0.220, 0.180, 0.145), float3(0.006, 0.008, 0.009), dark);
+
+    // The wood behind: trunks in mist, all out of focus.
+    float3 color = mix(abyss, wood, smoothstep(-0.6, 0.35, p.y) * (1.0 - 0.45 * smoothstep(0.5, 1.1, p.y)));
+    if (p.y > -0.20) color = mix(color, mist, 0.75 * exp(-dot(p - float2(0.05, 0.28), p - float2(0.05, 0.28)) * 4.5)
+        * (0.6 + 0.8 * cloudy(p * float2(2.5, 4.0) + 0.3 * sin(beat * 14.0))));
+    for (int i = 0; i < 3; i++) {
+        float k = float(i);
+        float x = p.x * (2.6 - 0.5 * k) + 0.37 * k + 0.05 * sin(p.y * 2.0 + k * 2.0);
+        float id = floor(x);
+        float g = hash1(id + 13.0 * k + 4.0);
+        float w = 0.08 + 0.13 * g;
+        float b = 0.10 - 0.025 * k;
+        float tr = (1.0 - smoothstep(w - b * 0.5, w + b, abs(fract(x) - 0.3 - 0.4 * g))) * step(0.25, g);
+        color = mix(color, abyss, tr * (0.30 + 0.16 * k) * smoothstep(-0.3, 0.2, p.y));
+    }
+
+    // What the caps shed on everything round them.
+    float breath = 0.90 + 0.10 * sin(beat * 620.0);
+    float shed = 0.0;
+    float air = 0.0;
+    float2 dirL = float2(0.0);
+    for (int i = 0; i < 9; i++) {
+        float4 c = capOf(i);
+        float2 d = c.xy - float2(0.0, 0.02) - p;
+        float l = c.z * c.z / (dot(d, d) + 0.016);
+        shed += l;
+        dirL += d * l;
+        air += c.z * exp(-length(d) / (c.z * 1.5));
+    }
+    dirL /= max(length(dirL), 0.001);
+    color += glow * air * mix(0.10, 0.95, dark) * breath * mix(0.0, 1.0, dark);
+    color = mix(color, core, clamp(air * 1.2, 0.0, 0.5) * (1.0 - dark));
+
+    // The log: ridged bark that runs along it, pale rot between, moss on its back.
+    float dep = p.y < 0.03 ? logTop(p.x) - p.y : -1.0;
+    if (dep >= 0.55) color = abyss;
+    else if (dep > -0.12) {
+        float round_ = clamp(dep / 0.62, 0.0, 1.0);
+        float v = asin(round_) * 0.62;
+        float2 u = float2(p.x + 0.10 * v, v);
+        float2 b = u * float2(4.5, 21.0);
+        float warp = cloudy(u * float2(5.0, 9.0) + 3.0);
+        float r0 = cloudy(b + 2.6 * warp);
+        float r1 = cloudy(b + 2.6 * warp + dirL * 0.24 * float2(1.0, -1.0));
+        float ridge = 1.0 - abs(2.0 * r0 - 1.0);
+        float ridge1 = 1.0 - abs(2.0 * r1 - 1.0);
+        float fine = cloudy(u * float2(34.0, 95.0) + 5.0 * warp);
+        float crack = smoothstep(0.80, 0.97, ridge);
+        float slope = clamp(0.5 + (ridge1 - ridge) * 2.8 + 0.5 * (fine - 0.5), 0.0, 1.0);
+        float face = 0.30 + 0.70 * (1.0 - round_);
+        float fall = clamp(shed * 0.95, 0.0, 1.8) * breath;
+        float3 c = mix(bark * mix(0.80, 0.34, dark), bark * 1.35, slope);
+        c = mix(c, mix(float3(0.70, 0.62, 0.50), float3(0.190, 0.140, 0.085), dark), 0.5 * smoothstep(0.55, 0.75, warp));
+        c = mix(c, hole, crack * mix(0.45, 0.85, dark));
+        float3 lit = c * (glow * 2.1 + 0.15) * fall * face * (0.45 + 1.1 * slope);
+        c = mix(c * (0.80 + 0.3 * slope) + glow * 0.12 * fall * slope, c * 0.20 + lit * 2.1, dark);
+        // Moss: short leaves that stand up from the back of the log.
+        float mz = smoothstep(0.52, 0.62, cloudy(float2(p.x * 6.0 + 8.0, v * 8.0)) + 0.26 * (1.0 - smoothstep(0.0, 0.10, dep)) - 0.06);
+        float mh = mz <= 0.0 ? 0.0 : cloudy(float2(p.x, v) * 26.0) * 0.55 + noise(turned(float2(p.x, v), 0.5) * float2(150.0, 62.0))
+            * 0.25 + noise(turned(float2(p.x, v), -0.6) * float2(170.0, 70.0)) * 0.20;
+        float3 mc = mix(mix(float3(0.33, 0.45, 0.30), float3(0.006, 0.022, 0.012), dark),
+            mix(float3(0.62, 0.75, 0.46), float3(0.150, 0.400, 0.120), dark), smoothstep(0.32, 0.72, mh)
+                * mix(1.0, clamp(fall * face * 1.1, 0.0, 1.0), dark));
+        c = mix(c, mc, mz * 0.88);
+        float tuft = 0.022 * mz * noise(float2(p.x * 130.0, 5.0)) + 0.004 * noise(float2(p.x * 260.0, 9.0));
+        float cv = clamp((dep + tuft) / px + 0.5, 0.0, 1.0);
+        c = mix(c, abyss, smoothstep(0.10, 0.54, dep));
+        color = mix(color, c, cv);
+        // Moss capsules on their stalks.
+        float x = p.x * 26.0;
+        float id = floor(x);
+        float g = hash1(id + 7.0);
+        float h = 0.035 + 0.050 * hash1(id + 31.0);
+        if (g > 0.52 && dep < 0.0) {
+            float up = -dep;
+            float lx = (fract(x) - 0.5) / 26.0 - 0.010 * (g - 0.76) * 4.0 * up * up / (h * h) * 1.0;
+            float st = strand(abs(lx), 0.0013, px) * step(up, h);
+            float2 cp = (float2(lx, up - h - 0.004)) / float2(0.0032, 0.0075);
+            st = max(st, clamp((1.0 - length(cp)) * 0.0032 / px + 0.5, 0.0, 1.0));
+            color = mix(color, mix(mix(float3(0.45, 0.42, 0.30), float3(0.020, 0.030, 0.018), dark), glow * mix(0.8, 0.55, dark),
+                clamp(shed * 0.4, 0.0, 0.8)), st * 0.9);
+        }
+    }
+
+    for (int i = 0; i < 9; i++) {
+        // Below the feet, or beside anything this one has.
+        if (p.y < -0.20) break;
+        float4 C = capOf(i);
+        float4 F = footOf(i);
+        if (p.x < min(C.x - 1.2 * C.z, F.x - 0.04) || p.x > max(C.x + 1.2 * C.z, F.x + 0.04)) continue;
+        float k = float(i);
+        float a = C.z;
+        float back = i < 2 ? 0.45 : (i < 4 ? 0.18 : 0.0);
+        float pulse = (0.90 + 0.10 * sin(beat * 620.0 + k * 1.3)) * (1.0 - 0.35 * back);
+        float2 at = C.xy + float2(0.003 * sin(beat * 260.0 + k * 2.0), 0.0);
+        // Stem: hollow, thin, bent up toward the light side, fine white down at its foot.
+        float f = (p.y - F.y) / (at.y - F.y);
+        if (f > -0.05 && f < 1.02) {
+            float ff = clamp(f, 0.0, 1.0);
+            float ax = mix(F.x, at.x, ff * ff * (1.9 - 0.9 * ff)) + 0.010 * sin(ff * 7.0 + k) * (1.0 - ff);
+            float dxs = (at.x - F.x) * (3.8 * ff - 2.7 * ff * ff) / (at.y - F.y);
+            float w = a * (0.060 + 0.035 * smoothstep(0.88, 1.0, ff)) + 0.0035 + 0.006 * (1.0 - smoothstep(0.0, 0.12, ff));
+            float s = (p.x - ax) / sqrt(1.0 + dxs * dxs) / w;
+            float cv = clamp((1.0 - abs(s)) * w / px + 0.5, 0.0, 1.0);
+            // The foot sinks into moss and rot.
+            cv *= smoothstep(-0.05, 0.035, f - 0.05 * noise(float2(p.x * 150.0, p.y * 60.0)) + 0.03 * (1.0 - s * s));
+            if (cv > 0.0) {
+                float l = 0.16 + 0.74 * pow(ff, 2.2) + 0.10 * (1.0 - ff);
+                float tube = 0.42 + 0.75 * exp(-square((s - 0.55) * 3.2)) + 0.45 * exp(-square((s + 0.72) * 5.0)) - 0.25
+                    * smoothstep(0.85, 1.0, abs(s));
+                float fib = noise(float2(s * 5.0 + k * 9.0, p.y * 24.0));
+                float3 c = mix(skin * mix(0.90, 0.55, dark), mix(glow, core, 0.35),
+                    clamp(l * tube * (0.75 + 0.5 * fib) * mix(1.1, 1.0, dark), 0.0, 1.0) * pulse);
+                c = mix(c, color, back * 0.7);
+                color = mix(color, c, cv * 0.96);
+            }
+        }
+        float2 u = turned(p - at, C.w) / a;
+        if (abs(u.x) > 1.15 || u.y > F.z + 0.15 || u.y < -F.w - 0.15) continue;
+        float e = px / a;
+        float H = F.z;
+        float o = F.w;
+        float lon = atan(u.y / o, u.x);
+        float wav = 1.0 + 0.012 * sin(lon * 5.0 + k) + 0.008 * sin(lon * 11.0 + k * 3.0);
+        // The dome above the near rim.
+        float dy = max(u.y, 0.0) / H;
+        float dr = length(float2(u.x, dy)) / mix(wav, 1.0, dy);
+        float dome = clamp((1.0 - dr) / e * 0.8 + 0.5, 0.0, 1.0) * step(0.0, u.y);
+        float er = length(float2(u.x, u.y / o)) / wav;
+        float under = clamp((1.0 - er) / e * mix(o, 1.0, u.x * u.x) + 0.5, 0.0, 1.0);
+        if (dome > 0.0) {
+            float ring = sqrt(max(1.0 - dy * dy, 0.0001));
+            float sx = clamp(u.x / ring, -1.0, 1.0);
+            float mer = asin(sx);
+            float3 N = normalize(float3(sx * ring, dy * 0.9 + 0.05, sqrt(max(1.0 - sx * sx, 0.0)) * ring));
+            float low = 1.0 - smoothstep(0.02, 0.62, dy);
+            float rib = 0.5 + 0.5 * cos(mer * 26.0 + k);
+            float ribs = rib * low * (1.0 - smoothstep(0.7, 1.0, abs(sx)) * 0.5);
+            float edgeL = square(1.0 - N.z);
+            // Light that comes up through the flesh from the gills: thin at the rim, thick on top.
+            float l = 0.24 + 0.62 * low * low + 0.30 * ribs * (0.4 + 0.6 * low) + 0.34 * edgeL * (0.5 + 0.5 * low);
+            l += 0.10 * (cloudy(float2(mer * 3.0 + k * 5.0, dy * 5.0)) - 0.5);
+            float3 c = mix(skin, glow, clamp(l * pulse, 0.0, 1.0));
+            c = mix(c, core, 0.55 * smoothstep(0.55, 1.0, l * pulse));
+            c = mix(c, skin * mix(0.85, 0.50, dark), 0.50 * smoothstep(0.35, 1.0, dy) * N.z);
+            // Wet skin takes a little of the sky.
+            float hl = pow(max(dot(N, normalize(float3(-0.42, 0.72, 0.55))), 0.0), 26.0);
+            c += mix(float3(0.30), float3(0.150, 0.240, 0.270), dark) * hl * (0.7 + 0.5 * noise(float2(mer * 16.0, dy * 18.0)));
+            c = mix(c, color, back * 0.55);
+            color = mix(color, c, dome * mix(0.95, 0.97, dark));
+        }
+        if (under > 0.0) {
+            // Gills: long ones, and short ones that start further out.
+            float ph = lon / TAU * 30.0;
+            float dl = abs(fract(ph) - 0.5);
+            float ds = abs(fract(ph + 0.5) - 0.5);
+            float dq = abs(fract(ph * 2.0 + 0.5) - 0.5);
+            float per = 30.0 / TAU * e * sqrt(u.y * u.y / (o * o) + u.x * u.x / (o * o)) / max(er * er, 0.001);
+            float aa = 1.0 - smoothstep(0.22, 0.55, per);
+            float ab = 1.0 - smoothstep(0.12, 0.30, per);
+            float g1 = (1.0 - smoothstep(0.06, 0.30, dl));
+            float g2 = (1.0 - smoothstep(0.05, 0.26, ds)) * smoothstep(0.42, 0.52, er);
+            float g3 = (1.0 - smoothstep(0.05, 0.30, dq)) * smoothstep(0.70, 0.78, er) * 0.7 * ab;
+            float gill = mix(0.42, max(g1, max(g2, g3)), aa);
+            float cup = smoothstep(0.05, 0.75, er);
+            float farS = 0.5 - 0.5 * u.y / o;    // 1 at the far rim, seen lower down
+            float l = 0.36 + 0.58 * gill * (0.60 + 0.40 * cup) + 0.20 * farS - 0.24 * (1.0 - cup) * (1.0 - gill);
+            l *= pulse * 0.98;
+            float3 c = mix(skin * mix(0.95, 0.80, dark), glow, clamp(l * 1.15, 0.0, 1.0));
+            c = mix(c, core, 0.90 * smoothstep(0.55, 1.12, l));
+            c = mix(c, mix(glow, core, 0.75), 0.75 * smoothstep(0.945, 0.985, er));
+            c = mix(c, color, back * 0.45);
+            color = mix(color, c, under);
+        }
+        // The stem's top again, over the far gills.
+        if (u.y < 0.02 && under > 0.0) {
+            float sd = abs(p.x - at.x - (p.y - at.y) * (at.x - F.x) * 1.1 / (at.y - F.y));
+            float w = a * (0.086 + 0.040 * smoothstep(-0.10, 0.02, u.y)) + 0.0035;
+            float cv = clamp((w - sd) / px + 0.5, 0.0, 1.0);
+            float s = (p.x - at.x - (p.y - at.y) * (at.x - F.x) * 1.1 / (at.y - F.y)) / w;
+            float ff = clamp(f, 0.0, 1.0);
+            float tube = 0.42 + 0.75 * exp(-square((s - 0.55) * 3.2)) + 0.45 * exp(-square((s + 0.72) * 5.0)) - 0.25
+                * smoothstep(0.85, 1.0, abs(s));
+            float3 c = mix(skin * mix(0.90, 0.55, dark), mix(glow, core, 0.35),
+                clamp((0.16 + 0.74 * pow(ff, 2.2)) * tube * mix(1.1, 1.0, dark) * pulse, 0.0, 1.0));
+            color = mix(color, mix(c, color, back * 0.5), cv);
+        }
+    }
+
+    // Spores on the warm air above the caps.
+    if (p.y > -0.06) for (int i = 0; i < 2; i++) {
+        float k = float(i);
+        float sc = 11.0 + 7.0 * k;
+        float2 g = p * sc + float2(0.45 * sin(beat * 90.0 + p.y * 3.0 + k), 0.0);
+        g.y -= beat / TAU * (600.0 + 300.0 * k);
+        float2 id = float2(floor(g.x), mod(floor(g.y), 600.0 + 300.0 * k));
+        float h = hash2(id + 20.0 + 31.0 * k);
+        if (h > 0.80) {
+            float2 off = fract(g) - 0.25 - 0.5 * float2(hash2(id + 5.0), hash2(id + 17.0));
+            float d = length(off) / sc;
+            float rad = 0.0012 + 0.0060 * (h - 0.80);
+            float tw = 0.5 + 0.5 * sin(beat * 900.0 + h * 90.0);
+            float zone = smoothstep(-0.05, 0.10, p.y) * exp(-abs(p.x) * 1.6) * (1.0 - smoothstep(0.7, 1.1, p.y));
+            color = mix(color, mix(mix(float3(0.40, 0.62, 0.45), glow, dark), core, 0.4 * dark),
+                ((1.0 - smoothstep(rad * 0.5, rad + px, d)) * 0.65 + 0.12 * exp(-d / 0.006) * dark) * zone * (0.3 + 0.7 * tw));
+        }
+    }
+    return color;
+}
+
+// How much of the page is the theme's own toward the newest lines, over the log, with fade counted in.
+float ground(float y) {
+    return clamp(fade, 0.0, 1.0) * smoothstep(0.32, 0.80, y);
+}
+
+half4 main(float2 xy) {
+    float4 under = float4(content.eval(xy));
+    float y = xy.y / resolution.y;
+    if (y > 0.80 && wallpaper < 0.5 && fade >= 1.0) return half4(under);
+    // Text and pictures are opaque, and Kolahal draws the page a step under opaque. The color test keeps
+    // the soft edges of letters. Nothing is drawn over either.
+    float3 back = float3(bg.rgb);
+    float amount = (1.0 - clamp(length(under.rgb - back * under.a) * 5.0, 0.0, 1.0)) * (1.0 - step(0.999, under.a));
+    if (amount <= 0.0) return half4(under);
+
+    // A wide screen shows more to both sides, and a low one a little less at the top.
+    float px = 1.0 / min(resolution.x, resolution.y * 0.62);
+    float2 p = float2(xy.x - 0.5 * resolution.x, 0.5 * resolution.y - xy.y) * px;
+    p.y += 0.55 * max(1.0 - 0.5 * resolution.y * px, 0.0);
+    float3 color = paint(p, px);
+    if (wallpaper < 0.5) {
+        // Behind text it keeps its shapes but not its contrast: never bright under light text or dark under
+        // dark text. And it sinks into the page lower down.
+        float3 over = color - back;
+        float l = abs(dot(over, float3(0.30, 0.59, 0.11)));
+        color = back + over * mix(0.60, 0.80, dark) / (1.0 + 1.7 * l);
+        amount *= 1.0 - ground(y);
+    }
+    // Dither, last of all, so the long gradients have no steps: noise of one level of the screen to either side.
+    color = mix(under.rgb, clamp(color, 0.0, 1.0), amount) + (hash2(xy) + hash2(xy + 41.0) - 1.0) / 255.0;
+    float alpha = mix(under.a, 1.0, amount);
+    return half4(float4(clamp(color, 0.0, alpha), alpha));
+}

@@ -2,7 +2,7 @@
 // @icon cricket
 // @desc Live cricket scores: the team option's live match as its status line, to pin at the top of home; cricket live lists them all, gui cricket opens a page of every match
 // @author Kolahal
-// @version 2.9
+// @version 2.10
 // @command
 // @usage [live|<team>|match [<team>]]
 // @widget versus 4x1
@@ -302,10 +302,14 @@ function showNone() {
   widget.show(emptyCard("No live match"));
 }
 
-// The followed match ({ league, id, ended }) and what it shows now.
+// The followed match ({ league, id, team, ended }) and what it shows now. [team] is the team option it was
+// followed under: once you set another team, the match of the one before is no longer followed. One
+// kept by an older version has no team, and is followed to its end.
+const TEAM = (options.team || "any").trim().toLowerCase();
 const kept = () => {
   try {
-    return JSON.parse(store.get(MATCH) || "null");
+    const m = JSON.parse(store.get(MATCH) || "null");
+    return m && (m.team == null || m.team === TEAM) ? m : null;
   } catch (e) {
     return null;
   }
@@ -334,7 +338,7 @@ async function update(match) {
 }
 
 function follow(league, event) {
-  store.set(MATCH, JSON.stringify({ league, id: event.id }));
+  store.set(MATCH, JSON.stringify({ league, id: event.id, team: TEAM }));
   showMatch(event);
 }
 

@@ -1,0 +1,288 @@
+// @name Mycelium
+// @description Small mushrooms in the last light of a forest, and under them the net of threads they belong to, which grows down through the day
+// @author Kolahal
+// @version 1.0
+// @license MIT
+// @requires 1.12.0
+// @tags biology, forest, mushrooms, clock
+// @suits dark good, light good, wallpaper poor
+// @param fade 0.0..1.0 = 1.0 Fade toward the newest lines
+//
+// A mushroom is the small part of a fungus that shows. The rest is a net of threads in the soil, thick near the
+// stems and finer at every branch. The hour (`date`) is how far the threads have come: just under the ground at
+// midnight, and deep and wide in the evening. In the last half hour the far ones fade, so that midnight begins
+// with the same picture the day ended with.
+//
+// It stands still: it has no `time`, so it is drawn again once a minute, for the date. Over the log it is calmer
+// and gives way to the page lower down, as much as `fade` says.
+//
+// What it costs: the soil is six nets of threads, two of them farther back, and each looks at nine links for a
+// pixel. Above the ground a pixel sees only trunks, seven mushrooms and two rows of moss.
+
+uniform shader content;
+uniform float2 resolution;
+uniform float4 date;
+uniform float dark;
+uniform float wallpaper;
+uniform float fade;
+layout(color) uniform half4 bg;
+layout(color) uniform half4 fg;
+layout(color) uniform half4 dim;
+
+// Where all the threads run together: under the largest mushroom.
+const float2 ROOT = float2(0.07, 0.345);
+// How far the threads reach at midnight, and at the end of the day.
+const float SHORT = 0.38;
+const float LONG = 1.32;
+
+// A number from 0 to 1 that looks random for each p (Dave Hoskins' hash without sine).
+float hash2(float2 p) {
+    float3 q = fract(float3(p.xyx) * 0.1031);
+    q += dot(q, q.yzx + 33.33);
+    return fract((q.x + q.y) * q.z);
+}
+
+// Two such numbers.
+float2 hash22(float2 p) {
+    float3 q = fract(float3(p.xyx) * float3(0.1031, 0.1030, 0.0973));
+    q += dot(q, q.yzx + 33.33);
+    return fract((q.xx + q.yz) * q.zy);
+}
+
+// Smooth noise, 0 to 1.
+float noise(float2 p) {
+    float2 i = floor(p);
+    float2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash2(i), hash2(i + float2(1.0, 0.0)), f.x),
+               mix(hash2(i + float2(0.0, 1.0)), hash2(i + float2(1.0, 1.0)), f.x), f.y);
+}
+
+// A direction for each corner of the squares that noise is made of.
+float2 slant(float2 p) {
+    float3 q = fract(float3(p.xyx) * float3(0.1031, 0.1030, 0.0973));
+    q += dot(q, q.yzx + 33.33);
+    return fract((q.xx + q.yz) * q.zy) * 2.0 - 1.0;
+}
+
+// Smooth noise around 0.5 (gradient noise), for what is wide and dim. It has slopes at the corners and not heights,
+// blends them by a curve with no kink, and is turned by 37 degrees, so its squares don't show.
+float billow(float2 p) {
+    p = float2(0.7986 * p.x - 0.6018 * p.y, 0.6018 * p.x + 0.7986 * p.y);
+    float2 i = floor(p);
+    float2 f = p - i;
+    float2 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+    float a = dot(slant(i), f);
+    float b = dot(slant(i + float2(1.0, 0.0)), f - float2(1.0, 0.0));
+    float c = dot(slant(i + float2(0.0, 1.0)), f - float2(0.0, 1.0));
+    float d = dot(slant(i + float2(1.0, 1.0)), f - float2(1.0, 1.0));
+    return 0.5 + 1.2 * mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+}
+
+// A knot of the net in the square c.
+float2 knot(float2 c) {
+    return c + 0.5 + (hash22(c) - 0.5) * 0.86;
+}
+
+// One net of threads. Every knot is joined to a neighbor nearer to its goal, so all of them run together as the
+// branches of a tree do. The goal is the knot of the wider net it lies in (its squares are `wider` across), or
+// the root where wider is 0. `grown` is how far the threads have come and `leaving` how much of what is past the
+// midnight's reach has faded. The result is the thread (x) and the glow around it (y).
+float2 net(float2 p, float2 root, float cell, float wider, float w, float grown, float least, float leaving, float seed, float px) {
+    float2 q = p / cell;
+    float2 i = floor(q);
+    float2 o = float2(0.0);
+    // Past the tips there is nothing to look for.
+    if (length(p - root) > max(grown, least) + 0.15 + 2.0 * cell) return o;
+    for (int y = -1; y <= 1; y++) {
+        for (int x = -1; x <= 1; x++) {
+            float2 c = i + float2(float(x), float(y));
+            float2 a = knot(c + seed) - seed;
+            float2 goal = root / cell;
+            if (wider > 0.0) goal = mix((knot(floor(a * cell / wider) + seed) - seed) * wider, root, 0.16) / cell;
+            float2 d = goal - a;
+            d /= max(length(d), 0.001);
+            float h = hash2(c + seed + 7.7);
+            float t = (h - 0.5) * 1.7;
+            d = float2(cos(t) * d.x - sin(t) * d.y, sin(t) * d.x + cos(t) * d.y);
+            float2 to = floor(d * 1.25 + 0.5);
+            float2 ab = knot(c + to + seed) - seed - a;
+            float2 e = q - a;
+            float m = clamp(dot(e, ab) / max(dot(ab, ab), 0.0001), 0.0, 1.0);
+            // Each link has a bow, so none is straight.
+            float r = length(e - ab * m - float2(-ab.y, ab.x) * (h - 0.5) * 1.1 * m * (1.0 - m)) * cell;
+            if (r > 0.5 * cell) continue;
+            float away = length((a + ab * m) * cell - root);
+            float tip = away + (hash2(c * 1.7 + seed) - 0.5) * 0.30;
+            float on = max((1.0 - smoothstep(-0.05, 0.0, tip - grown)) * (1.0 - leaving), 1.0 - smoothstep(-0.05, 0.0, tip - least));
+            float h2 = hash2(c + to + seed + 7.7);
+            float thick = w * (0.30 + 0.75 * mix(h * h, h2 * h2, m)) * (0.42 + exp(-away * 3.2)) * mix(0.55, 1.0, on) * mix(0.80, 1.0, m);
+            // A thread thinner than a pixel is drawn a pixel wide and fainter.
+            float g = max(thick, 0.55 * px);
+            o.x = max(o.x, clamp((g - r) / px + 0.5, 0.0, 1.0) * thick / g * on);
+            o.y += exp(-r * r / (cell * cell * 0.035)) * on;
+        }
+    }
+    return o;
+}
+
+// A mushroom: b is its foot, h its height, w half its cap. The result is its shape (x), the light along the top
+// of the cap (y) and in the gills (z).
+float3 mushroom(float2 p, float2 b, float h, float w, float lean, float px) {
+    float2 q = (p - b) / h;
+    float s = w / h;
+    if (q.y < -0.1 || q.y > 1.5 || abs(q.x) > s + 0.6) return float3(0.0);
+    float f = px / h;
+    float stem = 0.055 + 0.05 * exp(-q.y * 9.0) + 0.02 * q.y - abs(q.x - lean * q.y * q.y);
+    float body = q.y < 1.0 ? clamp(stem / f + 0.5, 0.0, 1.0) : 0.0;
+    float2 c = q - float2(lean, 0.90);
+    float k = lean * 0.9;
+    c = float2(c.x + k * c.y, c.y - k * c.x);
+    float x = c.x / s;
+    float x2 = x * x;
+    float top = 0.62 * s * sqrt(max(1.0 - x2, 0.0)) * (1.0 - 0.25 * x2) + 0.10 * s * exp(-x2 * 30.0);
+    float low = -0.16 * s * x2 + 0.03 * s;
+    float cap = abs(x) < 1.0 ? clamp(min(top - c.y, c.y - low) / f + 0.5, 0.0, 1.0) : 0.0;
+    float rim = cap * exp(-max(top - c.y, 0.0) / (0.045 * s)) * step(low, c.y);
+    float gill = 0.0;
+    if (abs(x) < 0.97) {
+        float foot = low - 0.13 * s * (1.0 - x2);
+        gill = clamp((c.y - foot) / f + 0.5, 0.0, 1.0) * clamp((low - c.y) / f + 0.5, 0.0, 1.0);
+    }
+    return float3(max(max(body, cap), gill), rim, gill * (0.45 + 0.55 * sin(x * 60.0 / (0.6 + x2))));
+}
+
+// The picture at p, where a pixel is px wide.
+float3 paint(float2 p, float px) {
+    float3 back = float3(bg.rgb);
+    float3 text = float3(fg.rgb);
+    // The dark of the wood, from the theme's background.
+    float3 night = mix(back, float3(0.098, 0.088, 0.140), 0.4);
+    float level = 0.375 + 0.030 * sin(p.x * 4.2 + 0.6) + 0.012 * sin(p.x * 11.0) + 0.012 * (noise(float2(p.x * 40.0, 0.0)) - 0.5);
+    float3 color = float3(0.0);
+
+    if (p.y > level - 0.004) {
+        // One low light in the haze, and trunks in it, the near ones darker.
+        float d = length((p - float2(0.13, 0.56)) * float2(1.0, 1.15));
+        float glow = exp(-d * 3.0);
+        color = dark > 0.5 ? night * 0.53 : mix(back, text, 0.11);
+        color = mix(color, mix(float3(0.93, 0.83, 0.78), float3(0.30, 0.205, 0.235), dark), glow * 0.9);
+        color = mix(color, mix(float3(1.0, 0.95, 0.88), float3(0.93, 0.68, 0.52), dark), exp(-d * d * 9.0) * 0.80);
+        float haze = exp(-(p.y - level) * 7.0);
+        for (int i = 0; i < 3; i++) {
+            float k = float(i);
+            float z = 9.0 - k * 2.6;
+            float x = p.x * z + k * 3.7 + 0.03 * sin(p.y * 7.0 + k);
+            float h = hash2(float2(floor(x), k + 3.0));
+            float e = abs(fract(x) - 0.5 - (h - 0.5) * 0.4) - 0.10 - 0.16 * h - 0.05 * exp(-(p.y - level) * 9.0);
+            float trunk = (1.0 - smoothstep(-0.02, 0.02 + px * z, e)) * step(0.38, h);
+            float3 bark = dark > 0.5 ? mix(night * float3(1.7, 1.4, 1.2), night * 0.53, k * 0.5) : mix(back, text, 0.18 + 0.09 * k) * float3(1.0, 0.965, 0.96);
+            bark = mix(bark, color, 0.30 * glow + 0.45 * haze * (1.0 - k * 0.35));
+            color = mix(color, bark, trunk * (0.55 + 0.2 * k));
+        }
+
+        float3 m = mushroom(p, float2(0.095, 0.365), 0.300, 0.150, 0.10, px);
+        m = max(m, mushroom(p, float2(-0.085, 0.375), 0.185, 0.085, -0.22, px));
+        m = max(m, mushroom(p, float2(0.010, 0.370), 0.105, 0.042, -0.10, px));
+        m = max(m, mushroom(p, float2(0.265, 0.350), 0.150, 0.070, 0.26, px));
+        m = max(m, mushroom(p, float2(0.200, 0.355), 0.075, 0.026, 0.05, px));
+        m = max(m, mushroom(p, float2(-0.330, 0.385), 0.085, 0.040, -0.15, px));
+        m = max(m, mushroom(p, float2(-0.385, 0.380), 0.050, 0.020, 0.10, px));
+        float3 ink = dark > 0.5 ? night * 0.30 : mix(back, text, 0.78);
+        color = mix(color, ink, m.x);
+        color += mix(float3(0.40, 0.34, 0.28), float3(0.95, 0.66, 0.50), dark) * (m.y * 0.75 + max(m.z, 0.0) * 0.38) * (0.25 + glow) * m.x;
+
+        // Moss: stems with a small round head each.
+        float moss = 0.0;
+        float y = p.y - level;
+        if (y < 0.08) {
+            for (int i = 0; i < 2; i++) {
+                float z = 62.0 + 50.0 * float(i);
+                float h = hash2(float2(floor(p.x * z) + 300.0, 9.0 + float(i)));
+                float top = (0.010 + 0.040 * h * h) * (1.2 - 0.4 * float(i));
+                float x = (fract(p.x * z) - 0.5 - (h - 0.5) * 0.5 * (1.0 + y * 20.0)) / z;
+                moss = max(moss, clamp((max(0.0011, 0.5 * px) - abs(x)) / px + 0.5, 0.0, 1.0) * step(y, top));
+                moss = max(moss, clamp((0.0032 - length(float2(x, (y - top) * 0.55))) / px + 0.5, 0.0, 1.0));
+            }
+        }
+        color = mix(color, ink, moss * 0.95);
+    }
+
+    float under = clamp((level - p.y) / px + 0.5, 0.0, 1.0);
+    if (under > 0.0) {
+        // The soil: grains and stones, darker with depth.
+        float3 deep = dark > 0.5 ? night * 0.52 : mix(back, text, 0.13);
+        float3 soil = dark > 0.5 ? night * float3(0.94, 0.84, 0.70) : mix(back, text, 0.32) * float3(1.0, 0.97, 0.95);
+        soil = mix(soil, deep, smoothstep(0.0, 0.75, level - p.y));
+        float2 g = p * float2(9.0, 13.0);
+        // Each size of grain is turned from the last, so no two have their squares in line.
+        float2 g2 = float2(1.6 * g.x - 1.2 * g.y, 1.2 * g.x + 1.6 * g.y) + 17.1;
+        float2 g4 = float2(1.6 * g2.x - 1.2 * g2.y, 1.2 * g2.x + 1.6 * g2.y) + 5.3;
+        float grain = 0.5 * billow(g) + 0.25 * billow(g2) + 0.125 * billow(g4) + 0.03;
+        soil *= 1.0 + (grain - 0.5) * mix(0.10, 0.62, dark) + (billow(p * 90.0) - 0.5) * mix(0.032, 0.155, dark);
+
+        // How far the threads have come, and the last half hour, in which the far ones fade.
+        float day = clamp(date.w / 86400.0, 0.0, 1.0);
+        float grown = mix(SHORT, LONG, day);
+        float leaving = smoothstep(0.979, 0.9995, day);
+        float2 w = p + 0.020 * (float2(noise(p * 11.0), noise(p * 11.0 + 50.0)) - 0.5)
+            + 0.050 * (float2(noise(p * 4.0 + 9.0), noise(p * 4.0 + 70.0)) - 0.5);
+        float2 a = net(w, ROOT, 0.150, 0.0, 0.0072, grown, SHORT, leaving, 3.0, px);
+        float2 b = net(w, ROOT, 0.066, 0.150, 0.0034, grown - 0.02, SHORT - 0.02, leaving, 11.0, px);
+        float2 c = net(w, ROOT, 0.029, 0.066, 0.0017, grown - 0.04, SHORT - 0.04, leaving, 23.0, px);
+        float2 e = net(w, ROOT, 0.013, 0.029, 0.0009, grown - 0.07, SHORT - 0.07, leaving, 37.0, px);
+        // Farther back in the soil, out of the light.
+        float2 off = float2(0.31, 0.17);
+        float2 v = w * 1.35 + off;
+        float2 far1 = net(v, ROOT * 1.35 + off, 0.12, 0.0, 0.0045, grown * 1.2, SHORT * 1.2, leaving, 51.0, px);
+        float2 far2 = net(v, ROOT * 1.35 + off, 0.05, 0.12, 0.0022, grown * 1.2, SHORT * 1.2, leaving, 67.0, px);
+
+        float close = exp(-length(p - ROOT) * 1.75);
+        float3 thread = dark > 0.5 ? mix(mix(text, float3(dim.rgb), 0.5), float3(1.0, 0.86, 0.76), close) : float3(1.0, 0.985, 0.96);
+        float3 behind = dark > 0.5 ? mix(night, float3(dim.rgb), 0.32) : mix(back, text, 0.06);
+        color = mix(color, soil, under);
+        color = mix(color, behind, max(far1.x, far2.x) * (0.25 + 0.6 * close) * under);
+        color += mix(float3(0.10, 0.09, 0.08), float3(0.42, 0.29, 0.30), dark) * (0.30 * a.y + 0.20 * b.y + 0.12 * c.y) * close * close * 0.75 * under;
+        float t = max(max(a.x, b.x * 0.86), max(c.x * 0.66, e.x * 0.48));
+        color = mix(color, thread, t * clamp(0.16 + 1.05 * close, 0.0, 1.0) * under * mix(0.95, 1.0, dark));
+    }
+    return color * (1.0 - 0.10 * smoothstep(0.3, 0.62, abs(p.x)) * dark);
+}
+
+// How much of the page is the theme's own toward the newest lines, over the log, with fade counted in.
+float ground(float y) {
+    return clamp(fade, 0.0, 1.0) * smoothstep(0.32, 0.80, y);
+}
+
+// The scene at xy, without what is over it. It reads neither content nor a touch, so Kolahal can keep it as a
+// picture and work it out again only when something it shows changes.
+half4 scene(float2 xy) {
+    // Measured in widths of a phone from the middle, y up. A wide screen shows more to the sides.
+    float px = 1.0 / min(resolution.x, resolution.y * 0.62);
+    float2 p = float2(xy.x - 0.5 * resolution.x, 0.5 * resolution.y - xy.y) * px;
+    float3 color = paint(p, px);
+    if (wallpaper < 0.5) {
+        // Behind text it keeps its shapes but not its contrast: never bright under light text or dark under
+        // dark text. And it sinks into the page lower down.
+        float3 back = float3(bg.rgb);
+        float3 over = color - back;
+        float l = abs(dot(over, float3(0.30, 0.59, 0.11)));
+        color = back + over * mix(0.60, 0.80, dark) / (1.0 + 1.7 * l);
+        color = mix(color, back, ground(xy.y / resolution.y));
+    }
+    return half4(half3(clamp(color, 0.0, 1.0)), 1.0);
+}
+
+half4 main(float2 xy) {
+    float4 under = float4(content.eval(xy));
+    if (xy.y > 0.80 * resolution.y && wallpaper < 0.5 && fade >= 1.0) return half4(under);
+    // Text and pictures are opaque, and Kolahal draws the page a step under opaque. The color test keeps
+    // the soft edges of letters. Nothing is drawn over either.
+    float amount = (1.0 - clamp(length(under.rgb - float3(bg.rgb) * under.a) * 5.0, 0.0, 1.0)) * (1.0 - step(0.999, under.a));
+    if (amount <= 0.0) return half4(under);
+    float3 color = float3(scene(xy).rgb);
+    // Dither, last of all, so the long gradients have no steps: noise of one level of the screen to either side.
+    color = mix(under.rgb, color, amount) + (hash2(xy) + hash2(xy + 41.0) - 1.0) / 255.0;
+    float alpha = mix(under.a, 1.0, amount);
+    return half4(float4(clamp(color, 0.0, alpha), alpha));
+}

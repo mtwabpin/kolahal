@@ -5,7 +5,7 @@
 -- @title Today's habits
 -- @icon checklist
 -- @author Kolahal
--- @version 1.6
+-- @version 1.7
 -- @widget list 4x2
 -- @page days
 -- @tags habit, streak, checklist
@@ -56,7 +56,7 @@ local function noon(back)
   return os.time({ year = now.year, month = now.month, day = now.day - back, hour = 12 })
 end
 local function day(back) return os.date("%Y-%m-%d", noon(back)) end
-local today, yesterday = day(0), day(1)
+local today, yesterday, tomorrow = day(0), day(1), day(-1)
 -- The day `n` days after `date` ("2026-11-14").
 local function after(date, n)
   local y, m, d = date:match("^(%d+)-(%d+)-(%d+)$")
@@ -102,12 +102,14 @@ local function load()
   return kept
 end
 
-local function isDone(h) return h.last == today end
+-- A last tick on tomorrow's day (after a flight west over midnight) counts as today's: the streak that
+-- it ends has today in it. One further ahead, from a phone whose date was wrong, doesn't.
+local function isDone(h) return h.last == today or h.last == tomorrow end
 
 -- The streak, as the habit plugin counts it: the days in a row, up to today. While today is still
 -- open, it counts up to yesterday. A day missed before that ends it.
 local function streak(h)
-  if h.last == today or h.last == yesterday then return h.run end
+  if isDone(h) or h.last == yesterday then return h.run end
   return 0
 end
 
@@ -130,8 +132,16 @@ end
 -- from a tick after a gap, so nothing before today is part of it.
 local function untick(h)
   if not isDone(h) then return false end
-  if h.run > 1 then h.run, h.last = h.run - 1, yesterday else h.run, h.last = 0, nil end
-  for i = #h.days, 1, -1 do if h.days[i] == today then table.remove(h.days, i) end end
+  -- One day, or two when the last tick is on tomorrow's.
+  local taken = 0
+  for i = #h.days, 1, -1 do
+    if h.days[i] == today or h.days[i] == tomorrow then
+      table.remove(h.days, i)
+      taken = taken + 1
+    end
+  end
+  taken = math.max(1, taken)
+  if h.run > taken then h.run, h.last = h.run - taken, yesterday else h.run, h.last = 0, nil end
   return true
 end
 

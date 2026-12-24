@@ -3,7 +3,7 @@
 -- @title Night work profile
 -- @icon work
 -- @author Kolahal
--- @version 1.5
+-- @version 1.6
 -- @requires 1.7.0
 -- @at 23:00, 07:00
 -- @on boot
@@ -90,7 +90,9 @@ elseif ON or missed then
   end
 else
   local now = device.work()
-  if now == nil then
+  if not allowed("work") then
+    log("The work profile is off for this plugin", "To allow it: plugin allow night-work work")
+  elseif now == nil then
     log("No work profile on this phone")
   elseif mine then
     log("Work profile " .. now, "This plugin paused it; it resumes it at its morning time")

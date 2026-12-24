@@ -6,7 +6,7 @@
 -- @title Weather
 -- @icon cloud
 -- @author Kolahal
--- @version 1.13
+-- @version 1.14
 -- @requires 0.5.38
 -- @widget stat 2x1
 -- @page today
@@ -61,6 +61,17 @@ local quiet = event and event.name == "widget"
 local function fail(what, why)
   if quiet then error(what .. ": " .. why, 0) end
   log(fmt.color("bad", what), why)
+end
+
+-- wttr.in answers a city it doesn't know with an error whose text says so ("location not found").
+local function unknown(body)
+  body = (body or ""):lower()
+  return body:find("not found", 1, true) ~= nil or body:find("unknown location", 1, true) ~= nil
+end
+-- Why there is no weather for [city]; without one, wttr.in couldn't place the phone's IP address.
+local function whyUnknown(city)
+  if city == "" then return "wttr.in can't tell where you are. Set a city: plugin set weather city Paris" end
+  return "wttr.in doesn't know '" .. city .. "'"
 end
 
 local line = trim(argline or "")
@@ -125,9 +136,7 @@ local function today(where)
   local ok, r = pcall(http.get, "https://wttr.in/" .. urlencode(where) .. "?format=j1", { ["Accept-Language"] = "en" })
   if not ok then return refuse("Network error: " .. tostring(r)) end
   local body = r.body or ""
-  if body:lower():find("not found", 1, true) or body:find("Unknown location", 1, true) then
-    return refuse("wttr.in doesn't know '" .. where .. "'")
-  end
+  if (not r.ok or not body:match("^%s*{")) and unknown(body) then return refuse(whyUnknown(where)) end
   if not r.ok then return refuse("wttr.in answered HTTP " .. tostring(r.status)) end
   local good, d = pcall(json.decode, body)
   local now = good and type(d) == "table" and type(d.current_condition) == "table" and d.current_condition[1]
@@ -266,16 +275,17 @@ local url = "https://wttr.in/" .. urlencode(city) .. "?format=%l|%c|%C|%t|%h|%w|
 
 local ok, r = pcall(http.get, url, { ["Accept-Language"] = "en" })
 if not ok then return fail("No weather", "Network error: " .. tostring(r)) end
+if not r.ok and unknown(r.body) then return fail("No weather", whyUnknown(city)) end
 if not r.ok then return fail("No weather", "wttr.in answered HTTP " .. tostring(r.status)) end
 
 local text = trim(r.body or "")
-if text == "" or text:find("Unknown location", 1, true) then
-  return fail("No weather", "wttr.in doesn't know '" .. city .. "'")
-end
+if text == "" or text:find("Unknown location", 1, true) then return fail("No weather", whyUnknown(city)) end
 local f = {}
 for field in (text .. "|"):gmatch("(.-)|") do f[#f + 1] = trim(field) end
 if #f < 7 then return fail("No weather", "wttr.in sent something unexpected") end
 local place, icon, sky, temp, humidity, wind, uv = f[1], f[2], f[3], f[4], f[5], f[6], f[7]
+-- Without a city, wttr.in may name the place by its coordinates ("51.5000,-0.1200"): no name to read.
+if city == "" and place:match("^%-?[%d.]+,%s*%-?[%d.]+$") then place = "Weather" end
 -- "+25°C" reads as "25°C"; below zero keeps its minus. "←9km/h" reads as "← 9 km/h".
 temp = temp:gsub("^%+", "")
 wind = wind:gsub("^(%D*)(%d+)%s*(.*)$", function(dir, n, unit)

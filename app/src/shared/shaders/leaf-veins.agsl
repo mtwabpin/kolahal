@@ -1,0 +1,233 @@
+// @name Leaf veins
+// @description A broad leaf held against the sun, with light in every vein, and at night against the moon. It follows the hour
+// @author Kolahal
+// @version 1.0
+// @license MIT
+// @requires 1.12.0
+// @tags biology, leaf, nature
+// @suits dark good, light good, wallpaper poor
+// @param fade 0.0..1.0 = 1.0 Fade toward the newest lines
+//
+// Light runs in the midrib, in the side veins that arch toward the tip, in the rungs between those, and in two
+// nets of ever smaller cells. The shadow of another leaf lies over the lower part. The hour (`date`) moves the sun
+// behind the leaf from one side to the other, highest at noon. At dusk it gives way to the moon, which takes the
+// same way through the night, smaller and cooler.
+//
+// It stands still: it has no `time`, so it is drawn again once a minute, for the date. Over the log it is calmer
+// and gives way to the page lower down, as much as `fade` says.
+//
+// What it costs: two nets of cells, eighteen looks each, and a few reads of noise. Outside the leaf a pixel is
+// only air.
+
+uniform shader content;
+uniform float2 resolution;
+uniform float4 date;
+uniform float dark;
+uniform float wallpaper;
+uniform float fade;
+layout(color) uniform half4 bg;
+
+// How far apart the side veins are along the midrib, and how far apart the rungs between them.
+const float VEINS = 0.205;
+const float RUNGS = 0.066;
+
+// A number from 0 to 1 that looks random for each p (Dave Hoskins' hash without sine).
+float hash2(float2 p) {
+    float3 q = fract(float3(p.xyx) * 0.1031);
+    q += dot(q, q.yzx + 33.33);
+    return fract((q.x + q.y) * q.z);
+}
+
+// Two such numbers.
+float2 hash22(float2 p) {
+    float3 q = fract(float3(p.xyx) * float3(0.1031, 0.1030, 0.0973));
+    q += dot(q, q.yzx + 33.33);
+    return fract((q.xx + q.yz) * q.zy);
+}
+
+// Smooth noise, 0 to 1.
+float noise(float2 p) {
+    float2 i = floor(p);
+    float2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash2(i), hash2(i + float2(1.0, 0.0)), f.x),
+               mix(hash2(i + float2(0.0, 1.0)), hash2(i + float2(1.0, 1.0)), f.x), f.y);
+}
+
+// A line w to each side of its middle, d away. Thinner than a pixel it gets fainter.
+float line(float d, float w, float px) {
+    float g = max(w, 0.5 * px);
+    return clamp((g - abs(d)) / px + 0.5, 0.0, 1.0) * w / g;
+}
+
+// The middle of the cell in the square c, from that square's corner.
+float2 middle(float2 c) {
+    return 0.12 + 0.76 * hash22(c);
+}
+
+// The distance to the nearest wall of a net of cells (x), and a number for the cell (y).
+float2 cells(float2 p) {
+    float2 n = floor(p);
+    float2 f = fract(p);
+    float2 own = float2(0.0);
+    float2 to = float2(0.0);
+    float best = 9.0;
+    for (int y = -1; y <= 1; y++) {
+        for (int x = -1; x <= 1; x++) {
+            float2 g = float2(float(x), float(y));
+            float2 r = g + middle(n + g) - f;
+            float d = dot(r, r);
+            if (d < best) {
+                best = d;
+                to = r;
+                own = g;
+            }
+        }
+    }
+    float wall = 9.0;
+    for (int y = -1; y <= 1; y++) {
+        for (int x = -1; x <= 1; x++) {
+            float2 g = own + float2(float(x), float(y));
+            float2 r = g + middle(n + g) - f;
+            float2 k = r - to;
+            if (dot(k, k) > 0.00001) wall = min(wall, dot(0.5 * (to + r), normalize(k)));
+        }
+    }
+    return float2(wall, hash2(n + own));
+}
+
+// The picture at p, where a pixel is px wide.
+float3 paint(float2 p, float px) {
+    // The light behind the leaf: the sun by day, the moon by night, and both for a while at dawn and dusk.
+    float hour = date.w / 3600.0;
+    float day = smoothstep(5.0, 7.0, hour) * (1.0 - smoothstep(17.5, 19.5, hour));
+    float a = clamp((hour - 6.0) / 12.0, 0.0, 1.0);
+    float b = mod(hour + 6.0, 24.0) / 12.0;
+    b = b > 1.0 ? (b > 1.5 ? 0.0 : 1.0) : b;
+    float2 sun = float2(mix(0.30, -0.30, a), 0.40 + 0.22 * sin(3.14159 * a));
+    float2 moon = float2(mix(0.30, -0.30, b), 0.42 + 0.20 * sin(3.14159 * b));
+    float toSun = length((p - sun) * float2(1.0, 0.86));
+    float toMoon = length(p - moon);
+    float glow = mix(exp(-toMoon * toMoon * 9.0) * 0.75, exp(-toSun * toSun * 4.2), day);
+    float wide = mix(exp(-toMoon * 2.1) * 0.85, exp(-toSun * 1.75), day);
+
+    float3 back = float3(bg.rgb);
+    float3 air = dark > 0.5
+        ? mix(back * 0.33, mix(float3(0.20, 0.27, 0.34), float3(0.60, 0.47, 0.30), day), glow * 0.62)
+        : mix(mix(back, mix(float3(0.80, 0.85, 0.89), float3(0.90, 0.88, 0.83), day), 0.6), mix(float3(0.97, 0.985, 1.0), float3(1.0, 0.975, 0.92), day), glow);
+    // The leaf's own way: x runs along the midrib to the tip, y across it.
+    float2 q = p - float2(0.235, -1.12);
+    float2 l = float2(-0.28519 * q.x + 0.95847 * q.y, -0.95847 * q.x - 0.28519 * q.y);
+    l.y += 0.085 * l.x * l.x - 0.05 * l.x;
+    float x = l.x;
+    float sd = l.y < 0.0 ? -1.0 : 1.0;
+    float d = abs(l.y);
+    float along0 = clamp(x / 2.42, 0.0, 1.0);
+    float half1 = 0.98 * pow(max(sin(3.14159 * pow(along0, 0.80)), 0.0) + 0.0001, 0.72);
+    float tooth = 0.016 * abs(fract(x * 17.0 + 0.3 * sd) - 0.35) + 0.010 * noise(float2(x * 9.0, sd + 2.0));
+    float edge = half1 - tooth - d;
+    if (edge < -px) return air;
+
+    // The side veins, one side half a step from the other, steep at the midrib and arching to the tip.
+    float wave = (noise(l * 5.0 + 40.0) - 0.5) * 0.030 + (noise(l * 17.0 + 40.0) - 0.5) * 0.007;
+    float m = 0.52 + 0.95 * d;
+    float lean = sqrt(1.0 + m * m);
+    float v = (x - 0.52 * d - 0.475 * d * d + wave) / VEINS + (sd > 0.0 ? 0.0 : 0.46);
+    float n = floor(v + 0.5);
+    float jit = (hash2(float2(n + 20.0, sd + 2.0)) - 0.5) * 0.24 * min(1.0, d * 5.0);
+    float dv = (v - n - jit) * VEINS / lean;
+    float taper = clamp(1.0 - d / max(half1, 0.05), 0.0, 1.0);
+    float ribWidth = max(0.0177 - 0.00594 * x, 0.0015);
+    float rib = line(l.y, ribWidth, px);
+    float second = line(dv, 0.0068 * (0.18 + 0.82 * taper) * (0.75 + 0.5 * hash2(float2(n + 20.0, sd + 5.0))), px);
+
+    // The rungs, about square to the side veins. They sway across the band, and hardly along it, or they
+    // would curl up.
+    float band = v < n + jit ? n - 1.0 : n;
+    float bv = v - band;
+    float along = d * lean;
+    float u = along / RUNGS + 0.45 * sin(bv * 3.1 + band) + 0.80 * (noise(float2(along * 2.2, band * 3.0 + bv * 1.2 + sd * 20.0 + 60.0)) - 0.5)
+        + hash2(float2(band + 20.0, sd + 9.0));
+    float rung = floor(u + 0.5);
+    float dt = (u - rung - (hash2(float2(rung, band * 2.0 + sd + 40.0)) - 0.5) * 0.45) * RUNGS * 0.80;
+    float third = line(dt, 0.0024 * (0.6 + 0.8 * hash2(float2(rung + 3.0, band + 20.0))) * (0.5 + 0.5 * taper), px);
+
+    // The nets, each finer and fainter.
+    float2 g = l + float2(wave, wave * 0.7) + 3.0;
+    float2 net1 = cells(g * 46.0);
+    float2 net2 = cells(g * 118.0 + 7.0);
+    float fourth = line(net1.x / 46.0, 0.00125, px);
+    float fifth = mix(line(net2.x / 118.0, 0.00052, px), 0.12, smoothstep(0.35, 0.9, px * 165.0));
+
+    // The blade between the veins is thick and quilted, and lets less light through.
+    float cup = clamp(abs(dv) / (VEINS * 0.42), 0.0, 1.0);
+    float side = 1.0 + 0.16 * sign(dv) * (1.0 - cup) * sd - 0.18 * exp(-d / 0.05);
+    float body = (0.62 + 0.38 * smoothstep(0.0, 0.8, cup)) * (0.86 + 0.28 * net1.y) * (0.86 + 0.22 * smoothstep(0.0, 0.42, net1.x)) * side
+        * (0.92 + 0.16 * noise(l * float2(9.0, 14.0) + 40.0));
+    float3 thin = mix(mix(float3(0.755, 0.850, 0.840), float3(0.830, 0.880, 0.735), day), mix(float3(0.105, 0.235, 0.255), float3(0.340, 0.430, 0.130), day), dark);
+    float3 thick = mix(mix(float3(0.675, 0.765, 0.785), float3(0.735, 0.800, 0.745), day), mix(float3(0.012, 0.036, 0.055), float3(0.018, 0.062, 0.058), day), dark);
+    float3 bright = mix(mix(float3(0.930, 0.975, 0.965), float3(0.985, 0.955, 0.790), day), mix(float3(0.36, 0.56, 0.60), float3(0.86, 0.70, 0.26), day), dark);
+    float3 blade = mix(thick, thin, clamp(wide * 1.05, 0.0, 1.0));
+    blade = mix(blade, bright, glow * 0.72);
+    // The moon itself, dim and soft through the leaf.
+    blade = mix(blade, mix(float3(1.0), float3(0.66, 0.84, 0.86), dark), (1.0 - smoothstep(0.085, 0.125, toMoon)) * 0.50 * (1.0 - day));
+    blade *= mix(1.0, body, mix(0.42, 1.0, dark));
+
+    float flow = 0.16 + wide + 0.35 * glow;
+    float3 outer = mix(mix(float3(0.930, 0.960, 0.960), float3(0.965, 0.965, 0.890), day), mix(float3(0.25, 0.42, 0.50), float3(0.42, 0.56, 0.44), day), dark);
+    float3 inner = mix(mix(float3(0.985, 1.0, 1.0), float3(1.0, 0.992, 0.93), day), mix(float3(0.72, 0.88, 0.92), float3(1.0, 0.90, 0.62), day), dark);
+    float3 sap = mix(outer, inner, clamp(wide * 1.4, 0.0, 1.0));
+    float veins = max(max(rib, second * 0.96), max(third * 0.72, max(fourth * 0.50, fifth * 0.30)));
+    // Light spreads a little into the blade beside the large ones.
+    float halo = exp(-d / 0.030) * 0.55 + exp(-abs(dv) / 0.013) * 0.30 * taper + exp(-abs(dt) / 0.006) * 0.10;
+    blade = mix(blade, sap, halo * clamp(flow, 0.0, 1.0) * mix(0.55, 0.42, dark));
+    blade = mix(blade, sap * clamp(flow, mix(0.9, 0.0, dark), 1.0), veins * mix(0.95, clamp(0.35 + flow, 0.0, 1.0), dark));
+    // The midrib is round and has a dark side. A thin bright rim shows where the edge curls.
+    blade *= 1.0 - mix(0.10, 0.42, dark) * rib * smoothstep(-0.2, 1.0, -l.y / ribWidth);
+    blade = mix(blade, sap, exp(-abs(edge) / 0.0035) * 0.55 * clamp(flow, 0.0, 1.0));
+
+    // The shadow of a leaf nearer to the light.
+    float2 s = p - float2(0.33, -0.47);
+    s = float2(0.87758 * s.x + 0.47943 * s.y, -0.47943 * s.x + 0.87758 * s.y);
+    float other = abs(s.y + 0.10 * s.x * s.x) - 0.36 * pow(max(1.0 - s.x * s.x / 0.92, 0.0), 0.8) + 0.05 * (noise(float2(s.x * 6.0 + 20.0, 1.0)) - 0.5);
+    blade *= mix(1.0, mix(0.885, 0.40, dark), 1.0 - smoothstep(-0.028, 0.028, other));
+    return mix(air, blade, clamp(edge / px + 0.5, 0.0, 1.0));
+}
+
+// How much of the page is the theme's own toward the newest lines, over the log, with fade counted in.
+float ground(float y) {
+    return clamp(fade, 0.0, 1.0) * smoothstep(0.32, 0.80, y);
+}
+
+// The scene at xy, without what is over it. It reads neither content nor a touch, so Kolahal can keep it as a
+// picture and work it out again only when something it shows changes.
+half4 scene(float2 xy) {
+    // Measured in widths of a phone from the middle, y up. A wide screen shows more to the sides.
+    float px = 1.0 / min(resolution.x, resolution.y * 0.62);
+    float2 p = float2(xy.x - 0.5 * resolution.x, 0.5 * resolution.y - xy.y) * px;
+    float3 color = paint(p, px);
+    if (wallpaper < 0.5) {
+        // Behind text it keeps its shapes but not its contrast: never bright under light text or dark under
+        // dark text. And it sinks into the page lower down.
+        float3 back = float3(bg.rgb);
+        float3 over = color - back;
+        float l = abs(dot(over, float3(0.30, 0.59, 0.11)));
+        color = back + over * mix(0.60, 0.80, dark) / (1.0 + 1.7 * l);
+        color = mix(color, back, ground(xy.y / resolution.y));
+    }
+    return half4(half3(clamp(color, 0.0, 1.0)), 1.0);
+}
+
+half4 main(float2 xy) {
+    float4 under = float4(content.eval(xy));
+    if (xy.y > 0.80 * resolution.y && wallpaper < 0.5 && fade >= 1.0) return half4(under);
+    // Text and pictures are opaque, and Kolahal draws the page a step under opaque. The color test keeps
+    // the soft edges of letters. Nothing is drawn over either.
+    float amount = (1.0 - clamp(length(under.rgb - float3(bg.rgb) * under.a) * 5.0, 0.0, 1.0)) * (1.0 - step(0.999, under.a));
+    if (amount <= 0.0) return half4(under);
+    float3 color = float3(scene(xy).rgb);
+    // Dither, last of all, so the long gradients have no steps: noise of one level of the screen to either side.
+    color = mix(under.rgb, color, amount) + (hash2(xy) + hash2(xy + 41.0) - 1.0) / 255.0;
+    float alpha = mix(under.a, 1.0, amount);
+    return half4(float4(clamp(color, 0.0, alpha), alpha));
+}

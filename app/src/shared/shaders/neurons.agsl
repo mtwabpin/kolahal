@@ -1,0 +1,300 @@
+// @name Neurons
+// @description A forest of nerve cells in mist. Now and then a signal runs down one of them, through its body and out below
+// @author Kolahal
+// @version 1.0
+// @license MIT
+// @requires 1.12.0
+// @tags biology, brain, nature, forest
+// @suits dark good, light good, wallpaper poor
+// @param fade 0.0..1.0 = 1.0 Fade toward the newest lines
+// @animated
+// @fps 5
+//
+// These are pyramidal cells, as in the brain's cortex. Each has a body like a cone, one long dendrite that rises
+// like a trunk and opens into a tuft, side branches with small spines, a fan of dendrites at its foot, and a
+// thin axon that leaves downward. A signal takes 50 seconds from the tuft to the end of the axon.
+//
+// A branch is not looked for: at each fork the plane folds to the nearer of the two sides, so a whole tuft costs
+// five short steps.
+//
+// What it costs: five layers of cells, two cells looked at in each, from the front to the back. A pixel stops at
+// the first cell that covers it. That is still a lot, so it is drawn 5 times a second, and the signal is slow and
+// soft enough to look smooth at that.
+
+uniform shader content;
+uniform float2 resolution;
+uniform float time;
+uniform float dark;
+uniform float wallpaper;
+uniform float fade;
+layout(color) uniform half4 bg;
+
+const float TAU = 6.2831853;
+float hash1(float n) { n = fract(n * 0.1031); n *= n + 33.33; n *= n + n; return fract(n); }
+float hash2(float2 p) { float3 q = fract(float3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+float noise(float2 p) {
+    float2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash2(i), hash2(i + float2(1, 0)), f.x), mix(hash2(i + float2(0, 1)), hash2(i + float2(1, 1)), f.x), f.y);
+}
+
+// A direction for each corner of the squares that noise is made of.
+float2 slant(float2 p) {
+    float3 q = fract(float3(p.xyx) * float3(0.1031, 0.1030, 0.0973));
+    q += dot(q, q.yzx + 33.33);
+    return fract((q.xx + q.yz) * q.zy) * 2.0 - 1.0;
+}
+
+// Smooth noise around 0.5 (gradient noise), for what is wide and dim. It has slopes at the corners and not heights,
+// blends them by a curve with no kink, and is turned by 37 degrees, so its squares don't show.
+float billow(float2 p) {
+    p = float2(0.7986 * p.x - 0.6018 * p.y, 0.6018 * p.x + 0.7986 * p.y);
+    float2 i = floor(p);
+    float2 f = p - i;
+    float2 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+    float a = dot(slant(i), f);
+    float b = dot(slant(i + float2(1.0, 0.0)), f - float2(1.0, 0.0));
+    float c = dot(slant(i + float2(0.0, 1.0)), f - float2(0.0, 1.0));
+    float d = dot(slant(i + float2(1.0, 1.0)), f - float2(1.0, 1.0));
+    return 0.5 + 1.2 * mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+}
+
+// The nearest branch so far: gap to its skin, how far out on the tube (0 middle, 1 edge), its
+// place along the path (above 0 toward the body, below 0 on the axon), and whether it is the one a signal takes.
+// `way` is the signal's path alone: gap and place.
+void put(inout float4 best, inout float2 way, float e, float d, float w, float along, float on) {
+    // A branch thinner than a pixel gets fainter instead.
+    float gap = d - w + max(0.5 * e - w, 0.0);
+    if (on > 0.5 && gap < way.x) way = float2(gap, along);
+    if (gap < best.x) best = float4(gap, d / max(w, 0.0005), along, on);
+}
+// Spines: small stubs on a dendrite.
+void spiny(inout float4 best, inout float2 way, float e, float d, float side, float w, float along, float on, float seed) {
+    put(best, way, e, d, w, along, on);
+    float c = floor(along * 46.0);
+    float big = smoothstep(0.0015, 0.0075, w) * (1.0 - step(0.0185, w));
+    if (big > 0.0 && d < w + 0.03 && hash2(float2(c, seed + side * 7.0)) > 0.30) {
+        float a = abs(fract(along * 46.0) - 0.5) / 46.0;
+        float tip = length(float2(a, d - w - 0.0085 * big)) - 0.0034 * big;
+        float neck = max(a - 0.0016 * big, d - w - 0.0085 * big);
+        float g = min(tip, neck);
+        if (g < best.x) best = float4(g, 0.75, along, on);
+    }
+}
+
+void cell(float2 q, float seed, float e, out float4 best, out float2 way) {
+    best = float4(9.0, 0.0, 0.0, 0.0);
+    way = float2(9.0, 0.0);
+    float a1 = hash1(seed + 1.0), a2 = hash1(seed + 2.0), a3 = hash1(seed + 3.0);
+    float bend = (0.045 * sin(q.y * 3.1 + a1 * 9.0) + 0.016 * sin(q.y * 8.3 + a2 * 9.0)) * smoothstep(0.0, 0.5, abs(q.y));
+    float x = q.x - bend, y = q.y;
+    float top = 1.65 + 0.5 * a3;
+
+    // The trunk and its tuft: at each fork the space folds to the nearer of two branches.
+    if (y > 0.0 && y < top) {
+        float xx = x, w = mix(0.027, 0.013, clamp(y / 1.1, 0.0, 1.0)), id = seed, slope = 0.0, on = 1.0;
+        float fork = 0.72 + 0.25 * a2;
+        for (int i = 0; i < 5; i++) {
+            float l = y - fork;
+            if (l < 0.0) break;
+            float s = xx > 0.0 ? 1.0 : -1.0;
+            if (on > 0.5 && s * (hash1(id + 77.0) - 0.5) < 0.0) {
+                // The signal takes the other side here: only its glow reaches over.
+                on = 0.0;
+                float k2 = hash1(id * 2.0 - s * 0.5 + 3.5);
+                float over = (i == 0 ? 0.20 : 0.115) * (0.55 + 0.9 * k2) * (1.0 - exp(-l * 5.5)) + 0.07 * k2 * l;
+                way = float2((abs(xx) + over) / sqrt(1.0 + slope * slope) - w, y);
+            }
+            id = id * 2.0 + s * 0.5 + 3.5;
+            float k = hash1(id), reach = (i == 0 ? 0.20 : 0.115) * (0.55 + 0.9 * k);
+            float curl = exp(-l * 5.5);
+            xx -= s * (reach * (1.0 - curl) + 0.07 * k * l) + 0.012 * sin(l * 22.0 + k * 20.0) * (1.0 - curl);
+            slope += s * (reach * 5.5 * curl + 0.07 * k);
+            w *= 0.74;
+            fork += 0.11 + 0.20 * hash1(id + 9.0);
+        }
+        float end = top * (0.80 + 0.2 * hash1(id + 4.0));
+        w *= (1.0 - smoothstep(end - 0.25, end, y));
+        if (y < end) spiny(best, way, e, abs(xx) / sqrt(1.0 + slope * slope), sign(xx), w, y, on, id);
+    }
+    // Side branches of the trunk. None is longer than 0.58.
+    float u = abs(x);
+    if (u < 0.58 && y > 0.0 && y < 1.4) {
+        float s = x > 0.0 ? 1.0 : -1.0;
+        float t = y - u * (0.55 + 0.5 * u) - 0.02 * sin(u * 17.0 + a1 * 20.0 + s);
+        float n = floor(t / 0.125);
+        float k = hash2(float2(n + 3.0, seed + s * 5.0));
+        if (n > 0.5 && t < 0.86 && k > 0.22) {
+            float len = 0.16 + 0.42 * hash2(float2(n, seed + s * 3.0 + 11.0));
+            float v = t - (n + 0.5 + 0.35 * (k - 0.6)) * 0.125;
+            float l = u - len * 0.38;
+            float ss = v > 0.0 ? 1.0 : -1.0;
+            if (l > 0.0) v -= ss * 0.045 * (1.0 - exp(-l * 9.0));
+            float w = 0.0095 * (1.0 - smoothstep(0.2 * len, len, u));
+            if (u < len) spiny(best, way, e, abs(v) * 0.80, ss, w, u + n, 0.0, seed + n);
+        }
+    }
+    // The basal fan.
+    float r = length(q);
+    if (r < 0.85) {
+        float a = atan(q.x, -q.y);
+        float n = clamp(floor(a / 0.72 + 0.5), -3.0, 3.0);
+        float k = hash2(float2(n, seed + 21.0));
+        float xx = (a - n * 0.72 - 0.42 * (k - 0.5)) * r - 0.022 * sin(r * 13.0 + k * 30.0) * smoothstep(0.05, 0.3, r);
+        float w = 0.017 * exp(-r * 1.6), id = seed + n * 13.0 + 50.0, slope = 0.0, fork = 0.13 + 0.10 * k;
+        for (int i = 0; i < 3; i++) {
+            float l = r - fork;
+            if (l < 0.0) break;
+            float s = xx > 0.0 ? 1.0 : -1.0;
+            id = id * 2.0 + s * 0.5 + 1.5;
+            float g = hash1(id), curl = exp(-l * 8.0);
+            xx -= s * 0.075 * (0.5 + 0.9 * g) * (1.0 - curl) + 0.009 * sin(l * 26.0 + g * 20.0) * (1.0 - curl);
+            slope += s * 0.6 * (0.5 + 0.9 * g) * curl;
+            w *= 0.80;
+            fork += 0.11 + 0.12 * g;
+        }
+        float end = 0.50 + 0.33 * hash1(id + 6.0);
+        w *= (1.0 - smoothstep(end - 0.3, end, r));
+        if (r < end) spiny(best, way, e, abs(xx) / sqrt(1.0 + slope * slope), sign(xx), w * (1.0 + 0.4 * (1.0 - smoothstep(0.1, 0.2, r))), r + 5.0, 0.0, id);
+    }
+    // The axon, thin and long.
+    if (y < 0.0) {
+        float ax = q.x + 0.10 * a1 * (1.0 - exp(y * 3.0)) - 0.035 * sin(y * 4.3 + a2 * 9.0) * (1.0 - smoothstep(-0.4, 0.0, y));
+        put(best, way, e, abs(ax), 0.0062 + 0.022 * exp(y * 26.0), y, 1.0);
+    }
+    // The body: a cone that runs over into the trunk and the first dendrites.
+    float up = y > 0.0 ? 0.40 : 1.10;
+    float body = length(float2(x, y * up)) - 0.072;
+    if (body < 0.07) {
+        float m = clamp(0.5 + 0.5 * (best.x - body) / 0.045, 0.0, 1.0);
+        float d = mix(best.x, body, m) - 0.045 * m * (1.0 - m);
+        float rim = clamp(1.0 + d / 0.07, 0.0, 1.0);
+        best = float4(d, mix(best.y, rim, smoothstep(0.02, 0.6, m)), mix(best.z, y * 0.4, m), max(best.w, m));
+    }
+}
+
+// Lays a color behind what is in front of it.
+float4 behind(float4 seen, float3 color, float cover) {
+    return float4(seen.rgb + color * (seen.w * cover), seen.w * (1.0 - cover));
+}
+
+// The picture at p, where a pixel is px wide, over a page of the color `back`.
+float3 scene(float2 p, float px, float3 back) {
+    float2 sun = float2(0.16, 0.50);
+    // On a wide screen the light reaches farther to the sides.
+    float beside = abs(p.x - sun.x);
+    float past = clamp((beside - 0.36) / 0.60, 0.0, 1.0);
+    beside -= 0.195 * past * past + 0.65 * max(beside - 0.96, 0.0);    // with no kink, which would show as a line
+    float away = length(float2(beside, 0.72 * (p.y - sun.y)));
+
+    float3 deep = back * mix(float3(0.918, 0.914, 0.938), float3(0.30, 0.30, 0.36), dark);
+    float3 mist = mix(mix(float3(0.985, 0.955, 0.925), back, 0.3), mix(float3(0.215, 0.345, 0.420), back, 0.15), dark);
+    float3 lamp = mix(float3(1.0, 0.985, 0.955), float3(0.62, 0.80, 0.84), dark);
+    float3 spark = mix(float3(0.90, 0.50, 0.30), float3(1.0, 0.78, 0.50), dark);
+    float air = exp(-away * away * 1.9) + 0.22 * exp(-away * 1.2);
+    // Mist hangs in banks, so the light is not a plain disc.
+    float bank = billow(p * float2(1.6, 2.6) + 4.0) * 0.6 + billow(p * float2(3.7, 5.0) + 9.0) * 0.4;
+    air *= 0.62 + 0.72 * bank;
+    float3 sky = mix(deep, mist, clamp(air, 0.0, 1.0));
+    sky = mix(sky, lamp, 0.55 * exp(-away * away * 11.0) * (0.6 + 0.6 * bank));
+
+    // One signal at a time. T is a whole share of the clock's round, so it never jumps.
+    const float T = 6283.0 / 126.0;
+    float turn = floor(time / T);
+    float where = mix(2.0, -2.2, fract(time / T));
+    float pick = mod(turn, 3.0) + 2.0;
+    float who = pick > 3.5 ? -1.0 : (pick > 2.5 ? 0.0 : floor(hash1(turn + 5.0) * 2.0));
+
+    // From the nearest layer to the farthest: the color so far, and in w what can still be seen through.
+    float4 seen = float4(0.0, 0.0, 0.0, 1.0);
+    for (int i = 0; i < 5; i++) {
+        if (seen.w < 0.01) break;
+        float f = 4.0 - float(i);
+        float z = f / 4.0;
+        float s = 0.20 * pow(1.62, f);
+        float base = 0.10 - 0.42 * z * z - 0.07 * z;
+        float space = mix(0.72, 1.02, z);
+        float2 q = (p - float2(0.11 * f * f - 0.21 * f, base)) / s;
+        float e = px / s;
+        float c0 = floor(q.x / space + 0.5);
+        float side = q.x / space - c0 > 0.0 ? 1.0 : -1.0;
+        // The ink of this layer: the farther it is, the more mist lies before it.
+        float3 ink = mix(deep, sky, mix(0.74, 0.0, sqrt(z)));
+        if (dark < 0.5) {
+            ink = mix(float3(0.44, 0.41, 0.52), sky, mix(0.80, 0.18, sqrt(z)));
+            ink = mix(ink, sky, 0.62 * (1.0 - smoothstep(-0.7, 0.15, p.y)));
+        } else {
+            ink *= mix(1.0, 0.55, z);
+        }
+        // Mist between this layer and the one in front of it.
+        seen = behind(seen, sky, 0.10 * (1.0 - z));
+        for (int j = 0; j < 2; j++) {
+            float c = c0 + (j == 0 ? 0.0 : side);
+            float seed = mod(c * 17.0 + f * 131.0 + 400.0, 997.0);
+            float2 at = float2(c * space, 0.0);
+            if (i > 0) at = float2((c + 0.42 * (hash1(seed) - 0.5)) * space, 0.42 * (hash1(seed + 8.0) - 0.5));
+            float2 g = q - at;
+            bool lit = abs(f - pick) < 0.5 && abs(c - who) < 0.5;
+            // Past the reach of its branches there is nothing of a cell but its axon.
+            float reach = g.y > 0.70 ? 0.95 : (g.y > 0.50 ? 0.68 : (g.y > -0.85 ? 0.86 : 0.16));
+            if (abs(g.x) > (lit ? 0.95 : reach) || g.y > 2.15) continue;
+            float4 best;
+            float2 way;
+            cell(g, seed, e, best, way);
+            // The signal lights the branch it is in and the mist around it.
+            if (lit) {
+                float late = way.y - where;
+                float gap = max(way.x, 0.0);
+                float glow = (0.55 * exp(-gap * 60.0) + 0.45 * exp(-gap * 13.0)) * (late > 0.0 ? exp(-late * 4.5) : exp(late * 22.0));
+                float soma = exp(-pow((where + 0.02) * 4.0, 2.0)) * exp(-dot(g, g) * 45.0);
+                float hot = clamp(0.5 - way.x / e, 0.0, 1.0) * (late > 0.0 ? exp(-late * 3.2) : exp(late * 16.0));
+                seen = behind(seen, spark, clamp(0.46 * glow + 0.42 * soma, 0.0, 0.85));
+                seen = behind(seen, spark, clamp(hot * (0.40 + 0.50 * smoothstep(0.0, 0.022, -way.x)), 0.0, 1.0));
+            }
+            float cover = clamp(0.5 - best.x / e, 0.0, 1.0);
+            if (cover <= 0.0) continue;
+            float rim = pow(clamp(best.y, 0.0, 1.0), 3.0) * (0.20 + 0.95 * exp(-away * 1.7)) * mix(0.35, 1.0, z);
+            float3 skin = mix(ink, dark > 0.5 ? lamp : float3(1.0, 0.97, 0.94), clamp(rim * (dark > 0.5 ? 0.62 : 0.55), 0.0, 1.0));
+            // The nucleus: a dim round window in the body.
+            float nucleus = 1.0 - smoothstep(0.020, 0.034, length(g - float2(0.0, 0.012)));
+            skin = mix(skin, mix(ink, lamp, dark > 0.5 ? 0.20 : 0.35), nucleus * 0.6 * step(1.5, f));
+            seen = behind(seen, skin, cover);
+        }
+    }
+    float3 color = seen.rgb + sky * seen.w;
+    // Quiet ground for text.
+    float low = 1.0 - smoothstep(-0.95, -0.05, p.y);
+    color = mix(color, deep, low * mix(0.45, 0.62, dark));
+    return color;
+}
+
+// How much of the page is the theme's own toward the newest lines, over the log, with fade counted in.
+float ground(float y) {
+    return clamp(fade, 0.0, 1.0) * smoothstep(0.32, 0.80, y);
+}
+
+half4 main(float2 xy) {
+    float4 under = float4(content.eval(xy));
+    float y = xy.y / resolution.y;
+    if (y > 0.80 && wallpaper < 0.5 && fade >= 1.0) return half4(under);
+    // Text and pictures are opaque, and Kolahal draws the page a step under opaque. The color test keeps
+    // the soft edges of letters. Nothing is drawn over either.
+    float3 back = float3(bg.rgb);
+    float amount = (1.0 - clamp(length(under.rgb - back * under.a) * 5.0, 0.0, 1.0)) * (1.0 - step(0.999, under.a));
+    if (amount <= 0.0) return half4(under);
+
+    // From the middle of the screen, in widths of a phone, y up. A wide screen shows more to both sides.
+    float unit = min(resolution.x, resolution.y * 0.5);
+    float3 color = scene(float2(xy.x - 0.5 * resolution.x, 0.5 * resolution.y - xy.y) / unit, 1.0 / unit, back);
+    if (wallpaper < 0.5) {
+        // Behind text the scene keeps its shapes but not its contrast. It is never bright under light text or
+        // dark under dark text, and it sinks into the page lower down.
+        float3 part = (color - back) * mix(0.46, 0.72, dark);
+        float l = max(dot(part, float3(0.30, 0.59, 0.11)), 0.0);
+        color = max(back + part / (1.0 + 1.9 * l * dark), 0.0);
+        amount *= 1.0 - ground(y);
+    }
+    // Dither, last of all, so the long gradients have no steps: noise of one level of the screen to either side.
+    color = mix(under.rgb, clamp(color, 0.0, 1.0), amount) + (hash2(xy) + hash2(xy + 41.0) - 1.0) / 255.0;
+    float alpha = mix(under.a, 1.0, amount);
+    return half4(float4(clamp(color, 0.0, alpha), alpha));
+}

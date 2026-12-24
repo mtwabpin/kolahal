@@ -1,0 +1,261 @@
+// @name Silk
+// @description A double helix of fine silk threads, held tight at the top and coming loose below, with one sheen along them
+// @author Kolahal
+// @version 1.0
+// @license MIT
+// @requires 1.12.0
+// @tags silk, calm, biology, dna, helix
+// @suits dark good, light good, wallpaper poor
+// @param fade 0.0..1.0 = 1.0 Fade toward the newest lines
+// @animated
+// @fps 10
+//
+// The shape is a real molecule's: ten and a half pairs a turn, and the second strand 135 degrees after the
+// first, so one groove is narrow and one is wide. It turns once in eight minutes.
+//
+// Each strand is a skein: six thin shells around the axis, each with fine threads drawn on it, seen in front of
+// the axis and again behind it. One light stands at the upper left. A thread shines where it lies across that
+// light, as real silk does, so the sheen runs along the skein as it turns.
+//
+// Fine lines side by side are what makes a screen shimmer. So the shader works out how many threads a pixel
+// covers there, a thread is never drawn thinner than a pixel, only fainter, and where they get too close
+// together they become the plain sheen they have on average.
+//
+// What it costs: the picture beside the helix is one soft gradient. On the helix a pixel looks at twelve layers
+// of thread and at the seven nearest pairs; there is no marching.
+
+uniform shader content;
+uniform float2 resolution;
+uniform float time;
+uniform float dark;
+uniform float wallpaper;
+uniform float fade;
+layout(color) uniform half4 bg;
+layout(color) uniform half4 fg;
+layout(color) uniform half4 accent;
+layout(color) uniform half4 warn;
+const float TAU = 6.2831853;
+
+// The molecule, with a radius of 1: how far the second strand is behind the first, the height from pair to
+// pair and the turn between them, the climb in a radian and in a turn, and the cosine of the strand's slope.
+const float PHI = 2.35;
+const float RISE = 0.34;
+const float TWIST = 0.5983986;
+const float CLIMB = 0.568183;
+const float PITCH = 3.57;
+const float CA = 0.86945;
+
+// The eye, the way it looks, and its lens. THREADS is how many lie side by side in the width of a skein.
+const float3 EYE = float3(-4.419360, -4.989600, -2.138400);
+const float3 AHEAD = float3(0.631337, 0.712800, 0.305486);
+const float LENS = 1.80;
+const float THREADS = 10.0;
+
+float hash2(float2 p) {
+    p = fract(p * float2(123.34, 456.21));
+    p += dot(p, p + 45.32);
+    return fract(p.x * p.y);
+}
+
+// The same for a pixel's place, which is a large number: the one above repeats there and shows as a pattern.
+float grain(float2 p) {
+    float3 q = fract(float3(p.xyx) * 0.1031);
+    q += dot(q, q.yzx + 33.33);
+    return fract((q.x + q.y) * q.z);
+}
+
+// Smooth noise along a line, and its slope. Each `row` is another line.
+float2 waver(float x, float row) {
+    float i = floor(x);
+    float f = x - i;
+    float a = hash2(float2(i, row));
+    float b = hash2(float2(i + 1.0, row)) - a;
+    return float2(a + b * f * f * (3.0 - 2.0 * f), b * 6.0 * f * (1.0 - f));
+}
+
+// A line w to each side of its middle, x away, where a pixel is f wide. Thinner than a pixel it gets fainter.
+float line(float x, float w, float f) {
+    float g = max(w, 0.62 * f);
+    return (1.0 - smoothstep(g - 0.62 * f, g + 0.62 * f, abs(x))) * w / g;
+}
+
+float3 ramp(float3 a, float3 b, float3 c, float3 d, float3 e, float t) {
+    t = clamp(t, 0.0, 1.0) * 4.0;
+    return t < 1.0 ? mix(a, b, t) : t < 2.0 ? mix(b, c, t - 1.0) : t < 3.0 ? mix(c, d, t - 2.0) : mix(d, e, t - 3.0);
+}
+
+// How much of the page is the theme's own toward the newest lines, over the log, with fade counted in.
+float ground(float y) {
+    return clamp(fade, 0.0, 1.0) * smoothstep(0.32, 0.80, y);
+}
+
+half4 main(float2 xy) {
+    float4 under = float4(content.eval(xy));
+    float y = xy.y / resolution.y;
+    if (y > 0.80 && wallpaper < 0.5 && fade >= 1.0) return half4(under);
+    // Text and pictures are opaque, and Kolahal draws the page a step under opaque. The color test keeps
+    // the soft edges of letters. Nothing is drawn over either.
+    float3 back = float3(bg.rgb);
+    float amount = (1.0 - clamp(length(under.rgb - back * under.a) * 5.0, 0.0, 1.0)) * (1.0 - step(0.999, under.a));
+    if (amount <= 0.0) return half4(under);
+
+    // From the middle of the screen, in widths of a phone, y up. A wide screen shows more to both sides.
+    float px = 1.0 / min(resolution.x, resolution.y * 0.62);
+    float2 q = float2(xy.x - 0.5 * resolution.x, 0.5 * resolution.y - xy.y) * px;
+
+    // The pixel's ray and the light, turned against the helix, so the helix stands still in its own numbers.
+    float3 e1 = normalize(float3(0.0, 0.0, 1.0) - AHEAD * AHEAD.z);
+    float3 e2 = cross(AHEAD, e1);
+    float3 right = 0.971338 * e2 + 0.237703 * e1;
+    float3 up = 0.971338 * e1 - 0.237703 * e2;
+    float2 s = q - float2(-0.02, 0.44);
+    float3 rd = normalize(right * s.x + up * s.y + AHEAD * LENS);
+    float3 lamp = normalize(up * 0.60 - right * 0.65 - AHEAD * 0.45);
+    float turn = TAU * fract(time / 483.32195);
+    float ct = cos(turn);
+    float st = sin(turn);
+    float3 o = float3(ct * EYE.x + st * EYE.y, ct * EYE.y - st * EYE.x, EYE.z);
+    float3 d = float3(ct * rd.x + st * rd.y, ct * rd.y - st * rd.x, rd.z);
+    lamp = float3(ct * lamp.x + st * lamp.y, ct * lamp.y - st * lamp.x, lamp.z);
+    // A thread is brightest where it lies square to this, halfway between the light and the eye.
+    float3 halfway = normalize(lamp - d);
+
+    // Where the ray meets a cylinder of radius r around the axis: (-b -+ sqrt(b*b - a*(cc - r*r))) / a.
+    float a = max(dot(d.xy, d.xy), 1e-5);
+    float b = dot(o.xy, d.xy);
+    float cc = dot(o.xy, o.xy);
+
+    float silk = 0.0;
+    float open = 1.0;
+    if (b * b - a * (cc - 1.5625) > 0.0) {
+        for (int i = 0; i < 12; i++) {
+            float shell = i < 6 ? float(i) : float(11 - i);
+            float ro = 1.25 - 0.09 * shell;
+            float re = b * b - a * (cc - ro * ro);
+            if (i == 6) {
+                // The pairs hang between the near half of the shells and the other: each is four threads.
+                float middle = floor((o.z - d.z * b / a) / RISE + 0.5);
+                for (int j = -3; j <= 3; j++) {
+                    float k = middle + float(j);
+                    float ka = TWIST * k + 0.5 * PHI;
+                    float3 along = float3(-sin(ka), cos(ka), 0.0);
+                    float3 n = cross(d, along);
+                    float nl = length(n);
+                    if (nl < 0.05) continue;
+                    float3 w0 = o - float3(cos(ka) * 0.383, sin(ka) * 0.383, k * RISE);
+                    float off = dot(w0, n) / nl;
+                    float loose = 1.0 - smoothstep(-2.6, 0.4, k * RISE);
+                    if (abs(off) > 0.05 + 0.10 * loose) continue;
+                    float m = dot(d, along);
+                    float t = (m * dot(along, w0) - dot(d, w0)) / (nl * nl);
+                    float at = dot(w0 + d * t, along);
+                    float ends = 1.0 - smoothstep(0.90, 0.98, abs(at));
+                    if (ends <= 0.0) continue;
+                    float f = t * px / LENS;
+                    float found = 0.0;
+                    for (int g = 0; g < 4; g++) {
+                        float strand = float(g);
+                        found += line(off - (0.012 + 0.05 * loose) * (strand - 1.5)
+                            - 0.028 * sin(at * (3.0 + strand) + strand * 2.1 + k) * (0.35 + loose), 0.0035, f);
+                    }
+                    float th = dot(along, halfway);
+                    float sheen = pow(max(1.0 - th * th, 0.0), 14.0);
+                    float gap = hash2(float2(mod(k, 99.0), 2.0)) > 0.5 ? 0.12 : -0.12;
+                    float joined = smoothstep(0.0, 0.05, abs(at - gap));
+                    silk += open * found * ends * joined * (0.13 + 0.42 * sheen) * mix(1.0, 0.35, loose);
+                    open *= 1.0 - 0.35 * clamp(found, 0.0, 1.0) * ends;
+                }
+            }
+            if (re <= 0.0) continue;
+            re = sqrt(re);
+            float t = (-b + (i < 6 ? -re : re)) / a;
+            float3 p = o + d * t;
+            // How loose the skein is at this height, its slope, and the skein's width with its slope.
+            float x = clamp((p.z + 5.2) / 4.6, 0.0, 1.0);
+            float loose = 1.0 - x * x * (3.0 - 2.0 * x);
+            float width = 0.125 + 0.62 * loose * loose + 0.10 * loose;
+            float widens = -(1.24 * loose + 0.10) * 6.0 * x * (1.0 - x) / 4.6;
+            float deep = (ro - 1.02) / (0.12 + 0.25 * loose);
+            deep = exp(-deep * deep * 1.1);
+            deep *= smoothstep(0.0, 0.30, re / (sqrt(a) * ro));
+            if (deep < 0.02) continue;
+            // Each shell has its own number of threads: equal ones would make stripes where they lie over each other.
+            float many = THREADS * (0.72 + 0.56 * fract(shell * 0.618 + 0.2));
+            float angle = atan(p.y, p.x);
+            float3 n = float3(p.xy / ro, 0.0);
+            float f = t * px / LENS;
+            float facing = (i < 6 ? -re : re) / ro;
+            float lit = 0.42 + 0.58 * smoothstep(-0.5, 0.7, dot(n, lamp));
+            for (int j = 0; j < 2; j++) {
+                float u = p.z - CLIMB * (angle - (j == 0 ? 0.0 : PHI));
+                float lap = floor(u / PITCH + 0.5);
+                float v = (u - lap * PITCH) * CA / width;
+                float body = deep * exp(-v * v * 1.6);
+                if (body < 0.02) continue;
+                // The threads cross and wander as they wind.
+                float run = angle + lap * TAU;
+                float2 wander = waver(run * 1.1 + 50.0, shell * 3.0 + float(j) * 9.0);
+                float bend = 1.7 * run + shell * 1.3;
+                float wide = 0.4 + 1.6 * loose;
+                float c = (v + 0.35 * sin(bend) + wide * (wander.x - 0.5)) * many + shell * 0.37;
+                // How many threads a pixel covers: the slope of c on the shell, as the eye sees it.
+                float3 slope = float3(-n.y, n.x, 0.0) * ((0.595 * cos(bend) + 1.1 * wide * wander.y - CLIMB * CA / width) / ro);
+                slope.z = (CA - v * widens) / width;
+                slope -= n * (dot(slope, d) / facing);
+                float cover = length(slope) * f * many;
+                float plain = smoothstep(0.32, 0.62, cover);
+
+                float id = floor(c);
+                float h = hash2(float2(id, shell + 20.0 * float(j)));
+                float thread = 0.0;
+                if (plain < 1.0) {
+                    thread = line(c - id - 0.4 - 0.2 * h, 0.10 + 0.05 * h, min(cover, 0.62))
+                        * smoothstep(loose * 0.62 - 0.05, loose * 0.62 + 0.05, h + 0.05) * (0.4 + 0.9 * h);
+                }
+                thread = mix(thread, 0.22 * (1.0 - 0.6 * loose), plain);
+                h = mix(h, 0.5, plain);
+                float3 way = normalize(float3(-n.y, n.x, CLIMB + 0.10 * cos(bend) + 0.12 * (h - 0.5)));
+                float tl = dot(way, halfway);
+                tl = max(1.0 - tl * tl, 0.0);
+                float soft = tl * tl * tl * tl * tl;
+                float sheen = pow(tl, 26.0);
+                silk += open * thread * body * (0.19 + 0.42 * soft + 0.85 * sheen) * mix(1.0, 0.28, loose) * lit
+                    * (i < 6 ? 1.5 : 1.275);
+                open *= 1.0 - 0.50 * body * (0.35 + 0.65 * min(thread, 1.0)) * (1.0 - 0.6 * loose);
+            }
+        }
+    }
+
+    // Behind it all, a breath of the light at the upper left. The picture gets calmer toward its foot.
+    float2 g = q - float2(-0.45, 0.95);
+    float air = open * (0.018 + 0.13 * exp(-dot(g, g) * 1.1));
+    float foot = mix(1.0, 0.30, 1.0 - smoothstep(-0.65, 0.05, q.y));
+
+    float3 color;
+    float3 hue = mix(float3(accent.rgb), float3(warn.rgb), 0.45);
+    if (dark > 0.5) {
+        float t = 1.0 - exp(-(silk + air) * foot * 2.1);
+        float3 night = wallpaper > 0.5 ? back * 0.48 : back;
+        float3 rose = float3(accent.rgb);
+        float3 deep = mix(back, mix(rose, rose * rose, 0.6), 0.53);
+        color = ramp(night, mix(back, hue, 0.09), deep, hue * 0.97, mix(hue, float3(1.0, 0.98, 0.92), 0.80), t);
+    } else {
+        // The same picture by day: threads of the page's white before a soft tone of the theme's ink.
+        float3 ink = mix(float3(fg.rgb), float3(accent.rgb), 0.30);
+        float t = 1.0 - exp(-(silk * 1.3 + air * 0.5) * foot * 2.1);
+        color = ramp(mix(back, ink, 0.62), mix(back, ink, 0.40), mix(mix(back, ink, 0.12), hue, 0.10),
+                     mix(back, float3(1.0), 0.45), float3(1.0), pow(t, 0.95));
+        color = mix(color, mix(back, ink, 0.10), 0.70 * (1.0 - smoothstep(-0.75, -0.05, q.y)));
+    }
+    if (wallpaper < 0.5) {
+        // Behind text the silk keeps its shape but not its contrast, and it sinks into the page lower down.
+        float3 part = (color - back) * mix(0.42, 0.70, dark);
+        float l = max(dot(part, float3(0.30, 0.59, 0.11)), 0.0);
+        color = max(back + part / (1.0 + 1.9 * l * dark), 0.0);
+        amount *= 1.0 - ground(y);
+    }
+    // Dither, last of all, so the long gradients have no steps: noise of one level of the screen to either side.
+    color = mix(under.rgb, clamp(color, 0.0, 1.0), amount) + (grain(xy) + grain(xy + 41.0) - 1.0) / 255.0;
+    float alpha = mix(under.a, 1.0, amount);
+    return half4(float4(clamp(color, 0.0, alpha), alpha));
+}

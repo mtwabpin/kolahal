@@ -1,7 +1,7 @@
 // @name Rain over a valley
 // @description Curtains of rain drift through a wooded valley, hiding its ridges and showing them again, over a small house with one lit window. It follows the hour
 // @author Kolahal
-// @version 1.0
+// @version 1.1
 // @license MIT
 // @requires 1.16.0
 // @tags scene, nature, weather
@@ -10,7 +10,7 @@
 // @param speed 0.5..2.0 = 1.0 Speed
 // @param fade 0.0..1.0 = 1.0 Fade toward the newest lines
 // @animated
-// @fps 30
+// @fps 60
 //
 // Six wooded ridges stand behind one another, each dark along its crest and pale at its foot. Between them hang
 // curtains of rain: each has a clear front, folds, and a long soft tail, and each drifts at the pace of its

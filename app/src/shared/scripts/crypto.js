@@ -6,7 +6,7 @@
 // @title Crypto prices
 // @icon currency_bitcoin
 // @author Kolahal
-// @version 1.10
+// @version 1.11
 // @requires 0.5.38
 // @widget list 2x2
 // @page coins
@@ -40,7 +40,7 @@
 // plugin keeps (one in each run for its own coins, at most one in 25 minutes, the last 48 of each
 // coin), or 7 days. 24 hours and 7 days are its views. Refresh (or a drag down) fetches the prices
 // again, and 7 days asks CoinGecko for each coin's week (coins/<id>/market_chart, one request per
-// coin each time, 3 coins at most); 24 hours goes back to the kept readings. A typed command writes
+// coin, 3 coins at most, kept for 10 minutes); 24 hours goes back to the kept readings. A typed command writes
 // to the log: crypto coins writes the prices there.
 
 const list = (s) => (s || "").trim().split(/[\s,]+/).filter(Boolean).map((w) => w.toLowerCase());
@@ -107,19 +107,22 @@ if (!r.ok) return fail("No prices", `CoinGecko answered HTTP ${r.status}`);
 let prices;
 try {
   prices = JSON.parse(r.body);
+  if (!prices || typeof prices !== "object") throw new Error("no prices");
 } catch (e) {
   return fail("No prices", "CoinGecko sent something unexpected");
 }
 
-// 67123.4 -> "67,123.40"; tiny prices keep more decimals.
+// 67123.4 -> "67,123.40"; tiny prices keep more decimals, never as "8.395e-12".
 function num(n) {
   if (n >= 1) {
     const [int, frac] = n.toFixed(2).split(".");
     return int.replace(/\B(?=(\d{3})+(?!\d))/g, ",") + "." + frac;
   }
-  return n.toPrecision(4);
+  const short = n.toPrecision(4);
+  return short.includes("e") ? n.toFixed(Math.min(20, 3 - Math.floor(Math.log10(n)))) : short;
 }
-const compact = (n) => (n >= 1000 ? (n / 1000).toFixed(1) + "k" : num(n));
+// For the status line: "67.1k", and "7.61M" for a bitcoin in yen.
+const compact = (n) => (n >= 1e6 ? num(n / 1e6) + "M" : n >= 1000 ? (n / 1000).toFixed(1) + "k" : num(n));
 const arrow = (c) => (c >= 0 ? "▲ " : "▼ ") + Math.abs(c).toFixed(1) + "%";
 // A change with its sign, as a screen reader says it too: "+2.4%", "−1.2%".
 const signed = (c) => `${c >= 0 ? "+" : "−"}${Math.abs(c).toFixed(1)}%`;
@@ -154,7 +157,8 @@ const readingsKey = (id) => `readings.${vs}.${id}`;
 function readings(id) {
   try {
     const kept = JSON.parse(store.get(readingsKey(id)) || "[]");
-    return Array.isArray(kept) ? kept.filter((k) => Array.isArray(k) && Number.isFinite(k[0]) && Number.isFinite(k[1])) : [];
+    const oldest = Date.now() / 1000 - 26 * 3600;
+    return Array.isArray(kept) ? kept.filter((k) => Array.isArray(k) && k[0] > oldest && Number.isFinite(k[1])) : [];
   } catch (e) {
     return [];
   }
@@ -164,7 +168,7 @@ if (words.length === 0) {
   for (const id of ids) {
     const p = prices[id];
     if (!p || !Number.isFinite(p[vs])) continue;
-    const kept = readings(id).filter(([t]) => t > nowSec - 26 * 3600);
+    const kept = readings(id);
     if (kept.length && nowSec - kept[kept.length - 1][0] < 25 * 60) continue;
     kept.push([nowSec, p[vs]]);
     store.set(readingsKey(id), JSON.stringify(kept.slice(-KEEP)));
@@ -186,9 +190,10 @@ async function showPage() {
     let why = "No 7-day prices from CoinGecko";
     if (week) {
       try {
-        const m = await http.get(
+        // Kept 10 minutes: CoinGecko allows few requests a minute, and going between the views asks again.
+        const m = await http.cached(
           `https://api.coingecko.com/api/v3/coins/${encodeURIComponent(r.id)}/market_chart?vs_currency=${encodeURIComponent(vs)}&days=7`,
-          { Accept: "application/json" }
+          600
         );
         if (!m.ok) throw new Error(m.status === 429 ? "CoinGecko says wait" : `HTTP ${m.status}`);
         series = (JSON.parse(m.body).prices || []).filter((k) => Array.isArray(k) && Number.isFinite(k[1])).map(([t, v]) => [t / 1000, Number(v.toPrecision(6))]);
@@ -207,12 +212,14 @@ async function showPage() {
       const firstPrice = picked[0][1];
       const lastPrice = picked[picked.length - 1][1];
       const moved = firstPrice ? ((lastPrice - firstPrice) / firstPrice) * 100 : 0;
+      // The readings of a coin added today don't go back 24 hours yet: the chart says how far they do.
+      const span = picked[picked.length - 1][0] - picked[0][0];
       Object.assign(chart, {
         color: moved >= 0 ? "good" : "bad",
         points: picked.map(([, v]) => v),
         labels: picked.map(([t]) => (week ? fmt.day(t) : fmt.clock(t))),
         texts: picked.map(([, v]) => num(v)),
-        value: signed(moved), label: week ? "In 7 days" : "In 24 hours",
+        value: signed(moved), label: week ? "In 7 days" : span > 23 * 3600 ? "In 24 hours" : `In ${fmt.duration(span)}`,
       });
       cards.push(chart);
     } else {
@@ -248,8 +255,8 @@ if (words.length === 0) {
   widget.show({
     title: `Prices in ${vs.toUpperCase()}`,
     icon: "chart",
-    items: rows.map(coinRow),
-    empty: "No prices",
+    items: rows.map((r) => coinRow(r)),
+    empty: "No prices: check its coins and currency options",
     tap: { args: ofCoins, page: "plugin", label: "Open charts" },
   });
 }

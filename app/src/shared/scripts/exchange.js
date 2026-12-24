@@ -5,7 +5,7 @@
 // @title Currency converter
 // @icon currency_exchange
 // @author Kolahal
-// @version 1.4
+// @version 1.5
 // @requires 0.5.38
 // @widget list 2x2
 // @page rates
@@ -36,8 +36,9 @@
 // one unit under it when the amount isn't 1. The amount and the currency it converts from are in
 // the line under its title, and the day of the rates at the end of the list. Change, at the
 // bottom, asks for another amount and other currencies; the card keeps its options. A drag down at
-// the top fetches the rates again. With its page switched off on its sheet, a tap logs the rates,
-// as exchange does. A typed command writes to the log; gui exchange opens the page.
+// the top looks for newer rates: an answer is kept for an hour, as the service limits requests.
+// With its page switched off on its sheet, a tap logs the rates, as exchange does. A typed command
+// writes to the log; gui exchange opens the page.
 
 // What started this run: the widgets page ("widget"), a tap ("action"), a page's button or form
 // ("page"), its timer, or you (nil).
@@ -100,20 +101,34 @@ let targets = codes.slice(1);
 if (targets.length === 0 && background) targets = optionCodes(options.to).filter((c) => c !== from);
 if (targets.length === 0) targets = [from === "USD" ? "EUR" : "USD"];
 
+// An answer, decoded: null when it is neither rates nor the service's own error.
+function read(body) {
+  try {
+    const d = JSON.parse(body);
+    return d && d.result && (d.result !== "success" || d.rates) ? d : null;
+  } catch (e) {
+    return null;
+  }
+}
+
 let r;
+let data;
 try {
-  r = await http.get(`https://open.er-api.com/v6/latest/${from}`);
+  // The rates change once a day, and the service stops answering for a while after many requests.
+  const url = `https://open.er-api.com/v6/latest/${from}`;
+  r = await http.cached(url, 3600);
+  data = read(r.body);
+  // A kept answer that can't be read is asked for again.
+  if (!data && r.cached) {
+    r = await http.cached(url, 0);
+    data = read(r.body);
+  }
 } catch (e) {
   return fail("No rates", `Network error: ${e.message || e}`);
 }
+if (r.status === 429) return fail("No rates", "ExchangeRate-API has had too many requests\nTry again in 20 minutes");
 if (!r.ok) return fail("No rates", `open.er-api.com answered HTTP ${r.status}`);
-
-let data;
-try {
-  data = JSON.parse(r.body);
-} catch (e) {
-  return fail("No rates", "open.er-api.com sent something unexpected");
-}
+if (!data) return fail("No rates", "open.er-api.com sent something unexpected");
 if (data.result !== "success") {
   if (values) return form.error(`No currency ${from}`, "from");
   return fail("No rates", `No currency ${from}`);
@@ -124,8 +139,10 @@ if (values) {
   if (unknown.length > 0) return form.error(`No currency ${unknown.join(", ")}`, "to");
 }
 
-// 1234567.891 -> "1,234,567.89"
+// 1234567.891 -> "1,234,567.89". Under 0.001 it keeps three digits that say something, wherever they
+// start: one rial in dollars is 0.000001, not 0.00000.
 function num(n) {
+  if (n > 0 && n < 0.001) return n.toFixed(Math.min(20, 2 - Math.floor(Math.log10(n)))).replace(/0+$/, "");
   const digits = n >= 100 ? 2 : n >= 1 ? 3 : 5;
   const [int, frac] = n.toFixed(digits).split(".");
   return int.replace(/\B(?=(\d{3})+(?!\d))/g, ",") + (frac ? "." + frac : "");

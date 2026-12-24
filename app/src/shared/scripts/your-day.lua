@@ -5,7 +5,7 @@
 -- @title Your day
 -- @icon today
 -- @author Kolahal
--- @version 1.1
+-- @version 1.2
 -- @widget deck 4x1
 -- @uses internet, calendar, reminders, todos, feeds
 -- @tags calendar, todo, reminder, feeds, day
@@ -24,7 +24,8 @@
 -- A to-do's button marks it as done, which cancels its reminder too. For an hour after that, a
 -- long-press on the card shows Undo, which opens it again and sets its reminder again. A to-do with a
 -- reminder is there once, as the to-do. A headline's button opens it in the browser, and marks nothing
--- as read. With nothing at all, the card says "Nothing planned".
+-- as read. With nothing at all, the card says "Nothing planned";
+-- with every list switched off, what to turn on.
 --
 -- It reads only what is on the phone. Each list has its own switch on this plugin's sheet, and what is
 -- switched off is left out. The events also need Kolahal's access to your calendar: type agenda once.
@@ -59,10 +60,10 @@ local function day(t)
   local d = fmt.day(t)
   return NEAR[d] or d
 end
--- "18:30" today, "Tomorrow 18:30" on another day.
-local function time(t)
+-- "18:30" today, "Tomorrow 18:30" on another day; [inside] a line, "tomorrow 18:30".
+local function time(t, inside)
   if fmt.day(t) == fmt.day(now) then return fmt.clock(t) end
-  return fmt.day(t) .. " " .. fmt.clock(t)
+  return (inside and day(t) or fmt.day(t)) .. " " .. fmt.clock(t)
 end
 
 local cards = {}
@@ -90,10 +91,10 @@ for _, e in ipairs(timed) do
   local on = e.starts <= now
   local text = time(e.starts)
   if on then
-    text = "Now, until " .. time(e.ends)
+    text = "Now, until " .. time(e.ends, true)
   elseif e.ends > e.starts then
     -- An end on another day than the start says its day.
-    text = text .. " to " .. (fmt.day(e.ends) == fmt.day(e.starts) and fmt.clock(e.ends) or time(e.ends))
+    text = text .. " to " .. (fmt.day(e.ends) == fmt.day(e.starts) and fmt.clock(e.ends) or time(e.ends, true))
   end
   changesAt(on and e.ends or e.starts)
   add{ icon = "event", title = e.title ~= "" and e.title or "Event", text = text, color = on and "good" or nil }
@@ -172,7 +173,10 @@ for _, item in ipairs(feeds.unread(2)) do
 end
 
 local nothing = #cards == 0
-if nothing then add{ icon = "sunny", title = "Nothing planned", text = fmt.day(now) } end
+-- With every list switched off there is nothing to read: that is no free day.
+local off = not (allowed("calendar") or allowed("reminders") or allowed("todos") or allowed("feeds"))
+if off then add{ icon = "lock", title = "Your day needs your lists", text = "Turn on at least one on this plugin's sheet" }
+elseif nothing then add{ icon = "sunny", title = "Nothing planned", text = fmt.day(now) } end
 
 -- Its widget. For an hour after a to-do was marked as done, a long-press shows Undo. At midnight
 -- "today" is another day.
@@ -189,6 +193,7 @@ end
 
 -- Typed, it logs the same list. A run for the widgets page or for a tap logs nothing.
 if started == nil then
+  if off then return log(cards[1].title, cards[1].text) end
   if nothing then return log("Nothing planned") end
   local rows = {}
   for i, card in ipairs(cards) do rows[i] = { card.title, card.text } end

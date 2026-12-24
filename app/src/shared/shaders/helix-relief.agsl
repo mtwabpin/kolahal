@@ -1,0 +1,285 @@
+// @name Relief
+// @description A double helix cut in a stone wall under one low light that walks round it with the hour
+// @author Kolahal
+// @version 1.0
+// @license MIT
+// @requires 1.12.0
+// @tags stone, carving, clock, biology, dna, helix
+// @suits dark good, light good, wallpaper poor
+// @param fade 0.0..1.0 = 1.0 Fade toward the newest lines
+//
+// The molecule of DNA, carved by a patient hand: strands twisted like rope, pairs like rungs, a circle divided in
+// degrees cut behind them, and the marks of the gouge in the ground. Below, the stone is worn smooth.
+//
+// The light rakes over the wall and its shadows are long. The hour (`date`) walks it round: from the left at six in
+// the morning, from above at noon, from the right at six in the evening, and back overnight, when it is lower,
+// weaker and cooler. Nothing else moves, so the picture is drawn once a minute at most.
+//
+// Over the log the carving lies higher, is calmer, and sinks into the page toward the newest lines, as much as
+// `fade` says. A light theme shows the same wall in pale stone. The colors are the theme's own.
+//
+// What it costs: the wall is one height for each place. A pixel reads the bare forms up to 25 times: 3 for the slope,
+// 18 along the way to the light for the shadow, and 4 around it for the dirt in the corners. The fine cuts are read
+// for the slope alone. That is much for a moving scene and little for one drawn once a minute.
+
+uniform shader content;
+uniform float2 resolution;
+uniform float4 date;
+uniform float dark;
+uniform float wallpaper;
+uniform float fade;
+layout(color) uniform half4 bg;
+layout(color) uniform half4 fg;
+layout(color) uniform half4 dim;
+layout(color) uniform half4 accent;
+layout(color) uniform half4 warn;
+
+const float TAU = 6.2831853;
+
+// The molecule, with a radius of 1: the second strand stands PHI after the first, a pair is RISE above the last one
+// and turned by TWIST, and a strand climbs CLIMB for each radian. SIZE is its radius in the picture.
+const float PHI = 2.35;
+const float RISE = 0.34;
+const float TWIST = 0.5983986;
+const float CLIMB = 0.568183;
+const float SIZE = 0.265;
+
+// A number from 0 to 1 that looks random for each p.
+float hash(float2 p) {
+    p = fract(p * float2(123.34, 456.21));
+    p += dot(p, p + 45.32);
+    return fract(p.x * p.y);
+}
+
+// The same for whole pixels, which are large numbers (Dave Hoskins' hash without sine).
+float grain(float2 p) {
+    float3 q = fract(float3(p.xyx) * 0.1031);
+    q += dot(q, q.yzx + 33.33);
+    return fract((q.x + q.y) * q.z);
+}
+
+// A direction for each corner of the squares that noise is made of.
+float2 lean(float2 p) {
+    float3 q = fract(float3(p.xyx) * float3(0.1031, 0.1030, 0.0973));
+    q += dot(q, q.yzx + 33.33);
+    return fract((q.xx + q.yz) * q.zy) * 2.0 - 1.0;
+}
+
+// Smooth noise around 0.5 (gradient noise). It has slopes at the corners and not heights, and blends them by a
+// curve with no kink, so its squares don't show in a slow, dark gradient.
+float noise(float2 p) {
+    float2 i = floor(p);
+    float2 f = p - i;
+    float2 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+    float a = dot(lean(i), f);
+    float b = dot(lean(i + float2(1.0, 0.0)), f - float2(1.0, 0.0));
+    float c = dot(lean(i + float2(0.0, 1.0)), f - float2(0.0, 1.0));
+    float d = dot(lean(i + float2(1.0, 1.0)), f - float2(1.0, 1.0));
+    return 0.5 + 0.95 * mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+}
+
+// Four sizes of noise, each turned by 37 degrees from the last, so no two have their squares in line, and none
+// has them in line with the screen.
+float fbm(float2 p) {
+    float s = 0.0;
+    float a = 0.5;
+    for (int i = 0; i < 4; i++) {
+        p = float2(0.7986 * p.x - 0.6018 * p.y, 0.6018 * p.x + 0.7986 * p.y);
+        s += a * noise(p);
+        p = p * 2.03 + float2(17.1, 5.3);
+        a *= 0.5;
+    }
+    return s;
+}
+
+float3 ramp(float3 a, float3 b, float3 c, float3 d, float3 e, float t) {
+    t = clamp(t, 0.0, 1.0) * 4.0;
+    return t < 1.0 ? mix(a, b, t) : (t < 2.0 ? mix(b, c, t - 1.0) : (t < 3.0 ? mix(c, d, t - 2.0) : mix(d, e, t - 3.0)));
+}
+
+// A cut line: 1 within a, and none past b or a pixel and a half, whichever is wider.
+float groove(float d, float a, float b, float px) {
+    float w = max(b - a, 1.5 * px);
+    return (1.0 - smoothstep(a, a + w, abs(d))) * min(1.0, (a + b) / (2.0 * a + w));
+}
+
+// The bare forms at q: x their height, y what is on top (0 the ground, 1 a rung, 2 a strand), z the place along it
+// and w across it.
+float4 forms(float2 q) {
+    // Along the axis, which leans by 0.20, y up it.
+    q.x -= 0.05;
+    float2 p = float2(0.980067 * q.x - 0.198669 * q.y, 0.198669 * q.x + 0.980067 * q.y) / SIZE;
+    float4 o = float4(0.0);
+    if (abs(p.x) > 1.2) return o;
+    float k = floor(p.y / RISE + 0.5);
+    float y = p.y - k * RISE;
+    float a = TWIST * k;
+    float x0 = cos(a);
+    float span = cos(a + PHI) - x0;
+    float f = (p.x - x0) / (abs(span) < 0.001 ? 0.001 : span);
+    if (f > 0.0 && f < 1.0 && abs(y) < 0.088) {
+        // The two halves of a rung meet off its middle.
+        float gap = abs(f - (hash(float2(k, 1.0)) > 0.5 ? 0.42 : 0.58)) * abs(span);
+        float h = 0.215 - 0.10 * mix(sin(a), sin(a + PHI), f);
+        h *= clamp((0.088 - abs(y)) / 0.030, 0.0, 1.0) * (0.78 + 0.22 * clamp((gap - 0.018) / 0.03, 0.0, 1.0));
+        o = float4(h, 1.0, (f - 0.5) * abs(span), y / 0.088);
+    }
+    for (int j = 0; j < 2; j++) {
+        // The nearest place of the strand, by one step from the one at this height.
+        float ph = j == 0 ? 0.0 : PHI;
+        float an = p.y / CLIMB + ph;
+        float dx = p.x - cos(an);
+        float sl = -sin(an) / CLIMB;
+        an += dx * sl / (1.0 + sl * sl) / CLIMB * 0.8;
+        dx = p.x - cos(an);
+        float v = length(float2(dx, p.y - (an - ph) * CLIMB)) * (dx < 0.0 ? -1.0 : 1.0) / 0.185;
+        if (abs(v) >= 1.0) continue;
+        float h = 0.20 - 0.20 * sin(an) + 0.20 * sqrt(max(1.0 - v * v, 0.0));
+        if (h > o.x) o = float4(h, 2.0, an, v);
+    }
+    // They sink into the stone below.
+    o.x *= smoothstep(-0.42, 0.12, q.y);
+    return o;
+}
+
+// The fine cutting at q on the forms f, as a height. Cuts finer than a pixel fade.
+float cuts(float2 q, float4 f, float px) {
+    float g = 0.0;
+    float wear = smoothstep(-0.45, 0.05, q.y);
+    if (f.y > 1.5) {
+        // Rope: strokes that wind round the strand, and fibers between them.
+        float u = f.z * 42.0 / TAU + asin(clamp(f.w, -1.0, 1.0)) * 0.75;
+        g -= 0.028 * smoothstep(0.22, 0.5, abs(fract(u) - 0.5));
+        g -= 0.007 * smoothstep(0.2, 0.5, abs(fract(u * 4.0) - 0.5)) * (1.0 - smoothstep(0.005, 0.012, px));
+    } else if (f.y > 0.5) {
+        g -= 0.010 * smoothstep(0.25, 0.5, abs(fract(f.z * 17.0) - 0.5));
+        g -= 0.018 * (1.0 - smoothstep(0.02, 0.09, abs(abs(f.w) - 0.55)));
+    } else {
+        // The divided circle.
+        float2 c = q - float2(-0.10, 0.40);
+        float r = length(c);
+        float l = 0.0;
+        if (r < 0.83 && r > 0.36) {
+            l = max(groove(r - 0.565, 0.0012, 0.0036, px), groove(r - 0.535, 0.0010, 0.0032, px));
+            l = max(l, max(0.8 * groove(r - 0.40, 0.0008, 0.0030, px), 0.7 * groove(r - 0.79, 0.0008, 0.0030, px)));
+            float n = atan(c.y, c.x) / TAU * 360.0;
+            float i = floor(n + 0.5);
+            float tick = mod(i, 30.0) < 0.5 ? 0.075 : (mod(i, 10.0) < 0.5 ? 0.05 : (mod(i, 5.0) < 0.5 ? 0.038 : 0.022));
+            if (r > 0.565 - tick && r < 0.565) l = max(l, 0.8 * groove((n - i) * r * TAU / 360.0, 0.0009, 0.0030, px));
+        }
+        g -= 0.045 * l * wear;
+        // The gouge: short strokes, row by row.
+        if (wear > 0.0) {
+            float2 s = float2(0.939373 * q.x - 0.342898 * q.y, 0.342898 * q.x + 0.939373 * q.y) * float2(26.0, 90.0);
+            s.x += 6.3 * hash(float2(floor(s.y), 2.0)) + 0.6 * noise(q * 7.0);
+            float2 e = fract(s);
+            float across = 2.0 * e.y - 1.0;
+            g += 0.020 * wear * (0.6 + 0.6 * hash(floor(s))) * (sqrt(max(1.06 - across * across, 0.0)) - 0.245) * 1.27
+                * smoothstep(0.0, 0.25, e.x) * (1.0 - smoothstep(0.6, 1.0, e.x));
+        }
+    }
+    if (f.y > 0.5) g *= 0.12 + 0.88 * wear;
+    g += 0.030 * (fbm(q * 9.0) - 0.5) + 0.006 * (noise(q * 150.0) - 0.5) * (1.0 - smoothstep(0.0022, 0.0045, px));
+    // A crack runs through it all, here and there.
+    float some = smoothstep(0.35, 0.6, noise(q * 3.0 + 4.0));
+    float crack = q.y + 0.18 + 0.55 * q.x;
+    if (some > 0.0 && abs(crack) < 0.13) {
+        crack += 0.20 * (fbm(q * 4.0 + 8.0) - 0.5) + 0.012 * noise(q * 50.0);
+        g -= 0.05 * some * (1.0 - smoothstep(0.0, max(0.0045, 1.5 * px), abs(crack)));
+    }
+    return g;
+}
+
+// How much of the page is the theme's own toward the newest lines, over the log, with fade counted in.
+float ground(float y) {
+    return clamp(fade, 0.0, 1.0) * smoothstep(0.32, 0.80, y);
+}
+
+half4 main(float2 xy) {
+    float4 under = float4(content.eval(xy));
+    float down = xy.y / resolution.y;
+    if (down > 0.80 && wallpaper < 0.5 && fade >= 1.0) return half4(under);
+    // Text and pictures are opaque, and Kolahal draws the page a step under opaque. The color test keeps
+    // the soft edges of letters. Nothing is drawn over either.
+    float3 back = float3(bg.rgb);
+    float amount = (1.0 - clamp(length(under.rgb - back * under.a) * 5.0, 0.0, 1.0)) * (1.0 - step(0.999, under.a));
+    if (amount <= 0.0) return half4(under);
+
+    // From the middle, in widths of a phone, y up. Over the log the carving lies higher.
+    float px = 1.0 / min(resolution.x, resolution.y * 0.62);
+    float2 q = float2(xy.x - 0.5 * resolution.x, resolution.y * (wallpaper > 0.5 ? 0.50 : 0.38) - xy.y) * px;
+
+    // The light: its way over the wall, and how high it stands off it.
+    float hour = date.w / 3600.0;
+    float a = 1.60 + 0.85 * cos((hour - 6.0) / 24.0 * TAU);
+    float day = sin(clamp((hour - 6.0) / 12.0, 0.0, 1.0) * TAU * 0.5);
+    float night = 1.0 - smoothstep(4.5, 7.0, hour) * (1.0 - smoothstep(18.0, 20.5, hour));
+    float2 l2 = normalize(float2(cos(a), abs(sin(a)) * 0.8 + 0.2));
+    float3 l = normalize(float3(l2, 0.39 + 0.208 * day));
+    float rise = l.z / length(l.xy);
+
+    // The slope, from the heights at the pixel and beside it.
+    float e = max(px * 0.9, 0.0010);
+    float4 f = forms(q);
+    float4 fx = forms(q + float2(e, 0.0));
+    float4 fy = forms(q + float2(0.0, e));
+    float h = f.x + cuts(q, f, px);
+    float2 slope = float2(fx.x + cuts(q + float2(e, 0.0), fx, px) - h, fy.x + cuts(q + float2(0.0, e), fy, px) - h) * SIZE / e;
+    float3 n = normalize(float3(-clamp(slope, -2.6, 2.6), 1.0));
+
+    // The shadow: what stands higher than the way to the light. It is softer farther from what throws it.
+    float lit = 0.9;
+    float jitter = 0.4 * grain(xy + 7.0);
+    for (int i = 1; i <= 18; i++) {
+        float s = 0.30 * pow((float(i) - jitter) / 18.0, 1.4);
+        float over = forms(q + l2 * s).x - f.x - s / SIZE * rise;
+        lit = min(lit, 0.9 - over / (0.012 + 0.16 * s / SIZE));
+        if (lit <= 0.0) break;
+    }
+    lit = max(lit, 0.0);
+    // Corners are darker.
+    float dirt = 0.0;
+    dirt += clamp(forms(q + float2(0.032, 0.032)).x - f.x, 0.0, 0.4);
+    dirt += clamp(forms(q + float2(0.032, -0.032)).x - f.x, 0.0, 0.4);
+    dirt += clamp(forms(q + float2(-0.032, 0.032)).x - f.x, 0.0, 0.4);
+    dirt += clamp(forms(q + float2(-0.032, -0.032)).x - f.x, 0.0, 0.4);
+
+    // The light is a pool: it comes in over the upper part and dies away.
+    float2 c = q - float2(0.05, 0.42) - l2 * 0.22;
+    float pool = exp(-dot(c, c * float2(1.0, 0.8)) * 2.1) * (1.0 - 0.30 * night);
+    float shine = pow(max(dot(n, normalize(l + float3(0.0, 0.0, 1.0))), 0.0), 26.0) * 0.22;
+    float tone = 0.90 + 0.22 * (fbm(q * 2.6 + 3.0) - 0.5) + 0.05 * (noise(q * 210.0) - 0.5) * (1.0 - smoothstep(0.0016, 0.0032, px));
+    float light = tone * (max(dot(n, l), 0.0) * 1.55 + shine) * lit * (0.05 + 1.35 * pool) + 0.050 * (1.0 - 1.4 * dirt) * (0.6 + 0.4 * n.y);
+
+    // From light to the theme's colors: the hue of its background in the shadows, stone in the middle, its accent
+    // and its yellow toward the light.
+    float t = 1.0 - exp(-max(light, 0.0) * 1.5);
+    float3 glow = mix(float3(accent.rgb), float3(fg.rgb), 0.45 * night);
+    float3 color;
+    if (dark > 0.5) {
+        // Under light text the ramp stops halfway.
+        if (wallpaper < 0.5) t *= 0.50;
+        float3 hue = (back + 0.002) / (max(back.r, max(back.g, back.b)) + 0.002);
+        float3 stone = mix(float3(dim.rgb), glow, 0.60);
+        color = ramp(hue * 0.06, hue * 0.17 + stone * 0.03, hue * 0.14 + stone * 0.34,
+                     mix(stone, float3(warn.rgb), 0.12) * 0.97, mix(float3(warn.rgb), float3(1.0), 0.72 + 0.10 * night), t);
+    } else {
+        float3 shadow = mix(float3(fg.rgb), float3(accent.rgb), 0.35);
+        float3 blush = mix(float3(accent.rgb), float3(fg.rgb), mix(0.45, 0.8, night));
+        color = ramp(mix(back, shadow, 0.58), mix(back, shadow, 0.32), mix(back, blush, 0.15),
+                     mix(back, blush, 0.05), mix(back, float3(1.0), 0.75), pow(t, 0.62));
+        color = mix(float3(dot(color, float3(0.30, 0.59, 0.11))), color, 1.25);
+        color = mix(color, mix(back, shadow, 0.09), 0.45 * (1.0 - smoothstep(-0.6, 0.0, q.y)));
+    }
+
+    if (wallpaper < 0.5) {
+        // Behind text the picture keeps its shapes but not its contrast: never bright under light text or
+        // dark under dark text, and it sinks into the page lower down.
+        color = mix(back, color, mix(0.42, 0.85, dark));
+        amount *= 1.0 - ground(down);
+    }
+    // Dither, last of all, so the long gradients have no steps: noise of one level of the screen to either side.
+    color = mix(under.rgb, clamp(color, 0.0, 1.0), amount) + (grain(xy) + grain(xy + 41.0) - 1.0) / 255.0;
+    float alpha = mix(under.a, 1.0, amount);
+    return half4(float4(clamp(color, 0.0, alpha), alpha));
+}

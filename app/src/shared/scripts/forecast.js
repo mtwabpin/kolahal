@@ -5,7 +5,7 @@
 // @title Forecast
 // @icon partly_cloudy_day
 // @author Kolahal
-// @version 1.10
+// @version 1.11
 // @requires 0.5.38
 // @widget list 2x2
 // @page week
@@ -66,30 +66,37 @@ const city = asked || (options.city || "").trim() || store.get("city") || "Londo
 // In the City form's run a failure is said under the field, so the sheet stays.
 const refuse = (why) => (values ? form.error(why, "city") : fail("No forecast", why));
 
-// WMO weather codes -> short text.
+// WMO weather codes -> short text, with a capital: a row's detail shows as it is written.
 function describe(code) {
-  if (code === 0) return "clear";
-  if (code <= 2) return "partly cloudy";
-  if (code === 3) return "overcast";
-  if (code <= 48) return "fog";
-  if (code <= 57) return "drizzle";
-  if (code <= 67) return "rain";
-  if (code <= 77) return "snow";
-  if (code <= 82) return "showers";
-  if (code <= 86) return "snow showers";
-  return "thunderstorm";
+  if (code === 0) return "Clear";
+  if (code <= 2) return "Partly cloudy";
+  if (code === 3) return "Overcast";
+  if (code <= 48) return "Fog";
+  if (code <= 57) return "Drizzle";
+  if (code <= 67) return "Rain";
+  if (code <= 77) return "Snow";
+  if (code <= 82) return "Showers";
+  if (code <= 86) return "Snow showers";
+  return "Thunderstorm";
 }
 
-async function getJson(url) {
-  const r = await http.get(url);
-  if (!r.ok) throw new Error(`HTTP ${r.status}`);
-  return JSON.parse(r.body);
+// [keep]: seconds a stored answer is good for.
+async function getJson(url, keep) {
+  const r = keep ? await http.cached(url, keep) : await http.get(url);
+  if (!r.ok) throw new Error(`Open-Meteo answered HTTP ${r.status}`);
+  try {
+    return JSON.parse(r.body);
+  } catch (e) {
+    throw new Error("Open-Meteo sent something unexpected");
+  }
 }
 
 let place, data;
 try {
+  // Where a city is doesn't change: asked once a month, not in every run.
   const geo = await getJson(
-    `https://geocoding-api.open-meteo.com/v1/search?count=1&language=en&format=json&name=${encodeURIComponent(city)}`
+    `https://geocoding-api.open-meteo.com/v1/search?count=1&language=en&format=json&name=${encodeURIComponent(city)}`,
+    30 * 86400
   );
   if (!geo.results || geo.results.length === 0) return refuse(`No place named '${city}'`);
   place = geo.results[0];
@@ -114,12 +121,15 @@ const where = [place.name, place.country_code].filter(Boolean).join(", ");
 // the phone's date is.
 const rows = [];
 for (let i = 0; i < d.time.length; i++) {
+  // A day sent without its temperatures is left out: it would read as 0°.
+  if (d.temperature_2m_max[i] == null || d.temperature_2m_min[i] == null) continue;
   const day = WEEKDAYS[new Date(d.time[i] + "T12:00:00Z").getUTCDay()];
   const hi = Math.round(d.temperature_2m_max[i]);
   const lo = Math.round(d.temperature_2m_min[i]);
   const rain = d.precipitation_probability_max ? d.precipitation_probability_max[i] : null;
   rows.push({ label: names[i] || day, day, code: d.weather_code[i], lo, hi, rain });
 }
+if (rows.length === 0) return refuse("Open-Meteo sent no days");
 
 // WMO weather codes -> a symbol for the sky.
 function icon(code) {

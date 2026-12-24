@@ -2,7 +2,7 @@
 // @icon dictionary
 // @desc Define an English word: define <word>
 // @author Kolahal
-// @version 1.3
+// @version 1.4
 // @command
 // @usage <word>
 // @tags dictionary, words
@@ -19,9 +19,11 @@
 // A failure: what didn't work, in the theme's bad colour, and why under it.
 const fail = (what, why) => log(fmt.color("bad", what), why);
 
-const word = (argline || "").trim().toLowerCase();
+// A phone's keyboard may type ’ for ': the dictionary knows "don't" by the plain one.
+const word = (argline || "").trim().toLowerCase().replace(/[‘’]/g, "'");
 if (!word) return log(fmt.color("muted", "Usage: define <word>"));
-if (!/^[a-z][a-z' -]{0,40}$/.test(word)) return fail("No definition", `'${word}' isn't a word`);
+// Any letters, as English has "café" and "naïve" too.
+if (!/^[a-z\u00c0-\u024f][a-z\u00c0-\u024f' -]{0,40}$/.test(word)) return fail("No definition", `'${word}' isn't a word`);
 
 let r;
 try {

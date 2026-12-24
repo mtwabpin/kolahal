@@ -3,7 +3,7 @@
 -- @title Hacker News
 -- @icon news
 -- @author Kolahal
--- @version 1.8
+-- @version 1.9
 -- @requires 0.5.38
 -- @widget list 4x2
 -- @page front
@@ -146,12 +146,19 @@ end
 if quiet then return end
 
 -- rss.fresh raises an error on HTTP failure; catch it so a flaky network
--- produces one short line instead of a stack trace.
+-- produces one short line instead of a stack trace. On the timer the line comes once, until a run
+-- works again: hnrss.org can be down for hours.
 local ok, feed = pcall(rss.fresh, FEED)
 if not ok then
+  if started == "every" then
+    if store.get("failed") then return end
+    store.set("failed", "1")
+  end
   log(fmt.color("bad", "Couldn't fetch Hacker News"), tostring(feed))
   return
 end
+
+store.set("failed", nil)
 
 local items = feed.items or {}
 local count = #items

@@ -1,0 +1,316 @@
+// @name Dew on a web
+// @description A garden spider's web before sunrise, heavy with dew. Every drop shows the dawn upside down
+// @author Kolahal
+// @version 1.0
+// @license MIT
+// @requires 1.12.0
+// @tags nature, biology, spider, morning
+// @suits dark good, light good, wallpaper poor
+// @param spider on|off = on Spider in the middle
+// @param fade 0.0..1.0 = 1.0 Fade toward the newest lines
+// @animated
+// @fps 12
+//
+// The spider (Araneus) sits at the hub, head down, as they do. Around the hub is a small close mesh, then a free zone,
+// then the catching spiral: one thread, a ring further out each time around. Between the spokes it runs straight, and
+// sags under its water. A drop is a small lens, so the bright sky is at its foot and the dark field at its head.
+//
+// The air moves the web a little, and the drops catch the light in turn. Every motion makes whole turns in the 6283
+// seconds after which Kolahal's clock begins again, so it never jumps. Over the log it is calmer and sinks into the
+// page toward the newest lines, as much as `fade` says.
+//
+// What it costs: little. A pixel finds its two spokes, its ring and its drop by counting, without a loop. Only close
+// to the hub does it go through the spider's eight legs.
+
+uniform shader content;
+uniform float2 resolution;
+uniform float time;
+uniform float dark;
+uniform float wallpaper;
+uniform float spider;
+uniform float fade;
+layout(color) uniform half4 bg;
+
+const float TAU = 6.2831853;
+// Times a whole number, this is a motion that ends where it began when the clock begins again.
+const float WHOLE = 0.001000029;
+const float SPOKES = 27.0;
+const float2 HUB = float2(0.030, 0.400);
+// From one ring to the next, and where the first one is.
+const float RING = 0.0345;
+const float FIRST = 0.128;
+
+float hash1(float n) {
+    n = fract(n * 0.1031);
+    n *= n + 33.33;
+    n *= n + n;
+    return fract(n);
+}
+
+// A number from 0 to 1 that looks random for each p (Dave Hoskins' hash without sine).
+float hash2(float2 p) {
+    float3 q = fract(float3(p.xyx) * 0.1031);
+    q += dot(q, q.yzx + 33.33);
+    return fract((q.x + q.y) * q.z);
+}
+
+float noise(float2 p) {
+    float2 i = floor(p);
+    float2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash2(i), hash2(i + float2(1.0, 0.0)), f.x),
+               mix(hash2(i + float2(0.0, 1.0)), hash2(i + float2(1.0, 1.0)), f.x), f.y);
+}
+
+float sq(float x) {
+    return x * x;
+}
+
+// How much of a thread `w` wide to each side covers a pixel e wide, t from its middle. One thinner than a pixel and
+// a half is drawn that wide and fainter instead, so that it doesn't flicker as it moves.
+float strand(float t, float w, float e) {
+    return clamp((max(w, 0.75 * e) - t) / e + 0.5, 0.0, 1.0) * min(1.0, w / (0.75 * e));
+}
+
+// The angle of spoke i, also below 0 and past the last one.
+float spoke(float i) {
+    return (i + 0.42 * (hash1(mod(i, SPOKES) + 2.0) - 0.5)) / SPOKES * TAU;
+}
+
+float3 dawnColor() {
+    return mix(float3(1.000, 0.860, 0.690), float3(1.000, 0.640, 0.400), dark);
+}
+
+float3 fieldColor() {
+    return mix(float3(0.300, 0.370, 0.390), float3(0.012, 0.017, 0.022), dark);
+}
+
+// A drop of this radius, o from its middle.
+float3 drop(float3 color, float2 o, float radius, float id, float px) {
+    float d = length(o);
+    if (d > 0.0100) return color;
+    float3 dawn = dawnColor();
+    float twinkle = 0.5 + 0.5 * sin(time * WHOLE * (300.0 + floor(id * 500.0)) + id * 40.0);
+    twinkle *= twinkle * twinkle;
+    // It scatters a little light into the air around it.
+    if (radius > 0.004) color += dawn * exp(-d / (radius * 1.1)) * dark * (0.10 + 0.22 * twinkle) * (1.0 - smoothstep(0.0045, 0.0100, d));
+    // One smaller than a pixel is drawn that large and fainter instead.
+    float seen = max(radius, 0.75 * px);
+    float cover = clamp((seen - d) / px + 0.5, 0.0, 1.0) * sq(radius / seen);
+    if (cover <= 0.0) return color;
+    float2 u = o / seen;
+    float r2 = min(dot(u, u), 1.0);
+    float y = u.y * (1.0 + 0.7 * r2);
+    float3 c = mix(dawn * mix(1.0, 1.12, dark), fieldColor() * 0.8, smoothstep(-0.50, 0.42, y + 0.12 * sin(u.x * 5.0 + id * 9.0)));
+    c = mix(c, mix(float3(0.560, 0.660, 0.780), float3(0.210, 0.168, 0.252), dark), (1.0 - smoothstep(-1.30, -0.62, y)) * 0.75);
+    c *= 1.0 - mix(0.40, 0.75, dark) * smoothstep(0.62, 1.0, r2) * smoothstep(-0.7, 0.5, u.y);
+    c += float3(1.0, 0.96, 0.90) * (1.0 - smoothstep(0.10, 0.30, length(u - float2(-0.30, 0.42)))) * (0.55 + 0.6 * twinkle);
+    return mix(color, c + dawn * 0.35 * twinkle, cover);
+}
+
+// From a place on a thread, o.x around the hub and o.y away from it at the angle a, to the picture's own x and y.
+float2 upright(float2 o, float a) {
+    return float2(cos(a) * o.y - sin(a) * o.x, sin(a) * o.y + cos(a) * o.x);
+}
+
+// How far p is from a piece of a leg from a to b that thins from w0 to w1 (x), and how far along it is (y).
+float2 limb(float2 p, float2 a, float2 b, float w0, float w1) {
+    float2 d = b - a;
+    float s = clamp(dot(p - a, d) / dot(d, d), 0.0, 1.0);
+    return float2(length(p - a - d * s) - mix(w0, w1, s), s);
+}
+
+float3 animal(float3 color, float2 s, float px) {
+    float3 coat = mix(float3(0.230, 0.130, 0.100), float3(0.040, 0.022, 0.018), dark);
+    float3 warm = mix(float3(0.720, 0.430, 0.240), float3(0.480, 0.210, 0.085), dark);
+    float3 lit = mix(float3(1.000, 0.830, 0.630), float3(1.000, 0.620, 0.360), dark);
+    float2 m = float2(abs(s.x), s.y);
+    float hand = s.x > 0.0 ? 1.0 : 0.0;
+    for (int i = 0; i < 4; i++) {
+        // Two pairs reach forward, which is down; the short third to the side; the fourth back.
+        float k = float(i);
+        float g = 0.012 * (hash1(k + hand * 7.0 + 3.0) - 0.5);
+        float2 a = float2(0.010, -0.010 + 0.0055 * k);
+        float2 b = (i == 0 ? float2(0.030, -0.052) : (i == 1 ? float2(0.048, -0.036) : (i == 2 ? float2(0.036, 0.004) : float2(0.046, 0.036)))) + g;
+        float2 c = (i == 0 ? float2(0.040, -0.108) : (i == 1 ? float2(0.076, -0.082) : (i == 2 ? float2(0.060, -0.008) : float2(0.064, 0.082)))) + float2(g, -g);
+        float2 e = (i == 0 ? float2(0.030, -0.152) : (i == 1 ? float2(0.082, -0.126) : (i == 2 ? float2(0.078, -0.022) : float2(0.058, 0.124)))) + g;
+        float2 d = limb(m, a, b, 0.0046, 0.0040);
+        float w = 0.0043;
+        float2 d1 = limb(m, b, c, 0.0038, 0.0025);
+        if (d1.x < d.x) {
+            d = d1;
+            w = 0.0032;
+        }
+        d1 = limb(m, c, e, 0.0024, 0.0010);
+        if (d1.x < d.x) {
+            d = d1;
+            w = 0.0017;
+        }
+        float cover = clamp(-d.x / px + 0.5, 0.0, 1.0);
+        if (cover <= 0.0) continue;
+        float rim = 1.0 - clamp(-d.x / w, 0.0, 1.0);
+        float3 leg = mix(warm, coat, smoothstep(0.35, 0.65, 0.5 + 0.5 * cos(d.y * TAU)) * 0.85) * mix(1.0, 0.75, dark);
+        color = mix(color, mix(leg, lit, rim * rim * mix(0.30, 0.75, dark)), cover);
+    }
+    // Head and chest below, then the round abdomen with its white cross.
+    float2 u = (s - float2(0.0, -0.013)) / float2(0.0145, 0.0190);
+    float k = min(length(u), 2.0);
+    float edge = min(k, 1.0);
+    color = mix(color, mix(mix(warm, coat, 0.55 + 0.3 * cos(u.x * 5.0)), lit, edge * edge * edge * edge * edge * 0.6), clamp((1.0 - k) * 0.0150 / px + 0.5, 0.0, 1.0));
+    float2 o = s - float2(0.0, 0.031);
+    u = o / float2(0.0290 + 0.0035 * smoothstep(-0.02, 0.03, o.y), 0.0350);
+    k = length(u);
+    float cover = clamp((1.0 - k) * 0.0300 / px + 0.5, 0.0, 1.0);
+    if (cover <= 0.0) return color;
+    float mark = smoothstep(0.02, 0.10, 0.56 + 0.10 * sin(u.y * 15.0) + 0.16 * u.y - abs(u.x));
+    float3 body = mix(warm, coat, mark * 0.75) * (0.75 + 0.5 * noise(s * 420.0));
+    float beads = smoothstep(0.35, 0.65, 0.5 + 0.5 * sin((abs(u.x) > abs(u.y - 0.30) ? u.x : u.y) * 24.0));
+    float cross1 = max((1.0 - smoothstep(0.045, 0.085, abs(u.x))) * (1.0 - smoothstep(0.46, 0.52, abs(u.y - 0.22))),
+        (1.0 - smoothstep(0.045, 0.085, abs(u.y - 0.34))) * (1.0 - smoothstep(0.33, 0.39, abs(u.x))));
+    body = mix(body, mix(float3(1.00, 0.97, 0.90), float3(0.900, 0.760, 0.600), dark), cross1 * (0.55 + 0.45 * beads));
+    float l = clamp(dot(float3(u, sqrt(max(1.0 - k * k, 0.0))), float3(-0.4157, -0.7364, 0.5345)) * 0.6 + 0.42, 0.0, 1.0);
+    body *= mix(0.60 + 0.50 * l, 0.22 + 1.05 * l * l, dark);
+    edge = min(k, 1.0);
+    edge *= edge * edge;
+    return mix(color, mix(body, lit, edge * edge * (0.25 + 0.6 * clamp(-u.y * 0.6 - u.x * 0.3 + 0.35, 0.0, 1.0))), cover);
+}
+
+// The picture at p, in widths of a phone from the middle of the screen, y up. px is a pixel.
+float3 paint(float2 p, float px) {
+    float3 back = float3(bg.rgb);
+    float beat = time * WHOLE;
+    float3 dawn = dawnColor();
+    float3 field = fieldColor();
+    float3 high = mix(float3(0.440, 0.590, 0.770), float3(0.022, 0.036, 0.072), dark);
+    float3 dusk = mix(float3(0.800, 0.770, 0.830), float3(0.150, 0.120, 0.180), dark);
+    float3 low = mix(mix(float3(0.760, 0.790, 0.790), back, 0.40), mix(float3(0.008, 0.010, 0.015), back * 0.12, 0.4), dark);
+
+    // Sky, the first light low behind the field, and mist between the hedges.
+    float3 color = mix(dusk, high, smoothstep(-0.05, 0.78, p.y));
+    float2 sun = p - float2(-0.16, -0.06);
+    float2 glow = sun * float2(0.9, 2.3);
+    color = mix(color, dawn * mix(1.0, 0.74, dark), mix(0.85, 0.68, dark) * exp(-dot(glow, glow) * 5.5));
+    if (p.y < 0.05) {
+        for (int i = 0; i < 3; i++) {
+            float k = float(i);
+            float hill = -0.075 - 0.085 * k + 0.05 * noise(float2(p.x * (2.0 + 1.5 * k) + k * 7.0 + 20.0, k)) + 0.016 * noise(float2(p.x * 14.0 + k * 3.0 + 60.0, k + 5.0));
+            float3 mist = mix(mix(dusk, dawn, 0.24) * mix(0.92, 0.50, dark), mix(mix(field, dusk, 0.35), field, dark), (k + 1.0) / 3.0);
+            color = mix(color, mist, 1.0 - smoothstep(hill - 0.030, hill + 0.022, p.y));
+        }
+        // Drops on the grass far behind, out of focus.
+        for (int i = 0; i < 7; i++) {
+            float k = float(i);
+            float size = 0.022 + 0.035 * hash1(k + 51.0);
+            float d = length(p - float2(hash1(k + 4.0) - 0.5, -0.12 - 0.30 * hash1(k + 31.0))) / size;
+            if (d < 1.0) color = mix(color, dawn, (1.0 - smoothstep(0.86, 1.0, d)) * (0.65 + 0.5 * smoothstep(0.5, 0.95, d)) * mix(0.26, 0.10, dark) * (0.7 + 0.3 * sin(beat * (400.0 + 60.0 * k) + k)));
+        }
+    }
+    float sink = (1.0 - smoothstep(-0.52, -0.02, p.y)) * mix(0.72, 0.86, dark);
+
+    // The web's own place: turned a little from the eye, and bellied by the air.
+    float2 q = p - HUB;
+    float air = sin(beat * 900.0) * 0.6 + sin(beat * 1410.0 + 1.0) * 0.4;
+    float qq = dot(q, q);
+    q.x += 0.010 * air * (1.0 - exp(-qq * 5.0)) + 0.024 * sin(q.y * 3.0 + beat * 900.0) * min(qq, 1.0);
+    q = float2(q.x * 1.10 + q.y * 0.06, q.y * 0.94);
+    float r = length(q);
+    float a = atan(q.y, q.x);
+    if (a < 0.0) a += TAU;
+    // The spokes on both sides.
+    float i0 = floor(a / TAU * SPOKES);
+    float a0 = spoke(i0);
+    float a1 = spoke(i0 + 1.0);
+    if (a < a0) {
+        i0 -= 1.0;
+        a1 = a0;
+        a0 = spoke(i0);
+    } else if (a >= a1) {
+        i0 += 1.0;
+        a0 = a1;
+        a1 = spoke(i0 + 1.0);
+    }
+    float mid = 0.5 * (a0 + a1);
+    float wide = 0.5 * (a1 - a0);
+    float da = a - mid;
+    float id = mod(i0, SPOKES);
+
+    float3 silk = mix(float3(0.960, 0.970, 0.990), float3(0.560, 0.560, 0.640), dark);
+    silk = mix(silk, dawn, mix(0.2, 0.55, dark) * exp(-dot(sun, sun) * 3.0));
+    float strong = mix(0.90, 0.75, dark);
+    float away = r * sin(min(da > 0.0 ? a1 - a : a - a0, 1.5));
+    float who = da > 0.0 ? mod(i0 + 1.0, SPOKES) : id;
+    color = mix(color, silk, strand(away, 0.0011, px) * strong * smoothstep(0.010, 0.03, r) * 0.9);
+    if (r > 0.05) {
+        // Small drops sit along a spoke.
+        float g = r / 0.0125;
+        float h = hash2(float2(floor(g), who + 60.0));
+        float2 o = float2(da > 0.0 ? -away : away, (fract(g) - 0.5 - 0.3 * (h - 0.5)) * 0.0125);
+        color = drop(color, upright(o, a), 0.0008 + 0.0030 * h * h, h, px);
+    }
+
+    // The threads across. c is the distance from the hub along the spokes at which this one is tied.
+    float bend = da / wide;
+    float slack = 1.0 - bend * bend;
+    float c = r * cos(da) / cos(wide) + slack * r * (0.012 + 0.042 * sin(mid));
+    float turns = (i0 + (bend + 1.0) * 0.5) / SPOKES;
+    if (r < 0.075) {
+        float m = c / 0.0088 - turns;
+        color = mix(color, silk, strand(abs(fract(m) - 0.5) * 0.0088, 0.0007, px) * 0.6 * strong * (1.0 - smoothstep(0.066, 0.075, r)));
+    } else if (c > FIRST - 0.03 && c < 0.73) {
+        float m = pow(max((c - FIRST) / RING, 0.0), 0.93) - turns;
+        float ring = floor(m + 0.5);
+        float gap = (m - ring) * RING * 1.10;
+        float edge = 0.60 + 0.10 * hash1(floor(id / 2.0) + 77.0);
+        // Here and there a thread is torn.
+        if (ring > 0.5 && FIRST + ring * RING * 1.08 < edge && hash2(float2(ring, id + 9.0)) > 0.035) {
+            color = mix(color, silk, strand(abs(gap), 0.0008, px) * strong * 0.85);
+            float l = r * sin(da);
+            float g = floor(l / 0.0205);
+            float h = hash2(float2(g + ring * 31.0, id + 3.0));
+            float h2 = hash2(float2(g + 7.0, ring + id * 13.0));
+            float radius = min((0.0026 + 0.0062 * h * h) * (0.72 + 0.48 * slack) * (0.75 + 0.5 * noise(q * 6.0 + 40.0)), 0.0072);
+            if (abs(l) < r * sin(wide) - radius * 0.6) {
+                // Back into the picture's own up and down.
+                float2 o = float2((fract(l / 0.0205) - 0.5 - 0.30 * (h2 - 0.5)) * 0.0205, gap);
+                color = drop(color, upright(o, mid), radius, h2, px);
+            }
+        }
+    }
+    if (qq < 0.036 && spider < 0.5) color = animal(color, p - HUB, px);
+    return mix(color, low, sink);
+}
+
+// How much of the page is the theme's own toward the newest lines, over the log, with fade counted in.
+float ground(float y) {
+    return clamp(fade, 0.0, 1.0) * smoothstep(0.32, 0.80, y);
+}
+
+half4 main(float2 xy) {
+    float4 under = float4(content.eval(xy));
+    float y = xy.y / resolution.y;
+    if (y > 0.80 && wallpaper < 0.5 && fade >= 1.0) return half4(under);
+    // Text and pictures are opaque, and Kolahal draws the page a step under opaque. The color test keeps
+    // the soft edges of letters. Nothing is drawn over either.
+    float3 back = float3(bg.rgb);
+    float amount = (1.0 - clamp(length(under.rgb - back * under.a) * 5.0, 0.0, 1.0)) * (1.0 - step(0.999, under.a));
+    if (amount <= 0.0) return half4(under);
+
+    // Measured in widths of a phone from the middle, y up. A wide screen shows more to both sides, and a low one
+    // a little less above.
+    float px = 1.0 / min(resolution.x, resolution.y * 0.62);
+    float2 p = float2(xy.x - 0.5 * resolution.x, 0.5 * resolution.y - xy.y) * px;
+    p.y += 0.55 * max(1.0 - 0.5 * resolution.y * px, 0.0);
+    float3 color = paint(p, px);
+    if (wallpaper < 0.5) {
+        // Behind text it keeps its shapes but not its contrast: never bright under light text or dark under
+        // dark text. And it sinks into the page lower down.
+        float3 over = color - back;
+        float l = abs(dot(over, float3(0.30, 0.59, 0.11)));
+        color = back + over * mix(0.60, 0.80, dark) / (1.0 + 1.7 * l);
+        amount *= 1.0 - ground(y);
+    }
+    // Dither, last of all, so the long gradients have no steps: noise of one level of the screen to either side.
+    color = mix(under.rgb, clamp(color, 0.0, 1.0), amount) + (hash2(xy) + hash2(xy + 41.0) - 1.0) / 255.0;
+    float alpha = mix(under.a, 1.0, amount);
+    return half4(float4(clamp(color, 0.0, alpha), alpha));
+}

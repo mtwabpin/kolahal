@@ -1,0 +1,319 @@
+// @name Diatoms
+// @description Algae in shells of glass, lit from behind: a large wheel of ribs and pores, and smaller ones that drift far off
+// @author Kolahal
+// @version 1.0
+// @license MIT
+// @requires 1.12.0
+// @tags biology, sea, glass, nature
+// @suits dark good, light good, wallpaper poor
+// @param fade 0.0..1.0 = 1.0 Fade toward the newest lines
+// @animated
+// @fps 6
+//
+// The large one is modeled on Arachnoidiscus: two round valves held apart by a girdle, each with ribs that double
+// toward the rim and rows of pores between them. Its tints are those of thin glass, which follow its thickness,
+// so they stay the same in every theme. The far ones are a triangle (Triceratium), boats (Pinnularia) and small
+// wheels (Coscinodiscus). The large one turns once in 21 minutes.
+//
+// What it costs: two looks at the large shell, one for each valve, and one at each small one that the pixel is
+// in. Ribs and pores turn into their average before they are thinner than a pixel.
+
+uniform shader content;
+uniform float2 resolution;
+uniform float time;
+uniform float dark;
+uniform float wallpaper;
+uniform float fade;
+layout(color) uniform half4 bg;
+
+const float TAU = 6.2831853;
+const float W = 6.2831853 / 6283.0;
+float hash2(float2 p) { float3 q = fract(float3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+float noise(float2 p) {
+    float2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash2(i), hash2(i + float2(1, 0)), f.x), mix(hash2(i + float2(0, 1)), hash2(i + float2(1, 1)), f.x), f.y);
+}
+
+// A direction for each corner of the squares that noise is made of.
+float2 slant(float2 p) {
+    float3 q = fract(float3(p.xyx) * float3(0.1031, 0.1030, 0.0973));
+    q += dot(q, q.yzx + 33.33);
+    return fract((q.xx + q.yz) * q.zy) * 2.0 - 1.0;
+}
+
+// Smooth noise around 0.5 (gradient noise), for what is wide and dim. It has slopes at the corners and not heights,
+// blends them by a curve with no kink, and is turned by 37 degrees, so its squares don't show.
+float billow(float2 p) {
+    p = float2(0.7986 * p.x - 0.6018 * p.y, 0.6018 * p.x + 0.7986 * p.y);
+    float2 i = floor(p);
+    float2 f = p - i;
+    float2 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+    float a = dot(slant(i), f);
+    float b = dot(slant(i + float2(1.0, 0.0)), f - float2(1.0, 0.0));
+    float c = dot(slant(i + float2(0.0, 1.0)), f - float2(0.0, 1.0));
+    float d = dot(slant(i + float2(1.0, 1.0)), f - float2(1.0, 1.0));
+    return 0.5 + 1.2 * mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+}
+float2x2 rot(float a) { float c = cos(a), s = sin(a); return float2x2(c, s, -s, c); }
+float below(float w, float d, float e) { return clamp((w - d) / e + 0.5, 0.0, 1.0); }
+
+// A pore, seen as a small lens: x the glass around it, y the light on the slope of its wall.
+float2 pore(float2 f, float rad, float e, float2 L) {
+    float d = length(f);
+    float gone = smoothstep(0.22, 0.55, e);
+    float hole = below(rad, d, e);
+    float wall = exp(-pow((d - rad) / max(0.11, 0.8 * e), 2.0));
+    float slope = wall * -dot(f / max(d, 0.001), L);
+    return float2(mix(1.0 - hole, 0.62, gone), mix(slope, 0.10, gone));
+}
+
+// The web shell, radius 1. x glass, y light on edges, z ribs' height, w inside.
+float4 web(float2 q, float e, float2 L) {
+    float r = length(q);
+    float inside = below(1.0, r, e);
+    if (inside <= 0.0) return float4(0.0);
+    float a = atan(q.y, q.x) / TAU + 0.5;
+    float2 R = q / max(r, 0.001), T = float2(-R.y, R.x);
+    float2 l = float2(dot(L, T), dot(L, R));
+    const float N = 26.0;
+    float glass = 0.55, edge = 0.0, rib = 0.0;
+
+    // Ribs: 26, twice as many past the middle, four times as many at the rim.
+    float arc = r * TAU;
+    for (int i = 0; i < 3; i++) {
+        float n = i == 0 ? N : (i == 1 ? N : 2.0 * N);
+        float sh = i == 0 ? 0.0 : 0.5;
+        float starts = i == 0 ? 0.235 : (i == 1 ? 0.50 : 0.80);
+        float u = fract(a * n + sh) - 0.5;
+        float d = abs(u) / n * arc;
+        float w = (i == 0 ? 0.0080 : (i == 1 ? 0.0060 : 0.0045)) * (0.75 + 0.5 * r);
+        float on = smoothstep(starts, starts + 0.03, r);
+        float c = below(w, d, e) * on;
+        rib = max(rib, c * (i == 0 ? 1.0 : (i == 1 ? 0.85 : 0.7)));
+        edge += on * exp(-pow((d - w) / max(0.0045, e * 0.8), 2.0)) * (u > 0.0 ? 1.0 : -1.0) * l.x * 0.9;
+    }
+    // Pores in rows between the ribs: their number doubles with the ribs, so their size stays.
+    float rows = r > 0.25 ? 1.0 : 0.0;
+    if (rows > 0.0 && r < 0.945) {
+        const float STEP = 0.0345;
+        float v = (r - 0.25) / STEP;
+        float iv = floor(v);
+        float rc = 0.25 + (iv + 0.5) * STEP;
+        float n = N * (rc < 0.33 ? 2.0 : (rc < 0.50 ? 3.0 : (rc < 0.80 ? 6.0 : 8.0)));
+        float2 f = float2((fract(a * n) - 0.5) / n * TAU * rc, (fract(v) - 0.5) * STEP) / STEP;
+        float2 c = pore(f, 0.30, e / STEP, l);
+        glass = mix(glass, 0.03 + 0.62 * c.x, 1.0);
+        edge += c.y * 0.95 * (1.0 - rib);
+        // A thin ring between rows.
+        glass += 0.16 * below(0.0022, abs(fract(v + 0.5) - 0.5) * STEP, e);
+    }
+    // The clear middle: a rosette of slits, and a boss.
+    if (r < 0.26) {
+        float n = N * 0.5;
+        float u = (fract(a * n) - 0.5) / n * arc;
+        float2 f = float2(u, (r - 0.165));
+        float slit = length(float2(f.x, max(abs(f.y) - 0.036, 0.0)));
+        glass = 0.50 + 0.60 * below(0.0070, slit, e);
+        edge += 0.20 * dot(q, L) / 0.26;
+        glass += 0.22 * exp(-pow((r - 0.235) * 70.0, 2.0)) + 0.18 * exp(-pow((r - 0.085) * 60.0, 2.0));
+        edge += 0.9 * exp(-pow((r - 0.24) * 90.0, 2.0)) * l.y;
+    }
+    // The rim: a thick rolled edge with a fine tooth on it.
+    float rim = smoothstep(0.945, 0.955, r);
+    glass = mix(glass, 0.70 + 0.22 * cos(a * TAU * N * 8.0) * (1.0 - smoothstep(0.3, 0.9, e * N * 8.0 / 3.0)), rim);
+    edge += (exp(-pow((r - 0.988) * 85.0, 2.0)) - 0.8 * exp(-pow((r - 0.955) * 110.0, 2.0))) * l.y * 1.5;
+    glass = max(glass, 0.45 + 0.5 * rib);
+    return float4(glass, edge, rib, inside);
+}
+
+// The far ones. kind 0 triangle, 1 boat, 2 round. x glass, y edge light, z inside.
+float3 small(float2 q, float kind, float e, float2 L) {
+    float d; float g = 0.5; float ed = 0.0;
+    if (kind < 0.5) {
+        // Three sides, each a little hollow, and blunt corners.
+        float a = atan(q.x, q.y);
+        float k = TAU / 3.0;
+        float b = mod(a + 0.5 * k, k) - 0.5 * k;
+        float r = length(q);
+        float2 m = r * float2(sin(b), cos(b));       // a corner points up m.y
+        d = max(dot(float2(abs(m.x), m.y), float2(0.866, 0.5)) - 0.47 - 0.05 * (r - 0.6), r - 0.93);
+        float2 h = q * 11.0;
+        float2 s = float2(1.0, 1.7320508);
+        float2 u = mod(h, s) - 0.5 * s, w = mod(h + 0.5 * s, s) - 0.5 * s;
+        float2 f = dot(u, u) < dot(w, w) ? u : w;
+        float2 c = pore(f, 0.31, e * 11.0, L);
+        g = 0.12 + 0.55 * c.x; ed = c.y;
+        float cor = smoothstep(0.66, 0.70, r);
+        g = mix(g, 0.62, cor); ed *= 1.0 - cor;
+        g += 0.4 * exp(-pow((r - 0.68) * 34.0, 2.0));
+    } else if (kind < 1.5) {
+        // A boat: ribs from the edge, a clear middle line with the raphe slit.
+        float w = 0.205 * pow(max(1.0 - pow(abs(q.y), 3.2), 0.0), 0.62) + 0.012 * exp(-q.y * q.y * 30.0);
+        d = max(abs(q.x) - w, abs(q.y) - 1.0);
+        float u = q.y * 30.0 + (abs(q.x) * 7.0) * (abs(q.y) > 0.5 ? -1.0 : 1.0) * sign(q.y);
+        float rb = 0.5 + 0.5 * cos(u * TAU);
+        rb = mix(rb, 0.5, smoothstep(0.25, 0.7, e * 30.0));
+        float mid = 1.0 - smoothstep(0.050, 0.062, abs(q.x) - 0.05 * exp(-q.y * q.y * 60.0));
+        g = mix(0.18 + 0.58 * rb, 0.40, mid);
+        float slit = abs(q.x + 0.010 * sin(q.y * 3.0));
+        g += 0.45 * mid * below(0.009, slit, e) * smoothstep(0.05, 0.09, abs(q.y)) + 0.35 * exp(-dot(q, q) * 700.0);
+        ed = -0.5 * sin(u * TAU) * (1.0 - mid) * L.y * (1.0 - smoothstep(0.2, 0.6, e * 30.0));
+    } else {
+        float r = length(q);
+        d = r - 0.95;
+        // Rows of pores that turn in arcs, as in a sunflower's head.
+        float a = atan(q.y, q.x) / TAU;
+        float s1 = 0.5 + 0.5 * cos(TAU * (a * 21.0 + r * 6.5)), s2 = 0.5 + 0.5 * cos(TAU * (a * 21.0 - r * 6.5));
+        float hole = smoothstep(0.35, 0.75, s1 * s2);
+        g = mix(0.62, 0.15, hole * smoothstep(0.05, 0.2, r) * (1.0 - smoothstep(0.86, 0.90, r)));
+    }
+    float inside = below(0.0, d, e);
+    g += 0.55 * exp(-pow((d + 0.030) * 38.0, 2.0));
+    return float3(g, ed, inside);
+}
+
+// The picture at p, where a pixel is px wide, over a page of the color `back`.
+float3 scene(float2 p, float px, float3 back) {
+    float2 sun = float2(-0.42, 0.98);
+    float2 L = normalize(float2(-0.55, 0.83));
+
+    float3 deep = back * mix(float3(0.935, 0.937, 0.955), float3(0.21, 0.23, 0.29), dark);
+    float3 mist = mix(mix(float3(0.715, 0.810, 0.835), back, 0.15), mix(float3(0.070, 0.190, 0.245), back, 0.20), dark);
+    float3 lamp = mix(float3(1.0, 0.990, 0.965), float3(0.480, 0.720, 0.760), dark);
+    float3 glass = mix(float3(1.0, 0.995, 0.985), float3(0.700, 0.880, 0.900), dark);
+    float3 warm = mix(float3(0.960, 0.760, 0.560), float3(0.985, 0.790, 0.560), dark);
+    float3 violet = mix(float3(0.660, 0.610, 0.760), float3(0.500, 0.440, 0.720), dark);
+
+    // On a wide screen the light reaches farther to the sides.
+    float beside = abs(p.x - sun.x);
+    float past = clamp((beside - 0.65) / 0.60, 0.0, 1.0);
+    beside -= 0.195 * past * past + 0.65 * max(beside - 1.25, 0.0);    // with no kink, which would show as a line
+    float away = length(float2(beside, 0.85 * (p.y - sun.y)));
+    float bank = billow(p * float2(2.0, 2.7) + 11.0);
+    float3 sky = mix(deep, mist, clamp(1.15 * exp(-away * 1.15) * (0.70 + 0.6 * bank), 0.0, 1.0));
+    sky = mix(sky, lamp, 0.62 * exp(-away * away * 3.4));
+    float3 color = sky;
+
+    // The far ones, the farthest first.
+    for (int i = 0; i < 8; i++) {
+        float4 s;     // place, size, turn
+        float3 k;     // kind, nearness, flattening
+        if (i == 0)      { s = float4(-0.36, -0.02, 0.040, 0.3); k = float3(2.0, 0.16, 0.8); }
+        else if (i == 1) { s = float4(0.30, 0.985, 0.050, 0.5); k = float3(1.0, 0.22, 1.0); }
+        else if (i == 2) { s = float4(0.40, -0.30, 0.048, 2.1); k = float3(0.0, 0.18, 0.8); }
+        else if (i == 3) { s = float4(-0.13, -0.37, 0.060, 1.0); k = float3(1.0, 0.24, 1.0); }
+        else if (i == 4) { s = float4(-0.05, 0.94, 0.066, 0.2); k = float3(2.0, 0.34, 0.62); }
+        else if (i == 5) { s = float4(0.20, -0.62, 0.075, 0.4); k = float3(2.0, 0.22, 0.55); }
+        else if (i == 6) { s = float4(-0.35, 0.70, 0.105, 0.35); k = float3(0.0, 0.62, 0.86); }
+        else             { s = float4(-0.33, -0.44, 0.185, -0.62); k = float3(1.0, 0.50, 1.0); }
+        float f = float(i);
+        float2 at = s.xy + 0.012 * float2(sin(time * W * 40.0 + f * 2.0), cos(time * W * 33.0 + f));
+        float2 q = p - at;
+        if (dot(q, q) > s.z * s.z * 1.1) continue;
+        float turn = s.w + (mod(f, 2.0) < 0.5 ? 1.0 : -1.0) * time * W * (k.x < 1.5 ? 6.0 : 9.0);
+        q = rot(-0.5) * q; q.y /= k.z; q = rot(0.5 + turn) * q / s.z;
+        float2 l = rot(turn) * L;
+        float3 c = small(q, k.x, px / s.z / k.z, l);
+        float lum = clamp(c.x * 0.75 + c.y * 0.9, 0.0, 1.3);
+        float3 body = mix(sky, glass, lum * mix(0.55, 0.85, k.y));
+        if (dark < 0.5) body = mix(mix(sky, float3(0.36, 0.48, 0.56), 0.75), float3(1.0), clamp(lum, 0.0, 1.0));
+        color = mix(color, body, c.z * mix(0.30, 0.92, k.y) * mix(0.45, 1.0, smoothstep(-0.8, 0.2, p.y)));
+    }
+
+    // The large one: it leans back, so that both valves and the girdle show.
+    float2 at = float2(0.150, 0.335);
+    const float RAD = 0.545, TILT = 0.80, AX = 0.62;   // size, flattening, direction of the lean
+    float2 depth = rot(AX) * float2(0.0, -1.0) * 0.105;     // from the near valve to the far one
+    float turn = time * W * 5.0;
+    float2 q = p - at;
+    float2 qa = rot(-AX) * q, qb = rot(-AX) * (q - depth);
+    qa.y /= TILT; qb.y /= TILT;
+    qa /= RAD; qb /= RAD;
+    float e = px / RAD / 0.9;
+    float2 l = rot(-AX) * L;
+    float ra = length(qa);
+
+    // Girdle: the wall between the valves, the hull of both rims.
+    float2 qh = rot(-AX) * q / RAD;                       // before flattening
+    float dep = 0.105 / RAD;
+    float hx = abs(qh.x);
+    float rimY = -sqrt(max(1.0 - hx * hx, 0.0)) * TILT;   // the near rim's lower edge
+    float g = (rimY - qh.y) / dep;                      // 0 at the near valve, 1 at the far one
+    float hull = below(1.0, hx, e) * step(0.0, g) * below(1.0, g, e / dep);
+
+    float4 rear = web(rot(turn) * qb * float2(1.0, 1.0), e, rot(turn) * l);
+    float4 fore = web(rot(turn) * qa, e, rot(turn) * l);
+    // Light through glass: strong toward the lamp, and interference tints that follow the thickness.
+    float close = exp(-away * 0.95);
+    float tint = 0.5 + 0.5 * sin(ra * 7.5 + dot(q, L) * 6.0 + 0.8);
+    float3 film = mix(glass, warm, smoothstep(0.50, 1.0, tint) * 0.62);
+    film = mix(film, violet, smoothstep(0.55, 1.0, 1.0 - tint) * 0.38);
+
+    if (rear.w > 0.0) {
+        float v = clamp(rear.x * 0.26 + rear.y * 0.32, 0.0, 1.0) * (0.35 + 1.3 * close);
+        float3 b = dark > 0.5 ? sky * 0.55 + mist * 0.10 + glass * v * 0.50
+                            : mix(float3(0.52, 0.62, 0.69), float3(0.88, 0.92, 0.93), clamp(rear.x * 0.6 + rear.y * 0.5, 0.0, 1.0));
+        color = mix(color, b, rear.w * 0.92);
+    }
+    if (hull > 0.0) {
+        // Bands of the girdle, with a fine row of slits on each.
+        float bands = abs(fract(g * 4.0) - 0.5) * 2.0;
+        float around = asin(clamp(qh.x, -1.0, 1.0)) / TAU + turn / TAU;
+        float slit = smoothstep(0.2, 0.8, cos(around * TAU * 208.0)) * smoothstep(0.35, 0.6, 1.0 - bands);
+        float v = 0.16 + 0.52 * pow(bands, 5.0) + 0.12 * slit;
+        float side = 0.30 + 0.9 * pow(hx, 5.0);
+        float3 b = dark > 0.5 ? sky * 0.45 + film * v * side * (0.40 + 0.9 * close)
+                            : mix(float3(0.46, 0.55, 0.63), float3(0.95), clamp(v * 1.3 * side + 0.2, 0.0, 1.0));
+        color = mix(color, b, hull * 0.86);
+    }
+    if (fore.w > 0.0) {
+        float bump = 0.5 + 0.5 * dot(qa, l);          // the valve is a shallow dome
+        float v = fore.x * 0.40 + max(fore.y, 0.0) * 0.72 + 0.30 * fore.z;
+        v *= (0.22 + 1.75 * close) * (0.45 + 0.75 * bump);
+        if (dark > 0.5) {
+            float solid = 1.0 - smoothstep(0.235, 0.25, ra);
+            float3 b = mix(color, sky * 0.62 + mist * 0.22, 0.80 * solid) * (1.0 - 0.52 * fore.x) * (1.0 - 0.35 * max(-fore.y, 0.0)) + film * v * 0.86;
+            color = mix(color, b, fore.w);
+        } else {
+            float3 body = mix(mix(float3(0.40, 0.52, 0.60), violet, 0.20), mix(film, float3(1.0), 0.35), clamp(0.22 + 0.72 * fore.x * bump + 0.55 * fore.y + 0.25 * fore.z, 0.0, 1.0));
+            color = mix(color, body, fore.w * (0.62 + 0.34 * fore.x));
+        }
+        float shine = exp(-pow((ra - 0.985) * 80.0, 2.0)) * (0.25 + 0.9 * smoothstep(-0.2, 1.0, dot(qa, l)));
+        color = mix(color, mix(glass, float3(1.0), 0.4), clamp(shine * mix(0.7, 0.85, dark) * (0.3 + close), 0.0, 1.0) * fore.w);
+    }
+    float low = 1.0 - smoothstep(-1.0, 0.0, p.y);
+    color = mix(color, deep, low * mix(0.40, 0.45, dark));
+    return color;
+}
+
+// How much of the page is the theme's own toward the newest lines, over the log, with fade counted in.
+float ground(float y) {
+    return clamp(fade, 0.0, 1.0) * smoothstep(0.32, 0.80, y);
+}
+
+half4 main(float2 xy) {
+    float4 under = float4(content.eval(xy));
+    float y = xy.y / resolution.y;
+    if (y > 0.80 && wallpaper < 0.5 && fade >= 1.0) return half4(under);
+    // Text and pictures are opaque, and Kolahal draws the page a step under opaque. The color test keeps
+    // the soft edges of letters. Nothing is drawn over either.
+    float3 back = float3(bg.rgb);
+    float amount = (1.0 - clamp(length(under.rgb - back * under.a) * 5.0, 0.0, 1.0)) * (1.0 - step(0.999, under.a));
+    if (amount <= 0.0) return half4(under);
+
+    // From the middle of the screen, in widths of a phone, y up. A wide screen shows more to both sides.
+    float unit = min(resolution.x, resolution.y * 0.5);
+    float3 color = scene(float2(xy.x - 0.5 * resolution.x, 0.5 * resolution.y - xy.y) / unit, 1.0 / unit, back);
+    if (wallpaper < 0.5) {
+        // Behind text the scene keeps its shapes but not its contrast. It is never bright under light text or
+        // dark under dark text, and it sinks into the page lower down.
+        float3 part = (color - back) * mix(0.55, 0.66, dark);
+        float l = max(dot(part, float3(0.30, 0.59, 0.11)), 0.0);
+        color = max(back + part / (1.0 + 1.9 * l * dark), 0.0);
+        amount *= 1.0 - ground(y);
+    }
+    // Dither, last of all, so the long gradients have no steps: noise of one level of the screen to either side.
+    color = mix(under.rgb, clamp(color, 0.0, 1.0), amount) + (hash2(xy) + hash2(xy + 41.0) - 1.0) / 255.0;
+    float alpha = mix(under.a, 1.0, amount);
+    return half4(float4(clamp(color, 0.0, alpha), alpha));
+}

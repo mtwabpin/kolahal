@@ -1,13 +1,13 @@
--- math.lua: nine ideas of mathematics, each a drawing you move with a finger. No network, no permissions.
+-- math.lua: ideas of mathematics, each a drawing you move with a finger. No network, no permissions.
 -- @command
--- @desc Math you understand by moving it: nine short lessons, from the circle and Pythagoras to slope, area and chance, each with a drawing to drag and three questions
--- @usage [sine|circle|pythagoras|line|parabola|slope|area|growth|chance]
+-- @desc Math you understand by moving it: short lessons, from the circle and Pythagoras to slope, area and chance, each with a drawing to drag and three questions
+-- @usage [sine|waves|circle|angles|pythagoras|vectors|line|parabola|slope|area|sum|growth|interest|chance|average]
 -- @title Math
 -- @icon function
 -- @author Kolahal
--- @version 2.0
+-- @version 2.1
 -- @page
--- @web lesson.css, lesson.js, sine.html, circle.html, pythagoras.html, line.html, parabola.html, slope.html, area.html, growth.html, chance.html
+-- @web lesson.css, lesson.js, sine.html, circle.html, pythagoras.html, line.html, parabola.html, slope.html, area.html, growth.html, chance.html, more.html
 -- @tags math, mathematics, formula, geometry, algebra, calculus, probability, learning, school
 -- @requires 1.15.0
 --
@@ -17,9 +17,11 @@
 --   math                   the lessons and their formulas in the log
 --   math pythagoras        one formula and its letters in the log
 --
--- Each lesson is a web card: one .html file in web/, on top of lesson.css and lesson.js, which all lessons
--- share. To add one, put its file there, name it on the @web line and add an entry to LESSONS. The colors of
--- the letters here are those they have in the lesson.
+-- Each lesson is a web card, on top of lesson.css and lesson.js, which all lessons share. A plugin brings at most 12
+-- files, so the first nine have an .html file each in web/, and the others are together in more.html, with "more" in
+-- their entry. To add one, put it in more.html and add an entry to LESSONS. Two from more.html are better not next to
+-- each other: a turn from one to the other loads the page again. The colors of the letters here are those they have
+-- in the lesson.
 
 local LESSONS = {
   {
@@ -38,6 +40,19 @@ local LESSONS = {
     },
   },
   {
+    id = "waves", title = "Adding waves", about = "Two waves make a higher one, or none at all", more = true,
+    formula = "y = sin x + B sin(x + φ)",
+    alt = "y = sin x + B sin(x + φ). Two waves over one another, and their sum below. In step they add up, "
+      .. "and half a turn apart they cancel out.",
+    letters = {
+      { "y", "The sum: the heights of both waves at one place, added" },
+      { fmt.color("info", "sin"), "Sine: the first wave, which goes up to 1" },
+      { fmt.color("accent", "x"), "The place along the waves, in degrees. A whole wave is 360°" },
+      { fmt.color("warn", "B"), "How high the second wave goes" },
+      { fmt.color("bad", "φ"), "Phase: how far the second wave is ahead of the first" },
+    },
+  },
+  {
     id = "circle", title = "Circle", about = "Roll a wheel, and cut it into slices",
     formula = "C = 2πr, A = πr²",
     alt = "C = 2πr and A = πr². A wheel that rolls once round goes a little more than 3 of its widths. "
@@ -47,6 +62,18 @@ local LESSONS = {
       { fmt.color("info", "A"), "Area: how much is inside the circle" },
       { fmt.color("warn", "r"), "Radius: from the middle to the edge, half of the width" },
       { "π", "Pi, about 3.14: how many widths make the way round, in every circle" },
+    },
+  },
+  {
+    id = "angles", title = "Angles of a triangle", about = "Three corners always make a straight line", more = true,
+    formula = "α + β + γ = 180°",
+    alt = "α + β + γ = 180°. The three angles of any triangle, put side by side, fill one side of a straight line: "
+      .. "half of a whole turn.",
+    letters = {
+      { fmt.color("info", "α"), "Alpha: the angle in the left corner" },
+      { fmt.color("warn", "β"), "Beta: the angle in the right corner" },
+      { fmt.color("bad", "γ"), "Gamma: the angle in the corner above" },
+      { "180°", "Half of a whole turn, as on one side of a straight line" },
     },
   },
   {
@@ -60,6 +87,19 @@ local LESSONS = {
       { fmt.color("bad", "c"), "The long side, across from the right angle" },
       { "²", "Squared: a number times itself. It is the area of a square with that side" },
       { "√", "Square root: the number whose square this is" },
+    },
+  },
+  {
+    id = "vectors", title = "Vectors", about = "Steer a boat across a river", more = true,
+    formula = "v = b + c",
+    alt = "v = b + c, each with a direction. A boat steers along the arrow b, the river carries it along c, "
+      .. "and it really goes along v, from the start of one to the end of the other.",
+    letters = {
+      { fmt.color("bad", "v"), "Where the boat really goes in one minute" },
+      { fmt.color("warn", "b"), "Where it steers, and how fast. It goes 5 squares a minute at most" },
+      { fmt.color("info", "c"), "The current: how far the river carries it in one minute" },
+      { "→", "A vector: it has a length and a direction" },
+      { "(2, 3)", "A vector in numbers: 2 to the right, 3 forward. Each part is added alone" },
     },
   },
   {
@@ -114,6 +154,18 @@ local LESSONS = {
     },
   },
   {
+    id = "sum", title = "Sum of 1 to n", about = "Two stairs make a rectangle", more = true,
+    formula = "1 + 2 + … + n = n(n + 1) / 2",
+    alt = "1 + 2 + … + n = n(n + 1) / 2. Stairs of squares with 1 to n in a row. Two of them make a rectangle, "
+      .. "n high and n + 1 wide, so the sum is half of it.",
+    letters = {
+      { fmt.color("info", "n"), "The last number, and how many rows the stairs have" },
+      { "…", "And so on: all the numbers between" },
+      { "n + 1", "How long each row is with both stairs together" },
+      { "/ 2", "Half, as the rectangle has the sum twice" },
+    },
+  },
+  {
     id = "growth", title = "Growth", about = "Doubling each day leaves a straight line behind",
     formula = "y = a · bˣ",
     alt = "y = a · bˣ. Each day there are b times as many as the day before. The curve starts slowly "
@@ -123,6 +175,18 @@ local LESSONS = {
       { fmt.color("info", "a"), "How many there are at the start, on day 0" },
       { fmt.color("warn", "b"), "How many times as many there are each day. 2 doubles, and 0.5 halves" },
       { fmt.color("accent", "x"), "The days since the start: how many times it is multiplied by b" },
+    },
+  },
+  {
+    id = "interest", title = "Compound interest", about = "When does it double? The rule of 72", more = true,
+    formula = "y = 100 · (1 + r)ᵗ",
+    alt = "y = 100 · (1 + r)ᵗ. A curve of 100 that grows by interest on interest, and a straight line without it. "
+      .. "It doubles when the years times the percent are about 72.",
+    letters = {
+      { "y", "What 100 has become" },
+      { fmt.color("warn", "r"), "The interest of one year. 6% is 0.06, so it grows 1.06 times" },
+      { fmt.color("accent", "t"), "The years" },
+      { "72", "About the years times the percent when it has doubled" },
     },
   },
   {
@@ -136,6 +200,19 @@ local LESSONS = {
       { fmt.color("warn", "p"), "The chance to go right at a pin. 1 − p is the chance to go left" },
       { fmt.color("bad", "k"), "The box: how many times the ball went right" },
       { "ways", "How many different ways through the pins lead to box k" },
+    },
+  },
+  {
+    id = "average", title = "Average", about = "The place where a beam is level", more = true,
+    formula = "m = (a + b + c) / 3",
+    alt = "m = (a + b + c) / 3. Three weights on a beam, at the places of three numbers. The beam is level when "
+      .. "its support is at their average.",
+    letters = {
+      { fmt.color("accent", "m"), "The average, also called the mean" },
+      { fmt.color("info", "a"), "The first number" },
+      { fmt.color("warn", "b"), "The second number" },
+      { fmt.color("bad", "c"), "The third number" },
+      { "3", "How many numbers there are" },
     },
   },
 }
@@ -175,7 +252,11 @@ local shown = page.show{
   title = "Math",
   subtitle = lesson.title .. ", " .. at .. " of " .. #LESSONS,
   cards = {
-    { kind = "web", file = lesson.id .. ".html", alt = lesson.alt },
+    {
+      kind = "web", alt = lesson.alt,
+      file = lesson.more and "more.html" or lesson.id .. ".html",
+      data = lesson.more and { lesson = lesson.id } or nil,
+    },
     { kind = "table", title = "What the letters mean", rows = lesson.letters, strong = 1 },
   },
   previous = turn(LESSONS[at - 1]),

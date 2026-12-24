@@ -2,7 +2,7 @@
 -- @icon feed
 -- @desc New items from several feeds in one run, each line named after its feed
 -- @author Kolahal
--- @version 1.8
+-- @version 1.9
 -- @requires 0.4.7
 -- @every 1h
 -- @notify
@@ -38,6 +38,12 @@ if #FEEDS == 0 then
 end
 
 local total, first = 0, nil
+-- Run by hand, not by its timer.
+local byHand = event == nil
+-- The feeds that failed in the last run. On its timer a feed that keeps failing is said once, not
+-- each hour; run by hand, always.
+local failing, failedBefore = {}, {}
+for url in (store.get("failing") or ""):gmatch("%S+") do failedBefore[url] = true end
 
 -- The feed's name starts each line, in the accent colour and padded to the longest, so the titles
 -- line up; mono keeps the terminal font for that. A title is web text: fmt needs no escaping for it.
@@ -48,7 +54,8 @@ local function name(f) return fmt.color("accent", f.name .. string.rep(" ", wide
 for _, f in ipairs(FEEDS) do
   local ok, feed = pcall(rss.fresh, f.url)
   if not ok then
-    log(name(f) .. "  " .. fmt.color("bad", "Fetch failed"), tostring(feed), { mono = "1" })
+    failing[#failing + 1] = f.url
+    if byHand or not failedBefore[f.url] then log(name(f) .. "  " .. fmt.color("bad", "Fetch failed"), tostring(feed), { mono = "1" }) end
   else
     local items = feed.items or {}
     for i, item in ipairs(items) do
@@ -67,8 +74,11 @@ for _, f in ipairs(FEEDS) do
   end
 end
 
+store.set("failing", #failing > 0 and table.concat(failing, " ") or nil)
+
 if total == 0 then
   status(nil)
+  if byHand and #failing == 0 then log(fmt.color("muted", "Nothing new in " .. (#FEEDS == 1 and "the feed" or "the " .. #FEEDS .. " feeds"))) end
   return
 end
 

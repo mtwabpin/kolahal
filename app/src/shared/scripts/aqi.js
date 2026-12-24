@@ -2,7 +2,7 @@
 // @icon air
 // @desc Air quality: aqi [city], without one its city option (US, Indian or European index; the nearest station's with a WAQI token)
 // @author Kolahal
-// @version 1.18
+// @version 1.19
 // @command
 // @usage [<city>|today [<city>]]
 // @widget progress 2x1
@@ -93,8 +93,9 @@ function show(...a) {
   return pending ? pending.set(...a) : log(...a);
 }
 
-async function getJson(url) {
-  const r = await http.get(url);
+// With [seconds], an answer younger than that is used again.
+async function getJson(url, seconds) {
+  const r = seconds ? await http.cached(url, seconds) : await http.get(url);
   if (!r.ok) throw new Error(`HTTP ${r.status}`);
   return JSON.parse(r.body);
 }
@@ -180,7 +181,8 @@ const token = secrets.get("WAQI_TOKEN");
 let place, station, away, why, current, hourly;
 try {
   const geo = await getJson(
-    `https://geocoding-api.open-meteo.com/v1/search?count=1&language=en&format=json&name=${encodeURIComponent(city)}`
+    `https://geocoding-api.open-meteo.com/v1/search?count=1&language=en&format=json&name=${encodeURIComponent(city)}`,
+    86400 // A city stays where it is: its place is asked for once a day.
   );
   if (!geo.results || geo.results.length === 0) return fail("No air quality", `No place named '${city}'`);
   place = geo.results[0];
@@ -198,6 +200,7 @@ if (token && scale === "us") {
     away = km(place.latitude, place.longitude, lat, lon);
     const age = (Date.now() - Date.parse(d.time?.iso)) / 3600000;
     if (typeof d.aqi !== "number") why = "the nearest station sent no reading";
+    else if (!Number.isFinite(away)) why = "the nearest station doesn't say where it is";
     else if (!(away <= 50)) why = `the nearest station is ${Math.round(away)} km away`;
     else if (!(age < 6)) why = "the nearest station has nothing from the last 6 hours";
     else station = d;
@@ -248,13 +251,11 @@ if (station) {
     : [["Last hour", figure(hourly, true)], ["24 hours", figure(hourly, false)]];
   if (figures[0][1] == null) return fail("No air quality", "Open-Meteo sent no reading");
   figures = figures.filter(([, v]) => v != null);
-  const now = (name) => Math.round((hourly[name] || []).slice(-1)[0] ?? 0) + "";
-  readings = [
-    ["PM2.5", now("pm2_5"), "µg/m³"],
-    ["PM10", now("pm10"), "µg/m³"],
-    ["NO₂", now("nitrogen_dioxide"), "µg/m³"],
-    ["O₃", now("ozone"), "µg/m³"],
-  ];
+  // A pollutant with no reading this hour is left out: 0 would say the air has none of it.
+  readings = [["PM2.5", "pm2_5"], ["PM10", "pm10"], ["NO₂", "nitrogen_dioxide"], ["O₃", "ozone"]]
+    .map(([label, key]) => [label, (hourly[key] || []).slice(-1)[0]])
+    .filter(([, v]) => v != null)
+    .map(([label, v]) => [label, String(Math.round(v)), "µg/m³"]);
   notes = ["Open-Meteo's model, not a station" + (why ? ` (${why})` : "")];
   url = `https://open-meteo.com/en/docs/air-quality-api#latitude=${place.latitude}&longitude=${place.longitude}`;
 }
