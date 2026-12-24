@@ -1,4 +1,4 @@
-// Copied from mtwabpin/kolahal-scripts (y-forms, 979cebb1cc32), tools/rules.mjs, by scripts/copy-rules.mjs: change it there.
+// Copied from mtwabpin/kolahal-scripts (1.18.0, 77b226b49a1c), tools/rules.mjs, by scripts/copy-rules.mjs: change it there.
 // The rules a Kolahal script (Lua or JavaScript) or shader (AGSL) is checked by, as plain functions of its
 // text: no file system, no compiler, no dependencies. It runs in Node and in a browser.
 //
@@ -206,8 +206,8 @@ const OWN_HOSTS = ['mtwabpin.github.io', 'example.com', 'example.org', 'example.
 // As Kolahal's ScriptMeta.options: `@option name default description`, read as options.name.
 const OPTION_NAME = /^[A-Za-z][A-Za-z0-9_]{0,31}$/;
 // As Kolahal's OptionField: `[number 0..20 kg]`, `[date today..]`, `[time]` or `[app]` before an option's description
-// says what it takes ([optionField]). An older Kolahal shows the brackets in the description of a text option, so a
-// plugin with them needs no newer @requires.
+// says what it takes ([optionField]). An older Kolahal shows the brackets as part of the description, so a shared
+// plugin with them needs SINCE.optionKinds: an older Kolahal then keeps the version it has.
 const FIELD = /^\[(number|date|time|app)(?:[ \t]+([^\]]*))?\][ \t]*(.*)$/;
 const FIELD_OPEN = /^\[(number|date|time|app)(?=[ \t]|$)/;
 const FIELD_AS_DEFAULT = /^\[(number|date|time|app)\]?$/;
@@ -258,6 +258,7 @@ const SINCE = {
   requestAuth: '1.12.0', // http.request's auth: an older Kolahal sends the request without it
   events: '1.17.0', // @on battery and the others of EVENTS_NEW: an older Kolahal doesn't know them, and never runs the plugin on them
   modules: '1.17.0', // @modules, require: an older Kolahal runs the main file without them, and stops at require
+  optionKinds: '1.18.0', // an option's [number], [date], [time] or [app]: an older Kolahal shows the brackets in its description
   chartHighlight: '1.17.0', // a chart's highlight, CHART_HIGHLIGHT: an older Kolahal refuses the field
   widgetKinds: '1.12.0', // the widget kinds of KINDS_NEW, and a countdown's since
 };
@@ -1554,6 +1555,8 @@ function libraryIssues(name, code, lang, modules = {}) {
     if (twice) add(lineOf(code, line), `@${line} names ${twice} twice`);
   }
   if (has(code, 'modules')) needs(lineOf(code, 'modules'), 'It has an @modules line', SINCE.modules);
+  const kindOf = every(code, 'option').map(({ line, rest }) => ({ line, option: optionLine(rest) })).find(({ option }) => option?.field);
+  if (kindOf) needs(kindOf.line, `Its option ${kindOf.option.name} says what it takes in brackets`, SINCE.optionKinds);
   const requested = every(code, 'modules').flatMap(({ rest }) => usesNames(rest));
   const again = requested.find((n, i) => requested.indexOf(n) !== i);
   if (again) add(lineOf(code, 'modules'), `@modules names ${again} twice`);
