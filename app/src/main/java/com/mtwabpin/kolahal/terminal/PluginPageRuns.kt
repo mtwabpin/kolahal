@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:17]
+// LAST_UPDATED: [2026-12-25 Fri 01:36]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -136,12 +136,12 @@ class PluginPageRuns(
 
     /**
      * The plugin page shows a page loading for [script]: a tap or a menu's entry with `page = "plugin"`
-     * on its widget [widget] opened it ([open]); its run starts elsewhere.
+     * on its widget [widget] opened it ([open]); its run starts elsewhere, with [id] ([newRun]).
      */
-    fun loading(script: String, args: String, widget: String) {
+    fun loading(script: String, args: String, widget: String, id: String) {
         ready -= script
         navigation.openPluginPage(PluginPageState(script, args, page = null, busy = true, widget = widget))
-        started(script)
+        started(script, id)
     }
 
     /**
@@ -169,8 +169,8 @@ class PluginPageRuns(
      * [widget] is the id of the widget whose options the run had: the page's taps are for it too.
      * The page shows only while the plugin and its page are on: either may have been switched off
      * while it ran. [said] is what a run that showed no page wrote to the log ([PluginPages.said]):
-     * the plugin's page shows it. [id] is the one the run was started with here, null for a run that
-     * was started elsewhere.
+     * the plugin's page shows it. [id] is the one the run was started with ([newRun]), null for one that
+     * no page waits for.
      */
     fun ended(script: String, args: String, json: String?, widget: String, said: List<String> = emptyList(), id: String? = null) {
         val run = waits.ended(script, id)
@@ -300,7 +300,7 @@ class PluginPageRuns(
      * and waits for that run, [id] ([opened], [formSaved]). False when the page on top isn't [script]'s:
      * nothing opens.
      */
-    private fun over(script: String, args: String, id: String? = null): Boolean {
+    private fun over(script: String, args: String, id: String): Boolean {
         val top = navigation.pluginPage.value?.takeIf { it.script == script } ?: return false
         waits.left(script)
         ready -= script
@@ -325,40 +325,40 @@ class PluginPageRuns(
     }
 
     /**
-     * [request]'s form was saved, and its run is about to start. A form on a plugin's page: the page
+     * [request]'s form was saved, and its run is about to start, with [id] ([newRun]). A form on a plugin's page: the page
      * waits for that run, as for a button's ([tap]), so Back drops it too. With `page = "plugin"`
      * ([FormRequest.toPage]) the run's page opens over the page the form was asked from, loading, as
      * a tap without a form opens it ([opened]); Back returns to that page.
      */
-    fun formSaved(request: FormRequest) {
+    fun formSaved(request: FormRequest, id: String) {
         if (request.event["name"] != PluginPages.EVENT) return
-        host.onMain { if (!request.toPage || !over(request.script, request.args)) started(request.script) }
+        host.onMain { if (!request.toPage || !over(request.script, request.args, id)) started(request.script, id) }
     }
 
     /**
-     * [request]'s run didn't start: its plugin is gone or off. A page that waits for it stops: one a
+     * [request]'s run, [id], didn't start: its plugin is gone or off. A page that waits for it stops: one a
      * page's form waits on, or one a card's form with `page = "plugin"` opened loading
      * ([FormRequest.toPage]). The sheet said why.
      */
-    fun formNotRun(request: FormRequest) {
-        if (request.event["name"] == PluginPages.EVENT || request.toPage) notRun(request.script, emptyList())
+    fun formNotRun(request: FormRequest, id: String) {
+        if (request.event["name"] == PluginPages.EVENT || request.toPage) notRun(request.script, emptyList(), id)
     }
 
     /**
      * A card's tap or menu entry with `page = "plugin"` opened [script]'s page loading ([loading]), but
-     * its run can't start: the plugin is gone or off. The page stops waiting and says [why], as after
+     * its run, [id], can't start: the plugin is gone or off. The page stops waiting and says [why], as after
      * a page's own tap ([run]).
      */
-    fun cardNotRun(script: String, why: String?) = notRun(script, listOfNotNull(why))
+    fun cardNotRun(script: String, why: String?, id: String) = notRun(script, listOfNotNull(why), id)
 
     /**
      * A run of [script] that may show its page starts: its page waits for it. After the longest a run
      * may take, a run whose end never came (its process died, say) is waited for no more ([expired]).
-     * Without [shows], its page was left before it started: it is counted, but its page doesn't open.
+     * Without [shows], its page was left before it started, and doesn't open.
      * [turn] is that of the page it started on, the one that shows without it; [to]: the args of a tap
-     * on previous, next or a view. [id]: what its end is known by ([newRun]); null for a run started elsewhere.
+     * on previous, next or a view. [id]: what its end is known by ([newRun]).
      */
-    private fun started(script: String, id: String? = null, shows: Boolean = true, turn: Int? = null, to: String? = null) {
+    private fun started(script: String, id: String, shows: Boolean = true, turn: Int? = null, to: String? = null) {
         val on = turn ?: navigation.pluginPage.value?.takeIf { it.script == script }?.turn ?: 0
         waits.started(script, left = !shows, turn = on, to = to, id = id)
         mark(script)
@@ -396,11 +396,8 @@ class PluginPageRuns(
         ScriptScheduler.runNow(context, s, FormRuns.words(words), event, page = true, pageRun = id)
     }
 
-    /** An id for a run that starts here. It is never used again, also after a restart, when a run from before may still end. */
-    private fun newRun(): String = UUID.randomUUID().toString()
-
     /** Nothing ran for [script], for the reason [said] gives: its page says so, as after a run that showed none. */
-    private fun notRun(script: String, said: List<String>, id: String? = null) =
+    private fun notRun(script: String, said: List<String>, id: String) =
         host.onMain { ended(script, "", null, widget = "", said = said, id = id) }
 
     companion object {
@@ -409,6 +406,12 @@ class PluginPageRuns(
          * start. Then a run whose end never came is waited for no more ([PageWaits]).
          */
         const val RUN_LIMIT_MS = ScriptWorker.MAX_TIMEOUT_MS + 30_000
+
+        /**
+         * An id for a run that a page waits for, also one a card or a form starts. It is never used again, also after
+         * a restart, when a run from before may still end.
+         */
+        fun newRun(): String = UUID.randomUUID().toString()
 
         /** The line of a page whose run ended after you left Kolahal: a tap opens it ([command]). */
         fun readyLine(title: String): String = "$title is ready\nTap to open it"
@@ -639,8 +642,7 @@ internal class PageWaits(private val limitMs: Long, private val now: () -> Long)
     /**
      * A run: when it started ([at]), and whether its page was [left] since. [turn]: the
      * [PluginPageState.turn] of the page it started on, null when that isn't known. [to]: the args of
-     * the previous, next or view it was a tap on. [id]: what its end is known by, null for a run started
-     * elsewhere (a card's tap, a form).
+     * the previous, next or view it was a tap on. [id]: what its end is known by ([PluginPageRuns.newRun]).
      */
     class Run(val at: Long, val turn: Int?, val to: String?, var left: Boolean, val id: String? = null) {
         /** Another run to the same place, asked for right before or after this one, has ended: that one turned the page. */
@@ -663,7 +665,7 @@ internal class PageWaits(private val limitMs: Long, private val now: () -> Long)
 
     /**
      * A run of [script] that may show its page started. With [left], its page was left before it
-     * started (a quick tap that waited): it counts as the others do, but its page doesn't open.
+     * started (a quick tap that waited): its page doesn't open.
      * [turn], [to] and [id] as in [Run].
      */
     fun started(script: String, left: Boolean = false, turn: Int = 0, to: String? = null, id: String? = null) {
@@ -680,8 +682,11 @@ internal class PageWaits(private val limitMs: Long, private val now: () -> Long)
     fun turning(script: String, to: String): Boolean =
         lastTurn(script)?.let { it.to == to && now() - it.at < TURN_MS } == true
 
-    /** How many of [script]'s runs are on. */
-    fun count(script: String): Int = of(script).size
+    /**
+     * How many of [script]'s runs that are on may still open or change its page: not those whose page was left.
+     * One of them may have died with its process, and the page opened since doesn't wait for it.
+     */
+    fun count(script: String): Int = of(script).count { !it.left }
 
     /** [script]'s page was left: none of the runs that are on may open it. */
     fun left(script: String) {

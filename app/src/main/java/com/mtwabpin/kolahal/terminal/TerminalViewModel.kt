@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:54]
+// LAST_UPDATED: [2026-12-25 Fri 01:36]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -1740,12 +1740,12 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
             override fun requestNotificationAccess() = askNotificationAccess()
             override fun openForm(request: FormRequest) = this@TerminalViewModel.openForm(request)
             // A plugin whose page is switched off only runs: its run writes to the log ([WidgetScript.pageOn]).
-            override fun showPluginPageLoading(script: String, args: String, widget: String): Boolean {
+            override fun showPluginPageLoading(script: String, args: String, widget: String, run: String): Boolean {
                 if (widgetScripts.value?.get(script)?.pageOn == false) return false
-                pluginPages.loading(script, args, widget)
+                pluginPages.loading(script, args, widget, run)
                 return true
             }
-            override fun pluginPageNotRun(script: String, why: String?) = pluginPages.cardNotRun(script, why)
+            override fun pluginPageNotRun(script: String, why: String?, run: String) = pluginPages.cardNotRun(script, why, run)
         })
 
     private val _form = MutableStateFlow<FormRequest?>(null)
@@ -1781,13 +1781,15 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
      */
     suspend fun runForm(request: FormRequest, values: Map<String, Any>): FormRuns.Outcome {
         val ran = formRan
+        // What a page that waits for the run knows it by.
+        val pageRun = PluginPageRuns.newRun()
         // A form on a plugin's page: the page waits for its run, as for a button's.
-        pluginPages.formSaved(request)
+        pluginPages.formSaved(request, pageRun)
         // A form on a card: home turns to the log, or the plugin's page opens, as for its tap without a form.
-        widgetActions.formSaved(request)
+        widgetActions.formSaved(request, pageRun)
         return viewModelScope.async(Dispatchers.IO) {
-            FormRuns.run(context, request, values).also { outcome ->
-                if (outcome is FormRuns.Outcome.NotRun) pluginPages.formNotRun(request)
+            FormRuns.run(context, request, values, pageRun = pageRun).also { outcome ->
+                if (outcome is FormRuns.Outcome.NotRun) pluginPages.formNotRun(request, pageRun)
                 if (outcome is FormRuns.Outcome.Late) viewModelScope.launch(Dispatchers.IO) {
                     val end = FormRuns.finished(context, outcome.work)
                     if (FormRuns.counts(end)) ran?.invoke()

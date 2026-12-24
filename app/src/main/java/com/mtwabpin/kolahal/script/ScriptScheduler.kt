@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 01:33]
+// LAST_UPDATED: [2026-12-25 Fri 01:36]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -280,10 +280,17 @@ object ScriptScheduler {
     /**
      * A form's run ([FormRuns]), queued as [runNow] queues a run: its `event` holds the form's values,
      * and its `form.error` refuses them ([ScriptWorker.KEY_FORM]). Returns the work's id: its output
-     * is the run's answer ([FormAnswer]).
+     * is the run's answer ([FormAnswer]). [page] and [pageRun] as in [runNow].
      */
-    internal fun runForm(context: Context, script: Script, args: List<String>, event: Map<String, Any?>, page: Boolean = false): UUID {
-        return ask(context, script) { nowRequest(context, script, args, event, form = true, page = page) }
+    internal fun runForm(
+        context: Context,
+        script: Script,
+        args: List<String>,
+        event: Map<String, Any?>,
+        page: Boolean = false,
+        pageRun: String? = null,
+    ): UUID {
+        return ask(context, script) { nowRequest(context, script, args, event, form = true, page = page, pageRun = pageRun) }
     }
 
     /**

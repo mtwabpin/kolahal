@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 15:18]
+// LAST_UPDATED: [2026-12-25 Fri 01:36]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -105,13 +105,20 @@ object FormRuns {
      *   ([Outcome.NotRun]), in the words a tap on a card logs.
      * - The run is queued as a tap's is ([ScriptScheduler.runForm]): interactive, with the action's
      *   args split at spaces, and `event` with `values`. Its work's output is its answer ([FormAnswer]).
+     * [pageRun]: what a page that waits for the run knows it by, as in [ScriptScheduler.runNow].
      */
-    suspend fun run(context: Context, request: FormRequest, values: Map<String, Any>, timeoutMs: Long = TIMEOUT_MS): Outcome {
+    suspend fun run(
+        context: Context,
+        request: FormRequest,
+        values: Map<String, Any>,
+        timeoutMs: Long = TIMEOUT_MS,
+        pageRun: String? = null,
+    ): Outcome {
         val script = withContext(Dispatchers.IO) { ScriptRepository.get(context).byName(request.script) }
             ?: return Outcome.NotRun("No plugin named '${request.script}'")
         if (!script.enabled) return Outcome.NotRun("${request.script} is off")
         val id = withContext(Dispatchers.IO) {
-            ScriptScheduler.runForm(context, script, words(request.args), event(request, values), request.page)
+            ScriptScheduler.runForm(context, script, words(request.args), event(request, values), request.page, pageRun)
         }
         var ended = false
         val info = withTimeoutOrNull(timeoutMs) { end(context, id).also { ended = true } }

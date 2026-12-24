@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:17]
+// LAST_UPDATED: [2026-12-25 Fri 01:36]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -126,7 +126,23 @@ class PluginPageRunsTest {
     }
 
     /**
-     * A quick tap that waited and starts after its page was left counts as the runs on, in its turn,
+     * A run whose process died while its page loaded, and whose page was left: the next page waits for its
+     * own run alone. The dead one's place isn't taken by it, and its page stops saying that a run is on.
+     */
+    @Test
+    fun aRunThatDiedIsNotWaitedForOnceItsPageWasLeft() {
+        waits.started("mood", id = "dead")
+        assertEquals(1, waits.count("mood"))
+        waits.left("mood")
+        assertEquals(0, waits.count("mood"))
+        waits.started("mood", id = "next")
+        assertEquals(1, waits.count("mood"))
+        assertFalse(waits.ended("mood", "next").left)
+        assertEquals(0, waits.count("mood"))
+    }
+
+    /**
+     * A quick tap that waited and starts after its page was left has its turn as the others do,
      * but its page doesn't open; the run after it may.
      */
     @Test
@@ -134,7 +150,7 @@ class PluginPageRunsTest {
         waits.started("counter")
         waits.started("counter", left = true)
         waits.started("counter")
-        assertEquals(3, waits.count("counter"))
+        assertEquals("the page doesn't wait for the one it was left before", 2, waits.count("counter"))
         assertFalse(waits.ended("counter").left)
         assertTrue(waits.ended("counter").left)
         assertFalse(waits.ended("counter").left)

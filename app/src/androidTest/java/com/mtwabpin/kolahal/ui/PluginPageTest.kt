@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:43]
+// LAST_UPDATED: [2026-12-25 Fri 01:36]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -1327,6 +1327,36 @@ class PluginPageTest {
             resumed(PagesActivity::class.java)
             waitUntil("the page opens at once, loading") { compose.onAllNodesWithTag(PAGE_LOADING_TAG).fetchSemanticsNodes().isNotEmpty() }
             waitUntil("the run fills it", 30_000) { subtitle(vm) == "Month" }
+        }
+    }
+
+    /**
+     * The plugins' process stops while a card's tap loads the plugin's page (`restart plugins`, or a plugin that took
+     * too much memory). Back, and the same tap again: its run fills the page, and the page waits for nothing more.
+     */
+    @Test
+    fun aTapAfterAStoppedRunFillsThePage() {
+        val s = script(
+            "ppstopped",
+            "-- @command\n-- @page\nif not store.get('ran') then store.set('ran', '1'); while true do sleep(100) end end\n" +
+                "page.show{ title = 'Second', cards = { { kind = 'stat', value = 1 } } }",
+        )
+        val tap = WidgetTap(args = "", toPage = true)
+        home { vm ->
+            waitUntil("the view model reads the plugin") { vm.widgetScripts.value?.get(s.name) != null }
+            instrumentation.runOnMainSync { vm.widgetActions.tap(s.name, tap) }
+            val pages = resumed(PagesActivity::class.java)
+            waitUntil("the first run is on", 30_000) { com.mtwabpin.kolahal.data.KvStore(context, ScriptRepository.scopeOf(s.id)).get("ran") != null }
+            vm.runCommand("restart plugins")
+            waitUntil("the plugins' process stopped", 10_000) { logged("Plugin process stopped") }
+            compose.waitForIdle()
+            instrumentation.runOnMainSync { pages.onBackPressedDispatcher.onBackPressed() }
+            waitUntil("Back closes the page") { pages.isDestroyed }
+            // Past the 2 seconds in which a second tap waits.
+            Thread.sleep(2_500)
+            instrumentation.runOnMainSync { vm.widgetActions.tap(s.name, tap) }
+            waitUntil("its run fills the page", 60_000) { shown(vm).first == "Second" }
+            waitUntil("no run is on") { vm.pluginPage.value?.busy == false }
         }
     }
 

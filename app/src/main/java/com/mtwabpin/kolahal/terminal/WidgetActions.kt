@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:20]
+// LAST_UPDATED: [2026-12-25 Fri 01:36]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -260,12 +260,12 @@ class WidgetActions internal constructor(
          * `page = "plugin"` on the widget [widget] ([WidgetRef.id]); the run with [args] fills it, and the page's taps are for that
          * widget too. Nothing opens while the plugin's page is switched off ([WidgetScript.pageOn]):
          * the run then writes to the log. Returns whether the page opened.
-         * Nothing runs here: the tap starts the run.
+         * Nothing runs here: the tap starts the run, with the id [run] ([PluginPageRuns.newRun]).
          */
-        fun showPluginPageLoading(script: String, args: String, widget: String): Boolean
+        fun showPluginPageLoading(script: String, args: String, widget: String, run: String): Boolean
 
-        /** The run for a page [showPluginPageLoading] opened can't start, for the reason [why]: the page stops waiting. */
-        fun pluginPageNotRun(script: String, why: String?)
+        /** The run [run] for a page [showPluginPageLoading] opened can't start, for the reason [why]: the page stops waiting. */
+        fun pluginPageNotRun(script: String, why: String?, run: String)
     }
 
     private val scripts = ScriptRepository.get(context)
@@ -308,7 +308,9 @@ class WidgetActions internal constructor(
                 // A third quick tap is dropped, so it opens no page: the page would wait for a run that never comes.
                 val item = "widget:$widget:$args"
                 var opened = false
-                if (turnsToLog(tap) { !taps.takes(item) || host.showPluginPageLoading(script, args, ref.id).also { opened = it } }) host.showLog()
+                // The page knows its run by this: the end of another one, or of none (its process died), isn't its.
+                val pageRun = PluginPageRuns.newRun()
+                if (turnsToLog(tap) { !taps.takes(item) || host.showPluginPageLoading(script, args, ref.id, pageRun).also { opened = it } }) host.showLog()
                 taps.runOrWait(item) {
                     val button = TapRuns.Item(widget, tap).takeIf { TapRuns.shows(tap) }
                     if (button != null) runs.started(button)
@@ -316,7 +318,7 @@ class WidgetActions internal constructor(
                         try {
                             var why: String? = null
                             val s = PluginTaps.startable(scripts, logs, script) { why = it }
-                                ?: return@io run { if (opened) host.pluginPageNotRun(script, why) }
+                                ?: return@io run { if (opened) host.pluginPageNotRun(script, why, pageRun) }
                             val work = ScriptScheduler.runNow(
                                 context,
                                 s,
@@ -324,6 +326,7 @@ class WidgetActions internal constructor(
                                 event(tap.label, ref.id),
                                 // The widgets page is GUI in both styles, so its taps may open the plugin's page.
                                 page = true,
+                                pageRun = pageRun,
                             )
                             // The wait suspends, so it holds up nothing else that asks for the queue.
                             if (button != null) ScriptScheduler.waitForEnd(context, work, PluginPageRuns.RUN_LIMIT_MS)
@@ -339,13 +342,13 @@ class WidgetActions internal constructor(
     }
 
     /**
-     * [request]'s form from a card was saved, and its run is about to start: with `page = "log"` home
+     * [request]'s form from a card was saved, and its run is about to start, with the id [run]: with `page = "log"` home
      * turns to the log, and with `page = "plugin"` the plugin's page opens, loading, as the same tap
      * without a form does at once ([formTurnsToLog]). A form from a page or a log line does nothing here.
      */
-    fun formSaved(request: FormRequest) {
+    fun formSaved(request: FormRequest, run: String) {
         val ref = WidgetRef.parse(request.widget) ?: return
-        if (formTurnsToLog(request) { host.showPluginPageLoading(request.script, request.args, ref.id) }) host.showLog()
+        if (formTurnsToLog(request) { host.showPluginPageLoading(request.script, request.args, ref.id, run) }) host.showLog()
     }
 
     // Some phones have no such screen. Then the log says so, as for any screen that can't open.
