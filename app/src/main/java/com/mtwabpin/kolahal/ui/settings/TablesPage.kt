@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:29]
+// LAST_UPDATED: [2026-12-24 Thu 16:32]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -95,7 +95,7 @@ internal fun LazyListScope.tablesPage(databases: List<DatabaseSummary>?, onOpen:
     if (databases.isEmpty()) item(key = "tables:none") { EmptyNote("No databases") }
     for (database in databases) {
         item(key = "h:tables:${database.id}") {
-            GroupHeader(database.title)
+            GroupHeader(database.title, first = database === databases.first())
             if (database.plugin) Text(
                 "Plugin's database",
                 style = MaterialTheme.typography.bodySmall,

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:41]
+// LAST_UPDATED: [2026-12-24 Thu 16:32]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -327,7 +327,7 @@ internal fun HeaderPartsScreen(vm: TerminalViewModel) {
             rows.forEachIndexed { index, row ->
                 when (row) {
                     is ArrangeRow.Heading -> animatedItem(key = row.key) {
-                        GroupHeader(row.side.title)
+                        GroupHeader(row.side.title, first = index == 0)
                     }
 
                     is ArrangeRow.Part -> item(key = row.key) {

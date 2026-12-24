@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:40]
+// LAST_UPDATED: [2026-12-24 Thu 16:32]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.usage
 
@@ -49,6 +49,7 @@ import com.mtwabpin.kolahal.ui.EmptyNote
 import com.mtwabpin.kolahal.ui.fadeSwap
 import com.mtwabpin.kolahal.ui.PageWay
 import com.mtwabpin.kolahal.ui.GroupHeader
+import com.mtwabpin.kolahal.ui.LIST_TOP
 import com.mtwabpin.kolahal.ui.PageHint
 import com.mtwabpin.kolahal.ui.openUsageAccess
 import com.mtwabpin.kolahal.ui.pageSides
@@ -256,7 +257,7 @@ private fun UsageList(
         LazyColumn(
             state = listState,
             contentPadding = pageSides().padding(
-                top = padding.calculateTopPadding(),
+                top = padding.calculateTopPadding() + LIST_TOP,
                 bottom = padding.calculateBottomPadding() + 24.dp,
             ),
             verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),

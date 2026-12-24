@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:40]
+// LAST_UPDATED: [2026-12-24 Thu 16:32]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -64,6 +64,7 @@ import com.mtwabpin.kolahal.terminal.MonitorFigures
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.BackButton
 import com.mtwabpin.kolahal.ui.ConnectedChoices
+import com.mtwabpin.kolahal.ui.LIST_TOP
 import com.mtwabpin.kolahal.ui.PageBack
 import com.mtwabpin.kolahal.ui.closeOut
 import com.mtwabpin.kolahal.ui.fieldColors
@@ -286,7 +287,7 @@ internal fun HeaderModuleScreen(vm: TerminalViewModel) {
                         .imePadding()
                         .testTag("module-settings-list")
                         .verticalScroll(scroll)
-                        .padding(sides.padding(top = 8.dp, bottom = padding.calculateBottomPadding() + 16.dp))
+                        .padding(sides.padding(top = LIST_TOP, bottom = padding.calculateBottomPadding() + 16.dp))
                 ) {
                     // The TTY style's labels show only while home is in that style.
                     val shown = rows.filter { inputs.tty || !HeaderModuleWords.ttyOnly(it) }

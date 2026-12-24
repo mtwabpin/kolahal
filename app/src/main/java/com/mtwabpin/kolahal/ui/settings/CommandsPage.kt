@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:42]
+// LAST_UPDATED: [2026-12-24 Thu 16:32]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -99,7 +99,7 @@ internal fun LazyListScope.commandsPage(
             "Search commands",
             Modifier
                 .fillMaxWidth()
-                .padding(top = 8.dp, bottom = 4.dp),
+                .padding(bottom = 4.dp),
             clear = "Clear the search",
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
         )

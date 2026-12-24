@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:23]
+// LAST_UPDATED: [2026-12-24 Thu 16:32]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.feeds
 
@@ -636,7 +636,7 @@ private fun FeedListPage(
                 item(key = "h:subs") {
                     // The reading is in the Feeds window; its link sits at the end of the heading.
                     Row(verticalAlignment = Alignment.Bottom) {
-                        Box(Modifier.weight(1f)) { GroupHeader("Subscriptions") }
+                        Box(Modifier.weight(1f)) { GroupHeader("Subscriptions", first = true) }
                         TextButton(
                             shapes = ButtonDefaults.shapes(),
                             onClick = onOpenFeeds,

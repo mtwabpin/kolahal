@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:19]
+// LAST_UPDATED: [2026-12-24 Thu 16:32]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.assistant
 
@@ -80,7 +80,6 @@ internal fun LazyListScope.assistantSettings(
     undo: UndoMessage,
     say: (String) -> Unit,
 ) {
-    item(key = "assistant:top") { Spacer(Modifier.height(8.dp)) }
     item(key = Keys.ASSISTANT_PAGE.key) { SettingItem(vm, Keys.ASSISTANT_PAGE, version, 0, 1, undo) }
     item(key = "h:assistant:service") { GroupHeader("Service") }
     item(key = Keys.ASSISTANT_SERVICE.key) { ServiceRows(vm, version, say) }

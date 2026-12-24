@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:33]
+// LAST_UPDATED: [2026-12-24 Thu 16:32]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.todo
 
@@ -122,6 +122,7 @@ import com.mtwabpin.kolahal.ui.composerTextPadding
 import com.mtwabpin.kolahal.ui.home.rememberToday
 import com.mtwabpin.kolahal.ui.EmptyNote
 import com.mtwabpin.kolahal.ui.FoldHeader
+import com.mtwabpin.kolahal.ui.LIST_TOP
 import com.mtwabpin.kolahal.ui.LabeledIconButton
 import com.mtwabpin.kolahal.ui.MenuPopup
 import com.mtwabpin.kolahal.ui.NoMatchNote
@@ -481,7 +482,7 @@ private fun TodoList(vm: TodoViewModel, snackbar: SnackbarHostState, onClose: ()
         LazyColumn(
             state = list,
             contentPadding = sides.padding(
-                top = padding.calculateTopPadding() + 8.dp,
+                top = padding.calculateTopPadding() + LIST_TOP,
                 bottom = padding.calculateBottomPadding() + 24.dp,
             ),
             verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:40]
+// LAST_UPDATED: [2026-12-24 Thu 16:32]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.totp
 
@@ -29,6 +29,7 @@ import com.mtwabpin.kolahal.ui.CommandScreen
 import com.mtwabpin.kolahal.ui.ConnectedChoices
 import com.mtwabpin.kolahal.ui.GroupHeader
 import com.mtwabpin.kolahal.ui.GuiSheet
+import com.mtwabpin.kolahal.ui.LIST_TOP
 import com.mtwabpin.kolahal.ui.PageHint
 import com.mtwabpin.kolahal.ui.SectionTitle
 import com.mtwabpin.kolahal.ui.saysSwitch
@@ -76,10 +77,10 @@ internal fun TotpSettingsPage(
                 .navigationBarScrim()
                 .verticalScroll(rememberScrollState())
                 .padding(padding)
-                .padding(start = 16.dp, end = 16.dp, bottom = 24.dp)
+                .padding(start = 16.dp, end = 16.dp, top = LIST_TOP, bottom = 24.dp)
                 .testTag("totp-settings"),
         ) {
-            GroupHeader("Style")
+            GroupHeader("Style", first = true)
             ConnectedChoices(
                 choices = TotpListStyle.entries.map { it.key },
                 selected = style.key,

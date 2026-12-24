@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 15:09]
+// LAST_UPDATED: [2026-12-24 Thu 16:32]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -62,6 +62,7 @@ import com.mtwabpin.kolahal.ui.ActionGroup
 import com.mtwabpin.kolahal.ui.ConfirmDialog
 import com.mtwabpin.kolahal.ui.FEATURE_TABS
 import com.mtwabpin.kolahal.ui.FeatureTabs
+import com.mtwabpin.kolahal.ui.GROUP_GAP
 import com.mtwabpin.kolahal.ui.GroupHeader
 import com.mtwabpin.kolahal.ui.GuiListPage
 import com.mtwabpin.kolahal.ui.NoMatchNote
@@ -379,7 +380,6 @@ fun SettingsScreen(vm: TerminalViewModel) {
                         { FeatureTabs(vm, Screen.SETTINGS) }
                     } else null,
                     fade = { shown.value },
-                    top = 0.dp,
                     // The page leaves room for the eye itself (GuiListPage measures it).
                     bottom = if (searching) 8.dp else 32.dp,
                     verticalArrangement = Arrangement.Top,
@@ -400,11 +400,11 @@ fun SettingsScreen(vm: TerminalViewModel) {
                     if (open != null) {
                         if (open.id == LAB_CATEGORY) labIntro()
                         // In place of the settings, which nothing would follow.
-                        if (open.id == SHADERS_CATEGORY && !Shaders.supported) item(key = "needs") { ShadersNeedAndroid(Modifier.padding(top = 8.dp)) }
+                        val needs = open.id == SHADERS_CATEGORY && !Shaders.supported
+                        if (needs) item(key = "needs") { ShadersNeedAndroid() }
                         if (manage.isNotEmpty()) {
                             item(key = "manage:${open.id}") {
                                 PeekFade(peek, Modifier.animateItem()) {
-                                    Spacer(Modifier.height(8.dp))
                                     ActionGroup(
                                         manage.map { m ->
                                             Action(
@@ -418,15 +418,22 @@ fun SettingsScreen(vm: TerminalViewModel) {
                                 }
                             }
                         }
+                        // What is over the next group: rows, only words, or nothing yet.
+                        var rowsOver = manage.isNotEmpty()
+                        var first = !rowsOver && !needs && open.id != LAB_CATEGORY
                         for ((title, all) in open.groups) {
                             val shows = groupShows(all.filter { it in applicableKeys }, missing)
                             val keys = shows.keys
                             if (shows.isEmpty) continue
+                            val gap = if (rowsOver) GROUP_GAP else 0.dp
+                            val top = first
+                            rowsOver = true
+                            first = false
                             item(key = "h:${open.id}:$title") {
                                 PeekFade(
                                     peek,
                                     modifier = Modifier.animateItem()
-                                ) { if (title != null) GroupHeader(title) else Spacer(Modifier.height(8.dp)) }
+                                ) { if (title != null) GroupHeader(title, top) else Spacer(Modifier.height(gap)) }
                             }
                             keys.forEachIndexed { index, key ->
                                 item(key = key.key) {
@@ -442,7 +449,7 @@ fun SettingsScreen(vm: TerminalViewModel) {
                             accessItems(shows, "${open.id}:$title", { peek }, ask)
                         }
                         if (open.id == BACKUP_CATEGORY) {
-                            item(key = "h:backup-files") { Spacer(Modifier.height(16.dp)) }
+                            item(key = "h:backup-files") { Spacer(Modifier.height(GROUP_GAP)) }
                             item(key = "backup") {
                                 val backupVersion by vm.backupActions.backupVersion.collectAsStateWithLifecycle()
                                 val folder by produceState<String?>(null, backupVersion) {
@@ -592,24 +599,22 @@ fun SettingsScreen(vm: TerminalViewModel) {
                         if (hits.isEmpty() && screens.isEmpty()) animatedItem(key = "nohits") { NoMatchNote("No setting matches “${query.trim()}”") }
                         if (screens.isNotEmpty()) item(key = "hit:screens") {
                             PeekFade(peek, Modifier.animateItem()) {
-                                Column(Modifier.padding(top = 12.dp)) {
-                                    // A tab (Shaders) is switched to, as its tab does; another screen opens over Settings.
-                                    ActionGroup(screens.map { row ->
-                                        row.action { s ->
-                                            when {
-                                                row.module != null -> vm.openHeaderModule(row.module)
-                                                s in FEATURE_TABS -> vm.switchTab(s)
-                                                else -> vm.openScreen(s)
-                                            }
+                                // A tab (Shaders) is switched to, as its tab does; another screen opens over Settings.
+                                ActionGroup(screens.map { row ->
+                                    row.action { s ->
+                                        when {
+                                            row.module != null -> vm.openHeaderModule(row.module)
+                                            s in FEATURE_TABS -> vm.switchTab(s)
+                                            else -> vm.openScreen(s)
                                         }
-                                    })
-                                }
+                                    }
+                                })
                             }
                         }
-                        hits.groupBy({ it.first }, { it.second }).forEach { (c, found) ->
+                        hits.groupBy({ it.first }, { it.second }).entries.forEachIndexed { h, (c, found) ->
                             val shows = groupShows(found, missing)
                             val keys = shows.keys
-                            item(key = "h:hit:${c.id}") { PeekFade(peek, Modifier.animateItem()) { GroupHeader(c.title) } }
+                            item(key = "h:hit:${c.id}") { PeekFade(peek, Modifier.animateItem()) { GroupHeader(c.title, first = h == 0 && screens.isEmpty()) } }
                             keys.forEachIndexed { index, key ->
                                 item(key = "hit:" + key.key) {
                                     PeekFade(
@@ -624,7 +629,6 @@ fun SettingsScreen(vm: TerminalViewModel) {
                         return@GuiListPage
                     }
 
-                    item(key = "h:settings") { Spacer(Modifier.height(12.dp)) }
                     item(key = "categories") {
                         ActionGroup(shownCategories(labOn)
                             .flatMap { c ->
@@ -634,7 +638,7 @@ fun SettingsScreen(vm: TerminalViewModel) {
                                     .map { it.action(vm::openScreen) }
                             })
                     }
-                    item(key = "h:more") { Spacer(Modifier.height(16.dp)) }
+                    item(key = "h:more") { Spacer(Modifier.height(GROUP_GAP)) }
                     item(key = "more") {
                         val backup = allCategories().first { it.id == BACKUP_CATEGORY }
                         ActionGroup(
@@ -776,15 +780,15 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.categorySettings(
     undo: UndoMessage? = null,
 ) {
     val category = allCategories().firstOrNull { it.id == id } ?: return
+    // The first group stands under the other screen's own title for these.
+    var rowsOver = false
     for ((title, all) in category.groups) {
         val keys = all.filter { it in applicable }
         if (keys.isEmpty()) continue
+        val gap = if (rowsOver) GROUP_GAP else 0.dp
+        rowsOver = true
         animatedItem(key = "h:$id:$title") {
-            if (title != null) GroupHeader(title) else Spacer(
-                Modifier.height(
-                    8.dp
-                )
-            )
+            if (title != null) GroupHeader(title) else Spacer(Modifier.height(gap))
         }
         keys.forEachIndexed { index, key ->
             animatedItem(key = key.key) { SettingItem(vm, key, version, index, keys.size, undo) }

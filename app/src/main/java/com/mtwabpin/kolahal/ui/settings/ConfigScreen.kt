@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:29]
+// LAST_UPDATED: [2026-12-24 Thu 16:32]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -170,8 +170,8 @@ internal fun ConfigScreen(vm: TerminalViewModel) {
             if (groups.isEmpty()) item(key = "none") {
                 PeekFade(peek, Modifier.animateItem()) { NoMatchNote(if (changedOnly && q.isEmpty()) "No settings changed" else noMatchText("setting", q)) }
             }
-            groups.forEach { (name, keys) ->
-                item(key = "h:$name") { PeekFade(peek, Modifier.animateItem()) { GroupHeader(name) } }
+            groups.forEachIndexed { g, (name, keys) ->
+                item(key = "h:$name") { PeekFade(peek, Modifier.animateItem()) { GroupHeader(name, first = g == 0) } }
                 keys.forEachIndexed { index, key ->
                     item(key = key.key) {
                         PeekFade(peek, Modifier.animateItem(), keep = peek?.key == key.key) {

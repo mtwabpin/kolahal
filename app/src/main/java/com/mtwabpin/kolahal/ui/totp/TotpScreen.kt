@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:41]
+// LAST_UPDATED: [2026-12-24 Thu 16:32]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.totp
 
@@ -77,6 +77,7 @@ import com.mtwabpin.kolahal.totp.TotpAccount
 import com.mtwabpin.kolahal.totp.TotpListStyle
 import com.mtwabpin.kolahal.ui.CommandScreen
 import com.mtwabpin.kolahal.ui.EmptyNote
+import com.mtwabpin.kolahal.ui.LIST_TOP
 import com.mtwabpin.kolahal.ui.LabeledIconButton
 import com.mtwabpin.kolahal.ui.MenuPopup
 import com.mtwabpin.kolahal.ui.NoMatchNote
@@ -474,7 +475,7 @@ private fun CodesPage(
         val shown = if (all == null) null else TotpText.filter(all, query)
         LazyColumn(
             contentPadding = pageSides().padding(
-                top = padding.calculateTopPadding() + 8.dp,
+                top = padding.calculateTopPadding() + LIST_TOP,
                 bottom = padding.calculateBottomPadding() + 24.dp,
             ),
             verticalArrangement = Arrangement.spacedBy(

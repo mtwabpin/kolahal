@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:19]
+// LAST_UPDATED: [2026-12-24 Thu 16:32]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.agenda
 
@@ -65,6 +65,7 @@ import com.mtwabpin.kolahal.ui.CommandScreen
 import com.mtwabpin.kolahal.ui.EmptyNote
 import com.mtwabpin.kolahal.ui.GroupHeader
 import com.mtwabpin.kolahal.ui.GuiWindows
+import com.mtwabpin.kolahal.ui.LIST_TOP
 import com.mtwabpin.kolahal.ui.LabeledIconButton
 import com.mtwabpin.kolahal.ui.MenuPopup
 import com.mtwabpin.kolahal.ui.animatedItem
@@ -184,7 +185,7 @@ internal fun AgendaScreen(
     ) { padding ->
         LazyColumn(
             contentPadding = pageSides().padding(
-                top = padding.calculateTopPadding(),
+                top = padding.calculateTopPadding() + LIST_TOP,
                 bottom = padding.calculateBottomPadding() + 24.dp,
             ),
             verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
@@ -197,12 +198,12 @@ internal fun AgendaScreen(
             if (!allowed && resumes > 0 && plans) item(key = "access") { AllowRow(Modifier.animateItem(), onAllow) }
             when {
                 !allowed && resumes > 0 && !plans -> item(key = "access") {
-                    AccessNeeded(Accesses.CALENDAR, { onAllow() }, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+                    AccessNeeded(Accesses.CALENDAR, { onAllow() }, Modifier.padding(horizontal = 16.dp))
                 }
                 days == null -> Unit // the first read; the rows come within a frame or two
                 days.isEmpty() -> animatedItem(key = "empty") { EmptyNote(if (allowed) AgendaList.EMPTY else AgendaList.EMPTY_PLANS) }
-                else -> days.forEach { day ->
-                    item(key = "day-${day.date}") { Box(Modifier.animateItem()) { GroupHeader(day.label) } }
+                else -> days.forEachIndexed { d, day ->
+                    item(key = "day-${day.date}") { Box(Modifier.animateItem()) { GroupHeader(day.label, first = d == 0 && (allowed || resumes == 0 || !plans)) } }
                     // An all-day event of several days is under each of them: its key has the day.
                     itemsIndexed(day.rows, key = { _, r -> rowKey(day, r) }) { i, row ->
                         val at = Modifier.animateItem()

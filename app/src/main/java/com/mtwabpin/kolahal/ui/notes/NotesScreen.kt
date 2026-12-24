@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:41]
+// LAST_UPDATED: [2026-12-24 Thu 16:32]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.notes
 
@@ -76,6 +76,7 @@ import com.mtwabpin.kolahal.terminal.NotesViewModel
 import com.mtwabpin.kolahal.ui.CommandScreen
 import com.mtwabpin.kolahal.ui.EmptyNote
 import com.mtwabpin.kolahal.ui.GroupHeader
+import com.mtwabpin.kolahal.ui.LIST_TOP
 import com.mtwabpin.kolahal.ui.LabeledIconButton
 import com.mtwabpin.kolahal.ui.MenuPopup
 import com.mtwabpin.kolahal.ui.NoMatchNote
@@ -197,7 +198,7 @@ private fun NotesList(
         LazyColumn(
             state = listState,
             contentPadding = pageSides().padding(
-                top = padding.calculateTopPadding() + 8.dp,
+                top = padding.calculateTopPadding() + LIST_TOP,
                 // Room for New note, so the last note can scroll clear of it.
                 bottom = padding.calculateBottomPadding() + FAB_ROOM,
             ),
@@ -223,7 +224,7 @@ private fun NotesList(
                 // With a note pinned: the Pinned group, then Others, each a group of its own.
                 shown.any { it.pinned } -> {
                     val (pinned, others) = shown.partition { it.pinned }
-                    item(key = "h:pinned") { GroupHeader("Pinned") }
+                    item(key = "h:pinned") { GroupHeader("Pinned", first = true) }
                     itemsIndexed(pinned, key = { _, n -> n.id }) { i, note ->
                         NoteRow(note, i, pinned.size, now, clock24, Modifier.animateItem(), actions)
                     }

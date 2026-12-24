@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:33]
+// LAST_UPDATED: [2026-12-24 Thu 16:32]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.reminders
 
@@ -44,6 +44,7 @@ import com.mtwabpin.kolahal.ui.EmptyNote
 import com.mtwabpin.kolahal.ui.FocusWhenAsked
 import com.mtwabpin.kolahal.ui.FoldHeader
 import com.mtwabpin.kolahal.ui.GroupHeader
+import com.mtwabpin.kolahal.ui.LIST_TOP
 import com.mtwabpin.kolahal.ui.LabeledIconButton
 import com.mtwabpin.kolahal.ui.MenuPopup
 import com.mtwabpin.kolahal.ui.animatedItem
@@ -152,7 +153,7 @@ internal fun RemindersScreen(vm: RemindersViewModel, onClose: () -> Unit) {
     ) { padding ->
         LazyColumn(
             contentPadding = pageSides().padding(
-                top = padding.calculateTopPadding(),
+                top = padding.calculateTopPadding() + LIST_TOP,
                 bottom = padding.calculateBottomPadding() + 24.dp,
             ),
             verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
@@ -168,7 +169,7 @@ internal fun RemindersScreen(vm: RemindersViewModel, onClose: () -> Unit) {
                     EmptyNote("No reminders\nAdd one below: what, then when")
                 }
                 else -> groups.forEach { (group, list) ->
-                    item(key = "group-${group.name}") { Box(Modifier.animateItem()) { GroupHeader(group.title) } }
+                    item(key = "group-${group.name}") { Box(Modifier.animateItem()) { GroupHeader(group.title, first = group == groups.first().first) } }
                     itemsIndexed(list, key = { _, r -> r.id }) { i, r ->
                         ReminderRow(
                             r,

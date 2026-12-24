@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:23]
+// LAST_UPDATED: [2026-12-24 Thu 16:32]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -294,15 +294,18 @@ fun ActionGroup(actions: List<Action>, leading: (@Composable (Int) -> Unit)? = n
     }
 }
 
-/** The title over a group of rows on a page. A screen reader can move from one to the next as headings. */
+/**
+ * The title over a group of rows on a page, 24 dp under what is before it. A screen reader can move from one to the
+ * next as headings. [first]: nothing is before it on the page, whose list has [LIST_TOP] of that already.
+ */
 @Composable
-fun GroupHeader(title: String) {
+fun GroupHeader(title: String, first: Boolean = false) {
     Text(
         title,
         style = MaterialTheme.typography.titleSmall,
         color = MaterialTheme.colorScheme.primary,
         modifier = Modifier
-            .padding(start = 16.dp, top = 24.dp, bottom = 8.dp)
+            .padding(start = 16.dp, top = if (first) 24.dp - LIST_TOP else 24.dp, bottom = 8.dp)
             .semantics { heading() },
     )
 }
@@ -453,7 +456,7 @@ internal fun GuiListPage(
     bottomBar: (@Composable () -> Unit)? = null,
     imePadding: Boolean = true,
     fade: (() -> Float)? = null,
-    top: Dp = 8.dp,
+    top: Dp = LIST_TOP,
     bottom: Dp = 32.dp,
     verticalArrangement: Arrangement.Vertical = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
     pinned: (@Composable () -> Unit)? = null,

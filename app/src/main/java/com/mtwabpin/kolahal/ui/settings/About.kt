@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:40]
+// LAST_UPDATED: [2026-12-24 Thu 16:32]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -158,7 +158,6 @@ internal fun LazyListScope.aboutItems(
     onLabOn: () -> Unit = {},
     sayNow: (String) -> Unit = say,
 ) {
-    item(key = "h:about") { Spacer(Modifier.height(8.dp)) }
     item(key = "about") {
         val context = LocalContext.current
         val labTaps = remember { LabTaps() }
