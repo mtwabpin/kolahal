@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:55]
+// LAST_UPDATED: [2026-12-24 Thu 14:59]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -146,11 +146,12 @@ class LearnTest {
     fun withTheSwitchOffHelpIsAsBefore() {
         // The switch alone does nothing: Lab is off.
         config.set(Lab.Feature.LEARN.switch!!.key, "on")
+        // Before it is typed below: an earlier line is offered again, whatever it says.
+        assertEquals(emptyList<String>(), completions("help le"))
         val search = plain(commands.lines("help learn"))
         assertTrue(search.toString(), search.none { "Try it" in it })
         assertTrue(search.first().let { it.startsWith("No command called 'learn'") || it.startsWith("Commands about 'learn'") })
         assertTrue(plain(commands.lines("help help")).none { it.startsWith("help learn") })
-        assertEquals(emptyList<String>(), completions("help le"))
         assertNull(prefs.getString(LearnCommands.CURRENT, null))
 
         // A lesson left waiting from when it was on isn't learned either.
