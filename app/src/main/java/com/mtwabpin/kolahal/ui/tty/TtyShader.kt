@@ -522,7 +522,10 @@ private fun previewParts(
         var ready: LoadedShader? = null
         try {
             // It finishes even when the shader changes meanwhile, so its mark in the store is known ([ShaderSafety.begin]).
-            withContext(NonCancellable + Dispatchers.IO) { ready = LoadedShader.compile(name, code, safety, mark) }
+            withContext(NonCancellable + Dispatchers.IO) {
+                // With its photo, as [LoadedShader.load] reads it.
+                ready = LoadedShader.compile(name, code, safety, mark)?.also { ShaderImages.read(context, name, it.meta) }
+            }
             value = ready
             awaitCancellation()
         } finally {
@@ -1263,6 +1266,8 @@ private class LoadedShader(
                 return null
             }
             val meta = ShaderMeta.parse(source)
+            // Before the first frame, or it would show the shader without its photo ([ShaderInputs.photo]).
+            ShaderImages.read(context, name, meta)
             return LoadedShader(id, name, meta, runtime, ShaderScene.of(source))
         }
 
@@ -1386,7 +1391,7 @@ private class ShaderInputs(
 
     /**
      * The shader's photo; null for none. Read as the effect is made, so a new one draws it again ([BindPhoto]). It starts
-     * as the one read last ([ShaderImages.peek]), so a surface made again shows it in its first frame.
+     * as the one read last ([ShaderImages.peek]), which loading the shader reads, so the first frame shows it.
      */
     var photo by mutableStateOf<Bitmap?>(ShaderImages.peek(shader.name, shader.meta))
 

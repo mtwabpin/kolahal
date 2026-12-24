@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 21:24]
+// LAST_UPDATED: [2026-12-25 Fri 00:21]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.tty
 
@@ -131,6 +131,21 @@ class ShaderPhotoTest {
         compose.runOnIdle { ShaderImages.remove(app, NAME, "photo") }
         compose.waitFor("the empty state isn't drawn") { color().let { it.blue > 0.8f && it.red < 0.2f } }
         assertTrue(LogRepository.get(app).recent(200, afterId = lines.start).none { it.kind == LogKind.ERROR && NAME in it.text })
+    }
+
+    /** The first frame of a shader that has a photo has it already, as at a start: the empty state isn't seen before it. */
+    @Test
+    fun theFirstFrameHasThePhoto() {
+        ShaderImages.save(app, NAME, "photo", solid(AndroidColor.RED))
+        home()
+        config.set(Keys.SCREEN_SHADER, NAME)
+        var empty = false
+        compose.waitFor("the photo isn't drawn") {
+            val now = color()
+            if (now.blue > 0.8f && now.red < 0.2f) empty = true
+            now.red > 0.8f && now.green < 0.2f && now.blue < 0.2f
+        }
+        assertTrue("drawn without its photo first", !empty)
     }
 
     @Test
