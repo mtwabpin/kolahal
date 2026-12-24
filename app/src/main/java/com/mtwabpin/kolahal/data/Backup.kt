@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 13:03]
+// LAST_UPDATED: [2026-12-24 Thu 14:15]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -408,7 +408,6 @@ class Backup(private val context: Context) {
             // Its modules are part of its code. A backup from before there were any has none.
             val savedModules = m["modules"] as? Map<*, *>
             val modules = savedModules?.let(PluginPack::readModules)
-            if (savedModules != null && modules == null) skipped += "modules of plugin $name"
             when (val outcome = importer.add(name, lang, code, settings = m, accessOff = true, keepsInternet = KeptInternet.fromBackup(m, code), otherFiles = otherFiles, modules = modules, partial = true)) {
                 is ScriptImport.Outcome.Skipped -> {
                     skipped += when (val why = outcome.why) {
@@ -424,6 +423,9 @@ class Backup(private val context: Context) {
                     // New or changed scripts from a backup arrive switched off. Review them before they run.
                     if (outcome.off) disabled++
                     if (outcome.timersFailed) skipped += "timers of plugin $name"
+                    // Named also when the backup says nothing of them: the plugin can't run without.
+                    if (outcome.missing.isNotEmpty()) skipped += "modules of plugin $name (${outcome.missing.joinToString()})"
+                    else if (savedModules != null && modules == null) skipped += "modules of plugin $name"
                     if (own.isNotEmpty() && (files == null || !PluginPack.restore(context, name, files))) skipped += "files of plugin $name"
                     count++
                 }

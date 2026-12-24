@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 14:08]
+// LAST_UPDATED: [2026-12-24 Thu 14:15]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -381,6 +381,19 @@ class PluginModulesTest {
         assertTrue(ImportPlan.changed(s, s.copy(modules = mapOf("forecast" to "return 2"))))
         assertEquals("its file forecast.lua is missing", ScriptImport.Why.MissingModules(listOf("forecast.lua")).text)
         assertEquals("its files a.js, b.js are missing", ScriptImport.Why.MissingModules(listOf("a.js", "b.js")).text)
+    }
+
+    /** A backup or a folder that lacks a module of the same plugin doesn't delete the one that is here. */
+    @Test
+    fun aCopyWithoutAModuleKeepsIt() {
+        val here = mapOf("forecast" to "return 1", "icons" to "return 2")
+        val s = script(main, here)
+        assertEquals("from before there were any", here, ImportPlan.modules(s, main, null))
+        assertEquals("one is missing there", mapOf("forecast" to "new", "icons" to "return 2"), ImportPlan.modules(s, main, mapOf("forecast" to "new")))
+        // Another main file is another version: a module of this one may not fit it.
+        assertEquals(mapOf("forecast" to "new"), ImportPlan.modules(s, "$main-- 2", mapOf("forecast" to "new")))
+        assertEquals(listOf("icons"), PluginModules.missing(main, ImportPlan.modules(null, main, mapOf("forecast" to "new"))))
+        assertEquals(emptyMap<String, String>(), ImportPlan.modules(s, plain, mapOf("forecast" to "new")))
     }
 
     /** A Kolahal before the line doesn't take a plugin that says what it needs. */
