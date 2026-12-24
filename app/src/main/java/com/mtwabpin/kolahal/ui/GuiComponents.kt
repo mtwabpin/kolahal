@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.FlowRowScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -343,6 +345,18 @@ internal fun TitleAndValue(title: @Composable () -> Unit, value: @Composable () 
     }
 }
 
+/**
+ * Chips or buttons that wrap to more rows, 8 dp apart. Nothing between the rows: each takes touches over 48 dp, and what
+ * shows of it is smaller, 32 dp of a chip and 40 of a button, so the rows already look 8 dp apart or more.
+ */
+@Composable
+internal fun WrapRow(modifier: Modifier = Modifier, content: @Composable FlowRowScope.() -> Unit) = FlowRow(
+    modifier,
+    horizontalArrangement = Arrangement.spacedBy(8.dp),
+    itemVerticalAlignment = Alignment.CenterVertically,
+    content = content,
+)
+
 /** The title of a sheet, or of a page's part as large as one: a heading for a screen reader, which can jump to it. */
 @Composable
 internal fun SheetTitle(title: String, modifier: Modifier = Modifier, maxLines: Int = Int.MAX_VALUE) {
@@ -392,16 +406,17 @@ internal fun SectionTitle(title: String, modifier: Modifier = Modifier) {
 
 /**
  * A label over chips or a row, on a page or a sheet, as a text field has its own inside it. It starts where they do.
- * A [heading] for a screen reader, unless what is under it says the label itself, as a form's fields do.
+ * A [heading] for a screen reader, unless what is under it says the label itself, as a form's fields do. It is 8 dp over
+ * what follows; [chips] have that room already, the touch area over what shows of them.
  */
 @Composable
-internal fun FieldLabel(label: String, modifier: Modifier = Modifier, heading: Boolean = true) {
+internal fun FieldLabel(label: String, modifier: Modifier = Modifier, heading: Boolean = true, chips: Boolean = false) {
     Text(
         label,
         style = MaterialTheme.typography.labelLarge,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = modifier
-            .padding(bottom = 8.dp)
+            .padding(bottom = if (chips) 0.dp else 8.dp)
             .then(if (heading) Modifier.semantics { heading() } else Modifier),
     )
 }

@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -72,6 +71,7 @@ import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.ConnectedChoices
 import com.mtwabpin.kolahal.ui.PageBack
 import com.mtwabpin.kolahal.ui.SwitchRow
+import com.mtwabpin.kolahal.ui.WrapRow
 import com.mtwabpin.kolahal.ui.bottomBarRoom
 import com.mtwabpin.kolahal.ui.crossFade
 import com.mtwabpin.kolahal.ui.narrowOut
@@ -611,7 +611,7 @@ private fun Done(vm: TerminalViewModel) = Page("You're all set") {
     Text("Plugins", style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
     BodyCode("Plugins add commands, widgets and timers, written in Lua or JavaScript. `plugins` shows yours, and Get plugins there has ready-made ones to read and install.")
     Text("Try one on the home screen:", style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    WrapRow {
         listOf("fetch", "cal", "date tokyo", "help", "plugins").forEach { cmd ->
             FilledTonalButton(
                 shapes = ButtonDefaults.shapes(),

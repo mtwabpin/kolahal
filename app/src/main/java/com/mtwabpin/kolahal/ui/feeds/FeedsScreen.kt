@@ -8,7 +8,6 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -128,6 +127,7 @@ import com.mtwabpin.kolahal.ui.PageBack
 import com.mtwabpin.kolahal.ui.PageHint
 import com.mtwabpin.kolahal.ui.SwitchRow
 import com.mtwabpin.kolahal.ui.TagsRow
+import com.mtwabpin.kolahal.ui.WrapRow
 import com.mtwabpin.kolahal.ui.fieldColors
 import com.mtwabpin.kolahal.ui.onFirstLine
 import com.mtwabpin.kolahal.ui.produceIo
@@ -786,10 +786,7 @@ private fun FeedSheet(
         )
 
         Spacer(Modifier.height(16.dp))
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
+        WrapRow {
             Button(shapes = ButtonDefaults.shapes(), onClick = onRefresh) {
                 IconLabel(R.drawable.ic_refresh, "Refresh now")
             }
@@ -807,7 +804,7 @@ private fun FeedSheet(
         }
 
         Spacer(Modifier.height(16.dp))
-        FieldLabel("Tags")
+        FieldLabel("Tags", chips = feed.tags.isNotEmpty())
         TagsRow(feed.tags, known, id = FEED_TAGS_ID, fieldOpen = true, onChange = onTags)
 
         Spacer(Modifier.height(16.dp))

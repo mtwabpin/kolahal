@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:39]
+// LAST_UPDATED: [2026-12-24 Thu 16:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.PaddingValues
@@ -97,6 +96,7 @@ import com.mtwabpin.kolahal.ui.shaders.SharedShaderPage
 import com.mtwabpin.kolahal.ui.SheetCloser
 import com.mtwabpin.kolahal.ui.SheetPager
 import com.mtwabpin.kolahal.ui.SheetPlace
+import com.mtwabpin.kolahal.ui.WrapRow
 import com.mtwabpin.kolahal.ui.wordsAtStart
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
 import com.mtwabpin.kolahal.ui.theme.segColors
@@ -416,10 +416,7 @@ internal fun SharedButtons(
     onUninstall: () -> Unit,
     installed: @Composable () -> Unit = {},
 ) {
-    FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
+    WrapRow {
         when (state) {
             ScriptCatalog.State.NOT_INSTALLED, null -> Button(
                 shapes = ButtonDefaults.shapes(),

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:33]
+// LAST_UPDATED: [2026-12-24 Thu 16:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -11,9 +11,7 @@ import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateContentSize
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
@@ -54,6 +52,7 @@ import com.mtwabpin.kolahal.ui.GuiSheet
 import com.mtwabpin.kolahal.ui.IconLabel
 import com.mtwabpin.kolahal.ui.Labeled
 import com.mtwabpin.kolahal.ui.PageIntro
+import com.mtwabpin.kolahal.ui.WrapRow
 
 // Settings → About: the guide, crash reports and a way to contact the developer.
 
@@ -295,10 +294,7 @@ internal fun CrashSheet(
             color = MaterialTheme.colorScheme.outline,
         )
         Spacer(Modifier.height(16.dp))
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
+        WrapRow {
             Button(shapes = ButtonDefaults.shapes(), onClick = onEmail) {
                 IconLabel(R.drawable.ic_mail, "Email us")
             }

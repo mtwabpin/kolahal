@@ -1,13 +1,11 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:39]
+// LAST_UPDATED: [2026-12-24 Thu 16:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.forms
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -80,6 +78,7 @@ import com.mtwabpin.kolahal.ui.PlainSwitchRow
 import com.mtwabpin.kolahal.ui.SearchField
 import com.mtwabpin.kolahal.ui.SheetCloser
 import com.mtwabpin.kolahal.ui.TimePickDialog
+import com.mtwabpin.kolahal.ui.WrapRow
 import com.mtwabpin.kolahal.ui.announced
 import com.mtwabpin.kolahal.ui.fadeSwap
 import com.mtwabpin.kolahal.ui.fieldColors
@@ -411,12 +410,8 @@ private fun DateField(
     val day = FormDays.day(raw, today)
     val picked = FormDays.picked(field, raw, today)
     Column(Modifier.fillMaxWidth()) {
-        FieldLabel(label, heading = false)
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.testTag(formFieldTag(field.name)),
-        ) {
+        FieldLabel(label, heading = false, chips = true)
+        WrapRow(modifier = Modifier.testTag(formFieldTag(field.name))) {
             FormDays.chips(field, today).forEach { (word, chip) ->
                 val on = day == chip
                 FilterChip(
@@ -509,7 +504,7 @@ private fun TimeField(
     val keyboardDown = rememberKeyboardDown()
     val shown = FormTimes.shown(raw, clock24)
     Column(Modifier.fillMaxWidth()) {
-        FieldLabel(label, heading = false)
+        FieldLabel(label, heading = false, chips = true)
         FilterChip(
             selected = shown != null,
             onClick = {
@@ -555,12 +550,8 @@ private fun ChoiceField(
     onPick: (String?) -> Unit,
 ) {
     Column(Modifier.fillMaxWidth()) {
-        FieldLabel(label, heading = false)
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.testTag(formFieldTag(field.name)),
-        ) {
+        FieldLabel(label, heading = false, chips = true)
+        WrapRow(modifier = Modifier.testTag(formFieldTag(field.name))) {
             field.choices.forEach { choice ->
                 val on = raw == choice.value
                 val icon = choice.icon

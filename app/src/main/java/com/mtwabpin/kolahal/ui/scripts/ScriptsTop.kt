@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:39]
+// LAST_UPDATED: [2026-12-24 Thu 16:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -53,6 +52,7 @@ import com.mtwabpin.kolahal.ui.LabeledIconButton
 import com.mtwabpin.kolahal.ui.MenuPopup
 import com.mtwabpin.kolahal.ui.SectionTitle
 import com.mtwabpin.kolahal.ui.SheetTitle
+import com.mtwabpin.kolahal.ui.WrapRow
 import com.mtwabpin.kolahal.ui.inViewAtOpen
 import com.mtwabpin.kolahal.ui.wordsAtEnd
 
@@ -131,12 +131,7 @@ internal fun ChosenFilters(
     onRemove: (String) -> Unit,
     onClear: () -> Unit
 ) {
-    FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-        itemVerticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.testTag("chosen-filters"),
-    ) {
+    WrapRow(modifier = Modifier.testTag("chosen-filters")) {
         if (sort != ScriptSort.NAME) {
             ChosenChip(
                 sortedBy(sort),
@@ -315,11 +310,10 @@ private fun ColumnScope.FilterGroups(
             .weight(1f, fill = false)
             .verticalScroll(rememberScrollState())
             .padding(vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         for ((group, chips) in groups) {
             SectionTitle(group.title, Modifier.padding(top = 8.dp))
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            WrapRow {
                 for (chip in chips) {
                     // A chip at 0 is grayed, as nothing more would show. It still works: in a group it may add nothing yet keep the others.
                     CountChip(

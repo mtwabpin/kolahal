@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:41]
+// LAST_UPDATED: [2026-12-24 Thu 16:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.reminders
 
@@ -46,6 +46,7 @@ import com.mtwabpin.kolahal.ui.GuiSheet
 import com.mtwabpin.kolahal.ui.LabeledIconButton
 import com.mtwabpin.kolahal.ui.SectionTitle
 import com.mtwabpin.kolahal.ui.SheetTitle
+import com.mtwabpin.kolahal.ui.WrapRow
 import com.mtwabpin.kolahal.ui.forms.FormDays
 import com.mtwabpin.kolahal.ui.largeText
 import com.mtwabpin.kolahal.ui.rememberSheetCloser
@@ -302,7 +303,7 @@ internal fun MoreSheet(
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             SheetTitle("Repeat")
             SectionTitle("On these days")
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            WrapRow {
                 for (d in DayOfWeek.entries) {
                     val on = dated == null && d in days
                     ChoiceChip(d.getDisplayName(TextStyle.SHORT, Locale.getDefault()), on, "$tag-more-${ReminderChoice.dayWord(d)}", onClick = {
@@ -312,7 +313,7 @@ internal fun MoreSheet(
                 }
             }
             SectionTitle("On a date")
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            WrapRow {
                 for (r in dates) {
                     val on = dated == r
                     ChoiceChip(Repeat.label(r).replaceFirstChar { it.uppercase() }, on, "$tag-more-${r.substringBefore(':')}", onClick = {

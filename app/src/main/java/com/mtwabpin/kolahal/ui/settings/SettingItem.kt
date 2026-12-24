@@ -78,6 +78,7 @@ import com.mtwabpin.kolahal.ui.noAutofill
 import com.mtwabpin.kolahal.ui.popInSlot
 import com.mtwabpin.kolahal.ui.TypeValueDialog
 import com.mtwabpin.kolahal.ui.TypedNumber
+import com.mtwabpin.kolahal.ui.WrapRow
 import com.mtwabpin.kolahal.ui.fieldColors
 import com.mtwabpin.kolahal.ui.home.rememberWidgetPages
 import com.mtwabpin.kolahal.ui.saysChoice
@@ -428,7 +429,7 @@ fun ChipChoices(
     label: (String) -> String = { it },
     onPick: (String) -> Unit
 ) {
-    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    WrapRow {
         choices.forEach { c ->
             androidx.compose.material3.FilterChip(
                 selected = c == selected,
