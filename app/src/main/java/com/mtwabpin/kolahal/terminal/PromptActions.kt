@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:47]
+// LAST_UPDATED: [2026-12-24 Thu 11:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -82,8 +82,11 @@ class PromptActions(private val host: Host) {
     private var historyIndex = -1
     private var draft = ""
 
-    fun onInputChange(value: TextFieldValue) {
+    fun onInputChange(typedValue: TextFieldValue) {
         val old = input.text
+        // Pasted text may have line breaks. The prompt is one line, and would hide what stands on the others.
+        val value = if (typedValue.text.none { it in LINE_BREAKS }) typedValue
+        else typedValue.copy(text = buildString { typedValue.text.forEach { append(if (it in LINE_BREAKS) ' ' else it) } })
         // Cursor moves and IME composition updates must not abandon history navigation.
         if (value.text != old) historyIndex = -1
         // An alias as the first word, then a space, expands. The line then waits for Enter, as an alias does.
@@ -336,5 +339,7 @@ class PromptActions(private val host: Host) {
     private companion object {
         /** Asks for the emoji form of the character before it (U+FE0F), as in a red heart. */
         const val EMOJI_STYLE = '\uFE0F'
+
+        const val LINE_BREAKS = "\n\r\u0085\u2028\u2029"
     }
 }

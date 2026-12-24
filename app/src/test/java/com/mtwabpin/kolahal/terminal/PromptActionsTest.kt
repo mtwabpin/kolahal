@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:47]
+// LAST_UPDATED: [2026-12-24 Thu 11:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -475,6 +475,15 @@ class PromptActionsTest {
         host.drain()
         assertEquals(listOf("reply sam hi", "reply sam hi", "reply sam back soon"), host.ran)
         assertEquals(listOf("reply sam hi"), host.entered)
+    }
+
+    /** Line breaks in pasted text become spaces: the one line shows all of it. */
+    @Test
+    fun pastedLinesBecomeOne() {
+        val text = "reply sam hi\nthere\r\nyou"
+        prompt.onInputChange(TextFieldValue(text, TextRange(text.length)))
+        assertEquals("reply sam hi there  you", prompt.input.text)
+        assertEquals(TextRange(text.length), prompt.input.selection)
     }
 
     /** A closing RET presses Enter: the rest runs, and the prompt empties. */
