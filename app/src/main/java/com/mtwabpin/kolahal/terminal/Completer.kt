@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:10]
+// LAST_UPDATED: [2026-12-24 Thu 12:11]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -70,7 +70,7 @@ import java.time.LocalDate
 
 /**
  * Builds the suggestion strip for the typed text:
- * - for the first word: commands, aliases, apps and the apps' shortcuts;
+ * - for the first word: commands, aliases, apps and (Lab) the apps' shortcuts;
  * - after it: each command's arguments, the options its usage line lists, and earlier commands
  *   that continue the line.
  *
@@ -323,6 +323,7 @@ class Completer(private val context: Context, private val data: Data) {
      * launch.top the best one. None with `open` turned off, the command that starts them.
      */
     private fun shortcutRows(typed: String, enter: Boolean): List<Suggestion.Completion> {
+        if (!Lab.has(Lab.Feature.APP_SHORTCUTS)) return emptyList()
         // Asked at the first letter too, so they are there at the second.
         val all = namedShortcuts()
         if (all.isEmpty() || typed.length < ShortcutSearch.SHORTEST || CommandsOff.isOff("open", CommandsOff.off(config))) return emptyList()
