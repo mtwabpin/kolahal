@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:23]
+// LAST_UPDATED: [2026-12-24 Thu 16:39]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -78,7 +78,6 @@ import com.mtwabpin.kolahal.ui.IntervalSelector
 import com.mtwabpin.kolahal.ui.LabeledIconButton
 import com.mtwabpin.kolahal.ui.openInSlot
 import com.mtwabpin.kolahal.ui.popInSlot
-import com.mtwabpin.kolahal.ui.SectionTitle
 import com.mtwabpin.kolahal.ui.SwitchRow
 import com.mtwabpin.kolahal.ui.TimePickDialog
 import com.mtwabpin.kolahal.ui.ValueRow
@@ -96,6 +95,7 @@ import com.mtwabpin.kolahal.ui.SheetPlace
 import com.mtwabpin.kolahal.ui.placeOf
 import com.mtwabpin.kolahal.ui.SheetAction
 import com.mtwabpin.kolahal.ui.SheetActions
+import com.mtwabpin.kolahal.ui.SheetSection
 import com.mtwabpin.kolahal.ui.wordsAtStart
 import com.mtwabpin.kolahal.ui.theme.Term
 import java.time.Instant
@@ -340,7 +340,7 @@ private fun ScriptSheetPage(
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 24.dp)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 "${s.name}.${s.lang.ext}",
                 style = MaterialTheme.typography.titleLarge.copy(fontFamily = FontFamily.Monospace),
@@ -349,7 +349,7 @@ private fun ScriptSheetPage(
                     .weight(1f, fill = false)
                     .semantics { heading() },
             )
-            LabeledIconButton(
+            RowEndIconButton(
                 R.drawable.ic_edit,
                 "Rename",
                 onClick = { renaming = true },
@@ -421,9 +421,7 @@ private fun ScriptSheetPage(
         // The events of its @on lines follow in a separate group.
         val (events, uses) = access.partition { it in ScriptMeta.EVENTS }
         if (uses.isNotEmpty() || notifies) {
-            Spacer(Modifier.height(16.dp))
-            SectionTitle("Access")
-            Spacer(Modifier.height(4.dp))
+            SheetSection("Access")
             val (base, declared) = uses.partition { it == ScriptAccess.INTERNET || it == ScriptAccess.HEADER }
             base.forEach { item ->
                 SwitchRow(
@@ -454,9 +452,7 @@ private fun ScriptSheetPage(
             PrivateOnlineWarning(info.privateOnline, Modifier.padding(top = 8.dp))
         }
         if (events.isNotEmpty()) {
-            Spacer(Modifier.height(16.dp))
-            SectionTitle("Events")
-            Spacer(Modifier.height(4.dp))
+            SheetSection("Events")
             events.forEach { item ->
                 if (item == "notification" && eventApps.isNotEmpty()) {
                     NotificationAppsRow(eventApps, grants.allows(item)) { vm.scriptActions.setScriptAccess(s, item, it) }
@@ -476,27 +472,26 @@ private fun ScriptSheetPage(
             val followers by produceIo(emptyMap<String, List<String>>(), s.name, what = "Reading what follows a plugin") {
                 vm.shaderActions.followers(s.name)
             }
-            Spacer(Modifier.height(16.dp))
-            SectionTitle("Gives shaders")
-            gives.forEach { name ->
-                Text(
-                    "$name · " + (followers[name]?.joinToString()?.let { "followed by $it" } ?: "nothing follows it"),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 4.dp),
-                )
+            SheetSection("Gives shaders")
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                gives.forEach { name ->
+                    Text(
+                        "$name · " + (followers[name]?.joinToString()?.let { "followed by $it" } ?: "nothing follows it"),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
         }
 
         // Keys and tokens it declares with @secret. The user sets them here, never in the code.
         if (secrets.isNotEmpty()) {
-            Spacer(Modifier.height(16.dp))
-            SectionTitle("Secrets")
+            SheetSection("Secrets")
             Text(
                 "Keys and tokens it needs. Kept encrypted on this phone, never in its code, backups or the log.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 2.dp, bottom = 4.dp),
+                modifier = Modifier.padding(bottom = 4.dp),
             )
             secrets.forEach { d ->
                 SecretRow(d, isSet = d.name in secretsSet) {
@@ -508,13 +503,12 @@ private fun ScriptSheetPage(
         // Settings it declares with @option. The user changes them here, not in the code, so
         // updates to the script keep them.
         if (options.isNotEmpty()) {
-            Spacer(Modifier.height(16.dp))
-            SectionTitle("Options")
+            SheetSection("Options")
             Text(
                 "Settings it reads as it runs. Values set here are kept when the plugin updates.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 2.dp, bottom = 4.dp),
+                modifier = Modifier.padding(bottom = 4.dp),
             )
             options.forEach { o ->
                 OptionRow(
@@ -621,7 +615,7 @@ private fun ScriptSheetPage(
             PlannedRunList(planned, vm.config[Keys.CLOCK_24H]) { vm.scriptActions.cancelPlannedRun(s, it.id) }
         }
 
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(16.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             val differs = copy != null && copy.differs
             if (copy != null && differs) {
@@ -685,8 +679,7 @@ private fun ScriptSheetPage(
 @Composable
 private fun PlannedRunList(runs: List<PlannedRun>, clock24: Boolean, onCancel: (PlannedRun) -> Unit) {
     if (runs.isEmpty()) return
-    Spacer(Modifier.height(16.dp))
-    SectionTitle("Runs it set")
+    SheetSection("Runs it set")
     runs.forEach { run ->
         Row(
             Modifier

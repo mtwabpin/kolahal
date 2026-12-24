@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:32]
+// LAST_UPDATED: [2026-12-24 Thu 16:39]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.feeds
 
@@ -808,7 +808,7 @@ private fun FeedSheet(
         FieldLabel("Tags")
         TagsRow(feed.tags, known, id = FEED_TAGS_ID, fieldOpen = true, onChange = onTags)
 
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(16.dp))
         SwitchRow(
             "Notifications",
             "Post a notification for new items",
@@ -824,7 +824,7 @@ private fun FeedSheet(
         )
         SwitchRow("Enabled", "Fetch this feed on its schedule", feed.enabled, onChange = onEnabled)
 
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(16.dp))
         IntervalSelector("Refresh every", feed.intervalMin, onInterval, FEED_INTERVALS)
 
         // Actions that change the subscription itself are grouped at the end:

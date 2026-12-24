@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:23]
+// LAST_UPDATED: [2026-12-24 Thu 16:39]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.totp
 
@@ -58,6 +58,7 @@ import com.mtwabpin.kolahal.ui.ConfirmDialog
 import com.mtwabpin.kolahal.ui.ConnectedChoices
 import com.mtwabpin.kolahal.ui.DialogBars
 import com.mtwabpin.kolahal.ui.ErrorTextButton
+import com.mtwabpin.kolahal.ui.FieldLabel
 import com.mtwabpin.kolahal.ui.GuiSheet
 import com.mtwabpin.kolahal.ui.LabeledIconButton
 import com.mtwabpin.kolahal.ui.SectionTitle
@@ -337,10 +338,14 @@ internal fun AddSheet(onDismiss: () -> Unit, add: suspend (TotpAccount) -> Strin
             // The options open under their button, and close back into it.
             AnimatedVisibility(visible = options, enter = openIn(), exit = closeOut(), label = "totp options") {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("Algorithm", style = MaterialTheme.typography.labelLarge)
-                    ConnectedChoices(listOf("SHA1", "SHA256", "SHA512"), algorithm, tagPrefix = "totp-algorithm-") { edit { algorithm = it } }
-                    Text("Digits", style = MaterialTheme.typography.labelLarge)
-                    ConnectedChoices(listOf("6", "7", "8"), digits, tagPrefix = "totp-digits-") { edit { digits = it } }
+                    Column {
+                        FieldLabel("Algorithm")
+                        ConnectedChoices(listOf("SHA1", "SHA256", "SHA512"), algorithm, tagPrefix = "totp-algorithm-") { edit { algorithm = it } }
+                    }
+                    Column {
+                        FieldLabel("Digits")
+                        ConnectedChoices(listOf("6", "7", "8"), digits, tagPrefix = "totp-digits-") { edit { digits = it } }
+                    }
                     TotpField(
                         value = period,
                         onValue = { edit { period = it.filter(Char::isDigit) } },

@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -337,6 +338,14 @@ internal fun Dp.withText(): Dp = this * LocalDensity.current.fontScale.coerceIn(
 @Composable
 internal fun DialogButtons(content: @Composable RowScope.() -> Unit) =
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), content = content)
+
+/** A part of a sheet after others: 16 dp over its title ([SectionTitle]), and 4 under it. */
+@Composable
+internal fun SheetSection(title: String) {
+    Spacer(Modifier.height(16.dp))
+    SectionTitle(title)
+    Spacer(Modifier.height(4.dp))
+}
 
 /** The title over a group of rows on a sheet, a heading for a screen reader. A page uses [GroupHeader]. */
 @Composable
