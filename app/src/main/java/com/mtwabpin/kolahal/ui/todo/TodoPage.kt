@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:48]
+// LAST_UPDATED: [2026-12-25 Fri 00:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.todo
 
@@ -224,6 +224,9 @@ private fun TodoPageContent(todo: Todo, known: List<String>, vm: TodoViewModel, 
                             ),
                             onClick = {
                                 menu = false
+                                // Kept first, so Undo brings the todo back with what was typed.
+                                keepTyped()
+                                keepTag()
                                 vm.dropTodo()
                                 actions.delete(latest)
                             },

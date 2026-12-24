@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 14:59]
+// LAST_UPDATED: [2026-12-25 Fri 00:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.todo
 
@@ -1150,6 +1150,24 @@ class TodoScreenTest {
         compose.waitForText("Deleted todo")
         compose.onNodeWithText("Undo").performClick()
         waitUntil("back after Undo") { mine() == before }
+    }
+
+    /** Words typed on the page and not kept yet are there again after Delete and Undo. */
+    @Test
+    fun deleteOnThePageKeepsWhatWasTyped() {
+        val id = store.add("$MARK typed into")
+        show()
+        compose.waitForText("$MARK typed into")
+        openTodo("$MARK typed into")
+        onPage()
+        compose.onNodeWithTag(TodoPageTags.DESCRIPTION).performScrollTo().performTextReplacement("Half a thought")
+        compose.onNodeWithContentDescription("More options").performClick()
+        compose.waitForText("Delete")
+        compose.onNodeWithText("Delete").performClick()
+        waitUntil("deleted") { store.byId(id) == null }
+        compose.waitForText("Deleted todo")
+        compose.onNodeWithText("Undo").performClick()
+        waitUntil("back with what was typed") { store.byId(id)?.description == "Half a thought" }
     }
 
     /** The page shows a change made elsewhere while it is open, and closes to the list when the todo is deleted elsewhere. */
