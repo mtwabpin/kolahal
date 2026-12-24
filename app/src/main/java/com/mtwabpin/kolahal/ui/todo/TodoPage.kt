@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 13:55]
+// LAST_UPDATED: [2026-12-24 Thu 16:10]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.todo
 
@@ -45,8 +45,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -65,6 +63,7 @@ import com.mtwabpin.kolahal.terminal.TodoActions
 import com.mtwabpin.kolahal.terminal.TodoViewModel
 import com.mtwabpin.kolahal.ui.CommandScreen
 import com.mtwabpin.kolahal.ui.DayPickDialog
+import com.mtwabpin.kolahal.ui.FieldLabel
 import com.mtwabpin.kolahal.ui.LabeledIconButton
 import com.mtwabpin.kolahal.ui.MenuPopup
 import com.mtwabpin.kolahal.ui.PlainSwitchRow
@@ -311,10 +310,10 @@ private fun TodoPageContent(todo: Todo, known: List<String>, vm: TodoViewModel, 
                     .testTag(TodoPageTags.DESCRIPTION),
             )
             Spacer(Modifier.height(16.dp))
-            PageLabel("Tags")
+            FieldLabel("Tags")
             TagsRow(todo.tags, known, id = "todo-edit", draft = tag) { tags -> actions.keep(id) { it.copy(tags = tags) } }
             Spacer(Modifier.height(16.dp))
-            PageLabel("Due date")
+            FieldLabel("Due date")
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -337,7 +336,7 @@ private fun TodoPageContent(todo: Todo, known: List<String>, vm: TodoViewModel, 
             // A time needs a day, and Remind me a time: left out until there is one.
             if (todo.dueDay != null) {
                 Spacer(Modifier.height(16.dp))
-                PageLabel("Time")
+                FieldLabel("Time")
                 FilterChip(
                     selected = hasTime,
                     onClick = {
@@ -388,19 +387,6 @@ private fun TodoPageContent(todo: Todo, known: List<String>, vm: TodoViewModel, 
             },
         )
     }
-}
-
-/** A label over the page's chips or a row, as a text field has its own inside it. */
-@Composable
-private fun PageLabel(label: String) {
-    Text(
-        label,
-        style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier
-            .padding(start = 4.dp, bottom = 8.dp)
-            .semantics { heading() },
-    )
 }
 
 /** A day's chip, tagged [TodoPageTags.DAYS] and [tag]: its check while it is the picked one, as a form's date field has them. */

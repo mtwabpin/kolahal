@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:41]
+// LAST_UPDATED: [2026-12-24 Thu 16:10]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -336,6 +336,22 @@ internal fun SectionTitle(title: String) {
         style = MaterialTheme.typography.labelLarge,
         color = MaterialTheme.colorScheme.primary,
         modifier = Modifier.semantics { heading() },
+    )
+}
+
+/**
+ * A label over chips or a row, on a page or a sheet, as a text field has its own inside it. It starts where they do.
+ * A [heading] for a screen reader, unless what is under it says the label itself, as a form's fields do.
+ */
+@Composable
+internal fun FieldLabel(label: String, modifier: Modifier = Modifier, heading: Boolean = true) {
+    Text(
+        label,
+        style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = modifier
+            .padding(bottom = 8.dp)
+            .then(if (heading) Modifier.semantics { heading() } else Modifier),
     )
 }
 
@@ -1058,8 +1074,7 @@ internal fun PlainSwitchRow(
             .fillMaxWidth()
             .heightIn(min = 56.dp)
             .clip(MaterialTheme.shapes.large)
-            .toggleable(value = on, enabled = enabled, role = Role.Switch, onValueChange = onChange)
-            .padding(horizontal = 4.dp),
+            .toggleable(value = on, enabled = enabled, role = Role.Switch, onValueChange = onChange),
     ) {
         Column(Modifier.weight(1f)) {
             Text(label, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)

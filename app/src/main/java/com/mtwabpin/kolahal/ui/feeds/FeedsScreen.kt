@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 13:55]
+// LAST_UPDATED: [2026-12-24 Thu 16:10]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.feeds
 
@@ -39,7 +39,6 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.foundation.layout.Box
@@ -117,6 +116,7 @@ import com.mtwabpin.kolahal.ui.launchPicker
 import com.mtwabpin.kolahal.ui.EmptyNote
 import com.mtwabpin.kolahal.ui.ErrorTextButton
 import com.mtwabpin.kolahal.ui.FeatureTabs
+import com.mtwabpin.kolahal.ui.FieldLabel
 import com.mtwabpin.kolahal.ui.GroupHeader
 import com.mtwabpin.kolahal.ui.GuiListPage
 import com.mtwabpin.kolahal.ui.GuiSheet
@@ -804,14 +804,7 @@ private fun FeedSheet(
         }
 
         Spacer(Modifier.height(16.dp))
-        Text(
-            "Tags",
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier
-                .padding(bottom = 8.dp)
-                .semantics { heading() },
-        )
+        FieldLabel("Tags")
         TagsRow(feed.tags, known, id = FEED_TAGS_ID, fieldOpen = true, onChange = onTags)
 
         Spacer(Modifier.height(8.dp))

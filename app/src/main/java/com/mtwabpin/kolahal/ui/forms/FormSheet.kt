@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:41]
+// LAST_UPDATED: [2026-12-24 Thu 16:10]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.forms
 
@@ -73,6 +73,7 @@ import com.mtwabpin.kolahal.script.FormRuns
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.DayPickDialog
 import com.mtwabpin.kolahal.ui.DialogBars
+import com.mtwabpin.kolahal.ui.FieldLabel
 import com.mtwabpin.kolahal.ui.GuiSheet
 import com.mtwabpin.kolahal.ui.PlainSwitchRow
 import com.mtwabpin.kolahal.ui.SearchField
@@ -292,17 +293,6 @@ private fun SaveButton(word: String, danger: Boolean, enabled: Boolean, running:
     }
 }
 
-/** A field's label over chips or a row, as a text field has its own inside it. */
-@Composable
-private fun FieldLabel(label: String) {
-    Text(
-        label,
-        style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(start = 4.dp, bottom = 8.dp),
-    )
-}
-
 /** What is wrong with a field of chips or a row, under it, as a text field says it. It opens and closes rather than jumping. */
 @Composable
 private fun FieldMessage(message: String?) {
@@ -420,7 +410,7 @@ private fun DateField(
     val day = FormDays.day(raw, today)
     val picked = FormDays.picked(field, raw, today)
     Column(Modifier.fillMaxWidth()) {
-        FieldLabel(label)
+        FieldLabel(label, heading = false)
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -518,7 +508,7 @@ private fun TimeField(
     val keyboardDown = rememberKeyboardDown()
     val shown = FormTimes.shown(raw, clock24)
     Column(Modifier.fillMaxWidth()) {
-        FieldLabel(label)
+        FieldLabel(label, heading = false)
         FilterChip(
             selected = shown != null,
             onClick = {
@@ -564,7 +554,7 @@ private fun ChoiceField(
     onPick: (String?) -> Unit,
 ) {
     Column(Modifier.fillMaxWidth()) {
-        FieldLabel(label)
+        FieldLabel(label, heading = false)
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -617,7 +607,7 @@ private fun AppField(
     val keyboardDown = rememberKeyboardDown()
     val app = remember(raw, apps) { raw?.let { pkg -> apps.firstOrNull { it.pkg == pkg } } }
     Column(Modifier.fillMaxWidth()) {
-        FieldLabel(label)
+        FieldLabel(label, heading = false)
         Surface(
             onClick = {
                 keyboardDown()
