@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:48]
+// LAST_UPDATED: [2026-12-24 Thu 16:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -53,6 +53,7 @@ import com.mtwabpin.kolahal.ui.IconLabel
 import com.mtwabpin.kolahal.ui.Labeled
 import com.mtwabpin.kolahal.ui.PageIntro
 import com.mtwabpin.kolahal.ui.WrapRow
+import com.mtwabpin.kolahal.ui.asWideAsShown
 
 // Settings → About: the guide, crash reports and a way to contact the developer.
 
@@ -299,7 +300,7 @@ internal fun CrashSheet(
                 IconLabel(R.drawable.ic_mail, "Email us")
             }
             Labeled("Share") {
-                OutlinedIconButton(shapes = IconButtonDefaults.shapes(), onClick = onShare) {
+                OutlinedIconButton(shapes = IconButtonDefaults.shapes(), onClick = onShare, modifier = Modifier.asWideAsShown()) {
                     Icon(
                         painterResource(R.drawable.ic_share),
                         "Share",
@@ -308,7 +309,7 @@ internal fun CrashSheet(
                 }
             }
             Labeled("Delete") {
-                OutlinedIconButton(shapes = IconButtonDefaults.shapes(), onClick = { sheet.close(onDelete) }) {
+                OutlinedIconButton(shapes = IconButtonDefaults.shapes(), onClick = { sheet.close(onDelete) }, modifier = Modifier.asWideAsShown()) {
                     Icon(
                         painterResource(R.drawable.ic_delete),
                         "Delete",

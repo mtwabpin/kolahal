@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:48]
+// LAST_UPDATED: [2026-12-24 Thu 16:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -94,6 +94,17 @@ internal fun RowEndIconButton(
     modifier: Modifier = Modifier,
     tint: Color? = null,
 ) = LabeledIconButton(icon, label, onClick, Modifier.onFirstLine().touchArea(24.dp).then(modifier), tint = tint)
+
+/**
+ * For an icon button that shows its edge, 40 dp wide, in a row of buttons: it takes that width only, so the room beside
+ * it is the row's. Its 48 dp touch area goes 4 dp over it at both sides.
+ */
+internal fun Modifier.asWideAsShown(): Modifier =
+    layout { measurable, constraints ->
+        val placeable = measurable.measure(constraints)
+        val over = 4.dp.roundToPx()
+        layout((placeable.width - 2 * over).coerceAtLeast(0), placeable.height) { placeable.placeRelative(-over, 0) }
+    }
 
 /**
  * Takes [shown] (square) in the layout, but measures what follows at the 48 dp minimum touch size,
