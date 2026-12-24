@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 15:56]
+// LAST_UPDATED: [2026-12-24 Thu 15:58]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.editor
 
@@ -36,6 +36,7 @@ import com.mtwabpin.kolahal.data.LogRepository
 import com.mtwabpin.kolahal.data.Script
 import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.data.ScriptRepository
+import com.mtwabpin.kolahal.holdsFor
 import com.mtwabpin.kolahal.resumed
 import com.mtwabpin.kolahal.script.PluginModules
 import com.mtwabpin.kolahal.script.ScriptScheduler
@@ -242,6 +243,27 @@ class EditorFilesScreenTest {
         compose.onNodeWithText("Overwrite").performClick()
         compose.waitFor("both written") { now(s).run { code == "$main\n-- a" && modules["forecast"] == "return 'mine'" } }
         assertEquals("return 'mine'", text())
+    }
+
+    /** A file deleted elsewhere and saved again: it is back with its name, and nothing says that the main file changed elsewhere. */
+    @Test
+    fun aDeletedFileIsSavedAgain() {
+        val s = plugin()
+        open(s)
+        switch("forecast.lua")
+        type("return 'mine'")
+        com.mtwabpin.kolahal.terminal.ScriptEdits(context).deleteModule(s.id, "forecast")
+        logs.add(LogKind.INFO, "deleted for the test")
+        says("forecast.lua was deleted")
+        tap("Save")
+        compose.waitFor("the question") { compose.onAllNodesWithText("forecast.lua was deleted").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(hasText("Save") and hasAnyAncestor(isDialog()) and androidx.compose.ui.test.hasClickAction()).performClick()
+        says("Saved")
+        assertEquals("return 'mine'", now(s).modules["forecast"])
+        assertTrue(now(s).code.startsWith("-- @modules icons, forecast\n"))
+        holdsFor { assertFalse(message(), "changed elsewhere" in message()) }
+        switch("$name.lua")
+        assertEquals("the line as it was saved, and nothing unsaved", "$name.lua" to now(s).code, title() to text())
     }
 
     /** A run has the unsaved text of all files, and a tap on its error opens the file at the line. */

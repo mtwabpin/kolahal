@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 15:54]
+// LAST_UPDATED: [2026-12-24 Thu 15:58]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.editor
 
@@ -289,7 +289,7 @@ fun ScriptEditor(
             return
         }
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
-            val saved = edits.save(sent)
+            val saved = files.saving(sent, edits::save)
             val result = saved.result
             if (result !is CodeSave.Done) {
                 if (result == CodeSave.Gone && then != null) closingGone = true
@@ -298,7 +298,6 @@ fun ScriptEditor(
                 if (quiet && !saved.kept) state.message = EditorMessage(NOT_KEPT, EditorMessage.Kind.ERROR)
                 return@launch
             }
-            files.saved(sent, saved)
             // What a tap would undo was before this save.
             if (state.message?.kind == EditorMessage.Kind.NOTE && state.message?.action != null) state.message = null
             if (then != null) return@launch then(saved)
@@ -359,10 +358,9 @@ fun ScriptEditor(
         val saving = EditorMessage("Saving…", EditorMessage.Kind.BUSY)
         state.message = saving
         scope.launch {
-            val saved = edits.run(sent, args, event)
+            val saved = files.saving(sent) { edits.run(it, args, event) }
             val result = saved.result
             if (result is CodeSave.Done) {
-                files.saved(sent, saved)
                 files.held(saved.held, saved = saved.main != null)?.let {
                     runSince = null
                     state.message = EditorMessage("$it · not run", EditorMessage.Kind.ERROR)

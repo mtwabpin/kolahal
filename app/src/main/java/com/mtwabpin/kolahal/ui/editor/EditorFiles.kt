@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 15:54]
+// LAST_UPDATED: [2026-12-24 Thu 15:58]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.editor
 
@@ -19,6 +19,7 @@ import com.mtwabpin.kolahal.data.Script
 import com.mtwabpin.kolahal.data.sha256Hex
 import com.mtwabpin.kolahal.script.PluginPack
 import com.mtwabpin.kolahal.terminal.CodePlace
+import com.mtwabpin.kolahal.terminal.CodeSave
 import com.mtwabpin.kolahal.terminal.FilesSave
 import com.mtwabpin.kolahal.terminal.FilesToSave
 import com.mtwabpin.kolahal.terminal.SaveRequest
@@ -130,7 +131,12 @@ internal class EditorFiles(
      * in its `@modules` line any more leaves the editor.
      */
     fun saved(files: FilesToSave, save: FilesSave) {
-        files.main?.let { main.saved = it.text }
+        if (files.main != null || save.main != null) {
+            val code = save.main ?: files.main!!.text
+            // The save put the name of a deleted module in the line again. What was typed since stays, as unsaved text.
+            if (code != main.value.text && main.value.text == (files.main?.text ?: main.saved)) main.replaceWithStored(code)
+            main.saved = code
+        }
         for ((name, request) in files.modules) {
             val state = states[name] ?: continue
             if (name in save.held) continue
@@ -146,6 +152,35 @@ internal class EditorFiles(
         val (name, why) = held.entries.firstOrNull() ?: return null
         val more = if (held.size > 1) " (and ${held.size - 1} more)" else ""
         return (if (saved) "Saved, but not ${label(name)}: " else "${label(name)} isn't saved: ") + why + more
+    }
+
+    /** How many saves are under way ([saving]). */
+    private var saves = 0
+
+    /** What [stored] was given while a save was under way. */
+    private var waiting: Pair<String, Map<String, String>>? = null
+
+    /**
+     * Saves [files] with [save], and takes in what was saved. What the plugin is stored with can be read before the save has
+     * answered. It waits for the answer then, so the editor doesn't take its own save for a change made elsewhere.
+     */
+    suspend fun saving(files: FilesToSave, save: suspend (FilesToSave) -> FilesSave): FilesSave {
+        saves++
+        var written: String? = null
+        try {
+            return save(files).also {
+                if (it.result !is CodeSave.Done) return@also
+                saved(files, it)
+                written = it.main
+            }
+        } finally {
+            val (code, modules) = waiting ?: (null to emptyMap())
+            if (--saves == 0) {
+                waiting = null
+                // One from before the save is followed by the one that has it.
+                if (code != null && (written == null || code == written)) stored(code, modules)
+            }
+        }
     }
 
     /** The unsaved texts together, to copy: one as it is, several each under its name. [comment] starts a comment. */
@@ -165,6 +200,10 @@ internal class EditorFiles(
 
     /** The plugin is stored with the main file [code] and [modules] now. Each file takes that in as [EditorState.storedChanged] says. */
     fun stored(code: String, modules: Map<String, String>) {
+        if (saves > 0) {
+            waiting = code to modules
+            return
+        }
         renaming?.let { (from, to) ->
             val state = states[from]
             if (state != null && to in modules && from !in modules) {

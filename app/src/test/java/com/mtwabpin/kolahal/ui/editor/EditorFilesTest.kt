@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 15:54]
+// LAST_UPDATED: [2026-12-24 Thu 15:58]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.editor
 
@@ -12,6 +12,7 @@ import com.mtwabpin.kolahal.terminal.CodeSave
 import com.mtwabpin.kolahal.terminal.FilesSave
 import com.mtwabpin.kolahal.terminal.FilesToSave
 import com.mtwabpin.kolahal.terminal.SaveRequest
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -180,6 +181,58 @@ class EditorFilesTest {
         assertEquals(listOf("forecast"), files.names)
         assertNull(files.open)
         assertNull(files.said())
+    }
+
+    /** A module that was deleted elsewhere is saved again: its name is back in the main file's line, and that is no change made elsewhere. */
+    @Test
+    fun aFileSavedAgainPutsItsNameBack(): Unit = runBlocking {
+        val with = "-- @modules icons, forecast\nlog(1)"
+        for (typed in listOf(false, true)) for (readFirst in listOf(false, true)) {
+            val files = of(plugin)
+            files.type("forecast", "mine")
+            files.stored("-- @modules icons\nlog(1)", mapOf("icons" to "return 2"))
+            if (typed) files.type(null, "-- @modules icons\nlog(2)")
+            files.main.message = null
+            val code = if (typed) with.replace("1", "2") else with
+            val now = mapOf("icons" to "return 2", "forecast" to "mine")
+            files.saving(files.toSave(setOf("forecast"))) {
+                if (readFirst) files.stored(code, now)
+                done("icons", "forecast").copy(main = code)
+            }
+            files.stored(code, now)
+            assertNull("typed $typed, read first $readFirst", files.said())
+            assertEquals(code, files.main.value.text)
+            assertEquals(emptyList<String>(), files.unsaved)
+            assertEquals(listOf("icons", "forecast"), files.names)
+        }
+    }
+
+    /** What is stored while a save is under way waits for its answer, and a change made elsewhere is still found then. */
+    @Test
+    fun aChangeDuringASaveIsFoundAfterIt(): Unit = runBlocking {
+        files.type(null, "$main-- a")
+        files.type("icons", "mine")
+        val theirs = mapOf("forecast" to "return 9", "icons" to "theirs")
+        val answer = files.saving(files.toSave()) {
+            files.stored(main, theirs)
+            assertNull("not yet", files.said())
+            FilesSave(CodeSave.Changed(main), listOf("icons"))
+        }
+        assertEquals(listOf("icons"), answer.changed)
+        assertEquals("return 9", files["forecast"]!!.value.text)
+        assertEquals(listOf(null, "icons"), files.unsaved)
+        assertTrue(files.said()!!.startsWith("icons.lua changed elsewhere. "))
+    }
+
+    /** Typed on while it was saved: that stays, as unsaved text. */
+    @Test
+    fun whatWasTypedDuringASaveStays(): Unit = runBlocking {
+        files.type(null, "$main-- a")
+        files.saving(files.toSave()) {
+            files.type(null, "$main-- ab")
+            done("forecast", "icons").copy(main = "$main-- a")
+        }
+        assertEquals("$main-- ab" to "$main-- a", files.main.value.text to files.main.saved)
     }
 
     /** The editor's own rename: the file keeps its undo steps and stays open, whichever of the answer and the read comes first. */
