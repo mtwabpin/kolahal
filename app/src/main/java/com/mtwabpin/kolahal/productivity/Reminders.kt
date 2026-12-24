@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 13:40]
+// LAST_UPDATED: [2026-12-24 Thu 14:12]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
@@ -256,6 +256,8 @@ class ReminderReceiver : BroadcastReceiver() {
                     }.getOrNull()
                 }
                 Notifier.postReminder(context, id, r.text)
+                // Before it leaves the reminders: the note about it may go then.
+                val chain = runCatching { EventCauses.ofReminder(context, id) }.getOrDefault(emptySet())
                 runCatching {
                     if (next == null) {
                         store.moveToPast(r)
@@ -285,7 +287,7 @@ class ReminderReceiver : BroadcastReceiver() {
                     ),
                 )
                 // For `@on reminder`. Last, as it waits until the runs are queued, for some seconds at most.
-                runCatching { TriggerDispatcher.get(context).reminderDue(r) }
+                runCatching { TriggerDispatcher.get(context).reminderDue(r, chain) }
             } finally {
                 result.finish()
             }

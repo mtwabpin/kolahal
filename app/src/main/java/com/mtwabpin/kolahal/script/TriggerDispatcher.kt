@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 14:11]
+// LAST_UPDATED: [2026-12-24 Thu 14:12]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -171,12 +171,11 @@ class TriggerDispatcher private constructor(private val context: Context) {
     /**
      * The reminder [r] is due, whatever set it. [r] is as it was then: one that repeats has its next time by now. Returns
      * once the runs are in the queue: Android may have started Kolahal for the reminder, and may stop it right after.
-     * Not on the main thread.
+     * Not on the main thread. [chain]: [EventCauses.ofReminder], read before [r] left the reminders.
      */
-    fun reminderDue(r: Reminder) {
+    fun reminderDue(r: Reminder, chain: Set<Long>) {
         val now = SystemClock.elapsedRealtime()
         untilQueued(scope.async {
-            val chain = runCatching { EventCauses.ofReminder(context, r.id) }.getOrDefault(emptySet())
             deliver(EventTable.REMINDER, now, part = "${r.id}", chain = chain) { reminderRow(r) }
         })
     }

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 14:11]
+// LAST_UPDATED: [2026-12-24 Thu 14:12]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -70,12 +70,18 @@ internal object EventCauses {
     fun addedReminder(context: Context, id: Long, chain: Set<Long>) {
         if (chain.isEmpty()) return
         val notes = notes(context)
+        // The notes before the reminders: a run that adds one meanwhile writes its note after it, so no note of a
+        // reminder that is there is taken for one that went.
+        val noted = notes.all().keys.filter { it.startsWith(REMINDER) }
         val there = ReminderStore.get(context).all().mapTo(HashSet()) { "$REMINDER${it.id}" }
-        val gone = notes.all().keys.filter { it.startsWith(REMINDER) && it !in there }
+        val gone = noted.filter { it !in there }
         notes.setAll(gone.associateWith<String, String?> { null } + ("$REMINDER$id" to chain.joinToString(",")))
     }
 
-    /** The plugins that led to the reminder [id]. The note stays while the reminder does: it may repeat. */
+    /**
+     * The plugins that led to the reminder [id]. The note stays while the reminder does: it may repeat. So it is read
+     * before one that is due leaves the reminders.
+     */
     fun ofReminder(context: Context, id: Long): Set<Long> = ids(notes(context).get("$REMINDER$id").orEmpty())
 
     /** After a restore the ids are other reminders'. */
