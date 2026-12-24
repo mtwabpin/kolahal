@@ -245,23 +245,23 @@ object FullBackup {
     /**
      * After the scripts exist (by name), puts each script's store back under its new id. Only for those that came from the
      * file ([taken]): another plugin here that has the name of one that was skipped keeps its own data as it is.
+     * - A store in the file replaces the one here, as the rest of the file does: with what was stored since beside it, a
+     *   plugin would find two states mixed. A plugin that has none in the file keeps its own.
+     * - What a store's limits refuse is left out, and [skipped] says how much.
      */
-    fun importScriptStores(context: Context, data: Map<*, *>, taken: Set<String>) {
+    fun importScriptStores(context: Context, data: Map<*, *>, taken: Set<String>, skipped: MutableList<String> = ArrayList()) {
         val stores = data["scriptStores"] as? Map<*, *> ?: return
         val repo = ScriptRepository.get(context)
         stores.forEach { (name, entries) ->
             if (name.toString() !in taken) return@forEach
             val script = repo.byName(name.toString()) ?: return@forEach
-            val kv = KvStore(context, ScriptRepository.scopeOf(script.id))
-            // runCatching: an oversized value (e.g. an old cached HTTP body) is skipped, not fatal.
-            (entries as? Map<*, *>)?.forEach { (k, v) ->
-                if (k != null) runCatching {
-                    kv.set(
-                        k.toString(),
-                        v?.toString()
-                    )
-                }
-            }
+            // Not the responses http.cached kept, which only a file from before 0.4.9 has: they are only a cache.
+            val stored = (entries as? Map<*, *> ?: return@forEach).entries
+                .mapNotNull { (k, v) -> if (k == null || v == null) null else k.toString() to v.toString() }
+                .filterNot { (k, _) -> k.startsWith(HostApi.HTTP_CACHE) }.toMap()
+            val fits = KvStore.fitting(stored)
+            KvStore(context, ScriptRepository.scopeOf(script.id)).replaceAll(fits)
+            if (fits.size < stored.size) skipped += "${stored.size - fits.size} of the values plugin $name stored"
         }
     }
 

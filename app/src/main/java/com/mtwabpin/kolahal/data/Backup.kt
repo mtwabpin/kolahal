@@ -479,7 +479,7 @@ class Backup(private val context: Context) {
                 }
                 .onFailure { skipped += "widgets" }
         }
-        if (data != null) FullBackup.importScriptStores(context, data, taken)
+        if (data != null) FullBackup.importScriptStores(context, data, taken, skipped)
         // A backup from 1.15 or older has plugins from the library that came with Kolahal then.
         Quietly.run(context, "Updating library plugins") { LibraryTakeover.run(context) }
         // The last thing replaced, and before the timers are set again below: a plugin's next run finds all of its data.

@@ -66,6 +66,8 @@ When you import a file:
   After that, Kolahal applies the readable sections above. So if you edited those sections by hand, your edits win.
 - Plugin stores and options are matched to their plugin by name. A plugin on the phone that isn't in the file stays, with its
   options and what it stored, and still gets updates.
+- What the file has of a plugin's `store` replaces what the plugin stored on the phone. A plugin that has nothing stored in
+  the file keeps its own.
 - Kolahal schedules reminders, feeds and timers again, and then restarts to load everything.
 - Older backups without a `data` section still import as before.
 - Kolahal 1.12 and older can't import the zip. To use a backup there, unpack it and import `kolahal.json`, which has everything but the databases.

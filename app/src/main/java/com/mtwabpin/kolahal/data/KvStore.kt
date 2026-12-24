@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:53]
+// LAST_UPDATED: [2026-12-25 Fri 00:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -146,9 +146,9 @@ class KvStore(context: Context, private val scope: String) {
     }
 
     /**
-     * Makes the scope hold exactly [values]: what [takeAll] gave back, for an Undo. Keys written since
+     * Makes the scope hold exactly [values]: what [takeAll] gave back, for an Undo, or a backup's. Keys written since
      * go, and every key of [values] has its value again. Unlike [setAll], it works in a script's
-     * store too: it puts back what the store held, so it is within the store's limits.
+     * store too: it puts back what the store held, so it is within the store's limits. For a backup's, [fitting] sees to that.
      */
     fun replaceAll(values: Map<String, String>) = synchronized(sizes) {
         sizes.remove(scope)
@@ -177,6 +177,20 @@ class KvStore(context: Context, private val scope: String) {
         /** The number of keys, and of bytes (keys and values), that one script's store may hold. */
         const val MAX_KEYS = 1000
         const val MAX_SCOPE = 16L * 1024 * 1024
+
+        /** Those of [values] that one script's store takes, in their order, by the limits that [set] keeps. */
+        internal fun fitting(values: Map<String, String>): Map<String, String> {
+            val out = LinkedHashMap<String, String>()
+            var bytes = 0L
+            for ((key, value) in values) {
+                val size = utf8Size(value)
+                val more = size + utf8Size(key)
+                if (size > MAX_VALUE || key.length > MAX_KEY || out.size >= MAX_KEYS || bytes + more > MAX_SCOPE) continue
+                out[key] = value
+                bytes += more
+            }
+            return out
+        }
 
         /**
          * Trims or drops rows too big to read back (the 2 MB cursor window), left over from before

@@ -1662,6 +1662,27 @@ class BackupAndLibraryTest {
         assertEquals(mapOf("mine" to "theirs", "more" to "theirs"), store.all())
     }
 
+    /** A plugin's store in the file replaces the one here: what was stored since goes. What a store can't hold is said to be left out. */
+    @Test
+    fun aStoreInTheFileReplacesTheOneHere() {
+        val script = scripts.create("bktest", ScriptLang.LUA, "log('x')")
+        val store = KvStore(context, ScriptRepository.scopeOf(script.id))
+        store.set("days", "12")
+        store.set("since", "the backup")
+        val skipped = ArrayList<String>()
+        fun restore(vararg entries: Pair<String, String>) =
+            FullBackup.importScriptStores(context, mapOf("scriptStores" to mapOf("bktest" to mapOf(*entries))), setOf("bktest"), skipped)
+        restore("days" to "9")
+        assertEquals(mapOf("days" to "9"), store.all())
+        assertEquals(emptyList<String>(), skipped)
+        restore("days" to "9", "large" to "x".repeat(KvStore.MAX_VALUE + 1))
+        assertEquals(mapOf("days" to "9"), store.all())
+        assertEquals(listOf("1 of the values plugin bktest stored"), skipped)
+        // None in the file: it keeps its own, as it does its database.
+        FullBackup.importScriptStores(context, mapOf("scriptStores" to emptyMap<String, Any>()), setOf("bktest"), skipped)
+        assertEquals(mapOf("days" to "9"), store.all())
+    }
+
     /**
      * The takeover on the phone's own stores: each plugin's record says kolahal-scripts, with the text it was installed as, and
      * nothing else about the plugin changes. [LibraryTakeoverTest][com.mtwabpin.kolahal.script.LibraryTakeoverTest] has every case.
