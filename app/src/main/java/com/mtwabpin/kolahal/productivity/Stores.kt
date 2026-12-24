@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:48]
+// LAST_UPDATED: [2026-12-25 Fri 03:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
@@ -443,9 +443,6 @@ class TodoStore private constructor(context: Context) {
     /** Deletes todo [id], and cancels its reminder. */
     fun remove(id: Long): Int = take(id)?.let { 1 } ?: 0
 
-    /** Deletes finished items and returns how many it deleted. */
-    fun clearDone(): Int = takeDone().size
-
     /**
      * A todo as the table holds it, with when it was made and finished ([doneAt], null while open):
      * what [take], [takeDone] and [peek] hand back, and [restore] puts back in its place in the list. Its
@@ -470,7 +467,7 @@ class TodoStore private constructor(context: Context) {
     fun take(id: Long): Kept? = takeWhere("id = ?", arrayOf(id.toString())).firstOrNull()
 
     /**
-     * Deletes the finished todos, as [clearDone] does, and hands them back for Undo ([restore]). With [among], only
+     * Deletes the finished todos, and hands them back for Undo ([restore]). With [among], only
      * those whose id is in it: the ones a list shows while a tag or a search leaves others out.
      */
     fun takeDone(among: Collection<Long>? = null): List<Kept> =

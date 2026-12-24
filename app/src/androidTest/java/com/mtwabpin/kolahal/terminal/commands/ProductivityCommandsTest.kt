@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 03:40]
+// LAST_UPDATED: [2026-12-25 Fri 03:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -304,6 +304,40 @@ class ProductivityCommandsTest {
 
         run("remind rm #${mine().single().id}")
         assertEquals("Canceled reminder", offered.removeAt(0).first)
+    }
+
+    /** `todo clear`, `remind past rm` and `remind past clear` have Undo too, one for all they took. */
+    @Test
+    fun whatWasClearedComesBack() {
+        listOf("pctest milk", "pctest eggs").forEach { run("todo add $it"); run("todo done #${todo(it).id}") }
+        val finished = todos.all().filter { it.done }
+        run("todo clear")
+        assertTrue(todos.all().none { it.done })
+        assertEquals("Deleted ${finished.size} finished todos", offered.single().first)
+        offered.removeAt(0).second()
+        assertEquals(finished, todos.all().filter { it.done })
+
+        val past = reminders.past()
+        val went = listOf("pctest one", "pctest two").map { reminders.moveToPast(reminders.add(1, it)) }
+        val all = reminders.past()
+        try {
+            run("remind past rm ${went.joinToString(" ") { "#${it.id}" }}")
+            assertEquals(past, reminders.past())
+            assertEquals("Removed 2 from history", offered.single().first)
+            offered.removeAt(0).second()
+            assertEquals(all, reminders.past())
+
+            run("remind past clear")
+            assertTrue(reminders.past().isEmpty())
+            assertEquals("Cleared ${all.size} past reminders", offered.single().first)
+            offered.removeAt(0).second()
+            assertEquals(all, reminders.past())
+            run("todo clear out the pctest garage")
+            assertTrue(offered.isEmpty())
+        } finally {
+            reminders.clearPast()
+            reminders.putBack(past)
+        }
     }
 
     /** `remind` alone lists the reminders as `reminders` does; a wrong number or rule says how it's used. */

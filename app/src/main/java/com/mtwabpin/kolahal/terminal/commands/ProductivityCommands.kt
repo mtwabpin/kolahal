@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 03:40]
+// LAST_UPDATED: [2026-12-25 Fri 03:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -207,8 +207,10 @@ class ProductivityCommands(context: Context, private val ui: TerminalUi) : Comma
             }
 
             "clear" -> if (w.size > 1) addTodo(rest.trim()) else {
-                val n = todos.clearDone()
-                info(if (n == 0) "No finished todos to clear" else "Cleared $n finished todo${if (n == 1) "" else "s"}")
+                val gone = todos.takeDone()
+                if (gone.isEmpty()) return info("No finished todos to clear")
+                info("Cleared ${gone.size} finished todo${if (gone.size == 1) "" else "s"}")
+                ui.offerUndo(TodoActions.deletedFinished(gone.size)) { todos.restore(gone) }
             }
 
             else -> addTodo(rest.trim())
@@ -374,16 +376,20 @@ class ProductivityCommands(context: Context, private val ui: TerminalUi) : Comma
             null -> Unit
             RemindPast.List -> return listPast()
             RemindPast.Clear -> {
-                val n = reminders.clearPast().size
-                return info(if (n == 0) "No past reminders to clear" else "Cleared $n past reminder${if (n == 1) "" else "s"}")
+                val gone = reminders.clearPast()
+                if (gone.isEmpty()) return info("No past reminders to clear")
+                val said = "Cleared ${gone.size} past reminder${if (gone.size == 1) "" else "s"}"
+                info(said)
+                return ui.offerUndo(said) { reminders.putBack(gone) }
             }
 
             is RemindPast.Remove -> {
-                picked(past.refs, reminders.past(), "remind past rm <n> …", "No past reminder", "remind past") { it.id }?.forEach { p ->
-                    reminders.removePast(p.id)
-                    info("Removed from history: ${p.text}", LogContext(ReminderTarget.mark(p.opens)))
+                val named = picked(past.refs, reminders.past(), "remind past rm <n> …", "No past reminder", "remind past") { it.id } ?: return
+                val gone = named.mapNotNull { p ->
+                    reminders.removePast(p.id)?.also { info("Removed from history: ${p.text}", LogContext(ReminderTarget.mark(p.opens))) }
                 }
-                return
+                if (gone.isEmpty()) return
+                return ui.offerUndo(if (gone.size == 1) "Removed from history" else "Removed ${gone.size} from history") { reminders.putBack(gone) }
             }
         }
         val sub = w.firstOrNull()?.lowercase()

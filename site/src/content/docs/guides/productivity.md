@@ -340,7 +340,7 @@ remind past clear         # remove them all
 
 - Each line has the reminder's text and when it went off, such as "Today 09:00" or "Yesterday 18:30".
 - Tap a line to put `remind 10m <text>` in the prompt, to set it again. Long-press it for
-  **Remove from history**.
+  **Remove from history**. **Undo** shows under the log for a few seconds.
 - **Done** or a snooze on its notification marks it handled. One you swiped away, or never touched,
   stays not handled. On the [Reminders screen](#reminders-screen), a handled one is dimmed.
 - Other words after `past` are a reminder's text: `remind past due bills at 18:00` and
