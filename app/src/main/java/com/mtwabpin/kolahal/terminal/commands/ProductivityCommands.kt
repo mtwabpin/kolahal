@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:54]
+// LAST_UPDATED: [2026-12-24 Thu 12:00]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -628,8 +628,8 @@ class ProductivityCommands(context: Context, private val ui: TerminalUi) : Comma
         /** The `remind` subcommands that name a reminder by its number (`remind rm 2`, `remind past rm 2`). */
         val REMIND_NUMBERED = listOf("rm", "cancel", "remove", "past rm", "past remove")
 
-        /** What makes a tag, said under a word that is none. */
-        private const val TAG_RULE = "A tag starts with a letter: letters, digits, - and _, up to 24"
+        /** What makes a tag, said under a word that is none; `feed tag` says it too. */
+        internal const val TAG_RULE = "A tag starts with a letter: letters, digits, - and _, up to 24"
 
         /** What `todo due` says when its words are not a todo and a day. */
         private const val DUE_USAGE =

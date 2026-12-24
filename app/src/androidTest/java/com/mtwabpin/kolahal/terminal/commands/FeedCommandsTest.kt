@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 14:32]
+// LAST_UPDATED: [2026-12-24 Thu 12:00]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -329,6 +329,65 @@ class FeedCommandsTest {
         items(feed("long"), 45)
         val long = feeds.all().single { it.url == "${BASE}long" }.id
         assertEquals("5 more unread\n'feed read $long' shows more", run("feed read $long | tail 1").single())
+    }
+
+    /** `feed tag` and `feed untag` change a feed's tags and say what it has then; what is no tag is refused. */
+    @Test
+    fun feedTagAndUntag() {
+        val f = feed("tagged", title = "Llat Tagged")
+        assertEquals(listOf("Feed #${f.id} tagged #llattech"), run("feed tag ${f.id} llattech"))
+        assertEquals(listOf("Feed #${f.id} tagged #llattech #llatnews"), run("feed tag #${f.id} #LlatNews llattech"))
+        assertEquals(listOf("llattech", "llatnews"), feeds.byId(f.id)!!.tags)
+        val line = lines("feed ls").single { it.text == "#${f.id} Llat Tagged" }
+        assertTrue(line.ctx.values[LogContext.DESC], "#llattech #llatnews" in line.ctx.values[LogContext.DESC]!!)
+
+        assertEquals(
+            listOf("Not a tag: '9lives'\nA tag starts with a letter: letters, digits, - and _, up to 24"),
+            run("feed tag ${f.id} fine 9lives")
+        )
+        assertEquals(listOf("llattech", "llatnews"), feeds.byId(f.id)!!.tags)
+        assertEquals(
+            listOf("A feed has at most 8 tags\n'feed untag ${f.id} <tag>' takes one away"),
+            run("feed tag ${f.id} a b c d e f g")
+        )
+        assertEquals(listOf("Usage: feed tag <id> <tag>"), run("feed tag ${f.id}"))
+        assertEquals(listOf("Usage: feed untag <id> <tag>"), run("feed untag llattech"))
+        assertEquals(listOf("No feed #999999\n'feeds' lists them"), run("feed tag 999999 llattech"))
+
+        assertEquals(listOf("Feed #${f.id} tagged #llatnews"), run("feed untag ${f.id} llattech"))
+        assertEquals(listOf("Feed #${f.id} has no tags"), run("feed untag ${f.id} llatnews llatnone"))
+        assertEquals(emptyList<String>(), feeds.byId(f.id)!!.tags)
+    }
+
+    /** A tag in place of an id: `feed ls`, `feed read`, `feed all` take the feeds that have it, and those alone. */
+    @Test
+    fun aTagStandsForItsFeeds() {
+        val a = feed("tag-a", title = "Llat Alpha")
+        val b = feed("tag-b", title = "Llat Bravo")
+        val c = feed("tag-c", title = "Llat Charlie")
+        feeds.changeTags(a.id, add = listOf("llattech"))
+        feeds.changeTags(c.id, add = listOf("llattech", "llatnews"))
+        items(a, 1)
+        items(b, 1)
+        items(c, 45)
+        val listed = listOf(
+            "#${a.id} Llat Alpha", "#${c.id} Llat Charlie",
+            "Tap a feed to read it\n'feed read #llattech' shows all unread\n'feed fetch #llattech' refreshes now",
+        )
+        assertEquals(listed, run("feed ls #llattech"))
+        assertEquals(listed, run("feed #LlatTech"))
+
+        assertEquals(40, lines("feed all #llattech").size)
+        val shown = lines("feed read #llattech")
+        assertTrue(shown.none { it.source == "Llat Bravo" })
+        assertEquals("6 more unread\n'feed read #llattech' shows more", shown.last().text)
+        assertEquals("feed read #llattech", shown.last().ctx.copy)
+        assertEquals(6, feeds.unreadCount(null, "llattech"))
+        assertEquals("another feed's are left", 1, feeds.unreadCount(b.id))
+
+        for (line in listOf("feed ls #llatgone", "feed #llatgone", "feed read #llatgone", "feed open #llatgone", "feed fetch #llatgone")) {
+            assertEquals(line, listOf("No feeds tagged #llatgone\n'feed tag <id> llatgone' tags one"), run(line))
+        }
     }
 
     /** Over forty unread, `feed read` shows forty and says how many are left; the rest stay unread for next time. */

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:25]
+// LAST_UPDATED: [2026-12-24 Thu 12:00]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -240,12 +240,13 @@ object CommandCatalog {
         ),
         CommandSpec(
             "feed",
-            "feed [add <url> [<interval>]|url <id> <url>|ls|rm|fetch|read|all|open|notify|history|every|on|off] [<id>]",
+            "feed [add <url> [<interval>]|url <id> <url>|ls|rm|fetch|read|all|open|notify|history|every|tag|untag|on|off] [<id>|#tag]",
             "RSS/Atom subscriptions with unread counts (no args: text list)",
             short = "Your feeds, with unread",
-            args = "add <url> [<interval>] · ls · rm · fetch · read · all · open · notify · history · every · on · off · url <id> <url>",
+            args = "add <url> [<interval>] · ls · rm · fetch · read · all · open · notify · history · every · tag · untag · on · off · url <id> <url>",
             uses = listOf(
                 "feed" to "your feeds, in the Feeds tab's order, with unread counts",
+                "feed #<tag>" to "the ones with that tag",
                 "feed add <url> [<2h>]" to "subscribe, and fetch it now (then every hour, or as given)",
                 "feed url <id> <url>" to "change a feed's address",
                 "feed rm <id>" to "unsubscribe, and delete its unsaved items",
@@ -253,6 +254,9 @@ object CommandCatalog {
                 "feed read [<id>]" to "unread items, then mark them read",
                 "feed all [<id>]" to "the newest items, read or not",
                 "feed open [<id>]" to "open up to 5 unread items in the browser",
+                "feed read #<tag>" to "only the feeds with that tag (also with all, open and fetch)",
+                "feed tag <id> <tag>" to "tag a feed",
+                "feed untag <id> <tag>" to "take a tag away",
                 "feed notify <id> on|off" to "notify you of new items, or not",
                 "feed history <id> on|off" to "add new items to Unread, or only log them",
                 "feed every <id> <2h>" to "how often to check (15m at least)",

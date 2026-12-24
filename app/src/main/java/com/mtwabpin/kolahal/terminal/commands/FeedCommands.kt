@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:47]
+// LAST_UPDATED: [2026-12-24 Thu 12:00]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -11,6 +11,7 @@ import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogKind
 import com.mtwabpin.kolahal.data.LogRepository
 import com.mtwabpin.kolahal.data.ScriptLang
+import com.mtwabpin.kolahal.productivity.TodoTags
 import com.mtwabpin.kolahal.script.ScriptScheduler
 
 /** The `feed` / `feeds`, `rss` and `notifs` commands. Like the other command groups, they live outside [CommandProcessor]. */
@@ -55,15 +56,23 @@ class FeedCommands(
         val subscriptions = com.mtwabpin.kolahal.feeds.FeedSubscriptions(context)
         // `#3` too, as `feed` lists them.
         val id = args.getOrNull(1)?.removePrefix("#")?.toLongOrNull()
-        // Without an id these act on every feed, so a word that names no feed is never taken as "all".
-        if (args.firstOrNull() in TAKE_ALL && args.size > 1) {
+        // A tag alone (`feed #tech`) lists the feeds tagged so, as `todo #work` does.
+        val sub = args.firstOrNull()?.let { if (args.size == 1 && TodoTags.isTyped(it)) "ls" else it }
+        // `feed read #tech`: the feeds with that tag, in place of an id.
+        val tag = (if (sub in TAKE_ALL || sub in LISTS) args.last() else null)
+            ?.takeIf { args.size <= 2 && TodoTags.isTyped(it) }?.let(TodoTags::of)
+        if (tag != null && repo.feeds().none { tag in it.tags }) {
+            return info("No feeds tagged #$tag\n'feed tag <id> $tag' tags one")
+        }
+        // Without an id or a tag these act on every feed, so a word that names no feed is never taken as "all".
+        if (sub in TAKE_ALL && args.size > 1 && tag == null) {
             if (id == null) return error("No feed '${args.drop(1).joinToString(" ")}'\n$FEEDS_LIST", LIST_COPY)
             if (!exists(id)) return
         }
-        when (args.firstOrNull()) {
+        when (sub) {
             null, "ls", "list" -> {
                 // In the order given on the Feeds tab. Each line names its feed by id, as the subcommands take it.
-                val all = repo.all()
+                val all = com.mtwabpin.kolahal.feeds.FeedTags.filter(repo.all(), tag)
                 if (all.isEmpty()) return info("No feeds yet\n'feed add <url>' adds one\n'feeds' opens the manager and OPML import")
                 all.forEach { f ->
                     val flags = listOfNotNull(
@@ -71,6 +80,7 @@ class FeedCommands(
                         "every ${CommandParsing.formatInterval(f.intervalMin)}",
                         if (f.notify) "notify" else null,
                         if (f.history) null else "log only",
+                        TodoTags.words(f.tags).ifEmpty { null },
                         f.lastStatus,
                     ).joinToString(" · ")
                     // A feed that is switched off says so in a tag after its name.
@@ -87,7 +97,8 @@ class FeedCommands(
                         ) + LogContext.ITEM,
                     )
                 }
-                info("Tap a feed to read it\n'feed read' shows all unread\n'feed fetch' refreshes now")
+                val which = tag?.let { " #$it" }.orEmpty()
+                info("Tap a feed to read it\n'feed read$which' shows all unread\n'feed fetch$which' refreshes now")
             }
 
             "add" -> {
@@ -142,13 +153,13 @@ class FeedCommands(
             }
 
             "fetch", "refresh" -> {
-                scheduler.fetchNow(context, id)
-                info("Fetching ${id?.let { "feed #$it" } ?: "all feeds"}…")
+                scheduler.fetchNow(context, id, tag)
+                info("Fetching ${id?.let { "feed #$it" } ?: tag?.let { "feeds tagged #$it" } ?: "all feeds"}…")
             }
 
             "read", "all" -> {
                 val unreadOnly = args[0] == "read"
-                val items = repo.items(feedId = id, unreadOnly = unreadOnly, limit = 40)
+                val items = repo.items(feedId = id, unreadOnly = unreadOnly, limit = 40, tag = tag)
                 if (items.isEmpty()) return info(if (unreadOnly) "Nothing unread" else "No items")
                 val names = repo.feeds().associate { it.id to it.shortName }
                 items.forEach {
@@ -167,15 +178,15 @@ class FeedCommands(
                 // Before a filter (`feed read | head 3`), what it leaves is marked after it ([markRead]).
                 val waits = unreadOnly && logs.capturing
                 if (unreadOnly && !waits) repo.markRead(items.map { it.id })
-                val left = if (unreadOnly) repo.unreadCount(id) - (if (waits) items.size else 0) else 0
-                if (left > 0) "feed read${id?.let { " $it" }.orEmpty()}".let { more ->
+                val left = if (unreadOnly) repo.unreadCount(id, tag) - (if (waits) items.size else 0) else 0
+                if (left > 0) "feed read${id?.let { " $it" } ?: tag?.let { " #$it" }.orEmpty()}".let { more ->
                     info("$left more unread\n'$more' shows more", LogContext.of(LogContext.COPY to more))
                 }
             }
 
             "open" -> {
                 // Open the newest unread items that have links in the browser. Mark only those as read.
-                val items = repo.items(feedId = id, unreadOnly = true, limit = 40)
+                val items = repo.items(feedId = id, unreadOnly = true, limit = 40, tag = tag)
                     .filter { it.link != null }.take(MAX_FEED_OPEN)
                 if (items.isEmpty()) return info("Nothing unread")
                 val opened = items.filter { item ->
@@ -189,7 +200,7 @@ class FeedCommands(
                     }.isSuccess
                 }
                 repo.markRead(opened.map { it.id })
-                val left = repo.unreadCount(id)
+                val left = repo.unreadCount(id, tag)
                 val failed = items.size - opened.size
                 info(
                     "Opened ${opened.size} item${if (opened.size == 1) "" else "s"}" +
@@ -232,6 +243,21 @@ class FeedCommands(
                         )
                     }"
                 )
+            }
+
+            "tag", "untag" -> {
+                if (id == null || args.size < 3) return error("Usage: feed $sub <id> <tag>")
+                val feed = repo.byId(id) ?: return error("No feed #$id\n$FEEDS_LIST", LIST_COPY)
+                val named = args.drop(2).map { it to TodoTags.of(it) }
+                named.firstOrNull { it.second == null }?.let { (word, _) ->
+                    return error("Not a tag: '$word'\n${ProductivityCommands.TAG_RULE}")
+                }
+                val given = named.mapNotNull { it.second }.distinct()
+                if (sub == "tag" && (feed.tags + given).distinct().size > TodoTags.MAX) {
+                    return error("A feed has at most ${TodoTags.MAX} tags\n'feed untag $id <tag>' takes one away")
+                }
+                val tags = (if (sub == "tag") repo.changeTags(id, add = given) else repo.changeTags(id, remove = given)).orEmpty()
+                info(if (tags.isEmpty()) "Feed #$id has no tags" else "Feed #$id tagged ${TodoTags.words(tags)}")
             }
 
             "on", "off" -> {
@@ -326,8 +352,11 @@ class FeedCommands(
         /** Whether [command] is a `feed read`, which marks the items it shows as read. */
         fun readsItems(command: String): Boolean = CommandParsing.words(command).let { it.name in setOf("feed", "feeds") && it.args.firstOrNull() == "read" }
 
-        /** The subcommands that act on every feed when no id follows. */
-        private val TAKE_ALL = setOf("read", "all", "open", "fetch", "refresh")
+        /** The subcommands that act on every feed when no id or tag follows. */
+        internal val TAKE_ALL = setOf("read", "all", "open", "fetch", "refresh")
+
+        /** The subcommands that list the feeds: all of them, or those with the tag that follows. */
+        internal val LISTS = setOf("ls", "list")
 
         /** `on` or `off`, in any case. Null for any other word, and for none. */
         private fun onOff(word: String?): Boolean? = when (word?.lowercase()) {
