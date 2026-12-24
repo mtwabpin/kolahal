@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:28]
+// LAST_UPDATED: [2026-12-25 Fri 01:02]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -730,6 +730,7 @@ class CommandFamiliesTest {
     @Test
     fun configGetSetReset() {
         assertEquals(listOf("font.size = 14"), run("config get font.size"))
+        assertEquals(listOf("font.size = 14", "clock.24h = ${if (config[Keys.CLOCK_24H]) "on" else "off"}"), run("config get font.size clock.24h"))
         run("config set clock.24h on")
         assertTrue(config[Keys.CLOCK_24H])
         run("config reset clock.24h")

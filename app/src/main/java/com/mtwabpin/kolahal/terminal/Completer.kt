@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 01:01]
+// LAST_UPDATED: [2026-12-25 Fri 01:02]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -874,7 +874,7 @@ class Completer(private val context: Context, private val data: Data) {
             // `script allow` grants access, `export` and `import` copy every script: never a guess.
             parts.size == 2 -> choice(ScriptCommands.SUBCOMMANDS, also = SCRIPT_SPELLINGS, except = setOf("allow", "export", "import"))
             sub == "source" -> if (parts.size == 3) FixedList(listOf("add", "rm")) else null
-            parts.size == 3 -> when (sub) {
+            parts.size == 3 || parts.size > 3 && sub in ScriptCommands.TAKE_SEVERAL -> when (sub) {
                 // A new name, a list that can be stale, a script to delete, or access to grant.
                 "new", "get", "install", "allow", in CommandParsing.REMOVE, in SCRIPT_NO_NAME -> null
                 "diff" -> FixedList(names, offered = names.filter(data::isCopy), isWhole = named)
@@ -1285,11 +1285,12 @@ class Completer(private val context: Context, private val data: Data) {
                 else appCompletions(head, arg) { prefs.isMuted(it.pkg) }
             }
 
-            "alias", "unalias" -> if (parts.size == 2) appPrefs.aliases()
-                .filterKeys { it.startsWith(last, ignoreCase = true) }.map { (name, command) ->
+            // `unalias` takes several: each place offers those that aren't typed yet.
+            "alias", "unalias" -> if (parts.size == 2 || cmd == "unalias") appPrefs.aliases()
+                .filterKeys { it.startsWith(last, ignoreCase = true) && it !in parts.subList(1, parts.size - 1) }.map { (name, command) ->
                     val eager = appPrefs.isEager(name)
                     val shown = Aliases.shown(name, command, eager)
-                    if (cmd == "unalias") Suggestion.Completion(shown, "$head $name")
+                    if (cmd == "unalias") Suggestion.Completion(shown, (parts.dropLast(1) + name).joinToString(" "))
                     // Picked, it defines the alias as it is, quotes and --eager kept, to edit.
                     else Suggestion.Completion(shown, "$head $name = ${Aliases.quotedIfSpaced(command)}" + if (eager) " ${Aliases.EAGER}" else "")
                 } else emptyList()
@@ -1311,21 +1312,23 @@ class Completer(private val context: Context, private val data: Data) {
             else if (parts.size == 3 && parts[1].lowercase() in LabCommands.words("help", Lab.features(config))) words(listOf("next", "list"))
             else emptyList()
 
-            "status" -> if (parts.size == 3 && parts[1] == "clear") words(
-                data.statusNames.toList() + "all",
+            "status" -> if (parts.size >= 3 && parts[1] == "clear") words(
+                if (parts.size == 3) data.statusNames.toList() + "all" else data.statusNames.toList() - parts.subList(2, parts.size - 1).toSet(),
                 R.drawable.ic_extension
             ) else emptyList()
 
-            "feed" -> when (parts.size) {
+            "feed" -> when (if (parts[1] in FeedCommands.TAKE_SEVERAL) minOf(parts.size, 3) else parts.size) {
                 // `feed untag` takes only a feed that has a tag. Where a tag can stand for its feeds
                 // (`feed read #tech`), the tags come after them, or first once `#` is typed.
                 3 if (parts[1] in FEED_ID_SUBCOMMANDS || parts[1] in FeedCommands.LISTS) -> {
-                    val tags = if (parts[1] in FeedCommands.TAKE_ALL || parts[1] in FeedCommands.LISTS) words(
+                    val tags = if (parts.size == 3 && (parts[1] in FeedCommands.TAKE_ALL || parts[1] in FeedCommands.LISTS)) words(
                         FeedTags.byUse(data.feeds).map { "#$it" },
                         R.drawable.ic_rss
                     ) else emptyList()
                     val feeds = if (parts[1] in FeedCommands.LISTS) emptyList() else data.feeds
                         .filter { parts[1] != "untag" || it.tags.isNotEmpty() }
+                        // Those typed already are left out where several can be given.
+                        .filter { f -> parts.subList(2, parts.size - 1).none { it.removePrefix("#") == f.id.toString() } }
                         .filter {
                             last.isEmpty() || it.id.toString().startsWith(last) || (it.title
                                 ?: it.url).contains(last, ignoreCase = true)
@@ -1333,7 +1336,7 @@ class Completer(private val context: Context, private val data: Data) {
                         .take(cap).map {
                             Suggestion.Completion(
                                 "#${it.id} ${it.title ?: it.url}",
-                                "$head ${parts[1]} ${it.id}",
+                                (parts.dropLast(1) + "${it.id}").joinToString(" "),
                                 icon = R.drawable.ic_rss
                             )
                         }
@@ -1393,7 +1396,6 @@ class Completer(private val context: Context, private val data: Data) {
                         .map { Suggestion.Completion(it, "$head $it ") }
                 } else {
                     val sub = parts[1]
-                    val prefix = parts.getOrNull(2).orEmpty()
                     if (sub == "source") {
                         // `script source add|rm`, then the added sources to remove.
                         when (parts.size) {
@@ -1411,8 +1413,8 @@ class Completer(private val context: Context, private val data: Data) {
 
                             else -> emptyList()
                         }
-                    } else if (parts.size == 3) {
-                        // The script names that the subcommand takes:
+                    } else if (parts.size == 3 || sub in ScriptCommands.TAKE_SEVERAL) {
+                        // The script names that the subcommand takes, those typed already left out:
                         // - a shared script to install;
                         // - a script to switch on or off, or to pin or unpin;
                         // - otherwise any script. Some subcommands take no name at all.
@@ -1431,10 +1433,10 @@ class Completer(private val context: Context, private val data: Data) {
                             "every", "at" -> pins(scriptList).timed
                             else -> scriptList.map { it.name }
                         }
-                        names.filter { it.starts(prefix) }.map {
+                        names.filter { it.starts(last) && it !in parts.subList(2, parts.size - 1) }.map {
                             Suggestion.Completion(
                                 it,
-                                "$head $sub $it ",
+                                (parts.dropLast(1) + it).joinToString(" ") + " ",
                                 icon = R.drawable.ic_extension
                             )
                         }
@@ -2040,7 +2042,7 @@ class Completer(private val context: Context, private val data: Data) {
                 )
 
                 "pin", "unpin" -> items(numberedTodos.filter { !it.second.done && it.second.pinned == (sub == "unpin") }
-                    .map { it.first to it.second.text }, R.drawable.ic_check)
+                    .map { it.first to it.second.text }, R.drawable.ic_check, several = true)
 
                 "untag" -> items(numberedTodos.filter { it.second.tags.isNotEmpty() }
                     .map { it.first to it.second.text }, R.drawable.ic_check)
@@ -2050,13 +2052,15 @@ class Completer(private val context: Context, private val data: Data) {
 
             "notes" -> if (sub == "rm") items(
                 data.notes.mapIndexed { i, n -> i + 1 to n.text },
-                R.drawable.ic_edit
+                R.drawable.ic_edit,
+                several = true,
             ) else subs(ProductivityCommands.NOTES_SUBCOMMANDS)
 
             "remind" -> when {
                 sub == "rm" -> items(
                     data.reminders.mapIndexed { i, r -> i + 1 to r.text },
-                    R.drawable.ic_alarm
+                    R.drawable.ic_alarm,
+                    several = true,
                 )
 
                 parts.size == 2 -> (listOf("rm", "every", "past") + listOf(

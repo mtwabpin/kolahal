@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:48]
+// LAST_UPDATED: [2026-12-25 Fri 01:02]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -79,6 +79,18 @@ class ProductivityCommands(context: Context, private val ui: TerminalUi) : Comma
 
 
     private fun words(s: String) = s.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
+
+    /**
+     * The items of [list] that [refs] name (`notes rm 1 2`), as [pickRefs] picks them: all of them or none. Null, and it has
+     * said so, when there is no word ([usage]) or one names nothing ([none], the start of what is said). [lists] shows them with their numbers.
+     */
+    private fun <T> picked(refs: List<String>, list: List<T>, usage: String, none: String, lists: String, id: (T) -> Long): List<T>? {
+        val found = pickRefs(refs, list, id)
+        if (refs.isNotEmpty() && found.missing == null) return found.items
+        val said = if (refs.isEmpty()) "Usage: $usage" else "$none '${found.missing}'"
+        error("$said\n'$lists' lists them with numbers", LogContext.of(LogContext.COPY to lists))
+        return null
+    }
 
     // ---- todo ----------------------------------------------------------------------------------
 
@@ -168,11 +180,12 @@ class ProductivityCommands(context: Context, private val ui: TerminalUi) : Comma
             }
 
             "pin", "unpin" -> {
-                if (w.size < 2) return error("Usage: todo $sub <n>")
-                val t = pick() ?: return
+                if (w.size < 2) return error("Usage: todo $sub <n> …")
                 val pin = sub == "pin"
-                todos.setPinned(t.id, pin)
-                info((if (pin) "Pinned to the top: " else "Unpinned: ") + t.text)
+                pickAll()?.forEach { t ->
+                    todos.setPinned(t.id, pin)
+                    info((if (pin) "Pinned to the top: " else "Unpinned: ") + t.text)
+                }
             }
 
             "tag", "untag" -> {
@@ -299,14 +312,10 @@ class ProductivityCommands(context: Context, private val ui: TerminalUi) : Comma
             }
 
             "rm", "remove", "delete" -> {
-                val all = notes.all()
-                val n = pickRef(w.getOrNull(1), all) { it.id }
-                    ?: return error(
-                        "Usage: notes rm <n>\n'notes' lists them with numbers",
-                        LogContext.of(LogContext.COPY to "notes")
-                    )
-                notes.remove(n.id)
-                info("Removed note: ${n.text}")
+                picked(w.drop(1), notes.all(), "notes rm <n> …", "No note", "notes") { it.id }?.forEach { n ->
+                    notes.remove(n.id)
+                    info("Removed note: ${n.text}")
+                }
             }
 
             "add" -> addNote(rest.trim().substringAfter(' ', ""))
@@ -367,13 +376,11 @@ class ProductivityCommands(context: Context, private val ui: TerminalUi) : Comma
             }
 
             is RemindPast.Remove -> {
-                val p = pickRef(past.ref, reminders.past()) { it.id }
-                    ?: return error(
-                        "Usage: remind past rm <n>\n'remind past' lists them with numbers",
-                        LogContext.of(LogContext.COPY to "remind past")
-                    )
-                reminders.removePast(p.id)
-                return info("Removed from history: ${p.text}", LogContext(ReminderTarget.mark(p.opens)))
+                picked(past.refs, reminders.past(), "remind past rm <n> …", "No past reminder", "remind past") { it.id }?.forEach { p ->
+                    reminders.removePast(p.id)
+                    info("Removed from history: ${p.text}", LogContext(ReminderTarget.mark(p.opens)))
+                }
+                return
             }
         }
         val sub = w.firstOrNull()?.lowercase()
@@ -381,16 +388,14 @@ class ProductivityCommands(context: Context, private val ui: TerminalUi) : Comma
             sub == null || (w.size == 1 && (sub == "ls" || sub == "list")) -> return listReminders()
             // With words that are no number and a time, it is a reminder: `remind cancel the gym at 6pm`.
             sub in REMIND_CANCEL && !(isItemText(w) && hasTime(w)) -> {
-                val r = pickRef(w.getOrNull(1).takeUnless { isItemText(w) }, reminders.all()) { it.id }
-                    ?: return error(
-                        "Usage: remind rm <n>\n'reminders' lists them with numbers",
-                        LogContext.of(LogContext.COPY to "reminders")
-                    )
-                ReminderScheduler.cancel(context, r.id)
-                reminders.remove(r.id)
-                // A todo's reminder leaves its care: the todo's next change must not make it again.
-                todos.release(r.id)
-                return info("Canceled reminder: ${r.text}", LogContext(ReminderTarget.mark(r.opens)))
+                picked(w.drop(1), reminders.all(), "remind rm <n> …", "No reminder", "reminders") { it.id }?.forEach { r ->
+                    ReminderScheduler.cancel(context, r.id)
+                    reminders.remove(r.id)
+                    // A todo's reminder leaves its care: the todo's next change must not make it again.
+                    todos.release(r.id)
+                    info("Canceled reminder: ${r.text}", LogContext(ReminderTarget.mark(r.opens)))
+                }
+                return
             }
         }
         // `remind me to call mom at 6pm`, as people say it.

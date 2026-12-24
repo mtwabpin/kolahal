@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 01:01]
+// LAST_UPDATED: [2026-12-25 Fri 01:02]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -105,6 +105,29 @@ class ScriptCommandsTest {
         assertNull(statuses.all()[shown.name])
         assertEquals("hidden", statuses.all()[off.name])
         assertTrue(run("status bogus").single().startsWith("Usage: status"))
+    }
+
+    /** Several plugins at once, or none when one isn't there; what takes one says so and does nothing. */
+    @Test
+    fun severalPluginsAtOnce() {
+        val (a, b) = listOf("sva", "svb").map { create(it, "status('x')", enabled = false) }
+        assertEquals(listOf("No plugin named 'sctestnone'\n'plugin ls' lists them"), run("plugin on ${a.name} sctestnone"))
+        assertFalse(scripts.byId(a.id)!!.enabled)
+        assertEquals(listOf("${a.name}: turned on", "${b.name}: turned on"), run("plugin on ${a.name} ${b.name}"))
+        assertTrue(scripts.byId(a.id)!!.enabled && scripts.byId(b.id)!!.enabled)
+        assertEquals(listOf("${a.name}: pinned to the top", "${b.name}: pinned to the top"), run("plugin pin ${a.name} ${b.name}"))
+        assertEquals(listOf("'plugin edit' takes one name"), run("plugin edit ${a.name} ${b.name}"))
+        assertTrue(opened.toString(), opened.isEmpty())
+        assertTrue(run("plugin new ${prefix}my plugin").single().startsWith("No template 'plugin'\nTemplates: "))
+        assertNull(scripts.byName("${prefix}my"))
+        statuses.set(a.name, "1")
+        statuses.set(b.name, "2")
+        assertEquals(listOf("sctestnone has no status line\n'status' lists them"), run("status clear ${a.name} sctestnone"))
+        assertEquals("1", statuses.all()[a.name])
+        assertEquals(listOf("Cleared status: ${a.name}, ${b.name}"), run("status clear ${a.name} ${b.name}"))
+        assertNull(statuses.all()[b.name])
+        assertEquals(listOf("Deleted ${a.name}", "Deleted ${b.name}"), run("plugin rm ${a.name} ${b.name}"))
+        assertTrue(scripts.all().none { it.id == a.id || it.id == b.id })
     }
 
     /** `plugin allow <name> files` without a folder sets the rest, and a tap on its line opens the plugin's sheet. */

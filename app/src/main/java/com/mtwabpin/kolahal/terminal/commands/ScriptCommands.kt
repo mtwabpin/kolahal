@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 01:01]
+// LAST_UPDATED: [2026-12-25 Fri 01:02]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -86,7 +86,7 @@ class ScriptCommands(
 
     /**
      * - `status` lists the scripts' status lines and marks the pinned ones.
-     * - `status clear <name|all>` removes them.
+     * - `status clear <name|all>` removes them; several names remove several, or none when one has no line.
      */
     fun status(args: List<String>) {
         val all = StatusLines.all(context)
@@ -112,15 +112,15 @@ class ScriptCommands(
             }
 
             "clear" -> {
-                val target = args.getOrNull(1) ?: "all"
-                (if (target == "all") all.map { it.name } else listOf(target)).forEach {
-                    StatusLines.clear(
-                        context,
-                        it
-                    )
+                val names = args.drop(1).map { it.lowercase() }.distinct()
+                val every = names.isEmpty() || names == listOf("all")
+                val there = all.map { it.name }
+                if (!every) names.firstOrNull { it !in there }?.let {
+                    return error("$it has no status line\n'status' lists them", copy("status"))
                 }
+                (if (every) there else names).forEach { StatusLines.clear(context, it) }
                 logs.onStatusChanged()
-                info("Cleared status: $target")
+                info("Cleared status: ${if (every) "all" else names.joinToString()}")
             }
 
             else -> usage("status")
@@ -161,6 +161,9 @@ class ScriptCommands(
                 ScriptNames.invalid(name, ScriptNames.builtIn(context)) { false }?.let { return error(it) }
                 val words = args.drop(2).map { it.lowercase() }
                 val chosen = words.firstNotNullOfOrNull(ScriptLang::of) ?: lang ?: ScriptLang.LUA
+                words.firstOrNull { ScriptLang.of(it) == null && it !in PluginTemplates.KINDS && it != "--cmd" && it != "cmd" }?.let {
+                    return error("No template '$it'\nTemplates: ${PluginTemplates.KINDS.keys.joinToString(" ")}\nOr give the language: lua or js")
+                }
                 val template = words.firstOrNull { it in PluginTemplates.KINDS }
                     ?: PluginTemplates.COMMAND.takeIf { "--cmd" in words || "cmd" in words }
                 if (scripts.byName(name) != null) return error(
@@ -178,7 +181,7 @@ class ScriptCommands(
                 else ServiceAsks.before(name, code, null) { seen -> background("plugin new") { create(seen) } }
             }
 
-            "edit" -> withScript(target) { ui.openEditor(it) }
+            "edit" -> if (!takesOne("plugin edit", args.drop(1))) withScript(target) { ui.openEditor(it) }
             // The words after the script name are its args, as when it runs by its name.
             "run" -> withScript(target) {
                 info(
@@ -246,20 +249,8 @@ class ScriptCommands(
                 info("${s.name}: $sub ${if (on) "on" else "off"}", scriptCtx(s))
             }
 
-            "on", "off", "enable", "disable" -> withScript(target) { s ->
-                val enabled = sub == "on" || sub == "enable"
-                // About this service shows first when it is due. I understand turns it on; Cancel leaves it off.
-                if (enabled && ServiceNotice.due(s.code, s.serviceSeen)) {
-                    ServiceAsks.before(s.name, s.code, s.serviceSeen) { seen ->
-                        background("plugin on") {
-                            seen?.let { scripts.setServiceSeen(s.id, it) }
-                            scripts.byId(s.id)?.let { switch(it, true) }
-                        }
-                    }
-                    return@withScript
-                }
-                switch(s, enabled)
-            }
+            "on", "enable" -> named(args.drop(1))?.forEach { turnOn(it) }
+            "off", "disable" -> named(args.drop(1))?.forEach { switch(it, false) }
             // This uses the network, so run it outside the serial command queue.
             "get", "install" -> background("plugin get") { getShared(args.drop(1)) }
             "sources" -> listSources()
@@ -270,22 +261,8 @@ class ScriptCommands(
                 option(s, if (words.size == 1 && CommandParsing.endsEmpty(raw)) words + "" else words)
             }
             "data" -> data(args.drop(1))
-            "access" -> withScript(target) { listAccess(it) }
-            "pin", "unpin" -> withScript(target) { s ->
-                // A pin that its code no longer has a line for can still go.
-                val pinned = sub == "unpin" && s.grants.allows(ScriptAccess.HEADER)
-                if (!pinned && !s.parsed.setsStatus) return error("${s.name} has no status line to pin\nIt never calls status()")
-                // A script that is off never runs, so its pinned line would show nothing. Unpinning still works.
-                if (sub == "pin" && !s.enabled) return error(
-                    "${s.name} is off\n'plugin on ${s.name}' turns it on, then pin it",
-                    copy("plugin on ${s.name}"),
-                )
-                changes.access(s, ScriptAccess.HEADER, sub == "pin")
-                info(
-                    if (sub == "pin") "${s.name}: pinned to the top" else "${s.name}: unpinned",
-                    scriptCtx(s)
-                )
-            }
+            "access" -> if (!takesOne("plugin access", args.drop(1))) withScript(target) { listAccess(it) }
+            "pin", "unpin" -> named(args.drop(1))?.forEach { pin(it, sub == "pin") }
 
             "allow", "deny" -> withScript(target) { s ->
                 val items = args.drop(2).map { it.lowercase() }
@@ -296,7 +273,7 @@ class ScriptCommands(
                 setAccess(s, items, sub == "allow")
             }
 
-            in CommandParsing.REMOVE -> withScript(target) { s ->
+            in CommandParsing.REMOVE -> named(args.drop(1))?.forEach { s ->
                 scripts.delete(s.id)
                 logs.onStatusChanged()
                 info("Deleted ${s.name}")
@@ -316,7 +293,7 @@ class ScriptCommands(
                 )
             }
 
-            "cat", "show" -> withScript(target) { s ->
+            "cat", "show" -> if (!takesOne("plugin $sub", args.drop(1))) withScript(target) { s ->
                 // "Copy text" on the first line copies the whole script. Only the first line has it:
                 // on every line, each row would be as big as the code.
                 val at = System.currentTimeMillis()
@@ -337,7 +314,7 @@ class ScriptCommands(
             }
 
             // It may download the shared version, so it runs outside the serial command queue.
-            "diff" -> withScript(target) { s -> background("plugin diff") { diff(s) } }
+            "diff" -> if (!takesOne("plugin diff", args.drop(1))) withScript(target) { s -> background("plugin diff") { diff(s) } }
             else -> unknownSubcommand()
         }
     }
@@ -350,11 +327,36 @@ class ScriptCommands(
         error("Usage: plugin <subcommand> <name>\nSubcommands: ${SUBCOMMANDS.joinToString(" ")}")
     }
 
+    /** `plugin on <name>`: turns [s] on. About this service shows first when it is due: I understand turns it on, Cancel leaves it off. */
+    private fun turnOn(s: Script) {
+        if (!ServiceNotice.due(s.code, s.serviceSeen)) return switch(s, true)
+        ServiceAsks.before(s.name, s.code, s.serviceSeen) { seen ->
+            background("plugin on") {
+                seen?.let { scripts.setServiceSeen(s.id, it) }
+                scripts.byId(s.id)?.let { switch(it, true) }
+            }
+        }
+    }
+
+    /** `plugin pin <name>` and `plugin unpin <name>`: the status line of [s] at the top of home, or no longer. */
+    private fun pin(s: Script, pin: Boolean) {
+        // A pin that its code no longer has a line for can still go.
+        val pinned = !pin && s.grants.allows(ScriptAccess.HEADER)
+        if (!pinned && !s.parsed.setsStatus) return error("${s.name} has no status line to pin\nIt never calls status()")
+        // A script that is off never runs, so its pinned line would show nothing. Unpinning still works.
+        if (pin && !s.enabled) return error(
+            "${s.name} is off\n'plugin on ${s.name}' turns it on, then pin it",
+            copy("plugin on ${s.name}"),
+        )
+        changes.access(s, ScriptAccess.HEADER, pin)
+        info(if (pin) "${s.name}: pinned to the top" else "${s.name}: unpinned", scriptCtx(s))
+    }
+
     /**
-     * `script get [<name>|<source>/<name>] [--refresh] [--replace]`:
+     * `script get [<name>|<source>/<name>]… [--refresh] [--replace]`:
      * - without a name, lists the scripts of every source, with the source of those not from
      *   kolahal-scripts. A source that can't be read says why; the others still list.
-     * - with a name, installs or updates that script, from the first source that has it, or from
+     * - with names, installs or updates those scripts, each from the first source that has it, or from
      *   the source named. The lists are read again first, so "up to date" is said of the version
      *   it would get; a list that can't be read gives its kept copy, and then nothing is called up
      *   to date. A new script that needs nobody's word is installed on. For the others one sheet asks first, the
@@ -364,14 +366,13 @@ class ScriptCommands(
     private fun getShared(args: List<String>) {
         val catalog = ScriptCatalog(context)
         val refresh = "--refresh" in args
-        val replace = "--replace" in args
         // `name`, `name.lua` or `source/name`: the script's name in lowercase, without its extension.
-        val ref = args.firstOrNull { !it.startsWith("--") }?.let { word ->
+        val refs = args.filter { !it.startsWith("--") }.map { word ->
             val name = word.substringAfterLast('/').lowercase().substringBefore('.')
             if ('/' in word) "${word.substringBeforeLast('/')}/$name" else name
-        }
+        }.distinct()
         val sources = catalog.sources()
-        if (ref == null) {
+        if (refs.isEmpty()) {
             val listings = catalog.listings(refresh)
             val entries = listings.flatMap { it.offered }
             val installed = scripts.all()
@@ -425,15 +426,36 @@ class ScriptCommands(
             }
             return
         }
-        if ('/' in ref && ScriptSources.find(sources, ref.substringBeforeLast('/')) == null) {
+        refs.firstOrNull { '/' in it && ScriptSources.find(sources, it.substringBeforeLast('/')) == null }?.let {
             return error(
-                "No source '${ref.substringBeforeLast('/')}'\n'plugin sources' lists them",
+                "No source '${it.substringBeforeLast('/')}'\n'plugin sources' lists them",
                 copy("plugin sources"),
             )
         }
         // The lists are read again first: a copy kept from up to an hour ago may call an older copy up
         // to date, or name a file its source has replaced since. A list that can't be read gives its kept copy.
         val listings = catalog.listings(refresh = true)
+        for (ref in refs) {
+            // One of several that fails doesn't keep the others from being installed.
+            if (refs.size == 1) getOne(ref, "--replace" in args, catalog, listings, sources)
+            else try {
+                getOne(ref, "--replace" in args, catalog, listings, sources)
+            } catch (e: java.io.IOException) {
+                error("$ref isn't installed\n${e.reason()}")
+            } catch (e: IllegalStateException) {
+                error("$ref isn't installed\n${e.reason()}")
+            }
+        }
+    }
+
+    /** `plugin get` with one name, [ref]: installs or updates it from [listings]. Throws when its files can't be fetched or used. */
+    private fun getOne(
+        ref: String,
+        replace: Boolean,
+        catalog: ScriptCatalog,
+        listings: List<ScriptCatalog.Listing>,
+        sources: List<ScriptSources.Source>,
+    ) {
         val entry = ScriptSources.pick(listings.flatMap { it.entries }, ref, sources)
             ?: return if (listings.any { it.error == ScriptCatalog.UNREACHABLE && it.readAt == null }) {
                 error(ScriptCatalog.OFFLINE)
@@ -993,8 +1015,24 @@ class ScriptCommands(
     private inline fun withScript(name: String?, action: (Script) -> Unit) {
         if (name == null) return error("Plugin name required")
         val script = scripts.byName(parseName(name).first)
-        if (script == null) error("No plugin named '$name'\n'plugin ls' lists them", copy("plugin ls")) else action(script)
+        if (script == null) noPlugin(name) else action(script)
     }
+
+    /** The scripts [names] name, each once. All of them or none: null, and it has said so, when there is no name or a script isn't there. */
+    private fun named(names: List<String>): List<Script>? {
+        if (names.isEmpty()) {
+            error("Plugin name required")
+            return null
+        }
+        return names.map { name ->
+            scripts.byName(parseName(name).first) ?: run {
+                noPlugin(name)
+                return null
+            }
+        }.distinctBy { it.id }
+    }
+
+    private fun noPlugin(name: String) = error("No plugin named '$name'\n'plugin ls' lists them", copy("plugin ls"))
 
     private fun scriptCtx(s: Script) = LogContext.of(LogContext.SCRIPT to s.name)
 
@@ -1121,6 +1159,9 @@ class ScriptCommands(
             return words.size >= 5 && words[0].lowercase() in setOf("plugin", "plugins", "script", "scripts") &&
                     words[1].lowercase() in setOf("secret", "secrets") && words[4] != "--clear"
         }
+
+        /** The subcommands that take several names (`plugin on wx hn`): completion offers another after each. */
+        internal val TAKE_SEVERAL = setOf("get", "install", "on", "enable", "off", "disable", "pin", "unpin") + CommandParsing.REMOVE
 
         /** The subcommands that can follow `script`, for completion. */
         val SUBCOMMANDS = listOf(

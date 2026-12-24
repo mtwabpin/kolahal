@@ -1420,7 +1420,7 @@ In the terminal:
 
 - `plugin get` lists the plugins, with the source of those from a
   [source you added](#your-own-plugins-repository).
-- `plugin get <name>` installs or updates one, as **Install** on its row does: on at once when it uses
+- `plugin get <name>` installs or updates one (or several: `plugin get weather hn`), as **Install** on its row does: on at once when it uses
   nothing private, otherwise after the same sheet.
 - The list is kept for an hour. `--refresh` reads it again. `plugin get <name>` always reads it
   again first.

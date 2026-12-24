@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:48]
+// LAST_UPDATED: [2026-12-25 Fri 01:02]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -200,9 +200,9 @@ class ProductivityCommandsTest {
         assertTrue(run("remind list pctest jobs in 40 min").first().startsWith("Reminder set: list pctest jobs"))
         assertTrue(run("remind rm 1 pctest chair in 40 min").first().startsWith("Reminder set: rm 1 pctest chair"))
         assertEquals(3, reminders.all().count { "pctest" in it.text })
-        // Without a time it says how to cancel one, and cancels none.
-        assertEquals("Usage: remind rm <n>\n'reminders' lists them with numbers", run("remind cancel the pctest gym").single())
-        assertEquals("Usage: remind rm <n>\n'reminders' lists them with numbers", run("remind rm 1 pctest").single())
+        // Without a time it says which word names no reminder, and cancels none.
+        assertEquals("No reminder 'the'\n'reminders' lists them with numbers", run("remind cancel the pctest gym").single())
+        assertEquals("No reminder 'pctest'\n'reminders' lists them with numbers", run("remind rm 1 pctest").single())
         assertEquals(3, reminders.all().count { "pctest" in it.text })
     }
 
@@ -212,10 +212,10 @@ class ProductivityCommandsTest {
         run("note pctest plan")
         val n = notes.all().single { it.text == "pctest plan" }
         val usage = commands.lines("notes rm").single()
-        assertEquals("Usage: notes rm <n>\n'notes' lists them with numbers", usage.text)
+        assertEquals("Usage: notes rm <n> …\n'notes' lists them with numbers", usage.text)
         assertEquals("notes", usage.ctx.copy)
         assertEquals(
-            listOf("Usage: notes rm <n>\n'notes' lists them with numbers"),
+            listOf("No note '#999999'\n'notes' lists them with numbers"),
             run("notes rm #999999")
         )
         assertEquals(
@@ -226,6 +226,32 @@ class ProductivityCommandsTest {
         assertEquals(listOf("No note contains 'pctest-nowhere'"), run("notes grep pctest-nowhere"))
         assertEquals(listOf("Removed note: pctest plan"), run("notes rm #${n.id}"))
         assertTrue(notes.all().none { it.id == n.id })
+    }
+
+    /** `notes rm`, `remind rm` and `todo pin` take several too, and none when one isn't there. */
+    @Test
+    fun severalNotesRemindersAndPins() {
+        val texts = listOf("pctest one", "pctest two")
+        texts.forEach { run("note $it") }
+        fun mine() = notes.all().filter { it.text in texts }
+        val refs = mine().joinToString(" ") { "#${it.id}" }
+        assertEquals(listOf("No note '#999999'\n'notes' lists them with numbers"), run("notes rm $refs #999999"))
+        assertEquals(2, mine().size)
+        assertEquals(mine().map { "Removed note: ${it.text}" }, run("notes rm $refs"))
+        assertTrue(mine().isEmpty())
+
+        texts.forEach { run("remind 30m $it") }
+        fun set() = reminders.all().filter { it.text in texts }
+        val due = set().joinToString(" ") { "#${it.id}" }
+        // Words that name nothing cancel nothing: this may have been meant as a reminder.
+        assertEquals(listOf("No reminder 'bags'\n'reminders' lists them with numbers"), run("remind rm $due bags"))
+        assertEquals(2, set().size)
+        assertEquals(2, run("remind rm $due").size)
+        assertTrue(set().isEmpty())
+
+        val two = texts.map { run("todo add $it"); todo(it) }
+        run("todo pin ${two.joinToString(" ") { "#${it.id}" }}")
+        assertEquals(listOf(true, true), texts.map { todo(it).pinned })
     }
 
     /** `remind` alone lists the reminders as `reminders` does; a wrong number or rule says how it's used. */
@@ -242,7 +268,7 @@ class ProductivityCommandsTest {
         )
 
         val usage = commands.lines("remind rm #999999").single()
-        assertEquals("Usage: remind rm <n>\n'reminders' lists them with numbers", usage.text)
+        assertEquals("No reminder '#999999'\n'reminders' lists them with numbers", usage.text)
         assertEquals("reminders", usage.ctx.copy)
         assertEquals(
             listOf("Usage: remind every <when> [time] <text>\nWhen: day, weekday, weekend, mon,thu, month 1st or year dec 3\n'at' may come before the time"),

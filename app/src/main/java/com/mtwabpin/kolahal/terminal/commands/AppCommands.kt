@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:54]
+// LAST_UPDATED: [2026-12-25 Fri 01:02]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -192,6 +192,7 @@ class AppCommands(
 
 
     private fun listApps(args: List<String>) {
+        if (takesOne("apps", args.filter { it in setOf("work", "personal", "private") }, "profile")) return
         val kind = ProfileKind.fromFlags(args) ?: when (args.firstOrNull()) {
             "work" -> ProfileKind.WORK
             "personal" -> ProfileKind.PERSONAL

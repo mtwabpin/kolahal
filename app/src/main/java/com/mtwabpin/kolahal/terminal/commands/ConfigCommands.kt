@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 01:01]
+// LAST_UPDATED: [2026-12-25 Fri 01:02]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -57,12 +57,12 @@ class ConfigCommands(context: Context, private val ui: TerminalUi) : CommandGrou
                 )
             }
 
-            sub == "get" -> withKey(args.getOrNull(1)) { out("${it.key} = ${shown(it)}") }
+            sub == "get" -> withKeys(args.drop(1)) { out("${it.key} = ${shown(it)}") }
             sub == "reset" -> {
-                if (args.getOrNull(1).equals("all", ignoreCase = true)) {
+                if (args.size == 2 && args[1].equals("all", ignoreCase = true)) {
                     Keys.ALL.forEach(conf::reset)
                     info("All settings reset")
-                } else withKey(args.getOrNull(1)) {
+                } else withKeys(args.drop(1)) {
                     conf.reset(it)
                     info("${it.key} = ${conf.display(it)} (default)")
                 }
@@ -105,7 +105,7 @@ class ConfigCommands(context: Context, private val ui: TerminalUi) : CommandGrou
             FontFiles.CUSTOM if !hasCustom ->
                 fix("No custom font yet\nTap to import a .ttf or .otf", "font import")
 
-            else -> setKey(Keys.FONT.key, sub, "")
+            else -> if (!takesOne("font", args)) setKey(Keys.FONT.key, sub, "")
         }
     }
 
@@ -118,6 +118,14 @@ class ConfigCommands(context: Context, private val ui: TerminalUi) : CommandGrou
 
             else -> error("Unknown setting '${name.orEmpty()}'\n'config' shows the settings", LogContext.of(LogContext.COPY to "config"))
         }
+    }
+
+    /** [action] for each setting that [names] name; for none of them when one isn't there, which [withKey] says. */
+    private inline fun withKeys(names: List<String>, action: (ConfigKey<*>) -> Unit) {
+        if (names.isEmpty()) return withKey(null) {}
+        val keys = ArrayList<ConfigKey<*>>()
+        for (name in names) withKey(name) { keys += it }
+        if (keys.size == names.size) for (key in keys.distinct()) action(key)
     }
 
     private fun setKey(name: String?, parsed: String, raw: String): Unit = withKey(name) { key ->

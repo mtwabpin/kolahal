@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 01:01]
+// LAST_UPDATED: [2026-12-25 Fri 01:02]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -70,7 +70,7 @@ class ShaderCommands(
         val name = args.getOrNull(1)?.lowercase()
         when (sub) {
             "", in CommandParsing.LIST -> list()
-            "use" -> use(name ?: return usage("shader"))
+            "use" -> if (!takesOne("shader use", args.drop(1))) use(name ?: return usage("shader"))
             "on" -> on()
             ShaderCatalog.OFF -> off()
             "set" -> set(args.drop(1))
@@ -81,14 +81,18 @@ class ShaderCommands(
             "play" -> play(name ?: return usage("shader"), args.getOrNull(2))
             // These use the network, so they run outside the serial command queue.
             "get" -> background("shader get") { getShared(args.drop(1)) }
-            "check" -> check(name ?: conf[Keys.SCREEN_SHADER].takeUnless { it == ShaderCatalog.OFF } ?: return usage("shader"))
+            "check" -> named(args).ifEmpty { listOfNotNull(conf[Keys.SCREEN_SHADER].takeUnless { it == ShaderCatalog.OFF }) }
+                .ifEmpty { return usage("shader") }.forEach { check(it) }
             "reload" -> reload()
-            "edit" -> edit(name ?: return usage("shader"))
-            "save" -> save(name ?: return usage("shader"))
-            in CommandParsing.REMOVE -> remove(args.drop(1).map { it.lowercase() }.distinct().ifEmpty { return usage("shader") })
-            else -> use(sub)
+            "edit" -> if (!takesOne("shader edit", args.drop(1))) edit(name ?: return usage("shader"))
+            "save" -> if (!takesOne("shader save", args.drop(1))) save(name ?: return usage("shader"))
+            in CommandParsing.REMOVE -> remove(named(args).ifEmpty { return usage("shader") })
+            else -> if (!Shaders.exists(sub) || !takesOne("shader", args)) use(sub)
         }
     }
+
+    /** The shaders named after the subcommand, each once. */
+    private fun named(args: List<String>) = args.drop(1).map { it.lowercase() }.distinct()
 
     private fun list() {
         if (!Shaders.supported) needs()
@@ -255,17 +259,23 @@ class ShaderCommands(
         return true
     }
 
-    /** `shader reset <name> [<parameter>]`. */
+    /** `shader reset <name> [<parameter> …]`. */
     private fun reset(args: List<String>) {
         val name = args.firstOrNull()?.lowercase() ?: return usage("shader")
-        if (args.size >= 2 && saysFade(name, args[1])) return
+        if (args.drop(1).any { saysFade(name, it) }) return
         // One with only the fade has nothing to set, but can have a value kept for it, from 1.15 ([ShaderParams]).
         val params = if (args.size == 1 && Shaders.fade(context, name) != null) emptyList<ShaderParam>() else paramsOf(name) ?: return
-        val param = args.getOrNull(1)?.let {
+        val given = args.drop(1).map {
             params.find(it) ?: return error("$name has no parameter '$it'\nIt has ${params.joinToString { p -> p.name }}")
+        }.distinct()
+        if (given.isEmpty()) {
+            ShaderParams.reset(context, name, null)
+            return info("$name: parameters reset")
         }
-        ShaderParams.reset(context, name, param)
-        info(if (param != null) "$name: ${param.name} ${param.text(param.default)}" else "$name: parameters reset")
+        given.forEach { param ->
+            ShaderParams.reset(context, name, param)
+            info("$name: ${param.name} ${param.text(param.default)}")
+        }
     }
 
     /** `shader follow <name> <parameter> <value or formula>|off`; without a value it says what it follows, without a parameter it lists them. */
@@ -364,6 +374,7 @@ class ShaderCommands(
             if ('/' in word) "${word.substringBeforeLast('/')}/$name" else name
         }.distinct()
         if (refs.isEmpty()) return if ("--update" in args) update() else listShared("--refresh" in args)
+        if ("--use" in args && takesOne("shader get --use", refs)) return
         val sources = catalog.sources()
         refs.firstOrNull { '/' in it && ScriptSources.find(sources, it.substringBeforeLast('/')) == null }?.let {
             return error("No source '${it.substringBeforeLast('/')}'\n'plugin sources' lists them", copy("plugin sources"))

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 19:04]
+// LAST_UPDATED: [2026-12-25 Fri 01:02]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -39,10 +39,15 @@ class AliasCommands(context: Context) : CommandGroup(context) {
     }
 
     fun unalias(args: List<String>) {
-        val name = args.firstOrNull() ?: return usage("unalias")
-        if (prefs.alias(name) == null) return error("No alias '$name'")
-        prefs.setAlias(name, null)
-        info("Removed alias $name")
+        if (args.isEmpty()) return usage("unalias")
+        // They are kept in lowercase, and run in any case.
+        val names = args.map { it.lowercase() }.distinct()
+        // All of them or none.
+        names.firstOrNull { prefs.alias(it) == null }?.let { return error("No alias '$it'") }
+        names.forEach {
+            prefs.setAlias(it, null)
+            info("Removed alias $it")
+        }
     }
 
     companion object {

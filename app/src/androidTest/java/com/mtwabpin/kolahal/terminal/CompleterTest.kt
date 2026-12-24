@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 01:01]
+// LAST_UPDATED: [2026-12-25 Fri 01:02]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -452,14 +452,15 @@ class CompleterTest {
         assertTrue("todo undo 2" in lines("todo undo "))
     }
 
-    /** `todo done`, `undo` and `rm` take several: each place offers those that aren't typed yet. The others take one. */
+    /** `todo done`, `undo` and `rm` take several: each place offers those that aren't typed yet. `due` and `edit` take one. */
     @Test
     fun todoOffersTheOnesNotTypedYet() {
         todos = listOf(Todo(1, "milk", false), Todo(2, "bread", false), Todo(3, "eggs", true))
         assertEquals(listOf("todo done 1 2"), lines("todo done 1 "))
         assertEquals(listOf("todo rm 3 1", "todo rm 3 2"), lines("todo rm 3 "))
         assertEquals(listOf("todo rm 3 2"), lines("todo rm 3 br"))
-        assertEquals(emptyList<String>(), lines("todo pin 1 "))
+        assertEquals(listOf("todo pin 1 2"), lines("todo pin 1 "))
+        assertEquals(emptyList<String>(), lines("todo due 1 "))
         assertEquals(lines("todo done "), lines("todo Done "))
     }
 
@@ -887,6 +888,7 @@ class CompleterReviewTest {
         assertTrue(lines("script sources ").isEmpty())
         assertTrue(lines("script ls ").isEmpty())
         assertEquals(listOf("script on offb", "script on offs", "script on offp"), lines("script on "))
+        assertEquals(listOf("script on offb offs", "script on offb offp"), lines("script on offb "))
         assertEquals(
             listOf("script off ona", "script off pinc", "script off stad"),
             lines("script off ")

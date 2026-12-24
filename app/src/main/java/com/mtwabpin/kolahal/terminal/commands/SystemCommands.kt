@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:54]
+// LAST_UPDATED: [2026-12-25 Fri 01:02]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -237,6 +237,7 @@ class SystemCommands(
             }
 
             "shader" -> {
+                if (takesOne("wallpaper shader", args.drop(1))) return
                 val name = args.getOrNull(1)?.lowercase() ?: return usage("wallpaper")
                 val shaders = com.mtwabpin.kolahal.shader.Shaders
                 val choice = com.mtwabpin.kolahal.shader.WallpaperChoice
@@ -256,6 +257,7 @@ class SystemCommands(
             }
 
             com.mtwabpin.kolahal.commands.LabCommands.PICTURE if com.mtwabpin.kolahal.data.Lab.has(conf, com.mtwabpin.kolahal.data.Lab.Feature.PICTURE) -> {
+                if (takesOne("wallpaper picture", args.drop(1))) return
                 val name = args.getOrNull(1)?.lowercase() ?: return error("Usage: wallpaper picture <name>")
                 val shaders = com.mtwabpin.kolahal.shader.Shaders
                 if (!shaders.exists(name)) return noShader(name)
@@ -295,7 +297,7 @@ class SystemCommands(
         val names = com.mtwabpin.kolahal.terminal.tty.screens.TtyScreens.names
         val shorts = com.mtwabpin.kolahal.commands.CommandCatalog.COMMANDS.associate { it.name to it.short }
         val name = screenName("tty", "TTY", names.map { it to shorts[it].orEmpty() }, args) ?: return
-        ui.showTtyScreen(name)
+        if (!takesOne("tty", args)) ui.showTtyScreen(name)
     }
 
     /**
@@ -343,6 +345,9 @@ class SystemCommands(
         val screens = offered.map { it.name to it.what } + pages.map { it.name to GuiScreens.PAGE_WHAT }
         val name = screenName("gui", "GUI", screens, if (other != null) listOf(other) else args) ?: return
         val entry = offered.first { it.name == name }
+        // Only these three take a word of their own, and one.
+        val own = entry.name in setOf("shaders", "plugins", "todo")
+        if (takesOne(if (own) "gui ${entry.name}" else "gui", if (own) args.drop(1) else args)) return
         // `gui shaders <name>`: the tab opens with that shader's sheet.
         if (entry.name == "shaders") args.getOrNull(1)?.lowercase()?.let { shader ->
             if (!com.mtwabpin.kolahal.shader.Shaders.exists(shader)) return noShader(shader)

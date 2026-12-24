@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 01:01]
+// LAST_UPDATED: [2026-12-25 Fri 01:02]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -55,6 +55,20 @@ class FeedCommands(
         (com.mtwabpin.kolahal.feeds.FeedRepository.get(context)
             .byId(id) != null).also { if (!it) error("No feed #$id\n$FEEDS_LIST", LIST_COPY) }
 
+    /** The feeds that [words] name, `3` or `#3`, each once. All of them or none: null, and it has said so, when one isn't there or there is no word ([usage]). */
+    private fun ids(words: List<String>, usage: String): List<Long>? {
+        if (words.isEmpty()) {
+            error("Usage: $usage")
+            return null
+        }
+        return words.map { word ->
+            val id = word.removePrefix("#").toLongOrNull()
+            if (id == null) error("No feed '$word'\n$FEEDS_LIST", LIST_COPY)
+            if (id == null || !exists(id)) return null
+            id
+        }.distinct()
+    }
+
     /** Built-in RSS/Atom subscriptions. No scripting is needed. */
     fun feeds(args: List<String>) {
         val repo = com.mtwabpin.kolahal.feeds.FeedRepository.get(context)
@@ -68,6 +82,7 @@ class FeedCommands(
         // `feed read #tech`: the feeds with that tag, in place of an id.
         val tag = (if (sub in TAKE_ALL || sub in LISTS) args.last() else null)
             ?.takeIf { args.size <= 2 && TodoTags.isTyped(it) }?.let(TodoTags::of)
+        if (sub in LISTS && takesOne("feed ls", args.drop(1), "tag")) return
         if (tag != null && repo.feeds().none { tag in it.tags }) {
             return info("No feeds tagged #$tag\n'feed tag <id> $tag' tags one")
         }
@@ -75,6 +90,7 @@ class FeedCommands(
         if (sub in TAKE_ALL && args.size > 1 && tag == null) {
             if (id == null) return error("No feed '${args.drop(1).joinToString(" ")}'\n$FEEDS_LIST", LIST_COPY)
             if (!exists(id)) return
+            if (sub !in TAKE_SEVERAL && takesOne("feed $sub", args.drop(1), "feed or tag")) return
         }
         when (sub) {
             null, in LISTS -> {
@@ -152,14 +168,19 @@ class FeedCommands(
             }
 
             in CommandParsing.REMOVE -> {
-                id ?: return error("Usage: feed rm <id>")
-                if (!exists(id)) return
-                val kept = subscriptions.remove(id)
-                // Saved items stay, under Saved in the Feeds window.
-                info("Removed feed #$id" + if (kept > 0) "\n" + com.mtwabpin.kolahal.feeds.FeedWords.savedKept(kept) else "")
+                ids(args.drop(1), "feed rm <id> …")?.forEach { each ->
+                    val kept = subscriptions.remove(each)
+                    // Saved items stay, under Saved in the Feeds window.
+                    info("Removed feed #$each" + if (kept > 0) "\n" + com.mtwabpin.kolahal.feeds.FeedWords.savedKept(kept) else "")
+                }
             }
 
             "fetch", "refresh" -> {
+                if (args.size > 2) {
+                    val several = ids(args.drop(1), "feed fetch [<id> …]") ?: return
+                    several.forEach { scheduler.fetchNow(context, it) }
+                    return info("Fetching feeds ${several.joinToString { "#$it" }}…")
+                }
                 scheduler.fetchNow(context, id, tag)
                 info("Fetching ${id?.let { "feed #$it" } ?: tag?.let { "feeds tagged #$it" } ?: "all feeds"}…")
             }
@@ -269,10 +290,10 @@ class FeedCommands(
             }
 
             "on", "off" -> {
-                id ?: return error("Usage: feed ${args[0]} <id>")
-                if (!exists(id)) return
-                subscriptions.setEnabled(id, args[0] == "on")
-                info("Feed #$id ${args[0]}")
+                ids(args.drop(1), "feed $sub <id> …")?.forEach { each ->
+                    subscriptions.setEnabled(each, sub == "on")
+                    info("Feed #$each $sub")
+                }
             }
 
             else -> usage("feed")
@@ -391,6 +412,9 @@ class FeedCommands(
 
         /** The subcommands that act on every feed when no id or tag follows. */
         internal val TAKE_ALL = setOf("read", "all", "open", "fetch", "refresh")
+
+        /** The subcommands that take several feeds (`feed off 1 2`): completion offers another after each. */
+        internal val TAKE_SEVERAL = setOf("on", "off", "fetch", "refresh") + CommandParsing.REMOVE
 
         /** The subcommands that list the feeds: all of them, or those with the tag that follows. */
         internal val LISTS = CommandParsing.LIST

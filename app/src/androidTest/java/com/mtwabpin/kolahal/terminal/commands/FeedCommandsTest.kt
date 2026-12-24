@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:25]
+// LAST_UPDATED: [2026-12-25 Fri 01:02]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -31,6 +31,7 @@ import com.mtwabpin.kolahal.waitUntil
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
@@ -526,7 +527,7 @@ class FeedCommandsTest {
         assertEquals(history, run("feed history"))
         assertTrue(feeds.byId(f.id)!!.history)
 
-        assertEquals(listOf("Usage: feed off <id>"), run("feed off"))
+        assertEquals(listOf("Usage: feed off <id> …"), run("feed off"))
         assertEquals(listOf("Usage: feed notify <id> on|off"), run("feed notify"))
         val none = lines("feed on 999999").single()
         assertEquals("No feed #999999\n'feeds' lists them", none.text)
@@ -542,12 +543,28 @@ class FeedCommandsTest {
         assertNull(feeds.byId(f.id))
         assertEquals(0, feeds.itemCount(f.id))
         assertEquals(listOf("No feed #${f.id}\n'feeds' lists them"), run("feed remove ${f.id}"))
-        assertEquals(listOf("Usage: feed rm <id>"), run("feed rm"))
-        assertEquals(listOf("Usage: feed rm <id>"), run("feed rm first"))
+        assertEquals(listOf("Usage: feed rm <id> …"), run("feed rm"))
+        assertEquals(listOf("No feed 'first'\n'feeds' lists them"), run("feed rm first"))
         assertEquals(
             listOf("Usage: feed [add <url> [<interval>]|url <id> <url>|ls|rm|fetch|read|all|open|notify|history|every|tag|untag|on|off] [<id>|#tag]"),
             run("feed bogus")
         )
+    }
+
+    /** Several feeds at once, or none when one isn't there. `feed read` takes one, and marks nothing read when given more. */
+    @Test
+    fun severalFeedsAtOnce() {
+        val a = feed("several-a")
+        val b = feed("several-b")
+        items(a, 1)
+        assertEquals(listOf("Feed #${a.id} off", "Feed #${b.id} off"), run("feed off ${a.id} #${b.id}"))
+        assertFalse(feeds.byId(a.id)!!.enabled || feeds.byId(b.id)!!.enabled)
+        assertEquals(listOf("'feed read' takes one feed or tag"), run("feed read ${a.id} ${b.id}"))
+        assertEquals(1, feeds.unreadCount(a.id))
+        assertEquals(listOf("No feed #999999\n'feeds' lists them"), run("feed rm ${a.id} 999999"))
+        assertNotNull(feeds.byId(a.id))
+        assertEquals(listOf("Removed feed #${a.id}", "Removed feed #${b.id}"), run("feed rm ${a.id} ${b.id}"))
+        assertNull(feeds.byId(b.id))
     }
 
     /**

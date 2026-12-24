@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 01:01]
+// LAST_UPDATED: [2026-12-25 Fri 01:02]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -45,6 +45,7 @@ class LogCommands(context: Context, private val ui: TerminalUi) : CommandGroup(c
             }
 
             "share" -> {
+                if (takesOne("crashes share", args.drop(1), "report")) return
                 val which = args.getOrNull(1)
                 val r = when {
                     which == null -> reports.firstOrNull()

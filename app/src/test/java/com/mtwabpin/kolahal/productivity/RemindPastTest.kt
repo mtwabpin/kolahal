@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 11:25]
+// LAST_UPDATED: [2026-12-25 Fri 01:02]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
@@ -30,10 +30,11 @@ class RemindPastTest {
     @Test
     fun clearAndRmAreItsSubcommands() {
         assertEquals(RemindPast.Clear, of("past clear"))
-        assertEquals(RemindPast.Remove("2"), of("past rm 2"))
-        assertEquals(RemindPast.Remove("#14"), of("past remove #14"))
+        assertEquals(RemindPast.Remove(listOf("2")), of("past rm 2"))
+        assertEquals(RemindPast.Remove(listOf("#14")), of("past remove #14"))
+        assertEquals(RemindPast.Remove(listOf("1", "#14")), of("past rm 1 #14"))
         // No number: the usage says how.
-        assertEquals(RemindPast.Remove(null), of("past rm"))
+        assertEquals(RemindPast.Remove(emptyList()), of("past rm"))
     }
 
     /** More words after `past` are a reminder: its text starts with past. */
@@ -41,6 +42,7 @@ class RemindPastTest {
     fun otherWordsAreAReminder() {
         assertNull(of("past due bills at 18:00"))
         assertNull(of("past clear the desk at 18:00"))
+        assertNull(of("past rm 3 old files at 18:00"))
         val read = read("past due bills at 18:00") as ReminderPhrase.Good
         assertEquals("past due bills", read.text)
     }

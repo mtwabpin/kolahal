@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:20]
+// LAST_UPDATED: [2026-12-25 Fri 01:02]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -43,6 +43,16 @@ abstract class CommandGroup(protected val context: Context) {
     /** Prints "Usage: " and the usage lines of the commands [names] as an error. The lines come from [CommandCatalog], the same ones that help shows. */
     protected fun usage(vararg names: String) =
         error("Usage: " + names.joinToString(" · ") { CommandCatalog.COMMAND_USAGES.getValue(it) })
+
+    /**
+     * Whether [given] is more than the one [what] that [command] takes. It has said so then, and nothing should be done: with
+     * the first alone, the others would seem done too.
+     */
+    protected fun takesOne(command: String, given: List<String>, what: String = "name"): Boolean {
+        if (given.size <= 1) return false
+        error("'$command' takes one $what")
+        return true
+    }
 
     /** Prints [text] as an error that a tap fixes: the tap runs [command] ("… needs usage access", and "Tap to allow it" under it). */
     protected fun fix(text: String, command: String) =

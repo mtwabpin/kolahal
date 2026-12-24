@@ -17,6 +17,9 @@ How to read the usage:
 
 A command and the word after it work in any case: `Plugin Ls` is `plugin ls`.
 
+Where a usage has `…`, you can name several: `plugin off weather hn`, `feed rm 2 5`. If one of them isn't
+there, nothing is changed.
+
 To filter a command's output or run several commands in a row, see [Pipes](/getting-started/basics/#pipes) and
 [`&&`](/getting-started/basics/#running-commands-in-a-row).
 
@@ -85,8 +88,8 @@ To filter a command's output or run several commands in a row, see [Pipes](/gett
 | `feed #<tag>` | list the ones with that [tag](/guides/feeds/#tags) (also `feed ls #<tag>`) |
 | `feed add <url> [30m\|2h\|…]` | subscribe to a feed and fetch it now; then every hour, or as often as given |
 | `feed url <id> <url>` | change a feed's address (for a typo, or a feed that moved); its items and settings stay |
-| `feed rm <id>` | unsubscribe and delete the feed's items; its saved items stay, under Saved in the Feeds window (aliases `remove`, `delete`) |
-| `feed fetch [id]` | refresh now (alias `refresh`) |
+| `feed rm <id> …` | unsubscribe and delete the feed's items; its saved items stay, under Saved in the Feeds window (aliases `remove`, `delete`) |
+| `feed fetch [<id> …]` | refresh now (alias `refresh`) |
 | `feed read [id]` | show unread items, then mark them as read |
 | `feed all [id]` | show the 40 newest stored items, read or unread |
 | `feed open [id]` | open up to 5 unread items in the browser and mark them as read |
@@ -95,7 +98,7 @@ To filter a command's output or run several commands in a row, see [Pipes](/gett
 | `feed notify <id> on\|off` | turn notifications for new items on or off |
 | `feed history <id> on\|off` | add new items to Unread (on, the default), or show them only in the log ([Add to Unread](/guides/feeds/#add-to-unread)) |
 | `feed every <id> <30m\|2h\|…>` | set how often to check (at least 15m) |
-| `feed on\|off <id>` | turn a feed on, or pause it |
+| `feed on\|off <id> …` | turn a feed on, or pause it |
 
 `feeds` with no arguments opens the [Feeds tab](/guides/feeds/#feeds-tab) in Settings.
 
@@ -145,7 +148,7 @@ See [Productivity](/guides/productivity/), and [Text editor](/guides/text-editor
 | `todo done\|undo\|rm <n> …` | | tick, untick or delete an item, or several (`todo done 1 3`) |
 | `todo edit <n> <text>` | | change an item's text |
 | `todo due <n> <when\|none>` | | set an item's [due date](/guides/productivity/#todos), with a time if you like (`todo due 2 fri 18:30`), or take it away |
-| `todo pin\|unpin <n>` | | pin an item to the top of the list, or unpin it |
+| `todo pin\|unpin <n> …` | | pin an item to the top of the list, or unpin it |
 | `todo tag\|untag <n> <tag>` | | add a [tag](/guides/productivity/#tags) to an item, or take one away |
 | `todo all` / `todo clear` | | show finished items too / delete finished items |
 | `gui todo` | | open the [Todo screen](/guides/productivity/#todo-screen): add, tick, edit, date, pin, tag, reorder and delete items |
@@ -159,8 +162,8 @@ See [Productivity](/guides/productivity/), and [Text editor](/guides/text-editor
 | `edit <file>` | | open one of those by its name, or by the start of its name |
 | `remind <when> <text>` | | set a reminder: `10m`, `in 20 min`, `2h`, `1h30m`, `18:30`, `6pm`, `tomorrow 9:00`, `fri 8am`, `dec 3 10:00`. Repeating: `every day 8:00`, `every weekday`, `every mon,thu 19:00`, `every month 1st`, `every year mar 14`. The time may also come after the text when it starts with `in`, `at`, `on` or `every`, is `today`, `tomorrow` or `tonight`, or has a clock time (`remind call mom in 20 min`, `remind gym fri 8am`). A time before 6 AM asks you to confirm; `remind --yes <when> <text>` doesn't ask |
 | `remind [me to] <text> <when>` |  | <Lab feature="answers" /> more times are read: `tonight`, `tomorrow evening`, `in 2 weeks`, `next fri`, `the 1st`, `every morning` ([more ways to write a time](/guides/productivity/#more-ways-to-write-a-time)) |
-| `reminders` / `remind rm <n>` | | list pending reminders / cancel one |
-| `remind past [clear\|rm <n>]` | | list the [reminders that went off](/guides/productivity/#past-reminders), the last one first (tap one to put `remind 10m <text>` in the prompt) / remove them all / remove one |
+| `reminders` / `remind rm <n> …` | | list pending reminders / cancel them |
+| `remind past [clear\|rm <n> …]` | | list the [reminders that went off](/guides/productivity/#past-reminders), the last one first (tap one to put `remind 10m <text>` in the prompt) / remove them all / remove those you name |
 | `gui reminders` | | open the [Reminders screen](/guides/productivity/#reminders-screen): add, edit, snooze and cancel reminders, and set again the ones that went off |
 | `timer <5m\|1h30m\|25> [<label>]` | | start a timer in the clock app (with no arguments, show timers) |
 | `timer 10 min tea` / `timer tea 10m` |  | <Lab feature="answers" /> the number and its unit apart, or the label first |
@@ -206,16 +209,16 @@ See [Productivity](/guides/productivity/), and [Text editor](/guides/text-editor
 | `plugin notify <name> on\|off` | allow `notify()` for this plugin, or not |
 | `plugin widget <name> on\|off` | offer its widget in **Add widget**, or not; a placed one says it's off |
 | `plugin page <name> on\|off` | let `gui <name>` open its page, or not: then it writes to the log |
-| `plugin on\|off <name>` | turn a plugin on or off (aliases `enable`, `disable`) |
+| `plugin on\|off <name> …` | turn a plugin on or off (aliases `enable`, `disable`) |
 | `plugin triggers` | list plugins with `@on` lines and the events they run on (alias `events`) |
 | `plugin access <name>` | show each [access switch](/scripting/overview/#switching-access-off), on or off; tap one to put the command that changes it in the prompt. It also says when the plugin has [internet and private data](/scripting/overview/#internet-and-private-data) |
 | `plugin allow\|deny <name> <what…>` | turn access on or off: `internet`, `header` (pinned at the top), an `@uses` item, an `@on` event, or `notify` |
-| `plugin pin\|unpin <name>` | show the plugin's status line in the [pinned header](/getting-started/basics/#the-pinned-header), or stop showing it |
+| `plugin pin\|unpin <name> …` | show the plugin's status line in the [pinned header](/getting-started/basics/#the-pinned-header), or stop showing it |
 | `plugin secret <name> [<NAME> [--clear]]` | list the plugin's [secrets](/scripting/overview/#api-keys-and-other-secrets) and whether each is set. With a secret's name, open a box to set it (`--clear` deletes it) |
 | `plugin set <name> [<option> [<value>\|--reset]]` | list the plugin's [options](/scripting/overview/#options) and their values. With an option and a value, set it (`""` sets an empty text, `--reset` restores the default). A number, a day (`2026-12-25`), a time (`07:30`) or an app (its name) is checked first |
 | `plugin data <name> [clear]` | list what the plugin [keeps](/scripting/overview/#stored-data), one key and value to a line, sorted by key, and how much its database takes. With `clear`, clear it: the log offers **Undo** for a few seconds. Its code and settings stay |
 | `plugin mv <name> <new-name>` | [rename the plugin](/scripting/overview/#renaming-a-plugin) (alias `rename`) |
-| `plugin rm <name>` | delete the plugin with its timers, data and status line (aliases `remove`, `delete`) |
+| `plugin rm <name> …` | delete the plugin with its timers, data and status line (aliases `remove`, `delete`) |
 | `plugin dir` | pick a sync folder |
 | `plugin export` | write every plugin and `kolahal.json` to the folder |
 | `plugin import` | read plugins back from the folder |
@@ -242,7 +245,7 @@ The old forms `script` and `gui scripts` still work when typed in full.
 | `restart [plugins]` | `reboot` | restart the launcher, or stop running plugins. After home [stopped several times in a row](/reference/privacy/#crash-reports), it brings back what that start left out |
 | `update [install]` | | checks whether a newer release is out. `install` downloads it, checks it's signed with Kolahal's key and opens Android's installer. In the Google Play build, `update` opens Kolahal's page on Google Play, where Play shows Update if one is due, and `update install` says so |
 | `alias [name = command] [--eager]` | | list or define [aliases](/guides/apps/#aliases). With `--eager` the alias expands as soon as its name is typed, and `RET` at the end of the expansion presses Enter too. Quotes keep spaces: `alias gg = 'gui '`. `gui alias` opens them on a screen, to add and edit |
-| `unalias <name>` | | remove an alias |
+| `unalias <name> …` | | remove an alias |
 | `undo` | | <Lab feature="undo" /> take back the last change to a setting, a hidden or renamed app, or an alias; again, put it back ([Undoing a change](/guides/themes-and-settings/#undoing-a-change)) |
 | `config [ls\|set\|get\|reset] <key> <v>` | `set` | settings (with no arguments, opens the settings screen) |
 | `echo <text>` | | print text |
