@@ -853,6 +853,7 @@ shows at once. Before writing a transition of your own, find the case here:
 | For                                                         | Use                                                                                     |
 |-------------------------------------------------------------+-----------------------------------------------------------------------------------------|
 | a page of the pages' window giving way to the next          | [[src:ui/PageMotion.kt::fun ScreenTransition][ScreenTransition]], which reads =Navigation.move=                                         |
+| the tabs' pages under a finger                              | [[src:ui/TabPages.kt::internal fun TabPager][TabPager]], in one place of that transition                                              |
 | pages of one screen opened from one another (Settings)      | [[src:ui/PageMotion.kt::internal fun PageStack(][PageStack]]                                                                               |
 | something else that moves as a page does                    | =rememberPageMotion()=: =enter= and =exit= for a page over what stays                   |
 | a bar, a row or a message line that comes or goes           | =openIn= and =closeOut= ([[src:ui/ShowMotion.kt::internal fun openIn][ShowMotion.kt]]), the theme's fast specs                         |
@@ -1157,10 +1158,11 @@ turns it into a short menu with the services in a row at its top.
   first page, where Back is Android's. On the terminal, Back does nothing: a launcher never "goes
   back" off home.
 - Between two pages that aren't home, the page moves: forward for =openScreen=, back for
-  =closeScreen=, a cross-fade for =switchTab= ([[src:ui/PageMotion.kt::fun ScreenTransition][ScreenTransition]]). A sideways swipe on a tab
-  page (=swipeTab=, from =GuiListPage='s =onTabSwipe=) moves forward to the next tab and back to the one
-  before. =Navigation.move= says which,
-  set before the page changes. Settings' own pages move the same way, each page whole with its bars
+  =closeScreen=, a cross-fade for =switchTab= ([[src:ui/PageMotion.kt::fun ScreenTransition][ScreenTransition]]). =Navigation.move= says which,
+  set before the page changes. The tabs are pages of one pager ([[src:ui/TabPages.kt::internal fun TabPager][TabPager]]) and follow a finger that goes
+  sideways over =GuiListPage= ([[src:ui/TabPages.kt::internal fun Modifier.tabDrags][tabDrags]]); as it lifts, =swipeTab= opens the tab beside and the pages glide
+  on to it, in the same place of the window ([[src:ui/TabPages.kt::internal class PagePlaces][PagePlaces]]), with no transition. At rest only the open tab
+  is drawn. Each page draws the navigation bar itself, held still while the page moves. Settings' own pages move the same way, each page whole with its bars
   ([[src:ui/PageMotion.kt::fun PageStack][PageStack]]). Home comes and goes at once, and so does everything with Android's
   animations off.
 - The script editor and the shader editor aren't pages of home: each script and each shader opens in

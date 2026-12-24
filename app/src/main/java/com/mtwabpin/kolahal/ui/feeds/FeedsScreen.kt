@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:56]
+// LAST_UPDATED: [2026-12-25 Fri 00:36]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.feeds
 
@@ -514,7 +514,7 @@ private fun FeedListPage(
                 val start = ids.indexOf(key)
                 if (start < 0) return@awaitEachGesture
                 // Until the finger has gone a touch slop nothing is taken: a tap, or a swipe sideways
-                // for the tabs ([com.mtwabpin.kolahal.ui.tabSwipes]), goes on as it would.
+                // for the tabs ([com.mtwabpin.kolahal.ui.tabDrags]), goes on as it would.
                 val slop = viewConfiguration.touchSlop
                 var lifting: PointerInputChange? = null
                 while (lifting == null) {
@@ -602,7 +602,6 @@ private fun FeedListPage(
             )
         },
         tabs = { FeatureTabs(vm, Screen.FEEDS) },
-        onTabSwipe = { next -> vm.swipeTab(Screen.FEEDS, next) },
     ) {
         // First load: nothing until the feeds are read, a frame or two. Settings shown alone first would
         // be the list's first row, and the list keeps its first row in place as rows come in above it,

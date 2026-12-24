@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:14]
+// LAST_UPDATED: [2026-12-25 Fri 00:36]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -7,9 +7,20 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.mtwabpin.kolahal.terminal.Navigation
 import com.mtwabpin.kolahal.terminal.Screen
+import com.mtwabpin.kolahal.terminal.TAB_ORDER
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.feeds.FeedsScreen
 import com.mtwabpin.kolahal.ui.onboarding.OnboardingScreen
@@ -50,6 +61,58 @@ val LocalFirstPage = compositionLocalOf { false }
 @Composable
 internal fun PageBack(own: Boolean = false, onBack: () -> Unit) {
     BackHandler(enabled = own || !LocalFirstPage.current, onBack = onBack)
+}
+
+/**
+ * The pages of the pages' window: the open one, the way it gives way to the next ([ScreenTransition]), and the
+ * tabs that follow a finger ([TabPager]).
+ * - Each page keeps its state (filters, search, scroll) while another is in front of it, and loses it once it is
+ *   off the stack. The tabs that were open since the window came up keep theirs too, for the way back to them.
+ * - The last page stays drawn while the window closes.
+ * - [onDrawn] gets the stack ([com.mtwabpin.kolahal.terminal.Navigation.Shown.stack]) of the page drawn.
+ * - [onFirstPage]: whether Back on the open page is Android's ([LocalFirstPage]).
+ */
+@Composable
+internal fun WindowPages(
+    vm: TerminalViewModel,
+    onPickWidget: (ProviderEntry) -> Unit,
+    onDrawn: (stack: Int) -> Unit = {},
+    onFirstPage: () -> Boolean = vm::onFirstPage,
+) {
+    val shown by vm.page.collectAsStateWithLifecycle()
+    val page = lastShown(shown)
+    val saved = rememberSaveableStateHolder()
+    val openedTabs = remember(page?.stack) { HashSet<Screen>() }
+    LaunchedEffect(shown) {
+        val open = shown?.screen
+        if (open == null) openedTabs.clear() else if (open in TAB_ORDER) openedTabs += open
+        val stack = vm.savedPages().map { Navigation.savedPageName(it) }.toSet()
+        Screen.entries.filter { it.name !in stack && it !in openedTabs }.forEach { saved.removeState(it.name) }
+    }
+    if (page != null) key(page.stack) {
+        SideEffect { onDrawn(page.stack) }
+        val places = remember { PagePlaces(page.screen) }
+        val here = places.at(page.screen, vm.screenMove)
+        ScreenTransition(here, move = { vm.screenMove }) { place ->
+            key(place) {
+                DisposableEffect(place) {
+                    places.drawn(place)
+                    onDispose { places.gone(place) }
+                }
+                val draw: @Composable (Screen) -> Unit = { screen ->
+                    // Back is the open page's: a tab that only shows beside it leaves it alone.
+                    val first = screen != place.screen || (place === here && onFirstPage())
+                    CompositionLocalProvider(LocalFirstPage provides first) {
+                        saved.SaveableStateProvider(screen.name) { PageContent(vm, screen, onPickWidget) }
+                    }
+                }
+                if (place.screen in TAB_ORDER) TabPager(vm, place, places, here = place === here, page = draw)
+                else draw(place.screen)
+                // A page moving out takes Back and does nothing, as on home (MainActivity).
+                if (place !== here) BackHandler { }
+            }
+        }
+    }
 }
 
 /**

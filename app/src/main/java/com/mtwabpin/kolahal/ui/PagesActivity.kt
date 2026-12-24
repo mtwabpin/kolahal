@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 15:49]
+// LAST_UPDATED: [2026-12-25 Fri 00:36]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -8,13 +8,7 @@ import android.graphics.PixelFormat
 import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
-import androidx.activity.compose.BackHandler
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
-import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.graphics.toArgb
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -181,26 +175,7 @@ class PagesActivity : WindowActivity() {
     /** The pages, one at a time, and the questions over them while this window is in front. */
     @androidx.compose.runtime.Composable
     private fun Pages() {
-        val shown by vm.page.collectAsStateWithLifecycle()
-        // The last page stays drawn while the window closes.
-        val page = lastShown(shown)
-        // Each page keeps its state (filters, search, scroll) while another is in front of it, and
-        // loses it once it is off the stack.
-        val saved = rememberSaveableStateHolder()
-        LaunchedEffect(shown) {
-            val stack = vm.savedPages().map { Navigation.savedPageName(it) }.toSet()
-            Screen.entries.filter { it.name !in stack }.forEach { saved.removeState(it.name) }
-        }
-        if (page != null) key(page.stack) {
-            SideEffect { drawnStack = page.stack }
-            ScreenTransition(page.screen, move = { vm.screenMove }) { drawn ->
-                CompositionLocalProvider(LocalFirstPage provides (drawn == page.screen && vm.onFirstPage())) {
-                    saved.SaveableStateProvider(drawn.name) { PageContent(vm, drawn) { widgetBinder.add(it) } }
-                }
-                // A page moving out takes Back and does nothing, as on home (MainActivity).
-                if (drawn != page.screen) BackHandler { }
-            }
-        }
+        WindowPages(vm, onPickWidget = { widgetBinder.add(it) }, onDrawn = { drawnStack = it })
         val front by vm.front.collectAsStateWithLifecycle()
         if (front == Navigation.Window.PAGES) WindowQuestions(vm, overHome = false)
     }

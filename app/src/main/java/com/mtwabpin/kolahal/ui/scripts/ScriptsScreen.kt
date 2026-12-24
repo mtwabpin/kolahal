@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:56]
+// LAST_UPDATED: [2026-12-25 Fri 00:36]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -437,7 +437,6 @@ fun ScriptsScreen(vm: TerminalViewModel) {
             },
             search = if (scripts.isNotEmpty()) PageSearch(query, { query = it }, "Search plugins", "script-search") else null,
             tabs = { FeatureTabs(vm, Screen.SCRIPTS) },
-            onTabSwipe = { next -> vm.swipeTab(Screen.SCRIPTS, next) },
             state = list,
             verticalArrangement = Arrangement.spacedBy(8.dp),
             // The cards fade in once read, the first time the page opens.

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 20:35]
+// LAST_UPDATED: [2026-12-25 Fri 00:36]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -507,9 +507,9 @@ fun BackButton(onClick: () -> Unit) {
  *   until its first row is at the middle of the list's area, for one hand ([ListReach]). A drag up
  *   takes that room away before the top bar collapses. Each list starts at rest: a page opened, or
  *   the page come back to. While the search is open the list doesn't come down. Settings uses it.
- * - [onTabSwipe] (with [tabs]): a sideways swipe over the page that none of its parts takes goes to
- *   the tab beside it ([tabSwipes]): next true toward the start side. Not while the search is open,
- *   where the tabs are hidden.
+ * - With [tabs], in the pages' window ([LocalTabPages]): the page follows a sideways swipe that none of its
+ *   parts takes, to the tab beside it ([tabDrags]), and its list doesn't scroll meanwhile. Not while the
+ *   search is open, where the tabs are hidden.
  * - The rows are [PAGE_WIDTH] wide at most, in the middle of a wider window ([pageSides]); with [wide], as
  *   wide as the window: a table of many columns.
  */
@@ -536,7 +536,6 @@ internal fun GuiListPage(
     state: LazyListState? = null,
     listModifier: Modifier = Modifier,
     reach: Boolean = false,
-    onTabSwipe: ((next: Boolean) -> Unit)? = null,
     wide: Boolean = false,
     content: LazyListScope.() -> Unit,
 ) {
@@ -561,11 +560,12 @@ internal fun GuiListPage(
     val density = LocalDensity.current
     val comesDown = if (reach && state != null) remember(state, density, top) { ListReach(state, density, top) } else null
     SideEffect { comesDown?.enabled = !searching }
-    // A swipe to the tab beside, only where the tabs show. The newest one is read when a swipe acts,
+    // A swipe to the tab beside, only where the tabs show. Whether they do is read when a finger goes down,
     // so the gesture isn't started again on each composition.
-    val tabSwipe = rememberUpdatedState(if (tabs != null && !searching) onTabSwipe else null)
+    val tabPages = LocalTabPages.current
+    val tabsShow = rememberUpdatedState(tabs != null && !searching)
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    val swipes = if (tabs != null && onTabSwipe != null) remember(tabSwipe, rtl) { Modifier.tabSwipes(rtl) { tabSwipe.value } } else Modifier
+    val swipes = if (tabs != null && tabPages != null) remember(tabPages, tabsShow, rtl) { Modifier.tabDrags(tabPages, rtl) { tabsShow.value } } else Modifier
     // A large bar that collapses as the list scrolls, or on a tab page a medium one kept collapsed, at a small bar's height.
     val large = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val fold = with(LocalDensity.current) {
@@ -681,6 +681,8 @@ internal fun GuiListPage(
                 state = state ?: rememberLazyListState(),
                 contentPadding = listPadding,
                 verticalArrangement = verticalArrangement,
+                // A finger that swipes to another tab doesn't scroll the list on the way.
+                userScrollEnabled = tabPages?.held != true,
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)

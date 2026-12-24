@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:01]
+// LAST_UPDATED: [2026-12-25 Fri 00:36]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -15,7 +15,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -49,7 +48,6 @@ import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.mtwabpin.kolahal.InstalledShaders
@@ -64,13 +62,10 @@ import com.mtwabpin.kolahal.script.ScriptScheduler
 import com.mtwabpin.kolahal.stays
 import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
-import com.mtwabpin.kolahal.ui.feeds.FeedsScreen
 import com.mtwabpin.kolahal.ui.scripts.ScriptsScreen
 import com.mtwabpin.kolahal.ui.settings.FEEDS_CATEGORY
 import com.mtwabpin.kolahal.ui.settings.PLUGINS_CATEGORY
 import com.mtwabpin.kolahal.ui.settings.SHADERS_CATEGORY
-import com.mtwabpin.kolahal.ui.settings.SettingsOverHome
-import com.mtwabpin.kolahal.ui.settings.ShadersOverHome
 import com.mtwabpin.kolahal.ui.theme.KolahalTheme
 import com.mtwabpin.kolahal.waitFor
 import com.mtwabpin.kolahal.waitForNode
@@ -135,8 +130,7 @@ class FeatureTabsTest {
         config.getOrNull(SemanticsProperties.Text).orEmpty().joinToString("") { it.text }
 
     /**
-     * The four screens as MainActivity shows them, on a phone-sized frame, open on [first]. As there, each
-     * keeps what it remembers while another is open.
+     * The four screens as the pages' window shows them ([WindowPages]), on a phone-sized frame, open on [first].
      */
     private fun show(first: Screen) {
         launcher.edit().putBoolean("intro_shown", true).commit()
@@ -145,23 +139,14 @@ class FeatureTabsTest {
             vm.openScreen(first)
         }
         compose.setContent {
-            val screen by vm.screen.collectAsStateWithLifecycle()
-            val saved = rememberSaveableStateHolder()
             KolahalTheme {
                 Box(
                     Modifier
                         .size(360.dp, 700.dp)
                         .consumeWindowInsets(WindowInsets.safeDrawing)
                 ) {
-                    saved.SaveableStateProvider(screen.name) {
-                        when (screen) {
-                            Screen.SETTINGS -> SettingsOverHome(vm)
-                            Screen.SCRIPTS -> ScriptsScreen(vm)
-                            Screen.SHADERS -> ShadersOverHome(vm)
-                            Screen.FEEDS -> FeedsScreen(vm)
-                            else -> Unit
-                        }
-                    }
+                    // Back is the page's own, so a test sees it go home.
+                    WindowPages(vm, onPickWidget = {}, onFirstPage = { false })
                 }
             }
         }
@@ -430,6 +415,72 @@ class FeatureTabsTest {
         eye.performTouchInput { up() }
         compose.waitFor("home is still shown") { vm.peek.value == null }
         assertEquals(Screen.SHADERS, vm.screen.value)
+    }
+
+    /** Presses the title line beside Back and slides [by] dp sideways, 10 dp at a time. The finger stays down. */
+    private fun slideOverTitle(by: Int) {
+        compose.onNodeWithContentDescription("Back").performTouchInput {
+            down(Offset(centerX + (if (by > 0) 48 else 220).dp.toPx(), centerY))
+            repeat(abs(by) / 10) { moveBy(Offset((if (by > 0) 10 else -10).dp.toPx(), 0f)) }
+        }
+        compose.waitForIdle()
+    }
+
+    private fun lift() = compose.onRoot().performTouchInput { up() }
+
+    /**
+     * A tab page follows the finger, and the navigation bar stays where it is. Taken back before the finger
+     * lifts, the page returns and the tab stays; let go further on, the tab beside opens.
+     */
+    @Test
+    fun thePageFollowsTheFingerAndTheBarStays() {
+        show(Screen.SETTINGS)
+        open("Plugins", Screen.SCRIPTS)
+        fun x(node: SemanticsNode) = node.positionInRoot.x
+        fun back() = x(compose.onNodeWithContentDescription("Back").fetchSemanticsNode())
+        fun bar() = x(compose.onNodeWithTag("feature-tabs").fetchSemanticsNode())
+        val backAt = back()
+        val barAt = bar()
+        val dp = with(compose.density) { 1.dp.toPx() }
+        slideOverTitle(100)
+        // The slop is left out, so the page is a little behind the finger.
+        assertTrue("the page moved by ${(back() - backAt) / dp} dp", back() - backAt in 60 * dp..100 * dp)
+        assertEquals("the bar", barAt, bar(), 1f)
+        assertEquals(Screen.SCRIPTS, vm.screen.value)
+        compose.onRoot().performTouchInput {
+            repeat(9) { moveBy(Offset(-10.dp.toPx(), 0f)) }
+            up()
+        }
+        compose.waitFor("the page isn't back") { abs(back() - backAt) < 1f }
+        stays("the tab stays") { vm.screen.value == Screen.SCRIPTS }
+        slideOverTitle(100)
+        lift()
+        compose.waitFor("Settings isn't open") { vm.screen.value == Screen.SETTINGS }
+        compose.waitForNode(tab and isSelected() and hasText("Settings"))
+        compose.waitFor("Settings isn't in its place") { abs(back() - backAt) < 1f }
+        assertEquals("the bar", barAt, bar(), 1f)
+    }
+
+    /** A tab come back to is where it was scrolled. */
+    @Test
+    fun aTabKeepsItsScrollPlace() {
+        show(Screen.SETTINGS)
+        compose.waitForNode(hasText("Look & feel"))
+        val list = compose.onNode(hasScrollToIndexAction())
+        fun place() = list.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value()
+        list.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 400f) }
+        compose.waitForIdle()
+        val at = place()
+        assertTrue("the list didn't scroll", at > 0f)
+        slideOverTitle(-100)
+        lift()
+        compose.waitFor("Plugins isn't open") { vm.screen.value == Screen.SCRIPTS }
+        compose.waitForNode(tab and isSelected() and hasText("Plugins"))
+        slideOverTitle(100)
+        lift()
+        compose.waitFor("Settings isn't open") { vm.screen.value == Screen.SETTINGS }
+        compose.waitForNode(tab and isSelected() and hasText("Settings"))
+        assertEquals(at, place(), 1f)
     }
 
     /**

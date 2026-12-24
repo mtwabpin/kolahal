@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:32]
+// LAST_UPDATED: [2026-12-25 Fri 00:36]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -72,6 +72,7 @@ import com.mtwabpin.kolahal.ui.GROUP_GAP
 import com.mtwabpin.kolahal.ui.GroupHeader
 import com.mtwabpin.kolahal.ui.GuiListPage
 import com.mtwabpin.kolahal.ui.NoMatchNote
+import com.mtwabpin.kolahal.ui.LocalTabPages
 import com.mtwabpin.kolahal.ui.PageBack
 import com.mtwabpin.kolahal.ui.PageSearch
 import com.mtwabpin.kolahal.ui.PageStack
@@ -112,7 +113,6 @@ fun ShadersOverHome(vm: TerminalViewModel) {
         ShadersScreen(
             vm.shaderActions, vm.notice, vm::openScreen, vm::closeScreen, vm.peek, vm::peek, vm::askNotificationAccess, vm::openShaderEditor,
             onSettings = { vm.openSettingsCategory(SHADERS_CATEGORY) },
-            onTabSwipe = { next -> vm.swipeTab(Screen.SHADERS, next) },
             tabs = { FeatureTabs(vm, Screen.SHADERS) },
             leadsToSets = vm.setActions::leadsToSets,
             home = { shader ->
@@ -197,7 +197,9 @@ fun SettingsScreen(vm: TerminalViewModel) {
     val version = vm.config.version.collectAsStateWithLifecycle()
     // The view model holds the open page, so returning from a manager screen (Feeds, Widgets) reopens it.
     val category = vm.settingsCategory
-    val drawnId = remember { arrayOf(category.value) }
+    // Beside another tab, under a finger that swipes to it, Settings is its main page, whatever was open before.
+    val tabPages = LocalTabPages.current
+    val drawnId = remember { arrayOf(category.value.takeIf { tabPages == null || tabPages.screen == Screen.SETTINGS }) }
     val asked = category.value
     // Once another page has taken Settings' place, this one moves out as it was: Back to the tab that opened a
     // category puts the category before back. (No page at all: Settings drawn on its own, or its window closing.)
@@ -413,7 +415,6 @@ fun SettingsScreen(vm: TerminalViewModel) {
                         "Search settings",
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     ) else null,
-                    onTabSwipe = { next -> vm.swipeTab(Screen.SETTINGS, next) },
                     tabs = if (mainPage) {
                         { FeatureTabs(vm, Screen.SETTINGS) }
                     } else null,

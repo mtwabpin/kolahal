@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 17:34]
+// LAST_UPDATED: [2026-12-25 Fri 00:36]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -11,8 +11,6 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
@@ -1142,8 +1140,8 @@ class SettingsScreenTest {
     }
 
     /**
-     * The Settings tab open on [page] (null: the main page), as [show] draws it, but drawn as the open
-     * screen: Scripts once a swipe went there.
+     * The Settings tab open on [page] (null: the main page), as [show] draws it, but in the pages' window
+     * ([com.mtwabpin.kolahal.ui.WindowPages]): with the other tabs beside it.
      */
     private fun showTabs(page: String?) {
         compose.runOnUiThread {
@@ -1158,8 +1156,7 @@ class SettingsScreenTest {
                         .size(360.dp, 700.dp)
                         .consumeWindowInsets(WindowInsets.safeDrawing)
                 ) {
-                    val screen by vm.screen.collectAsState()
-                    if (screen == Screen.SCRIPTS) com.mtwabpin.kolahal.ui.scripts.ScriptsScreen(vm) else SettingsOverHome(vm)
+                    com.mtwabpin.kolahal.ui.WindowPages(vm, onPickWidget = {}, onFirstPage = { false })
                 }
             }
         }

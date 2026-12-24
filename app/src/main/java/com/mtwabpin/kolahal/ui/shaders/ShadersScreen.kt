@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:30]
+// LAST_UPDATED: [2026-12-25 Fri 00:36]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -89,6 +89,7 @@ import com.mtwabpin.kolahal.ui.GuiListPage
 import com.mtwabpin.kolahal.ui.GuiSheet
 import com.mtwabpin.kolahal.ui.LIST_TOP
 import com.mtwabpin.kolahal.ui.LabeledIconButton
+import com.mtwabpin.kolahal.ui.LocalTabPages
 import com.mtwabpin.kolahal.ui.NoMatchNote
 import com.mtwabpin.kolahal.ui.PageBack
 import com.mtwabpin.kolahal.ui.PageHint
@@ -152,8 +153,7 @@ private const val PHONE_CHECK_MS = 5_000L
  *   so its details and previews show them even when it isn't in use.
  *
  * Without the view model: it needs its [actions], the page's [notice], and the way to other screens
- * ([open]) and [onBack]. [tabs] is the navigation bar at the bottom (com.mtwabpin.kolahal.ui.FeatureTabs), and
- * [onTabSwipe] what a sideways swipe over the page does: to the tab beside it.
+ * ([open]) and [onBack]. [tabs] is the navigation bar at the bottom (com.mtwabpin.kolahal.ui.FeatureTabs).
  */
 @Composable
 fun ShadersScreen(
@@ -167,7 +167,6 @@ fun ShadersScreen(
     onEdit: (String) -> Unit = {},
     onSettings: () -> Unit = {},
     tabs: (@Composable () -> Unit)? = null,
-    onTabSwipe: ((next: Boolean) -> Unit)? = null,
     leadsToSets: suspend () -> Boolean = { false },
     home: @Composable (ShaderRow?) -> Unit = { SampleHome(it) },
 ) {
@@ -261,7 +260,9 @@ fun ShadersScreen(
     val scope = rememberCoroutineScope()
 
     // A one-off that plays is drawn here, over everything on the page, as home draws one; under a sheet, the home there draws it.
-    val played = rememberPlayedShader(on = sheetOf == null)
+    // Not while the tab is still sliding in, or out.
+    val settled = LocalTabPages.current?.settledOn(Screen.SHADERS) != false
+    val played = rememberPlayedShader(on = sheetOf == null && settled)
     // The phone's state as the one-off's play reads it, so a test's own state counts here too.
     val context = LocalContext.current.applicationContext
     val sources = LocalShaderSources.current
@@ -331,7 +332,6 @@ fun ShadersScreen(
             // With no shader there is nothing to search.
             search = if (all?.isEmpty() == true) null else PageSearch(query, { query = it }, "Search shaders", "shader-search"),
             tabs = tabs,
-            onTabSwipe = onTabSwipe,
             // The chips stand 8 dp down by themselves, in their 48 dp for touch. Anything else that comes first has the room of every list.
             top = if (!Shaders.supported || slowedLine != null || showMissing || all?.isEmpty() == true) LIST_TOP else 0.dp,
             state = list,

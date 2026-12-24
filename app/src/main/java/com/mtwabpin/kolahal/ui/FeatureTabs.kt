@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:57]
+// LAST_UPDATED: [2026-12-25 Fri 00:36]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -13,10 +13,13 @@ import androidx.compose.material3.ShortNavigationBarItemDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mtwabpin.kolahal.R
@@ -27,14 +30,14 @@ import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.theme.navigationBarScrim
 import kotlin.math.abs
 
-/** The screens behind the gear, in tab order. A swipe goes by the same order ([tabSwipes]). */
+/** The screens behind the gear, in tab order. A swipe goes by the same order ([tabDrags]). */
 internal val FEATURE_TABS = TAB_ORDER
 
 /**
- * A sideways swipe over a tab page goes to the tab beside it: [onSwipe] gets next true for a swipe
- * toward the start side (leftward in a left-to-right layout), false for one toward the end side.
+ * A sideways swipe over a page turns it (a plugin's page, a shader full screen): [onSwipe] gets next true for a
+ * swipe toward the start side (leftward in a left-to-right layout), false for one toward the end side.
  * - It acts when the finger lifts, once the finger moved sideways [SHORT_SWIPE_DP] past the touch
- *   slop, and more sideways than up or down. The page doesn't follow the finger.
+ *   slop, and more sideways than up or down. The page doesn't follow the finger; the tabs' pages do ([tabDrags]).
  * - It takes the drag only once it is a swipe: that far sideways, and more sideways than up or
  *   down. Until then a press stays a press: a switch slid a little still changes when the finger
  *   lifts, and a held eye stays held.
@@ -42,7 +45,7 @@ internal val FEATURE_TABS = TAB_ORDER
  *   list's scroll, chips that scroll sideways, a slider, a row's own swipe, a long press. The list
  *   takes a drag that goes past the touch slop up or down before it is a swipe.
  * - [onSwipe] is read when the swipe acts, so it may change without the gesture starting again.
- *   Null then means a swipe does nothing (a tab page with its search open): null when the finger
+ *   Null then means a swipe does nothing: null when the finger
  *   goes down, the gesture is left alone.
  * - [rtl]: the layout is right to left, where the start side is on the right.
  */
@@ -86,6 +89,8 @@ internal fun Modifier.tabSwipes(rtl: Boolean, onSwipe: () -> ((next: Boolean) ->
  * - The open section's icon is in the accent's pill, filled where its icon has a filled form.
  * - Each item is a tab to a screen reader: "Selected" on the open one, "1 of 4" and so on.
  * - Switching sections replaces the screen ([TerminalViewModel.switchTab]), so one Back leaves all four.
+ * - Each of the four pages has its own bar. While a finger moves the pages it stays where it is, over the one on
+ *   the page beside, and both light the tab that takes up most of the window ([TabPages]).
  * - With three-button navigation the page's color is behind the buttons ([navigationBarScrim]) and
  *   the items end above them; the gesture handle has the bar's color behind it.
  * - At a large font size, a word that doesn't fit shrinks to fit its item, down to the usual font
@@ -101,13 +106,19 @@ internal fun FeatureTabs(vm: TerminalViewModel, current: Screen, modifier: Modif
         selectedIndicatorColor = colors.primary,
         selectedIconColor = colors.onPrimary,
     )
+    val pages = LocalTabPages.current
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val open = pages?.screen ?: current
+    val lit = pages?.lit ?: current
     ShortNavigationBar(
         modifier
+            // Read by its layer, so a page that moves doesn't compose its bar again.
+            .then(if (pages != null) Modifier.graphicsLayer { translationX = pages.barShift(current, rtl) } else Modifier)
             .navigationBarScrim()
             .testTag("feature-tabs"),
     ) {
         for (screen in FEATURE_TABS) {
-            val on = screen == current
+            val on = screen == lit
             val (label, icon) = when (screen) {
                 Screen.FEEDS -> "Feeds" to R.drawable.ic_nav_rss_feed
                 Screen.SCRIPTS -> "Plugins" to if (on) R.drawable.ic_nav_extension_fill else R.drawable.ic_nav_extension
@@ -116,7 +127,7 @@ internal fun FeatureTabs(vm: TerminalViewModel, current: Screen, modifier: Modif
             }
             ShortNavigationBarItem(
                 selected = on,
-                onClick = { if (!on) vm.switchTab(screen) },
+                onClick = { if (screen != open) vm.switchTab(screen) },
                 // The word under it names the item.
                 icon = { Icon(painterResource(icon), contentDescription = null) },
                 label = {

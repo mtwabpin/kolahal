@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 00:37]
+// LAST_UPDATED: [2026-12-25 Fri 00:36]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -28,7 +28,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.terminal.ScreenMove
 import com.mtwabpin.kolahal.ui.theme.Term
 
@@ -50,7 +49,7 @@ internal enum class PageWay {
  * - Forward, the new page comes in from the end side by [PAGE_SHIFT] while it fades in, and the old
  *   one moves out the same way toward the start side while it fades out. Back is the same in reverse.
  * - Across (another tab, by a tap on the bar), the two pages only cross-fade. A tab reached by a
- *   swipe moves forward (the next tab) or back (the one before) instead ([pageWay]).
+ *   swipe follows the finger instead ([TabPager]).
  * - The move takes the theme's default spatial spring, the fades its default effects spring.
  * - [shift] is the move forward in pixels, measured from the left: below 0 in a right-to-left layout,
  *   where the sides are mirrored.
@@ -94,7 +93,7 @@ internal fun rememberPageMotion(): PageMotion {
 
 /** The way a change of screen goes, by how [Navigation][com.mtwabpin.kolahal.terminal.Navigation] made it. */
 internal fun pageWay(move: ScreenMove): PageWay = when (move) {
-    // A tab swiped to moves as the finger did: the next one comes in from the end side, the one before from the start side.
+    // A tab swiped to stays in its place ([PagePlaces.at]) and doesn't come by here. If it ever does, it moves as the finger did.
     ScreenMove.BACK, ScreenMove.TAB_BEFORE -> PageWay.BACK
     ScreenMove.NEXT_TAB -> PageWay.FORWARD
     ScreenMove.TAB -> PageWay.ACROSS
@@ -103,18 +102,18 @@ internal fun pageWay(move: ScreenMove): PageWay = when (move) {
 }
 
 /**
- * A page of the pages' window ([screen], never home's own), and the transition from the one before it
+ * A page of the pages' window (in [place], never home's own), and the transition from the one before it
  * ([PageMotion]). [move] says how the screen last changed: it is read as the transition starts.
- * [content] draws a screen. It is called for each screen on its own, so the screen going out goes
- * on drawing itself until it is gone.
+ * [content] draws a place. It is called for each place on its own, so the screen going out goes
+ * on drawing itself until it is gone. A swipe between tabs changes the screen in its place, with no transition.
  * - While two screens are drawn, the theme's background is under them. Settings and Shaders have no
  *   background of their own there, so home can show through them while the eye is held: without it,
  *   the wallpaper would show through the two screens as they fade.
  * - With Android's animations off, the screen changes at once.
  */
 @Composable
-internal fun ScreenTransition(screen: Screen, move: () -> ScreenMove, content: @Composable (Screen) -> Unit) =
-    PageTurn(screen, "screen", under = { drawRect(Term.bg) }, way = { pageWay(move()) }, content = content)
+internal fun ScreenTransition(place: PagePlace, move: () -> ScreenMove, content: @Composable (PagePlace) -> Unit) =
+    PageTurn(place, "screen", under = { drawRect(Term.bg) }, way = { pageWay(move()) }, content = content)
 
 /**
  * Pages of one screen opened one from another, as Settings opens a category from its main page and

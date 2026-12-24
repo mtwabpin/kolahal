@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 17:34]
+// LAST_UPDATED: [2026-12-25 Fri 00:36]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.feeds
 
@@ -55,6 +55,7 @@ import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.terminal.UiEvent
 import com.mtwabpin.kolahal.ui.SentEvents
+import com.mtwabpin.kolahal.ui.WindowPages
 import com.mtwabpin.kolahal.downloadedPicture
 import com.mtwabpin.kolahal.stays
 import com.mtwabpin.kolahal.waitFor
@@ -150,6 +151,16 @@ class FeedsScreenTest {
         compose.setContent {
             sent.Collect(vm)
             FeedsScreen(vm, openFeeds = { opened += it })
+        }
+    }
+
+    /** The Feeds tab as the pages' window shows it, with the other tabs beside it. */
+    private fun showTabs() {
+        vm = vms.terminal(app)
+        vm.openScreen(Screen.FEEDS)
+        compose.setContent {
+            sent.Collect(vm)
+            WindowPages(vm, onPickWidget = {}, onFirstPage = { false })
         }
     }
 
@@ -631,8 +642,7 @@ class FeedsScreenTest {
      */
     @Test
     fun aSwitchSlidALittleSidewaysStillChanges() {
-        show()
-        compose.runOnIdle { vm.openScreen(Screen.FEEDS) }
+        showTabs()
         val title = "Mark existing posts read when subscribing"
         scrollAboveTheBar(title)
         assertFalse(config[Keys.FEEDS_BACKLOG_READ])
@@ -659,8 +669,7 @@ class FeedsScreenTest {
     /** Feeds is the last tab: a swipe toward the start does nothing, and one toward the end goes to Shaders. */
     @Test
     fun onTheLastTabASwipeGoesOnlyBack() {
-        show()
-        compose.runOnIdle { vm.openScreen(Screen.FEEDS) }
+        showTabs()
         // The button's label is a node of its own, unmerged.
         compose.waitFor("the Feeds tab is shown") {
             compose.onAllNodesWithText("Add feed", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
@@ -727,8 +736,7 @@ class FeedsScreenTest {
         val a = feed("KT Alpha")
         val b = feed("KT Bravo")
         first(a, b)
-        show()
-        vm.openScreen(Screen.FEEDS)
+        showTabs()
         compose.waitForText("KT Bravo")
         val px = with(compose.density) { 160.dp.toPx() }
         compose.onNodeWithTag("drag-feed-${a.id}", useUnmergedTree = true).performTouchInput {
