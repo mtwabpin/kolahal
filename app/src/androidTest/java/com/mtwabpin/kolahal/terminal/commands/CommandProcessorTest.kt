@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 01:02]
+// LAST_UPDATED: [2026-12-25 Fri 01:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -322,7 +322,7 @@ class CommandProcessorTest {
         assertEquals(2, out.size)
         assertEquals("one", out[0])
         assertTrue(out[1], out[1].startsWith("Command not found"))
-        assertEquals(listOf("Usage: unalias <name>"), run("unalias && echo after").map { it.substringBefore('\n') })
+        assertEquals(listOf("Usage: unalias <name> …"), run("unalias && echo after").map { it.substringBefore('\n') })
     }
 
     @Test

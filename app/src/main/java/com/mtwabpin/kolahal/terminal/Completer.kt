@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 01:02]
+// LAST_UPDATED: [2026-12-25 Fri 01:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -839,7 +839,7 @@ class Completer(private val context: Context, private val data: Data) {
         val keyIndex = if (parts.getOrNull(1) in listOf("set", "get", "reset")) 2 else 1
         if (keyIndex == 2 && parts[1] == "reset") return null
         val tty = tty()
-        return when (parts.size) {
+        return when (if (parts[1] in CONFIG_SEVERAL) minOf(parts.size, 3) else parts.size) {
             keyIndex + 1 -> {
                 val subs = if (keyIndex == 1) listOf("ls", "set", "get", "reset") else emptyList()
                 FixedList(
@@ -1445,6 +1445,12 @@ class Completer(private val context: Context, private val data: Data) {
                         words(ScriptLang.entries.map { it.ext } + PluginTemplates.KINDS.keys.filter { it != PluginTemplates.SCREEN || tty() })
                     } else if (parts.size == 4 && sub == "every") {
                         words(INTERVALS)
+                    } else if (parts.size == 4 && sub == "at") {
+                        words(listOf("off"))
+                    } else if (parts.size == 4 && sub == "data") {
+                        words(listOf("clear"))
+                    } else if (parts.size == 5 && (sub == "secret" || sub == "secrets")) {
+                        words(listOf("--clear"))
                     } else if (parts.size == 4 && (sub == "notify" || sub == "widget" || sub == "page")) {
                         words(listOf("on", "off"))
                     } else if (parts.size == 4 && sub == "set") {
@@ -1483,21 +1489,25 @@ class Completer(private val context: Context, private val data: Data) {
 
             "config" -> {
                 val keyIndex = if (parts.getOrNull(1) in listOf("set", "get", "reset")) 2 else 1
-                when (parts.size) {
+                // `config get` and `config reset` take several keys, and no value: each place offers those not typed yet.
+                val several = parts.getOrNull(1) in CONFIG_SEVERAL
+                when (if (several) minOf(parts.size, 3) else parts.size) {
                     2 if keyIndex == 2 -> emptyList()
                     keyIndex + 1 -> {
-                        val prefix = parts.take(keyIndex).joinToString(" ")
+                        val prefix = parts.dropLast(1).joinToString(" ")
+                        val typed = if (several) parts.subList(2, parts.size - 1) else emptyList()
                         val subs = if (keyIndex == 1) listOf(
                             "ls",
                             "set",
                             "get",
                             "reset"
-                        ).filter { it.startsWith(last, ignoreCase = true) } else emptyList()
+                        ).filter { it.startsWith(last, ignoreCase = true) }
+                        else if (parts[1] == "reset" && parts.size == 3) listOf("all").filter { it.starts(last) } else emptyList()
                         // A setting that does nothing in the home style (log.item-spacing in tty) isn't offered, nor
                         // lab.on while Lab is off: typed in full it still works.
                         val tty = tty()
                         subs.map { Suggestion.Completion(it, "$prefix $it ") } +
-                                Keys.ALL.filter { it.key.starts(last) && HomeStyles.applies(it, tty) && Lab.shows(it, config) }
+                                Keys.ALL.filter { it.key.starts(last) && it.key !in typed && HomeStyles.applies(it, tty) && Lab.shows(it, config) }
                                     .map {
                                         Suggestion.Completion(
                                             it.key,
@@ -2185,6 +2195,9 @@ class Completer(private val context: Context, private val data: Data) {
 
         /** How long `mute <app>` offers. Any other time is typed. */
         private val MUTE_TIMES = listOf("30m", "1h", "2h", "8h", "tomorrow")
+
+        /** `config <sub>`: the subcommands that take several keys and no value. */
+        private val CONFIG_SEVERAL = setOf("get", "reset")
 
         /** Timer intervals offered for `script every`. `feed every` gets the same, without "off". */
         private val INTERVALS = listOf("15m", "30m", "1h", "2h", "6h", "12h", "1d", "off")

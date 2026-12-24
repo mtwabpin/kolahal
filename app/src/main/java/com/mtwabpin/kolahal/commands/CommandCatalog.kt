@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 01:02]
+// LAST_UPDATED: [2026-12-25 Fri 01:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -167,6 +167,7 @@ object CommandCatalog {
             uses = listOf(
                 "plugin ls" to "your plugins, with timers and last results",
                 "plugin get [<name> …]" to "shared plugins, or install or update those you name",
+                "plugin get <name> --replace" to "install it over a copy you edited",
                 "plugin sources" to "where Get plugins reads from",
                 "plugin source add <owner/name>" to "add a plugins repository",
                 "plugin source rm <name>" to "remove a source",
@@ -185,8 +186,8 @@ object CommandCatalog {
                 "plugin access <name>" to "what it may use",
                 "plugin allow|deny <name> <what>" to "turn one access on or off",
                 "plugin pin|unpin <name> …" to "its status line at the top, or not",
-                "plugin secret <name> [<NAME>]" to "its secrets, or set one",
-                "plugin set <name> [<option> <value>]" to "its options, or set one",
+                "plugin secret <name> [<NAME>]" to "its secrets, or set one; --clear after it deletes it",
+                "plugin set <name> [<option> <value>]" to "its options, or set one; --reset for the value is its default",
                 "plugin data <name> [clear]" to "what it keeps, or clear it",
                 "plugin mv <name> <new-name>" to "rename it",
                 "plugin rm <name> …" to "delete one or more, with their data",
@@ -832,7 +833,7 @@ object CommandCatalog {
             args = "<name> · ls · use · on · off · set · reset · follow · values · play · words · get · check · reload · edit · save · rm",
             uses = listOf(
                 "shader" to "the installed shaders: tap one to use it",
-                "shader <name>" to "use a shader",
+                "shader <name>" to "use a shader; shader use <name> does the same",
                 "shader off" to "no shader; this always works, even when the screen can't be read",
                 "shader on" to "the last one again, also after it was turned off for being slow",
                 "shader set <name> <parameter> <value>" to "change a shader, such as the amount of snow; without a value, what it can be",
@@ -869,10 +870,10 @@ object CommandCatalog {
         ),
         CommandSpec(
             "unalias",
-            "unalias <name>",
-            "Remove an alias",
+            "unalias <name> …",
+            "Remove an alias, or several",
             short = "Remove an alias",
-            args = "<name>",
+            args = "<name> …",
             sensitive = true
         ),
         CommandSpec(
@@ -989,23 +990,31 @@ object CommandCatalog {
             "Notify later · 10m · 18:30 · tomorrow 9:00 · fri 8am · dec 3 10:00 · every mon 19:00 · rm <n> · past: the ones that went off · past clear",
             short = "Remind you later",
             args = "<when> <text> · rm <n> · past · past clear · past rm <n>",
+            uses = listOf(
+                "remind <when> <text>" to "set one: 10m, 18:30, tomorrow 9:00, fri 8am, dec 3 10:00",
+                "remind every <when> <text>" to "one that repeats: day 8:00, weekday, mon,thu 19:00, month 1st",
+                "remind rm <n> …" to "cancel one or more; reminders lists them",
+                "remind past" to "the ones that went off",
+                "remind past rm <n> …" to "take one or more off that list",
+                "remind past clear" to "empty that list",
+            ),
             sensitive = true
         ),
         CommandSpec("reminders", "reminders", "Pending reminders", short = "Pending reminders", sensitive = false),
         CommandSpec(
             "timer",
-            "timer <5m|1h30m> [<label>]",
+            "timer [<5m|1h30m|25> [<label>]]",
             "Start a timer in the clock app (no args: show timers)",
             short = "A timer in the clock app",
-            args = "<5m|1h30m> [<label>]",
+            args = "<5m|1h30m|25> [<label>]",
             sensitive = true
         ),
         CommandSpec(
             "alarm",
-            "alarm <HH:MM> [<label>]",
-            "Set an alarm in the clock app",
+            "alarm [<HH:MM|7am> [<label>]]",
+            "Set an alarm in the clock app (no args: show alarms)",
             short = "An alarm in the clock app",
-            args = "<HH:MM> [<label>]",
+            args = "<HH:MM|7am> [<label>]",
             sensitive = true
         ),
         CommandSpec(

@@ -628,7 +628,8 @@ class ShaderCommands(
             once: () -> List<String> = { emptyList() },
             installed: List<String> = Shaders.names,
         ): List<String> = when {
-            parts.size == 4 && parts[1] in setOf("set", "reset", "follow") -> params(parts[2]).map { it.name }
+            parts.size >= 4 && parts[1] == "reset" -> params(parts[2]).map { it.name } - parts.subList(3, parts.size - 1).toSet()
+            parts.size == 4 && parts[1] in setOf("set", "follow") -> params(parts[2]).map { it.name }
             parts.size == 5 && parts[1] == "follow" ->
                 if (params(parts[2]).any { it.name.equals(parts[3], ignoreCase = true) }) values() + ShaderCatalog.OFF else emptyList()
 
@@ -638,7 +639,7 @@ class ShaderCommands(
 
             parts.size == 2 -> SUBCOMMANDS + installed
             parts.size >= 3 && parts[1] == "get" -> shared - parts.subList(2, parts.size - 1).toSet()
-            parts.size >= 3 && parts[1] in CommandParsing.REMOVE -> installed - parts.subList(2, parts.size - 1).toSet()
+            parts.size >= 3 && (parts[1] in CommandParsing.REMOVE || parts[1] == "check") -> installed - parts.subList(2, parts.size - 1).toSet()
             parts.size != 3 -> emptyList()
             // A template's name makes a shader of the user's from it.
             parts[1] == "save" -> installed + ShaderCatalog.TEMPLATES.filter { it !in installed }

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:31]
+// LAST_UPDATED: [2026-12-25 Fri 01:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -46,6 +46,7 @@ class HelpCatalogTest {
             "widget",
             "usage",
             "allow",
+            "remind",
         )
         for (name in needed) {
             val spec = CommandCatalog.COMMANDS.first { it.name == name }

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 01:01]
+// LAST_UPDATED: [2026-12-25 Fri 01:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -76,6 +76,9 @@ class ShaderCompletionTest {
         assertTrue(of("set", "").containsAll(ShaderBox.NAMES))
         assertEquals(listOf("amount", "shape"), of("set", "snow", ""))
         assertEquals(listOf("amount", "shape"), of("reset", "snow", ""))
+        // `reset` takes several parameters, and `check` several shaders: those typed already aren't offered again.
+        assertEquals(listOf("shape"), of("reset", "snow", "amount", ""))
+        assertEquals(ShaderBox.NAMES.toSet() - "snow", of("check", "snow", "").toSet())
         assertEquals(listOf("0", "1", "2"), of("set", "snow", "amount", ""))
         assertEquals(listOf("round", "star"), of("set", "snow", "shape", ""))
         assertTrue(of("reset", "snow", "amount", "").isEmpty())

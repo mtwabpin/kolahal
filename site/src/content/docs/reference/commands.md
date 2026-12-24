@@ -73,7 +73,8 @@ To filter a command's output or run several commands in a row, see [Pipes](/gett
 
 | Usage | Aliases | Description |
 | --- | --- | --- |
-| `feed [add <url>\|ls\|rm\|fetch\|read\|all\|open\|notify\|every\|tag\|untag\|on\|off] [<id>\|#tag]` | `feeds` | RSS/Atom subscriptions with unread counts |
+| `feeds` | | open the [Feeds tab](/guides/feeds/#feeds-tab) in Settings; `feeds <sub>` works like `feed <sub>` |
+| `feed [add <url>\|url <id> <url>\|ls\|rm\|fetch\|read\|all\|open\|notify\|history\|every\|tag\|untag\|on\|off] [<id>\|#tag]` | | RSS/Atom subscriptions with unread counts |
 | `gui feeds` | | open the [Feeds window](/guides/feeds/#feeds-window): every feed's items together, newest first, with a chip for each feed at the bottom |
 | `rss <url>` | | fetch a feed into the log once |
 | `notifs [all\|mute <app>\|unmute <app>\|muted\|log [on\|off]\|clear]` | `notifications` | your notifications in the terminal (needs notification access: `allow read-notifications`) |
@@ -90,17 +91,15 @@ To filter a command's output or run several commands in a row, see [Pipes](/gett
 | `feed url <id> <url>` | change a feed's address (for a typo, or a feed that moved); its items and settings stay |
 | `feed rm <id> …` | unsubscribe and delete the feed's items; its saved items stay, under Saved in the Feeds window (aliases `remove`, `delete`) |
 | `feed fetch [<id> …]` | refresh now (alias `refresh`) |
-| `feed read [id]` | show unread items, then mark them as read |
-| `feed all [id]` | show the 40 newest stored items, read or unread |
-| `feed open [id]` | open up to 5 unread items in the browser and mark them as read |
+| `feed read [<id>]` | show unread items, then mark them as read |
+| `feed all [<id>]` | show the 40 newest stored items, read or unread |
+| `feed open [<id>]` | open up to 5 unread items in the browser and mark them as read |
 | `feed read #<tag>` | the feeds with that tag instead of one; also with `all`, `open` and `fetch` |
 | `feed tag <id> <tag>` / `feed untag <id> <tag>` | add tags to a feed, or take them away |
 | `feed notify <id> on\|off` | turn notifications for new items on or off |
 | `feed history <id> on\|off` | add new items to Unread (on, the default), or show them only in the log ([Add to Unread](/guides/feeds/#add-to-unread)) |
 | `feed every <id> <30m\|2h\|…>` | set how often to check (at least 15m) |
 | `feed on\|off <id> …` | turn a feed on, or pause it |
-
-`feeds` with no arguments opens the [Feeds tab](/guides/feeds/#feeds-tab) in Settings.
 
 `notifs` subcommands:
 
@@ -154,7 +153,7 @@ See [Productivity](/guides/productivity/), and [Text editor](/guides/text-editor
 | `gui todo` | | open the [Todo screen](/guides/productivity/#todo-screen): add, tick, edit, date, pin, tag, reorder and delete items |
 | `gui totp` | `gui 2fa` | open the [2FA codes](/guides/two-factor-codes/) behind the phone's unlock: copy a code, add, import from Aegis and export |
 | `note <text>` | | save a quick note |
-| `notes [grep <text>\|rm <n>]` | | show notes, pinned first, then newest (tap one to copy it) |
+| `notes [grep <text>\|rm <n> …]` | | show notes, pinned first, then newest (tap one to copy it); `grep` shows those with a text, `rm` deletes those you name |
 | `notes <text>` |  | <Lab feature="answers" /> show the notes with a text, as `notes grep` does |
 | `edit` | | pick any file with Android's file picker, and open it in the text editor: a window of its own, which stays open when you go home |
 | `edit new [<name>]` | | make a new file (the picker asks where), and open it |
@@ -165,9 +164,9 @@ See [Productivity](/guides/productivity/), and [Text editor](/guides/text-editor
 | `reminders` / `remind rm <n> …` | | list pending reminders / cancel them |
 | `remind past [clear\|rm <n> …]` | | list the [reminders that went off](/guides/productivity/#past-reminders), the last one first (tap one to put `remind 10m <text>` in the prompt) / remove them all / remove those you name |
 | `gui reminders` | | open the [Reminders screen](/guides/productivity/#reminders-screen): add, edit, snooze and cancel reminders, and set again the ones that went off |
-| `timer <5m\|1h30m\|25> [<label>]` | | start a timer in the clock app (with no arguments, show timers) |
+| `timer [<5m\|1h30m\|25> [<label>]]` | | start a timer in the clock app (with no arguments, show timers) |
 | `timer 10 min tea` / `timer tea 10m` |  | <Lab feature="answers" /> the number and its unit apart, or the label first |
-| `alarm <HH:MM\|7am> [<label>]` | | set an alarm in the clock app (with no arguments, show alarms) |
+| `alarm [<HH:MM\|7am> [<label>]]` | | set an alarm in the clock app (with no arguments, show alarms) |
 | `alarm in 8h` / `alarm <days> <HH:MM> [<label>]` |  | <Lab feature="answers" /> an alarm after a span, or on days that repeat: `alarm weekdays 6:30 gym` |
 | `alarms` / `stopwatch` | | open the clock app |
 | `agenda [<days>]` | | upcoming calendar events (3 days by default, up to 31); tap one to open it. `allow calendar` asks for calendar access |
@@ -187,7 +186,7 @@ See [Productivity](/guides/productivity/), and [Text editor](/guides/text-editor
 | `api [lua\|js]` | open the [plugin reference](/scripting/editor/#reference) the editor shows, for Lua or, with `js`, JavaScript; a tap copies an entry |
 | `= <expr>` | calculator: `= 5 km in mi`, `= 72 f to c`, `= 100 usd in eur` |
 | `= <expr>` | <Lab feature="answers" /> more to calculate: `= 5 ft 10 in in cm`, `= 20% off 80`, `= 9:30 + 1h45m`, `= 255 in hex` ([more calculations](/guides/web-and-calculator/#more-calculations)). Without the `=` too, unless an app has that name |
-| `status [clear <name\|all>]` | show plugins' status lines, with the pinned ones marked; `clear` removes them |
+| `status [clear <name\|all>]` | show plugins' status lines, with the pinned ones marked; `clear` removes those of the plugins you name, or all of them |
 | `skill.md [shaders\|widgets]` | copy a [guide for an AI assistant](/scripting/overview/#writing-one-with-an-assistant) on writing plugins and shaders; with `shaders` or `widgets`, a shorter guide for just that. It isn't suggested or listed: type it in full |
 
 `plugin` subcommands:
@@ -214,12 +213,12 @@ See [Productivity](/guides/productivity/), and [Text editor](/guides/text-editor
 | `plugin access <name>` | show each [access switch](/scripting/overview/#switching-access-off), on or off; tap one to put the command that changes it in the prompt. It also says when the plugin has [internet and private data](/scripting/overview/#internet-and-private-data) |
 | `plugin allow\|deny <name> <what…>` | turn access on or off: `internet`, `header` (pinned at the top), an `@uses` item, an `@on` event, or `notify` |
 | `plugin pin\|unpin <name> …` | show the plugin's status line in the [pinned header](/getting-started/basics/#the-pinned-header), or stop showing it |
-| `plugin secret <name> [<NAME> [--clear]]` | list the plugin's [secrets](/scripting/overview/#api-keys-and-other-secrets) and whether each is set. With a secret's name, open a box to set it (`--clear` deletes it) |
-| `plugin set <name> [<option> [<value>\|--reset]]` | list the plugin's [options](/scripting/overview/#options) and their values. With an option and a value, set it (`""` sets an empty text, `--reset` restores the default). A number, a day (`2026-12-25`), a time (`07:30`) or an app (its name) is checked first |
+| `plugin secret <name> [<NAME> [--clear]]` | list the plugin's [secrets](/scripting/overview/#api-keys-and-other-secrets) and whether each is set. With a secret's name, open a box to set it (`--clear` deletes it; alias `secrets`) |
+| `plugin set <name> [<option> [<value>\|--reset]]` | list the plugin's [options](/scripting/overview/#options) and their values. With an option and a value, set it (`""` sets an empty text, `--reset` restores the default). A number, a day (`2026-12-25`), a time (`07:30`) or an app (its name) is checked first (aliases `option`, `options`) |
 | `plugin data <name> [clear]` | list what the plugin [keeps](/scripting/overview/#stored-data), one key and value to a line, sorted by key, and how much its database takes. With `clear`, clear it: the log offers **Undo** for a few seconds. Its code and settings stay |
 | `plugin mv <name> <new-name>` | [rename the plugin](/scripting/overview/#renaming-a-plugin) (alias `rename`) |
 | `plugin rm <name> …` | delete the plugin with its timers, data and status line; **Undo** under the log brings it back for a few seconds (aliases `remove`, `delete`) |
-| `plugin dir` | pick a sync folder |
+| `plugin dir` | pick a sync folder (alias `folder`) |
 | `plugin export` | write every plugin and `kolahal.json` to the folder |
 | `plugin import` | read plugins back from the folder |
 
@@ -236,7 +235,7 @@ The old forms `script` and `gui scripts` still work when typed in full.
 | `help learn [next\|list\|<command>]` |  | <Lab feature="learn" /> one command at a time, with a line to try. `next` goes on without trying it, `list` shows the ones that are left, and a command's name shows its lesson |
 | `history` | | recent commands (tap one to use it again) |
 | `clear [history\|all]` | `cls` | clear the screen, the ↑ history, or both |
-| `backup [now\|every daily\|weekly\|off\|dir]` | | write the [backup file](/guides/backup/#automatic-backups), a zip, to your backup folder now, set automatic backups, or pick the folder |
+| `backup [now\|every <daily\|weekly\|off>\|dir]` | | write the [backup file](/guides/backup/#automatic-backups), a zip, to your backup folder now, set automatic backups, or pick the folder |
 | `log only <name\|kind>` / `log all` | | show only the lines of one plugin, feed or app, or of one kind (`commands`, `plugins`, `feeds`, `notifications`, `apps`, `calls`, `reminders`, `starred`). This lasts until `log all`, ✕, Back or another command |
 | `log only links` |  | <Lab feature="log-search" /> show only the lines with a link |
 | `/<words> @<day\|links>` |  | <Lab feature="log-search" /> [search the log by day and kind](/getting-started/basics/#searching-by-day-and-kind): `/parcel @yesterday`, `/@links @fri`, `/@xkcd @12dec` |
