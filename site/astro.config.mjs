@@ -2,6 +2,7 @@
 import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
 import { satteri } from '@astrojs/markdown-satteri';
+import { labTag } from './src/lib/lab-tag.mjs';
 import { canvaskit } from './src/tools/canvaskit.mjs';
 import { PLAY_PUBLIC } from './src/release.ts';
 
@@ -55,7 +56,7 @@ export default defineConfig({
 	// Once Kolahal is public on Google Play (release.ts), the closed test's page is gone: its address, linked
 	// from old posts and elsewhere, opens the install page.
 	redirects: PLAY_PUBLIC ? { '/getting-started/play-testing/': withBase('/getting-started/install/') } : {},
-	markdown: { processor: satteri({ hastPlugins: [baseLinks] }) },
+	markdown: { processor: satteri({ hastPlugins: [labTag, baseLinks] }) },
 	integrations: [
 		canvaskit(),
 		starlight({
@@ -86,7 +87,7 @@ export default defineConfig({
 				'./src/styles/tokens.css',
 				'./src/styles/site.css',
 			],
-			// Matches the install page's description to the site's state (src/routeData.ts).
+			// Matches the install page's description to the site's state, and marks Lab's sections in "On this page" (src/routeData.ts).
 			routeMiddleware: './src/routeData.ts',
 			components: {
 				Banner: './src/components/Banner.astro',
@@ -209,6 +210,7 @@ export default defineConfig({
 					items: [
 						{ slug: 'reference/commands' },
 						{ slug: 'reference/config' },
+						{ slug: 'reference/lab' },
 						{ slug: 'reference/privacy' },
 						{ slug: 'reference/security' },
 						{ slug: 'reference/faq' },

@@ -76,6 +76,25 @@ If the text after `=` is anything else, Kolahal evaluates it as a **Lua expressi
 = os.date("%A")
 ```
 
+### Answers without the equals sign <Lab feature="answers" />
+
+The `=` can be left out: `5+3`, `5 km in mi` and `$100 in eur` are answered too, unless an app has that name. So are questions
+about a day, such as `days until 14 march` and `what day is next fri`.
+
+### More calculations <Lab feature="answers" />
+
+```sh
+= 20% off 80      # 64
+= 20 as % of 80   # 25
+= 18:00 - 9:30    # 8h 30m (or 9:30 to 18:00)
+= 9:30 + 1h45m    # 11:15
+= now + 90 min    # the time in an hour and a half
+= 255 in hex      # 0xFF (also binary, octal, and 0xff in decimal)
+```
+
+- A time is written `9:30`, `21:30`, `9:30 am`, `6pm` or `now`, a span `1h45m`, `90 min` or `2 hours`.
+- From a later time to an earlier one goes over midnight: `22:15 to 6:40` is 8h 25m.
+
 ## Units
 
 `= <amount> <unit> in|to|as|-> <unit>` converts between units of the same kind:
@@ -107,6 +126,36 @@ Answers up to 15 digits are written in full, with commas and at most four decima
 For example, `= 1 gb in b` gives `1 GB = 1,000,000,000 B`.
 Answers smaller than 0.0001, or bigger than 15 digits, are written like `1.000e+15`.
 
+### More units <Lab feature="answers" />
+
+```sh
+= 5 ft 10 in in cm    # or 5'10" in cm
+= 12*3 km in mi       # the amount can be a calculation
+= 5 km                # alone: the answer is in miles
+= how many cm in a foot
+```
+
+These units are added:
+
+| Kind | Units |
+| --- | --- |
+| length | `nm` `um` `ly` |
+| mass | `ug` `tola` |
+| volume | `cl` `dl` `cm3` (`cc`) `m3` `in3` `ft3` `qt`, and the imperial `uk pt` and `uk gal` |
+| speed | `ft/s` |
+| data | `bit` `tib` |
+| data rate | `kbps` `mbps` `gbps` `kb/s` `mb/s` `gb/s` `mib/s` |
+| time | `month` |
+| area | `cm2` `in2` `yd2` `mi2` |
+| pressure | `pa` `hpa` (`mbar`) `kpa` `bar` `atm` `psi` `mmhg` `inhg` |
+| energy | `j` `kj` `mj` `cal` `kcal` `wh` `kwh` `btu` |
+| power | `w` `kw` `mw` (megawatt) `hp` `ps` |
+| fuel use | `mpg` `uk mpg` `km/l` `l/100km` |
+| angle | `deg` `rad` |
+
+- Names of two words work too: `sq ft`, `cubic meters`, `fl oz`, `miles per hour`.
+- `calories` are the ones on a food label, which are `kcal`.
+
 ## Currency
 
 Three-letter codes that aren't units are read as currencies:
@@ -119,3 +168,17 @@ Three-letter codes that aren't units are read as currencies:
 Rates come from [open.er-api.com](https://open.er-api.com). Kolahal caches them on the device for six
 hours per base currency. This is the only network request the calculator makes. For a
 more complete converter, see the [`exchange` plugin](/scripting/library/#exchange).
+
+### Currency signs and names <Lab feature="answers" />
+
+Currencies are also read by their sign or their name:
+
+```sh
+= $100 in euros
+= $5k                # alone: in the currency of your phone's region
+= usd to inr         # the rate of one
+```
+
+- `$` is the US dollar and `¥` the yen.
+- `= 100 pounds` alone is a weight, and `= 100 pounds in dollars` is money.
+- Without the `=`, a rate is asked for only when you press Enter.

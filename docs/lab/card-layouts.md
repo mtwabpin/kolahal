@@ -1,6 +1,7 @@
 # Card layouts
 
-In Lab, behind `lab.card-layouts`. Apart from the privacy page, the website says nothing of it until it leaves Lab: this is the text to put back then, by page and section.
+Waits for Card layouts to leave Lab. Then put this in the guide for AI assistants, which describes cards as everyone sees them.
+The website has this feature already ([Card layouts](https://mtwabpin.github.io/kolahal/guides/widgets/#card-layouts)).
 
 ## app/src/main/assets/skill/widgets-more.md
 
