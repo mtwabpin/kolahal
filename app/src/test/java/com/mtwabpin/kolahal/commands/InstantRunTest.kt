@@ -1,8 +1,10 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:39]
+// LAST_UPDATED: [2026-12-25 Fri 00:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
 import com.mtwabpin.kolahal.commands.InstantRun.Target
+import com.mtwabpin.kolahal.data.Lab
+import com.mtwabpin.kolahal.withLab
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -520,5 +522,33 @@ class InstantRunTest {
         assertFalse(InstantRun.isSensitive("ok && w london", aliases))
         // A cycle through `&&` is refused.
         assertTrue(InstantRun.isSensitive("a", mapOf("a" to "b && a", "b" to "help")))
+    }
+
+    /**
+     * A command that isn't sensitive runs as it is typed, and a plugin can send it, with every word its usage has. So a
+     * word it gains, such as `usage clear`, is sensitive ([InstantRun.sensitiveArguments]) or is looked at and listed here.
+     */
+    @Test
+    fun everyWordOfAHarmlessCommandIsHarmless() {
+        val harmless = mapOf(
+            "apps" to "work personal private hidden -l -a",
+            "open" to "shortcut -w -p -s",
+            "unlocks" to "week month yesterday",
+            "api" to "lua js",
+            "usage" to "summary week month year full yesterday",
+            "log" to "only all",
+            "setup" to "text",
+            "date" to "until since",
+            "tts" to "stop voices",
+        ).mapValues { it.value.split(" ") }
+        val word = Regex("--?\\w+|\\w+")
+        for (lab in listOf(emptyList(), Lab.Feature.entries)) withLab(*lab.toTypedArray()) {
+            val asked = CommandCatalog.COMMANDS.filter { !it.sensitive }.flatMap { spec ->
+                // What stands in < > is the user's own.
+                word.findAll(spec.usage.substringAfter(' ', "").replace(Regex("<[^>]*>"), " ")).map { spec.name to it.value }
+            }.filter { (name, w) -> w !in harmless[name].orEmpty() }
+                .filter { (name, w) -> !InstantRun.isSensitive("$name $w") && !InstantRun.isSensitive("$name $w 1") }
+            assertEquals(emptyList<Pair<String, String>>(), asked)
+        }
     }
 }
