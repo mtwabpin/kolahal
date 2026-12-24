@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 14:12]
+// LAST_UPDATED: [2026-12-25 Fri 02:38]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -12,6 +12,8 @@ import android.content.IntentFilter
 import android.content.res.Configuration
 import android.media.AudioManager
 import android.os.BatteryManager
+import android.os.Handler
+import android.os.Looper
 import android.os.PowerManager
 import android.provider.Settings
 import androidx.core.content.ContextCompat
@@ -48,6 +50,9 @@ internal object EventTable {
     const val DND = "do-not-disturb"
     const val RINGER = "ringer"
 
+    /** Android says that the battery is low before it says at which level: looked at right away, that is the one before. */
+    private const val BATTERY_SETTLES_MS = 1_000L
+
     class Row(
         val name: String,
         /** When it happens, after "Runs when": the plugin's sheet says it. */
@@ -72,7 +77,7 @@ internal object EventTable {
     val ROWS: List<Row> = listOf(
         Row(
             "battery", "the battery gets low or is fine again",
-            follow = Follow("low", broadcasts(Intent.ACTION_BATTERY_LOW, Intent.ACTION_BATTERY_OKAY), ::battery),
+            follow = Follow("low", broadcasts(Intent.ACTION_BATTERY_LOW, Intent.ACTION_BATTERY_OKAY, after = BATTERY_SETTLES_MS), ::battery),
             sample = { mapOf("low" to true, "level" to 15) },
         ),
         Row(
@@ -146,18 +151,25 @@ internal object EventTable {
 
     // ---- how each is heard ----------------------------------------------------------------------
 
-    /** Listens for the broadcasts [actions], which only the system sends. */
+    /** Listens for the broadcasts [actions], which only the system sends, and tells of each [after] so many milliseconds. */
     private fun broadcasts(
         vararg actions: String,
         flags: Int = ContextCompat.RECEIVER_NOT_EXPORTED,
+        after: Long = 0,
     ): (Context, (Intent?) -> Unit) -> (() -> Unit) = { context, heard ->
+        val later = Handler(Looper.getMainLooper())
         val receiver = object : BroadcastReceiver() {
-            override fun onReceive(c: Context, intent: Intent) = heard(intent)
+            override fun onReceive(c: Context, intent: Intent) {
+                if (after == 0L) heard(intent) else later.postDelayed({ heard(intent) }, after)
+            }
         }
         val filter = IntentFilter()
         for (action in actions) filter.addAction(action)
         ContextCompat.registerReceiver(context, receiver, filter, flags)
-        val stop: () -> Unit = { context.unregisterReceiver(receiver) }
+        val stop: () -> Unit = {
+            context.unregisterReceiver(receiver)
+            later.removeCallbacksAndMessages(null)
+        }
         stop
     }
 
@@ -187,7 +199,8 @@ internal object EventTable {
 
     /**
      * Whether Android calls the battery low (15% on most phones; fine again some percent higher), and its level.
-     * A broadcast says it itself: the battery's own state may follow a moment later.
+     * A broadcast says itself whether it is low: the battery's own state, with the level, follows a moment later
+     * ([BATTERY_SETTLES_MS]).
      */
     private fun battery(context: Context, heard: Intent?): Map<String, Any?>? {
         val state = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
