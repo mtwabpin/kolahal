@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 17:43]
+// LAST_UPDATED: [2026-12-24 Thu 18:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -204,9 +204,12 @@ class FigureKindsCardTest {
             val ring = bounds(hasTestTag(SHARE_RING_TAG))
             val value = bounds(hasText("$914.10"))
             val drawn = layouts.single()
+            // Not didOverflowWidth: the layout that semantics hands out has its paragraph as wide as the room, so a text
+            // narrower than its room counts as cut there. The line's own width is what is drawn.
+            val line = drawn.getLineRight(0) - drawn.getLineLeft(0)
             assertFalse(
-                "font $font: cut in the ring $ring, at $value, ${drawn.size} of ${drawn.multiParagraph.width} px",
-                drawn.isLineEllipsized(0) || drawn.didOverflowWidth
+                "font $font: cut in the ring $ring, at $value, a line of $line px in ${drawn.size}",
+                drawn.isLineEllipsized(0) || line > drawn.size.width + 1f
             )
             assertTrue("font $font: $value touches the ring $ring", value.width <= ring.width * 0.8f)
         }
