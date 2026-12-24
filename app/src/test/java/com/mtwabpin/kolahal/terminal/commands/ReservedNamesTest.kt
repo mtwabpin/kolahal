@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:13]
+// LAST_UPDATED: [2026-12-24 Thu 14:34]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -42,7 +42,9 @@ class DispatchNamesTest {
                 .readLines()
         val start = lines.indexOfFirst { it.trim() == "when (name) {" }
         assertTrue("no `when (name) {` in CommandProcessor.kt", start >= 0)
-        val end = (start + 1 until lines.size).first { lines[it].trim().startsWith("else ->") }
+        // Its own `else`, four spaces further in: one of a `when` inside a branch stands deeper.
+        val otherwise = lines[start].takeWhile { it == ' ' } + "    else ->"
+        val end = (start + 1 until lines.size).first { lines[it].startsWith(otherwise) }
         val label = Regex("^\\s*((?:\"[^\"]+\",\\s*)*\"[^\"]+\")\\s*->")
         (start + 1 until end).mapNotNull { label.find(lines[it])?.groupValues?.get(1) }
             .flatMap { Regex("\"([^\"]+)\"").findAll(it).map { m -> m.groupValues[1] }.toList() }
