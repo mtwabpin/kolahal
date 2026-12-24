@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:32]
+// LAST_UPDATED: [2026-12-25 Fri 00:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.assistant
 
@@ -24,7 +24,7 @@ internal fun answerText(text: String, block: Boolean, code: Color): AnnotatedStr
     val clean = StyledText.strip(text).replace(LONG_CODE, "`$1`")
     val marked = if (!block) Markdown.inline(clean) else Markdown.block(
         clean.lines().joinToString("\n") { line ->
-            HEADING.find(line)?.let { "**${it.groupValues[1].trim()}**" } ?: line
+            HEADING.find(line)?.let { StyledText.wrap(StyledText.Style.BOLD, withoutBold(it.groupValues[1].trim())) } ?: line
         }
     )
     val lines = StyledText.lines(marked)
@@ -43,6 +43,11 @@ internal fun answerText(text: String, block: Boolean, code: Color): AnnotatedStr
 private val LONG_CODE = Regex("(?<!`)`{2,}([^`\n]+)`{2,}(?!`)")
 
 private val HEADING = Regex("^#{1,6}\\s+(.+)$")
+
+/** A heading's [words] without the `**` in them, code aside: the whole line is bold, and bold in bold isn't read. */
+private fun withoutBold(words: String): String = CODE_OR_BOLD.replace(words) { m -> m.value.takeIf { it != "**" }.orEmpty() }
+
+private val CODE_OR_BOLD = Regex("`[^`]+`|\\*\\*")
 
 private fun spanStyle(styles: Set<StyledText.Style>, code: Color): SpanStyle {
     var s = SpanStyle()
