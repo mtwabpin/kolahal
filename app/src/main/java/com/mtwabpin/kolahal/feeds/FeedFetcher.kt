@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:24]
+// LAST_UPDATED: [2026-12-25 Fri 01:02]
 // REVIEWED: no
 package com.mtwabpin.kolahal.feeds
 
@@ -252,11 +252,14 @@ class FeedFetcher(context: Context) {
          * Returns an item link that is safe to pass to ACTION_VIEW. A relative [link] is resolved
          * against [feedUrl]. The result is kept only when it is http(s). Anything else (javascript:,
          * intent:, file:, content:, garbage) becomes null.
+         *
+         * The name and password in a feed's address ([login]) stay out of it: an item's link is shared, copied and logged.
          */
         internal fun safeLink(link: String?, feedUrl: String): String? {
             val raw = link?.trim()?.takeIf { it.isNotEmpty() } ?: return null
             val resolved = raw.toHttpUrlOrNull()
                 ?: if (SCHEME.containsMatchIn(raw)) null else feedUrl.toHttpUrlOrNull()
+                    ?.newBuilder()?.username("")?.password("")?.build()
                     ?.resolve(raw)
             return resolved?.takeIf { it.scheme == "http" || it.scheme == "https" }?.toString()
         }

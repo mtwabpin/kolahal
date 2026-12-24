@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:24]
+// LAST_UPDATED: [2026-12-25 Fri 01:02]
 // REVIEWED: no
 package com.mtwabpin.kolahal.feeds
 
@@ -38,6 +38,15 @@ class FeedLinkTest {
         assertEquals("Basic bWU6c2VjcmV0", FeedFetcher.login("https://me:secret@example.com/feed"))
         assertEquals("Basic bWU6cEBzczrDqQ==", FeedFetcher.login("https://me:p%40ss%3A%C3%A9@example.com/feed"))
         assertNull(FeedFetcher.login(base))
+    }
+
+    /** They stay with the feed: an item's link is shared and copied. */
+    @Test
+    fun anAddressesLoginIsInNoLink() {
+        val address = "https://me:secret@example.com/blog/feed.xml"
+        assertEquals("https://example.com/p/2", FeedFetcher.safeLink("/p/2", address))
+        assertEquals("https://example.com/blog/post-1", FeedFetcher.safeLink("post-1", address))
+        assertEquals("https://example.com/blog/feed.xml?page=2", FeedFetcher.safeLink("?page=2", address))
     }
 
     @Test
