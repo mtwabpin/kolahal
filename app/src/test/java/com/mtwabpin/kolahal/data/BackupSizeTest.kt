@@ -36,14 +36,50 @@ class BackupSizeTest {
         assertEquals(21 * mb, Backup.roomFor(10 * mb))
     }
 
-    /** A backup too big to import names what to make smaller: the shader photos when they are more than half of it, else the log. */
+    private fun root(log: Int = 0, photos: Int = 0, items: Int = 0, stores: Map<String, Int> = emptyMap()) = mapOf(
+        "shaderImages" to listOf(mapOf("shader" to "rings", "base64" to "x".repeat(photos))),
+        "data" to mapOf(
+            "tables" to mapOf(
+                "logs" to listOf(mapOf("text" to "x".repeat(log))),
+                "items" to listOf(mapOf("summary" to "x".repeat(items))),
+            ),
+            "scriptStores" to stores.mapValues { mapOf("cards" to "x".repeat(it.value)) },
+        ),
+    )
+
+    /** A backup too large names what to make smaller: whatever takes the most of it, a plugin's store by the plugin's name. */
     @Test
     fun tooBigNamesWhatTakesMostOfIt() {
-        val mb = 1024L * 1024
-        val photos = "Remove shader photos ('shader set <name> <image> none'), then export again"
         val log = "Lower log.keep-lines or run 'clear all', then export again"
-        assertEquals(photos, Backup.tooBigHint(70 * mb, 40 * mb))
-        assertEquals(log, Backup.tooBigHint(70 * mb, 35 * mb))
-        assertEquals(log, Backup.tooBigHint(70 * mb, 0))
+        assertEquals(log, BackupSize.hint(root(log = 5_000, photos = 4_000, items = 4_000, stores = mapOf("anki" to 4_000))))
+        assertEquals("Remove shader photos ('shader set <name> <image> none'), then export again", BackupSize.hint(root(photos = 5_000, log = 4_000)))
+        assertEquals(
+            "Feeds take the most of it. Remove some you don't read ('feed rm <id>'), then export again",
+            BackupSize.hint(root(items = 5_000, log = 4_000)),
+        )
+        val mb = 1024 * 1024
+        assertEquals(
+            "Plugin anki stores 3 MB of it. See 'plugin data anki', then export again",
+            BackupSize.hint(root(log = mb, stores = mapOf("hn" to 2 * mb, "anki" to 3 * mb))),
+        )
+        assertEquals(log, BackupSize.hint(null))
+    }
+
+    /** The count stands in for the text, which may be more than the memory holds: it is about as long. */
+    @Test
+    fun theCountIsAboutTheTextsLength() {
+        assertEquals("""{"a":"नमस्ते","b":[1,true,null]}""".toByteArray().size.toDouble(), BackupSize.of(mapOf("a" to "नमस्ते", "b" to listOf(1, true, null))).toDouble(), 20.0)
+        assertEquals(5_000_000.0, BackupSize.of(root(log = 5_000_000)).toDouble(), 500.0)
+    }
+
+    /** An item without its row would come back from its feed as new: only the summary goes, and only of one read and not saved. */
+    @Test
+    fun onlyReadItemsLoseTheirSummaries() {
+        fun item(guid: String, read: Int, saved: Int) =
+            linkedMapOf<String, Any?>("guid" to guid, "read" to read.toLong(), "saved" to saved.toLong(), "summary" to "words")
+        val items = listOf(item("read", 1, 0), item("new", 0, 0), item("saved", 1, 1))
+        FullBackup.dropReadSummaries(mapOf("data" to mapOf("tables" to mapOf("items" to items))))
+        assertEquals(listOf("read", "new", "saved"), items.map { it["guid"] })
+        assertEquals(listOf(null, "words", "words"), items.map { it["summary"] })
     }
 }

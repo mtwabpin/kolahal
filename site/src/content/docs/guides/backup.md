@@ -62,6 +62,8 @@ When you import a file:
 - A database is left out if it is damaged, if its plugin isn't in the file, or if its plugin was skipped. The result
   names each one and says why. The rest is restored.
 - `kolahal.json` can be up to 64 MB, each database up to 64 MB, and all of them together up to 1 GB.
+  If `kolahal.json` would be larger, feed items you read and didn't save go into it without their summaries. If that isn't
+  enough, the backup fails, and Kolahal says what takes the most: the log, feeds, shader photos or what a plugin stores.
 - The `data` section **replaces** what is on the phone: todos, notes, reminders, feeds, the log and so on.
   After that, Kolahal applies the readable sections above. So if you edited those sections by hand, your edits win.
 - Plugin stores and options are matched to their plugin by name. A plugin on the phone that isn't in the file stays, with its

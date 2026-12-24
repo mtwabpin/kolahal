@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:25]
+// LAST_UPDATED: [2026-12-25 Fri 00:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -27,6 +27,13 @@ class AutoBackupTest {
             big
         )
         assertEquals(null, bigTap.values[LogContext.RUN])
+        // Nor does another folder give the phone more memory or storage.
+        val (memory, memoryTap) = AutoBackup.failure(OutOfMemoryError("Failed to allocate a 134217744 byte allocation"))
+        assertEquals("Automatic backup failed\nThere isn't enough memory on the phone", memory)
+        assertEquals(null, memoryTap.values[LogContext.RUN])
+        val (full, fullTap) = AutoBackup.failure(java.io.IOException(Saving.FULL))
+        assertEquals("Automatic backup failed\nThe phone's storage is full", full)
+        assertEquals(null, fullTap.values[LogContext.RUN])
     }
 
     /** The oldest automatic backups go past the newest few; a backup you exported by hand, or anything else, stays. */

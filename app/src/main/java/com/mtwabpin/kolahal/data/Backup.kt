@@ -86,7 +86,43 @@ class Backup(private val context: Context) {
     /** The backup's JSON, without the plugins' databases. Throws when it's too big to import again. */
     internal fun text(): String = settled(::textNow)
 
+    /**
+     * When the text would be too large, the feed items you read and didn't save go in without their summaries. The items
+     * themselves always do: one that is missing after a restore would come back from its feed as new.
+     */
     private fun textNow(): String {
+        val most = Files.MAX_BACKUP_BYTES.toLong()
+        var data: Map<String, Any?>? = null
+        try {
+            val all = everything().also { data = it }
+            if (BackupSize.of(all) < most) {
+                val text = try {
+                    Json.stringify(all)
+                } catch (_: OutOfMemoryError) {
+                    null
+                }
+                if (text != null && utf8Size(text) < most) return text
+            }
+            FullBackup.dropReadSummaries(all)
+            // The text of a backup far too large may be more than the phone has memory for. Near the limit, only the text tells.
+            val about = BackupSize.of(all)
+            if (about >= most + most / 4) throw tooLarge(about, all)
+            val text = Json.stringify(all)
+            val size = utf8Size(text)
+            if (size >= most) throw tooLarge(size, all)
+            return text
+        } catch (_: OutOfMemoryError) {
+            throw TooBig("there isn't enough memory on the phone to make the backup\n" + BackupSize.hint(data))
+        }
+    }
+
+    private fun tooLarge(size: Long, data: Map<String, Any?>) = TooBig(
+        "the backup would be ${size / (1024 * 1024)} MB, more than the ${Files.MAX_BACKUP_BYTES / (1024 * 1024)} MB import limit\n" +
+                BackupSize.hint(data)
+    )
+
+    /** What [text] holds, by its keys. */
+    private fun everything(): Map<String, Any?> {
         val all = scripts.all()
         val isPrivate = ProfileMemory.privateCheck(context)
         // The photos picked for shaders ([ShaderImages]), as their files hold them.
@@ -98,7 +134,7 @@ class Backup(private val context: Context) {
                 )
             }
         }
-        val data = mapOf(
+        return mapOf(
             "kolahal" to VERSION,
             "config" to Keys.ALL.filterNot(config::isDefault)
                 .associate { it.key to config.display(it) },
@@ -166,14 +202,6 @@ class Backup(private val context: Context) {
         ) + shaderSections(savedShaders()) +
             // Asked last: whatever was read above from an empty database, this knows.
             (if (DamagedDb.held(context)) mapOf<String, Any?>(DAMAGED to true) else emptyMap<String, Any?>())
-        val text = Json.stringify(data)
-        val size = utf8Size(text)
-        val mb = size / (1024 * 1024)
-        if (mb >= Files.MAX_BACKUP_BYTES / (1024 * 1024)) throw TooBig(
-            "the backup would be $mb MB, more than the ${Files.MAX_BACKUP_BYTES / (1024 * 1024)} MB import limit\n" +
-                    tooBigHint(size, photos.sumOf { it.getValue("base64").length.toLong() })
-        )
-        return text
     }
 
     /**
@@ -191,7 +219,7 @@ class Backup(private val context: Context) {
         }.toMap()
     }
 
-    /** A backup bigger than an import accepts. A smaller log or fewer shader photos fix it; another folder doesn't. */
+    /** A backup bigger than an import accepts, or than the phone has memory for. What [BackupSize.hint] says fixes it; another folder doesn't. */
     class TooBig(message: String) : IllegalStateException(message)
 
     /**
@@ -709,14 +737,6 @@ class Backup(private val context: Context) {
          * database first, and then into it.
          */
         internal fun roomFor(size: Long): Long = 2 * size + 1024 * 1024
-
-        /**
-         * What [TooBig] says to make smaller, for a backup of [size] bytes whose shader photos take [photos]: the photos
-         * when they are more than half of it, else the log.
-         */
-        internal fun tooBigHint(size: Long, photos: Long): String =
-            if (photos * 2 > size) "Remove shader photos ('shader set <name> <image> none'), then export again"
-            else "Lower log.keep-lines or run 'clear all', then export again"
 
         const val VERSION = 3
     }

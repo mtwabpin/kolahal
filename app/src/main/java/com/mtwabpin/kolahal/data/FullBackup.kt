@@ -102,6 +102,19 @@ object FullBackup {
     }
 
     /**
+     * Takes the summaries of the feed items that were read and aren't saved out of the backup [root], for one that is too
+     * large. In place: a copy of the rows may be more than the phone has memory for.
+     */
+    internal fun dropReadSummaries(root: Map<String, Any?>) {
+        val items = ((root["data"] as? Map<*, *>)?.get("tables") as? Map<*, *>)?.get("items") as? List<*> ?: return
+        for (item in items) {
+            // As [query] made them.
+            @Suppress("UNCHECKED_CAST") val row = item as? MutableMap<String, Any?> ?: continue
+            if ((row["read"] as? Number)?.toInt() == 1 && (row["saved"] as? Number)?.toInt() != 1) row.remove("summary")
+        }
+    }
+
+    /**
      * Replaces preferences and tables with the backup's. Returns how many rows were restored. A row that its
      * table doesn't take, or that is too large to read back, is left out, and [skipped] says how many there were.
      */

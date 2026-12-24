@@ -1,9 +1,10 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:25]
+// LAST_UPDATED: [2026-12-25 Fri 00:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
 import android.content.Context
 import android.content.Intent
+import android.database.sqlite.SQLiteException
 import android.net.Uri
 import androidx.core.content.edit
 import androidx.documentfile.provider.DocumentFile
@@ -94,11 +95,14 @@ object AutoBackup {
     /**
      * The log line for a failed backup, and its tap action.
      * - If Kolahal can't use the folder, the tap lets you pick the folder again.
-     * - If the backup is too big, the line says what to make smaller, with no tap action.
+     * - If the backup is too big, the line says what to make smaller, with no tap action. Nor is there one when the phone is
+     *   out of memory or storage, or a database can't be read: another folder fixes none of these.
      */
     internal fun failure(e: Throwable): Pair<String, LogContext> {
-        val text = "Automatic backup failed\n" + (e.message ?: e.javaClass.simpleName).replaceFirstChar(Char::uppercase)
-        return if (e is Backup.TooBig) text to LogContext.EMPTY
+        val why = if (e is OutOfMemoryError) "there isn't enough memory on the phone" else e.message ?: e.javaClass.simpleName
+        val text = "Automatic backup failed\n" + why.replaceFirstChar(Char::uppercase)
+        val elsewhere = e is Backup.TooBig || e is OutOfMemoryError || e is SQLiteException || e.message == Saving.FULL
+        return if (elsewhere) text to LogContext.EMPTY
         else "$text\nTap to pick the folder" to LogContext.of(LogContext.RUN to "backup dir")
     }
 
