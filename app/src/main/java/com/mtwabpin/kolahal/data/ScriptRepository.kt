@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 15:09]
+// LAST_UPDATED: [2026-12-24 Thu 15:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -268,8 +268,10 @@ class ScriptRepository private constructor(private val context: Context) {
      *   offers to turn it on ([ScriptAccess.askToTurnOnWithoutConnects]).
      * - [files]: all its files from now on, put in place together with the code ([placing]). Null leaves them alone. With
      *   other modules the code is changed even when its main file is the same.
+     * - [base]: the code this one was made from. When the stored one is another by now, or the script is gone, nothing is
+     *   written and it throws [CodeChanged].
      */
-    fun saveCode(id: Long, code: String, byUser: Boolean = false, files: Map<String, String>? = null) {
+    fun saveCode(id: Long, code: String, byUser: Boolean = false, files: Map<String, String>? = null, base: String? = null) {
         val was = byId(id) ?: return
         val modulesChanged = otherModules(was, code, files)
         // The placed list is the main process's own, so it is read before the database's step, not inside it.
@@ -278,6 +280,7 @@ class ScriptRepository private constructor(private val context: Context) {
         var serviceOff = false
         var connectsGone = false
         val s = change(id, files) { found ->
+            if (base != null && found.code != base) throw CodeChanged()
             val change = ScriptAccess.saved(found, code, byUser)
             put("code", code)
             put("access", ScriptAccess.encode(change.access + placed))
@@ -302,7 +305,7 @@ class ScriptRepository private constructor(private val context: Context) {
                 put("enabled", 0)
                 connectsGone = true
             }
-        } ?: return
+        } ?: if (base == null) return else throw CodeChanged()
         if (serviceOff || connectsGone) {
             StatusLines.clear(context, s.name)
             ShaderValues.forget(context, s.name)
@@ -377,6 +380,9 @@ class ScriptRepository private constructor(private val context: Context) {
     }
 
     private class Gone : Exception()
+
+    /** The code changed since it was read ([saveCode]). */
+    class CodeChanged : Exception()
 
     /** Forgets the values of `@secret` lines that the code no longer has, instead of keeping them unseen. */
     private fun forgetRemovedSecrets(script: String, code: String) {

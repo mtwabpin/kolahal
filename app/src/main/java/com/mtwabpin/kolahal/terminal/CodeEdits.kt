@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 15:07]
+// LAST_UPDATED: [2026-12-24 Thu 15:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -167,6 +167,8 @@ class ScriptEdits(context: Context) {
         }
         return try {
             CodeSave.Done(saveCode(before, request.text)).also { EditorSaves.tell(EditorSaves.Saved.Script(id)) }
+        } catch (_: ScriptRepository.CodeChanged) {
+            save(id, request)
         } catch (e: Exception) {
             CodeSave.Failed(e.message ?: e.javaClass.simpleName)
         }
@@ -196,7 +198,9 @@ class ScriptEdits(context: Context) {
      *
      * A module that was deleted meanwhile counts as changed. With [SaveRequest.overwrite] it is there again, its name too.
      */
-    fun saveFiles(id: Long, files: FilesToSave): FilesSave {
+    fun saveFiles(id: Long, files: FilesToSave): FilesSave = PluginPack.holding { compareAndSave(id, files) }
+
+    private fun compareAndSave(id: Long, files: FilesToSave): FilesSave {
         val before = scripts.byId(id) ?: return FilesSave(CodeSave.Gone)
         val stored = PluginPack.modulesOf(app, before.name)
         val modules = files.modules.mapKeys { PluginPack.moduleFile(it.key, before.lang) }
@@ -214,6 +218,8 @@ class ScriptEdits(context: Context) {
         return FilesSave(
             try {
                 CodeSave.Done(saveCode(before, code, after)).also { EditorSaves.tell(EditorSaves.Saved.Script(id)) }
+            } catch (_: ScriptRepository.CodeChanged) {
+                return compareAndSave(id, files)
             } catch (e: Exception) {
                 CodeSave.Failed(e.message ?: e.javaClass.simpleName)
             },
@@ -232,15 +238,17 @@ class ScriptEdits(context: Context) {
      * [SaveRequest.base] is the module's text as the editor read it. The main file and the timers stay as they are.
      * [CodeSave.Gone] when the plugin was deleted, or no longer has the module.
      */
-    fun saveModule(id: Long, module: String, request: SaveRequest): CodeSave {
-        val before = scripts.byId(id) ?: return CodeSave.Gone
-        val stored = before.modules[module] ?: return CodeSave.Gone
-        if (!request.overwrite && stored != request.base && stored != request.text) return CodeSave.Changed(stored)
-        if (stored == request.text) return CodeSave.Done()
+    fun saveModule(id: Long, module: String, request: SaveRequest): CodeSave = PluginPack.holding {
+        val before = scripts.byId(id) ?: return@holding CodeSave.Gone
+        val stored = before.modules[module] ?: return@holding CodeSave.Gone
+        if (!request.overwrite && stored != request.base && stored != request.text) return@holding CodeSave.Changed(stored)
+        if (stored == request.text) return@holding CodeSave.Done()
         val files = fitting(before.code, before.lang, PluginPack.modulesOf(app, before.name) + (PluginPack.moduleFile(module, before.lang) to request.text))
-        tooLarge(files)?.let { return CodeSave.Failed(it) }
-        return try {
+        tooLarge(files)?.let { return@holding CodeSave.Failed(it) }
+        try {
             CodeSave.Done(saveCode(before, before.code, files)).also { EditorSaves.tell(EditorSaves.Saved.Script(id)) }
+        } catch (_: ScriptRepository.CodeChanged) {
+            saveModule(id, module, request)
         } catch (e: Exception) {
             CodeSave.Failed(e.message ?: e.javaClass.simpleName)
         }
@@ -305,9 +313,9 @@ class ScriptEdits(context: Context) {
     private class Refused(override val message: String) : Exception(message)
 
     /** Makes one change to the modules of the plugin [id]: [change] gives its main file and its modules' files then. Both are written, or neither. */
-    private fun editModules(id: Long, change: (Script, Map<String, String>) -> Pair<String, Map<String, String>>): ModuleEdit {
-        val s = scripts.byId(id) ?: return ModuleEdit.Gone
-        return try {
+    private fun editModules(id: Long, change: (Script, Map<String, String>) -> Pair<String, Map<String, String>>): ModuleEdit = PluginPack.holding {
+        val s = scripts.byId(id) ?: return@holding ModuleEdit.Gone
+        try {
             val files = PluginPack.modulesOf(app, s.name)
             val (main, changed) = change(s, files)
             val after = fitting(main, s.lang, changed)
@@ -315,6 +323,8 @@ class ScriptEdits(context: Context) {
             saveCode(s, main, after)
             EditorSaves.tell(EditorSaves.Saved.Script(id))
             ModuleEdit.Done(ModuleUndo(id, ModuleUndo.Code(s.code, files), ModuleUndo.Code(main, after)))
+        } catch (_: ScriptRepository.CodeChanged) {
+            editModules(id, change)
         } catch (e: Exception) {
             ModuleEdit.Failed(e.message ?: e.javaClass.simpleName)
         }
@@ -349,11 +359,13 @@ class ScriptEdits(context: Context) {
      * [modules]: its modules' files, when they change with it ([ScriptRepository.saveCode]: all of it is written, or nothing). Null
      * leaves them alone.
      *
+     * Throws [ScriptRepository.CodeChanged], with nothing written, when the stored code isn't [before]'s any more.
+     *
      * Returns what changed, such as "runs every 1h", or null.
      */
     private fun saveCode(before: Script, code: String, modules: Map<String, String>? = null): String? {
         val files = modules?.let { PluginPack.all(app, before.name).filterKeys { name -> !PluginPack.isModule(name) } + it }
-        scripts.saveCode(before.id, code, byUser = true, files = files)
+        scripts.saveCode(before.id, code, byUser = true, files = files, base = before.code)
         val notes = ArrayList<String>()
         val minutes = ScriptMeta.intervalAfter(before.code, code, before.intervalMin)
         if (minutes != before.intervalMin) {

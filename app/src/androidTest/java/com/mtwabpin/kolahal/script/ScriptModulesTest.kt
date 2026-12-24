@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 15:07]
+// LAST_UPDATED: [2026-12-24 Thu 15:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -297,6 +297,25 @@ class ScriptModulesTest {
         assertEquals(listOf("b"), edits.saveFiles(s.id, gone).changed)
         assertEquals(CodeSave.Done(), edits.saveFiles(s.id, FilesToSave(null, mapOf("b" to request("return 5", "return 4", true)))).result)
         assertEquals(mapOf("a" to "return 3", "b" to "return 5"), now().modules)
+    }
+
+    /** Nothing is written over code that changed after it was read, not even between the comparison and the write. */
+    @Test
+    fun aSaveComparesAndWritesInOneStep() {
+        val s = plugin("-- @modules a\nreturn 1", "a" to "return 1")
+        fun now() = repo.byId(s.id)!!
+        val files = PluginModules.files(mapOf("a" to "return 2"), ScriptLang.LUA)
+        for (with in listOf(null, files)) {
+            val failed = runCatching { repo.saveCode(s.id, "return 2", byUser = true, files = with, base = "return 0") }.exceptionOrNull()
+            assertTrue("$failed", failed is ScriptRepository.CodeChanged)
+            assertEquals(s.code to s.modules, now().code to now().modules)
+        }
+        // Several at once: each reads what the one before it wrote.
+        val names = listOf("b", "c", "d", "e", "f")
+        val made = java.util.concurrent.ConcurrentHashMap<String, ModuleEdit>()
+        names.map { name -> kotlin.concurrent.thread { made[name] = ScriptEdits(context).addModule(s.id, name, "return '$name'") } }.forEach { it.join() }
+        assertTrue("$made", names.all { made[it] is ModuleEdit.Done })
+        assertEquals((names + "a").toSet(), now().modules.keys)
     }
 
     /** What was saved after a delete stays when the delete is undone. */
