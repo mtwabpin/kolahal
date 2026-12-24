@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:47]
+// LAST_UPDATED: [2026-12-24 Thu 11:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -36,6 +36,7 @@ import com.mtwabpin.kolahal.waitForValue
 import com.mtwabpin.kolahal.waitUntil
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -221,6 +222,26 @@ class ReplyCommandsTest {
         assertTrue(said.text, said.text.startsWith("Not sent: Testchat no longer takes the reply"))
         assertEquals("reply Llreply Sam Yes", filled.first())
         assertTrue(got.isEmpty())
+    }
+
+    /** A box that isn't a message's own: a search, a command for a lamp, or one of several. */
+    @Test
+    fun onlyAMessagesOneBoxIsAReply() {
+        fun offers(meant: Int, category: String?, vararg boxes: String): Boolean {
+            val action = NotificationCompat.Action.Builder(0, "Send", answer("Llreply Sam", 1)).setSemanticAction(meant)
+            boxes.forEach { action.addRemoteInput(RemoteInput.Builder(it).setLabel(it).build()) }
+            val n = NotificationCompat.Builder(context, CHANNEL).setSmallIcon(android.R.drawable.ic_dialog_email)
+                .setContentTitle("Llreply Sam").setContentText("Friday?").setCategory(category).addAction(action.build()).build()
+            return NotifActions.of(n)?.reply != null
+        }
+        val none = NotificationCompat.Action.SEMANTIC_ACTION_NONE
+        val reply = NotificationCompat.Action.SEMANTIC_ACTION_REPLY
+        assertTrue(offers(reply, null, BOX))
+        assertTrue(offers(none, NotificationCompat.CATEGORY_MESSAGE, BOX))
+        assertTrue(offers(none, NotificationCompat.CATEGORY_EMAIL, BOX))
+        assertFalse(offers(none, null, BOX))
+        assertFalse(offers(NotificationCompat.Action.SEMANTIC_ACTION_CALL, NotificationCompat.CATEGORY_MESSAGE, BOX))
+        assertFalse(offers(reply, NotificationCompat.CATEGORY_MESSAGE, BOX, "room"))
     }
 
     /** `reply` alone lists who can be answered, the newest first; a tap puts the name in the prompt. */

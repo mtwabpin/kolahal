@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:47]
+// LAST_UPDATED: [2026-12-24 Thu 11:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.notifications
 
@@ -47,7 +47,8 @@ class NotifActions(val reply: Reply?, val buttons: List<Button>) {
         /** What [n] offers, or null when it has neither a reply box nor a button. Another app made it: nothing in it may throw. */
         fun of(n: Notification): NotifActions? = runCatching {
             val all = n.actions?.filterNotNull().orEmpty()
-            val reply = all.firstNotNullOfOrNull { a -> box(a)?.let { replyOf(n, a, it) } }
+            val message = isMessage(n)
+            val reply = all.firstNotNullOfOrNull { a -> box(a, message)?.let { replyOf(n, a, it) } }
             val buttons = all.filter { it.actionIntent != null && it.remoteInputs.isNullOrEmpty() && !contextual(it) }
                 .mapNotNull { a -> words(a.title)?.let { Button(it, a.actionIntent) } }.take(MAX_BUTTONS)
             NotifActions(reply, buttons).takeIf { reply != null || buttons.isNotEmpty() }
@@ -57,16 +58,27 @@ class NotifActions(val reply: Reply?, val buttons: List<Button>) {
         private fun contextual(a: Notification.Action) = Build.VERSION.SDK_INT >= 29 && a.isContextual
 
         /**
-         * The box of [a] that takes typed text, or null. Not one that the app says is for something else than a reply,
-         * nor one whose intent can't be changed: the app would never get the text, and nothing would say so.
+         * The box of [a] that takes typed text, or null. Not these:
+         * - one that the app says is for something else than a reply; when it doesn't say, only a [message]'s counts:
+         *   the box of another notification may be a search, or a command for a lamp;
+         * - one whose intent can't be changed: the app would never get the text, and nothing would say so;
+         * - one of several boxes: the text would be only a part of what the app asks for.
          */
-        private fun box(a: Notification.Action): RemoteInput? {
+        private fun box(a: Notification.Action, message: Boolean): RemoteInput? {
             val intent = a.actionIntent ?: return null
-            val meant = a.semanticAction
-            if (meant != Notification.Action.SEMANTIC_ACTION_REPLY && meant != Notification.Action.SEMANTIC_ACTION_NONE) return null
+            when (a.semanticAction) {
+                Notification.Action.SEMANTIC_ACTION_REPLY -> Unit
+                Notification.Action.SEMANTIC_ACTION_NONE -> if (!message) return null
+                else -> return null
+            }
             if (Build.VERSION.SDK_INT >= 31 && intent.isImmutable) return null
-            return a.remoteInputs?.firstOrNull { it.allowFreeFormInput }
+            return a.remoteInputs?.filter { it.allowFreeFormInput }?.singleOrNull()
         }
+
+        /** Whether [n] is a message from somebody: a chat's, or one its app calls a message or an email. */
+        private fun isMessage(n: Notification): Boolean =
+            KolahalNotificationListener.isMessage(n.extras.getString(Notification.EXTRA_TEMPLATE), n.category) ||
+                    n.category == Notification.CATEGORY_EMAIL
 
         private fun replyOf(n: Notification, a: Notification.Action, box: RemoteInput): Reply? {
             val extras = n.extras
