@@ -176,7 +176,8 @@ for JavaScript. There a tap copies what it would insert, and an example's view h
 
 ## Editing elsewhere
 
-For longer plugins, you may prefer a computer. You can:
+For longer plugins, you may prefer a computer. The editor opens a plugin's main file, so its
+[modules](/scripting/overview/#several-code-files) are edited this way too. You can:
 
 - export a plugin as a file,
 - sync a folder (`plugin dir`, `plugin export`, `plugin import`),

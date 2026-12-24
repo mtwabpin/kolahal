@@ -831,6 +831,8 @@ exports.today = (city) => `Clear in ${city}`;
   line in a module counts for nothing.
 - An error in a module names its file and line, such as `forecast:12`.
 - Modules are installed, updated, renamed and deleted with the plugin, and a backup has them.
+- The [plugin editor](/scripting/editor/) opens the main file. To change a module, [edit it elsewhere](/scripting/editor/#editing-elsewhere),
+  in the plugin folder or in the files you exported.
 - To add a plugin from files, pick the main file and its modules together, or its zip. **Export** saves a plugin with modules
   as a zip.
 - In the plugin folder and in a repository they are in a `modules` folder: `modules/weather/forecast.lua` in the plugin folder,

@@ -83,7 +83,7 @@ backup, and the home and settings screens. The on-device ones install the debug 
 suffix =.debug=) and change its settings; run them on an emulator.
 
 *Coverage: 92.7%* of the app's code lines (1.16.0), counting a line when either kind of test runs it.
-It is measured at each release with JaCoCo, on an Android 16 emulator:
+It is measured about once a week with JaCoCo, on an Android 16 emulator:
 
 #+begin_src sh
 ./gradlew -Pcoverage :app:createDebugUnitTestCoverageReport :app:createDebugAndroidTestCoverageReport
