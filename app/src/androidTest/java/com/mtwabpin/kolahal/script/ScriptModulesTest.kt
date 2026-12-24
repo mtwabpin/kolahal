@@ -1,0 +1,249 @@
+// LAST_UPDATED: [2026-12-24 Thu 13:03]
+// REVIEWED: no
+package com.mtwabpin.kolahal.script
+
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.work.workDataOf
+import com.mtwabpin.kolahal.LogLinesSince
+import com.mtwabpin.kolahal.data.LogContext
+import com.mtwabpin.kolahal.data.LogRepository
+import com.mtwabpin.kolahal.data.Script
+import com.mtwabpin.kolahal.data.ScriptLang
+import com.mtwabpin.kolahal.data.ScriptRepository
+import com.mtwabpin.kolahal.terminal.CodeSave
+import com.mtwabpin.kolahal.terminal.ModuleEdit
+import com.mtwabpin.kolahal.terminal.SaveRequest
+import com.mtwabpin.kolahal.terminal.ScriptEdits
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/** A plugin with several code files, in both engines and in the editor's functions ([PluginModules]). */
+@RunWith(AndroidJUnit4::class)
+class ScriptModulesTest {
+    @get:Rule
+    val logLines = LogLinesSince()
+    private val context = InstrumentationRegistry.getInstrumentation().targetContext
+    private val repo = ScriptRepository.get(context)
+    private val edits = ScriptEdits(context)
+
+    @After
+    fun tearDown() {
+        for (name in listOf("smtest", "smother")) repo.byName(name)?.let {
+            ScriptScheduler.cancel(context, it.id)
+            repo.delete(it.id)
+        }
+    }
+
+    private fun run(lang: ScriptLang, code: String, modules: Map<String, String?>, timeout: Long = 5_000) = runBlocking {
+        val host = HostApi(context, "smtest", scriptId = null, notifyEnabled = false)
+        ScriptEngine.forLang(lang).run(code, "smtest", host, timeout, repl = true, modules = modules)
+    }
+
+    private fun lua(code: String, vararg modules: Pair<String, String?>) = run(ScriptLang.LUA, code, mapOf(*modules))
+    private fun js(code: String, vararg modules: Pair<String, String?>) = run(ScriptLang.JS, code, mapOf(*modules))
+
+    /** The error that [block] ends in. */
+    private fun failure(block: () -> Unit): Throwable {
+        try {
+            block()
+        } catch (e: Throwable) {
+            return e
+        }
+        fail("expected an error")
+        throw IllegalStateException()
+    }
+
+    private fun said(block: () -> Unit) = failure(block).message.orEmpty()
+
+    /** The place the log names for the error of [block]. */
+    private fun place(lang: ScriptLang, modules: Set<String>, block: () -> Unit): String {
+        val e = failure(block)
+        return errorPlace(e.message.orEmpty(), (e as? com.dokar.quickjs.QuickJsException)?.stack, lang, "smtest", modules).toString()
+    }
+
+    @Test
+    fun withoutModulesThereIsNoRequire() {
+        assertEquals("nil", lua("type(require)"))
+        assertEquals("undefined", js("typeof require"))
+    }
+
+    @Test
+    fun aModuleRunsOnceAndGivesItsValue() {
+        val lua = "seen = (seen or 0) + 1\nreturn { day = function() return 'sunny' end }"
+        assertEquals("sunny true 1", lua("local a, b = require('forecast'), require('forecast'); return a.day() .. ' ' .. tostring(a == b) .. ' ' .. seen", "forecast" to lua))
+        val js = "globalThis.seen = (globalThis.seen || 0) + 1;\nmodule.exports = { day: () => 'sunny' };"
+        assertEquals("sunny true 1", js("const a = require('forecast'), b = require('forecast'); `\${a.day()} \${a === b} \${seen}`", "forecast" to js))
+        assertEquals("7", js("String(require('forecast').n)", "forecast" to "exports.n = 7;"))
+    }
+
+    /** A module without a `return` runs once too. */
+    @Test
+    fun aModuleWithoutAValueRunsOnce() {
+        assertEquals("nil 1", lua("require('a'); local v = require('a'); return tostring(v) .. ' ' .. n", "a" to "n = (n or 0) + 1"))
+        assertEquals("undefined 1", js("require('a'); const v = require('a'); `\${v} \${n}`", "a" to "globalThis.n = (globalThis.n || 0) + 1; module.exports = undefined;"))
+    }
+
+    @Test
+    fun aModuleRequiresAnother() {
+        assertEquals("42", lua("tostring(require('a'))", "a" to "return require('b') * 2", "b" to "return 21"))
+        assertEquals("42", js("String(require('a'))", "a" to "module.exports = require('b') * 2;", "b" to "module.exports = 21;"))
+    }
+
+    @Test
+    fun whatCantBeRequiredSaysWhy() {
+        val circle = "modules require each other in a circle: a, b, a"
+        assertTrue(circle in said { lua("require('a')", "a" to "return require('b')", "b" to "return require('a')") })
+        assertTrue(circle in said { js("require('a')", "a" to "require('b');", "b" to "require('a');") })
+        for (name in listOf("other", "../a", "modules/a", "a.lua", "https://example.com/a", "constructor", "__proto__", "string", "os")) {
+            assertTrue(name, "no module named '$name'" in said { lua("require('$name')", "a" to "return 1") })
+            assertTrue(name, "no module named '$name'" in said { js("require('$name')", "a" to "module.exports = 1;") })
+        }
+        assertTrue("the module 'a' is missing" in said { lua("require('a')", "a" to null) })
+        assertTrue("the module 'a' is missing" in said { js("require('a')", "a" to null) })
+        assertTrue("require expects the name" in said { lua("require({})", "a" to "return 1") })
+        assertTrue("require expects the name" in said { js("require({})", "a" to "module.exports = 1;") })
+    }
+
+    @Test
+    fun anErrorSaysItsFileAndLine() {
+        val names = setOf("a")
+        assertEquals("a:2", place(ScriptLang.LUA, names) { lua("require('a')", "a" to "local x = 1\nerror('no')") })
+        assertEquals("a:3", place(ScriptLang.LUA, names) { lua("require('a').f()", "a" to "return { f = function()\n  local x\n  x.y = 1\nend }") })
+        assertEquals("a:2", place(ScriptLang.LUA, names) { lua("require('a')", "a" to "local x = 1\nlocal = 2") })
+        assertEquals("a:2", place(ScriptLang.JS, names) { js("require('a')", "a" to "const x = 1;\nthrow new Error('no');") })
+        assertEquals("a:3", place(ScriptLang.JS, names) { js("require('a').f()", "a" to "exports.f = () => {\n  let x;\n  x.y = 1;\n};") })
+        assertEquals("a:2", place(ScriptLang.JS, names) { js("require('a')", "a" to "const x = 1;\nconst = 2;") })
+    }
+
+    /** A module that is broken, and isn't required, stops nothing. */
+    @Test
+    fun aBrokenModuleFailsAtItsRequire() {
+        assertEquals("1", lua("tostring(1)", "a" to "local = 2"))
+        assertEquals("1", js("String(1)", "a" to "const = 2;"))
+    }
+
+    /** A module has the sandbox of its plugin: nothing that is closed there is open here. */
+    @Test
+    fun aModuleHasNothingMore() {
+        assertEquals("nil nil nil nil nil nil", lua("require('a')", "a" to
+                "return table.concat({ type(java), type(io), type(debug), type(package), type(os.execute), type(__kolahal_modules) }, ' ')"))
+        assertEquals("undefined undefined", js("require('a')", "a" to
+                "module.exports = typeof __kolahal_module + ' ' + (typeof java);"))
+    }
+
+    /** What a module changes in the language's own objects doesn't get at the other modules' texts, or make up a module. */
+    @Test
+    fun tamperingMakesNoModule() {
+        val js = "Object.prototype.evil = { there: true, run() { globalThis.ran = 1; } }; Error = null; Reflect.apply = null; module.exports = 1;"
+        assertTrue("no module named 'evil'" in said { js("require('a'); require('evil')", "a" to js) })
+        assertTrue("no module named 'evil'" in said {
+            lua("require('a'); require('evil')", "a" to "setmetatable(_G, { __index = function() return 'return 1' end }); return 1")
+        })
+    }
+
+    /** The limit is the run's: a module that never ends is stopped, also when the code catches errors. */
+    @Test
+    fun theTimeLimitCoversModules() {
+        val started = System.currentTimeMillis()
+        assertTrue("timed out" in said { run(ScriptLang.LUA, "pcall(require, 'a')", mapOf("a" to "while true do end"), timeout = 1_000) })
+        failure { run(ScriptLang.JS, "try { require('a') } catch (e) {}", mapOf("a" to "while (true) {}"), timeout = 1_000) }
+        assertTrue(System.currentTimeMillis() - started < 20_000)
+    }
+
+    private fun plugin(code: String, vararg modules: Pair<String, String>, lang: ScriptLang = ScriptLang.LUA, name: String = "smtest"): Script =
+        PluginPack.put(context, name, PluginModules.files(mapOf(*modules), lang), code) { repo.create(name, lang, code) }.let { repo.byId(it.id)!! }
+
+    private fun start(s: Script) = runBlocking {
+        ScriptRun.run(context, workDataOf(ScriptWorker.KEY_SCRIPT_ID to s.id, ScriptWorker.KEY_INTERACTIVE to true))
+    }
+
+    /** From its row to the log: a whole run with a module, and one whose module fails. */
+    @Test
+    fun aWholeRunTakesItsModules() {
+        val logs = LogRepository.get(context)
+        val s = plugin("-- @modules a\nlog('smtest says ' .. require('a'))", "a" to "return 'hello'")
+        start(s)
+        assertTrue(logs.recent(20).any { it.text == "smtest says hello" })
+        assertEquals(CodeSave.Done(), edits.saveModule(s.id, "a", SaveRequest("local x\nerror('smtest no')", base = "return 'hello'")))
+        start(s)
+        val line = logs.recent(20).first { "smtest no" in it.text }
+        assertEquals("smtest: smtest no\nAt a:2", line.text)
+        assertEquals("a:2", line.ctx.values[LogContext.MODULE])
+    }
+
+    /** What a module says in a header gives nothing: neither access, nor a timer, nor a module more. */
+    @Test
+    fun aModulesHeaderGivesNothing() {
+        val s = plugin("-- @modules a\nreturn require('a')", "a" to "-- @uses notes\n-- @every 1h\n-- @modules b\nreturn 1")
+        assertEquals(emptySet<String>(), s.grants.declared)
+        assertEquals(setOf("a"), s.required.keys)
+        assertFalse(s.grants.allows("notes"))
+    }
+
+    /** A plugin's modules are its own: another one that names the same module has none. */
+    @Test
+    fun anotherPluginsModuleIsntThere() {
+        plugin("-- @modules a\nreturn 1", "a" to "return 1")
+        val other = repo.create("smother", ScriptLang.LUA, "-- @modules a\nreturn require('a')")
+        assertEquals(mapOf("a" to null), repo.byId(other.id)!!.required)
+    }
+
+    /** What the editor calls: add, save, rename and delete, each with its Undo. */
+    @Test
+    fun theEditorsFunctions() {
+        val first = "-- @desc Weather\nlog(1)"
+        val s = repo.create("smtest", ScriptLang.LUA, first)
+        fun now() = repo.byId(s.id)!!
+        fun done(edit: ModuleEdit) = (edit as ModuleEdit.Done).undo
+
+        val added = done(edits.addModule(s.id, "forecast", "return 1"))
+        assertEquals(mapOf("forecast" to "return 1"), now().modules)
+        assertTrue(now().code, "@modules forecast" in now().code)
+        assertTrue(edits.addModule(s.id, "forecast") is ModuleEdit.Failed)
+        for (bad in listOf("", "../x", "a/b", "A", "x.lua")) assertTrue(bad, edits.addModule(s.id, bad) is ModuleEdit.Failed)
+
+        assertEquals(CodeSave.Changed("return 1"), edits.saveModule(s.id, "forecast", SaveRequest("return 2", base = "return 0")))
+        assertEquals(CodeSave.Done(), edits.saveModule(s.id, "forecast", SaveRequest("return 2", base = "return 1")))
+        assertEquals("return 2", now().modules["forecast"])
+        assertEquals(CodeSave.Gone, edits.saveModule(s.id, "none", SaveRequest("x", base = "")))
+        assertTrue(edits.saveModule(s.id, "forecast", SaveRequest("x".repeat(64 * 1024 + 1), base = "return 2")) is CodeSave.Failed)
+        // It was changed since it was added, so that can't be taken back.
+        assertTrue(edits.undo(added) is ModuleEdit.Failed)
+
+        val renamed = done(edits.renameModule(s.id, "forecast", "days"))
+        assertEquals(mapOf("days" to "return 2"), now().modules)
+        done(edits.undo(renamed))
+        assertEquals(mapOf("forecast" to "return 2"), now().modules)
+
+        val deleted = done(edits.deleteModule(s.id, "forecast"))
+        assertEquals(emptyMap<String, String>(), now().modules)
+        assertFalse("@modules" in now().code)
+        done(edits.undo(deleted))
+        assertEquals(mapOf("forecast" to "return 2"), now().modules)
+
+        repo.delete(s.id)
+        assertEquals(ModuleEdit.Gone, edits.addModule(s.id, "days"))
+    }
+
+    /** They move with a rename, go with a delete, and come back with its Undo. */
+    @Test
+    fun theyFollowThePlugin() {
+        val s = plugin("-- @modules a\nreturn 1", "a" to "return 1")
+        repo.rename(s.id, "smother")
+        assertEquals(mapOf("a" to "return 1"), repo.byName("smother")!!.modules)
+        val gone = repo.deleteForUndo(s.id)!!
+        assertFalse(PluginPack.dir(context, "smother").exists())
+        assertNull(repo.byName("smother"))
+        assertTrue(repo.undelete(gone))
+        assertEquals(mapOf("a" to "return 1"), repo.byName("smother")!!.modules)
+    }
+}

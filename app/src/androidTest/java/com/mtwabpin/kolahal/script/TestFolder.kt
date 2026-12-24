@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 22:38]
+// LAST_UPDATED: [2026-12-24 Thu 13:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -23,7 +23,7 @@ import java.io.FileNotFoundException
 
 /**
  * A folder as Android's folder picker gives it, over [dir], for tests: a [DocumentsProvider] of its own that no
- * other app sees and that needs no pick. [context] is the app's, with this folder's provider behind its resolver.
+ * other app sees and that needs no pick. It can have folders in it. [context] is the app's, with this folder's provider behind its resolver.
  */
 @RequiresApi(Build.VERSION_CODES.Q)
 internal class TestFolder(base: Context, val dir: File) {
@@ -95,7 +95,7 @@ internal class TestFolder(base: Context, val dir: File) {
             cursor(projection).apply { add(documentId, file(documentId)) }
 
         override fun queryChildDocuments(parentDocumentId: String, projection: Array<out String>?, sortOrder: String?): Cursor =
-            cursor(projection).apply { file(parentDocumentId).listFiles().orEmpty().forEach { add("$ROOT/${it.name}", it) } }
+            cursor(projection).apply { file(parentDocumentId).listFiles().orEmpty().forEach { add("$parentDocumentId/${it.name}", it) } }
 
         override fun isChildDocument(parentDocumentId: String, documentId: String) = documentId.startsWith("$parentDocumentId/")
 
@@ -104,12 +104,12 @@ internal class TestFolder(base: Context, val dir: File) {
 
         /** As Android's storage: a name that is taken gets a number. */
         override fun createDocument(parentDocumentId: String, mimeType: String, displayName: String): String {
-            allowed()
-            var file = File(dir, displayName)
+            val parent = file(parentDocumentId)
+            var file = File(parent, displayName)
             var n = 0
-            while (file.exists()) file = File(dir, "${displayName.substringBeforeLast('.')} (${++n}).${displayName.substringAfterLast('.')}")
-            check(file.createNewFile()) { "Failed to create $file" }
-            return "$ROOT/${file.name}"
+            while (file.exists()) file = File(parent, "${displayName.substringBeforeLast('.')} (${++n}).${displayName.substringAfterLast('.')}")
+            check(if (mimeType == Document.MIME_TYPE_DIR) file.mkdir() else file.createNewFile()) { "Failed to create $file" }
+            return "$parentDocumentId/${file.name}"
         }
 
         override fun renameDocument(documentId: String, displayName: String): String {
