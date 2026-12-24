@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:08]
+// LAST_UPDATED: [2026-12-24 Thu 16:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.night
 
@@ -37,6 +37,8 @@ import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Db
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.KvStore
+import com.mtwabpin.kolahal.data.Lab
+import com.mtwabpin.kolahal.data.Script
 import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.data.ScriptRepository
 import com.mtwabpin.kolahal.feeds.FeedRepository
@@ -50,6 +52,7 @@ import com.mtwabpin.kolahal.script.FormRequest
 import com.mtwabpin.kolahal.script.ScriptMeta
 import com.mtwabpin.kolahal.shader.Shaders
 import com.mtwabpin.kolahal.shell
+import com.mtwabpin.kolahal.terminal.CodeSave
 import com.mtwabpin.kolahal.terminal.PictureRequest
 import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
@@ -59,6 +62,7 @@ import com.mtwabpin.kolahal.ui.DayPickDialog
 import com.mtwabpin.kolahal.ui.PageContent
 import com.mtwabpin.kolahal.ui.TimePickDialog
 import com.mtwabpin.kolahal.ui.agenda.AgendaScreen
+import com.mtwabpin.kolahal.ui.editor.ScriptEditor
 import com.mtwabpin.kolahal.ui.feeds.FeedReaderScreen
 import com.mtwabpin.kolahal.ui.forms.FormSheet
 import com.mtwabpin.kolahal.ui.home.LaterPickSheet
@@ -144,8 +148,6 @@ import kotlin.math.roundToInt
  * - `marks.tsv`: what is 1 to 12 dp from a line that others on the same picture share ([Lines]).
  * - `columns.tsv`: how many things start and end at each dp, per picture, to compare pages with one another.
  * - `missed.tsv`: what it couldn't open, and why.
- *
- * Material's own insides (the date and time pickers' dials) are measured too: leave their marks out by eye.
  */
 @RunWith(AndroidJUnit4::class)
 @NightTest
@@ -223,7 +225,12 @@ class AlignmentReportTest {
         val screens = Screen.entries.filter { it != Screen.TERMINAL && it != Screen.PLUGIN_PAGE && (it != Screen.PICTURE || Shaders.supported) }.map { screen ->
             Stop(
                 "Page ${screen.name}",
-                wait = if (screen == Screen.GET_SCRIPTS) 10_000 else 0,
+                wait = when (screen) {
+                    Screen.GET_SCRIPTS -> 10_000
+                    // The list of shaders and the phone's answers are read on other threads.
+                    Screen.SHADERS, Screen.SETUP -> 3_000
+                    else -> 0
+                },
                 before = {
                     vm.settingsCategory.value = null
                     vm.themeBuilderName.value = null
@@ -231,6 +238,7 @@ class AlignmentReportTest {
                     vm.widgetSettingsKey.value = widgets.key(PREFIX + "card")
                     vm.pluginData.value = ScriptRepository.get(app).byName(PREFIX + "data")?.id
                     PictureRequest.ask("pond")
+                    if (screen == Screen.SETUP) vm.refreshSetup()
                 },
             ) { if (screen == Screen.WIDGETS) WidgetsScreen(vm, onReAdd = { _, _ -> }) else PageContent(vm, screen, onPickWidget = {}) }
         }
@@ -246,8 +254,9 @@ class AlignmentReportTest {
         val todo = vms.todo(app)
         val reminders = vms.reminders(app)
         return listOf(
-            Stop("Notes") { NotesScreen(notes, onClose = {}) },
-            Stop("Todo") { TodoScreen(todo, onClose = {}) },
+            // A note or a todo left open by the way before is closed first: the view model is the same.
+            Stop("Notes", before = { notes.actions.close() }) { NotesScreen(notes, onClose = {}) },
+            Stop("Todo", before = { todo.closeTodo() }) { TodoScreen(todo, onClose = {}) },
             Stop("Reminders") { RemindersScreen(reminders, onClose = {}) },
             Stop("Agenda") { AgendaScreen(onClose = {}, onAllow = {}) },
             Stop("Feeds") { FeedReaderScreen(null, onClose = {}, onSettings = {}) },
@@ -275,9 +284,16 @@ class AlignmentReportTest {
             Stop("Home $style", before = { config.set(Keys.HOME_STYLE, style) }) { TerminalScreen(vm) }
         }
         return listOf(
-            Stop("Usage", before = { config.reset(Keys.HOME_STYLE) }) { UsageScreen(onClose = {}) },
+            Stop("Usage", wait = 2_000, before = { config.reset(Keys.HOME_STYLE) }) { UsageScreen(onClose = {}) },
             Stop("2FA notice") { TotpScreen(notice, actions) },
             codes("2FA codes", 6),
+            Stop("Editor") {
+                val script = Script(1, "weather", ScriptLang.LUA, "-- @title Weather\nlocal t = http.get('https://api.example.com')\nlog(t.body)", 0, true, false, null, null)
+                ScriptEditor(
+                    script, jumpToLine = null, lastRun = null, lastStatus = "ok in 12ms", onSave = { CodeSave.Done(null) },
+                    onRun = { _, _, _ -> CodeSave.Done() }, runLines = { emptyList() }, onClose = {},
+                )
+            },
         ) + homes
     }
 
@@ -348,6 +364,7 @@ class AlignmentReportTest {
         repeat(6) { notes.add("Note ${it + 1}\nIts second line") }
         val now = System.currentTimeMillis()
         val reminders = ReminderStore.get(app)
+        reminders.moveToPast(reminders.add(now + 60_000L, "Take out the bins"))
         reminders.add(now + 2 * 3_600_000L, "Call the dentist")
         reminders.add(now + 86_400_000L, "Water the plants")
         repeat(3) { reminders.add(now + (it + 2) * 86_400_000L, "Reminder ${it + 1}") }
@@ -370,7 +387,7 @@ class AlignmentReportTest {
         widgets.place(widgets.create("card", "-- @title Weather\n-- @widget stat 2x1\n-- @option city London The city to show\nwidget.show{ value = options.city }"))
         crash.parentFile?.mkdirs()
         crash.writeText("Kolahal 1.0\nAndroid\n2026-12-24 10:15:00\ncrash in the app, main\n\njava.lang.IllegalStateException: an example\n    at com.example.One.two(One.kt:3)")
-        listOf(Keys.LAB_ON to "on", Keys.WIDGETS_SHOW to "on", Keys.HEADER_LEFT to "time").forEach { (key, value) -> config.set(key, value) }
+        listOf(Keys.LAB_ON to "on", Keys.WIDGETS_SHOW to "on", Keys.HEADER_LEFT to "time", Lab.Feature.AGENDA.switch!!.key to "on").forEach { (key, value) -> config.set(key, value) }
         instrumentation.runOnMainSync { vm.settingsCategory.value = null }
     }
 
@@ -443,7 +460,7 @@ class AlignmentReportTest {
     private fun ComposeContentTestRule.tap(what: String): Boolean {
         val word = what.removePrefix(HOLD)
         val action = if (what.startsWith(HOLD)) SemanticsActions.OnLongClick else SemanticsActions.OnClick
-        repeat(SCREENS) {
+        repeat(SCREENS * 3) {
             val nodes = onAllNodes(SemanticsMatcher.keyIsDefined(action)).fetchSemanticsNodes(false)
             // What says exactly this comes before what only has it in it.
             val node = nodes.firstOrNull { says(it).any { s -> s == word } } ?: nodes.firstOrNull { says(it).any { s -> word in s } }
@@ -571,8 +588,9 @@ class AlignmentReportTest {
 
         val WAYS = listOf(
             Way("Page SCRIPTS", "Filters"), Way("Page SCRIPTS", "Sort"), Way("Page SCRIPTS", "Add plugin"), Way("Page SCRIPTS", "Show details"),
-            Way("Page SCRIPTS", "Reading list"), Way("Page SCRIPTS", "open-search"),
-            Way("Page SHADERS", "Pond"), Way("Page SHADERS", "More options"), Way("Page SHADERS", "Add shader"),
+            Way("Page SCRIPTS", "Reading list"), Way("Page SCRIPTS", "Search plugins"),
+            Way("Page SHADERS", "Aurora"), Way("Page SHADERS", "Aurora", "shader-panel-handle"), Way("Page SHADERS", "Search shaders"),
+            Way("Page SHADERS", "More options"), Way("Page SHADERS", "Add shader"),
             Way("Page FEEDS", "News of the day"), Way("Page FEEDS", "More options"), Way("Page FEEDS", "Add feed"),
             Way("Page ALIASES", "alias-add"), Way("Page ALIASES", "gm"),
             Way("Page WIDGET_SETTINGS", "option city"), Way("Page WIDGET_SETTINGS", "scene"),
@@ -580,9 +598,9 @@ class AlignmentReportTest {
             Way("Notes", "note-", "More options"), Way("Notes", "Note 1"), Way("Notes", HOLD + "Note 1"),
             Way("Todo", "Buy milk"), Way("Todo", "Buy milk", "More options"), Way("Todo", HOLD + "Buy milk"), Way("Todo", "todo-add"),
             Way("Todo", "Sort"), Way("Todo", "More options"), Way("Todo", "Search todos"),
-            Way("Reminders", "More options"), Way("Reminders", "Call the dentist"),
+            Way("Reminders", "What you can type"), Way("Reminders", "More options"), Way("Reminders", "Call the dentist"),
             Way("Agenda", "More options"),
-            Way("Usage", "usage-app-"),
+            Way("Usage", "usage-app-"), Way("Editor", HOLD + "editor-fab"),
             Way("Feeds", "feed-picker"), Way("Feeds", HOLD + "Story 2"), Way("Feeds", "Search"),
             Way("2FA codes", "Settings"), Way("2FA codes", "Settings", "Export"), Way("2FA codes", HOLD + "Service 1"), Way("2FA codes", "Search"),
         )
@@ -613,9 +631,15 @@ private fun dp(v: Float): String = ((v * 10).roundToInt() / 10f).toString()
  * - Starts: all texts, icons, switches and boxes in the page's first half. Ends: the same in its second half, but a text
  *   only when it stands there by itself, as a row's value does: a paragraph's lines end anywhere.
  * - An icon also counts by its middle: a small one centered over a larger one is on its line.
- * - In a row (a box as wide as most of the page, up to [ROW] tall), an icon or a switch that is neither at the row's
+ * - In a row (a box as wide as most of the page, up to [ROW] tall), an icon that is neither at the row's
  *   middle nor at its first line's is marked too.
  * - Boxes as wide, one under the other: a gap that is nearly the one most have is marked.
+ * - Two texts side by side whose first lines are nearly on one baseline, neither at the row's middle, are marked.
+ *
+ * Left out, as each has a place of its own ([placed]): the top bar (what is as high as Back or Close), the tabs at the
+ * bottom, a row of five or more alike (a calendar's days, a week's chart), what a button, a chip, a switch or a small card
+ * holds, what is centered over something else, a field's own icon and button, and where a chip beside others ends. A
+ * switch's height is Material's.
  */
 internal object Lines {
     private const val SHARED = 3
@@ -623,7 +647,36 @@ internal object Lines {
     private const val ROW = 140f
     private val NEAR = 1f..12f
 
+    /** How much of the screen's width a button, a chip or a small card has at most. */
+    private const val SMALL = 0.6f
+
     private class Edge(val at: Float, val of: Thing)
+
+    private val Thing.center get() = (left + right) / 2
+
+    private fun Thing.holds(t: Thing) = this !== t && t.left >= left - 1 && t.right <= right + 1 && t.top >= top - 1 && t.bottom <= bottom + 1
+
+    /** What of [things] has a place of its own, on no line of the page. */
+    private fun placed(things: List<Thing>, width: Float): Set<Thing> {
+        val bar = things.firstOrNull { it.kind == "control" && it.said in setOf("Back", "Close") && it.left < 40 && it.top < 120 }
+        val controls = things.filter { it.kind == "control" }
+        val boxes = things.filter { it.kind == "box" }
+        val rows = controls.groupBy { it.top.roundToInt() to it.width.roundToInt() }.values.filter { it.size >= 5 || it.size >= 3 && it.sumOf { c -> c.width.toDouble() } > width * 0.9 }.flatten()
+        val small = things.filter { b -> (b.kind == "box" || b.kind == "switch") && b.width < width * SMALL && b.height > 12 }
+        // A field, or a bar with one: its icon is 12 dp in, and the button at its end 4.
+        val fields = things.filter { it.kind != "text" && it.width > width * SMALL && it.height in 44f..72f }
+        fun inField(t: Thing) = fields.any {
+            it.holds(t) && (t.kind == "icon" && abs(t.left - it.left - 12) <= SAME || t.kind == "box" && (abs(it.right - t.right - 4) <= SAME || abs(t.left - it.left - 4) <= SAME))
+        }
+        // An icon button without an edge: its icon has the middle of it.
+        val bare = controls.filter { it.width <= 64 && it.height <= 64 }
+        return things.filterTo(LinkedHashSet()) { t ->
+            bar != null && t.middle in bar.top..bar.bottom ||
+                    rows.any { it === t || it.holds(t) } ||
+                    small.any { it.holds(t) } || inField(t) ||
+                    t.kind != "control" && bare.any { it.holds(t) && abs(it.center - t.center) <= 1 && t.kind != "box" }
+        }
+    }
 
     private fun starts(things: List<Thing>, width: Float) = things.filter { it.kind != "control" && it.left < width / 2 }.map { Edge(it.left, it) }
 
@@ -645,26 +698,46 @@ internal object Lines {
         lines(edges).map { (at, on) -> "$side\t${dp(at)}\t${on.size}\t${on.take(3).joinToString(", ") { "${it.of.kind} ${it.of.name()}".trim() }}" }
     }
 
-    fun marks(things: List<Thing>, width: Float): List<String> = buildList {
+    private fun near(lines: List<Pair<Float, List<Edge>>>, at: Float) = lines.minOfOrNull { abs(it.first - at) } ?: Float.MAX_VALUE
+
+    fun marks(all: List<Thing>, width: Float): List<String> = buildList {
+        val placed = placed(all, width)
+        val things = all.filter { it !in placed }
         for ((side, edges) in listOf("start" to starts(things, width), "end" to ends(things, width))) {
             val shared = lines(edges).filter { it.second.size >= SHARED }
             for (e in edges) {
                 if (shared.any { abs(it.first - e.at) <= SAME }) continue
-                val middle = (e.of.left + e.of.right) / 2
-                if (e.of.kind == "icon" && things.any { it !== e.of && it.kind == "icon" && abs((it.left + it.right) / 2 - middle) <= SAME }) continue
+                // Centered over another: a small icon over a large one, a checkbox over an icon.
+                if (e.of.kind != "text" && things.any { it !== e.of && it.kind != "text" && it.kind != "control" && it.width < width * SMALL && it.top != e.of.top && abs(it.center - e.of.center) <= SAME }) continue
+                // A slider's handle and its track begin 2 dp in.
+                if (e.of.kind == "drawn" && near(shared, e.at) < 2.5f) continue
+                // A chip after another ends where its words do.
+                if (side == "end" && e.of.kind == "box" && e.of.height < 44 && things.any { it.kind == "box" && abs(it.top - e.of.top) < 1 && e.of.left - it.right in 4f..12f }) continue
+                // Centered on the page.
+                if (e.of.width < width * SMALL && abs(e.of.center - width / 2) <= 1) continue
                 val near = shared.filter { abs(it.first - e.at) in NEAR }.minByOrNull { abs(it.first - e.at) } ?: continue
                 add(mark(side, e.at, near.first, near.second.size, e.of))
             }
         }
         val rows = things.filter { it.kind == "box" && it.width > width * 0.7f }
         for (t in things) {
-            if (t.kind != "icon" && t.kind != "switch" && t.kind != "drawn") continue
+            if (t.kind != "icon" && t.kind != "drawn" || t.height > 32) continue
             val row = rows.filter { it.height <= ROW && t.top >= it.top && t.bottom <= it.bottom && t.left >= it.left && t.right <= it.right }.minByOrNull { it.height } ?: continue
             // The texts whose line has the icon in it, as a mark before a small line has.
             val beside = things.filter { it.kind == "text" && it.top < t.bottom && it.bottom > t.top && it.top >= row.top && it.bottom <= row.bottom }
             val levels = listOf(row.middle) + beside.map { it.middle }
             val near = levels.minBy { abs(it - t.middle) }
             if (abs(near - t.middle) in NEAR) add(mark("height", t.middle, near, 1, t))
+        }
+        for (t in things) {
+            if (t.kind != "text" || t.baseline == null) continue
+            val row = rows.filter { it.height <= ROW && it.holds(t) }.minByOrNull { it.height }
+            // A value in the middle of its row is where it belongs.
+            if (row != null && abs(row.middle - t.middle) <= 1) continue
+            val beside = things.filter { o ->
+                o.kind == "text" && o !== t && o.baseline != null && o.right <= t.left && o.top < t.bottom && o.bottom > t.top && (row == null || row.holds(o) && abs(row.middle - o.middle) > 1)
+            }.minByOrNull { abs(it.baseline!! - t.baseline) } ?: continue
+            if (abs(beside.baseline!! - t.baseline) in NEAR) add(mark("baseline", t.baseline, beside.baseline, 1, t))
         }
         val stacked = rows.sortedBy { it.top }.zipWithNext().filter { (a, b) ->
             abs(a.left - b.left) <= SAME && abs(a.right - b.right) <= SAME && b.top >= a.bottom && things.none { it.top >= a.bottom - 1 && it.bottom <= b.top + 1 }
