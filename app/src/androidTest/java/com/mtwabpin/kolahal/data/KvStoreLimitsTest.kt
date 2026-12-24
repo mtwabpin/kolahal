@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:33]
+// LAST_UPDATED: [2026-12-25 Fri 00:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -47,6 +47,21 @@ class KvStoreLimitsTest {
         val before = prompt.takeAll()
         try {
             for (i in 0 until KvStore.MAX_KEYS) prompt.set("k$i", "v")
+            assertThrows(IllegalArgumentException::class.java) { prompt.set("one-more", "v") }
+        } finally {
+            prompt.replaceAll(before)
+        }
+    }
+
+    /** It had no limit until 1.17.1. With more than that in it, a line that counts something there goes on counting. */
+    @Test
+    fun aPromptsStorePastItsLimitsStillChanges() {
+        val prompt = KvStore(context, Stores.PROMPT)
+        val before = prompt.takeAll()
+        try {
+            prompt.replaceAll((0..KvStore.MAX_KEYS + 10).associate { "k$it" to "9" })
+            prompt.set("k1", "10")
+            assertEquals("10", prompt.get("k1"))
             assertThrows(IllegalArgumentException::class.java) { prompt.set("one-more", "v") }
         } finally {
             prompt.replaceAll(before)

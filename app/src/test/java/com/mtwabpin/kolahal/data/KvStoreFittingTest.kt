@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:33]
+// LAST_UPDATED: [2026-12-25 Fri 00:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -26,5 +26,19 @@ class KvStoreFittingTest {
         // No more keys than a store holds, and no more bytes, keys included.
         assertEquals(KvStore.MAX_KEYS, KvStore.fitting((0..KvStore.MAX_KEYS).associate { "k$it" to "v" }).size)
         assertEquals(15, KvStore.fitting((1..17).associate { "k$it" to largest }).size)
+    }
+
+    /** The prompt's store had no limit until 1.17.1. One that is past it takes no new key, but what is there can still change. */
+    @Test
+    fun aStorePastItsLimitKeepsWorking() {
+        val keys = KvStore.MAX_KEYS
+        val most = KvStore.MAX_SCOPE
+        assertEquals(null, KvStore.full(keys - 1, 100, old = null, more = 10))
+        assertEquals("store full (over 1000 keys)", KvStore.full(keys, 100, old = null, more = 10))
+        assertEquals(null, KvStore.full(keys + 500, 100, old = 2, more = 10))
+        assertEquals("store full (over 16 MB)", KvStore.full(3, most, old = null, more = 1))
+        assertEquals("store full (over 16 MB)", KvStore.full(3, most, old = 5, more = 6))
+        assertEquals(null, KvStore.full(3, most, old = 5, more = 5))
+        assertEquals(null, KvStore.full(3, most - 10, old = 5, more = 10))
     }
 }

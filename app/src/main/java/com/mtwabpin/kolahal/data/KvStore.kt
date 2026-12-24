@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:33]
+// LAST_UPDATED: [2026-12-25 Fri 00:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -70,10 +70,7 @@ class KvStore(context: Context, private val scope: String) {
         // The store without this key.
         val keys = size.keys - (if (old != null) 1 else 0)
         val total = size.bytes - (old ?: 0L)
-        if (value != null) {
-            require(keys < MAX_KEYS) { "store full (over $MAX_KEYS keys)" }
-            require(total + bytes + keyBytes <= MAX_SCOPE) { "store full (over ${MAX_SCOPE / (1024 * 1024)} MB)" }
-        }
+        if (value != null) full(keys, total, old, (bytes + keyBytes).toLong())?.let { throw Full(it) }
         write(key, value)
         sizes[scope] = if (value == null) Size(keys, total, size.at) else Size(
             keys + 1,
@@ -164,6 +161,9 @@ class KvStore(context: Context, private val scope: String) {
     /** A script store's number of keys and bytes, as counted at [at] and kept up to date since. */
     private class Size(val keys: Int, val bytes: Long, val at: Long)
 
+    /** A script's store has no room for what was to be set. */
+    class Full(message: String) : IllegalArgumentException(message)
+
     companion object {
         /** Script stores' sizes in this process, by scope ([setCounted]). */
         private val sizes = java.util.concurrent.ConcurrentHashMap<String, Size>()
@@ -180,6 +180,19 @@ class KvStore(context: Context, private val scope: String) {
         /** The number of keys, and of bytes (keys and values), that one script's store may hold. */
         const val MAX_KEYS = 1000
         const val MAX_SCOPE = 16L * 1024 * 1024
+
+        /**
+         * Why a script's store has no room for a key that takes [more] bytes with its value, or null when it has. [keys] and
+         * [bytes] are what the other keys take, and [old] what this one takes now, null for a new key.
+         *
+         * A key that is there can always change without taking more, and never counts as one too many: the prompt's store had
+         * no limit until 1.17.1 and may be past it, and what an alias counts there must go on counting.
+         */
+        internal fun full(keys: Int, bytes: Long, old: Long?, more: Long): String? = when {
+            old == null && keys >= MAX_KEYS -> "store full (over $MAX_KEYS keys)"
+            bytes + more > MAX_SCOPE && more > (old ?: 0L) -> "store full (over ${MAX_SCOPE / (1024 * 1024)} MB)"
+            else -> null
+        }
 
         /** Those of [values] that one script's store takes, in their order, by the limits that [set] keeps. */
         internal fun fitting(values: Map<String, String>): Map<String, String> {
