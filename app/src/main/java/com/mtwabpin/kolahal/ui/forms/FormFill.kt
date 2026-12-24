@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:18]
+// LAST_UPDATED: [2026-12-25 Fri 00:19]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.forms
 
@@ -177,9 +177,11 @@ internal data class FormFill(
         /** Shows a counter under a text field from this many characters before its limit. */
         const val COUNT_FROM = 10
 
-        /** The counter under a text field ("72/80") once [length] is near [max], else null. */
-        fun counter(length: Int, max: Int): String? =
-            if (max - length <= COUNT_FROM) "$length/$max" else null
+        /** The counter under a text field ("72/80") once what is [typed] is near [max] characters, counted as its check counts them, else null. */
+        fun counter(typed: String, max: Int): String? {
+            val length = typed.trim().let { it.codePointCount(0, it.length) }
+            return if (max - length <= COUNT_FROM) "$length/$max" else null
+        }
     }
 }
 

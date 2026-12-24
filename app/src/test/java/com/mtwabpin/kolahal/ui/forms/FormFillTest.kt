@@ -1,9 +1,10 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:18]
+// LAST_UPDATED: [2026-12-25 Fri 00:19]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.forms
 
 import com.mtwabpin.kolahal.script.FormRequest
 import com.mtwabpin.kolahal.script.FormRuns
+import com.mtwabpin.kolahal.widgets.FormChecks
 import com.mtwabpin.kolahal.widgets.FormField
 import com.mtwabpin.kolahal.widgets.WidgetForm
 import org.junit.Assert.assertEquals
@@ -143,12 +144,16 @@ class FormFillTest {
         assertEquals(listOf(what, days), FormFill.typed(mixed))
     }
 
-    /** The counter shows near the limit only. */
+    /** The counter shows near the limit only. It counts as the field's check does: an emoji is one, the spaces around none. */
     @Test
     fun counter() {
-        assertNull(FormFill.counter(69, 80))
-        assertEquals("70/80", FormFill.counter(70, 80))
-        assertEquals("81/80", FormFill.counter(81, 80))
+        assertNull(FormFill.counter("a".repeat(69), 80))
+        assertEquals("70/80", FormFill.counter("a".repeat(70), 80))
+        assertEquals("81/80", FormFill.counter("a".repeat(81), 80))
+        val field = FormField.Text("t", max = 12)
+        val emoji = " " + "🔦".repeat(12) + " "
+        assertEquals("12/12", FormFill.counter(emoji, 12))
+        assertNull(FormChecks.error(field, emoji, today))
     }
 
     /** Today and Yesterday show where the limits allow them. */

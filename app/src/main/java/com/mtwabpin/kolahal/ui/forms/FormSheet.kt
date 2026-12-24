@@ -343,7 +343,7 @@ private fun TypedField(
     val number = field as? FormField.Number
     val hint = text?.hint
     val unit = number?.unit
-    val counter = text?.let { FormFill.counter(value.text.trim().length, it.max) }
+    val counter = text?.let { FormFill.counter(value.text, it.max) }
     val below = message ?: counter
     TextField(
         shape = TextFieldDefaults.roundedShape,
