@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:50]
+// LAST_UPDATED: [2026-12-24 Thu 12:55]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -760,7 +760,11 @@ class Completer(private val context: Context, private val data: Data) {
             }
 
             "help" -> if (place == 1) firstWords().names.let { names ->
-                choice(names, also = CommandCatalog.COMMAND_NAMES + CommandCatalog.SYNONYMS.keys + CommandCatalog.HIDDEN)
+                choice(
+                    names,
+                    also = CommandCatalog.COMMAND_NAMES + CommandCatalog.SYNONYMS.keys + CommandCatalog.HIDDEN +
+                            LabCommands.words("help", Lab.features(config)),
+                )
             } else null
 
             "config" -> configChoice(parts)
@@ -1281,7 +1285,9 @@ class Completer(private val context: Context, private val data: Data) {
                         "$head $it",
                         help = CommandCatalog.COMMANDS.firstOrNull { c -> c.name == it }?.help
                     )
-                } else emptyList()
+                } + words(LabCommands.words("help", Lab.features(config)))
+            else if (parts.size == 3 && parts[1].lowercase() in LabCommands.words("help", Lab.features(config))) words(listOf("next", "list"))
+            else emptyList()
 
             "status" -> if (parts.size == 3 && parts[1] == "clear") words(
                 data.statusNames.toList() + "all",

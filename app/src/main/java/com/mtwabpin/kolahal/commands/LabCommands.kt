@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:39]
+// LAST_UPDATED: [2026-12-24 Thu 12:55]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -12,6 +12,9 @@ import com.mtwabpin.kolahal.data.Lab
 object LabCommands {
     /** `wallpaper picture <name>`: the composer for a still picture of a scene ([Lab.Feature.PICTURE]). */
     const val PICTURE = "picture"
+
+    /** `help learn`: the commands one at a time, each with a line to try ([Lab.Feature.LEARN]). */
+    const val LEARN = "learn"
 
     /** A command that [feature] adds to the catalog, after the command [after] there and in `help`. */
     private class New(val feature: Lab.Feature, val after: String, val spec: CommandSpec)
@@ -145,6 +148,12 @@ object LabCommands {
             PICTURE,
             "$PICTURE <name>",
             "wallpaper $PICTURE <name>" to "a still picture of a scene, to save to the gallery or set as your wallpaper (Lab)",
+        )
+        Lab.Feature.LEARN -> Adds(
+            "help",
+            LEARN,
+            LEARN,
+            "help $LEARN [next|list|<command>]" to "one command at a time, with a line to try (Lab)",
         )
         else -> null
     }

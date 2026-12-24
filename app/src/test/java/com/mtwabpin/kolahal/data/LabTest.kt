@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:56]
+// LAST_UPDATED: [2026-12-24 Thu 12:55]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -116,7 +116,7 @@ class LabTest {
         assertSame(wallpaper, LabCommands.spec(wallpaper, Lab.features(on = false, sdk = 36)))
         assertEquals(emptyList<String>(), LabCommands.words("wallpaper", Lab.features(on = false, sdk = 36)))
         // Other commands never change.
-        for (spec in CommandCatalog.COMMANDS.filter { it.name != "wallpaper" }) {
+        for (spec in CommandCatalog.COMMANDS.filter { it.name != "wallpaper" && it.name != "help" }) {
             assertSame(spec.name, spec, LabCommands.spec(spec, Lab.Feature.entries))
         }
     }
@@ -135,6 +135,24 @@ class LabTest {
         assertNull(Keys.byName("lab.plugin-pages"))
         assertTrue("lab.plugin-pages" in Keys.REMOVED)
         assertEquals(mapOf("lab.on" to "on"), Keys.migrate(mapOf("lab.on" to "on", "lab.plugin-pages" to "on")))
+    }
+
+    /** Learn commands: a word of `help`, there only with it on. */
+    @Test
+    fun withLearnOnHelpHasLearn() {
+        val help = CommandCatalog.COMMANDS.single { it.name == "help" }
+        val spec = LabCommands.spec(help, listOf(Lab.Feature.LEARN))
+        assertEquals("${help.args} · learn", spec.args)
+        assertEquals(listOf(help.usage to help.short), spec.uses.dropLast(1))
+        // With Lab's Answers on, `help` has uses of its own: `learn` comes after them.
+        val answers = LabCommands.catalog(listOf(help), setOf(Lab.Feature.ANSWERS)).single()
+        assertTrue(answers.uses.size > 1)
+        val both = LabCommands.spec(answers, listOf(Lab.Feature.ANSWERS, Lab.Feature.LEARN))
+        assertEquals(answers.uses, both.uses.dropLast(1))
+        assertEquals(spec.uses.last(), both.uses.last())
+        assertEquals(listOf("learn"), LabCommands.words("help", listOf(Lab.Feature.LEARN)))
+        assertSame(help, LabCommands.spec(help, Lab.Feature.entries - Lab.Feature.LEARN))
+        assertEquals(emptyList<String>(), LabCommands.words("help", Lab.Feature.entries - Lab.Feature.LEARN))
     }
 
     @Test

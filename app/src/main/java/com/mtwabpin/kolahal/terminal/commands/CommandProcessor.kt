@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:39]
+// LAST_UPDATED: [2026-12-24 Thu 12:55]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -67,6 +67,7 @@ class CommandProcessor(context: Context, private val ui: TerminalUi) : CommandGr
     private val shaderCommands by lazy { ShaderCommands(context, ui, ::background) }
     private val aliasCommands = AliasCommands(context)
     private val helpCommands = HelpCommands(context, ::off)
+    private val learnCommands = LearnCommands(context, ::off)
     private val calcCommands = CalcCommands(context, ::background)
     private val webCommands = WebCommands(context)
     private val logCommands = LogCommands(context, ui)
@@ -147,7 +148,7 @@ class CommandProcessor(context: Context, private val ui: TerminalUi) : CommandGr
                 error("&& needs a command on each side\nFor example: feed fetch && feed read")
             }
 
-            commands.size == 1 -> logs.withCause(commandId) { runLogged(commands[0], fromApp, ownChat) }
+            commands.size == 1 -> logs.withCause(commandId) { runAlone(commands[0], fromApp, ownChat) }
             else -> {
                 // A command a script sent: so are the rest, also those that run later on another thread.
                 val byScript = ScriptScheduler.runningSentCommand
@@ -208,6 +209,19 @@ class CommandProcessor(context: Context, private val ui: TerminalUi) : CommandGr
             // A script or a fetch writes its lines in its own process: only the log has them.
             done && !watch.erred && !(commandId != null && logs.erredSince(mark, commandId))
         }
+    }
+
+    /**
+     * Runs [command], the only one of its line. When you typed it and the lesson of `help learn` waits for it
+     * ([LearnCommands.awaited]), the lesson is learned once it has printed no error. [ownChat] is what `reply` needs to
+     * send, from the line you typed: a lesson has none to give, and none is about `reply`.
+     */
+    private fun runAlone(command: String, fromApp: Boolean, ownChat: String?) {
+        val lesson = if (fromApp || ScriptScheduler.runningSentCommand) null else learnCommands.awaited(command)
+        if (lesson == null) return runLogged(command, fromApp, ownChat)
+        val watch = WorkWatch()
+        WorkWatch.during(watch) { runLogged(command, fromApp = false, ownChat) }
+        if (!watch.erred) learnCommands.learned(lesson)
     }
 
     /**
@@ -285,7 +299,11 @@ class CommandProcessor(context: Context, private val ui: TerminalUi) : CommandGr
                 in UsageCommands.NAMES -> usageCommands.run(name, args)
                 // `data` alone opens the mobile data panel; `data today` and `data month` show the data each app used.
                 "data" if args.isNotEmpty() -> usageCommands.run(name, args)
-                "help", "?" -> if (args.isEmpty()) helpCommands.help() else helpCommands.commandHelp(args)
+                "help", "?" -> when {
+                    args.isEmpty() -> helpCommands.help()
+                    learnCommands.answers(args) -> learnCommands.learn(args.drop(1))
+                    else -> helpCommands.commandHelp(args)
+                }
                 // Offered to nobody (CommandCatalog.HIDDEN): it runs only when typed in full.
                 "skill.md" -> helpCommands.skill(rest)
                 "fetch", "neofetch", "fastfetch" -> systemCommands.fetch()

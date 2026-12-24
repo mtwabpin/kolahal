@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:03]
+// LAST_UPDATED: [2026-12-24 Thu 12:55]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -14,6 +14,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.Person
 import androidx.core.app.RemoteInput
 import androidx.core.content.ContextCompat
+import androidx.core.content.edit
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.mtwabpin.kolahal.CommandRunner
@@ -27,6 +28,7 @@ import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogEntry
 import com.mtwabpin.kolahal.data.LogKind
 import com.mtwabpin.kolahal.data.LogRepository
+import com.mtwabpin.kolahal.data.Stores
 import com.mtwabpin.kolahal.notifications.KolahalNotificationListener
 import com.mtwabpin.kolahal.notifications.Notif
 import com.mtwabpin.kolahal.notifications.NotifActions
@@ -36,6 +38,7 @@ import com.mtwabpin.kolahal.shell
 import com.mtwabpin.kolahal.stays
 import com.mtwabpin.kolahal.waitForValue
 import com.mtwabpin.kolahal.waitUntil
+import com.mtwabpin.kolahal.withLab
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -160,6 +163,32 @@ class ReplyCommandsTest {
         assertTrue(said.text, "can't see whether it arrived" in said.text)
         assertEquals("1", said.ctx.values[LogContext.PERSONAL])
         assertEquals(emptyList<String>(), filled.toList())
+    }
+
+    /** While a lesson of `help learn` waits: your own Enter still sends, and nothing else does. */
+    @Test
+    fun aLessonNeitherSendsNorStopsAReply(): Unit = withLab(Lab.Feature.REPLY, Lab.Feature.LEARN) {
+        val tips = Stores.TIPS.open(context)
+        val learned = tips.getStringSet(LearnCommands.LEARNED, null)?.toSet()
+        try {
+            post(1, "Llreply Sam", "Friday?")
+            enter("help learn cal")
+            assertTrue(runner.run("reply Llreply Sam cal").single().startsWith("Not sent yet"))
+            assertTrue(enter("cal && reply Llreply Sam cal").any { it.text.startsWith("Not sent yet") })
+            assertEquals(LogKind.ERROR, enter("help learn reply").single().kind)
+            stays("nothing sent") { got.isEmpty() }
+
+            enter("reply Llreply Sam cal")
+            waitUntil("the reply") { got.isNotEmpty() }
+            assertEquals(listOf<Pair<String?, String?>>("Llreply Sam" to "cal"), got.toList())
+            // The word in the message isn't the command the lesson waits for.
+            assertEquals("cal", tips.getString(LearnCommands.CURRENT, null))
+        } finally {
+            tips.edit(commit = true) {
+                remove(LearnCommands.CURRENT)
+                putStringSet(LearnCommands.LEARNED, learned)
+            }
+        }
     }
 
     /** From an alias, a chain, a gesture, a button or Run again: it waits in the prompt. */
