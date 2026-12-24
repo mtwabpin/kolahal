@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:47]
+// LAST_UPDATED: [2026-12-24 Thu 14:59]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -137,7 +137,9 @@ class NewLinesChipsTest {
         // The one with the newest line first.
         assertEquals("Alpha, 2 new", spoken(0))
         assertEquals("Beta, 1 new", spoken(1))
-        chip(0).assertHeightIsAtLeast(48.dp).assertIsNotSelected()
+        // A Material chip is drawn lower than what it takes a touch on: the row has that height.
+        compose.onNodeWithTag(NEW_LINES_TAG).assertHeightIsAtLeast(48.dp)
+        chip(0).assertIsNotSelected()
 
         chip(1).performClick()
         compose.waitUntil(5_000) { texts(vm) == listOf("b1") }
