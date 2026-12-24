@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:14]
+// LAST_UPDATED: [2026-12-24 Thu 12:19]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -47,6 +47,8 @@ object LabCommands {
         Edit(Lab.Feature.LOG_SEARCH, "log") {
             says("log only <kind>", "only commands, plugins, feeds, notifications, apps, calls, reminders, links or starred lines")
         },
+        Edit(Lab.Feature.AGENDA, "gui") { says("gui agenda", "events, reminders and todos of the next 14 days") },
+        Edit(Lab.Feature.AGENDA, "agenda") { copy(help = help.replace("calendar events", "calendar events, reminders and todos")) },
     )
 
     /** The features that change the catalog itself ([catalog]). */

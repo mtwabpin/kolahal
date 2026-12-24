@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:33]
+// LAST_UPDATED: [2026-12-24 Thu 12:19]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -82,6 +82,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.mtwabpin.kolahal.data.Lab
 import com.mtwabpin.kolahal.data.StyledText.ColorRole
 import com.mtwabpin.kolahal.productivity.TodoStore
 import com.mtwabpin.kolahal.productivity.TodoTags
@@ -405,7 +406,7 @@ fun WidgetSettingsScreen(vm: TerminalViewModel) {
                             PartsGroup(
                                 widgets,
                                 w,
-                                WidgetParts.offered(kind, spec, look, script = ref != null, agenda = builtin == WidgetSource.AGENDA),
+                                WidgetParts.offered(kind, spec, look, script = ref != null, agenda = builtin == WidgetSource.AGENDA && Lab.has(Lab.Feature.AGENDA)),
                                 updatedWhy = UpdatedLine.why(
                                     spec,
                                     kind,

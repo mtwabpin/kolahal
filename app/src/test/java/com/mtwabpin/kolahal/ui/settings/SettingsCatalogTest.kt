@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:06]
+// LAST_UPDATED: [2026-12-24 Thu 12:19]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -114,6 +114,9 @@ class SettingsCatalogTest {
         assertTrue(Keys.AGENDA_PLANS in Keys.CONFIG_ONLY)
         assertTrue(Keys.AGENDA_PLANS.default)
         assertEquals("Reminders and todos in the agenda", SettingTitles[Keys.AGENDA_PLANS.key])
+        // It belongs to a Lab feature: nothing shows it while that is off, with Lab on or not.
+        assertFalse(Lab.shows(Keys.AGENDA_PLANS, on = true) { false })
+        assertTrue(Lab.shows(Keys.AGENDA_PLANS, on = true) { it == Lab.Feature.AGENDA })
     }
 
     /**

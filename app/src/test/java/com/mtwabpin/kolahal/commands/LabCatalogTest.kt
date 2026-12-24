@@ -1,8 +1,9 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:14]
+// LAST_UPDATED: [2026-12-24 Thu 12:19]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
 import com.mtwabpin.kolahal.data.Lab
+import com.mtwabpin.kolahal.terminal.GuiScreens
 import com.mtwabpin.kolahal.withLab
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -42,6 +43,14 @@ class LabCatalogTest {
             assertTrue("links" in help("log"))
             assertEquals(plain.filter { it.name != "log" }, CommandCatalog.COMMANDS.filter { it.name != "log" })
         }
+        assertFalse("todos" in help("agenda"))
+        val screen = GuiScreens.named("agenda")
+        withLab(Lab.Feature.AGENDA) {
+            assertTrue("reminders and todos" in help("agenda") && "events, reminders and todos" in help("gui"))
+            assertEquals("Events, reminders and todos of the next 14 days", GuiScreens.named("agenda")!!.what)
+        }
+        assertSame(screen, GuiScreens.named("agenda"))
+        assertEquals("Your calendar's next 14 days", screen!!.what)
         assertSame(plain, CommandCatalog.COMMANDS)
     }
 

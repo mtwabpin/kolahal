@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:14]
+// LAST_UPDATED: [2026-12-24 Thu 12:19]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -103,6 +103,16 @@ object Lab {
                 "Search the log by day and kind",
                 "While you search with /, chips over the prompt narrow it to a day, links, starred lines or a kind.\nTyped, they are @yesterday, @fri, @12dec, @links",
             ),
+        ),
+
+        /** Reminders and todos among the calendar's events: `agenda`, the Agenda screen and the Agenda card ([com.mtwabpin.kolahal.productivity.DayPlan]). */
+        AGENDA(
+            switch = Switch(
+                "agenda",
+                "Reminders and todos in the agenda",
+                "The agenda command, the Agenda screen and new Agenda widgets show reminders, and todos with a due day, among the events.\nAn Agenda widget you have already has a switch for them in its settings",
+            ),
+            settings = setOf("agenda.todos"),
         ),
 
         /** A typed line that matches nothing can become a reminder, a todo, a note or a search ([com.mtwabpin.kolahal.terminal.SaveLine]). */

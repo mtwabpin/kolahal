@@ -1,6 +1,8 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:33]
+// LAST_UPDATED: [2026-12-24 Thu 12:19]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
+
+import com.mtwabpin.kolahal.data.Lab
 
 /**
  * The parts of a card a person can hide or show on its settings page: What shows. Each placed card
@@ -10,8 +12,8 @@ package com.mtwabpin.kolahal.widgets
  * - [ICON]: the card's icon ([WidgetBase.icon]), where its look draws one.
  * - [UPDATED]: off by default ([OFF]). When the card's content was last set, always, where the card
  *   writes the age of old content: "Updated 3 min ago" ([com.mtwabpin.kolahal.ui.widgets.UpdatedLine]).
- * - [PLANS]: the Agenda card's reminders and todos among its events. Off for a card placed before
- *   1.16.0, so an update changes nobody's page, and on for a new one ([byDefault]).
+ * - [PLANS]: the Agenda card's reminders and todos among its events (Lab). Off for a card placed before
+ *   they were turned on, so that changes nobody's page, and on for a new one ([byDefault]).
  * A part is an id, a short lowercase word, so parts can join later (one a script names) without
  * changing how they are kept: an id this version doesn't know is kept, and hides nothing.
  */
@@ -29,7 +31,7 @@ object WidgetParts {
 
     /** The [OFF] parts that a new card of the widget [source] shows, and a card after Reset ([PlacedWidget.shown]). */
     fun byDefault(source: String?): Set<String> =
-        if (WidgetSource.builtinId(source) == WidgetSource.AGENDA) setOf(PLANS) else emptySet()
+        if (Lab.has(Lab.Feature.AGENDA) && WidgetSource.builtinId(source) == WidgetSource.AGENDA) setOf(PLANS) else emptySet()
 
     /** Whether the card [w] shows [part]: one that is [OFF] once it is turned on, any other until it is hidden. */
     fun shows(w: PlacedWidget, part: String): Boolean =
