@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 13:57]
+// LAST_UPDATED: [2026-12-25 Fri 03:51]
 // REVIEWED: no
 package com.mtwabpin.kolahal.feeds
 
@@ -193,6 +193,18 @@ class FeedUrlTest {
         )
         assertEquals("https://example.com/rss", FeedUrl.normalize("feed:https://example.com/rss"))
         assertEquals("https://example.com/Path", FeedUrl.normalize("https://example.com/Path"))
+        assertEquals("https://xn--bcher-kva.de:8443/feed", FeedUrl.normalize("https://bücher.de:8443/feed"))
+    }
+
+    /** An address keeps its name and password, also a name that is an email address. Read again, it stays as it is. */
+    @Test
+    fun keepsTheLogin() {
+        assertEquals("https://me:secret@example.com/feed", FeedUrl.normalize("me:secret@Example.com/feed"))
+        val kept = "https://me%40mail.com:secret@example.com:8443/feed"
+        assertEquals(kept, FeedUrl.normalize("https://me@mail.com:secret@example.com:8443/feed"))
+        assertEquals(kept, FeedUrl.normalize(kept))
+        assertEquals("https://me:p%40ss@example.com/feed", FeedUrl.normalize("https://me:p@ss@example.com/feed"))
+        assertEquals("https://me@xn--bcher-kva.de/feed", FeedUrl.normalize("https://me@bücher.de/feed"))
     }
 
     @Test

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-21 Sat 16:22]
+// LAST_UPDATED: [2026-12-25 Fri 03:51]
 // REVIEWED: no
 package com.mtwabpin.kolahal.feeds
 
@@ -28,15 +28,18 @@ object FeedUrl {
         val uri = runCatching { URI(s) }.getOrNull() ?: return null
         val scheme = uri.scheme?.lowercase() ?: return null
         if (scheme != "http" && scheme != "https") return null
-        // java.net.URI finds no host in an international name (bücher.de). OkHttp finds it, as punycode.
-        val host = uri.host?.lowercase()?.takeIf { it.isNotEmpty() } ?: s.toHttpUrlOrNull()?.host
-        ?: return null
-        val port =
-            uri.port.takeUnless { it == -1 || (scheme == "http" && it == 80) || (scheme == "https" && it == 443) }
+        // java.net.URI finds no host in an international name (bücher.de), nor beside a login with an @ of its own
+        // (me@example.com:secret@…), and then no login and no port either. OkHttp finds all three, the name as punycode.
+        val host = uri.host?.lowercase()?.takeIf { it.isNotEmpty() }
+        val read = if (host == null) s.toHttpUrlOrNull() ?: return null else null
+        val login = if (read == null) uri.rawUserInfo
+        else read.encodedUsername + if (read.encodedPassword.isEmpty()) "" else ":" + read.encodedPassword
+        val port = (read?.port ?: uri.port)
+            .takeUnless { it == -1 || (scheme == "http" && it == 80) || (scheme == "https" && it == 443) }
         return buildString {
             append(scheme).append("://")
-            uri.rawUserInfo?.let { append(it).append('@') }
-            append(host)
+            login?.takeIf { it.isNotEmpty() }?.let { append(it).append('@') }
+            append(host ?: read?.host)
             port?.let { append(':').append(it) }
             append(uri.rawPath.orEmpty().ifEmpty { "/" })
             uri.rawQuery?.let { append('?').append(it) }
