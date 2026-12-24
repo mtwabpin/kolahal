@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:24]
+// LAST_UPDATED: [2026-12-24 Thu 13:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -605,6 +605,19 @@ object ApiDocs {
         ApiDoc("sleep", "sleep(ms)", "Pause up to ${HostApi.SLEEP_MAX_MS} ms", LUA),
         ApiDoc("sleep", "await sleep(ms)", "Pause up to ${HostApi.SLEEP_MAX_MS} ms (async)", JS),
         ApiDoc("print", "print(...)", "Log the values joined by tabs", LUA),
+        ApiDoc(
+            "require",
+            "require(name) -> value",
+            "Run one of the plugin's own modules, named in its @modules line, and give what it returns. It runs once: later calls give the same value",
+            LUA,
+        ),
+        ApiDoc(
+            "require",
+            "require(name) -> value",
+            "Run one of the plugin's own modules, named in its @modules line, and give its module.exports. It runs once: later calls give the same value. " +
+                    "A module has no await outside its async functions",
+            JS,
+        ),
         ApiDoc("args", "args", "Arguments when run as a command, or a tap's or button's args (list of strings)", kind = VALUE),
         ApiDoc("argline", "argline", "Arguments joined by spaces", kind = VALUE),
         ApiDoc(
@@ -1371,6 +1384,11 @@ object ApiDocs {
             "web", "<file>, …",
             "The web files it brings for the web cards of its page: HTML, CSS, JavaScript and SVG. Only a plugin from Get plugins can bring some. Needs Kolahal 1.15.0",
             example = "@web lesson.html, lesson.css, quiz.js",
+        ),
+        Directive(
+            "modules", "<name>, …",
+            "Its other code files, up to ${PluginPack.MAX_MODULES}, which the code takes in with require. Needs Kolahal ${ScriptMeta.MODULES_SINCE}",
+            example = "@modules forecast, icons",
         ),
         Directive("every", "<15m|1h|1d>", "The timer it suggests, set when it is added: 15m at the shortest, a week at most, or off", example = "@every 30m"),
         Directive("at", "<HH:mm>, …", "The daily times it suggests", example = "@at 07:30, 21:00"),

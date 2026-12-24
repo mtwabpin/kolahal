@@ -9,9 +9,9 @@
 return "hello, " .. (argline ~= "" and argline or "world")
 ```
 
-What a run returns is printed. An error stops the run with a red line.
+What a run returns is printed. An error stops the run.
 
-Lua and JavaScript have the same API. In Lua every call blocks. In JavaScript top-level `await` and `return` work, and `Promise.all` runs requests at once. No `require`.
+Lua and JavaScript have the same API. In Lua every call blocks. In JavaScript top-level `await` and `return` work, and `Promise.all` runs requests at once.
 
 ### Plugin header
 
@@ -22,26 +22,27 @@ Header lines are comments at the top: `-- @name value` in Lua, `// @name value` 
 | `@command` | Runs by its name at the prompt: `<name> args…`. |
 | `@desc <text>` | One line, shown in `help`, suggestions and Plugins. |
 | `@usage [<args>]` | Its arguments: `[<city>]`; its words are suggested as you type. Empty: it takes none. |
-| `@uses <what>, …` | What it may use: see "What a plugin may use". A call without its item stops with an error. |
-| `@on <event>, …` | Events: `unlock`, `charger`, `unplug`, `wifi`, `offline`, `vpn`, `notification`, `boot`, `headset`. `notification <package> …` runs only for those apps. |
-| `@share <kind>, …` | Takes what the user shares with it from other apps: `text`, `link`, `image`. 1.14.0. |
+| `@uses <what>, …` | See "What a plugin may use". A call without its item is an error. |
+| `@on <event>, …` | `unlock`, `charger`, `unplug`, `wifi`, `offline`, `vpn`, `notification`, `boot`, `headset`. `notification <package> …` runs only for those apps. |
+| `@share <kind>, …` | Takes what is shared with it from other apps: `text`, `link`, `image`. 1.14.0. |
 | `@every 1h` | Its timer: `15m` (the shortest), `2h`, `1d`, a number of minutes, or `off`; at most a week. Runs that go online wait for a network. |
 | `@at 07:30, 18:00` | Daily times, HH:mm. On the minute with `allow alarms`, else within the hour. |
-| `@widget <kind> [<size>]` | It fills a card on the widgets page: see "Widgets". |
+| `@widget <kind> [<size>]` | Fills a card on the widgets page: see "Widgets". |
 | `@option <name> <default> <description>` | A setting the user changes, read as `options.<name>` (always text). |
 | `@secret <NAME> <site> <description>` | An API key the user sets, read with `secrets.get`, sent only to that site. |
 | `@connects <host> …` | Hosts it may request: `a.com`, `*.a.com`, `*`. |
 | `@service <name>`, `@terms <url>`, `@content ai\|people\|data` | For About this service. |
 | `@gives <name>, …` | Values it gives shaders with `shader.give` (up to 8): small letters, digits, `-` and `_`, at most 20. |
-| `@shaders <name>, …` | The shaders it brings, in Get plugins only. In a plugin written here, leave it out: name one from the Shaders tab. 1.15.0. |
-| `@notify` | Suggests turning its notifications on. |
+| `@shaders <name>, …` | The shaders it brings, in Get plugins only. Leave it out: name one from the Shaders tab. 1.15.0. |
+| `@modules <name>, …` | Its other code files. Leave it out: write one file. 1.17.0. |
+| `@notify` | Suggests notifications. |
 | `@title <text>` | Its name in Plugins. |
-| `@icon <name>` | A widget icon name: the GUI log ends its lines with it, not its name. |
+| `@icon <name>` | A widget icon name, at the end of its lines in the GUI log. |
 | `@author <name>`, `@version <x.y>`, `@tags <word>, …` | Who wrote it; its version; search words. |
 | `@requires <x.y.z>` | The oldest Kolahal it runs on. |
 
 - `@option`: the name (a letter, then letters, digits, `_`; at most 32); the default is one word, `"several words"` or `""`; a default like `metric|imperial` offers a choice, and its first word is the default. Set in its sheet or with `plugin set <name> <option> <value>`.
-- `@secret OWM_KEY api.openweathermap.org Your OpenWeather key`: the name (as above), the site (subdomains included; several with commas; `*` is any site), a description. Set in its sheet or with `plugin secret <name> <NAME>`.
+- `@secret OWM_KEY api.openweathermap.org Your OpenWeather key`: the name (as above), the site (with its subdomains; several with commas; `*` is any), a description. Set in its sheet or with `plugin secret <name> <NAME>`.
 - With `@uses tty` it is a command only: no `@every`, `@at`, `@on`, `@widget`, `@share` or `schedule.at`.
 
 ### Runs
@@ -67,7 +68,7 @@ Each run starts fresh: keep what lasts in `store`, many rows in `db`.
 | `widget` | its card wants content: when placed, when older than `staleAfter`, on `refresh`, on a tap on a card with no `tap` |
 | `refresh` | a pinned status line's `refresh` |
 
-For a further widget, `event.instance` is its number as text (`"2"`).
+`event.instance`: a further widget's number as text (`"2"`).
 
 ### Plugin API
 
@@ -131,6 +132,7 @@ Each returns styled text. Roles: `accent`, `link`, `info`, `muted`, `text`, `goo
 | `secrets.get(name)` | → a placeholder for an `@secret` key, or nil/null until set. Put it in a URL, header, body or `auth`; Kolahal fills it in only in https requests to its site. |
 | `json.encode(value)`, `json.decode(text)` | Lua only (JavaScript has `JSON`): a table to JSON text, and back (arrays start at 1; bad JSON is an error, so `pcall` web text). |
 | `sleep(ms)` | Waits, up to 5000 ms a call. |
+| `require(name)` | → what a file of `@modules` returns. |
 | `schedule.at(time, opts?)` | Runs it once at `time` (seconds), within 366 days. `opts`: `id` (`"run"`; the same id replaces a waiting run), `args` (text). Up to 20 waiting, 5 minutes apart. To repeat, set the next in each run. |
 | `schedule.list()`, `schedule.cancel(id?)` | → its waiting runs, `[{ id, at, args }]`; cancels one, or all without `id` → bool. |
 | `files.list()`, `files.read(name)` | → its folder's files, `[{ name, size, changed }]`; the text of one, up to 4 MB. |

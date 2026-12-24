@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:08]
+// LAST_UPDATED: [2026-12-24 Thu 13:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -467,6 +467,21 @@ object ApiExamples {
             lua = """
             local b = device.battery()
             print("Battery", b.level, b.charging)
+            """,
+        )
+        add(
+            "require",
+            lua = """
+            -- @modules forecast
+            -- forecast.lua ends with: return { today = … }
+            local forecast = require("forecast")
+            log(forecast.today("Tokyo"))
+            """,
+            js = """
+            // @modules forecast
+            // forecast.js ends with: exports.today = …
+            const forecast = require("forecast");
+            log(forecast.today("Tokyo"));
             """,
         )
         add(
