@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:32]
+// LAST_UPDATED: [2026-12-24 Thu 16:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.notes
 
@@ -87,6 +87,7 @@ import com.mtwabpin.kolahal.ui.fieldColors
 import com.mtwabpin.kolahal.ui.home.rememberToday
 import com.mtwabpin.kolahal.ui.noAutofill
 import com.mtwabpin.kolahal.ui.noMatchText
+import com.mtwabpin.kolahal.ui.onFirstLine
 import com.mtwabpin.kolahal.ui.pageSides
 import com.mtwabpin.kolahal.ui.produceIo
 import com.mtwabpin.kolahal.ui.rememberNoticeSnackbar
@@ -268,7 +269,7 @@ private fun NoteRow(
                 { NotePreview(preview) }
             },
             trailingContent = {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.onFirstLine(), verticalAlignment = Alignment.CenterVertically) {
                     if (note.pinned) {
                         Icon(
                             painterResource(R.drawable.ic_push_pin_fill),

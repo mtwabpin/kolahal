@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:29]
+// LAST_UPDATED: [2026-12-24 Thu 16:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.onboarding
 
@@ -75,6 +75,7 @@ import com.mtwabpin.kolahal.ui.SwitchRow
 import com.mtwabpin.kolahal.ui.bottomBarRoom
 import com.mtwabpin.kolahal.ui.crossFade
 import com.mtwabpin.kolahal.ui.narrowOut
+import com.mtwabpin.kolahal.ui.onFirstLine
 import com.mtwabpin.kolahal.ui.produceIo
 import com.mtwabpin.kolahal.ui.scripts.STARTER_SETS
 import com.mtwabpin.kolahal.ui.settings.StatusDot
@@ -473,6 +474,7 @@ private fun TheLog(vm: TerminalViewModel) =
                         Icon(
                             painterResource(icon),
                             null,
+                            Modifier.onFirstLine(),
                             tint = MaterialTheme.colorScheme.primary
                         )
                     },

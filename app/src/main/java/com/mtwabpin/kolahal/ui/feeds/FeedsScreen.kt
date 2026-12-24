@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:39]
+// LAST_UPDATED: [2026-12-24 Thu 16:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.feeds
 
@@ -129,6 +129,7 @@ import com.mtwabpin.kolahal.ui.PageHint
 import com.mtwabpin.kolahal.ui.SwitchRow
 import com.mtwabpin.kolahal.ui.TagsRow
 import com.mtwabpin.kolahal.ui.fieldColors
+import com.mtwabpin.kolahal.ui.onFirstLine
 import com.mtwabpin.kolahal.ui.produceIo
 import com.mtwabpin.kolahal.ui.relative
 import com.mtwabpin.kolahal.ui.rememberSheetCloser
@@ -708,6 +709,7 @@ private fun FeedRow(
         // The handle first, always shown; the list takes a drag that starts on it ([HANDLE_WIDTH]).
         leadingContent = {
             Row(
+                Modifier.onFirstLine(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {

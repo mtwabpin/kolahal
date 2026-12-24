@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:32]
+// LAST_UPDATED: [2026-12-24 Thu 16:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -62,6 +62,7 @@ import com.mtwabpin.kolahal.ui.PageBack
 import com.mtwabpin.kolahal.ui.PageHint
 import com.mtwabpin.kolahal.ui.home.HeaderMonitor
 import com.mtwabpin.kolahal.ui.largeText
+import com.mtwabpin.kolahal.ui.onFirstLine
 import com.mtwabpin.kolahal.ui.onHandle
 import com.mtwabpin.kolahal.ui.pageSides
 import com.mtwabpin.kolahal.ui.rememberMissing
@@ -362,6 +363,7 @@ internal fun HeaderPartsScreen(vm: TerminalViewModel) {
                                 Icon(
                                     painterResource(icon),
                                     null,
+                                    Modifier.onFirstLine(),
                                     tint = MaterialTheme.colorScheme.primary
                                 )
                             },
@@ -372,6 +374,7 @@ internal fun HeaderPartsScreen(vm: TerminalViewModel) {
                             // The chevron: a tap opens a page. Then the handle; one that can't be put on has none.
                             trailingContent = {
                                 Row(
+                                    Modifier.onFirstLine(),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(16.dp),
                                 ) {

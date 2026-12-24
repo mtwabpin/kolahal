@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:32]
+// LAST_UPDATED: [2026-12-24 Thu 16:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -71,6 +71,7 @@ import com.mtwabpin.kolahal.ui.SheetAction
 import com.mtwabpin.kolahal.ui.SheetActions
 import com.mtwabpin.kolahal.ui.bottomBarRoom
 import com.mtwabpin.kolahal.ui.copyText
+import com.mtwabpin.kolahal.ui.onFirstLine
 import com.mtwabpin.kolahal.ui.theme.Term
 import com.mtwabpin.kolahal.ui.theme.navigationBarScrim
 import com.mtwabpin.kolahal.ui.theme.segColors
@@ -132,7 +133,7 @@ private fun TableListRow(table: TableSummary, index: Int, count: Int, onOpen: ()
         colors = segColors(),
         supportingContent = { Text("${Tables.count(table.rows, "row")}, ${Tables.count(table.columns.toLong(), "column")}") },
         trailingContent = {
-            Icon(painterResource(R.drawable.ic_chevron_right), null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Icon(painterResource(R.drawable.ic_chevron_right), null, Modifier.onFirstLine(), tint = MaterialTheme.colorScheme.onSurfaceVariant)
         },
     ) { Text(table.name, fontFamily = Term.fontFamily) }
 }

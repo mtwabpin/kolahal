@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:39]
+// LAST_UPDATED: [2026-12-24 Thu 16:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -106,6 +106,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.findRootCoordinates
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInRoot
@@ -144,6 +145,7 @@ import com.mtwabpin.kolahal.commands.CommandParsing
 import com.mtwabpin.kolahal.data.Quietly
 import com.mtwabpin.kolahal.terminal.Notice
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
+import com.mtwabpin.kolahal.ui.scripts.lineHeightDp
 import com.mtwabpin.kolahal.ui.theme.navigationBarScrim
 import com.mtwabpin.kolahal.ui.theme.segColors
 import com.mtwabpin.kolahal.ui.theme.segShapes
@@ -256,6 +258,21 @@ fun ConnectedChoices(
     }
 }
 
+/**
+ * For what stands before or after a list row's title: an icon, a checkbox, a value. It is on the title's line, centered,
+ * however tall the row and large the text. Material puts it at the top of a row of three lines or more, so an icon stood
+ * over the middle of a large title, and a small value over that of any.
+ */
+@Composable
+internal fun Modifier.onFirstLine(): Modifier {
+    val line = MaterialTheme.typography.bodyLarge.lineHeightDp()
+    return layout { measurable, constraints ->
+        val placeable = measurable.measure(constraints.copy(minHeight = 0))
+        val height = maxOf(placeable.height, line.roundToPx())
+        layout(placeable.width, height) { placeable.place(0, (height - placeable.height) / 2) }
+    }
+}
+
 data class Action(
     val icon: Int,
     val title: String,
@@ -278,6 +295,7 @@ fun ActionGroup(actions: List<Action>, leading: (@Composable (Int) -> Unit)? = n
                     else Icon(
                         painterResource(a.icon),
                         null,
+                        Modifier.onFirstLine(),
                         tint = MaterialTheme.colorScheme.primary
                     )
                 },
@@ -287,6 +305,7 @@ fun ActionGroup(actions: List<Action>, leading: (@Composable (Int) -> Unit)? = n
                         Icon(
                             painterResource(R.drawable.ic_chevron_right),
                             null,
+                            Modifier.onFirstLine(),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
@@ -1172,7 +1191,7 @@ internal fun ValueRow(
                 // Without a width limit, these are the defaults of Text: as many lines as it needs.
                 maxLines = if (valueMaxWidth != null) 1 else Int.MAX_VALUE,
                 overflow = if (valueMaxWidth != null) TextOverflow.Ellipsis else TextOverflow.Clip,
-                modifier = if (valueMaxWidth != null) Modifier.widthIn(max = valueMaxWidth) else Modifier,
+                modifier = Modifier.onFirstLine().then(if (valueMaxWidth != null) Modifier.widthIn(max = valueMaxWidth) else Modifier),
             )
         },
         // A row without a detail is one line: 48 dp, the touch size, not a list's 56 dp.

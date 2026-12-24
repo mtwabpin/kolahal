@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:32]
+// LAST_UPDATED: [2026-12-24 Thu 16:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.agenda
 
@@ -69,6 +69,7 @@ import com.mtwabpin.kolahal.ui.LIST_TOP
 import com.mtwabpin.kolahal.ui.LabeledIconButton
 import com.mtwabpin.kolahal.ui.MenuPopup
 import com.mtwabpin.kolahal.ui.animatedItem
+import com.mtwabpin.kolahal.ui.onFirstLine
 import com.mtwabpin.kolahal.ui.home.rememberNow
 import com.mtwabpin.kolahal.ui.pageSides
 import com.mtwabpin.kolahal.ui.produceIo
@@ -246,7 +247,7 @@ private fun AllowRow(modifier: Modifier, onAllow: () -> Unit) {
         onClick = onAllow,
         shapes = segShapes(0, 1),
         colors = segColors(),
-        leadingContent = { Icon(painterResource(R.drawable.ic_calendar), null) },
+        leadingContent = { Icon(painterResource(R.drawable.ic_calendar), null, Modifier.onFirstLine()) },
         supportingContent = { Text("Tap to allow calendar access") },
         modifier = modifier
             .fillMaxWidth()

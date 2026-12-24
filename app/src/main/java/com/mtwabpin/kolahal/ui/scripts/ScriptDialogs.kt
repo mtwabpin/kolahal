@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:39]
+// LAST_UPDATED: [2026-12-24 Thu 16:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -72,6 +72,7 @@ import com.mtwabpin.kolahal.ui.LabeledIconButton
 import com.mtwabpin.kolahal.ui.SwitchRow
 import com.mtwabpin.kolahal.ui.fieldColors
 import com.mtwabpin.kolahal.ui.noAutofill
+import com.mtwabpin.kolahal.ui.onFirstLine
 import com.mtwabpin.kolahal.ui.produceIo
 import com.mtwabpin.kolahal.ui.saysChoice
 import com.mtwabpin.kolahal.ui.wordsAtStart
@@ -224,7 +225,7 @@ internal fun UpdateAllDialog(
                     ListItem(
                         checked = on,
                         onCheckedChange = { ticked[s.id] = it },
-                        leadingContent = { Checkbox(checked = on, onCheckedChange = null) },
+                        leadingContent = { Checkbox(checked = on, onCheckedChange = null, modifier = Modifier.onFirstLine()) },
                         supportingContent = {
                             Text(
                                 buildAnnotatedString {

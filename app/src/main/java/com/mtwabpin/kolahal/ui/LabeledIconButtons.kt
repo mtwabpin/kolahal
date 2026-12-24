@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:19]
+// LAST_UPDATED: [2026-12-24 Thu 16:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -93,7 +93,7 @@ internal fun RowEndIconButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     tint: Color? = null,
-) = LabeledIconButton(icon, label, onClick, Modifier.touchArea(24.dp).then(modifier), tint = tint)
+) = LabeledIconButton(icon, label, onClick, Modifier.onFirstLine().touchArea(24.dp).then(modifier), tint = tint)
 
 /**
  * Takes [shown] (square) in the layout, but measures what follows at the 48 dp minimum touch size,

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:32]
+// LAST_UPDATED: [2026-12-24 Thu 16:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.totp
 
@@ -85,6 +85,7 @@ import com.mtwabpin.kolahal.ui.noMatchText
 import com.mtwabpin.kolahal.ui.PageWay
 import com.mtwabpin.kolahal.ui.SearchField
 import com.mtwabpin.kolahal.ui.crossFade
+import com.mtwabpin.kolahal.ui.onFirstLine
 import com.mtwabpin.kolahal.ui.pageSides
 import com.mtwabpin.kolahal.ui.rememberPageMotion
 import com.mtwabpin.kolahal.ui.theme.navigationBarScrim
@@ -592,7 +593,7 @@ private fun AccountItem(
                 { Text(subtitle, maxLines = 1, overflow = TextOverflow.Ellipsis) }
             },
             trailingContent = {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.onFirstLine(), verticalAlignment = Alignment.CenterVertically) {
                     CodeText(shownCode, color, codeStyle(MaterialTheme.typography.titleLarge), "totp-code-${account.id}")
                     Spacer(Modifier.width(12.dp))
                     CountdownRing({ fraction }, color, Modifier.testTag("totp-ring-${account.id}"))

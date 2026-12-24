@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:32]
+// LAST_UPDATED: [2026-12-24 Thu 16:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.todo
 
@@ -133,6 +133,7 @@ import com.mtwabpin.kolahal.ui.fieldColors
 import com.mtwabpin.kolahal.ui.inComposer
 import com.mtwabpin.kolahal.ui.inViewAtOpen
 import com.mtwabpin.kolahal.ui.noAutofill
+import com.mtwabpin.kolahal.ui.onFirstLine
 import com.mtwabpin.kolahal.ui.produceIo
 import com.mtwabpin.kolahal.ui.rememberNoticeSnackbar
 import com.mtwabpin.kolahal.ui.rememberPageMotion
@@ -688,6 +689,7 @@ private fun TodoRow(
             checked = todo.done,
             onCheckedChange = if (reordering) null else { _: Boolean -> onToggle() },
             modifier = Modifier
+                .onFirstLine()
                 .semantics { contentDescription = checkWords(todo) }
                 .testTag("todo-check-${todo.id}"),
         )
@@ -699,7 +701,7 @@ private fun TodoRow(
                     painterResource(R.drawable.ic_drag_handle),
                     contentDescription = "Drag to reorder",
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.testTag("drag-todo-${todo.id}"),
+                    modifier = Modifier.onFirstLine().testTag("drag-todo-${todo.id}"),
                 )
             }
         }
@@ -711,6 +713,7 @@ private fun TodoRow(
                     contentDescription = "Pinned",
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier
+                        .onFirstLine()
                         .size(18.dp)
                         .testTag("todo-pinned-${todo.id}"),
                 )
