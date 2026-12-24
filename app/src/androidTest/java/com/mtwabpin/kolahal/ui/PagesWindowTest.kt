@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:24]
+// LAST_UPDATED: [2026-12-24 Thu 16:14]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -10,6 +10,7 @@ import android.os.Build
 import android.os.Bundle
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowManager
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.lifecycle.Lifecycle
@@ -24,9 +25,12 @@ import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.notFirstStart
 import com.mtwabpin.kolahal.resumed
 import com.mtwabpin.kolahal.resumedNow
+import com.mtwabpin.kolahal.shader.ShaderCatalog
+import com.mtwabpin.kolahal.shader.Shaders
 import com.mtwabpin.kolahal.tasksOf
 import com.mtwabpin.kolahal.terminal.Navigation
 import com.mtwabpin.kolahal.terminal.Screen
+import com.mtwabpin.kolahal.terminal.ShaderSheetRequest
 import com.mtwabpin.kolahal.terminal.SharedTerminal
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.waitFor
@@ -225,6 +229,38 @@ class PagesWindowTest {
             compose.waitUntil(5_000) { homeDrawn() }
             instrumentation.runOnMainSync { vm.peek(null) }
             compose.waitUntil(5_000) { !homeDrawn() }
+        }
+    }
+
+    /**
+     * A shader's sheet has home as its picture for as long as it is open, with nothing turned on. The phone's wallpaper is
+     * behind the window for one that works on text, where home shows it, and not for a scene, which has a ground of its own.
+     */
+    @Test
+    fun aShadersSheetHasHomeAsItsPicture() {
+        assumeTrue("shaders need Android 13", Shaders.supported)
+        val fine = "// @text\nuniform shader content;\nhalf4 main(float2 p) { return content.eval(p); }"
+        val scene = "uniform float2 resolution;\nhalf4 main(float2 p) { return half4(half2(p / resolution), 0.0, 1.0); }"
+        val config = Config.get(context)
+        config.set(Keys.LOG_WALLPAPER, "40")
+        Shaders.save(context, "zz-text", fine)
+        Shaders.save(context, "zz-scene", scene)
+        try {
+            home { _, vm, _ ->
+                fun picture() = runCatching { compose.onAllNodesWithTag("home-picture").fetchSemanticsNodes().isNotEmpty() }.getOrDefault(false)
+                fun wallpaper(pages: Activity) = pages.window.attributes.flags and WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER != 0
+                vm.runCommand("gui shaders zz-text")
+                val pages = resumed(PagesActivity::class.java)
+                compose.waitUntil(10_000) { picture() && wallpaper(pages) }
+                instrumentation.runOnMainSync { ShaderSheetRequest.ask("zz-scene") }
+                compose.waitUntil(10_000) { picture() && !wallpaper(pages) }
+                assertEquals(ShaderCatalog.OFF, config[Keys.SCREEN_SHADER])
+                instrumentation.runOnMainSync { pages.onBackPressedDispatcher.onBackPressed() }
+                compose.waitUntil(10_000) { !picture() }
+                assertEquals("the tab stays", Screen.SHADERS, vm.screen.value)
+            }
+        } finally {
+            for (name in listOf("zz-text", "zz-scene")) Shaders.remove(context, name)
         }
     }
 

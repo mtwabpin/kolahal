@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 15:50]
+// LAST_UPDATED: [2026-12-24 Thu 16:14]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -257,7 +257,7 @@ private fun ParamRow(
     inSeries: Boolean,
     plain: Boolean,
 ) {
-    // A tap on a number's title or value says it can be held, in a toast, as a tap on the sheet's eye does.
+    // A tap on a number's title or value says it can be held, in a toast: a message of the page would be under the panel.
     val context = LocalContext.current
     val number = param.choices.isEmpty()
     // A number that isn't following a value can be typed: hold its title or its value, as in Settings.

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 22:02]
+// LAST_UPDATED: [2026-12-24 Thu 16:14]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -62,7 +62,7 @@ internal fun PageBack(own: Boolean = false, onBack: () -> Unit) {
 internal fun PageContent(vm: TerminalViewModel, screen: Screen, onPickWidget: (ProviderEntry) -> Unit) {
     Box(
         // Solid over the wallpaper too. Settings, Shaders and Config are the exceptions: they show home
-        // through them while you drag a look slider or hold the eye button.
+        // through them while you drag a look slider or hold the eye button, and as the picture of a shader's sheet.
         Modifier
             .fillMaxSize()
             .then(
