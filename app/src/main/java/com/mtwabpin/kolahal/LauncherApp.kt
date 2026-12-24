@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 15:55]
+// LAST_UPDATED: [2026-12-24 Thu 21:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal
 
@@ -18,6 +18,7 @@ import com.mtwabpin.kolahal.control.WallpaperMatch
 import com.mtwabpin.kolahal.data.AutoBackup
 import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.CustomThemes
+import com.mtwabpin.kolahal.data.EditorTexts
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.Lab
 import com.mtwabpin.kolahal.data.KvStore
@@ -253,6 +254,8 @@ class LauncherApp : Application(), Configuration.Provider {
             ShareTargets.sync(this)
             // Databases of plugins that are gone, and those kept for an Undo of an earlier process.
             runCatching { PluginDb.sweep(this) }
+            // Unsaved text of plugins that are gone.
+            runCatching { EditorTexts.sweep(this) }
             // These must not stop each other, but a failure is logged (once a day): a reminder not set again stays unseen otherwise.
             val quietly = Quietly
             // After an update from 1.15 or older: the plugins from the library it came with are from kolahal-scripts now.

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 21:03]
+// LAST_UPDATED: [2026-12-24 Thu 21:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.editor
 
@@ -16,6 +16,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
+import com.mtwabpin.kolahal.data.EditorTexts
 import com.mtwabpin.kolahal.data.Script
 import com.mtwabpin.kolahal.data.sha256Hex
 import com.mtwabpin.kolahal.script.PluginPack
@@ -419,7 +420,7 @@ internal class EditorDrafts(private val dir: File) {
 
     companion object {
         /** Those of the editor of plugin [id]. */
-        fun of(context: Context, id: Long) = EditorDrafts(File(context.noBackupFilesDir, "editor-drafts/$id"))
+        fun of(context: Context, id: Long) = EditorDrafts(EditorTexts.drafts(context, id))
     }
 }
 

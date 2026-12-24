@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:44]
+// LAST_UPDATED: [2026-12-24 Thu 21:13]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -212,6 +212,7 @@ class CommandProcessorTest {
             run("config set lab.plugin-pages on").single()
                 .startsWith("lab.plugin-pages was removed\nPlugin pages are always on")
         )
+        assertTrue(run("config set lab.plugin-files on").single().startsWith("lab.plugin-files was removed\nPlugins can always have several files"))
     }
 
     @Test
