@@ -102,7 +102,7 @@ object FullBackup {
 
     /**
      * Replaces preferences and tables with the backup's. Returns how many rows were restored. A row that its
-     * table doesn't take is left out, and [skipped] says how many there were.
+     * table doesn't take, or that is too large to read back, is left out, and [skipped] says how many there were.
      */
     fun importRaw(context: Context, data: Map<*, *>, skipped: MutableList<String> = ArrayList()): Int {
         var rows = 0
@@ -149,9 +149,8 @@ object FullBackup {
                         else -> row
                     }
                     // A value too big to read back would break home for good: every row must fit the 2 MB
-                    // window a query reads through. Kolahal never writes such a value, so only an edited file has one.
-                    if (oversized(t.name, clean)) continue
-                    if (insert(db, t.name, values(clean, columns))) rows++ else refused++
+                    // window a query reads through. Only an edited file has one, or a note of more than 1 MB.
+                    if (!oversized(t.name, clean) && insert(db, t.name, values(clean, columns))) rows++ else refused++
                 }
                 // A backup made before todos had places (1.2) puts them in the order they were made.
                 if (t.name == "todos") Db.placeTodos(db)
@@ -216,7 +215,7 @@ object FullBackup {
     /**
      * After the plugins are in: gives each that came from the file ([taken]) the option values it has there, in place of its
      * own. Any other plugin here isn't in the file, or only shares the name of one that was skipped: it keeps what was set for
-     * it. Returns how many values came in, and [skipped] says how many the table refused.
+     * it. Returns how many values came in, and [skipped] says how many didn't.
      */
     fun importOptions(context: Context, data: Map<*, *>, taken: Set<String>, skipped: MutableList<String> = ArrayList()): Int {
         val rows = ((data["tables"] as? Map<*, *>)?.get("kv") as? List<*>)?.filterIsInstance<Map<*, *>>() ?: return 0
@@ -230,8 +229,8 @@ object FullBackup {
             }
             val columns = columns(db, "kv")
             for (row in rows) {
-                if (optionsOf(row["scope"]?.toString().orEmpty()) !in taken || oversized("kv", row)) continue
-                if (insert(db, "kv", values(row, columns))) set++ else refused++
+                if (optionsOf(row["scope"]?.toString().orEmpty()) !in taken) continue
+                if (!oversized("kv", row) && insert(db, "kv", values(row, columns))) set++ else refused++
             }
         }
         if (refused > 0) skipped += "$refused of the file's option values"

@@ -1334,8 +1334,10 @@ class BackupAndLibraryTest {
                 mapOf("text" to "bknote-big" + "x".repeat(3 * 1024 * 1024), "created" to now),
             )
             data["tables"] = tables
-            FullBackup.importRaw(context, data)
+            val skipped = ArrayList<String>()
+            FullBackup.importRaw(context, data, skipped)
             assertEquals(listOf("bknote-small"), notes())
+            assertTrue("the result says so: $skipped", "1 of the file's notes" in skipped)
         } finally {
             db.delete("notes", "text LIKE 'bknote-%'", null)
         }
