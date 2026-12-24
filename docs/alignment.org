@@ -98,6 +98,7 @@ So look at a picture before you "fix" a number you only read. The two faults tha
    python3 tools/alignment-moved.py before after 1.5-    # only pictures whose name begins so
    #+end_src
 
+   Take both runs on the same emulator: another one can have a taller status bar, and then all of a page seems to have moved.
    Everything on that list should be something you meant to move. Then measure your fix as well: one fell short the first time, and only the
    second run showed it.
 6. *Fix the same fault everywhere* it is built the same way, in the shared piece, and say in the commit which pages changed.
