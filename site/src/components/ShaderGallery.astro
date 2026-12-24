@@ -486,8 +486,13 @@ const json = JSON.stringify(payload).replace(/</g, '\\u003c');
 			if (nav?.type !== 'navigate' && typeof y === 'number') return scrollTo({ top: y, behavior: 'instant' });
 			const li = /^#shader-[a-z0-9_-]+$/.test(location.hash) ? document.getElementById(location.hash.slice(1)) : null;
 			if (!li || li.hidden) return;
-			li.scrollIntoView({ block: 'center', behavior: 'instant' });
-			li.querySelector('a')!.focus({ preventScroll: true });
+			const show = () => {
+				li.scrollIntoView({ block: 'center', behavior: 'instant' });
+				li.querySelector('a')!.focus({ preventScroll: true });
+			};
+			show();
+			// Once the page has loaded the browser goes to the address's place itself, and takes the focus away.
+			if (document.readyState !== 'complete') addEventListener('load', () => setTimeout(show), { once: true });
 		}
 		const leave = () => {
 			if (list) history.replaceState({ ...history.state, shadersAt: scrollY }, '', location.pathname + toQuery(filters));
