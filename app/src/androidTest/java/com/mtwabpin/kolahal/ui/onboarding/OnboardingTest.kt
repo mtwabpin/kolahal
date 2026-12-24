@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 23:45]
+// LAST_UPDATED: [2026-12-24 Thu 20:27]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.onboarding
 
@@ -123,6 +123,29 @@ class OnboardingTest {
     private fun tap(text: String) {
         compose.onNodeWithText(text).performScrollTo().performClick()
         compose.waitForIdle()
+    }
+
+    /** The first page's sample has the times of this phone's own zone, in its 12 or 24 hours, and none of it is cut. */
+    @Test
+    fun theSampleOfDateHasThisPhonesTimes() {
+        config.set(Keys.CLOCK_24H, "on")
+        show()
+        compose.waitForIdle()
+        val zone = java.time.ZoneId.systemDefault()
+        // The minute may turn between the drawing and the reading: the one before is right as well.
+        val now = java.time.Instant.now()
+        val answers = listOf(now, now.minusSeconds(60)).map { clockSample(it, zone, clock24 = true) }
+        for (place in listOf("Tokyo", "London")) {
+            val node = compose.onNodeWithTag("tour-clock $place", useUnmergedTree = true)
+            node.assertIsDisplayed()
+            val config = node.fetchSemanticsNode().config
+            val shown = config[SemanticsProperties.Text].single().text
+            assertTrue("$place: $shown", answers.any { a -> a.single { it.place == place }.detail == shown })
+            val layouts = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+            config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
+            val drawn = layouts.single()
+            assertTrue("$place is cut", (0 until drawn.lineCount).all { drawn.getLineRight(it) - drawn.getLineLeft(it) <= drawn.size.width + 1 })
+        }
     }
 
     @Test

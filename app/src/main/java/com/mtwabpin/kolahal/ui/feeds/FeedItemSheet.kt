@@ -1,11 +1,10 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:40]
+// LAST_UPDATED: [2026-12-24 Thu 20:22]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.feeds
 
 import android.content.Context
 import android.content.Intent
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
@@ -22,7 +21,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.referentialEqualityPolicy
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -34,11 +32,11 @@ import com.mtwabpin.kolahal.feeds.FeedInfo
 import com.mtwabpin.kolahal.feeds.FeedItem
 import com.mtwabpin.kolahal.feeds.FeedWords
 import com.mtwabpin.kolahal.ui.GuiSheet
+import com.mtwabpin.kolahal.ui.LineWithPlace
 import com.mtwabpin.kolahal.ui.SheetAction
 import com.mtwabpin.kolahal.ui.SheetActions
 import com.mtwabpin.kolahal.ui.OnSettled
 import com.mtwabpin.kolahal.ui.SheetPager
-import com.mtwabpin.kolahal.ui.SheetPlace
 import com.mtwabpin.kolahal.ui.SheetTitle
 import com.mtwabpin.kolahal.ui.placeOf
 
@@ -127,7 +125,7 @@ private fun PagerState.keyOf(page: Int): Any? = layoutInfo.visiblePagesInfo.firs
 
 /** One item's page of the preview: it scrolls on its own when it is taller than the sheet. */
 @Composable
-private fun ItemPreview(item: FeedItem, feed: FeedInfo?, now: Long, place: String) {
+private fun ItemPreview(item: FeedItem, feed: FeedInfo?, now: Long, place: String?) {
     Column(
         Modifier
             .verticalScroll(rememberScrollState())
@@ -139,7 +137,7 @@ private fun ItemPreview(item: FeedItem, feed: FeedInfo?, now: Long, place: Strin
             val picture = rememberFeedPicture(url, across, HERO)
             if (picture?.isFailure != true) LeadPicture(picture?.getOrNull(), item.durationS)
         }
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        LineWithPlace(place, MaterialTheme.typography.bodySmall) { modifier ->
             ItemDetails(
                 feed,
                 item.author,
@@ -147,14 +145,7 @@ private fun ItemPreview(item: FeedItem, feed: FeedInfo?, now: Long, place: Strin
                 item.comments,
                 item.read,
                 item.saved,
-                modifier = Modifier.weight(1f),
-            )
-            // At the end of the grey line, so the title and the summary stay where they were. Its line
-            // is the grey line's height, so the line is no taller.
-            SheetPlace(
-                place,
-                Modifier.padding(start = 12.dp),
-                style = MaterialTheme.typography.labelLarge.copy(lineHeight = MaterialTheme.typography.bodySmall.lineHeight),
+                modifier = modifier,
             )
         }
         Spacer(Modifier.height(8.dp))

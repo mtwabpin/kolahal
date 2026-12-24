@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:24]
+// LAST_UPDATED: [2026-12-24 Thu 20:22]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -14,6 +14,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasContentDescription
@@ -40,6 +41,7 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.mtwabpin.kolahal.apps.AppNames
@@ -933,7 +935,7 @@ class ScriptSheetTest {
         compose.waitForIdle()
     }
 
-    /** Waits for plugin [name]'s page to show, with its name and its [place] in the list under it. */
+    /** Waits for plugin [name]'s page to show, with its name and its [place] in the list. */
     private fun waitForPage(name: String, place: String) {
         compose.waitForNode(hasText(place) and inPage(name))
         compose.onNode(hasText("$name.lua") and inPage(name)).assertIsDisplayed()
@@ -941,7 +943,7 @@ class ScriptSheetTest {
     }
 
     /**
-     * Opened on the middle one of three, the sheet says "2 of 3" under its name. A swipe left shows the
+     * Opened on the middle one of three, the sheet says "2 of 3". A swipe left shows the
      * next plugin in the list's order, a swipe right the one before; nothing comes before the first.
      */
     @Test
@@ -961,6 +963,27 @@ class ScriptSheetTest {
             runCatching { compose.onNode(hasText("1 of 3") and inPage(SWIPE[0])).assertIsDisplayed() }.isSuccess
         }
         waitForPage(SWIPE[0], "1 of 3")
+    }
+
+    /** The place in the list is at the end of the plugin's facts, on their first line, not on a line of its own under the name. */
+    @Test
+    fun thePlaceIsAtTheEndOfTheFacts() {
+        createSwipeThree()
+        openSheet(SWIPE[1], query = SWIPE_QUERY)
+        waitForPage(SWIPE[1], "2 of 3")
+        val place = compose.onNode(hasText("2 of 3") and inPage(SWIPE[1])).getUnclippedBoundsInRoot()
+        val facts = compose.onNode(hasText("Lua") and inPage(SWIPE[1])).getUnclippedBoundsInRoot()
+        assertTrue("$place isn't after $facts", place.left >= facts.right)
+        assertTrue("$place isn't on the first line of $facts", place.top < facts.top + 4.dp && place.top > facts.top - 4.dp)
+    }
+
+    /** A search that finds one plugin: its sheet has no place in the list, as there is nothing to swipe to. */
+    @Test
+    fun theOnlyPluginHasNoPlace() {
+        create("local x = 1")
+        openSheet(query = "sstest")
+        compose.onNode(hasText("Lua") and inPage("sstest")).assertIsDisplayed()
+        compose.onNode(hasText("1 of", substring = true) and inPage("sstest")).assertDoesNotExist()
     }
 
     /** After a swipe, the foot's Run runs the plugin shown, not the one the sheet was opened on. */

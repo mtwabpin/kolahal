@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 17:07]
+// LAST_UPDATED: [2026-12-24 Thu 20:25]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -26,7 +26,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
@@ -56,8 +55,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -75,8 +74,9 @@ import com.mtwabpin.kolahal.terminal.WidgetScript
 import com.mtwabpin.kolahal.ui.EmptyNote
 import com.mtwabpin.kolahal.ui.GuiListPage
 import com.mtwabpin.kolahal.ui.NoMatchNote
-import com.mtwabpin.kolahal.ui.PageBack
 import com.mtwabpin.kolahal.ui.SearchField
+import com.mtwabpin.kolahal.ui.SearchPageBack
+import com.mtwabpin.kolahal.ui.largeText
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
 import com.mtwabpin.kolahal.widgets.PlacedIds
 import com.mtwabpin.kolahal.widgets.ProviderEntry
@@ -200,11 +200,10 @@ internal fun pickerScriptRows(scripts: Collection<WidgetScript>): List<PickerScr
  * - [placed]: how many are on the page. [most]: how many there may be.
  * - A built-in widget is placed once: "Added".
  * - A script's own widget may be placed again, each with its own options, up to
- *   [WidgetRef.MAX_PER_SCRIPT]: "Added · tap to add another". At the most, the row counts them.
+ *   [WidgetRef.MAX_PER_SCRIPT]: the row counts them, "Added · 1 of 6".
  */
 internal fun pickerAdded(placed: Int, most: Int = 1): String? = when {
     placed <= 0 -> null
-    placed < most -> "Added · tap to add another"
     most > 1 -> "Added · $placed of $most"
     else -> "Added"
 }
@@ -317,7 +316,7 @@ fun WidgetPickerScreen(vm: TerminalViewModel, onPick: (ProviderEntry) -> Unit) {
         onPauseOrDispose {}
     }
     val snackbar = rememberWidgetMessages(widgets)
-    PageBack(own = query.isNotEmpty()) { if (query.isNotEmpty()) query = "" else vm.closeScreen() }
+    SearchPageBack(query, onEmpty = { query = "" }, onBack = vm::closeScreen)
     // Free the pictures when the picker closes, and also when Android asks (the app is hidden or
     // memory is low). The more memory Kolahal holds, the more likely Android is to close it.
     // Cards decode their pictures again when the user returns.
@@ -540,8 +539,9 @@ private fun AppHeader(g: ProviderGroup) {
 /**
  * One of Kolahal's own widgets: its [title], [what] it is (its kind, or "Built-in"),
  * and the [size] it starts with. [added] is what it says when one is on the page already
- * ([pickerAdded]): "Added", or for a script's own widget that a tap adds another. Null says
- * nothing. A check mark comes before it.
+ * ([pickerAdded]): "Added", or for a script's own widget how many of how many. Null says
+ * nothing. A check mark comes before it ([AddedMark]).
+ * - While a tap adds another, a screen reader says so.
  * - When it is [full], it can add no more: the card is off (no ripple, a tap does nothing, a
  *   screen reader says it is unavailable and reads "Added"), and its preview and title are drawn
  *   at 38%, as Material draws a disabled list item. Its "Added" stays legible, to say why.
@@ -572,7 +572,9 @@ private fun KolahalWidgetCard(
             disabledContainerColor = container,
             disabledContentColor = contentColorFor(container),
         ),
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(if (added != null && !full) Modifier.semantics { onClick(label = ADD_ANOTHER, action = null) } else Modifier),
     ) {
         if (preview != null) {
             Column(Modifier.padding(CARD_ROOM)) {
@@ -594,41 +596,37 @@ private val CARD_ROOM = PaddingValues(horizontal = 16.dp, vertical = 12.dp)
 /** What a row that can add no more is drawn at: Material's emphasis for disabled content. */
 private const val DIMMED = 0.38f
 
-/** The line of [KolahalWidgetCard]: the title and what it is, then [added] and the size. [full] dims all but [added]. */
+/** What a screen reader says a tap does on the row of a script whose widget is on the page already. */
+internal const val ADD_ANOTHER = "Add another"
+
+/**
+ * The line of [KolahalWidgetCard]: the title and what it is, then [added] and the size. [full] dims all but [added].
+ * With large text [added] is under the title, which needs the room beside it.
+ */
 @Composable
 private fun KolahalWidgetLine(title: String, what: String, size: WidgetSize, added: String?, full: Boolean) {
     val dim = Modifier.alpha(if (full) DIMMED else 1f)
+    val large = largeText()
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f).then(dim)) {
-            Text(
-                title,
-                style = MaterialTheme.typography.titleSmall,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                what,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+        Column(Modifier.weight(1f)) {
+            Column(dim) {
+                Text(
+                    title,
+                    style = MaterialTheme.typography.titleSmall,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    what,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (added != null && large) AddedMark(added, full, Modifier.padding(top = 4.dp))
         }
-        if (added != null) {
-            Spacer(Modifier.width(8.dp))
-            // A row that can add another says so in the accent; one that can't, in the quieter text color.
-            val color = if (full) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary
-            Icon(painterResource(R.drawable.ic_check), null, Modifier.size(16.dp), tint = color)
-            Spacer(Modifier.width(4.dp))
-            // The longer words wrap in their own corner, so the title keeps its room.
-            Text(
-                added,
-                style = MaterialTheme.typography.labelLarge,
-                color = color,
-                textAlign = TextAlign.End,
-                modifier = Modifier.widthIn(max = 132.dp),
-            )
-        }
+        if (added != null && !large) AddedMark(added, full, Modifier.padding(start = 8.dp))
         Spacer(Modifier.width(8.dp))
         Text(
             "${size.cells}×${size.rows}",
@@ -636,6 +634,17 @@ private fun KolahalWidgetLine(title: String, what: String, size: WidgetSize, add
             color = MaterialTheme.colorScheme.outline,
             modifier = dim,
         )
+    }
+}
+
+/** A check mark with [words] right after it, on one line. In the accent while the row can add another, else ([full]) in the quieter text color. */
+@Composable
+private fun AddedMark(words: String, full: Boolean, modifier: Modifier) {
+    val color = if (full) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        Icon(painterResource(R.drawable.ic_check), null, Modifier.size(16.dp), tint = color)
+        Spacer(Modifier.width(4.dp))
+        Text(words, style = MaterialTheme.typography.labelLarge, color = color, maxLines = 1)
     }
 }
 

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:49]
+// LAST_UPDATED: [2026-12-24 Thu 20:27]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.onboarding
 
@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
@@ -46,6 +47,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
@@ -55,6 +57,7 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
@@ -68,12 +71,14 @@ import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.Stores
 import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
+import com.mtwabpin.kolahal.terminal.WorldClock
 import com.mtwabpin.kolahal.ui.ConnectedChoices
 import com.mtwabpin.kolahal.ui.PageBack
 import com.mtwabpin.kolahal.ui.SwitchRow
 import com.mtwabpin.kolahal.ui.WrapRow
 import com.mtwabpin.kolahal.ui.bottomBarRoom
 import com.mtwabpin.kolahal.ui.crossFade
+import com.mtwabpin.kolahal.ui.home.rememberNow
 import com.mtwabpin.kolahal.ui.narrowOut
 import com.mtwabpin.kolahal.ui.onFirstLine
 import com.mtwabpin.kolahal.ui.produceIo
@@ -85,7 +90,11 @@ import com.mtwabpin.kolahal.ui.theme.Term
 import com.mtwabpin.kolahal.ui.theme.segColors
 import com.mtwabpin.kolahal.ui.theme.segShapes
 import com.mtwabpin.kolahal.ui.widenIn
+import com.mtwabpin.kolahal.ui.widgets.rememberClock24
 import com.mtwabpin.kolahal.ui.wordsAtStart
+import java.time.Instant
+import java.time.ZoneId
+import java.util.Locale
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 
@@ -412,12 +421,39 @@ private fun Welcome() = Page("") {
             softWrap = false,
         )
         line("date tokyo london", command = true)
-        line("Tokyo   10:45 PM · 3h 30m ahead")
-        line("London   2:45 PM · 4h 30m behind")
+        ClockSample()
         Spacer(Modifier.height(6.dp))
         line("todo add call the bank", command = true)
         line(" 1. [ ] call the bank")
         line("1 open")
+    }
+}
+
+/** The places of the first page's sample, as `date tokyo london` finds them. By their ids: finding them by name sorts every zone first. */
+private val SAMPLE_PLACES = listOf(WorldClock.Place("Tokyo", "Asia/Tokyo"), WorldClock.Place("London", "Europe/London"))
+
+/** What `date tokyo london` answers at [now] in the zone [here], worked out as the command does ([WorldClock.line]). */
+internal fun clockSample(now: Instant, here: ZoneId, clock24: Boolean, locale: Locale = Locale.getDefault()): List<WorldClock.Line> =
+    SAMPLE_PLACES.map { WorldClock.line(it, now, here, clock24, locale) }
+
+/**
+ * The answer in the first page's sample ([clockSample]), by the phone's own clock, zone and 12 or 24 hours: each place, and
+ * its time in a column after the names. A time with its day, when it is another day there, wraps in the column.
+ */
+@Composable
+private fun ClockSample() {
+    val now = rememberNow()
+    val clock24 = rememberClock24()
+    val lines = remember(now, clock24) { clockSample(now.first.toInstant(), ZoneId.systemDefault(), clock24) }
+    val style = Term.text.copy(color = Term.fg)
+    val measurer = rememberTextMeasurer()
+    val names = with(LocalDensity.current) { lines.maxOf { measurer.measure(it.place, style, maxLines = 1).size.width }.toDp() }
+    for (line in lines) Row(
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        modifier = Modifier.semantics(mergeDescendants = true) {},
+    ) {
+        Text(line.place, style = style, maxLines = 1, softWrap = false, modifier = Modifier.width(names))
+        Text(line.detail, style = style, modifier = Modifier.weight(1f).testTag("tour-clock ${line.place}"))
     }
 }
 

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 22:45]
+// LAST_UPDATED: [2026-12-24 Thu 20:22]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -44,7 +44,7 @@ internal fun SharedShaderPage(
     actions: ShaderActions,
     e: SharedShader,
     state: SharedState?,
-    place: String,
+    place: String?,
     onUninstall: () -> Unit,
 ) {
     val files by Shaders.version.collectAsStateWithLifecycle()

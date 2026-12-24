@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 09:20]
+// LAST_UPDATED: [2026-12-24 Thu 20:22]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -1171,12 +1171,13 @@ class GetMoreScreenTest {
         compose.onNode(chip("Updates · 1")).performClick()
         compose.waitForNode(chip("Updates · 1") and isSelected())
         compose.onNode(row("Joke of the day")).performClick()
-        compose.waitForNode(inSheet("1 of 1"))
+        compose.waitForNode(inSheet("Joke of the day"))
+        // The only one of the list: nothing says where it is in it.
+        compose.onNode(inSheet("1 of 1")).assertDoesNotExist()
         tapWhenEnabled("Update to 2.2")
         compose.waitUntil(5_000) { scripts.byName(joke.name)?.code == jokeNext.code }
         compose.waitForNode(row("Joke of the day") and fullState("Installed"))
         compose.onNode(inSheet("Joke of the day")).assertIsDisplayed()
-        compose.onNode(inSheet("1 of 1")).assertIsDisplayed()
         androidx.test.uiautomator.UiDevice.getInstance(InstrumentationRegistry.getInstrumentation()).pressBack()
         compose.waitFor("the sheet closed") {
             compose.onAllNodes(hasTestTag(SHARED_PAGER_TAG)).fetchSemanticsNodes().isEmpty()

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:48]
+// LAST_UPDATED: [2026-12-24 Thu 20:22]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -69,6 +69,7 @@ import com.mtwabpin.kolahal.script.ScriptMeta
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.ErrorTextButton
 import com.mtwabpin.kolahal.ui.GuiSheet
+import com.mtwabpin.kolahal.ui.LineWithPlace
 import com.mtwabpin.kolahal.ui.SheetCloser
 import com.mtwabpin.kolahal.ui.noAutofill
 import com.mtwabpin.kolahal.ui.rememberSheetCloser
@@ -90,7 +91,6 @@ import com.mtwabpin.kolahal.ui.relative
 import com.mtwabpin.kolahal.ui.OnSettled
 import com.mtwabpin.kolahal.ui.RowEndIconButton
 import com.mtwabpin.kolahal.ui.SheetPager
-import com.mtwabpin.kolahal.ui.SheetPlace
 import com.mtwabpin.kolahal.ui.placeOf
 import com.mtwabpin.kolahal.ui.SheetAction
 import com.mtwabpin.kolahal.ui.SheetActions
@@ -163,7 +163,7 @@ internal fun scriptPageTag(name: String) = "script-page-$name"
  *   a shader's sheet ([SheetPager]). [onShow] gets the plugin each swipe comes to rest on. The plugin shown
  *   stays by its id when [pages] change.
  * - Each page is one plugin's sheet ([ScriptSheetPage]), with its own state and dialogs, and its place in
- *   the list ("3 of 12") under its name.
+ *   the list ("3 of 12") at the end of its facts.
  * - Run, Run with…, Edit and Export are pinned at its foot ([GuiSheet]'s foot), near the thumb. They are the
  *   shown plugin's. A command, or a plugin with `@on` or `@at`, also has Run with… ([RunWithDialog]):
  *   arguments, or an event to simulate.
@@ -248,8 +248,8 @@ internal fun ScriptSheet(
 }
 
 /**
- * One plugin's page of its sheet ([ScriptSheet]): its name, its place in the list ([place], "3 of 12") and
- * its facts at the top, then on/off, its widget and page, access, notifications, stored data, timers,
+ * One plugin's page of its sheet ([ScriptSheet]): its name and its facts at the top, with its place in the
+ * list at their end ([place], "3 of 12"; null for the only one), then on/off, its widget and page, access, notifications, stored data, timers,
  * the shared version and delete. It scrolls on its own.
  * It reads nothing from the script's code but its options, its events and the apps its
  * `@on notification` names: the page already read the rest ([info]).
@@ -264,7 +264,7 @@ private fun ScriptSheetPage(
     /** How a copy from Get plugins compares with its source. Null for a script the user wrote. */
     copy: ScriptCopy?,
     folders: Map<Long, PluginFolder>?,
-    place: String,
+    place: String?,
     /** The sheet's: Delete and Stored data slide it down first. */
     closer: SheetCloser,
     onEnabled: (Boolean) -> Unit,
@@ -356,21 +356,22 @@ private fun ScriptSheetPage(
                 tint = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
-        // Where it is in the list, as a shader's sheet shows it under the name.
-        SheetPlace(place)
         title?.let { Text(it, style = MaterialTheme.typography.titleMedium) }
-        Text(
-            listOfNotNull(
-                if (s.lang == ScriptLang.LUA) "Lua" else "JavaScript",
-                byLine,
-                copy?.addedSource?.let { "From $it" },
-                if (isCommand) "Command" else null,
-                desc
+        LineWithPlace(place, MaterialTheme.typography.bodyMedium) { modifier ->
+            Text(
+                listOfNotNull(
+                    if (s.lang == ScriptLang.LUA) "Lua" else "JavaScript",
+                    byLine,
+                    copy?.addedSource?.let { "From $it" },
+                    if (isCommand) "Command" else null,
+                    desc
+                )
+                    .joinToString(" · "),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = modifier,
             )
-                .joinToString(" · "),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        }
         val files by produceIo(emptyMap<String, String>(), s.name, s.allCode, copy, what = "Reading a plugin's files") {
             PluginPack.all(context, s.name)
         }
