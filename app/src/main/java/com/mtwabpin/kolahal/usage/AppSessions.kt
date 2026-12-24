@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-28 Sat 11:55]
+// LAST_UPDATED: [2026-12-25 Fri 00:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.usage
 
@@ -51,6 +51,9 @@ class AppSessions(
         /**
          * Every app's sessions in [from, until), from [events] in time order. One app is in front at
          * a time; the second [Pair] is the app still in front at [until], if any.
+         * - With two apps on a split screen, the one that came last is in front. When it goes away for
+         *   more than [SAME_SESSION_MS] and the other stays, the other is in front from then on. That
+         *   is no open: it was on the screen all the time.
          * - An app's screens are followed by name: the app goes away only when none of them is in
          *   front. Moving from one screen of an app to another (its first screen pauses, the next
          *   comes to the front, the first stops) is one session and no open.
@@ -75,6 +78,8 @@ class AppSessions(
             // When the front app's last screen went away, while nothing else has come to the front yet.
             var awayAt: Long? = null
             var started = false
+            // The other apps with a screen in front (a split screen), the last one last.
+            val beside = LinkedHashMap<String, HashSet<String>>()
             fun close(at: Long) {
                 val app = front
                 if (app != null && at > frontSince) out += Session(app, frontSince, at, opened)
@@ -85,9 +90,22 @@ class AppSessions(
 
             fun open(pkg: String, screen: String, at: Long) {
                 front = pkg
+                beside.remove(pkg)?.let { screens += it }
                 screens += screen
                 frontSince = at
                 opened = true
+            }
+
+            /** The app in front went away, and by [now] nothing took its place: the one beside it is in front since. */
+            fun handOver(now: Long) {
+                val away = awayAt ?: return
+                if (now - away <= SAME_SESSION_MS) return
+                val next = beside.keys.lastOrNull() ?: return
+                close(away)
+                front = next
+                beside.remove(next)?.let { screens += it }
+                frontSince = away
+                opened = false
             }
             // The time of the last event read: a start-up ends a session there.
             var lastEvent = from
@@ -95,11 +113,18 @@ class AppSessions(
                 if (e.time !in from..<until) continue
                 val before = lastEvent
                 lastEvent = e.time
+                handOver(e.time)
                 when (e.type) {
                     RESUMED -> {
                         val away = awayAt
                         when {
                             front != e.pkg -> {
+                                // It didn't go away: the two are side by side.
+                                val other = front
+                                if (other != null && screens.isNotEmpty()) {
+                                    beside.remove(other)
+                                    beside[other] = HashSet(screens)
+                                }
                                 close(away ?: e.time); open(e.pkg, e.screen, e.time)
                             }
                             // Back after a while, with nothing between: opened again.
@@ -125,17 +150,25 @@ class AppSessions(
                         if (front == e.pkg) {
                             screens -= e.screen
                             if (screens.isEmpty() && awayAt == null) awayAt = e.time
+                        } else beside[e.pkg]?.let { there ->
+                            there -= e.screen
+                            if (there.isEmpty()) beside.remove(e.pkg)
                         }
                         started = true
                     }
                     // The phone started: whatever was in front ended with it, at the last event before.
-                    STARTUP -> close(awayAt ?: before)
+                    STARTUP -> {
+                        close(awayAt ?: before)
+                        beside.clear()
+                    }
                     SCREEN_OFF, LOCKED, SHUTDOWN -> {
                         close(awayAt ?: e.time)
+                        beside.clear()
                         started = true
                     }
                 }
             }
+            handOver(until)
             val stillInFront = front.takeIf { awayAt == null }
             close(awayAt ?: until)
             return out to stillInFront

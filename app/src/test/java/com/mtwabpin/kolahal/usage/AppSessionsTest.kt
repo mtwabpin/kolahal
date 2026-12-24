@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-28 Sat 11:55]
+// LAST_UPDATED: [2026-12-25 Fri 00:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.usage
 
@@ -163,6 +163,34 @@ class AppSessionsTest {
             assertEquals("$end", 2, s.opens)
             assertEquals("$end", 16 * min, s.total)
         }
+    }
+
+    /** Two apps on a split screen: one is closed, and the time after is the other's, which wasn't opened again. */
+    @Test
+    fun theOtherHalfOfASplitScreenGoesOn() {
+        val events = listOf(
+            front(app, 10 * min),
+            front(other, 12 * min),
+            away(other, 20 * min),
+            away(app, 50 * min),
+            front("home", 50 * min),
+        )
+        val s = of(events)
+        assertEquals(1, s.opens)
+        assertEquals(2 * min + 30 * min, s.total)
+        assertEquals(30 * min, s.longest)
+        assertEquals(8 * min, AppSessions.totals(AppSessions.sessions(events, from, 60 * min).first)[other])
+
+        // Still there at the end: it is in front.
+        assertTrue(of(events.take(3)).inFront)
+        // The other app moves from one of its screens to the next: it goes on, and isn't opened again.
+        val moved = listOf(front(app, 10 * min), front(other, 12 * min), away(other, 20 * min), front(other, 20 * min + 200))
+        val both = AppSessions.sessions(moved, from, 30 * min).first
+        assertEquals(1, both.count { it.pkg == other && it.opened })
+        assertEquals(mapOf(app to 2 * min, other to 18 * min), AppSessions.totals(both))
+        // The screen goes off with both on it: neither has time after.
+        val off = events.take(2) + Event(AppSessions.SCREEN_OFF, "android", 20 * min) + front("home", 40 * min) + away("home", 41 * min)
+        assertEquals(mapOf(app to 2 * min, other to 8 * min, "home" to min), AppSessions.totals(AppSessions.sessions(off, from, 60 * min).first))
     }
 
     /** A session over an hour's end counts in both hours. */
