@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:40]
+// LAST_UPDATED: [2026-12-24 Thu 12:00]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.feeds
 
@@ -39,6 +39,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.foundation.layout.Box
@@ -89,6 +90,7 @@ import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.feeds.FeedInfo
 import com.mtwabpin.kolahal.feeds.FeedRepository
 import com.mtwabpin.kolahal.feeds.FeedScheduler
+import com.mtwabpin.kolahal.feeds.FeedTags
 import com.mtwabpin.kolahal.feeds.FeedUrl
 import com.mtwabpin.kolahal.feeds.FeedWords
 import com.mtwabpin.kolahal.feeds.exportOpml
@@ -123,6 +125,7 @@ import com.mtwabpin.kolahal.ui.LabeledIconButton
 import com.mtwabpin.kolahal.ui.PageBack
 import com.mtwabpin.kolahal.ui.PageHint
 import com.mtwabpin.kolahal.ui.SwitchRow
+import com.mtwabpin.kolahal.ui.TagsRow
 import com.mtwabpin.kolahal.ui.fieldColors
 import com.mtwabpin.kolahal.ui.produceIo
 import com.mtwabpin.kolahal.ui.relative
@@ -157,6 +160,9 @@ private val FEED_INTERVALS = listOf(
  */
 private val HANDLE_WIDTH = 64.dp
 
+/** What the test tags of the tags on a feed's sheet start with ([TagsRow]). */
+internal const val FEED_TAGS_ID = "feed-sheet"
+
 /** The index in the list of the first feed's row: after the Subscriptions heading. */
 private const val FIRST_FEED_ROW = 1
 
@@ -174,6 +180,7 @@ private fun arranged(feeds: List<FeedInfo>?, order: List<Long>?): List<FeedInfo>
  *   settings in a bottom sheet, whose Show items opens the Feeds window on that feed; a handle at its
  *   start moves it in the order every list of feeds follows ([FeedRepository.move]);
  * - OPML import and export, and the feeds settings.
+ * A feed's sheet has its tags ([TagsRow]), by which the Feeds window can show several feeds together.
  * Mark all read, on a feed's sheet, says what it marked, with Undo.
  *
  * Reads and writes go to [FeedRepository] on [Dispatchers.IO]. Lists query again whenever
@@ -298,6 +305,8 @@ fun FeedsScreen(
         if (sheetFeed != null) {
             FeedSheet(
                 feed = sheetFeed,
+                // The tags of every feed, most used first; those this one has already aren't offered.
+                known = remember(feeds) { FeedTags.byUse(feeds.orEmpty()) },
                 onDismiss = { sheetFeedId = null },
                 onRefresh = {
                     io("Refresh") {
@@ -312,6 +321,10 @@ fun FeedsScreen(
                     io("Notifications") { repo.setNotify(sheetFeed.id, on); null }
                 },
                 onHistory = { on -> io("Update") { repo.setHistory(sheetFeed.id, on); null } },
+                // Only what a tap changed, so two quick taps both count.
+                onTags = { tags ->
+                    io("Update") { repo.changeTags(sheetFeed.id, add = tags - sheetFeed.tags.toSet(), remove = sheetFeed.tags - tags.toSet()); null }
+                },
                 onEnabled = { on ->
                     io("Update") { subscriptions.setEnabled(sheetFeed.id, on); null }
                 },
@@ -725,10 +738,12 @@ private fun FeedRow(
 @Composable
 private fun FeedSheet(
     feed: FeedInfo,
+    known: List<String>,
     onDismiss: () -> Unit,
     onRefresh: () -> Unit,
     onNotify: (Boolean) -> Unit,
     onHistory: (Boolean) -> Unit,
+    onTags: (List<String>) -> Unit,
     onEnabled: (Boolean) -> Unit,
     onInterval: (Int) -> Unit,
     onMarkAllRead: () -> Unit,
@@ -779,6 +794,17 @@ private fun FeedSheet(
                 IconLabel(R.drawable.ic_rss, "Show items")
             }
         }
+
+        Spacer(Modifier.height(16.dp))
+        Text(
+            "Tags",
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier
+                .padding(bottom = 8.dp)
+                .semantics { heading() },
+        )
+        TagsRow(feed.tags, known, id = FEED_TAGS_ID, fieldOpen = true, onChange = onTags)
 
         Spacer(Modifier.height(8.dp))
         SwitchRow(

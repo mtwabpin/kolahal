@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-19 Sat 19:53]
+// LAST_UPDATED: [2026-12-24 Thu 12:00]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.feeds
 
@@ -31,6 +31,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
@@ -48,6 +49,7 @@ import com.mtwabpin.kolahal.feeds.Feed
 import com.mtwabpin.kolahal.feeds.FeedRepository
 import com.mtwabpin.kolahal.feeds.FeedScheduler
 import com.mtwabpin.kolahal.feeds.FeedWorker
+import com.mtwabpin.kolahal.productivity.TodoTags
 import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.terminal.UiEvent
@@ -204,6 +206,64 @@ class FeedsScreenTest {
         compose.waitFor("the menu is still open") { compose.onAllNodesWithText("Export OPML").fetchSemanticsNodes().isEmpty() }
         compose.onNodeWithText("Add a feed").performClick()
         compose.onNodeWithText("Feed URL").assertExists()
+    }
+
+    /**
+     * The sheet's Tags: a feed's own as chips, a tap taking one away; the ones other feeds have to
+     * tap; and a field for another, which stays open. Each change is kept at once.
+     */
+    @Test
+    fun theSheetChangesAFeedsTags() {
+        val a = feed("KT Alpha")
+        val b = feed("KT Bravo")
+        repo.changeTags(a.id, add = listOf("kttesttech"))
+        repo.changeTags(b.id, add = listOf("kttestnews", "kttesttech"))
+        fun tags() = repo.byId(a.id)!!.tags
+        show()
+        openSheet("KT Alpha")
+        compose.onNodeWithTag("$FEED_TAGS_ID-tags-kttesttech").performScrollTo().assert(hasText("#kttesttech"))
+        // The tags to pick are narrowed by what is typed; the feed's own isn't among them.
+        compose.onNodeWithTag("$FEED_TAGS_ID-new-tag").performScrollTo().performTextInput("#KtTest")
+        compose.waitFor("the other feed's tag offered") {
+            compose.onAllNodes(hasTestTag("$FEED_TAGS_ID-new-tag-kttestnews")).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onAllNodes(hasTestTag("$FEED_TAGS_ID-new-tag-kttesttech")).assertCountEquals(0)
+        compose.onNodeWithTag("$FEED_TAGS_ID-new-tag-kttestnews").performScrollTo()
+            .assert(hasContentDescription("Add tag kttestnews")).performClick()
+        compose.waitFor("added") { tags() == listOf("kttesttech", "kttestnews") }
+
+        // A new one: Enter adds it.
+        compose.onNodeWithTag("$FEED_TAGS_ID-new-tag").performScrollTo().performTextInput("KtTestNew")
+        compose.onNodeWithTag("$FEED_TAGS_ID-new-tag").performImeAction()
+        compose.waitFor("the new one added") { tags() == listOf("kttesttech", "kttestnews", "kttestnew") }
+        compose.waitFor("its chip") {
+            compose.onAllNodes(hasTestTag("$FEED_TAGS_ID-tags-kttestnew")).fetchSemanticsNodes().isNotEmpty()
+        }
+
+        compose.onNodeWithTag("$FEED_TAGS_ID-tags-kttesttech").performScrollTo().performClick()
+        compose.waitFor("taken away") { tags() == listOf("kttestnews", "kttestnew") }
+        // The other feed keeps its own.
+        assertEquals(listOf("kttestnews", "kttesttech"), repo.byId(b.id)!!.tags)
+    }
+
+    /** A chip is a 48 dp target. With as many tags as a feed can have, there is no field and nothing to pick. */
+    @Test
+    fun theSheetsTagsAreTargetsAndHaveAMost() {
+        val a = feed("KT Alpha")
+        repo.changeTags(feed("KT Bravo").id, add = listOf("kttestother"))
+        repo.changeTags(a.id, add = (1..TodoTags.MAX).map { "kttest$it" })
+        show()
+        openSheet("KT Alpha")
+        val chip = compose.onNodeWithTag("$FEED_TAGS_ID-tags-kttest1").performScrollTo()
+        val height = chip.fetchSemanticsNode().touchBoundsInRoot.height
+        val least = with(compose.density) { 48.dp.toPx() }
+        assertTrue("$height of $least px", height >= least - 1f)
+        compose.onAllNodes(hasTestTag("$FEED_TAGS_ID-new-tag")).assertCountEquals(0)
+        compose.onAllNodes(hasTestTag("$FEED_TAGS_ID-new-tag-kttestother")).assertCountEquals(0)
+        chip.performClick()
+        compose.waitFor("room for another") {
+            compose.onAllNodes(hasTestTag("$FEED_TAGS_ID-new-tag")).fetchSemanticsNodes().isNotEmpty()
+        }
     }
 
     /**
