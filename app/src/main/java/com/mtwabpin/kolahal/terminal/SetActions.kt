@@ -1,10 +1,11 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:33]
+// LAST_UPDATED: [2026-12-24 Thu 12:09]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
 import android.content.Context
 import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Keys
+import com.mtwabpin.kolahal.data.Lab
 import com.mtwabpin.kolahal.data.Script
 import com.mtwabpin.kolahal.data.ScriptRepository
 import com.mtwabpin.kolahal.script.AllOrNothing
@@ -169,7 +170,7 @@ class SetActions(
      * list that was never read counts as one that has, as nothing is downloaded for this.
      */
     suspend fun leadsToSets(): Boolean = withContext(Dispatchers.IO) {
-        plugins.all().isEmpty() && Shaders.names.isEmpty() &&
+        Lab.has(Lab.Feature.STARTER_SETS) && plugins.all().isEmpty() && Shaders.names.isEmpty() &&
             scripts.scriptCatalog.kept().first { it.source.builtIn }.let { it.readAt == null || it.sets.isNotEmpty() }
     }
 

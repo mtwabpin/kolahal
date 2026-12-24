@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:33]
+// LAST_UPDATED: [2026-12-24 Thu 12:09]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -63,6 +63,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.DpSize
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mtwabpin.kolahal.R
+import com.mtwabpin.kolahal.data.Lab
 import com.mtwabpin.kolahal.script.PluginPack
 import com.mtwabpin.kolahal.script.ScriptAccess
 import com.mtwabpin.kolahal.script.ScriptCatalog
@@ -120,7 +121,7 @@ private val FILTERS = listSaver<SharedFilters, String>(
  * Get more: the plugins and the shaders shared in kolahal-scripts and in the sources you added, in one list. It is the one
  * place Kolahal gets them from; none come with it. Kolahal's templates are under New plugin instead
  * ([ScriptCatalog.Listing.offered]). Get plugins and Get shaders both open it, with the filter of their [kind] on.
- * - Starter sets, at the top, each install a shader and a few plugins that go together ([StarterSet], [SetSheet]). They show while
+ * - Starter sets (Lab), at the top, each install a shader and a few plugins that go together ([StarterSet], [SetSheet]). They show while
  *   the list isn't narrowed, and not those of which everything is here.
  * - Chips under the search narrow the list ([GetMoreList]): Plugins or Shaders, where each stands, what they are. With none
  *   on, everything shows. When the search finds more of the other kind, a line under the rows says so and shows them.
@@ -181,7 +182,9 @@ internal fun GetMoreScreen(vm: TerminalViewModel, kind: SharedKind) {
     val names = remember(scripts, shaderFiles) { scripts.mapTo(HashSet()) { it.name } to Shaders.names.toSet() }
     val settings by vm.shaderActions.settings.collectAsStateWithLifecycle()
     // What each set would install here. One of which nothing is left to install isn't offered.
-    val sets = remember(shared.sources, states, settings) {
+    val offered = Lab.has(Lab.Feature.STARTER_SETS)
+    val sets = remember(offered, shared.sources, states, settings) {
+        if (!offered) return@remember emptyList()
         val inUse = vm.shaderActions.inUse() != ShaderCatalog.OFF
         shared.sets.map { set -> set to SetPlan.of(set, inUse, Shaders.supported) { states[it.key]?.state } }.filterNot { it.second.nothing }
     }

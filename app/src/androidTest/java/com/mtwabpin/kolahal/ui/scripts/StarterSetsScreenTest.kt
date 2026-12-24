@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:33]
+// LAST_UPDATED: [2026-12-24 Thu 12:09]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -29,12 +29,14 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.mtwabpin.kolahal.ConfigReset
 import com.mtwabpin.kolahal.InstalledShaders
+import com.mtwabpin.kolahal.LabOn
 import com.mtwabpin.kolahal.ListedShader
 import com.mtwabpin.kolahal.LogLinesSince
 import com.mtwabpin.kolahal.SharedShaderLists
 import com.mtwabpin.kolahal.TestViewModels
 import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Keys
+import com.mtwabpin.kolahal.data.Lab
 import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.data.ScriptRepository
 import com.mtwabpin.kolahal.script.ScriptAccess
@@ -110,6 +112,9 @@ class StarterSetsScreenTest {
 
     /** One that the list has, but that can't be used: installing it fails, after the plugins. */
     private val broken = pond.copy(code = "half4 main(float2 p) { return half4(0); }")
+
+    @get:Rule
+    val lab = LabOn(Lab.Feature.STARTER_SETS)
 
     @Before
     fun theyAreShaders() = assumeTrue(Shaders.NEEDS, Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)
@@ -255,6 +260,16 @@ class StarterSetsScreenTest {
         compose.waitForNode(onSheet("Can't download it"))
         compose.onNode(hasTestTag(INSTALL_AGREE_TAG)).assertIsNotEnabled()
         nothingInstalled()
+    }
+
+    /** With Lab off Get more has its list alone, and nothing leads to a set. */
+    @Test
+    fun withoutLabThereAreNone() {
+        config.set(Keys.LAB_ON, "off")
+        val vm = show()
+        compose.waitForText(tide.title)
+        compose.onNodeWithTag(SET_SHELF_TAG).assertDoesNotExist()
+        assertFalse(runBlocking { vm.setActions.leadsToSets() })
     }
 
     /** The sets are over the whole list, of plugins and of shaders. A search looks for one thing, and hides them. */

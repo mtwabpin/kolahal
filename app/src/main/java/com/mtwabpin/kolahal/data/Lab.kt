@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:06]
+// LAST_UPDATED: [2026-12-24 Thu 12:09]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -93,6 +93,15 @@ object Lab {
                 "remind-line",
                 "Remind me of this line",
                 "Tap and hold a notification, a feed item, a link or a result in the log to be reminded of it later, or to add it to your todos",
+            ),
+        ),
+
+        /** A shader and a few plugins that go together, installed at once ([com.mtwabpin.kolahal.script.StarterSet]). */
+        STARTER_SETS(
+            switch = Switch(
+                "starter-sets",
+                "Starter sets",
+                "A shader and a few plugins that go together, installed in one tap.\nThey are at the top of Get more",
             ),
         ),
 
