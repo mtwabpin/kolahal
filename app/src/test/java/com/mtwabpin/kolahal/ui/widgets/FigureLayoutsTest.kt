@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 15:58]
+// LAST_UPDATED: [2026-12-24 Thu 16:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -59,9 +59,9 @@ class FigureLayoutsTest {
         val natural = listOf(20f, 100f, 30f, 40f)
         val right = listOf(true, false, true, true)
         assertEquals(
-            "the room left over goes to the words",
-            listOf(0 to 20f, 1 to 140f, 2 to 30f, 3 to 40f),
-            cardTableColumns(natural, right, null, 230f)
+            "the room left over is shared by their widths",
+            listOf(0 to 40f, 1 to 200f, 2 to 60f, 3 to 80f),
+            cardTableColumns(natural, right, null, 380f)
         )
         assertEquals(
             "the words get narrower first",
