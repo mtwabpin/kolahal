@@ -64,7 +64,7 @@ To filter a command's output or run several commands in a row, see [Pipes](/gett
 
 | Usage | Aliases | Description |
 | --- | --- | --- |
-| `feed [add <url>\|ls\|rm\|fetch\|read\|all\|open\|notify\|every\|on\|off] [<id>]` | `feeds` | RSS/Atom subscriptions with unread counts |
+| `feed [add <url>\|ls\|rm\|fetch\|read\|all\|open\|notify\|every\|tag\|untag\|on\|off] [<id>\|#tag]` | `feeds` | RSS/Atom subscriptions with unread counts |
 | `gui feeds` | | open the [Feeds window](/guides/feeds/#feeds-window): every feed's items together, newest first, with a chip for each feed at the bottom |
 | `rss <url>` | | fetch a feed into the log once |
 | `notifs [all\|mute <app>\|unmute <app>\|muted\|log [on\|off]\|clear]` | `notifications` | your notifications in the terminal (needs notification access: `allow read-notifications`) |
@@ -74,6 +74,7 @@ To filter a command's output or run several commands in a row, see [Pipes](/gett
 | Subcommand | Description |
 | --- | --- |
 | `feed`, `feed ls` | list subscriptions, in the [Feeds tab](/guides/feeds/#feeds-tab)'s order, with unread counts, check interval and status |
+| `feed #<tag>` | list the ones with that [tag](/guides/feeds/#tags) (also `feed ls #<tag>`) |
 | `feed add <url> [30m\|2h\|…]` | subscribe to a feed and fetch it now; then every hour, or as often as given |
 | `feed url <id> <url>` | change a feed's address (for a typo, or a feed that moved); its items and settings stay |
 | `feed rm <id>` | unsubscribe and delete the feed's items; its saved items stay, under Saved in the Feeds window |
@@ -81,6 +82,8 @@ To filter a command's output or run several commands in a row, see [Pipes](/gett
 | `feed read [id]` | show unread items, then mark them as read |
 | `feed all [id]` | show the 40 newest stored items, read or unread |
 | `feed open [id]` | open up to 5 unread items in the browser and mark them as read |
+| `feed read #<tag>` | the feeds with that tag instead of one; also with `all`, `open` and `fetch` |
+| `feed tag <id> <tag>` / `feed untag <id> <tag>` | add tags to a feed, or take them away |
 | `feed notify <id> on\|off` | turn notifications for new items on or off |
 | `feed history <id> on\|off` | add new items to Unread (on, the default), or show them only in the log ([Add to Unread](/guides/feeds/#add-to-unread)) |
 | `feed every <id> <30m\|2h\|…>` | set how often to check (at least 15m) |

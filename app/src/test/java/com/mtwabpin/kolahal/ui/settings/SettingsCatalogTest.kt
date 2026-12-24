@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:19]
+// LAST_UPDATED: [2026-12-24 Thu 13:35]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -262,5 +262,12 @@ class SettingsCatalogTest {
             choiceWrites(Keys.LOG_SWIPE_LEFT, "star", LineSwipes.DEFAULT),
         )
         assertEquals(listOf(Keys.LOG_TABLES to "plain"), choiceWrites(Keys.LOG_TABLES, "plain", traded))
+    }
+
+    /** Plugins and Shaders are at the end of the main list, with only Lab after them while it is on. */
+    @Test
+    fun pluginsAndShadersAreLast() {
+        assertEquals(listOf(PLUGINS_CATEGORY, SHADERS_CATEGORY), shownCategories(labOn = false).takeLast(2).map { it.id })
+        assertEquals(listOf(PLUGINS_CATEGORY, SHADERS_CATEGORY, LAB_CATEGORY), shownCategories(labOn = true).takeLast(3).map { it.id })
     }
 }

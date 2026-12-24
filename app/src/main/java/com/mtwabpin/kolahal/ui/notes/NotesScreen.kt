@@ -1,11 +1,10 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:40]
+// LAST_UPDATED: [2026-12-24 Thu 12:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.notes
 
 import android.content.Context
 import android.content.Intent
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,7 +12,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -26,8 +24,6 @@ import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.OutputTransformation
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenuGroup
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -43,10 +39,10 @@ import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -83,16 +79,13 @@ import com.mtwabpin.kolahal.ui.GroupHeader
 import com.mtwabpin.kolahal.ui.LabeledIconButton
 import com.mtwabpin.kolahal.ui.MenuPopup
 import com.mtwabpin.kolahal.ui.NoMatchNote
-import com.mtwabpin.kolahal.ui.clearOfSides
-import com.mtwabpin.kolahal.ui.noMatchText
 import com.mtwabpin.kolahal.ui.PageWay
 import com.mtwabpin.kolahal.ui.SearchField
-import com.mtwabpin.kolahal.ui.closeOut
-import com.mtwabpin.kolahal.ui.fadeSwap
+import com.mtwabpin.kolahal.ui.clearOfSides
 import com.mtwabpin.kolahal.ui.fieldColors
 import com.mtwabpin.kolahal.ui.home.rememberToday
 import com.mtwabpin.kolahal.ui.noAutofill
-import com.mtwabpin.kolahal.ui.openIn
+import com.mtwabpin.kolahal.ui.noMatchText
 import com.mtwabpin.kolahal.ui.pageSides
 import com.mtwabpin.kolahal.ui.produceIo
 import com.mtwabpin.kolahal.ui.rememberNoticeSnackbar
@@ -359,11 +352,11 @@ private fun NotePreview(preview: NoteText.Preview) {
 /**
  * The editor: the note's first line as a large title, wrapped to three lines at most ([TITLE_LINES]),
  * a longer one scrolling inside them, and the rest in the body font under it. The top bar says when
- * it was last saved, and its menu has Share and Delete. What is typed is saved as it is typed
- * ([NoteActions]); Back closes it. Web addresses are underlined, and while the cursor is in one a
- * button at the bottom opens it, fading in ([NoteLinks]). The body has lists ([NoteBody]): while it
- * is typed in, the bar at the bottom has a row of Bullets, Numbers, Checklist and Reset checklist;
- * without typing, Reset checklist while an item is checked. A link the cursor is in gets a row above.
+ * it was last saved, and its menu has Share, Reset checklist while an item is checked, and Delete.
+ * What is typed is saved as it is typed ([NoteActions]); Back closes it. Web addresses are underlined
+ * ([NoteLinks]), and the body has lists ([NoteBody]). One row at the bottom ([NoteBar]) has Bullets,
+ * Numbers and Checklist while the body is typed in, and at its end the button that opens the link the
+ * cursor is in.
  */
 @Composable
 private fun NoteEditor(draft: NoteActions.Draft, actions: NoteActions, snackbar: SnackbarHostState) {
@@ -398,9 +391,11 @@ private fun NoteEditor(draft: NoteActions.Draft, actions: NoteActions, snackbar:
     val kind by remember(draft) {
         derivedStateOf { if (inBody) NoteLists.kindAt(body.text, body.selection.min, body.selection.max) else null }
     }
-    // The tool row shows while the body is typed in, and without typing while an item is checked.
+    // Reset checklist is in the menu while an item is checked.
     val checked by remember(draft) { derivedStateOf { NoteLists.hasChecked(body.text) } }
-    val tools = inBody || checked
+    // Read here, so the bar shows what it had while it goes.
+    val lists = inBody
+    val open = link
 
     CommandScreen(
         title = {
@@ -428,6 +423,16 @@ private fun NoteEditor(draft: NoteActions.Draft, actions: NoteActions, snackbar:
                                 share(context, NoteText.join(title, body))
                             },
                         )
+                        if (checked) DropdownMenuItem(
+                            text = { Text("Reset checklist") },
+                            leadingIcon = { Icon(painterResource(R.drawable.ic_restart), null) },
+                            shape = MenuDefaults.middleItemShape,
+                            onClick = {
+                                menu = false
+                                resetChecklist(body, scope, snackbar)
+                            },
+                            modifier = Modifier.testTag("note-reset-checklist"),
+                        )
                         DropdownMenuItem(
                             text = { Text("Delete") },
                             leadingIcon = { Icon(painterResource(R.drawable.ic_delete), null) },
@@ -441,45 +446,15 @@ private fun NoteEditor(draft: NoteActions.Draft, actions: NoteActions, snackbar:
                 }
             }
         },
-        // Two rows of their own: the link the cursor is in, across the bar, and under it the tool
-        // row, whose places share the width evenly ([ToolRow]).
-        actions = if (!tools && link == null) null else {
+        bottomBar = if (!lists && open == null) null else {
             {
-                Column(Modifier.weight(1f)) {
-                    // The link's row opens above the tools as the cursor goes into a link, and closes as it leaves.
-                    AnimatedContent(
-                        targetState = link,
-                        contentKey = { it != null },
-                        transitionSpec = fadeSwap(),
-                        label = "link row",
-                    ) { open ->
-                        if (open != null) Column {
-                            Button(
-                                onClick = {
-                                    if (!openLink(context, open.url)) scope.launch { snackbar.showSnackbar("No app can open ${open.url}") }
-                                },
-                                shapes = ButtonDefaults.shapes(),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .testTag("note-open-link"),
-                            ) {
-                                Icon(painterResource(R.drawable.ic_open_in_new), null, Modifier.size(ButtonDefaults.IconSize))
-                                Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-                                Text("Open ${NoteLinks.label(open.url)}", maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            }
-                            if (tools) Spacer(Modifier.height(8.dp))
-                        }
-                    }
-                    AnimatedVisibility(visible = tools, enter = openIn(), exit = closeOut(), label = "tool row") {
-                        ToolRow(
-                            lists = inBody,
-                            current = kind,
-                            canReset = checked,
-                            onKind = { convertLines(body, it) },
-                            onReset = { resetChecklist(body, scope, snackbar) },
-                        )
-                    }
-                }
+                NoteBar(
+                    lists = lists,
+                    current = kind,
+                    link = open?.url,
+                    onKind = { convertLines(body, it) },
+                    onOpen = { url -> if (!openLink(context, url)) scope.launch { snackbar.showSnackbar("No app can open $url") } },
+                )
             }
         },
     ) { padding ->

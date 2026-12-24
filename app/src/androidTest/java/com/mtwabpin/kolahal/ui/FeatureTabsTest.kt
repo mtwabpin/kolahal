@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:06]
+// LAST_UPDATED: [2026-12-24 Thu 13:35]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -40,10 +40,12 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -308,6 +310,9 @@ class FeatureTabsTest {
         }
         open("Settings", Screen.SETTINGS)
         compose.waitForNode(hasText("Fade, touch, battery optimization"))
+        // To the end of the list, as the tab bar covers a row that only just came in.
+        repeat(3) { compose.onRoot().performTouchInput { swipeUp(startY = centerY, endY = top + 200f) } }
+        compose.waitForIdle()
         compose.onNodeWithText("Fade, touch, battery optimization").performClick()
         compose.waitFor("the page isn't open") { vm.settingsCategory.value == SHADERS_CATEGORY }
         compose.pressBack()

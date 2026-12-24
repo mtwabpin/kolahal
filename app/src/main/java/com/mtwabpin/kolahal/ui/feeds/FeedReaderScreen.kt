@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:41]
+// LAST_UPDATED: [2026-12-24 Thu 12:00]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.feeds
 
@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -67,6 +68,7 @@ import com.mtwabpin.kolahal.feeds.FeedInfo
 import com.mtwabpin.kolahal.feeds.FeedItem
 import com.mtwabpin.kolahal.feeds.FeedRepository
 import com.mtwabpin.kolahal.feeds.FeedScheduler
+import com.mtwabpin.kolahal.feeds.FeedTags
 import com.mtwabpin.kolahal.feeds.feedSearchWords
 import com.mtwabpin.kolahal.ui.MenuPopup
 import com.mtwabpin.kolahal.ui.animatedItem
@@ -93,6 +95,9 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 /** A feed the Feeds window is asked to show alone. A new one each time, so asking twice picks it again. */
 internal class FeedPick(val feed: Long)
+
+/** What the feed picker has picked: one [feed], by its id, or the feeds with one [tag]; neither for every feed that is on. */
+private data class Picked(val feed: Long? = null, val tag: String? = null)
 
 /** How many items are read at a time: more as the list nears its end. */
 private const val PAGE = 100
@@ -128,10 +133,10 @@ internal const val FEED_PICKER_TAG = "feed-picker"
 internal const val FEED_MENU_ITEM_TAG = "feed-menu-item"
 
 /**
- * What was read for [pick] (null: every feed that is on), [show] and the search's [words]: its [items],
- * newest first, and with [words], how many items match in all ([matches]), past those read.
+ * What was read for [pick], [show] and the search's [words]: its [items], newest first, and with
+ * [words], how many items match in all ([matches]), past those read.
  */
-private class Loaded(val pick: Long?, val show: Show, val words: List<String>, val items: List<FeedItem>, val matches: Int?)
+private class Loaded(val pick: Picked, val show: Show, val words: List<String>, val items: List<FeedItem>, val matches: Int?)
 
 /** How long the search waits after a key before it searches: a word typed quickly is searched once. */
 private const val SEARCH_WAIT_MS = 150L
@@ -150,12 +155,15 @@ private const val SEARCH_WAIT_MS = 150L
  *   read or unread, one to the left saves it for later or no longer.
  * - A drag down at the top of the list brings the list down until its first item is at the middle,
  *   within a thumb's reach, and it stays there ([ListReach]). A drag down from there, or one that
- *   goes on past the middle, refreshes what is shown: every feed, or the picked one. Opening the
+ *   goes on past the middle, refreshes what is shown: every feed, or what is picked. Opening the
  *   page, a feed asked for and a change in the bottom row put the first item back at the top.
  * - At the bottom, within reach of a thumb, one row ([FeedBar]): the feed picker ("All feeds", or the
  *   feed picked), whose menu lists All feeds and each feed that is on with its unread count, and
  *   beside it Unread (on at each open), All and Saved as connected buttons. The two are independent:
- *   a feed and All shows that feed's read and unread items. Saved shows the items saved for later,
+ *   a feed and All shows that feed's read and unread items. With tags on the feeds ([FeedTags]), the
+ *   menu lists them between the two, each with the unread items of its feeds: one picked, the page is
+ *   of the feeds that are on and have it, in Unread, All, Saved, Search, Refresh and Mark all read
+ *   alike. Saved shows the items saved for later,
  *   with All feeds also those of feeds turned off or removed ([FeedRepository.remove]). After a
  *   tap on Unread, All or Saved, the list on the page stays until the other is read, then the rows
  *   that differ fade out and in; rows that come, go or move (a fetch, a filter) do so with motion.
@@ -172,7 +180,8 @@ private const val SEARCH_WAIT_MS = 150L
  *   titles. Back, the bar's or the phone's, closes the search and empties it before it closes the
  *   window. The query isn't kept from one open to the next.
  * - [asked]: a feed to show alone, picked in the feed picker (a feed's row on the Feeds tab); Unread,
- *   All or Saved stays as it is. A feed turned off or removed since isn't shown: All feeds is.
+ *   All or Saved stays as it is. A feed turned off or removed since isn't shown: All feeds is. So it
+ *   is for a tag no feed that is on has any more.
  * - Items are read [PAGE] at a time, and more as the list nears its end, so a long list of feeds
  *   isn't read at once.
  *
@@ -198,18 +207,23 @@ internal fun FeedReaderScreen(asked: FeedPick?, onClose: () -> Unit, onSettings:
     val feeds = listed?.filter { !it.removed }
     val on = feeds?.filter { it.enabled }
     val byId = remember(listed) { listed.orEmpty().associateBy { it.id } }
-    // The picked feed's id; null: All feeds.
-    var picked by rememberSaveable { mutableStateOf<Long?>(null) }
+    // The picked feed's id, or the picked tag; neither: All feeds.
+    var pickedFeed by rememberSaveable { mutableStateOf<Long?>(null) }
+    var pickedTag by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(asked) {
         if (asked != null) {
-            picked = asked.feed
+            pickedFeed = asked.feed
+            pickedTag = null
             reach.reset()
             listState.scrollToItem(0)
         }
     }
-    val feed = picked?.let { id -> on?.firstOrNull { it.id == id } }
-    // Until the feeds are read, the picked one is taken as it is.
-    val pick = if (on == null) picked else feed?.id
+    val feed = pickedFeed?.let { id -> on?.firstOrNull { it.id == id } }
+    // Until the feeds are read, what is picked is taken as it is.
+    val tag = if (on == null) pickedTag else FeedTags.shown(on, pickedTag)
+    val pick = Picked(if (on == null) pickedFeed else feed?.id, tag)
+    // The feeds the page is of, unless one is picked: those with the tag, or every one that is on.
+    val within = FeedTags.filter(on.orEmpty(), tag)
 
     // Unread, All or Saved. Kept while the window is open, as the picked feed is; Unread at each open.
     var show by rememberSaveable { mutableStateOf(Show.UNREAD) }
@@ -257,32 +271,34 @@ internal fun FeedReaderScreen(asked: FeedPick?, onClose: () -> Unit, onSettings:
 
     var limit by rememberSaveable(pick, show, words) { mutableIntStateOf(PAGE) }
     val loaded by produceIo<Loaded?>(null, pick, show, words, limit, kept, version, what = "Reading the feeds' items") {
-        // Saved lists every saved item: also those of a feed that is off or removed.
-        val enabledOnly = pick == null && show != Show.SAVED
+        // Saved, with All feeds, lists every saved item: also those of a feed that is off or removed.
+        val enabledOnly = pick.feed == null && (show != Show.SAVED || pick.tag != null)
         Loaded(
             pick,
             show,
             words,
             repo.items(
-                feedId = pick,
+                feedId = pick.feed,
                 unreadOnly = show == Show.UNREAD,
                 limit = limit,
                 enabledOnly = enabledOnly,
                 keep = kept,
                 savedOnly = show == Show.SAVED,
                 words = words,
+                tag = pick.tag,
             ),
             if (words.isEmpty()) null else repo.countItems(
-                feedId = pick,
+                feedId = pick.feed,
                 unreadOnly = show == Show.UNREAD,
                 enabledOnly = enabledOnly,
                 keep = kept,
                 savedOnly = show == Show.SAVED,
                 words = words,
+                tag = pick.tag,
             ),
         )
     }
-    // While another pick is read, a feed's own items are already in what every feed's read. While
+    // While another pick is read, a feed's own items, or a tag's, are already in what every feed's read. While
     // other words are searched for, the last results stay until the new ones are read. While another
     // of Unread, All and Saved is read, the list before it stays too, so the list never goes blank:
     // the rows the two share stay, and the others fade out as the new ones fade in.
@@ -293,7 +309,8 @@ internal fun FeedReaderScreen(asked: FeedPick?, onClose: () -> Unit, onSettings:
     val items = current?.let { l ->
         when {
             l.pick == pick -> l.items
-            pick != null -> l.items.filter { it.feedId == pick }
+            pick.feed != null -> l.items.filter { it.feedId == pick.feed }
+            pick.tag != null && l.pick == Picked() -> l.items.filter { i -> within.any { it.id == i.feedId } }
             else -> null
         }
     }
@@ -312,7 +329,9 @@ internal fun FeedReaderScreen(asked: FeedPick?, onClose: () -> Unit, onSettings:
     // How many items the search finds, in what the bottom row picks: on a line over the results,
     // which names the feed and the filter the count is of.
     val matches = current?.matches?.takeIf { words.isNotEmpty() && !items.isNullOrEmpty() }
-    val matchedIn = current?.let { l -> (l.pick?.let { byId[it]?.displayTitle() } ?: ALL_FEEDS) + ", " + l.show.label }.orEmpty()
+    val matchedIn = current?.let { l ->
+        (l.pick.feed?.let { byId[it]?.displayTitle() } ?: l.pick.tag?.let { "#$it" } ?: ALL_FEEDS) + ", " + l.show.label
+    }.orEmpty()
     // The list's rows start after that line.
     val firstRow = if (matches != null) 1 else 0
     // The list comes down only over items: a note (no feeds, all off, nothing unread or saved) stays
@@ -377,7 +396,7 @@ internal fun FeedReaderScreen(asked: FeedPick?, onClose: () -> Unit, onSettings:
         refreshing = true
         val what = pick
         scope.launch {
-            val id = withContext(Dispatchers.IO) { runCatching { FeedScheduler.fetchNow(context, what) } }
+            val id = withContext(Dispatchers.IO) { runCatching { FeedScheduler.fetchNow(context, what.feed, what.tag) } }
                 .onFailure { snackbar.showSnackbar("Refresh failed: ${it.message ?: it.javaClass.simpleName}") }
                 .getOrNull()
             if (id != null) withTimeoutOrNull(REFRESH_WAIT_MS) {
@@ -388,15 +407,15 @@ internal fun FeedReaderScreen(asked: FeedPick?, onClose: () -> Unit, onSettings:
     }
 
     /**
-     * Marks what is shown read at once, every feed's or the picked one's, and says how many, with
-     * Undo, which marks those same items unread again.
+     * Marks what is shown read at once, every feed's, the picked one's or those of the picked tag's
+     * feeds, and says how many, with Undo, which marks those same items unread again.
      */
     fun markShownRead() {
         val ids = when {
-            pick != null -> listOf(pick)
-            // What Saved shows: the saved items of every feed, on, off or removed.
-            show == Show.SAVED -> listed.orEmpty().map { it.id }
-            else -> on.orEmpty().map { it.id }
+            pick.feed != null -> listOf(pick.feed)
+            // What Saved shows with All feeds: the saved items of every feed, on, off or removed.
+            show == Show.SAVED && pick.tag == null -> listed.orEmpty().map { it.id }
+            else -> within.map { it.id }
         }
         // What the list shows stays in it, read now.
         keep(items.orEmpty().map { it.id })
@@ -454,9 +473,8 @@ internal fun FeedReaderScreen(asked: FeedPick?, onClose: () -> Unit, onSettings:
 
     fun toggleSaved(item: FeedItem) = setSaved(item, !item.saved)
 
-    val allUnread = on.orEmpty().sumOf { it.unread }
-    // Every item of what is shown, read or not: the picked feed's, or every feed's that is on.
-    val total = feed?.total ?: on.orEmpty().sumOf { it.total }
+    // Every item of what is shown, read or not: the picked feed's, the tag's feeds', or every feed's that is on.
+    val total = feed?.total ?: within.sumOf { it.total }
     val pullState = rememberPullToRefreshState()
     val searchBar: @Composable () -> Unit = {
         SearchTopBar(query, { query = it }, "Search feeds", onClose = { closeSearch() }, tag = SEARCH_FIELD_TAG)
@@ -477,7 +495,7 @@ internal fun FeedReaderScreen(asked: FeedPick?, onClose: () -> Unit, onSettings:
                 R.drawable.ic_done_all,
                 "Mark all read",
                 onClick = { markShownRead() },
-                enabled = if (show == Show.SAVED) items.orEmpty().any { !it.read } else (feed?.unread ?: allUnread) > 0,
+                enabled = if (show == Show.SAVED) items.orEmpty().any { !it.read } else (feed?.unread ?: within.sumOf { it.unread }) > 0,
             )
             LabeledIconButton(R.drawable.ic_settings, "Settings", onClick = onSettings)
         },
@@ -485,15 +503,16 @@ internal fun FeedReaderScreen(asked: FeedPick?, onClose: () -> Unit, onSettings:
             FeedBar(
                 feeds = on.orEmpty(),
                 feed = feed,
+                tag = tag,
                 show = show,
-                allUnread = allUnread,
                 onShow = {
                     show = it
                     reach.reset()
                     scope.launch { listState.scrollToItem(0) }
                 },
                 onPick = {
-                    picked = it
+                    pickedFeed = it.feed
+                    pickedTag = it.tag
                     reach.reset()
                     scope.launch { listState.scrollToItem(0) }
                 },
@@ -661,18 +680,21 @@ internal const val MATCH_COUNT_TAG = "feed-match-count"
  */
 internal fun matchCount(n: Int, where: String) = (if (n == 1) "1 item matches" else "$n items match") + " in $where"
 
+/** How a screen reader reads a tag's line in the feed picker's menu: "Tag tech, 19 unread". */
+private fun tagWords(tag: String, unread: Int) = if (unread > 0) "Tag $tag, $unread unread" else "Tag $tag"
+
 /** The line at the end of the unread items, or the page's note when none is unread: [hidden] read items aren't shown. */
 private fun caughtUp(hidden: Int) = if (hidden > 0) "All caught up · $hidden read hidden" else "All caught up"
 
 /**
  * The one row at the bottom, docked over the navigation bar, [BAR_HEIGHT] high. Two parts fill it,
  * and pick independently of each other:
- * - The feed picker, saying [feed]'s name or "All feeds". Its menu lists All feeds and each of
- *   [feeds], in the order given on the Feeds tab ([FeedRepository.move]), each with its unread count
- *   ([allUnread] for All feeds), the one shown marked.
+ * - The feed picker, saying [feed]'s name, [tag] as `#tech`, or "All feeds". Its menu lists All feeds,
+ *   the tags the feeds have ([FeedTags.unreadCounts]) and each of [feeds], in the order given on the
+ *   Feeds tab ([FeedRepository.move]), each with its unread count, the one shown marked.
  * - Unread, All and Saved as connected buttons, [show] on.
  *
- * A screen reader reads them as "Feed: BBC News" and "Show: Unread". At a large font size, words that
+ * A screen reader reads them as "Feed: BBC News" or "Tag: tech", and "Show: Unread". At a large font size, words that
  * don't fit shrink, down to their size at the usual font size ([shrinkToFit]).
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -680,10 +702,10 @@ private fun caughtUp(hidden: Int) = if (hidden > 0) "All caught up · $hidden re
 private fun FeedBar(
     feeds: List<FeedInfo>,
     feed: FeedInfo?,
+    tag: String?,
     show: Show,
-    allUnread: Int,
     onShow: (Show) -> Unit,
-    onPick: (Long?) -> Unit,
+    onPick: (Picked) -> Unit,
 ) {
     // With three-button navigation the page's color is behind the buttons, as under PageBar.
     Surface(color = BottomAppBarDefaults.containerColor, modifier = Modifier.navigationBarScrim()) {
@@ -697,7 +719,7 @@ private fun FeedBar(
                 .padding(horizontal = 16.dp)
                 .testTag(FEED_BAR_TAG),
         ) {
-            FeedPicker(feeds, feed, allUnread, onPick, Modifier.weight(1f))
+            FeedPicker(feeds, feed, tag, onPick, Modifier.weight(1f))
             // Unread, All and Saved: a connected group, with less room at the sides of each word so the
             // three fit beside the picker.
             ConnectedChoices(
@@ -713,15 +735,19 @@ private fun FeedBar(
     }
 }
 
+/** A line of the feed picker's menu: what it picks, its [title], and the [unread] items it shows. */
+private class PickerRow(val pick: Picked, val title: String, val unread: Int)
+
 /**
- * The button that says which feed the page shows, [feed]'s name or All feeds, and opens the menu of
- * [feeds] to pick another ([onPick]; null: All feeds). Colored as the unpicked buttons beside it.
+ * The button that says what the page shows, [feed]'s name, [tag] or All feeds, and opens the menu to
+ * pick another ([onPick]): All feeds, then each of [feeds]. With tags on them, those come between, and
+ * the three are groups of their own. Colored as the unpicked buttons beside it.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun FeedPicker(feeds: List<FeedInfo>, feed: FeedInfo?, allUnread: Int, onPick: (Long?) -> Unit, modifier: Modifier) {
+private fun FeedPicker(feeds: List<FeedInfo>, feed: FeedInfo?, tag: String?, onPick: (Picked) -> Unit, modifier: Modifier) {
     var open by remember { mutableStateOf(false) }
-    val name = feed?.displayTitle() ?: ALL_FEEDS
+    val name = feed?.displayTitle() ?: tag?.let { "#$it" } ?: ALL_FEEDS
     Box(modifier) {
         val toggle = ToggleButtonDefaults.colors()
         Button(
@@ -732,35 +758,46 @@ private fun FeedPicker(feeds: List<FeedInfo>, feed: FeedInfo?, allUnread: Int, o
             modifier = Modifier
                 .fillMaxWidth()
                 .testTag(FEED_PICKER_TAG)
-                .semantics { contentDescription = "Feed: $name" },
+                .semantics { contentDescription = if (feed == null && tag != null) "Tag: $tag" else "Feed: $name" },
         ) {
             // A long name shrinks at a large font size, then ends in "…": the arrow stays at the end.
             Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis, autoSize = shrinkToFit(), modifier = Modifier.weight(1f))
             Icon(painterResource(R.drawable.ic_expand_more), null, Modifier.size(ButtonDefaults.IconSize))
         }
         MenuPopup(expanded = open, onDismissRequest = { open = false }) {
-            DropdownMenuGroup(shapes = MenuDefaults.groupShape(0, 1)) {
-                // The theme's accent, as in the shader editor's Follow menu.
-                val colors = MenuDefaults.selectableItemColors(
-                    selectedContainerColor = MaterialTheme.colorScheme.primary,
-                    selectedTextColor = MaterialTheme.colorScheme.onPrimary,
-                )
-                val rows = listOf(Triple(null as Long?, ALL_FEEDS, allUnread)) + feeds.map { Triple(it.id, it.displayTitle(), it.unread) }
-                rows.forEachIndexed { i, (id, title, unread) ->
-                    SelectableDropdownMenuItem(
-                        selected = id == feed?.id,
-                        onClick = {
-                            open = false
-                            onPick(id)
-                        },
-                        text = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                        trailingContent = if (unread > 0) {
-                            { Text("$unread") }
-                        } else null,
-                        shapes = MenuDefaults.itemShape(i, rows.size),
-                        colors = colors,
-                        modifier = Modifier.inViewAtOpen(id == feed?.id).testTag(FEED_MENU_ITEM_TAG),
-                    )
+            // The theme's accent, as in the shader editor's Follow menu.
+            val colors = MenuDefaults.selectableItemColors(
+                selectedContainerColor = MaterialTheme.colorScheme.primary,
+                selectedTextColor = MaterialTheme.colorScheme.onPrimary,
+            )
+            val shown = Picked(feed?.id, tag)
+            val every = listOf(PickerRow(Picked(), ALL_FEEDS, feeds.sumOf { it.unread }))
+            val tags = FeedTags.unreadCounts(feeds).map { (t, unread) -> PickerRow(Picked(tag = t), "#$t", unread) }
+            val each = feeds.map { PickerRow(Picked(feed = it.id), it.displayTitle(), it.unread) }
+            val groups = if (tags.isEmpty()) listOf(every + each) else listOf(every, tags, each)
+            groups.forEachIndexed { g, rows ->
+                if (g > 0) Spacer(Modifier.height(MenuDefaults.GroupSpacing))
+                DropdownMenuGroup(shapes = MenuDefaults.groupShape(g, groups.size)) {
+                    rows.forEachIndexed { i, row ->
+                        SelectableDropdownMenuItem(
+                            selected = row.pick == shown,
+                            onClick = {
+                                open = false
+                                onPick(row.pick)
+                            },
+                            text = { Text(row.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                            trailingContent = if (row.unread > 0) {
+                                { Text("${row.unread}") }
+                            } else null,
+                            shapes = MenuDefaults.itemShape(i, rows.size),
+                            colors = colors,
+                            modifier = Modifier
+                                .inViewAtOpen(row.pick == shown)
+                                .testTag(FEED_MENU_ITEM_TAG)
+                                // A tag is read as one, not as "number tech".
+                                .then(row.pick.tag?.let { t -> Modifier.semantics { contentDescription = tagWords(t, row.unread) } } ?: Modifier),
+                        )
+                    }
                 }
             }
         }

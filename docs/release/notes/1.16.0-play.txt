@@ -1,8 +1,9 @@
 What's new:
 • Plugins and shaders no longer come with the app. You can add them from one page, Get more. What you have stays.
-• Shaders update by themselves, as plugins do.
+• Shaders update by themselves.
 • Settings has a page for plugins and one for shaders.
-• Undo brings a deleted plugin back with its data.
+• Feeds can have tags.
+• Undo brings back a deleted plugin.
 
 Changed:
 • Plugins ask before they use the internet.

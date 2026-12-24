@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:55]
+// LAST_UPDATED: [2026-12-24 Thu 13:35]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -35,6 +35,7 @@ import com.mtwabpin.kolahal.data.Script
 import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.data.SettingTitles
 import com.mtwabpin.kolahal.data.StyledText
+import com.mtwabpin.kolahal.feeds.FeedTags
 import com.mtwabpin.kolahal.notifications.NotifPrefs
 import com.mtwabpin.kolahal.notifications.NotificationStore
 import com.mtwabpin.kolahal.notifications.Replies
@@ -54,6 +55,7 @@ import com.mtwabpin.kolahal.terminal.commands.ActivityItem
 import com.mtwabpin.kolahal.terminal.commands.ActivityMatch
 import com.mtwabpin.kolahal.terminal.commands.Aliases
 import com.mtwabpin.kolahal.terminal.commands.AppCommands
+import com.mtwabpin.kolahal.terminal.commands.FeedCommands
 import com.mtwabpin.kolahal.terminal.commands.ProductivityCommands
 import com.mtwabpin.kolahal.terminal.commands.ScriptCommands
 import com.mtwabpin.kolahal.terminal.commands.ShaderCommands
@@ -1295,18 +1297,34 @@ class Completer(private val context: Context, private val data: Data) {
             ) else emptyList()
 
             "feed" -> when (parts.size) {
-                3 if parts[1] in FEED_ID_SUBCOMMANDS -> data.feeds
-                    .filter {
-                        last.isEmpty() || it.id.toString().startsWith(last) || (it.title
-                            ?: it.url).contains(last, ignoreCase = true)
-                    }
-                    .take(cap).map {
-                        Suggestion.Completion(
-                            "#${it.id} ${it.title ?: it.url}",
-                            "$head ${parts[1]} ${it.id}",
-                            icon = R.drawable.ic_rss
-                        )
-                    }
+                // `feed untag` takes only a feed that has a tag. Where a tag can stand for its feeds
+                // (`feed read #tech`), the tags come after them, or first once `#` is typed.
+                3 if (parts[1] in FEED_ID_SUBCOMMANDS || parts[1] in FeedCommands.LISTS) -> {
+                    val tags = if (parts[1] in FeedCommands.TAKE_ALL || parts[1] in FeedCommands.LISTS) words(
+                        FeedTags.byUse(data.feeds).map { "#$it" },
+                        R.drawable.ic_rss
+                    ) else emptyList()
+                    val feeds = if (parts[1] in FeedCommands.LISTS) emptyList() else data.feeds
+                        .filter { parts[1] != "untag" || it.tags.isNotEmpty() }
+                        .filter {
+                            last.isEmpty() || it.id.toString().startsWith(last) || (it.title
+                                ?: it.url).contains(last, ignoreCase = true)
+                        }
+                        .take(cap).map {
+                            Suggestion.Completion(
+                                "#${it.id} ${it.title ?: it.url}",
+                                "$head ${parts[1]} ${it.id}",
+                                icon = R.drawable.ic_rss
+                            )
+                        }
+                    if (last.startsWith("#")) tags + feeds else feeds + tags
+                }
+
+                // The tags in use that the feed doesn't have, or those it has.
+                4 if (parts[1] == "tag" || parts[1] == "untag") -> {
+                    val has = data.feeds.firstOrNull { it.id.toString() == parts[2].removePrefix("#") }?.tags.orEmpty()
+                    words(if (parts[1] == "untag") has else FeedTags.byUse(data.feeds) - has.toSet())
+                }
 
                 4 if (parts[1] == "notify" || parts[1] == "history") -> words(listOf("on", "off"))
                 // `feed off` switches a feed off, so `every` takes only an interval.
@@ -2084,6 +2102,8 @@ class Completer(private val context: Context, private val data: Data) {
             "notify",
             "history",
             "every",
+            "tag",
+            "untag",
             "fetch",
             "refresh",
             "on",
@@ -2136,7 +2156,7 @@ class Completer(private val context: Context, private val data: Data) {
                 "|notes (${ProductivityCommands.NOTES_NUMBERED.joinToString("|")})" +
                 "|remind (${ProductivityCommands.REMIND_NUMBERED.joinToString("|")})" +
                 "|gui todo" +
-                "|feed (rm|remove|read|all|open|notify|history|every|fetch|refresh|on|off)) #?\\d+.*",
+                "|feed (rm|remove|read|all|open|notify|history|every|tag|untag|fetch|refresh|on|off)) #?\\d+.*",
             RegexOption.IGNORE_CASE
         )
 

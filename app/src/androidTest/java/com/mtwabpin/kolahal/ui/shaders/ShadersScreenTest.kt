@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:25]
+// LAST_UPDATED: [2026-12-24 Thu 12:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -1020,7 +1020,7 @@ class ShadersScreenTest {
         assertEquals("lcd", config[Keys.SCREEN_SHADER])
     }
 
-    /** With none installed the page says so, and its one button opens Get shaders. */
+    /** With none installed the page says so, and Add shader has Get shaders. */
     @Test
     fun withNoneInstalledItLeadsToGetShaders() {
         Shaders.names.toList().forEach { Shaders.remove(app, it) }
@@ -1030,7 +1030,10 @@ class ShadersScreenTest {
         compose.waitForText("No shaders installed")
         compose.onNode(listUp).assertDoesNotExist()
         compose.onNodeWithContentDescription("Shader settings").assertExists()
-        compose.onNodeWithTag("get-more").performClick()
+        compose.onNodeWithText("Get shaders").assertDoesNotExist()
+        compose.onNodeWithText("Add shader", useUnmergedTree = true).performClick()
+        compose.waitForText("Import a file")
+        compose.onNode(hasText("Get shaders") and hasClickAction()).performClick()
         compose.waitUntil(5_000) { vm.screen.value == Screen.GET_SHADERS }
     }
 

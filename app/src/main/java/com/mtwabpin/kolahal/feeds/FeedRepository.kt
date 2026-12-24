@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-19 Sat 19:53]
+// LAST_UPDATED: [2026-12-24 Thu 11:58]
 // REVIEWED: no
 package com.mtwabpin.kolahal.feeds
 
@@ -10,6 +10,7 @@ import android.database.sqlite.SQLiteStatement
 import androidx.core.database.sqlite.transaction
 import com.mtwabpin.kolahal.data.Singleton
 import com.mtwabpin.kolahal.data.number
+import com.mtwabpin.kolahal.productivity.TodoTags
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
@@ -35,6 +36,8 @@ data class Feed(
     val icon: String? = null,
     /** Whether its new items are kept for the Feeds window ([FeedRepository.setHistory]); off, they are only logged. */
     val history: Boolean = true,
+    /** Its tags, lower case and without `#` ([FeedRepository.changeTags]), in the order they were given. */
+    val tags: List<String> = emptyList(),
 ) {
     /** Label for log lines and notifications. */
     val shortName: String get() = FeedUrl.shortName(title, url)
@@ -63,6 +66,8 @@ data class FeedInfo(
     val removed: Boolean = false,
     /** As [Feed.history]. [unread] and [total] never count the items it only logged. */
     val history: Boolean = true,
+    /** As [Feed.tags]. */
+    val tags: List<String> = emptyList(),
 )
 
 /**
@@ -158,6 +163,7 @@ class FeedRepository private constructor(private val context: Context) {
                 ContentValues(values).apply {
                     put("removed", 0)
                     put("enabled", 1)
+                    putNull("tags")
                     FETCH_STATE.forEach { putNull(it) }
                 },
                 "url = ? AND removed = 1",
@@ -266,7 +272,7 @@ class FeedRepository private constructor(private val context: Context) {
             """
             SELECT f.id, f.url, f.title, f.last_fetch, f.last_status, f.notify, f.interval_min, f.enabled,
                    COALESCE(SUM(CASE WHEN i.read = 0 THEN 1 ELSE 0 END), 0), COUNT(i.id), f.icon,
-                   COALESCE(SUM(i.saved), 0), f.removed, f.history
+                   COALESCE(SUM(i.saved), 0), f.removed, f.history, f.tags
             FROM feeds f LEFT JOIN items i ON i.feed_id = f.id AND i.log_only = 0
             ${if (withRemoved) "" else "WHERE f.removed = 0"}
             GROUP BY f.id ORDER BY f.position IS NULL, f.position, f.id
@@ -289,6 +295,7 @@ class FeedRepository private constructor(private val context: Context) {
                     saved = c.getInt(11),
                     removed = c.getInt(12) != 0,
                     history = c.getInt(13) != 0,
+                    tags = TodoTags.read(c.getString(14)),
                 )
             }
         }
@@ -318,6 +325,30 @@ class FeedRepository private constructor(private val context: Context) {
      */
     fun setHistory(id: Long, history: Boolean) =
         updateFeed(id) { put("history", if (history) 1 else 0) }
+
+    /**
+     * Gives subscription [id] the tags [add], after those it has, and takes [remove] away: each once,
+     * at most [TodoTags.MAX], as a todo's. Only these change, so two changes asked for one after the
+     * other both count. Returns the feed's tags then; null for no such subscription.
+     */
+    fun changeTags(id: Long, add: List<String> = emptyList(), remove: List<String> = emptyList()): List<String>? {
+        val w = db.writableDatabase
+        val args = arrayOf(id.toString())
+        var tags: List<String>? = null
+        var wrote = false
+        w.transaction {
+            val had = w.rawQuery("SELECT tags FROM feeds WHERE id = ? AND removed = 0", args).use { c ->
+                if (c.moveToFirst()) TodoTags.read(c.getString(0)) else null
+            } ?: return@transaction
+            val now = TodoTags.read(TodoTags.write(TodoTags.merged(had - remove.toSet(), add)))
+            tags = now
+            if (now == had) return@transaction
+            w.update("feeds", ContentValues().apply { put("tags", TodoTags.write(now)) }, "id = ?", args)
+            wrote = true
+        }
+        if (wrote) changed()
+        return tags
+    }
 
     /**
      * Moves subscription [id] to [toIndex] in the order every list of feeds follows ([feeds], [all]):
@@ -360,6 +391,7 @@ class FeedRepository private constructor(private val context: Context) {
      *   filter changes).
      * - [words]: only the items whose title or summary has every one of them, in any order, ignoring
      *   case ([feedSearchWords]). The items [keep] holds must have them too.
+     * - [tag]: only the items of the subscriptions that have it ([Feed.tags]), with [savedOnly] too.
      */
     fun items(
         feedId: Long? = null,
@@ -369,8 +401,9 @@ class FeedRepository private constructor(private val context: Context) {
         keep: Collection<Long> = emptyList(),
         savedOnly: Boolean = false,
         words: List<String> = emptyList(),
+        tag: String? = null,
     ): List<FeedItem> {
-        val (clause, args) = itemFilter(feedId, unreadOnly, enabledOnly, keep, savedOnly, words)
+        val (clause, args) = itemFilter(feedId, unreadOnly, enabledOnly, keep, savedOnly, words, tag)
         val out = ArrayList<FeedItem>()
         db.readableDatabase.rawQuery(
             "SELECT $ITEM_COLUMNS FROM items $clause ORDER BY $ITEM_TIME DESC, id DESC LIMIT ?",
@@ -387,8 +420,9 @@ class FeedRepository private constructor(private val context: Context) {
         keep: Collection<Long> = emptyList(),
         savedOnly: Boolean = false,
         words: List<String> = emptyList(),
+        tag: String? = null,
     ): Int {
-        val (clause, args) = itemFilter(feedId, unreadOnly, enabledOnly, keep, savedOnly, words)
+        val (clause, args) = itemFilter(feedId, unreadOnly, enabledOnly, keep, savedOnly, words, tag)
         return db.readableDatabase.number("SELECT COUNT(*) FROM items $clause", *args.toTypedArray()).toInt()
     }
 
@@ -400,12 +434,16 @@ class FeedRepository private constructor(private val context: Context) {
         keep: Collection<Long>,
         savedOnly: Boolean,
         words: List<String>,
+        tag: String?,
     ): Pair<String, List<String>> {
         // Never the items a feed with history off only logged ([setHistory]).
         val where = arrayListOf("log_only = 0")
         val args = ArrayList<String>()
         if (feedId != null) {
             where += "feed_id = ?"; args += feedId.toString()
+        }
+        if (tag != null) {
+            where += "feed_id IN ($TAGGED)"; args += tag
         }
         // Ids are numbers, written in the query: a long list would pass the limit on arguments.
         val kept = if (keep.isEmpty()) "" else " OR id IN (${keep.joinToString(",")})"
@@ -485,16 +523,8 @@ class FeedRepository private constructor(private val context: Context) {
         if (n > 0) changed()
     }
 
-    /** Counts unread items, of all feeds or of one feed (the same scope as [items] with unreadOnly). */
-    fun unreadCount(feedId: Long?): Int {
-        val (clause, args) = if (feedId == null) "" to emptyArray() else " AND feed_id = ?" to arrayOf(
-            feedId.toString()
-        )
-        return db.readableDatabase.number(
-            "SELECT COUNT(*) FROM items WHERE read = 0 AND log_only = 0 AND feed_id IN ($SUBSCRIBED)$clause",
-            *args
-        ).toInt()
-    }
+    /** Counts unread items, of all feeds, of one feed or of those with [tag] (the same scope as [items] with unreadOnly). */
+    fun unreadCount(feedId: Long?, tag: String? = null): Int = countItems(feedId, unreadOnly = true, tag = tag)
 
     /**
      * Marks the unread items of [feedId] read ([markFeedsRead]), and returns their ids, so
@@ -714,7 +744,7 @@ class FeedRepository private constructor(private val context: Context) {
             "feeds",
             arrayOf(
                 "id", "url", "title", "last_fetch",
-                "etag", "last_modified", "notify", "interval_min", "enabled", "icon", "history",
+                "etag", "last_modified", "notify", "interval_min", "enabled", "icon", "history", "tags",
             ),
             if (where == null) "removed = 0" else "($where) AND removed = 0", args, null, null, FeedDb.ORDER,
         ).use { c ->
@@ -731,6 +761,7 @@ class FeedRepository private constructor(private val context: Context) {
                     enabled = c.getInt(8) != 0,
                     icon = c.getString(9),
                     history = c.getInt(10) != 0,
+                    tags = TodoTags.read(c.getString(11)),
                 )
             }
         }
@@ -762,6 +793,9 @@ class FeedRepository private constructor(private val context: Context) {
     companion object : Singleton<FeedRepository>(::FeedRepository) {
         /** The ids of the subscriptions: every feed but those removed with saved items ([remove]). */
         private const val SUBSCRIBED = "SELECT id FROM feeds WHERE removed = 0"
+
+        /** The ids of the subscriptions that have one tag, the argument: a whole word of `tags`. */
+        private const val TAGGED = "$SUBSCRIBED AND instr(' ' || tags || ' ', ' ' || ? || ' ') > 0"
 
         /** What a feed learnt from its fetches: cleared when its address changes, or it is removed or comes back. */
         private val FETCH_STATE = listOf("etag", "last_modified", "last_fetch", "last_status")

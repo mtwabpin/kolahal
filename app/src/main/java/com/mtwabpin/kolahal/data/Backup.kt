@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:03]
+// LAST_UPDATED: [2026-12-24 Thu 13:35]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -509,7 +509,7 @@ class Backup(private val context: Context) {
                 sensitiveAliases + shortcuts + newSources
         // A backup of 1.15.0 or older names no shader that came with Kolahal then. Those it uses are installed at once, offline too.
         if (data != null) Quietly.run(context, "Installing the shaders of the backup") {
-            val used = ShaderUses.missing(context) + ShaderUses.named(context, ShaderBox.NAMES)
+            val used = ShaderUses.unmet(context) + ShaderUses.named(context, ShaderBox.NAMES)
             store.installFromBox(unnamed(root, used).filterNot(Shaders::exists))
         }
         // A backup from before `screen.shader-fade` was one setting for all shaders: as after an update from then, with its shaders here. Its settings decide, not this phone's.

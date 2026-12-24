@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:39]
+// LAST_UPDATED: [2026-12-24 Thu 13:35]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -617,6 +617,7 @@ class CompleterReviewTest {
 
     private var history = emptyList<String>()
     private var todos = emptyList<Todo>()
+    private var feeds = emptyList<com.mtwabpin.kolahal.feeds.FeedInfo>()
     private var shared = listOf("moon")
     private val completer = Completer(context, object : Completer.Data {
         override val history get() = this@CompleterReviewTest.history
@@ -696,7 +697,7 @@ class CompleterReviewTest {
         override val scriptUsages = emptyMap<String, String>()
         override val scriptDescriptions = mapOf("ona" to "Says hi")
         override val statusNames = emptySet<String>()
-        override val feeds = emptyList<com.mtwabpin.kolahal.feeds.FeedInfo>()
+        override val feeds get() = this@CompleterReviewTest.feeds
         override val todos get() = this@CompleterReviewTest.todos
         override val notes = emptyList<com.mtwabpin.kolahal.productivity.Note>()
         override val reminders = emptyList<com.mtwabpin.kolahal.productivity.Reminder>()
@@ -957,6 +958,39 @@ class CompleterReviewTest {
             labels("agenda ").containsAll(listOf("today", "3 days"))
         )
     }
+
+    /**
+     * `feed tag <id>` offers the tags other feeds have, `feed untag <id>` the feed's own; a listing or
+     * reading subcommand offers the tags in use after the feeds.
+     */
+    @Test
+    fun feedTagsAreOffered() {
+        feeds = listOf(feedInfo(1, "Alpha", "tech", "linux"), feedInfo(2, "Bravo", "tech"), feedInfo(3, "Charlie", "news"), feedInfo(4, "Delta"))
+        assertTrue(lines("feed t").toString(), "feed tag" in lines("feed t"))
+        assertEquals(listOf("feed tag 1", "feed tag 2", "feed tag 3", "feed tag 4"), lines("feed tag "))
+        assertEquals("only the feeds with a tag", listOf("feed untag 1", "feed untag 2", "feed untag 3"), lines("feed untag "))
+        // The most used first, without those the feed has.
+        assertEquals(listOf("feed tag 3 tech", "feed tag 3 linux"), lines("feed tag 3 "))
+        assertEquals(listOf("feed tag 4 linux"), lines("feed tag 4 li"))
+        assertEquals(listOf("feed untag 1 tech", "feed untag 1 linux"), lines("feed untag 1 "))
+        assertEquals(emptyList<String>(), lines("feed untag 4 "))
+
+        assertEquals(listOf("feed ls #tech", "feed ls #linux", "feed ls #news"), lines("feed ls "))
+        for (sub in listOf("read", "all", "open", "fetch", "refresh")) {
+            val offered = lines("feed $sub ")
+            assertEquals(listOf("feed $sub 1", "feed $sub 2", "feed $sub 3", "feed $sub 4", "feed $sub #tech"), offered.take(5))
+            assertEquals(listOf("feed $sub #linux"), lines("feed $sub #li"))
+        }
+        // These take one feed.
+        assertTrue(lines("feed off ").toString(), lines("feed off ").none { '#' in it })
+        feeds = emptyList()
+        assertEquals(emptyList<String>(), lines("feed ls "))
+    }
+
+    private fun feedInfo(id: Long, title: String, vararg tags: String) = com.mtwabpin.kolahal.feeds.FeedInfo(
+        id, "https://example.com/$id", title, unread = 0, total = 0, lastFetch = null, lastStatus = null,
+        notify = false, intervalMin = 60, enabled = true, tags = tags.toList(),
+    )
 
     @Test
     fun staleNumberedLinesAndCoveredLinesAreLeftOut() {

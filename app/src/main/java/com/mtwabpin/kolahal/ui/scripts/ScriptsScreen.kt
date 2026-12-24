@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:33]
+// LAST_UPDATED: [2026-12-24 Thu 13:35]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -47,7 +47,7 @@ import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.terminal.ScriptActions
 import com.mtwabpin.kolahal.terminal.ServiceAsks
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
-import com.mtwabpin.kolahal.ui.AddButtons
+import com.mtwabpin.kolahal.ui.AddButton
 import com.mtwabpin.kolahal.ui.rememberReveal
 import com.mtwabpin.kolahal.ui.Action
 import com.mtwabpin.kolahal.ui.ActionGroup
@@ -258,7 +258,7 @@ internal class SecretNames(val missing: List<String>, val set: List<String>)
  *   needs doing: Update, Reset or Add key.
  * - An expanded card also shows the status line and description, a line for each problem (with
  *   its fix), and lines with an icon: when it runs, its usage and its access.
- * - Add plugin offers Get plugins, a plugin of your own and a file to import. With no plugins yet, the page has one button, Get plugins.
+ * - Add plugin offers Get plugins, a plugin of your own and a file to import.
  * - Tapping a card opens the script's sheet, where left and right swipe to the others in the list's order.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -440,11 +440,9 @@ fun ScriptsScreen(vm: TerminalViewModel) {
                 LabeledIconButton(R.drawable.ic_settings, "Plugin settings", onClick = { vm.openSettingsCategory(PLUGINS_CATEGORY) })
             },
             floatingActionButton = {
-                AddButtons(
+                AddButton(
                     "Add plugin",
                     onAdd = { adding = true },
-                    get = "Get plugins".takeIf { loaded && scripts.isEmpty() },
-                    onGet = { vm.openScreen(Screen.GET_SCRIPTS) },
                 )
             },
             search = if (scripts.isNotEmpty()) PageSearch(query, { query = it }, "Search plugins", "script-search") else null,
@@ -487,7 +485,6 @@ fun ScriptsScreen(vm: TerminalViewModel) {
                 )
             }
             when {
-                // Get plugins is at the bottom, over Add plugin.
                 scripts.isEmpty() -> animatedItem(key = "empty") {
                     EmptyNote(NO_PLUGINS)
                     if (leadsToSets) StarterSetsRow { vm.openScreen(Screen.GET_SCRIPTS) }

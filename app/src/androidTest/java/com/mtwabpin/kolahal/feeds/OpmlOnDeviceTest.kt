@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-21 Sat 14:05]
+// LAST_UPDATED: [2026-12-24 Thu 11:58]
 // REVIEWED: no
 package com.mtwabpin.kolahal.feeds
 
@@ -18,6 +18,18 @@ class OpmlOnDeviceTest {
             listOf(
                 Opml.Entry("A > B", "https://a.example/"),
                 Opml.Entry("C/>D", "https://b.example/")
+            ), Opml.parse(xml)
+        )
+    }
+
+    /** A folder's start and end, and a `category`, on this engine too. */
+    @Test
+    fun foldersAndCategoriesBecomeTags() {
+        val xml = """<outline text="Tech News"><outline xmlUrl="https://a.example/"/></outline><outline xmlUrl="https://b.example/" category="Tech/Linux"/>"""
+        assertEquals(
+            listOf(
+                Opml.Entry(null, "https://a.example/", listOf("tech-news")),
+                Opml.Entry(null, "https://b.example/", listOf("tech", "linux")),
             ), Opml.parse(xml)
         )
     }

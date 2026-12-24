@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:06]
+// LAST_UPDATED: [2026-12-24 Thu 13:44]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -538,11 +538,17 @@ private val LAB = Category(
  * Every settings page. Each setting is on one, except the [Keys.CONFIG_ONLY] ones: a test checks this.
  * A build without the Assistant (BuildConfig.ASSISTANT) has no page for it.
  */
-internal fun allCategories() = (if (Lab.has(Lab.Feature.FEEDS_PAGE)) withFeedsPage else CATEGORIES) + (if (BuildConfig.ASSISTANT) listOf(assistantCategory()) else emptyList()) + BACKUP + LAB
+internal fun allCategories(): List<Category> {
+    // Plugins and Shaders come after the settings of the app itself.
+    val feeds = Lab.has(Lab.Feature.FEEDS_PAGE)
+    val last = if (feeds) listOf(PLUGINS_CATEGORY, FEEDS_CATEGORY, SHADERS_CATEGORY) else listOf(PLUGINS_CATEGORY, SHADERS_CATEGORY)
+    val (addOns, own) = (if (feeds) withFeedsPage else CATEGORIES).partition { it.id in last }
+    return own + (if (BuildConfig.ASSISTANT) listOf(assistantCategory()) else emptyList()) + addOns.sortedBy { last.indexOf(it.id) } + BACKUP + LAB
+}
 
 /**
- * The pages the main list of Settings has a row for, in order: every page but Feeds (in its tab, unless Lab's
- * Feeds page is on) and Backup (under the list), and Lab only while it is on ([labOn]), last.
+ * The pages the main list of Settings has a row for, in order: every page but Feeds (in its tab, unless Lab's Feeds page
+ * is on) and Backup (under the list). Plugins and Shaders are the last, before Lab, which shows only while it is on ([labOn]).
  */
 internal fun shownCategories(labOn: Boolean): List<Category> =
     allCategories().filter { (it.id != FEEDS_CATEGORY || Lab.has(Lab.Feature.FEEDS_PAGE)) && it.id != BACKUP_CATEGORY && (it.id != LAB_CATEGORY || labOn) }

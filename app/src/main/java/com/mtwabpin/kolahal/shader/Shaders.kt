@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:25]
+// LAST_UPDATED: [2026-12-24 Thu 12:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -383,14 +383,17 @@ object Shaders {
         if (reported.add("$id: $problem")) log(context, LogKind.ERROR, problemLine(name, problem), "shader check $name")
     }
 
-    private val _missed = MutableStateFlow<Set<String>>(emptySet())
+    private val _missed = MutableStateFlow<Map<String, Set<String>>>(emptyMap())
 
-    /** The shaders that a card or a page asked for since Kolahal started and that aren't installed. The Shaders tab names them. */
-    val missed: StateFlow<Set<String>> = _missed.asStateFlow()
+    /**
+     * The shaders that plugins asked for since Kolahal started and that weren't installed, each with the plugins that did.
+     * The Shaders tab names those of plugins that are still here ([com.mtwabpin.kolahal.widgets.ShaderUses.missing]).
+     */
+    val missed: StateFlow<Map<String, Set<String>>> = _missed.asStateFlow()
 
-    /** Something wants to draw shader [name], and it isn't installed. */
-    fun miss(name: String) {
-        if (ShaderCatalog.valid(name)) _missed.update { it + name }
+    /** [plugin] wants to draw shader [name], and it isn't installed. */
+    fun miss(name: String, plugin: String) {
+        if (ShaderCatalog.valid(name)) _missed.update { it + (name to it[name].orEmpty() + plugin) }
     }
 
     /** What is said of shaders [names] that something uses and that aren't installed. A tap gets them ([getCommand]). */
@@ -403,7 +406,7 @@ object Shaders {
 
     /** Logs that [plugin] shows the shader [name], which isn't installed: once while Kolahal runs. A tap gets it. */
     fun reportMissing(context: Context, plugin: String, name: String) {
-        miss(name)
+        miss(name, plugin)
         if (reported.add("$plugin/$name: missing")) log(
             context, LogKind.INFO, "$plugin shows the shader $name, which isn't installed\nTap to get it", getCommand(listOf(name)),
         )

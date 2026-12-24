@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:42]
+// LAST_UPDATED: [2026-12-24 Thu 12:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.feeds
 
@@ -108,6 +108,7 @@ class FeedReaderScreenTest {
         val mine = repo.all(withRemoved = true).filter { MARK in it.url }.map { it.id }
         // A fetch a pull started and still to run doesn't run after the test.
         mine.forEach { wm.cancelUniqueWork("feeds-now-$it").result.get() }
+        wm.cancelUniqueWork("feeds-now-#$TAG").result.get()
         // Unsaved first, or removing would keep the saved items.
         mine.forEach { id -> repo.items(id, limit = 1000, savedOnly = true).forEach { repo.setSaved(it.id, false) } }
         mine.forEach { repo.remove(it) }
@@ -160,6 +161,19 @@ class FeedReaderScreenTest {
     /** The feed picker says [title], and a screen reader reads it as "Feed: [title]". */
     private fun assertPicked(title: String) {
         picker().assert(hasText(title)).assert(hasContentDescription("Feed: $title"))
+    }
+
+    /** The feed picker says [tag] as `#tag`, and a screen reader reads it as "Tag: [tag]". */
+    private fun assertTagPicked(tag: String) {
+        picker().assert(hasText("#$tag")).assert(hasContentDescription("Tag: $tag"))
+    }
+
+    /** Alpha and Bravo, tagged [TAG] (Bravo [OTHER_TAG] too), and Charlie, with no tag: two unread and a read item each. */
+    private fun taggedFeeds(): List<Feed> {
+        val feeds = listOf("KR Alpha", "KR Bravo", "KR Charlie").map { feed(it, unread = 2, read = 1) }
+        repo.changeTags(feeds[0].id, add = listOf(TAG))
+        repo.changeTags(feeds[1].id, add = listOf(OTHER_TAG, TAG))
+        return feeds
     }
 
     /** The item row titled [title], in the list. */
@@ -238,6 +252,195 @@ class FeedReaderScreenTest {
         compose.waitFor("the picked feed in view") {
             runCatching { compose.onNode(menuItem(last)).assertIsDisplayed() }.isSuccess
         }
+    }
+
+    /**
+     * With tags on the feeds, the picker's menu lists them between All feeds and the feeds, by the
+     * alphabet, each with the unread items of its feeds; a screen reader reads the word tag.
+     */
+    @Test
+    fun thePickerListsTheTags() {
+        taggedFeeds()
+        show()
+        compose.waitForText("KR Alpha 1")
+        picker().performClick()
+        compose.waitForNode(menuItem("#$TAG"))
+        compose.onNode(menuItem("#$TAG")).assert(hasText("4")).assert(hasContentDescription("Tag $TAG, 4 unread"))
+        compose.onNode(menuItem("#$OTHER_TAG")).assert(hasText("2"))
+        fun top(title: String) = compose.onNode(menuItem(title)).fetchSemanticsNode().boundsInRoot.top
+        val tops = listOf(ALL_FEEDS, "#$OTHER_TAG", "#$TAG", "KR Alpha").map(::top)
+        assertTrue("in order: $tops", tops.zipWithNext().all { (a, b) -> a < b })
+        val least = with(compose.density) { 48.dp.toPx() }
+        for (t in listOf("#$OTHER_TAG", "#$TAG")) {
+            val height = compose.onNode(menuItem(t)).fetchSemanticsNode().touchBoundsInRoot.height
+            assertTrue("$t: $height of $least px", height >= least - 1f)
+        }
+    }
+
+    /** With no tag on any feed that is on, the menu is All feeds and the feeds. */
+    @Test
+    fun withoutTagsTheMenuHasNoGroupOfThem() {
+        assumeTrue("no tags on the phone's own feeds", repo.all().all { it.tags.isEmpty() })
+        feed("KR Alpha", unread = 1)
+        val off = feed("KR Bravo", unread = 1)
+        repo.changeTags(off.id, add = listOf(TAG))
+        repo.setEnabled(off.id, false)
+        show()
+        compose.waitForText("KR Alpha 1")
+        picker().performClick()
+        compose.waitForNode(menuItem("KR Alpha"))
+        compose.onAllNodes(hasTestTag(FEED_MENU_ITEM_TAG) and hasText("#", substring = true)).assertCountEquals(0)
+    }
+
+    /** A tag shows the items of the feeds that have it and are on, and no others, in Unread, All and Saved. */
+    @Test
+    fun aTagShowsItsFeedsInUnreadAllAndSaved() {
+        val (a, b, c) = taggedFeeds()
+        val off = feed("KR Delta", unread = 1)
+        repo.changeTags(off.id, add = listOf(TAG))
+        repo.setEnabled(off.id, false)
+        for ((f, title) in listOf(b to "KR Bravo 3", c to "KR Charlie 1", off to "KR Delta 1")) {
+            repo.setSaved(repo.items(feedId = f.id).single { it.title == title }.id, true)
+        }
+        show()
+        compose.waitForText("KR Charlie 1")
+        pickFeed("#$TAG")
+        gone("KR Charlie 1")
+        assertTagPicked(TAG)
+        filter("Unread").assertIsOn()
+        compose.waitForText("KR Alpha 1")
+        row("KR Bravo 1").assertExists()
+        compose.onAllNodes(hasText("KR Alpha 3")).assertCountEquals(0)
+
+        filter("All").performClick()
+        compose.waitForText("KR Alpha 3")
+        assertTagPicked(TAG)
+        compose.onAllNodes(hasText("KR Charlie 1")).assertCountEquals(0)
+        compose.onAllNodes(hasText("KR Delta 1")).assertCountEquals(0)
+
+        filter("Saved").performClick()
+        gone("KR Alpha 1")
+        compose.waitForText("KR Bravo 3")
+        compose.onAllNodes(hasText("KR Charlie 1")).assertCountEquals(0)
+        compose.onAllNodes(hasText("KR Delta 1")).assertCountEquals(0)
+
+        // A feed picked in its place takes the tag off, and All feeds shows every feed's again.
+        filter("Unread").performClick()
+        pickFeed("KR Alpha")
+        assertPicked("KR Alpha")
+        gone("KR Bravo 1")
+        pickFeed(ALL_FEEDS)
+        compose.waitForText("KR Charlie 1")
+        assertPicked(ALL_FEEDS)
+        assertEquals(2, repo.unreadCount(a.id))
+    }
+
+    /** The search stays within the tag, and its line says so. */
+    @Test
+    fun theSearchStaysWithinTheTag() {
+        val (a, _, c) = taggedFeeds()
+        for (f in listOf(a, c)) {
+            repo.insertItems(f.id, listOf(FeedRepository.NewItem("q1", "KR zqplum of ${f.title}", null, null, null)))
+        }
+        show()
+        compose.waitForText("KR zqplum of KR Charlie")
+        pickFeed("#$TAG")
+        gone("KR zqplum of KR Charlie")
+        openSearch()
+        searchField().performTextInput("zqplum")
+        gone("KR Bravo 1")
+        row("KR zqplum of KR Alpha").assertIsDisplayed()
+        compose.onAllNodes(hasText("KR zqplum of KR Charlie")).assertCountEquals(0)
+        compose.waitForNode(hasTestTag(MATCH_COUNT_TAG) and hasText("1 item matches in #$TAG, Unread"))
+    }
+
+    /** Mark all read marks the tag's feeds that are on, and Undo brings just those back. */
+    @Test
+    fun markAllReadMarksTheTagsFeedsWithUndo() {
+        val (a, b, c) = taggedFeeds()
+        val off = feed("KR Delta", unread = 1)
+        repo.changeTags(off.id, add = listOf(TAG))
+        repo.setEnabled(off.id, false)
+        show()
+        compose.waitForText("KR Charlie 1")
+        pickFeed("#$TAG")
+        gone("KR Charlie 1")
+        compose.onNodeWithContentDescription("Mark all read").assertIsEnabled().performClick()
+        compose.waitForText("Marked 4 read")
+        assertEquals(listOf(0, 0, 2, 1), listOf(a, b, c, off).map { repo.unreadCount(it.id) })
+        compose.onNodeWithText("Undo").performClick()
+        compose.waitFor("unread again") { repo.unreadCount(null, TAG) == 5 }
+        assertEquals(listOf(2, 2, 2, 1), listOf(a, b, c, off).map { repo.unreadCount(it.id) })
+    }
+
+    /** Refresh fetches the feeds with the tag, and those alone. */
+    @Test
+    fun refreshFetchesTheTagsFeeds() {
+        val (a, b, c) = taggedFeeds()
+        val before = repo.all().first { it.id == c.id }.lastStatus
+        show()
+        compose.waitForText("KR Alpha 1")
+        pickFeed("#$TAG")
+        compose.onNode(hasContentDescription("Refresh") and hasClickAction()).performClick()
+        val work = WorkManager.getInstance(app)
+        compose.waitFor("a fetch of the tag", ms = 10_000) { work.getWorkInfosForUniqueWork("feeds-now-#$TAG").get().isNotEmpty() }
+        compose.waitFor("the fetch done", ms = 30_000) { work.getWorkInfosForUniqueWork("feeds-now-#$TAG").get().all { it.state.isFinished } }
+        // Nothing listens on the port: the ones fetched say so.
+        for (f in listOf(a, b)) assertEquals(true, repo.all().first { it.id == f.id }.lastStatus?.startsWith("error"))
+        assertEquals(before, repo.all().first { it.id == c.id }.lastStatus)
+    }
+
+    /** The tag picked is taken off its last feed, or that feed is turned off: the window shows All feeds. */
+    @Test
+    fun aTagNoFeedHasAnyMoreShowsAllFeeds() {
+        val (a, b, _) = taggedFeeds()
+        show()
+        compose.waitForText("KR Charlie 1")
+        pickFeed("#$TAG")
+        gone("KR Charlie 1")
+        repo.changeTags(a.id, remove = listOf(TAG))
+        gone("KR Alpha 1")
+        assertTagPicked(TAG)
+        repo.setEnabled(b.id, false)
+        compose.waitForText("KR Charlie 1")
+        assertPicked(ALL_FEEDS)
+    }
+
+    /** At twice the font size on a narrow phone, a long tag stays within its part of the row, and its line in the menu can be picked. */
+    @Test
+    fun aLongTagFitsAtALargeFontSize() {
+        val long = TAG + "-" + "a".repeat(com.mtwabpin.kolahal.productivity.TodoTags.MAX_LENGTH - TAG.length - 1)
+        val f = feed("KR Alpha", unread = 1)
+        feed("KR Bravo", unread = 1)
+        repo.changeTags(f.id, add = listOf(long))
+        compose.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 2f)) {
+                Box(Modifier.width(360.dp)) { FeedReaderScreen(null, onClose = {}, onSettings = {}) }
+            }
+        }
+        compose.waitForText("KR Bravo 1")
+        pickFeed("#$long")
+        gone("KR Bravo 1")
+        assertTagPicked(long)
+        val bar = compose.onNode(hasTestTag(FEED_BAR_TAG)).fetchSemanticsNode().boundsInRoot
+        val saved = filter("Saved").fetchSemanticsNode().boundsInRoot
+        assertTrue("$saved in $bar", saved.right <= bar.right && saved.width > 0)
+        assertTrue(picker().fetchSemanticsNode().boundsInRoot.right <= filter("Unread").fetchSemanticsNode().boundsInRoot.left)
+    }
+
+    /** The picked tag is kept when the window is built again. */
+    @Test
+    fun thePickedTagSurvivesAWindowBuiltAgain() {
+        taggedFeeds()
+        val restoration = StateRestorationTester(compose)
+        restoration.setContent { FeedReaderScreen(null, onClose = {}, onSettings = {}) }
+        compose.waitForText("KR Charlie 1")
+        pickFeed("#$TAG")
+        gone("KR Charlie 1")
+        restoration.emulateSavedInstanceStateRestore()
+        compose.waitForText("KR Alpha 1")
+        assertTagPicked(TAG)
+        compose.onAllNodes(hasText("KR Charlie 1")).assertCountEquals(0)
     }
 
     /** Unread is on at each open, All and Saved beside it; a screen reader reads each as "Show: Unread". */
@@ -1782,5 +1985,9 @@ class FeedReaderScreenTest {
     private companion object {
         /** In every test feed's address, so the clean-up finds them. */
         const val MARK = "kolahal-feed-reader-test"
+
+        /** Tags no feed of the phone's own has. */
+        const val TAG = "krtesttech"
+        const val OTHER_TAG = "krtestnews"
     }
 }

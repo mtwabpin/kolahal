@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:25]
+// LAST_UPDATED: [2026-12-24 Thu 12:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.tty
 
@@ -1209,7 +1209,6 @@ private class LoadedShader(
          * scene (that goes in the log, once), can't be drawn or was turned off. Not on the main thread.
          */
         fun still(context: Context, name: String, files: Int, trips: Int): LoadedShader? {
-            if (!Shaders.exists(name)) Shaders.miss(name)
             val code = ShaderStore(context).cardCode(name) ?: return null
             val id = ShaderSafety.id(name, code)
             if (ShaderSafety.get(context).isTripped(id)) return null

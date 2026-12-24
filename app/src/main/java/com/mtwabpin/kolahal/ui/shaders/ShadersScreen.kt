@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:33]
+// LAST_UPDATED: [2026-12-24 Thu 13:35]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -72,7 +72,7 @@ import com.mtwabpin.kolahal.terminal.ShaderRow
 import com.mtwabpin.kolahal.terminal.ShaderSheetRequest
 import com.mtwabpin.kolahal.terminal.Notice
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
-import com.mtwabpin.kolahal.ui.AddButtons
+import com.mtwabpin.kolahal.ui.AddButton
 import com.mtwabpin.kolahal.ui.MenuPopup
 import com.mtwabpin.kolahal.ui.SheetTitle
 import com.mtwabpin.kolahal.ui.launchPicker
@@ -127,7 +127,7 @@ private const val PHONE_CHECK_MS = 5_000L
  * - Over the list, the filter chips ([ShaderPage.Filter]); the search is behind its button.
  *   Each group is in alphabetical order by title ([ShaderPage.sorted]). The chips and
  *   the search last while the page does; Show all clears both.
- * - With none installed the page says so, with a button to Get shaders.
+ * - With none installed the page says so. Add shader has Get shaders.
  * - Shaders that something uses and that aren't installed are named in a row that leads to Get shaders ([ShaderActions.missing]):
  *   what uses one is drawn without it, and this is where to see why.
  * - The menu has Uninstall all, while it would do something: one question, with the number. It leaves the shaders in use, those
@@ -304,11 +304,9 @@ fun ShadersScreen(
             // The rows also fade in once read, the first time the page opens.
             listModifier = Modifier.graphicsLayer { alpha = shown.value * reveal.value },
             floatingActionButton = {
-                AddButtons(
+                AddButton(
                     "Add shader",
                     onAdd = { adding = true },
-                    get = "Get shaders".takeIf { all?.isEmpty() == true },
-                    onGet = { open(Screen.GET_SHADERS) },
                     modifier = Modifier.graphicsLayer { alpha = shown.value },
                 )
             },
@@ -346,7 +344,6 @@ fun ShadersScreen(
                 }
             }
             if (all.isEmpty()) {
-                // Get shaders is at the bottom, over Add shader.
                 animatedItem(key = "empty") {
                     EmptyNote("No shaders installed")
                     if (sets) StarterSetsRow { open(Screen.GET_SHADERS) }

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 10:37]
+// LAST_UPDATED: [2026-12-24 Thu 11:58]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
@@ -102,6 +102,29 @@ class TodoTagsTest {
         assertNull(TodoTags.shown(rows, "gone"))
         assertNull(TodoTags.shown(rows, null))
         assertEquals(listOf("work", "home", "old"), TodoTags.byUse(rows))
+    }
+
+    /** A name from elsewhere, a folder in another feed reader's file, made a tag; null when no tag can say it. */
+    @Test
+    fun aNameMadeATag() {
+        assertEquals("tech-news", TodoTags.named("Tech News"))
+        assertEquals("news-politics", TodoTags.named(" News & Politics! "))
+        assertEquals("todays-reads", TodoTags.named("Today's reads"))
+        assertEquals("linux_kernel", TodoTags.named("linux_kernel"))
+        // An accent written as a sign of its own is made one letter.
+        assertEquals("caf\u00e9", TodoTags.named("Cafe\u0301"))
+        assertEquals("a".repeat(TodoTags.MAX_LENGTH), TodoTags.named("a".repeat(40)))
+        // Cut where a space was: no sign is left at the end.
+        assertEquals("a".repeat(23), TodoTags.named("a".repeat(23) + " bcd"))
+        for (none in listOf("", "  ", "2024", "3D Printing", "&", "\u0939\u093f\u0928\u094d\u0926\u0940")) assertNull(none, TodoTags.named(none))
+    }
+
+    /** The tags of several things, whatever they are on: by the alphabet, and most used first. */
+    @Test
+    fun theTagsOfSeveralThings() {
+        val lists = listOf(listOf("work", "home"), emptyList(), listOf("work"), listOf("art"))
+        assertEquals(listOf("art", "home", "work"), TodoTags.inOrder(lists))
+        assertEquals(listOf("work", "art", "home"), TodoTags.mostUsed(lists))
     }
 
     /** While `#` is typed, the tags that start with what follows it; a tap completes the word and puts a space after it. */

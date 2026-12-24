@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:36]
+// LAST_UPDATED: [2026-12-24 Thu 11:58]
 // REVIEWED: no
 package com.mtwabpin.kolahal.feeds
 
@@ -21,6 +21,8 @@ import com.mtwabpin.kolahal.data.number
  *   counts, `feed read`/`feed all` and a plugin's `feeds.unread` leave them out.
  * - Feeds are listed by their `position` ([ORDER]): the order you give them on the Feeds tab
  *   ([FeedRepository.move]). A new feed goes last.
+ * - A feed's `tags` are one text with a space between (`linux tech`), or null for none, as a todo's
+ *   are ([com.mtwabpin.kolahal.productivity.TodoTags]): they go with the row, in a backup too.
  * - This database is separate from `kolahal.db`, so the feed schema can change without touching
  *   the log and script database.
  * - WAL lets one writer work while others read. The fetch worker's thread writes while home reads,
@@ -58,7 +60,8 @@ class FeedDb internal constructor(context: Context, name: String) : KeptDb(conte
                 icon TEXT,
                 removed INTEGER NOT NULL DEFAULT 0,
                 position INTEGER,
-                history INTEGER NOT NULL DEFAULT 1
+                history INTEGER NOT NULL DEFAULT 1,
+                tags TEXT
             )
             """.trimIndent()
         )
@@ -98,12 +101,13 @@ class FeedDb internal constructor(context: Context, name: String) : KeptDb(conte
      * with its saved items, and nothing is lost. Nor `position` (version 5): it lists the feeds by id,
      * and a feed it adds has no position. The next update runs [upgrade] again, which puts such feeds last.
      * Nor `history` and `log_only` (version 6): it keeps every feed's new items, and shows those a
-     * feed with history off only logged, as read.
+     * feed with history off only logged, as read. Nor `tags` (version 7): it leaves them as they are,
+     * and a feed it adds has none.
      */
     override fun onDowngrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
 
     companion object : Singleton<FeedDb>(::FeedDb) {
-        private const val VERSION = 6
+        private const val VERSION = 7
 
         /**
          * Brings a database from [oldVersion] to [VERSION]. Tests run it on a database of their own.
@@ -137,6 +141,8 @@ class FeedDb internal constructor(context: Context, name: String) : KeptDb(conte
                 if (!hasColumn(db, "feeds", "history")) db.execSQL("ALTER TABLE feeds ADD COLUMN history INTEGER NOT NULL DEFAULT 1")
                 if (!hasColumn(db, "items", "log_only")) db.execSQL("ALTER TABLE items ADD COLUMN log_only INTEGER NOT NULL DEFAULT 0")
             }
+            // Version 7: a feed's tags. Feeds from before have none.
+            if (oldVersion < 7 && !hasColumn(db, "feeds", "tags")) db.execSQL("ALTER TABLE feeds ADD COLUMN tags TEXT")
         }
 
         /**

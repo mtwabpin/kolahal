@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:53]
+// LAST_UPDATED: [2026-12-24 Thu 12:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -70,11 +70,34 @@ object ShaderUses {
     private val TEXT = Regex("""(?<=["'`]|\[\[)[a-z0-9][a-z0-9_-]{0,39}(?=["'`]|\]\])""")
 
     /**
-     * The shaders that something names and that aren't installed, by name: what the settings, the pages and the cards name
-     * now, and what a plugin asked for since Kolahal started ([Shaders.missed]). Not on the main thread.
+     * The shaders that would be drawn now if they were installed, by name: home's, the live wallpaper's while it is the
+     * phone's, those of the pages and the cards while widgets are on, and what the plugins that are here asked for since
+     * Kolahal started. A card whose plugin was deleted draws nothing, so it wants none, and words that play a shader
+     * ([ShaderWords]) are kept for when it is installed again, not a wish for it. Asks Android: not on the main thread.
      */
-    fun missing(context: Context): List<String> =
-        (of(context, WallpaperChoice.name.value).keys + Shaders.missed.value).filterNot(Shaders::exists).distinct().sorted()
+    fun missing(context: Context): List<String> {
+        val plugins = ScriptRepository.get(context).all().mapTo(HashSet()) { it.name }
+        val widgets = Config.get(context)[Keys.WIDGETS_SHOW]
+        val host = WidgetHost.get(context)
+        Shaders.settingsRead()
+        val uses = of(
+            Config.get(context).stored(Keys.SCREEN_SHADER),
+            WallpaperChoice.name.value?.takeIf { WallpaperChoice.isWallpaper(context) },
+            if (widgets) host.pages.value.map { it.shader } else emptyList(),
+            if (widgets) host.widgets.value.filter { w -> WidgetSource.scriptRef(w.source).let { it == null || it.script in plugins } }
+                .flatMap { cards(context, it) } else emptyList(),
+            emptySet(),
+        )
+        return (uses.keys + askedBy(plugins, Shaders.missed.value)).filterNot(Shaders::exists).distinct().sorted()
+    }
+
+    /** The shaders of [missed] that one of [plugins] asked for. */
+    internal fun askedBy(plugins: Set<String>, missed: Map<String, Set<String>>): Set<String> =
+        missed.filterValues { asked -> asked.any(plugins::contains) }.keys
+
+    /** Every shader that a setting, a page, a card or words name, shown now or not, and that isn't installed: what a backup needs. */
+    fun unmet(context: Context): List<String> =
+        of(context, WallpaperChoice.name.value).keys.filterNot(Shaders::exists).sorted()
 
     private fun of(context: Context, wallpaper: String?): Map<String, Set<Use>> {
         Shaders.settingsRead()

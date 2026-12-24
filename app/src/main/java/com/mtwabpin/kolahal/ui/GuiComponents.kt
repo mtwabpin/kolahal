@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:41]
+// LAST_UPDATED: [2026-12-24 Thu 12:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -843,28 +842,15 @@ internal fun ErrorTextButton(
     )
 }
 
-/**
- * The buttons at the bottom of a page: [add], and over it, while the page has nothing yet, [get] (null: not there), which is
- * what most start with. Both are in reach of the thumb and equally wide.
- */
+/** The button at the bottom of a page that adds to its list, in reach of the thumb. */
 @Composable
-internal fun AddButtons(add: String, onAdd: () -> Unit, get: String?, onGet: () -> Unit, modifier: Modifier = Modifier) {
-    Column(modifier.width(IntrinsicSize.Max), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        if (get != null) SmallExtendedFloatingActionButton(
-            onClick = onGet,
-            icon = { Icon(painterResource(R.drawable.ic_download), get) },
-            text = { Text(get) },
-            containerColor = MaterialTheme.colorScheme.primary,
-            contentColor = MaterialTheme.colorScheme.onPrimary,
-            modifier = Modifier.fillMaxWidth().testTag("get-more"),
-        )
-        SmallExtendedFloatingActionButton(
-            onClick = onAdd,
-            icon = { Icon(painterResource(R.drawable.ic_add), add) },
-            text = { Text(add) },
-            modifier = Modifier.fillMaxWidth(),
-        )
-    }
+internal fun AddButton(add: String, onAdd: () -> Unit, modifier: Modifier = Modifier) {
+    SmallExtendedFloatingActionButton(
+        onClick = onAdd,
+        icon = { Icon(painterResource(R.drawable.ic_add), add) },
+        text = { Text(add) },
+        modifier = modifier,
+    )
 }
 
 /** The text a page shows when it has nothing to list. It is centered, with [top] and [bottom] space from the rows around it. */

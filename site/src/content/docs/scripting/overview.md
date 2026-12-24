@@ -394,8 +394,7 @@ a reset, **Undo** (for 10 seconds) puts your copy back.
   Swipe left or right on the sheet for the other plugins, in the list's order; under the name it says
   where the plugin is in the list, such as "3 of 12".
 - **Add plugin** has **Get plugins** ([the plugins people share](#getting-plugins-from-others)), **New plugin**
-  (your own, from a [template](/scripting/library/#templates)) and **Import a file**. With no plugins yet, the page has a
-  **Get plugins** button too.
+  (your own, from a [template](/scripting/library/#templates)) and **Import a file**.
 - The gear at the top opens **Settings → Plugins**, which has **Update plugins and shaders automatically** ([automatic updates](#automatic-updates)).
 
 The plugin's **return value** is printed into the log. Tables and objects are printed as JSON.

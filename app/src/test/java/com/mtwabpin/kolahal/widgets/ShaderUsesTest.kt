@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:41]
+// LAST_UPDATED: [2026-12-24 Thu 12:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -33,6 +33,15 @@ class ShaderUsesTest {
         )
         assertEquals(setOf("rain", "ink", "koi"), ShaderUses.named(all, emptyList(), listOf("""{"rain","ink"} .. [[koi]] .. "rain-window2" """)))
         assertTrue("a part of a word", ShaderUses.named(listOf("rain"), listOf("open rainbow", "my-rain"), listOf("'rainy'")).isEmpty())
+    }
+
+    /** A shader only a deleted plugin asked for isn't missed any more. */
+    @Test
+    fun aDeletedPluginAsksForNothing() {
+        val missed = mapOf("rain" to setOf("weather", "mood"), "koi" to setOf("mood"))
+        assertEquals(setOf("rain", "koi"), ShaderUses.askedBy(setOf("weather", "mood"), missed))
+        assertEquals(setOf("rain"), ShaderUses.askedBy(setOf("weather"), missed))
+        assertTrue(ShaderUses.askedBy(emptySet(), missed).isEmpty())
     }
 
     /** `off` is no shader, nor is what no shader can be called. */
