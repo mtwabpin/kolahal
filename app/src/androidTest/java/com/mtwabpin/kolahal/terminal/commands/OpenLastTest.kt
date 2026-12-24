@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:54]
+// LAST_UPDATED: [2026-12-25 Fri 01:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -100,7 +100,7 @@ class OpenLastTest {
 
     @Test
     fun withTheSwitchOffItIsNoName() {
-        assertEquals(listOf("No app matches ''"), commands.run("open -"))
+        assertEquals(listOf("Usage: open <app>[:shortcut] [-w|-p|-s]"), commands.run("open -"))
         assertTrue(vms.terminal(app).suggestions("open -").none { it is Suggestion.App && it.line == "open -" })
     }
 

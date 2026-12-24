@@ -59,10 +59,7 @@ class AppCommands(
     /** Runs one of [NAMES]. */
     fun run(name: String, args: List<String>) {
         val command = InstantRun.canonical(name)
-        // No app named, or only a flag: the command says what it needs. `pin` alone lists the pinned apps.
-        if (command in NEEDS_APP && CommandParsing.withoutFlags(args).isBlank() && (command != "pin" || args.isNotEmpty())) {
-            return usage(command)
-        }
+        if (namesNoApp(command, args, openLast = Lab.has(Lab.Feature.OPEN_LAST))) return usage(command)
         when (name) {
             // Each acts on the best match it can change: `unpin ma` unpins Maps, even when Mail matches better
             // but isn't pinned. When none can be changed, it says so. The suggestions offer the same apps.
@@ -517,6 +514,17 @@ class AppCommands(
 
         /** The commands that act on the app named after them, by their own names ([InstantRun.canonical]). */
         private val NEEDS_APP = setOf("hide", "unhide", "pin", "unpin", "open", "info", "uninstall", "shortcuts")
+
+        /**
+         * Whether [command] acts on an app and [args] name none, or are only a flag: it says what it needs. `pin` alone lists
+         * the pinned apps, and with [openLast] `open -` goes back to the last app.
+         */
+        internal fun namesNoApp(command: String, args: List<String>, openLast: Boolean): Boolean = when {
+            command !in NEEDS_APP || CommandParsing.withoutFlags(args).isNotBlank() -> false
+            command == "pin" -> args.isNotEmpty()
+            command == "open" -> !openLast || args != listOf("-")
+            else -> true
+        }
 
         /** Commands handled by [run]. */
         val NAMES = setOf(
