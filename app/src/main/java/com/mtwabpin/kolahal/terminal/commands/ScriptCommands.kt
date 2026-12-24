@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 13:03]
+// LAST_UPDATED: [2026-12-24 Thu 13:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -816,7 +816,7 @@ class ScriptCommands(
                 "not allowed yet"
             ) else StyledText.tag(StyledText.ColorRole.MUTED, "off")
             out(
-                "${item.padEnd(14)}$state",
+                "${item.padEnd(ACCESS_WIDTH)}$state",
                 LogContext.of(
                     LogContext.DESC to ScriptAccess.label(item) + from,
                     LogContext.COMMAND to "plugin ${if (on) "deny" else "allow"} ${s.name} $item",
@@ -829,7 +829,7 @@ class ScriptCommands(
         val (base, declared) = access.partition { it == ScriptAccess.INTERNET || it == ScriptAccess.HEADER }
         base.forEach(::row)
         if (s.parsed.postsNotifications) out(
-            "notify".padEnd(14) + if (s.notify) StyledText.tag(
+            "notify".padEnd(ACCESS_WIDTH) + if (s.notify) StyledText.tag(
                 StyledText.ColorRole.GOOD,
                 "on"
             ) else StyledText.tag(StyledText.ColorRole.MUTED, "off"),
@@ -1099,6 +1099,9 @@ class ScriptCommands(
     }
 
     companion object {
+        /** The width of the names in `plugin access`: the longest, `do-not-disturb`, and a space or two. */
+        private const val ACCESS_WIDTH = 16
+
         /** How many of the runs a plugin set `plugin list` names before it counts the rest. */
         private const val PLANNED_SHOWN = 3
 
