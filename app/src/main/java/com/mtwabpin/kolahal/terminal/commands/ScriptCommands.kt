@@ -229,11 +229,7 @@ class ScriptCommands(
             }
 
             "notify" -> withScript(target) { s ->
-                val on = when (args.getOrNull(2)) {
-                    "on" -> true
-                    "off" -> false
-                    else -> return error("Usage: plugin notify <name> on|off")
-                }
+                val on = CommandParsing.onOff(args.getOrNull(2)) ?: return error("Usage: plugin notify <name> on|off")
                 scripts.setNotify(s.id, on)
                 info("${s.name}: notifications ${if (on) "on" else "off"}", scriptCtx(s))
                 if (on && !Notifier.canPost(context)) ui.requestNotificationPermission()
@@ -241,11 +237,7 @@ class ScriptCommands(
 
             // Its widget or its page, as the switches on its sheet ([PluginParts]).
             "widget", "page" -> withScript(target) { s ->
-                val on = when (args.getOrNull(2)) {
-                    "on" -> true
-                    "off" -> false
-                    else -> return error("Usage: plugin $sub <name> on|off")
-                }
+                val on = CommandParsing.onOff(args.getOrNull(2)) ?: return error("Usage: plugin $sub <name> on|off")
                 if (sub == "widget" && !PluginParts.hasWidget(s.code)) return error("${s.name} has no widget\nIts code has no @widget line")
                 if (sub == "page" && !s.parsed.hasPage) return error("${s.name} has no page\nIts code has no @page line and never calls page.show")
                 scripts.setPart(s.id, PluginParts.key(sub) ?: return, on)
@@ -553,7 +545,7 @@ class ScriptCommands(
     private fun source(args: List<String>) {
         val catalog = ScriptCatalog(context)
         val what = args.drop(1).joinToString(" ").trim()
-        when (args.firstOrNull()) {
+        when (args.firstOrNull()?.lowercase()) {
             "add" -> {
                 if (what.isEmpty()) return error("Usage: plugin source add <owner/name>\nOr a link to an index.json: https://…/index.json")
                 val source = when (val p = ScriptSources.parse(what)) {

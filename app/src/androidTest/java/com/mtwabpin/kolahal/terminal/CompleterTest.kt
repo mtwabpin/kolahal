@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:31]
+// LAST_UPDATED: [2026-12-25 Fri 01:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -460,6 +460,7 @@ class CompleterTest {
         assertEquals(listOf("todo rm 3 1", "todo rm 3 2"), lines("todo rm 3 "))
         assertEquals(listOf("todo rm 3 2"), lines("todo rm 3 br"))
         assertEquals(emptyList<String>(), lines("todo pin 1 "))
+        assertEquals(lines("todo done "), lines("todo Done "))
     }
 
     /** Commands and settings by what they do: `flash` finds torch, `silent` ring, `24` the 24-hour clock. */
@@ -1090,6 +1091,8 @@ class CompleterReviewTest {
         entersAs("theme ro", "theme rose-pine")
         entersAs("theme gruvbox", null)
         entersAs("help torc", "help torch")
+        // A phone's keyboard starts a word with a capital: a subcommand is itself all the same.
+        entersAs("script Off st", "script off stad")
         entersAs("font fi", "font fira-code")
         entersAs("font sans pr", "font sans prompt")
         entersAs("crashes s", "crashes share")
@@ -1318,7 +1321,7 @@ class CompleterReviewTest {
         )) entersAs(line, null)
         // A shader's name with one letter less, which no other shader, subcommand or `off` starts with.
         val names = com.mtwabpin.kolahal.shader.Shaders.names
-        val words = names + com.mtwabpin.kolahal.terminal.commands.ShaderCommands.SUBCOMMANDS + "delete" + "off"
+        val words = names + com.mtwabpin.kolahal.terminal.commands.ShaderCommands.SUBCOMMANDS + "list" + "remove" + "delete" + "off"
         val (name, part) = names.map { it to it.dropLast(1) }
             .firstOrNull { (_, p) -> p.isNotEmpty() && words.count { it.startsWith(p, ignoreCase = true) } == 1 }
             .also { org.junit.Assume.assumeNotNull(it) }!!

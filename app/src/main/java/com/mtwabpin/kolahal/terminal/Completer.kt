@@ -486,7 +486,7 @@ class Completer(private val context: Context, private val data: Data) {
             return if (config[Keys.SUGGEST_IDLE]) openRows(appsRepo.top(config[Keys.SUGGESTIONS])) else emptyList()
         }
         if (text.trimStart().startsWith("=")) return calcSuggestions(text)
-        val parts = text.trimStart().split(' ')
+        val parts = typedWords(text)
         val head = parts.first().lowercase()
         // The command that a synonym stands for. It decides the completions. [head] is what goes back into the prompt.
         val cmd = InstantRun.canonical(head)
@@ -633,7 +633,7 @@ class Completer(private val context: Context, private val data: Data) {
             return enterLine(text.substring(at).trimStart())?.let { before + it }
         }
         if (text.isBlank() || text.trimStart().startsWith("=")) return null
-        val parts = text.trimStart().split(' ')
+        val parts = typedWords(text)
         val head = parts.first().lowercase()
         val cmd = InstantRun.canonical(head)
         // One word that starts a command's name runs as typed: that command is the first row.
@@ -644,6 +644,13 @@ class Completer(private val context: Context, private val data: Data) {
             if (unoffered(cmd, tty, TtyCommands.off(CommandsOff.off(config), tty))) return null
         } else if (parts.size != 2) return null
         return argumentLine(cmd, parts)
+    }
+
+    /** The words of [text], split at each space. A subcommand is in lowercase, as it is when the line runs ([CommandParsing.words]). */
+    private fun typedWords(text: String): List<String> {
+        val parts = text.trimStart().split(' ')
+        if (parts.size < 2 || !CommandParsing.takesOwnWord(parts.first())) return parts
+        return parts.mapIndexed { i, word -> if (i == 1) word.lowercase() else word }
     }
 
     /**
@@ -1994,7 +2001,8 @@ class Completer(private val context: Context, private val data: Data) {
         head: String,
         parts: List<String>
     ): List<Suggestion> {
-        val sub = parts.getOrNull(1).orEmpty()
+        // `todo Done 1` too: these commands read their words themselves, in any case.
+        val sub = parts.getOrNull(1).orEmpty().lowercase()
         fun subs(list: List<String>) = if (parts.size == 2) {
             list.filter { it.starts(sub) }.map { Suggestion.Completion(it, "$head $it ") }
         } else emptyList()

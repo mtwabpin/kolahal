@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:42]
+// LAST_UPDATED: [2026-12-25 Fri 01:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -59,7 +59,7 @@ class ConfigCommands(context: Context, private val ui: TerminalUi) : CommandGrou
 
             sub == "get" -> withKey(args.getOrNull(1)) { out("${it.key} = ${shown(it)}") }
             sub == "reset" -> {
-                if (args.getOrNull(1) == "all") {
+                if (args.getOrNull(1).equals("all", ignoreCase = true)) {
                     Keys.ALL.forEach(conf::reset)
                     info("All settings reset")
                 } else withKey(args.getOrNull(1)) {

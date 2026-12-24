@@ -8,6 +8,27 @@ object CommandParsing {
     val LIST = setOf("ls", "list")
     val REMOVE = setOf("rm", "remove", "delete")
 
+    /**
+     * The commands whose first word is one of their own (`plugin get`, `torch on`), by [InstantRun.canonical] name.
+     * It counts in any case ([words]), as a keyboard starts a word with a capital. A command that takes a text, a file
+     * or an app's name there isn't one of them: it reads its words itself (`todo Done 2`, `edit Notes.txt`).
+     */
+    val OWN_WORD: Set<String> = setOf(
+        "api", "apps", "backup", "brightness", "clear", "config", "crashes", "data", "dnd", "feed", "feeds", "font", "gui",
+        "log", "media", "notifs", "plugin", "plugins", "private", "restart", "ring", "rotate", "scramble", "setup", "shader",
+        "shaders", "status", "torch", "tty", "unlocks", "update", "volume", "wallpaper", "widget", "widgets", "work",
+    )
+
+    /** Whether the first word after [command], in any of its names, is one of its own ([OWN_WORD]). */
+    fun takesOwnWord(command: String): Boolean = InstantRun.canonical(command) in OWN_WORD
+
+    /** `on` or `off`, in any case. Null for any other word, and for none. */
+    fun onOff(word: String?): Boolean? = when (word?.lowercase()) {
+        "on" -> true
+        "off" -> false
+        else -> null
+    }
+
     /** A command's words without its flags (`-w`, `--resume`): what is left names an app or a thing. */
     fun withoutFlags(args: List<String>): String =
         args.filterNot { it.startsWith("-") }.joinToString(" ")
@@ -41,7 +62,10 @@ object CommandParsing {
 
     private val EMPTY_END = Regex("(?:^|\\s)(?:\"\"|'')\\s*$")
 
-    /** One command as it runs: its [name] in lowercase, what follows it as typed ([rest]), and that split into [args]. */
+    /**
+     * One command as it runs: its [name] in lowercase, what follows it as typed ([rest]), and that split into [args],
+     * the first in lowercase where it is a word of the command's own ([OWN_WORD]).
+     */
     data class Words(val name: String, val rest: String, val args: List<String>)
 
     /**
@@ -51,7 +75,9 @@ object CommandParsing {
      */
     fun words(command: String): Words {
         val rest = command.substringAfter(' ', "").trim()
-        return Words(command.substringBefore(' ').lowercase(), rest, tokenize(rest))
+        val name = command.substringBefore(' ').lowercase()
+        val args = tokenize(rest)
+        return Words(name, rest, if (takesOwnWord(name)) args.mapIndexed { i, word -> if (i == 0) word.lowercase() else word } else args)
     }
 
     /**
@@ -119,7 +145,7 @@ object CommandParsing {
     /** Reads [words] as `script at` does. Returns null when there are no words: that means "show usage", not `off`. */
     fun dailyTimes(words: List<String>): DailyTimes? {
         if (words.isEmpty()) return null
-        if (words[0] == "off") return DailyTimes.Times(emptyList())
+        if (onOff(words[0]) == false) return DailyTimes.Times(emptyList())
         val times = words.map {
             com.mtwabpin.kolahal.script.ScriptScheduler.normalizeTime(it) ?: return DailyTimes.Bad(
                 it

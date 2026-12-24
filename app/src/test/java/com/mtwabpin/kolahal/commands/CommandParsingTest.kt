@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:18]
+// LAST_UPDATED: [2026-12-25 Fri 01:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -17,6 +17,46 @@ class CommandParsingTest {
             assertTrue(line, CommandParsing.endsEmpty(line))
         }
         for (line in listOf("", "set wx city", "set wx city \"New York\"", "set wx city x\"\"", "set \"\" city")) assertFalse(line, CommandParsing.endsEmpty(line))
+    }
+
+    /** A keyboard starts a word with a capital: `plugin Get weather` is `plugin get weather`. The other words stay as typed. */
+    @Test
+    fun aSubcommandCountsInAnyCase() {
+        val words = CommandParsing.words("Plugin Secret Weather API_KEY")
+        assertEquals("plugin", words.name)
+        assertEquals(listOf("secret", "Weather", "API_KEY"), words.args)
+        assertEquals("Secret Weather API_KEY", words.rest)
+        for (line in listOf("script LS", "feed Ls", "feeds Ls", "torch Ls", "notifications Ls", "set Ls", "config Ls")) {
+            assertEquals(line, listOf("ls"), CommandParsing.words(line).args)
+        }
+        // A text, a file or a name stays as typed.
+        for (line in listOf("echo Hi", "edit Notes.txt", "open Maps", "todo Buy milk", "alias Gm = open gmail", "weather Oslo")) {
+            assertEquals(line, line.substringAfter(' '), CommandParsing.words(line).args.joinToString(" "))
+        }
+    }
+
+    /**
+     * Every command whose usage line has a word of its own first takes it in any case. A command that isn't in
+     * [CommandParsing.OWN_WORD] reads its words itself, and is named here.
+     */
+    @Test
+    fun everyCommandWithSubcommandsTakesThemInAnyCase() {
+        val own = CommandCatalog.COMMANDS.filter { spec ->
+            UsageLine.tokens(spec.usage).drop(1).firstOrNull()?.let { place -> UsageLine.choices(place).any { it.word != null } } == true
+        }.map { it.name }.toSet()
+        val readThemselves = setOf("alias", "edit", "notes", "skill.md", "t", "todo", "tts", "usage")
+        assertEquals(emptySet<String>(), own - CommandParsing.OWN_WORD - readThemselves)
+        // Their names, and no other spelling, which would never be asked for.
+        assertEquals(emptySet<String>(), CommandParsing.OWN_WORD.filter { InstantRun.canonical(it) != it }.toSet())
+    }
+
+    @Test
+    fun onAndOffCountInAnyCase() {
+        assertEquals(true, CommandParsing.onOff("On"))
+        assertEquals(false, CommandParsing.onOff("OFF"))
+        assertNull(CommandParsing.onOff("one"))
+        assertNull(CommandParsing.onOff(null))
+        assertEquals(CommandParsing.DailyTimes.Times(emptyList()), CommandParsing.dailyTimes(listOf("Off")))
     }
 
     @Test

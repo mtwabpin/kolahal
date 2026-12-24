@@ -218,7 +218,7 @@ class FeedCommands(
 
             "notify" -> {
                 val word = args.getOrNull(2)
-                val on = if (word == null) true else onOff(word)
+                val on = if (word == null) true else CommandParsing.onOff(word)
                 if (id == null || on == null) return error("Usage: feed notify <id> on|off")
                 if (!exists(id)) return
                 repo.setNotify(id, on)
@@ -226,7 +226,7 @@ class FeedCommands(
             }
 
             "history" -> {
-                val on = onOff(args.getOrNull(2))
+                val on = CommandParsing.onOff(args.getOrNull(2))
                 if (id == null || on == null) return error("Usage: $HISTORY_USAGE")
                 if (!exists(id)) return
                 repo.setHistory(id, on)
@@ -350,7 +350,7 @@ class FeedCommands(
 
             "log" -> {
                 val word = args.getOrNull(1)
-                prefs.logToTerminal = if (word == null) true else onOff(word) ?: return error("Usage: notifs log [on|off]")
+                prefs.logToTerminal = if (word == null) true else CommandParsing.onOff(word) ?: return error("Usage: notifs log [on|off]")
                 info("Notifications ${if (prefs.logToTerminal) "appear" else "no longer appear"} in the log")
             }
 
@@ -394,13 +394,6 @@ class FeedCommands(
 
         /** The subcommands that list the feeds: all of them, or those with the tag that follows. */
         internal val LISTS = CommandParsing.LIST
-
-        /** `on` or `off`, in any case. Null for any other word, and for none. */
-        private fun onOff(word: String?): Boolean? = when (word?.lowercase()) {
-            "on" -> true
-            "off" -> false
-            else -> null
-        }
 
         /** How `feed add` is typed: an address, then how often to refresh it (an hour without one). */
         private const val ADD_USAGE = "feed add <url> [30m|2h|…]"
