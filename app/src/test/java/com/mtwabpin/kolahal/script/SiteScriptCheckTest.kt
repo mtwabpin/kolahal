@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 13:03]
+// LAST_UPDATED: [2026-12-24 Thu 14:32]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -109,7 +109,7 @@ class SiteScriptCheckTest {
         assertEquals("PRIVATE", ScriptAccess.PRIVATE.map { (item, reads) -> item to reads.what }, words("PRIVATE"))
     }
 
-    /** What each of the cases uses, what it asks for and what the editor and the access dialogs say of it. */
+    /** What each of the cases uses, the events that run it, what it asks for and what the editor and the access dialogs say of it. */
     @Test
     fun thePluginCasesAreReadAsTheSiteReadsThem() {
         val cases = JSONArray(site("scripts/plugin-cases.json").readText())
@@ -121,6 +121,7 @@ class SiteScriptCheckTest {
             val about = "${case.getString("about")} (${case.getString("lang")})\n$code\n"
             val reads = case.words("reads")
             val uses = case.words("uses")
+            val events = case.words("events")
             if (!case.has("modules")) assertEquals(about, reads, listOfNotNull(
                 "status".takeIf { ScriptMeta.setsStatus(code) },
                 "notify".takeIf { ScriptMeta.postsNotifications(code) },
@@ -130,8 +131,11 @@ class SiteScriptCheckTest {
             val modules = texts?.let { t -> ScriptMeta.modules(code).filter(t::has).associateWith { t.getString(it) } }.orEmpty()
             val parsed = ScriptMeta.Parsed(code, modules.values)
             assertEquals(about, listOf("status", "notify").map { it in reads }, listOf(parsed.setsStatus, parsed.postsNotifications))
+            assertEquals(about, events, parsed.events)
+            // The app's switches end with the events, which the site lists by themselves.
             val (internet, others) = uses.partition { it == ScriptAccess.INTERNET }
-            assertEquals(about, internet + listOfNotNull(ScriptAccess.HEADER.takeIf { "status" in reads }) + others, ScriptAccess.switchable(code, modules = modules))
+            assertEquals(about, internet + listOfNotNull(ScriptAccess.HEADER.takeIf { "status" in reads }) + others + events,
+                ScriptAccess.switchable(code, modules = modules))
             val lang = ScriptLang.entries.first { it.ext == case.getString("lang") }
             val issues = ScriptCheck.check(code, lang, if (texts == null) null else ScriptMeta.modules(code).associateWith { modules[it] })
             val said = issues.map { it.text }
