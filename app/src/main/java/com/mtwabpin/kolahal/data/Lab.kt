@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:09]
+// LAST_UPDATED: [2026-12-24 Thu 12:10]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -93,6 +93,24 @@ object Lab {
                 "remind-line",
                 "Remind me of this line",
                 "Tap and hold a notification, a feed item, a link or a result in the log to be reminded of it later, or to add it to your todos",
+            ),
+        ),
+
+        /** A typed line that matches nothing can become a reminder, a todo, a note or a search ([com.mtwabpin.kolahal.terminal.SaveLine]). */
+        SAVE_LINE(
+            switch = Switch(
+                "save-line",
+                "Save a typed line",
+                "A line that is no command and no app can be saved as a reminder, a todo or a note, or searched for on the web",
+            ),
+        ),
+
+        /** An app's own shortcuts among the suggestions ([com.mtwabpin.kolahal.apps.ShortcutSearch]). */
+        APP_SHORTCUTS(
+            switch = Switch(
+                "app-shortcuts",
+                "App shortcuts as you type",
+                "The suggestions have apps' own shortcuts, as New tab of a browser.\nA tap starts one. Kolahal must be the default launcher",
             ),
         ),
 

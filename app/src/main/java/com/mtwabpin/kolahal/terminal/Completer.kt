@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:03]
+// LAST_UPDATED: [2026-12-24 Thu 12:10]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -77,8 +77,8 @@ import java.time.LocalDate
  * The first row is highlighted when Enter does what it says: an app Enter opens, a command typed in full,
  * or the one value of a fixed list that fits the argument typed ([enterLine]: `gui fe` runs `gui feeds`).
  *
- * A line that is no command and no app gets rows to save it: a reminder when it has a time, a todo, a note, or
- * a web search ([SaveLine]).
+ * With Lab's Save a typed line, one that is no command and no app gets rows to save it: a reminder when it has a time, a
+ * todo, a note, or a web search ([SaveLine]).
  *
  * A synonym (`ls`, `cls`, `launch`) completes like the command it stands for, but keeps its own spelling.
  */
@@ -257,6 +257,9 @@ class Completer(private val context: Context, private val data: Data) {
                 (config[Keys.LAUNCH_TOP] && top.second <= 2)
     }
 
+    /** Whether a line that is no command's ([isFree]) has rows and an Enter of its own. Without the Lab features that give it them, it has earlier lines alone. */
+    private fun takesFree(): Boolean = Lab.has(Lab.Feature.SAVE_LINE) || Lab.has(Lab.Feature.APP_SHORTCUTS)
+
     /**
      * The rows of a line of several words that is no command's ([isFree]): the apps it names (`google ma`)
      * and the apps' shortcuts (`camera se`), or else what it can be saved as, and then earlier lines.
@@ -378,7 +381,7 @@ class Completer(private val context: Context, private val data: Data) {
     }
 
     private fun saveOffers(typed: String): List<SaveLine.Offer> {
-        if (appsRepo.apps.value.isEmpty()) return emptyList()
+        if (!Lab.has(Lab.Feature.SAVE_LINE) || appsRepo.apps.value.isEmpty()) return emptyList()
         val now = SaveLine.Moment(System.currentTimeMillis(), java.time.ZoneId.systemDefault(), config[Keys.CLOCK_24H])
         return SaveLine.offers(typed, TtyCommands.off(CommandsOff.off(config), tty()), now)
     }
@@ -494,7 +497,7 @@ class Completer(private val context: Context, private val data: Data) {
         }
         // `skill.md` typed in full offers its words (`shaders`, `widgets`), though nothing offers its name.
         if (cmd == SkillText.NAME && parts.size == 2) return withEnterRow(usageOptions(cmd, parts), argumentLine(cmd, parts))
-        if (isFree(head, cmd, tty)) return freeRows(text)
+        if (takesFree() && isFree(head, cmd, tty)) return freeRows(text)
         // Commands that this build leaves out (Play build: the call log, `update`) and
         // those offered to nobody (`skill.md`; in the gui style `tty` and the screen scripts) get no suggestions.
         if (unoffered(cmd, tty, off)) return emptyList()
@@ -573,8 +576,8 @@ class Completer(private val context: Context, private val data: Data) {
         val head = parts.first().lowercase()
         val cmd = InstantRun.canonical(head)
         // One word that starts a command's name runs as typed: that command is the first row.
-        if (parts.size < 2) return if (isFree(head, cmd, tty()) && firstWords().names.none { it.startsWith(head) }) freeLine(head) else null
-        if (isFree(head, cmd, tty())) return freeLine(text.trim())
+        if (parts.size < 2) return if (takesFree() && isFree(head, cmd, tty()) && firstWords().names.none { it.startsWith(head) }) freeLine(head) else null
+        if (takesFree() && isFree(head, cmd, tty())) return freeLine(text.trim())
         if (cmd != SkillText.NAME) {
             val tty = tty()
             if (unoffered(cmd, tty, TtyCommands.off(CommandsOff.off(config), tty))) return null

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:03]
+// LAST_UPDATED: [2026-12-24 Thu 12:10]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -314,7 +314,7 @@ class CompleterTest {
         for (typed in listOf("usage", "usage-", "usage-s")) {
             assertTrue(labels(typed).toString(), labels(typed).none { it.contains("usage-summary") })
         }
-        assertTrue(lines("usage-summary ").toString(), lines("usage-summary ").none { it.startsWith("usage") })
+        assertTrue(lines("usage-summary ").toString(), lines("usage-summary ").isEmpty())
     }
 
     /** An app whose name starts like a word is still offered: `usage week` offers Weekly. */
@@ -1043,7 +1043,7 @@ class CompleterReviewTest {
      * a time, else the line as typed, which is told it isn't a command.
      */
     @Test
-    fun aLineThatMatchesNothingCanBeSaved() {
+    fun aLineThatMatchesNothingCanBeSaved(): Unit = withLab(Lab.Feature.SAVE_LINE) {
         val word = "zqdentist"
         assertTrue(apps.search(word).isEmpty())
         val timed = "$word tomorrow 10:30"
@@ -1066,6 +1066,20 @@ class CompleterReviewTest {
         assertEquals("echo a && remind $timed", chained.replacement)
         assertFalse(chained.runs)
         assertEquals("echo a && remind $timed", completer.enterLine("echo a && $timed"))
+    }
+
+    /** With Lab's switches off such a line has no rows but earlier lines, no app's either, and Enter runs it as typed. */
+    @Test
+    fun withoutLabALineThatMatchesNothingHasNoRows() {
+        for (line in listOf("zqdentist", "zqdentist tomorrow 10:30", "zqdentist x")) {
+            assertEquals(line, emptyList<Suggestion>(), completer.suggestions(line))
+            entersAs(line, null)
+            entersAs("echo a && $line", null)
+        }
+        val app = apps.apps.value.first {
+            !it.hidden && it.profile.kind == ProfileKind.PERSONAL && it.label.substringBefore(' ').lowercase() !in CommandCatalog.RESERVED_NAMES
+        }
+        assertTrue(completer.suggestions("${app.label} ").none { it is Suggestion.App })
     }
 
     /**
@@ -1132,7 +1146,7 @@ class CompleterReviewTest {
 
     /** Commands, their slips, an app's name and a command turned off keep what Enter does with them. */
     @Test
-    fun aLineThatMatchesIsNotSaved() {
+    fun aLineThatMatchesIsNotSaved(): Unit = withLab(Lab.Feature.SAVE_LINE) {
         fun saves(text: String) = completer.suggestions(text).any { it is Suggestion.Completion && it.runs }
         for (line in listOf("torch", "torc", "todo zq tomorrow 10:30", "echo zq", "= 1", "flash")) assertFalse(line, saves(line))
         // A slip of `remind` keeps its "Did you mean": the rows are there to tap, and Enter runs the line as typed.
