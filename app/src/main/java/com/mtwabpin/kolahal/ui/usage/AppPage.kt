@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:32]
+// LAST_UPDATED: [2026-12-24 Thu 16:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.usage
 
@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import com.mtwabpin.kolahal.ui.CommandScreen
 import com.mtwabpin.kolahal.ui.GroupHeader
 import com.mtwabpin.kolahal.ui.LIST_TOP
+import com.mtwabpin.kolahal.ui.PageIntro
 import com.mtwabpin.kolahal.ui.pageSides
 import com.mtwabpin.kolahal.ui.produceIo
 import com.mtwabpin.kolahal.ui.scripts.ListLoading
@@ -104,7 +105,7 @@ internal fun AppPage(
                 .navigationBarScrim()
                 .testTag("usage-app-page"),
         ) {
-            item(key = "line") { Line(words.header(bucket), Modifier.testTag("usage-app-bucket")) }
+            item(key = "line") { PageIntro(words.header(bucket), Modifier.testTag("usage-app-bucket")) }
             item(key = "fields") {
                 UsageCard(Modifier.padding(bottom = 12.dp).testTag("usage-app-fields")) { Fields(words.fields(bucket, app, use)) }
             }

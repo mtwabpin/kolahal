@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:32]
+// LAST_UPDATED: [2026-12-24 Thu 16:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -938,6 +938,17 @@ internal fun noMatchText(thing: String, query: String, filtered: Boolean = false
         "the filters".takeIf { filtered },
     )
     return ("No $thing matches " + why.joinToString(" and ")).trimEnd()
+}
+
+/** What a page is, in a line or two under its title and over its rows. The words start where the rows' do. */
+@Composable
+internal fun PageIntro(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text,
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
+    )
 }
 
 /** Small text under a page's rows. It explains how they work and names the terminal commands that do the same. */

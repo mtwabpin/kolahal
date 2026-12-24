@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:32]
+// LAST_UPDATED: [2026-12-24 Thu 16:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material3.Button
@@ -54,6 +53,7 @@ import com.mtwabpin.kolahal.ui.EmptyNote
 import com.mtwabpin.kolahal.ui.GuiSheet
 import com.mtwabpin.kolahal.ui.IconLabel
 import com.mtwabpin.kolahal.ui.Labeled
+import com.mtwabpin.kolahal.ui.PageIntro
 
 // Settings → About: the guide, crash reports and a way to contact the developer.
 
@@ -331,12 +331,9 @@ internal fun LazyListScope.crashReportsPage(
     onDeleteAll: () -> Unit,
 ) {
     item(key = "crashes:about") {
-        Text(
+        PageIntro(
             "Kolahal keeps its last 10 crash reports on this phone. Tap one to email it to the developer, " +
                     "share it or delete it.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
         )
     }
     if (crashes == null) return

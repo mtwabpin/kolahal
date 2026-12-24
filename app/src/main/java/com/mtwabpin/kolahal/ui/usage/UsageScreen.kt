@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:32]
+// LAST_UPDATED: [2026-12-24 Thu 16:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.usage
 
@@ -51,6 +51,7 @@ import com.mtwabpin.kolahal.ui.PageWay
 import com.mtwabpin.kolahal.ui.GroupHeader
 import com.mtwabpin.kolahal.ui.LIST_TOP
 import com.mtwabpin.kolahal.ui.PageHint
+import com.mtwabpin.kolahal.ui.PageIntro
 import com.mtwabpin.kolahal.ui.openUsageAccess
 import com.mtwabpin.kolahal.ui.pageSides
 import com.mtwabpin.kolahal.ui.produceIo
@@ -266,9 +267,9 @@ private fun UsageList(
                 .navigationBarScrim()
                 .testTag("usage-list"),
         ) {
-            item(key = "line") { Line(USAGE_LINE) }
+            item(key = "line") { PageIntro(USAGE_LINE) }
             if (!granted) {
-                item(key = "what") { Line(USAGE_ACCESS_LINE, Modifier.testTag("usage-no-access-line")) }
+                item(key = "what") { PageIntro(USAGE_ACCESS_LINE, Modifier.testTag("usage-no-access-line")) }
                 item(key = "access") {
                     AccessNeeded(Accesses.USAGE, { onAsk() }, Modifier.padding(horizontal = 16.dp))
                 }
@@ -305,17 +306,6 @@ private fun UsageList(
             }
         }
     }
-}
-
-/** One line of words under the title, in the rows' margin. */
-@Composable
-internal fun Line(text: String, modifier: Modifier = Modifier) {
-    Text(
-        text,
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
-    )
 }
 
 /**

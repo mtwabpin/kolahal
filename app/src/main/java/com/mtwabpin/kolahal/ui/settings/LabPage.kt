@@ -1,14 +1,11 @@
-// LAST_UPDATED: [2026-12-24 Thu 15:09]
+// LAST_UPDATED: [2026-12-24 Thu 16:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
 import android.os.Build
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.mtwabpin.kolahal.R
@@ -16,6 +13,7 @@ import com.mtwabpin.kolahal.data.Lab
 import com.mtwabpin.kolahal.ui.Action
 import com.mtwabpin.kolahal.ui.ActionGroup
 import com.mtwabpin.kolahal.ui.GroupHeader
+import com.mtwabpin.kolahal.ui.PageIntro
 
 /** What Settings' Lab page says above its switch. */
 internal const val LAB_INTRO =
@@ -24,12 +22,7 @@ internal const val LAB_INTRO =
 /** The line at the top of Settings' Lab page ([LAB_CATEGORY]), above its switch. */
 internal fun LazyListScope.labIntro() {
     item(key = "lab:about") {
-        Text(
-            LAB_INTRO,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
-        )
+        PageIntro(LAB_INTRO)
     }
 }
 
