@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:09]
+// LAST_UPDATED: [2026-12-24 Thu 14:18]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -44,7 +44,9 @@ import com.mtwabpin.kolahal.script.ScriptCatalog
 import com.mtwabpin.kolahal.script.ScriptSources
 import com.mtwabpin.kolahal.shader.ShaderCatalog
 import com.mtwabpin.kolahal.shader.Shaders
+import com.mtwabpin.kolahal.terminal.SaveRequest
 import com.mtwabpin.kolahal.terminal.Screen
+import com.mtwabpin.kolahal.terminal.ScriptEdits
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.home.WindowQuestions
 import com.mtwabpin.kolahal.ui.onboarding.OnboardingScreen
@@ -94,17 +96,28 @@ class StarterSetsScreenTest {
     private val catalog = ScriptCatalog(app)
     private val config = Config.get(app)
 
-    /** A plugin in the list, with the code its checksum is for. */
-    private class Plugin(val name: String, val title: String, val code: String, val uses: List<String> = emptyList()) {
-        val sha: String = MessageDigest.getInstance("SHA-256").digest(code.toByteArray()).joinToString("") { "%02x".format(it) }
+    /** A plugin in the list, with the code its checksum is for. [modules]: its other code files, text by file name. */
+    private class Plugin(
+        val name: String, val title: String, val code: String, val uses: List<String> = emptyList(), val modules: Map<String, String> = emptyMap(),
+    ) {
+        val sha: String = shaOf(code)
+
+        /** Each text it is made of, by its checksum, as a download leaves it. */
+        val texts: Map<String, String> get() = modules.values.associateBy(::shaOf) + (sha to code)
+
+        private fun shaOf(text: String): String =
+            MessageDigest.getInstance("SHA-256").digest(text.toByteArray()).joinToString("") { "%02x".format(it) }
 
         fun json(): JSONObject = JSONObject().put("name", name).put("lang", "lua").put("path", "scripts/$name/$name.lua")
             .put("title", title).put("desc", "What $title does").put("author", "ann").put("version", "1.0")
             .put("uses", JSONArray(uses)).put("command", true).put("sha256", sha)
+            .put("modules", JSONArray(modules.map { (file, text) ->
+                JSONObject().put("name", file).put("path", "scripts/$name/modules/$file").put("size", text.toByteArray().size).put("sha256", shaOf(text))
+            }))
     }
 
     private val tide = Plugin("ststide", "Tide times", "-- @command\nlog('high tide at 14:02')\n")
-    private val clip = Plugin("stsclip", "Clipboard cleaner", "-- @command\n-- @uses clipboard\nlocal s = clipboard.get()\n", listOf("clipboard"))
+    private val clip = Plugin("stsclip", "Clipboard cleaner", "-- @command\n-- @uses clipboard\n-- @modules words\nlocal s = clipboard.get()\n", listOf("clipboard"), mapOf("words.lua" to "return 1"))
     private val plugins = listOf(tide, clip)
     private val pond = ListedShader(
         "sts-pond", "Pond", "A still pond", "ann", "1.0", "uniform shader content;\nhalf4 main(float2 p) { return content.eval(p); }\n// pond"
@@ -144,7 +157,7 @@ class StarterSetsScreenTest {
         compose.runOnUiThread {
             vm = vms.terminal(app)
             val code = vm.scriptActions.sharedCode
-            plugins.filter { it.name !in missing }.forEach { code[it.sha] = it.code }
+            plugins.filter { it.name !in missing }.forEach { code.putAll(it.texts) }
             code[shader.sha] = shader.code
             vm.openScreen(Screen.GET_SCRIPTS)
         }
@@ -239,6 +252,22 @@ class StarterSetsScreenTest {
         } finally {
             Shaders.remove(app, "sts-mine")
         }
+    }
+
+    /** A plugin's modules come with it. One changed since is a change to the plugin, so Undo leaves it. */
+    @Test
+    fun aModuleYouChangedStays() {
+        show()
+        openSheet()
+        agree()
+        compose.waitForText("Installed A calm home", substring = true)
+        assertEquals(mapOf("words" to "return 1"), scripts.byName(clip.name)!!.modules)
+
+        ScriptEdits(app).saveModule(scripts.byName(clip.name)!!.id, "words", SaveRequest("return 2", "return 1"))
+        compose.onNodeWithText("Undo").performClick()
+        compose.waitForText("You changed ${clip.name}, so it stays", substring = true)
+        assertEquals(mapOf("words" to "return 2"), scripts.byName(clip.name)!!.modules)
+        assertNull(scripts.byName(tide.name))
     }
 
     /** The shader can't be used, which shows only as it is installed: the plugins put in before it are gone again. */

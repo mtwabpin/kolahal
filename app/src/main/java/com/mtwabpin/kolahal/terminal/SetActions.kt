@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:09]
+// LAST_UPDATED: [2026-12-24 Thu 14:18]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -128,11 +128,11 @@ class SetActions(
         }
     }
 
-    /** Takes one part away again, as long as nobody changed it. False when it stays. */
+    /** Takes one part away again, as long as nobody changed it, its modules too. False when it stays. */
     private fun takeBack(put: Put): Boolean = when (put) {
         is Put.Plugin -> {
             val now = plugins.byId(put.script.id)
-            val same = now != null && now.name == put.script.name && now.code == put.script.code
+            val same = now != null && now.name == put.script.name && now.code == put.script.code && now.modules == put.script.modules
             if (same) plugins.delete(put.script.id)
             // Deleted by hand meanwhile, there is nothing that stays.
             same || now == null
