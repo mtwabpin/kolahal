@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 01:31]
+// LAST_UPDATED: [2026-12-25 Fri 01:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -618,7 +618,7 @@ class HostApi(
         val text = redact(message.trim()).ifEmpty { FORM_REFUSED }
         if (formRun) {
             refusal = FormRuns.Outcome.Refused(
-                text.take(MAX_REFUSAL),
+                text.takeWhole(MAX_REFUSAL),
                 field?.trim()?.takeIf { FormField.NAME.matches(it) },
             )
             return
@@ -1282,7 +1282,7 @@ class HostApi(
         }
         // A status line is plain text. Styles only show in the log.
         val value =
-            text?.let(::redact)?.let(StyledText::plain)?.lines()?.firstOrNull()?.take(STATUS_MAX)
+            text?.let(::redact)?.let(StyledText::plain)?.lines()?.firstOrNull()?.takeWhole(STATUS_MAX)
                 ?.takeIf { it.isNotBlank() }
         val extras = value?.let { StatusLines.encodeExtras(progress, refresh, color) }
         // Each write tells home to redraw. So unchanged writes are skipped, and a loop stops after a few ([RunWrites]).
@@ -2320,7 +2320,7 @@ class HostApi(
          * args; a form or danger adds two; a link adds a fifth, "link", after those two.
          */
         internal fun storedAction(label: String, args: String, form: WidgetForm?, danger: Boolean, link: Boolean = false): List<Any?> =
-            listOf<Any?>(label.take(MAX_ACTION_LABEL), args) +
+            listOf<Any?>(label.takeWhole(MAX_ACTION_LABEL), args) +
                     (if (form != null || danger || link) listOf(form?.let(WidgetJson::formMap), danger) else emptyList()) +
                     (if (link) listOf(LINK_STYLE) else emptyList())
 

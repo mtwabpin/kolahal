@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:20]
+// LAST_UPDATED: [2026-12-25 Fri 01:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -21,6 +21,7 @@ import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.data.ScriptRepository
 import com.mtwabpin.kolahal.data.Stores
 import com.mtwabpin.kolahal.data.WorkWatch
+import com.mtwabpin.kolahal.data.takeWhole
 import com.mtwabpin.kolahal.script.ScriptScheduler.RECHECK_MS
 import com.mtwabpin.kolahal.script.ScriptScheduler.refresh
 import com.mtwabpin.kolahal.widgets.WidgetRef
@@ -513,7 +514,7 @@ object ScriptScheduler {
         while (storedSize(json) > MAX_INLINE_CODE && cap >= 125) {
             cap /= 2
             trimmed =
-                trimmed.mapValues { (_, v) -> if (v is String && v.length > cap) v.take(cap) + "…" else v }
+                trimmed.mapValues { (_, v) -> if (v is String && v.length > cap) v.takeWhole(cap) + "…" else v }
             json = Json.stringify(trimmed)
         }
         if (storedSize(json) > MAX_INLINE_CODE) return null

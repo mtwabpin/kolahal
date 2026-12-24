@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 13:40]
+// LAST_UPDATED: [2026-12-25 Fri 01:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -201,7 +201,7 @@ internal class HostData(
             "color" to com.mtwabpin.kolahal.usage.UsageLimits.role(level)?.role,
             "apps" to t.apps.take(count).map {
                 mapOf(
-                    "app" to StyledText.strip(it.label).take(MAX_TEXT),
+                    "app" to StyledText.strip(it.label).takeWhole(MAX_TEXT),
                     "pkg" to it.pkg,
                     "minutes" to it.ms / 60_000
                 )
@@ -294,7 +294,7 @@ internal class HostData(
         val sizes = storage.sizes(unused.map { it.pkg }).associate { it.pkg to it.size }
         return unused.map { u ->
             mapOf(
-                "app" to StyledText.strip(appNames[u.pkg].orEmpty()).take(MAX_TEXT),
+                "app" to StyledText.strip(appNames[u.pkg].orEmpty()).takeWhole(MAX_TEXT),
                 "pkg" to u.pkg,
                 "days" to u.days,
                 "bytes" to sizes[u.pkg]
@@ -342,7 +342,7 @@ internal class HostData(
         val top = if (pkg != null) null else levels.top(buckets, MAX_SUMMARY_TOP).map { (p, ms) ->
             val name = appNames[p] ?: com.mtwabpin.kolahal.apps.AppNames.android(context, p) ?: p
             mapOf(
-                "app" to StyledText.strip(name).take(MAX_TEXT),
+                "app" to StyledText.strip(name).takeWhole(MAX_TEXT),
                 "pkg" to p,
                 "minutes" to ms / 60_000
             )

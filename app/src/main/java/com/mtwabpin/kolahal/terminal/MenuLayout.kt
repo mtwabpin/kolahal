@@ -1,8 +1,9 @@
-// LAST_UPDATED: [2026-12-04 Fri 17:00]
+// LAST_UPDATED: [2026-12-25 Fri 01:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
 import com.mtwabpin.kolahal.R
+import com.mtwabpin.kolahal.data.takeWhole
 
 /**
  * A sheet's actions as the GUI sheet (ActionSheet) lays them out, each in
@@ -95,7 +96,7 @@ class MenuLayout(
         fun shortAddress(url: String, max: Int = 36): String {
             val bare = url.trim().replaceFirst(Regex("^[a-zA-Z][a-zA-Z0-9+.-]*://"), "")
                 .removePrefix("www.").removeSuffix("/")
-            return if (bare.length > max) bare.take(max - 1) + "…" else bare
+            return if (bare.length > max) bare.takeWhole(max - 1) + "…" else bare
         }
     }
 }

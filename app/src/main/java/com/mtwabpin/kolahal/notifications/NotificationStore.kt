@@ -1,9 +1,10 @@
-// LAST_UPDATED: [2026-12-24 Thu 15:55]
+// LAST_UPDATED: [2026-12-25 Fri 01:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.notifications
 
 import android.app.PendingIntent
 import com.mtwabpin.kolahal.data.Lab
+import com.mtwabpin.kolahal.data.takeWhole
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -124,7 +125,7 @@ object NotificationStore {
                     "app" to it.app,
                     "title" to it.title,
                     // A long conversation's full text would make the copy for scripts huge.
-                    "text" to it.text?.let { t -> if (t.length > MAX_TEXT) t.take(MAX_TEXT) + "…" else t },
+                    "text" to it.text?.let { t -> if (t.length > MAX_TEXT) t.takeWhole(MAX_TEXT) + "…" else t },
                     "time" to it.postTime,
                 )
             }

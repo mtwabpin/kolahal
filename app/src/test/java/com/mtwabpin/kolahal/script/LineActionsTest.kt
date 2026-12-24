@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:49]
+// LAST_UPDATED: [2026-12-25 Fri 01:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -85,5 +85,13 @@ class LineActionsTest {
     fun styleIsANamedField() {
         val e = refused(listOf(mapOf("label" to "B", "stlye" to "link")))
         assertTrue(e, e.startsWith("ctx.actions: button 1: no field 'stlye'; use label, args, form, danger, style"))
+    }
+
+    /** A text cut at its limit never ends in half an emoji, which shows as a box: a button's words, and a feed item's summary. */
+    @Test
+    fun aCutTextKeepsItsEmojiWhole() {
+        assertEquals("a".repeat(23), HostApi.storedAction("a".repeat(23) + "😀", "x", form = null, danger = false)[0])
+        assertEquals("a".repeat(22) + "😀", HostApi.storedAction("a".repeat(22) + "😀😀", "x", form = null, danger = false)[0])
+        assertEquals("a".repeat(278) + "…", RssParser.shortSummary("a".repeat(278) + "😀 and more"))
     }
 }

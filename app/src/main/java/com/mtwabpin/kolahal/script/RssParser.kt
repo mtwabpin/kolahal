@@ -1,10 +1,11 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:37]
+// LAST_UPDATED: [2026-12-25 Fri 01:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
 import android.text.Html
 import android.util.Xml
 import com.mtwabpin.kolahal.data.StyledText
+import com.mtwabpin.kolahal.data.takeWhole
 import com.mtwabpin.kolahal.script.RssParser.MAX_TEXT
 import org.xmlpull.v1.XmlPullParser
 import java.io.Reader
@@ -70,7 +71,7 @@ object RssParser {
     /** [summary] cut to [SHORT_SUMMARY_MAX] characters, with "…" where it is cut: what scripts get. */
     fun shortSummary(summary: String?): String? =
         if (summary == null || summary.length <= SHORT_SUMMARY_MAX) summary
-        else summary.take(SHORT_SUMMARY_MAX - 1).trimEnd() + "…"
+        else summary.takeWhole(SHORT_SUMMARY_MAX - 1).trimEnd() + "…"
 
     /** The most items read from one feed. The rest of a huge feed is not parsed, because feeds list the newest items first. */
     const val MAX_ITEMS = 300
@@ -427,6 +428,6 @@ object RssParser {
     private fun cleanSummary(s: String): String? {
         val text = stripHtml(s).replace(SPACES, " ").trim()
         if (text.isEmpty()) return null
-        return if (text.length > SUMMARY_MAX) text.take(SUMMARY_MAX - 1) + "…" else text
+        return if (text.length > SUMMARY_MAX) text.takeWhole(SUMMARY_MAX - 1) + "…" else text
     }
 }

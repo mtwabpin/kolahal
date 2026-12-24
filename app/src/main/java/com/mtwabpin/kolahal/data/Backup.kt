@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:33]
+// LAST_UPDATED: [2026-12-25 Fri 01:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -727,7 +727,7 @@ class Backup(private val context: Context) {
             }
                 .sortedBy { it.first }
                 .map { (name, body, isEager) ->
-                    "alias $name = ${if (body.length > 60) body.take(59) + "…" else body}" + if (isEager) "  (eager)" else ""
+                    "alias $name = ${if (body.length > 60) body.takeWhole(59) + "…" else body}" + if (isEager) "  (eager)" else ""
                 }
         }
 

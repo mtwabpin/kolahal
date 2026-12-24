@@ -1,6 +1,8 @@
-// LAST_UPDATED: [2026-12-11 Fri 23:40]
+// LAST_UPDATED: [2026-12-25 Fri 01:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
+
+import com.mtwabpin.kolahal.data.takeWhole
 
 /**
  * Web addresses in a note's words, found so the Notes editor can underline them and offer to open
@@ -41,7 +43,7 @@ object NoteLinks {
         val bare = url.replaceFirst(Regex("^https?://", RegexOption.IGNORE_CASE), "")
             .replaceFirst(Regex("^www\\.", RegexOption.IGNORE_CASE), "")
             .removeSuffix("/")
-        return if (bare.length <= max) bare else bare.take(max - 1) + "…"
+        return if (bare.length <= max) bare else bare.takeWhole(max - 1) + "…"
     }
 
     private fun trim(address: String): String {

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 01:11]
+// LAST_UPDATED: [2026-12-25 Fri 01:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -26,6 +26,7 @@ import com.mtwabpin.kolahal.data.Script
 import com.mtwabpin.kolahal.data.ScriptRepository
 import com.mtwabpin.kolahal.data.StyledText
 import com.mtwabpin.kolahal.data.shownText
+import com.mtwabpin.kolahal.data.takeWhole
 import com.mtwabpin.kolahal.notifications.NotifPrefs
 import com.mtwabpin.kolahal.notifications.NotificationActions
 import com.mtwabpin.kolahal.notifications.NotificationStore
@@ -340,7 +341,7 @@ class LogLineActions(
                 .filter { it.second != ctx.url }
             links.take(MAX_LINK_ACTIONS).forEachIndexed { i, (text, url) ->
                 val name =
-                    text.ifEmpty { url }.let { if (it.length > 40) it.take(39) + "…" else it }
+                    text.ifEmpty { url }.let { if (it.length > 40) it.takeWhole(39) + "…" else it }
                 val link = ActionPlace.Group("link $i", "Link · ${MenuLayout.shortAddress(url)}", own = true)
                 actions += LogAction("Open “$name”", short = "Open", icon = icon(R.drawable.ic_public), place = link) {
                     com.mtwabpin.kolahal.script.Net.webUrl(url)?.let(::openUrl)
@@ -625,7 +626,7 @@ class LogLineActions(
     private fun icon(id: Int) = ActionIcon.Drawable(id)
 
     /** A command, short enough for a heading. */
-    private fun clip(text: String) = if (text.length > 32) text.take(31) + "…" else text
+    private fun clip(text: String) = if (text.length > 32) text.takeWhole(31) + "…" else text
 
     private fun openUrl(url: String) = host.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
 
