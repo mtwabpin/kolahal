@@ -180,6 +180,15 @@ object Lab {
                 "Chips over the prompt when you come back to new lines from two or more sources.\nTap one to show only its lines, and again to show them all.\nThey go with your next command",
             ),
         ),
+
+        /** Find what you saved: the suggestions show the todos, notes and contacts that hold the word being typed (`SavedSearch`, in terminal). */
+        FIND_SAVED(
+            switch = Switch(
+                "find-saved",
+                "Find what you saved",
+                "Suggestions also show your todos, notes and contacts with the word you type, from three letters.\nThey can be read by anyone who sees the screen as you type",
+            ),
+        ),
     }
 
     /** The features with a switch of their own, in the order of the Lab page. */

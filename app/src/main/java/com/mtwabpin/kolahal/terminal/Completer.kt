@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:39]
+// LAST_UPDATED: [2026-12-24 Thu 12:50]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -258,23 +258,25 @@ class Completer(private val context: Context, private val data: Data) {
     }
 
     /** Whether a line that is no command's ([isFree]) has rows and an Enter of its own. Without the Lab features that give it them, it has earlier lines alone. */
-    private fun takesFree(): Boolean = Lab.has(Lab.Feature.SAVE_LINE) || Lab.has(Lab.Feature.APP_SHORTCUTS)
+    private fun takesFree(): Boolean = Lab.has(Lab.Feature.SAVE_LINE) || Lab.has(Lab.Feature.APP_SHORTCUTS) || Lab.has(Lab.Feature.FIND_SAVED)
 
     /**
      * The rows of a line of several words that is no command's ([isFree]): the apps it names (`google ma`)
-     * and the apps' shortcuts (`camera se`), or else what it can be saved as, and then earlier lines.
+     * and the apps' shortcuts (`camera se`), or else what it can be saved as, and then earlier lines ([SuggestionOrder]).
      */
     private fun freeRows(text: String): List<Suggestion> {
         val typed = text.trim()
         val ranked = appsRepo.searchRanked(typed).take(cap)
         val apps = openRows(ranked.map { it.first })
         val shortcuts = shortcutRows(typed, enter = apps.isEmpty())
-        val shown: List<Suggestion> = when {
-            apps.isEmpty() -> shortcuts.ifEmpty { saveRows(typed) }
-            enterOpens(typed, ranked) -> listOf(apps.first().copy(enter = true)) + apps.drop(1) + shortcuts
-            else -> apps + shortcuts
-        }
-        return (shown + historySuggestions(text).filter { it.replacement.trim() != typed }).distinctBy { it.key }
+        val found = foundRows(typed)
+        val opens = apps.isNotEmpty() && enterOpens(typed, ranked)
+        return SuggestionOrder.words(
+            apps = if (opens) listOf(apps.first().copy(enter = true)) + apps.drop(1) else apps,
+            shortcuts = shortcuts,
+            found = found,
+            earlier = historySuggestions(text).filter { it.replacement.trim() != typed },
+        ) { saveRows(typed) }
     }
 
     /**
@@ -379,6 +381,52 @@ class Completer(private val context: Context, private val data: Data) {
                 runs = true,
             )
         }
+    }
+
+    /**
+     * Lab's Find what you saved ([Lab.Feature.FIND_SAVED]): the open todos, notes and contacts that hold [typed], a word that
+     * is no command's ([SavedSearch]). A tap on a todo opens its page, and on a note lists the notes with the word. A contact
+     * puts `call` in the prompt: nothing is dialed by a tap on a row that only a name led to. A kind whose command is turned
+     * off has no rows, and neither have contacts without access. None while the feature is off.
+     */
+    private fun foundRows(typed: String): List<Suggestion.Completion> {
+        if (!Lab.has(config, Lab.Feature.FIND_SAVED) || !SavedSearch.looksFor(typed)) return emptyList()
+        val off = TtyCommands.off(CommandsOff.off(config), tty())
+        val rows = ArrayList<Suggestion.Completion>()
+        if ("gui" !in off && "todo" !in off) SavedSearch.todos(data.todos, typed).mapTo(rows) {
+            Suggestion.Completion(it.text, "gui todo #${it.id}", icon = R.drawable.ic_check, help = "todo", ownFrom = 0, runs = true)
+        }
+        // One row for all the notes: the line it runs lists them.
+        val notes = if ("notes" !in off && CommandParsing.readsBack("notes", "grep $typed")) SavedSearch.notes(data.notes, typed) else emptyList()
+        if (notes.isNotEmpty()) {
+            rows += Suggestion.Completion(
+                SavedSearch.lineWith(notes.first().text, typed),
+                "notes grep $typed",
+                icon = R.drawable.ic_edit,
+                help = if (notes.size == 1) "note" else "${notes.size} notes",
+                ownFrom = 0,
+                runs = true,
+            )
+        }
+        if ("call" !in off) foundContacts(typed).mapTo(rows) { (label, target) ->
+            Suggestion.Completion(label, "call $target", icon = R.drawable.ic_person, help = "contact", ownFrom = 0)
+        }
+        return rows.distinctBy { it.key }
+    }
+
+    /** The contacts [typed] finds, each with the label of its row and what `call` takes, as [contactSuggestions] has them. */
+    private fun foundContacts(typed: String): List<Pair<String, String>> {
+        val repo = com.mtwabpin.kolahal.contacts.ContactsRepository.get(context)
+        if (!repo.picker && !repo.hasPermission()) return emptyList()
+        val all = repo.contacts.value
+        if (all.isEmpty() && !contactsLoadRequested) {
+            contactsLoadRequested = true
+            repo.refresh()
+        }
+        val numbers = numbersPerName(all)
+        return repo.search(typed, SavedSearch.EACH).map { c ->
+            if ((numbers[c.name.lowercase()] ?: 1) > 1) "${c.name} · ${c.label} ${c.number}" to c.number else c.name to c.name
+        }.filter { (_, target) -> CommandParsing.readsBack("call", target) }
     }
 
     private fun saveOffers(typed: String): List<SaveLine.Offer> {
@@ -488,13 +536,18 @@ class Completer(private val context: Context, private val data: Data) {
                 head,
                 shown = cmds.take(3).mapTo(HashSet()) { it.label } + off) else emptyList()
             // Below the apps, their shortcuts. Enter starts one only when no app and no command matches.
-            val shortcuts = shortcutRows(head, enter = apps.isEmpty() && cmds.isEmpty() && isFree(head, cmd, tty))
-            val rows: List<Suggestion> = (if (enterLaunches) listOf(
-                apps.first().copy(enter = true)
-            ) + cmds.take(3) + apps.drop(1) + shortcuts + about
-            else whole + options + cmds.take(3) + apps + shortcuts + about).distinctBy { it.key }
-            // Nothing matches: what the word can be saved as.
-            return rows.ifEmpty { if (isFree(head, cmd, tty)) saveRows(text.trim()) else rows }
+            val free = isFree(head, cmd, tty)
+            val shortcuts = shortcutRows(head, enter = apps.isEmpty() && cmds.isEmpty() && free)
+            // Then what is saved with the word in it.
+            val found = if (free) foundRows(text.trim()) else emptyList()
+            return SuggestionOrder.word(
+                whole, options, cmds,
+                apps = if (enterLaunches) listOf(apps.first().copy(enter = true)) + apps.drop(1) else apps,
+                launches = enterLaunches,
+                shortcuts = shortcuts,
+                found = found,
+                about = about,
+            ) { if (free) saveRows(text.trim()) else emptyList() }
         }
         // `skill.md` typed in full offers its words (`shaders`, `widgets`), though nothing offers its name.
         if (cmd == SkillText.NAME && parts.size == 2) return withEnterRow(usageOptions(cmd, parts), argumentLine(cmd, parts))
