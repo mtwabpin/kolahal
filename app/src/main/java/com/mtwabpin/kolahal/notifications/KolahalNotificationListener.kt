@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:47]
+// LAST_UPDATED: [2026-12-24 Thu 11:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.notifications
 
@@ -120,6 +120,7 @@ class KolahalNotificationListener : NotificationListenerService() {
 
     override fun onListenerDisconnected() {
         if (instance?.get() === this) instance = null
+        NotificationStore.forgetActions()
         // Access was removed or the listener was unbound. Don't leave a copy of other apps'
         // notifications on disk.
         mirrorJob?.cancel()

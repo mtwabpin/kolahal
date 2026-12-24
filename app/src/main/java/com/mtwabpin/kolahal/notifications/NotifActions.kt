@@ -11,6 +11,8 @@ import android.os.Build
 import android.os.Bundle
 import androidx.core.app.NotificationCompat
 import com.mtwabpin.kolahal.apps.AppRepository
+import com.mtwabpin.kolahal.apps.ProfileKind
+import com.mtwabpin.kolahal.commands.CommandParsing
 import com.mtwabpin.kolahal.data.StyledText
 
 /**
@@ -97,9 +99,9 @@ class NotifActions(val reply: Reply?, val buttons: List<Button>) {
             return Reply(a.actionIntent, name, group, senders.lastOrNull(), a.remoteInputs, box.resultKey)
         }
 
-        /** [text] on one line, without styles: another app's words must not style a line. Null when nothing is left. */
+        /** [text] on one line, without styles or hidden signs: another app's words must not style or turn around a line. Null when nothing is left. */
         private fun words(text: CharSequence?): String? =
-            text?.toString()?.let(StyledText::strip)?.let { NotifFormat.line(null, it, MAX_NAME) }?.ifEmpty { null }
+            text?.toString()?.let(StyledText::strip)?.let(ReplyTo::visible)?.let { NotifFormat.line(null, it, MAX_NAME) }?.ifEmpty { null }
 
         private const val MAX_NAME = 80
     }
@@ -122,9 +124,12 @@ object Replies {
             on && apps.find(n.pkg, null, n.userSerial.takeIf { it >= 0 })?.hidden != true
         }.mapNotNull { n ->
             val box = NotificationStore.actions(n.key)?.reply ?: return@mapNotNull null
+            // As a line about an app says it: the work profile's copy of a chat app is another chat ("Messages [W]").
+            val kind = apps.profileBySerial(n.userSerial)?.kind ?: ProfileKind.PERSONAL
+            val app = if (kind == ProfileKind.PERSONAL) n.app else "${n.app} [${kind.tag}]"
             ReplyTarget(
-                n.key, box.name, box.group, n.app, n.pkg, n.userSerial,
-                message = NotifFormat.line(null, n.text), sender = box.sender,
+                n.key, box.name, box.group, app, n.pkg, n.userSerial,
+                message = NotifFormat.line(null, n.text?.let(ReplyTo::visible)), sender = box.sender,
             )
         }
     }
@@ -134,5 +139,12 @@ object Replies {
      * notification shows now, and some apps show every chat under one key: then the line doesn't name the chat.
      */
     fun forLine(key: String, text: String, targets: List<ReplyTarget>): ReplyTarget? =
-        targets.firstOrNull { it.key == key && StyledText.plain(text).contains(it.name, ignoreCase = true) }
+        targets.firstOrNull { it.key == key && ReplyTo.isOf(StyledText.plain(text), it.name) }
+
+    /** The chat that [line], in the prompt, names ([ReplyTo.meant]), or null: also for a line that isn't a `reply`. */
+    fun meant(context: Context, line: String, before: ReplyTo.Meant?): ReplyTo.Meant? {
+        val typed = CommandParsing.spaces(line).trim()
+        if (!typed.startsWith("reply ", ignoreCase = true)) return null
+        return ReplyTo.meant(CommandParsing.words(typed).rest, targets(context), NotificationStore.gone(), before)
+    }
 }

@@ -79,8 +79,11 @@ object NotificationActions {
         /** The notification isn't there any more, or it is another chat's now. */
         GONE,
 
-        /** The app took its reply box back (Android says the action is canceled). */
+        /** The app took its reply box back: the notification has none now, or Android says the action is canceled. */
         REFUSED,
+
+        /** Kolahal can't see the notifications now, so it can't tell whether this one is there. */
+        UNKNOWN,
     }
 
     /**
@@ -91,13 +94,13 @@ object NotificationActions {
     fun reply(context: Context, target: ReplyTarget, text: String): Sent {
         val now = KolahalNotificationListener.connected?.let { l ->
             runCatching { l.getActiveNotifications(arrayOf(target.key)) }.getOrNull()
-        } ?: return Sent.GONE
+        } ?: return Sent.UNKNOWN
         val sbn = now.firstOrNull { it?.key == target.key }
         if (sbn == null) {
             NotificationStore.markRemoved(target.key)
             return Sent.GONE
         }
-        val box = NotifActions.of(sbn.notification)?.reply ?: return Sent.GONE
+        val box = NotifActions.of(sbn.notification)?.reply ?: return Sent.REFUSED
         if (box.name != target.name || box.group != target.group) return Sent.GONE
         return if (send(context, box.intent, box.answer(text))) Sent.HANDED else Sent.REFUSED
     }

@@ -240,7 +240,8 @@ class LogLineActions(
             val people = Replies.targets(context)
             Replies.forLine(key, entry.text, people)?.let { who ->
                 actions += LogAction("Reply to ${who.name}", short = "Reply", icon = icon(R.drawable.ic_send), place = notification) {
-                    host.setText(ReplyTo.line(who, people))
+                    // Who can be answered may have changed since the sheet opened. The line still names this chat, or nobody.
+                    host.setText(ReplyTo.line(who, Replies.targets(context), gone = NotificationStore.gone()))
                     host.emit(UiEvent.FocusPrompt)
                 }
             }

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:47]
+// LAST_UPDATED: [2026-12-24 Thu 11:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -104,10 +104,11 @@ class CommandProcessor(context: Context, private val ui: TerminalUi) : CommandGr
      * - [fromApp] = true: Kolahal itself sent it (a button, a header tap, a setup fix, a tap-to-run
      *   line). A command turned off ([CommandsOff]) still runs then. Typed lines, gestures and
      *   scripts keep the check.
-     * - [entered] = true: the user wrote the line in the prompt and pressed Enter. `reply` sends only then
-     *   ([ReplyCommands]), and only when the line itself says `reply`, not an alias in it.
+     * - [chat]: the user pressed Enter on the line in the prompt, which named the chat with this notification
+     *   ([com.mtwabpin.kolahal.terminal.PromptActions]). `reply` sends only then and only to it ([ReplyCommands]), and
+     *   only when the line itself says `reply`, not an alias in it. Null for a line from anywhere else.
      */
-    fun run(line: String, expand: Boolean = true, fromApp: Boolean = false, entered: Boolean = false) {
+    fun run(line: String, expand: Boolean = true, fromApp: Boolean = false, chat: String? = null) {
         val typed = CommandParsing.spaces(line).trim()
         if (typed.isEmpty()) return
         // The commands to run, each with its aliases expanded. Null: `a &&`, `&& b`, nothing between two.
@@ -135,7 +136,7 @@ class CommandProcessor(context: Context, private val ui: TerminalUi) : CommandGr
         }
         val commandId = logged
         // An alias's words aren't the user's own, nor is what runs after another command.
-        val ownWords = entered && commands?.singleOrNull() == typed
+        val ownChat = chat?.takeIf { commands?.singleOrNull() == typed }
         // Running a command ends `log only`, because what you typed and what it prints must be visible.
         if (!ScriptScheduler.runningSentCommand && typed.substringBefore(' ')
                 .lowercase() != "log"
@@ -146,7 +147,7 @@ class CommandProcessor(context: Context, private val ui: TerminalUi) : CommandGr
                 error("&& needs a command on each side\nFor example: feed fetch && feed read")
             }
 
-            commands.size == 1 -> logs.withCause(commandId) { runLogged(commands[0], fromApp, ownWords) }
+            commands.size == 1 -> logs.withCause(commandId) { runLogged(commands[0], fromApp, ownChat) }
             else -> {
                 // A command a script sent: so are the rest, also those that run later on another thread.
                 val byScript = ScriptScheduler.runningSentCommand
@@ -213,7 +214,7 @@ class CommandProcessor(context: Context, private val ui: TerminalUi) : CommandGr
      * Runs one command whose aliases are expanded, with its pipes. Writes its output together
      * ([LogRepository.batched]): one write for a page of output, not one per line.
      */
-    private fun runLogged(expanded: String, fromApp: Boolean, ownWords: Boolean = false) = logs.batched {
+    private fun runLogged(expanded: String, fromApp: Boolean, chat: String? = null) = logs.batched {
         // Aliases were expanded first, so `alias hf = help | grep feed` pipes too. The `alias` command itself keeps the pipe in its definition.
         val stages = if (expanded.substringBefore(' ')
                 .lowercase() == "alias"
@@ -230,7 +231,7 @@ class CommandProcessor(context: Context, private val ui: TerminalUi) : CommandGr
             if (FeedCommands.readsItems(stages[0])) feedCommands.markRead(shown)
             return@batched
         }
-        execute(expanded, fromApp, ownWords)
+        execute(expanded, fromApp, chat)
     }
 
     /** Gives what the filters left ([lines]) to [taker], the name after the last pipe ([Pipes.TAKERS]). Only its errors are printed. */
@@ -263,8 +264,8 @@ class CommandProcessor(context: Context, private val ui: TerminalUi) : CommandGr
         }
     }
 
-    /** Runs one command whose aliases are already expanded. [fromApp]: see [run]. [ownWords]: the user wrote it and pressed Enter. */
-    private fun execute(trimmed: String, fromApp: Boolean, ownWords: Boolean = false) {
+    /** Runs one command whose aliases are already expanded. [fromApp], [chat]: see [run]. */
+    private fun execute(trimmed: String, fromApp: Boolean, chat: String? = null) {
         // "= 6*7" is a quick calculator. It accepts any Lua expression.
         if (trimmed.startsWith("=")) return calcCommands.calc(trimmed.drop(1).trim())
         val (name, rest, args) = CommandParsing.words(trimmed)
@@ -348,7 +349,7 @@ class CommandProcessor(context: Context, private val ui: TerminalUi) : CommandGr
                 "calls" -> people.calls(args)
                 "call", "dial" -> people.call(rest)
                 "sms", "text" -> people.sms(args)
-                "reply" -> replies.run(rest, ownWords)
+                "reply" -> replies.run(rest, chat)
                 "contacts", "contact" -> people.listContacts(rest)
                 "crashes" -> logCommands.crashes(args)
                 "setup" -> if (args.firstOrNull() == "text") systemCommands.setupText() else ui.openScreen(Screen.SETUP)

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:41]
+// LAST_UPDATED: [2026-12-24 Thu 11:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -363,7 +363,7 @@ internal fun Prompt(
                 keyboardType = if (imeSuggestions) KeyboardType.Text else KeyboardType.Password,
                 imeAction = ImeAction.Go,
             ),
-            keyboardActions = KeyboardActions(onGo = { vm.submit() }),
+            keyboardActions = KeyboardActions(onGo = { if (previewText == null) vm.submit() }),
             modifier = Modifier.noAutofill()
                 .weight(1f)
                 // Where the field is on the line, for the double tap. Kept without state: nothing is drawn from it.
@@ -394,7 +394,9 @@ internal fun Prompt(
                         }
 
                         e.key == Key.Enter || e.key == Key.NumPadEnter -> {
-                            vm.submit(); true
+                            // Held down, the key repeats: only the press itself is an Enter. Nor is it one on a line that a preview covers.
+                            if (e.nativeKeyEvent.repeatCount == 0 && previewText == null) vm.submit()
+                            true
                         }
 
                         e.isCtrlPressed && e.key == Key.L -> {

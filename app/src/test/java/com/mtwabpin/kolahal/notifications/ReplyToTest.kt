@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:47]
+// LAST_UPDATED: [2026-12-24 Thu 11:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.notifications
 
@@ -98,6 +98,65 @@ class ReplyToTest {
         assertEquals(Read.Nobody, ReplyTo.read("Sam#${sam.code} Yes", listOf(chat)))
         assertEquals(Read.Nobody, ReplyTo.read("Alex#${sam.code} Yes", listOf(sam, chat)))
         assertEquals(Read.Named(sam, "Yes"), ReplyTo.read("sam#${sam.code} Yes", listOf(sam)))
+    }
+
+    /** Sam Smith's message goes while you type to him: "Smith hi" isn't sent to Sam. */
+    @Test
+    fun theRestOfANameThatIsGoneIsNoText() {
+        val gone = listOf("Sam Smith")
+        assertEquals(Read.Almost(sam, "Smith hi", coded = true), ReplyTo.read("sam smith hi", listOf(sam), gone))
+        // Also with his number, without knowing that he was there: after a restart, or from the history.
+        assertEquals(Read.Almost(sam, "Smith#1234 hi", coded = true), ReplyTo.read("Sam Smith#1234 hi", listOf(sam)))
+        val line = ReplyTo.line(sam, listOf(sam), "Smith hi", gone = gone, coded = true)
+        assertEquals("reply Sam#${sam.code} Smith hi", line)
+        assertEquals(Read.Named(sam, "Smith hi"), ReplyTo.read(line.removePrefix("reply "), listOf(sam), gone))
+        assertEquals(Read.Named(sam, "hi"), ReplyTo.read("sam hi", listOf(sam), gone))
+        assertEquals("Sam#${sam.code}", ReplyTo.handle(sam, listOf(sam), gone))
+        assertEquals("Alex", ReplyTo.handle(alex, listOf(alex), gone))
+    }
+
+    /** A sender picks their own name: one that looks like another's, or like a name with its number. */
+    @Test
+    fun aNameThatLooksLikeAnotherIsNotTakenForIt() {
+        assertEquals("Sam", ReplyTo.visible("\u202ESam\u200B\u2069"))
+        // A family is one picture, and an ordinary name stays as it is.
+        val pictures = "Zo\u00EB \uD83D\uDC68\u200D\uD83D\uDC67"
+        assertEquals(pictures, ReplyTo.visible(pictures))
+        // Same to the eye: a joiner in the name, and an accent of its own.
+        val twin = who("Sa\u200Dm", app = "Chat")
+        assertEquals(Read.Several(listOf(sam, twin), "Yes"), ReplyTo.read("sam Yes", listOf(sam, twin)))
+        assertEquals("Sam#${sam.code}", ReplyTo.handle(sam, listOf(sam, twin)))
+        val zoe = who("Zo\u00EB")
+        assertEquals(Read.Named(zoe, "Yes"), ReplyTo.read("zoe\u0308 Yes", listOf(zoe)))
+        // "Sam#4170" as a name isn't Sam's number.
+        val fake = who("Sam#${sam.code}", app = "Chat")
+        assertEquals(Read.Named(sam, "Yes"), ReplyTo.read("Sam#${sam.code} Yes", listOf(sam, fake)))
+        assertEquals(Read.Almost(fake, "Yes", coded = true), ReplyTo.read("Sam#${sam.code} Yes", listOf(fake)))
+        assertEquals("${fake.name}#${fake.code}", ReplyTo.handle(fake, listOf(fake)))
+    }
+
+    /** The chat a line named first stays the one meant, until the name in it changes. */
+    @Test
+    fun anotherChatOfTheNameIsNotTheOneMeant() {
+        val chat = who("Sam", app = "Chat")
+        val first = ReplyTo.meant("sam", listOf(sam), emptyList(), null)
+        assertEquals(ReplyTo.Meant("sam", sam.key), first)
+        assertEquals(first, ReplyTo.meant("sam Yes", listOf(chat), listOf("Sam"), first))
+        assertEquals(first, ReplyTo.meant("sam Yes", emptyList(), listOf("Sam"), first))
+        assertEquals(alex.key, ReplyTo.meant("alex Yes", listOf(chat, alex), emptyList(), first)?.key)
+        assertEquals(chat.key, ReplyTo.meant("Sam#${chat.code} Yes", listOf(sam, chat), emptyList(), first)?.key)
+        assertNull(ReplyTo.meant("sam Yes", listOf(sam, chat), emptyList(), null))
+        assertNull(ReplyTo.meant("samu", listOf(sam), emptyList(), first))
+    }
+
+    @Test
+    fun aLineIsOfTheChatItBeginsWith() {
+        for (line in listOf("Sam", "Sam — Friday?", "Sam: Sam — Friday?", "Sam (2 messages) — Friday?", "Sam · Messages\nFriday?")) {
+            assertEquals(line, true, ReplyTo.isOf(line, "Sam"))
+        }
+        for (line in listOf("Sam Smith — Friday?", "Samantha — Friday?", "Alex — ask Sam", "")) assertEquals(line, false, ReplyTo.isOf(line, "Sam"))
+        assertEquals(true, ReplyTo.isOf("Family: Sam — Friday?", "Family"))
+        assertEquals(false, ReplyTo.isOf("Family: Sam — Friday?", "Sam"))
     }
 
     @Test

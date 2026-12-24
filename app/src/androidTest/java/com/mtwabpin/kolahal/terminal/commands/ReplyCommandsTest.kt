@@ -135,12 +135,15 @@ class ReplyCommandsTest {
     private val serial = context.getSystemService(android.os.UserManager::class.java)
         .getSerialNumberForUser(android.os.Process.myUserHandle())
 
-    /** What [line] printed, entered in the prompt as the user does. */
-    private fun enter(line: String): List<LogEntry> {
+    /** What [line] printed, entered in the prompt as the user does: [chat] is the one the prompt named. */
+    private fun enter(line: String, chat: String? = Replies.meant(context, line, null)?.key): List<LogEntry> {
         val from = logs.maxId()
-        runner.processor.run(line, entered = true)
+        runner.processor.run(line, chat = chat)
         return logs.recent(100, afterId = from).filter { it.kind != LogKind.COMMAND }
     }
+
+    /** The number of [name]'s chat, of those that can be answered now. */
+    private fun code(name: String) = Replies.targets(context).single { it.name == name }.code
 
     @Test
     fun anEnteredReplyReachesTheAppAndTheLogSaysWho() {
@@ -176,10 +179,11 @@ class ReplyCommandsTest {
         val sam = post(1, "Llreply Sam", "Friday?")
         val alex = post(2, "Llreply Alex", "Near the window")
         post(3, "Llreply Sam", "Photos", group = "Llfamily chat")
+        val numbers = listOf("Llreply Alex", "Llreply Sam").associateWith(::code)
         val several = enter("reply llreply Yes")
         assertTrue(several.first().text.startsWith("Not sent: more than one fits"))
         assertEquals(
-            setOf("reply Llreply Alex Yes", "reply Llreply Sam Yes"),
+            numbers.map { (name, code) -> "reply $name#$code Yes" }.toSet(),
             several.drop(1).map { it.ctx.command }.toSet(),
         )
         assertEquals("reply llreply Yes", filled.first())
@@ -206,10 +210,11 @@ class ReplyCommandsTest {
         // The listener hears of it too. The store is put back to how it is a moment before that.
         waitUntil("it goes") { NotificationStore.find(key)?.removed == true }
         NotificationStore.put(shown, null, own)
+        val code = code("Llreply Sam")
         val said = enter("reply llreply sam Yes").single()
         assertEquals(LogKind.ERROR, said.kind)
-        assertTrue(said.text, said.text.startsWith("Not sent: the notification is gone"))
-        assertEquals("reply Llreply Sam Yes", filled.first())
+        assertTrue(said.text, said.text.startsWith("Not sent: this chat's notification is gone"))
+        assertEquals("reply Llreply Sam#$code Yes", filled.first())
         assertNull(NotificationStore.actions(key))
         assertTrue(Replies.targets(context).isEmpty())
     }
@@ -218,10 +223,23 @@ class ReplyCommandsTest {
     fun aCanceledReplyBoxSaysSoAndKeepsTheText() {
         post(1, "Llreply Sam", "Friday?")
         answer("Llreply Sam", 1).cancel()
+        val code = code("Llreply Sam")
         val said = enter("reply llreply sam Yes").single()
         assertTrue(said.text, said.text.startsWith("Not sent: Testchat no longer takes the reply"))
-        assertEquals("reply Llreply Sam Yes", filled.first())
+        assertEquals("reply Llreply Sam#$code Yes", filled.first())
         assertTrue(got.isEmpty())
+    }
+
+    /** The prompt named one chat, and another of that name is there by the time the line runs. */
+    @Test
+    fun anotherChatOfTheSameNameIsNotSentTo() {
+        val first = post(1, "Llreply Sam", "Friday?")
+        NotificationStore.markRemoved(first)
+        post(2, "Llreply Sam", "Who is this?")
+        val code = code("Llreply Sam")
+        assertTrue(enter("reply Llreply Sam Yes", chat = first).single().text.startsWith("Not sent yet"))
+        assertEquals("reply Llreply Sam#$code Yes", filled.first())
+        stays("nothing was sent") { got.isEmpty() }
     }
 
     /** A box that isn't a message's own: a search, a command for a lamp, or one of several. */
@@ -254,7 +272,7 @@ class ReplyCommandsTest {
         assertEquals(
             listOf("Llreply Alex · Testchat\nNear the window", "Llreply Sam · Testchat\nFriday?"), listed.map { it.text },
         )
-        assertEquals("reply Llreply Alex ", listed.first().ctx.command)
+        assertEquals("reply Llreply Alex#${code("Llreply Alex")} ", listed.first().ctx.command)
         assertEquals(key, listed.first().ctx.values[KolahalNotificationListener.CTX_KEY])
     }
 

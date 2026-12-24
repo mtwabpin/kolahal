@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:47]
+// LAST_UPDATED: [2026-12-24 Thu 11:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -1851,11 +1851,14 @@ class Completer(private val context: Context, private val data: Data) {
      */
     private fun replyRows(head: String, rest: String, inFull: Boolean = false): List<Suggestion> {
         val targets = Replies.targets(context)
-        val sends = (ReplyTo.read(rest, targets) as? ReplyTo.Read.Named)?.text?.isNotEmpty() == true
-        return ReplyTo.offered(rest, targets).take(cap).map { (who, text) ->
+        val gone = NotificationStore.gone()
+        val read = ReplyTo.read(rest, targets, gone)
+        val sends = (read as? ReplyTo.Read.Named)?.text?.isNotEmpty() == true
+        val coded = (read as? ReplyTo.Read.Almost)?.coded == true
+        return ReplyTo.offered(rest, targets, gone).take(cap).map { (who, text) ->
             Suggestion.Completion(
                 if (inFull) "$head ${who.name}" else who.name,
-                ReplyTo.line(who, targets, text, head),
+                ReplyTo.line(who, targets, text, head, gone, coded),
                 app = appsRepo.find(who.pkg, null, who.userSerial.takeIf { it >= 0 }),
                 icon = R.drawable.ic_forum,
                 help = who.help,

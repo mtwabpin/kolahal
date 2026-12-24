@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:47]
+// LAST_UPDATED: [2026-12-24 Thu 11:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.notifications
 
@@ -28,10 +28,38 @@ object NotificationStore {
      */
     private val actions = ConcurrentHashMap<String, NotifActions>()
 
+    /**
+     * The names of the last chats that could be answered until their notification went, or showed another chat. Only
+     * the names, in memory: `reply` then doesn't take the rest of such a name for words to somebody else ([ReplyTo.read]).
+     */
+    private val goneNames = LinkedHashSet<String>()
+    private const val MAX_GONE = 50
+
+    /** The names of the chats that could be answered a while ago, the latest last. */
+    fun gone(): List<String> = synchronized(goneNames) { goneNames.toList() }
+
+    /** Sets what notification [key] offers, null for nothing, and keeps the name of the chat that this ends. */
+    private fun offer(key: String, own: NotifActions?) {
+        val before = (if (own != null) actions.put(key, own) else actions.remove(key))?.reply?.name
+        val now = own?.reply?.name
+        if (before == now) return
+        synchronized(goneNames) {
+            if (before != null) {
+                goneNames.remove(before)
+                goneNames.add(before)
+                if (goneNames.size > MAX_GONE) goneNames.remove(goneNames.first())
+            }
+            if (now != null) goneNames.remove(now)
+        }
+    }
+
+    /** Lets go of every reply box and button, as access to notifications ends: none can be used, or shown to be there still. */
+    fun forgetActions() = actions.keys.toList().forEach { offer(it, null) }
+
     /** Adds a notification, or replaces the one with the same key, and moves it to the top. */
     fun put(n: Notif, intent: PendingIntent?, own: NotifActions? = null) {
         if (intent != null) intents[n.key] = intent else intents.remove(n.key)
-        if (own != null) actions[n.key] = own else actions.remove(n.key)
+        offer(n.key, own)
         _items.update { list ->
             val out = ArrayList<Notif>(minOf(list.size + 1, CAP))
             out += n
@@ -46,8 +74,7 @@ object NotificationStore {
      */
     fun replaceAll(active: List<Pair<Notif, PendingIntent?>>, own: Map<String, NotifActions> = emptyMap()) {
         intents.clear()
-        actions.clear()
-        actions.putAll(own)
+        (actions.keys + own.keys).forEach { offer(it, own[it]) }
         active.forEach { (n, pi) -> if (pi != null) intents[n.key] = pi }
         val keys = active.mapTo(HashSet()) { it.first.key }
         _items.update { list ->
@@ -58,7 +85,7 @@ object NotificationStore {
 
     fun markRemoved(key: String) {
         intents.remove(key)
-        actions.remove(key)
+        offer(key, null)
         _items.update { list -> list.map { if (it.key == key && !it.removed) it.copy(removed = true) else it } }
     }
 
@@ -94,6 +121,7 @@ object NotificationStore {
     fun clear() {
         intents.clear()
         actions.clear()
+        synchronized(goneNames) { goneNames.clear() }
         _items.value = emptyList()
     }
 

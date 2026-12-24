@@ -1,8 +1,9 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:47]
+// LAST_UPDATED: [2026-12-24 Thu 11:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.notifications
 
 import androidx.compose.runtime.Immutable
+import java.text.Normalizer
 
 /**
  * Someone who can be answered through their notification ([Replies.targets]).
@@ -50,6 +51,9 @@ data class ReplyTarget(
  *   Enter sends.
  * - Several that fit are [Read.Several]: you pick one.
  * - A group is named by its own whole name, never by the start of it or by somebody in it.
+ * - Somebody whose message just went may be the one meant: with Sam Smith gone, `sam smith hi` isn't "smith hi" for
+ *   Sam. Such a line is [Read.Almost] too, and Sam's number is put after his name ([unsure]).
+ * - Names that look the same are the same ([same]), so two of them get their numbers.
  */
 object ReplyTo {
     /** What a line says. [Named.text] is what is left after the name, as it was typed. */
@@ -57,8 +61,11 @@ object ReplyTo {
         /** One person or chat, and what to send. */
         data class Named(val target: ReplyTarget, val text: String) : Read
 
-        /** Only the start of one person's name was typed. */
-        data class Almost(val target: ReplyTarget, val text: String) : Read
+        /**
+         * One person fits, but the line may mean somebody else: only the start of the name was typed, or, with
+         * [coded], more of a name than theirs. The line put in the prompt then has their number too.
+         */
+        data class Almost(val target: ReplyTarget, val text: String, val coded: Boolean = false) : Read
 
         /** More than one fits. [text] is what is left after the longest name that does. */
         data class Several(val targets: List<ReplyTarget>, val text: String) : Read
@@ -68,11 +75,47 @@ object ReplyTo {
 
     private val WORD = Regex("\\S+")
 
+    /** A name's last word with its number ([ReplyTarget.code]), whoever's it is. */
+    private val CODED = Regex("#\\d{4}$")
+
+    /** How many words after a name are looked at for the number of a longer one. */
+    private const val NAME_WORDS = 5
+
+    /** What joins the pictures of one emoji, or letters of some scripts, and the letters of a flag: they show. */
+    private fun shows(format: Int) = format == 0x200C || format == 0x200D || format in 0xE0020..0xE007F
+
+    private fun without(text: String, drop: (Int) -> Boolean): String {
+        if (text.none { it.isSurrogate() || Character.getType(it) == Character.FORMAT.toInt() }) return text
+        return buildString(text.length) {
+            text.codePoints().forEach { cp -> if (Character.getType(cp) != Character.FORMAT.toInt() || !drop(cp)) appendCodePoint(cp) }
+        }
+    }
+
+    /**
+     * [text] without the signs that don't show: those that turn the direction of the text around, which could make a
+     * name read as another one or reorder the line it stands in, and spaces of no width.
+     */
+    fun visible(text: String): String = without(text) { !shows(it) }
+
+    /** A word as it is compared: letters with marks in one form, and nothing in it that doesn't show. */
+    private fun fold(word: String): String = without(Normalizer.normalize(word, Normalizer.Form.NFC)) { true }
+
+    private fun same(a: String, b: String) = a == b || fold(a).equals(fold(b), ignoreCase = true)
+
+    private fun nameWords(name: String): List<String> =
+        WORD.findAll(name).map { it.value }.filter { fold(it).isNotEmpty() }.toList()
+
+    private fun startsWith(words: List<String>, name: List<String>) =
+        words.size >= name.size && name.indices.all { same(words[it], name[it]) }
+
     /** How [target] fits what was typed: where the text starts, and how well. */
     private class Fit(val target: ReplyTarget, val end: Int, val whole: Boolean, val coded: Boolean)
 
-    /** Reads [rest], what follows `reply`, for the [targets] that can be answered now. */
-    fun read(rest: String, targets: List<ReplyTarget>): Read {
+    /**
+     * Reads [rest], what follows `reply`, for the [targets] that can be answered now. [gone]: the names of those who
+     * could be a while ago ([NotificationStore.gone]).
+     */
+    fun read(rest: String, targets: List<ReplyTarget>, gone: List<String> = emptyList()): Read {
         val all = targets.mapNotNull { fit(rest, it) }
         if (all.isEmpty()) return Read.Nobody
         // The start of a name counts only when no other name fits more of the words: "sam smith" isn't Sam Jones.
@@ -81,55 +124,109 @@ object ReplyTo {
         fun text(f: Fit) = rest.substring(f.end).trim()
         val coded = fits.filter { it.coded }
         if (coded.size == 1) return Read.Named(coded[0].target, text(coded[0]))
-        if (fits.size == 1) return fits[0].let { if (it.whole) Read.Named(it.target, text(it)) else Read.Almost(it.target, text(it)) }
+        if (fits.size == 1) return fits[0].let {
+            when {
+                !it.whole -> Read.Almost(it.target, text(it))
+                unsure(rest, it, gone) -> Read.Almost(it.target, text(it), coded = true)
+                else -> Read.Named(it.target, text(it))
+            }
+        }
         return Read.Several(fits.map { it.target }, text(fits.maxBy { it.end }))
+    }
+
+    /**
+     * Whether [rest], which starts with the whole name of [fit]'s, may mean somebody who isn't there: it goes on as a
+     * longer name of [gone] does, or a name's number stands in it, which isn't [fit]'s.
+     */
+    private fun unsure(rest: String, fit: Fit, gone: List<String>): Boolean {
+        val typed = WORD.findAll(rest).toList()
+        val own = typed.count { it.range.first < fit.end }
+        if (typed.drop(own - 1).take(1 + NAME_WORDS).any { CODED.containsMatchIn(it.value) }) return true
+        val words = typed.map { it.value }
+        return gone.any { name -> nameWords(name).let { it.size > own && startsWith(words, it) } }
     }
 
     private fun fit(rest: String, target: ReplyTarget): Fit? {
         val typed = WORD.findAll(rest).toList()
-        val name = WORD.findAll(target.name).map { it.value }.toList()
+        val name = nameWords(target.name)
         if (name.isEmpty()) return null
-        var same = 0
-        while (same < name.size && same < typed.size && typed[same].value.equals(name[same], ignoreCase = true)) same++
-        if (same == name.size) return Fit(target, typed[same - 1].range.last + 1, whole = true, coded = false)
-        val last = typed.getOrNull(same)
-        if (same == name.size - 1 && last != null && last.value.equals("${name[same]}#${target.code}", ignoreCase = true)) {
+        var n = 0
+        while (n < name.size && n < typed.size && same(typed[n].value, name[n])) n++
+        if (n == name.size) return Fit(target, typed[n - 1].range.last + 1, whole = true, coded = false)
+        val last = typed.getOrNull(n)
+        if (n == name.size - 1 && last != null && same(last.value, "${name[n]}#${target.code}")) {
             return Fit(target, last.range.last + 1, whole = true, coded = true)
         }
-        if (same == 0 || target.group) return null
+        if (n == 0 || target.group) return null
         // The last word typed may be the start of the name's next word (`sam smi`): it is no text yet.
-        val typing = last != null && same == typed.lastIndex && name[same].startsWith(last.value, ignoreCase = true)
-        return Fit(target, typed[if (typing) same else same - 1].range.last + 1, whole = false, coded = false)
+        val typing = last != null && n == typed.lastIndex && fold(name[n]).startsWith(fold(last.value), ignoreCase = true)
+        return Fit(target, typed[if (typing) n else n - 1].range.last + 1, whole = false, coded = false)
     }
 
     /** What names [target] and nobody else of [targets] in a line: its name, with its number only where the name isn't enough. */
-    fun handle(target: ReplyTarget, targets: List<ReplyTarget>): String {
-        val name = WORD.findAll(target.name).joinToString(" ") { it.value }
-        val alone = (read(name, targets) as? Read.Named)?.target?.key == target.key &&
-                targets.none { it.key != target.key && startsWithName(target, it) }
-        return if (alone) name else "$name#${target.code}"
+    fun handle(target: ReplyTarget, targets: List<ReplyTarget>, gone: List<String> = emptyList()): String {
+        val words = nameWords(target.name)
+        val name = words.joinToString(" ")
+        // "Sam" and "Sam Smith": what comes after the name could name the other one.
+        val alone = (read(name, targets, gone) as? Read.Named)?.target?.key == target.key &&
+                targets.none { it.key != target.key && startsWith(nameWords(it.name), words) } &&
+                gone.none { other -> nameWords(other).let { it.size > words.size && startsWith(it, words) } }
+        return if (alone) name else numbered(target)
     }
 
-    /** Whether [other]'s name begins with [target]'s: "Sam" and "Sam Smith". What comes after the name could then name the other. */
-    private fun startsWithName(target: ReplyTarget, other: ReplyTarget): Boolean {
-        val a = WORD.findAll(target.name).map { it.value.lowercase() }.toList()
-        val b = WORD.findAll(other.name).map { it.value.lowercase() }.toList()
-        return b.size >= a.size && b.take(a.size) == a
+    /** [target]'s name with its number, which names that chat or nobody, whenever the line is entered. */
+    private fun numbered(target: ReplyTarget) = "${nameWords(target.name).joinToString(" ")}#${target.code}"
+
+    /**
+     * The line that answers [target], among [targets], with [text] typed so far. [head]: the command as it was typed.
+     * [coded]: with its number even where the name is enough, for a line that is used later than now.
+     */
+    fun line(
+        target: ReplyTarget,
+        targets: List<ReplyTarget>,
+        text: String = "",
+        head: String = "reply",
+        gone: List<String> = emptyList(),
+        coded: Boolean = false,
+    ): String = "$head ${if (coded) numbered(target) else handle(target, targets, gone)} $text"
+
+    /** The chat a line in the prompt names: [who], the name as it was typed, and that chat's [key]. */
+    data class Meant(val who: String, val key: String)
+
+    /**
+     * The chat [rest] names as it is being typed, or null. The first chat a name stood for stays the one meant while
+     * the name stays ([before]): when that chat goes and another of its name comes, the line isn't for the other one.
+     */
+    fun meant(rest: String, targets: List<ReplyTarget>, gone: List<String>, before: Meant?): Meant? {
+        if (before != null && startsWith(nameWords(rest), nameWords(before.who))) return before
+        val named = read(rest, targets, gone) as? Read.Named ?: return null
+        return Meant(rest.trim().removeSuffix(named.text).trim(), named.target.key)
     }
 
-    /** The line that answers [target], among [targets], with [text] typed so far. [head]: the command as it was typed. */
-    fun line(target: ReplyTarget, targets: List<ReplyTarget>, text: String = "", head: String = "reply"): String =
-        "$head ${handle(target, targets)} $text"
+    /**
+     * Whether a notification's [line] ("Sam — Friday?", "Family: Sam — Friday?", "Sam (2 messages) — Friday?") is of
+     * the chat [name]: it begins with the whole of it. A message that mentions Sam isn't Sam's, nor is Sam Smith's.
+     */
+    fun isOf(line: String, name: String): Boolean {
+        val said = fold(line)
+        // A very long name was cut.
+        val whole = fold(name).removeSuffix("…")
+        if (whole.isEmpty() || !said.startsWith(whole, ignoreCase = true)) return false
+        val after = said.substring(whole.length)
+        return after.isEmpty() || whole.length < fold(name).length || AFTER_NAME.any { after.startsWith(it) }
+    }
+
+    private val AFTER_NAME = listOf(":", " — ", " (", " · ")
 
     /**
      * Who to offer for [rest], in the order of [targets]. Each with the text already typed, which stays when it is picked.
      * Nothing typed offers everyone. A name being typed offers those with a word that starts so, and a group by somebody
      * who wrote in it too: it shows that it is a group.
      */
-    fun offered(rest: String, targets: List<ReplyTarget>): List<Pair<ReplyTarget, String>> {
+    fun offered(rest: String, targets: List<ReplyTarget>, gone: List<String> = emptyList()): List<Pair<ReplyTarget, String>> {
         val q = rest.trim()
         if (q.isEmpty()) return targets.map { it to "" }
-        return when (val r = read(rest, targets)) {
+        return when (val r = read(rest, targets, gone)) {
             is Read.Named -> listOf(r.target to r.text)
             is Read.Almost -> listOf(r.target to r.text)
             is Read.Several -> r.targets.map { it to r.text }
