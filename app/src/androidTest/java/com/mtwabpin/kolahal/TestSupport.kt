@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 17:34]
+// LAST_UPDATED: [2026-12-24 Thu 21:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal
 
@@ -11,6 +11,7 @@ import android.database.sqlite.SQLiteDatabase
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.view.View
@@ -255,8 +256,10 @@ fun ComposeTestRule.keyboardDown(view: View?, idleFirst: Boolean = true) {
     val v = view ?: return
     val ime = WindowInsetsCompat.Type.ime()
     runOnUiThread {
-        val window = (v.context as? Activity)?.window ?: return@runOnUiThread
-        WindowCompat.getInsetsController(window, v).hide(ime)
+        val window = (v.context as? Activity)?.window
+        if (window != null) WindowCompat.getInsetsController(window, v).hide(ime)
+        // The window's own outer view (decorView) isn't the activity's, and has its controller itself.
+        else if (Build.VERSION.SDK_INT >= 30) v.windowInsetsController?.hide(ime)
     }
     waitUntil(5_000) { ViewCompat.getRootWindowInsets(v)?.isVisible(ime) != true }
 }

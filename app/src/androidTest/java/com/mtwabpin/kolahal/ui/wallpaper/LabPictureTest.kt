@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:14]
+// LAST_UPDATED: [2026-12-24 Thu 21:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.wallpaper
 
@@ -529,8 +529,9 @@ class LabPictureTest {
             check("Look", { it.copy(dark = true, colors = colors.getValue(true)) }, { it.copy(dark = false, colors = colors.getValue(false)) })
             if (PictureMath.hasFrame(meta)) check("Frame", { it }, { it.copy(time = it.time + ShaderStill.STEP) })
             if (PictureMath.hasHour(meta, emptyList())) {
-                fun at(hour: Int) = PictureMath.date(LocalDate.of(2026, 12, 23), hour * 60)
-                check("Time of day", { it.copy(date = at(7)) }, { it.copy(date = at(20)) })
+                // Other minutes too: a scene can follow the minute of the hour alone, as Cell division does.
+                fun at(minute: Int) = PictureMath.date(LocalDate.of(2026, 12, 23), minute)
+                check("Time of day", { it.copy(date = at(7 * 60)) }, { it.copy(date = at(20 * 60 + 25)) })
             }
             if (PictureMath.hasSeed(meta)) check("Arrangement", { it }, { it.copy(seed = 17f) })
         }

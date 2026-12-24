@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 20:20]
+// LAST_UPDATED: [2026-12-24 Thu 21:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -127,8 +127,14 @@ class SetupScreenTest {
         return checks
     }
 
+    /** Scrolls [check]'s row into view, and up from behind the bar with the button, which would get its tap. */
     private fun scrollTo(check: SetupCheck) {
-        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(check.title))
+        val list = compose.onNode(hasScrollToNodeAction())
+        list.performScrollToNode(hasText(check.title))
+        val bar = compose.onNodeWithTag("page-bar", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val under = row(check).fetchSemanticsNode().boundsInRoot.bottom - bar.top
+        if (under > 0) list.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, under) }
+        compose.waitForIdle()
     }
 
     private fun row(check: SetupCheck) =

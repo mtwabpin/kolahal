@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 20:24]
+// LAST_UPDATED: [2026-12-24 Thu 21:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -36,6 +36,7 @@ import androidx.test.uiautomator.UiDevice
 import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.eventually
 import com.mtwabpin.kolahal.keyboardDown
+import com.mtwabpin.kolahal.keyboardUp
 import com.mtwabpin.kolahal.searchList
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.terminal.Screen
@@ -347,7 +348,8 @@ class WidgetPickerScreenTest {
         scrollTo(card(clock))
         compose.searchList("zzqx kolahal")
         compose.onNodeWithText("No widget matches “zzqx kolahal”").assertExists()
-        // The keyboard may come up with the words; it has a test of its own.
+        // The keyboard comes up with the words, a little later: it is put away once it is there. It has a test of its own.
+        compose.keyboardUp(compose.activity.window.decorView, hasText("No widget matches “zzqx kolahal”"))
         compose.keyboardDown(compose.activity.window.decorView)
         compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
         compose.onNodeWithText("No widget matches “zzqx kolahal”").assertDoesNotExist()
