@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 03:43]
+// LAST_UPDATED: [2026-12-25 Fri 03:51]
 // REVIEWED: no
 package com.mtwabpin.kolahal.feeds
 
@@ -102,7 +102,7 @@ class FeedWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
                 if (explicit) {
                     lines += LogRepository.Pending(
                         LogKind.ERROR, "$source: $error", source,
-                        LogContext(feedCtx + (LogContext.URL to feed.url)), ts,
+                        LogContext(feedCtx + (LogContext.URL to FeedUrl.shown(feed.url))), ts,
                     )
                 }
                 continue

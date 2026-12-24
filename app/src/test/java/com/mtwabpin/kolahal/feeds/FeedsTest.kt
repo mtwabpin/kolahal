@@ -216,6 +216,23 @@ class FeedUrlTest {
         assertNull(FeedUrl.normalize("exa mple.com"))
     }
 
+    /** What is shown of an address: all but its name and password. An @ further on is part of the address. */
+    @Test
+    fun aLoginIsNotShown() {
+        assertEquals("https://example.com/feed?a=1", FeedUrl.shown("https://me:secret@example.com/feed?a=1"))
+        assertEquals("https://example.com:8443/", FeedUrl.shown("https://me%40mail.com:secret@example.com:8443/"))
+        assertEquals("https://example.com", FeedUrl.shown("https://me:p@ss@example.com"))
+        // As typed: without a scheme, or with one that no feed has.
+        assertEquals("example.com/feed", FeedUrl.shown("me:secret@example.com/feed"))
+        assertEquals("ftp://example.com/feed", FeedUrl.shown("ftp://me:secret@example.com/feed"))
+        for (same in listOf("https://example.com/feed/@me", "https://example.com?to=me@mail.com", "example.com", "", "@", "/")) {
+            assertEquals(if (same == "@") "" else same, FeedUrl.shown(same))
+        }
+        // A name Java's URI finds no host in.
+        assertEquals("https://my host/feed", FeedUrl.host("https://me:secret@my host/feed"))
+        assertEquals("https://my host/fe…", FeedUrl.shortName(null, "https://me:secret@my host/feed.xml", max = 19))
+    }
+
     @Test
     fun shortName() {
         assertEquals("example.com", FeedUrl.shortName(null, "https://www.example.com/feed"))

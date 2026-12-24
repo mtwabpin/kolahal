@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 03:43]
+// LAST_UPDATED: [2026-12-25 Fri 03:51]
 // REVIEWED: no
 package com.mtwabpin.kolahal.feeds
 
@@ -22,7 +22,7 @@ class FeedSubscriptions(private val context: Context) {
      */
     fun subscribe(url: String, intervalMin: Int): Subscribed {
         val normalized =
-            FeedUrl.normalize(url) ?: throw IllegalArgumentException("Not an http(s) URL: $url")
+            FeedUrl.normalize(url) ?: throw IllegalArgumentException("Not an http(s) URL: ${FeedUrl.shown(url)}")
         repo.byUrl(normalized)?.let { return Subscribed(it, isNew = false) }
         val feed = repo.add(normalized, intervalMin = intervalMin)
         FeedScheduler.sync(context)

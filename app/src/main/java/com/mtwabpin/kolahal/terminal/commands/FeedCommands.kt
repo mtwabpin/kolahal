@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 03:43]
+// LAST_UPDATED: [2026-12-25 Fri 03:51]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -16,6 +16,7 @@ import com.mtwabpin.kolahal.data.LogKind
 import com.mtwabpin.kolahal.data.LogRepository
 import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.data.TimeFormats
+import com.mtwabpin.kolahal.feeds.FeedUrl
 import com.mtwabpin.kolahal.notifications.MuteTime
 import com.mtwabpin.kolahal.productivity.TodoTags
 import com.mtwabpin.kolahal.script.ScriptScheduler
@@ -100,6 +101,7 @@ class FeedCommands(
                 val all = com.mtwabpin.kolahal.feeds.FeedTags.filter(repo.all(), tag)
                 if (all.isEmpty()) return info("No feeds yet\n'feed add <url>' adds one\n'feeds' opens the manager and OPML import")
                 all.forEach { f ->
+                    val address = FeedUrl.shown(f.url)
                     val flags = listOfNotNull(
                         "${f.unread}/${f.total} unread",
                         "every ${CommandParsing.formatInterval(f.intervalMin)}",
@@ -114,10 +116,10 @@ class FeedCommands(
                         "off"
                     )
                     out(
-                        "#${f.id} ${f.title ?: f.url}$off",
+                        "#${f.id} ${f.title ?: address}$off",
                         LogContext.of(
                             LogContext.COMMAND to "feed read ${f.id}",
-                            LogContext.COPY to f.url,
+                            LogContext.COPY to address,
                             LogContext.DESC to flags
                         ) + LogContext.ITEM,
                     )
@@ -138,13 +140,10 @@ class FeedCommands(
                         it.message ?: "Invalid URL"
                     )
                 }
-                if (!isNew) return info(
-                    "Already subscribed as feed #${feed.id}\n${feed.url}",
-                    LogContext.of(LogContext.URL to feed.url)
-                )
+                val address = FeedUrl.shown(feed.url)
                 info(
-                    "Subscribed to feed #${feed.id}, fetching…\n${feed.url}",
-                    LogContext.of(LogContext.URL to feed.url)
+                    if (isNew) "Subscribed to feed #${feed.id}, fetching…\n$address" else "Already subscribed as feed #${feed.id}\n$address",
+                    LogContext.of(LogContext.URL to address)
                 )
             }
 
@@ -163,10 +162,8 @@ class FeedCommands(
                         if (gone) LIST_COPY else LogContext.EMPTY
                     )
                 }
-                info(
-                    "Moved feed #${feed.id}, fetching…\n${feed.url}",
-                    LogContext.of(LogContext.URL to feed.url)
-                )
+                val address = FeedUrl.shown(feed.url)
+                info("Moved feed #${feed.id}, fetching…\n$address", LogContext.of(LogContext.URL to address))
             }
 
             in CommandParsing.REMOVE -> {

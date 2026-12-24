@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 03:47]
+// LAST_UPDATED: [2026-12-25 Fri 03:51]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -37,6 +37,7 @@ import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.data.SettingTitles
 import com.mtwabpin.kolahal.data.StyledText
 import com.mtwabpin.kolahal.feeds.FeedTags
+import com.mtwabpin.kolahal.feeds.FeedUrl
 import com.mtwabpin.kolahal.notifications.NotifPrefs
 import com.mtwabpin.kolahal.notifications.NotificationStore
 import com.mtwabpin.kolahal.notifications.Replies
@@ -1332,11 +1333,11 @@ class Completer(private val context: Context, private val data: Data) {
                         .filter { f -> parts.subList(2, parts.size - 1).none { it.removePrefix("#") == f.id.toString() } }
                         .filter {
                             last.isEmpty() || it.id.toString().startsWith(last) || (it.title
-                                ?: it.url).contains(last, ignoreCase = true)
+                                ?: FeedUrl.shown(it.url)).contains(last, ignoreCase = true)
                         }
                         .take(cap).map {
                             Suggestion.Completion(
-                                "#${it.id} ${it.title ?: it.url}",
+                                "#${it.id} ${it.title ?: FeedUrl.shown(it.url)}",
                                 (parts.dropLast(1) + "${it.id}").joinToString(" "),
                                 icon = R.drawable.ic_rss
                             )

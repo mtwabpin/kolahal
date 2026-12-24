@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:41]
+// LAST_UPDATED: [2026-12-25 Fri 03:51]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.feeds
 
@@ -59,6 +59,7 @@ import com.mtwabpin.kolahal.currentHaptics
 import com.mtwabpin.kolahal.data.TimeFormats
 import com.mtwabpin.kolahal.feeds.FeedInfo
 import com.mtwabpin.kolahal.feeds.FeedItem
+import com.mtwabpin.kolahal.feeds.FeedUrl
 import com.mtwabpin.kolahal.feeds.FeedWords
 import com.mtwabpin.kolahal.terminal.SHORT_SWIPE_DP
 import com.mtwabpin.kolahal.ui.growIn
@@ -73,19 +74,14 @@ import kotlin.math.roundToInt
 import kotlin.math.sign
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
-import java.net.URI
 
 /*
  * What the Feeds tab and the Feeds window share: a feed's name, and an item's row (design A) with
  * what a tap on it does.
  */
 
-/** The host of [url], without `www.`: a feed's name before its first fetch. */
-internal fun hostOf(url: String): String =
-    runCatching { URI(url).host }.getOrNull()?.removePrefix("www.") ?: url
-
 /** The feed's title, or its address's host while it has none. */
-internal fun FeedInfo.displayTitle(): String = title?.takeIf { it.isNotBlank() } ?: hostOf(url)
+internal fun FeedInfo.displayTitle(): String = title?.takeIf { it.isNotBlank() } ?: FeedUrl.host(url)
 
 /** The strip under a row while it is swiped: what releasing it does. */
 internal const val SWIPE_STRIP_TAG = "feed-swipe-strip"

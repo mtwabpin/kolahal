@@ -47,14 +47,29 @@ object FeedUrl {
     }
 
     /**
+     * [url] as Kolahal shows it: without the name and password it may have (`https://me:secret@example.com/feed`). Every line,
+     * message and page that names an address takes it from here. The feed keeps the whole one, which its fetches and a
+     * backup need, and **Edit address** shows it. [url] may be as typed: with no scheme, or no address at all.
+     */
+    fun shown(url: String): String {
+        val from = url.indexOf("://").let { if (it < 0) 0 else it + 3 }
+        val end = url.indexOfAny(charArrayOf('/', '?', '#'), from).let { if (it < 0) url.length else it }
+        val at = url.lastIndexOf('@', end - 1).takeIf { it >= from } ?: return url
+        return url.substring(0, from) + url.substring(at + 1)
+    }
+
+    /** The host of [url], without `www.`: a feed's name before its first fetch. */
+    fun host(url: String): String =
+        runCatching { URI(url).host }.getOrNull()?.removePrefix("www.") ?: shown(url)
+
+    /**
      * Short label for log lines, at most [max] chars. It is the feed title, or else the host without `www.`.
      * A subtitle after ": " or " - " is dropped ("Hacker News: Front Page" → "Hacker News").
      */
     fun shortName(title: String?, url: String, max: Int = 16): String {
         val base = title?.trim()?.split(": ", " - ", " | ", " – ")?.first()?.trim()
             ?.takeIf { it.isNotEmpty() }
-            ?: runCatching { URI(url).host }.getOrNull()?.removePrefix("www.")
-            ?: url
+            ?: host(url)
         return if (base.length > max) base.takeWhole(max - 1).trimEnd() + "…" else base
     }
 }

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 03:47]
+// LAST_UPDATED: [2026-12-25 Fri 03:51]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -610,6 +610,28 @@ class FeedCommandsTest {
         assertEquals(listOf("No feed #${f.id}\n'feeds' lists them"), run("feed read ${f.id}"))
         assertTrue(run("feed read all").none { "rm-saved" in it })
         assertEquals(listOf("No feed #${f.id}\n'feeds' lists them"), run("feed rm ${f.id}"))
+    }
+
+    /** A feed behind a login keeps its name and password, and no line shows them: not `feed add`, the list, or an error. */
+    @Test
+    fun aFeedsLoginIsNotShown() {
+        val before = logs.maxId()
+        val address = "http://me:secret@127.0.0.1:9/feed"
+        val said = commands.lines("feed add $address").first { it.kind == LogKind.INFO }
+        val feed = feeds.byUrl(address)!!
+        try {
+            assertEquals("Subscribed to feed #${feed.id}, fetching…\n${BASE}feed", said.text)
+            assertEquals("${BASE}feed", said.ctx.url)
+            assertEquals("${BASE}feed", failure("127.0.0.1", before).ctx.url)
+            val listed = lines("feed").single { it.ctx.command == "feed read ${feed.id}" }
+            assertEquals("#${feed.id} ${BASE}feed", listed.text)
+            assertEquals("${BASE}feed", listed.ctx.copy)
+            assertEquals("Already subscribed as feed #${feed.id}\n${BASE}feed", commands.run("feed add $address").first())
+            assertEquals("Not an http(s) URL: ftp://x", commands.run("feed url ${feed.id} ftp://me:secret@x").single())
+            assertEquals(address, feeds.byId(feed.id)!!.url)
+        } finally {
+            feeds.remove(feed.id)
+        }
     }
 
     /**

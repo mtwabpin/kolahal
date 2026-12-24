@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 01:13]
+// LAST_UPDATED: [2026-12-25 Fri 03:51]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.feeds
 
@@ -361,7 +361,7 @@ fun FeedsScreen(
             onSubmit = { url, minutes ->
                 // The address as stored (normalized), so a known feed typed another way is found too.
                 val (feed, isNew) = subscriptions.subscribe(url, minutes)
-                if (!isNew) throw IllegalArgumentException("Already subscribed to ${feed.url}")
+                if (!isNew) throw IllegalArgumentException("Already subscribed to ${FeedUrl.shown(feed.url)}")
                 "Subscribed to ${feed.shortName} — fetching…"
             },
         ) { message ->
@@ -377,7 +377,7 @@ fun FeedsScreen(
             onDismiss = { editingFeedId = null },
             onSubmit = { url, _ ->
                 val feed = subscriptions.moveTo(editing.id, url)
-                "${editing.displayTitle()} is at ${hostOf(feed.url)} now — fetching…"
+                "${editing.displayTitle()} is at ${FeedUrl.host(feed.url)} now — fetching…"
             },
         ) { message ->
             editingFeedId = null
@@ -762,7 +762,7 @@ private fun FeedSheet(
     GuiSheet(onDismiss, scroll = true, closer = closer) {
         SheetTitle(feed.displayTitle(), maxLines = 2)
         Text(
-            feed.url,
+            FeedUrl.shown(feed.url),
             style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 2,

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 03:43]
+// LAST_UPDATED: [2026-12-25 Fri 03:51]
 // REVIEWED: no
 package com.mtwabpin.kolahal.feeds
 
@@ -142,7 +142,7 @@ class FeedRepository private constructor(private val context: Context) {
         intervalMin: Int = FeedScheduler.DEFAULT_INTERVAL_MIN,
     ): Feed {
         val normalized =
-            FeedUrl.normalize(url) ?: throw IllegalArgumentException("Not an http(s) URL: $url")
+            FeedUrl.normalize(url) ?: throw IllegalArgumentException("Not an http(s) URL: ${FeedUrl.shown(url)}")
         byUrl(normalized)?.let { return it }
         val values = ContentValues().apply {
             put("url", normalized)
@@ -191,10 +191,10 @@ class FeedRepository private constructor(private val context: Context) {
      */
     fun setUrl(id: Long, url: String): Feed {
         val normalized =
-            FeedUrl.normalize(url) ?: throw IllegalArgumentException("Not an http(s) URL: $url")
+            FeedUrl.normalize(url) ?: throw IllegalArgumentException("Not an http(s) URL: ${FeedUrl.shown(url)}")
         val feed = byId(id) ?: throw IllegalArgumentException("No feed #$id")
         if (normalized == feed.url) return feed
-        if (byUrl(normalized) != null) throw IllegalArgumentException("Already subscribed to $normalized")
+        if (byUrl(normalized) != null) throw IllegalArgumentException("Already subscribed to ${FeedUrl.shown(normalized)}")
         val w = db.writableDatabase
         w.transaction {
             // A feed removed with saved items at that address gives them to this one, and goes.
