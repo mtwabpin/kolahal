@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 14:14]
+// LAST_UPDATED: [2026-12-24 Thu 16:11]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -369,19 +369,23 @@ internal fun sharedIn(added: Int): String =
 internal fun SharedFailures(failed: List<ScriptCatalog.Listing>, onRetry: () -> Unit) {
     val (unreached, wrong) = failed.partition { it.error == ScriptCatalog.UNREACHABLE }
     val nothing = unreached.any { it.readAt == null }
-    Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).announced()) {
+    val side = Modifier.padding(horizontal = 16.dp)
+    Column(Modifier.padding(vertical = 8.dp).announced()) {
         if (unreached.isNotEmpty()) Text(
             if (nothing) UNREACHED else UNREACHED_KEPT,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            style = MaterialTheme.typography.bodyMedium
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = side,
         )
         wrong.forEach { l ->
             Text(
                 "Can't read ${l.source.name}: ${l.error}",
                 color = MaterialTheme.colorScheme.error,
-                style = MaterialTheme.typography.bodyMedium
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = side,
             )
         }
+        // The button's own padding puts its label where the lines above start.
         TextButton(shapes = ButtonDefaults.shapes(), onClick = onRetry) { Text("Try again") }
     }
 }
