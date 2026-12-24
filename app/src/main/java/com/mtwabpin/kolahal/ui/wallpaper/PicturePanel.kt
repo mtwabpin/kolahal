@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:48]
+// LAST_UPDATED: [2026-12-24 Thu 17:07]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.wallpaper
 
@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -97,6 +96,7 @@ import com.mtwabpin.kolahal.ui.STEP_ASIDE_SHAPE
 import com.mtwabpin.kolahal.ui.StepAside
 import com.mtwabpin.kolahal.ui.StepAsideWhileDragged
 import com.mtwabpin.kolahal.ui.WindowActivity
+import com.mtwabpin.kolahal.ui.WrapRow
 import com.mtwabpin.kolahal.ui.announced
 import com.mtwabpin.kolahal.ui.keptStatusBars
 import com.mtwabpin.kolahal.ui.largeText
@@ -105,6 +105,7 @@ import com.mtwabpin.kolahal.ui.saysChoice
 import com.mtwabpin.kolahal.ui.saysValue
 import com.mtwabpin.kolahal.ui.stepAsideGround
 import com.mtwabpin.kolahal.ui.stepsAside
+import com.mtwabpin.kolahal.ui.wordsAtStart
 import com.mtwabpin.kolahal.ui.widgets.fitLabel
 import com.mtwabpin.kolahal.ui.widgets.sized
 import kotlin.math.ceil
@@ -292,7 +293,7 @@ internal fun PicturePanel(
                 PanelState.BUSY -> Drawing()
                 PanelState.BROKEN -> Column(Modifier.padding(horizontal = SIDE, vertical = 8.dp).weight(1f, fill = false).verticalScroll(rememberScrollState())) {
                     if (problem != null) ProblemText(problem)
-                    TextButton(shapes = ButtonDefaults.shapes(), onClick = onEdit) { Text("Edit") }
+                    TextButton(shapes = ButtonDefaults.shapes(), onClick = onEdit, modifier = Modifier.wordsAtStart()) { Text("Edit") }
                 }
                 PanelState.CONTROLS -> {
                     if (problem != null) Box(Modifier.stepsAside().padding(start = SIDE, end = SIDE, top = 8.dp, bottom = 4.dp)) { ProblemText(problem) }
@@ -364,7 +365,8 @@ internal fun SeedRow(choices: PictureChoices) {
     BoxWithConstraints(Modifier.stepsAside().fillMaxWidth().padding(horizontal = SIDE, vertical = 4.dp)) {
         if (largeText() || maxWidth < 280.dp) Column {
             words(Modifier)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { buttons() }
+            // Reset comes first, once there is one: its words start under the line's.
+            WrapRow(if (choices.seed != 0) Modifier.wordsAtStart() else Modifier) { buttons() }
         } else Row(Modifier.heightIn(min = 48.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
             words(Modifier.weight(1f))
             buttons()
