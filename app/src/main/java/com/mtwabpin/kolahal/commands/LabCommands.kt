@@ -36,6 +36,16 @@ object LabCommands {
             ),
         ),
         New(
+            Lab.Feature.UNDO, "unalias",
+            CommandSpec(
+                "undo",
+                "undo",
+                "Take back the last change to a setting, a hidden or renamed app, or an alias. Again, it puts the change back",
+                short = "Take back a change",
+                sensitive = true,
+            ),
+        ),
+        New(
             Lab.Feature.MUTE_FOR, "notifs",
             CommandSpec(
                 "mute",

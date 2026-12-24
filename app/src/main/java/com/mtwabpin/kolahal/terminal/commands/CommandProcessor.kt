@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:53]
+// LAST_UPDATED: [2026-12-25 Fri 00:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -38,6 +38,7 @@ import com.mtwabpin.kolahal.data.TimeFormats
 import com.mtwabpin.kolahal.data.WorkWatch
 import com.mtwabpin.kolahal.script.ScriptMeta
 import com.mtwabpin.kolahal.script.ScriptScheduler
+import com.mtwabpin.kolahal.terminal.LastChange
 import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.terminal.TerminalUi
 import kotlinx.coroutines.CoroutineScope
@@ -59,6 +60,8 @@ class CommandProcessor(context: Context, private val ui: TerminalUi) : CommandGr
     private val productivity = ProductivityCommands(context, ui)
     private val scriptCommands = ScriptCommands(context, ui, ::background)
     private val configCommands = ConfigCommands(context, ui)
+    private val undoCommand = UndoCommand(context)
+    private val lastChange = LastChange.get(context)
     private val people = PeopleCommands(context, ui)
     private val replies = ReplyCommands(context, ui)
     private val appCommands = AppCommands(context, ::background)
@@ -227,9 +230,12 @@ class CommandProcessor(context: Context, private val ui: TerminalUi) : CommandGr
 
     /**
      * Runs one command whose aliases are expanded, with its pipes. Writes its output together
-     * ([LogRepository.batched]): one write for a page of output, not one per line.
+     * ([LogRepository.batched]): one write for a page of output, not one per line. `undo` can take back what it changed.
      */
-    private fun runLogged(expanded: String, fromApp: Boolean, chat: String? = null) = logs.batched {
+    private fun runLogged(expanded: String, fromApp: Boolean, chat: String? = null) =
+        lastChange.during(expanded, typed = !ScriptScheduler.runningSentCommand) { runBatched(expanded, fromApp, chat) }
+
+    private fun runBatched(expanded: String, fromApp: Boolean, chat: String?) = logs.batched {
         // Aliases were expanded first, so `alias hf = help | grep feed` pipes too. The `alias` command itself keeps the pipe in its definition.
         val stages = if (expanded.substringBefore(' ')
                 .lowercase() == "alias"
@@ -302,6 +308,8 @@ class CommandProcessor(context: Context, private val ui: TerminalUi) : CommandGr
             when (name) {
                 "alias" -> aliasCommands.alias(rest)
                 "unalias" -> aliasCommands.unalias(args)
+                // A command only while Lab has it.
+                "undo" if Lab.has(Lab.Feature.UNDO) -> undoCommand.run()
                 in AppCommands.NAMES -> appCommands.run(name, args)
                 in UsageCommands.NAMES -> usageCommands.run(name, args)
                 // `data` alone opens the mobile data panel; `data today` and `data month` show the data each app used.

@@ -33,6 +33,16 @@ class LabCatalogTest {
         assertSame("made once", CommandCatalog.COMMANDS, CommandCatalog.COMMANDS)
     }
 
+    /** `undo` is a command only with its switch, and no script may send it. */
+    @Test
+    fun undoIsACommandOnlyWithItsSwitch() {
+        assertTrue("undo" !in CommandCatalog.RESERVED_NAMES)
+        withLab(Lab.Feature.UNDO) {
+            assertTrue("undo" in CommandCatalog.RESERVED_NAMES)
+            assertTrue(InstantRun.isSensitive("undo"))
+        }
+    }
+
     /** `open -` is in the help of `open` only with its switch. */
     @Test
     fun openLastIsInTheHelpOnlyWithItsSwitch() {

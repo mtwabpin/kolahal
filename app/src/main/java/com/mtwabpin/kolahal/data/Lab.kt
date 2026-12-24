@@ -87,6 +87,15 @@ object Lab {
             ),
         ),
 
+        /** `undo`: the last change made by a command or in Settings is taken back ([Changes], and `LastChange`, in terminal). */
+        UNDO(
+            switch = Switch(
+                "undo",
+                "Undo a change",
+                "Type undo to take back the last change to a setting, a hidden or renamed app, or an alias, and undo again to put it back.\nIt says what it took back. Kolahal remembers one change, until it restarts",
+            ),
+        ),
+
         /** `open -`: the app opened before the last one, as `cd -` ([com.mtwabpin.kolahal.apps.PreviousApp]). */
         OPEN_LAST(
             switch = Switch(
