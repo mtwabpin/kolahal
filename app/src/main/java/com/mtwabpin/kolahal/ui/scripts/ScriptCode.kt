@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 13:37]
+// LAST_UPDATED: [2026-12-24 Thu 13:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -71,14 +71,15 @@ internal fun ReadOnlyCode(code: String, syntax: Syntax?, modifier: Modifier = Mo
 /** The text of each file a plugin brings ([files], by name as [PluginPack] has them), under its name. */
 @Composable
 internal fun PluginFilesCode(files: Map<String, String>) = files.forEach { (name, text) ->
-    val web = PluginPack.isWeb(name)
+    // A web file and a module have their ending in their name.
+    val whole = PluginPack.isWeb(name) || PluginPack.isModule(name)
     Text(
-        if (web) name else "$name.${ShaderCatalog.EXT}",
+        if (whole) name else "$name.${ShaderCatalog.EXT}",
         style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(top = 16.dp, bottom = 8.dp),
     )
-    ReadOnlyCode(text, if (web) EditorLogic.syntaxFor(name) else Syntax.AGSL)
+    ReadOnlyCode(text, if (whole) EditorLogic.syntaxFor(name) else Syntax.AGSL)
 }
 
 /** How a script runs, read from its code: `command · every 1h · daily 06:00 · on unlock`. This is what installing it sets up. */

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 09:20]
+// LAST_UPDATED: [2026-12-24 Thu 13:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -60,9 +60,11 @@ class ScriptCatalog(private val context: Context) {
         val shaders: List<PackFile> = emptyList(),
         /** The web files it brings, as its `@web` line names them. */
         val web: List<PackFile> = emptyList(),
+        /** Its modules, as its `@modules` line names them. */
+        val modules: List<PackFile> = emptyList(),
     ) : ScriptSources.Listed {
         /** Every file it brings. */
-        val files: List<PackFile> get() = shaders + web
+        val files: List<PackFile> get() = shaders + web + modules
 
         /** One of Kolahal's templates. The app has its own copies to start from ([PluginTemplates]), so Get plugins leaves these out. */
         val isTemplate: Boolean get() = source == SOURCE && name.startsWith(PluginTemplates.PREFIX)
@@ -307,6 +309,9 @@ class ScriptCatalog(private val context: Context) {
                     m.str("sha256")?.lowercase()?.takeIf(SHA::matches) ?: return@mapNotNull null
                 val shaders = packFiles(name, "shaders", m["shaders"]) ?: return@mapNotNull null
                 val web = packFiles(name, "web", m["web"]) ?: return@mapNotNull null
+                // They are in the script's own language, so that one name is one file.
+                val modules = packFiles(name, "modules", m["modules"])
+                    ?.takeIf { files -> files.all { it.name.endsWith(".${lang.ext}") } } ?: return@mapNotNull null
                 Entry(
                     name = name,
                     lang = lang,
@@ -328,6 +333,7 @@ class ScriptCatalog(private val context: Context) {
                     folder = folder,
                     shaders = shaders,
                     web = web,
+                    modules = modules,
                 )
             }.distinctBy { it.name }
         return Index(scripts, SharedShaders.parse(root["shaders"], source.name, folder), by)
@@ -381,7 +387,7 @@ class ScriptCatalog(private val context: Context) {
         val origin = origin(e.name) ?: return State.NAME_TAKEN
         if (origin.source != e.source) return State.NAME_TAKEN
         return when {
-            mine.code != origin.code -> State.MODIFIED
+            origin.edited(mine) -> State.MODIFIED
             origin.sha256 != e.stamp -> State.UPDATE_AVAILABLE
             else -> State.INSTALLED
         }
@@ -398,7 +404,7 @@ class ScriptCatalog(private val context: Context) {
      *   suggestion; one you set or switched off stays ([ScriptRepository.followSuggested]).
      * [replace] lets it overwrite a copy you edited.
      *
-     * [files]: the text of each file it brings, by name, all from [download]. They change together with
+     * [files]: the text of each file it brings, its modules too, by name, all from [download]. They change together with
      * the code, or not at all ([PluginPack.put]).
      */
     fun install(
@@ -414,7 +420,8 @@ class ScriptCatalog(private val context: Context) {
         val repo = ScriptRepository.get(context)
         // What installing grants comes from the file, so the file must declare what the list (and the sheet) says.
         val uses = ScriptMeta.uses(code)
-        val brings = (ScriptMeta.shaders(code) + ScriptMeta.web(code)).toSet()
+        val modules = PluginModules.named(code, e.lang)
+        val brings = (ScriptMeta.shaders(code) + ScriptMeta.web(code) + modules).toSet()
         // The internet is left out: a list that an older tool made doesn't know the name. The sheet and `plugin get` ask by the file.
         if (uses - ScriptAccess.INTERNET != e.uses.toSet() - ScriptAccess.INTERNET || brings != e.files.map { it.name }.toSet() || brings != files.keys)
             throw IllegalStateException("${e.name} doesn't match the plugin list; refresh it and try again")
@@ -426,7 +433,7 @@ class ScriptCatalog(private val context: Context) {
         val existing = repo.byName(e.name)
         val script = if (existing == null) {
             ScriptNames.clash(context, e.name)?.let { throw IllegalStateException(it) }
-            PluginPack.put(context, e.name, files) {
+            PluginPack.put(context, e.name, files, code) {
                 repo.create(e.name, e.lang, code, enabled = false, serviceSeen = serviceSeen).also { s ->
                     repo.applySuggested(s.id, code)
                     if (switchOn) {
@@ -443,16 +450,17 @@ class ScriptCatalog(private val context: Context) {
                 ?: throw IllegalStateException("you have your own plugin named ${e.name}")
             if (origin.source != e.source) throw IllegalStateException("you installed ${e.name} from ${origin.source}")
             if (existing.lang != e.lang) throw IllegalStateException("your ${e.name} is a ${existing.lang.ext} plugin")
-            if (existing.code != origin.code && !replace) throw IllegalStateException("you edited ${e.name}; replace it to install this version")
+            if (origin.edited(existing) && !replace) throw IllegalStateException("you edited ${e.name}; replace it to install this version")
             // Read before the code changes, so the update doesn't switch it off to ask again.
             serviceSeen?.let { repo.setServiceSeen(existing.id, it) }
-            PluginPack.put(context, e.name, files) {
-                repo.saveCode(existing.id, code)
+            val modulesChanged = existing.modules != PluginModules.texts(files, e.lang)
+            PluginPack.put(context, e.name, files, code) {
+                repo.saveCode(existing.id, code, modulesChanged = modulesChanged)
                 repo.followSuggested(existing.id, origin.code, code)
             }
             existing
         }
-        record(e.name, Origin(e.stamp, code, e.source).text())
+        record(e.name, Origin(e.stamp, code, e.source, PluginModules.texts(files, e.lang)).text())
         return repo.byId(script.id)!!.also {
             ScriptScheduler.sync(context, it)
             // A script left off asks for its secrets when it is switched on.
@@ -479,7 +487,7 @@ class ScriptCatalog(private val context: Context) {
                         latest.requires,
                         BuildConfig.VERSION_NAME
                     ))
-        return Copy(edited = s.code != origin.code, newer = newer, source = origin.source)
+        return Copy(edited = origin.edited(s), newer = newer, source = origin.source)
     }
 
     /** What was recorded when [name] was installed from here, as stored. Undo after an update puts it back with [record]. */
@@ -504,11 +512,22 @@ class ScriptCatalog(private val context: Context) {
 
     /**
      * A copy installed from here: its entry's [Entry.stamp] then ([sha256]) and the [code] installed, and the [source] it came
-     * from. A record from before sources has no source: it came from kolahal-scripts.
+     * from. A record from before sources has no source: it came from kolahal-scripts. [modules]: those installed with it, text
+     * by name; without any, the record says nothing of them.
      */
-    internal data class Origin(val sha256: String, val code: String, val source: String) {
+    internal data class Origin(val sha256: String, val code: String, val source: String, val modules: Map<String, String> = emptyMap()) {
         /** As it is stored ([originIn]). */
-        fun text(): String = Json.stringify(mapOf("sha256" to sha256, "code" to code, "source" to source))
+        fun text(): String = Json.stringify(
+            buildMap<String, Any> {
+                put("sha256", sha256)
+                put("code", code)
+                put("source", source)
+                if (modules.isNotEmpty()) put("modules", modules)
+            }
+        )
+
+        /** Whether you changed [s] since it was installed: its main file, or one of its modules. */
+        fun edited(s: Script): Boolean = s.code != code || s.modules != modules
     }
 
     /** What was installed from here under [name], if anything. [PluginUpdates] reads it too. */
@@ -522,6 +541,13 @@ class ScriptCatalog(private val context: Context) {
         val origin = origin(name) ?: return null
         if (latest == null || latest.source != origin.source || latest.stamp == origin.sha256) return origin.code
         return fetch(latest)
+    }
+
+    /** The modules that go with [sourceCode], text by name: those installed, or the ones of [latest]. */
+    fun sourceModules(name: String, latest: Entry?, fetch: (Entry, PackFile) -> String = { e, f -> download(e, f) }): Map<String, String> {
+        val origin = origin(name) ?: return emptyMap()
+        if (latest == null || latest.source != origin.source || latest.stamp == origin.sha256) return origin.modules
+        return PluginModules.texts(latest.modules.associate { it.name to fetch(latest, it) }, latest.lang)
     }
 
     /** Downloads [url], at most [max] bytes. An address that doesn't exist throws [ScriptSources.Missing]. */
@@ -568,7 +594,8 @@ class ScriptCatalog(private val context: Context) {
             return Origin(
                 m["sha256"]?.toString() ?: return null,
                 m["code"]?.toString() ?: return null,
-                m["source"]?.toString() ?: SOURCE
+                m["source"]?.toString() ?: SOURCE,
+                (m["modules"] as? Map<*, *>).orEmpty().entries.associate { (name, text) -> name.toString() to text.toString() },
             )
         }
 
@@ -587,18 +614,25 @@ class ScriptCatalog(private val context: Context) {
         private val SHA = Regex("^[0-9a-f]{64}$")
 
         /**
-         * The files of the script [plugin]'s entry in a list, from its [kind], `shaders` or `web` ([list]): none without
+         * The files of the script [plugin]'s entry in a list, from its [kind], `shaders`, `web` or `modules` ([list]): none without
          * one. Null when Kolahal can't install them as they are written, and then the script isn't listed: a name that
          * can't be of its kind or is there twice, a file outside `scripts/<plugin>/<kind>/`, no SHA-256, or too many or
          * too large.
          */
         internal fun packFiles(plugin: String, kind: String, list: Any?): List<PackFile>? {
             if (list == null) return emptyList()
-            val web = kind == "web"
             val files = (list as? List<*> ?: return null).map { item ->
                 val m = item as? Map<*, *> ?: return null
-                val name = m["name"]?.toString()?.takeIf(if (web) PluginPack::isWeb else PluginPack::isShader) ?: return null
-                val path = "scripts/$plugin/$kind/" + if (web) name else "$name.${ShaderCatalog.EXT}"
+                val listed = m["name"]?.toString() ?: return null
+                // The list names a module's file, as it is in its folder: forecast.lua.
+                val name = if (kind == "modules") PluginPack.MODULES + listed else listed
+                val known = when (kind) {
+                    "web" -> PluginPack.isWeb(name)
+                    "modules" -> PluginPack.isModule(name)
+                    else -> PluginPack.isShader(name)
+                }
+                if (!known) return null
+                val path = "scripts/$plugin/$kind/" + if (kind == "shaders") "$name.${ShaderCatalog.EXT}" else listed
                 val size = (m["size"] as? Number)?.toLong() ?: return null
                 val sha = m["sha256"]?.toString()?.lowercase()?.takeIf(SHA::matches) ?: return null
                 if (m["path"] != path) return null

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:24]
+// LAST_UPDATED: [2026-12-24 Thu 13:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -34,6 +34,8 @@ import androidx.compose.ui.window.DialogProperties
 import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.data.Script
 import com.mtwabpin.kolahal.script.LineDiff
+import com.mtwabpin.kolahal.script.PluginModules
+import com.mtwabpin.kolahal.script.PluginPack
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.DialogBars
 import com.mtwabpin.kolahal.ui.LabeledIconButton
@@ -49,6 +51,7 @@ import java.io.IOException
  * - Lines only in the shared version are red.
  * - Lines only in the user's copy use the theme's color.
  * - Other unchanged lines are only counted.
+ * - For a plugin with modules, each file that differs has its name above its lines.
  * - Reset (or Update) is available from here, when the list has the plugin.
  */
 @Composable
@@ -62,17 +65,20 @@ internal fun CompareDialog(
     val colors = MaterialTheme.colorScheme
     // Read the diff here, outside the dialog's composition, and pass it in. Then the counts and the
     // lines change together. If read inside, the lines could show while the counts still said 0.
-    val read = produceState<Result<List<LineDiff.Hunk>>?>(null, s.code, copy.shared) {
+    val read = produceState<Result<List<PluginModules.FileDiff>>?>(null, s.allCode, copy.shared) {
         value = withContext(Dispatchers.IO) {
             try {
                 val shared = vm.scriptActions.sourceCode(s.name, copy.shared) ?: throw IOException("it isn't from Get plugins")
-                Result.success(LineDiff.hunks(LineDiff.lines(shared, s.code)))
+                Result.success(PluginModules.compare(s, shared, vm.scriptActions.sourceModules(s.name, copy.shared)))
             } catch (e: IOException) {
                 Result.failure(e)
             }
         }
     }.value
-    val hunks = read?.getOrNull()
+    val files = read?.getOrNull()
+    val hunks = files?.flatMap { it.hunks }
+    // Without modules on either side the title says which file it is.
+    val named = files.orEmpty().any { PluginPack.isModule(it.file) }
     val removed = hunks.orEmpty().sumOf { h -> h.lines.count { it.kind == LineDiff.Kind.REMOVED } }
     val added = hunks.orEmpty().sumOf { h -> h.lines.count { it.kind == LineDiff.Kind.ADDED } }
     fun lines(n: Int) = if (n == 1) "1 line" else "$n lines"
@@ -142,16 +148,25 @@ internal fun CompareDialog(
                             modifier = Modifier.padding(16.dp)
                         )
                     }
-                    hunks.orEmpty().forEach { hunk ->
-                        if (hunk.skipped > 0) item {
+                    files.orEmpty().forEach { file ->
+                        if (named) item {
                             Text(
-                                "⋯ ${lines(hunk.skipped)} unchanged",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = colors.outline,
+                                file.file,
+                                style = MaterialTheme.typography.titleSmall.copy(fontFamily = FontFamily.Monospace),
                                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                             )
                         }
-                        items(hunk.lines) { DiffLine(it) }
+                        file.hunks.forEach { hunk ->
+                            if (hunk.skipped > 0) item {
+                                Text(
+                                    "⋯ ${lines(hunk.skipped)} unchanged",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = colors.outline,
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                                )
+                            }
+                            items(hunk.lines) { DiffLine(it) }
+                        }
                     }
                 }
                 if (copy.canRestore) Row(Modifier.padding(16.dp)) { CopyButton(copy, onReset) }

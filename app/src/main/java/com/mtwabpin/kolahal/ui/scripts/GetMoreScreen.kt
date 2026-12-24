@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:41]
+// LAST_UPDATED: [2026-12-24 Thu 13:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -734,10 +734,12 @@ private class SharedFiles(val code: String, val brings: Map<String, String>)
 /** What a plugin's sheets say of the files it brings ([names]), after "Brings". Null for none. */
 internal fun bringsWords(names: Collection<String>): String? {
     val web = names.count(PluginPack::isWeb)
-    val shaders = names.size - web
+    val modules = names.count(PluginPack::isModule)
+    val shaders = names.size - web - modules
     return listOfNotNull(
         if (shaders > 0) "${ScriptSources.shaderCount(shaders)}, for its own page and pictures" else null,
         if (web > 0) "$web web ${if (web == 1) "file" else "files"}, for its own page" else null,
+        if (modules > 0) "$modules more code ${if (modules == 1) "file" else "files"}" else null,
     ).takeIf { it.isNotEmpty() }?.joinToString("; ")
 }
 

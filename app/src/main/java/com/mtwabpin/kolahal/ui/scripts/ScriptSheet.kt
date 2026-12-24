@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:40]
+// LAST_UPDATED: [2026-12-24 Thu 13:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -369,7 +369,7 @@ private fun ScriptSheetPage(
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        val files by produceIo(emptyMap<String, String>(), s.name, s.code, copy, what = "Reading a plugin's files") {
+        val files by produceIo(emptyMap<String, String>(), s.name, s.allCode, copy, what = "Reading a plugin's files") {
             PluginPack.all(context, s.name)
         }
         bringsWords(files.keys)?.let {

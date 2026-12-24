@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:26]
+// LAST_UPDATED: [2026-12-24 Thu 13:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -404,12 +404,18 @@ class Backup(private val context: Context) {
             // The files it brings. Without any in the backup, those here stay.
             val own = listOfNotNull(m["shaders"] as? Map<*, *>, m["web"] as? Map<*, *>)
             val files = PluginPack.read(own)
-            val otherFiles = !files.isNullOrEmpty() && files != PluginPack.all(context, name)
-            when (val outcome = importer.add(name, lang, code, settings = m, accessOff = true, keepsInternet = KeptInternet.fromBackup(m, code), otherFiles = otherFiles)) {
+            val otherFiles = !files.isNullOrEmpty() && files != PluginPack.all(context, name).filterKeys { !PluginPack.isModule(it) }
+            // Its modules are part of its code. A backup from before there were any has none.
+            val savedModules = m["modules"] as? Map<*, *>
+            val modules = savedModules?.let(PluginPack::readModules)
+            if (savedModules != null && modules == null) skipped += "modules of plugin $name"
+            when (val outcome = importer.add(name, lang, code, settings = m, accessOff = true, keepsInternet = KeptInternet.fromBackup(m, code), otherFiles = otherFiles, modules = modules, partial = true)) {
                 is ScriptImport.Outcome.Skipped -> {
                     skipped += when (val why = outcome.why) {
                         is ScriptImport.Why.NeedsNewer -> "plugin $name (needs Kolahal ${why.version})"
                         is ScriptImport.Why.OtherLanguage -> "plugin $name (language differs)"
+                        is ScriptImport.Why.MissingModules -> "plugin $name (${why.text})"
+                        is ScriptImport.Why.ModulesTooLarge -> "plugin $name (${ScriptImport.Why.ModulesTooLarge.TEXT})"
                     }
                 }
 
