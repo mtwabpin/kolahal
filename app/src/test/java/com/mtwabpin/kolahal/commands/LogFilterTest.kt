@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:19]
+// LAST_UPDATED: [2026-12-24 Thu 13:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -101,6 +101,22 @@ class LogFilterTest {
         assertEquals(emptyList<LogFilter>(), LogFilter.suggestions("@lin", emptyList()))
         assertEquals(Kind.entries.size - 1, LogFilter.suggestions("@", emptyList()).size)
         withLab(Lab.Feature.LOG_SEARCH) { assertEquals(Kind.entries.size, LogFilter.suggestions("@", emptyList()).size) }
+    }
+
+    /** `log only links`, kept over a restart, isn't a source of that name once Lab's switch is off: it goes. A name somebody typed stays one. */
+    @Test
+    fun aKeptLinksFilterGoesWithItsSwitch() {
+        val kept = withLab(Lab.Feature.LOG_SEARCH) {
+            LogFilter.OfKind(Kind.LINKS).kept.also { assertEquals(LogFilter.OfKind(Kind.LINKS), LogFilter.restored(it)) }
+        }
+        assertNull(LogFilter.restored(kept))
+        assertEquals("links", LogFilter.Named("links").kept)
+        assertEquals(LogFilter.Named("links"), LogFilter.restored("links"))
+        for (kind in Kind.entries - Kind.LINKS) assertEquals(kind.word, LogFilter.OfKind(kind).kept)
+        for (filter in listOf(LogFilter.OfKind(Kind.FEEDS), LogFilter.OfKind(Kind.SCRIPTS), LogFilter.Named("Hacker News"))) {
+            assertEquals(filter, LogFilter.restored(filter.kept))
+        }
+        assertEquals(LogFilter.OfKind(Kind.SCRIPTS), LogFilter.restored("scripts"))
     }
 
     /** `@links`: what opens a link, and what has a web address in its text or its body. */

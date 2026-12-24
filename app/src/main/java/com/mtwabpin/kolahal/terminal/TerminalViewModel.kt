@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:47]
+// LAST_UPDATED: [2026-12-24 Thu 13:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -485,7 +485,7 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
     /** The lines the log shows, oldest first ([LogPager]). */
     val entries: StateFlow<List<LogEntry>> get() = pager.entries
 
-    private val _filter = MutableStateFlow(logs.filter?.let(LogFilter::parse))
+    private val _filter = MutableStateFlow(logs.filter?.let(LogFilter::restored))
 
     /** `log only …`: the log shows only these lines until ✕, Back, `log all` or another command. */
     val filter: StateFlow<LogFilter?> = _filter.asStateFlow()
@@ -511,7 +511,7 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
         if (_filter.value == filter) return
         _filter.value = filter
         // Kept until cleared, also after leaving home and after a restart.
-        logs.filter = filter?.let { if (it is LogFilter.OfKind) it.word else it.label }
+        logs.filter = filter?.kept
         requestReload()
     }
 
@@ -732,6 +732,12 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
             launch {
                 appsRepo.profiles.map(::lockedPrivate).distinctUntilChanged().drop(1)
                     .collect { requestReload() }
+            }
+            // `log only links` goes with the Lab switch that has it.
+            launch {
+                config.version.map { Lab.has(config, Lab.Feature.LOG_SEARCH) }.distinctUntilChanged().collect { on ->
+                    if (!on && _filter.value == LogFilter.OfKind(LogFilter.Kind.LINKS)) filterLog(null)
+                }
             }
             // Away from home, only the trim continues. It keeps the log at its size limit as new lines arrive.
             launch { logs.version.collect { if (!reading.value) withContext(Dispatchers.IO) { runCatching { logs.trimIfOverdue() } } } }

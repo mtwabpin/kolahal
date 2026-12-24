@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:03]
+// LAST_UPDATED: [2026-12-24 Thu 13:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -479,7 +479,7 @@ class LogRepository private constructor(private val context: Context) {
         arrayOf(marks.long(LogMarks.CLEARED_UP_TO).toString()),
     ).use { c -> buildList { while (c.moveToNext()) add(c.getString(0)) } }
 
-    /** `log only …`, as typed ([com.mtwabpin.kolahal.commands.LogFilter.parse]). It stays until cleared. */
+    /** `log only …`, as it is stored ([com.mtwabpin.kolahal.commands.LogFilter.kept]). It stays until cleared. */
     var filter: String?
         get() = marks.string(LogMarks.FILTER)
         set(value) = marks.set(LogMarks.FILTER to value)

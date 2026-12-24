@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:14]
+// LAST_UPDATED: [2026-12-24 Thu 13:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -32,6 +32,17 @@ sealed class LogFilter {
      * lets through are still checked with [matches]. Null when it can't narrow.
      */
     abstract val sql: Sql?
+
+    /**
+     * What is stored for this filter while it is on ([com.mtwabpin.kolahal.data.LogRepository.filter]), which [restored] reads:
+     * a kind's word, or the name as typed. [Kind.LINKS] has a word of its own, as it is a kind only while Lab has it.
+     */
+    val kept: String
+        get() = when {
+            this == OfKind(Kind.LINKS) -> KEPT_LINKS
+            this is OfKind -> word
+            else -> label
+        }
 
     /** A WHERE condition and its arguments. */
     data class Sql(val where: String, val args: List<String>)
@@ -138,6 +149,13 @@ sealed class LogFilter {
 
         /** The kinds that can be asked for: [Kind.LINKS] only with Lab's search by day and kind. */
         private fun kinds(): List<Kind> = if (Lab.has(Lab.Feature.LOG_SEARCH)) Kind.entries else Kind.entries - Kind.LINKS
+
+        /** [kept] for [Kind.LINKS]. No name is stored so: [parse] takes the `@` away. */
+        private const val KEPT_LINKS = "@links"
+
+        /** The filter that was stored as [text] ([kept]). Null for one that can't be asked for any more: `links` with Lab's switch off. */
+        fun restored(text: String): LogFilter? =
+            if (text == KEPT_LINKS && !Lab.has(Lab.Feature.LOG_SEARCH)) null else parse(text)
 
         /** Parses `xkcd`, `@feeds`, `Hacker News`. A kind's word gives that kind. Anything else is a name. */
         fun parse(text: String): LogFilter? {
