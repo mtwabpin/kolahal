@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 15:07]
+// LAST_UPDATED: [2026-12-24 Thu 15:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.editor
 
@@ -8,6 +8,10 @@ import androidx.compose.ui.text.input.TextFieldValue
 import com.mtwabpin.kolahal.data.Script
 import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.terminal.CodePlace
+import com.mtwabpin.kolahal.terminal.CodeSave
+import com.mtwabpin.kolahal.terminal.FilesSave
+import com.mtwabpin.kolahal.terminal.FilesToSave
+import com.mtwabpin.kolahal.terminal.SaveRequest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -33,6 +37,9 @@ class EditorFilesTest {
     private fun of(s: Script) = EditorFiles.of(s, emptyMap(), null, androidx.compose.runtime.mutableStateOf(null))
     private fun EditorFiles.type(file: String?, text: String) = this[file]!!.edit(TextFieldValue(text, TextRange(text.length)))
     private fun EditorFiles.said() = current.message?.text
+
+    /** A save that wrote all, of a main file that names [names] then. */
+    private fun done(vararg names: String) = FilesSave(CodeSave.Done(), names = names.toList())
 
     @Test
     fun eachFileKeepsItsOwnTextCursorAndUndo() {
@@ -71,9 +78,48 @@ class EditorFilesTest {
         assertEquals(listOf("return 3", "return 2", true), listOf(request.text, request.base, request.overwrite))
         // Typed on while it was saved: that isn't.
         files.type("icons", "return 33")
-        files.saved(sent, listOf("forecast", "icons"))
+        files.saved(sent, done("forecast", "icons"))
         assertEquals("return 3", files["icons"]!!.saved)
         assertEquals(listOf("icons"), files.unsaved)
+    }
+
+    /** One that is too large stays open as unsaved text, and the others are saved. */
+    @Test
+    fun whatASaveHeldBackStaysUnsaved() {
+        files.type(null, "$main-- a")
+        files.type("forecast", "large")
+        files.type("icons", "return 3")
+        val sent = files.toSave()
+        val why = mapOf("forecast" to "it is over 64 KB")
+        files.saved(sent, done("forecast", "icons").copy(main = "$main-- a", held = why))
+        assertEquals(listOf("forecast"), files.unsaved)
+        assertEquals("return 1", files["forecast"]!!.saved)
+        assertEquals("large", files["forecast"]!!.value.text)
+        assertEquals("Saved, but not forecast.lua: it is over 64 KB", files.held(why, saved = true))
+        assertEquals("forecast.lua isn't saved: it is over 64 KB (and 1 more)", files.held(why + ("icons" to "it too"), saved = false))
+        assertNull(files.held(emptyMap(), saved = true))
+    }
+
+    /** What the last editor couldn't save is there again, as unsaved text. One that is stored by now is nothing to say. */
+    @Test
+    fun textThatWasKeptIsThereAgain() {
+        val kept = FilesToSave(SaveRequest(main, "older"), mapOf("forecast" to SaveRequest("large", "return 1"), "icons" to SaveRequest("mine", "older"), "gone" to SaveRequest("lost", "x")))
+        val back = EditorFiles.opened(plugin, null, kept)
+        assertEquals(listOf("forecast", "icons", "gone"), back.unsaved)
+        assertEquals("large", back["forecast"]!!.value.text)
+        assertEquals("saving it asks nothing", "return 1", back.toSave().modules.getValue("forecast").base)
+        assertFalse("changed since: saving asks", back.toSave().modules.getValue("icons").base == "return 2")
+        assertEquals("Your unsaved text of forecast.lua is here (and 2 more) · tap to open it", back.said())
+        back.current.message!!.action!!()
+        assertEquals("forecast", back.open)
+        assertNull(back.said())
+        back.current.undo()
+        assertEquals("Undo goes to the stored copy", "return 1", back.current.value.text)
+
+        val atLine = EditorFiles.opened(plugin, CodePlace("forecast", 2), FilesToSave(null, mapOf("forecast" to SaveRequest("a\nb", "return 1"))))
+        assertEquals(TextFieldValue("a\nb", TextRange(2)), atLine.current.value)
+        assertEquals("Your unsaved text of forecast.lua is here", atLine.said())
+        assertNull(EditorFiles.opened(plugin, CodePlace(null, 2), null).said())
     }
 
     /** "Line 12" in the file that shows, with its name in another, and the hint goes with the tap. */
@@ -130,7 +176,7 @@ class EditorFilesTest {
         val sent = files.toSave()
         // The stored copy can be read before the save has answered.
         files.stored("-- @modules forecast\nlog(1)", mapOf("forecast" to "return 1"))
-        files.saved(sent, listOf("forecast"))
+        files.saved(sent, done("forecast"))
         assertEquals(listOf("forecast"), files.names)
         assertNull(files.open)
         assertNull(files.said())

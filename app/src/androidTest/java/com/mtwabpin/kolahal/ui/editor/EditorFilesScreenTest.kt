@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 15:23]
+// LAST_UPDATED: [2026-12-24 Thu 15:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.editor
 
@@ -179,6 +179,37 @@ class EditorFilesScreenTest {
         tap("Close")
         waitUntil("closed") { window.isFinishing }
         waitUntil("saved on the way out") { now(s).modules["icons"] == "return 'y'" }
+    }
+
+    /** A file that is too large: the others are saved and the message names it. Leaving keeps its text for the next editor. */
+    @Test
+    fun aFileThatIsTooLargeLosesNothing() {
+        val s = plugin()
+        val window = open(s)
+        type("$main\n-- a")
+        switch("forecast.lua")
+        val large = "--" + "x".repeat(64 * 1024)
+        type(large)
+        tap("Save")
+        says("Saved, but not forecast.lua: it is over 64 KB")
+        assertEquals("$main\n-- a", now(s).code)
+        assertEquals("return 'sun'", now(s).modules["forecast"])
+        assertEquals("forecast.lua *", title())
+        tap("Close")
+        waitUntil("closed") { window.isFinishing }
+        waitUntil("the window is gone") { window.isDestroyed }
+
+        open(s)
+        says("Your unsaved text of forecast.lua is here")
+        assertEquals("$main\n-- a", text())
+        compose.onNodeWithTag("message").performClick()
+        compose.waitFor("the file") { title() == "forecast.lua *" }
+        assertEquals(large, text())
+        type("return 'rain'")
+        tap("Save")
+        says("Saved")
+        assertEquals("return 'rain'", now(s).modules["forecast"])
+        assertEquals(null, com.mtwabpin.kolahal.terminal.ScriptEdits(context).unsaved(s.id))
     }
 
     /** One file changed elsewhere: nothing is written, that file opens, and the question is about it. */

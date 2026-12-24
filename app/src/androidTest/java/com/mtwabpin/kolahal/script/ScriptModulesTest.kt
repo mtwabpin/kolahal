@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 15:47]
+// LAST_UPDATED: [2026-12-24 Thu 15:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -301,7 +301,53 @@ class ScriptModulesTest {
         assertEquals(ModuleEdit.Gone, edits.addModule(s.id, "days"))
     }
 
-    /** The editor's save: every file with unsaved text in one step, or none when one of them can't be. */
+    /** A file there is no room for holds up no other one. Its text is kept for the next editor, until it is saved. */
+    @Test
+    fun aFileThatIsTooLargeHoldsUpNoOther() {
+        val s = plugin("-- @modules a, b\nreturn 1", "a" to "return 1", "b" to "return 2")
+        fun now() = repo.byId(s.id)!!
+        val large = "x".repeat(64 * 1024 + 1)
+        val main = SaveRequest(s.code + "\n-- 2", s.code)
+        val one = edits.saveFiles(s.id, FilesToSave(main, mapOf("a" to SaveRequest(large, "return 1"), "b" to SaveRequest("return 3", "return 2"))))
+        assertEquals(CodeSave.Done(), one.result)
+        assertEquals(mapOf("a" to "it is over 64 KB"), one.held)
+        assertEquals(main.text, one.main)
+        assertEquals(main.text to mapOf("a" to "return 1", "b" to "return 3"), now().code to now().modules)
+        assertEquals(mapOf("a" to SaveRequest(large, "return 1")), edits.unsaved(s.id)!!.modules)
+        assertNull(edits.unsaved(s.id)!!.main)
+
+        // Alone: nothing is written, and a run doesn't start.
+        val since = System.currentTimeMillis()
+        val alone = edits.runFiles(s.id, FilesToSave(null, mapOf("a" to SaveRequest(large, "return 1"))), emptyList(), null)
+        assertEquals(CodeSave.Done() to null, alone.result to alone.main)
+        assertEquals(setOf("a"), alone.held.keys)
+        assertTrue(LogRepository.get(context).recent(limit = 20).none { it.ts >= since && "Running smtest" in it.text })
+
+        // Too much together: the ones that grow least go first.
+        val most = "y".repeat(63 * 1024)
+        assertTrue(edits.addModule(s.id, "c", most) is ModuleEdit.Done)
+        assertTrue(edits.addModule(s.id, "d", most) is ModuleEdit.Done)
+        assertTrue(edits.addModule(s.id, "e", most) is ModuleEdit.Done)
+        val both = edits.saveFiles(s.id, FilesToSave(null, mapOf("a" to SaveRequest(most + "z", "return 1"), "b" to SaveRequest(most, "return 3"))))
+        assertEquals(mapOf("a" to "the modules are over 256 KB together"), both.held)
+        assertEquals(most, now().modules["b"])
+
+        assertEquals(CodeSave.Done(), edits.saveFiles(s.id, FilesToSave(null, mapOf("a" to SaveRequest("return 4", "return 1")))).result)
+        assertNull("saved, so nothing is kept", edits.unsaved(s.id))
+        // Changed elsewhere: all of it is kept.
+        edits.saveFiles(s.id, FilesToSave(SaveRequest("mine", "older"), mapOf("a" to SaveRequest("mine", "return 4"))))
+        assertEquals("mine", edits.unsaved(s.id)!!.main!!.text)
+        assertEquals(setOf("a"), edits.unsaved(s.id)!!.modules.keys)
+        // A main file that no longer names it: the text isn't dropped with the name.
+        val unnamed = edits.saveFiles(s.id, FilesToSave(SaveRequest("log(1)", now().code), mapOf("a" to SaveRequest(large, "return 4"))))
+        assertEquals("log(1)" to setOf("a"), now().code to unnamed.held.keys)
+        assertEquals(large, edits.unsaved(s.id)!!.modules.getValue("a").text)
+        // And gone with what the user discards.
+        edits.saveFiles(s.id, FilesToSave(null))
+        assertNull(edits.unsaved(s.id))
+    }
+
+    /** The editor's save: every file with unsaved text in one step, or none when one of them changed elsewhere. */
     @Test
     fun allFilesAreSavedInOneStep() {
         val s = plugin("-- @modules a, b\nlog('smtest says ' .. require('a') .. require('b'))", "a" to "return 1", "b" to "return 2")
@@ -317,9 +363,6 @@ class ScriptModulesTest {
         assertEquals(CodeSave.Done(), two.result)
         assertEquals(listOf("a", "b"), two.names)
         assertEquals(main.text to mapOf("a" to "return 3", "b" to "return 4"), now().code to now().modules)
-        val large = edits.saveFiles(s.id, FilesToSave(request("log(1)", main.text), mapOf("a" to request("x".repeat(64 * 1024 + 1), "return 3"))))
-        assertTrue(large.result is CodeSave.Failed)
-        assertEquals("nor when one is too large", main.text, now().code)
 
         // One that was deleted meanwhile is a change, and overwriting brings it back, with its name.
         assertTrue(edits.deleteModule(s.id, "b") is ModuleEdit.Done)

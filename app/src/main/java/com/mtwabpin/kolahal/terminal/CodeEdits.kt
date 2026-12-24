@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 15:47]
+// LAST_UPDATED: [2026-12-24 Thu 15:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -55,10 +55,22 @@ sealed interface CodeSave {
 class FilesToSave(val main: SaveRequest?, val modules: Map<String, SaveRequest> = emptyMap())
 
 /**
- * What saving [FilesToSave] came to: [result], for all of them together. When it is [CodeSave.Changed], the [changed] ones, null
- * for the main file. When it is [CodeSave.Done], the modules that the saved main file names ([names]).
+ * What saving [FilesToSave] came to: [result], for all of them together.
+ * - [changed]: with [CodeSave.Changed], the files that changed elsewhere, null for the main one.
+ * - [names]: with [CodeSave.Done], the modules that the stored main file names.
+ * - [main]: with [CodeSave.Done], the main file's code as it is stored now. Null when nothing was written.
+ * - [held]: with [CodeSave.Done], the modules that weren't written as there is no room for them, by name, and why: "it is over
+ *   64 KB". The other files were.
+ * - [kept]: whether the texts that weren't written are kept for the next time the editor opens ([UnsavedTexts]).
  */
-class FilesSave(val result: CodeSave, val changed: List<String?> = emptyList(), val names: List<String> = emptyList())
+data class FilesSave(
+    val result: CodeSave,
+    val changed: List<String?> = emptyList(),
+    val names: List<String> = emptyList(),
+    val main: String? = null,
+    val held: Map<String, String> = emptyMap(),
+    val kept: Boolean = true,
+)
 
 /** A line of a plugin's code, 1-based: in the module [module] (`forecast`), or in the main file when null. */
 data class CodePlace(val module: String?, val line: Int)
@@ -155,6 +167,9 @@ class ScriptEdits(context: Context) {
     /** Script [id] as it is stored now, or null when it was deleted. */
     fun read(id: Long): Script? = scripts.byId(id)
 
+    /** The texts of script [id] that the editor's last save didn't write ([saveFiles]), or null for none. */
+    fun unsaved(id: Long): FilesToSave? = UnsavedTexts.of(app, id).read()
+
     /**
      * Saves the editor's text as script [id]'s code ([saveCode]), unless the stored code changed since
      * the editor read it and [SaveRequest.overwrite] isn't set: then nothing is written and the answer
@@ -192,45 +207,77 @@ class ScriptEdits(context: Context) {
     }
 
     /**
-     * Saves the main file and the modules of the plugin [id] that have unsaved text, all in one step: a run gets all of them
-     * or none, and nothing is written when one of them can't be. As in [save], each is compared with what is stored first,
-     * and [FilesSave.changed] says which ones changed since the editor read them.
+     * Saves the main file and the modules of the plugin [id] that have unsaved text, all in one step. As in [save], each is
+     * compared with what is stored first: when one changed since the editor read it, nothing is written, and
+     * [FilesSave.changed] says which.
      *
      * A module that was deleted meanwhile counts as changed. With [SaveRequest.overwrite] it is there again, its name too.
+     *
+     * A module there is no room for holds up no other file: it isn't written, and [FilesSave.held] says why. Every text that
+     * wasn't written is kept for the next time the editor opens ([unsaved]), but for a plugin that was deleted.
      */
-    fun saveFiles(id: Long, files: FilesToSave): FilesSave = PluginPack.holding { compareAndSave(id, files) }
+    fun saveFiles(id: Long, files: FilesToSave): FilesSave {
+        val saved = PluginPack.holding { compareAndSave(id, files) }
+        val left = when (saved.result) {
+            CodeSave.Gone -> FilesToSave(null)
+            is CodeSave.Done -> FilesToSave(null, files.modules.filterKeys { it in saved.held })
+            else -> files
+        }
+        return saved.copy(kept = runCatching { UnsavedTexts.of(app, id).keep(left) }.isSuccess)
+    }
 
     private fun compareAndSave(id: Long, files: FilesToSave): FilesSave {
         val before = scripts.byId(id) ?: return FilesSave(CodeSave.Gone)
         val stored = PluginPack.modulesOf(app, before.name)
-        val modules = files.modules.mapKeys { PluginPack.moduleFile(it.key, before.lang) }
         fun changed(request: SaveRequest, now: String?) = !request.overwrite && now != request.base && now != request.text
         val changed = listOfNotNull(files.main).filter { changed(it, before.code) }.map { null } +
             files.modules.filter { (name, it) -> changed(it, stored[PluginPack.moduleFile(name, before.lang)]) }.keys
         if (changed.isNotEmpty()) return FilesSave(CodeSave.Changed(before.code), changed)
-        if (files.main == null && modules.isEmpty()) return FilesSave(CodeSave.Done(), names = before.parsed.modules)
         val main = files.main?.text ?: before.code
-        val names = ScriptMeta.modules(main)
-        val again = files.modules.keys.filter { PluginPack.moduleFile(it, before.lang) !in stored && it !in names }
-        val code = if (again.isEmpty()) main else ScriptMeta.withModules(main, before.lang, names + again)
-        val after = if (modules.isEmpty()) null else stored + modules.mapValues { it.value.text }
-        after?.let { tooLarge(before.name, code, before.lang, it) }?.let { return FilesSave(CodeSave.Failed(it)) }
+        /** The main file, with the names of those of [modules] that were deleted meanwhile in its line again. */
+        fun naming(modules: Set<String>): String {
+            val names = ScriptMeta.modules(main)
+            val again = modules.filter { PluginPack.moduleFile(it, before.lang) !in stored && it !in names }
+            return if (again.isEmpty()) main else ScriptMeta.withModules(main, before.lang, names + again)
+        }
+        val (after, held) = withRoom(before, naming(files.modules.keys), stored, files.modules.mapValues { it.value.text })
+        if (files.main == null && files.modules.size == held.size) return FilesSave(CodeSave.Done(), names = before.parsed.modules, held = held)
+        val code = naming(files.modules.keys - held.keys)
         return FilesSave(
             try {
-                CodeSave.Done(saveCode(before, code, after)).also { EditorSaves.tell(EditorSaves.Saved.Script(id)) }
+                CodeSave.Done(saveCode(before, code, after.takeIf { it != stored })).also { EditorSaves.tell(EditorSaves.Saved.Script(id)) }
             } catch (_: ScriptRepository.CodeChanged) {
                 return compareAndSave(id, files)
             } catch (e: Exception) {
-                CodeSave.Failed(e.message ?: e.javaClass.simpleName)
+                return FilesSave(CodeSave.Failed(e.message ?: e.javaClass.simpleName))
             },
             names = ScriptMeta.modules(code),
+            main = code,
+            held = held,
         )
     }
 
-    /** Saves the files ([saveFiles]) and runs the plugin, as [run] does. */
+    /**
+     * The files of the plugin [s] once the [texts] of its modules are saved over the [stored] ones, as far as there is room for them, and
+     * the modules left out, with why. A text that makes its file smaller, or larger by less, goes first, so few are left out.
+     */
+    private fun withRoom(s: Script, main: String, stored: Map<String, String>, texts: Map<String, String>): Pair<Map<String, String>, Map<String, String>> {
+        fun bytes(text: String?) = text.orEmpty().toByteArray().size
+        var files = stored
+        val held = LinkedHashMap<String, String>()
+        for ((name, text) in texts.entries.sortedBy { bytes(it.value) - bytes(stored[PluginPack.moduleFile(it.key, s.lang)]) }) {
+            val more = files + (PluginPack.moduleFile(name, s.lang) to text)
+            val why = if (bytes(text) > PluginPack.MAX_MODULE) "it is over ${PluginPack.MAX_MODULE / 1024} KB" else tooLarge(s.name, main, s.lang, more)
+            if (why == null) files = more else held[name] = why.replaceFirstChar(Char::lowercase)
+        }
+        return files to held
+    }
+
+    /** Saves the files ([saveFiles]) and runs the plugin, as [run] does. It doesn't run when one of them wasn't saved. */
     fun runFiles(id: Long, files: FilesToSave, args: List<String>, event: Map<String, Any?>?): FilesSave {
         val saved = saveFiles(id, files)
-        return if (saved.result is CodeSave.Done) start(id, args, event)?.let { FilesSave(it) } ?: saved else saved
+        if (saved.result !is CodeSave.Done || saved.held.isNotEmpty()) return saved
+        return start(id, args, event)?.let { FilesSave(it) } ?: saved
     }
 
     /**
@@ -347,7 +394,7 @@ class ScriptEdits(context: Context) {
                 "$plugin still has ${kept.joinToString(" and ")}, which ${if (kept.size == 1) "takes" else "take"} up the room. To delete $them, add ${kept.joinToString(" and ") { it.substringBeforeLast('.') }} to its @modules line"
             }
             files.size > PluginPack.MAX_MODULES -> TOO_MANY
-            else -> "Its modules are over ${PluginPack.MAX_MODULE_BYTES / 1024} KB together"
+            else -> "The modules are over ${PluginPack.MAX_MODULE_BYTES / 1024} KB together"
         }
     }
 

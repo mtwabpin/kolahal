@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 15:07]
+// LAST_UPDATED: [2026-12-24 Thu 15:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.editor
 
@@ -19,6 +19,7 @@ import com.mtwabpin.kolahal.data.Script
 import com.mtwabpin.kolahal.data.sha256Hex
 import com.mtwabpin.kolahal.script.PluginPack
 import com.mtwabpin.kolahal.terminal.CodePlace
+import com.mtwabpin.kolahal.terminal.FilesSave
 import com.mtwabpin.kolahal.terminal.FilesToSave
 import com.mtwabpin.kolahal.terminal.SaveRequest
 import java.io.File
@@ -124,16 +125,27 @@ internal class EditorFiles(
         )
     }
 
-    /** [files] were saved. A module that the main file doesn't name in its `@modules` line any more ([named]) leaves the editor. */
-    fun saved(files: FilesToSave, named: List<String>) {
+    /**
+     * [files] were saved, as [save] says: those it held back keep their unsaved text. A module that the main file doesn't name
+     * in its `@modules` line any more leaves the editor.
+     */
+    fun saved(files: FilesToSave, save: FilesSave) {
         files.main?.let { main.saved = it.text }
         for ((name, request) in files.modules) {
             val state = states[name] ?: continue
+            if (name in save.held) continue
             state.saved = request.text
-            if (name in named || state.dirty) continue
+            if (name in save.names || state.dirty) continue
             if (messages.value?.text == DELETED_NOTE.format(label(name))) messages.value = null
             remove(name)
         }
+    }
+
+    /** What is said of the files that a save held back ([FilesSave.held]), or null for none. [saved]: whether it says that the others were saved. */
+    fun held(held: Map<String, String>, saved: Boolean): String? {
+        val (name, why) = held.entries.firstOrNull() ?: return null
+        val more = if (held.size > 1) " (and ${held.size - 1} more)" else ""
+        return (if (saved) "Saved, but not ${label(name)}: " else "${label(name)} isn't saved: ") + why + more
     }
 
     /** The unsaved texts together, to copy: one as it is, several each under its name. [comment] starts a comment. */
@@ -246,6 +258,43 @@ internal class EditorFiles(
             },
         )
 
+        /**
+         * The files of [script] as its editor opens, at [place] when given. Texts that the last editor couldn't save ([unsaved])
+         * are there again as unsaved text, and the message line says so.
+         */
+        internal fun opened(script: Script, place: CodePlace?, unsaved: FilesToSave?): EditorFiles {
+            fun stored(file: String?) = if (file == null) script.code else script.modules[file]
+            val messages = mutableStateOf<EditorMessage?>(null)
+            val states = LinkedHashMap<String?, EditorState>()
+            val left = listOfNotNull(unsaved?.main?.let { null to it }) + unsaved?.modules.orEmpty().toList()
+            for ((file, request) in left) {
+                val now = stored(file)
+                if (now == request.text) continue
+                val at = TextRange(if (file == null) request.text.length else 0)
+                val saved = if (now != null && now == request.base) now else CHANGED
+                // Typed over the stored copy, so Undo shows that one.
+                states[file] = EditorState(now ?: request.text, TextFieldValue(now ?: request.text), saved, messages = messages)
+                    .apply { edit(TextFieldValue(request.text, at)) }
+            }
+            val back = states.keys.toList()
+            if (place != null) (states[place.module] ?: stored(place.module)?.let { EditorState(it, TextFieldValue(it), messages = messages) })?.let {
+                it.value = it.value.copy(selection = selectionAtLine(it.value.text, place.line))
+                it.flashLine = place.line
+                states[place.module] = it
+            }
+            val files = of(script, states, place?.module, messages)
+            if (back.isNotEmpty()) {
+                val more = if (back.size > 1) " (and ${back.size - 1} more)" else ""
+                val text = "Your unsaved text of ${files.label(back.first())} is here$more"
+                messages.value = if (back.first() == files.open) EditorMessage(text, EditorMessage.Kind.NOTE)
+                else EditorMessage("$text · tap to open it", EditorMessage.Kind.NOTE, action = {
+                    files.open(back.first())
+                    messages.value = null
+                })
+            }
+            return files
+        }
+
         /** The files of [script], as they are stored, but for those [states] has already. */
         internal fun of(script: Script, states: Map<String?, EditorState>, open: String?, messages: MutableState<EditorMessage?>): EditorFiles {
             fun state(text: String, at: Int) = EditorState(text, TextFieldValue(text, TextRange(at)), messages = messages)
@@ -290,17 +339,12 @@ internal class EditorDrafts(private val dir: File) {
     }
 }
 
-/** The files of [script] in its editor, kept over a rotation and the end of the process. It opens at [place] when given. */
+/** The files of [script] in its editor, kept over a rotation and the end of the process. It opens as [EditorFiles.opened] says. */
 @Composable
-internal fun rememberEditorFiles(script: Script, place: CodePlace?): EditorFiles {
+internal fun rememberEditorFiles(script: Script, place: CodePlace?, unsaved: FilesToSave?): EditorFiles {
     val drafts = EditorDrafts.of(LocalContext.current, script.id)
     return rememberSaveable(script.id, saver = EditorFiles.saver(script, drafts)) {
         drafts.clear()
-        val messages = mutableStateOf<EditorMessage?>(null)
-        val text = if (place?.module == null) script.code else script.modules[place.module]
-        val states = if (place == null || text == null) emptyMap() else mapOf(
-            place.module to EditorState(text, TextFieldValue(text, selectionAtLine(text, place.line)), flashLine = place.line, messages = messages)
-        )
-        EditorFiles.of(script, states, place?.module, messages)
+        EditorFiles.opened(script, place, unsaved)
     }
 }

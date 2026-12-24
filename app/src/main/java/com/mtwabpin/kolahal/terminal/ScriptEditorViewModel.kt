@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 15:07]
+// LAST_UPDATED: [2026-12-24 Thu 15:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -72,6 +72,10 @@ class ScriptEditorViewModel(app: Application) : AndroidViewModel(app) {
     var start: CodePlace? = null
         private set
 
+    /** The texts that the plugin's last editor couldn't save, for this one to open with. Null for none, and while [files] is. */
+    var unsaved: FilesToSave? = null
+        private set
+
     private val _jumps = Channel<CodePlace>(Channel.CONFLATED)
 
     /** Lines asked for once the editor is open: the same script opened again from an error's line. */
@@ -89,7 +93,10 @@ class ScriptEditorViewModel(app: Application) : AndroidViewModel(app) {
         this.id = id
         start = place?.takeIf(::shown)
         viewModelScope.launch {
-            val s = withContext(io) { edits.read(id) }
+            val s = withContext(io) {
+                if (files != null) unsaved = edits.unsaved(id)
+                edits.read(id)
+            }
             if (s == null) _missing.value = true else _script.value = s
             // A change in the log can be a run's result, a rename, a change made elsewhere or a delete.
             @OptIn(kotlinx.coroutines.FlowPreview::class)
@@ -175,10 +182,14 @@ class ScriptEditorViewModel(app: Application) : AndroidViewModel(app) {
      */
     fun closed(saved: CodeSave.Done?) {
         val s = _script.value ?: return
-        if (saved != null) {
-            val line = ScriptEdits.savedLine(s, saved.changed)
-            // Not on the view model's scope: the window is closing.
-            CoroutineScope(Dispatchers.IO).launch { Quietly.storing(getApplication(), "Logging a message") { logs.add(LogKind.INFO, line) } }
-        }
+        if (saved != null) say(ScriptEdits.savedLine(s, saved.changed))
+    }
+
+    /** The window closes with text that couldn't be saved and is kept ([unsaved]). [what] says which and why. */
+    fun kept(what: String) = say("$what\nThe text is there when you open the plugin's editor again")
+
+    private fun say(line: String) {
+        // Not on the view model's scope: the window is closing.
+        CoroutineScope(Dispatchers.IO).launch { Quietly.storing(getApplication(), "Logging a message") { logs.add(LogKind.INFO, line) } }
     }
 }

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 15:07]
+// LAST_UPDATED: [2026-12-24 Thu 15:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.editor
 
@@ -134,7 +134,7 @@ private fun ScriptEditorWindow(vm: ScriptEditorViewModel, onClose: () -> Unit, o
                 object : PluginFilesEdits by files {
                     override suspend fun run(files: FilesToSave, args: List<String>, event: Map<String, Any?>?) =
                         vm.files.run(files, args, event).also {
-                            if (it.result is CodeSave.Done && ScriptMeta.isScreen(vm.script.value?.code.orEmpty())) onScreen()
+                            if (it.result is CodeSave.Done && it.held.isEmpty() && ScriptMeta.isScreen(vm.script.value?.code.orEmpty())) onScreen()
                         }
                 }
             }
@@ -160,6 +160,8 @@ private fun ScriptEditorWindow(vm: ScriptEditorViewModel, onClose: () -> Unit, o
             gone = gone,
             jumps = vm.jumps,
             edits = edits,
+            unsaved = vm.unsaved,
+            onKept = vm::kept,
         )
     }
 }
