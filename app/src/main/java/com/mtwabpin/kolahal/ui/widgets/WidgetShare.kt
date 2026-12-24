@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 21:48]
+// LAST_UPDATED: [2026-12-24 Thu 16:52]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -31,12 +31,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.mtwabpin.kolahal.data.StyledText.ColorRole
 import com.mtwabpin.kolahal.ui.home.colorOf
 import com.mtwabpin.kolahal.widgets.WidgetSizes
@@ -252,7 +254,15 @@ private fun ShareBar(parts: List<SharePart>, height: Dp) {
     }
 }
 
-/** The [parts] in a ring from the top, [size] across, with the card's `value` and `unit` in it. */
+/** The room at each side of a ring's words, as a share of its width, and the least, where the value is on a line alone in the middle. */
+private const val RING_SIDE = 0.17f
+private const val RING_LEAST_SIDE = 0.13f
+
+/**
+ * The [parts] in a ring from the top, [size] across, with the card's `value` and `unit` in it. A value too wide for the
+ * ring at 12 sp, as with large text, has the room to the ring's edge, without the unit, and gets as small as 10 sp is
+ * at the usual font size.
+ */
 @Composable
 private fun ShareRing(parts: List<SharePart>, spec: WidgetSpec.Share, size: Dp) {
     Box(
@@ -283,9 +293,15 @@ private fun ShareRing(parts: List<SharePart>, spec: WidgetSpec.Share, size: Dp) 
                 from += sweep
             }
         }
-        Column(Modifier.padding(size * 0.17f), horizontalAlignment = Alignment.CenterHorizontally) {
-            spec.value?.let { BigText(it, MaterialTheme.typography.titleLarge) }
-            if (size >= 84.dp) spec.unit?.let {
+        val style = MaterialTheme.typography.titleLarge
+        val tight = spec.value != null && widestText(listOf(spec.value), style.asValue().copy(fontSize = 12.sp)) > size * (1 - 2 * RING_SIDE)
+        val least = if (tight) (10f / LocalDensity.current.fontScale.coerceAtLeast(1f)).sp else 12.sp
+        Column(
+            Modifier.padding(horizontal = size * (if (tight) RING_LEAST_SIDE else RING_SIDE), vertical = size * RING_SIDE),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            spec.value?.let { BigText(it, style, least = least) }
+            if (size >= 84.dp && !tight) spec.unit?.let {
                 Text(
                     it,
                     style = MaterialTheme.typography.bodySmall,
