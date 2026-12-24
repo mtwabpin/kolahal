@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-05 Sat 01:31]
+// LAST_UPDATED: [2026-12-24 Thu 16:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -34,6 +34,9 @@ object ShaderPlay {
     /** A one-off shader runs this long at least and at most, in seconds. */
     const val MIN_SECONDS = 1f
     const val MAX_SECONDS = 10f
+
+    /** Its clock moves this much at most from one frame to the next, in ns: after a pause it goes on where it was. */
+    const val STEP_NS = 100_000_000L
 
     /** What `shader play` says when another plays, and its own is left out. */
     const val PLAYING = "A shader is playing"

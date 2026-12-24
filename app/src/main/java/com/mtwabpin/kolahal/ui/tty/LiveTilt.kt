@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-22 Sun 22:51]
+// LAST_UPDATED: [2026-12-24 Thu 16:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.tty
 
@@ -14,6 +14,7 @@ import android.view.Display
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
+import com.mtwabpin.kolahal.shader.ShaderClock
 import com.mtwabpin.kolahal.shader.ShaderTilt
 
 /** Takes one reading of gravity, as [ShaderTilt.gravity] does. Plain numbers: a reading allocates nothing. */
@@ -26,6 +27,9 @@ internal interface GravitySource {
     /** Starts giving readings [to]. False when there is nothing to read. */
     fun start(to: OnGravity): Boolean
     fun stop()
+
+    /** How many readings a second it should give, before it starts or while it does. A source may give more. */
+    fun rate(fps: Int) = Unit
 }
 
 /**
@@ -37,9 +41,13 @@ internal interface GravitySource {
  */
 internal object LiveTilt {
     private val tilt = ShaderTilt()
-    private val holders = HashSet<Any>()
+    /** The surfaces that draw it, each with how many times a second it needs it. */
+    private val holders = HashMap<Any, Int>()
     private val main = Handler(Looper.getMainLooper())
     private var source: GravitySource? = null
+
+    /** How many times a second the surface that needs the most draws it ([ShaderClock.tiltFps]). */
+    private val wanted get() = holders.values.maxOrNull() ?: ShaderTilt.FPS
 
     /** Grows with each change, so a drawing that read it is drawn again. */
     private var changes by mutableIntStateOf(0)
@@ -63,11 +71,17 @@ internal object LiveTilt {
         }
     }
 
-    /** [who] draws the lean from now on. When nobody did before, it is read from what [make] makes. */
-    fun hold(context: Context, who: Any, make: (Context) -> GravitySource) {
-        if (!holders.add(who) || source != null) return
+    /**
+     * [who] draws the lean from now on, [fps] times a second at most. When nobody did before, it is read from what [make]
+     * makes. The sensor is read as often as the surface that needs it most says.
+     */
+    fun hold(context: Context, who: Any, fps: Int = ShaderTilt.FPS, make: (Context) -> GravitySource) {
+        holders[who] = fps
+        tilt.fps = wanted
+        source?.let { return it.rate(wanted) }
         tilt.restart()
         val made = make(context.applicationContext)
+        made.rate(wanted)
         // Without a sensor it stays at 0, or goes on back to it.
         if (!made.start(reading)) return
         main.removeCallbacks(back)
@@ -76,7 +90,12 @@ internal object LiveTilt {
 
     /** [who] doesn't draw it any more. */
     fun release(who: Any) {
-        if (!holders.remove(who) || holders.isNotEmpty()) return
+        if (holders.remove(who) == null) return
+        tilt.fps = wanted
+        if (holders.isNotEmpty()) {
+            source?.rate(wanted)
+            return
+        }
         source?.stop()
         source = null
         main.removeCallbacks(back)
@@ -89,7 +108,8 @@ internal object LiveTilt {
 
 /**
  * Gravity from the phone's own sensors: the gravity sensor, or the accelerometer of a phone without
- * one. At this rate, about 50 readings a second, neither needs a permission.
+ * one. About 50 readings a second, or as many as a shader that is drawn more often needs ([rate]): up to 200 a second
+ * neither needs a permission.
  */
 internal class PhoneGravity(context: Context) : GravitySource, SensorEventListener {
     private val sensors = context.getSystemService(SensorManager::class.java)
@@ -99,6 +119,20 @@ internal class PhoneGravity(context: Context) : GravitySource, SensorEventListen
         context.getSystemService(DisplayManager::class.java)?.getDisplay(Display.DEFAULT_DISPLAY)
     private var to: OnGravity? = null
 
+    /** From one reading to the next, in µs. */
+    private var periodUs = USUAL_US
+
+    override fun rate(fps: Int) {
+        val next = minOf(USUAL_US, 1_000_000 / fps.coerceIn(1, ShaderClock.MAX_FPS))
+        if (next == periodUs) return
+        periodUs = next
+        // It is read already: from now on as often as this.
+        to?.let {
+            sensors?.unregisterListener(this)
+            start(it)
+        }
+    }
+
     override fun start(to: OnGravity): Boolean {
         val from = sensor ?: return false
         this.to = to
@@ -107,7 +141,7 @@ internal class PhoneGravity(context: Context) : GravitySource, SensorEventListen
             sensors?.registerListener(
                 this,
                 from,
-                SensorManager.SENSOR_DELAY_GAME,
+                periodUs,
                 Handler(Looper.getMainLooper())
             )
         }.getOrNull() == true
@@ -127,4 +161,9 @@ internal class PhoneGravity(context: Context) : GravitySource, SensorEventListen
     }
 
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
+
+    private companion object {
+        /** As `SENSOR_DELAY_GAME`. */
+        const val USUAL_US = 20_000
+    }
 }

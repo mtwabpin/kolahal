@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:47]
+// LAST_UPDATED: [2026-12-24 Thu 16:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.wallpaper
 
@@ -20,53 +20,6 @@ class WallpaperDrawsTest {
         alwaysDark = false, cellW = 22.5f, cellH = 48f,
     )
 
-    /** It wakes a little before each 30th of a second, so it never waits for the screen's frame after. */
-    @Test
-    fun theLoopSleepsBetweenFrames() {
-        assertEquals(1_000L / ShaderClock.FPS, WallpaperDraws.FRAME_MS)
-        assertEquals(WallpaperDraws.FRAME_MS - 4, WallpaperDraws.untilNextFrame(0L))
-        assertEquals(WallpaperDraws.FRAME_MS - 9, WallpaperDraws.untilNextFrame(5L))
-        // A slow frame: the next as soon as the screen has one.
-        assertEquals(0L, WallpaperDraws.untilNextFrame(40L))
-        // A clock that went back never makes a longer sleep than a frame.
-        assertEquals(WallpaperDraws.FRAME_MS, WallpaperDraws.untilNextFrame(-100L))
-        // On screens of 60, 90, 120 and 144 Hz, the first refresh after the wake is at most a little over a 30th of a second.
-        for (hz in listOf(60, 90, 120, 144)) {
-            val refresh = 1_000.0 / hz
-            val first = Math.ceil(WallpaperDraws.untilNextFrame(0L) / refresh) * refresh
-            assertTrue("$hz Hz: $first", first <= 1_000.0 / 30 + refresh / 2)
-        }
-    }
-
-    /** A shader with `@fps 10` sleeps a tenth of a second between frames, waking a little before. */
-    @Test
-    fun theLoopSleepsAsLongAsTheHeaderSays() {
-        assertEquals(96L, WallpaperDraws.untilNextFrame(0L, 100L))
-        assertEquals(86L, WallpaperDraws.untilNextFrame(10L, 100L))
-        assertEquals(0L, WallpaperDraws.untilNextFrame(150L, 100L))
-        assertEquals(100L, WallpaperDraws.untilNextFrame(-100L, 100L))
-        // Without the header's line, as before.
-        assertEquals(WallpaperDraws.untilNextFrame(5L), WallpaperDraws.untilNextFrame(5L, WallpaperDraws.FRAME_MS))
-    }
-
-    private fun pace(vararg lines: String, uniforms: String) =
-        ShaderClock.Pace.of(ShaderMeta.parse(lines.joinToString("\n") + "\nuniform shader content; $uniforms"))
-
-    /** A touch on a slow shader that reads it wakes the loop at once; nothing else does. */
-    @Test
-    fun aTouchHurriesASlowLoop() {
-        val sand = pace("// @animated", "// @fps 10", "// @settles 5", uniforms = "uniform float time; uniform float2 touch;")
-        assertTrue(WallpaperDraws.touchHurries(sand, moving = true, frameMs = 100L))
-        // Already at 30 a second, or not moving: the touch's own frame, or [touchAsks], see to it.
-        assertFalse(WallpaperDraws.touchHurries(sand, moving = true, frameMs = WallpaperDraws.FRAME_MS))
-        assertFalse(WallpaperDraws.touchHurries(sand, moving = false, frameMs = 100L))
-        // One that doesn't read the touch stays at its pace.
-        val mist = pace("// @animated", "// @fps 10", uniforms = "uniform float time;")
-        assertFalse(WallpaperDraws.touchHurries(mist, moving = true, frameMs = 100L))
-        // Without the lines, never.
-        assertFalse(WallpaperDraws.touchHurries(ShaderClock.Pace.DEFAULT, moving = true, frameMs = WallpaperDraws.FRAME_MS))
-    }
-
     /** One that stopped because its touch settled starts again at the next touch, however soon it comes. */
     @Test
     fun aTouchStartsASettledShaderAtOnce() {
@@ -85,18 +38,13 @@ class WallpaperDrawsTest {
     }
 
     /**
-     * With `screen.shader-touch` off a touch draws nothing and hurries nothing. The wallpaper asks Android for touches
+     * With `screen.shader-touch` off a touch draws nothing (nor does it hurry a frame: ShaderClockTest). The wallpaper asks Android for touches
      * only for what one still does: say that someone is looking, for one that moves or leans.
      */
     @Test
     fun withTouchOffATouchReachesNoShader() {
         assertFalse(WallpaperDraws.touchDraws(readsTouch = true, readsPressed = true, moving = false, reaches = false))
         assertTrue(WallpaperDraws.touchDraws(readsTouch = true, readsPressed = true, moving = false, reaches = true))
-        val sand = ShaderClock.Pace.of(
-            ShaderMeta.parse("// @animated\n// @fps 10\n// @settles 5\nuniform shader content; uniform float time; uniform float2 touch;"),
-            touch = false,
-        )
-        assertFalse(WallpaperDraws.touchHurries(sand, moving = true, frameMs = 100L))
         // On, it asks for every touch, as it always did.
         assertTrue(WallpaperDraws.wantsTouches(reaches = true, movesWithClock = false, leans = false))
         assertTrue(WallpaperDraws.wantsTouches(reaches = false, movesWithClock = true, leans = false))

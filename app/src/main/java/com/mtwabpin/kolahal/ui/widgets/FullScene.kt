@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 15:32]
+// LAST_UPDATED: [2026-12-24 Thu 16:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -90,6 +90,7 @@ import com.mtwabpin.kolahal.ui.activityBars
 import com.mtwabpin.kolahal.ui.barIcons
 import com.mtwabpin.kolahal.ui.hideBars
 import com.mtwabpin.kolahal.ui.tabSwipes
+import com.mtwabpin.kolahal.ui.tty.asksScreen
 import com.mtwabpin.kolahal.widgets.CardCorners
 import com.mtwabpin.kolahal.widgets.WidgetSizes
 import com.mtwabpin.kolahal.widgets.WidgetSpec
@@ -183,7 +184,8 @@ internal val LocalFullScenePage = compositionLocalOf<FullScenePage?> { null }
 
 /**
  * The scene of a shader's card over the whole screen, under Android's bars, in a window of its own. The card calls it
- * while [full] is open, and gives it its own [draw] and [move], so the time, the sliders and pause go on both ways.
+ * while [full] is open, and gives it its own [draw] and [move], so the time, the sliders and pause go on both ways. [asks]:
+ * how many frames a second it asks the screen for ([asksScreen]).
  * - It grows from the card and goes back to it, drawn at each size. On the way back its time stands still, so the
  *   card shows the same frame as the window goes.
  * - Over its foot are the card's words and Play or Pause, and Back is at its top. A tap hides them and Android's bars,
@@ -195,7 +197,7 @@ internal val LocalFullScenePage = compositionLocalOf<FullScenePage?> { null }
 @Composable
 internal fun FullSceneView(
     full: FullScene, spec: WidgetSpec.Shader, name: String?, box: WidgetSizes.Box, colors: LookColors, controls: SceneControls?,
-    animated: Boolean, rests: String?, draw: DrawScope.() -> Unit, move: @Composable () -> Unit,
+    animated: Boolean, rests: String?, asks: Int, draw: DrawScope.() -> Unit, move: @Composable () -> Unit,
 ) {
     // The card stays while a rotation puts it out of sight.
     val pins = LocalPinnableContainer.current
@@ -292,6 +294,7 @@ internal fun FullSceneView(
                         val placed = scene.measure(Constraints.fixed(at.width.coerceAtLeast(0), at.height.coerceAtLeast(0)))
                         layout(limits.maxWidth, limits.maxHeight) { placed.place(at.left, at.top) }
                     }
+                    .asksScreen(asks)
                     .graphicsLayer {
                         clip = grown.value < 1f
                         shape = RoundedCornerShape((corner * (1f - grown.value)).coerceAtLeast(0f).dp)

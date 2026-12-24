@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:39]
+// LAST_UPDATED: [2026-12-24 Thu 16:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -337,6 +337,8 @@ class ShaderMetaTest {
         // The ends of the ranges.
         assertEquals(1, meta("// @fps 1").fps)
         assertEquals(ShaderClock.FPS, meta("// @fps 30").fps)
+        assertEquals(60, meta("// @fps 60").fps)
+        assertEquals(ShaderClock.MAX_FPS, meta("// @fps 120").fps)
         assertEquals(0.5f, meta("// @settles 0.5").settles)
         assertEquals(60f, meta("// @settles 60").settles)
         assertEquals(emptyList<String>(), warnings("// @fps 1", "// @settles 0.5"))
@@ -348,11 +350,11 @@ class ShaderMetaTest {
         assertEquals(emptyList<String>(), warnings("// @animated"))
         assertEquals(emptyList<String>(), ShaderMeta.warnings(valid))
         // A line that can't be read is left out, with what to write.
-        for (bad in listOf("0", "31", "10.5", "ten", "-3")) {
+        for (bad in listOf("0", "121", "10.5", "ten", "-3")) {
             assertNull(bad, meta("// @fps $bad").fps)
-            assertEquals(listOf("'@fps $bad': write a whole number from 1 to 30"), warnings("// @fps $bad"))
+            assertEquals(listOf("'@fps $bad': write a whole number from 1 to 120"), warnings("// @fps $bad"))
         }
-        assertEquals(listOf("'@fps': write a whole number from 1 to 30"), warnings("// @fps"))
+        assertEquals(listOf("'@fps': write a whole number from 1 to 120"), warnings("// @fps"))
         for (bad in listOf("0.4", "0", "61", "soon", "NaN", "-1")) {
             assertNull(bad, meta("// @settles $bad").settles)
             assertEquals(listOf("'@settles $bad': write the seconds, from 0.5 to 60"), warnings("// @settles $bad"))

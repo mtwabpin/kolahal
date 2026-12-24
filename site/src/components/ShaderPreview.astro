@@ -1439,7 +1439,7 @@ const json = JSON.stringify(payload).replace(/</g, '\\u003c');
 			const moving = !!meta && state.playing && usesClock(meta);
 			if (moving) {
 				frame = M.frameMs(meta!.pace, touch ? now - touch.atMs : null);
-				if (frame !== null && now - lastDraw >= frame - 4) dirty = true;
+				if (frame !== null && M.due(now - lastDraw, frame)) dirty = true;
 			}
 			if (!moving || frame === null) lastTick = null;
 			// A shader that reads the date is drawn again when the minute changes.

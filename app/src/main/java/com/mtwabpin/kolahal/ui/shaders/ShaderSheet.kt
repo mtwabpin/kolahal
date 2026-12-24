@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:41]
+// LAST_UPDATED: [2026-12-24 Thu 16:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -99,6 +99,7 @@ import com.mtwabpin.kolahal.ui.scripts.Fact
 import com.mtwabpin.kolahal.ui.settings.HOLD_THE_EYE
 import com.mtwabpin.kolahal.ui.settings.PeekButton
 import com.mtwabpin.kolahal.ui.shrinkToFit
+import com.mtwabpin.kolahal.ui.tty.rememberShaderFps
 import kotlinx.coroutines.launch
 
 /**
@@ -521,7 +522,7 @@ private fun CheckResult(check: Shaders.Check) {
     ) {
         val problem = check.problem
         if (problem != null) SheetError(problem.replaceFirstChar { it.uppercase() })
-        else ShaderCommands.checkLines(check).forEach { line ->
+        else ShaderCommands.checkLines(check, rememberShaderFps()).forEach { line ->
             Text(
                 line.replaceFirstChar { it.uppercase() },
                 style = MaterialTheme.typography.bodyMedium,

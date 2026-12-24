@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:24]
+// LAST_UPDATED: [2026-12-24 Thu 16:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.wallpaper
 
@@ -8,6 +8,7 @@ import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.MaterialYou
 import com.mtwabpin.kolahal.data.Quietly
+import com.mtwabpin.kolahal.shader.ShaderClock
 import com.mtwabpin.kolahal.shader.ShaderImages
 import com.mtwabpin.kolahal.shader.ShaderMeta
 import com.mtwabpin.kolahal.shader.ShaderParams
@@ -87,6 +88,7 @@ object WallpaperWriter {
             cellH = cellH,
             touch = config[Keys.SHADER_TOUCH],
             still = still,
+            fps = ShaderClock.most(config[Keys.SHADER_FPS]),
             redraw = if (still) ShaderStill.count.value else 0,
             // The wallpaper reads the photo's file itself: this tells it when it is another.
             photo = ShaderMeta.parse(code).image?.let { ShaderImages.stamp(context, name, it.name) } ?: 0L,
