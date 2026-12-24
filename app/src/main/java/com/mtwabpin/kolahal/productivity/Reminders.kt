@@ -286,7 +286,7 @@ class ReminderReceiver : BroadcastReceiver() {
                         LogContext.COPY to r.text
                     ),
                 )
-                // For `@on reminder`. Last, as it waits until the runs are queued, for some seconds at most.
+                // For `@on reminder`. Last, as it waits until the runs are queued, if a plugin has any.
                 runCatching { TriggerDispatcher.get(context).reminderDue(r, chain) }
             } finally {
                 result.finish()

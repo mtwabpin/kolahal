@@ -156,7 +156,15 @@ class TriggerDispatcher private constructor(private val context: Context) {
     }
 
     /** [todoDone], for a receiver: returns once the runs are in the queue. Not on the main thread. */
-    fun todoDoneNow(id: Long, chain: Set<Long>) = untilQueued(todoRuns(id, chain))
+    fun todoDoneNow(id: Long, chain: Set<Long>) {
+        if (used(EventTable.TODO)) untilQueued(todoRuns(id, chain))
+    }
+
+    /** Whether a script that is on runs on [event]. Without one, a receiver has nothing to wait for. */
+    private fun used(event: String): Boolean {
+        refresh()
+        return targets(subscriptions, event, null).isNotEmpty()
+    }
 
     private fun todoRuns(id: Long, chain: Set<Long>): Deferred<List<Operation>> {
         val now = SystemClock.elapsedRealtime()
@@ -174,13 +182,14 @@ class TriggerDispatcher private constructor(private val context: Context) {
      * Not on the main thread. [chain]: [EventCauses.ofReminder], read before [r] left the reminders.
      */
     fun reminderDue(r: Reminder, chain: Set<Long>) {
+        if (!used(EventTable.REMINDER)) return
         val now = SystemClock.elapsedRealtime()
         untilQueued(scope.async {
             deliver(EventTable.REMINDER, now, part = "${r.id}", chain = chain) { reminderRow(r) }
         })
     }
 
-    /** Waits for [runs] to be stored by WorkManager, which starts them also when this process is stopped. For some seconds at most. */
+    /** Waits for [runs] to be stored by WorkManager, which starts them also when this process is stopped. At most [QUEUE_MS]. */
     private fun untilQueued(runs: Deferred<List<Operation>>) {
         val end = SystemClock.elapsedRealtime() + QUEUE_MS
         val queued = runBlocking { withTimeoutOrNull(QUEUE_MS) { runs.await() } }.orEmpty()
@@ -424,8 +433,11 @@ class TriggerDispatcher private constructor(private val context: Context) {
         private const val MAX_TEXT = 2_000
         private const val TOGETHER_MS = 300L
 
-        /** How long a receiver waits for its runs to be queued. Android gives it ten seconds. */
-        private const val QUEUE_MS = 4_000L
+        /**
+         * The longest a receiver waits for its runs to be queued, which takes some milliseconds. Android hands it the next
+         * reminder only once it is done with this one, so reminders due together wait for each other.
+         */
+        private const val QUEUE_MS = 1_500L
 
         /** The ids of the scripts that [event] runs. A notification from [pkg] runs only those for its app ([ScriptMeta.runsFor]). */
         internal fun targets(subscriptions: List<Subscription>, event: String, pkg: String?): List<Long> =
