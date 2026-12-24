@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 13:35]
+// LAST_UPDATED: [2026-12-24 Thu 13:55]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.feeds
 
@@ -325,7 +325,8 @@ fun FeedsScreen(
                 onHistory = { on -> io("Update") { repo.setHistory(sheetFeed.id, on); null } },
                 // Only what a tap changed, so two quick taps both count.
                 onTags = { tags ->
-                    io("Update") { repo.changeTags(sheetFeed.id, add = tags - sheetFeed.tags.toSet(), remove = sheetFeed.tags - tags.toSet()); null }
+                    // On the repository's own scope: a tag typed is added also as the window closes.
+                    repo.later { repo.changeTags(sheetFeed.id, add = tags - sheetFeed.tags.toSet(), remove = sheetFeed.tags - tags.toSet()) }
                 },
                 onEnabled = { on ->
                     io("Update") { subscriptions.setEnabled(sheetFeed.id, on); null }

@@ -1,7 +1,8 @@
-// LAST_UPDATED: [2026-12-24 Thu 13:53]
+// LAST_UPDATED: [2026-12-24 Thu 13:55]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
@@ -18,10 +19,15 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -33,11 +39,33 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.productivity.TodoTags
 
 /** The most tags [TagsRow] offers at once: typing narrows them. */
 private const val OFFERED = 8
+
+/** What is typed in the field of a [TagsRow] and not entered yet ([typed]), and whether the field shows ([open]). */
+@Stable
+internal class TagDraft(open: Boolean, typed: String) {
+    var open by mutableStateOf(open)
+    var typed by mutableStateOf(typed)
+
+    /** The tag typed, for a thing that has [tags]: null when it is no tag, one of them, or one too many. It is taken once. */
+    fun take(tags: List<String>): String? {
+        val tag = if (open) TodoTags.of(typed) else null
+        typed = ""
+        return tag?.takeIf { it !in tags && tags.size < TodoTags.MAX }
+    }
+}
+
+private val TagDraftSaver = listSaver<TagDraft, Any>({ listOf(it.open, it.typed) }, { TagDraft(it[0] as Boolean, it[1] as String) })
+
+/** The [TagDraft] of a [TagsRow], kept over a rotation. [open]: its field shows from the start. */
+@Composable
+internal fun rememberTagDraft(open: Boolean = false): TagDraft = rememberSaveable(saver = TagDraftSaver) { TagDraft(open, "") }
 
 /**
  * The tags of one thing, to change: a todo's on its page, a feed's on its sheet. A chip for each of
@@ -50,6 +78,9 @@ private const val OFFERED = 8
  *   Add tag, and the tags are written as the Feeds window's picker has them, `#tech`: the feed's own
  *   filled in the accent, the others not.
  *
+ * What is typed and not entered yet is in [draft], kept over a rotation. When the page or the sheet closes, it is added
+ * if it is a tag; a page that saves as it closes takes it first ([TagDraft.take]).
+ *
  * [id] starts the test tags: `<id>-tags`, with `-<tag>` a chip; `<id>-add-tag`; `<id>-new-tag` the
  * field, with `-<tag>` a tag to pick and `-new` a new one.
  */
@@ -59,15 +90,20 @@ internal fun TagsRow(
     known: List<String>,
     id: String,
     fieldOpen: Boolean = false,
+    draft: TagDraft = rememberTagDraft(fieldOpen),
     onChange: (List<String>) -> Unit,
 ) {
-    var adding by remember { mutableStateOf(false) }
-    var typed by remember { mutableStateOf("") }
+    val typed = draft.typed
     val focus = remember { FocusRequester() }
+    val activity = LocalActivity.current
+    val leave by rememberUpdatedState { draft.take(tags)?.let { onChange(TodoTags.merged(tags, listOf(it))) } }
+    // The window closing: there is time to save, which there isn't once the page has gone with it.
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { if (activity?.isFinishing == true) leave() }
+    DisposableEffect(draft) { onDispose { if (activity?.isChangingConfigurations != true) leave() } }
     val add: (String) -> Unit = { tag ->
         onChange(TodoTags.merged(tags, listOf(tag)))
-        typed = ""
-        adding = false
+        draft.typed = ""
+        draft.open = fieldOpen
     }
     val room = tags.size < TodoTags.MAX
     val scheme = MaterialTheme.colorScheme
@@ -106,8 +142,8 @@ internal fun TagsRow(
             )
         }
         if (!fieldOpen) InputChip(
-            selected = adding,
-            onClick = { adding = !adding },
+            selected = draft.open,
+            onClick = { draft.open = !draft.open },
             label = { Text("Add tag") },
             leadingIcon = {
                 Icon(painterResource(R.drawable.ic_add), null, Modifier.size(InputChipDefaults.IconSize))
@@ -117,7 +153,7 @@ internal fun TagsRow(
             modifier = Modifier.testTag("$id-add-tag"),
         )
     }
-    val shown = if (fieldOpen) room else adding
+    val shown = if (fieldOpen) room else draft.open
     if (!shown) return
     val wanted = TodoTags.of(typed)
     val offered = known.filter { it !in tags && it.startsWith(typed) }.take(OFFERED)
@@ -127,7 +163,7 @@ internal fun TagsRow(
         colors = fieldColors(),
         value = typed,
         // Only what a tag may hold, in lower case: a `#` typed first goes.
-        onValueChange = { typed = TodoTags.field(it) },
+        onValueChange = { draft.typed = TodoTags.field(it) },
         label = { Text(if (fieldOpen) "Add a tag" else "Tag") },
         singleLine = true,
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, imeAction = ImeAction.Done),

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:00]
+// LAST_UPDATED: [2026-12-24 Thu 13:55]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.todo
 
@@ -69,6 +69,7 @@ import com.mtwabpin.kolahal.ui.LabeledIconButton
 import com.mtwabpin.kolahal.ui.MenuPopup
 import com.mtwabpin.kolahal.ui.PlainSwitchRow
 import com.mtwabpin.kolahal.ui.TagsRow
+import com.mtwabpin.kolahal.ui.rememberTagDraft
 import com.mtwabpin.kolahal.ui.TimePickDialog
 import com.mtwabpin.kolahal.ui.fieldColors
 import com.mtwabpin.kolahal.ui.home.rememberToday
@@ -193,8 +194,14 @@ private fun TodoPageContent(todo: Todo, known: List<String>, vm: TodoViewModel, 
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { keep() }
     DisposableEffect(Unit) { onDispose { keep() } }
 
+    // A tag typed and not entered goes with the page's other changes, so the Undo of leaving it takes it back too.
+    val tag = rememberTagDraft()
+    val keepTag: () -> Unit = {
+        tag.take(latest.tags)?.let { added -> actions.keep(id) { it.copy(tags = TodoTags.merged(it.tags, listOf(added))) } }
+    }
     val leave: () -> Unit = {
         keepTyped()
+        keepTag()
         vm.closeTodo()
     }
     val hasTime = todo.dueDay != null && todo.dueTime != null
@@ -232,6 +239,7 @@ private fun TodoPageContent(todo: Todo, known: List<String>, vm: TodoViewModel, 
             Button(
                 onClick = {
                     keepTyped()
+                    keepTag()
                     val now = latest
                     vm.dropTodo()
                     actions.toggle(now)
@@ -304,7 +312,7 @@ private fun TodoPageContent(todo: Todo, known: List<String>, vm: TodoViewModel, 
             )
             Spacer(Modifier.height(16.dp))
             PageLabel("Tags")
-            TagsRow(todo.tags, known, id = "todo-edit") { tags -> actions.keep(id) { it.copy(tags = tags) } }
+            TagsRow(todo.tags, known, id = "todo-edit", draft = tag) { tags -> actions.keep(id) { it.copy(tags = tags) } }
             Spacer(Modifier.height(16.dp))
             PageLabel("Due date")
             FlowRow(

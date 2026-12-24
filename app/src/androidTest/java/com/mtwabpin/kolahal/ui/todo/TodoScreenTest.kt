@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:45]
+// LAST_UPDATED: [2026-12-24 Thu 13:55]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.todo
 
@@ -1196,6 +1196,24 @@ class TodoScreenTest {
         back()
         waitUntil("kept") { store.byId(id)?.tags == listOf("tdtesthome", "tdtestnew", "tdtestextra") }
         assertEquals("$MARK call", store.byId(id)?.text)
+    }
+
+    /** A tag typed and not entered is there again after a restore, and is on the todo once the page is left. (The tester closes the page to restore it.) */
+    @Test
+    fun aTypedTagIsKept() {
+        val id = store.add("$MARK draft")
+        vm = vms.todo(app)
+        instrumentation.runOnMainSync { vm.openTodo(id) }
+        val restoration = androidx.compose.ui.test.junit4.StateRestorationTester(compose)
+        restoration.setContent { TodoScreen(vm, onClose = {}) }
+        onPage()
+        compose.onNodeWithTag(TodoPageTags.ADD_TAG).performScrollTo().performClick()
+        compose.onNodeWithTag(TodoPageTags.NEW_TAG).performScrollTo().performTextInput("tdtestleft")
+        restoration.emulateSavedInstanceStateRestore()
+        onPage()
+        compose.onNodeWithTag(TodoPageTags.NEW_TAG).performScrollTo().assertTextContains("tdtestleft")
+        back()
+        waitUntil("added") { store.byId(id)?.tags == listOf("tdtestleft") }
     }
 
     /** The window opened on a todo (`gui todo <id>`, a todo's words on the Todos card) shows its page; Back shows the list. */

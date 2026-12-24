@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 13:35]
+// LAST_UPDATED: [2026-12-24 Thu 13:55]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.feeds
 
@@ -246,6 +246,18 @@ class FeedsScreenTest {
         compose.waitFor("taken away") { tags() == listOf("kttestnews", "kttestnew") }
         // The other feed keeps its own.
         assertEquals(listOf("kttestnews", "kttesttech"), repo.byId(b.id)!!.tags)
+    }
+
+    /** A tag typed and not entered is added when the sheet closes; what is no tag isn't. */
+    @Test
+    fun theSheetKeepsATypedTag() {
+        val a = feed("KT Alpha")
+        show()
+        openSheet("KT Alpha")
+        compose.onNodeWithTag("$FEED_TAGS_ID-new-tag").performScrollTo().performTextInput("KtTestLeft")
+        androidx.test.espresso.Espresso.closeSoftKeyboard()
+        androidx.test.espresso.Espresso.pressBack()
+        compose.waitFor("added") { repo.byId(a.id)!!.tags == listOf("kttestleft") }
     }
 
     /** A chip is a 48 dp target. With as many tags as a feed can have, there is no field and nothing to pick. */
