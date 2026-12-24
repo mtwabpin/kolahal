@@ -30,6 +30,9 @@ Discord changes them now and then; the upload screen has the last word.
   Rosé Pine: the log's bar, two lines and the prompt over a dusk scene. 512 × 512 PNG; Discord crops
   it to a circle, and everything that matters is inside it. JPG, PNG or GIF (a moving one from boost
   level 1).
+- [[file:bot-icon.png][bot-icon.png]]: The helper bot's picture (Developer Portal → the application → Bot → Icon, and General
+  Information → App Icon). A small robot at dusk, with the prompt on its chest. 1024 × 1024 PNG;
+  Discord crops it to a circle, and everything that matters is inside it.
 - [[file:server-banner.png][server-banner.png]]: Server banner (Server Settings → Overview → Server Banner Background, from
   boost level 2). The mountains at dusk, with the log and the prompt low on the left. 960 × 540,
   16:9, shown above the channel list with the server's name over its top, so it has no words.

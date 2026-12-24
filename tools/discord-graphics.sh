@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Renders the Discord server's pictures from their sources in docs/discord/src/:
 #   server-icon.svg                          -> server-icon.png          512 × 512
+#   bot-icon.svg                             -> bot-icon.png             1024 × 1024
 #   scenes/mountains-dark.jpg + banner.html  -> server-banner.png        960 × 540
 #   scenes/pond-dark.jpg                     -> invite-background.png    1920 × 1080
 #   scenes/pond-light.jpg                    -> profile-banner.png       680 × 240
@@ -77,6 +78,10 @@ check() {
 render server-icon.svg 512 512 "$tmp/icon.png"
 magick "$tmp/icon.png" -strip -alpha off PNG24:server-icon.png
 check server-icon.png 512x512 10485760
+
+render bot-icon.svg 1024 1024 "$tmp/bot.png"
+magick "$tmp/bot.png" -strip -alpha off PNG24:bot-icon.png
+check bot-icon.png 1024x1024 10485760
 
 render "banner.html?kind=server-banner" 960 540 "$tmp/banner.png"
 magick "$tmp/banner.png" -strip -alpha off PNG24:server-banner.png
