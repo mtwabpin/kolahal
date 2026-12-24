@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:13]
+// LAST_UPDATED: [2026-12-24 Thu 17:36]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -26,6 +26,7 @@ import com.mtwabpin.kolahal.widgets.WidgetBase
 import com.mtwabpin.kolahal.widgets.WidgetButton
 import com.mtwabpin.kolahal.widgets.WidgetSpec
 import com.mtwabpin.kolahal.widgets.WidgetTap
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -72,6 +73,10 @@ class ListLeadCardTest {
 
     private fun drawn(text: String) = compose.onAllNodesWithText(text, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
 
+    /**
+     * Two rows show under a lead, but not at 1.5× where a wide card's rows have a second line: the lead leaves 98 dp there,
+     * and two such rows take 112. One is whole then, with its second line.
+     */
     @Test
     fun twoRowsShowUnderALead() {
         setUp()
@@ -84,13 +89,15 @@ class ListLeadCardTest {
         for ((spec, second) in listOf(packing to "Towel", plants to "Basil")) for (width in listOf(194, 380)) for (font in listOf(1f, 1.5f)) {
             show(spec, width, font)
             val at = "$second at $width dp, font $font"
-            assertTrue("$at: one row alone", drawn(second))
+            val detail = spec.items[0].detail
+            val one = detail != null && width >= WIDE_LIST_DP && font > 1f
+            assertEquals("$at: a second row", !one, drawn(second))
             val more = (1 until spec.items.size).map { "+$it more" }.single(::drawn)
             val value = compose.onNodeWithText("6", useUnmergedTree = true).getUnclippedBoundsInRoot()
             val words = compose.onNodeWithText(more, useUnmergedTree = true).getUnclippedBoundsInRoot()
             assertTrue("$at: $more is not on the value's line, $words, $value", words.top >= value.top - 1.dp && words.bottom <= value.bottom + 1.dp)
-            val last = compose.onNodeWithText(second, useUnmergedTree = true).getUnclippedBoundsInRoot()
-            assertTrue("$at: it is over the card's foot, $last", last.bottom < 196.dp)
+            val last = compose.onNodeWithText(if (one) detail!! else second, useUnmergedTree = true).getUnclippedBoundsInRoot()
+            assertTrue("$at: it is over the card's foot, $last", last.bottom <= 182.dp)
         }
     }
 
