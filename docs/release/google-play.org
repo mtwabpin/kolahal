@@ -343,7 +343,7 @@ MAKE IT YOURS
 
 PRIVATE BY DESIGN
 • No account, no ads, no analytics: Kolahal sends nothing to its developer.
-• Everything stays on your phone, and backs up to one file that you keep.
+• Your data is kept on your phone, and backs up to one file that you keep.
 • Crash reports stay on your phone until you choose to email one.
 • One command scrambles the text on home before you record or share the screen.
 
