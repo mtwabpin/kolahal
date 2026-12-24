@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:50]
+// LAST_UPDATED: [2026-12-24 Thu 13:52]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -84,7 +84,16 @@ class FindSavedTest {
         config.set(Lab.Feature.SAVE_LINE.switch!!.key, "on")
     }
 
-    private fun rows(text: String) = completer.suggestions(text).filterIsInstance<Suggestion.Completion>()
+    /** The rows of [text] once its notes have been searched, which is done off this thread. */
+    private fun rows(text: String): List<Suggestion.Completion> {
+        fun now() = completer.suggestions(text).filterIsInstance<Suggestion.Completion>()
+        val typed = text.substringAfterLast("&& ").trim()
+        val has = notes.any { SavedSearch.has(it, typed) } && SavedSearch.looksFor(typed) && Lab.has(config, Lab.Feature.FIND_SAVED) &&
+            "notes" !in config[Keys.COMMANDS_OFF]
+        if (has) waitUntil("the notes with $typed") { now().any { it.replacement.endsWith("notes grep $typed") } }
+        return now()
+    }
+
     private fun lines(text: String) = rows(text).map { it.replacement }
 
     private val found = listOf("gui todo #7", "notes grep $word", "call Zqfern Anna")

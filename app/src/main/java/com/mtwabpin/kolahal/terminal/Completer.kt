@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 13:35]
+// LAST_UPDATED: [2026-12-24 Thu 13:52]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -68,6 +68,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.plus
 import java.time.LocalDate
 
 /**
@@ -165,6 +166,9 @@ class Completer(private val context: Context, private val data: Data) {
             }
         }
     }
+
+    /** Finds the notes for [foundRows]. On the threads for work, not for waiting: it only reads texts. */
+    private val noteSearch = NoteSearch(loads + Dispatchers.Default) { _loaded.update { it + 1 } }
 
     /** How many numbers each contact name has. Computed once per contact list, not on every keystroke. */
     private var countedContacts: List<Any>? = null
@@ -389,7 +393,8 @@ class Completer(private val context: Context, private val data: Data) {
      * Lab's Find what you saved ([Lab.Feature.FIND_SAVED]): the open todos, notes and contacts that hold [typed], a word that
      * is no command's ([SavedSearch]). A tap on a todo opens its page, and on a note lists the notes with the word. A contact
      * puts `call` in the prompt: nothing is dialed by a tap on a row that only a name led to. A kind whose command is turned
-     * off has no rows, and neither have contacts without access. None while the feature is off.
+     * off has no rows, and neither have contacts without access. None while the feature is off. The notes' row comes when they
+     * have been searched ([NoteSearch]), and [loaded] goes up.
      */
     private fun foundRows(typed: String): List<Suggestion.Completion> {
         if (!Lab.has(config, Lab.Feature.FIND_SAVED) || !SavedSearch.looksFor(typed)) return emptyList()
@@ -399,7 +404,7 @@ class Completer(private val context: Context, private val data: Data) {
             Suggestion.Completion(it.text, "gui todo #${it.id}", icon = R.drawable.ic_check, help = "todo", ownFrom = 0, runs = true)
         }
         // One row for all the notes: the line it runs lists them.
-        val notes = if ("notes" !in off && CommandParsing.readsBack("notes", "grep $typed")) SavedSearch.notes(data.notes, typed) else emptyList()
+        val notes = if ("notes" !in off && CommandParsing.readsBack("notes", "grep $typed")) noteSearch.with(typed, data.notes) else emptyList()
         if (notes.isNotEmpty()) {
             rows += Suggestion.Completion(
                 SavedSearch.lineWith(notes.first().text, typed),
