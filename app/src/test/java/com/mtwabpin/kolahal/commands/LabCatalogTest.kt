@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:53]
+// LAST_UPDATED: [2026-12-25 Fri 00:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -31,6 +31,14 @@ class LabCatalogTest {
         lists().forEach { assertFalse("reply" in it) }
         assertEquals(names, CommandCatalog.COMMAND_NAMES)
         assertSame("made once", CommandCatalog.COMMANDS, CommandCatalog.COMMANDS)
+    }
+
+    /** `open -` is in the help of `open` only with its switch. */
+    @Test
+    fun openLastIsInTheHelpOnlyWithItsSwitch() {
+        fun uses() = CommandCatalog.COMMANDS.single { it.name == "open" }.uses.map { it.first }
+        assertTrue(uses().isEmpty())
+        withLab(Lab.Feature.OPEN_LAST) { assertTrue("open -" in uses()) }
     }
 
     /** `mute` and `unmute` are commands only with their switch, after `notifs`, and no script may send them. */

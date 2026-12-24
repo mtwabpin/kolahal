@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:53]
+// LAST_UPDATED: [2026-12-25 Fri 00:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -1211,7 +1211,9 @@ class Completer(private val context: Context, private val data: Data) {
             }
         return when (cmd) {
             "activity" -> activitySuggestions(head, parts)
-            "open" -> if (arg.contains(':')) shortcutSuggestions(head, arg)
+            // `open -` shows which app that is.
+            "open" -> if (arg == "-" && Lab.has(Lab.Feature.OPEN_LAST)) listOfNotNull(appsRepo.previous()?.let { Suggestion.App(it, line = "open -") })
+            else if (arg.contains(':')) shortcutSuggestions(head, arg)
             else appsRepo.search(arg.replace(FLAGS, "").trim()).take(cap).let(::openRows)
             // `unhide` and `unpin` offer only the apps they can act on, not every app.
             "shortcuts" -> shortcutApps(head, arg)

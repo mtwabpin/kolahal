@@ -19,6 +19,7 @@ Each of these has a switch in **Settings → Lab**.
 
 - <Lab feature="quick-menu" />[Quick menu](/getting-started/basics/#quick-menu): a button on home that opens a ring of plugins, commands, aliases and screens.
 - <Lab feature="reply" />[Reply to messages](/guides/notifications/#replying-to-a-message): `reply` answers a message through its notification.
+- <Lab feature="open-last" />[Go back to the last app](/guides/apps/#going-back-to-the-last-app): `open -` returns to the app you opened before the last one.
 - <Lab feature="mute-for" />[Mute an app for a while](/guides/notifications/#muting-an-app-for-a-while): `mute whatsapp 1h` keeps its notifications out of the log until then.
 - <Lab feature="remind-line" />[Remind me of this line](/guides/productivity/#from-a-line-in-the-log): a reminder or a todo from a line in the log.
 - <Lab feature="log-search" />[Search the log by day and kind](/getting-started/basics/#searching-by-day-and-kind): `/@yesterday`, `/@links`, and chips to tap.

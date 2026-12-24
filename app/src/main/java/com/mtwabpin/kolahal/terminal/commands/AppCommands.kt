@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:25]
+// LAST_UPDATED: [2026-12-25 Fri 00:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -12,6 +12,7 @@ import com.mtwabpin.kolahal.apps.ProfileKind
 import com.mtwabpin.kolahal.apps.ProfileWords
 import com.mtwabpin.kolahal.commands.CommandParsing
 import com.mtwabpin.kolahal.commands.InstantRun
+import com.mtwabpin.kolahal.data.Lab
 import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogKind
 import com.mtwabpin.kolahal.data.StyledText
@@ -295,6 +296,7 @@ class AppCommands(
     }
 
     private fun open(args: List<String>) {
+        if (args == listOf("-") && Lab.has(Lab.Feature.OPEN_LAST)) return openPrevious()
         // `open maps:navigate` starts the shortcut whose label best matches "navigate".
         val joined = CommandParsing.withoutFlags(args)
         // But "Duolingo: Language Lessons" is an app's name, not a Duolingo shortcut.
@@ -344,6 +346,11 @@ class AppCommands(
         }
         val app = matches.first()
         if ("--resume" in args && app.profile.quiet) resumeAndLaunch(app) else launch(app)
+    }
+
+    /** `open -`: the app before the last one opened, as `cd -` ([AppRepository.previous]). */
+    private fun openPrevious() {
+        launch(apps.previous() ?: return info("No app to go back to\n'open -' returns to the app you opened before the last one"))
     }
 
     fun launch(app: AppEntry) {

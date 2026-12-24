@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:53]
+// LAST_UPDATED: [2026-12-25 Fri 00:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -84,6 +84,15 @@ object Lab {
                 "reply",
                 "Reply to messages",
                 "Answer a message from the prompt with reply, through its notification.\nTap and hold a notification's line for Reply and the notification's own buttons",
+            ),
+        ),
+
+        /** `open -`: the app opened before the last one, as `cd -` ([com.mtwabpin.kolahal.apps.PreviousApp]). */
+        OPEN_LAST(
+            switch = Switch(
+                "open-last",
+                "Go back to the last app",
+                "Type open - to return to the app you opened before the last one, and again to switch between the two.\nOnly apps you open from Kolahal count",
             ),
         ),
 
