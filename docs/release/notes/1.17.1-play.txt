@@ -1,0 +1,8 @@
+What's new:
+• The plugin editor can open and add all the files of a plugin.
+
+Fixed:
+• Words and buttons on plugin cards are readable in every theme.
+• The button at the end of Setup no longer covers another one.
+• Long names in a shader's options show whole.
+• Back closes the keyboard first when you search for a widget or a plugin.
