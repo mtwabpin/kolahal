@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:58]
+// LAST_UPDATED: [2026-12-24 Thu 13:57]
 // REVIEWED: no
 package com.mtwabpin.kolahal.feeds
 
@@ -42,7 +42,7 @@ object Opml {
                 continue
             }
             val attrs = attributes(raw)
-            val title = (attrs["title"] ?: attrs["text"])?.trim()?.takeIf { it.isNotEmpty() }
+            val title = listOf(attrs["title"], attrs["text"]).firstNotNullOfOrNull { it?.trim()?.ifEmpty { null } }
             val url = attrs["xmlurl"]?.trim()?.takeIf { it.isNotEmpty() }
             if (url != null) {
                 val tags = open.filterNotNull() + categories(attrs["category"])

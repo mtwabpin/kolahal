@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:58]
+// LAST_UPDATED: [2026-12-24 Thu 13:57]
 // REVIEWED: no
 package com.mtwabpin.kolahal.feeds
 
@@ -10,6 +10,28 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class OpmlTest {
+    /** Some readers write an empty `title` beside the name in `text`: the first that says something counts, for a folder too. */
+    @Test
+    fun aBlankTitleLeavesTheText() {
+        val xml = """
+            <opml version="2.0"><body>
+              <outline title="" text="Tech">
+                <outline title=" " text="Ars" xmlUrl="https://a.example/feed"/>
+                <outline title="Bee" text="" xmlUrl="https://b.example/feed"/>
+                <outline title="" text="" xmlUrl="https://c.example/feed"/>
+              </outline>
+            </body></opml>
+        """
+        assertEquals(
+            listOf(
+                Opml.Entry("Ars", "https://a.example/feed", listOf("tech")),
+                Opml.Entry("Bee", "https://b.example/feed", listOf("tech")),
+                Opml.Entry(null, "https://c.example/feed", listOf("tech")),
+            ),
+            Opml.parse(xml),
+        )
+    }
+
     /** Valid XML, and other apps write it: only `<` and `&` have to be escaped in an attribute. */
     @Test
     fun aGreaterThanInAnAttributeIsntTheTagsEnd() {
