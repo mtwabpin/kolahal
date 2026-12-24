@@ -636,12 +636,12 @@ private fun FeedListPage(
                 // The list's first row: the feeds' rows follow it ([FIRST_FEED_ROW]).
                 item(key = "h:subs") {
                     // The reading is in the Feeds window; its link sits at the end of the heading.
-                    Row(verticalAlignment = Alignment.Bottom) {
-                        Box(Modifier.weight(1f)) { GroupHeader("Subscriptions", first = true) }
+                    Row {
+                        Box(Modifier.weight(1f).alignByBaseline()) { GroupHeader("Subscriptions", first = true) }
                         TextButton(
                             shapes = ButtonDefaults.shapes(),
                             onClick = onOpenFeeds,
-                            modifier = Modifier.padding(bottom = 2.dp),
+                            modifier = Modifier.alignByBaseline(),
                         ) { Text("Open feeds") }
                     }
                 }
