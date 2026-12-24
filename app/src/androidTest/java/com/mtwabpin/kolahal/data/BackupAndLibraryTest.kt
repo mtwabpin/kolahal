@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 13:35]
+// LAST_UPDATED: [2026-12-24 Thu 16:28]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -1562,6 +1562,19 @@ class BackupAndLibraryTest {
         } finally {
             mirror.set(key, was)
         }
+    }
+
+    /** A plugin of the file that was skipped (another language, a newer Kolahal) leaves nothing in the one here that has its name. */
+    @Test
+    fun aSkippedPluginsDataStaysOutOfAnotherOfItsName() {
+        val script = scripts.create("bktest", ScriptLang.LUA, "log('x')")
+        val store = KvStore(context, ScriptRepository.scopeOf(script.id))
+        store.set("mine", "kept")
+        val data = mapOf("scriptStores" to mapOf("bktest" to mapOf("mine" to "theirs", "more" to "theirs")))
+        FullBackup.importScriptStores(context, data, taken = emptySet())
+        assertEquals(mapOf("mine" to "kept"), store.all())
+        FullBackup.importScriptStores(context, data, taken = setOf("bktest"))
+        assertEquals(mapOf("mine" to "theirs", "more" to "theirs"), store.all())
     }
 
     /**
