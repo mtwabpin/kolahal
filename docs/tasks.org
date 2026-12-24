@@ -181,7 +181,7 @@ ships (the release notes then say what changed).
   counted first. The second fix is a new rule for scripts.
 - Remark:
 
-** TODO [#C] A widget field's row on the site's API page is written by hand  :arch:
+** DONE [#C] A widget field's row on the site's API page is written by hand  :arch:
 - What you'd see: a new widget field shows in the editor's reference (=script/ApiDocs.kt=, which
   reads =widgets/WidgetFields.kt=) but not on the site's API page until someone adds its row by hand
   (=site/src/content/docs/scripting/api.mdx=, "Kinds and their fields": a table per kind, a row per
@@ -193,6 +193,8 @@ ships (the release notes then say what changed).
   =WidgetFieldsTest=, its row on the API page, and its drawing.
 - Fix: a test that reads the API page's tables and compares each kind's field names with
   =WidgetFields.ownOf=, as =ApiDocsTest= does for the editor's reference.
+- Done on 25 December 2026: =SiteWidgetFieldsTest= compares each kind's table with =WidgetFields.ownOf=, and asks that
+  the fields inside a field are named too. The rows are still written by hand.
 - Remark:
 
 ** TODO [#B] The model packages depend on each other in a circle  :arch:
