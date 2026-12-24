@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:40]
+// LAST_UPDATED: [2026-12-24 Thu 14:18]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -148,7 +148,7 @@ import kotlin.math.min
  *
  * Its input is a folder on the device that the shell can read (the `plugins` instrumentation argument, else
  * `/data/local/tmp/kolahal-night`), laid out as the scripts folder of kolahal-scripts: `<name>/<name>.lua` or `.js`,
- * with its `shaders` and `web` folders. A `<name>/night.json` beside it says how to try it, every part optional:
+ * with its `shaders`, `web` and `modules` folders. A `<name>/night.json` beside it says how to try it, every part optional:
  *
  *     {"options": {"goal": "8"}, "commands": ["add Floss"], "taps": 2, "pages": ["", "stats"], "skip": "why",
  *      "store": {"key": "text"}, "db": ["INSERT …"], "forms": [{"args": "new", "form": {"name": "Goa"}}]}
@@ -355,6 +355,7 @@ class NightPluginsTest {
             when (path) {
                 "$name/shaders/$file" -> file.removeSuffix(".agsl") to text(path)
                 "$name/web/$file" -> file to text(path)
+                "$name/${PluginPack.MODULES}$file" -> PluginPack.MODULES + file to text(path)
                 else -> null
             }
         }.toMap()
@@ -366,7 +367,8 @@ class NightPluginsTest {
     /** Installs [p] as Get plugins does, from an entry such as its list would have. */
     private fun install(p: Plugin): Script {
         fun file(name: String, text: String) = ScriptCatalog.PackFile(name, name, text.toByteArray().size.toLong(), sha256Hex(text.toByteArray()))
-        val (web, shaders) = p.files.entries.partition { PluginPack.isWeb(it.key) }
+        val (modules, others) = p.files.entries.partition { PluginPack.isModule(it.key) }
+        val (web, shaders) = others.partition { PluginPack.isWeb(it.key) }
         val uses = ScriptMeta.uses(p.code)
         val entry = ScriptCatalog.Entry(
             name = p.name, lang = p.lang, path = "scripts/${p.name}/${p.name}.${p.lang.ext}",
@@ -376,6 +378,7 @@ class NightPluginsTest {
             every = ScriptMeta.every(p.code), at = ScriptMeta.at(p.code), requires = ScriptMeta.requires(p.code),
             sha256 = sha256Hex(p.code.toByteArray()),
             shaders = shaders.map { file(it.key, it.value) }, web = web.map { file(it.key, it.value) },
+            modules = modules.map { file(it.key, it.value) },
         )
         val s = ScriptCatalog(context).install(
             entry, p.code, uses.associateWith { true }, serviceSeen = ScriptMeta.service(p.code).fingerprint, files = p.files,
