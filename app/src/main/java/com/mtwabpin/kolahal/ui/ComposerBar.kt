@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 20:18]
+// LAST_UPDATED: [2026-12-24 Thu 16:26]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -107,12 +107,15 @@ internal fun TextFieldColors.inComposer() = copy(
     errorIndicatorColor = Color.Transparent,
 )
 
+/** Where the words of a [ComposerBar] without a chip start, from its left end: a line under the bar starts there too. */
+internal val COMPOSER_TEXT_START = 20.dp
+
 /**
  * The padding of the text in a [ComposerBar]: it starts in from the container's rounded left end,
  * or close to the chip there when there is one ([chip]).
  */
 internal fun composerTextPadding(chip: Boolean): PaddingValues =
-    TextFieldDefaults.contentPaddingWithoutLabel(start = if (chip) 8.dp else 20.dp, end = 8.dp)
+    TextFieldDefaults.contentPaddingWithoutLabel(start = if (chip) 8.dp else COMPOSER_TEXT_START, end = 8.dp)
 
 /**
  * Add, at a [ComposerBar]'s right end, as Enter does: round and filled in the accent, the + in
