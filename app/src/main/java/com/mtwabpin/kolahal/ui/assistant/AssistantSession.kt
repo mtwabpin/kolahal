@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:57]
+// LAST_UPDATED: [2026-12-25 Fri 01:31]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.assistant
 
@@ -80,9 +80,15 @@ internal sealed interface Item {
 
     /**
      * A question with no answer, or an answer that can't be drawn: [raw] is the answer as it came.
-     * [retry]: what Try again sends, where it can.
+     * [retry]: what Try again sends, where it can. [service]: who was asked, whose key Enter another key is for.
      */
-    data class Failed(val message: String, val raw: String?, val problem: Problem?, val retry: Retry? = null) : Item
+    data class Failed(
+        val message: String,
+        val raw: String?,
+        val problem: Problem?,
+        val retry: Retry? = null,
+        val service: Service? = null,
+    ) : Item
 
     /**
      * The actions under an answer that came: [text] is the answer as it came, a [Kind.PLAIN] or
@@ -387,12 +393,12 @@ internal class AssistantSession(
                     if (with.keep) keep(with, ticket)
                 }
             } catch (e: CancellationException) {
-                if (!taken && talk.failed(ticket) && stopping) failed("Stopped", null, Retry(entry, asked), asked)
+                if (!taken && talk.failed(ticket) && stopping) failed(with, "Stopped", null, Retry(entry, asked), asked)
                 throw e
             } catch (e: AssistantException) {
-                if (!taken && talk.failed(ticket)) failed(e.message.orEmpty(), e.problem, Retry(entry, asked).takeIf { e.problem in RETRIED }, asked)
+                if (!taken && talk.failed(ticket)) failed(with, e.message.orEmpty(), e.problem, Retry(entry, asked).takeIf { e.problem in RETRIED }, asked)
             } catch (e: Exception) {
-                if (!taken && talk.failed(ticket)) failed(e.message ?: e.javaClass.simpleName, Problem.OTHER, Retry(entry, asked), asked)
+                if (!taken && talk.failed(ticket)) failed(with, e.message ?: e.javaClass.simpleName, Problem.OTHER, Retry(entry, asked), asked)
             } finally {
                 stopping = false
                 talk.finished(ticket)
@@ -412,9 +418,9 @@ internal class AssistantSession(
     }
 
     /** A question that got no answer: its bubble says "Not sent", and the card says why. */
-    private fun failed(message: String, problem: Problem?, retry: Retry?, asked: Int?) {
+    private fun failed(with: AskWith, message: String, problem: Problem?, retry: Retry?, asked: Int?) {
         asked?.let { i -> (items.getOrNull(i) as? Item.Asked)?.let { items[i] = it.copy(notSent = true) } }
-        items += Item.Failed(message, null, problem, retry)
+        items += Item.Failed(message, null, problem, retry, with.service)
     }
 
     private suspend fun keep(with: AskWith, ticket: OpenConversation.Ticket) {

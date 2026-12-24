@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 01:30]
+// LAST_UPDATED: [2026-12-25 Fri 01:31]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.assistant
 
@@ -465,6 +465,41 @@ class AssistantPageTest {
         kotlinx.coroutines.runBlocking { keys.write(Anthropic, "test-key-another") }
         compose.waitFor("the key field stays", ms = 10_000) { keyCards() == 0 }
         compose.waitFor("Ask waits still") { runCatching { compose.onNodeWithTag("assistant-send").assertIsEnabled() }.isSuccess }
+    }
+
+    /**
+     * Enter another key asks for the key of the service that refused it, also once another service is chosen,
+     * and choosing another puts the card away: a key typed there never takes the place of a good one.
+     */
+    @Test
+    fun enterAnotherKeyIsForTheServiceThatFailed() {
+        fun keyCards() = compose.onAllNodesWithTag("assistant-key").fetchSemanticsNodes().size
+        fun choose(service: String, model: String) {
+            picker.performClick()
+            compose.waitForNode(hasTestTag("model $service $model"))
+            compose.onNodeWithTag("model $service $model").performClick()
+            compose.waitFor("not switched") { config[Keys.ASSISTANT_SERVICE] == service }
+            compose.waitFor("the picker stays open") { compose.onAllNodesWithTag("model $service $model").fetchSemanticsNodes().isEmpty() }
+        }
+        keys.set(Google, "test-key-google")
+        config.set(Keys.ASSISTANT_SERVICE, "google")
+        show(FakeAsker({ throw Google.fail(Problem.BAD_KEY) }))
+        ask("Hello")
+        compose.waitForText("Enter another key")
+        compose.onNodeWithText("Enter another key").performClick()
+        compose.waitForText("Google API key")
+        // Claude has its key: no card for it.
+        choose("anthropic", Anthropic.default)
+        compose.waitFor("the card stays", ms = 10_000) { keyCards() == 0 }
+        // The failure above is still Gemini's.
+        compose.onNodeWithText("Enter another key").performClick()
+        compose.waitFor("no key card", ms = 10_000) { keyCards() == 1 }
+        compose.onNodeWithText("Google API key").assertExists()
+        compose.onNodeWithTag("assistant-key").performTextInput("test-key-google-2")
+        compose.onNodeWithText("Save").performClick()
+        compose.waitFor("the key isn't saved", ms = 10_000) { keys.saved(Google)?.value == "test-key-google-2" }
+        compose.waitFor("the key field stays", ms = 10_000) { keyCards() == 0 }
+        assertEquals("test-key-anthropic", keys.saved(Anthropic)?.value)
     }
 
     /**

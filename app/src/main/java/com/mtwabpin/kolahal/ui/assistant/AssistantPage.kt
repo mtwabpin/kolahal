@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 01:30]
+// LAST_UPDATED: [2026-12-25 Fri 01:31]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.assistant
 
@@ -192,7 +192,9 @@ fun AssistantPage(config: Config, onSettings: () -> Unit, asker: Asker? = null, 
 
     // Whether this service has a key, read again after one is saved or removed, here or in Settings.
     val hasKey by produceIo<Boolean?>(null, service, KeyWrites.count.intValue, what = "Reading the API key") { keys.has(service) }
-    var enterKey by remember { mutableStateOf(false) }
+    // Whose key a failure's Enter another key asks for: the service that failed, which may not be the one chosen
+    // now. Another service chosen, or a key saved or removed, puts the card away.
+    var enterKey by remember(service, KeyWrites.count.intValue) { mutableStateOf<Service?>(null) }
     var history by remember { mutableStateOf(false) }
     // The place in the thread of the answer being reported.
     var reporting by remember { mutableStateOf<Int?>(null) }
@@ -262,7 +264,8 @@ fun AssistantPage(config: Config, onSettings: () -> Unit, asker: Asker? = null, 
                     // measure an item that no longer was (IndexOutOfBounds after New or an earlier one opened).
                     // A conversation opens at its last question (the list's item 0 is the line at the start).
                     val list = remember(session.shown) { androidx.compose.foundation.lazy.LazyListState(session.lastTurn() + 1) }
-                    val showKey = hasKey == false || enterKey
+                    // The service the key card is for, or null for no card.
+                    val keyFor = enterKey ?: service.takeIf { hasKey == false }
                     suspend fun toEnd() = list.animateScrollToItem((list.layoutInfo.totalItemsCount - 1).coerceAtLeast(0))
                     // A question that waits: the end, where the spinner is. An answer that came: its question at the
                     // top, so a long answer reads from its start. A short one looks the same either way.
@@ -272,8 +275,8 @@ fun AssistantPage(config: Config, onSettings: () -> Unit, asker: Asker? = null, 
                         if (!session.busy && turn in 0 until session.items.lastIndex) list.animateScrollToItem(turn + 1) else toEnd()
                     }
                     // The key card, asked for: it is at the end.
-                    LaunchedEffect(showKey) {
-                        if (showKey && session.items.isNotEmpty()) toEnd()
+                    LaunchedEffect(keyFor) {
+                        if (keyFor != null && session.items.isNotEmpty()) toEnd()
                     }
                     // At its end, the thread stays at its end when its height changes: in the layout pass with the new
                     // height, before the list measures, a list with nothing below is asked for its last item, which
@@ -312,14 +315,13 @@ fun AssistantPage(config: Config, onSettings: () -> Unit, asker: Asker? = null, 
                             val retry = if (session.canRetry(i)) { { session.retry(askWith(), i) } } else null
                             // An answer's text or surface says, to a screen reader, whose answer it is.
                             val from = if (item is Item.Written || item is Item.Drawn) session.answerFrom(i)?.name else null
-                            ThreadItem(item, surfaces, most, from, onKey = { enterKey = true }, onSettings = onSettings, onRetry = retry, onReport = { reporting = i })
+                            ThreadItem(item, surfaces, most, from, onKey = { enterKey = (item as? Item.Failed)?.service ?: service }, onSettings = onSettings, onRetry = retry, onReport = { reporting = i })
                         }
                         // Under the thread, just above the Ask field: where the next question needs it.
                         item(key = "key") {
-                            if (showKey) KeyEntry(service) { key ->
+                            if (keyFor != null) KeyEntry(keyFor) { key ->
                                 scope.launch {
-                                    keys.write(service, key)?.let { session.items += Item.Failed(it, null, null) }
-                                    enterKey = false
+                                    keys.write(keyFor, key)?.let { session.items += Item.Failed(it, null, null) }
                                 }
                             }
                         }
