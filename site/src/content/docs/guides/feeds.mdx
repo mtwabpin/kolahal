@@ -33,12 +33,13 @@ imported from OPML. Change it later in the feed's settings or with `feed every`.
 <Image src={terminal} alt="The feed list in the log: NASA Image of the Day and BBC News, each with its unread count, how often it is fetched and how the last fetch went" class="shot shot-single" width={320} />
 
 ```sh
-feed                 # list: #id, title, unread/total, interval, notify, log only, last status (also: feed ls)
+feed                 # list: #id, title, unread/total, interval, notify, log only, tags, last status (also: feed ls)
 feed read            # all unread items, then mark them read
 feed read 2          # unread items of feed #2
 feed all 2           # the 40 newest stored items of feed #2, read or not
 feed open 2          # open up to 5 unread items of #2 in the browser, mark them read
 feed fetch           # refresh every feed now (feed fetch 2 for one)
+feed read #tech      # unread items of the feeds tagged tech (also with ls, all, open and fetch)
 ```
 
 Tap an item line to open its link. Long-press it to share or copy.
@@ -103,7 +104,8 @@ and each works on its own:
 
 - **All feeds**, at the start, picks the feed. Tap it for a menu of **All feeds** and each feed,
   with its number of unread items. With many feeds the menu scrolls, and it opens on the feed
-  picked. Pick a feed to see it alone; pick **All feeds** to see every feed again.
+  picked. Pick a feed to see it alone; pick **All feeds** to see every feed again. If your feeds
+  have [tags](#tags), the menu lists those too, above the feeds: pick one to see its feeds together.
 - **Unread**, **All** and **Saved**, beside it, pick which items:
   - **Unread** shows only unread items. It's on each time the window opens. At the end, the list
     says "All caught up" and how many read items it hides.
@@ -111,7 +113,8 @@ and each works on its own:
   - **Saved** shows the items you saved. With All feeds, that includes those of a feed that is
     turned off or removed.
 
-So a feed with **All** shows that feed's read and unread items, and nothing from other feeds.
+So a feed with **All** shows that feed's read and unread items, and nothing from other feeds. A tag
+works the same way, for the feeds that have it and are turned on.
 
 With Unread on, an item you read stays where it is until you change the row or close the window,
 so the list doesn't move under your thumb. That goes for **Mark all read** too, and for an item you
@@ -120,7 +123,7 @@ unsave with Saved on.
 The buttons are next to the title:
 
 - **Search** finds items by their title and summary. See below.
-- **Refresh** fetches what is shown: every feed, or the one chosen.
+- **Refresh** fetches what is shown: every feed, the one chosen, or those with the tag chosen.
 - **Mark all read** marks what is shown as read. Tap **Undo** to make them unread again.
 - **Settings** opens the Feeds tab.
 
@@ -144,13 +147,13 @@ opens it.
 - The switch at the end of a feed's row turns it on or off.
 - Drag a feed by the handle at the start of its row to change the order. The feed menu in the Feeds
   window, `feed ls` and **Export OPML** follow it. A new feed goes last.
-- Tap a feed to open its settings: refresh it, mark it read, turn notifications on, keep its items
+- Tap a feed to open its settings: refresh it, mark it read, [tag it](#tags), turn notifications on, keep its items
   out of the Feeds window ([Add to Unread](#add-to-unread)), change how often it is fetched, or remove it. **Show items** opens the Feeds window on that feed. Use
   **Edit address** to fix a typo or follow a feed that moved. The feed's items and settings stay.
 - Removing a feed deletes its items, except the saved ones, which stay under Saved. If you subscribe
   to the same address again, they are the feed's own again.
 - **Refresh all**, at the top beside the title, refreshes all feeds. The menu (⋮) beside it has **Import OPML** and
-  **Export OPML**. OPML lets you move subscriptions from or to another feed reader.
+  **Export OPML**. OPML lets you move subscriptions from or to another feed reader, with their [tags](#tags).
 - The feeds settings are under the subscriptions.
 
 The `feed …` subcommands still work.
@@ -169,10 +172,29 @@ You can also find these with Settings search.
 feed every 2 2h          # check feed #2 every 2 hours (minimum 15m)
 feed notify 2 on         # one notification per fetch with new items (off to stop)
 feed history 2 off       # new items of #2 show only in the log (on keeps them in Feeds)
+feed tag 2 tech          # tag a feed (feed untag 2 tech takes the tag away)
 feed off 2               # pause a feed; feed on 2 resumes it
 feed url 2 lwn.net/headlines/newrss   # a new address (a typo fixed): its items stay
 feed rm 2                # unsubscribe and delete its items; saved items stay
 ```
+
+### Tags
+
+Tags group your feeds, so you can read a few of them together. A feed can have several.
+
+- Tap a feed on the Feeds tab to see its tags. Type one in **Add a tag** and press Enter, or tap one
+  that your other feeds have. Tap a tag to take it away.
+- `feed tag 2 tech` adds a tag to feed #2, `feed untag 2 tech` takes it away. Name several to add or
+  take away several.
+- In the [Feeds window](#feeds-window), pick a tag in the menu at the bottom to see only the feeds
+  that have it.
+- `feed #tech` lists the feeds with a tag. `feed read #tech`, `feed all #tech`, `feed open #tech` and
+  `feed fetch #tech` work on those feeds.
+- A tag starts with a letter and has letters, digits, `-` and `_`, up to 24 characters. It is kept in
+  lower case. A feed has up to 8 tags. [Todos](/guides/productivity/#tags) follow the same rules.
+- When you import OPML, the folders and categories of the file become tags: a feed in the folder
+  "Tech News" is tagged `tech-news`. A name that can't be a tag, such as "2024", is left out. A feed
+  you already have keeps its own tags. An export writes the tags as categories.
 
 ### Add to Unread
 
