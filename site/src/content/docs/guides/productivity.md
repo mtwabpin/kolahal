@@ -380,6 +380,7 @@ To change a reminder:
 - Long-press it for **Snooze 10 min**, **Snooze 1 h**, **Edit** and **Delete**.
 - Tap it to edit it. The edit sheet has the same field and chips, open on the reminder's time and
   how it repeats. **Save** keeps the changes, and **Delete** deletes it, with **Undo**.
+  A time that was already in its text, as in "Standup at 18:30", stays text.
 - Snooze moves the reminder later than its time. For a repeating reminder it moves this time
   only, and the next ones stay as they were.
 

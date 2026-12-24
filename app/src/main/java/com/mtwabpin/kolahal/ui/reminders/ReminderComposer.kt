@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 20:35]
+// LAST_UPDATED: [2026-12-25 Fri 00:20]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.reminders
 
@@ -108,16 +108,24 @@ internal fun rememberMoment(): Moment {
  * time typed among the words ([ReminderChoice.typed]) goes before the chips' [time]; its repeat
  * goes before theirs when it has one (`every mon 19:00 bins`). A chip tapped takes the typed time
  * out of the words first ([lift]), so the words, the chips and the summary always say one thing.
+ *
+ * [original]: the words of the reminder it starts from (Edit, Remind again); null in the composer. A
+ * time among those is the reminder's text, not a time typed ([ReminderChoice.typed]).
  */
 @Stable
-internal class ReminderDraft(val field: TextFieldState, time: Time? = null, repeats: Repeats = Repeats.Once) {
+internal class ReminderDraft(
+    val field: TextFieldState,
+    time: Time? = null,
+    repeats: Repeats = Repeats.Once,
+    val original: String? = null,
+) {
     var time by mutableStateOf(time)
     var repeats by mutableStateOf(repeats)
 
     /** What the draft says at [at]. */
     fun look(at: Moment): DraftLook {
         val line = field.text.toString()
-        val typed = ReminderChoice.typed(line, at.local, at.ms, at.zone)
+        val typed = ReminderChoice.typed(line, at.local, at.ms, at.zone, original)
         val time = typed?.time ?: time
         val repeats = if (typed?.due?.rule != null) typed.repeats else repeats
         val due = time?.let { ReminderChoice.due(it, repeats, at.local, at.ms, at.zone) }
@@ -130,7 +138,7 @@ internal class ReminderDraft(val field: TextFieldState, time: Time? = null, repe
      */
     fun lift(at: Moment) {
         val line = field.text.toString()
-        val typed = ReminderChoice.typed(line, at.local, at.ms, at.zone) ?: return
+        val typed = ReminderChoice.typed(line, at.local, at.ms, at.zone, original) ?: return
         time = typed.time
         if (typed.due.rule != null) repeats = typed.repeats
         val rest = ReminderChoice.without(line, typed.start, typed.end)
@@ -197,15 +205,16 @@ internal fun timeColors(colors: ColorScheme): Pair<Color, Color> {
 /**
  * The time's words in a reminder's field, as `remind` reads them, in the accent color on a tint of
  * it, readable on that ([timeColors]): `call mom` **`in 20 min`**. Only how they look; the field keeps its words as typed.
+ * A time of the reminder's own words ([original]) isn't one of them ([ReminderDraft]).
  */
 @Composable
-internal fun rememberTimeHighlight(at: Moment): OutputTransformation {
+internal fun rememberTimeHighlight(at: Moment, original: String?): OutputTransformation {
     val colors = MaterialTheme.colorScheme
-    return remember(at, colors) {
+    return remember(at, colors, original) {
         val (words, tint) = timeColors(colors)
         val style = SpanStyle(color = words, background = tint)
         OutputTransformation {
-            ReminderChoice.typed(asCharSequence().toString(), at.local, at.ms, at.zone)
+            ReminderChoice.typed(asCharSequence().toString(), at.local, at.ms, at.zone, original)
                 ?.let { addStyle(style, it.start, it.end) }
         }
     }
@@ -511,7 +520,7 @@ internal fun ReminderField(
             { Text("Text") }
         } else null,
         lineLimits = TextFieldLineLimits.SingleLine,
-        outputTransformation = rememberTimeHighlight(at),
+        outputTransformation = rememberTimeHighlight(at, draft.original),
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
         onKeyboardAction = { onDone() },
         isError = isError,

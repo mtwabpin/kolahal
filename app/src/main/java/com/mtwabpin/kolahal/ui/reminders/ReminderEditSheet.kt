@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 20:35]
+// LAST_UPDATED: [2026-12-25 Fri 00:20]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.reminders
 
@@ -36,7 +36,8 @@ import com.mtwabpin.kolahal.ui.theme.rememberWordsOn
  * The sheet that changes a reminder ([r]), with the composer's parts: its words, the When and Repeat
  * chips, and what will be set. It opens on the reminder as it is: its time on its chip (Tomorrow
  * 9:00), or on a chip of its own, and how it repeats ([ReminderChoice.of]). A time typed in the
- * words works as in the composer ([ReminderDraft]).
+ * words works as in the composer ([ReminderDraft]); one the words had already ("Standup at 18:30")
+ * stays part of them.
  * - Save ([onSave]) sets the words without the time, at the time chosen, read again as it is saved;
  *   when it can't (no time, one that has passed, no words), the summary's line says why instead,
  *   until something changes. Delete ([onDelete]) deletes it, with Undo; Cancel and Back change
@@ -53,7 +54,7 @@ internal fun EditReminderSheet(
 ) {
     val draft = remember(r.id) {
         val (time, repeats) = ReminderChoice.of(r, at.zone)
-        ReminderDraft(TextFieldState(r.text), time, repeats)
+        ReminderDraft(TextFieldState(r.text), time, repeats, original = r.text)
     }
     ReminderSheet(draft, at, clock24, "Edit reminder", "Save", "reminder-edit", onDismiss, onSave, onDelete)
 }
@@ -71,7 +72,7 @@ internal fun RemindAgainSheet(
     onDismiss: () -> Unit,
     onSave: (ReminderPhrase.When, String) -> Unit,
 ) {
-    val draft = remember(p.id) { ReminderDraft(TextFieldState(p.text)) }
+    val draft = remember(p.id) { ReminderDraft(TextFieldState(p.text), original = p.text) }
     ReminderSheet(draft, at, clock24, "Remind again", "Add", "reminder-again", onDismiss, onSave, onDelete = null)
 }
 

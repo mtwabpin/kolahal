@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 11:48]
+// LAST_UPDATED: [2026-12-25 Fri 00:20]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
@@ -130,6 +130,22 @@ class ReminderChoiceTest {
         assertNull(typed(""))
         // A time alone has no text yet.
         assertEquals("", typed("in 20 min")!!.rest)
+    }
+
+    /** Edit and Remind again: a time the reminder's words had already is its text; one typed since is a time. */
+    @Test
+    fun aTimeAmongTheRemindersOwnWordsIsText() {
+        fun edited(line: String, original: String) = ReminderChoice.typed(line, now, nowMs, zone, original)
+        assertNull(edited("Standup at 18:30", "Standup at 18:30"))
+        assertNull(edited("Team standup at 18:30", "Standup at 18:30"))
+        assertNull(edited("18:30 dentist", "18:30 dentist"))
+        // Another time typed over it, or after it.
+        assertEquals("at 19:30", edited("Standup at 19:30", "Standup at 18:30")!!.words("Standup at 19:30"))
+        val after = edited("Standup at 18:30 in 20 min", "Standup at 18:30")!!
+        assertEquals(Time.In(1200), after.time)
+        assertEquals("Standup at 18:30", after.rest)
+        // Words without a time: one typed is read, as in the composer.
+        assertEquals("dentist", edited("dentist tomorrow 9am", "dentist")!!.rest)
     }
 
     @Test

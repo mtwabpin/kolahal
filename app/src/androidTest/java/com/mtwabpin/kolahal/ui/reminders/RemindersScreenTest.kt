@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 17:34]
+// LAST_UPDATED: [2026-12-25 Fri 00:20]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.reminders
 
@@ -502,6 +502,23 @@ class RemindersScreenTest {
         compose.onNodeWithTag("reminder-edit-save").performClick()
         val nine = clockMs(LocalDate.now().plusDays(1), 9)
         waitUntil("edited") { store.byId(r.id)?.let { it.text == "$MARK typed" && it.at == nine } == true }
+    }
+
+    /** A time the reminder's words had already is its text: Save keeps it, and the time the reminder was set for. */
+    @Test
+    fun editKeepsATimeAmongItsOwnWords() {
+        val at = clockMs(LocalDate.now().plusDays(1), 18)
+        val r = store.add(at, "$MARK standup at 18:30")
+        show()
+        compose.waitForText("$MARK standup at 18:30")
+        compose.onNodeWithText("$MARK standup at 18:30").performClick()
+        compose.waitForText("Edit reminder")
+        compose.onNodeWithTag("reminder-edit-text").assert(SemanticsMatcher.keyNotDefined(TimeWords))
+        compose.onNodeWithTag("reminder-edit-when-tomorrow").performClick()
+        compose.onNodeWithTag("reminder-edit-save").performClick()
+        val nine = clockMs(LocalDate.now().plusDays(1), 9)
+        waitUntil("edited") { store.byId(r.id)?.at == nine }
+        assertEquals("$MARK standup at 18:30", store.byId(r.id)?.text)
     }
 
     /** A long press opens the actions sheet: Delete removes it, and Undo puts it back. */

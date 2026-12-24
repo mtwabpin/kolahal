@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:47]
+// LAST_UPDATED: [2026-12-25 Fri 00:20]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
@@ -176,8 +176,19 @@ object ReminderChoice {
     /**
      * The time in [line], first or last, as `remind` reads it ([ReminderPhrase.find]), at [now]
      * ([nowMs] in milliseconds) in [zone]. Null when there is none.
+     *
+     * [original]: the words a reminder had when its sheet opened. A time among those is part of its text
+     * ("Standup at 18:30", set for ten minutes before), not one typed now, so it isn't read as one
+     * while it stays as it was.
      */
-    fun typed(line: String, now: LocalDateTime, nowMs: Long, zone: ZoneId): Typed? {
+    fun typed(line: String, now: LocalDateTime, nowMs: Long, zone: ZoneId, original: String? = null): Typed? {
+        val typed = timeIn(line, now, nowMs, zone) ?: return null
+        val own = original?.let { timeIn(it, now, nowMs, zone)?.words(it) }
+        return typed.takeIf { own == null || it.words(line) != own }
+    }
+
+    /** The time in [line], whatever words it had before. */
+    private fun timeIn(line: String, now: LocalDateTime, nowMs: Long, zone: ZoneId): Typed? {
         val spans = WORD.findAll(line).map { it.range }.toList()
         val w = spans.map { line.substring(it) }
         val due = ReminderPhrase.find(w, now, nowMs, zone) ?: return null
