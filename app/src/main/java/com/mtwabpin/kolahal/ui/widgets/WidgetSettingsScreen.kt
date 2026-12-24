@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:19]
+// LAST_UPDATED: [2026-12-24 Thu 17:07]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -31,7 +31,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.BottomAppBarDefaults
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MediumFlexibleTopAppBar
 import androidx.compose.material3.OutlinedButton
@@ -97,6 +96,7 @@ import com.mtwabpin.kolahal.ui.GroupHeader
 import com.mtwabpin.kolahal.ui.clearOfSides
 import com.mtwabpin.kolahal.ui.produceIo
 import com.mtwabpin.kolahal.ui.PageBack
+import com.mtwabpin.kolahal.ui.rowGap
 import com.mtwabpin.kolahal.ui.home.colorOf
 import com.mtwabpin.kolahal.ui.saysSwitch
 import com.mtwabpin.kolahal.ui.scripts.OptionDialog
@@ -549,7 +549,7 @@ private fun ScriptOptions(vm: TerminalViewModel, ref: WidgetRef, title: String) 
     )
     options.forEachIndexed { i, o ->
         val own = o.name in values.second
-        Box(Modifier.padding(bottom = ListItemDefaults.SegmentedGap)) {
+        Box(Modifier.rowGap()) {
             SegmentedListItem(
                 onClick = { editing = o },
                 colors = segColors(),
@@ -707,7 +707,7 @@ private fun ColorGroup(widgets: WidgetHost, w: PlacedWidget, spec: WidgetSpec?, 
         WidgetSettingsWords.BATTERY,
         style = MaterialTheme.typography.bodySmall,
         color = scheme.onSurfaceVariant,
-        modifier = Modifier.padding(start = 16.dp, top = 8.dp),
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp),
     )
 }
 
@@ -777,7 +777,7 @@ private fun PartsGroup(
         val shown = WidgetParts.shows(w, part)
         // Last updated where the card has no room for it: why, on a line of its own.
         val why = updatedWhy?.takeIf { part == WidgetParts.UPDATED }
-        Box(Modifier.padding(bottom = ListItemDefaults.SegmentedGap)) {
+        Box(Modifier.rowGap()) {
             SegmentedListItem(
                 checked = shown,
                 onCheckedChange = { widgets.setShown(w.key, part, it) },
@@ -789,7 +789,7 @@ private fun PartsGroup(
             ) { Text(WidgetParts.label(part)) }
         }
     }
-    if (art) Box(Modifier.padding(bottom = ListItemDefaults.SegmentedGap)) {
+    if (art) Box(Modifier.rowGap()) {
         SegmentedListItem(
             colors = segColors(),
             shapes = segShapes(offered.size, rows),
@@ -810,7 +810,7 @@ private fun PartsGroup(
     }
     if (!scenes) return
     val installed = remember(named, files) { named == null || Shaders.exists(named) }
-    Box(Modifier.padding(bottom = ListItemDefaults.SegmentedGap)) {
+    Box(Modifier.rowGap()) {
         SegmentedListItem(
             onClick = { choosing = true },
             colors = segColors(),
@@ -872,7 +872,6 @@ private fun SceneDialog(chosen: String?, script: String?, onDismiss: () -> Unit,
                             .heightIn(min = 56.dp)
                             .clip(RoundedCornerShape(16.dp))
                             .selectable(selected = selected, role = Role.RadioButton, onClick = { onPick(choice) })
-                            .padding(horizontal = 4.dp)
                             .testTag("scene " + (choice ?: "own")),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -949,7 +948,7 @@ private fun TodoTagGroup(widgets: WidgetHost, w: PlacedWidget) {
     ) {
         choices.forEachIndexed { i, tag ->
             val selected = w.tag == tag
-            Box(Modifier.padding(bottom = ListItemDefaults.SegmentedGap)) {
+            Box(Modifier.rowGap()) {
                 SegmentedListItem(
                     selected = selected,
                     onClick = { widgets.setTodoTag(w.key, tag) },

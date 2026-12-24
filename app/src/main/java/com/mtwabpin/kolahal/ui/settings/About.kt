@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:40]
+// LAST_UPDATED: [2026-12-24 Thu 16:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -11,12 +11,9 @@ import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateContentSize
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material3.Button
@@ -32,6 +29,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import com.mtwabpin.kolahal.ui.EmptyPage
+import com.mtwabpin.kolahal.ui.EmptyPicture
 import com.mtwabpin.kolahal.ui.SheetTitle
 import com.mtwabpin.kolahal.ui.home.rememberScreenReader
 import kotlinx.coroutines.delay
@@ -50,10 +49,12 @@ import com.mtwabpin.kolahal.ui.Action
 import com.mtwabpin.kolahal.ui.ActionGroup
 import com.mtwabpin.kolahal.ui.animatedItem
 import com.mtwabpin.kolahal.ui.copyText
-import com.mtwabpin.kolahal.ui.EmptyNote
 import com.mtwabpin.kolahal.ui.GuiSheet
 import com.mtwabpin.kolahal.ui.IconLabel
 import com.mtwabpin.kolahal.ui.Labeled
+import com.mtwabpin.kolahal.ui.PageIntro
+import com.mtwabpin.kolahal.ui.WrapRow
+import com.mtwabpin.kolahal.ui.asWideAsShown
 
 // Settings → About: the guide, crash reports and a way to contact the developer.
 
@@ -158,7 +159,6 @@ internal fun LazyListScope.aboutItems(
     onLabOn: () -> Unit = {},
     sayNow: (String) -> Unit = say,
 ) {
-    item(key = "h:about") { Spacer(Modifier.height(8.dp)) }
     item(key = "about") {
         val context = LocalContext.current
         val labTaps = remember { LabTaps() }
@@ -296,15 +296,12 @@ internal fun CrashSheet(
             color = MaterialTheme.colorScheme.outline,
         )
         Spacer(Modifier.height(16.dp))
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
+        WrapRow {
             Button(shapes = ButtonDefaults.shapes(), onClick = onEmail) {
                 IconLabel(R.drawable.ic_mail, "Email us")
             }
             Labeled("Share") {
-                OutlinedIconButton(shapes = IconButtonDefaults.shapes(), onClick = onShare) {
+                OutlinedIconButton(shapes = IconButtonDefaults.shapes(), onClick = onShare, modifier = Modifier.asWideAsShown()) {
                     Icon(
                         painterResource(R.drawable.ic_share),
                         "Share",
@@ -313,7 +310,7 @@ internal fun CrashSheet(
                 }
             }
             Labeled("Delete") {
-                OutlinedIconButton(shapes = IconButtonDefaults.shapes(), onClick = { sheet.close(onDelete) }) {
+                OutlinedIconButton(shapes = IconButtonDefaults.shapes(), onClick = { sheet.close(onDelete) }, modifier = Modifier.asWideAsShown()) {
                     Icon(
                         painterResource(R.drawable.ic_delete),
                         "Delete",
@@ -331,21 +328,18 @@ internal fun LazyListScope.crashReportsPage(
     onOpen: (CrashRow) -> Unit,
     onDeleteAll: () -> Unit,
 ) {
-    item(key = "crashes:about") {
-        Text(
-            "Kolahal keeps its last 10 crash reports on this phone. Tap one to email it to the developer, " +
-                    "share it or delete it.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
-        )
-    }
     if (crashes == null) return
     if (crashes.isEmpty()) {
         animatedItem(key = "crashes:none") {
-            EmptyNote("No crash reports. If Kolahal stops unexpectedly, a report is kept here.")
+            EmptyPage(EmptyPicture.CALM, "No crash reports", "If Kolahal stops unexpectedly, a report is kept here")
         }
         return
+    }
+    animatedItem(key = "crashes:about") {
+        PageIntro(
+            "Kolahal keeps its last 10 crash reports on this phone. Tap one to email it to the developer, " +
+                    "share it or delete it.",
+        )
     }
     animatedItem(key = "crashes:list") {
         // The group shrinks when a report is deleted, rather than at once.

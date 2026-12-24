@@ -1,8 +1,9 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:24]
+// LAST_UPDATED: [2026-12-24 Thu 16:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.wallpaper
 
 import com.mtwabpin.kolahal.shader.ShaderBox
+import com.mtwabpin.kolahal.shader.ShaderClock
 import com.mtwabpin.kolahal.shader.ShaderMeta
 import com.mtwabpin.kolahal.shader.Shaders
 import com.mtwabpin.kolahal.shader.WallpaperChoice
@@ -56,6 +57,18 @@ class WallpaperStateTest {
         assertNotEquals(state, still)
         val before = state.encode().replace(",\"still\":false", "").replace(",\"redraw\":\"0\"", "")
         assertFalse("still" in before || "redraw" in before)
+        assertEquals(state, WallpaperState.decode(before))
+    }
+
+    /** The user's maximum frame rate goes over; a file written before there was the setting has 30, as then. */
+    @Test
+    fun theMaximumFrameRateGoesOver() {
+        assertEquals(ShaderClock.FPS, state.fps)
+        val fast = state.copy(fps = 120)
+        assertEquals(fast, WallpaperState.decode(fast.encode()))
+        assertNotEquals(state, fast)
+        val before = state.encode().replace(",\"fps\":\"30\"", "")
+        assertFalse("fps" in before)
         assertEquals(state, WallpaperState.decode(before))
     }
 

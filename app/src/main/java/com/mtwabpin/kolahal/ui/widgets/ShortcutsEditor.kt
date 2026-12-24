@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:40]
+// LAST_UPDATED: [2026-12-24 Thu 16:19]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -49,6 +49,7 @@ import com.mtwabpin.kolahal.ui.DialogBars
 import com.mtwabpin.kolahal.ui.EmptyNote
 import com.mtwabpin.kolahal.ui.GuiSheet
 import com.mtwabpin.kolahal.ui.LabeledIconButton
+import com.mtwabpin.kolahal.ui.RowEndIconButton
 import com.mtwabpin.kolahal.ui.SheetTitle
 import com.mtwabpin.kolahal.ui.fieldColors
 import com.mtwabpin.kolahal.ui.noAutofill
@@ -220,7 +221,9 @@ private fun ShortcutRow(
                     onClick = { onMove(1) },
                     enabled = index < count - 1
                 )
-                LabeledIconButton(
+                // The button's own room before its icon, which it doesn't take here.
+                Spacer(Modifier.width(8.dp))
+                RowEndIconButton(
                     R.drawable.ic_delete,
                     "Remove ${shortcut.label}",
                     onClick = onRemove,

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:41]
+// LAST_UPDATED: [2026-12-24 Thu 16:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.totp
 
@@ -76,7 +76,9 @@ import com.mtwabpin.kolahal.totp.Totp
 import com.mtwabpin.kolahal.totp.TotpAccount
 import com.mtwabpin.kolahal.totp.TotpListStyle
 import com.mtwabpin.kolahal.ui.CommandScreen
-import com.mtwabpin.kolahal.ui.EmptyNote
+import com.mtwabpin.kolahal.ui.EmptyPage
+import com.mtwabpin.kolahal.ui.EmptyPicture
+import com.mtwabpin.kolahal.ui.LIST_TOP
 import com.mtwabpin.kolahal.ui.LabeledIconButton
 import com.mtwabpin.kolahal.ui.MenuPopup
 import com.mtwabpin.kolahal.ui.NoMatchNote
@@ -84,6 +86,7 @@ import com.mtwabpin.kolahal.ui.noMatchText
 import com.mtwabpin.kolahal.ui.PageWay
 import com.mtwabpin.kolahal.ui.SearchField
 import com.mtwabpin.kolahal.ui.crossFade
+import com.mtwabpin.kolahal.ui.onFirstLine
 import com.mtwabpin.kolahal.ui.pageSides
 import com.mtwabpin.kolahal.ui.rememberPageMotion
 import com.mtwabpin.kolahal.ui.theme.navigationBarScrim
@@ -474,7 +477,7 @@ private fun CodesPage(
         val shown = if (all == null) null else TotpText.filter(all, query)
         LazyColumn(
             contentPadding = pageSides().padding(
-                top = padding.calculateTopPadding() + 8.dp,
+                top = padding.calculateTopPadding() + LIST_TOP,
                 bottom = padding.calculateBottomPadding() + 24.dp,
             ),
             verticalArrangement = Arrangement.spacedBy(
@@ -488,16 +491,7 @@ private fun CodesPage(
             when {
                 all == null || shown == null -> Unit // read in a moment
                 all.isEmpty() -> item(key = "empty") {
-                    Column {
-                        EmptyNote("No accounts yet", bottom = 8.dp)
-                        Text(
-                            "Add one with a link or the secret key from the site's 2FA setup.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
+                    EmptyPage(EmptyPicture.ACCOUNTS, "No accounts yet", "Use a link or the key from the site's 2FA setup")
                 }
                 shown.isEmpty() -> item(key = "none") { NoMatchNote(noMatchText("account", query)) }
                 else -> itemsIndexed(shown, key = { _, a -> a.id }) { i, account ->
@@ -591,7 +585,7 @@ private fun AccountItem(
                 { Text(subtitle, maxLines = 1, overflow = TextOverflow.Ellipsis) }
             },
             trailingContent = {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.onFirstLine(), verticalAlignment = Alignment.CenterVertically) {
                     CodeText(shownCode, color, codeStyle(MaterialTheme.typography.titleLarge), "totp-code-${account.id}")
                     Spacer(Modifier.width(12.dp))
                     CountdownRing({ fraction }, color, Modifier.testTag("totp-ring-${account.id}"))

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 22:45]
+// LAST_UPDATED: [2026-12-24 Thu 16:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -31,6 +31,21 @@ class ShaderCheckTest {
             "redrawn 30 times a second for 0.5 s after a touch",
             redrawn("// @animated", "// @settles 0.5", uniforms = "uniform float touchAge;"),
         )
+        // One that asks for more than 30 has it, touched or not.
+        val touch = "uniform float time; uniform float2 touch;"
+        assertEquals("redrawn 60 times a second", redrawn("// @animated", "// @fps 60", "// @settles 5", uniforms = touch))
+        assertEquals("redrawn 60 times a second for 4 s after a touch", redrawn("// @animated", "// @fps 60", "// @settles 4", uniforms = "uniform float touchAge;"))
+    }
+
+    /** Where the user's maximum is lower, it says so, and by which setting. */
+    @Test
+    fun itSaysWhereTheMaximumIsLower() {
+        fun under(most: Int, vararg lines: String) =
+            ShaderCommands.redrawn(ShaderClock.Pace.of(ShaderMeta.parse(lines.joinToString("\n") + "\nuniform shader content; uniform float time;")), most)
+        assertEquals("redrawn 120 times a second, limited to 60 by screen.shader-fps", under(60, "// @animated", "// @fps 120"))
+        assertEquals("redrawn 120 times a second", under(120, "// @animated", "// @fps 120"))
+        assertEquals("redrawn 60 times a second", under(60, "// @animated", "// @fps 60"))
+        assertEquals("redrawn 10 times a second", under(30, "// @animated", "// @fps 10"))
     }
 
     /** The uniforms Kolahal sets are listed as `shader check` finds them ([Shaders.check]): `corner` among them. */

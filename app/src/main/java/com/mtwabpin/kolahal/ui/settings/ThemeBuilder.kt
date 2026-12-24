@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:40]
+// LAST_UPDATED: [2026-12-24 Thu 16:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -25,14 +25,12 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.BottomAppBarDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
@@ -85,13 +83,17 @@ import com.mtwabpin.kolahal.ui.GuiSheet
 import com.mtwabpin.kolahal.ui.LabeledIconButton
 import com.mtwabpin.kolahal.ui.PageBack
 import com.mtwabpin.kolahal.ui.SheetTitle
+import com.mtwabpin.kolahal.ui.bottomBarRoom
 import com.mtwabpin.kolahal.ui.fieldColors
 import com.mtwabpin.kolahal.ui.launchPicker
 import com.mtwabpin.kolahal.ui.home.BatteryGlyph
 import com.mtwabpin.kolahal.ui.noAutofill
+import com.mtwabpin.kolahal.ui.onFirstLine
 import com.mtwabpin.kolahal.ui.rememberNoticeSnackbar
+import com.mtwabpin.kolahal.ui.rowGap
 import com.mtwabpin.kolahal.ui.saidBySlider
 import com.mtwabpin.kolahal.ui.saysValue
+import com.mtwabpin.kolahal.ui.touchArea
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
 import com.mtwabpin.kolahal.ui.theme.Palette
 import com.mtwabpin.kolahal.ui.theme.Palettes
@@ -197,8 +199,7 @@ fun ThemeBuilderScreen(vm: TerminalViewModel) {
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .windowInsetsPadding(BottomAppBarDefaults.windowInsets)
-                        .padding(16.dp),
+                        .bottomBarRoom(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -320,7 +321,7 @@ fun ThemeBuilderScreen(vm: TerminalViewModel) {
                         val (title, help) = ROLE_TEXT.getValue(role)
                         val color = draft.getValue(keyOf(role))
                         val index = CustomThemes.ROLES.indexOf(role)
-                        Box(Modifier.padding(bottom = androidx.compose.material3.ListItemDefaults.SegmentedGap)) {
+                        Box(Modifier.rowGap()) {
                             SegmentedListItem(
                                 onClick = { picking = role },
                                 colors = segColors(),
@@ -330,7 +331,8 @@ fun ThemeBuilderScreen(vm: TerminalViewModel) {
                                 trailingContent = {
                                     Text(
                                         CustomThemes.hex(color),
-                                        style = MaterialTheme.typography.labelLarge.copy(fontFamily = FontFamily.Monospace)
+                                        style = MaterialTheme.typography.labelLarge.copy(fontFamily = FontFamily.Monospace),
+                                        modifier = Modifier.onFirstLine(),
                                     )
                                 },
                                 modifier = Modifier.testTag("role $role"),

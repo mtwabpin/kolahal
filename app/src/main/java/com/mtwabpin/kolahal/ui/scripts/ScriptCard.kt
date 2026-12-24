@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 13:40]
+// LAST_UPDATED: [2026-12-24 Thu 17:20]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -70,6 +70,7 @@ import com.mtwabpin.kolahal.ui.home.scriptColor
 import com.mtwabpin.kolahal.ui.largeText
 import com.mtwabpin.kolahal.ui.relative
 import com.mtwabpin.kolahal.ui.turned
+import com.mtwabpin.kolahal.ui.wordsAtEnd
 import com.mtwabpin.kolahal.ui.theme.Term
 import java.time.ZoneId
 
@@ -582,9 +583,15 @@ private fun runTime(at: Long): String =
         short = true
     )
 
-/** The line height of a text style, in dp. It follows the phone's font size. */
+/**
+ * The line height of a text style, in dp, as a text draws it at the phone's font size: it keeps its share of the letters'
+ * size. Android makes large sizes grow less than small ones, so the height by itself, larger than the letters, came out
+ * shorter than the line.
+ */
 @Composable
-private fun TextStyle.lineHeightDp(): Dp = with(LocalDensity.current) { lineHeight.toDp() }
+internal fun TextStyle.lineHeightDp(): Dp = with(LocalDensity.current) {
+    if (fontSize.isSp && lineHeight.isSp) fontSize.toDp() * (lineHeight.value / fontSize.value) else lineHeight.toDp()
+}
 
 /** How tall a pill looks at the usual text size. Its touch area is taller (48 dp) and spills over the space around it. */
 private val PILL_HEIGHT = 32.dp
@@ -627,6 +634,8 @@ private fun ProblemLine(
 ) {
     val type = MaterialTheme.typography
     val large = largeText()
+    // The last button's words end where the card's switches do.
+    val end = Modifier.wordsAtEnd(ButtonDefaults.ExtraSmallContainerHeight)
     IconLine(icon, type.bodyMedium.lineHeightDp(), tint = iconColor) {
         val words = @Composable { modifier: Modifier ->
             Column(modifier) {
@@ -642,11 +651,11 @@ private fun ProblemLine(
         }
         if (large) Column {
             words(Modifier)
-            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { buttons() }
+            FlowRow(Modifier.fillMaxWidth().then(end), horizontalArrangement = Arrangement.End) { buttons() }
         } else Row {
             words(Modifier.weight(1f))
             // Each button has its own padding: that is the room between them.
-            Row(Modifier.padding(start = 4.dp)) { buttons() }
+            Row(Modifier.padding(start = 4.dp).then(end)) { buttons() }
         }
     }
 }

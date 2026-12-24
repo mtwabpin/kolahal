@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 15:23]
+// LAST_UPDATED: [2026-12-24 Thu 16:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -52,6 +52,7 @@ object SettingTitles {
         "screen.shader" to "Shader",
         "screen.shader-touch" to "React to touch",
         "screen.shader-fade" to "Fade toward the newest lines",
+        "screen.shader-fps" to "Maximum frame rate",
         "screen.shader-still" to "Battery optimization mode",
         "screen.shader-over-apps" to "Play over other apps",
         "font.family" to "Font",

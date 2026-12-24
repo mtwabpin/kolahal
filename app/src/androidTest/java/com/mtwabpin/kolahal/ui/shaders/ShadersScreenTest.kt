@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:41]
+// LAST_UPDATED: [2026-12-24 Thu 17:05]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -18,7 +18,6 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.click
@@ -32,7 +31,6 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.v2.createComposeRule
-import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -50,10 +48,10 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import com.mtwabpin.kolahal.shader.ShaderBox
 import com.mtwabpin.kolahal.BuildConfig
 import com.mtwabpin.kolahal.CommandRunner
 import com.mtwabpin.kolahal.ConfigReset
@@ -69,13 +67,14 @@ import com.mtwabpin.kolahal.data.ConfigKey
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.openSearch
 import com.mtwabpin.kolahal.script.ScriptCatalog
+import com.mtwabpin.kolahal.shader.ShaderBox
 import com.mtwabpin.kolahal.shader.ShaderCatalog
-import com.mtwabpin.kolahal.shader.ShaderStore
 import com.mtwabpin.kolahal.shader.ShaderClock
 import com.mtwabpin.kolahal.shader.ShaderMeta
 import com.mtwabpin.kolahal.shader.ShaderParams
 import com.mtwabpin.kolahal.shader.ShaderPlay
 import com.mtwabpin.kolahal.shader.ShaderSafety
+import com.mtwabpin.kolahal.shader.ShaderStore
 import com.mtwabpin.kolahal.shader.ShaderWords
 import com.mtwabpin.kolahal.shader.Shaders
 import com.mtwabpin.kolahal.shell
@@ -183,13 +182,36 @@ class ShadersScreenTest {
     private fun scrollTo(name: String) =
         compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasTestTag("shader $name"))
 
-    /** Opens the sheet of shader [name] with a tap on its row. */
-    private fun openSheet(name: String) {
+    /** Opens the sheet of shader [name] with a tap on its row, and pulls its panel up unless [pulledUp] is false. */
+    private fun openSheet(name: String, pulledUp: Boolean = true) {
         scrollTo(name)
         // Not a touch: the row can be under the Add button.
         row(name).performSemanticsAction(SemanticsActions.OnClick)
+        compose.waitForNode(hasTestTag("shader-panel"))
+        if (!pulledUp) return
+        compose.onNodeWithTag("shader-panel-handle").performSemanticsAction(SemanticsActions.OnClick)
         compose.waitForNode(hasText("From: ", substring = true))
     }
+
+    private fun pressBack() = InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+
+    /** Closes the sheet as Back at the top does. Under it the list says nothing. */
+    private fun closeSheet() {
+        compose.onNode(hasContentDescription("Back") and hasClickAction()).performClick()
+        compose.waitFor("the sheet stays") { compose.onAllNodesWithTag("shader-sheet").fetchSemanticsNodes().isEmpty() }
+    }
+
+    /** The Shaders tab with the shader that the sheet's picture shows home with, in [pictured]. */
+    private fun showPicture(): TerminalViewModel {
+        val vm = vms.terminal(app)
+        compose.setContent {
+            ShadersScreen(vm.shaderActions, vm.notice, vm::openScreen, vm::closeScreen, home = { pictured = it?.name; SampleHome(it) })
+        }
+        compose.waitForNode(listUp)
+        return vm
+    }
+
+    private var pictured by mutableStateOf<String?>("not asked")
 
     /** Whether the row of [name] says it is in use. */
     private fun inUse(name: String) = hasTestTag("shader $name") and hasText("In use", substring = true)
@@ -273,8 +295,8 @@ class ShadersScreenTest {
     }
 
     /**
-     * A tap on a one-off's row opens its sheet and plays nothing; the sheet's Play plays it over this page, as the row's
-     * Play does: the page stays, and it isn't turned on.
+     * A tap on a one-off's row opens its sheet and plays nothing; the sheet's Play plays it over the home there, and
+     * the panel is away while it does: the page stays, and it isn't turned on.
      */
     @Test
     fun aOneOffsRowOpensItsSheetAndItsPlayPlaysIt() {
@@ -291,16 +313,24 @@ class ShadersScreenTest {
             compose.mainClock.autoAdvance = false
             row("hearts").performSemanticsAction(SemanticsActions.OnClick)
             compose.mainClock.advanceTimeBy(2_000)
-            compose.onNode(hasText("From: ", substring = true)).assertExists()
+            compose.onNodeWithTag("shader-panel").assertExists()
             assertNull(ShaderPlay.current.value)
             assertFalse("hearts" in ActiveShaders.names.value)
             tapOnSheet("Play")
-            // The sheet slides down, then it plays: both go by the clock.
+            // The panel goes and it plays over home here: both go by the clock.
             compose.waitFor("not played") {
                 compose.mainClock.advanceTimeBy(100)
                 "hearts" in ActiveShaders.names.value
             }
-            row("hearts").assertExists()
+            compose.mainClock.advanceTimeBy(500)
+            compose.onNodeWithTag("shader-panel").assertDoesNotExist()
+            compose.onNodeWithTag("shader-pager").assertExists()
+            // Once it ends, the panel is back.
+            ShaderPlay.current.value?.let(ShaderPlay::done)
+            compose.waitFor("the panel stays away") {
+                compose.mainClock.advanceTimeBy(100)
+                compose.onAllNodesWithTag("shader-panel").fetchSemanticsNodes().isNotEmpty()
+            }
             assertEquals(Screen.SHADERS, vm.screen.value)
             assertEquals(ShaderCatalog.OFF, config[Keys.SCREEN_SHADER])
         } finally {
@@ -427,11 +457,12 @@ class ShadersScreenTest {
             compose.onNodeWithContentDescription("Play Hearts").performClick()
             compose.waitForText("One-off shaders don't play in battery saver")
             assertNull(ShaderPlay.current.value)
+            compose.waitFor("the message stays", 10_000) { compose.onAllNodesWithText("One-off shaders don't play in battery saver").fetchSemanticsNodes().isEmpty() }
             openSheet("hearts")
-            // The sheet closes, then the page says why.
+            // The sheet stays, and says why itself.
             tapOnSheet("Play")
-            compose.waitFor("the sheet stays") { compose.onAllNodesWithTag("shader-pager").fetchSemanticsNodes().isEmpty() }
             compose.waitForText("One-off shaders don't play in battery saver")
+            compose.onNodeWithTag("shader-panel").assertExists()
             assertNull(ShaderPlay.current.value)
             assertFalse("hearts" in ActiveShaders.names.value)
         } finally {
@@ -473,7 +504,7 @@ class ShadersScreenTest {
             compose.waitForNode(hasTestTag("shader hearts"))
             openSheet("hearts")
             // On the sheet, not on the page under it.
-            val onSheet = androidx.compose.ui.test.hasAnyAncestor(hasTestTag("shader-pager"))
+            val onSheet = hasAnyAncestor(hasTestTag("shader-panel"))
             compose.onNode(hasTestTag("needs-access ${Accesses.READ_NOTIFICATIONS}") and onSheet).performScrollTo()
             compose.onNode(hasText("Needs notification access") and onSheet).assertExists()
             compose.onNode(hasText("Allow notification access") and onSheet).assertExists()
@@ -514,8 +545,8 @@ class ShadersScreenTest {
     private fun switch(key: ConfigKey.Bool) = hasText(key.key) and isToggleable()
 
     /**
-     * Settings → Shaders has what is for every shader: how far down it fades, React to touch, on at first, and Battery
-     * optimization mode, off at first. A change is kept.
+     * Settings → Shaders has what is for every shader: how far down it fades, React to touch, on at first, the maximum
+     * frame rate, 60 at first and one tap to change, and Battery optimization mode, off at first. A change is kept.
      */
     @Test
     fun theSettingsPageHasTheShadersSettings() {
@@ -526,6 +557,11 @@ class ShadersScreenTest {
         compose.onNodeWithText("Fade toward the newest lines").assertExists()
         compose.onNodeWithTag("slider ${Keys.SHADER_FADE.key}").performSemanticsAction(SemanticsActions.SetProgress) { it(40f) }
         compose.waitFor("the fade isn't kept") { config[Keys.SHADER_FADE] == 40 }
+        list.performScrollToKey(Keys.SHADER_FPS.key)
+        compose.onNodeWithText("Maximum frame rate").assertExists()
+        assertEquals("60", config[Keys.SHADER_FPS])
+        compose.onNodeWithText("120 fps").performSemanticsAction(SemanticsActions.OnClick)
+        compose.waitFor("the maximum isn't kept") { config[Keys.SHADER_FPS] == "120" }
         for ((key, on) in listOf(Keys.SHADER_TOUCH to true, Keys.SHADER_STILL to false)) {
             list.performScrollToKey(key.key)
             assertEquals(key.key, on, config[key])
@@ -726,7 +762,10 @@ class ShadersScreenTest {
         assertNull(ShaderParams.formula("dunes", camels))
     }
 
-    /** A scene can be the wallpaper; one that works on text, or plays once, can't. */
+    /**
+     * A scene can be the wallpaper: the switch shows it as that, with Set as wallpaper where Use was, and sets nothing by
+     * itself. One that works on text, or plays once, has no switch.
+     */
     @Test
     fun aSceneCanBeTheWallpaper() {
         needsAndroid13()
@@ -735,11 +774,21 @@ class ShadersScreenTest {
             compose.openSearch("Search shaders", "shader-search").performTextClearance()
             compose.openSearch("Search shaders", "shader-search").performTextInput(name)
             compose.waitForNode(hasTestTag("shader $name"))
-            openSheet(name)
-            val buttons = compose.onAllNodesWithTag("set-wallpaper").fetchSemanticsNodes().size
-            assertEquals(name, if (can) 1 else 0, buttons)
-            InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
-            compose.waitFor("the sheet stays") { compose.onAllNodesWithTag("shader-pager").fetchSemanticsNodes().isEmpty() }
+            openSheet(name, pulledUp = false)
+            assertEquals(name, if (can) 1 else 0, compose.onAllNodesWithTag("shader-place WALLPAPER").fetchSemanticsNodes().size)
+            compose.onNodeWithTag("set-wallpaper").assertDoesNotExist()
+            if (can) {
+                compose.onNodeWithTag("shader-place WALLPAPER").performClick()
+                compose.waitForNode(hasTestTag("set-wallpaper"))
+                compose.onNode(hasText("Use") and hasClickAction()).assertDoesNotExist()
+                compose.onNodeWithTag("wallpaper-picture").assertExists()
+                compose.onNodeWithTag("shader-preview").assertDoesNotExist()
+                compose.onNodeWithTag("shader-place HOME").performClick()
+                compose.waitForNode(hasText("Use") and hasClickAction())
+                assertEquals(ShaderCatalog.OFF, config[Keys.SCREEN_SHADER])
+            }
+            pressBack()
+            compose.waitFor("the sheet stays") { compose.onAllNodesWithTag("shader-sheet").fetchSemanticsNodes().isEmpty() }
         }
     }
 
@@ -769,14 +818,17 @@ class ShadersScreenTest {
         openSheet("lcd")
         tapOnSheet("Use")
         compose.waitFor("lcd isn't on") { config[Keys.SCREEN_SHADER] == "lcd" }
+        closeSheet()
         compose.waitForNode(inUse("lcd"))
+        openSheet("lcd", pulledUp = false)
         tapOnSheet("Turn off")
         compose.waitFor("it is still on") { config[Keys.SCREEN_SHADER] == ShaderCatalog.OFF }
         compose.waitForNode(hasText("Use") and hasClickAction())
+        closeSheet()
         compose.waitFor("its row still says it is in use") { compose.onAllNodes(inUse("lcd")).fetchSemanticsNodes().isEmpty() }
     }
 
-    /** One that doesn't compile isn't turned on: the one that is on stays, and its row says why. */
+    /** One that doesn't compile isn't turned on: the one that is on stays, and its panel and its row say why. */
     @Test
     fun oneThatDoesntCompileSaysWhy() {
         needsAndroid13()
@@ -785,6 +837,8 @@ class ShadersScreenTest {
         show()
         openSheet("zz-broken")
         tapOnSheet("Use")
+        compose.waitForText("Can't be used: line 2", substring = true)
+        closeSheet()
         compose.waitForNode(
             hasTestTag("shader zz-broken") and hasText("Can't be used: line 2", substring = true)
         )
@@ -803,10 +857,12 @@ class ShadersScreenTest {
         compose.waitForNode(
             hasTestTag("shader lcd") and hasText("Turned off: the GPU takes 60 ms", substring = true)
         )
-        openSheet("lcd")
+        openSheet("lcd", pulledUp = false)
+        compose.waitForText("Turned off: the GPU takes 60 ms")
         tapOnSheet("Use")
+        compose.waitFor("it is still turned off") { ShaderSafety.get(app).tripped() == null }
+        closeSheet()
         compose.waitForNode(inUse("lcd"))
-        assertNull(ShaderSafety.get(app).tripped())
     }
 
     /** A one-off that was turned off says why, and Play in its sheet plays it and turns it on again, over this page. */
@@ -826,8 +882,8 @@ class ShadersScreenTest {
             tapOnSheet("Play")
             compose.waitFor("hearts is still turned off") { ShaderSafety.get(app).tripped() == null }
             assertEquals(Screen.SHADERS, vm.screen.value)
-            compose.waitFor("its row still says so") {
-                compose.onAllNodes(hasTestTag("shader hearts") and hasText("Turned off", substring = true)).fetchSemanticsNodes().isEmpty()
+            compose.waitFor("the sheet still says so") {
+                compose.onAllNodes(hasText("Turned off", substring = true)).fetchSemanticsNodes().isEmpty()
             }
         } finally {
             ShaderPlay.current.value?.let(ShaderPlay::done)
@@ -1027,7 +1083,7 @@ class ShadersScreenTest {
         lists.listed()
         val vm = vms.terminal(app)
         compose.setContent { ShadersScreen(vm.shaderActions, vm.notice, vm::openScreen, vm::closeScreen) }
-        compose.waitForText("No shaders installed")
+        compose.waitForText("No shaders yet")
         compose.onNode(listUp).assertDoesNotExist()
         compose.onNodeWithContentDescription("Shader settings").assertExists()
         compose.onNodeWithText("Get shaders").assertDoesNotExist()
@@ -1198,19 +1254,20 @@ class ShadersScreenTest {
         }
     }
 
-    /** The preview stays where it is while the details scroll to their end. */
+    /** The picture is the whole window, and stays while the panel scrolls to its end. */
     @Test
-    fun thePreviewStaysInView() {
+    fun thePictureIsTheWindow() {
         needsAndroid13()
         show()
         compose.openSearch("Search shaders", "shader-search").performTextInput("seismograph")
         compose.waitForNode(hasTestTag("shader seismograph"))
         openSheet("seismograph")
-        fun top() = compose.onAllNodesWithTag("shader-preview").fetchSemanticsNodes().first { it.layoutInfo.isPlaced }.boundsInRoot.top
-        val before = top()
+        fun picture() = compose.onNodeWithTag("shader-preview").fetchSemanticsNode().boundsInRoot
+        val before = picture()
+        assertEquals(compose.onNodeWithTag("shader-sheet").fetchSemanticsNode().boundsInRoot, before)
         compose.onNode(hasText("From: ", substring = true)).performScrollTo()
         compose.waitForIdle()
-        assertEquals(before, top())
+        assertEquals(before, picture())
     }
 
     /**
@@ -1245,129 +1302,93 @@ class ShadersScreenTest {
         }
     }
 
-    /** Holding the sheet's eye shows home with that shader, which isn't turned on for it; letting go ends it. */
+    /** The sheet's picture is home with that shader, which isn't turned on for it; a swipe shows home with the next one. */
     @Test
-    fun theEyeShowsHomeWithTheShader() {
-        needsAndroid13()
-        val vm = vms.terminal(app)
-        val peek = kotlinx.coroutines.flow.MutableStateFlow<TerminalViewModel.Peek?>(null)
-        compose.setContent {
-            ShadersScreen(vm.shaderActions, vm.notice, vm::openScreen, vm::closeScreen, peek, { peek.value = it })
-        }
-        compose.waitForNode(listUp)
-        openSheet("crt")
-        val eye = compose.onNode(
-            androidx.compose.ui.test.hasContentDescription("Hold to see the home screen") and
-                    androidx.compose.ui.test.hasAnyAncestor(hasTestTag("shader-pager"))
-        )
-        eye.performTouchInput { down(center); advanceEventTime(1_000) }
-        compose.waitFor("home isn't shown") { peek.value?.shader == "crt" }
-        eye.performTouchInput { up() }
-        compose.waitFor("home is still shown") { peek.value == null }
-        assertEquals(ShaderCatalog.OFF, config[Keys.SCREEN_SHADER])
-    }
-
-    /**
-     * Full screen shows the shader alone over the whole window, behind the bars too, so nothing of the sheet shows.
-     * Exit full screen, then Back, each return to the sheet as it was: the same shader, scrolled as far.
-     */
-    @Test
-    fun fullScreenShowsItAloneAndReturns() {
-        needsAndroid13()
-        Shaders.save(app, "zz-fine", fine)
-        show()
-        openSheet("zz-fine")
-        compose.onNode(hasText("From: ", substring = true)).performScrollTo()
-        compose.waitForIdle()
-        fun lastTop() = compose.onNode(hasText("From: ", substring = true)).fetchSemanticsNode().boundsInRoot.top
-        val top = lastTop()
-        val window = app.getSystemService(android.view.WindowManager::class.java).maximumWindowMetrics.bounds
-        for (back in listOf(false, true)) {
-            compose.onNodeWithTag("shader-full-screen").performClick()
-            compose.waitForNode(hasTestTag(FULL_SCREEN_TAG))
-            val full = compose.onNodeWithTag(FULL_SCREEN_TAG).fetchSemanticsNode().size
-            assertEquals(window.width(), full.width)
-            assertEquals(window.height(), full.height)
-            compose.onNodeWithContentDescription("Exit full screen").assertIsDisplayed()
-            // In the bottom corner at the end, not where a lost alignment puts it (the top start).
-            val exit = compose.onNodeWithTag(FULL_SCREEN_EXIT_TAG).fetchSemanticsNode().boundsInWindow
-            assertTrue("Exit full screen at $exit", exit.center.x > full.width * 0.75f && exit.center.y > full.height * 0.75f)
-            if (back) InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
-            else exitFullScreen()
-            compose.waitFor("full screen stays") { compose.onAllNodesWithTag(FULL_SCREEN_TAG).fetchSemanticsNodes().isEmpty() }
-            // Back closes full screen only: the sheet stays.
-            compose.onNodeWithTag("shader-pager").assertExists()
-            compose.onNodeWithText("From: you").assertExists()
-            assertEquals(top, lastTop())
-        }
-    }
-
-    /**
-     * In full screen a swipe left shows the next shader in the sheet's order, with its name, and the one before goes.
-     * Exit full screen returns to the sheet on the one shown.
-     */
-    @Test
-    fun aSwipeInFullScreenShowsTheNextAndTheSheetFollows() {
+    fun thePictureIsHomeWithTheShader() {
         needsAndroid13()
         Shaders.save(app, "zz-fine", fine)
         Shaders.save(app, "zz-fine2", neighbour)
-        show()
-        openSheet("zz-fine")
-        compose.onNodeWithTag("shader-full-screen").performClick()
-        compose.waitForNode(hasTestTag("$FULL_SCREEN_TAG zz-fine"))
-        val inFull = hasAnyAncestor(hasTestTag(FULL_SCREEN_TAG))
-        compose.onNode(hasText("Mine") and inFull).assertExists()
-        compose.onNodeWithTag(FULL_SCREEN_TAG).performTouchInput { swipeLeft() }
-        compose.waitForNode(hasTestTag("$FULL_SCREEN_TAG zz-fine2"))
-        compose.waitFor("the first one stays") {
-            compose.onAllNodesWithTag("$FULL_SCREEN_TAG zz-fine").fetchSemanticsNodes().isEmpty()
-        }
-        compose.onNode(hasText("Mine too") and inFull).assertExists()
-        exitFullScreen()
-        compose.waitFor("full screen stays") { compose.onAllNodesWithTag(FULL_SCREEN_TAG).fetchSemanticsNodes().isEmpty() }
-        val onSheet = hasAnyAncestor(hasTestTag("shader-pager"))
-        compose.waitForNode(hasText("Its neighbour") and onSheet)
-        compose.onAllNodes(hasText("As it was") and onSheet).assertCountEquals(0)
+        config.set(Keys.SCREEN_SHADER, "lcd")
+        showPicture()
+        openSheet("zz-fine", pulledUp = false)
+        compose.waitFor("home isn't shown with it") { pictured == "zz-fine" }
+        compose.onNodeWithTag("shader-pager").performTouchInput { swipeLeft() }
+        compose.waitFor("home isn't shown with the next one") { pictured == "zz-fine2" }
+        compose.onNodeWithTag("shader-panel").assertExists()
+        assertEquals("lcd", config[Keys.SCREEN_SHADER])
     }
 
-    /** Closes full screen by its Exit, after a tap that brings Exit back if it has gone. */
-    private fun exitFullScreen() {
-        compose.onNodeWithTag(FULL_SCREEN_TAG).performTouchInput { click(center) }
-        compose.waitForNode(hasTestTag(FULL_SCREEN_EXIT_TAG))
-        compose.onNodeWithTag(FULL_SCREEN_EXIT_TAG).performClick()
-    }
-
-    /** Exit full screen goes after a moment, so nothing covers the shader, and a touch brings it back. */
+    /** A tap on the picture hides the panel and Back; another tap or Back brings them back, and Back then closes the sheet. */
     @Test
-    fun exitFullScreenGoesAndATouchBringsItBack() {
+    fun aTapHidesThePanel() {
         needsAndroid13()
         Shaders.save(app, "zz-fine", fine)
         show()
-        openSheet("zz-fine")
-        compose.onNodeWithTag("shader-full-screen").performClick()
-        compose.waitForNode(hasTestTag(FULL_SCREEN_EXIT_TAG))
-        compose.mainClock.advanceTimeBy(3_500)
-        compose.waitFor("Exit full screen stays") { compose.onAllNodesWithTag(FULL_SCREEN_EXIT_TAG).fetchSemanticsNodes().isEmpty() }
-        // A touch brings it back, and doesn't close full screen.
-        compose.onNodeWithTag(FULL_SCREEN_TAG).performTouchInput { click(Offset(width * 0.85f, height * 0.7f)) }
-        compose.waitForNode(hasTestTag(FULL_SCREEN_EXIT_TAG))
-        compose.onNodeWithTag(FULL_SCREEN_TAG).assertExists()
-        exitFullScreen()
-        compose.waitFor("full screen stays") { compose.onAllNodesWithTag(FULL_SCREEN_TAG).fetchSemanticsNodes().isEmpty() }
-        compose.onNodeWithTag("shader-pager").assertExists()
+        openSheet("zz-fine", pulledUp = false)
+        fun panel() = compose.onAllNodesWithTag("shader-panel").fetchSemanticsNodes().isNotEmpty()
+        fun tap() = compose.onNodeWithTag("shader-pager").performTouchInput { click(Offset(width * 0.5f, height * 0.3f)) }
+        tap()
+        compose.waitFor("the panel stays") { !panel() }
+        compose.onAllNodes(hasContentDescription("Back") and hasClickAction()).assertCountEquals(0)
+        tap()
+        compose.waitFor("the panel stays away") { panel() }
+        tap()
+        compose.waitFor("the panel stays") { !panel() }
+        pressBack()
+        compose.waitFor("Back doesn't bring the panel back") { panel() }
+        compose.onNodeWithTag("shader-sheet").assertExists()
+        pressBack()
+        compose.waitFor("the sheet stays") { compose.onAllNodesWithTag("shader-sheet").fetchSemanticsNodes().isEmpty() }
     }
 
-    /** One that was turned off has no preview, and no full screen either. */
+    /** At rest the panel has what one changes; pulled up it has the rest, and Back lets it down before it closes the sheet. */
     @Test
-    fun oneThatWasTurnedOffHasNoFullScreen() {
+    fun thePanelIsPulledUp() {
+        needsAndroid13()
+        Shaders.save(app, "zz-fine", fine)
+        show()
+        openSheet("zz-fine", pulledUp = false)
+        fun rest() = compose.onAllNodesWithText("From: you").fetchSemanticsNodes().isNotEmpty()
+        assertFalse(rest())
+        compose.onNodeWithTag("shader-panel-handle").performTouchInput { swipeUp(startY = centerY, endY = centerY - 300f) }
+        compose.waitFor("the rest isn't there") { rest() }
+        pressBack()
+        compose.waitFor("it stays pulled up") { !rest() }
+        compose.onNodeWithTag("shader-sheet").assertExists()
+    }
+
+    /** While a finger drags a slider, the picture follows and that slider stays under it; when it lifts, the panel is whole. */
+    @Test
+    fun aDraggedSliderStaysWhereItIs() {
+        needsAndroid13()
+        val param = Shaders.params(app, "snowfall").first { it.name == "amount" }
+        try {
+            show()
+            openSheet("snowfall", pulledUp = false)
+            val slider = compose.onNodeWithTag("param amount", useUnmergedTree = true).performScrollTo()
+            val before = slider.fetchSemanticsNode().boundsInRoot
+            slider.performTouchInput { down(center); moveBy(Offset(width * 0.2f, 0f)); advanceEventTime(400) }
+            compose.waitForIdle()
+            assertEquals(before, slider.fetchSemanticsNode().boundsInRoot)
+            slider.performTouchInput { up() }
+            compose.waitFor("not set") { ShaderParams.of("snowfall", param) != param.default }
+            compose.onNode(hasText("Use") and hasClickAction()).assertIsDisplayed()
+        } finally {
+            ShaderParams.reset(app, "snowfall")
+        }
+    }
+
+    /** One that was turned off isn't drawn: home is shown without it, and there is no switch. */
+    @Test
+    fun oneThatWasTurnedOffIsntDrawn() {
         needsAndroid13()
         Shaders.save(app, "zz-fine", fine)
         ShaderSafety.get(app).trip(ShaderSafety.id("zz-fine", fine), "the GPU takes 60 ms")
-        show()
-        openSheet("zz-fine")
-        assertTrue(compose.onAllNodesWithTag("shader-preview").fetchSemanticsNodes().isEmpty())
-        compose.onAllNodesWithTag("shader-full-screen").assertCountEquals(0)
-        compose.onAllNodesWithContentDescription("Full screen").assertCountEquals(0)
+        showPicture()
+        openSheet("zz-fine", pulledUp = false)
+        compose.waitFor("it is drawn") { pictured == null }
+        compose.waitForText("Turned off: the GPU takes 60 ms")
+        compose.onNodeWithTag("shader-place HOME").assertDoesNotExist()
     }
 
     @Test
@@ -1609,7 +1630,7 @@ class ShadersScreenTest {
 
     /**
      * On Android 12 and older the shaders are listed, and the screen says why none can be used. A tap still opens a
-     * shader's sheet, where Use can't be pressed.
+     * shader's sheet, which has no Use, and says why.
      */
     @Test
     fun onOldAndroidTheyAreListedOnly() {
@@ -1618,9 +1639,9 @@ class ShadersScreenTest {
         compose.onNodeWithText(Shaders.NEEDS, substring = true).assertExists()
         for (name in ShaderBox.NAMES) row(name).assertExists()
         openSheet("crt")
-        compose.onNode(hasText("Use") and hasClickAction()).assertIsNotEnabled()
+        compose.onNode(hasText("Use") and hasClickAction()).assertDoesNotExist()
+        compose.onNode(hasText(Shaders.NEEDS) and hasAnyAncestor(hasTestTag("shader-panel"))).assertExists()
         compose.waitForIdle()
         assertEquals(ShaderCatalog.OFF, config[Keys.SCREEN_SHADER])
-        assertTrue(compose.onAllNodesWithTag("shader-preview").fetchSemanticsNodes().isEmpty())
     }
 }

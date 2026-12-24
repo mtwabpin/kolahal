@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:18]
+// LAST_UPDATED: [2026-12-24 Thu 16:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -51,10 +51,12 @@ import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.terminal.AliasEditing
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.terminal.commands.Aliases
+import com.mtwabpin.kolahal.ui.EmptyPage
+import com.mtwabpin.kolahal.ui.EmptyPicture
 import com.mtwabpin.kolahal.ui.animatedItem
 import com.mtwabpin.kolahal.ui.animatedItemsIndexed
 import com.mtwabpin.kolahal.ui.DialogBars
-import com.mtwabpin.kolahal.ui.EmptyNote
+import com.mtwabpin.kolahal.ui.DialogButtons
 import com.mtwabpin.kolahal.ui.GuiListPage
 import com.mtwabpin.kolahal.ui.PageBack
 import com.mtwabpin.kolahal.ui.PageHint
@@ -99,10 +101,7 @@ internal fun AliasesScreen(vm: TerminalViewModel) {
             },
         ) {
             if (rows.isEmpty()) animatedItem(key = "empty") {
-                EmptyNote(
-                    "An alias is a short name for a command you type often. With m for open maps, " +
-                            "typing m and a space at the start of the line gives open maps.",
-                )
+                EmptyPage(EmptyPicture.ALIASES, "No aliases yet", "A short name for a command: m for open maps")
             }
             // The prefix keeps an alias's name apart from the page's own keys ("about").
             animatedItemsIndexed(rows, key = { _, r -> "alias:" + r.name }) { i, row ->
@@ -112,7 +111,7 @@ internal fun AliasesScreen(vm: TerminalViewModel) {
                     onEager = { editing.setEager(row, it) },
                 )
             }
-            animatedItem(key = "about") {
+            if (rows.isNotEmpty()) animatedItem(key = "about") {
                 PageHint(
                     "The switch makes an alias eager: it becomes what it stands for as soon as its name is typed at the start of the " +
                             "line, so nothing else starting with that name can be typed. Tap an alias to edit or remove it. Terminal: alias · " +
@@ -305,7 +304,7 @@ private fun AliasDialog(
             ) { Text("Save") }
         },
         dismissButton = {
-            Row {
+            DialogButtons {
                 // Editing one: Remove, in red, beside Cancel. Undo brings it back.
                 if (onRemove != null) TextButton(
                     shapes = ButtonDefaults.shapes(),

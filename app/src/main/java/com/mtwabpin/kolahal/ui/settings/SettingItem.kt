@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:06]
+// LAST_UPDATED: [2026-12-24 Thu 16:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -27,7 +27,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Slider
@@ -50,7 +49,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -74,18 +72,22 @@ import com.mtwabpin.kolahal.ui.ConnectedChoices
 import com.mtwabpin.kolahal.ui.HOLD_TO_TYPE
 import com.mtwabpin.kolahal.ui.LabeledIconButton
 import com.mtwabpin.kolahal.ui.PopIn
+import com.mtwabpin.kolahal.ui.TitleAndValue
 import com.mtwabpin.kolahal.ui.noAutofill
 import com.mtwabpin.kolahal.ui.popInSlot
 import com.mtwabpin.kolahal.ui.TypeValueDialog
 import com.mtwabpin.kolahal.ui.TypedNumber
+import com.mtwabpin.kolahal.ui.WrapRow
 import com.mtwabpin.kolahal.ui.fieldColors
 import com.mtwabpin.kolahal.ui.home.rememberWidgetPages
 import com.mtwabpin.kolahal.ui.saysChoice
 import com.mtwabpin.kolahal.ui.withText
 import com.mtwabpin.kolahal.widgets.WidgetPages
 import com.mtwabpin.kolahal.ui.rememberHoldToType
+import com.mtwabpin.kolahal.ui.rowGap
 import com.mtwabpin.kolahal.ui.saysSwitch
 import com.mtwabpin.kolahal.ui.saysValue
+import com.mtwabpin.kolahal.ui.touchArea
 import com.mtwabpin.kolahal.ui.theme.Palettes
 import com.mtwabpin.kolahal.ui.theme.segColors
 import com.mtwabpin.kolahal.ui.theme.segShapes
@@ -186,7 +188,7 @@ internal fun SettingItem(
         }
     }
 
-    Box(Modifier.padding(bottom = ListItemDefaults.SegmentedGap)) {
+    Box(Modifier.rowGap()) {
         when (key) {
             is ConfigKey.Bool -> SegmentedListItem(
                 colors = segColors(),
@@ -283,14 +285,6 @@ internal fun SettingItem(
                     colors = segColors(),
                     shapes = shapes,
                     modifier = Modifier.typeValueAction { typing = true },
-                    trailingContent = {
-                        Text(
-                            ChoiceLabels.of(key, current.roundToInt()),
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = hold,
-                        )
-                    },
                     supportingContent = {
                         Column {
                             supporting()
@@ -327,12 +321,24 @@ internal fun SettingItem(
                         }
                     },
                 ) {
-                    // The whole width beside the value, so the hold is easy to find.
-                    Text(
-                        title,
-                        Modifier
-                            .fillMaxWidth()
-                            .then(hold),
+                    TitleAndValue(
+                        // The whole width beside the value, so the hold is easy to find.
+                        title = {
+                            Text(
+                                title,
+                                Modifier
+                                    .fillMaxWidth()
+                                    .then(hold),
+                            )
+                        },
+                        value = {
+                            Text(
+                                ChoiceLabels.of(key, current.roundToInt()),
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = hold,
+                            )
+                        },
                     )
                 }
             }
@@ -423,7 +429,7 @@ fun ChipChoices(
     label: (String) -> String = { it },
     onPick: (String) -> Unit
 ) {
-    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    WrapRow {
         choices.forEach { c ->
             androidx.compose.material3.FilterChip(
                 selected = c == selected,
@@ -511,16 +517,3 @@ internal fun ThemeSwatches(selected: String, dark: Boolean, onPick: (String) -> 
         }
     }
 }
-
-/**
- * Takes [shown] (square) in the layout, but measures what follows at the 48 dp minimum touch size,
- * centered over it. A small icon button in a line of text then keeps the line's height and still has
- * a 48 dp touch area. The 10 dp or so outside [shown] can overlap what is beside it.
- */
-internal fun Modifier.touchArea(shown: androidx.compose.ui.unit.Dp): Modifier =
-    layout { measurable, _ ->
-        val touch = 48.dp.roundToPx()
-        val size = shown.roundToPx()
-        val placeable = measurable.measure(androidx.compose.ui.unit.Constraints.fixed(touch, touch))
-        layout(size, size) { placeable.place((size - touch) / 2, (size - touch) / 2) }
-    }

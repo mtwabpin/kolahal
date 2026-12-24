@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:13]
+// LAST_UPDATED: [2026-12-24 Thu 16:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -10,6 +10,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
@@ -31,6 +32,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
@@ -68,6 +70,7 @@ import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.terminal.SharedTerminal
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.widgets.PAGE_BUTTON_RUN_TAG
+import com.mtwabpin.kolahal.ui.widgets.PAGE_CARDS_TAG
 import com.mtwabpin.kolahal.ui.widgets.PAGE_FAILURE_TAG
 import com.mtwabpin.kolahal.ui.widgets.PAGE_LINK_MARK_TAG
 import com.mtwabpin.kolahal.ui.widgets.PAGE_LOADING_TAG
@@ -75,6 +78,7 @@ import com.mtwabpin.kolahal.ui.widgets.PAGE_SAID_TAG
 import com.mtwabpin.kolahal.ui.widgets.PAGE_TOGGLE_TAG
 import com.mtwabpin.kolahal.ui.widgets.PageSaid
 import com.mtwabpin.kolahal.ui.widgets.PAGE_VIEW_TAG
+import com.mtwabpin.kolahal.ui.widgets.ROW_ARROW_TAG
 import com.mtwabpin.kolahal.ui.widgets.SETTLE_MS
 import com.mtwabpin.kolahal.ui.widgets.WEB_TAG
 import com.mtwabpin.kolahal.ui.widgets.WidgetMenus
@@ -837,8 +841,11 @@ class PluginPageTest {
         home { vm ->
             vm.runCommand("gui pprows")
             val pages = resumed(PagesActivity::class.java)
-            waitUntil("the list shows", 30_000) { compose.onAllNodesWithText("Row 30").fetchSemanticsNodes().isNotEmpty() }
-            compose.onNodeWithText("Row 30").performScrollTo().performClick()
+            waitUntil("the list shows", 30_000) { compose.onAllNodesWithText("Row 1").fetchSemanticsNodes().isNotEmpty() }
+            // Only the rows in view are made.
+            compose.onNodeWithText("Row 30").assertDoesNotExist()
+            compose.onNodeWithTag(PAGE_CARDS_TAG).performScrollToNode(hasText("Row 30"))
+            compose.onNodeWithText("Row 30").performClick()
             waitUntil("the row's page opens over the list, loading") {
                 compose.onAllNodesWithTag(PAGE_LOADING_TAG).fetchSemanticsNodes().isNotEmpty()
             }
@@ -902,7 +909,7 @@ class PluginPageTest {
 
     /**
      * A list on a page shows every row it was given, more than its size holds on the widgets page
-     * (a 4x2 list shows two or three there): its card is as tall as they need, and the page scrolls.
+     * (a 4x2 list shows two or three there): each is a row of the page's own list, which scrolls.
      */
     @Test
     fun aListOnAPageShowsEveryRow() {
@@ -922,13 +929,16 @@ class PluginPageTest {
             waitUntil("the run fills the page", 30_000) {
                 compose.onAllNodesWithTag(pageCardTag(0)).fetchSemanticsNodes().isNotEmpty()
             }
-            compose.onNodeWithText("Row 12", useUnmergedTree = true).performScrollTo().assertIsDisplayed()
+            compose.onNodeWithTag(PAGE_CARDS_TAG).performScrollToNode(hasText("Row 12"))
+            compose.onNodeWithText("Row 12").assertIsDisplayed()
+            // Its tap runs the plugin in place: no arrow.
+            compose.onAllNodesWithTag(ROW_ARROW_TAG, useUnmergedTree = true).assertCountEquals(0)
         }
     }
 
     /**
      * A list on a page keeps 60 rows, where a widget's keeps 12: the 60th can be scrolled to, and a
-     * 61st is left out. An empty list is as tall as its one line, whatever its size.
+     * 61st is left out. An empty list is one row tall, whatever its size.
      */
     @Test
     fun aListOnAPageKeepsSixtyRowsAndAnEmptyOneIsOneLineTall() {
@@ -952,8 +962,9 @@ class PluginPageTest {
                 compose.onAllNodesWithTag(pageCardTag(1)).fetchSemanticsNodes().isNotEmpty()
             }
             val empty = compose.onNodeWithTag(pageCardTag(0)).getUnclippedBoundsInRoot().height
-            assertTrue("an empty 4x4 list is one line tall, not $empty", empty < 100.dp)
-            compose.onNodeWithText("Story 60", useUnmergedTree = true).performScrollTo().assertIsDisplayed()
+            assertTrue("an empty 4x4 list is one row tall, not $empty", empty < 100.dp)
+            compose.onNodeWithTag(PAGE_CARDS_TAG).performScrollToNode(hasText("Story 60"))
+            compose.onNodeWithText("Story 60").assertIsDisplayed()
             assertTrue(
                 "a 61st row is left out",
                 compose.onAllNodesWithText("Story 61", useUnmergedTree = true).fetchSemanticsNodes().isEmpty(),
@@ -962,7 +973,7 @@ class PluginPageTest {
     }
 
     /**
-     * On a page a card's own title names it, with its badge, and a card without one has no name
+     * On a page a card's own title names it, with its badge, over a list's rows, and a card without one has no name
      * line: the page's title is in the top bar alone, not over each card.
      */
     @Test
@@ -987,16 +998,16 @@ class PluginPageTest {
             }
             fun inCard(i: Int, text: String) =
                 compose.onAllNodes(hasText(text) and hasAnyAncestor(hasTestTag(pageCardTag(i))), useUnmergedTree = true)
-            for (i in listOf(0, 2)) {
-                assertTrue("card ${i + 1} has no name line", inCard(i, "Screen time").fetchSemanticsNodes().isEmpty())
-            }
+            assertTrue("a text has no name line", inCard(2, "Screen time").fetchSemanticsNodes().isEmpty())
+            // An untitled list starts with its first row: the page's title is in the top bar.
+            compose.onNodeWithTag(pageCardTag(0)).assert(hasText("Maps"))
             inCard(1, "Weeks").onFirst().assertIsDisplayed()
             inCard(1, "4").onFirst().assertIsDisplayed()
         }
     }
 
     /**
-     * On a page a row's title too long for one line takes two, beside its trailing text, and shows
+     * On a page a row's title too long for one line takes more, beside its trailing text, and shows
      * whole: no "…", where a widget's row keeps one line.
      */
     @Test
@@ -1021,8 +1032,8 @@ class PluginPageTest {
             val layouts = ArrayList<TextLayoutResult>()
             compose.onNodeWithText(title, useUnmergedTree = true).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
             val layout = layouts.single()
-            assertEquals("the title takes two lines", 2, layout.lineCount)
-            assertFalse("the title ends in …", layout.isLineEllipsized(1))
+            assertTrue("the title takes more than a line", layout.lineCount > 1)
+            assertFalse("the title ends in …", layout.isLineEllipsized(layout.lineCount - 1))
             assertFalse("the title is cut", layout.hasVisualOverflow)
         }
     }

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:33]
+// LAST_UPDATED: [2026-12-24 Thu 16:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.todo
 
@@ -107,6 +107,8 @@ import com.mtwabpin.kolahal.productivity.TodoStore
 import com.mtwabpin.kolahal.productivity.TodoTags
 import com.mtwabpin.kolahal.terminal.TodoViewModel
 import com.mtwabpin.kolahal.ui.CommandScreen
+import com.mtwabpin.kolahal.ui.EmptyPage
+import com.mtwabpin.kolahal.ui.EmptyPicture
 import com.mtwabpin.kolahal.ui.onHandle
 import com.mtwabpin.kolahal.ui.pageSides
 import com.mtwabpin.kolahal.ui.rememberStartPress
@@ -120,8 +122,8 @@ import com.mtwabpin.kolahal.ui.keepPlace
 import com.mtwabpin.kolahal.ui.DockedComposerBar
 import com.mtwabpin.kolahal.ui.composerTextPadding
 import com.mtwabpin.kolahal.ui.home.rememberToday
-import com.mtwabpin.kolahal.ui.EmptyNote
 import com.mtwabpin.kolahal.ui.FoldHeader
+import com.mtwabpin.kolahal.ui.LIST_TOP
 import com.mtwabpin.kolahal.ui.LabeledIconButton
 import com.mtwabpin.kolahal.ui.MenuPopup
 import com.mtwabpin.kolahal.ui.NoMatchNote
@@ -132,6 +134,7 @@ import com.mtwabpin.kolahal.ui.fieldColors
 import com.mtwabpin.kolahal.ui.inComposer
 import com.mtwabpin.kolahal.ui.inViewAtOpen
 import com.mtwabpin.kolahal.ui.noAutofill
+import com.mtwabpin.kolahal.ui.onFirstLine
 import com.mtwabpin.kolahal.ui.produceIo
 import com.mtwabpin.kolahal.ui.rememberNoticeSnackbar
 import com.mtwabpin.kolahal.ui.rememberPageMotion
@@ -481,7 +484,7 @@ private fun TodoList(vm: TodoViewModel, snackbar: SnackbarHostState, onClose: ()
         LazyColumn(
             state = list,
             contentPadding = sides.padding(
-                top = padding.calculateTopPadding() + 8.dp,
+                top = padding.calculateTopPadding() + LIST_TOP,
                 bottom = padding.calculateBottomPadding() + 24.dp,
             ),
             verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
@@ -557,7 +560,7 @@ private fun TodoList(vm: TodoViewModel, snackbar: SnackbarHostState, onClose: ()
             when {
                 shown == null -> Unit // the first read; the rows come within a frame or two
                 // It fades out as the first todo comes.
-                todos.isNullOrEmpty() -> animatedItem(key = "empty") { EmptyNote("No todos yet") }
+                todos.isNullOrEmpty() -> animatedItem(key = "empty") { EmptyPage(EmptyPicture.TODO, "No todos yet", "Add one below") }
                 shown.isEmpty() -> item(key = "none") { NoMatchNote(noMatchText("todo", query)) }
                 else -> {
                     itemsIndexed(pinned, key = { _, t -> t.id }) { i, todo ->
@@ -687,6 +690,7 @@ private fun TodoRow(
             checked = todo.done,
             onCheckedChange = if (reordering) null else { _: Boolean -> onToggle() },
             modifier = Modifier
+                .onFirstLine()
                 .semantics { contentDescription = checkWords(todo) }
                 .testTag("todo-check-${todo.id}"),
         )
@@ -698,7 +702,7 @@ private fun TodoRow(
                     painterResource(R.drawable.ic_drag_handle),
                     contentDescription = "Drag to reorder",
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.testTag("drag-todo-${todo.id}"),
+                    modifier = Modifier.onFirstLine().testTag("drag-todo-${todo.id}"),
                 )
             }
         }
@@ -710,6 +714,7 @@ private fun TodoRow(
                     contentDescription = "Pinned",
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier
+                        .onFirstLine()
                         .size(18.dp)
                         .testTag("todo-pinned-${todo.id}"),
                 )

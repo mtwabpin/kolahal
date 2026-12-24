@@ -1,18 +1,15 @@
-// LAST_UPDATED: [2026-12-24 Thu 14:14]
+// LAST_UPDATED: [2026-12-24 Thu 16:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -28,7 +25,6 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -51,7 +47,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -101,6 +96,8 @@ import com.mtwabpin.kolahal.ui.shaders.SharedShaderPage
 import com.mtwabpin.kolahal.ui.SheetCloser
 import com.mtwabpin.kolahal.ui.SheetPager
 import com.mtwabpin.kolahal.ui.SheetPlace
+import com.mtwabpin.kolahal.ui.WrapRow
+import com.mtwabpin.kolahal.ui.wordsAtStart
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
 import com.mtwabpin.kolahal.ui.theme.segColors
 import com.mtwabpin.kolahal.ui.theme.segShapes
@@ -369,19 +366,23 @@ internal fun sharedIn(added: Int): String =
 internal fun SharedFailures(failed: List<ScriptCatalog.Listing>, onRetry: () -> Unit) {
     val (unreached, wrong) = failed.partition { it.error == ScriptCatalog.UNREACHABLE }
     val nothing = unreached.any { it.readAt == null }
-    Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).announced()) {
+    val side = Modifier.padding(horizontal = 16.dp)
+    Column(Modifier.padding(vertical = 8.dp).announced()) {
         if (unreached.isNotEmpty()) Text(
             if (nothing) UNREACHED else UNREACHED_KEPT,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            style = MaterialTheme.typography.bodyMedium
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = side,
         )
         wrong.forEach { l ->
             Text(
                 "Can't read ${l.source.name}: ${l.error}",
                 color = MaterialTheme.colorScheme.error,
-                style = MaterialTheme.typography.bodyMedium
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = side,
             )
         }
+        // The button's own padding puts its label where the lines above start.
         TextButton(shapes = ButtonDefaults.shapes(), onClick = onRetry) { Text("Try again") }
     }
 }
@@ -415,10 +416,7 @@ internal fun SharedButtons(
     onUninstall: () -> Unit,
     installed: @Composable () -> Unit = {},
 ) {
-    FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
+    WrapRow {
         when (state) {
             ScriptCatalog.State.NOT_INSTALLED, null -> Button(
                 shapes = ButtonDefaults.shapes(),
@@ -438,6 +436,7 @@ internal fun SharedButtons(
 
             ScriptCatalog.State.MODIFIED -> ErrorTextButton(
                 onClick = onReplace,
+                modifier = Modifier.wordsAtStart(),
                 enabled = ready
             ) {
                 Text("Replace your edited copy")
@@ -471,15 +470,11 @@ internal fun SharedButtons(
 internal fun <T> SharedCode(result: Result<T>?, what: String = "code", show: @Composable (T) -> Unit) {
     // Folded at first: few read it, and its long lines, which scroll sideways, would take the swipe to the next page.
     var open by remember { mutableStateOf(false) }
-    // The button's own padding before its icon hangs out past the page's edge, so the icon lines up with the
-    // facts above it (Runs, Uses, …) and its press still has its full shape.
-    val padding = ButtonDefaults.TextButtonWithIconContentPadding
-    val start = padding.calculateStartPadding(LocalLayoutDirection.current)
+    // Its icon lines up with the facts above it (Runs, Uses, …).
     TextButton(
         shapes = ButtonDefaults.shapes(),
         onClick = { open = !open },
-        contentPadding = padding,
-        modifier = Modifier.offset(x = -start).testTag("shared-code-toggle"),
+        modifier = Modifier.wordsAtStart().testTag("shared-code-toggle"),
     ) { IconLabel(R.drawable.ic_code, if (open) "Hide $what" else "Show $what") }
     if (!open) return
     Spacer(Modifier.height(8.dp))
@@ -741,7 +736,6 @@ internal fun SharedPageFrame(
             facts()
             Spacer(Modifier.height(16.dp))
         }
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         Box(
             Modifier
                 .fillMaxWidth()

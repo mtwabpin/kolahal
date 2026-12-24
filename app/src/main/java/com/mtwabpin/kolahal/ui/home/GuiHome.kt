@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:33]
+// LAST_UPDATED: [2026-12-24 Thu 15:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -107,6 +107,7 @@ import com.mtwabpin.kolahal.ui.theme.page
 import com.mtwabpin.kolahal.ui.tty.OverShaderBox
 import com.mtwabpin.kolahal.ui.tty.rememberOverShader
 import com.mtwabpin.kolahal.ui.tty.rememberPeekShader
+import com.mtwabpin.kolahal.ui.tty.rememberPlayedShader
 import com.mtwabpin.kolahal.ui.tty.rememberPlayedOnHome
 import com.mtwabpin.kolahal.ui.tty.rememberShaderMeta
 import kotlinx.coroutines.launch
@@ -139,6 +140,8 @@ internal fun GuiHome(
     previewTyping: Boolean,
     /** The shader a preview shows home with, if any. */
     previewShader: String?,
+    /** Whether a one-off that plays now plays over a preview too. */
+    previewPlays: Boolean,
     /** Something is typed at the prompt. Its text is read only where it shows, so a key press doesn't rebuild home. */
     hasInput: Boolean,
     status: Status,
@@ -217,7 +220,7 @@ internal fun GuiHome(
     val scrambledHome = LocalScramble.current != null && !preview
     val scrambleWaves = remember { LogDecode() }.takeIf { scrambledHome }
     if (scrambleWaves != null) ScrambleWaves(scrambleWaves, state.scroll.list, rows.firstOrNull()?.key)
-    val played = rememberPlayedOnHome(on = !preview && !PlainStart.on)
+    val played = if (preview) rememberPlayedShader(on = previewPlays) else rememberPlayedOnHome(on = !PlainStart.on)
     val shaderMeta = rememberShaderMeta(if (preview) previewShader else shaderName)
     val share = WallpaperChoice.homeShare(
         remember(configVersion) { config[Keys.LOG_WALLPAPER] }, shaderMeta.takeIf { shader != Modifier }
@@ -248,7 +251,8 @@ internal fun GuiHome(
             .windowInsetsPadding(
                 WindowInsets.navigationBars
                     .add(WindowInsets(bottom = remember(configVersion) { config[Keys.PROMPT_BOTTOM_PADDING].dp }))
-                    .union(WindowInsets.ime),
+                    // A keyboard over a preview is the page's: home under it stays as it is.
+                    .let { if (preview) it else it.union(WindowInsets.ime) },
             )
     ) {
         // A hardware keyboard already has these keys, so the bar follows the on-screen keyboard only.

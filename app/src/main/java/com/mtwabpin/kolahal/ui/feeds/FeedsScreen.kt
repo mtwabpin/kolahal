@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 13:55]
+// LAST_UPDATED: [2026-12-24 Thu 16:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.feeds
 
@@ -8,7 +8,6 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -39,7 +38,6 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.foundation.layout.Box
@@ -99,6 +97,8 @@ import com.mtwabpin.kolahal.script.Files
 import com.mtwabpin.kolahal.terminal.GuiWindow
 import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
+import com.mtwabpin.kolahal.ui.EmptyPage
+import com.mtwabpin.kolahal.ui.EmptyPicture
 import com.mtwabpin.kolahal.ui.MenuPopup
 import com.mtwabpin.kolahal.ui.SheetTitle
 import com.mtwabpin.kolahal.ui.TabTitle
@@ -114,9 +114,9 @@ import com.mtwabpin.kolahal.ui.DialogBars
 import com.mtwabpin.kolahal.ui.DragEdgeScroll
 import com.mtwabpin.kolahal.ui.keepPlace
 import com.mtwabpin.kolahal.ui.launchPicker
-import com.mtwabpin.kolahal.ui.EmptyNote
 import com.mtwabpin.kolahal.ui.ErrorTextButton
 import com.mtwabpin.kolahal.ui.FeatureTabs
+import com.mtwabpin.kolahal.ui.FieldLabel
 import com.mtwabpin.kolahal.ui.GroupHeader
 import com.mtwabpin.kolahal.ui.GuiListPage
 import com.mtwabpin.kolahal.ui.GuiSheet
@@ -128,10 +128,13 @@ import com.mtwabpin.kolahal.ui.PageBack
 import com.mtwabpin.kolahal.ui.PageHint
 import com.mtwabpin.kolahal.ui.SwitchRow
 import com.mtwabpin.kolahal.ui.TagsRow
+import com.mtwabpin.kolahal.ui.WrapRow
 import com.mtwabpin.kolahal.ui.fieldColors
+import com.mtwabpin.kolahal.ui.onFirstLine
 import com.mtwabpin.kolahal.ui.produceIo
 import com.mtwabpin.kolahal.ui.relative
 import com.mtwabpin.kolahal.ui.rememberSheetCloser
+import com.mtwabpin.kolahal.ui.wordsAtStart
 import com.mtwabpin.kolahal.ui.settings.FEEDS_CATEGORY
 import com.mtwabpin.kolahal.ui.settings.applies
 import com.mtwabpin.kolahal.ui.settings.categorySettings
@@ -608,17 +611,11 @@ private fun FeedListPage(
         when {
             rows.isEmpty() -> {
                 animatedItem(key = "empty") {
-                    EmptyNote("No feeds yet. Tap “Add feed” or import an OPML file from another reader.")
+                    EmptyPage(EmptyPicture.FEEDS, "No feeds yet", "Add a site, or import an OPML file")
                 }
                 animatedItem(key = "import") {
                     ActionGroup(
                         listOf(
-                            Action(
-                                R.drawable.ic_add,
-                                "Add a feed",
-                                "Paste a site or feed address (RSS or Atom)",
-                                onClick = onAdd
-                            ),
                             Action(
                                 R.drawable.ic_upload,
                                 "Import OPML",
@@ -634,12 +631,12 @@ private fun FeedListPage(
                 // The list's first row: the feeds' rows follow it ([FIRST_FEED_ROW]).
                 item(key = "h:subs") {
                     // The reading is in the Feeds window; its link sits at the end of the heading.
-                    Row(verticalAlignment = Alignment.Bottom) {
-                        Box(Modifier.weight(1f)) { GroupHeader("Subscriptions") }
+                    Row {
+                        Box(Modifier.weight(1f).alignByBaseline()) { GroupHeader("Subscriptions", first = true) }
                         TextButton(
                             shapes = ButtonDefaults.shapes(),
                             onClick = onOpenFeeds,
-                            modifier = Modifier.padding(bottom = 2.dp),
+                            modifier = Modifier.alignByBaseline(),
                         ) { Text("Open feeds") }
                     }
                 }
@@ -707,6 +704,7 @@ private fun FeedRow(
         // The handle first, always shown; the list takes a drag that starts on it ([HANDLE_WIDTH]).
         leadingContent = {
             Row(
+                Modifier.onFirstLine(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
@@ -783,10 +781,7 @@ private fun FeedSheet(
         )
 
         Spacer(Modifier.height(16.dp))
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
+        WrapRow {
             Button(shapes = ButtonDefaults.shapes(), onClick = onRefresh) {
                 IconLabel(R.drawable.ic_refresh, "Refresh now")
             }
@@ -804,17 +799,10 @@ private fun FeedSheet(
         }
 
         Spacer(Modifier.height(16.dp))
-        Text(
-            "Tags",
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier
-                .padding(bottom = 8.dp)
-                .semantics { heading() },
-        )
+        FieldLabel("Tags", chips = feed.tags.isNotEmpty())
         TagsRow(feed.tags, known, id = FEED_TAGS_ID, fieldOpen = true, onChange = onTags)
 
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(16.dp))
         SwitchRow(
             "Notifications",
             "Post a notification for new items",
@@ -830,14 +818,14 @@ private fun FeedSheet(
         )
         SwitchRow("Enabled", "Fetch this feed on its schedule", feed.enabled, onChange = onEnabled)
 
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(16.dp))
         IntervalSelector("Refresh every", feed.intervalMin, onInterval, FEED_INTERVALS)
 
         // Actions that change the subscription itself are grouped at the end:
         // - Edit address, to fix a typo or follow a feed that moved, without removing and adding it again.
         // - Remove feed.
         Spacer(Modifier.height(16.dp))
-        Row {
+        Row(Modifier.wordsAtStart(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             TextButton(shapes = ButtonDefaults.shapes(), onClick = onEditAddress) {
                 IconLabel(R.drawable.ic_edit, "Edit address")
             }

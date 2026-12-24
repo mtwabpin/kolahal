@@ -1,13 +1,11 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:41]
+// LAST_UPDATED: [2026-12-24 Thu 16:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.forms
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -73,11 +71,14 @@ import com.mtwabpin.kolahal.script.FormRuns
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.DayPickDialog
 import com.mtwabpin.kolahal.ui.DialogBars
+import com.mtwabpin.kolahal.ui.DialogButtons
+import com.mtwabpin.kolahal.ui.FieldLabel
 import com.mtwabpin.kolahal.ui.GuiSheet
 import com.mtwabpin.kolahal.ui.PlainSwitchRow
 import com.mtwabpin.kolahal.ui.SearchField
 import com.mtwabpin.kolahal.ui.SheetCloser
 import com.mtwabpin.kolahal.ui.TimePickDialog
+import com.mtwabpin.kolahal.ui.WrapRow
 import com.mtwabpin.kolahal.ui.announced
 import com.mtwabpin.kolahal.ui.fadeSwap
 import com.mtwabpin.kolahal.ui.fieldColors
@@ -292,17 +293,6 @@ private fun SaveButton(word: String, danger: Boolean, enabled: Boolean, running:
     }
 }
 
-/** A field's label over chips or a row, as a text field has its own inside it. */
-@Composable
-private fun FieldLabel(label: String) {
-    Text(
-        label,
-        style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(start = 4.dp, bottom = 8.dp),
-    )
-}
-
 /** What is wrong with a field of chips or a row, under it, as a text field says it. It opens and closes rather than jumping. */
 @Composable
 private fun FieldMessage(message: String?) {
@@ -420,12 +410,8 @@ private fun DateField(
     val day = FormDays.day(raw, today)
     val picked = FormDays.picked(field, raw, today)
     Column(Modifier.fillMaxWidth()) {
-        FieldLabel(label)
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.testTag(formFieldTag(field.name)),
-        ) {
+        FieldLabel(label, heading = false, chips = true)
+        WrapRow(modifier = Modifier.testTag(formFieldTag(field.name))) {
             FormDays.chips(field, today).forEach { (word, chip) ->
                 val on = day == chip
                 FilterChip(
@@ -518,7 +504,7 @@ private fun TimeField(
     val keyboardDown = rememberKeyboardDown()
     val shown = FormTimes.shown(raw, clock24)
     Column(Modifier.fillMaxWidth()) {
-        FieldLabel(label)
+        FieldLabel(label, heading = false, chips = true)
         FilterChip(
             selected = shown != null,
             onClick = {
@@ -564,12 +550,8 @@ private fun ChoiceField(
     onPick: (String?) -> Unit,
 ) {
     Column(Modifier.fillMaxWidth()) {
-        FieldLabel(label)
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.testTag(formFieldTag(field.name)),
-        ) {
+        FieldLabel(label, heading = false, chips = true)
+        WrapRow(modifier = Modifier.testTag(formFieldTag(field.name))) {
             field.choices.forEach { choice ->
                 val on = raw == choice.value
                 val icon = choice.icon
@@ -617,7 +599,7 @@ private fun AppField(
     val keyboardDown = rememberKeyboardDown()
     val app = remember(raw, apps) { raw?.let { pkg -> apps.firstOrNull { it.pkg == pkg } } }
     Column(Modifier.fillMaxWidth()) {
-        FieldLabel(label)
+        FieldLabel(label, heading = false)
         Surface(
             onClick = {
                 keyboardDown()
@@ -683,8 +665,7 @@ private fun AppPicker(apps: List<AppEntry>, clearable: Boolean, onDismiss: () ->
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .heightIn(min = 56.dp)
-                                .clickable(role = Role.Button) { onPick(app) }
-                                .padding(horizontal = 4.dp),
+                                .clickable(role = Role.Button) { onPick(app) },
                         ) {
                             AppIcon(app, 40.dp)
                             Spacer(Modifier.width(16.dp))
@@ -695,7 +676,7 @@ private fun AppPicker(apps: List<AppEntry>, clearable: Boolean, onDismiss: () ->
             }
         },
         confirmButton = {
-            Row {
+            DialogButtons {
                 if (clearable) TextButton(shapes = ButtonDefaults.shapes(), onClick = { onPick(null) }) { Text("Clear") }
                 TextButton(shapes = ButtonDefaults.shapes(), onClick = onDismiss) { Text("Cancel") }
             }

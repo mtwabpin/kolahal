@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:40]
+// LAST_UPDATED: [2026-12-24 Thu 16:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.usage
 
@@ -27,6 +27,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.LastBaseline
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -41,15 +42,19 @@ import androidx.lifecycle.compose.currentStateAsState
 import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.commands.Accesses
 import com.mtwabpin.kolahal.ui.AccessNeeded
+import com.mtwabpin.kolahal.ui.EmptyPage
+import com.mtwabpin.kolahal.ui.EmptyPicture
 import com.mtwabpin.kolahal.ui.animatedItem
 import com.mtwabpin.kolahal.ui.animatedItemsIndexed
 import com.mtwabpin.kolahal.ui.CommandScreen
 import com.mtwabpin.kolahal.ui.ConnectedChoices
-import com.mtwabpin.kolahal.ui.EmptyNote
 import com.mtwabpin.kolahal.ui.fadeSwap
 import com.mtwabpin.kolahal.ui.PageWay
 import com.mtwabpin.kolahal.ui.GroupHeader
+import com.mtwabpin.kolahal.ui.LIST_TOP
 import com.mtwabpin.kolahal.ui.PageHint
+import com.mtwabpin.kolahal.ui.PageIntro
+import com.mtwabpin.kolahal.ui.TitleAndValue
 import com.mtwabpin.kolahal.ui.openUsageAccess
 import com.mtwabpin.kolahal.ui.pageSides
 import com.mtwabpin.kolahal.ui.produceIo
@@ -256,7 +261,7 @@ private fun UsageList(
         LazyColumn(
             state = listState,
             contentPadding = pageSides().padding(
-                top = padding.calculateTopPadding(),
+                top = padding.calculateTopPadding() + LIST_TOP,
                 bottom = padding.calculateBottomPadding() + 24.dp,
             ),
             verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
@@ -265,9 +270,9 @@ private fun UsageList(
                 .navigationBarScrim()
                 .testTag("usage-list"),
         ) {
-            item(key = "line") { Line(USAGE_LINE) }
+            item(key = "line") { PageIntro(USAGE_LINE) }
             if (!granted) {
-                item(key = "what") { Line(USAGE_ACCESS_LINE, Modifier.testTag("usage-no-access-line")) }
+                item(key = "what") { PageIntro(USAGE_ACCESS_LINE, Modifier.testTag("usage-no-access-line")) }
                 item(key = "access") {
                     AccessNeeded(Accesses.USAGE, { onAsk() }, Modifier.padding(horizontal = 16.dp))
                 }
@@ -275,7 +280,9 @@ private fun UsageList(
             }
             when {
                 shown == null -> animatedItem(key = "loading") { ListLoading() }
-                shown.buckets.isEmpty() || bucket == null -> animatedItem(key = "empty") { EmptyNote("No usage data") }
+                shown.buckets.isEmpty() || bucket == null -> animatedItem(key = "empty") {
+                    EmptyPage(EmptyPicture.USAGE, "No usage data", "Android has nothing recorded yet")
+                }
                 else -> {
                     animatedItem(key = "chart") {
                         ChartCard(
@@ -306,17 +313,6 @@ private fun UsageList(
     }
 }
 
-/** One line of words under the title, in the rows' margin. */
-@Composable
-internal fun Line(text: String, modifier: Modifier = Modifier) {
-    Text(
-        text,
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
-    )
-}
-
 /**
  * The picked bucket under the chart: its range (a heading), its screen-on time large, and beside it
  * the phone's numbers Android gives for it. Picking another bucket cross-fades the two.
@@ -345,7 +341,6 @@ private fun PickedNumbers(b: Bucket, words: AndroidBuckets.Words) {
                 .testTag("usage-bucket-header"),
         )
         Row(
-            verticalAlignment = Alignment.Bottom,
             horizontalArrangement = Arrangement.spacedBy(16.dp),
             modifier = Modifier
                 .fillMaxWidth()
@@ -354,6 +349,7 @@ private fun PickedNumbers(b: Bucket, words: AndroidBuckets.Words) {
             // One node: "Screen on, 6h 12m".
             Column(
                 Modifier
+                    .alignBy(LastBaseline)
                     .semantics(mergeDescendants = true) {}
                     .testTag("usage-screen-time")
             ) {
@@ -367,7 +363,8 @@ private fun PickedNumbers(b: Bucket, words: AndroidBuckets.Words) {
                     style = MaterialTheme.typography.headlineLarge,
                 )
             }
-            Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
+            // The last line of each on one baseline.
+            Column(Modifier.weight(1f).alignBy(LastBaseline), horizontalAlignment = Alignment.End) {
                 words.facts(b).forEach {
                     Text(
                         it,
@@ -427,11 +424,21 @@ private fun LazyListScope.apps(
                     ShareBar(AndroidBuckets.share(app, b), Modifier.padding(top = 6.dp))
                 }
             },
-            trailingContent = { Text(words.span(app.inFront), style = MaterialTheme.typography.bodyMedium) },
             modifier = Modifier
                 .fillMaxWidth()
                 .testTag("usage-app-${app.pkg}"),
-        ) { Text(app.name, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        ) {
+            TitleAndValue(
+                title = { Text(app.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                value = {
+                    Text(
+                        words.span(app.inFront),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                },
+            )
+        }
     }
     if (more) animatedItem(key = "all") {
         SegmentedListItem(

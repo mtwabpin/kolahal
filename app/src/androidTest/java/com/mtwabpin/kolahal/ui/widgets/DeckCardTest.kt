@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 17:58]
+// LAST_UPDATED: [2026-12-24 Thu 15:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -107,6 +107,26 @@ class DeckCardTest {
         front("Mark as done").performClick()
         shows("Ask for a new card, Call the bank, 2 of 3", DECK_NEXT)
         compose.runOnIdle { assertEquals(listOf<String?>("done 1", "done 2"), runs) }
+    }
+
+    /** A run that puts another card where one is turned shows that card's front, not its answer. A new text under the same card leaves it turned. */
+    @Test
+    fun anotherCardWhereOneIsTurnedShowsItsFront() {
+        val door = WidgetSpec.DeckCard("a porta", back = "the door")
+        val key = WidgetSpec.DeckCard("a chave", back = "the key")
+        deck = deckOf(door, milk)
+        show()
+        front("a porta, 1 of 2").performClick()
+        shows("the door, a porta, 1 of 2", DECK_NEXT)
+        compose.runOnIdle { deck = deckOf(door.copy(button = done(3)), milk, gym) }
+        shows("the door, a porta, 1 of 3", DECK_NEXT)
+        compose.runOnIdle { deck = deckOf(key, milk) }
+        shows("a chave, 1 of 2", DECK_TURN)
+        // The first card is back, at its front, and a tap turns it as before.
+        compose.runOnIdle { deck = deckOf(door, milk) }
+        shows("a porta, 1 of 2", DECK_TURN)
+        front("a porta, 1 of 2").performClick()
+        shows("the door, a porta, 1 of 2", DECK_NEXT)
     }
 
     /** A run that brings fewer cards leaves the deck at its last one, and a tap goes on from there. */

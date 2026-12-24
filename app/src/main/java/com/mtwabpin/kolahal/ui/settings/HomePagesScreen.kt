@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:40]
+// LAST_UPDATED: [2026-12-24 Thu 16:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -52,6 +52,7 @@ import com.mtwabpin.kolahal.ui.GuiListPage
 import com.mtwabpin.kolahal.ui.keepPlace
 import com.mtwabpin.kolahal.ui.PageBack
 import com.mtwabpin.kolahal.ui.PageHint
+import com.mtwabpin.kolahal.ui.onFirstLine
 import com.mtwabpin.kolahal.ui.onHandle
 import com.mtwabpin.kolahal.ui.pageSides
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
@@ -194,6 +195,7 @@ internal fun HomePagesScreen(vm: TerminalViewModel) {
                                     }
                                 ),
                                 null,
+                                Modifier.onFirstLine(),
                                 tint = MaterialTheme.colorScheme.primary,
                             )
                         },
@@ -202,7 +204,7 @@ internal fun HomePagesScreen(vm: TerminalViewModel) {
                                 painterResource(R.drawable.ic_drag_handle),
                                 contentDescription = "Drag $title",
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.testTag("drag-page-${entry.id}"),
+                                modifier = Modifier.onFirstLine().testTag("drag-page-${entry.id}"),
                             )
                         },
                         modifier = Modifier

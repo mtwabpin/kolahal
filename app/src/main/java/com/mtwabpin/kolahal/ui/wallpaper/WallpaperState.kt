@@ -1,10 +1,11 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:24]
+// LAST_UPDATED: [2026-12-24 Thu 16:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.wallpaper
 
 import android.content.Context
 import androidx.core.util.AtomicFile
 import com.mtwabpin.kolahal.script.Json
+import com.mtwabpin.kolahal.shader.ShaderClock
 import java.io.File
 
 /**
@@ -30,6 +31,8 @@ data class WallpaperState(
     val touch: Boolean = true,
     /** It is kept still (`screen.shader-still`, [com.mtwabpin.kolahal.shader.ShaderStill]). A file written before there was the setting has none: off. */
     val still: Boolean = false,
+    /** The most frames a second a moving shader is drawn (`screen.shader-fps`, [ShaderClock.most]). A file written before there was the setting has none: 30, as then. */
+    val fps: Int = ShaderClock.FPS,
     /** Which moment a shader that is kept still shows ([ShaderStill.count], `shader.redraw`); 0 while it isn't. */
     val redraw: Int = 0,
     /**
@@ -49,7 +52,7 @@ data class WallpaperState(
             "name" to name, "code" to code, "set" to set, "follows" to follows, "formulas" to formulas, "given" to given,
             "dark" to dark.mapValues { it.value.toString() }, "light" to light.mapValues { it.value.toString() },
             "alwaysDark" to alwaysDark, "cellW" to cellW.toDouble(), "cellH" to cellH.toDouble(), "touch" to touch,
-            "still" to still, "redraw" to redraw.toString(),
+            "still" to still, "fps" to fps.toString(), "redraw" to redraw.toString(),
             "photo" to photo.toString(), "phoneTheme" to phoneTheme,
         )
     )
@@ -67,6 +70,7 @@ data class WallpaperState(
                 cellW = (all["cellW"] as Number).toFloat(), cellH = (all["cellH"] as Number).toFloat(),
                 touch = all["touch"] != false,
                 still = all["still"] == true,
+                fps = all["fps"]?.toString()?.let(ShaderClock::most) ?: ShaderClock.FPS,
                 redraw = all["redraw"]?.toString()?.toIntOrNull() ?: 0,
                 photo = all["photo"]?.toString()?.toLongOrNull() ?: 0L,
                 phoneTheme = all["phoneTheme"]?.toString().orEmpty(),

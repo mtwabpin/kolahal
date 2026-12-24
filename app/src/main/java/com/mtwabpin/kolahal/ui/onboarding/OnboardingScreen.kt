@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:33]
+// LAST_UPDATED: [2026-12-24 Thu 16:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.onboarding
 
@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -19,13 +18,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.BottomAppBarDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
@@ -74,8 +71,11 @@ import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.ConnectedChoices
 import com.mtwabpin.kolahal.ui.PageBack
 import com.mtwabpin.kolahal.ui.SwitchRow
+import com.mtwabpin.kolahal.ui.WrapRow
+import com.mtwabpin.kolahal.ui.bottomBarRoom
 import com.mtwabpin.kolahal.ui.crossFade
 import com.mtwabpin.kolahal.ui.narrowOut
+import com.mtwabpin.kolahal.ui.onFirstLine
 import com.mtwabpin.kolahal.ui.produceIo
 import com.mtwabpin.kolahal.ui.scripts.STARTER_SETS
 import com.mtwabpin.kolahal.ui.settings.StatusDot
@@ -85,6 +85,7 @@ import com.mtwabpin.kolahal.ui.theme.Term
 import com.mtwabpin.kolahal.ui.theme.segColors
 import com.mtwabpin.kolahal.ui.theme.segShapes
 import com.mtwabpin.kolahal.ui.widenIn
+import com.mtwabpin.kolahal.ui.wordsAtStart
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 
@@ -136,14 +137,13 @@ fun OnboardingScreen(vm: TerminalViewModel) {
                 TourBar(
                     Modifier
                         .fillMaxWidth()
-                        .windowInsetsPadding(BottomAppBarDefaults.windowInsets)
-                        .padding(horizontal = 16.dp, vertical = 16.dp),
+                        .bottomBarRoom(TOUR_MARGIN),
                     start = {
                         // Back, then Skip beside it; on the first page Skip has Back's place. No Skip on the last.
                         // Each fades and opens or closes its room as the page changes.
                         val enter = widenIn()
                         val exit = narrowOut()
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.wordsAtStart(), verticalAlignment = Alignment.CenterVertically) {
                             AnimatedVisibility(pager.currentPage > 0, enter = enter, exit = exit) {
                                 TextButton(
                                     shapes = ButtonDefaults.shapes(),
@@ -205,6 +205,9 @@ fun OnboardingScreen(vm: TerminalViewModel) {
         }
     }
 }
+
+/** The sides of the tour's pages, and of the bar under them. */
+private val TOUR_MARGIN = 24.dp
 
 /**
  * The tour's bottom bar: [start] (Back and Skip) at the start, [end] (Next) at the end, and [dots]
@@ -275,7 +278,7 @@ private fun Page(
     Column(
         Modifier
             .fillMaxSize()
-            .padding(horizontal = 24.dp)
+            .padding(horizontal = TOUR_MARGIN)
     ) {
         Text(
             title,
@@ -475,6 +478,7 @@ private fun TheLog(vm: TerminalViewModel) =
                         Icon(
                             painterResource(icon),
                             null,
+                            Modifier.onFirstLine(),
                             tint = MaterialTheme.colorScheme.primary
                         )
                     },
@@ -611,7 +615,7 @@ private fun Done(vm: TerminalViewModel) = Page("You're all set") {
     Text("Plugins", style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
     BodyCode("Plugins add commands, widgets and timers, written in Lua or JavaScript. `plugins` shows yours, and Get plugins there has ready-made ones to read and install.")
     Text("Try one on the home screen:", style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    WrapRow {
         listOf("fetch", "cal", "date tokyo", "help", "plugins").forEach { cmd ->
             FilledTonalButton(
                 shapes = ButtonDefaults.shapes(),

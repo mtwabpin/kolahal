@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:19]
+// LAST_UPDATED: [2026-12-24 Thu 17:07]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -17,6 +17,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -502,13 +503,14 @@ fun WidgetPickerScreen(vm: TerminalViewModel, onPick: (ProviderEntry) -> Unit) {
 private fun AppHeader(g: ProviderGroup) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.padding(start = 4.dp, top = 16.dp, bottom = 4.dp)
+        // The icon and the words stand where a row's do, and the cards' words under them.
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp)
     ) {
         if (g.icon != null) Image(
             g.icon,
             null,
-            Modifier.size(32.dp)
-        ) else Icon(painterResource(R.drawable.ic_widgets), null, Modifier.size(32.dp))
+            Modifier.size(24.dp)
+        ) else Icon(painterResource(R.drawable.ic_widgets), null, Modifier.size(24.dp))
         Spacer(Modifier.width(12.dp))
         Text(
             g.label,
@@ -573,18 +575,21 @@ private fun KolahalWidgetCard(
         modifier = Modifier.fillMaxWidth(),
     ) {
         if (preview != null) {
-            Column(Modifier.padding(12.dp)) {
+            Column(Modifier.padding(CARD_ROOM)) {
                 Box(Modifier.alpha(if (full) DIMMED else 1f)) { preview() }
                 Spacer(Modifier.height(10.dp))
                 KolahalWidgetLine(title, what, size, added, full)
             }
         } else {
-            Box(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+            Box(Modifier.padding(CARD_ROOM)) {
                 KolahalWidgetLine(title, what, size, added, full)
             }
         }
     }
 }
+
+/** The room in a card of the list: its words start and end where a row's do. */
+private val CARD_ROOM = PaddingValues(horizontal = 16.dp, vertical = 12.dp)
 
 /** What a row that can add no more is drawn at: Material's emphasis for disabled content. */
 private const val DIMMED = 0.38f
@@ -699,7 +704,7 @@ private fun ProviderCard(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Column(Modifier.padding(12.dp)) {
+        Column(Modifier.padding(CARD_ROOM)) {
             Box(
                 Modifier
                     .fillMaxWidth()

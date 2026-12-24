@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:00]
+// LAST_UPDATED: [2026-12-24 Thu 16:19]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.feeds
 
@@ -70,17 +70,20 @@ import com.mtwabpin.kolahal.feeds.FeedRepository
 import com.mtwabpin.kolahal.feeds.FeedScheduler
 import com.mtwabpin.kolahal.feeds.FeedTags
 import com.mtwabpin.kolahal.feeds.feedSearchWords
+import com.mtwabpin.kolahal.ui.EmptyPage
+import com.mtwabpin.kolahal.ui.EmptyPicture
 import com.mtwabpin.kolahal.ui.MenuPopup
+import com.mtwabpin.kolahal.ui.NoMatchNote
 import com.mtwabpin.kolahal.ui.animatedItem
 import com.mtwabpin.kolahal.ui.animatedItemsIndexed
 import com.mtwabpin.kolahal.ui.CommandScreen
 import com.mtwabpin.kolahal.ui.ConnectedChoices
-import com.mtwabpin.kolahal.ui.EmptyNote
 import com.mtwabpin.kolahal.ui.LabeledIconButton
 import com.mtwabpin.kolahal.ui.ListReach
 import com.mtwabpin.kolahal.ui.PageHint
 import com.mtwabpin.kolahal.ui.SearchTopBar
 import com.mtwabpin.kolahal.ui.inViewAtOpen
+import com.mtwabpin.kolahal.ui.noMatchText
 import com.mtwabpin.kolahal.ui.pageSides
 import com.mtwabpin.kolahal.ui.produceIo
 import com.mtwabpin.kolahal.ui.shrinkToFit
@@ -590,17 +593,15 @@ internal fun FeedReaderScreen(asked: FeedPick?, onClose: () -> Unit, onSettings:
                     }
 
                     items == null -> Unit
+                    items.isEmpty() && words.isNotEmpty() -> animatedItem(key = "none") { NoMatchNote(noMatchText("item", query)) }
                     items.isEmpty() -> animatedItem(key = "empty") {
-                        EmptyNote(
-                            when {
-                                words.isNotEmpty() -> "No item matches “${query.trim()}”"
-                                listShow == Show.SAVED -> "Nothing saved. Swipe an item to the left to save it."
-                                listShow == Show.UNREAD && total > 0 -> caughtUp(total)
-                                feed == null -> "No items yet. Pull down to refresh."
-                                feed.lastFetch == null -> "Not fetched yet. Pull down to refresh."
-                                else -> "No items in this feed"
-                            }
-                        )
+                        when {
+                            listShow == Show.SAVED -> EmptyPage(EmptyPicture.FEEDS, "Nothing saved", "Swipe an item to the left to save it")
+                            listShow == Show.UNREAD && total > 0 -> EmptyPage(EmptyPicture.CALM, CAUGHT_UP, readHidden(total))
+                            feed == null -> EmptyPage(EmptyPicture.FEEDS, "No items yet", PULL_TO_REFRESH)
+                            feed.lastFetch == null -> EmptyPage(EmptyPicture.FEEDS, "Not fetched yet", PULL_TO_REFRESH)
+                            else -> EmptyPage(EmptyPicture.FEEDS, "No items in this feed", null)
+                        }
                     }
 
                     else -> {
@@ -650,7 +651,7 @@ private fun NoFeeds(text: String, action: String, onSettings: () -> Unit, modifi
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
-        EmptyNote(text, bottom = 16.dp)
+        EmptyPage(EmptyPicture.FEEDS, text, null, bottom = 16.dp)
         FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = onSettings) { Text(action) }
     }
 }
@@ -683,8 +684,16 @@ internal fun matchCount(n: Int, where: String) = (if (n == 1) "1 item matches" e
 /** How a screen reader reads a tag's line in the feed picker's menu: "Tag tech, 19 unread". */
 private fun tagWords(tag: String, unread: Int) = if (unread > 0) "Tag $tag, $unread unread" else "Tag $tag"
 
-/** The line at the end of the unread items, or the page's note when none is unread: [hidden] read items aren't shown. */
-private fun caughtUp(hidden: Int) = if (hidden > 0) "All caught up · $hidden read hidden" else "All caught up"
+/** The line at the end of the unread items: [hidden] read items aren't shown. */
+private fun caughtUp(hidden: Int) = if (hidden > 0) "$CAUGHT_UP · ${readHidden(hidden)}" else CAUGHT_UP
+
+/** What the page says when no item is unread, over [readHidden]. */
+private const val CAUGHT_UP = "All caught up"
+
+private fun readHidden(count: Int) = "$count read hidden"
+
+/** The line of a page whose items haven't come yet. */
+private const val PULL_TO_REFRESH = "Pull down to refresh"
 
 /**
  * The one row at the bottom, docked over the navigation bar, [BAR_HEIGHT] high. Two parts fill it,

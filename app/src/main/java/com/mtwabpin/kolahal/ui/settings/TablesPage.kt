@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:41]
+// LAST_UPDATED: [2026-12-24 Thu 16:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -63,6 +62,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.ui.EmptyNote
+import com.mtwabpin.kolahal.ui.EmptyPage
+import com.mtwabpin.kolahal.ui.EmptyPicture
 import com.mtwabpin.kolahal.ui.GroupHeader
 import com.mtwabpin.kolahal.ui.GuiListPage
 import com.mtwabpin.kolahal.ui.GuiSheet
@@ -70,7 +71,10 @@ import com.mtwabpin.kolahal.ui.NoMatchNote
 import com.mtwabpin.kolahal.ui.SearchField
 import com.mtwabpin.kolahal.ui.SheetAction
 import com.mtwabpin.kolahal.ui.SheetActions
+import com.mtwabpin.kolahal.ui.bottomBarRoom
 import com.mtwabpin.kolahal.ui.copyText
+import com.mtwabpin.kolahal.ui.onFirstLine
+import com.mtwabpin.kolahal.ui.rowGap
 import com.mtwabpin.kolahal.ui.theme.Term
 import com.mtwabpin.kolahal.ui.theme.navigationBarScrim
 import com.mtwabpin.kolahal.ui.theme.segColors
@@ -92,10 +96,10 @@ internal const val TABLES_PAGE = "lab-tables"
 /** Each database and its tables ([databases], null while they are read). A tap on a table opens it. */
 internal fun LazyListScope.tablesPage(databases: List<DatabaseSummary>?, onOpen: (Tables.Ref) -> Unit) {
     if (databases == null) return
-    if (databases.isEmpty()) item(key = "tables:none") { EmptyNote("No databases") }
+    if (databases.isEmpty()) item(key = "tables:none") { EmptyPage(EmptyPicture.TABLES, "No databases", null) }
     for (database in databases) {
         item(key = "h:tables:${database.id}") {
-            GroupHeader(database.title)
+            GroupHeader(database.title, first = database === databases.first())
             if (database.plugin) Text(
                 "Plugin's database",
                 style = MaterialTheme.typography.bodySmall,
@@ -122,17 +126,19 @@ internal fun LazyListScope.tablesPage(databases: List<DatabaseSummary>?, onOpen:
 @Composable
 private fun TableListRow(table: TableSummary, index: Int, count: Int, onOpen: () -> Unit) {
     if (table.problem != null) SegmentedListItem(
+        modifier = Modifier.rowGap(),
         shapes = segShapes(index, count),
         colors = segColors(),
         supportingContent = { Text("Can't be read: ${table.problem}", color = MaterialTheme.colorScheme.error) },
     ) { Text(table.name, fontFamily = Term.fontFamily) }
     else SegmentedListItem(
         onClick = onOpen,
+        modifier = Modifier.rowGap(),
         shapes = segShapes(index, count),
         colors = segColors(),
         supportingContent = { Text("${Tables.count(table.rows, "row")}, ${Tables.count(table.columns.toLong(), "column")}") },
         trailingContent = {
-            Icon(painterResource(R.drawable.ic_chevron_right), null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Icon(painterResource(R.drawable.ic_chevron_right), null, Modifier.onFirstLine(), tint = MaterialTheme.colorScheme.onSurfaceVariant)
         },
     ) { Text(table.name, fontFamily = Term.fontFamily) }
 }
@@ -382,7 +388,7 @@ internal fun TablePage(ref: Tables.Ref, onBack: () -> Unit) {
                 when {
                     problem != null -> EmptyNote("Can't be read: $problem")
                     query.isNotBlank() -> NoMatchNote("No row matches “${query.trim()}”")
-                    else -> EmptyNote("No rows")
+                    else -> EmptyPage(EmptyPicture.TABLES, "No rows", "This table is empty")
                 }
             }
             return@GuiListPage
@@ -424,8 +430,7 @@ private fun TableSearch(query: String, onQuery: (String) -> Unit) {
         Box(
             Modifier
                 .fillMaxWidth()
-                .windowInsetsPadding(BottomAppBarDefaults.windowInsets)
-                .padding(horizontal = 16.dp, vertical = 8.dp),
+                .bottomBarRoom(),
         ) {
             SearchField(
                 query,

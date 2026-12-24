@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 09:26]
+// LAST_UPDATED: [2026-12-24 Thu 15:58]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -51,6 +51,14 @@ internal object ChartMarks {
      */
     fun goalOnly(spec: WidgetSpec.Chart, box: WidgetSizes.Box): Shown =
         if (spec.style == "dots" || box == WidgetSizes.Box.SMALL) Shown.NONE else Shown(goal = spec.goal)
+
+    /**
+     * Whether a bar is in full color, the others lighter ([olderBars]): the last one, as the latest value
+     * is the news, one that is marked and one that is picked. Without [highlight] ([WidgetSpec.Chart.highlight])
+     * the last is as the others are; then all are in full color, unless a mark or a pick calls one out ([called]).
+     */
+    fun full(last: Boolean, highlight: Boolean, marked: Boolean = false, picked: Boolean = false, called: Boolean = false): Boolean =
+        marked || picked || if (highlight) last else !called
 
     /**
      * Where the marks' labels go: the left edge of each one that shows, or null.

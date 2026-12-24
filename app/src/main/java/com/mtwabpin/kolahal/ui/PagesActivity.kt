@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 22:43]
+// LAST_UPDATED: [2026-12-24 Thu 15:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -33,6 +33,7 @@ import com.mtwabpin.kolahal.ui.theme.Term
 import com.mtwabpin.kolahal.widgets.WidgetBinder
 import com.mtwabpin.kolahal.widgets.WidgetHost
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
@@ -50,7 +51,8 @@ import kotlinx.coroutines.launch
  * - Home's Home button leaves it as it is: its card in Recents returns to the page that was open.
  *   Built again in a new process (from Recents, after Android stopped Kolahal), it opens on that page.
  * - Settings, Shaders and `gui config` draw home under themselves while the eye is held or a look
- *   slider dragged ([com.mtwabpin.kolahal.ui.settings.HomeUnder]). Then the window shows the phone's
+ *   slider dragged ([com.mtwabpin.kolahal.ui.settings.HomeUnder]), and a shader's sheet has home as its picture for as long
+ *   as it is open ([com.mtwabpin.kolahal.ui.settings.HomePicture]). Then the window shows the phone's
  *   wallpaper behind it, as home does, when home's look shows the wallpaper; at rest it is solid, so no
  *   wallpaper draws behind it.
  */
@@ -64,6 +66,9 @@ class PagesActivity : WindowActivity() {
 
     /** Whether the wallpaper shows behind the window now (a look at home through a page). */
     private var showsWallpaper = false
+
+    /** Whether a page has home as its picture and the wallpaper shows through home there ([homePicture]). */
+    private val pictureWallpaper = MutableStateFlow(false)
 
     /**
      * The stack ([Navigation.Shown.stack]) this window shows, the last navigation gave it before it
@@ -135,19 +140,27 @@ class PagesActivity : WindowActivity() {
     /**
      * While a page shows home through itself ([TerminalViewModel.peek]), the window shows the phone's
      * wallpaper behind it when home's look does: also once a slider being dragged turns it on. It goes
-     * after the look ends and home has faded out.
+     * after the look ends and home has faded out. The same while a page's picture is home ([homePicture]).
      */
     private fun followPeek() {
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                combine(vm.peek, config.version) { peek, _ -> peek }.collectLatest { peek ->
-                    if (peek == null) {
-                        if (showsWallpaper) delay(PEEK_FADE_MS.toLong())
-                        showWallpaper(false)
-                    } else showWallpaper(homeShowsWallpaper())
+                combine(vm.peek, config.version, pictureWallpaper) { peek, _, picture ->
+                    picture || (peek != null && homeShowsWallpaper())
+                }.collectLatest { shows ->
+                    if (!shows && showsWallpaper) delay(PEEK_FADE_MS.toLong())
+                    showWallpaper(shows)
                 }
             }
         }
+    }
+
+    /**
+     * A page draws home as its picture, and the phone's [wallpaper] shows through it, or doesn't: with a shader that brings its
+     * own ground nothing of it does, and no live wallpaper needs to draw. False once the page's picture is another.
+     */
+    internal fun homePicture(wallpaper: Boolean) {
+        pictureWallpaper.value = wallpaper
     }
 
     /** Whether home's window shows the phone's wallpaper: `log.wallpaper` or `widgets.wallpaper`. */

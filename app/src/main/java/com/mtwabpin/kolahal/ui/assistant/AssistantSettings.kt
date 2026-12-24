@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:56]
+// LAST_UPDATED: [2026-12-24 Thu 16:32]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.assistant
 
@@ -55,6 +55,7 @@ import com.mtwabpin.kolahal.ui.ConnectedChoices
 import com.mtwabpin.kolahal.ui.DialogBars
 import com.mtwabpin.kolahal.ui.GroupHeader
 import com.mtwabpin.kolahal.ui.PageHint
+import com.mtwabpin.kolahal.ui.RowEndIconButton
 import com.mtwabpin.kolahal.ui.fieldColors
 import com.mtwabpin.kolahal.ui.noAutofill
 import com.mtwabpin.kolahal.ui.produceIo
@@ -79,7 +80,6 @@ internal fun LazyListScope.assistantSettings(
     undo: UndoMessage,
     say: (String) -> Unit,
 ) {
-    item(key = "assistant:top") { Spacer(Modifier.height(8.dp)) }
     item(key = Keys.ASSISTANT_PAGE.key) { SettingItem(vm, Keys.ASSISTANT_PAGE, version, 0, 1, undo) }
     item(key = "h:assistant:service") { GroupHeader("Service") }
     item(key = Keys.ASSISTANT_SERVICE.key) { ServiceRows(vm, version, say) }
@@ -230,7 +230,7 @@ private fun KeyRows(say: (String) -> Unit) {
                 },
                 trailingContent = if (has) {
                     {
-                        com.mtwabpin.kolahal.ui.LabeledIconButton(R.drawable.ic_delete, "Remove the ${service.company} key", {
+                        RowEndIconButton(R.drawable.ic_delete, "Remove the ${service.company} key", {
                             scope.launch {
                                 val failed = keys.write(service, null)
                                 KeyWrites.count.intValue++

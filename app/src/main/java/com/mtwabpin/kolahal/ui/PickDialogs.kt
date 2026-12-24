@@ -1,8 +1,7 @@
-// LAST_UPDATED: [2026-12-21 Mon 14:00]
+// LAST_UPDATED: [2026-12-24 Thu 16:39]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DatePicker
@@ -62,7 +61,7 @@ internal fun TimePickDialog(
             ) { Text(confirm) }
         },
         dismissButton = {
-            Row {
+            DialogButtons {
                 if (clearable) TextButton(shapes = ButtonDefaults.shapes(), onClick = { onPick(null) }) { Text("Clear") }
                 TextButton(shapes = ButtonDefaults.shapes(), onClick = onDismiss) { Text("Cancel") }
             }
@@ -117,7 +116,7 @@ internal fun DayPickDialog(
             ) { Text("OK") }
         },
         dismissButton = {
-            Row {
+            DialogButtons {
                 if (clearable) TextButton(shapes = ButtonDefaults.shapes(), onClick = { onPick(null) }) { Text("Clear") }
                 TextButton(shapes = ButtonDefaults.shapes(), onClick = onDismiss) { Text("Cancel") }
             }

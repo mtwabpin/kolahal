@@ -1,20 +1,10 @@
-// LAST_UPDATED: [2026-12-24 Thu 14:14]
+// LAST_UPDATED: [2026-12-24 Thu 16:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
@@ -48,15 +38,16 @@ import com.mtwabpin.kolahal.terminal.ScriptActions
 import com.mtwabpin.kolahal.terminal.ServiceAsks
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.AddButton
+import com.mtwabpin.kolahal.ui.EmptyPage
+import com.mtwabpin.kolahal.ui.EmptyPicture
 import com.mtwabpin.kolahal.ui.rememberReveal
 import com.mtwabpin.kolahal.ui.Action
 import com.mtwabpin.kolahal.ui.ActionGroup
 import com.mtwabpin.kolahal.ui.animatedItem
 import com.mtwabpin.kolahal.ui.animatedItems
-import com.mtwabpin.kolahal.ui.DialogBars
-import com.mtwabpin.kolahal.ui.EmptyNote
 import com.mtwabpin.kolahal.ui.FeatureTabs
 import com.mtwabpin.kolahal.ui.GuiListPage
+import com.mtwabpin.kolahal.ui.GuiSheet
 import com.mtwabpin.kolahal.ui.LabeledIconButton
 import com.mtwabpin.kolahal.ui.NoMatchNote
 import com.mtwabpin.kolahal.ui.PageBack
@@ -67,7 +58,6 @@ import com.mtwabpin.kolahal.ui.TabTitle
 import com.mtwabpin.kolahal.ui.noMatchText
 import com.mtwabpin.kolahal.ui.produceIo
 import com.mtwabpin.kolahal.ui.rememberNoticeSnackbar
-import com.mtwabpin.kolahal.ui.rememberSheetCloser
 import com.mtwabpin.kolahal.ui.turned
 import com.mtwabpin.kolahal.ui.settings.PLUGINS_CATEGORY
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
@@ -448,7 +438,6 @@ fun ScriptsScreen(vm: TerminalViewModel) {
             search = if (scripts.isNotEmpty()) PageSearch(query, { query = it }, "Search plugins", "script-search") else null,
             tabs = { FeatureTabs(vm, Screen.SCRIPTS) },
             onTabSwipe = { next -> vm.swipeTab(Screen.SCRIPTS, next) },
-            top = 0.dp,
             state = list,
             verticalArrangement = Arrangement.spacedBy(8.dp),
             // The cards fade in once read, the first time the page opens.
@@ -486,7 +475,7 @@ fun ScriptsScreen(vm: TerminalViewModel) {
             }
             when {
                 scripts.isEmpty() -> animatedItem(key = "empty") {
-                    EmptyNote(NO_PLUGINS)
+                    EmptyPage(EmptyPicture.PLUGINS, "No plugins yet", "They add commands, widgets and updates")
                     if (leadsToSets) StarterSetsRow { vm.openScreen(Screen.GET_SCRIPTS) }
                 }
 
@@ -576,28 +565,14 @@ fun ScriptsScreen(vm: TerminalViewModel) {
 
         if (adding) {
             // A choice slides the sheet down before it runs: New plugin's dialog opens after it has gone.
-            val closer = rememberSheetCloser({ adding = false }, rememberModalBottomSheetState())
-            ModalBottomSheet(
-                onDismissRequest = closer::dismissRequest,
-                sheetState = closer.state,
-                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                dragHandle = { Box(closer.top) { BottomSheetDefaults.DragHandle() } },
-            ) {
-                DialogBars()
-                Column(
-                    Modifier
-                        .verticalScroll(rememberScrollState())
-                        .navigationBarsPadding()
-                        .padding(start = 16.dp, end = 16.dp, bottom = 16.dp)
-                ) {
-                    ActionGroup(
-                        addActions(
-                            vm,
-                            onNew = { creating = true },
-                            onImportFiles = { vm.requestScriptImport() },
-                            close = closer::close)
-                    )
-                }
+            GuiSheet(onDismiss = { adding = false }, scroll = true) { closer ->
+                ActionGroup(
+                    addActions(
+                        vm,
+                        onNew = { creating = true },
+                        onImportFiles = { vm.requestScriptImport() },
+                        close = closer::close)
+                )
             }
         }
 
@@ -661,9 +636,6 @@ fun ScriptsScreen(vm: TerminalViewModel) {
         }
     }
 }
-
-/** What the Plugins tab says while there are none: what plugins are. */
-private const val NO_PLUGINS = "No plugins yet. Plugins add commands, widgets and updates, such as weather or news."
 
 /** The ways to add a plugin, in the Add plugin sheet. [close] closes the sheet, then runs the choice it is given. */
 private fun addActions(

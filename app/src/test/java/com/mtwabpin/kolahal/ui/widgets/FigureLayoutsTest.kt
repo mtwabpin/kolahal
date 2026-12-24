@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 12:40]
+// LAST_UPDATED: [2026-12-24 Thu 16:52]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -26,6 +26,19 @@ class FigureLayoutsTest {
         assertEquals("five fit", TileGrid(1, 5, 5), tileGrid(8, 363f, 68f))
         assertEquals("a box too small for one still has one", TileGrid(1, 1, 1), tileGrid(8, 30f, 30f))
         assertEquals("large text", TileGrid(1, 2, 2), tileGrid(6, 363f, 68f, scale = 2f))
+    }
+
+    /** Tiles left out are said: on the name line, else under the tiles or after them, where no tile goes for it. */
+    @Test
+    fun tilesLeftOutAreSaid() {
+        fun plan(count: Int, width: Float, height: Float, scale: Float = 1f, named: Boolean = false) =
+            tilePlan(count, width, height, scale, named, moreWidthDp = 42f * scale, moreHeightDp = 16f * scale)
+        assertEquals("all fit", TilePlan(TileGrid(2, 2, 3), TilesMore.NONE), plan(3, 161f, 143f, named = true))
+        assertEquals("a 2x2 with a name, large text", TilePlan(TileGrid(1, 1, 1), TilesMore.NAME), plan(3, 161f, 105f, 1.5f, named = true))
+        assertEquals("without a name, a line under them", TilePlan(TileGrid(1, 2, 2), TilesMore.UNDER), plan(4, 363f, 140f, 2.2f))
+        assertEquals("a strip, after them", TilePlan(TileGrid(1, 3, 3), TilesMore.END), plan(6, 363f, 80f, 1.5f))
+        assertEquals("a strip whose tiles take it all", TilePlan(TileGrid(1, 5, 5), TilesMore.NONE), plan(8, 363f, 68f))
+        assertEquals("one cell", TilePlan(TileGrid(1, 1, 1), TilesMore.NONE), plan(6, 68f, 68f))
     }
 
     @Test
@@ -59,9 +72,9 @@ class FigureLayoutsTest {
         val natural = listOf(20f, 100f, 30f, 40f)
         val right = listOf(true, false, true, true)
         assertEquals(
-            "the room left over goes to the words",
-            listOf(0 to 20f, 1 to 140f, 2 to 30f, 3 to 40f),
-            cardTableColumns(natural, right, null, 230f)
+            "the room left over is shared by their widths",
+            listOf(0 to 40f, 1 to 200f, 2 to 60f, 3 to 80f),
+            cardTableColumns(natural, right, null, 380f)
         )
         assertEquals(
             "the words get narrower first",
@@ -136,5 +149,23 @@ class FigureLayoutsTest {
         assertEquals("larger than the card", listOf(1), stackedParts(listOf(32, 90), 73, 6, must = 1))
         assertEquals(listOf(0, 1, 2), stackedParts(listOf(20, 30, 10), 72, 6, must = 0))
         assertEquals(emptyList<Int>(), stackedParts(emptyList(), 72, 6, must = 0))
+    }
+
+    /** A scene fades to the words' first line: from 45% down a tall card, and from over the words where they reach higher. */
+    @Test
+    fun aSceneFadesDownToItsWords() {
+        assertEquals(180f to 330f, sceneFade(400f, 330f, 40f))
+        assertEquals(50f to 90f, sceneFade(200f, 90f, 40f))
+        assertEquals("words from the top on", -39f to 1f, sceneFade(200f, 0f, 40f))
+    }
+
+    /** The labels of a row are in one size, the smallest one needs, each on the lines it had. */
+    @Test
+    fun aRowsLabelsAreInOneSize() {
+        val style = TextStyle(fontSize = 14.sp)
+        val fits = evenFits(listOf(FittedLabel(style, 2), FittedLabel(style.sized(11f), 2), FittedLabel(style.sized(10f), 1)))
+        assertEquals(listOf(10f, 10f, 10f), fits.map { it.style.fontSize.value })
+        assertEquals(listOf(2, 2, 1), fits.map { it.lines })
+        assertEquals(emptyList<FittedLabel>(), evenFits(emptyList()))
     }
 }

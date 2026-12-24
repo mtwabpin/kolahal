@@ -40,9 +40,19 @@ Turn it off and no shader changes with a touch, on home, the screens or the
 
 Each row shows what the shader looks like and what it is: in use, yours or from a
 [source you added](#getting-shaders), animated, using [tilt](#tilt-and-power), edited, turned off (and why),
-or with an update. Tap a row for its details: a preview, its version and author, and what you can do with it.
-The preview stays at the top while the rest scrolls under it, where the screen is tall enough. **Use** (or **Turn
-off**, or **Play** for a [one-off](#one-off-shaders)) and **Edit** are at the bottom of the details and stay in view.
+or with an update. Tap a row for its details: your own home with that shader, over the whole screen, and a panel with what you
+can change in it. It isn't turned on until you tap **Use** at the bottom of the panel (**Turn off** for the one in use, **Play**
+for a [one-off](#one-off-shaders)), beside **Edit**.
+
+- **Home** and **Wallpaper** at the top of the panel switch between home with the shader and the shader as your phone's
+  wallpaper. A shader that can't be a wallpaper has no switch.
+- Pull the panel up, or tap its handle, for the rest: what the shader is and what it works well over, **Check**, **Share**,
+  **Save to folder**, **Uninstall**, its version, author and license, and **Update** when there is one.
+- While you drag a slider, only that slider stays. Tap the picture to hide the panel; tap again or go back to show it.
+- Swipe left or right on the picture for the other shaders.
+- With the phone on its side the panel is at the right. In split screen, the details have a small picture of the whole screen
+  beside or above the controls.
+- With a screen reader on, **Hide the panel** and **Show the panel** are buttons.
 
 - Some take a [photo](#a-photo) you pick: its row, over the parameters, has **Choose…**, which opens Android's photo
   picker, and **Remove**. Until you choose one it says **Theme colors**, or **No photo yet** for `photo-frame`.
@@ -157,15 +167,12 @@ fills the screen to the bottom. Effects over the text, such as `crt` and `paper`
 the full-screen screens, where the log is. It doesn't change a shader behind a widgets page, on a card, in a picture or as the
 live wallpaper.
 
-On the **Shaders** tab, a tap on a shader opens its details, with a preview: swipe left or right for the
-others, and hold the eye to see your own home with it, without turning it on.
-The full screen button beside the eye shows the shader alone over the whole screen, as on an empty home: swipe left or
-right for the others. Tap the button in the bottom corner, or go back, to return to the details of the one shown; the
-button goes after a moment, and a touch brings it back.
+On the **Shaders** tab, a tap on a shader shows it on your own home without turning it on. Swipe left or right for the
+others, and tap to hide the panel. To see home with the shader that is in use, hold the eye at the top of the tab.
 
 ## What it works well over
 
-A shader's details rate it for a dark theme, a light theme and a wallpaper that shows behind the log
+A shader's details, with the panel pulled up, rate it for a dark theme, a light theme and a wallpaper that shows behind the log
 ([`log.wallpaper`](/reference/config/#log)):
 
 - **Good**: it looks as it should.
@@ -185,8 +192,8 @@ wallpaper is back when the shader is off. Shaders that work on text and one-offs
 
 ## As a live wallpaper
 
-A shader can be your phone's wallpaper, behind any launcher and on the lock screen. Open its details and tap **Set as
-wallpaper**, or type `wallpaper shader pond`. Android's own preview opens with it each time: there you see it and choose
+A shader can be your phone's wallpaper, behind any launcher and on the lock screen. Open its details, tap **Wallpaper**, then
+**Set as wallpaper**, or type `wallpaper shader pond`. Android's own preview opens with it each time: there you see it and choose
 the home screen, the lock screen or both. Kolahal has one live wallpaper, so where it is your wallpaper already the new
 shader takes the old one's place. `wallpaper` says what your wallpaper is, and `wallpaper live` opens Android's own
 list of live wallpapers, for a phone whose wallpaper settings don't link to it.
@@ -211,7 +218,7 @@ To see it behind the log, use [`log.wallpaper`](/reference/config/#log).
 
 A one-off shader runs once for some seconds, over the shader that is on, and goes. It draws over everything on the
 screen, text and the shader that is on included. Tap **Play** on one under **One-off** in the **Shaders** tab, and it plays
-right there, over the tab, at once: one that was playing ends. **Play** in its details does the same. On home, type
+right there, over the tab, at once: one that was playing ends. **Play** in its details plays it over the home there. On home, type
 `shader play hearts`. It can't be turned on to stay.
 
 **On a notification.** In its details, under **Plays on a notification**, type words with commas between, such as a name. It
@@ -305,6 +312,19 @@ most 15 times a second. A line at the top of the **Shaders** tab says when they 
 and why, and so does `shader`. Shaders that follow the phone's lean stop following
 it [at the same times](#tilt-and-power).
 
+### Maximum frame rate
+
+A moving shader is drawn 30 times a second, unless it says otherwise. Shaders with fast motion, such as rain, say 60. **Maximum frame rate** in
+**Settings → Shaders** (`config set screen.shader-fps 60`) is the most any shader gets: 30, 60 or 120 frames a second. The default
+is 60. A higher rate makes fast motion smoother and uses more battery.
+
+It applies to every shader that moves: on home, the full-screen screens, plugin pages and widgets, in full screen, as the
+[live wallpaper](#as-a-live-wallpaper), in previews and to [one-off shaders](#one-off-shaders), which are drawn as often as it allows.
+With 120, only a shader that asks for more than 60, and one-off shaders, change, and only on a screen that shows as many.
+
+A shader is drawn at every frame of the screen, or at every second, third or fourth one, so its motion stays even. On a
+screen of 90 or 144 frames a second, 60 becomes 45 or 48 for that reason.
+
 ### Battery optimization mode
 
 A moving shader is drawn many times a second, which uses battery. Turn on **Battery optimization mode** in
@@ -353,7 +373,7 @@ a file, run `shader reload` to use it. To change one on the phone, open it in th
 
 ### Editing one
 
-**Edit** in a shader's details (**Shaders**, then the details button of its row) opens its code
+**Edit** in a shader's details (**Shaders**, then a tap on its row) opens its code
 in the same editor as [plugins](/scripting/editor/). `shader edit <name>` does the same at the prompt.
 Each shader opens in a window of its own, with a card in Recents named after its file (`rain.agsl`), so
 the editor can stay beside home in split screen while you watch the shader there. Back closes the window.
@@ -483,7 +503,7 @@ Good to know:
   images, files or network.
 - Look at a few pixels around each one, not hundreds. A shader that does too much work makes home slow.
 - An `@animated` shader runs over every pixel of the screen at each frame. A scene that moves slowly costs a
-  third with `// @fps 10`, and one that moves only after a touch costs nothing once it fades with `// @settles`.
+  third with `// @fps 10`, one with `// @fps 60` costs twice as much, and one that moves only after a touch costs nothing once it fades with `// @settles`.
 - A still shader can put its scene in a function of its own, `half4 scene(float2 xy)`: see [A scene of its own](#a-scene-of-its-own).
 - To draw behind the text only, as the scenes do, tell the page from what is on it by its alpha. Kolahal
   draws the page a step under opaque (an alpha of 254/255) while a shader reads it, and text, icons, photos
@@ -538,9 +558,9 @@ Comments at the top say what the shader is. All are optional:
 | `// @suits dark good, light fair, wallpaper poor` | [what it works well over](#what-it-works-well-over): `good`, `fair` or `poor`. A one-off can add `apps good`, to play [over other apps](#over-other-apps) |
 | `// @text` | it works on text, so it can't be a [live wallpaper](#as-a-live-wallpaper) |
 | `// @once 6` | it is a [one-off](#one-off-shaders), and runs for this many seconds |
-| `// @animated` | it changes on its own, so it is drawn up to 30 times a second. Without it a shader is only drawn when the screen changes, so it uses no power while the screen is still |
-| `// @fps 10` | an `@animated` shader is drawn this many times a second, from 1 to 30 (30 without it). Use it for a scene that moves slowly, such as drifting mist, which looks the same at 10 |
-| `// @settles 4` | a touch changes the picture for this many seconds, from 0.5 to 60 (60 without it). Use it for ripples or ink that fade: a shader that reads the touch is drawn 30 times a second for that long, and one whose only clock is `touchAge` stops then until the next touch |
+| `// @animated` | it changes on its own, so it is drawn 30 times a second, or as often as `@fps` says. Without it a shader is only drawn when the screen changes, so it uses no power while the screen is still |
+| `// @fps 10` | an `@animated` shader is drawn this many times a second, from 1 to 120 (30 without it), and at most as often as the [maximum frame rate](#maximum-frame-rate). Use 10 for a scene that moves slowly, such as drifting mist, which looks the same at 10, and 60 for fast motion, such as rain. 10, 12, 15, 20, 30, 60 and 120 fit most screens evenly. Kolahal 1.16 and older draw a shader with more than 30 at 30 |
+| `// @settles 4` | a touch changes the picture for this many seconds, from 0.5 to 60 (60 without it). Use it for ripples or ink that fade: a shader that reads the touch is drawn 30 times a second for that long, or as often as its `@fps` when that is more, and one whose only clock is `touchAge` stops then until the next touch |
 | `// @author …` | who made it. A shared shader needs it, as it does `@version` and `@license` |
 | `// @version 1.0` | its version |
 | `// @license MIT` | its license |
@@ -666,7 +686,7 @@ of another name stays 0. `shader check` lists both.
 | `tilt` | `float2` | how far the phone leans, from about -1 to 1 each way: `x` is positive when the right side is lower, `y` when the bottom edge is. `0, 0` when the phone is level or has no motion sensor. See [Tilt and power](#tilt-and-power) |
 | `battery` | `float` | how full the battery is, from 0 to 1 |
 | `charging` | `float` | 1 while the phone is plugged in, otherwise 0 |
-| `corner` | `float` | the radius of the screen's rounded corners, in pixels: the largest, where they differ. 0 when they are square, and where the surface isn't the whole screen, as in a shader's details. Use it to keep what you draw at the edges inside the screen |
+| `corner` | `float` | the radius of the screen's rounded corners, in pixels: the largest, where they differ. 0 when they are square, and where the surface isn't the whole screen, as on a card. Use it to keep what you draw at the edges inside the screen |
 | `cutout` | `float4` | the camera's cutout at the top of the screen, in pixels: left, top, right, bottom. All 0 when there is none, in landscape (where the camera is at a side), and where the surface isn't the whole screen. Use it to keep what you draw at the top clear of the camera |
 | `wallpaper` | `float` | 1 as a [live wallpaper](#as-a-live-wallpaper), where `content` is the theme's background alone, otherwise 0 |
 | `dark` | `float` | 1 in a dark theme, 0 in a light one |
@@ -698,7 +718,7 @@ Kolahal reads the phone's motion sensor only while a shader that declares `tilt`
 shader's preview on the **Shaders** tab) in front, or as your live wallpaper while the wallpaper shows. It stops in battery saver, with **Remove animations** on, when the phone is hot or nearly out of
 battery, and after a minute without a touch unless the phone is charging. `tilt` then goes back to `0, 0`.
 
-A shader that isn't `@animated` is drawn again only when the lean changes, at most 30 times a second. On a
+A shader that isn't `@animated` is drawn again only when the lean changes, at most 30 times a second. One that moves with `@fps 60` follows the lean 60 times a second. On a
 table it isn't drawn at all.
 
 - Leave text where it is: use `tilt` for what is behind it or for its color. Text that moves with the

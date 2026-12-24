@@ -1,13 +1,15 @@
-// LAST_UPDATED: [2026-12-24 Thu 15:09]
+// LAST_UPDATED: [2026-12-24 Thu 16:32]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -34,10 +36,13 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -50,6 +55,7 @@ import com.mtwabpin.kolahal.data.CustomThemes
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.Lab
 import com.mtwabpin.kolahal.shader.Shaders
+import com.mtwabpin.kolahal.shader.WallpaperChoice
 import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.AccessNeeded
@@ -62,12 +68,14 @@ import com.mtwabpin.kolahal.ui.ActionGroup
 import com.mtwabpin.kolahal.ui.ConfirmDialog
 import com.mtwabpin.kolahal.ui.FEATURE_TABS
 import com.mtwabpin.kolahal.ui.FeatureTabs
+import com.mtwabpin.kolahal.ui.GROUP_GAP
 import com.mtwabpin.kolahal.ui.GroupHeader
 import com.mtwabpin.kolahal.ui.GuiListPage
 import com.mtwabpin.kolahal.ui.NoMatchNote
 import com.mtwabpin.kolahal.ui.PageBack
 import com.mtwabpin.kolahal.ui.PageSearch
 import com.mtwabpin.kolahal.ui.PageStack
+import com.mtwabpin.kolahal.ui.PagesActivity
 import com.mtwabpin.kolahal.ui.StayAtTop
 import com.mtwabpin.kolahal.ui.home.TerminalScreen
 import com.mtwabpin.kolahal.ui.produceIo
@@ -76,6 +84,7 @@ import com.mtwabpin.kolahal.ui.rememberNoticeSnackbar
 import com.mtwabpin.kolahal.ui.shaders.ShadersNeedAndroid
 import com.mtwabpin.kolahal.ui.shaders.ShadersScreen
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
+import com.mtwabpin.kolahal.ui.theme.KolahalTheme
 import com.mtwabpin.kolahal.ui.widgets.WidgetPanel
 import com.mtwabpin.kolahal.widgets.WidgetHost
 import kotlinx.coroutines.Dispatchers
@@ -95,7 +104,7 @@ fun SettingsOverHome(vm: TerminalViewModel) {
     }
 }
 
-/** The Shaders tab, with home drawn underneath while its eye button is held. */
+/** The Shaders tab, with home drawn underneath while its eye button is held, and as the picture of a shader's sheet ([HomePicture]). */
 @Composable
 fun ShadersOverHome(vm: TerminalViewModel) {
     Box(Modifier.fillMaxSize()) {
@@ -106,7 +115,37 @@ fun ShadersOverHome(vm: TerminalViewModel) {
             onTabSwipe = { next -> vm.swipeTab(Screen.SHADERS, next) },
             tabs = { FeatureTabs(vm, Screen.SHADERS) },
             leadsToSets = vm.setActions::leadsToSets,
+            home = { shader ->
+                val version by vm.config.version.collectAsStateWithLifecycle()
+                HomePicture(vm, shader?.name, shows = WallpaperChoice.homeShare(remember(version) { vm.config[Keys.LOG_WALLPAPER] }, shader?.meta))
+            },
         )
+    }
+}
+
+/**
+ * Home as the picture of a page, for as long as the page has it: home's own log page in its own style, with the lines that are
+ * on it now, and with [shader] over it, whichever one is turned on (null: none). A one-off that plays, plays over it.
+ * [shows]: how much of the phone's wallpaper shows behind the log there, in percent.
+ * - It is the one drawn: home's window is stopped behind this one.
+ * - It is only looked at: it takes no touch, no key and no focus, and a screen reader gets nothing of it.
+ */
+@Composable
+internal fun HomePicture(vm: TerminalViewModel, shader: String?, shows: Int) {
+    val window = LocalActivity.current as? PagesActivity
+    DisposableEffect(window, shows > 0) {
+        window?.homePicture(wallpaper = shows > 0)
+        onDispose { window?.homePicture(wallpaper = false) }
+    }
+    Box(
+        Modifier
+            .fillMaxSize()
+            .focusProperties { onEnter = { cancelFocusChange() } }
+            .focusGroup()
+            .clearAndSetSemantics { testTag = "home-picture" },
+    ) {
+        // In home's own theme, not the page's.
+        KolahalTheme { TerminalScreen(vm, preview = TerminalViewModel.Peek(null, typing = false, shader, plays = true)) }
     }
 }
 
@@ -379,7 +418,6 @@ fun SettingsScreen(vm: TerminalViewModel) {
                         { FeatureTabs(vm, Screen.SETTINGS) }
                     } else null,
                     fade = { shown.value },
-                    top = 0.dp,
                     // The page leaves room for the eye itself (GuiListPage measures it).
                     bottom = if (searching) 8.dp else 32.dp,
                     verticalArrangement = Arrangement.Top,
@@ -400,11 +438,11 @@ fun SettingsScreen(vm: TerminalViewModel) {
                     if (open != null) {
                         if (open.id == LAB_CATEGORY) labIntro()
                         // In place of the settings, which nothing would follow.
-                        if (open.id == SHADERS_CATEGORY && !Shaders.supported) item(key = "needs") { ShadersNeedAndroid(Modifier.padding(top = 8.dp)) }
+                        val needs = open.id == SHADERS_CATEGORY && !Shaders.supported
+                        if (needs) item(key = "needs") { ShadersNeedAndroid() }
                         if (manage.isNotEmpty()) {
                             item(key = "manage:${open.id}") {
                                 PeekFade(peek, Modifier.animateItem()) {
-                                    Spacer(Modifier.height(8.dp))
                                     ActionGroup(
                                         manage.map { m ->
                                             Action(
@@ -418,15 +456,22 @@ fun SettingsScreen(vm: TerminalViewModel) {
                                 }
                             }
                         }
+                        // What is over the next group: rows, only words, or nothing yet.
+                        var rowsOver = manage.isNotEmpty()
+                        var first = !rowsOver && !needs && open.id != LAB_CATEGORY
                         for ((title, all) in open.groups) {
                             val shows = groupShows(all.filter { it in applicableKeys }, missing)
                             val keys = shows.keys
                             if (shows.isEmpty) continue
+                            val gap = if (rowsOver) GROUP_GAP else 0.dp
+                            val top = first
+                            rowsOver = true
+                            first = false
                             item(key = "h:${open.id}:$title") {
                                 PeekFade(
                                     peek,
                                     modifier = Modifier.animateItem()
-                                ) { if (title != null) GroupHeader(title) else Spacer(Modifier.height(8.dp)) }
+                                ) { if (title != null) GroupHeader(title, top) else Spacer(Modifier.height(gap)) }
                             }
                             keys.forEachIndexed { index, key ->
                                 item(key = key.key) {
@@ -442,7 +487,7 @@ fun SettingsScreen(vm: TerminalViewModel) {
                             accessItems(shows, "${open.id}:$title", { peek }, ask)
                         }
                         if (open.id == BACKUP_CATEGORY) {
-                            item(key = "h:backup-files") { Spacer(Modifier.height(16.dp)) }
+                            item(key = "h:backup-files") { Spacer(Modifier.height(GROUP_GAP)) }
                             item(key = "backup") {
                                 val backupVersion by vm.backupActions.backupVersion.collectAsStateWithLifecycle()
                                 val folder by produceState<String?>(null, backupVersion) {
@@ -592,24 +637,22 @@ fun SettingsScreen(vm: TerminalViewModel) {
                         if (hits.isEmpty() && screens.isEmpty()) animatedItem(key = "nohits") { NoMatchNote("No setting matches “${query.trim()}”") }
                         if (screens.isNotEmpty()) item(key = "hit:screens") {
                             PeekFade(peek, Modifier.animateItem()) {
-                                Column(Modifier.padding(top = 12.dp)) {
-                                    // A tab (Shaders) is switched to, as its tab does; another screen opens over Settings.
-                                    ActionGroup(screens.map { row ->
-                                        row.action { s ->
-                                            when {
-                                                row.module != null -> vm.openHeaderModule(row.module)
-                                                s in FEATURE_TABS -> vm.switchTab(s)
-                                                else -> vm.openScreen(s)
-                                            }
+                                // A tab (Shaders) is switched to, as its tab does; another screen opens over Settings.
+                                ActionGroup(screens.map { row ->
+                                    row.action { s ->
+                                        when {
+                                            row.module != null -> vm.openHeaderModule(row.module)
+                                            s in FEATURE_TABS -> vm.switchTab(s)
+                                            else -> vm.openScreen(s)
                                         }
-                                    })
-                                }
+                                    }
+                                })
                             }
                         }
-                        hits.groupBy({ it.first }, { it.second }).forEach { (c, found) ->
+                        hits.groupBy({ it.first }, { it.second }).entries.forEachIndexed { h, (c, found) ->
                             val shows = groupShows(found, missing)
                             val keys = shows.keys
-                            item(key = "h:hit:${c.id}") { PeekFade(peek, Modifier.animateItem()) { GroupHeader(c.title) } }
+                            item(key = "h:hit:${c.id}") { PeekFade(peek, Modifier.animateItem()) { GroupHeader(c.title, first = h == 0 && screens.isEmpty()) } }
                             keys.forEachIndexed { index, key ->
                                 item(key = "hit:" + key.key) {
                                     PeekFade(
@@ -624,7 +667,6 @@ fun SettingsScreen(vm: TerminalViewModel) {
                         return@GuiListPage
                     }
 
-                    item(key = "h:settings") { Spacer(Modifier.height(12.dp)) }
                     item(key = "categories") {
                         ActionGroup(shownCategories(labOn)
                             .flatMap { c ->
@@ -634,7 +676,7 @@ fun SettingsScreen(vm: TerminalViewModel) {
                                     .map { it.action(vm::openScreen) }
                             })
                     }
-                    item(key = "h:more") { Spacer(Modifier.height(16.dp)) }
+                    item(key = "h:more") { Spacer(Modifier.height(GROUP_GAP)) }
                     item(key = "more") {
                         val backup = allCategories().first { it.id == BACKUP_CATEGORY }
                         ActionGroup(
@@ -776,15 +818,15 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.categorySettings(
     undo: UndoMessage? = null,
 ) {
     val category = allCategories().firstOrNull { it.id == id } ?: return
+    // The first group stands under the other screen's own title for these.
+    var rowsOver = false
     for ((title, all) in category.groups) {
         val keys = all.filter { it in applicable }
         if (keys.isEmpty()) continue
+        val gap = if (rowsOver) GROUP_GAP else 0.dp
+        rowsOver = true
         animatedItem(key = "h:$id:$title") {
-            if (title != null) GroupHeader(title) else Spacer(
-                Modifier.height(
-                    8.dp
-                )
-            )
+            if (title != null) GroupHeader(title) else Spacer(Modifier.height(gap))
         }
         keys.forEachIndexed { index, key ->
             animatedItem(key = key.key) { SettingItem(vm, key, version, index, keys.size, undo) }

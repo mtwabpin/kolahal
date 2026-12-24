@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:41]
+// LAST_UPDATED: [2026-12-24 Thu 16:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -15,15 +15,23 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.FlowRowScope
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -102,6 +110,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.findRootCoordinates
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInRoot
@@ -140,9 +149,11 @@ import com.mtwabpin.kolahal.commands.CommandParsing
 import com.mtwabpin.kolahal.data.Quietly
 import com.mtwabpin.kolahal.terminal.Notice
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
+import com.mtwabpin.kolahal.ui.scripts.lineHeightDp
 import com.mtwabpin.kolahal.ui.theme.navigationBarScrim
 import com.mtwabpin.kolahal.ui.theme.segColors
 import com.mtwabpin.kolahal.ui.theme.segShapes
+import com.mtwabpin.kolahal.ui.widgets.FittedLabel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -203,18 +214,18 @@ internal fun TabTitle(text: String) =
 
 /**
  * Single-select connected button group (Material 3 Expressive). [label] gives the words shown for a choice; the test tag keeps the choice itself.
- * [lines]: how many lines a choice's words may take, centered, before they are cut (a header module's page has longer ones).
- * At a large font size, words that don't fit shrink ([shrinkToFit]).
+ * A choice's words are on one line. At a large font size, words that don't fit shrink ([shrinkToFit]). With [fits], one
+ * for each choice, they are as those say instead, centered on up to two lines, and the buttons are as tall as the tallest.
  * [contentPadding]: the room inside each button around its words. [description]: what a screen reader reads for a
  * choice, in place of its words (null: its words).
  */
 @Composable
-fun ConnectedChoices(
+internal fun ConnectedChoices(
     choices: List<String>,
     selected: String,
     tagPrefix: String = "choice ",
     label: (String) -> String = { it },
-    lines: Int = 1,
+    fits: List<FittedLabel>? = null,
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = ToggleButtonDefaults.contentPaddingFor(ToggleButtonDefaults.size),
     description: ((String) -> String)? = null,
@@ -222,9 +233,12 @@ fun ConnectedChoices(
 ) {
     Row(
         horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .then(if (fits != null) Modifier.height(IntrinsicSize.Min) else Modifier),
     ) {
         choices.forEachIndexed { i, choice ->
+            val fit = fits?.get(i)
             ToggleButton(
                 checked = choice == selected,
                 onCheckedChange = { onPick(choice) },
@@ -236,19 +250,36 @@ fun ConnectedChoices(
                 contentPadding = contentPadding,
                 modifier = Modifier
                     .weight(1f)
+                    .then(if (fit != null) Modifier.fillMaxHeight() else Modifier)
                     .saysChoice()
                     .testTag(tagPrefix + choice)
                     .then(if (description != null) Modifier.semantics { contentDescription = description(choice) } else Modifier),
             ) {
                 Text(
                     label(choice),
-                    maxLines = lines,
+                    style = fit?.style ?: LocalTextStyle.current,
+                    maxLines = fit?.lines ?: 1,
                     overflow = TextOverflow.Ellipsis,
                     textAlign = TextAlign.Center,
-                    autoSize = shrinkToFit(),
+                    autoSize = if (fit == null) shrinkToFit() else null,
                 )
             }
         }
+    }
+}
+
+/**
+ * For what stands before or after a list row's title: an icon, a checkbox, a value. It is on the title's line, centered,
+ * however tall the row and large the text. Material puts it at the top of a row of three lines or more, so an icon stood
+ * over the middle of a large title, and a small value over that of any.
+ */
+@Composable
+internal fun Modifier.onFirstLine(): Modifier {
+    val line = MaterialTheme.typography.bodyLarge.lineHeightDp()
+    return layout { measurable, constraints ->
+        val placeable = measurable.measure(constraints.copy(minHeight = 0))
+        val height = maxOf(placeable.height, line.roundToPx())
+        layout(placeable.width, height) { placeable.place(0, (height - placeable.height) / 2) }
     }
 }
 
@@ -274,6 +305,7 @@ fun ActionGroup(actions: List<Action>, leading: (@Composable (Int) -> Unit)? = n
                     else Icon(
                         painterResource(a.icon),
                         null,
+                        Modifier.onFirstLine(),
                         tint = MaterialTheme.colorScheme.primary
                     )
                 },
@@ -283,6 +315,7 @@ fun ActionGroup(actions: List<Action>, leading: (@Composable (Int) -> Unit)? = n
                         Icon(
                             painterResource(R.drawable.ic_chevron_right),
                             null,
+                            Modifier.onFirstLine(),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
@@ -292,18 +325,48 @@ fun ActionGroup(actions: List<Action>, leading: (@Composable (Int) -> Unit)? = n
     }
 }
 
-/** The title over a group of rows on a page. A screen reader can move from one to the next as headings. */
+/**
+ * The title over a group of rows on a page, 24 dp under what is before it. A screen reader can move from one to the
+ * next as headings. [first]: nothing is before it on the page, whose list has [LIST_TOP] of that already.
+ */
 @Composable
-fun GroupHeader(title: String) {
+fun GroupHeader(title: String, first: Boolean = false) {
     Text(
         title,
         style = MaterialTheme.typography.titleSmall,
         color = MaterialTheme.colorScheme.primary,
         modifier = Modifier
-            .padding(start = 16.dp, top = 24.dp, bottom = 8.dp)
+            .padding(start = 16.dp, top = if (first) 24.dp - LIST_TOP else 24.dp, bottom = 8.dp)
             .semantics { heading() },
     )
 }
+
+/**
+ * A list row's title with its [value] at the end of the same line, both on one baseline. For a row whose slider or bar
+ * is as wide as the row: beside a trailing value it ended where that began, so each row's had another length.
+ */
+@Composable
+internal fun TitleAndValue(title: @Composable () -> Unit, value: @Composable () -> Unit) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Box(Modifier.weight(1f).alignByBaseline()) { title() }
+        Box(Modifier.alignByBaseline()) { value() }
+    }
+}
+
+/**
+ * Chips or buttons that wrap to more rows, 8 dp apart. Nothing between the rows: each takes touches over 48 dp, and what
+ * shows of it is smaller, 32 dp of a chip and 40 of a button, so the rows already look 8 dp apart or more.
+ */
+@Composable
+internal fun WrapRow(modifier: Modifier = Modifier, content: @Composable FlowRowScope.() -> Unit) = FlowRow(
+    modifier,
+    horizontalArrangement = Arrangement.spacedBy(8.dp),
+    itemVerticalAlignment = Alignment.CenterVertically,
+    content = content,
+)
+
+/** The gap under a row of a group, on a page whose list has none of its own between its items: Settings and what looks like it. */
+internal fun Modifier.rowGap(): Modifier = padding(bottom = ListItemDefaults.SegmentedGap)
 
 /** The title of a sheet, or of a page's part as large as one: a heading for a screen reader, which can jump to it. */
 @Composable
@@ -328,14 +391,44 @@ internal fun largeText(): Boolean = LocalDensity.current.fontScale > 1.3f
 @Composable
 internal fun Dp.withText(): Dp = this * LocalDensity.current.fontScale.coerceIn(1f, 1.5f)
 
+/** Two buttons in one place of a dialog, as Clear beside Cancel: 8 dp apart, as the dialog's own two are. */
+@Composable
+internal fun DialogButtons(content: @Composable RowScope.() -> Unit) =
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), content = content)
+
+/** A part of a sheet after others: 16 dp over its title ([SectionTitle]), and 4 under it. */
+@Composable
+internal fun SheetSection(title: String) {
+    Spacer(Modifier.height(16.dp))
+    SectionTitle(title)
+    Spacer(Modifier.height(4.dp))
+}
+
 /** The title over a group of rows on a sheet, a heading for a screen reader. A page uses [GroupHeader]. */
 @Composable
-internal fun SectionTitle(title: String) {
+internal fun SectionTitle(title: String, modifier: Modifier = Modifier) {
     Text(
         title,
         style = MaterialTheme.typography.labelLarge,
         color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.semantics { heading() },
+        modifier = modifier.semantics { heading() },
+    )
+}
+
+/**
+ * A label over chips or a row, on a page or a sheet, as a text field has its own inside it. It starts where they do.
+ * A [heading] for a screen reader, unless what is under it says the label itself, as a form's fields do. It is 8 dp over
+ * what follows; [chips] have that room already, the touch area over what shows of them.
+ */
+@Composable
+internal fun FieldLabel(label: String, modifier: Modifier = Modifier, heading: Boolean = true, chips: Boolean = false) {
+    Text(
+        label,
+        style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = modifier
+            .padding(bottom = if (chips) 0.dp else 8.dp)
+            .then(if (heading) Modifier.semantics { heading() } else Modifier),
     )
 }
 
@@ -435,7 +528,7 @@ internal fun GuiListPage(
     bottomBar: (@Composable () -> Unit)? = null,
     imePadding: Boolean = true,
     fade: (() -> Float)? = null,
-    top: Dp = 8.dp,
+    top: Dp = LIST_TOP,
     bottom: Dp = 32.dp,
     verticalArrangement: Arrangement.Vertical = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
     pinned: (@Composable () -> Unit)? = null,
@@ -661,21 +754,18 @@ internal fun GuiSheet(
     onDismiss: () -> Unit,
     scroll: Boolean = false,
     scrimColor: Color = BottomSheetDefaults.ScrimColor,
-    /** How much of the sheet shows, 0 to 1: it clears while home is looked at through it. */
-    alpha: () -> Float = { 1f },
     /** The space at the sides: 0 for content that goes from edge to edge. */
     sides: Dp = 24.dp,
     closer: SheetCloser = rememberSheetCloser(onDismiss),
     foot: (@Composable ColumnScope.(SheetCloser) -> Unit)? = null,
     content: @Composable ColumnScope.(SheetCloser) -> Unit,
 ) {
-    val shown = alpha()
     ModalBottomSheet(
         onDismissRequest = closer::dismissRequest,
         sheetState = closer.state,
-        scrimColor = scrimColor.copy(alpha = scrimColor.alpha * shown),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = shown),
-        dragHandle = { Box(closer.top.graphicsLayer { this.alpha = shown }) { BottomSheetDefaults.DragHandle() } },
+        scrimColor = scrimColor,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        dragHandle = { Box(closer.top) { BottomSheetDefaults.DragHandle() } },
     ) {
         DialogBars()
         if (foot == null) Column(
@@ -692,7 +782,6 @@ internal fun GuiSheet(
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .graphicsLayer { this.alpha = alpha() }
                     .navigationBarsPadding()
                     .padding(start = 24.dp, end = 24.dp, top = 12.dp, bottom = 16.dp)
                     .testTag(SHEET_FOOT_TAG),
@@ -830,17 +919,34 @@ internal fun ConfirmDialog(
 @Composable
 internal fun ErrorTextButton(
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
     enabled: Boolean = true,
     content: @Composable RowScope.() -> Unit
 ) {
     TextButton(
         shapes = ButtonDefaults.shapes(),
         onClick = onClick,
+        modifier = modifier,
         enabled = enabled,
         colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
         content = content,
     )
 }
+
+/** [wordsAtStart] for a text button that ends a line: its words end where the text above and under them does. [size]: its height. */
+@Composable
+internal fun Modifier.wordsAtEnd(size: Dp = ButtonDefaults.MinHeight): Modifier =
+    offset(x = ButtonDefaults.contentPaddingFor(size).calculateEndPadding(LocalLayoutDirection.current))
+
+/**
+ * For a text button that begins a line of a sheet, a dialog or a card, or a row of them: its words, or its icon,
+ * start where the text above and under them does. The button's own padding hangs out before that, so its press
+ * keeps its full shape. On a page a text button needs none of it: at the page's margin, its words are where the
+ * rows' are.
+ */
+@Composable
+internal fun Modifier.wordsAtStart(): Modifier =
+    offset(x = -ButtonDefaults.contentPaddingFor(ButtonDefaults.MinHeight).calculateStartPadding(LocalLayoutDirection.current))
 
 /** The button at the bottom of a page that adds to its list, in reach of the thumb. */
 @Composable
@@ -853,7 +959,7 @@ internal fun AddButton(add: String, onAdd: () -> Unit, modifier: Modifier = Modi
     )
 }
 
-/** The text a page shows when it has nothing to list. It is centered, with [top] and [bottom] space from the rows around it. */
+/** The line a part of a page shows when it has nothing to list: centered, with [top] and [bottom] space from the rows around it. A whole page uses [EmptyPage]. */
 @Composable
 internal fun EmptyNote(
     text: String,
@@ -875,7 +981,7 @@ internal fun EmptyNote(
 /**
  * The line a page's search or filters show when they keep nothing ([noMatchText]). It starts where the rows' text
  * starts, under the search field. With [onShowAll], a Show all button under it clears them. A page with
- * nothing to list uses [EmptyNote].
+ * nothing to list uses [EmptyPage].
  */
 @Composable
 internal fun NoMatchNote(text: String, onShowAll: (() -> Unit)? = null) {
@@ -905,6 +1011,17 @@ internal fun noMatchText(thing: String, query: String, filtered: Boolean = false
         "the filters".takeIf { filtered },
     )
     return ("No $thing matches " + why.joinToString(" and ")).trimEnd()
+}
+
+/** What a page is, in a line or two under its title and over its rows. The words start where the rows' do. */
+@Composable
+internal fun PageIntro(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text,
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
+    )
 }
 
 /** Small text under a page's rows. It explains how they work and names the terminal commands that do the same. */
@@ -1058,8 +1175,7 @@ internal fun PlainSwitchRow(
             .fillMaxWidth()
             .heightIn(min = 56.dp)
             .clip(MaterialTheme.shapes.large)
-            .toggleable(value = on, enabled = enabled, role = Role.Switch, onValueChange = onChange)
-            .padding(horizontal = 4.dp),
+            .toggleable(value = on, enabled = enabled, role = Role.Switch, onValueChange = onChange),
     ) {
         Column(Modifier.weight(1f)) {
             Text(label, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
@@ -1113,7 +1229,7 @@ internal fun ValueRow(
                 // Without a width limit, these are the defaults of Text: as many lines as it needs.
                 maxLines = if (valueMaxWidth != null) 1 else Int.MAX_VALUE,
                 overflow = if (valueMaxWidth != null) TextOverflow.Ellipsis else TextOverflow.Clip,
-                modifier = if (valueMaxWidth != null) Modifier.widthIn(max = valueMaxWidth) else Modifier,
+                modifier = Modifier.onFirstLine().then(if (valueMaxWidth != null) Modifier.widthIn(max = valueMaxWidth) else Modifier),
             )
         },
         // A row without a detail is one line: 48 dp, the touch size, not a list's 56 dp.

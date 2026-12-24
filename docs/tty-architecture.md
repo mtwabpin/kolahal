@@ -630,12 +630,15 @@ Screens, is the reference).
 - *Where it attaches*: three layers: home in the GUI style (`GuiHome`), home in the TTY style
   (`TtyHome`) and the screen host (`TtyScreenHost`). Each puts `rememberTtyShader`
   (`ui/tty/TtyShader.kt`) first in its modifier chain, so the shader covers the background too, and
-  a screen shows it in either home style. Settings' preview of home shows a shader only while the
-  eye in a shader's sheet is held (`rememberPeekShader`); a shader's details draw it over a small
-  sample (`rememberShaderPreview`, used by `ui/shaders/ShaderPreview.kt`), and Start from a template
+  a screen shows it in either home style. A shader's sheet has home itself as its picture, drawn by
+  the same code in the pages' window (`HomePicture`, `rememberPeekShader`), or the shader as the live
+  wallpaper draws it (`rememberWallpaperLook`). One of the two is drawn at a time, under the theme's
+  color until its shader is compiled (`ShaderPicture`, `ShownShader`). It obeys the same pauses as home,
+  Battery optimization mode and React to touch. Get more draws a shared shader over a small sample
+  (`rememberShaderPreview`, used by `ui/shaders/ShaderPreview.kt`), and Start from a template
   draws each template still, over a whole screen made small (`SmallShaderPreview`: the sample laid
   out at a smaller density, so the shader runs at the box's own pixels). No preview is marked in
-  `ShaderSafety`, logs a line or takes touches.
+  `ShaderSafety` or logs a line, and only the sheet's picture follows touches.
 - *Files*: the Model is the `shader/` package. `ShaderMeta` (the header and the uniforms, pure),
   `ShaderCatalog` (names and the templates), `ShaderUniforms` (sets the uniforms) and
   `ShaderSafety` are there, and the Android side is `shader/Shaders.kt` (compiling, the user's
@@ -669,7 +672,7 @@ Screens, is the reference).
   What is for every shader is on Settings → Shaders (`SHADERS_CATEGORY`), which the tab's gear opens.
 - *Tilt*: `ShaderTilt` (pure, JVM-tested) turns gravity into the lean: compared with a level that follows
   the phone (6 s), smoothed (0.12 s), on the screen's own sides, 1 at 30 degrees, and changed only by more
-  than 0.012 and at most 30 times a second, so it rests on a table. `LiveTilt` has the one sensor listener
+  than 0.012 and at most 30 times a second (more only for a moving shader with a higher `@fps`, which also asks the sensor for more readings), so it rests on a table. `LiveTilt` has the one sensor listener
   that all surfaces share (`TYPE_GRAVITY`, or the accelerometer steadied; `SENSOR_DELAY_GAME`, so no
   permission), registered while a surface holds it: a shader that declares `tilt`, home resumed, focused
   and on its page, and `ShaderClock.moves`. When the last lets go it eases to 0 in about 0.7 s, and then
@@ -751,7 +754,7 @@ Another name stays 0 (`shader check` lists those).
 | `pressed` | `float` | 1 while a finger is down on the surface |
 | `tilt` | `float2` | the phone's lean, about -1 to 1 each way (`ShaderTilt`) |
 | `battery`, `charging` | `float` | 0 to 1, and 1 while plugged in (the header's `DeviceStatus`) |
-| `corner` | `float` | the radius of the screen's rounded corners, px, the largest of the four: on home and a screen `WindowInsets.getRoundedCorner` of the window when the surface is as large as the window (`WindowCorner` in `ui/tty/TtyShader.kt`, read once), else 0 (the sample in a shader's details); in the live wallpaper `Display.getRoundedCorner`. It draws nothing again |
+| `corner` | `float` | the radius of the screen's rounded corners, px, the largest of the four: on home and a screen `WindowInsets.getRoundedCorner` of the window when the surface is as large as the window (`WindowCorner` in `ui/tty/TtyShader.kt`, read once), else 0 (a small sample); in the live wallpaper `Display.getRoundedCorner`. It draws nothing again |
 | `cutout` | `float4` | the camera's cutout at the top of the screen, px: left, top, right, bottom. On home and a screen `DisplayCutout.getBoundingRectTop` of the window's insets when the surface is as large as the window (`WindowCorner.cutout`, read again when the window's size changes), else 0; in the live wallpaper `Display.getCutout`, read with the surface's size. All 0 with no cutout at the top, as in landscape. It draws nothing again |
 | `wallpaper` | `float` | 1 in the live wallpaper (§7.9), else 0 |
 | `dark` | `float` | 1 for a dark theme |
@@ -803,9 +806,11 @@ types.
 | Crash / hang at start | The mark is written before compiling, and a shader is proven after 10 s in front (*Safe mode* at the top of §7; `shader/ShaderSafety.kt`). |
 | Always-available off | (1) Shaders → None; (2) `shader off`; (3) two fingers held still for a second. |
 | Battery | `ShaderClock.moves`: an `@animated` shader's time stands still in battery saver, with Remove animations on, at thermal status MODERATE or more, below 15 % (`LOW_BATTERY`) unless charging, and after 60 s without a touch (`IDLE_MS`) unless charging. It never turns off for these. |
-| Idle | The frame loop (30 frames a second, `ShaderClock.FPS`, or as the header asks, below) runs only while home is in front, and home's own loop stops under a full-screen screen, which has its own. The phone's state is checked every 2 s while a shader moves and every second while it stands still, and not while its touch has settled (it waits for the next touch). A shader that was in front for 10 s is kept compiled (`ShaderCache`), so home shows it at once when it is composed again. |
+| Idle | The frame loop (30 frames a second, `ShaderClock.FPS`, or as the header and `screen.shader-fps` say, below) runs only while home is in front, and home's own loop stops under a full-screen screen, which has its own. The phone's state is checked every 2 s while a shader moves and every second while it stands still, and not while its touch has settled (it waits for the next touch). A shader that was in front for 10 s is kept compiled (`ShaderCache`), so home shows it at once when it is composed again. |
 | Accessibility | Shaders and one-off shaders are off while a screen reader is on, with no opt-in. With Remove animations on, a moving shader stands still. |
-| Pace | `ShaderClock.frameMs` (`Pace.of(meta)`), on home, the screens and the live wallpaper: while it may move, a shader is drawn `// @fps N` times a second (1 to 30, 30 without it). For `// @settles S` seconds after a touch (0.5 to 60, 60 without it), one that reads the touch (`touch`, `touchAge` or `pressed`) is drawn 30 times a second, and a touch wakes a slower loop at once. One whose only clock is `touchAge` (no `time` or `progress`) and has `@settles` is drawn only for those seconds after a touch, not before the first: it then waits for a touch, charger or not. Without the lines nothing differs; a one-off shader (`@once`) ignores them. |
+| Pace | `ShaderClock.fps` (`Pace.of(meta)`) decides for everything that draws a moving shader: home, the screens, the screensaver, the live wallpaper, plugin pages and widget scenes, one-offs and previews. While it may move, a shader is drawn `// @fps N` times a second (1 to 120, 30 without it), and never more than the setting `screen.shader-fps` says (30, 60 or 120; 60 at first), nor more than 15 on a warm phone (`WARM_FPS`). For `// @settles S` seconds after a touch (0.5 to 60, 60 without it), one that reads the touch (`touch`, `touchAge` or `pressed`) is drawn 30 times a second, or at its own `@fps` when that is more, and a touch wakes a slower loop at once. One whose only clock is `touchAge` (no `time` or `progress`) and has `@settles` is drawn only for those seconds after a touch, not before the first: it then waits for a touch, charger or not. A one-off shader (`@once`) ignores `@settles`, and without `@fps` it is drawn as often as the setting allows, on a warm phone too. |
+| Frames | `ShaderPacer` (pure) picks which of the screen's frames a loop draws: the first one that comes a whole period after the last one drawn, with a small slack for frames that waver. So the frames are always the same number of refreshes apart, and never more often than asked: 60 is each frame at 60 Hz, every second one at 120, 45 a second at 90 Hz and 48 at 144; 30 is every second, third and fourth one at 60, 90 and 120 Hz. Up to about 40 a second the loop sleeps until 6 ms before its frame, so `@fps 10` wakes 10 times a second; above that it takes each of the screen's frames and skips those that aren't due, as a sleep could miss one. It counts from the last frame drawn, so a slow frame leaves no queue. `time` moves by the frames' own times, in ns (`ShaderClock.Elapsed`); a pause counts as one short step. |
+| Screen rate | Only a shader that is drawn more than 30 times a second asks the screen for its rate (`ShaderClock.asks`), and only while it moves: the live wallpaper with `Surface.setFrameRate` (a fixed source, only where the switch is seamless), Kolahal's own screens with `Modifier.preferredFrameRate` and a one-off over other apps with `View.requestedFrameRate`, both from Android 15. It is a wish: the phone may keep another rate, and the pacing above fits any. |
 
 ### 7.5 Android 9–12
 
@@ -898,7 +903,7 @@ first time. Not a one-off and not an `@text` shader; Android 13 and newer.
   `theme.always-dark`, the cell size) to a file,
   whenever one of them changes (`WallpaperWriter`, started from `MainActivity`).
 - It draws over a page of the theme's color (`wallpaper` is 1), only while it is visible; a moving
-  shader follows `ShaderClock.moves` at 30 frames a second or its header's pace (`ShaderClock.frameMs`,
+  shader follows `ShaderClock.moves` at its header's pace under the user's maximum (`ShaderClock.fps`,
   §7.4), a still one is drawn when something it shows changes. A followed parameter glides with a 0.6 s time constant (`GLIDE_S`), not home's 2 s.
 - Home covers it on a page that lets none of it through while the window still shows the wallpaper for another page
   (`log.wallpaper`, `widgets.wallpaper`): `CoverWallpaper` tells the engine with `sendWallpaperCommand`, and it stops

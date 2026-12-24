@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 14:55]
+// LAST_UPDATED: [2026-12-24 Thu 16:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -142,6 +142,11 @@ class PageButtonRowTest {
         assertEquals(steps[0], ActionFit.choose(steps) { true })
         assertEquals(steps[3], ActionFit.choose(steps) { it.lines == 2 })
         assertNull(ActionFit.choose(steps) { false })
+        // Previous and next alone get smaller on one line first, to what the usual font size draws: 14 sp at 1.25× is 11.2 sp.
+        assertEquals(
+            listOf(16f to 1, 16f to 1, 14f to 1, 13f to 1, 12f to 1, 11.2f to 1, 14f to 2, 13f to 2),
+            ActionFit.steps(16f, 14f, 13f, oneLineSp = 11.2f).map { it.sp to it.lines },
+        )
     }
 
     /** A page that turns keeps its row: other labels, or an end, are no other row. Another icon or layout is. */

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:56]
+// LAST_UPDATED: [2026-12-24 Thu 16:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -216,14 +216,15 @@ class PluginPagesGalleryTest {
      */
     private fun neededDp(page: PluginPage, tallDp: Float): Float {
         val density = context.resources.displayMetrics.density
-        val last = compose.onNodeWithTagNow(pageCardTag(page.cards.size - 1)).getUnclippedBoundsInRoot()
+        val rows = (page.cards.last().spec as? WidgetSpec.Rows)?.items?.size ?: 0
+        val end = compose.pageEndDp(page.cards.size - 1, rows, compose.density) ?: return tallDp
         val hasRow = page.buttons.isNotEmpty() || page.previous != null || page.next != null
         val barTop = if (hasRow) {
             // A name left out has no button: the first of the row that is there.
             val i = (0..2).first { compose.onAllNodes(androidx.compose.ui.test.hasTestTag(pageButtonTag(it)), true).fetchSemanticsNodes().isNotEmpty() }
             compose.onNodeWithTagNow(pageButtonTag(i)).getUnclippedBoundsInRoot().top.value - ROW_PADDING_DP
         } else tallDp - navigationPx / density
-        return min(tallDp, last.bottom.value + BELOW_CARDS_DP + (tallDp - barTop))
+        return min(tallDp, end + BELOW_CARDS_DP + (tallDp - barTop))
     }
 
     private fun androidx.compose.ui.test.junit4.ComposeTestRule.onNodeWithTagNow(tag: String) =

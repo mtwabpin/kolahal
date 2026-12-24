@@ -1,10 +1,8 @@
-// LAST_UPDATED: [2026-12-24 Thu 13:55]
+// LAST_UPDATED: [2026-12-24 Thu 16:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
 import androidx.activity.compose.LocalActivity
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -118,11 +116,7 @@ internal fun TagsRow(
     )
     val tagBorder = if (fieldOpen) null
     else InputChipDefaults.inputChipBorder(enabled = true, selected = false, borderColor = accent.copy(alpha = 0.6f))
-    if (tags.isNotEmpty() || !fieldOpen) FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = Modifier.testTag("$id-tags"),
-    ) {
+    if (tags.isNotEmpty() || !fieldOpen) WrapRow(modifier = Modifier.testTag("$id-tags")) {
         tags.forEach { tag ->
             InputChip(
                 selected = false,
@@ -180,10 +174,7 @@ internal fun TagsRow(
     if (!fieldOpen) LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     if (offered.isEmpty() && (wanted == null || wanted in tags)) return
     Spacer(Modifier.height(8.dp))
-    FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
+    WrapRow {
         offered.forEach { tag ->
             InputChip(
                 selected = false,

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:40]
+// LAST_UPDATED: [2026-12-24 Thu 16:32]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -37,6 +37,12 @@ import androidx.compose.ui.unit.dp
 
 /** The margin at each side of a page's rows. */
 internal val PAGE_MARGIN = 16.dp
+
+/** The room between a page's title and its list's first row, on every page. */
+internal val LIST_TOP = 8.dp
+
+/** The room between two groups of a page's rows with no title between them. */
+internal val GROUP_GAP = 16.dp
 
 /**
  * The widest a page's rows get, their margins included, and a plugin page's cards and buttons: on a tablet, a

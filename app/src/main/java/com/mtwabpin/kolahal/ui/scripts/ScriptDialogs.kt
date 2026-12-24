@@ -1,11 +1,9 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:40]
+// LAST_UPDATED: [2026-12-24 Thu 16:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -66,14 +64,18 @@ import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.ConnectedChoices
 import com.mtwabpin.kolahal.ui.ConfirmDialog
 import com.mtwabpin.kolahal.ui.DialogBars
+import com.mtwabpin.kolahal.ui.DialogButtons
 import com.mtwabpin.kolahal.ui.ErrorTextButton
 import com.mtwabpin.kolahal.ui.IconLabel
 import com.mtwabpin.kolahal.ui.LabeledIconButton
 import com.mtwabpin.kolahal.ui.SwitchRow
+import com.mtwabpin.kolahal.ui.WrapRow
 import com.mtwabpin.kolahal.ui.fieldColors
 import com.mtwabpin.kolahal.ui.noAutofill
+import com.mtwabpin.kolahal.ui.onFirstLine
 import com.mtwabpin.kolahal.ui.produceIo
 import com.mtwabpin.kolahal.ui.saysChoice
+import com.mtwabpin.kolahal.ui.wordsAtStart
 import com.mtwabpin.kolahal.ui.widgets.IconPicks
 import com.mtwabpin.kolahal.widgets.WidgetIcons
 
@@ -164,11 +166,13 @@ private fun RestoreDialog(
                 Spacer(Modifier.height(4.dp))
                 TextButton(
                     shapes = ButtonDefaults.shapes(),
-                    onClick = { comparing = true }
+                    onClick = { comparing = true },
+                    modifier = Modifier.wordsAtStart(),
                 ) { IconLabel(R.drawable.ic_visibility, "Compare first") }
                 TextButton(
                     shapes = ButtonDefaults.shapes(),
-                    onClick = onExport
+                    onClick = onExport,
+                    modifier = Modifier.wordsAtStart(),
                 ) { IconLabel(R.drawable.ic_download, "Export your copy first") }
             }
         },
@@ -221,7 +225,7 @@ internal fun UpdateAllDialog(
                     ListItem(
                         checked = on,
                         onCheckedChange = { ticked[s.id] = it },
-                        leadingContent = { Checkbox(checked = on, onCheckedChange = null) },
+                        leadingContent = { Checkbox(checked = on, onCheckedChange = null, modifier = Modifier.onFirstLine()) },
                         supportingContent = {
                             Text(
                                 buildAnnotatedString {
@@ -402,7 +406,7 @@ internal fun SecretDialog(
             ) { Text("Save") }
         },
         dismissButton = {
-            Row {
+            DialogButtons {
                 if (isSet) TextButton(
                     shapes = ButtonDefaults.shapes(),
                     onClick = { onSave(null) }) { Text("Clear") }
@@ -442,7 +446,7 @@ internal fun OptionDialog(
                     style = MaterialTheme.typography.bodyMedium
                 )
                 if (option.choices.isNotEmpty()) {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    WrapRow {
                         option.choices.forEach { c ->
                             FilterChip(
                                 selected = value.text == c,
@@ -484,7 +488,7 @@ internal fun OptionDialog(
                 onClick = { onSave(value.text.trim()) }) { Text("Save") }
         },
         dismissButton = {
-            Row {
+            DialogButtons {
                 if (changed) TextButton(
                     shapes = ButtonDefaults.shapes(),
                     onClick = { onSave(null) }) { Text("Reset") }
@@ -635,7 +639,7 @@ internal fun NewScriptDialog(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 16.dp),
                 )
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                WrapRow {
                     (listOf<Pair<String?, String>>(null to "Basic") + templates.toList()).forEach { (id, label) ->
                         FilterChip(
                             selected = template == id,

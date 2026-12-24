@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 14:18]
+// LAST_UPDATED: [2026-12-24 Thu 16:19]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -332,7 +332,7 @@ class StarterSetsScreenTest {
         compose.waitUntil(5_000) { vm.screen.value == Screen.GET_SCRIPTS }
 
         compose.runOnUiThread { tab = Screen.SHADERS }
-        compose.waitForText("No shaders installed")
+        compose.waitForText("No shaders yet")
         compose.waitForNode(row)
         compose.onNode(row).performClick()
         compose.waitUntil(5_000) { vm.screen.value == Screen.GET_SHADERS }

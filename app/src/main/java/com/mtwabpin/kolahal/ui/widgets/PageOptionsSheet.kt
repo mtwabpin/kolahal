@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:40]
+// LAST_UPDATED: [2026-12-24 Thu 16:23]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -41,8 +41,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
@@ -55,12 +53,14 @@ import com.mtwabpin.kolahal.shader.ShaderSafety
 import com.mtwabpin.kolahal.shader.Shaders
 import com.mtwabpin.kolahal.ui.ConfirmDialog
 import com.mtwabpin.kolahal.ui.ErrorTextButton
+import com.mtwabpin.kolahal.ui.FieldLabel
 import com.mtwabpin.kolahal.ui.GuiSheet
 import com.mtwabpin.kolahal.ui.IconLabel
 import com.mtwabpin.kolahal.ui.PlainSwitchRow
 import com.mtwabpin.kolahal.ui.SheetTitle
 import com.mtwabpin.kolahal.ui.fieldColors
 import com.mtwabpin.kolahal.ui.noAutofill
+import com.mtwabpin.kolahal.ui.wordsAtStart
 import com.mtwabpin.kolahal.ui.theme.Term
 import com.mtwabpin.kolahal.ui.theme.page
 import com.mtwabpin.kolahal.widgets.WidgetPage
@@ -171,14 +171,7 @@ internal fun PageOptionsSheet(
                 .padding(top = 16.dp)
                 .testTag("page-name"),
         )
-        Text(
-            BACKGROUND,
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier
-                .padding(top = 16.dp, bottom = 8.dp)
-                .semantics { heading() },
-        )
+        FieldLabel(BACKGROUND, Modifier.padding(top = 16.dp))
         BackgroundStrip(rememberPageBackground(pages.getOrNull(index)), onBackground)
         // Without the app selector it is off and says what it needs.
         PlainSwitchRow(
@@ -192,7 +185,7 @@ internal fun PageOptionsSheet(
             onChange = onStartHere,
         )
         if (pages.size > 1) {
-            Box(Modifier.padding(top = 8.dp)) {
+            Box(Modifier.padding(top = 8.dp).wordsAtStart()) {
                 ErrorTextButton(onClick = { sheet.slideDown { if (count > 0) confirm = true else onRemove() } }) {
                     IconLabel(R.drawable.ic_delete, "Remove page")
                 }

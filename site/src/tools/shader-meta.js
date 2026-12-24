@@ -9,11 +9,15 @@ export const INPUT = 'content';
 export const PAGE_ALPHA = 254 / 255;
 /** The most a file may have, in bytes. */
 export const MAX_BYTES = 64 * 1024;
-/** Frames a second at most, and without `@fps` (ShaderClock.FPS). */
+/** Frames a second without `@fps`, and while a touch settles (ShaderClock.FPS). */
 export const FPS = 30;
+/** The most `@fps` may say (ShaderClock.MAX_FPS). */
+export const MAX_FPS = 120;
+/** The app's maximum frame rate as it comes (ShaderClock.MOST, `screen.shader-fps`): the preview draws at most this often. */
+export const MOST = 60;
 /** Without a touch for this long a shader stands still (ShaderClock.IDLE_MS); the most `@settles` says. */
 export const IDLE_MS = 60_000;
-/** The longest step of the clock from one frame to the next, unless the frames are further apart (ShaderClock.PAUSE_MS). */
+/** The longest step of the clock from one frame to the next, unless the frames are further apart (ShaderClock.PAUSE_NS). */
 export const PAUSE_MS = 250;
 /** `touchAge` before any touch (ShaderFrame.NEVER). */
 export const NEVER = 1000;
@@ -117,7 +121,7 @@ export function readImage(said) {
 
 const imageOf = (source) => { const first = imageLines(source)[0]; return first === undefined ? null : readImage(first); };
 
-const fps = (said) => { const n = int(said); return n !== null && n >= 1 && n <= FPS ? n : null; };
+const fps = (said) => { const n = int(said); return n !== null && n >= 1 && n <= MAX_FPS ? n : null; };
 const settles = (said) => { const n = float(said); return n !== null && n >= MIN_SETTLES && n <= MAX_SETTLES ? n : null; };
 const still = (said) => { const n = float(said); return n !== null && n >= 0 && n <= MAX_STILL ? n : null; };
 
@@ -234,7 +238,7 @@ export function warnings(source) {
 	const tags = directives(source);
 	const quoted = (name, said) => (said ? `'@${name} ${said}'` : `'@${name}'`);
 	const out = [];
-	if (tags.has('fps') && fps(tags.get('fps')) === null) out.push(`${quoted('fps', tags.get('fps'))}: write a whole number from 1 to ${FPS}`);
+	if (tags.has('fps') && fps(tags.get('fps')) === null) out.push(`${quoted('fps', tags.get('fps'))}: write a whole number from 1 to ${MAX_FPS}`);
 	if (tags.has('settles') && settles(tags.get('settles')) === null)
 		out.push(`${quoted('settles', tags.get('settles'))}: write the seconds, from ${number(MIN_SETTLES)} to ${number(MAX_SETTLES)}`);
 	if (tags.has('still') && still(tags.get('still')) === null) out.push(`${quoted('still', tags.get('still'))}: write the seconds, from 0 to ${number(MAX_STILL)}`);
@@ -309,7 +313,7 @@ export function wallpaperProblem(name, meta) {
 
 /** How often a shader that moves is drawn (ShaderClock.Pace.of). */
 export function pace(meta) {
-	if (meta.once !== null) return { fps: FPS, settlesMs: IDLE_MS, readsTouch: false, onlyAfterTouch: false };
+	if (meta.once !== null) return { fps: meta.fps ?? MAX_FPS, settlesMs: IDLE_MS, readsTouch: false, onlyAfterTouch: false };
 	const reads = meta.uses('touch') || meta.uses('touchAge') || meta.uses('pressed');
 	const touchClock = meta.animated && meta.uses('touchAge') && !meta.uses('time') && !meta.uses('progress');
 	return {
@@ -320,11 +324,17 @@ export function pace(meta) {
 	};
 }
 
+/** Frames a second while a touch settles (ShaderClock.Pace.touchedFps). */
+const touchedFps = (p) => Math.max(p.fps, FPS);
+
+/** Whether a frame of the screen that comes [gapMs] after the last one drawn is one to draw, with [frame] ms between two (ShaderPacer.due). */
+export const due = (gapMs, frame) => gapMs >= frame - Math.max(1, frame / 25);
+
 /** The time from one frame to the next, in ms; null when it stands still until the next touch. [sinceTouchMs]: null before one. */
 export function frameMs(p, sinceTouchMs) {
 	const settling = sinceTouchMs !== null && sinceTouchMs < p.settlesMs;
 	if (p.onlyAfterTouch && !settling) return null;
-	return Math.trunc(1000 / (p.readsTouch && settling ? FPS : p.fps));
+	return 1000 / Math.min(p.readsTouch && settling ? touchedFps(p) : p.fps, MOST);
 }
 
 /** How far the clock moves for [gapMs] between two frames [frame] ms apart: a long gap is one step. */
@@ -334,8 +344,8 @@ export const step = (gapMs, frame) => clamp(gapMs, 0, Math.max(PAUSE_MS, 2 * fra
 export function redrawn(p) {
 	const s = p.settlesMs / 1000;
 	const seconds = Number.isInteger(s) ? String(s) : String(s);
-	if (p.onlyAfterTouch) return `redrawn ${FPS} times a second for ${seconds} s after a touch`;
-	if (p.readsTouch && p.fps < FPS) return `redrawn ${p.fps} times a second, ${FPS} for ${seconds} s after a touch`;
+	if (p.onlyAfterTouch) return `redrawn ${touchedFps(p)} times a second for ${seconds} s after a touch`;
+	if (p.readsTouch && p.fps < FPS) return `redrawn ${p.fps} times a second, ${touchedFps(p)} for ${seconds} s after a touch`;
 	return `redrawn ${p.fps} times a second`;
 }
 

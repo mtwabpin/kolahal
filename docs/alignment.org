@@ -1,0 +1,108 @@
+#+TITLE: Alignment: where things stand on a screen
+#+STARTUP: showall
+
+Read this before you build or change a screen, a sheet or a dialog, and go through [[*Before it ships][Before it ships]] when it is
+done. In December 2026 every page was measured, and about 30 places were a few dp off. Nearly all of them had one
+of the causes in [[*Mistakes that were made, and their fix][the table below]]. Paths are under =app/src/main/java/com/mtwabpin/kolahal/ui/=. Where this file and the
+code disagree, the code wins: correct this file.
+
+* The lines
+
+All in dp from the edge of a phone's screen.
+
+| Where                        | The line                                                                                             |
+|------------------------------+------------------------------------------------------------------------------------------------------|
+| A page's margin              | 16 on both sides (=PAGE_MARGIN=), 600 wide at most. Cards, rows, fields, chips and filled buttons start and end there |
+| Words between rows           | 32 on both sides, where the words in a row are: a group's title, a hint, a page's first lines         |
+| In a row                     | the icon at 32, 24 wide; the words after it at 68; without an icon at 32                              |
+| A row's end                  | a switch, chevron, value or icon button ends 32 from the right: what shows of it, not its touch area  |
+| A row's height               | icon, checkbox, value and time are on the middle of the title's line, however tall the row            |
+| Slider or bar in a row       | as wide as the row's words; its value is on the title's line, at the end                              |
+| Between rows                 | 2 in a group; 24 over a group's title and 8 under; 16 between groups without a title                  |
+| The first row                | 8 under the page's title (=LIST_TOP=)                                                                 |
+| A bar at the bottom          | 16 at the sides, 8 over and under; a floating button is 16 from the edges                             |
+| Sheets and dialogs           | everything at 24, rows too; 16 over a section's title; the sheet's own buttons have 12 over and 16 under |
+| Chips and buttons in a line  | 8 apart. When they wrap, their rows get no gap of their own: the 48 dp touch areas leave room already |
+
+Home isn't one of these pages: it has a margin of 12 for all its lines. Widget cards have rules of their own
+([[file:widgets-design.org][widgets-design.org]]).
+
+* Use the shared piece
+
+Each keeps one of the lines above. Don't write its padding again: a copy is what drifts.
+
+| For                                             | Use                                                      | In                        |
+|-------------------------------------------------+----------------------------------------------------------+---------------------------|
+| A page with a list                              | =GuiListPage=, =PAGE_MARGIN=, =LIST_TOP=, =GROUP_GAP=      | =GuiComponents=, =PageSides= |
+| A page's first lines; a hint under its rows     | =PageIntro=; =PageHint=                                    | =GuiComponents=             |
+| A page with nothing to list                     | =EmptyPage= (a part of a page: =EmptyNote=)                | =EmptyPage=                 |
+| A title over a group of rows                    | =GroupHeader=, with =first= for the page's first           | =GuiComponents=             |
+| What stands before or after a row's title       | =Modifier.onFirstLine()=                                   | =GuiComponents=             |
+| A title with a value over a slider or a bar     | =TitleAndValue=                                            | =GuiComponents=             |
+| An icon button at a row's end                   | =RowEndIconButton=                                         | =LabeledIconButtons=        |
+| Something small with a 48 dp touch area         | =Modifier.touchArea(24.dp)=                                | =LabeledIconButtons=        |
+| A text button that begins a line of a sheet, dialog or card | =Modifier.wordsAtStart()= (not on a page: there its words are at 32 already) | =GuiComponents= |
+| A label over chips, a field or a row            | =FieldLabel=, with =chips = true= over chips               | =GuiComponents=             |
+| Chips or buttons that wrap                      | =WrapRow=                                                  | =GuiComponents=             |
+| A sheet, its title, its sections                | =GuiSheet=, =SheetTitle=, =SheetSection=                   | =GuiComponents=             |
+| Two buttons in one place of a dialog            | =DialogButtons=                                            | =GuiComponents=             |
+| What a bottom bar holds                         | =Modifier.bottomBarRoom()=                                 | =PageBar=                   |
+
+If none fits, make a shared piece and add it here, then use it in every place built the same way.
+
+* Mistakes that were made, and their fix
+
+| What one saw                                              | Why                                                                                  | The fix                                                            |
+|-----------------------------------------------------------+--------------------------------------------------------------------------------------+--------------------------------------------------------------------|
+| A delete icon ended 12 before the switches                | A button's box was put on the line. The icon in it is smaller by its touch area        | Put what shows on the line: =RowEndIconButton=                       |
+| "Delete" on a sheet stood 16 in from the text over it     | A text button has padding of its own                                                   | =wordsAtStart()=                                                     |
+| Icons 5 too high beside a title, mostly with large text   | Material puts them at the top of a row of three lines or more, and centers them in lower ones | =onFirstLine()=                                               |
+| The same again at 150%, after the fix                     | A height was worked out from the text size. Large sizes grow less than small ones      | =TextStyle.lineHeightDp()=; never multiply by the font scale         |
+| Each slider ended somewhere else                          | A value of another width stood beside it                                               | =TitleAndValue=: the value goes on the title's line                  |
+| Chips 8 apart, but 24 between their rows                  | A gap was added to touch areas that leave room already                                 | =WrapRow=                                                            |
+| One page's list began 4 or 8 lower than the others        | The page had its own padding, or a first title with the room of a later one            | =LIST_TOP=, =GroupHeader(first = true)=                              |
+| A sheet's rows at 16 under a title at 24                  | A page's row was used on a sheet                                                       | Everything in a sheet is at 24                                       |
+| A small text beside a large number was 4 off              | They were centered. Texts in one line share a baseline                                 | =Modifier.alignByBaseline()= on both                                 |
+| Black words on a dark panel                               | A page drawn over a picture has no =Surface=, so nothing set the color for text        | Provide =LocalContentColor=, as =PanelWords= in =wallpaper/PicturePanel.kt= does |
+
+** What looks wrong in the code and isn't
+
+- A todo's checkbox has a 48 dp touch area, yet its words are at 68: a list row makes the room for what is in its slots smaller.
+- A text button on a page starts at 16: its padding puts the words at 32.
+- Material centers the switch in a row of up to about two lines, and puts it at the top of a taller one. Settings keep that.
+
+So look at a picture before you "fix" a number you only read. The two faults that seemed worst in the code were none.
+
+* Before it ships
+
+1. *Look for the shared piece* for each thing on the screen. A =padding(start = …)= or =offset= you typed yourself needs a reason.
+2. *Measure.* The tool opens the pages, sheets and dialogs it knows on an emulator, at text size 1 and 1.5, takes pictures and lists
+   what is 1 to 12 dp off a line that others share. For one page (names as in the pictures' file names):
+
+   #+begin_src sh
+   tools/device-tests.sh --emulators 1 --keep --class com.mtwabpin.kolahal.night.AlignmentReportTest --arg align=Todo
+   adb -s emulator-5554 pull /sdcard/Android/data/com.mtwabpin.kolahal.debug/files/alignment after
+   #+end_src
+
+   =align=all= is everything, about 11 minutes, or half with =--arg fonts=1= on one emulator and =fonts=1.5= on a second. Read
+   =missed.tsv= first (what it couldn't open isn't checked), then =marks.tsv=. Previews and widgets make most of the marks that are left.
+3. *A new page, sheet or dialog* gets a stop in that test (=AlignmentReportTest=: =pages=, =windows=, =sheets=, and =WAYS= for what a tap
+   opens). Without one, nobody measures it.
+4. *Look at the pictures too*, at both text sizes. They are in the dark theme only, so open the page once in a light one yourself. The tool compares things within one picture and sees no color:
+   it doesn't notice that a whole list is 8 lower than on the next page, uneven gaps, or words that can't be read.
+   =columns.tsv= helps to compare pages.
+5. *Compare with before.* Run it on the version before your change as well, then:
+
+   #+begin_src sh
+   python3 tools/alignment-moved.py before after         # everything that moved, picture by picture
+   python3 tools/alignment-moved.py before after 1.5-    # only pictures whose name begins so
+   #+end_src
+
+   Take both runs on the same emulator: another one can have a taller status bar, and then all of a page seems to have moved.
+   Everything on that list should be something you meant to move. Then measure your fix as well: one fell short the first time, and only the
+   second run showed it.
+6. *Fix the same fault everywhere* it is built the same way, in the shared piece, and say in the commit which pages changed.
+7. *Show it.* A change one can see goes to the maintainer as pictures before and after, the same spot at the same scale. Say if something
+   moved that is a matter of taste.
+
+When you find a new kind of mistake, add a line to the table above.

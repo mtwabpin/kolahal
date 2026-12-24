@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:41]
+// LAST_UPDATED: [2026-12-24 Thu 16:26]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.reminders
 
@@ -65,6 +65,7 @@ import com.mtwabpin.kolahal.productivity.ReminderChoice.Repeats
 import com.mtwabpin.kolahal.productivity.ReminderChoice.RepeatChip
 import com.mtwabpin.kolahal.productivity.ReminderChoice.Time
 import com.mtwabpin.kolahal.productivity.ReminderPhrase
+import com.mtwabpin.kolahal.ui.COMPOSER_TEXT_START
 import com.mtwabpin.kolahal.ui.ComposerAdd
 import com.mtwabpin.kolahal.ui.ComposerBar
 import com.mtwabpin.kolahal.ui.composerTextPadding
@@ -415,7 +416,7 @@ internal fun ReminderComposer(
                 .padding(top = 8.dp, bottom = 4.dp)
                 .testTag("reminder-composer"),
         ) {
-            SummaryLine(look, at, clock24, "reminder-add-summary", Modifier.padding(horizontal = 20.dp))
+            SummaryLine(look, at, clock24, "reminder-add-summary", Modifier.padding(sides))
             WhenChips(look, at, clock24, "reminder-add", sides, onTime = {
                 draft.lift(at)
                 draft.time = it
@@ -461,7 +462,8 @@ internal fun ReminderComposer(
                 maxLines = if (largeText()) 3 else 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
-                    .padding(horizontal = 32.dp)
+                    .padding(sides)
+                    .padding(horizontal = COMPOSER_TEXT_START)
                     .then(if (error != null) Modifier.semantics { liveRegion = LiveRegionMode.Polite } else Modifier)
                     .testTag("reminder-add-said"),
             )

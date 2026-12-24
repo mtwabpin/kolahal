@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 17:58]
+// LAST_UPDATED: [2026-12-24 Thu 16:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -38,6 +38,7 @@ import com.mtwabpin.kolahal.terminal.ActionPlace
 import com.mtwabpin.kolahal.terminal.CardMenu
 import com.mtwabpin.kolahal.terminal.LogAction
 import com.mtwabpin.kolahal.ui.Labeled
+import com.mtwabpin.kolahal.widgets.WidgetBase
 import com.mtwabpin.kolahal.widgets.WidgetButton
 import com.mtwabpin.kolahal.widgets.WidgetTap
 
@@ -194,6 +195,15 @@ internal fun Modifier.partTap(
 @Immutable
 internal class CardButtonSlot(val button: WidgetButton, val onTap: ((WidgetTap) -> Unit)?)
 
+/**
+ * The menu of the card with [base], named [title]: its button's action first, so it is reached also where no button is drawn,
+ * then its own entries ([WidgetBase.menu]). Null without either. Pure.
+ */
+internal fun cardMenu(title: String, base: WidgetBase): CardMenu? {
+    val button = base.button?.tap?.takeIf { t -> base.menu.none { it.args == t.args } }
+    return (listOfNotNull(button) + base.menu).takeIf { it.isNotEmpty() }?.let { CardMenu(title, null, it) }
+}
+
 /** The card's button, for the content's name line ([NameLine]). Null on a card without one. */
 internal val LocalCardButton = compositionLocalOf<CardButtonSlot?> { null }
 
@@ -253,7 +263,7 @@ internal fun CardButton(slot: CardButtonSlot, modifier: Modifier = Modifier) {
  * ([DoneMark.DOT]) the line's end has Undo for a few seconds after a tick ([LocalListUndo]), in the
  * name's line height, so the rows under it stay where they are. With [more] rows left out of a
  * list under it, "+3 more" is at the line's end, before the button ([NamedRows]); a tap there opens
- * the whole list ([opensList]).
+ * the whole list ([opensList]). The button has 8 dp before it, so no words touch it.
  */
 @Composable
 internal fun NameLine(badge: String?, role: Color, modifier: Modifier = Modifier, more: Int = 0) {
@@ -282,6 +292,6 @@ internal fun NameLine(badge: String?, role: Color, modifier: Modifier = Modifier
                 .opensList()
                 .padding(start = 8.dp)
         )
-        if (button != null) CardButton(button)
+        if (button != null) CardButton(button, Modifier.padding(start = 8.dp))
     }
 }

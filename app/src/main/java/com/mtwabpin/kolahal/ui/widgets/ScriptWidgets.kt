@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 13:57]
+// LAST_UPDATED: [2026-12-24 Thu 16:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -8,7 +8,6 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -45,7 +44,6 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.layoutId
@@ -79,7 +77,6 @@ import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.StyledText
 import com.mtwabpin.kolahal.status.DeviceStatus
 import com.mtwabpin.kolahal.status.Status
-import com.mtwabpin.kolahal.terminal.CardMenu
 import com.mtwabpin.kolahal.terminal.WidgetAge
 import com.mtwabpin.kolahal.terminal.WidgetCardActions
 import com.mtwabpin.kolahal.terminal.WidgetFeed
@@ -153,10 +150,9 @@ internal val LocalCardLongPress = compositionLocalOf<(() -> Unit)?> { null }
 /**
  * True for a card on a plugin's page ([PluginPageScreen]), false on the widgets page. Everything a
  * card draws differently on a page asks here, so the widgets page stays as it is:
- * - a list draws every row, a title on up to two lines, and its card is as tall as they need
- *   ([pageListDp]); its rows are items of their own for a screen reader ([rowPress]);
+ * - a list is no card there but a heading over a group of rows ([pageList]);
  * - a text is a paragraph of every line, a stat shows every value, its label under the value, and an
- *   agenda every event ([pageTextDp], [pageStatDp], [pageAgendaDp]); a list, a text and an agenda
+ *   agenda every event ([pageTextDp], [pageStatDp], [pageAgendaDp]); a text and an agenda
  *   lay out large at any height ([growsOnPage]);
  * - a chart names its points along the bottom, calls out its highest (a line its lowest too), and a
  *   finger on it picks a point ([ChartBody]); dots write each day under its dot where there is room,
@@ -181,12 +177,12 @@ internal data class PageKey(val turn: Int, val title: String?)
 internal val LocalPageKey = compositionLocalOf { PageKey(0, null) }
 
 /**
- * Whether a card of [spec] on a plugin's page is as tall as its content: a list, a table, a text, an agenda or switches.
+ * Whether a card of [spec] on a plugin's page is as tall as its content: a table, a text, an agenda or switches.
  * [WidgetCard] lays such a card out as a large one at any height, the layout its height was counted
  * for. A stat is not one: it keeps its wide layout while every value fits in it ([pageStatDp]).
  */
 internal fun growsOnPage(spec: WidgetSpec?): Boolean =
-    spec is WidgetSpec.Rows || spec is WidgetSpec.Table || spec is WidgetSpec.Text || spec is WidgetSpec.Agenda ||
+    spec is WidgetSpec.Table || spec is WidgetSpec.Text || spec is WidgetSpec.Agenda ||
         spec is WidgetSpec.Toggles
 
 /** The least height [WidgetSizes.box] lays out as large, in dp: a card that [growsOnPage] is laid out at this height or more. */
@@ -341,8 +337,7 @@ internal fun rememberCardCorners(): CardCorners? {
  *   A small card has none. The script's footer ([WidgetBase.footer]) goes on the same line, before
  *   it ([UpdatedLine.footer]).
  * - [description] is the whole card for a screen reader, in one item. Rows with their own tap are
- *   items of their own inside it. On a plugin's page every row of a list is ([rowPress]), and the
- *   card of a list with its own title is a heading.
+ *   items of their own inside it.
  * - [onClick] is a tap on the card and [onLongClick] a long-press. With a long-press and no tap, a
  *   tap that misses the card's own items does nothing. [onTap] gets the own action of a
  *   row, a button, a switch or an event. With all three null the card takes no touches (the Widgets screen).
@@ -393,11 +388,7 @@ internal fun WidgetCard(
         // The card's button ([WidgetBase.button]) leads the menu too, so a size or a look that draws no
         // name line, where the button sits, still reaches its action.
         val cardMenu = remember(spec, note, title, menus) {
-            val base = spec?.base
-            val entries = base?.let { b ->
-                listOfNotNull(b.button?.tap?.takeIf { t -> b.menu.none { it.args == t.args } }) + b.menu
-            }.orEmpty()
-            entries.takeIf { it.isNotEmpty() && note == null && menus != null }?.let { CardMenu(title, null, it) }
+            spec?.takeIf { note == null && menus != null }?.let { cardMenu(title, it.base) }
         }
         val held: (() -> Unit)? = remember(cardMenu, menus, onLongClick) {
             if (cardMenu != null && menus != null) {
@@ -418,18 +409,7 @@ internal fun WidgetCard(
         } else if (held != null) {
             // No tap of its own (Todos, Shortcuts with buttons): a tap that misses a row or a button
             // does nothing, and the long-press still arranges the widgets, or opens the card's menu.
-            val haptics = com.mtwabpin.kolahal.currentHaptics()
-            val longPress: () -> Unit = held
-            Modifier
-                .semantics(mergeDescendants = true) {
-                    this.onLongClick(label = heldLabel) { longPress(); true }
-                }
-                .pointerInput(longPress) {
-                    detectTapGestures(onLongPress = {
-                        haptics.play(com.mtwabpin.kolahal.Haptic.PRESS)
-                        longPress()
-                    })
-                }
+            Modifier.heldOnly(heldLabel, held)
         } else if (quiet) {
             Modifier
         } else {
@@ -511,11 +491,8 @@ internal fun WidgetCard(
                         // Not from the moment before the stored state is read, which would fade every
                         // card each time a page shows.
                         .fadesInOnChange(note) { it != CardNote.WAITING }
-                        // On a plugin's page a list's rows are items of their own ([rowPress]), and the
-                        // card, named by its own title, is their heading.
                         .semantics {
                             if (!quiet) contentDescription = description
-                            if (onPage && spec is WidgetSpec.Rows && spec.base.title != null) heading()
                         }) {
                     // A scene is the card's ground, under its body ([CardScene]).
                     if (scene != null && shown != null && note == null && polygon == null && CardScenes.overArt(art)) {

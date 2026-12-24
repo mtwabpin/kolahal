@@ -1,4 +1,4 @@
-// Copied from mtwabpin/kolahal-scripts (plugin-events, b9b53eaa05e1), tools/rules.mjs, by scripts/copy-rules.mjs: change it there.
+// Copied from mtwabpin/kolahal-scripts (rules-1170, 8a0d2e1bcf78), tools/rules.mjs, by scripts/copy-rules.mjs: change it there.
 // The rules a Kolahal script (Lua or JavaScript) or shader (AGSL) is checked by, as plain functions of its
 // text: no file system, no compiler, no dependencies. It runs in Node and in a browser.
 //
@@ -245,6 +245,7 @@ const SINCE = {
   requestAuth: '1.12.0', // http.request's auth: an older Kolahal sends the request without it
   events: '1.17.0', // @on battery and the others of EVENTS_NEW: an older Kolahal doesn't know them, and never runs the plugin on them
   modules: '1.17.0', // @modules, require: an older Kolahal runs the main file without them, and stops at require
+  chartHighlight: '1.17.0', // a chart's highlight, CHART_HIGHLIGHT: an older Kolahal refuses the field
   widgetKinds: '1.12.0', // the widget kinds of KINDS_NEW, and a countdown's since
 };
 // Widgets of Kolahal 0.5.17: the versus and sky kinds, a progress widget's gauge, rings and stages, and a
@@ -364,6 +365,11 @@ const LIST_FIELDS_PAGES = [
 const LIST_FIELDS_EMPTY_DETAIL = [
   [new RegExp(`${NOT_DECLARED}emptyDetail["']?\\s*[:=](?!=)`), 'a list\'s emptyDetail', WIDGET_KINDS],
 ];
+// Charts of Kolahal 1.17.0: highlight, false for bars whose last one doesn't stand out. An older Kolahal refuses it:
+// "a chart widget has no field 'highlight'". A chart is found by its kind, on the @widget line or in the code, as a
+// page has charts too; there the field is looked for between the braces of the chart's card.
+const CHART_NAMED = new RegExp(`${NOT_DECLARED}kind["']?\\s*[:=]\\s*["'\`]\\s*chart\\s*["'\`]`, 'gi');
+const CHART_HIGHLIGHT = new RegExp(`${NOT_DECLARED}highlight["']?\\s*[:=](?!=)`);
 
 // ---- shaders (AGSL, Kolahal 0.5.17 and newer) -----------------------------------------------------------
 
@@ -406,8 +412,9 @@ const USAGE_VALUES = [
 const OWN_VALUES = ['battery', 'charging', 'day', 'night', 'todos', ...USAGE_VALUES];
 const VALUE_GROUPS = ['unlocks', 'screen', 'todos'];
 const VALUE_ID = /[a-z0-9_][a-z0-9_-]*\.[a-z][a-z0-9_-]*|[a-z][a-z0-9_]*/g;
-// As Kolahal's ShaderClock.FPS and IDLE_MS, and ShaderMeta.MIN_SETTLES and MAX_STILL.
-const FPS_MAX = 30;
+// As Kolahal's ShaderClock.FPS, MAX_FPS and IDLE_MS, and ShaderMeta.MIN_SETTLES and MAX_STILL.
+const FPS = 30;
+const FPS_MAX = 120;
 const SETTLES = [0.5, 60];
 const STILL_MAX = 120;
 // As Kolahal's ShaderMeta.Image: `// @image photo Photo`, a photo the person picks, drawn through `uniform shader photo;`
@@ -1508,6 +1515,11 @@ function libraryIssues(name, code, lang, modules = {}) {
   if (strong) newer.push('a table\'s strong');
   if (newer.length) needs(widget?.line ?? lineAt(body, (named[0] ?? marked ?? strong).index), `It uses ${newer.join(', ')}`, SINCE.widgetKinds);
 
+  const charts = lineKind === 'chart' && CHART_HIGHLIGHT.test(body)
+    ? [{ index: null }]
+    : [...body.matchAll(CHART_NAMED)].slice(0, CALLS_MAX).filter((m) => CHART_HIGHLIGHT.test(fieldsAround(body, m.index)));
+  if (charts.length) needs(widget?.line ?? lineAt(body, charts[0].index), 'It uses a chart\'s highlight', SINCE.chartHighlight);
+
   // API keys: named with @secret, sent only to a site it names, read with secrets.get.
   const secrets = every(code, 'secret').map(({ line, rest }) => ({ line, words: rest.trim().split(/\s+/) }));
   for (const { line, words: [secret = '', hosts = '', ...desc] } of secrets) {
@@ -1869,16 +1881,17 @@ export function shaderHeader(code) {
   const settles = toFloat(tags.get('settles')?.value ?? '');
   const animated = tags.has('animated') || once !== null;
   const uses = (n) => uniforms.some((u) => u.name === n);
-  // As ShaderClock.Pace.of: a one-off shader keeps the default.
+  // As ShaderClock.Pace.of: a one-off shader is drawn as often as it can be, unless it says, whatever is touched.
   const fpsRead = fps !== null && fps >= 1 && fps <= FPS_MAX ? fps : null;
   const settlesRead = settles !== null && settles >= SETTLES[0] && settles <= SETTLES[1] ? settles : null;
-  const pace = once !== null ? { fps: FPS_MAX, settles: SETTLES[1], readsTouch: false, onlyAfterTouch: false } : {
-    fps: fpsRead ?? FPS_MAX,
+  const pace = once !== null ? { fps: fpsRead ?? FPS_MAX, settles: SETTLES[1], readsTouch: false, onlyAfterTouch: false } : {
+    fps: fpsRead ?? FPS,
     settles: settlesRead ?? SETTLES[1],
     readsTouch: uses('touch') || uses('touchAge') || uses('pressed'),
     onlyAfterTouch: animated && uses('touchAge') && !uses('time') && !uses('progress') && settlesRead !== null,
   };
   const seconds = String(pace.settles);
+  const touched = Math.max(pace.fps, FPS);
   const image = imageOf(code);
   const data = dataLines(code).map((d) => d.data).filter(Boolean);
   const isImage = (n) => image !== null && (n === image.name || n === image.size);
@@ -1901,8 +1914,8 @@ export function shaderHeader(code) {
     tilt: uses('tilt'),
     suits: readSuits(said('suits')),
     redrawn: !animated ? null
-      : pace.onlyAfterTouch ? `redrawn ${FPS_MAX} times a second for ${seconds} s after a touch`
-        : pace.readsTouch && pace.fps < FPS_MAX ? `redrawn ${pace.fps} times a second, ${FPS_MAX} for ${seconds} s after a touch`
+      : pace.onlyAfterTouch ? `redrawn ${touched} times a second for ${seconds} s after a touch`
+        : pace.readsTouch && pace.fps < touched ? `redrawn ${pace.fps} times a second, ${touched} for ${seconds} s after a touch`
           : `redrawn ${pace.fps} times a second`,
   };
 }

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:41]
+// LAST_UPDATED: [2026-12-24 Thu 16:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.totp
 
@@ -58,6 +58,7 @@ import com.mtwabpin.kolahal.ui.ConfirmDialog
 import com.mtwabpin.kolahal.ui.ConnectedChoices
 import com.mtwabpin.kolahal.ui.DialogBars
 import com.mtwabpin.kolahal.ui.ErrorTextButton
+import com.mtwabpin.kolahal.ui.FieldLabel
 import com.mtwabpin.kolahal.ui.GuiSheet
 import com.mtwabpin.kolahal.ui.LabeledIconButton
 import com.mtwabpin.kolahal.ui.SectionTitle
@@ -70,6 +71,7 @@ import com.mtwabpin.kolahal.ui.noAutofill
 import com.mtwabpin.kolahal.ui.openIn
 import com.mtwabpin.kolahal.ui.rememberSheetCloser
 import com.mtwabpin.kolahal.ui.turned
+import com.mtwabpin.kolahal.ui.wordsAtStart
 import kotlinx.coroutines.launch
 
 internal const val BETA_TITLE = "2FA codes are in beta"
@@ -321,7 +323,7 @@ internal fun AddSheet(onDismiss: () -> Unit, add: suspend (TotpAccount) -> Strin
             TextButton(
                 shapes = ButtonDefaults.shapes(),
                 onClick = { options = !options },
-                modifier = Modifier.testTag("totp-add-options"),
+                modifier = Modifier.wordsAtStart().testTag("totp-add-options"),
             ) {
                 Text("Options: $algorithm, $digits digits, $period s")
                 Spacer(Modifier.width(ButtonDefaults.IconSpacing))
@@ -336,10 +338,14 @@ internal fun AddSheet(onDismiss: () -> Unit, add: suspend (TotpAccount) -> Strin
             // The options open under their button, and close back into it.
             AnimatedVisibility(visible = options, enter = openIn(), exit = closeOut(), label = "totp options") {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("Algorithm", style = MaterialTheme.typography.labelLarge)
-                    ConnectedChoices(listOf("SHA1", "SHA256", "SHA512"), algorithm, tagPrefix = "totp-algorithm-") { edit { algorithm = it } }
-                    Text("Digits", style = MaterialTheme.typography.labelLarge)
-                    ConnectedChoices(listOf("6", "7", "8"), digits, tagPrefix = "totp-digits-") { edit { digits = it } }
+                    Column {
+                        FieldLabel("Algorithm")
+                        ConnectedChoices(listOf("SHA1", "SHA256", "SHA512"), algorithm, tagPrefix = "totp-algorithm-") { edit { algorithm = it } }
+                    }
+                    Column {
+                        FieldLabel("Digits")
+                        ConnectedChoices(listOf("6", "7", "8"), digits, tagPrefix = "totp-digits-") { edit { digits = it } }
+                    }
                     TotpField(
                         value = period,
                         onValue = { edit { period = it.filter(Char::isDigit) } },
@@ -359,7 +365,8 @@ internal fun AddSheet(onDismiss: () -> Unit, add: suspend (TotpAccount) -> Strin
                     .fillMaxWidth()
                     .clip(MaterialTheme.shapes.medium)
                     .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                    .padding(12.dp),
+                    // As far in as the fields' own text.
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
             )
         }
     }

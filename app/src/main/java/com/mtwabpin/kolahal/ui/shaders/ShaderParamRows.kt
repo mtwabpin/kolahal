@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 15:50]
+// LAST_UPDATED: [2026-12-24 Thu 17:07]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -113,6 +113,7 @@ import com.mtwabpin.kolahal.ui.turned
 import com.mtwabpin.kolahal.ui.theme.segColors
 import com.mtwabpin.kolahal.ui.theme.segShapes
 import com.mtwabpin.kolahal.ui.typeValueAction
+import com.mtwabpin.kolahal.ui.wordsAtEnd
 
 /**
  * A shader's parameters: a slider for a number, connected buttons for words. What is on screen with the
@@ -187,6 +188,7 @@ internal fun ShaderParamRows(
             changed = params.any { ShaderParams.of(set, it) != it.default || ShaderParams.follow(follows[shader].orEmpty(), it) != it.follow },
             onReset = { actions.resetParams(shader) },
             modifier = if (plain) Modifier.stepsAside().padding(horizontal = PLAIN_SIDE) else Modifier,
+            plain = plain,
         )
         var k = 0
         rows.forEach { (i, run) ->
@@ -224,15 +226,16 @@ internal fun ShaderParamRows(
 
 /**
  * A heading with Reset at its end once something differs from what the shader comes with ([changed]): at the top, where it is
- * seen without going past every row. The line keeps its height, so the rows stay put.
+ * seen without going past every row. The line keeps its height, so the rows stay put. [plain]: over rows without cards, so Reset
+ * ends where their values do.
  */
 @Composable
-internal fun ResetHeading(title: String, changed: Boolean, onReset: () -> Unit, modifier: Modifier = Modifier) {
+internal fun ResetHeading(title: String, changed: Boolean, onReset: () -> Unit, modifier: Modifier = Modifier, plain: Boolean = false) {
     Row(modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
         SectionTitle(title)
         Spacer(Modifier.weight(1f))
         AnimatedVisibility(changed, enter = fadeIn(), exit = fadeOut()) {
-            TextButton(onClick = onReset, shapes = ButtonDefaults.shapes()) { Text("Reset") }
+            TextButton(onClick = onReset, shapes = ButtonDefaults.shapes(), modifier = if (plain) Modifier.wordsAtEnd() else Modifier) { Text("Reset") }
         }
     }
 }
@@ -257,7 +260,7 @@ private fun ParamRow(
     inSeries: Boolean,
     plain: Boolean,
 ) {
-    // A tap on a number's title or value says it can be held, in a toast, as a tap on the sheet's eye does.
+    // A tap on a number's title or value says it can be held, in a toast: a message of the page would be under the panel.
     val context = LocalContext.current
     val number = param.choices.isEmpty()
     // A number that isn't following a value can be typed: hold its title or its value, as in Settings.

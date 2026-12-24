@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:40]
+// LAST_UPDATED: [2026-12-24 Thu 16:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -13,10 +13,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.material3.BottomAppBarDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
@@ -34,7 +31,10 @@ import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.ui.ConnectedChoices
 import com.mtwabpin.kolahal.ui.GroupHeader
 import com.mtwabpin.kolahal.ui.IconLabel
+import com.mtwabpin.kolahal.ui.PageIntro
+import com.mtwabpin.kolahal.ui.bottomBarRoom
 import com.mtwabpin.kolahal.ui.copyText
+import com.mtwabpin.kolahal.ui.rowGap
 import com.mtwabpin.kolahal.ui.theme.segColors
 import com.mtwabpin.kolahal.ui.theme.segShapes
 
@@ -100,12 +100,7 @@ internal fun readHapticSupport(context: Context): List<HapticsLab.Section> {
  */
 internal fun LazyListScope.hapticsPage(state: HapticsTestState, support: List<HapticsLab.Section>) {
     item(key = "haptics:about") {
-        Text(
-            "Tap a row to play that kind of vibration, then mark what you felt. Copy report puts the answers on the clipboard.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
-        )
+        PageIntro("Tap a row to play that kind of vibration, then mark what you felt. Copy report puts the answers on the clipboard.")
     }
     for (section in support) {
         item(key = "h:haptics:${section.title}") { GroupHeader(section.title) }
@@ -141,6 +136,7 @@ private fun KindRow(kind: HapticsLab.Kind, index: Int, count: Int, state: Haptic
     val view = LocalView.current
     SegmentedListItem(
         onClick = { state.returned[kind.name] = view.performHapticFeedback(kind.constant) },
+        modifier = Modifier.rowGap(),
         shapes = segShapes(index, count),
         colors = segColors(),
         supportingContent = {
@@ -169,8 +165,7 @@ internal fun HapticsCopyBar(report: () -> String) {
     Box(
         Modifier
             .fillMaxWidth()
-            .windowInsetsPadding(BottomAppBarDefaults.windowInsets)
-            .padding(16.dp),
+            .bottomBarRoom(),
         contentAlignment = Alignment.CenterEnd,
     ) {
         Button(

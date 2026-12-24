@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:29]
+// LAST_UPDATED: [2026-12-24 Thu 16:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -48,7 +48,7 @@ class ShaderMeta private constructor(
     val text: Boolean,
     /** Words that find it. */
     val tags: List<String>,
-    /** How many frames a second it needs while nothing touches it; null without a line that can be read: [ShaderClock.FPS]. */
+    /** How many frames a second it needs while nothing touches it, up to [ShaderClock.MAX_FPS]; null without a line that can be read: [ShaderClock.FPS]. */
     val fps: Int?,
     /** How many seconds after a touch the touch still changes it; null without a line that can be read: [ShaderClock.IDLE_MS]. */
     val settles: Float?,
@@ -352,7 +352,7 @@ class ShaderMeta private constructor(
             return tags
         }
 
-        private fun fps(said: String): Int? = said.toIntOrNull()?.takeIf { it in 1..ShaderClock.FPS }
+        private fun fps(said: String): Int? = said.toIntOrNull()?.takeIf { it in 1..ShaderClock.MAX_FPS }
 
         private fun settles(said: String): Float? = said.toFloatOrNull()?.takeIf { it in MIN_SETTLES..MAX_SETTLES }
 
@@ -369,7 +369,7 @@ class ShaderMeta private constructor(
             fun quoted(name: String, said: String) = if (said.isEmpty()) "'@$name'" else "'@$name $said'"
             return listOfNotNull(
                 tags[FPS]?.takeIf { fps(it) == null }
-                    ?.let { "${quoted(FPS, it)}: write a whole number from 1 to ${ShaderClock.FPS}" },
+                    ?.let { "${quoted(FPS, it)}: write a whole number from 1 to ${ShaderClock.MAX_FPS}" },
                 tags[SETTLES]?.takeIf { settles(it) == null }
                     ?.let { "${quoted(SETTLES, it)}: write the seconds, from ${number(MIN_SETTLES)} to ${number(MAX_SETTLES)}" },
                 tags[STILL]?.takeIf { still(it) == null }

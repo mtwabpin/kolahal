@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:47]
+// LAST_UPDATED: [2026-12-24 Thu 15:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -264,10 +264,11 @@ fun TerminalScreen(vm: TerminalViewModel, preview: TerminalViewModel.Peek? = nul
     // Where the log is scrolled, which lines are open, the prompt's focus and the menu, for any body.
     val state = rememberHomeState(
         reversedRows,
-        jumpTo,
+        // A preview only looks: home's own log keeps its older lines, and the line it is to jump to.
+        if (preview == null) jumpTo else null,
         onJumpDone = vm::jumpDone,
-        onAtNewest = vm::atNewest,
-        onLoadOlder = vm::loadOlder,
+        onAtNewest = if (preview == null) vm::atNewest else ({}),
+        onLoadOlder = if (preview == null) vm::loadOlder else ({}),
         keyboardDown = keyboardDown,
     )
 
@@ -415,7 +416,7 @@ fun TerminalScreen(vm: TerminalViewModel, preview: TerminalViewModel.Peek? = nul
     }
     // `script secret <name> <NAME>` opens a masked input box for the value, over home.
     val secretPrompt by vm.scriptActions.secretPrompt.collectAsStateWithLifecycle()
-    secretPrompt?.let { p -> TerminalSecretPrompt(vm, p, parts.menu) }
+    if (preview == null) secretPrompt?.let { p -> TerminalSecretPrompt(vm, p, parts.menu) }
     // screen.saver: a screen over home after some idle minutes, while nothing is open and nothing is typed.
     // With keyboard.on-home the keyboard is up whenever home shows, so only text in the prompt is typing.
     // Lab's quick menu: while it is open, the screensaver waits as it does for a sheet.
@@ -508,7 +509,7 @@ fun TerminalScreen(vm: TerminalViewModel, preview: TerminalViewModel.Peek? = nul
             swipeDoes = { shown, does -> real(shown)?.let { vm.swipeDoes(it, does) } == true },
             onAction = { e, index -> real(e)?.let { vm.runLineAction(it, index) } },
             onOpenUrl = vm::openUrl,
-            onLogWidth = vm::onLogWidth,
+            onLogWidth = if (preview == null) vm::onLogWidth else ({}),
             onSelectorArea = { vm.selectorArea = it },
             onShowHidden = { vm.showHidden() },
             onClearFilter = { vm.filterLog(null) },
@@ -662,6 +663,7 @@ fun TerminalScreen(vm: TerminalViewModel, preview: TerminalViewModel.Peek? = nul
             preview = preview != null,
             previewTyping = preview?.typing == true,
             previewShader = preview?.shader,
+            previewPlays = preview?.plays == true,
             hasInput = hasInput,
             status = status,
             unlocks = unlocks,
@@ -716,6 +718,7 @@ fun TerminalScreen(vm: TerminalViewModel, preview: TerminalViewModel.Peek? = nul
             preview = preview != null,
             previewTyping = preview?.typing == true,
             previewShader = preview?.shader,
+            previewPlays = preview?.plays == true,
             hasInput = hasInput,
             status = status,
             unlocks = unlocks,

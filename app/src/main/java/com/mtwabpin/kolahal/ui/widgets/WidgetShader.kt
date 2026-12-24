@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:40]
+// LAST_UPDATED: [2026-12-24 Thu 17:05]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -9,7 +9,6 @@ import android.graphics.RuntimeShader
 import android.os.Build
 import android.os.SystemClock
 import androidx.annotation.RequiresApi
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -44,7 +43,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.snapshots.SnapshotStateMap
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -58,6 +56,8 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
@@ -80,6 +80,7 @@ import com.mtwabpin.kolahal.shader.ShaderClock
 import com.mtwabpin.kolahal.shader.ShaderDate
 import com.mtwabpin.kolahal.shader.ShaderFrame
 import com.mtwabpin.kolahal.shader.ShaderMeta
+import com.mtwabpin.kolahal.shader.ShaderPacer
 import com.mtwabpin.kolahal.shader.ShaderSafety
 import com.mtwabpin.kolahal.shader.ShaderStill
 import com.mtwabpin.kolahal.shader.ShaderUniforms
@@ -96,6 +97,9 @@ import com.mtwabpin.kolahal.ui.tty.CHECK_MS
 import com.mtwabpin.kolahal.ui.tty.LocalShaderSources
 import com.mtwabpin.kolahal.ui.tty.ProveWhenShown
 import com.mtwabpin.kolahal.ui.tty.ShaderCache
+import com.mtwabpin.kolahal.ui.tty.asksScreen
+import com.mtwabpin.kolahal.ui.tty.nextFrame
+import com.mtwabpin.kolahal.ui.tty.rememberShaderFps
 import com.mtwabpin.kolahal.ui.tty.rememberTtyGrid
 import com.mtwabpin.kolahal.ui.wallpaper.PictureWords
 import com.mtwabpin.kolahal.ui.wallpaper.WallpaperWriter
@@ -184,6 +188,10 @@ internal fun ShaderCardBody(
     val name = title?.ifBlank { null }
     val texts = listOfNotNull(spec.value, spec.label, spec.caption, name).isNotEmpty()
     val large = box == WidgetSizes.Box.LARGE
+    // Where the words are on the card, and the first of their small lines in them, in px: the fade reaches its strength there.
+    val columnTop = remember { mutableFloatStateOf(0f) }
+    val lineTop = remember { mutableFloatStateOf(0f) }
+    val lined = (spec.label ?: name) != null
     Box(Modifier.fillMaxSize().then(if (full != null) Modifier.onGloballyPositioned(full::placed) else Modifier)) {
         val drawn = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) rememberScene(spec, controls) else null
         val scene = drawn?.scene
@@ -193,16 +201,19 @@ internal fun ShaderCardBody(
             val move = @Composable {
                 if (drawn.controls != null && drawn.spec.moves && drawn.scene.meta.animated) MoveScene(drawn.scene, drawn.controls, clock, cardSeen())
             }
-            SceneSurface(drawn.scene, full, draw) {
-                full?.open == true || drawn.controls?.playing != true || !drawn.spec.moves || !drawn.scene.meta.animated || clock.rests != null
-            }
+            val stands = { drawn.controls?.playing != true || !drawn.spec.moves || !drawn.scene.meta.animated || clock.rests != null }
+            val asks = if (stands()) 0 else ShaderClock.fps(drawn.scene.pace, null, rememberShaderFps()) ?: 0
+            SceneSurface(drawn.scene, full, draw, if (full?.open == true) 0 else asks) { full?.open == true || stands() }
             if (full?.open != true) move()
-            else FullSceneView(full, spec, name, box, colors, controls, drawn.scene.meta.animated, clock.rests, draw, move)
-            // The words read over any scene: its foot fades to the card's own color.
+            else FullSceneView(full, spec, name, box, colors, controls, drawn.scene.meta.animated, clock.rests, asks, draw, move)
+            // The words read over any scene: it fades to the card's own color down to their first line, and stays so under them.
             if (texts) Box(
                 Modifier
                     .fillMaxSize()
-                    .background(Brush.verticalGradient(SCRIM_FROM to Color.Transparent, 1f to colors.card.copy(alpha = SCRIM_FOOT)))
+                    .drawBehind {
+                        val (from, to) = sceneFade(size.height, columnTop.floatValue + if (lined) lineTop.floatValue else 0f, SCRIM_RISE.toPx())
+                        drawRect(Brush.verticalGradient(listOf(Color.Transparent, colors.card.copy(alpha = SCRIM_WORDS)), startY = from, endY = to))
+                    }
             )
         }
         if (full != null) {
@@ -215,9 +226,10 @@ internal fun ShaderCardBody(
         Column(
             Modifier
                 .align(Alignment.BottomStart)
+                .onPlaced { columnTop.floatValue = it.positionInParent().y }
                 .padding(start = side, end = if (button) 60.dp else side, bottom = if (large) 18.dp else 10.dp)
         ) {
-            SceneWords(spec, name, box, colors)
+            SceneWords(spec, name, box, colors) { lineTop.floatValue = it }
             if (moves) clock.rests?.let { SceneRests(it, colors) }
             if (large) {
                 val note = spec.base.note?.let { FootLead(AnnotatedString(it), MaterialTheme.typography.labelMedium, roleColor(spec.base)) }
@@ -240,9 +252,28 @@ internal fun ShaderCardBody(
 internal fun SceneRests(why: String, colors: LookColors) =
     Text("Paused $why", style = MaterialTheme.typography.bodySmall, color = colors.muted, modifier = Modifier.padding(top = 4.dp))
 
-/** How far down the card the fade under the words starts, and how strong it is at the foot. */
+/**
+ * How far down the fade under a scene's words starts at the latest ([sceneFade]), how much over them at least, and how
+ * strong it is behind them: a title reads over a chessboard's white squares and in a light theme over its black pieces.
+ */
 internal const val SCRIM_FROM = 0.45f
+private val SCRIM_RISE = 40.dp
+internal const val SCRIM_WORDS = 0.8f
+
+/** From where on the whole screen, as a share of its height, the fade under the words has its strength ([SCRIM_WORDS]). */
+internal const val SCRIM_FULL_FROM = 0.8f
+
+/** How strong the fade over the whole screen's Back button is. */
 internal const val SCRIM_FOOT = 0.7f
+
+/**
+ * Where the fade under a scene's words starts and where it has its strength, in px from the top of a card [height] tall:
+ * at the words' first line, [words], and from [rise] over it, or from [SCRIM_FROM] down the card where that is higher. Pure.
+ */
+internal fun sceneFade(height: Float, words: Float, rise: Float): Pair<Float, Float> {
+    val to = words.coerceIn(1f, maxOf(height, 1f))
+    return minOf(height * SCRIM_FROM, to - rise) to to
+}
 
 /** The words of [spec] without its scene, at the foot of the room: where a card draws no scene ([KindBody]). */
 @Composable
@@ -255,9 +286,13 @@ internal fun ShaderTexts(spec: WidgetSpec.Shader, box: WidgetSizes.Box) =
  * The large value, the line under it (the card's [title] where [spec] has no label) and the caption. A symbol of a few
  * letters is much larger than a formula, which gets smaller until it fits on its line. A symbol in the terminal font
  * (`fmt.mono`) stands to its label as in `shader.picture`. Each line's first letter is on one edge. A small card has no caption.
+ * On the widgets page the title alone stays on one line, and gets smaller for it, so it covers little of the scene.
+ * [onLine] gets where the first line under the value starts, in px from the words' top: the scene is faded from there on.
  */
 @Composable
-internal fun ColumnScope.SceneWords(spec: WidgetSpec.Shader, title: String?, box: WidgetSizes.Box, colors: LookColors) {
+internal fun ColumnScope.SceneWords(
+    spec: WidgetSpec.Shader, title: String?, box: WidgetSizes.Box, colors: LookColors, onLine: (Float) -> Unit = {},
+) {
     val type = MaterialTheme.typography
     val large = box == WidgetSizes.Box.LARGE
     val mono = spec.value?.let(::inMono) == true
@@ -284,14 +319,17 @@ internal fun ColumnScope.SceneWords(spec: WidgetSpec.Shader, title: String?, box
     }
     (spec.label ?: title)?.let {
         val edge = rememberInkEdge()
+        val single = large && spec.label == null && !LocalOnPage.current
         Text(
             cardText(it),
+            autoSize = if (single) TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = 20.sp, stepSize = 1.sp) else null,
+            softWrap = !single,
             style = if (large) type.titleLarge.copy(fontSize = 20.sp, fontWeight = FontWeight.Medium) else type.titleSmall,
             color = colors.content,
-            maxLines = if (large) 2 else 1,
+            maxLines = if (large && !single) 2 else 1,
             overflow = TextOverflow.Ellipsis,
             onTextLayout = edge.read,
-            modifier = Modifier.padding(top = if (!large || spec.value == null) 0.dp else if (mono) 12.dp else 6.dp).then(edge.modifier),
+            modifier = Modifier.onPlaced { at -> onLine(at.positionInParent().y) }.padding(top = if (!large || spec.value == null) 0.dp else if (mono) 12.dp else 6.dp).then(edge.modifier),
         )
     }
     spec.caption?.takeIf { box != WidgetSizes.Box.SMALL }?.let {
@@ -386,8 +424,9 @@ private class SceneClock(start: Float) {
         private set
     var rests by mutableStateOf<String?>(null)
 
-    fun step(ms: Long) {
-        elapsed.add(ms)
+    /** Moves it on by [ns]. */
+    fun step(ns: Long) {
+        elapsed.add(ns)
         seconds = elapsed.seconds
     }
 }
@@ -500,12 +539,14 @@ private fun sceneDrawing(drawn: DrawnScene, clock: SceneClock, card: Color): Dra
  * [scene] on its card, drawn by [draw]. Its marks in [ShaderSafety] stay while it is open over the whole screen
  * ([full]), and count for it there. The card then keeps one frame, drawn again as the scene comes back to it.
  *
+ * While it moves it asks the screen for [asks] frames a second ([asksScreen]).
+ *
  * While the scene stands [still], its layer keeps its pixels, so a scroll, a swipe or a moving background behind the
  * card doesn't run the shader again. A moving scene has a new picture in each frame, and keeping it would only cost a copy.
  */
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
 @Composable
-private fun SceneSurface(scene: Scene, full: FullScene?, draw: DrawScope.() -> Unit, still: () -> Boolean) {
+private fun SceneSurface(scene: Scene, full: FullScene?, draw: DrawScope.() -> Unit, asks: Int, still: () -> Boolean) {
     val context = LocalContext.current.applicationContext
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val safety = remember(context) { ShaderSafety.get(context) }
@@ -515,6 +556,7 @@ private fun SceneSurface(scene: Scene, full: FullScene?, draw: DrawScope.() -> U
         Modifier
             .fillMaxSize()
             .testTag(SCENE_TAG)
+            .asksScreen(asks)
             .graphicsLayer { compositingStrategy = if (still()) CompositingStrategy.Offscreen else CompositingStrategy.Auto }
             .drawBehind {
                 if (full?.open == true && !full.closing) Snapshot.withoutReadObservation { draw() }
@@ -524,8 +566,9 @@ private fun SceneSurface(scene: Scene, full: FullScene?, draw: DrawScope.() -> U
 }
 
 /**
- * Moves the [clock] while [controls] say it plays, the page is in front and the phone lets a shader move. The phone is
- * asked every [CHECK_MS]. After a minute with nothing touched the scene pauses by itself, and Play starts it again.
+ * Moves the [clock] while [controls] say it plays, the page is in front and the phone lets a shader move, as often as the
+ * scene's header asks under the user's maximum ([ShaderClock.fps], [ShaderPacer]). The phone is asked every [CHECK_MS].
+ * After a minute with nothing touched the scene pauses by itself, and Play starts it again.
  */
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
 @Composable
@@ -535,38 +578,33 @@ private fun MoveScene(scene: Scene, controls: SceneControls, clock: SceneClock, 
     val focused = LocalWindowInfo.current.isWindowFocused
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val playing = controls.playing
-    LaunchedEffect(scene, controls, seen, focused, playing) {
+    val most = rememberShaderFps()
+    LaunchedEffect(scene, controls, seen, focused, playing, most) {
         if (!seen || !focused) return@LaunchedEffect
-        // The frames of its header alone: no touch reaches it.
-        val frame = 1_000L / (scene.meta.fps ?: ShaderClock.FPS)
+        val pace = scene.pace
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             controls.touchedAt = SystemClock.uptimeMillis()
-            var last = -1L
-            var checkedAt = -1L
-            var frameMs = frame
+            val pacer = ShaderPacer()
+            var checkedAt: Long? = null
+            var fps = ShaderClock.FPS
             while (true) {
-                val now = withFrameNanos { it } / 1_000_000L
-                if (checkedAt < 0 || now - checkedAt >= CHECK_MS) {
+                val now = pacer.nextFrame(fps)
+                if (checkedAt.let { it == null || now - it >= CHECK_MS * 1_000_000L }) {
                     val phone = sources.phone(context)
                     clock.rests = ShaderClock.rests(phone)
-                    frameMs = ShaderClock.eased(frame, phone.warm)
+                    fps = ShaderClock.fps(pace, null, most, phone.warm) ?: ShaderClock.FPS
                     checkedAt = now
                     if (playing && clock.rests == null && !ShaderClock.moves(phone, SystemClock.uptimeMillis() - controls.touchedAt)) {
                         controls.playing = false
                     }
                 }
                 if (playing && clock.rests == null) {
-                    // A long gap (a pause) counts as one frame, so nothing jumps.
-                    clock.step(if (last < 0) frameMs else ShaderClock.step(now - last, frameMs))
-                    last = now
-                    val spent = (System.nanoTime() / 1_000_000L - now).coerceAtLeast(0L)
-                    // Wakes just before the next frame it wants.
-                    delay((frameMs - spent - 4).coerceIn(0L, frameMs))
+                    clock.step(pacer.drawn(now, fps))
                 } else {
                     // Still: only the phone's state is asked, so the button comes and goes with it.
-                    last = -1L
+                    pacer.restart()
                     delay(CHECK_MS)
-                    checkedAt = -1L
+                    checkedAt = null
                 }
             }
         }
@@ -583,6 +621,9 @@ private class Compiled(val id: String, val meta: ShaderMeta, val runtime: Runtim
 private class Scene @RequiresApi(Build.VERSION_CODES.TIRAMISU) constructor(private val compiled: Compiled) {
     val id get() = compiled.id
     val meta get() = compiled.meta
+
+    /** The frames of its header alone: no touch reaches it. */
+    val pace = ShaderClock.Pace(fps = ShaderClock.Pace.of(compiled.meta).fps)
     private val runtime = compiled.runtime
     private val paint = Paint().apply { shader = runtime }
     private val frame = ShaderFrame()
