@@ -51,15 +51,14 @@ For longer plugins, you may prefer a computer. You can:
 
 ### Several code files
 
-In place of:
+Under **Changing it**, in place of its first line and the three steps:
 
 ````md
-- The [plugin editor](/scripting/editor/) opens the main file. To change a module, [edit it elsewhere](/scripting/editor/#editing-elsewhere),
-  in the plugin folder or in the files you exported.
-````
+The [plugin editor](/scripting/editor/#several-files) adds, opens, renames and deletes modules. You can also change them
+elsewhere:
 
-this:
-
-````md
-- The [plugin editor](/scripting/editor/#several-files) adds, opens, renames and deletes them.
+1. Change the file on the computer or in a text editor. If you no longer have the files, open the plugin's sheet and tap
+   **Export**: it saves them all as a zip, laid out as above.
+2. Zip the folder and pick the zip again, as when you added it. The same name updates the plugin.
+3. Turn the plugin on again: new code always arrives switched off.
 ````

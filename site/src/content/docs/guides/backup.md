@@ -200,8 +200,8 @@ To import plugins from files:
 2. Tap **Add plugin → Import a file**.
 3. Pick one or more files in the file manager.
 
-For a plugin with [several code files](/scripting/overview/#several-code-files), pick its main file and its modules together, or
-the zip that **Export** saved.
+For a plugin with [several code files](/scripting/overview/#adding-it-to-kolahal), pick its zip, or its main file and its modules
+together.
 
 The file name becomes the plugin name. If you import a file with the same name again, it updates the plugin.
 Imported plugins are switched off. Review the plugin, then turn it on with its switch or with `plugin on <name>`.
