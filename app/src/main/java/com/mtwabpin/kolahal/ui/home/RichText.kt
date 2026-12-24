@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:36]
+// LAST_UPDATED: [2026-12-25 Fri 00:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -215,7 +215,8 @@ private val COLUMN_GAP = 8.dp
 /**
  * Bars on lines that follow each other (`fmt.bar`, `fmt.bars`, `fmt.ranges`), lined up in
  * columns: the labels, the texts before the tracks, the tracks, and the texts after them. Each
- * column is as wide as its widest text, and the tracks take the rest of the width. The label is in
+ * column is as wide as its widest text, and the tracks take the rest of the width. Labels that leave no
+ * room for the rest are cut short ([meterLabelRoom]), so the numbers after the tracks always show. The label is in
  * the body's color, the numbers in the text color, each with its own styles. [meters] is never empty.
  */
 @Composable
@@ -246,11 +247,19 @@ internal fun Meters(
         val gap = COLUMN_GAP.roundToPx()
         val line = style.lineHeight.takeIf { it.isSp }?.toPx()?.roundToInt()
             ?: (style.fontSize.toPx() * 1.36f).roundToInt()
-        // Texts first, at their own width; then each column is as wide as its widest text.
+        // Texts first, at their own width, the labels in what the others leave; then each column is as wide as its widest text.
         val texts = HashMap<Int, androidx.compose.ui.layout.Placeable>()
         val trackColumn = listOf(labels, starts).count { it }
-        for (i in measurables.indices) if (i % columns != trackColumn) texts[i] =
+        val labelColumn = if (labels) 0 else -1
+        for (i in measurables.indices) if (i % columns != trackColumn && i % columns != labelColumn) texts[i] =
             measurables[i].measure(Constraints())
+        if (labels) {
+            val others = (1 until columns).filter { it != trackColumn }
+                .sumOf { c -> meters.indices.maxOf { r -> texts[r * columns + c]?.width ?: 0 } }
+            val room = if (!constraints.hasBoundedWidth) Constraints()
+            else Constraints(maxWidth = meterLabelRoom(constraints.maxWidth, others + gap * (columns - 1), TRACK_MIN.roundToPx()))
+            for (r in meters.indices) texts[r * columns] = measurables[r * columns].measure(room)
+        }
         val widths = IntArray(columns) { c ->
             if (c == trackColumn) 0 else meters.indices.maxOf { r ->
                 texts[r * columns + c]?.width ?: 0
@@ -295,6 +304,12 @@ internal fun Meters(
     }
 }
 
+/**
+ * The room the labels of bars get in [width] px: what the texts around the tracks and the gaps ([others]) and the least
+ * track ([track]) leave, but never less than a track's own least, so a label always starts.
+ */
+internal fun meterLabelRoom(width: Int, others: Int, track: Int): Int = (width - others - track).coerceAtLeast(track)
+
 @Composable
 private fun MeterText(spans: List<StyledText.Span>, style: TextStyle, palette: Palette) {
     val text = remember(spans, palette, style.color) {
@@ -306,7 +321,7 @@ private fun MeterText(spans: List<StyledText.Span>, style: TextStyle, palette: P
             )
         }
     }
-    RichText(text, style, maxLines = 1, softWrap = false)
+    RichText(text, style, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
 }
 
 /** A bar's track: a light shade of its color, and the filled part from its start to its end in the color itself. */

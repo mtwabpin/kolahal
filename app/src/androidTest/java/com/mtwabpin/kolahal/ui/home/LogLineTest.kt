@@ -1062,6 +1062,27 @@ class LogLineTest {
         assertTrue("$other of $all pixels differ", other < all / 50)
     }
 
+    /** A label longer than the line is cut short: the bar's number after it is on the screen, not past its edge. */
+    @Test
+    fun aBarsLongLabelLeavesRoomForItsNumber() {
+        val st = com.mtwabpin.kolahal.data.StyledText
+        fun ranges(label: String) = st.ranges(listOf(com.mtwabpin.kolahal.data.StyledText.RangeRow(label, 22.0, 30.0)))
+        fun line(label: String) =
+            entry("zq", LogKind.SCRIPT, ctx = mapOf(LogContext.TITLE to "1", LogContext.BODY to ranges(label)))
+        val long = line("A label that is far longer than a phone's screen is wide ".repeat(3))
+        show { Line(row(line("Sun"))); Line(row(long)) }
+        val bars = compose.onAllNodes(hasTestTag("log-bars"), useUnmergedTree = true)
+        bars.assertCountEquals(2)
+        // The number is the last thing on both, so the two pictures end alike.
+        val usual = bars[0].captureToImage().toPixelMap()
+        val cut = bars[1].captureToImage().toPixelMap()
+        assertEquals(usual.width, cut.width)
+        assertEquals(usual.height, cut.height)
+        val wide = with(compose.density) { 14.dp.roundToPx() }
+        val other = (usual.width - wide until usual.width).sumOf { x -> (0 until usual.height).count { y -> usual[x, y] != cut[x, y] } }
+        assertTrue("$other pixels of the number differ", other < wide * usual.height / 50)
+    }
+
     /** A built-in command's bar (unlocks) sits after the line's text, and lines up with the next line's. */
     @Test
     fun aCommandsBarFollowsItsText() {
