@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 01:01]
+// LAST_UPDATED: [2026-12-25 Fri 01:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -79,9 +79,9 @@ class UndoTest {
         assertEquals(listOf("Nothing to undo\nundo takes back settings, hidden and renamed apps, and aliases"), undo())
         config.set(Keys.THEME, "nord")
         commands.run("theme dracula")
-        assertEquals(listOf("Undone: theme = nord\nType undo again to put it back"), undo())
+        assertEquals(listOf("Undone: theme.name = nord\nType undo again to put it back"), undo())
         assertEquals("nord", config[Keys.THEME])
-        assertEquals(listOf("Redone: theme = dracula\nType undo again to undo it"), undo())
+        assertEquals(listOf("Redone: theme.name = dracula\nType undo again to undo it"), undo())
         assertEquals("dracula", config[Keys.THEME])
         // The default is no value of its own.
         commands.run("config reset theme")
@@ -123,7 +123,7 @@ class UndoTest {
             shared.writeText(CustomThemes.encode(Palettes.colorsOf(Palettes.amber), THEME))
             vm.importTheme(Uri.fromFile(shared))
             waitUntil("the theme is in use") { config[Keys.THEME] == THEME }
-            waitUntil("the theme is taken back") { undo().any { it.startsWith("Undone: theme = nord\n") } }
+            waitUntil("the theme is taken back") { undo().any { it.startsWith("Undone: theme.name = nord\n") } }
         } finally {
             config.reset(Keys.SCREEN_SHADER)
             Shaders.remove(app, SHADER)
@@ -165,7 +165,7 @@ class UndoTest {
             undo().single(),
         )
         assertEquals("nord", config[Keys.THEME])
-        assertTrue(undo().single().startsWith("Undone: theme = "))
+        assertTrue(undo().single().startsWith("Undone: theme.name = "))
     }
 
     /** What has another value by now, set by Kolahal or by an import, isn't the change any more. */
@@ -173,7 +173,7 @@ class UndoTest {
     fun whatHasChangedSinceStays() {
         commands.run("theme nord")
         config.set(Keys.THEME, "dracula")
-        assertEquals("Not undone: theme\nChanged again since, or the app isn't available now", undo().single())
+        assertEquals("Not undone: theme.name\nChanged again since, or the app isn't available now", undo().single())
         assertEquals("dracula", config[Keys.THEME])
         assertTrue(undo().single().startsWith("Nothing to undo"))
     }

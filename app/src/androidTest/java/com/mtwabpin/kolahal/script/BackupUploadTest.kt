@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:08]
+// LAST_UPDATED: [2026-12-25 Fri 01:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -145,11 +145,16 @@ class BackupUploadTest {
 
     /**
      * The backup now: its UTF-8 length and SHA-256, and how long it took to make. The text is encoded a piece at a
-     * time and not kept, so the test holds as little of it as it can.
+     * time and not kept, so the test holds as little of it as it can. Throws [OutOfMemoryError] when there isn't memory for it.
      */
     private fun measure(): Triple<Long, String, Long> {
         val started = System.currentTimeMillis()
-        val text = Backup(context).text()
+        val text = try {
+            Backup(context).text()
+        } catch (e: Backup.TooBig) {
+            // What a person is told then. A backup over the import limit stays a failure.
+            throw if ("enough memory" in e.message.orEmpty()) OutOfMemoryError(e.message) else e
+        }
         val ms = System.currentTimeMillis() - started
         val digest = MessageDigest.getInstance("SHA-256")
         var length = 0L

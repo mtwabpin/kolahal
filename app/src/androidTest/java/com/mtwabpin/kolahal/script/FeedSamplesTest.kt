@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:37]
+// LAST_UPDATED: [2026-12-25 Fri 01:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -77,8 +77,9 @@ class FeedSamplesTest {
         )
         assertEquals("Riley Moss", item.author)
         assertEquals(12, item.comments)
-        assertEquals("2026-12-03T11:51:59-05:00", item.date)
-        assertEquals(1796316719000L, item.published)
+        // Its <published>, not its <updated>.
+        assertEquals("2026-12-03T12:05:00-05:00", item.date)
+        assertEquals(1796317500000L, item.published)
         assertEquals("https://www.theverge.com/news/1000001/new-studio-space-shooter", item.link)
         assertEquals(
             "https://platform.theverge.com/wp-content/uploads/sites/2/2025/01/verge-rss-large_80b47e.png?w=150&h=150&crop=1",
