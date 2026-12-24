@@ -65,6 +65,13 @@ menu, and `arrange_widgets` goes on through its Arrange widgets. `parts/quick-ac
 debug build of 1.2.0 (`shots/home/quick-actions.png` in `Asia/Singapore`, at dusk), after the
 puzzle-piece icon came to stand for plugins and quick actions lost Widgets page; the windows now
 start at the screen's top with the status bar hidden, so the script's taps there moved up.
+`parts/settings.png`, `parts/scripts-tab.png`, `shots/themes/settings.png`, `shots/access/cards.png`,
+`library.png` and `switches.png`, `shots/shaders/list.png`, `shots/shader-parameters/follow.png` and
+`sliders.png`, `shots/widgets/add.png` and `shots/schedule/times.png` were taken again on 24 December
+2026 with the debug build of 1.17.0, in `Asia/Dubai`, at dusk: a shader's sheet is now its scene over the
+whole of home, plugins and shaders have pages in Settings that a gear opens, and none of them comes
+with the app, so `setup` installs those the pictures use. On that emulator the
+windows have a band above their title again, so the script's taps there moved down.
 
 ## The hero's phone (home page)
 
@@ -105,16 +112,16 @@ start at the screen's top with the status bar hidden, so the script's taps there
 | `shots/scripts/weather.png`, `weather-light.png` | `weather` over `pond`, and over `mountains` light | `play_home` | `home-pond-dark`, `home-mountains-light` |
 | `shots/scripts/editor.png` | the editor | (Play captures) | `editor-script` |
 | `shots/scripts/forecast.png` | `forecast lisbon` | `forecast` | `scripts-forecast` |
-| `shots/access/switches.png` | weather.lua's sheet: its switches and its city | `play_sheets` | `script-sheet-switches` |
-| `shots/access/library.png` | Get plugins: its chips with their counts, setup's plugins Installed | `library` | `library` |
-| `shots/access/cards.png` | the Plugins tab as it opens, in its navigation bar: Filters, Sort and a card for each of setup's plugins | `parts_scripts` | `scripts-list` |
+| `shots/access/switches.png` | weather.lua's sheet: its switches (the plugin, its widget, its page) and its access | `play_sheets` | `script-sheet-switches` |
+| `shots/access/library.png` | Get more, on its Plugins chip: the search, the chips with their counts, and the first plugins with Install | `library` | `library` |
+| `shots/access/cards.png` | the Plugins tab as it opens, in its navigation bar: Filters, Sort, details, the gear and a card for each of setup's plugins | `parts_scripts` | `scripts-list` |
 | `shots/schedule/times.png` | night-dnd's sheet: Runs every, Daily at 07:00, 23:00 | `schedule_times` | `schedule-times` |
 | `shots/schedule/charger.png` | charge-reminder on unplugging: 62%, +12%, a bar | `schedule_charger` | `schedule-charger` |
 | `shots/pinning/pin.png` | weather's action sheet with *Pin weather to the top* | `pinning` | `pinning-pin` |
 | `shots/pinning/pinned.png` | weather's line pinned under the header | `pinning` | `pinning-pinned` |
 | `shots/pinning/bar.png` | "Focus: 2 min left" with its bar (the demo script `focus`) | `pinning` | `pinning-bar` |
 | `shots/widgets/page.png`, `page-light.png` | the widgets page, Bold, Split and Shape cards | `widgets_pages` | `widgets-page`, `widgets-page-light` |
-| `shots/widgets/add.png` | the picker of widgets to add | `widgets_add` | `widgets-add-picker` |
+| `shots/widgets/add.png` | the picker of widgets to add, each with a preview | `widgets_add` | `widgets-add-picker` |
 | `shots/widget-options/arrange.png` | Arrange widgets, Habit streak chosen in the page's frame: its toolbar with the Look row, Settings, Remove and Done | `arrange_widgets` | `arrange-widgets-look` |
 | `shots/widget-options/arrange-all.png` | Arrange widgets, nothing chosen, opened fresh | `arrange_widgets` | `arrange-widgets` |
 | `shots/widget-options/looks.png` | World clocks in Bold, Split and Shape, set in a grid | `widget_looks` | `widget-looks` |
@@ -125,9 +132,9 @@ start at the screen's top with the status bar hidden, so the script's taps there
 | `shots/widget-options/arrange-pages.png` | Arrange widgets with three pages, Page 1 in the frame and Travel at its side, Battery chosen with its Move to… menu open (Health, Travel) | `widget_pages` | `arrange-pages` |
 | `shots/usage/limits.png` | a daily limit of 10 unlocks: the header's unlocks and `unlocks 7` in the warning color | `limits` | `limits-unlocks` |
 | `shots/shaders/candle.png`, `lanterns.png`, `hourglass.png` | three scenes behind home | `play_scenes` | `scene-*` |
-| `shots/shader-parameters/follow.png`, `sliders.png` | Candle's and Mountains' details | `play_sheets` | `shader-details-follows`, `-slider` |
-| `shots/shaders/list.png` | the Shaders tab, searched for screen time: Candle, Hourglass, Record, Seismograph, the search field at the bottom | `play_sheets` | `shaders-list` |
-| `shots/themes/settings.png` | Settings: its first pages and the navigation bar with its four tabs | `parts_settings` | `parts-settings` |
+| `shots/shader-parameters/follow.png`, `sliders.png` | Candle's and Mountains' sheets: the scene over the whole of home, one panel over it | `play_sheets` | `shader-details-follows`, `-slider` |
+| `shots/shaders/list.png` | the Shaders tab, searched for screen time: the gear, Candle, Hourglass, Record, Seismograph, the search field at the bottom | `play_sheets` | `shaders-list` |
+| `shots/themes/settings.png` | Settings scrolled to its end: Plugins and Shaders among the pages, and the navigation bar | `parts_settings` | `settings-end` |
 | `shots/themes/theme-picker.png` | Look & feel's theme picker | (Play captures) | `theme-picker` |
 | `shots/wallpaper/preview.png` | Android's wallpaper preview with `pond` | `wallpaper` | `wallpaper-preview` |
 | `shots/wallpaper/lock.png` | the lock screen with `pond` behind the clock | `wallpaper` | `wallpaper-lock` |
@@ -151,7 +158,7 @@ the `parts/` pictures: after taking one again, check each mark still sits on wha
 | `parts/quick-actions.png` | quick actions, Settings last | `parts_quick_actions` | `quick-actions` |
 | `parts/widgets-page.png` | the widgets page | `tools/site-pictures.sh` (`WidgetGalleryTest#thePageIsDrawnAndSaved`) | |
 | `parts/settings.png` | Settings: the pages, the search button, and the tabs Settings, Plugins, Shaders and Feeds in the navigation bar | `parts_settings` | `parts-settings` |
-| `parts/scripts-tab.png` | the Plugins tab: Countdowns' details open, Focus off | `parts_scripts` | `parts-scripts` |
+| `parts/scripts-tab.png` | the Plugins tab with its gear: Countdowns' details open, Focus off | `parts_scripts` | `parts-scripts` |
 | `parts/editor.png` | the editor with the keyboard up: the title row, the floating Run button, the symbol bar | `parts_editor` | `parts-editor` |
 | `setup.png` | the setup checklist, 7 of 14 done (the full build) | `setup_checklist` | `setup` |
 | `app-grid.png` | `apps` over a short log: personal and work apps in three columns, a count in each heading, "+8 more" | `profiles` | `app-grid` |
