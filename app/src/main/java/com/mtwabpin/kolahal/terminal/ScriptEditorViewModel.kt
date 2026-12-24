@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 15:07]
+// LAST_UPDATED: [2026-12-24 Thu 16:05]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -72,24 +72,37 @@ class ScriptEditorViewModel(app: Application) : AndroidViewModel(app) {
     var start: CodePlace? = null
         private set
 
+    /** The texts that the plugin's last editor couldn't save, for this one to open with. Null for none, and while [files] is. */
+    var unsaved: FilesToSave? = null
+        private set
+
     private val _jumps = Channel<CodePlace>(Channel.CONFLATED)
 
     /** Lines asked for once the editor is open: the same script opened again from an error's line. */
     val jumps: Flow<CodePlace> = _jumps.receiveAsFlow()
 
-    /** What edits the plugin's modules too. Null while Lab's plugin files are off: the editor has the main file only, as it was opened. */
-    val files: PluginFilesEdits? = if (Lab.pluginFiles(Config.get(app))) Files() else null
+    /**
+     * What edits the plugin's modules too. Null while Lab's plugin files are off: the editor has the main file only. It stays as
+     * the window opened ([open]).
+     */
+    var files: PluginFilesEdits? = null
+        private set
 
     /**
      * Opens script [id] at [place] when given. Later calls do nothing: the window was built again, its
-     * script is open already.
+     * script is open already. [withFiles]: whether the window had its modules too ([files]) before Android ended the process.
+     * It has them again then, whatever Lab's switch says by now: the unsaved text it kept is of all files. Null for a new window.
      */
-    fun open(id: Long, place: CodePlace?) {
+    fun open(id: Long, place: CodePlace?, withFiles: Boolean? = null) {
         if (this.id != null) return
         this.id = id
+        files = if (withFiles ?: Lab.pluginFiles(Config.get(getApplication()))) Files() else null
         start = place?.takeIf(::shown)
         viewModelScope.launch {
-            val s = withContext(io) { edits.read(id) }
+            val s = withContext(io) {
+                if (files != null) unsaved = edits.unsaved(id)
+                edits.read(id)
+            }
             if (s == null) _missing.value = true else _script.value = s
             // A change in the log can be a run's result, a rename, a change made elsewhere or a delete.
             @OptIn(kotlinx.coroutines.FlowPreview::class)
@@ -175,10 +188,14 @@ class ScriptEditorViewModel(app: Application) : AndroidViewModel(app) {
      */
     fun closed(saved: CodeSave.Done?) {
         val s = _script.value ?: return
-        if (saved != null) {
-            val line = ScriptEdits.savedLine(s, saved.changed)
-            // Not on the view model's scope: the window is closing.
-            CoroutineScope(Dispatchers.IO).launch { Quietly.storing(getApplication(), "Logging a message") { logs.add(LogKind.INFO, line) } }
-        }
+        if (saved != null) say(ScriptEdits.savedLine(s, saved.changed))
+    }
+
+    /** The window closes with text that couldn't be saved and is kept ([unsaved]). [what] says which and why. */
+    fun kept(what: String) = say("$what\nThe text is there when you open the plugin's editor again")
+
+    private fun say(line: String) {
+        // Not on the view model's scope: the window is closing.
+        CoroutineScope(Dispatchers.IO).launch { Quietly.storing(getApplication(), "Logging a message") { logs.add(LogKind.INFO, line) } }
     }
 }

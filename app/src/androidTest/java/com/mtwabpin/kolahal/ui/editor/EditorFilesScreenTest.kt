@@ -1,14 +1,16 @@
-// LAST_UPDATED: [2026-12-24 Thu 15:23]
+// LAST_UPDATED: [2026-12-24 Thu 16:05]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.editor
 
 import android.content.Context
 import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
@@ -26,6 +28,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.mtwabpin.kolahal.ConfigReset
 import com.mtwabpin.kolahal.LogLinesSince
+import com.mtwabpin.kolahal.TestViewModels
 import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.Lab
@@ -34,6 +37,7 @@ import com.mtwabpin.kolahal.data.LogRepository
 import com.mtwabpin.kolahal.data.Script
 import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.data.ScriptRepository
+import com.mtwabpin.kolahal.holdsFor
 import com.mtwabpin.kolahal.resumed
 import com.mtwabpin.kolahal.script.PluginModules
 import com.mtwabpin.kolahal.script.ScriptScheduler
@@ -64,6 +68,9 @@ class EditorFilesScreenTest {
 
     @get:Rule
     val configReset = ConfigReset()
+
+    @get:Rule
+    val viewModels = TestViewModels()
 
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val context: Context = instrumentation.targetContext
@@ -109,7 +116,17 @@ class EditorFilesScreenTest {
     private fun editor() = compose.onNodeWithTag("editor").fetchSemanticsNode().config
     private fun text() = editor()[SemanticsProperties.EditableText].text
     private fun type(text: String) = compose.onNodeWithTag("editor").performTextReplacement(text)
-    private fun title() = compose.onNodeWithTag("editor-title").fetchSemanticsNode().config[SemanticsProperties.Text].joinToString()
+
+    /** The open file's name, with ` *` while it has unsaved text: the one text of the title row, whose buttons have none. */
+    private fun title() = compose.onNode(hasAnyAncestor(hasTestTag("editor-title")) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Text))
+        .fetchSemanticsNode().config[SemanticsProperties.Text].joinToString()
+
+    /** At least 48 dp of [node] take a tap; it can be drawn smaller. */
+    private fun fitsAThumb(node: SemanticsNodeInteraction) {
+        val height = node.fetchSemanticsNode().touchBoundsInRoot.height
+        val least = with(compose.density) { 48.dp.toPx() }
+        assertTrue("$height of $least px", height >= least - 1f)
+    }
     private fun message() = runCatching {
         compose.onNodeWithTag("message").fetchSemanticsNode().config[SemanticsProperties.Text].joinToString()
     }.getOrDefault("")
@@ -140,14 +157,14 @@ class EditorFilesScreenTest {
     @Test
     fun switchingKeepsEachFilesText() {
         open(plugin())
-        compose.onNodeWithContentDescription("Files").assertHeightIsAtLeast(48.dp)
+        fitsAThumb(compose.onNodeWithContentDescription("Files"))
         type("$main\n-- a")
         switch("forecast.lua")
         assertEquals("return 'sun'", text())
         type("return 'rain'")
         compose.waitFor("unsaved") { title() == "forecast.lua *" }
         tap("Files")
-        compose.onNodeWithTag("file forecast.lua").assertIsSelected().assertHeightIsAtLeast(48.dp)
+        fitsAThumb(compose.onNodeWithTag("file forecast.lua").assertIsSelected())
         compose.onNodeWithTag("file $name.lua").assertIsNotSelected()
         compose.onNodeWithText("$name.lua *").assertExists()
         compose.onNodeWithText("icons.lua").assertExists()
@@ -181,6 +198,37 @@ class EditorFilesScreenTest {
         waitUntil("saved on the way out") { now(s).modules["icons"] == "return 'y'" }
     }
 
+    /** A file that is too large: the others are saved and the message names it. Leaving keeps its text for the next editor. */
+    @Test
+    fun aFileThatIsTooLargeLosesNothing() {
+        val s = plugin()
+        val window = open(s)
+        type("$main\n-- a")
+        switch("forecast.lua")
+        val large = "--" + "x".repeat(64 * 1024)
+        type(large)
+        tap("Save")
+        says("Saved, but not forecast.lua: it is over 64 KB")
+        assertEquals("$main\n-- a", now(s).code)
+        assertEquals("return 'sun'", now(s).modules["forecast"])
+        assertEquals("forecast.lua *", title())
+        tap("Close")
+        waitUntil("closed") { window.isFinishing }
+        waitUntil("the window is gone") { window.isDestroyed }
+
+        open(s)
+        says("Your unsaved text of forecast.lua is here")
+        assertEquals("$main\n-- a", text())
+        compose.onNodeWithTag("message").performClick()
+        compose.waitFor("the file") { title() == "forecast.lua *" }
+        assertEquals(large, text())
+        type("return 'rain'")
+        tap("Save")
+        says("Saved")
+        assertEquals("return 'rain'", now(s).modules["forecast"])
+        assertEquals(null, com.mtwabpin.kolahal.terminal.ScriptEdits(context).unsaved(s.id))
+    }
+
     /** One file changed elsewhere: nothing is written, that file opens, and the question is about it. */
     @Test
     fun aFileChangedElsewhereIsAskedAbout() {
@@ -199,6 +247,27 @@ class EditorFilesScreenTest {
         compose.onNodeWithText("Overwrite").performClick()
         compose.waitFor("both written") { now(s).run { code == "$main\n-- a" && modules["forecast"] == "return 'mine'" } }
         assertEquals("return 'mine'", text())
+    }
+
+    /** A file deleted elsewhere and saved again: it is back with its name, and nothing says that the main file changed elsewhere. */
+    @Test
+    fun aDeletedFileIsSavedAgain() {
+        val s = plugin()
+        open(s)
+        switch("forecast.lua")
+        type("return 'mine'")
+        com.mtwabpin.kolahal.terminal.ScriptEdits(context).deleteModule(s.id, "forecast")
+        logs.add(LogKind.INFO, "deleted for the test")
+        says("forecast.lua was deleted")
+        tap("Save")
+        compose.waitFor("the question") { compose.onAllNodesWithText("forecast.lua was deleted").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(hasText("Save") and hasAnyAncestor(isDialog()) and androidx.compose.ui.test.hasClickAction()).performClick()
+        says("Saved")
+        assertEquals("return 'mine'", now(s).modules["forecast"])
+        assertTrue(now(s).code.startsWith("-- @modules icons, forecast\n"))
+        holdsFor { assertFalse(message(), "changed elsewhere" in message()) }
+        switch("$name.lua")
+        assertEquals("the line as it was saved, and nothing unsaved", "$name.lua" to now(s).code, title() to text())
     }
 
     /** A run has the unsaved text of all files, and a tap on its error opens the file at the line. */
@@ -281,7 +350,7 @@ class EditorFilesScreenTest {
         assertEquals(now(s).code, text())
     }
 
-    /** Delete is done at once, and its message takes it back, until the next save. */
+    /** Delete is done at once. Its message takes it back, and so does the menu, as long as the window is open. */
     @Test
     fun aDeleteCanBeUndone() {
         val s = plugin()
@@ -304,8 +373,66 @@ class EditorFilesScreenTest {
         says("Deleted forecast.lua")
         type(text() + "\n-- a")
         tap("Save")
-        compose.waitFor("no undo any more") { "Saved" in message() }
+        says("Saved")
         assertEquals(setOf("icons"), now(s).modules.keys)
+        switch("icons.lua")
+        menu("Delete icons.lua")
+        says("Deleted icons.lua")
+        assertEquals(emptyMap<String, String>(), now(s).modules)
+        // With the main file alone the menu is there for them.
+        menu("Restore forecast.lua")
+        says("forecast.lua is back")
+        assertEquals("return 'rain'", text())
+        menu("Restore icons.lua")
+        says("icons.lua is back")
+        assertEquals(mapOf("forecast" to "return 'rain'", "icons" to "return 'x'"), now(s).modules)
+        assertEquals("$main\n-- a", now(s).code)
+        tap("Files")
+        compose.onNodeWithTag("file icons.lua").assertIsSelected()
+        assertTrue(compose.onAllNodesWithText("Restore forecast.lua").fetchSemanticsNodes().isEmpty())
+    }
+
+    /** The plugin deleted while its editor is open: each file still opens, to copy its text, and none can be added or changed. */
+    @Test
+    fun aDeletedPluginsFilesStillOpen() {
+        val s = plugin()
+        open(s)
+        switch("forecast.lua")
+        type("return 'mine'")
+        switch("$name.lua")
+        scripts.delete(s.id)
+        logs.add(LogKind.INFO, "deleted for the test")
+        says("$name.lua was deleted")
+        switch("forecast.lua")
+        assertEquals("return 'mine'", text())
+        tap("Files")
+        compose.onNodeWithTag("file icons.lua").assertExists()
+        for (action in listOf("Add file", "Rename forecast.lua", "Delete forecast.lua")) compose.onNodeWithText(action).assertDoesNotExist()
+    }
+
+    /** A window that waits in Recents while the switch is turned off is the same when it comes back, with the unsaved text of all files. */
+    @Test
+    fun aWindowKeepsItsFilesWhenTheSwitchGoesOff() {
+        val s = plugin()
+        val window = open(s)
+        lab("off")
+        val state = android.os.Bundle()
+        instrumentation.runOnMainSync { instrumentation.callActivityOnSaveInstanceState(window, state) }
+        assertTrue(state.getBoolean(ScriptEditorActivity.STATE_FILES))
+        fun files(withFiles: Boolean?): Boolean {
+            var there = false
+            instrumentation.runOnMainSync {
+                val vm = viewModels.scriptEditor(context.applicationContext as android.app.Application)
+                vm.open(s.id, null, withFiles)
+                there = vm.files != null
+            }
+            return there
+        }
+        assertTrue("the process ended meanwhile", files(true))
+        assertFalse("a new window", files(null))
+        lab("on")
+        assertFalse("one that opened without them", files(false))
+        assertTrue(files(null))
     }
 
     /** With the switch off the editor has the main file only, also of a plugin with modules, and a save leaves them alone. */

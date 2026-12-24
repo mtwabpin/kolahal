@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 15:07]
+// LAST_UPDATED: [2026-12-24 Thu 16:02]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -129,6 +129,40 @@ class PluginModulesTest {
         assertEquals("-- @title T\r\n-- @modules a\r\nlog(1)\r\n", ScriptMeta.withModules("-- @title T\r\nlog(1)\r\n", lua, listOf("a")))
         val names = listOf("a", "b-2")
         assertEquals(names, ScriptMeta.modules(ScriptMeta.withModules(main, lua, names)))
+    }
+
+    /** The line counts above the code only: the same words in a long string are its text, and stay. */
+    @Test
+    fun aLineInAStringIsText() {
+        val lua = ScriptLang.LUA
+        val help = "local help = [[\n-- @modules b\n]]\nlog(help)"
+        assertEquals(emptyList<String>(), ScriptMeta.modules(help))
+        assertEquals(listOf("a"), ScriptMeta.modules("-- @title T\n\n// x\n-- @modules a\n$help"))
+        assertEquals("-- @modules c\n$help", ScriptMeta.withModules("-- @modules a\n$help", lua, listOf("c")))
+        assertEquals(help, ScriptMeta.withModules("-- @modules a\n$help", lua, emptyList()))
+        assertEquals("-- @modules a\n$help", ScriptMeta.withModules(help, lua, listOf("a")))
+    }
+
+    /** A deleted file's name goes back to its place among those that are there now. */
+    @Test
+    fun aNameGoesBackToItsPlace() {
+        val had = listOf("a", "b", "c")
+        assertEquals(had, PluginModules.putBack(listOf("a", "c"), "b", had))
+        assertEquals(had, PluginModules.putBack(listOf("b", "c"), "a", had))
+        assertEquals(listOf("a", "c", "new"), PluginModules.putBack(listOf("a", "new"), "c", had))
+        assertEquals("none it was with", listOf("x", "a"), PluginModules.putBack(listOf("x"), "a", had))
+        assertEquals(listOf("b"), PluginModules.putBack(emptyList(), "b", had))
+        assertEquals("already there", listOf("a", "b"), PluginModules.putBack(listOf("a", "b"), "b", had))
+    }
+
+    /** What the line has beside the names that count isn't the editor's to remove: a ninth name, a word that is no name. */
+    @Test
+    fun otherWordsOnTheLineStay() {
+        val nine = "a, b, c, d, e, f, g, h, i"
+        val code = "-- @modules $nine, x.lua\nlog(1)"
+        val names = ScriptMeta.modules(code)
+        assertEquals(8, names.size)
+        assertEquals("-- @modules b, c, d, e, f, g, h, i, x.lua\nlog(1)", ScriptMeta.withModules(code, ScriptLang.LUA, names - "a"))
     }
 
     /** What a plugin may do comes from its main file. What its modules do is read, for the switches it shows. */

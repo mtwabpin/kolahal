@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 15:07]
+// LAST_UPDATED: [2026-12-24 Thu 16:00]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.editor
 
@@ -89,6 +89,9 @@ internal class EditorState(
     val history = UndoHistory(initial)
     var flashLine by mutableStateOf(flashLine)
 
+    /** While the editor is changing the stored files, nothing changes the text: it would be written over, or look changed elsewhere. */
+    var locked = false
+
     /** Gives the code field the focus. */
     val focus = FocusRequester()
 
@@ -126,7 +129,8 @@ internal class EditorState(
      */
     fun replaceWithStored(text: String) {
         history.checkpoint()
-        edit(TextFieldValue(text, TextRange(value.selection.start.coerceAtMost(text.length))))
+        if (text != value.text) history.record(text)
+        value = TextFieldValue(text, TextRange(value.selection.start.coerceAtMost(text.length)))
         history.checkpoint()
         saved = text
     }
@@ -151,10 +155,12 @@ internal class EditorState(
 
     /**
      * Sets the text and cursor after a change by the user. A changed text becomes an undo step.
-     * A change that makes the text grow past the [limit] is not made, and the message line says why.
+     * A change that makes the text grow past the [limit] is not made, and the message line says why. None is made while
+     * it is [locked]; the cursor moves.
      */
     fun edit(new: TextFieldValue) {
         if (new.text != value.text) {
+            if (locked) return
             val why = limit?.takeIf { new.text.length > value.text.length }?.over(new.text)
             if (why != null) {
                 message = EditorMessage(why, EditorMessage.Kind.ERROR)
@@ -176,10 +182,10 @@ internal class EditorState(
         )
     }
 
-    fun undo() = history.undo()
+    fun undo() = (if (locked) null else history.undo())
         ?.let { value = TextFieldValue(it, TextRange(it.length.coerceAtMost(value.selection.end))) }
 
-    fun redo() = history.redo()
+    fun redo() = (if (locked) null else history.redo())
         ?.let { value = TextFieldValue(it, TextRange(it.length.coerceAtMost(value.selection.end))) }
 
     /** The find bar, for a saver ([restoreFind]). */

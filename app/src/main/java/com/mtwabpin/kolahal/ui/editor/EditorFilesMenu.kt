@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 15:07]
+// LAST_UPDATED: [2026-12-24 Thu 16:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.editor
 
@@ -47,18 +47,23 @@ import com.mtwabpin.kolahal.ui.theme.GuiTheme
 
 /**
  * The button at the end of the symbol bar for a plugin's [files]. With the main file alone it adds a file. Otherwise it opens a
- * menu: the files, the open one in the theme's accent and unsaved ones with a `*`, then Add file, and Rename and Delete for
- * the module that is open.
+ * menu: the files, the open one in the theme's accent and unsaved ones with a `*`, then Add file, Rename and Delete for
+ * the module that is open, and Restore for each file that was deleted here. Once the plugin itself is deleted ([gone]) it only
+ * opens the files, to read and copy their text.
  */
 @Composable
 internal fun EditorFilesButton(
     files: EditorFiles,
+    gone: Boolean,
     onOpen: (String?) -> Unit,
     onAdd: () -> Unit,
     onRename: (String) -> Unit,
     onDelete: (String) -> Unit,
+    onRestore: (DeletedFile) -> Unit,
 ) {
-    if (files.names.isEmpty()) return EditorIconButton(R.drawable.ic_note_add, "Add file", onClick = onAdd)
+    val restorable = files.restorable
+    if (gone && files.names.isEmpty()) return
+    if (files.names.isEmpty() && restorable.isEmpty()) return EditorIconButton(R.drawable.ic_note_add, "Add file", onClick = onAdd)
     var menu by remember { mutableStateOf(false) }
     Box {
         EditorIconButton(R.drawable.ic_file_copy, "Files") { menu = true }
@@ -66,11 +71,11 @@ internal fun EditorFilesButton(
         GuiTheme {
             MenuPopup(expanded = menu, onDismissRequest = { menu = false }, modifier = Modifier.testTag("editor-files")) {
                 val all = listOf(null) + files.names
-                val actions = listOfNotNull(
+                val actions = if (gone) emptyList() else listOfNotNull(
                     if (files.names.size >= PluginPack.MAX_MODULES) null else FileAction(R.drawable.ic_add, "Add file", onAdd),
                     files.open?.let { FileAction(R.drawable.ic_edit, "Rename ${files.label(it)}") { onRename(it) } },
                     files.open?.let { FileAction(R.drawable.ic_delete, "Delete ${files.label(it)}") { onDelete(it) } },
-                )
+                ) + restorable.map { FileAction(R.drawable.ic_undo, "Restore ${files.label(it.name)}") { onRestore(it) } }
                 val groups = if (actions.isEmpty()) 1 else 2
                 DropdownMenuGroup(shapes = MenuDefaults.groupShape(0, groups)) {
                     all.forEachIndexed { i, file ->

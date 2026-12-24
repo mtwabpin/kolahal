@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 13:03]
+// LAST_UPDATED: [2026-12-24 Thu 16:02]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -30,6 +30,17 @@ object PluginModules {
 
     /** `forecast`, from `modules/forecast.lua`. */
     fun nameOf(file: String): String = file.removePrefix(PluginPack.MODULES).substringBeforeLast('.')
+
+    /**
+     * [names], an `@modules` line's, with [name] in it again, which is gone from [had]: after the nearest one before it that
+     * is still there, or first. At the end when none of [had] is there.
+     */
+    fun putBack(names: List<String>, name: String, had: List<String>): List<String> {
+        val others = names - name
+        val before = had.takeWhile { it != name }.lastOrNull { it in others }
+        val at = if (before != null) others.indexOf(before) + 1 else if (others.any { it in had }) 0 else others.size
+        return others.take(at) + name + others.drop(at)
+    }
 
     /** The modules [code] names that [modules], by `forecast`, doesn't have. */
     fun missing(code: String, modules: Map<String, String>): List<String> =
