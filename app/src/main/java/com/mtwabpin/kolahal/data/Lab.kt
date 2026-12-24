@@ -87,6 +87,15 @@ object Lab {
             ),
         ),
 
+        /** Select lines in the sheet of a log line, then taps pick more, to copy, star or delete together (`PickedLines`, in terminal). */
+        PICK_LINES(
+            switch = Switch(
+                "pick-lines",
+                "Select several lines",
+                "Tap and hold a line in the log, then Select lines, and tap more lines.\nCopy, star or delete them together",
+            ),
+        ),
+
         /** A tap on the line that names a day in the log opens a calendar of the days with lines, and the log goes to one (`LogDays`, in terminal). */
         LOG_DAYS(
             switch = Switch(

@@ -68,6 +68,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextMeasurer
@@ -585,6 +586,8 @@ fun LogLine(
                         onLongPress(entry)
                     },
                 )
+                // While lines are being picked, a screen reader says whether this one is.
+                .then(LocalPicked.current?.let { picked -> Modifier.semantics { selected = entry.id in picked } } ?: Modifier)
                 // What the swipes do on this line, by name, for a screen reader: a swipe is its own there.
                 .then(if (!swipes.any) Modifier else Modifier.semantics {
                     customActions = swipes.both.filter { currentSwipeDoes(currentEntry, it) }.map { does ->

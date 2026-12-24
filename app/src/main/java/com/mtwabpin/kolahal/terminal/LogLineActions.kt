@@ -76,6 +76,10 @@ class LogLineActions(
         /** Shows the Reminders page's Pick a time sheet, and hands [then] what was picked. */
         fun pickTime(then: (java.time.LocalDateTime, com.mtwabpin.kolahal.productivity.ReminderChoice.Repeats) -> Unit) {}
 
+        /** Whether several lines can be picked now ([PickedLines]), and picking them, with [entry] as the first. */
+        val picksLines: Boolean get() = false
+        fun pickLines(entry: LogEntry) {}
+
         /** Runs `log only …` from a line's long-press menu. */
         fun filterLog(filter: LogFilter?)
 
@@ -437,6 +441,7 @@ class LogLineActions(
         // The last group: next to the row of icons, where the thumb is.
         actions += later.actions(entry)
         if (entry.id < 0) return actions + danger // synthetic entry (e.g. an app chip): nothing to copy or delete
+        if (host.picksLines) actions += LogAction("Select lines", icon = icon(R.drawable.ic_checklist), place = ActionPlace.Group("lines", "Several lines")) { host.pickLines(entry) }
         val block = if (entry.kind == LogKind.COMMAND) blockOf(entry) else emptyList()
         if (block.size > 1) {
             actions += LogAction("Copy output", icon = icon(R.drawable.ic_clipboard), place = commandGroup) {
@@ -640,6 +645,9 @@ class LogLineActions(
 
     /** Swipe right on a log line. */
     fun swipeCopy(entry: LogEntry) = copy(entry.shownText, sensitive(entry))
+
+    /** Copies [lines] together, each as it shows. */
+    fun copyLines(lines: List<LogEntry>) = copy(lines.joinToString("\n") { it.shownText }, lines.any(::sensitive))
 
     /** True for notification and call lines, and those that say who you answered. They contain other people's messages, codes and numbers. */
     private fun sensitive(entry: LogEntry) =

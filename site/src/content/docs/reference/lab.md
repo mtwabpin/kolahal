@@ -20,6 +20,7 @@ Each of these has a switch in **Settings → Lab**.
 - <Lab feature="quick-menu" />[Quick menu](/getting-started/basics/#quick-menu): a button on home that opens a ring of plugins, commands, aliases and screens.
 - <Lab feature="reply" />[Reply to messages](/guides/notifications/#replying-to-a-message): `reply` answers a message through its notification.
 - <Lab feature="log-days" />[Go to a day in the log](/getting-started/basics/#going-to-a-day): a tap on the line that names a day opens a calendar.
+- <Lab feature="pick-lines" />[Select several lines](/getting-started/basics/#selecting-several-lines): copy, star or delete lines of the log together.
 - <Lab feature="undo" />[Undo a change](/guides/themes-and-settings/#undoing-a-change): `undo` takes back the last change to a setting, a hidden or renamed app, or an alias.
 - <Lab feature="open-last" />[Go back to the last app](/guides/apps/#going-back-to-the-last-app): `open -` returns to the app you opened before the last one.
 - <Lab feature="mute-for" />[Mute an app for a while](/guides/notifications/#muting-an-app-for-a-while): `mute whatsapp 1h` keeps its notifications out of the log until then.

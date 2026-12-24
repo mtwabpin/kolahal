@@ -438,7 +438,8 @@ internal fun GuiHome(
                                             itemGap = if (model.gapAbove == LineModel.Gap.ITEM) itemGap else 0.dp,
                                             gutter = showGutter,
                                             indents = indents,
-                                            highlighted = state.menu?.entryId == row.entry.id || state.scroll.flash == row.entry.id,
+                                            highlighted = state.menu?.entryId == row.entry.id || state.scroll.flash == row.entry.id ||
+                                                    LocalPicked.current?.contains(row.entry.id) == true,
                                             apps = calls.apps,
                                             onTap = calls.onTap,
                                             onLongPress = calls.onLineLongPress,

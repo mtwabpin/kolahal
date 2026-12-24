@@ -48,6 +48,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
@@ -95,6 +96,7 @@ import com.mtwabpin.kolahal.ui.home.HomeCalls
 import com.mtwabpin.kolahal.ui.home.HomeState
 import com.mtwabpin.kolahal.ui.home.LineMotion
 import com.mtwabpin.kolahal.ui.home.LocalDayTap
+import com.mtwabpin.kolahal.ui.home.LocalPicked
 import com.mtwabpin.kolahal.ui.home.lineMotion
 import com.mtwabpin.kolahal.ui.home.detectLineSwipe
 import com.mtwabpin.kolahal.ui.home.foundIn
@@ -351,6 +353,7 @@ private fun TtyList(
                                 cache.get(key) { layoutLine(row, options, look, open, marks, timeFormat, apps, search != null, AppRepository.get(context)::gridGone, now) }
                             }
                             val id = row.entry.id
+                            val picked = LocalPicked.current.takeIf { search == null }
                             TtyLineRow(
                                 line = line,
                                 grid = grid,
@@ -364,7 +367,8 @@ private fun TtyList(
                                 gapGutter = if (gutter && line.model.gapAbove == LineModel.Gap.ITEM) {
                                     grid.palette.text(LineLayout.gutterStyle(line.model.gutter))
                                 } else 0,
-                                highlighted = highlight.first == id || highlight.second == id,
+                                highlighted = highlight.first == id || highlight.second == id || picked?.contains(id) == true,
+                                picked = picked?.contains(id),
                                 swipes = swipes,
                                 calls = calls,
                                 labels = labels,
@@ -608,6 +612,8 @@ private fun TtyLineRow(
     gapPx: Int,
     gapGutter: Int,
     highlighted: Boolean,
+    /** Whether it is among the lines picked together; null while none are being picked. */
+    picked: Boolean?,
     swipes: LineSwipes,
     calls: TtyLineCalls,
     labels: SwipeLabels,
@@ -717,6 +723,7 @@ private fun TtyLineRow(
             .testTag("line-${entry.id}")
             .semantics {
                 text = AnnotatedString(line.model.spoken(line.time))
+                if (picked != null) selected = picked
                 onClick { calls.tap(line, Target.Line); true }
                 onLongClick(label = "actions") { calls.longPress(line, Target.Line); true }
                 customActions = accessibilityActions(line, calls, swipes)

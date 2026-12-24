@@ -1275,9 +1275,36 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
         override fun startActivity(intent: Intent) = this@TerminalViewModel.startActivity(intent)
         override fun filterLog(filter: LogFilter?) = this@TerminalViewModel.filterLog(filter)
         override fun openNote(id: Long) = this@TerminalViewModel.openNote(id)
+
+        // Not over a search's results, nor while something is typed: typing ends it.
+        override val picksLines get() = Lab.has(Lab.Feature.PICK_LINES) && input.text.isBlank()
+        override fun pickLines(entry: LogEntry) = picked.start(entry)
         override fun offerUndo(text: String, undo: () -> Unit) = this@TerminalViewModel.offerUndo(text, undo)
         override fun pickTime(then: (LocalDateTime, ReminderChoice.Repeats) -> Unit) {
             _timePick.value = then
+        }
+    })
+
+    /** The lines picked to copy, star or delete together. */
+    val picked: PickedLines = PickedLines(logs, object : PickedLines.Host {
+        override fun io(block: suspend () -> Unit) {
+            viewModelScope.launch(deleteIo) { runCatching { block() } }
+        }
+
+        override fun copy(lines: List<LogEntry>) {
+            lineActions.copyLines(lines)
+        }
+
+        override fun dismiss(lines: List<LogEntry>) {
+            val on = config[Keys.NOTIFS_DISMISS_ON_DELETE]
+            for (line in lines) {
+                val key = DismissOnDelete.keyOf(line.ctx, on) { com.mtwabpin.kolahal.notifications.NotificationActions.isEnabled(context) } ?: continue
+                io { com.mtwabpin.kolahal.notifications.NotificationActions.dismissIfClearable(key) { DismissOnDelete.about(line.ts, it) } }
+            }
+        }
+
+        override fun offerUndo(offer: UndoOffer) {
+            viewModelScope.launch(Dispatchers.Main) { this@TerminalViewModel.offerUndo(offer) }
         }
     })
 

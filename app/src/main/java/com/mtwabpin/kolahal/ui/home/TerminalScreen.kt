@@ -477,10 +477,11 @@ fun TerminalScreen(vm: TerminalViewModel, preview: TerminalViewModel.Peek? = nul
             onMediaLongPress = { np -> state.showMenu(np.line, null) { mediaActions(appContext, np) } },
             onRefreshPinned = { vm.refreshPinned() },
             apps = { e -> real(e)?.let(vm::appsOf).orEmpty() },
-            onTap = { e -> real(e)?.let(vm::onTap) },
+            // While lines are being picked, a tap or a long press on one picks it or lets it go.
+            onTap = { e -> real(e)?.let { if (!vm.picked.toggle(it)) vm.onTap(it) } },
             onLineLongPress = { shown ->
                 real(shown)?.let { e ->
-                    state.showMenu(
+                    if (!vm.picked.toggle(e)) state.showMenu(
                         StyledText.plain(e.text),
                         e.id,
                         e.ctx.url,
@@ -489,10 +490,10 @@ fun TerminalScreen(vm: TerminalViewModel, preview: TerminalViewModel.Peek? = nul
                 }
             },
             onShowInLog = { e -> real(e)?.let(vm::showInLog) },
-            onAppTap = vm::launchApp,
+            onAppTap = { app -> if (!vm.picked.on) vm.launchApp(app) },
             // A long-press on an app opens its menu, wherever the app shows: in a line, in the search
             // results, in the selector and in the suggestions.
-            onAppLongPress = { app -> state.showMenu(app.label, null) { vm.appActions(app) } },
+            onAppLongPress = { app -> if (!vm.picked.on) state.showMenu(app.label, null) { vm.appActions(app) } },
             onSwipe = { shown, does ->
                 real(shown)?.let { e ->
                     // A deleted line fades out while the lines around it close the gap ([LineMotion]).
@@ -506,9 +507,9 @@ fun TerminalScreen(vm: TerminalViewModel, preview: TerminalViewModel.Peek? = nul
                     }
                 }
             },
-            swipeDoes = { shown, does -> real(shown)?.let { vm.swipeDoes(it, does) } == true },
-            onAction = { e, index -> real(e)?.let { vm.runLineAction(it, index) } },
-            onOpenUrl = vm::openUrl,
+            swipeDoes = { shown, does -> !vm.picked.on && real(shown)?.let { vm.swipeDoes(it, does) } == true },
+            onAction = { e, index -> real(e)?.let { if (!vm.picked.toggle(it)) vm.runLineAction(it, index) } },
+            onOpenUrl = { url -> if (!vm.picked.on) vm.openUrl(url) },
             onLogWidth = if (preview == null) vm::onLogWidth else ({}),
             onSelectorArea = { vm.selectorArea = it },
             onShowHidden = { vm.showHidden() },
@@ -617,9 +618,10 @@ fun TerminalScreen(vm: TerminalViewModel, preview: TerminalViewModel.Peek? = nul
     }
     val searchChips: @Composable () -> Unit = {
         if (preview == null) {
+            PickedLinesBar(vm, state, tty)
             if (Lab.has(Lab.Feature.LOG_SEARCH)) SearchChips(vm, tty)
             // Lab: which apps wrote while you were away. Never with a search's chips: it goes while something is typed.
-            NewLinesChips(vm, tty, configVersion)
+            if (LocalPicked.current == null) NewLinesChips(vm, tty, configVersion)
         }
     }
     val selector: @Composable () -> Unit = {
@@ -654,11 +656,15 @@ fun TerminalScreen(vm: TerminalViewModel, preview: TerminalViewModel.Peek? = nul
         { notice -> QuickMenuButton(vm, quickMenuState, covered = state.menu != null || secretPrompt != null || notice, configVersion = configVersion) }
     } else null
     val scriptIcons by vm.scriptIcons.collectAsStateWithLifecycle()
+    // Lab: the lines picked to copy, star or delete together.
+    val pickedNow by vm.picked.ids.collectAsStateWithLifecycle()
+    val picked = pickedNow.takeIf { preview == null }
+    if (preview == null) PickedLinesEnd(vm, picking = picked != null)
     // Lab: a tap on the line that names a day goes to another. Not over a filter's lines, which aren't all of a day's, nor on scrambled dates.
     val logDaysOn = remember(configVersion) { Lab.has(config, Lab.Feature.LOG_DAYS) } && preview == null
     val onDayTap = remember(vm) { { day: java.time.LocalDate -> currentKeyboard?.hide(); vm.logDays.ask(day) } }.takeIf { logDaysOn && filter == null && scramble == null }
     if (logDaysOn) LogDayDialog(vm, state.scroll)
-    CompositionLocalProvider(LocalScramble provides scramble, LocalScriptIcons provides scriptIcons, LocalDayTap provides onDayTap) {
+    CompositionLocalProvider(LocalScramble provides scramble, LocalScriptIcons provides scriptIcons, LocalDayTap provides onDayTap, LocalPicked provides picked) {
         if (tty) TtyHome(
             state = state,
             calls = calls,
