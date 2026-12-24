@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 13:03]
+// LAST_UPDATED: [2026-12-25 Fri 00:36]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -24,6 +24,7 @@ import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.script.PluginPack
 import com.mtwabpin.kolahal.script.ScriptMeta
 import com.mtwabpin.kolahal.shader.ShaderCatalog
+import com.mtwabpin.kolahal.ui.LeftToRight
 import com.mtwabpin.kolahal.ui.editor.EditorLogic
 import com.mtwabpin.kolahal.ui.editor.Syntax
 import com.mtwabpin.kolahal.ui.editor.SyntaxHighlighter
@@ -57,13 +58,15 @@ internal fun ReadOnlyCode(code: String, syntax: Syntax?, modifier: Modifier = Mo
             .testTag("read-only-code")
     ) {
         // Each line whole, as in the editor: a long one scrolls sideways rather than breaking.
-        SelectionContainer(Modifier.horizontalScroll(rememberScrollState())) {
-            Text(
-                styled,
-                style = Term.code.copy(color = Term.fg, fontSize = 12.sp, lineHeight = 16.sp),
-                softWrap = false,
-                modifier = Modifier.padding(12.dp)
-            )
+        LeftToRight {
+            SelectionContainer(Modifier.horizontalScroll(rememberScrollState())) {
+                Text(
+                    styled,
+                    style = Term.code.copy(color = Term.fg, fontSize = 12.sp, lineHeight = 16.sp),
+                    softWrap = false,
+                    modifier = Modifier.padding(12.dp)
+                )
+            }
         }
     }
 }

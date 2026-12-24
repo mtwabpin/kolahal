@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 20:35]
+// LAST_UPDATED: [2026-12-25 Fri 00:36]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.assistant
 
@@ -119,6 +119,7 @@ import com.mtwabpin.kolahal.ui.DialogBars
 import com.mtwabpin.kolahal.ui.GuiSheet
 import com.mtwabpin.kolahal.ui.Labeled
 import com.mtwabpin.kolahal.ui.LabeledIconButton
+import com.mtwabpin.kolahal.ui.LeftToRight
 import com.mtwabpin.kolahal.ui.MenuPopup
 import com.mtwabpin.kolahal.ui.SwitchRow
 import com.mtwabpin.kolahal.ui.EmptyNote
@@ -601,13 +602,15 @@ private fun CodeBlock(code: String, onCopy: () -> Unit) {
         modifier = Modifier.fillMaxWidth().testTag("assistant-code"),
     ) {
         Row {
-            Text(
-                code,
-                fontFamily = FontFamily.Monospace,
-                style = MaterialTheme.typography.bodySmall,
-                softWrap = false,
-                modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()).padding(12.dp),
-            )
+            LeftToRight {
+                Text(
+                    code,
+                    fontFamily = FontFamily.Monospace,
+                    style = MaterialTheme.typography.bodySmall,
+                    softWrap = false,
+                    modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()).padding(12.dp),
+                )
+            }
             LabeledIconButton(R.drawable.ic_content_copy, "Copy code", onCopy)
         }
     }
@@ -615,7 +618,7 @@ private fun CodeBlock(code: String, onCopy: () -> Unit) {
 
 /** A table of a plain answer: aligned monospace columns ([tableText]), scrolling sideways when wide. */
 @Composable
-private fun TableBlock(rows: List<List<String>>, code: Color) {
+private fun TableBlock(rows: List<List<String>>, code: Color) = LeftToRight {
     Text(
         remember(rows, code) { tableText(rows) { answerText(it, block = false, code = code) } },
         fontFamily = FontFamily.Monospace,

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:41]
+// LAST_UPDATED: [2026-12-25 Fri 00:36]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -27,6 +27,8 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getAlignmentLinePosition
@@ -557,6 +559,29 @@ class LogLineTest {
         compose.onNodeWithTag("log-table", useUnmergedTree = true).performTouchInput { swipeLeft() }
         staysPut()
         compose.runOnIdle { Term.boxedTables = true }
+    }
+
+    /** In a right-to-left layout a wide table still starts at its first column, and a chart's labels stay under their columns. */
+    @Test
+    fun tablesAndChartsReadLeftToRightInARightToLeftLayout() {
+        val cells = List(8) { com.mtwabpin.kolahal.data.StyledText.Cell(listOf(com.mtwabpin.kolahal.data.StyledText.Span("column number $it", emptySet())), right = false) }
+        val labels = listOf("first", "last").map { listOf(com.mtwabpin.kolahal.data.StyledText.Span(it, emptySet())) }
+        val style = androidx.compose.ui.text.TextStyle(fontSize = 14.sp)
+        compose.setContent {
+            KolahalTheme {
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                    Column(Modifier.width(360.dp)) {
+                        LogTable(listOf(com.mtwabpin.kolahal.data.StyledText.Row(false, cells)), style)
+                        ColumnChart(com.mtwabpin.kolahal.data.StyledText.Columns(List(12) { 0.5f }, labels, emptyList(), true), style)
+                    }
+                }
+            }
+        }
+        compose.onNodeWithText("column number 0", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithText("column number 7", useUnmergedTree = true).assertIsNotDisplayed()
+        val first = compose.onNodeWithText("first", useUnmergedTree = true).getUnclippedBoundsInRoot().left
+        val last = compose.onNodeWithText("last", useUnmergedTree = true).getUnclippedBoundsInRoot().left
+        assertTrue("first at $first, last at $last", first < last)
     }
 
     /** Rows without cells have nothing to show, and don't stop the log from drawing: neither the table alone, nor a line that holds a bare row mark. */

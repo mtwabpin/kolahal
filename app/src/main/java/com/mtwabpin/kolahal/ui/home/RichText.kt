@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 21:34]
+// LAST_UPDATED: [2026-12-25 Fri 00:36]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -60,6 +60,7 @@ import com.mtwabpin.kolahal.data.StyledText
 import com.mtwabpin.kolahal.terminal.LineModel
 import com.mtwabpin.kolahal.terminal.spokenMeters
 import com.mtwabpin.kolahal.terminal.spokenStats
+import com.mtwabpin.kolahal.ui.LeftToRight
 import com.mtwabpin.kolahal.ui.theme.Palette
 import com.mtwabpin.kolahal.ui.theme.Term
 import kotlin.math.ceil
@@ -666,18 +667,21 @@ internal fun ColumnChart(
         }
         if (columns.labels.isNotEmpty()) {
             val small = style.copy(color = Term.dim, fontSize = (Term.fontSize - 2).sp)
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(top = 2.dp),
-                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceBetween
-            ) {
-                columns.labels.forEach { label ->
-                    LogText(
-                        label.joinToString("") { it.text },
-                        style = small,
-                        maxLines = 1
-                    )
+            // The columns are drawn from the left, the oldest first, in every language: so are their labels.
+            LeftToRight {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(top = 2.dp),
+                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceBetween
+                ) {
+                    columns.labels.forEach { label ->
+                        LogText(
+                            label.joinToString("") { it.text },
+                            style = small,
+                            maxLines = 1
+                        )
+                    }
                 }
             }
         }

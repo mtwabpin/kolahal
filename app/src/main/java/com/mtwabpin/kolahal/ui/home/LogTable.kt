@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:42]
+// LAST_UPDATED: [2026-12-25 Fri 00:36]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import com.mtwabpin.kolahal.data.StyledText
 import com.mtwabpin.kolahal.terminal.spokenTable
+import com.mtwabpin.kolahal.ui.LeftToRight
 import com.mtwabpin.kolahal.ui.theme.Term
 
 /**
@@ -41,11 +42,16 @@ import com.mtwabpin.kolahal.ui.theme.Term
  * - `log.tables boxed` (the default): on the theme's surface color, with lines between rows.
  * - `log.tables plain`: columns only.
  * The header row is muted, the cells are in the text color with their own styles. A table wider
- * than the line scrolls sideways, and its edge fades while there is more to see.
+ * than the line scrolls sideways, and its edge fades while there is more to see. It reads from left to
+ * right in a right-to-left layout too, so it starts at its first column there ([LeftToRight]).
  */
 @Composable
 internal fun LogTable(rows: List<StyledText.Row>, style: TextStyle, modifier: Modifier = Modifier) {
-    if (rows.isEmpty()) return
+    if (rows.isNotEmpty()) LeftToRight { TableOf(rows, style, modifier) }
+}
+
+@Composable
+private fun TableOf(rows: List<StyledText.Row>, style: TextStyle, modifier: Modifier) {
     val boxed = Term.boxedTables
     // At least one, so rows without cells still have a height to measure.
     val columns = rows.maxOf { it.cells.size }.coerceAtLeast(1)

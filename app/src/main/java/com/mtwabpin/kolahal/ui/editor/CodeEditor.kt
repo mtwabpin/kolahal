@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 15:07]
+// LAST_UPDATED: [2026-12-25 Fri 00:36]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.editor
 
@@ -95,6 +95,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.mtwabpin.kolahal.R
+import com.mtwabpin.kolahal.ui.LeftToRight
 import com.mtwabpin.kolahal.ui.closeOut
 import com.mtwabpin.kolahal.ui.fadeSwap
 import com.mtwabpin.kolahal.ui.openIn
@@ -648,58 +649,60 @@ internal fun CodeEditor(
                     // Below the text there is room to scroll its last lines clear of the floating button.
                     .padding(top = 12.dp, bottom = maxOf(12.dp, fabRoom))
             ) {
-                Row {
-                    // Line numbers share the field's style, so they stay aligned while scrolling.
-                    if (numbered) LineNumbers({ layout }, vScroll) { viewportHeight }
-                    Box(
-                        Modifier
-                            .weight(1f)
-                            .onSizeChanged { viewportWidth = it.width }
-                            .then(if (numbered) Modifier else Modifier.padding(start = 12.dp))
-                            .then(if (wrap) Modifier else Modifier.horizontalScroll(hScroll))
-                    ) {
-                        BasicTextField(
-                            value = value,
-                            onValueChange = state::edit,
-                            textStyle = Term.code,
-                            // Hide the field's own caret: it is drawn with the text, so each blink redrew
-                            // the whole text. [EditorCaret] draws it over the text instead.
-                            cursorBrush = SolidColor(Color.Unspecified),
-                            visualTransformation = highlighter,
-                            onTextLayout = {
-                                layout = it
-                                cursorScroll.laidOut(it.layoutInput.text.text)
-                            },
-                            decorationBox = { field ->
-                                // The field keeps its minimum width, as it would without a box around it.
-                                Box(propagateMinConstraints = true) {
-                                    EditorMarks(highlights, state.flashLine, { flashFade.value }) { layout }
-                                    field()
-                                    EditorCaret(value, { layout }, state.focused, Term.prompt)
-                                }
-                            },
-                            keyboardOptions = KeyboardOptions(
-                                autoCorrectEnabled = false,
-                                capitalization = KeyboardCapitalization.None,
-                                // Plain text (not password), so non-Latin layouts and voice input work in code.
-                                keyboardType = KeyboardType.Text,
-                            ),
-                            modifier = (if (wrap) Modifier.fillMaxWidth() else Modifier.width(fieldWidth)).noAutofill()
-                                .padding(end = 12.dp)
-                                .focusRequester(state.focus)
-                                .onFocusChanged {
-                                    state.focused = it.isFocused
-                                    cursorScroll.focusChanged(it.isFocused)
-                                }
-                                .cursorScroll(cursorScroll)
-                                .testTag("editor")
-                                .onPreviewKeyEvent { e ->
-                                    if (e.type == KeyEventType.KeyDown && e.key == Key.Tab) {
-                                        if (!onTab(e.isShiftPressed)) state.insert("  ")
-                                        true
-                                    } else false
+                LeftToRight {
+                    Row {
+                        // Line numbers share the field's style, so they stay aligned while scrolling.
+                        if (numbered) LineNumbers({ layout }, vScroll) { viewportHeight }
+                        Box(
+                            Modifier
+                                .weight(1f)
+                                .onSizeChanged { viewportWidth = it.width }
+                                .then(if (numbered) Modifier else Modifier.padding(start = 12.dp))
+                                .then(if (wrap) Modifier else Modifier.horizontalScroll(hScroll))
+                        ) {
+                            BasicTextField(
+                                value = value,
+                                onValueChange = state::edit,
+                                textStyle = Term.code,
+                                // Hide the field's own caret: it is drawn with the text, so each blink redrew
+                                // the whole text. [EditorCaret] draws it over the text instead.
+                                cursorBrush = SolidColor(Color.Unspecified),
+                                visualTransformation = highlighter,
+                                onTextLayout = {
+                                    layout = it
+                                    cursorScroll.laidOut(it.layoutInput.text.text)
                                 },
-                        )
+                                decorationBox = { field ->
+                                    // The field keeps its minimum width, as it would without a box around it.
+                                    Box(propagateMinConstraints = true) {
+                                        EditorMarks(highlights, state.flashLine, { flashFade.value }) { layout }
+                                        field()
+                                        EditorCaret(value, { layout }, state.focused, Term.prompt)
+                                    }
+                                },
+                                keyboardOptions = KeyboardOptions(
+                                    autoCorrectEnabled = false,
+                                    capitalization = KeyboardCapitalization.None,
+                                    // Plain text (not password), so non-Latin layouts and voice input work in code.
+                                    keyboardType = KeyboardType.Text,
+                                ),
+                                modifier = (if (wrap) Modifier.fillMaxWidth() else Modifier.width(fieldWidth)).noAutofill()
+                                    .padding(end = 12.dp)
+                                    .focusRequester(state.focus)
+                                    .onFocusChanged {
+                                        state.focused = it.isFocused
+                                        cursorScroll.focusChanged(it.isFocused)
+                                    }
+                                    .cursorScroll(cursorScroll)
+                                    .testTag("editor")
+                                    .onPreviewKeyEvent { e ->
+                                        if (e.type == KeyEventType.KeyDown && e.key == Key.Tab) {
+                                            if (!onTab(e.isShiftPressed)) state.insert("  ")
+                                            true
+                                        } else false
+                                    },
+                            )
+                        }
                     }
                 }
             }
