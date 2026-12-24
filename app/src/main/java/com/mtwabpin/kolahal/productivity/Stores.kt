@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:31]
+// LAST_UPDATED: [2026-12-25 Fri 00:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
@@ -121,6 +121,18 @@ fun <T> pickRefs(refs: List<String>, list: List<T>, id: (T) -> Long): PickedRefs
     val items = refs.map { pickRef(it, list, id) ?: return PickedRefs(emptyList(), it) }
     return PickedRefs(items.distinctBy(id), null)
 }
+
+/** Whether [word] has the form [pickRef] reads, there or not: `2` or `#12`. */
+private fun isRef(word: String): Boolean = word.removePrefix("#").let { it.isNotEmpty() && it.all { c -> c in '0'..'9' } }
+
+/**
+ * Whether [w], which starts with the word of a subcommand that takes an item's number (`cancel`, `done`), is a text
+ * that only starts with it: `cancel the gym at 6pm`, `rm 3 old chairs`. One word after it stays what the
+ * subcommand is about, right or not: `done milk` is an error, not a new todo. [more]: the subcommand takes words after the
+ * number too (`edit 3 oat milk`).
+ */
+internal fun isItemText(w: List<String>, more: Boolean = false): Boolean =
+    w.size > 2 && (!isRef(w[1]) || (!more && !w.drop(2).all(::isRef)))
 
 /**
  * Counts the writes of one store, so that whoever shows its items knows when to read them again.

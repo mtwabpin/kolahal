@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:31]
+// LAST_UPDATED: [2026-12-25 Fri 00:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -184,6 +184,26 @@ class ProductivityCommandsTest {
         assertEquals(1, todos.all().count { it.text == "list pctest jobs" })
         assertTrue(run("todo ls pctest tasks").first().endsWith("[ ] ls pctest tasks"))
         assertEquals(1, todos.all().count { it.text == "ls pctest tasks" })
+        // One that takes a number, with words that are none.
+        assertTrue(run("todo pin up the pctest poster").first().endsWith("[ ] pin up the pctest poster"))
+        assertTrue(run("todo due diligence pctest report").first().endsWith("[ ] due diligence pctest report"))
+        // Not even the first todo goes: `1` starts the text.
+        val before = todos.all().map { it.id }
+        assertTrue(run("todo rm 1 old pctest chair").first().endsWith("[ ] rm 1 old pctest chair"))
+        assertTrue(todos.all().map { it.id }.containsAll(before))
+    }
+
+    /** `cancel` and `list` start a reminder's text when a time and other words come with them. */
+    @Test
+    fun aSubcommandWordWithATimeIsAReminder() {
+        assertTrue(run("remind cancel the pctest gym at 23:59").first().startsWith("Reminder set: cancel the pctest gym"))
+        assertTrue(run("remind list pctest jobs in 40 min").first().startsWith("Reminder set: list pctest jobs"))
+        assertTrue(run("remind rm 1 pctest chair in 40 min").first().startsWith("Reminder set: rm 1 pctest chair"))
+        assertEquals(3, reminders.all().count { "pctest" in it.text })
+        // Without a time it says how to cancel one, and cancels none.
+        assertEquals("Usage: remind rm <n>\n'reminders' lists them with numbers", run("remind cancel the pctest gym").single())
+        assertEquals("Usage: remind rm <n>\n'reminders' lists them with numbers", run("remind rm 1 pctest").single())
+        assertEquals(3, reminders.all().count { "pctest" in it.text })
     }
 
     /** `notes rm` takes a note by id and needs one that's there; a search that finds nothing says so; any other word says how `notes` is used. */

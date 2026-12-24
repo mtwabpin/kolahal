@@ -37,7 +37,8 @@ todo clear                # delete all finished items
   `fri 18:30`, `tomorrow at 9`. A weekday is the next one, today included. A date without a year is
   the next one to come. `due` counts only at the end of the text: `todo pay the dues` is just a todo.
 - An item with a date shows it after its text: `[ ] pay rent · Tomorrow`.
-- If your todo starts with a subcommand word (`all`, `done`, `clear`, `due`, `pin`, …), use `todo add …`.
+- A todo can start with a subcommand's word: `todo clear out the garage` and `todo pin up the poster` are todos.
+  For one that could be read both ways, such as `todo done`, use `todo add …`.
 - The header can have a `todo` module. By default it is on the header's right side (`header.right`).
   It shows how many todos are open. Tap it to list them.
 
@@ -305,6 +306,7 @@ remind every year mar 14 Alice's birthday
   On that night only, the reminder goes off an hour later.
 - `every year feb 29` uses the 28th in other years.
 - `remind rm` cancels a repeating reminder.
+- `cancel` before words and a time is part of the text: `remind cancel the gym at 6pm`.
 
 More about reminders:
 

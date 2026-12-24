@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:31]
+// LAST_UPDATED: [2026-12-25 Fri 00:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -33,6 +33,7 @@ import com.mtwabpin.kolahal.productivity.TodoDue
 import com.mtwabpin.kolahal.productivity.TodoFields
 import com.mtwabpin.kolahal.productivity.TodoStore
 import com.mtwabpin.kolahal.productivity.TodoTags
+import com.mtwabpin.kolahal.productivity.isItemText
 import com.mtwabpin.kolahal.productivity.pickRef
 import com.mtwabpin.kolahal.productivity.pickRefs
 import com.mtwabpin.kolahal.terminal.TerminalUi
@@ -92,9 +93,11 @@ class ProductivityCommands(context: Context, private val ui: TerminalUi) : Comma
             picked.missing?.let(::none)
             picked.items.takeIf { picked.missing == null }
         }
-        // A word alone is a subcommand. With more words after it, it is the todo text (`todo clear out the garage`).
+        // A word alone is a subcommand. With more words after it, it is the todo text (`todo clear out the garage`), and
+        // so is one that takes a number, with words that are none (`todo pin up the poster`).
         // A tag alone (`todo #work`) lists the todos tagged so.
         if (w.size == 1 && sub != null && TodoTags.isTyped(sub)) return listTodos(all, includeDone = false, tag = TodoTags.of(sub))
+        if (sub in TODO_NUMBERED && isItemText(w, more = sub in TODO_NUMBER_AND_MORE)) return addTodo(rest.trim())
         when (sub) {
             null -> listTodos(all, includeDone = false)
             "ls", "list" -> if (w.size == 1) listTodos(
@@ -373,10 +376,12 @@ class ProductivityCommands(context: Context, private val ui: TerminalUi) : Comma
                 return info("Removed from history: ${p.text}", LogContext(ReminderTarget.mark(p.opens)))
             }
         }
-        when (w.firstOrNull()?.lowercase()) {
-            null, "ls", "list" -> return listReminders()
-            "rm", "cancel", "remove" -> {
-                val r = pickRef(w.getOrNull(1), reminders.all()) { it.id }
+        val sub = w.firstOrNull()?.lowercase()
+        when {
+            sub == null || (w.size == 1 && (sub == "ls" || sub == "list")) -> return listReminders()
+            // With words that are no number and a time, it is a reminder: `remind cancel the gym at 6pm`.
+            sub in REMIND_CANCEL && !(isItemText(w) && hasTime(w)) -> {
+                val r = pickRef(w.getOrNull(1).takeUnless { isItemText(w) }, reminders.all()) { it.id }
                     ?: return error(
                         "Usage: remind rm <n>\n'reminders' lists them with numbers",
                         LogContext.of(LogContext.COPY to "reminders")
@@ -425,6 +430,13 @@ class ProductivityCommands(context: Context, private val ui: TerminalUi) : Comma
                 LogContext.of(LogContext.RUN to "allow alarms")
             )
         }
+    }
+
+    /** Whether the words [w] after `remind` have a time, first or last. */
+    private fun hasTime(w: List<String>): Boolean {
+        val now = System.currentTimeMillis()
+        val zone = ZoneId.systemDefault()
+        return ReminderPhrase.find(w, LocalDateTime.ofInstant(Instant.ofEpochMilli(now), zone), now, zone) != null
     }
 
     /**
@@ -714,6 +726,12 @@ class ProductivityCommands(context: Context, private val ui: TerminalUi) : Comma
          * spellings. Every one of [TODO_SUBCOMMANDS] but add, all and clear is here.
          */
         val TODO_NUMBERED = listOf("done", "undo", "toggle", "edit", "due", "pin", "unpin", "tag", "untag", "rm", "remove", "delete")
+
+        /** Those of [TODO_NUMBERED] that take more after the number (`todo due 3 fri`). */
+        private val TODO_NUMBER_AND_MORE = setOf("edit", "due", "tag", "untag")
+
+        /** The words that cancel a reminder by its number (`remind rm 2`). */
+        private val REMIND_CANCEL = setOf("rm", "cancel", "remove")
 
         /** The `notes` subcommands that name a note by its number, with their other spellings. */
         val NOTES_NUMBERED = listOf("rm", "remove", "delete")
