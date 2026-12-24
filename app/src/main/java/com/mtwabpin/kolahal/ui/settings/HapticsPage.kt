@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:40]
+// LAST_UPDATED: [2026-12-24 Thu 16:29]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -14,9 +14,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.material3.BottomAppBarDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
@@ -34,6 +32,7 @@ import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.ui.ConnectedChoices
 import com.mtwabpin.kolahal.ui.GroupHeader
 import com.mtwabpin.kolahal.ui.IconLabel
+import com.mtwabpin.kolahal.ui.bottomBarRoom
 import com.mtwabpin.kolahal.ui.copyText
 import com.mtwabpin.kolahal.ui.theme.segColors
 import com.mtwabpin.kolahal.ui.theme.segShapes
@@ -169,8 +168,7 @@ internal fun HapticsCopyBar(report: () -> String) {
     Box(
         Modifier
             .fillMaxWidth()
-            .windowInsetsPadding(BottomAppBarDefaults.windowInsets)
-            .padding(16.dp),
+            .bottomBarRoom(),
         contentAlignment = Alignment.CenterEnd,
     ) {
         Button(

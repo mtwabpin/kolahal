@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:26]
+// LAST_UPDATED: [2026-12-24 Thu 16:29]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -12,12 +12,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
-import androidx.compose.material3.BottomAppBarDefaults
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
@@ -88,8 +86,7 @@ internal fun DockedComposerBar(tag: String, content: @Composable RowScope.() -> 
         ComposerBar(
             tag,
             Modifier
-                .windowInsetsPadding(BottomAppBarDefaults.windowInsets)
-                .padding(horizontal = 16.dp, vertical = 8.dp),
+                .bottomBarRoom(),
             content = content,
         )
     }

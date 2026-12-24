@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:40]
+// LAST_UPDATED: [2026-12-24 Thu 16:29]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -8,11 +8,8 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.BottomAppBarDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
@@ -37,6 +34,7 @@ import com.mtwabpin.kolahal.ui.FadeText
 import com.mtwabpin.kolahal.ui.animatedSlot
 import com.mtwabpin.kolahal.ui.GuiListPage
 import com.mtwabpin.kolahal.ui.PageBack
+import com.mtwabpin.kolahal.ui.bottomBarRoom
 import com.mtwabpin.kolahal.ui.narrowOut
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
 import com.mtwabpin.kolahal.ui.theme.segColors
@@ -64,8 +62,7 @@ fun SetupScreen(vm: TerminalViewModel) {
                 Box(
                     Modifier
                         .fillMaxWidth()
-                        .windowInsetsPadding(BottomAppBarDefaults.windowInsets)
-                        .padding(16.dp),
+                        .bottomBarRoom(),
                     contentAlignment = Alignment.CenterEnd
                 ) {
                     Button(

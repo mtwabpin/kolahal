@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-08 Tue 10:37]
+// LAST_UPDATED: [2026-12-24 Thu 16:29]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.BottomAppBarDefaults
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
@@ -86,8 +85,7 @@ internal fun OpenSearch(search: PageSearch, focus: Boolean, onClose: () -> Unit)
             .fillMaxWidth()
             .background(MaterialTheme.colorScheme.surface)
             .navigationBarScrim()
-            .windowInsetsPadding(BottomAppBarDefaults.windowInsets)
-            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .bottomBarRoom()
             .testTag("open-search"),
     ) {
         SearchField(
