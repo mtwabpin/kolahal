@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:29]
+// LAST_UPDATED: [2026-12-25 Fri 01:02]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -653,6 +653,12 @@ class ScriptRepository private constructor(private val context: Context) {
         put("last_run", System.currentTimeMillis())
         put("last_status", StyledText.strip(status).take(STATUS_MAX))
     }
+
+    /** What script [id]'s last run came to ([recordRun], [recordStopped]): null for none yet, or when it is gone. No code is read. */
+    fun lastStatusOf(id: Long): String? =
+        db.readableDatabase.rawQuery("SELECT last_status FROM scripts WHERE id = ?", arrayOf(id.toString())).use { c ->
+            if (c.moveToFirst()) c.getString(0) else null
+        }
 
     /**
      * Records that a run which began [at] ended with no result of its own ([status]), as its process did. Not when a later

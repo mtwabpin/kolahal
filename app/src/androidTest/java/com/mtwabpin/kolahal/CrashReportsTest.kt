@@ -1,15 +1,21 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:29]
+// LAST_UPDATED: [2026-12-25 Fri 01:02]
 // REVIEWED: no
 package com.mtwabpin.kolahal
 
 import androidx.core.content.edit
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.work.workDataOf
 import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogRepository
 import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.data.ScriptRepository
+import com.mtwabpin.kolahal.script.Json
 import com.mtwabpin.kolahal.script.RunMarks
+import com.mtwabpin.kolahal.script.ScriptRun
+import com.mtwabpin.kolahal.script.ScriptScheduler
+import com.mtwabpin.kolahal.script.ScriptWorker
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -114,6 +120,31 @@ class CrashReportsTest {
             } finally {
                 mark.delete()
             }
+        } finally {
+            scripts.delete(s.id)
+        }
+    }
+
+    /** The next refresh that works takes the note away, though it ends as the refresh before the stopped one did. */
+    @Test
+    fun aRefreshThatWorksTakesTheNoteAway() {
+        val scripts = ScriptRepository.get(context)
+        val s = scripts.create("crash-refresh", ScriptLang.LUA, "local x = 1")
+        try {
+            scripts.recordStopped(s.id, System.currentTimeMillis() - 5_000, RunMarks.STOPPED)
+            assertEquals(RunMarks.STOPPED, scripts.lastStatusOf(s.id))
+            runBlocking {
+                ScriptRun.run(
+                    context,
+                    workDataOf(
+                        ScriptWorker.KEY_SCRIPT_ID to s.id,
+                        ScriptWorker.KEY_SCHEDULED to true,
+                        ScriptWorker.KEY_EVENT to Json.stringify(ScriptScheduler.refreshEvent(ScriptScheduler.REFRESH)),
+                    )
+                )
+            }
+            val status = scripts.lastStatusOf(s.id).orEmpty()
+            assertTrue(status, status.startsWith("ok in "))
         } finally {
             scripts.delete(s.id)
         }

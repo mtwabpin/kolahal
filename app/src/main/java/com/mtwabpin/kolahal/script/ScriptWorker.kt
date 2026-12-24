@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:29]
+// LAST_UPDATED: [2026-12-25 Fri 01:02]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -454,8 +454,9 @@ internal object ScriptRun {
         keepError()
         script?.let {
             // If a refresh ended the same way as the last one, leave the script's row as it is. Writing it
-            // every few seconds would make home read every script again.
-            if (refresh && failed == lastError) return@let
+            // every few seconds would make home read every script again. But a run stopped with its process has
+            // left its own result there ([RunMarks.record]), which isn't so any more.
+            if (refresh && failed == lastError && scripts.lastStatusOf(it.id) != RunMarks.STOPPED) return@let
             scripts.recordRun(it.id, status)
             // The run's lines went out before its result was stored. Without this, home could show the previous run.
             logs.touch()
