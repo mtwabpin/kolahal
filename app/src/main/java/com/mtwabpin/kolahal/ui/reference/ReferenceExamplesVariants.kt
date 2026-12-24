@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:08]
+// LAST_UPDATED: [2026-12-24 Thu 15:58]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.reference
 
@@ -1840,6 +1840,54 @@ internal object ReferenceExamplesVariants {
                 labels = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"),
                 texts = listOf("3h 12m", "4h 5m", "2h 11m", "5h 12m", "3h 28m", "1h 36m", "3h 41m"),
                 empty = "The bars start tomorrow",
+            )
+        },
+        Widget(
+            "chart-highlight", WidgetKind.CHART, WidgetSize.S2X2, "Chart",
+            lua = """
+            -- Minutes in each part of a day, from
+            -- midnight. The last one isn't the news,
+            -- so only the marked bar stands out.
+            widget.show{
+              kind = "chart",
+              title = "Through the day",
+              style = "bars",
+              points = { 2, 1, 18, 25, 21, 34, 48, 12 },
+              min = 0,
+              highlight = false,
+              marks = {
+                { at = 7, label = "48 min" },
+              },
+              labels = { "00:00", "24:00" },
+            }
+            """,
+            js = """
+            // Minutes in each part of a day, from
+            // midnight. The last one isn't the news,
+            // so only the marked bar stands out.
+            widget.show({
+              kind: "chart",
+              title: "Through the day",
+              style: "bars",
+              points: [2, 1, 18, 25, 21, 34, 48, 12],
+              min: 0,
+              highlight: false,
+              marks: [
+                { at: 7, label: "48 min" },
+              ],
+              labels: ["00:00", "24:00"],
+            });
+            """,
+            of = "chart", variant = "One bar stands out",
+        ) { _, _ ->
+            WidgetSpec.Chart(
+                WidgetBase(title = "Through the day"),
+                listOf(2f, 1f, 18f, 25f, 21f, 34f, 48f, 12f),
+                style = "bars",
+                min = 0f,
+                labels = listOf("00:00", "24:00"),
+                marks = listOf(WidgetSpec.ChartMark(7, "48 min")),
+                highlight = false,
             )
         },
         Widget(

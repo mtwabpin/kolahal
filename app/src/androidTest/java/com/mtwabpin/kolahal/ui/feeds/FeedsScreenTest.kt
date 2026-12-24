@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 14:34]
+// LAST_UPDATED: [2026-12-24 Thu 16:20]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.feeds
 
@@ -189,7 +189,7 @@ class FeedsScreenTest {
 
     /**
      * With no feeds, the tab says how to start, Refresh all and Export OPML (in the title row's menu)
-     * can't be used, and Add a feed opens the box for an address.
+     * can't be used, and Add feed, the one button for it, opens the box for an address.
      */
     @Test
     fun withNoFeedsItSaysHowToStart() {
@@ -206,7 +206,8 @@ class FeedsScreenTest {
         // The menu is a focused popup: Back closes it.
         InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
         compose.waitFor("the menu is still open") { compose.onAllNodesWithText("Export OPML").fetchSemanticsNodes().isEmpty() }
-        compose.onNodeWithText("Add a feed").performClick()
+        compose.onNodeWithText("Add a feed").assertDoesNotExist()
+        compose.onNodeWithText("Add feed").performClick()
         compose.onNodeWithText("Feed URL").assertExists()
     }
 

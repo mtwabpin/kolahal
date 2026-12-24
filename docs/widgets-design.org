@@ -139,8 +139,8 @@ Built, and not in the design:
   have a widget.
 - *Plugin pages* (0.5.38). A plugin's page (=page.show=) draws widget cards at a page's width in
   the pages' window, with a frame of Kolahal's: a title and the plugin's name under it, Refresh,
-  previous and next, views and up to 3 buttons. On a page a list keeps 60 rows and is as tall as
-  they are; switches are rows over the whole card; a text, a stat and an agenda show all they hold; a card is named by its own title
+  previous and next, views and up to 3 buttons. On a page a list keeps 60 rows and is
+  a heading over a group of rows, as the app's own lists are; switches are rows over the whole card; a text, a stat and an agenda show all they hold; a card is named by its own title
   alone; a large chart names its points and answers a finger; a month's dots have their days; a
   picture that shows whole takes its own shape; and a =table= card is as tall as its rows. The widgets page has none of these. The code's path is in
   [[file:codebase-guide.org::*Plugin pages][the codebase guide]], and the plugin's side in the guide's Pages section.
@@ -365,9 +365,9 @@ Rules for every description:
 - *Titles in line.* In a Plain or Tonal list, the rows without a checkbox keep the room of the
   widest mark in front of any of them (a picture, an icon, a color's dot), so a dot on some rows
   indents no title ([[src:ui/widgets/WidgetList.kt::internal fun rowLeadDp][rowLeadDp]]).
-- *Capitals.* A label (a card's, a lead's, a bar's, a button's, a switch's, a caption, a row's
+- *Capitals.* A label (a card's, a lead's, a bar's, a button's, a switch's, a caption, a side's
   =detail=, =empty=, =reached=, a chart's =labels=) starts with a capital, whatever the script
-  wrote. Titles, values, units and =text= stay as written, and so does a label that starts with a
+  wrote. Titles, values, units, =text= and a row's =detail= stay as written, and so does a label that starts with a
   tag's chip ([[src:data/StyledText.kt::fun capitalized][StyledText.capitalized]]).
 - *Colors by role only.* A script never gives a color value. The theme picks the color, in its
   dark and its light version, so every widget reads on every theme.
@@ -858,11 +858,11 @@ When the phone's animations are off, values change without motion. To verify on 
 
 - Each card is one item for a screen reader: "Weather, Tokyo: 24 degrees, Sunny. Updated 5 minutes
   ago." Items with their own tap are separate items inside it. On a plugin's page every row of a
-  list is an item of its own, and the card says its heading and how many rows follow ("Front page: 25
-  items"); a list with its own =title= is a heading there. The page's title is a heading too, and a
+  list is an item of its own, after a heading that says the list's =title= and how many rows follow
+  ("Front page: 25 items"). The page's title is a heading too, and a
   card without a =title= of its own doesn't repeat it. Once a run that a tap on the page started
   shows its page, its title and subtitle are said; a page that refreshes by itself stays quiet.
-- Every button and switch is at least 48 dp. A row of a list or an agenda that takes a tap is 44 dp,
+- Every button and switch is at least 48 dp. A row of a list on a plugin's page is too. A row of a list or an agenda on a card that takes a tap is 44 dp,
   or as tall as its text at a larger font size:
   a list is read more than tapped, and a 4×2 card then shows three rows. A kind shows fewer buttons
   in a small box and never smaller ones.

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:32]
+// LAST_UPDATED: [2026-12-24 Thu 16:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.reminders
 
@@ -40,7 +40,8 @@ import com.mtwabpin.kolahal.productivity.Repeat
 import com.mtwabpin.kolahal.terminal.ReminderActions
 import com.mtwabpin.kolahal.terminal.RemindersViewModel
 import com.mtwabpin.kolahal.ui.CommandScreen
-import com.mtwabpin.kolahal.ui.EmptyNote
+import com.mtwabpin.kolahal.ui.EmptyPage
+import com.mtwabpin.kolahal.ui.EmptyPicture
 import com.mtwabpin.kolahal.ui.FocusWhenAsked
 import com.mtwabpin.kolahal.ui.FoldHeader
 import com.mtwabpin.kolahal.ui.GroupHeader
@@ -166,7 +167,7 @@ internal fun RemindersScreen(vm: RemindersViewModel, onClose: () -> Unit) {
                 groups == null -> Unit // the first read; the rows come within a frame or two
                 // It fades out as the first reminder comes.
                 groups.isEmpty() -> animatedItem(key = "empty") {
-                    EmptyNote("No reminders\nAdd one below: what, then when")
+                    EmptyPage(EmptyPicture.REMINDERS, "No reminders", "Add one below: what, then when")
                 }
                 else -> groups.forEach { (group, list) ->
                     item(key = "group-${group.name}") { Box(Modifier.animateItem()) { GroupHeader(group.title, first = group == groups.first().first) } }

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:46]
+// LAST_UPDATED: [2026-12-24 Thu 16:20]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -161,10 +161,10 @@ class PluginDataScreenTest {
         compose.onNodeWithText("Clear data").performClick()
         compose.waitForText("Clears what Night Quiet keeps, 2 keys. Its code and settings stay.")
         compose.onNodeWithText("Clear").performClick()
-        compose.waitForText("None")
+        compose.waitForText("No stored data")
         compose.waitFor("the store isn't empty") { store(s).all().isEmpty() }
         assertEquals("-- @title Night Quiet\nreturn 1", scripts.byId(s.id)?.code)
-        compose.onNodeWithText("Clear data").assertIsNotEnabled()
+        compose.onNodeWithText("Clear data").assertDoesNotExist()
 
         compose.waitForText("Undo")
         compose.onNodeWithText("Undo").performClick()
@@ -185,11 +185,11 @@ class PluginDataScreenTest {
     }
 
     @Test
-    fun aPluginThatKeepsNothingSaysNone() {
+    fun aPluginThatKeepsNothingSaysSo() {
         val s = create()
         showPage(s)
-        compose.waitForText("None")
-        compose.onNodeWithText("Clear data").assertIsNotEnabled()
+        compose.waitForText("No stored data")
+        compose.onNodeWithText("Clear data").assertDoesNotExist()
     }
 
     /** Long-presses [key]'s row, and waits for its menu to show the item tagged [item]. */

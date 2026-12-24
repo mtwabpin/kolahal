@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 13:47]
+// LAST_UPDATED: [2026-12-24 Thu 16:12]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -919,9 +919,10 @@ object WidgetParser {
             base,
             items = t.items("items", keep, "{ ${ROW.joinToString()} }", ROW).map { r ->
                 WidgetSpec.Row(
-                    // A row's texts keep their tags, drawn as chips.
+                    // A row's texts keep their tags, drawn as chips, and stay as written: they are what the list
+                    // holds (a text, a file's name, a word), not labels.
                     title = r.need("title", MAX_ROW_TITLE, "the row's text", styled = true, tags = true),
-                    detail = r.label("detail", MAX_DETAIL, styled = true, tags = true),
+                    detail = r.text("detail", MAX_DETAIL, styled = true, tags = true),
                     trailing = r.text("trailing", MAX_SHORT, styled = true, tags = true),
                     icon = r.icon(),
                     color = r.color(),
@@ -1254,6 +1255,7 @@ object WidgetParser {
      * - `last`: dots only, the day of the last dot ([lastDay]).
      * - `empty`: up to [MAX_LABEL], the words the card shows in the plot's place while it has
      *   nothing to draw, as a list's `empty`.
+     * - `highlight`: bars only, false where the last one isn't the news ([barHighlight]).
      * - `labels`: two, or one for each point ([chartLabels]). `texts`: a point's value in words, one
      *   for each point, or with series one for each point of its own series ([pointTexts]).
      */
@@ -1300,7 +1302,15 @@ object WidgetParser {
             last = lastDay(t, style),
             texts = if (series == null) pointTexts(t, all.size) else noTexts(t),
             empty = t.label("empty", MAX_LABEL),
+            highlight = barHighlight(t, style),
         )
+    }
+
+    /** A chart's `highlight`: whether its last bar stands out, true without it. Only bars take it. */
+    private fun barHighlight(t: Table, style: String): Boolean {
+        val given = t.flagOrNull("highlight") ?: return true
+        if (style != "bars") t.failOnShow("highlight goes with style 'bars'")
+        return given
     }
 
     /** The last [MAX_POINTS] of [all], a chart's or a series' `points` as given, each a finite number. */
@@ -1442,11 +1452,11 @@ object WidgetParser {
             textOrEmpty(key, max, lines, styled, tags)?.takeIf { stored || it.isNotEmpty() }
 
         /**
-         * A text that stands on its own on the card: a label, a caption, a row's second line. It starts
+         * A text that stands on its own on the card: a label, a caption, a line under a side's name. It starts
          * with a capital, as all of Kolahal's text does ([StyledText.capitalized]), whatever the script wrote.
          */
-        fun label(key: String, max: Int, styled: Boolean = false, tags: Boolean = false): String? =
-            text(key, max, styled = styled, tags = tags)?.let(StyledText::capitalized)
+        fun label(key: String, max: Int, styled: Boolean = false): String? =
+            text(key, max, styled = styled)?.let(StyledText::capitalized)
 
         /**
          * The `icon` field: a name from [WidgetIcons] ("sun"), or a text cut to [MAX_ICON]

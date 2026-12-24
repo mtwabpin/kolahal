@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:51]
+// LAST_UPDATED: [2026-12-24 Thu 16:52]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -207,7 +207,7 @@ class WidgetSpecJsonTest {
         assertEquals(
             WidgetSpec.Row(
                 "a\tb\n1 One",
-                detail = "See " + bold("here"),
+                detail = "see " + bold("here"),
                 trailing = "• x"
             ), row
         )
@@ -259,7 +259,7 @@ class WidgetSpecJsonTest {
         val tagged = (WidgetJson.decode(changed(rows) {
             put("items", listOf(mapOf("title" to "Arsenal v Chelsea $live", "detail" to link, "trailing" to live)))
         }) as WidgetSpec.Rows).items.single()
-        assertEquals(WidgetSpec.Row("Arsenal v Chelsea $live", detail = "See " + bold("here"), trailing = live), tagged)
+        assertEquals(WidgetSpec.Row("Arsenal v Chelsea $live", detail = "see " + bold("here"), trailing = live), tagged)
     }
 
     /** Every other text is plain. One with a style marker in it was not written by `widget.show`, and is refused. */

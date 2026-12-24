@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 14:55]
+// LAST_UPDATED: [2026-12-24 Thu 15:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -24,8 +24,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -51,10 +53,40 @@ internal const val DECK_TURN = "Turn"
 internal const val DECK_NEXT = "Next"
 
 /**
+ * Where a deck is: at [card], from 0. [turned] is the card whose back shows ([face]), null at its front.
+ * It is the card and not only its place, so a run that puts another card there shows that one's front.
+ */
+internal data class DeckPlace(val card: Int = 0, val turned: String? = null) {
+    /** This place in [items], which a run may have changed: at the last card where there are fewer, and at the front of one that isn't the card turned. */
+    fun on(items: List<WidgetSpec.DeckCard>): DeckPlace {
+        val at = card.coerceIn(items.indices)
+        return DeckPlace(at, turned?.takeIf { it == face(items[at]) })
+    }
+
+    /** Where a tap goes from here: to the card's back, else to the next card, and after the last to the first. */
+    fun next(items: List<WidgetSpec.DeckCard>): DeckPlace {
+        val now = on(items)
+        val face = face(items[now.card])
+        return if (now.turned == null && face != null) now.copy(turned = face) else DeckPlace((now.card + 1) % items.size)
+    }
+
+    companion object {
+        /** What tells a card with a back from another: its title and that back. Null for one without. A new `text` or button is the same card's. */
+        fun face(card: WidgetSpec.DeckCard): String? = card.back?.let { card.title + "\n" + it }
+
+        val Saver: Saver<DeckPlace, Any> = listSaver(
+            save = { listOf(it.card, it.turned) },
+            restore = { DeckPlace(it[0] as Int, it[1] as String?) },
+        )
+    }
+}
+
+/**
  * `deck`: several cards in one place.
  * - A tap turns the card in place, with no run: to its `back` where it has one, else to the next one,
  *   and after the last to the first. A turn flips, and a next card fades in.
- * - The place is kept while home stays; on a plugin's page, while the cards are the same. A run that brings fewer cards leaves it at the last one.
+ * - The place is kept while home stays; on a plugin's page, while the cards are the same. A run that brings fewer cards leaves it at the last one, and one that brings
+ *   another card to a place that is turned shows that card's front ([DeckPlace]).
  * - The card's `button` stands at its end and acts on the card that shows. It doesn't turn the card.
  * - A large card has the name and "2 of 6" at the top and a dot for each card at the bottom, a long row
  *   has "2 of 6" at its end, and a small card has the title alone.
@@ -65,12 +97,17 @@ internal const val DECK_NEXT = "Next"
 @Composable
 internal fun DeckBody(spec: WidgetSpec.Deck, box: WidgetSizes.Box, onTap: ((WidgetTap) -> Unit)?) {
     val items = spec.items
-    // Two places for each card: its front, then its back. [drawn] follows [place] once the old card is gone.
+    // [drawn] follows [place] once the old card is gone.
     val deck = spec.takeIf { LocalOnPage.current }
-    var place by rememberSaveable(deck) { mutableIntStateOf(0) }
-    var drawn by remember(deck) { mutableIntStateOf(place) }
+    var place by rememberSaveable(deck, stateSaver = DeckPlace.Saver) { mutableStateOf(DeckPlace()) }
+    var drawn by remember(deck) { mutableStateOf(place) }
     val seen = remember { Animatable(1f) }
     val motion = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
+    LaunchedEffect(items) {
+        // A card that is gone isn't found turned when a later run brings it back.
+        place = place.on(items)
+        drawn = drawn.on(items)
+    }
     LaunchedEffect(place) {
         if (drawn != place) {
             seen.animateTo(0f, motion)
@@ -78,17 +115,15 @@ internal fun DeckBody(spec: WidgetSpec.Deck, box: WidgetSizes.Box, onTap: ((Widg
         }
         seen.animateTo(1f, motion)
     }
-    // A run can leave fewer cards than there were.
-    val at = (drawn / 2).coerceIn(items.indices)
+    // A run can leave fewer cards than there were, or another one in this place.
+    val shown = drawn.on(items)
+    val at = shown.card
     val item = items[at]
-    val turned = drawn % 2 == 1 && item.back != null
-    val flips = turned || (place / 2 == drawn / 2 && item.back != null)
+    val turned = shown.turned != null
+    val flips = turned || (place.card == drawn.card && item.back != null)
+    // From the card tapped to, also while it still fades in: quick taps each count.
     val turn: (() -> Unit)? = if (onTap == null || (items.size == 1 && item.back == null)) null else {
-        {
-            // From the card tapped to, also while it still fades in: quick taps each count.
-            val now = (place / 2).coerceIn(items.indices)
-            place = if (place % 2 == 0 && items[now].back != null) now * 2 + 1 else (now + 1) % items.size * 2
-        }
+        { place = place.next(items) }
     }
     val title = if (turned) item.back.orEmpty() else item.title
     val text = if (turned) item.title else item.text

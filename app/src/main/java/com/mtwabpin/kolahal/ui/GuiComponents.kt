@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:49]
+// LAST_UPDATED: [2026-12-24 Thu 16:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -17,12 +17,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.FlowRowScope
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -151,6 +153,7 @@ import com.mtwabpin.kolahal.ui.scripts.lineHeightDp
 import com.mtwabpin.kolahal.ui.theme.navigationBarScrim
 import com.mtwabpin.kolahal.ui.theme.segColors
 import com.mtwabpin.kolahal.ui.theme.segShapes
+import com.mtwabpin.kolahal.ui.widgets.FittedLabel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -211,18 +214,18 @@ internal fun TabTitle(text: String) =
 
 /**
  * Single-select connected button group (Material 3 Expressive). [label] gives the words shown for a choice; the test tag keeps the choice itself.
- * [lines]: how many lines a choice's words may take, centered, before they are cut (a header module's page has longer ones).
- * At a large font size, words that don't fit shrink ([shrinkToFit]).
+ * A choice's words are on one line. At a large font size, words that don't fit shrink ([shrinkToFit]). With [fits], one
+ * for each choice, they are as those say instead, centered on up to two lines, and the buttons are as tall as the tallest.
  * [contentPadding]: the room inside each button around its words. [description]: what a screen reader reads for a
  * choice, in place of its words (null: its words).
  */
 @Composable
-fun ConnectedChoices(
+internal fun ConnectedChoices(
     choices: List<String>,
     selected: String,
     tagPrefix: String = "choice ",
     label: (String) -> String = { it },
-    lines: Int = 1,
+    fits: List<FittedLabel>? = null,
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = ToggleButtonDefaults.contentPaddingFor(ToggleButtonDefaults.size),
     description: ((String) -> String)? = null,
@@ -230,9 +233,12 @@ fun ConnectedChoices(
 ) {
     Row(
         horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .then(if (fits != null) Modifier.height(IntrinsicSize.Min) else Modifier),
     ) {
         choices.forEachIndexed { i, choice ->
+            val fit = fits?.get(i)
             ToggleButton(
                 checked = choice == selected,
                 onCheckedChange = { onPick(choice) },
@@ -244,16 +250,18 @@ fun ConnectedChoices(
                 contentPadding = contentPadding,
                 modifier = Modifier
                     .weight(1f)
+                    .then(if (fit != null) Modifier.fillMaxHeight() else Modifier)
                     .saysChoice()
                     .testTag(tagPrefix + choice)
                     .then(if (description != null) Modifier.semantics { contentDescription = description(choice) } else Modifier),
             ) {
                 Text(
                     label(choice),
-                    maxLines = lines,
+                    style = fit?.style ?: LocalTextStyle.current,
+                    maxLines = fit?.lines ?: 1,
                     overflow = TextOverflow.Ellipsis,
                     textAlign = TextAlign.Center,
-                    autoSize = shrinkToFit(),
+                    autoSize = if (fit == null) shrinkToFit() else null,
                 )
             }
         }
@@ -951,7 +959,7 @@ internal fun AddButton(add: String, onAdd: () -> Unit, modifier: Modifier = Modi
     )
 }
 
-/** The text a page shows when it has nothing to list. It is centered, with [top] and [bottom] space from the rows around it. */
+/** The line a part of a page shows when it has nothing to list: centered, with [top] and [bottom] space from the rows around it. A whole page uses [EmptyPage]. */
 @Composable
 internal fun EmptyNote(
     text: String,
@@ -973,7 +981,7 @@ internal fun EmptyNote(
 /**
  * The line a page's search or filters show when they keep nothing ([noMatchText]). It starts where the rows' text
  * starts, under the search field. With [onShowAll], a Show all button under it clears them. A page with
- * nothing to list uses [EmptyNote].
+ * nothing to list uses [EmptyPage].
  */
 @Composable
 internal fun NoMatchNote(text: String, onShowAll: (() -> Unit)? = null) {

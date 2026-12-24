@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:49]
+// LAST_UPDATED: [2026-12-24 Thu 16:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -62,6 +62,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.ui.EmptyNote
+import com.mtwabpin.kolahal.ui.EmptyPage
+import com.mtwabpin.kolahal.ui.EmptyPicture
 import com.mtwabpin.kolahal.ui.GroupHeader
 import com.mtwabpin.kolahal.ui.GuiListPage
 import com.mtwabpin.kolahal.ui.GuiSheet
@@ -94,7 +96,7 @@ internal const val TABLES_PAGE = "lab-tables"
 /** Each database and its tables ([databases], null while they are read). A tap on a table opens it. */
 internal fun LazyListScope.tablesPage(databases: List<DatabaseSummary>?, onOpen: (Tables.Ref) -> Unit) {
     if (databases == null) return
-    if (databases.isEmpty()) item(key = "tables:none") { EmptyNote("No databases") }
+    if (databases.isEmpty()) item(key = "tables:none") { EmptyPage(EmptyPicture.TABLES, "No databases", null) }
     for (database in databases) {
         item(key = "h:tables:${database.id}") {
             GroupHeader(database.title, first = database === databases.first())
@@ -386,7 +388,7 @@ internal fun TablePage(ref: Tables.Ref, onBack: () -> Unit) {
                 when {
                     problem != null -> EmptyNote("Can't be read: $problem")
                     query.isNotBlank() -> NoMatchNote("No row matches “${query.trim()}”")
-                    else -> EmptyNote("No rows")
+                    else -> EmptyPage(EmptyPicture.TABLES, "No rows", "This table is empty")
                 }
             }
             return@GuiListPage

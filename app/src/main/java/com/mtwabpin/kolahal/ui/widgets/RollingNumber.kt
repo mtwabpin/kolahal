@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-24 Tue 22:58]
+// LAST_UPDATED: [2026-12-24 Thu 16:52]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -90,7 +90,7 @@ internal fun RollingBigText(
     modifier: Modifier = Modifier,
     color: Color = MaterialTheme.colorScheme.onSurface
 ) {
-    RollingText(text) { roll, laid -> BigText(text, style, modifier.then(roll), color, laid) }
+    RollingText(text) { roll, laid -> BigText(text, style, modifier.then(roll), color, onTextLayout = laid) }
 }
 
 /** How far a rolling digit's clip reaches past its line, as a share of the line's height. */

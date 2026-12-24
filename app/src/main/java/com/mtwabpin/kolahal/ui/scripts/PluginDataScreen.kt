@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 23:45]
+// LAST_UPDATED: [2026-12-24 Thu 16:20]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -33,7 +33,8 @@ import com.mtwabpin.kolahal.script.PluginData
 import com.mtwabpin.kolahal.script.ScriptMeta
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.ConfirmDialog
-import com.mtwabpin.kolahal.ui.EmptyNote
+import com.mtwabpin.kolahal.ui.EmptyPage
+import com.mtwabpin.kolahal.ui.EmptyPicture
 import com.mtwabpin.kolahal.ui.ErrorTextButton
 import com.mtwabpin.kolahal.ui.GuiListPage
 import com.mtwabpin.kolahal.ui.IconLabel
@@ -92,7 +93,7 @@ private class DataViews(val of: String, val beautified: String?, val parsed: Str
  *   a menu: Copy, and for stringified JSON Beautify as JSON or Parse and beautify as JSON, which show
  *   it indented ([DataRow]). It reads only: a plugin's code sets its values.
  * - Clear data at the bottom, in a thumb's reach. Its dialog says what goes and what stays. Then the
- *   page says None, and the snackbar offers Undo, which puts back exactly what was there.
+ *   page says there is none, and the snackbar offers Undo, which puts back exactly what was there.
  * - It reads the store again after a run of the plugin and after Clear data or its Undo, here or by
  *   `plugin data`.
  * - A plugin deleted while it is open, or a page put back without its plugin (a new process), closes.
@@ -127,7 +128,7 @@ internal fun PluginDataScreen(vm: TerminalViewModel) {
             title = { Text(STORED_DATA) },
             subtitle = {
                 Text(
-                    listOfNotNull("${s.name}.${s.lang.ext}", size?.let { PluginData.summary(it) })
+                    listOfNotNull("${s.name}.${s.lang.ext}", size?.takeIf { !it.isNone }?.let { PluginData.summary(it) })
                         .joinToString(" · "),
                 )
             },
@@ -135,14 +136,16 @@ internal fun PluginDataScreen(vm: TerminalViewModel) {
             snackbar = snackbar,
             actions = {
                 Spacer(Modifier.weight(1f))
-                ErrorTextButton(onClick = { confirm = true }, enabled = size?.isNone == false) {
+                if (size?.isNone == false) ErrorTextButton(onClick = { confirm = true }) {
                     IconLabel(R.drawable.ic_delete, "Clear data")
                 }
             },
         ) {
             when {
                 shown == null -> Unit
-                shown.isEmpty() -> if (database == 0L) animatedItem(key = "none") { EmptyNote(PluginData.NONE) }
+                shown.isEmpty() -> if (database == 0L) animatedItem(key = "none") {
+                    EmptyPage(EmptyPicture.DATA, "No stored data", "What this plugin saves is listed here")
+                }
                 else -> {
                     val entries = shown.entries.toList()
                     // The prefix keeps the plugin's keys apart from the page's own ("about").
@@ -154,7 +157,7 @@ internal fun PluginDataScreen(vm: TerminalViewModel) {
             if (database > 0) animatedItem(key = "database") {
                 PageHint("Its database takes ${PluginData.bytes(database)}: the tables it made with db.exec.")
             }
-            animatedItem(key = "about") {
+            if (size?.isNone == false) animatedItem(key = "about") {
                 PageHint(
                     "What the plugin keeps between runs, with store.set and db.exec. Clear data leaves its code, options, " +
                             "secrets and timers. Terminal: plugin data ${s.name} · plugin data ${s.name} clear",

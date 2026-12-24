@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:48]
+// LAST_UPDATED: [2026-12-24 Thu 16:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.feeds
 
@@ -97,6 +97,8 @@ import com.mtwabpin.kolahal.script.Files
 import com.mtwabpin.kolahal.terminal.GuiWindow
 import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
+import com.mtwabpin.kolahal.ui.EmptyPage
+import com.mtwabpin.kolahal.ui.EmptyPicture
 import com.mtwabpin.kolahal.ui.MenuPopup
 import com.mtwabpin.kolahal.ui.SheetTitle
 import com.mtwabpin.kolahal.ui.TabTitle
@@ -112,7 +114,6 @@ import com.mtwabpin.kolahal.ui.DialogBars
 import com.mtwabpin.kolahal.ui.DragEdgeScroll
 import com.mtwabpin.kolahal.ui.keepPlace
 import com.mtwabpin.kolahal.ui.launchPicker
-import com.mtwabpin.kolahal.ui.EmptyNote
 import com.mtwabpin.kolahal.ui.ErrorTextButton
 import com.mtwabpin.kolahal.ui.FeatureTabs
 import com.mtwabpin.kolahal.ui.FieldLabel
@@ -610,17 +611,11 @@ private fun FeedListPage(
         when {
             rows.isEmpty() -> {
                 animatedItem(key = "empty") {
-                    EmptyNote("No feeds yet. Tap “Add feed” or import an OPML file from another reader.")
+                    EmptyPage(EmptyPicture.FEEDS, "No feeds yet", "Add a site, or import an OPML file")
                 }
                 animatedItem(key = "import") {
                     ActionGroup(
                         listOf(
-                            Action(
-                                R.drawable.ic_add,
-                                "Add a feed",
-                                "Paste a site or feed address (RSS or Atom)",
-                                onClick = onAdd
-                            ),
                             Action(
                                 R.drawable.ic_upload,
                                 "Import OPML",

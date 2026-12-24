@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:48]
+// LAST_UPDATED: [2026-12-24 Thu 16:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.totp
 
@@ -76,7 +76,8 @@ import com.mtwabpin.kolahal.totp.Totp
 import com.mtwabpin.kolahal.totp.TotpAccount
 import com.mtwabpin.kolahal.totp.TotpListStyle
 import com.mtwabpin.kolahal.ui.CommandScreen
-import com.mtwabpin.kolahal.ui.EmptyNote
+import com.mtwabpin.kolahal.ui.EmptyPage
+import com.mtwabpin.kolahal.ui.EmptyPicture
 import com.mtwabpin.kolahal.ui.LIST_TOP
 import com.mtwabpin.kolahal.ui.LabeledIconButton
 import com.mtwabpin.kolahal.ui.MenuPopup
@@ -490,16 +491,7 @@ private fun CodesPage(
             when {
                 all == null || shown == null -> Unit // read in a moment
                 all.isEmpty() -> item(key = "empty") {
-                    Column {
-                        EmptyNote("No accounts yet", bottom = 8.dp)
-                        Text(
-                            "Add one with a link or the secret key from the site's 2FA setup.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
+                    EmptyPage(EmptyPicture.ACCOUNTS, "No accounts yet", "Use a link or the key from the site's 2FA setup")
                 }
                 shown.isEmpty() -> item(key = "none") { NoMatchNote(noMatchText("account", query)) }
                 else -> itemsIndexed(shown, key = { _, a -> a.id }) { i, account ->

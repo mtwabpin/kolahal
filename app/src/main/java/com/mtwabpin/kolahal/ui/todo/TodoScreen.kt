@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:48]
+// LAST_UPDATED: [2026-12-24 Thu 16:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.todo
 
@@ -107,6 +107,8 @@ import com.mtwabpin.kolahal.productivity.TodoStore
 import com.mtwabpin.kolahal.productivity.TodoTags
 import com.mtwabpin.kolahal.terminal.TodoViewModel
 import com.mtwabpin.kolahal.ui.CommandScreen
+import com.mtwabpin.kolahal.ui.EmptyPage
+import com.mtwabpin.kolahal.ui.EmptyPicture
 import com.mtwabpin.kolahal.ui.onHandle
 import com.mtwabpin.kolahal.ui.pageSides
 import com.mtwabpin.kolahal.ui.rememberStartPress
@@ -120,7 +122,6 @@ import com.mtwabpin.kolahal.ui.keepPlace
 import com.mtwabpin.kolahal.ui.DockedComposerBar
 import com.mtwabpin.kolahal.ui.composerTextPadding
 import com.mtwabpin.kolahal.ui.home.rememberToday
-import com.mtwabpin.kolahal.ui.EmptyNote
 import com.mtwabpin.kolahal.ui.FoldHeader
 import com.mtwabpin.kolahal.ui.LIST_TOP
 import com.mtwabpin.kolahal.ui.LabeledIconButton
@@ -559,7 +560,7 @@ private fun TodoList(vm: TodoViewModel, snackbar: SnackbarHostState, onClose: ()
             when {
                 shown == null -> Unit // the first read; the rows come within a frame or two
                 // It fades out as the first todo comes.
-                todos.isNullOrEmpty() -> animatedItem(key = "empty") { EmptyNote("No todos yet") }
+                todos.isNullOrEmpty() -> animatedItem(key = "empty") { EmptyPage(EmptyPicture.TODO, "No todos yet", "Add one below") }
                 shown.isEmpty() -> item(key = "none") { NoMatchNote(noMatchText("todo", query)) }
                 else -> {
                     itemsIndexed(pinned, key = { _, t -> t.id }) { i, todo ->

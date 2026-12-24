@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:43]
+// LAST_UPDATED: [2026-12-24 Thu 15:58]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -371,6 +371,8 @@ object WidgetFields {
             f("zones", "Up to ${WidgetParser.MAX_GAUGE_ZONES} colors by value, for each bar or dot. Not with style line or series", inner = GAUGE_ZONE) { it.zones },
             f("last", "The day of the last dot, as YYYY-MM-DD, only with style dots. Without it, the day of the run") { it.last },
             f("empty", "What the card says with fewer than 2 points, or with no dots, up to ${WidgetParser.MAX_LABEL} characters") { it.empty },
+            // Stored only where it is false: without it, the last bar stands out.
+            f("highlight", "false: the last bar looks like the others, only with style bars. Without it, the last bar stands out", always = true) { c -> false.takeIf { !c.highlight } },
         )
     }
 

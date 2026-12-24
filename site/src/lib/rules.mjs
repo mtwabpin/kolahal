@@ -1,4 +1,4 @@
-// Copied from mtwabpin/kolahal-scripts (plugin-events, b9b53eaa05e1), tools/rules.mjs, by scripts/copy-rules.mjs: change it there.
+// Copied from mtwabpin/kolahal-scripts (rules-1170, 8a0d2e1bcf78), tools/rules.mjs, by scripts/copy-rules.mjs: change it there.
 // The rules a Kolahal script (Lua or JavaScript) or shader (AGSL) is checked by, as plain functions of its
 // text: no file system, no compiler, no dependencies. It runs in Node and in a browser.
 //
@@ -245,6 +245,7 @@ const SINCE = {
   requestAuth: '1.12.0', // http.request's auth: an older Kolahal sends the request without it
   events: '1.17.0', // @on battery and the others of EVENTS_NEW: an older Kolahal doesn't know them, and never runs the plugin on them
   modules: '1.17.0', // @modules, require: an older Kolahal runs the main file without them, and stops at require
+  chartHighlight: '1.17.0', // a chart's highlight, CHART_HIGHLIGHT: an older Kolahal refuses the field
   widgetKinds: '1.12.0', // the widget kinds of KINDS_NEW, and a countdown's since
 };
 // Widgets of Kolahal 0.5.17: the versus and sky kinds, a progress widget's gauge, rings and stages, and a
@@ -364,6 +365,11 @@ const LIST_FIELDS_PAGES = [
 const LIST_FIELDS_EMPTY_DETAIL = [
   [new RegExp(`${NOT_DECLARED}emptyDetail["']?\\s*[:=](?!=)`), 'a list\'s emptyDetail', WIDGET_KINDS],
 ];
+// Charts of Kolahal 1.17.0: highlight, false for bars whose last one doesn't stand out. An older Kolahal refuses it:
+// "a chart widget has no field 'highlight'". A chart is found by its kind, on the @widget line or in the code, as a
+// page has charts too; there the field is looked for between the braces of the chart's card.
+const CHART_NAMED = new RegExp(`${NOT_DECLARED}kind["']?\\s*[:=]\\s*["'\`]\\s*chart\\s*["'\`]`, 'gi');
+const CHART_HIGHLIGHT = new RegExp(`${NOT_DECLARED}highlight["']?\\s*[:=](?!=)`);
 
 // ---- shaders (AGSL, Kolahal 0.5.17 and newer) -----------------------------------------------------------
 
@@ -1508,6 +1514,11 @@ function libraryIssues(name, code, lang, modules = {}) {
   if (marked) newer.push('a table\'s mark');
   if (strong) newer.push('a table\'s strong');
   if (newer.length) needs(widget?.line ?? lineAt(body, (named[0] ?? marked ?? strong).index), `It uses ${newer.join(', ')}`, SINCE.widgetKinds);
+
+  const charts = lineKind === 'chart' && CHART_HIGHLIGHT.test(body)
+    ? [{ index: null }]
+    : [...body.matchAll(CHART_NAMED)].slice(0, CALLS_MAX).filter((m) => CHART_HIGHLIGHT.test(fieldsAround(body, m.index)));
+  if (charts.length) needs(widget?.line ?? lineAt(body, charts[0].index), 'It uses a chart\'s highlight', SINCE.chartHighlight);
 
   // API keys: named with @secret, sent only to a site it names, read with secrets.get.
   const secrets = every(code, 'secret').map(({ line, rest }) => ({ line, words: rest.trim().split(/\s+/) }));

@@ -2874,6 +2874,7 @@ widget.show({
 | `zones` | a list of up to 5 `{ from, color }` | Colors by value, as a gauge's zones: each dot or bar is in the color of its value's zone, the last whose `from` is at or below it. `from` is a number, each above the one before, and `color` is a role (`good`, `warn`, `bad`, …), never a color value: the theme colors it. A point below the first zone keeps the card's color. The latest bar is in full color and the others lighter, as without zones. `line` and `series` take no zones. Needs Kolahal 0.5.38. |
 | `last` | a day, `YYYY-MM-DD` | With `dots`: the day of the last point, such as the last day of a past month. Without it, the last point is the day the plugin last ran. Needs Kolahal 0.5.38. |
 | `empty` | text, up to 60 | The words in the plot's place while it has nothing to draw: fewer than 2 points for a line or bars, no point for `dots`, such as "The line starts tomorrow". A screen reader says them too. Without it, the plot draws what it has. Needs Kolahal 0.5.38. |
+| `highlight` | true or false | With `bars`: whether the last bar stands out from the others, right where it is today. `false` where it isn't the news, such as the hours of a day or weeks that are over: every bar then looks alike, and with `marks` only the marked ones stand out. Without it: `true`. Needs Kolahal 1.17.0. |
 
 Without a `summary`, a screen reader says the goal and the marks after the points: "Budget 1500;
 marked: Rent, point 5; Trip, point 15". With series it says each one by its label, also where the
@@ -6984,7 +6985,8 @@ Each card is `{ title, text, back, icon, color, button }`. Only `title` is neede
 | `color` | a role | The icon's color, in place of the card's. |
 | `button` | `{ icon, tap }` | A button at the end, for the card that shows. Its `tap` is an [action](#taps) with `args` or `url`, and needs a `label`. |
 
-- After the last card comes the first. The deck stays where it was when the plugin runs again.
+- After the last card comes the first. The deck stays where it was when the plugin runs again; a card that
+  shows its back turns to the front when another one takes its place.
 - The deck takes no `tap` of its own: it is an error. Put actions in a card's `button` or in the
   [`menu`](/scripting/forms/#menus).
 - Made for `2x2`, `4x1` and `4x2`. A large card has the title over it and dots under it.
@@ -7350,9 +7352,9 @@ A card's labels start with a capital, as the rest of Kolahal's text does, whatev
 writes: `label = "unlocks today"` shows "Unlocks today". A `shader`'s `label` and its sliders' stay as
 written, as they may be part of a formula. This goes for the `label` of a card, of a
 `lead`, of a `progress` bar, of a button and of a switch, the names of `stages` and their
-`details`, each `caption`, `footer`, a row's and a side's `detail`, `empty`, `reached` and a
+`details`, each `caption`, `footer`, a side's `detail`, `empty`, `reached` and a
 chart's `labels`, and for the labels of [`fmt.stats`](#big-numbers) in the log. Every other text stays as written, such as titles, `note`, `badge`, `text`,
-`trailing`, `where`, values and units (a stat's `target`, a button's or a switch's `value`, a chart's `texts`), a
+a row's `detail` (before Kolahal 1.17.0 it got a capital too), `trailing`, `where`, values and units (a stat's `target`, a button's or a switch's `value`, a chart's `texts`), a
 clock's place names and a tap's `label`.
 
 A label also stays as written when:
@@ -8179,10 +8181,13 @@ with these differences:
 - A card's own `title` names it, such as "Weeks" over a list, with its `badge` beside it, such as
   how many rows it has. A card without a title has no name: the page's title is in its top bar
   already.
-- A `list` keeps 60 rows, not 12, and shows every one: its card is as tall as its rows, whatever
-  its `size`, and the page scrolls. An empty list is as tall as its `empty` words. A row's `title`
-  takes a second line where one is too short, except in a list with a `range`, whose bars share a
-  column. The list's `note` and `footer` are on its last line, under the rows.
+- A `list` keeps 60 rows, not 12, and shows every one, whatever its `size`: the page scrolls. It is
+  drawn as the app's own lists are, a heading over a group of rows, with the list's `button` at the
+  heading's end and its `lead` as the first row. An empty list has its `empty` words in a row.
+- A list's row shows its whole `title` and `detail`, on as many lines as they need. Its `trailing`
+  is at the end, or under the words where it is long or the font is large. A row whose tap opens a
+  page (`page = "plugin"`) ends with an arrow; other taps have none. The list's `note` and `footer`
+  are under the rows.
 - A `text` is a paragraph in regular type, up to 2000 characters, as tall as its lines; a `stat`
   has its label under its value at any size, and shows every smaller value, in the large layout
   where its size would leave one out, on a second row where one row is too short; an `agenda` shows

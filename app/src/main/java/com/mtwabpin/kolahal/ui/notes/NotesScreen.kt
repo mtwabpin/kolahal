@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:48]
+// LAST_UPDATED: [2026-12-24 Thu 16:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.notes
 
@@ -74,7 +74,8 @@ import com.mtwabpin.kolahal.productivity.NoteText
 import com.mtwabpin.kolahal.terminal.NoteActions
 import com.mtwabpin.kolahal.terminal.NotesViewModel
 import com.mtwabpin.kolahal.ui.CommandScreen
-import com.mtwabpin.kolahal.ui.EmptyNote
+import com.mtwabpin.kolahal.ui.EmptyPage
+import com.mtwabpin.kolahal.ui.EmptyPicture
 import com.mtwabpin.kolahal.ui.GroupHeader
 import com.mtwabpin.kolahal.ui.LIST_TOP
 import com.mtwabpin.kolahal.ui.LabeledIconButton
@@ -215,7 +216,9 @@ private fun NotesList(
         ) {
             when {
                 notes == null -> Unit // the first read; the rows come within a frame or two
-                notes!!.isEmpty() -> item(key = "empty") { EmptyNote("No notes yet") }
+                notes!!.isEmpty() -> item(key = "empty") {
+                    EmptyPage(EmptyPicture.NOTES, "No notes yet", "Write one, or share text here from another app")
+                }
                 shown.isNullOrEmpty() -> item(key = "none") { NoMatchNote(noMatchText("note", query)) }
                 // Laid out from the bottom while searching: the first is the lowest, its shape the last's.
                 // The pinned ones come first ([NoteStore.all]): nearest the field.

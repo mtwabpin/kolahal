@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:56]
+// LAST_UPDATED: [2026-12-24 Thu 16:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -68,7 +68,7 @@ internal fun atRight(spec: WidgetSpec.Table, c: Int): Boolean = spec.align?.getO
  * The columns a table card draws in [room], each with its width, all in dp. [natural] is the width of
  * each column's widest cell with its room, [right] says which line up at the right (numbers), and
  * [strong] is the strong column's index, or null. Pure.
- * - All fit: the room left over goes to the columns of words, or to every column where there are none.
+ * - All fit: the room left over is shared by each column's width, as on a page ([tableColumns]).
  * - Else the columns of words get narrower, to [WORDS_LEAST_DP] at least; numbers are never cut.
  * - Else columns are left out, the last first, but the first and the strong one stay as long as they can.
  */
@@ -79,15 +79,12 @@ internal fun cardTableColumns(natural: List<Float>, right: List<Boolean>, strong
         columns.remove(columns.lastOrNull { it != strong && it != 0 } ?: columns.last())
     }
     val spare = room - columns.map { natural[it] }.sum()
-    val words = columns.filter { !right[it] }
-    val give = words.map { natural[it] - least(it) }.sum()
+    val give = columns.map { natural[it] - least(it) }.sum()
     return columns.map { c ->
         c to when {
             spare < 0f && give > 0f -> natural[c] + spare * (natural[c] - least(c)) / give
             spare < 0f -> minOf(natural[c], room)
-            words.isEmpty() -> natural[c] + spare / columns.size
-            right[c] -> natural[c]
-            else -> natural[c] + spare / words.size
+            else -> natural[c] + spare * natural[c] / (room - spare).coerceAtLeast(1f)
         }.coerceAtLeast(0f)
     }
 }

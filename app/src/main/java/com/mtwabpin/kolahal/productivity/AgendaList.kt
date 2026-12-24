@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:33]
+// LAST_UPDATED: [2026-12-24 Thu 16:19]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
@@ -24,11 +24,18 @@ object AgendaList {
     /** How many days the window shows, today first. */
     const val DAYS = 14
 
-    /** What the window says with no event in those days. */
-    const val EMPTY = "Nothing on your calendar in the next $DAYS days"
+    /** What the window says with nothing in those days, over [emptyLine]. */
+    const val EMPTY = "Nothing planned"
 
-    /** The same without calendar access, where only reminders and todos are looked at. */
-    const val EMPTY_PLANS = "No reminders or todos in the next $DAYS days"
+    /** What was looked at, and how far ahead: the events, with [calendar] access, and with [plans] the reminders and todos. */
+    fun emptyLine(calendar: Boolean, plans: Boolean): String {
+        val what = when {
+            !plans -> "No events"
+            calendar -> "No events, reminders or todos"
+            else -> "No reminders or todos"
+        }
+        return "$what in the next $DAYS days"
+    }
 
     const val ALL_DAY = "All day"
     const val NOW = "Now"

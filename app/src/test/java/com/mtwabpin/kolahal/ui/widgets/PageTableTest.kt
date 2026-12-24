@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 21:48]
+// LAST_UPDATED: [2026-12-24 Thu 16:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -24,11 +24,13 @@ class PageTableTest {
         align = "lrr",
     )
 
-    /** Columns that fit are as wide as their widest cell, and the first takes the room left: the last ends at the card's edge. */
+    /** Columns that fit share the room left by the width of their widest cell: the last ends at the card's edge. */
     @Test
     fun columnsThatFitFillTheCard() {
-        assertEquals(listOf(200, 40, 40), tableColumns(listOf(100, 40, 40), room = 300, gap = 10, least = 56))
+        assertEquals(listOf(155, 62, 63), tableColumns(listOf(100, 40, 40), room = 300, gap = 10, least = 56))
         assertEquals(listOf(300), tableColumns(listOf(120), room = 300, gap = 10, least = 56))
+        assertEquals("shoe sizes: three even columns", listOf(93, 93, 94), tableColumns(listOf(20, 20, 20), room = 300, gap = 10, least = 56))
+        assertEquals("empty cells", listOf(280, 0, 0), tableColumns(listOf(0, 0, 0), room = 300, gap = 10, least = 56))
         assertEquals(emptyList<Int>(), tableColumns(emptyList(), room = 300, gap = 10, least = 56))
     }
 
@@ -56,7 +58,7 @@ class PageTableTest {
     @Test
     fun aWideHeaderWrapsBeforeAColumnIsCut() {
         assertEquals(
-            listOf(151, 65, 45, 50),
+            listOf(150, 65, 45, 51),
             tableColumns(listOf(150, 65, 45, 80), room = 347, gap = 12, least = 56, headed = listOf(150, 65, 45, 50)),
         )
         // Where that isn't enough, the columns are cut from the narrower widths.

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 21:48]
+// LAST_UPDATED: [2026-12-24 Thu 16:52]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -52,16 +52,20 @@ private const val TILE_LIKES_DP = 85f
 /** How much of its color a tile is filled with. */
 private const val TILE_TINT = 0.14f
 
+/** How much lower or narrower than its least a tile may be so that "+2 more" has room beside the tiles at large text ([tilePlan]). */
+private const val TILE_GIVES = 0.9f
+
 /** The rows and columns of a tiles card, and how many tiles it draws ([tileGrid]). */
 internal data class TileGrid(val rows: Int, val columns: Int, val shown: Int)
 
 /**
  * How [count] tiles are laid out in a box [widthDp] by [heightDp], with text [scale] times its usual
  * size. As many as fit are shown, the first ones first. In a tall box they take
- * more rows than they need, so a tile stays about [TILE_LIKES_DP] tall. Pure.
+ * more rows than they need, so a tile stays about [TILE_LIKES_DP] tall. With [gives] under 1 a tile
+ * may be that much smaller than its least. Pure.
  */
-internal fun tileGrid(count: Int, widthDp: Float, heightDp: Float, scale: Float = 1f): TileGrid {
-    val grow = scale.coerceAtLeast(1f)
+internal fun tileGrid(count: Int, widthDp: Float, heightDp: Float, scale: Float = 1f, gives: Float = 1f): TileGrid {
+    val grow = scale.coerceAtLeast(1f) * gives
     fun fit(room: Float, least: Float) = ((room + TILE_GAP_DP) / (least * grow + TILE_GAP_DP)).toInt().coerceAtLeast(1)
     val mostColumns = fit(widthDp, TILE_WIDTH_DP)
     val mostRows = fit(heightDp, TILE_HEIGHT_DP)
@@ -72,10 +76,41 @@ internal fun tileGrid(count: Int, widthDp: Float, heightDp: Float, scale: Float 
     return TileGrid(rows, ceil(shown / rows.toFloat()).toInt().coerceAtLeast(1), shown)
 }
 
+/** Where a tiles card says how many tiles it leaves out: at the end of its name line, under the tiles or after them, or nowhere. */
+internal enum class TilesMore { NONE, NAME, UNDER, END }
+
+/** The tiles a card draws, and where it says how many more there are ([tilePlan]). */
+internal data class TilePlan(val grid: TileGrid, val more: TilesMore)
+
+/**
+ * The [tileGrid] of [count] tiles, and where "+2 more" goes when some don't fit: on the name line where there is one
+ * to take it ([onName]), else on a line [moreHeightDp] tall under the tiles, else at the end of their row, [moreWidthDp]
+ * wide. Under or after them it never costs a tile: with large text the tiles get a little smaller for it
+ * ([TILE_GIVES]), and where that isn't enough it isn't said. Pure.
+ */
+internal fun tilePlan(
+    count: Int, widthDp: Float, heightDp: Float, scale: Float, onName: Boolean, moreWidthDp: Float, moreHeightDp: Float,
+): TilePlan {
+    val grid = tileGrid(count, widthDp, heightDp, scale, gives = 1f)
+    if (grid.shown >= count) return TilePlan(grid, TilesMore.NONE)
+    if (onName) return TilePlan(grid, TilesMore.NAME)
+    val gives = if (scale > 1f) TILE_GIVES else 1f
+    // A grid with the words beside it, or null where a tile would go for them, or get too small.
+    fun beside(width: Float, height: Float): TileGrid? = tileGrid(grid.shown, width, height, scale, gives).takeIf {
+        val grow = scale.coerceAtLeast(1f) * gives
+        it.shown == grid.shown &&
+            (width + TILE_GAP_DP) / it.columns - TILE_GAP_DP >= TILE_WIDTH_DP * grow &&
+            (height + TILE_GAP_DP) / it.rows - TILE_GAP_DP >= TILE_HEIGHT_DP * grow
+    }
+    beside(widthDp, heightDp - moreHeightDp - TILE_GAP_DP)?.let { return TilePlan(it, TilesMore.UNDER) }
+    beside(widthDp - moreWidthDp - TILE_GAP_DP, heightDp)?.takeIf { it.rows == 1 }?.let { return TilePlan(it, TilesMore.END) }
+    return TilePlan(grid, TilesMore.NONE)
+}
+
 /**
  * `tiles`: up to eight figures of equal weight, each on a tile of its own.
- * - The tiles share the box in rows and columns ([tileGrid]). Those that don't fit are left out; the
- *   card's description still says them.
+ * - The tiles share the box in rows and columns ([tileGrid]). Those that don't fit, as with large text, are left out,
+ *   and "+2 more" says so ([tilePlan]); the card's description still says them.
  * - A large card has its name line over them ([NameLine]).
  * - A tile with a tap takes it before the card does ([partPress]).
  */
@@ -83,37 +118,73 @@ internal fun tileGrid(count: Int, widthDp: Float, heightDp: Float, scale: Float 
 internal fun TilesBody(spec: WidgetSpec.Tiles, box: WidgetSizes.Box, onTap: ((WidgetTap) -> Unit)?) {
     val gap = Arrangement.spacedBy(TILE_GAP_DP.dp)
     val scale = LocalDensity.current.fontScale
-    Column(Modifier.fillMaxSize(), verticalArrangement = gap) {
-        if (box == WidgetSizes.Box.LARGE && (nameShown() || shownBadge(spec, box) != null)) BoxWithConstraints {
-            if (NarrowCard.isNarrow(maxWidth, maxHeight) && !LocalOnPage.current) {
-                NarrowName(shownBadge(spec, box), cardRoleColor(spec.base), maxWidth.value, maxHeight.value)
-            } else NameLine(shownBadge(spec, box), cardRoleColor(spec.base))
+    val type = MaterialTheme.typography
+    val muted = lookColors(role = cardRoleColor(spec.base)).muted
+    val badge = shownBadge(spec, box)
+    val named = box == WidgetSizes.Box.LARGE && (nameShown() || badge != null)
+    val moreDp = linesDp(type.labelMedium)
+    val moreWidth = widestText(listOf("+${spec.items.size} more"), type.labelMedium)
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val narrowName = named && NarrowCard.isNarrow(maxWidth, maxHeight) && !LocalOnPage.current
+        val nameDp = when {
+            !named -> 0f
+            narrowName -> narrowNameDp(maxWidth.value, maxHeight.value) + TILE_GAP_DP
+            // As tall as its words, or as its badge or button.
+            badge == null && LocalCardButton.current == null -> moreDp + TILE_GAP_DP
+            else -> nameLineDp() + TILE_GAP_DP
         }
-        BoxWithConstraints(
-            Modifier
-                .fillMaxWidth()
-                .weight(1f)
-        ) {
-            val narrow = NarrowCard.isNarrow(maxWidth, maxHeight)
-            val tall = narrow || (isTall(maxWidth, maxHeight) && !LocalOnPage.current)
-            val grid = tileGrid(spec.items.size, maxWidth.value, maxHeight.value, scale)
-            Column(Modifier.fillMaxSize(), verticalArrangement = gap) {
-                spec.items.take(grid.shown).chunked(grid.columns).forEach { line ->
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .weight(1f),
-                        horizontalArrangement = gap
-                    ) {
-                        line.forEach {
-                            TileCell(
-                                it, spec, onTap, Modifier
-                                    .weight(1f)
-                                    .fillMaxHeight(),
-                                narrow,
-                                tall
-                            )
-                        }
+        val plan = tilePlan(
+            spec.items.size, maxWidth.value, maxHeight.value - nameDp, scale, onName = named && !narrowName, moreWidth.value, moreDp.toFloat(),
+        )
+        val left = spec.items.size - plan.grid.shown
+        val width = maxWidth.value
+        val height = maxHeight.value
+        Column(Modifier.fillMaxSize(), verticalArrangement = gap) {
+            if (narrowName) NarrowName(badge, cardRoleColor(spec.base), width, height)
+            else if (named) NameLine(badge, cardRoleColor(spec.base), more = if (plan.more == TilesMore.NAME) left else 0)
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+                horizontalArrangement = gap,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                TileRows(spec, plan.grid, onTap, Modifier.weight(1f))
+                if (plan.more == TilesMore.END) MoreTiles(left, muted)
+            }
+            if (plan.more == TilesMore.UNDER) MoreTiles(left, muted)
+        }
+    }
+}
+
+/** "+2 more" under a card's tiles or after them, where it has no name line to say it on ([tilePlan]). */
+@Composable
+private fun MoreTiles(left: Int, color: Color) =
+    Text("+$left more", style = MaterialTheme.typography.labelMedium, color = color, maxLines = 1, softWrap = false)
+
+/** The tiles of [spec] that [grid] has, in its rows. */
+@Composable
+private fun TileRows(spec: WidgetSpec.Tiles, grid: TileGrid, onTap: ((WidgetTap) -> Unit)?, modifier: Modifier) {
+    val gap = Arrangement.spacedBy(TILE_GAP_DP.dp)
+    BoxWithConstraints(modifier.fillMaxHeight()) {
+        val narrow = NarrowCard.isNarrow(maxWidth, maxHeight)
+        val tall = narrow || (isTall(maxWidth, maxHeight) && !LocalOnPage.current)
+        Column(Modifier.fillMaxSize(), verticalArrangement = gap) {
+            spec.items.take(grid.shown).chunked(grid.columns).forEach { line ->
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    horizontalArrangement = gap
+                ) {
+                    line.forEach {
+                        TileCell(
+                            it, spec, onTap, Modifier
+                                .weight(1f)
+                                .fillMaxHeight(),
+                            narrow,
+                            tall
+                        )
                     }
                 }
             }

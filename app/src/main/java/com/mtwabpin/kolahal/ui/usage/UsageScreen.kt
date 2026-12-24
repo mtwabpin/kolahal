@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:54]
+// LAST_UPDATED: [2026-12-24 Thu 16:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.usage
 
@@ -42,11 +42,12 @@ import androidx.lifecycle.compose.currentStateAsState
 import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.commands.Accesses
 import com.mtwabpin.kolahal.ui.AccessNeeded
+import com.mtwabpin.kolahal.ui.EmptyPage
+import com.mtwabpin.kolahal.ui.EmptyPicture
 import com.mtwabpin.kolahal.ui.animatedItem
 import com.mtwabpin.kolahal.ui.animatedItemsIndexed
 import com.mtwabpin.kolahal.ui.CommandScreen
 import com.mtwabpin.kolahal.ui.ConnectedChoices
-import com.mtwabpin.kolahal.ui.EmptyNote
 import com.mtwabpin.kolahal.ui.fadeSwap
 import com.mtwabpin.kolahal.ui.PageWay
 import com.mtwabpin.kolahal.ui.GroupHeader
@@ -279,7 +280,9 @@ private fun UsageList(
             }
             when {
                 shown == null -> animatedItem(key = "loading") { ListLoading() }
-                shown.buckets.isEmpty() || bucket == null -> animatedItem(key = "empty") { EmptyNote("No usage data") }
+                shown.buckets.isEmpty() || bucket == null -> animatedItem(key = "empty") {
+                    EmptyPage(EmptyPicture.USAGE, "No usage data", "Android has nothing recorded yet")
+                }
                 else -> {
                     animatedItem(key = "chart") {
                         ChartCard(

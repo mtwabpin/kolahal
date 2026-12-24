@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:14]
+// LAST_UPDATED: [2026-12-24 Thu 17:05]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -78,34 +78,35 @@ import com.mtwabpin.kolahal.terminal.ShaderActions
 import com.mtwabpin.kolahal.terminal.ShaderRow
 import com.mtwabpin.kolahal.terminal.ShaderSheetRequest
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
+import com.mtwabpin.kolahal.ui.AddButton
+import com.mtwabpin.kolahal.ui.EmptyPage
+import com.mtwabpin.kolahal.ui.EmptyPicture
+import com.mtwabpin.kolahal.ui.MenuPopup
+import com.mtwabpin.kolahal.ui.SheetTitle
+import com.mtwabpin.kolahal.ui.launchPicker
+import com.mtwabpin.kolahal.ui.rememberReveal
 import com.mtwabpin.kolahal.ui.AccessNeeds
 import com.mtwabpin.kolahal.ui.Action
 import com.mtwabpin.kolahal.ui.ActionGroup
-import com.mtwabpin.kolahal.ui.AddButton
 import com.mtwabpin.kolahal.ui.ConfirmDialog
 import com.mtwabpin.kolahal.ui.DialogBars
-import com.mtwabpin.kolahal.ui.EmptyNote
 import com.mtwabpin.kolahal.ui.GroupHeader
 import com.mtwabpin.kolahal.ui.GuiListPage
 import com.mtwabpin.kolahal.ui.LabeledIconButton
-import com.mtwabpin.kolahal.ui.MenuPopup
 import com.mtwabpin.kolahal.ui.NoMatchNote
 import com.mtwabpin.kolahal.ui.PageBack
 import com.mtwabpin.kolahal.ui.PageHint
 import com.mtwabpin.kolahal.ui.PageSearch
-import com.mtwabpin.kolahal.ui.SheetTitle
 import com.mtwabpin.kolahal.ui.StayAtTop
 import com.mtwabpin.kolahal.ui.TabTitle
 import com.mtwabpin.kolahal.ui.animatedItem
 import com.mtwabpin.kolahal.ui.animatedItemsIndexed
 import com.mtwabpin.kolahal.ui.home.rememberScreenReader
 import com.mtwabpin.kolahal.ui.lastShown
-import com.mtwabpin.kolahal.ui.launchPicker
 import com.mtwabpin.kolahal.ui.noMatchText
 import com.mtwabpin.kolahal.ui.produceIo
 import com.mtwabpin.kolahal.ui.rememberMissing
 import com.mtwabpin.kolahal.ui.rememberNoticeSnackbar
-import com.mtwabpin.kolahal.ui.rememberReveal
 import com.mtwabpin.kolahal.ui.rememberSheetCloser
 import com.mtwabpin.kolahal.ui.scripts.StarterSetsRow
 import com.mtwabpin.kolahal.ui.settings.HOLD_THE_EYE
@@ -365,7 +366,7 @@ fun ShadersScreen(
             }
             if (all.isEmpty()) {
                 animatedItem(key = "empty") {
-                    EmptyNote("No shaders installed")
+                    EmptyPage(EmptyPicture.SHADERS, "No shaders yet", "Moving backgrounds for your home screen")
                     if (sets) StarterSetsRow { open(Screen.GET_SHADERS) }
                 }
                 return@GuiListPage

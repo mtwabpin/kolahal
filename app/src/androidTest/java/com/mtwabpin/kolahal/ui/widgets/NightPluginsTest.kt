@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 14:18]
+// LAST_UPDATED: [2026-12-24 Thu 16:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -862,10 +862,11 @@ class NightPluginsTest {
     private fun neededDp(page: PluginPage): Float {
         fun bounds(tag: String) = compose.onNode(hasTestTag(tag), useUnmergedTree = true).getUnclippedBoundsInRoot()
         // A page taller than that is cut there.
-        if (count(pageCardTag(page.cards.size - 1)) == 0) return TALL_DP
+        val rows = (page.cards.last().spec as? WidgetSpec.Rows)?.items?.size ?: 0
+        val end = compose.pageEndDp(page.cards.size - 1, rows, compose.density) ?: return TALL_DP
         val button = (0..2).map(::pageButtonTag).firstOrNull { count(it) > 0 }
         val bar = if (button != null) bounds(button).top.value - ROW_PADDING_DP else TALL_DP - navigationPx / context.resources.displayMetrics.density
-        return min(TALL_DP, bounds(pageCardTag(page.cards.size - 1)).bottom.value + BELOW_CARDS_DP + (TALL_DP - bar))
+        return min(TALL_DP, end + BELOW_CARDS_DP + (TALL_DP - bar))
     }
 
     /** What the page's layer drew, in strips the GPU can make, put together here. */
