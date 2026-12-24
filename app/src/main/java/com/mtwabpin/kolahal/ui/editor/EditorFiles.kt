@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 15:58]
+// LAST_UPDATED: [2026-12-24 Thu 16:00]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.editor
 
@@ -188,6 +188,13 @@ internal class EditorFiles(
         if (files.size < 2) current.takeIf { files.isEmpty() }?.value?.text ?: this[files.single()]!!.value.text
         else files.joinToString("\n\n") { "$comment ${label(it)}\n${this[it]!!.value.text}" }
     }
+
+    /** Whether the texts can't be changed for a moment ([EditorState.locked]): from the save before a change of the files until it is made. */
+    var locked = false
+        set(value) {
+            field = value
+            (states.values + main).forEach { it.locked = value }
+        }
 
     /** True while the editor itself adds, renames, deletes or brings back a module: what is stored then is no change made elsewhere. */
     var changing = false

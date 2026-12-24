@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 15:58]
+// LAST_UPDATED: [2026-12-24 Thu 16:00]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.editor
 
@@ -233,6 +233,31 @@ class EditorFilesTest {
             done("forecast", "icons").copy(main = "$main-- a")
         }
         assertEquals("$main-- ab" to "$main-- a", files.main.value.text to files.main.saved)
+    }
+
+    /** While a file is added, renamed or deleted no text changes, so none is found changed elsewhere after it. What is stored still comes in. */
+    @Test
+    fun nothingIsTypedWhileTheFilesChange() {
+        files.type(null, "$main-- a")
+        files.saved(files.toSave(), done("forecast", "icons").copy(main = "$main-- a"))
+        files.locked = true
+        files.type(null, "$main-- ab")
+        files.type("icons", "return 3")
+        files.main.insert("x")
+        files.main.undo()
+        assertEquals(emptyList<String>(), files.unsaved)
+        files.main.edit(files.main.value.copy(selection = TextRange(3)))
+        assertEquals("the cursor moves", TextRange(3), files.main.value.selection)
+        val code = "-- @modules forecast, icons, days\nlog(1)-- a"
+        files.changing = true
+        files.stored(code, mapOf("forecast" to "return 1", "icons" to "return 2", "days" to ""))
+        assertEquals(code, files.main.value.text)
+        files.changing = false
+        files.locked = false
+        files.type(null, "$code-- b")
+        files.type("days", "return 4")
+        assertEquals(listOf(null, "days"), files.unsaved)
+        assertNull(files.said())
     }
 
     /** The editor's own rename: the file keeps its undo steps and stays open, whichever of the answer and the read comes first. */

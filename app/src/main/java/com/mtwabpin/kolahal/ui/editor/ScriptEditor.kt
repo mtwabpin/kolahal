@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 15:58]
+// LAST_UPDATED: [2026-12-24 Thu 16:00]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.editor
 
@@ -277,10 +277,18 @@ fun ScriptEditor(
 
     /**
      * [save] for all files with unsaved text, in one step ([PluginFilesEdits.save]). [overwrite]: those that are written also
-     * when they changed elsewhere. [then] also runs when some were held back ([FilesSave.held]).
+     * when they changed elsewhere. [then] also runs when some were held back ([FilesSave.held]). [locks]: nothing can be typed
+     * from here until [then] is done and unlocks the files, or the save wrote nothing.
      */
-    fun saveAll(edits: PluginFilesEdits, quiet: Boolean, overwrite: Set<String?> = emptySet(), then: ((FilesSave) -> Unit)? = null) {
+    fun saveAll(
+        edits: PluginFilesEdits,
+        quiet: Boolean,
+        overwrite: Set<String?> = emptySet(),
+        locks: Boolean = false,
+        then: ((FilesSave) -> Unit)? = null,
+    ) {
         val sent = files.toSave(overwrite)
+        if (locks) files.locked = true
         if (sent.main == null && sent.modules.isEmpty()) {
             if (then != null) then(FilesSave(CodeSave.Done()))
             else if (!quiet) state.message = EditorMessage("No changes to save", EditorMessage.Kind.INFO)
@@ -292,8 +300,9 @@ fun ScriptEditor(
             val saved = files.saving(sent, edits::save)
             val result = saved.result
             if (result !is CodeSave.Done) {
+                if (locks) files.locked = false
                 if (result == CodeSave.Gone && then != null) closingGone = true
-                else if (result is CodeSave.Changed) changedElsewhere(saved.changed, quiet) { saveAll(edits, false, overwrite + it, then) }
+                else if (result is CodeSave.Changed) changedElsewhere(saved.changed, quiet) { saveAll(edits, false, overwrite + it, locks, then) }
                 else notSaved(result, quiet) {}
                 if (quiet && !saved.kept) state.message = EditorMessage(NOT_KEPT, EditorMessage.Kind.ERROR)
                 return@launch
@@ -429,11 +438,11 @@ fun ScriptEditor(
 
     /**
      * One change to the plugin's modules ([call]): it writes the main file too, so all is saved first, and read again after.
-     * [then] runs once it is made.
+     * Nothing can be typed meanwhile. [then] runs once it is made.
      */
     fun change(edits: PluginFilesEdits, call: suspend () -> ModuleEdit, then: (ModuleUndo) -> Unit) {
-        if (files.changing) return
-        saveAll(edits, quiet = false, then = {
+        if (files.locked) return
+        saveAll(edits, quiet = false, locks = true, then = {
             scope.launch {
                 files.changing = true
                 try {
@@ -449,6 +458,7 @@ fun ScriptEditor(
                 } finally {
                     files.changing = false
                     files.renaming = null
+                    files.locked = false
                 }
             }
         })
