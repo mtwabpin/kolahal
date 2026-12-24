@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:21]
+// LAST_UPDATED: [2026-12-25 Fri 00:29]
 // REVIEWED: no
 package com.mtwabpin.kolahal
 
@@ -14,6 +14,8 @@ import com.mtwabpin.kolahal.data.LogRepository
 import com.mtwabpin.kolahal.data.Singleton
 import com.mtwabpin.kolahal.data.Stores
 import com.mtwabpin.kolahal.data.shortTime
+import com.mtwabpin.kolahal.script.RunMarks
+import com.mtwabpin.kolahal.script.RunWatchdog
 import java.io.File
 import java.io.InputStream
 import java.text.SimpleDateFormat
@@ -26,6 +28,7 @@ import java.util.Locale
  * - On Android 11+, the exit reasons that Android recorded add what that handler can't see: freezes
  *   (not responding) and crashes in native code, such as the script engines. On Android 12+, a native
  *   crash's report also has its abort message and the crashing thread's stack ([CrashText.tombstone]).
+ * - A report of the `:script` process names the plugins that ran in it then ([RunMarks]).
  * - Each new report gets one log line. A tap shares it. `crashes` lists all reports.
  */
 object CrashReports {
@@ -62,6 +65,9 @@ object CrashReports {
         val inScriptProcess: Boolean
             get() = text().lineSequence().take(8)
                 .any { it.startsWith("What:") && it.substringBefore(',').contains(":script") }
+
+        /** The line that names the plugins that ran, or null: "Plugins running: hn, weather". */
+        val running: String? get() = CrashText.running(text())
     }
 
     /** Call this first in [LauncherApp.onCreate], in every process. */
@@ -80,7 +86,8 @@ object CrashReports {
                     processName(),
                     "thread ${thread.name}$drawn",
                     e.stackTraceToString(),
-                    System.currentTimeMillis()
+                    System.currentTimeMillis(),
+                    if (Singleton.inScriptProcess) RunWatchdog.runningNow() else emptyList(),
                 )
             }
             // Android's own handler shows the "stopped" dialog and ends the process.
@@ -111,7 +118,8 @@ object CrashReports {
         process: String,
         where: String,
         body: String,
-        time: Long
+        time: Long,
+        running: List<String> = emptyList(),
     ) {
         val dir = dir(context).apply { mkdirs() }
         val id = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date(time))
@@ -125,6 +133,7 @@ object CrashReports {
                 time = SimpleDateFormat("yyyy-MM-dd HH:mm:ss Z", Locale.US).format(Date(time)),
                 what = "${kind.label} in $process, $where",
                 body = body.take(MAX_BODY),
+                running = RunWatchdog.named(running),
             ),
         )
         file.setLastModified(time)
@@ -161,12 +170,19 @@ object CrashReports {
     /**
      * Saves what Android recorded about earlier exits (Android 11+). Then logs one line for each report
      * that wasn't announced yet. It runs in the main process, off the main thread, on start and on
-     * each return to home. So a crash in the script process shows up without a restart.
+     * each return to home. So a crash in the script process shows up without a restart. Plugins whose run that process
+     * took with it, whatever ended it, say so in their last run ([RunMarks]).
      */
     @Synchronized
     fun announce(context: Context) {
         val prefs = Stores.CRASH.open(context)
-        if (Build.VERSION.SDK_INT >= 30) runCatching { collectExits(context, prefs) }
+        val marks = RunMarks.of(context)
+        val left = runCatching { marks.left() }.getOrDefault(emptyList())
+        if (Build.VERSION.SDK_INT >= 30) runCatching { collectExits(context, prefs, left) }
+        runCatching {
+            RunMarks.record(context, left)
+            marks.forget(left, System.currentTimeMillis())
+        }
         val reports = list(context)
         val announced = prefs.getStringSet("announced", null).orEmpty()
         val fresh = reports.filter { it.key !in announced }.sortedBy { it.time }
@@ -177,7 +193,8 @@ object CrashReports {
         for (r in fresh) {
             val stopped =
                 if (r.kind == Kind.FREEZE) "stopped responding" else "stopped unexpectedly"
-            val detail = r.summary.take(160) + if (r.inScriptProcess) " (plugin process)" else ""
+            val detail = r.summary.take(160) + (if (r.inScriptProcess) " (plugin process)" else "") +
+                r.running?.let { "\n$it" }.orEmpty()
             logs.add(
                 LogKind.ERROR,
                 "Kolahal $stopped\n${whenText(context, r.time).replaceFirstChar(Char::uppercase)}\n$detail\nTap to share the report",
@@ -187,7 +204,7 @@ object CrashReports {
     }
 
     @androidx.annotation.RequiresApi(30)
-    private fun collectExits(context: Context, prefs: android.content.SharedPreferences) {
+    private fun collectExits(context: Context, prefs: android.content.SharedPreferences, left: List<RunMarks.Left>) {
         val am = context.getSystemService(ActivityManager::class.java) ?: return
         val exits = am.getHistoricalProcessExitReasons(context.packageName, 0, 16)
         val newest = exits.maxOfOrNull { it.timestamp } ?: 0L
@@ -238,7 +255,8 @@ object CrashReports {
                     info.processName,
                     "pid ${info.pid}",
                     body,
-                    info.timestamp
+                    info.timestamp,
+                    RunMarks.names(context, left.filter { it.pid == info.pid }),
                 )
             }
         }
@@ -271,8 +289,15 @@ object CrashReports {
 
 /** The text part of [CrashReports]. It uses no Android APIs, so it can be unit-tested. */
 internal object CrashText {
-    fun format(app: String, device: String, time: String, what: String, body: String): String =
-        "Kolahal crash report\n$app\n$device\nWhen: $time\nWhat: $what\n\n$body\n"
+    /** [running]: the names of the plugins that ran, "" for none. */
+    fun format(app: String, device: String, time: String, what: String, body: String, running: String = ""): String =
+        "Kolahal crash report\n$app\n$device\nWhen: $time\nWhat: $what\n${if (running.isEmpty()) "" else "$RUNNING$running\n"}\n$body\n"
+
+    private const val RUNNING = "Plugins running: "
+
+    /** The line of [report] that names the plugins that ran, or null. */
+    fun running(report: String): String? =
+        report.substringBefore("\n\n").lineSequence().firstOrNull { it.startsWith(RUNNING) }
 
     /** Whether [report] is of a crash of the process [name], and not of another one of Kolahal's. */
     fun crashedIn(report: String, name: String): Boolean =

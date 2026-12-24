@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:21]
+// LAST_UPDATED: [2026-12-25 Fri 00:29]
 // REVIEWED: no
 package com.mtwabpin.kolahal
 
@@ -36,6 +36,15 @@ class CrashTextTest {
         assertEquals("What: crash in com.mtwabpin.kolahal, thread main", lines[4])
         assertEquals("", lines[5])
         assertEquals("java.lang.IllegalStateException: boom", lines[6])
+    }
+
+    /** A report of the plugin process names what ran there, above the error. Any other has no such line. */
+    @Test
+    fun aReportNamesThePluginsThatRan() {
+        val named = CrashText.format("a", "d", "t", "native crash in x:script, pid 1", "Signal 6\nPlugins running: not this", running = "hn, weather")
+        assertEquals("Plugins running: hn, weather", CrashText.running(named))
+        assertEquals("Signal 6", CrashText.summary(named))
+        assertNull(CrashText.running(report))
     }
 
     @Test

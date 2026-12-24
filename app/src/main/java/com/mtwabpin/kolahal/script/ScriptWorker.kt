@@ -187,7 +187,7 @@ internal object ScriptRun {
         val scriptId = inputData.getLong(ScriptWorker.KEY_SCRIPT_ID, -1L)
         if (scriptId < 0) return runOne(ctx, inputData, scriptId, handover, answer)
         return running.getOrPut(scriptId) { kotlinx.coroutines.sync.Mutex() }
-            .withLock { runOne(ctx, inputData, scriptId, handover, answer) }
+            .withLock { RunMarks.during(ctx, scriptId) { runOne(ctx, inputData, scriptId, handover, answer) } }
     }
 
     private suspend fun runOne(ctx: Context, inputData: Data, scriptId: Long, handover: ScreenHandover?, answer: FormAnswer?): Boolean {

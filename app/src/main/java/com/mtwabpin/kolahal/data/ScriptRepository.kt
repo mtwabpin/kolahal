@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 21:08]
+// LAST_UPDATED: [2026-12-25 Fri 00:29]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -652,6 +652,21 @@ class ScriptRepository private constructor(private val context: Context) {
     fun recordRun(id: Long, status: String) = update(id) {
         put("last_run", System.currentTimeMillis())
         put("last_status", StyledText.strip(status).take(STATUS_MAX))
+    }
+
+    /**
+     * Records that a run which began [at] ended with no result of its own ([status]), as its process did. Not when a later
+     * run, or that one, has its result already.
+     */
+    fun recordStopped(id: Long, at: Long, status: String) {
+        val row = ContentValues().apply {
+            put("last_run", at)
+            put("last_status", status)
+        }
+        val noted = db.writableDatabase.update(
+            "scripts", row, "id = ? AND (last_run IS NULL OR last_run < ?)", arrayOf(id.toString(), at.toString())
+        )
+        if (noted > 0) changed()
     }
 
     /**

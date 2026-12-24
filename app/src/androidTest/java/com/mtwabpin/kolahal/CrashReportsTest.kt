@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:21]
+// LAST_UPDATED: [2026-12-25 Fri 00:29]
 // REVIEWED: no
 package com.mtwabpin.kolahal
 
@@ -7,6 +7,9 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogRepository
+import com.mtwabpin.kolahal.data.ScriptLang
+import com.mtwabpin.kolahal.data.ScriptRepository
+import com.mtwabpin.kolahal.script.RunMarks
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -77,6 +80,43 @@ class CrashReportsTest {
         assertTrue(CrashReports.crashOf(context, "test", now)!!.contains(": new"))
         assertNull(CrashReports.crashOf(context, "test:script", now))
         assertNull(CrashReports.crashOf(context, "test", now + 3_600_000))
+    }
+
+    /** The plugins that ran in the process that stopped are in its notice. */
+    @Test
+    fun aNoticeNamesThePluginsThatRan() {
+        dir.mkdirs()
+        File(dir, "20260103-120000-crash.txt").writeText(
+            CrashText.format("Kolahal", "Android", "x", "crash in test:script, pid 1", "Signal 6", running = "hn, weather")
+        )
+        CrashReports.announce(context)
+        val text = logs.recent(100).last { it.ctx.values[LogContext.RUN] == "crashes share 20260103-120000" }.text
+        assertTrue(text, "Signal 6 (plugin process)\nPlugins running: hn, weather\nTap to share the report" in text)
+    }
+
+    /** A plugin whose run ended with its process says so, once: not over a run that has its result since. */
+    @Test
+    fun aRunThatEndedWithItsProcessIsNoted() {
+        val scripts = ScriptRepository.get(context)
+        val s = scripts.create("crash-run", ScriptLang.LUA, "log('x')")
+        try {
+            // Of a process that isn't there: process ids end far below this one.
+            val gone = RunMarks(File(context.noBackupFilesDir, "runs"), pid = 999_999_999) { false }
+            val began = System.currentTimeMillis() - 5_000
+            val mark = gone.begin(s.id, began)!!
+            try {
+                CrashReports.announce(context)
+                assertEquals(began to RunMarks.STOPPED, scripts.byId(s.id)!!.let { it.lastRun to it.lastStatus })
+                // The run came again and worked. The mark of the first is still there, and says nothing.
+                scripts.recordRun(s.id, "ok in 1ms")
+                CrashReports.announce(context)
+                assertEquals("ok in 1ms", scripts.byId(s.id)!!.lastStatus)
+            } finally {
+                mark.delete()
+            }
+        } finally {
+            scripts.delete(s.id)
+        }
     }
 
     @Test

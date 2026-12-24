@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:34]
+// LAST_UPDATED: [2026-12-25 Fri 00:29]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -159,14 +159,20 @@ internal class RunWatchdog(
         }
 
         /** The line of [stopTogether] for the plugins [names]. */
-        internal fun stoppedTogether(names: List<String>): String {
+        internal fun stoppedTogether(names: List<String>): String =
+            "Plugins stopped: they used too much memory\nRunning: ${named(names)}"
+
+        /** [names], each once, by the alphabet: "aqi, hn", and for many the first [NAMED] "and 3 more". */
+        internal fun named(names: List<String>): String {
             val each = names.distinct().sorted()
             val more = each.size - NAMED
-            return "Plugins stopped: they used too much memory\n" +
-                "Running: ${each.take(NAMED).joinToString()}${if (more > 0) " and $more more" else ""}"
+            return each.take(NAMED).joinToString() + if (more > 0) " and $more more" else ""
         }
 
-        /** How many plugins [stoppedTogether] names. */
+        /** The names of what runs in this process now, for the report of its crash. */
+        internal fun runningNow(): List<String> = running.map { it.scriptName }
+
+        /** How many plugins [named] names. */
         private const val NAMED = 5
 
         private const val GRACE_MS = 5_000L
