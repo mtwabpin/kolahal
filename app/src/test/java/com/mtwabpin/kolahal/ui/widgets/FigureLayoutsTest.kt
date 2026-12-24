@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:21]
+// LAST_UPDATED: [2026-12-24 Thu 16:26]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -149,6 +149,14 @@ class FigureLayoutsTest {
         assertEquals("larger than the card", listOf(1), stackedParts(listOf(32, 90), 73, 6, must = 1))
         assertEquals(listOf(0, 1, 2), stackedParts(listOf(20, 30, 10), 72, 6, must = 0))
         assertEquals(emptyList<Int>(), stackedParts(emptyList(), 72, 6, must = 0))
+    }
+
+    /** A scene fades to the words' first line: from 45% down a tall card, and from over the words where they reach higher. */
+    @Test
+    fun aSceneFadesDownToItsWords() {
+        assertEquals(180f to 330f, sceneFade(400f, 330f, 40f))
+        assertEquals(50f to 90f, sceneFade(200f, 90f, 40f))
+        assertEquals("words from the top on", -39f to 1f, sceneFade(200f, 0f, 40f))
     }
 
     /** The labels of a row are in one size, the smallest one needs, each on the lines it had. */

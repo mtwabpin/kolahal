@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:24]
+// LAST_UPDATED: [2026-12-24 Thu 16:26]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -12,7 +12,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.captureToImage
@@ -23,6 +25,8 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -223,6 +227,50 @@ class ShaderSceneCardTest {
         compose.waitFor("the scene never came", 10_000) { drawn() }
         compose.onAllNodes(hasTestTag(SCENE_PLAY_TAG)).assertCountEquals(0)
         compose.onAllNodes(hasTestTag(SCENE_SLIDER_TAG + "birds")).assertCountEquals(0)
+    }
+
+    /** The card's name is on one line at the foot of a 2x2 card, and the scene behind it is mostly the card's own color. */
+    @Test
+    fun aNameReadsOverABrightScene() {
+        needsShaders()
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val white = "uniform shader content; half4 main(float2 p) { return half4(1.0) + content.eval(p) * 0.0; }"
+        var font by mutableStateOf(1f)
+        var ground = Color.Unspecified
+        PluginPack.put(context, "zz-pack", mapOf("board" to white)) {}
+        try {
+            compose.setContent {
+                CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, font)) {
+                    KolahalTheme {
+                        GuiTheme {
+                            ground = lookColors().card
+                            CompositionLocalProvider(LocalPictureScript provides "zz-pack", LocalWidgetsShown provides false) {
+                                Box(Modifier.width(193.dp)) {
+                                    WidgetCard(title = "Chess puzzle", height = 193.dp, spec = WidgetSpec.Shader(WidgetBase(), "board", "Board"), note = null, description = "card")
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            for (scale in listOf(1f, 1.5f, 2f)) {
+                font = scale
+                compose.waitFor("the scene never came", 10_000) { drawn() }
+                compose.waitForIdle()
+                val words = compose.onNode(hasText("Chess puzzle"), useUnmergedTree = true).fetchSemanticsNode()
+                val layouts = mutableListOf<TextLayoutResult>()
+                words.config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
+                assertEquals("font $scale", 1, layouts.single().lineCount)
+                val pixels = compose.onNode(hasTestTag("widget-card"), useUnmergedTree = true).captureToImage().toPixelMap()
+                val card = compose.onNode(hasTestTag("widget-card"), useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+                val y = (words.boundsInRoot.center.y - card.top).toInt()
+                // Beside the words white shows through a little; the scene's top stays white.
+                assertEquals("font $scale", ground.red * SCRIM_WORDS + 1f - SCRIM_WORDS, pixels[pixels.width - 40, y].red, 0.06f)
+                assertTrue("font $scale: the scene is covered", pixels[pixels.width / 2, 40].red > 0.95f)
+            }
+        } finally {
+            PluginPack.delete(context, "zz-pack")
+        }
     }
 
     /** Scrolled away and back, a card has its scene in its first frame: the shader isn't read and compiled again. */

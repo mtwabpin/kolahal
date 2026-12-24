@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 15:32]
+// LAST_UPDATED: [2026-12-24 Thu 16:26]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -330,7 +330,7 @@ internal fun FullSceneView(
                     Box(
                         Modifier
                             .fillMaxSize()
-                            .background(Brush.verticalGradient(SCRIM_FROM to Color.Transparent, 1f to colors.card.copy(alpha = SCRIM_FOOT)))
+                            .background(Brush.verticalGradient(SCRIM_FROM to Color.Transparent, SCRIM_FULL_FROM to colors.card.copy(alpha = SCRIM_WORDS)))
                     )
                 }
             }
