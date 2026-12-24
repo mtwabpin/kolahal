@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:39]
+// LAST_UPDATED: [2026-12-25 Fri 01:12]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -530,12 +530,14 @@ class ControlCommands(context: Context) : CommandGroup(context) {
         )
         val max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
         val volume = ControlArgs.toPercent(audio.getStreamVolume(AudioManager.STREAM_MUSIC), max)
+        // Muted, Android says 0: a tap then brings the volume back.
+        val muted = audio.isStreamMute(AudioManager.STREAM_MUSIC)
         row(
             "Volume",
-            "$volume%",
-            "volume mute",
-            "Tap to mute · volume <0-100>",
-            LogContext.bar(volume / 100.0)
+            if (muted) "muted" else "$volume%",
+            if (muted) "volume unmute" else "volume mute",
+            "Tap to ${if (muted) "unmute" else "mute"} · volume <0-100>",
+            LogContext.bar(if (muted) 0.0 else volume / 100.0)
         )
         val write = canWrite()
         row(

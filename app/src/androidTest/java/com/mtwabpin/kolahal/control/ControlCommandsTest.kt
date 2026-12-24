@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-24 Tue 13:43]
+// LAST_UPDATED: [2026-12-25 Fri 01:12]
 // REVIEWED: no
 package com.mtwabpin.kolahal.control
 
@@ -262,6 +262,20 @@ class ControlCommandsTest {
             assertEquals("allow read-notifications", asked.ctx.values[LogContext.RUN])
         }
         assertTrue(run("media loudly").single().startsWith("Usage: media"))
+    }
+
+    /** A tap on the volume's line mutes it, and the next one brings it back. */
+    @Test
+    fun togglesUnmutesAMutedVolume() {
+        fun row() = lines("toggles").single { it.text.startsWith("Volume") }
+        run("volume 40")
+        assertEquals("volume mute", row().ctx.values[LogContext.RUN])
+        run("volume mute")
+        val muted = row()
+        assertTrue(muted.text, "muted" in muted.text)
+        assertEquals("volume unmute", muted.ctx.values[LogContext.RUN])
+        run("volume unmute")
+        assertEquals("volume mute", row().ctx.values[LogContext.RUN])
     }
 
     /** One line per toggle, each with what a tap does. */
