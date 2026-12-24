@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:48]
+// LAST_UPDATED: [2026-12-24 Thu 17:07]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -143,6 +143,7 @@ import com.mtwabpin.kolahal.ui.scripts.Fact
 import com.mtwabpin.kolahal.ui.shrinkToFit
 import com.mtwabpin.kolahal.ui.tty.rememberShaderFps
 import com.mtwabpin.kolahal.ui.stepsAside
+import com.mtwabpin.kolahal.ui.wordsAtStart
 import com.mtwabpin.kolahal.ui.wallpaper.PictureBeside
 import com.mtwabpin.kolahal.ui.wallpaper.PictureMath
 import com.mtwabpin.kolahal.ui.wallpaper.PictureOver
@@ -312,7 +313,7 @@ internal fun ShaderSheet(
                             Text(row.title, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
                             SheetPlace(placeOf(pager.currentPage, current.size))
                         }
-                        screenReader -> FlowRow(Modifier.padding(horizontal = SIDE - 12.dp)) {
+                        screenReader -> FlowRow(Modifier.padding(horizontal = SIDE).wordsAtStart()) {
                             if (pulls) TextButton(onClick = { up(!pulledUp) }, shapes = ButtonDefaults.shapes()) { Text(if (pulledUp) "Show less" else "Show more") }
                             TextButton(onClick = { hidden = true }, shapes = ButtonDefaults.shapes()) { Text("Hide the panel") }
                         }
@@ -623,7 +624,7 @@ private fun ShaderRest(row: ShaderRow, drawable: Boolean, actions: ShaderActions
         )
         // An edited copy with nothing newer goes back to the shared version.
         if (row.origin?.edited == true && !row.origin.newer && row.latest != null) {
-            ErrorTextButton(onClick = { confirmReplace = true }) { Text("Reset to shared version") }
+            ErrorTextButton(onClick = { confirmReplace = true }, modifier = Modifier.wordsAtStart()) { Text("Reset to shared version") }
         }
         check?.let { key(it) { CheckResult(it) } }
 
