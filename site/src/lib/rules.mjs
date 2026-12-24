@@ -1,4 +1,4 @@
-// Copied from mtwabpin/kolahal-scripts (rules-1170, 25342ffe3f6a), tools/rules.mjs, by scripts/copy-rules.mjs: change it there.
+// Copied from mtwabpin/kolahal-scripts (rules-1170, 8a0d2e1bcf78), tools/rules.mjs, by scripts/copy-rules.mjs: change it there.
 // The rules a Kolahal script (Lua or JavaScript) or shader (AGSL) is checked by, as plain functions of its
 // text: no file system, no compiler, no dependencies. It runs in Node and in a browser.
 //
@@ -860,8 +860,15 @@ export function readsOf(code, modules = {}) {
     page: has(code, 'page') || files.some((names) => PAGE_CALL.test(names)),
   };
 }
-/** As Kolahal's ScriptMeta.modules: the names of its modules, from its `@modules` lines. */
-const modulesOf = (code) => [...new Set(every(code, 'modules').flatMap(({ rest }) => usesNames(rest)).filter((n) => PACK_NAME.test(n)))].slice(0, MODULES_MAX);
+/** As Kolahal's ScriptMeta.headerSize: how many lines of [code] come before the first one that is neither a comment nor empty. */
+const headerSize = (code) => {
+  const at = linesOf(code).findIndex((l) => l.trim() && !/^\s*(--|\/\/)/.test(l));
+  return at < 0 ? linesOf(code).length : at;
+};
+/** The `@modules` lines that count: those of the header. */
+const modulesLines = (code) => every(code, 'modules').filter(({ line }) => line <= headerSize(code));
+/** As Kolahal's ScriptMeta.modules: the names of its modules, from its header's `@modules` lines. */
+const modulesOf = (code) => [...new Set(modulesLines(code).flatMap(({ rest }) => usesNames(rest)).filter((n) => PACK_NAME.test(n)))].slice(0, MODULES_MAX);
 /** The texts of [modules], by name, that the main file [code] names: the others never run. */
 const ownModules = (code, modules = {}) => Object.fromEntries(modulesOf(code).filter((n) => Object.hasOwn(modules, n)).map((n) => [n, modules[n]]));
 /** The switches on a script's page in Kolahal, in its order, but for its events ([ACCESS_LABELS]). [reads]: [readsOf]'s. */
@@ -952,14 +959,14 @@ function modulesIssues(code, lang, modules) {
   const out = [];
   const add = (line, text, file) => out.push(...(file ? inModule(file, [issue(line, text, 'kolahal')]) : [issue(line, text, 'kolahal')]));
   const named = new Map();
-  for (const { line, rest } of every(code, 'modules')) {
+  for (const { line, rest } of modulesLines(code)) {
     for (const n of usesNames(rest)) if (PACK_NAME.test(n) && !named.has(n)) named.set(n, line);
   }
   const own = ownModules(code, modules);
   const called = [[null, code], ...Object.entries(own)].flatMap(([file, text]) => requiresOf(text, lang).map((r) => ({ file, ...r })));
   if (!named.size) {
     // A line that names none has an issue of its own.
-    if (called.length && !every(code, 'modules').length) add(called[0].line, `require needs a \`${lang === 'lua' ? '--' : '//'} @modules\` line`);
+    if (called.length && !modulesLines(code).length) add(called[0].line, `require needs a \`${lang === 'lua' ? '--' : '//'} @modules\` line`);
     return out;
   }
   if (named.size > MODULES_MAX) add([...named.values()][0], `@modules names ${named.size} modules: at most ${MODULES_MAX}`);
@@ -1061,6 +1068,7 @@ function headerIssues(code) {
     }
     if (name === 'modules') {
       const names = usesNames(rest);
+      if (i >= headerSize(code)) return add(i + 1, '@modules counts only at the top, above the code');
       if (!names.length) add(i + 1, '@modules needs the names of its other code files, such as forecast, icons');
       const bad = names.find((n) => !PACK_NAME.test(n));
       if (bad !== undefined) add(i + 1, `@modules ${bad} isn't a module's name: small letters, digits and -, at most 40, without its ending`);
