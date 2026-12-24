@@ -940,7 +940,8 @@ class ScriptRepository private constructor(private val context: Context) {
             serviceSeen = getString(getColumnIndexOrThrow("service_seen")),
             keepsInternet = getInt(getColumnIndexOrThrow(KeptInternet.COLUMN)) != 0,
         ).let { s ->
-            if (ScriptMeta.parse(s.code).modules.isEmpty()) s
+            // Each row of each list comes by here: the code is only read closer when it can have the line.
+            if ("@modules" !in s.code || ScriptMeta.modules(s.code).isEmpty()) s
             else s.copy(modules = PluginPack.modules(context, s.name, s.code, s.lang))
         }
         // A script with a screen of its own has no timers, whatever was stored before it had the screen.

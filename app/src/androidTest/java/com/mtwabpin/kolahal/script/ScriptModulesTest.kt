@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 14:23]
+// LAST_UPDATED: [2026-12-24 Thu 14:27]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -122,6 +122,17 @@ class ScriptModulesTest {
         assertEquals("a:2", place(ScriptLang.JS, names) { js("require('a')", "a" to "const x = 1;\nthrow new Error('no');") })
         assertEquals("a:3", place(ScriptLang.JS, names) { js("require('a').f()", "a" to "exports.f = () => {\n  let x;\n  x.y = 1;\n};") })
         assertEquals("a:2", place(ScriptLang.JS, names) { js("require('a')", "a" to "const x = 1;\nconst = 2;") })
+    }
+
+    /** A module that yields before its return is no circle, neither for itself nor for the modules around it. */
+    @Test
+    fun aModuleThatYieldsIsNoCircle() {
+        val open = "local co = coroutine.wrap(function() return require('a') end); co(); "
+        val a = "a" to "coroutine.yield(); return 5"
+        assertTrue("the module 'a' isn't finished" in said { lua(open + "require('a')", a) })
+        assertEquals("5 5", lua(open + "return co() .. ' ' .. require('a')", a))
+        val circle = "modules require each other in a circle: b, c, b"
+        assertTrue(circle in said { lua(open + "require('b')", a, "b" to "return require('c')", "c" to "return require('b')") })
     }
 
     /** Kolahal's own code is never named as the place: not for a module that is called as one of its files, and not after `return require(…)`. */

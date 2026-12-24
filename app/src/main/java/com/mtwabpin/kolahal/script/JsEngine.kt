@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 14:23]
+// LAST_UPDATED: [2026-12-24 Thu 14:27]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -99,7 +99,8 @@ class JsEngine : ScriptEngine {
 
     /**
      * Gives the script its `require` ([REQUIRE]). Each of [modules] is read here as a function that `require` calls the first
-     * time, so nothing of a module runs before that. Its file name is its own, for the line of an error, one line down as
+     * time, so a module's code runs then. (Text that closes that function runs its rest here already. It is the plugin's own code
+     * all the same, with the same access and limits.) Its file name is its own, for the line of an error, one line down as
      * the script's is. A module that can't be read throws at its `require`, as in Lua, and says its line itself.
      */
     private suspend fun addModules(js: QuickJs, modules: Map<String, String?>, script: String) {
