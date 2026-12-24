@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 14:27]
+// LAST_UPDATED: [2026-12-24 Thu 15:07]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -12,6 +12,7 @@ import com.mtwabpin.kolahal.data.Script
 import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.data.ScriptRepository
 import com.mtwabpin.kolahal.terminal.CodeSave
+import com.mtwabpin.kolahal.terminal.FilesToSave
 import com.mtwabpin.kolahal.terminal.ModuleEdit
 import com.mtwabpin.kolahal.terminal.SaveRequest
 import com.mtwabpin.kolahal.terminal.ScriptEdits
@@ -268,6 +269,51 @@ class ScriptModulesTest {
 
         repo.delete(s.id)
         assertEquals(ModuleEdit.Gone, edits.addModule(s.id, "days"))
+    }
+
+    /** The editor's save: every file with unsaved text in one step, or none when one of them can't be. */
+    @Test
+    fun allFilesAreSavedInOneStep() {
+        val s = plugin("-- @modules a, b\nlog('smtest says ' .. require('a') .. require('b'))", "a" to "return 1", "b" to "return 2")
+        fun now() = repo.byId(s.id)!!
+        fun request(text: String, base: String, overwrite: Boolean = false) = SaveRequest(text, base, overwrite)
+        val main = request(s.code + "\n-- 2", s.code)
+        val one = edits.saveFiles(s.id, FilesToSave(main, mapOf("a" to request("return 3", "return 0"), "b" to request("return 4", "return 2"))))
+        assertTrue(one.result is CodeSave.Changed)
+        assertEquals(listOf("a"), one.changed)
+        assertEquals("nothing is written", s.code to s.modules, now().code to now().modules)
+
+        val two = edits.saveFiles(s.id, FilesToSave(main, mapOf("a" to request("return 3", "return 0", true), "b" to request("return 4", "return 2"))))
+        assertEquals(CodeSave.Done(), two.result)
+        assertEquals(listOf("a", "b"), two.names)
+        assertEquals(main.text to mapOf("a" to "return 3", "b" to "return 4"), now().code to now().modules)
+        val large = edits.saveFiles(s.id, FilesToSave(request("log(1)", main.text), mapOf("a" to request("x".repeat(64 * 1024 + 1), "return 3"))))
+        assertTrue(large.result is CodeSave.Failed)
+        assertEquals("nor when one is too large", main.text, now().code)
+
+        // One that was deleted meanwhile is a change, and overwriting brings it back, with its name.
+        assertTrue(edits.deleteModule(s.id, "b") is ModuleEdit.Done)
+        val gone = FilesToSave(null, mapOf("b" to request("return 5", "return 4")))
+        assertEquals(listOf("b"), edits.saveFiles(s.id, gone).changed)
+        assertEquals(CodeSave.Done(), edits.saveFiles(s.id, FilesToSave(null, mapOf("b" to request("return 5", "return 4", true)))).result)
+        assertEquals(mapOf("a" to "return 3", "b" to "return 5"), now().modules)
+    }
+
+    /** What was saved after a delete stays when the delete is undone. */
+    @Test
+    fun anUndoKeepsWhatWasSavedSince() {
+        val s = plugin("-- @modules a, b\nreturn 1", "a" to "return 1", "b" to "return 2")
+        val deleted = (edits.deleteModule(s.id, "a") as ModuleEdit.Done).undo
+        val code = repo.byId(s.id)!!.code
+        assertEquals(CodeSave.Done(), edits.saveFiles(s.id, FilesToSave(SaveRequest("$code\n-- 2", code), mapOf("b" to SaveRequest("return 3", "return 2")))).result)
+        assertTrue(edits.undo(deleted) is ModuleEdit.Done)
+        val now = repo.byId(s.id)!!
+        assertEquals("-- @modules a, b\nreturn 1\n-- 2", now.code)
+        assertEquals(mapOf("a" to "return 1", "b" to "return 3"), now.modules)
+        // The line was changed since: that would be undone too.
+        val again = (edits.deleteModule(s.id, "a") as ModuleEdit.Done).undo
+        assertTrue(edits.addModule(s.id, "c") is ModuleEdit.Done)
+        assertTrue(edits.undo(again) is ModuleEdit.Failed)
     }
 
     /** They move with a rename, go with a delete, and come back with its Undo. */
