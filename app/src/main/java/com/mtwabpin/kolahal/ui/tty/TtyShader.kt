@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 13:57]
+// LAST_UPDATED: [2026-12-24 Thu 15:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.tty
 
@@ -23,6 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -363,21 +364,76 @@ internal fun rememberShaderMeta(name: String?): ShaderMeta? {
 }
 
 /**
- * Home as a preview shows it with the shader [name] over it ([rememberShaderPreview]): nothing until it is
- * read and compiled. [over]: as on home ([rememberTtyShader]).
+ * Home as a preview shows it with the shader [name] over it, turned on or not: nothing until it is read and compiled, and
+ * while another is read, the one before. Drawn as home draws it: `screen.shader-touch` and `screen.shader-still` count, and
+ * a still scene is worked out once. No touch of its own reaches home there: a page that has home as its picture passes them on
+ * ([LocalShownShader]). [over]: as on home ([rememberTtyShader]).
  */
 @Composable
 internal fun rememberPeekShader(name: String, grid: TtyGrid, cols: Int = 0, left: Int = 0, over: OverShader? = null): Modifier {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return Modifier
     val context = LocalContext.current.applicationContext
-    val code by produceState<String?>(null, name) { value = withContext(Dispatchers.IO) { Shaders.source(context, name) } }
-    return code?.let { rememberShaderPreview(name, it, grid, cols, left, over = over) } ?: Modifier
+    // Read again when its file changes, as after an edit in the editor's window.
+    val files by Shaders.version.collectAsStateWithLifecycle()
+    // The code with its name: the one before stays until this one is read, under its own name.
+    val read by produceState<Pair<String, String>?>(null, name, files) {
+        value = withContext(Dispatchers.IO) { Shaders.source(context, name) }?.let { name to it }
+    }
+    val (of, code) = read ?: return Modifier
+    return previewParts(of, code, grid, cols, left, moves = true, over, minute = null, touches = true, lines = true, keeps = true, keepsScene = true)
+        ?.also { ShownHere(it) }?.look ?: Modifier
 }
 
 /**
- * A shader drawn apart from where its touches are followed: [look] goes on the surface it draws over, [touches] on
+ * The shader of [code] as the live wallpaper draws it ([com.mtwabpin.kolahal.ui.wallpaper.ShaderWallpaper]), for a surface of
+ * the theme's color with nothing on it: it knows that it is a wallpaper, its cell is the wallpaper's ([cell], in px), and it
+ * doesn't fade toward the newest lines. Otherwise as [rememberPeekShader]. Null until it is compiled.
+ */
+@Composable
+internal fun rememberWallpaperLook(name: String, code: String, grid: TtyGrid, cell: Pair<Float, Float>): Modifier? {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return null
+    return previewParts(
+        name, code, grid, 0, 0, moves = true, null, minute = null, touches = true, lines = false, keeps = true, keepsScene = true, wallpaper = cell,
+    )?.also { ShownHere(it) }?.look
+}
+
+/**
+ * What a page whose picture is a shader knows of it: which one is drawn now, and where its touches go. The picture tells it
+ * ([rememberPeekShader], [rememberWallpaperLook]).
+ */
+@Stable
+internal class ShownShader {
+    /** The shader drawn now; null until one is compiled, and where none can be. */
+    var name by mutableStateOf<String?>(null)
+
+    /** For the part of the page that takes the touches over the picture: the shader follows them there, and takes none. */
+    var touches by mutableStateOf<Modifier>(Modifier)
+}
+
+/** The [ShownShader] of the page around, or null where nobody asks. */
+internal val LocalShownShader = staticCompositionLocalOf<ShownShader?> { null }
+
+/** Tells the page around ([LocalShownShader]) that [layers] is drawn, while it is. */
+@Composable
+private fun ShownHere(layers: ShaderLayers) {
+    val shown = LocalShownShader.current ?: return
+    SideEffect {
+        shown.name = layers.name
+        shown.touches = layers.touches
+    }
+    DisposableEffect(shown) {
+        onDispose {
+            shown.name = null
+            shown.touches = Modifier
+        }
+    }
+}
+
+/**
+ * The shader [name] drawn apart from where its touches are followed: [look] goes on the surface it draws over, [touches] on
  * one that every touch it should follow crosses. [touches] takes none of them.
  */
-internal class ShaderLayers(val look: Modifier, val touches: Modifier)
+internal class ShaderLayers(val name: String, val look: Modifier, val touches: Modifier)
 
 /**
  * [rememberShaderPreview] in two parts ([ShaderLayers]), for a shader drawn behind what takes the touches: a widgets
@@ -408,13 +464,15 @@ private fun previewLayer(
 /**
  * [previewLayer], its look and the watch on its touches apart ([ShaderLayers]). Without [touches], the watch is none.
  * [lines]: as [rememberLiveParams]'s, true for a preview of home. [mark], [seen] and [keeps]: as [rememberShaderLayers]'s; without a
- * mark, nothing is marked.
+ * mark, nothing is marked. [keepsScene]: a still scene is worked out once, and follows the day, as on home ([KeepScene], [FollowDate]). [wallpaper]: it is drawn as the
+ * live wallpaper, whose cell this is; null over a page with text.
  */
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
 @Composable
 private fun previewParts(
     name: String, code: String, grid: TtyGrid, cols: Int, left: Int, moves: Boolean, over: OverShader?, minute: Long?,
     touches: Boolean, lines: Boolean, mark: ShaderSafety.Mark? = null, seen: Boolean = true, keeps: Boolean = false,
+    keepsScene: Boolean = false, wallpaper: Pair<Float, Float>? = null,
 ): ShaderLayers? {
     if (rememberScreenReader()) return null
     val context = LocalContext.current.applicationContext
@@ -457,15 +515,19 @@ private fun previewParts(
     val params = rememberLiveParams(shader, lines, glides = !kept)
     // The sample in a shader's details is smaller than the window: its corner is 0. Settings' preview of home is the whole window.
     val corner = rememberWindowCorner()
-    val inputs = remember(shader, grid, cols, left) { ShaderInputs(shader, grid, cols, left, params, shader.meta.once) { } }
+    val inputs = remember(shader, grid, cols, left, wallpaper) { ShaderInputs(shader, grid, cols, left, params, shader.meta.once, wallpaper) { } }
     BindPhoto(shader, inputs)
+    if (keepsScene && shader.scene != null && (!shader.meta.animated || kept)) KeepScene(inputs, hidden = false)
     // A still that follows the day reads the minute as it draws ([ShaderInputs.effect]): a new minute draws it again.
     val day = remember(shader) { ShaderDay() }
     if (minute != null) SideEffect { day.minute = minute.toInt() }
+    val byDay = keepsScene && (!shader.meta.animated || kept) && shader.meta.uses(ShaderDate.NAME)
+    if (byDay) FollowDate(shader, day, hidden = false)
     if (over != null) DrawOverShader(over, shader.meta)
-    val look = (over?.surface ?: Modifier).shaderEffect(inputs, clock, touch, battery, corner, day.takeIf { minute != null }, touchOn = touchOn, still = still)
-    if (!touches) return ShaderLayers(look, Modifier)
-    return ShaderLayers(look, Modifier.pointerInput(shader, touchOn) {
+    val look = (over?.surface ?: Modifier)
+        .shaderEffect(inputs, clock, touch, battery, corner, day.takeIf { minute != null || byDay }, touchOn = touchOn, still = still)
+    if (!touches) return ShaderLayers(shader.name, look, Modifier)
+    return ShaderLayers(shader.name, look, Modifier.pointerInput(shader, touchOn) {
         watchTouches(
             // Off, a touch only says that someone is looking: the shader gets neither where nor when.
             onTouch = { if (touchOn) touch.at(it, clock.seconds) else touch.seen() },
@@ -1251,6 +1313,8 @@ private class ShaderInputs(
     private val params: LiveParams,
     /** How long a one-off shader runs, in seconds. Where it isn't played ([playedLayer]) it starts again after a second. */
     private val once: Float?,
+    /** The live wallpaper's cell, in px, where the shader is drawn as the wallpaper draws it; null over a page with text. */
+    private val wallpaper: Pair<Float, Float>? = null,
     private val onError: (String) -> Unit,
 ) {
     private val runtime = shader.runtime
@@ -1415,10 +1479,11 @@ private class ShaderInputs(
 
     /** The uniforms of [program], this shader or a part of it, on this surface. */
     private fun uniformsOf(program: RuntimeShader) = ShaderUniforms(
-        shader.meta, program, grid.metrics.cellW.toFloat(), grid.metrics.cellH.toFloat(),
+        shader.meta, program, wallpaper?.first ?: grid.metrics.cellW.toFloat(), wallpaper?.second ?: grid.metrics.cellH.toFloat(),
         colors = COLORS.associate { (name, ink) -> name to grid.palette.color(ink) },
         dark = TtyPalette.luminance(grid.palette.color(Ink.BG)) < TtyPalette.luminance(grid.palette.color(Ink.FG)),
         once = once,
+        wallpaper = wallpaper != null,
     )
 
     private companion object {

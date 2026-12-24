@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 15:09]
+// LAST_UPDATED: [2026-12-24 Thu 15:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -2349,8 +2349,9 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
      * - while the page's eye button is held ([key] is null).
      * [typing]: show home as if typing, for the key bar, prompt and suggestions.
      * [shader]: draw home with this shader, whether or not it is the one in use (the Shaders screen).
+     * [plays]: a one-off shader that plays now plays over it, as on home.
      */
-    data class Peek(val key: String?, val typing: Boolean, val shader: String? = null)
+    data class Peek(val key: String?, val typing: Boolean, val shader: String? = null, val plays: Boolean = false)
 
     private val _peek = MutableStateFlow<Peek?>(null)
     val peek: StateFlow<Peek?> = _peek.asStateFlow()
