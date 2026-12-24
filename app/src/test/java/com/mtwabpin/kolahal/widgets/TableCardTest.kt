@@ -1,8 +1,9 @@
-// LAST_UPDATED: [2026-12-22 Tue 17:58]
+// LAST_UPDATED: [2026-12-25 Fri 01:30]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
 import com.mtwabpin.kolahal.data.StyledText
+import com.mtwabpin.kolahal.script.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -112,6 +113,17 @@ class TableCardTest {
         assertEquals("This month", base.footer)
         assertEquals(WidgetTap(args = "all"), base.tap)
         assertEquals("Clear", base.menu.single().label)
+    }
+
+    /** Lua's `{ "Read", nil, 5 }` keeps no nil: it arrives with the keys 1 and 3, and its second cell is empty. */
+    @Test
+    fun aNilInALuaRowIsAnEmptyCell() {
+        val rows = Json.normalizeLua(mapOf(1.0 to mapOf(1.0 to "Read", 3.0 to 5.0), 2.0 to mapOf(1.0 to "Walk", 2.0 to "yes", 3.0 to 2.0)))
+        assertEquals(listOf(listOf("Read", "", "5"), listOf("Walk", "yes", "2")), table("rows" to rows).rows)
+        assertEquals(
+            "page: card 1: rows must be a list of rows, each a list of cells; row 1 is a table",
+            refused("rows" to listOf(mapOf("name" to "Read"))),
+        )
     }
 
     /** `mark` is a row from 1 after the header, `strong` a column from 1. One that isn't there marks nothing. */

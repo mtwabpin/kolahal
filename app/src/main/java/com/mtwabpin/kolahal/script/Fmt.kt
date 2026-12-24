@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 18:30]
+// LAST_UPDATED: [2026-12-25 Fri 01:30]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -173,10 +173,13 @@ internal class Fmt(
     private fun rows(call: String, value: Any?, row: String): List<List<Any?>> {
         val bad = "$call expects a list of rows, each a list in this order: $row"
         val list = Json.listOrNull(value) ?: throw IllegalArgumentException(bad)
-        return list.map { r -> Json.listOrNull(r) ?: throw IllegalArgumentException(bad) }
+        return list.map { r -> Json.rowOrNull(r, MAX_ROW) ?: throw IllegalArgumentException(bad) }
     }
 
     companion object {
+        /** The most values a row of [rows] has: a range's. */
+        private const val MAX_ROW = 5
+
         /**
          * The most seconds a time or a span may have either way: about the year 5138. Today in
          * milliseconds is more than ten times as much.

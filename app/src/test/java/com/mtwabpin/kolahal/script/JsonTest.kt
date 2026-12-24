@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-21 Sat 14:05]
+// LAST_UPDATED: [2026-12-25 Fri 01:30]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -138,5 +138,23 @@ class JsonTest {
         assertNull(Json.listOrNull(mapOf("a" to 1)))
         assertNull(Json.listOrNull("text"))
         assertNull(Json.listOrNull(null))
+    }
+
+    /** A row may have gaps: Lua's `{ "a", nil, "c" }` has the keys 1 and 3, and its nil is an empty place. */
+    @Test
+    fun aRowKeepsItsGaps() {
+        fun row(vararg at: Pair<Any, Any?>, most: Int = 8) = Json.rowOrNull(Json.normalizeLua(mapOf(*at)), most)
+        assertEquals(listOf("a", null, "c"), row(1.0 to "a", 3.0 to "c"))
+        assertEquals(listOf(null, "b"), row(2.0 to "b"))
+        assertEquals(listOf("a", "b"), row(1.0 to "a", 2.0 to "b"))
+        assertEquals(emptyList<Any?>(), row())
+        // A place far off makes no list as long as that.
+        assertEquals(listOf("a", null, null), row(1.0 to "a", 1.0e15 to "z", most = 3))
+        assertEquals(listOf("a", null), Json.rowOrNull(listOf("a", null, "c"), 2))
+        assertNull(row(1.0 to "a", "x" to "b"))
+        assertNull(row(0.0 to "a", 2.0 to "b"))
+        assertNull(row(1.5 to "a"))
+        assertNull(Json.rowOrNull("text", 8))
+        assertNull(Json.rowOrNull(null, 8))
     }
 }

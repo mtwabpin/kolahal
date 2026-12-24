@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 13:59]
+// LAST_UPDATED: [2026-12-25 Fri 01:30]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -459,6 +459,13 @@ class ScriptEngineTest {
         // It ran until the limit, and no longer.
         val took = System.currentTimeMillis() - started
         assertTrue("took $took ms", took in 900 until 10_000)
+    }
+
+    /** Nothing in a table's row is an empty cell, in both languages: Lua's nil too, which the row doesn't hold at all. */
+    @Test
+    fun nothingInARowIsAnEmptyCell() {
+        assertEquals("true", lua("tostring(fmt.table({ { 'a', nil, 'c' } }) == fmt.table({ { 'a', '', 'c' } }))"))
+        assertEquals("true", js("String(fmt.table([['a', null, 'c']]) === fmt.table([['a', '', 'c']]))"))
     }
 
     /** End to end: snippet goes through WorkManager into the :script process and back via the DB. */

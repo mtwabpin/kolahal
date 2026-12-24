@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-21 Sat 14:05]
+// LAST_UPDATED: [2026-12-25 Fri 01:30]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -82,6 +82,23 @@ object Json {
         is List<*> -> v
         is Map<*, *> -> if (v.isEmpty()) emptyList<Any?>() else null
         else -> null
+    }
+
+    /**
+     * [v] as one row of cells, its first [most], or null when it isn't one. As [listOrNull], but a row
+     * may have gaps: Lua's `{ "a", nil, "c" }` arrives as a map with the keys 1 and 3, as the nil is
+     * not in the table at all. JavaScript's null is in its list. Each gap is a null here.
+     */
+    fun rowOrNull(v: Any?, most: Int): List<*>? {
+        listOrNull(v)?.let { return it.take(most) }
+        val map = v as? Map<*, *> ?: return null
+        var last = 0L
+        for (key in map.keys) {
+            val at = key.toString().toLongOrNull() ?: return null
+            if (at < 1) return null
+            last = maxOf(last, at)
+        }
+        return (1..minOf(last, most.toLong()).toInt()).map { map[it.toString()] }
     }
 
     /**

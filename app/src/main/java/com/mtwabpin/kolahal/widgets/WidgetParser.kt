@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:12]
+// LAST_UPDATED: [2026-12-25 Fri 01:30]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -1561,7 +1561,7 @@ object WidgetParser {
          * its place, as an empty text does.
          */
         fun cells(row: Any?, at: Int, keep: Int, max: Int): List<String> {
-            val cells = row?.let { asList(it) } ?: fail("rows must be a list of rows, each a list of cells; row $at is ${shown(row)}")
+            val cells = row?.let { if (stored) it as? List<*> else Json.rowOrNull(it, keep) } ?: fail("rows must be a list of rows, each a list of cells; row $at is ${shown(row)}")
             return cells.take(keep).mapIndexed { i, cell ->
                 if (cell == null) "" else textOf("cell ${i + 1} of row $at", cell, max, styled = true)
             }

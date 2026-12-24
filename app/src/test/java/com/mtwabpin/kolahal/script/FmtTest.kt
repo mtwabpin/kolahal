@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:21]
+// LAST_UPDATED: [2026-12-25 Fri 01:30]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -224,5 +224,13 @@ class FmtTest {
             assertTrue(name, js.contains("function(\"$name\") { args -> fmt.$name(args.toList()) }"))
         }
         assertTrue(Keys.CLOCK_24H in SharedSettings.KEYS)
+    }
+
+    /** A gap in a row is a text left out: Lua's `{ "Mon", 8, 14, nil, "warm" }` has no key 4. */
+    @Test
+    fun aRowOfRangesMayHaveAGap() {
+        val all = listOf(listOf("Mon", 8.0, 14.0, null, "warm"))
+        val gap = Json.normalizeLua(mapOf(1.0 to mapOf(1.0 to "Mon", 2.0 to 8.0, 3.0 to 14.0, 5.0 to "warm")))
+        assertEquals(Fmt(text = { it.toString() }).ranges(listOf(all)), Fmt(text = { it.toString() }).ranges(listOf(gap)))
     }
 }

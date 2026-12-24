@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 15:09]
+// LAST_UPDATED: [2026-12-25 Fri 01:30]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -442,7 +442,7 @@ class LuaEngine : ScriptEngine {
             "table" to { l: Lua ->
                 val bad = "fmt.table expects a list of rows, each a list of cells"
                 val rows = l.listArg(1)?.map { r ->
-                    Json.listOrNull(r)?.map(::cellText) ?: throw IllegalArgumentException(bad)
+                    Json.rowOrNull(r, StyledText.TABLE_COLUMNS)?.map(::cellText) ?: throw IllegalArgumentException(bad)
                 }
                     ?: throw IllegalArgumentException(bad)
                 val opts =
