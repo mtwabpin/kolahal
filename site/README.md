@@ -24,6 +24,7 @@ site/
 ├── scripts/check-feed.mjs  post-build check of the blog's feed: its links and one item per post (part of pnpm build)
 ├── scripts/check-shaders.mjs compiles every shader in Get shaders, and the app's templates, with the Shader preview's CanvasKit (part of pnpm build)
 ├── scripts/check-rules.mjs what the Script check reads from a plugin, against scripts/plugin-cases.json, which the app's tests read too (part of pnpm build)
+├── scripts/check-plugin-files.mjs how the Script check puts a plugin's files together: its main file and modules (part of pnpm build)
 ├── scripts/copy-rules.mjs  copies kolahal-scripts' tools/rules.mjs for the Script check, or checks the copy
 ├── public/favicon.svg
 └── src/
@@ -35,6 +36,7 @@ site/
     ├── data/api-names.json the API's names, for the Script check (kept current by SiteScriptCheckTest)
     ├── content/docs/blog/  the blog's posts; a post with a `date` is in the RSS feed, newest first
     ├── lib/rules.mjs       kolahal-scripts' rules, copied (scripts/copy-rules.mjs), with rules.source.json
+    ├── lib/plugin-files.mjs which of the files given to the Script check is the main one, and its modules
     ├── lib/rss.mjs         the blog's RSS feed as text: posts in, XML out
     ├── pages/blog/rss.xml.js the feed at /blog/rss.xml, from the docs collection's posts
     ├── gallery.ts          the gallery's pictures, one line each
