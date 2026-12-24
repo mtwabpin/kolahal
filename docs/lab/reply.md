@@ -1,4 +1,4 @@
-# Reply to a message
+# Reply to messages
 
 In Lab, behind `lab.reply`. The website says nothing of it until it leaves Lab: this is the text to put back then, by page and section.
 

@@ -1,4 +1,4 @@
-# Feeds page
+# Feeds settings page
 
 In Lab, behind `lab.feeds-page`. The website says nothing of it until it leaves Lab: this is the text to put back then, by page and section.
 

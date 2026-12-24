@@ -1,4 +1,4 @@
-# Search by day and kind
+# Search the log by day and kind
 
 In Lab, behind `lab.log-search`. The website says nothing of it until it leaves Lab: this is the text to put back then, by page and section.
 
