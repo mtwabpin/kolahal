@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 22:43]
+// LAST_UPDATED: [2026-12-25 Fri 03:29]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -357,6 +357,21 @@ class Navigation(private val host: Host) {
         synchronized(lock) {
             if (frontWindow == Window.PAGES || pages.isEmpty()) return
             frontWindow = Window.PAGES
+            publish()
+        }
+    }
+
+    /**
+     * Brings the pages' window back over home, on the page it was left on. For the tour and Setup: Android goes to
+     * home by itself when Kolahal is made the home app from there. Nothing when another page or none is open.
+     */
+    fun backToSetup() {
+        synchronized(lock) {
+            val top = pages.lastOrNull()?.screen
+            if (frontWindow == Window.PAGES || (top != Screen.ONBOARDING && top != Screen.SETUP)) return
+            frontWindow = Window.PAGES
+            move = ScreenMove.BACK
+            ask(WindowAsk.SHOW_PAGES)
             publish()
         }
     }

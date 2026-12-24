@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 22:43]
+// LAST_UPDATED: [2026-12-25 Fri 03:29]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -111,6 +111,28 @@ class NavigationTest {
         assertEquals(listOf("CONFIG"), navigation.savedPages())
         navigation.closeScreen()
         assertEquals(Screen.TERMINAL, navigation.screen.value)
+    }
+
+    /** Android goes home when Kolahal is made the home app from the tour or Setup: that page comes back. Another one stays. */
+    @Test
+    fun theTourComesBackOverHome() {
+        navigation.openScreen(Screen.ONBOARDING)
+        assertTrue(navigation.takeWindowAsk(Navigation.WindowAsk.SHOW_PAGES))
+        val stack = navigation.page.value!!.stack
+        navigation.backToSetup()
+        assertNull("in front already", navigation.windowAsk.value)
+        navigation.homeInFront()
+        navigation.backToSetup()
+        assertEquals(Navigation.WindowAsk.SHOW_PAGES, navigation.windowAsk.value)
+        assertEquals(Navigation.Window.PAGES, navigation.front.value)
+        assertEquals("the same page, where it was left", Navigation.Shown(Screen.ONBOARDING, stack), navigation.page.value)
+        assertTrue(navigation.takeWindowAsk(Navigation.WindowAsk.SHOW_PAGES))
+
+        navigation.openScreen(Screen.CONFIG)
+        navigation.homeInFront()
+        navigation.backToSetup()
+        assertEquals(Screen.TERMINAL, navigation.screen.value)
+        assertNull(navigation.windowAsk.value)
     }
 
     /** Arrange widgets is home's: opened from a page, its Back brings that page back. */

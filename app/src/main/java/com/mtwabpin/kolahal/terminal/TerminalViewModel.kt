@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 01:36]
+// LAST_UPDATED: [2026-12-25 Fri 03:29]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -1016,6 +1016,10 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
     fun onResume() {
         // Home is in front again: from Home, Recents, or the pages' window closing over it.
         navigation.homeInFront()
+        if (choosingHome) {
+            choosingHome = false
+            io { if (SetupChecks.isDefaultLauncher(context)) navigation.backToSetup() }
+        }
         // Housekeeping runs beside the command queue, not in it: an app opened right after returning
         // mustn't wait behind a trim or the scripts' schedule. Nor does the main thread wait for Android's answers.
         viewModelScope.launch(Dispatchers.IO) {
@@ -2081,6 +2085,7 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
      */
     fun onPagesResumed() {
         navigation.pagesInFront()
+        choosingHome = false // Back from Android's page, whatever was chosen there.
         val open = navigation.page.value?.screen
         if (open == Screen.SETUP || open == Screen.ONBOARDING) refreshSetup()
         refreshIsHome()
@@ -2115,8 +2120,15 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
         _isHome.value = SetupChecks.isDefaultLauncher(context)
     }
 
+    /**
+     * The tour or Setup opened Android's page to choose the home app. Android goes home once Kolahal is chosen, so the
+     * page left behind comes back then, once ([Navigation.backToSetup]). Main thread.
+     */
+    private var choosingHome = false
+
     /** Opens the system page for a check. The list refreshes when the user comes back. */
     fun fixSetup(check: SetupCheck) {
+        choosingHome = check.fix == "home"
         check.fix?.let { cmd -> io { processor.run(cmd, expand = false, fromApp = true) } }
     }
 
