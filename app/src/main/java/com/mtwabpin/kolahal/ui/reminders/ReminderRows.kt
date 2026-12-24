@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:40]
+// LAST_UPDATED: [2026-12-24 Thu 20:35]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.reminders
 
@@ -67,6 +67,7 @@ import com.mtwabpin.kolahal.ui.SheetCloser
 import com.mtwabpin.kolahal.ui.SheetTitle
 import com.mtwabpin.kolahal.ui.home.detectLineSwipe
 import com.mtwabpin.kolahal.ui.rememberSheetCloser
+import com.mtwabpin.kolahal.ui.theme.rememberWordsOn
 import com.mtwabpin.kolahal.ui.theme.segColors
 import com.mtwabpin.kolahal.ui.theme.segShapes
 import com.mtwabpin.kolahal.ui.widgets.fitLabel
@@ -390,7 +391,7 @@ private fun RowScope.BigActionButton(action: BigAction, wordsDp: Float) {
         // Fully round at 56 dp. A taller one keeps these corners, so they stay clear of its words.
         shapes = ButtonDefaults.shapes(shape = RoundedCornerShape(28.dp)),
         onClick = action.onClick,
-        colors = if (action.danger) ButtonDefaults.filledTonalButtonColors(contentColor = MaterialTheme.colorScheme.error)
+        colors = if (action.danger) ButtonDefaults.filledTonalButtonColors(contentColor = rememberWordsOn(MaterialTheme.colorScheme.secondaryContainer).error)
         else ButtonDefaults.filledTonalButtonColors(),
         contentPadding = PaddingValues(horizontal = BIG_ACTION_SIDE, vertical = 6.dp),
         modifier = Modifier

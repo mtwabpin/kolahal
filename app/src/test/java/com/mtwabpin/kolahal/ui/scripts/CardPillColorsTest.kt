@@ -1,20 +1,30 @@
-// LAST_UPDATED: [2026-12-24 Thu 20:20]
+// LAST_UPDATED: [2026-12-24 Thu 20:35]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.colorspace.ColorSpaces
+import androidx.compose.ui.graphics.compositeOver
 import com.mtwabpin.kolahal.data.Keys
+import com.mtwabpin.kolahal.ui.reminders.timeColors
 import com.mtwabpin.kolahal.ui.theme.EDGE_CONTRAST
 import com.mtwabpin.kolahal.ui.theme.Palettes
 import com.mtwabpin.kolahal.ui.theme.WORDS_CONTRAST
 import com.mtwabpin.kolahal.ui.theme.contrastRatio
 import com.mtwabpin.kolahal.ui.theme.legibleOn
 import com.mtwabpin.kolahal.ui.theme.schemeFrom
+import com.mtwabpin.kolahal.ui.theme.wordsOn
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.math.abs
+import kotlin.math.atan2
+import kotlin.math.hypot
 
-/** The pills on a plugin's card ([accessPillColors], [legibleOn]) read on the card of a plugin that is on and of one that is off. */
+/**
+ * The pills ([accessPillColors]) and the words ([wordsOn]) on a plugin's card read on the card of a plugin that is on and of one
+ * that is off, and words in the theme's colors read on the app's other tints.
+ */
 class CardPillColorsTest {
     /** Every theme in its dark and its light version, with both colors a card has. */
     private fun cards(check: (what: String, scheme: androidx.compose.material3.ColorScheme, card: Color) -> Unit) {
@@ -53,5 +63,65 @@ class CardPillColorsTest {
         }
         // A little lighter than a light ground: white is too near, so it gets darker.
         assertContrast("light on light", legibleOn(Color(0xFFDDDDDD), Color(0xFFEEEEEE), WORDS_CONTRAST), Color(0xFFDDDDDD), WORDS_CONTRAST)
+    }
+
+    /** Every theme with each ground that words in the theme's own colors are on. */
+    private fun grounds(check: (what: String, scheme: androidx.compose.material3.ColorScheme, ground: Color) -> Unit) {
+        cards(check)
+        for (name in Keys.BUILT_IN_THEMES) for (dark in listOf(true, false)) {
+            val s = schemeFrom(Palettes.named(name, dark))
+            for ((where, ground) in listOf(
+                "the Assistant's problem" to s.errorContainer,
+                "a tonal button and a chosen chip" to s.secondaryContainer,
+                "a row of a list or of Add widget" to s.surfaceContainerHigh,
+                "a time in a reminder" to timeColors(s).second.compositeOver(s.surfaceContainerHigh),
+            )) check("$name, ${if (dark) "dark" else "light"}, $where", s, ground)
+        }
+    }
+
+    @Test
+    fun wordsReadOnEveryGround() = grounds { what, s, ground ->
+        val on = wordsOn(s, ground)
+        for ((word, color) in listOf("title" to on.title, "grey" to on.grey, "accent" to on.accent, "error" to on.error)) {
+            assertContrast("$what, $word", color, ground, WORDS_CONTRAST)
+        }
+    }
+
+    @Test
+    fun greyIsQuieterThanTheTitle() = grounds { what, s, ground ->
+        val on = wordsOn(s, ground)
+        val title = contrastRatio(on.title, ground)
+        val grey = contrastRatio(on.grey, ground)
+        assertTrue("$what: title $title, grey $grey", title >= grey * 1.15f)
+    }
+
+    /** The accent keeps its hue and most of its color, and so does an error; a theme without a color of its own (mono) has none to keep. */
+    @Test
+    fun theAccentStaysTheAccent() = grounds { what, s, ground ->
+        val on = wordsOn(s, ground)
+        for ((from, to) in listOf(s.primary to on.accent, s.error to on.error)) {
+            val (hue, strength) = hueAndStrength(from)
+            if (strength < 0.03) continue
+            val (hueNow, strengthNow) = hueAndStrength(to)
+            assertTrue("$what: hue $hue, now $hueNow", abs((hue - hueNow + 540) % 360 - 180) < 5)
+            assertTrue("$what: strength $strength, now $strengthNow", strengthNow >= strength * 0.3)
+        }
+        val accent = hueAndStrength(on.accent).second
+        if (hueAndStrength(s.primary).second >= 0.03) {
+            assertTrue("$what: accent $accent beside grey", accent > hueAndStrength(on.grey).second)
+        }
+    }
+
+    /** The words of a time in a reminder's field are the accent, read on its own tint. */
+    @Test
+    fun aTimeInAReminderReads() = cards { what, s, _ ->
+        val (words, tint) = timeColors(s)
+        assertContrast(what, words, tint.compositeOver(s.surfaceContainerHigh), WORDS_CONTRAST)
+    }
+
+    /** [color]'s hue in degrees and how far it is from grey, in Oklab. */
+    private fun hueAndStrength(color: Color): Pair<Double, Double> {
+        val c = color.convert(ColorSpaces.Oklab)
+        return Math.toDegrees(atan2(c.blue.toDouble(), c.green.toDouble())) to hypot(c.green.toDouble(), c.blue.toDouble())
     }
 }

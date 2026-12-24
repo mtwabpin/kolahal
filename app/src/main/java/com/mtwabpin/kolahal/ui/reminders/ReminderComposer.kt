@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:26]
+// LAST_UPDATED: [2026-12-24 Thu 20:35]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.reminders
 
@@ -20,6 +20,7 @@ import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.BottomAppBarDefaults
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
@@ -39,6 +40,8 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -75,6 +78,7 @@ import com.mtwabpin.kolahal.ui.inComposer
 import com.mtwabpin.kolahal.ui.largeText
 import com.mtwabpin.kolahal.ui.noAutofill
 import com.mtwabpin.kolahal.ui.theme.navigationBarScrim
+import com.mtwabpin.kolahal.ui.theme.wordsOn
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -184,15 +188,22 @@ internal fun rememberLook(draft: ReminderDraft, at: Moment): DraftLook {
 internal val TimeWords = SemanticsPropertyKey<String>("TimeWords")
 internal var SemanticsPropertyReceiver.timeWords by TimeWords
 
+/** The words of a time in a [ComposerBar], and the tint of the accent behind them. */
+internal fun timeColors(colors: ColorScheme): Pair<Color, Color> {
+    val tint = colors.primary.copy(alpha = 0.18f)
+    return wordsOn(colors, tint.compositeOver(colors.surfaceContainerHigh)).accent to tint
+}
+
 /**
  * The time's words in a reminder's field, as `remind` reads them, in the accent color on a tint of
- * it: `call mom` **`in 20 min`**. Only how they look; the field keeps its words as typed.
+ * it, readable on that ([timeColors]): `call mom` **`in 20 min`**. Only how they look; the field keeps its words as typed.
  */
 @Composable
 internal fun rememberTimeHighlight(at: Moment): OutputTransformation {
-    val color = MaterialTheme.colorScheme.primary
-    return remember(at, color) {
-        val style = SpanStyle(color = color, background = color.copy(alpha = 0.18f))
+    val colors = MaterialTheme.colorScheme
+    return remember(at, colors) {
+        val (words, tint) = timeColors(colors)
+        val style = SpanStyle(color = words, background = tint)
         OutputTransformation {
             ReminderChoice.typed(asCharSequence().toString(), at.local, at.ms, at.zone)
                 ?.let { addStyle(style, it.start, it.end) }

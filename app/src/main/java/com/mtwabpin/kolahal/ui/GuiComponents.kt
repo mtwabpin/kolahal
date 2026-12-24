@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:56]
+// LAST_UPDATED: [2026-12-24 Thu 20:35]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -151,6 +151,7 @@ import com.mtwabpin.kolahal.terminal.Notice
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.scripts.lineHeightDp
 import com.mtwabpin.kolahal.ui.theme.navigationBarScrim
+import com.mtwabpin.kolahal.ui.theme.rememberWordsOn
 import com.mtwabpin.kolahal.ui.theme.segColors
 import com.mtwabpin.kolahal.ui.theme.segShapes
 import com.mtwabpin.kolahal.ui.widgets.FittedLabel
@@ -1333,6 +1334,7 @@ internal fun CountChip(
 ) {
     val colors = MaterialTheme.colorScheme
     val muted = count == 0 && !on
+    val chosen = rememberWordsOn(colors.secondaryContainer)
     FilterChip(
         selected = on,
         onClick = onClick,
@@ -1341,7 +1343,7 @@ internal fun CountChip(
             Text(buildAnnotatedString {
                 append(label)
                 append(" ")
-                withStyle(SpanStyle(color = if (muted) colors.outline else colors.onSurfaceVariant)) {
+                withStyle(SpanStyle(color = if (on) chosen.grey else if (muted) colors.outline else colors.onSurfaceVariant)) {
                     append(
                         "$count"
                     )
