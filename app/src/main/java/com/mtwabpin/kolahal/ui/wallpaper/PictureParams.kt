@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 22:54]
+// LAST_UPDATED: [2026-12-24 Thu 15:50]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.wallpaper
 
@@ -23,16 +23,22 @@ import java.time.LocalTime
  * composer. They stay with the picture: nothing is kept, and the values home and the live wallpaper use stay as
  * they are. [phone] is the phone as it was when the composer opened: a battery that goes down doesn't change the picture
  * between Save and Set as wallpaper. [time] is the hour the picture shows, for the values that follow the time of day.
+ * [from]: what [kept] gave, to go on with after Android stopped Kolahal.
  */
 internal class PictureParams(
     private val context: Context,
     private val shader: String,
     private val phone: ShaderValues.Phone,
+    from: List<Map<String, String>>? = null,
     private val time: () -> LocalTime,
 ) : ParamTarget {
-    private val _values = MutableStateFlow(mapOf(shader to ShaderParams.values.value[shader].orEmpty()))
-    private val _follows = MutableStateFlow(mapOf(shader to ShaderParams.follows.value[shader].orEmpty()))
-    private val _formulas = MutableStateFlow(mapOf(shader to ShaderParams.formulas.value[shader].orEmpty()))
+    private val _values = MutableStateFlow(mapOf(shader to (from?.get(0) ?: ShaderParams.values.value[shader].orEmpty())))
+    private val _follows = MutableStateFlow(mapOf(shader to (from?.get(1) ?: ShaderParams.follows.value[shader].orEmpty())))
+    private val _formulas = MutableStateFlow(mapOf(shader to (from?.get(2) ?: ShaderParams.formulas.value[shader].orEmpty())))
+
+    /** What is set, what is followed and the formulas, for a window's saved state. */
+    fun kept(): ArrayList<HashMap<String, String>> =
+        listOf(_values, _follows, _formulas).mapTo(ArrayList()) { HashMap(it.value[shader].orEmpty()) }
 
     override val values: StateFlow<Map<String, Map<String, String>>> = _values.asStateFlow()
     override val follows: StateFlow<Map<String, Map<String, String>>> = _follows.asStateFlow()
@@ -85,14 +91,4 @@ internal class PictureParams(
         ShaderActions.sources(context, series = false, fresh = true)
             .map { s -> if (s.id in ShaderValues.BUILT_IN) s.copy(value = ShaderValues.of(s.id, emptyMap(), phone())) else s }
     }
-
-    /** The value of each of [params] in the picture, in order ([PictureMath.values]). */
-    fun now(params: List<ShaderParam>): List<Float> = PictureMath.values(
-        params,
-        _values.value[shader].orEmpty(),
-        _follows.value[shader].orEmpty(),
-        _formulas.value[shader].orEmpty(),
-        phone(),
-        _given.value,
-    )
 }

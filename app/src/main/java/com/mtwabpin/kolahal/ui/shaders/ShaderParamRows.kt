@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:40]
+// LAST_UPDATED: [2026-12-24 Thu 15:50]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -7,6 +7,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -21,6 +22,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -75,6 +77,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.constrainHeight
@@ -92,6 +95,7 @@ import com.mtwabpin.kolahal.ui.ConnectedChoices
 import com.mtwabpin.kolahal.ui.HOLD_TO_TYPE
 import com.mtwabpin.kolahal.ui.MenuPopup
 import com.mtwabpin.kolahal.ui.Labeled
+import com.mtwabpin.kolahal.ui.StepAsideWhileDragged
 import com.mtwabpin.kolahal.ui.TypeValueDialog
 import com.mtwabpin.kolahal.ui.TypedNumber
 import com.mtwabpin.kolahal.ui.closeOut
@@ -101,8 +105,10 @@ import com.mtwabpin.kolahal.ui.noAutofill
 import com.mtwabpin.kolahal.ui.openIn
 import com.mtwabpin.kolahal.ui.rememberHoldToType
 import com.mtwabpin.kolahal.ui.rememberMissing
+import com.mtwabpin.kolahal.ui.saidBySlider
 import com.mtwabpin.kolahal.ui.saysChoice
 import com.mtwabpin.kolahal.ui.saysValue
+import com.mtwabpin.kolahal.ui.stepsAside
 import com.mtwabpin.kolahal.ui.turned
 import com.mtwabpin.kolahal.ui.theme.segColors
 import com.mtwabpin.kolahal.ui.theme.segShapes
@@ -122,6 +128,9 @@ import com.mtwabpin.kolahal.ui.typeValueAction
  *
  * [at] is the phone the values that Kolahal gives are worked out for, where it isn't the phone as it is now: a picture's
  * has the hour picked for it.
+ *
+ * [plain]: for a panel over a picture. The rows have no cards, a parameter's Follow button is on the line with its name, and
+ * the rest steps aside while a slider is dragged ([com.mtwabpin.kolahal.ui.StepAside]).
  */
 @Composable
 internal fun ShaderParamRows(
@@ -131,6 +140,7 @@ internal fun ShaderParamRows(
     modifier: Modifier = Modifier,
     opened: MutableMap<String, Boolean> = remember { mutableStateMapOf<String, Boolean>() },
     at: ShaderValues.Phone? = null,
+    plain: Boolean = false,
 ) {
     val all by actions.values.collectAsStateWithLifecycle()
     val set = all[shader].orEmpty()
@@ -167,12 +177,16 @@ internal fun ShaderParamRows(
         shader, params[i], segShapes(k, of), follow[i], formula[i], followed[i], now[i], given, phone, actions,
         // The run's row says what they follow, while one still follows what its header says.
         inSeries = i in inRun && follow[i] == params[i].follow,
+        plain = plain,
     )
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
+    // Plain rows have their own room above and below.
+    val gap = if (plain) 0.dp else ListItemDefaults.SegmentedGap
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(gap)) {
         ResetHeading(
             "Parameters",
             changed = params.any { ShaderParams.of(set, it) != it.default || ShaderParams.follow(follows[shader].orEmpty(), it) != it.follow },
             onReset = { actions.resetParams(shader) },
+            modifier = if (plain) Modifier.stepsAside().padding(horizontal = PLAIN_SIDE) else Modifier,
         )
         var k = 0
         rows.forEach { (i, run) ->
@@ -182,8 +196,10 @@ internal fun ShaderParamRows(
                 val open = opened[name] == true
                 val place = k++
                 key(i, true) {
-                    SeriesRow(run, params, now, open = open, segShapes(place, total)) {
-                        opened[name] = opened[name] != true
+                    Box(if (plain) Modifier.stepsAside().padding(horizontal = PLAIN_SIDE, vertical = 4.dp) else Modifier) {
+                        SeriesRow(run, params, now, open = open, if (plain) segShapes(0, 1) else segShapes(place, total)) {
+                            opened[name] = opened[name] != true
+                        }
                     }
                 }
                 // A run's own rows open and close under it, and the rows below move along.
@@ -195,7 +211,7 @@ internal fun ShaderParamRows(
                     ) {
                         // While they close, each keeps the place it had in the open group.
                         val of = if (open) total else total + run.indices.count()
-                        Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(gap)) {
                             run.indices.forEachIndexed { j, c -> key(c, false) { Param(c, place + 1 + j, of) } }
                         }
                     }
@@ -224,7 +240,7 @@ internal fun ResetHeading(title: String, changed: Boolean, onReset: () -> Unit, 
 /**
  * One parameter. [follow] is the value it follows, with [formula]; [followed] what that makes it (null: nothing yet,
  * then what is set counts); [value] what it is now. [inSeries]: it is under the row of its run, which says what it
- * follows, so its Follow button is the link icon alone.
+ * follows, so its Follow button is the link icon alone. [plain]: on a panel ([ShaderParamRows]).
  */
 @Composable
 private fun ParamRow(
@@ -239,6 +255,7 @@ private fun ParamRow(
     phone: ShaderValues.Phone,
     actions: ParamTarget,
     inSeries: Boolean,
+    plain: Boolean,
 ) {
     // A tap on a number's title or value says it can be held, in a toast, as a tap on the sheet's eye does.
     val context = LocalContext.current
@@ -269,6 +286,31 @@ private fun ParamRow(
     val field = numeric && (!number || formula != null || asked)
     val pick: (String?) -> Unit = { actions.follow(shader, param, it) }
     val addFormula = if (number && numeric && !field) ({ asked = true }) else null
+    if (plain) {
+        Column(
+            Modifier
+                .stepsAside(sliderPart(param))
+                .padding(horizontal = PLAIN_SIDE, vertical = 4.dp),
+        ) {
+            FollowLine(
+                name = {
+                    Box(hold.heightIn(min = 48.dp), contentAlignment = Alignment.CenterStart) {
+                        Text(param.title, style = MaterialTheme.typography.bodyLarge, modifier = if (typable) Modifier.saidBySlider() else Modifier)
+                    }
+                },
+                button = { FollowButton(param, follow, hasValue = followed != null, actions, onPick = pick, onFormula = addFormula, icon = inSeries) },
+                // The words of a choice are in its buttons.
+                value = { if (number) PlainValue(param, value, if (typable) hold.saidBySlider() else Modifier) else Spacer(Modifier) },
+            )
+            when {
+                !number -> ParamWords(shader, param, value, followed, actions)
+                follow == null -> ParamSlider(shader, param, value, actions, Modifier.typeValueAction { typing = true })
+                else -> ValueBar(param, value)
+            }
+            if (field) FormulaField(param, follow, formula, given, phone) { actions.follow(shader, param, follow, it) }
+        }
+        return
+    }
     SegmentedListItem(
         shapes = shapes,
         colors = segColors(),
@@ -289,12 +331,7 @@ private fun ParamRow(
                 when {
                     !number -> {
                         Spacer(Modifier.height(8.dp))
-                        val pickWord: (String) -> Unit = { word -> if (followed == null) param.parse(word)?.let { actions.setParam(shader, param, it) } }
-                        if (param.choices.size <= WORDS_IN_ROW) ConnectedChoices(
-                            param.choices, param.text(value), tagPrefix = "param ${param.name} ",
-                            label = { it.replaceFirstChar(Char::uppercase) },
-                            onPick = pickWord,
-                        ) else ChoiceRows(param.choices, param.text(value), tagPrefix = "param ${param.name} ", onPick = pickWord)
+                        ParamWords(shader, param, value, followed, actions)
                         Spacer(Modifier.height(4.dp))
                         FollowButton(param, follow, hasValue = followed != null, actions, onPick = pick)
                     }
@@ -330,6 +367,42 @@ private fun ParamRow(
                 .then(hold),
         )
     }
+}
+
+/** The room at each side of a plain row, as wide as the panel's own. */
+private val PLAIN_SIDE = 16.dp
+
+/** The name of [param]'s row for a panel that steps aside while its slider is dragged. */
+private fun sliderPart(param: ShaderParam) = "param ${param.name}"
+
+/** A plain row's value, as wide as the widest it can have, so its line stays as it is while the slider is dragged. */
+@Composable
+private fun PlainValue(param: ShaderParam, value: Float, modifier: Modifier) {
+    val style = MaterialTheme.typography.titleMedium
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val widest = remember(param, style, density) {
+        with(density) { listOf(param.min, param.max).maxOf { measurer.measure(param.text(it), style, maxLines = 1, softWrap = false).size.width }.toDp() }
+    }
+    Text(
+        param.text(value),
+        style = style,
+        color = MaterialTheme.colorScheme.primary,
+        textAlign = TextAlign.End,
+        maxLines = 1,
+        modifier = modifier.widthIn(min = widest),
+    )
+}
+
+/** The buttons of a parameter that is one of a few words. While it follows a value ([followed]) they only show which. */
+@Composable
+private fun ParamWords(shader: String, param: ShaderParam, value: Float, followed: Float?, actions: ParamTarget) {
+    val pick: (String) -> Unit = { word -> if (followed == null) param.parse(word)?.let { actions.setParam(shader, param, it) } }
+    if (param.choices.size <= WORDS_IN_ROW) ConnectedChoices(
+        param.choices, param.text(value), tagPrefix = "param ${param.name} ",
+        label = { it.replaceFirstChar(Char::uppercase) },
+        onPick = pick,
+    ) else ChoiceRows(param.choices, param.text(value), tagPrefix = "param ${param.name} ", onPick = pick)
 }
 
 /** The most words in one row of a parameter's buttons. A choice of more is in rows ([choiceRows]). */
@@ -534,7 +607,7 @@ private fun SeriesRow(
 }
 
 @Composable
-private fun ParamSlider(shader: String, param: ShaderParam, value: Float, actions: ParamTarget) {
+private fun ParamSlider(shader: String, param: ShaderParam, value: Float, actions: ParamTarget, modifier: Modifier = Modifier) {
     val state = remember(shader, param.name, param.range) {
         // Stops only for a short row of whole numbers.
         val stops = if (param.whole) (param.max - param.min).toInt() - 1 else 0
@@ -548,6 +621,8 @@ private fun ParamSlider(shader: String, param: ShaderParam, value: Float, action
         dragged = null
     }
     DisposableEffect(shader, param.name) { onDispose { keep() } }
+    val interactions = remember { MutableInteractionSource() }
+    StepAsideWhileDragged(sliderPart(param), interactions)
     Slider(
         state = state,
         onValueChange = {
@@ -555,7 +630,8 @@ private fun ParamSlider(shader: String, param: ShaderParam, value: Float, action
             actions.tryOut(shader, param, it)
         },
         onValueChangeFinished = { keep() },
-        modifier = Modifier
+        interactionSource = interactions,
+        modifier = modifier
             .testTag("param ${param.name}")
             .saysValue(param.title, param.text(value)),
     )
