@@ -208,6 +208,9 @@ const json = JSON.stringify(payload).replace(/</g, '\\u003c');
 		color: var(--s-muted);
 		font-variant-numeric: tabular-nums;
 	}
+	.sg-line:has(> [data-count]:empty) {
+		display: none;
+	}
 	.sg-plain {
 		min-height: 2.75rem;
 		padding: 0 0.5rem;
