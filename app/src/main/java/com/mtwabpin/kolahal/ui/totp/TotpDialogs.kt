@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:39]
+// LAST_UPDATED: [2026-12-24 Thu 16:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.totp
 
@@ -365,7 +365,8 @@ internal fun AddSheet(onDismiss: () -> Unit, add: suspend (TotpAccount) -> Strin
                     .fillMaxWidth()
                     .clip(MaterialTheme.shapes.medium)
                     .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                    .padding(12.dp),
+                    // As far in as the fields' own text.
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
             )
         }
     }
