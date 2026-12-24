@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 23:45]
+// LAST_UPDATED: [2026-12-25 Fri 00:25]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -104,6 +104,43 @@ class AutoBackupTest {
         assertTrue(AutoBackup.isBackup(zip(27)))
         for (other in listOf("kolahal-backup.zip", "kolahal-backup-2026-10-27.tmp.zip", "kolahal-backup-2026-10-27.zip.txt", "x" + zip(27)))
             assertFalse(other, AutoBackup.isBackup(other))
+    }
+
+    private val today = java.time.LocalDate.of(2026, 10, 27)
+    private fun name(vararg there: String, mine: String? = null, incomplete: Boolean = false) =
+        AutoBackup.nameOf(today, incomplete, mine) { there.toList() }
+
+    /**
+     * A phone that was reset, or a second one, picks the folder that has a backup of today, and backs up what little it has.
+     * That file isn't its own, so it stays, and the new one gets a number. Its own of today is replaced, number and all.
+     */
+    @Test
+    fun onlyItsOwnBackupOfTheDayIsReplaced() {
+        assertEquals(zip(27), name())
+        assertEquals("other days don't matter", zip(27), name(zip(26), day(25), "notes.txt"))
+        assertEquals("kolahal-backup-2026-10-27-2.zip", name(zip(26), zip(27)))
+        assertEquals("kolahal-backup-2026-10-27-2.zip", name(day(27)))
+        assertEquals("kolahal-backup-2026-10-27-4.zip", name(zip(27), "kolahal-backup-2026-10-27-3-incomplete.zip"))
+        assertEquals("kolahal-backup-2026-10-27-2-incomplete.zip", name(zip(27), incomplete = true))
+        assertEquals(zip(27), name(zip(27), mine = zip(27)))
+        assertEquals("kolahal-backup-2026-10-27-2.zip", name(zip(27), mine = "kolahal-backup-2026-10-27-2-incomplete.zip"))
+        assertTrue(AutoBackup.isBackup("kolahal-backup-2026-10-27-2.zip"))
+        assertTrue(AutoBackup.isBackup("kolahal-backup-2026-10-27-12-incomplete.zip"))
+    }
+
+    /** Another's backup of the same day is never deleted, however few are kept. The next day it is one of the older ones. */
+    @Test
+    fun anothersBackupOfTheDayStays() {
+        val second = "kolahal-backup-2026-10-27-2.zip"
+        val sizes = listOf(zip(25), zip(26), zip(27), second).associateWith { 100L }
+        assertEquals(listOf(zip(26), zip(25)), AutoBackup.expired(sizes, second, 1))
+        assertEquals(listOf(zip(26), zip(25)), AutoBackup.expired(sizes, zip(27), 1))
+        assertEquals(listOf(zip(25)), AutoBackup.expired(sizes, second, 3))
+        assertEquals(listOf(second, zip(26), zip(25)), AutoBackup.expired(sizes + (zip(28) to 100L), zip(28), 2))
+        // Its incomplete one of today too. The one with the same number is its own.
+        val part = second.replace(".zip", "-incomplete.zip")
+        assertEquals(emptyList<String>(), AutoBackup.expired(listOf(zip(27), part).associateWith { 100L }, zip(27), 7))
+        assertEquals(listOf(part), AutoBackup.expired(listOf(zip(27), second, part).associateWith { 100L }, second, 7))
     }
 
     /** With the clock set back, today's isn't the newest by name: it still stays. */

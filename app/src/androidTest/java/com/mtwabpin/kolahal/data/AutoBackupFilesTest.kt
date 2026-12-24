@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:36]
+// LAST_UPDATED: [2026-12-25 Fri 00:25]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -95,6 +95,18 @@ class AutoBackupFilesTest {
         AutoBackup.saveTo(dir, today.name, keep = 7, write = writes("later"))
         assertEquals("later", today.readText())
         assertEquals(listOf(today.name), names())
+    }
+
+    /** Today's file from another phone, or from before this one was reset, stays beside the numbered one. */
+    @Test
+    fun anothersBackupOfTheDayIsLeftAsItIs() {
+        val other = backup(20, "everything")
+        val old = (1..2).map { backup(it) }
+        val name = "kolahal-backup-2026-10-20-2.zip"
+        repeat(2) { AutoBackup.saveTo(dir, name, keep = 1, write = writes("nearly nothing")) }
+        assertEquals(listOf(name, other.name), names())
+        assertEquals("everything", other.readText())
+        assertFalse(old.any { it.exists() })
     }
 
     /** The write fails: no file left behind, whatever was there stays, and the failure still shows. */

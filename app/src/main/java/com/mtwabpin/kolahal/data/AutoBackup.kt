@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:48]
+// LAST_UPDATED: [2026-12-25 Fri 00:25]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -14,7 +14,9 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.mtwabpin.kolahal.script.Files
 import com.mtwabpin.kolahal.script.PluginFolders
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 import java.util.concurrent.TimeUnit
 
 /**
@@ -22,16 +24,25 @@ import java.util.concurrent.TimeUnit
  * every day or every week to a folder you pick, and keeps the newest `backup.keep` files. A backup
  * written on the same day replaces that day's file. Kolahal 1.12 and older wrote `.json` files, which count as the
  * others do.
+ *
+ * It replaces only a file it wrote itself. Today's may be another phone's, or this phone's from before it was reset, and the
+ * only one with all of the data: then this one gets a number, `kolahal-backup-2026-10-27-2.zip` ([nameOf]).
  */
 object AutoBackup {
     private const val KEY_FOLDER = "folder"
     private const val KEY_LAST = "last"
     private const val KEY_LAST_INCOMPLETE = "last_incomplete"
+
+    /** The name of the last backup written to the folder. Empty in a folder just picked. Missing after an update from 1.17.1 or older. */
+    private const val KEY_LAST_NAME = "last_name"
     private const val WORK = "auto-backup"
-    private val NAME = Regex("""^kolahal-backup-\d{4}-\d{2}-\d{2}(-incomplete)?\.(json|zip)$""")
+    private val NAME = Regex("""^kolahal-backup-\d{4}-\d{2}-\d{2}(-\d{1,3})?(-incomplete)?\.(json|zip)$""")
 
     /** A backup being written. One that stays was cut off, or its folder couldn't give it its name. */
-    private val UNFINISHED = Regex("""^kolahal-backup-\d{4}-\d{2}-\d{2}(-incomplete)?\.tmp\.(json|zip)$""")
+    private val UNFINISHED = Regex("""^kolahal-backup-\d{4}-\d{2}-\d{2}(-\d{1,3})?(-incomplete)?\.tmp\.(json|zip)$""")
+
+    /** What the name of every backup starts with, its date after it. */
+    private const val START = "kolahal-backup-"
 
     /** In the name of a backup without a database that couldn't be copied ([BackupZip.Made.leftOut]). */
     private const val INCOMPLETE = "-incomplete"
@@ -54,7 +65,12 @@ object AutoBackup {
         val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
         context.contentResolver.takePersistableUriPermission(tree, flags)
         val old = folder(context)
-        prefs(context).edit { putString(KEY_FOLDER, tree.toString()) }
+        // Nothing in it counts as this phone's, also when it is the folder from before: Android may have brought that
+        // setting to another phone, or to this one after a reset.
+        prefs(context).edit {
+            putString(KEY_FOLDER, tree.toString())
+            putString(KEY_LAST_NAME, "")
+        }
         PluginFolders.noteOwn(context)
         // Release the previous folder's grant, unless the script folder is also there.
         old?.takeIf { it != tree }
@@ -136,9 +152,10 @@ object AutoBackup {
         return BackupZip.make(context) { file, made ->
             // Asked once the backup is made: whatever it read from an empty database, this knows.
             val held = DamagedDb.held(context)
+            val today = LocalDate.now()
             val saved = saveTo(
                 dir,
-                "kolahal-backup-${LocalDate.now()}${if (made.leftOut.isEmpty() && !held) "" else INCOMPLETE}.zip",
+                nameOf(today, incomplete = made.leftOut.isNotEmpty() || held, mine = mine(context, today)) { dir.listFiles().mapNotNull { it.name } },
                 Config.get(context)[Keys.BACKUP_KEEP],
                 deletesOld = !held,
                 whole = { uri -> Files.sizeOf(context, uri).let { it == null || it == file.length() } },
@@ -146,9 +163,30 @@ object AutoBackup {
             prefs(context).edit {
                 putLong(KEY_LAST, System.currentTimeMillis())
                 putBoolean(KEY_LAST_INCOMPLETE, made.leftOut.isNotEmpty() || held)
+                putString(KEY_LAST_NAME, saved)
             }
             Saved(saved, made.leftOut, held)
         }
+    }
+
+    /** The name of the backup of [today] that Kolahal here wrote to the folder it has now, or null when it wrote none. */
+    private fun mine(context: Context, today: LocalDate): String? {
+        val name = prefs(context).getString(KEY_LAST_NAME, null)
+        // 1.17.1 and older kept only the time. What they wrote had no number.
+            ?: last(context)?.let { "$START${Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).toLocalDate()}.zip" }
+        return name?.takeIf { dateOf(it) == "$START$today" }
+    }
+
+    /**
+     * What a backup of the day [date] is called. [mine] is the name of the one that Kolahal here wrote that day: this takes its
+     * place, with the same number. Without one, the plain name, or the next number when [there], the names in the folder,
+     * has a backup of that day. That one isn't from here, so it stays.
+     */
+    internal fun nameOf(date: LocalDate, incomplete: Boolean, mine: String?, there: () -> List<String>): String {
+        val day = "$START$date"
+        val number = if (mine != null) numberOf(mine)
+        else there().filter { NAME.matches(it) && dateOf(it) == day }.maxOfOrNull(::numberOf)?.plus(1) ?: 1
+        return day + (if (number > 1) "-$number" else "") + (if (incomplete) INCOMPLETE else "") + ".zip"
     }
 
     /**
@@ -203,39 +241,46 @@ object AutoBackup {
             keep
         ).forEach { old -> runCatching { backups[old]?.delete() } }
         // What a backup of an earlier day left when Kolahal was stopped while it wrote.
-        files.filter { f -> f.name.orEmpty().let { UNFINISHED.matches(it) && dayOf(it) < dayOf(name) } }
+        files.filter { f -> f.name.orEmpty().let { UNFINISHED.matches(it) && dateOf(it) < dateOf(name) } }
             .forEach { runCatching { it.delete() } }
         return name
     }
 
     /** The name of a backup or an unfinished one, up to its day: `kolahal-backup-2026-10-27`. */
-    private fun dayOf(name: String): String = name.substringBefore('.').removeSuffix(INCOMPLETE)
+    private fun dateOf(name: String): String = name.take(START.length + "2026-10-27".length)
+
+    /** As [dateOf], with the number it has when the folder had another's of that day: `kolahal-backup-2026-10-27-2`. */
+    private fun placeOf(name: String): String = name.substringBefore('.').removeSuffix(INCOMPLETE)
+
+    /** That number, 1 without one. */
+    private fun numberOf(name: String): Int = placeOf(name).removePrefix(dateOf(name)).removePrefix("-").toIntOrNull() ?: 1
 
     private fun isIncomplete(name: String): Boolean = name.substringBefore('.').endsWith(INCOMPLETE)
 
     /**
      * Returns the automatic backups to delete: those past the newest [keep].
      * - [sizes] maps each backup's name to the size it reads as. The names sort by date, whether `.json` or `.zip`.
-     * - [written] counts as one of the backups kept. Another of its day, a `.json`, is replaced by it.
+     * - [written] counts as one of the backups kept. A `.json` with its day and number is replaced by it. One of its day with
+     *   another number isn't from here ([nameOf]): it counts, and stays.
      * - A file that reads as empty doesn't count toward [keep]. An earlier failure could have left
      *   it, and it would push a real backup out.
      * - An empty file is not deleted just for being empty: a provider that reports no size makes
      *   every file read as empty.
      * - An incomplete backup counts only among the incomplete ones, and sends no complete one away. A complete one does
-     *   away with every incomplete one up to its day.
+     *   away with every incomplete one of an earlier day, and with its own.
      */
     internal fun expired(sizes: Map<String, Long>, written: String, keep: Int): List<String> {
         var counted = 0
         return buildList {
             for (name in sizes.keys.filter(NAME::matches).sortedDescending()) {
                 if (isIncomplete(name) != isIncomplete(written)) {
-                    if (isIncomplete(name) && dayOf(name) <= dayOf(written)) add(name)
+                    if (isIncomplete(name) && (dateOf(name) < dateOf(written) || placeOf(name) == placeOf(written))) add(name)
                     continue
                 }
                 when {
                     name == written -> counted++
-                    dayOf(name) == dayOf(written) -> add(name)
-                    counted >= keep -> add(name)
+                    placeOf(name) == placeOf(written) -> add(name)
+                    counted >= keep && dateOf(name) != dateOf(written) -> add(name)
                     sizes.getValue(name) > 0 -> counted++
                 }
             }

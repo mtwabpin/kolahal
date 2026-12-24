@@ -149,6 +149,8 @@ How it works:
 
 - Each file name has the date it was saved, for example `kolahal-backup-2026-10-27.zip`.
   A second backup on the same day replaces that day's file.
+- If the folder has a backup of the same day that isn't from this phone, or is from before you reset it, that file stays. The
+  new one gets a number: `kolahal-backup-2026-10-27-2.zip`.
 - Kolahal keeps the newest 7 files and deletes older ones. To keep more, use `config set backup.keep 30`.
   The `.json` files that Kolahal 1.12 and older saved there count too.
   Other files in the folder are not changed.
