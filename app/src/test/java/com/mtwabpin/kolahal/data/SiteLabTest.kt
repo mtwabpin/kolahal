@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 21:18]
+// LAST_UPDATED: [2026-12-25 Fri 01:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -11,7 +11,7 @@ import java.io.File
  * The website describes the features in Lab with a tag on each heading, list item and table row about them:
  * `<Lab feature="quick-menu" />` (site/src/lib/lab-tag.mjs). Its name is the feature's in [Lab.Feature], in lower case with "-"
  * for "_". The Lab page (site/src/content/docs/reference/lab.md) has a line for each, which starts with the same tag.
- * So a feature can't come to Lab without a word on the website, and can't leave it and keep its tags.
+ * The privacy page names each too. So a feature can't come to Lab without a word on the website, and can't leave it and keep its tags.
  */
 class SiteLabTest {
     /** The site's pages, from where the tests run: `app/` under Gradle, the repository's root in some IDEs. */
@@ -58,6 +58,16 @@ class SiteLabTest {
             "site/$DOCS/reference/lab.md lists each feature in Lab once, as a line that starts with - <Lab feature=\"…\" />",
             inLab.sorted(), lines.sorted(),
         )
+    }
+
+    /** The privacy page says of each what it reads, stores and sends, by the title it has on Settings' Lab page. */
+    @Test
+    fun thePrivacyPageNamesEachFeature() {
+        val part = docs.resolve("reference/privacy.mdx").readText().substringAfter("\n## Features in Lab\n", "").substringBefore("\n## ")
+            .replace(Regex("\\s+"), " ")
+        assertTrue("the privacy page has no part Features in Lab", part.isNotEmpty())
+        val missing = Lab.Feature.entries.map { (it.switch?.title ?: it.row!!.title).substringBefore(',') }.filter { !part.contains(it, ignoreCase = true) }
+        assertEquals("not in site/$DOCS/reference/privacy.mdx, under Features in Lab: what it reads, stores and sends", emptyList<String>(), missing)
     }
 
     private companion object {
