@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:02]
+// LAST_UPDATED: [2026-12-24 Thu 16:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.editor
 
@@ -386,6 +386,24 @@ class EditorFilesScreenTest {
         tap("Files")
         compose.onNodeWithTag("file icons.lua").assertIsSelected()
         assertTrue(compose.onAllNodesWithText("Restore forecast.lua").fetchSemanticsNodes().isEmpty())
+    }
+
+    /** The plugin deleted while its editor is open: each file still opens, to copy its text, and none can be added or changed. */
+    @Test
+    fun aDeletedPluginsFilesStillOpen() {
+        val s = plugin()
+        open(s)
+        switch("forecast.lua")
+        type("return 'mine'")
+        switch("$name.lua")
+        scripts.delete(s.id)
+        logs.add(LogKind.INFO, "deleted for the test")
+        says("$name.lua was deleted")
+        switch("forecast.lua")
+        assertEquals("return 'mine'", text())
+        tap("Files")
+        compose.onNodeWithTag("file icons.lua").assertExists()
+        for (action in listOf("Add file", "Rename forecast.lua", "Delete forecast.lua")) compose.onNodeWithText(action).assertDoesNotExist()
     }
 
     /** With the switch off the editor has the main file only, also of a plugin with modules, and a save leaves them alone. */

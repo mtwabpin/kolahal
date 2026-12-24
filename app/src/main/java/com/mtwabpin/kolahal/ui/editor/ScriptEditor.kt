@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:02]
+// LAST_UPDATED: [2026-12-24 Thu 16:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.editor
 
@@ -627,8 +627,9 @@ fun ScriptEditor(
                     }
                 },
                 atSymbolsEnd = {
-                    if (edits != null && !gone) EditorFilesButton(
+                    if (edits != null) EditorFilesButton(
                         files,
+                        gone,
                         onOpen = { files.open(it) },
                         onAdd = { adding = true },
                         onRename = { renaming = it },
