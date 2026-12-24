@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:01]
+// LAST_UPDATED: [2026-12-24 Thu 17:16]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -561,7 +561,7 @@ class ShaderMetaTest {
             assertTrue("${file.name} hands its page to a shader without the mark", "marked =" in code || "PAGE_ALPHA" in code)
         }
         assertEquals(
-            setOf("GuiHome.kt", "TtyHome.kt", "TtyScreenHost.kt", "ShaderPreview.kt", "WidgetStatScene.kt", "ShaderWallpaper.kt") +
+            setOf("GuiHome.kt", "TtyHome.kt", "TtyScreenHost.kt", "ShaderPreview.kt", "ShaderPicture.kt", "WidgetStatScene.kt", "ShaderWallpaper.kt") +
                 onlyAOneOffOverIt,
             surfaces.map { it.name }.toSet(),
         )
