@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 13:44]
+// LAST_UPDATED: [2026-12-24 Thu 13:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -213,6 +213,12 @@ object Lab {
      */
     var now: Set<Feature> by mutableStateOf(emptySet())
         internal set
+
+    /**
+     * Keeps what [read] gives as the features that are on ([now]). One at a time: two settings changed at once, on two
+     * threads, each read them here, so what was read first never stands over what was read after it.
+     */
+    internal fun follow(read: () -> Set<Feature>) = synchronized(this) { now = read() }
 
     /** Whether [feature] is on now. */
     fun has(feature: Feature): Boolean = feature in now

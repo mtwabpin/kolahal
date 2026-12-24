@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:56]
+// LAST_UPDATED: [2026-12-24 Thu 13:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -16,7 +16,7 @@ class Config private constructor(private val prefs: SharedPreferences) {
 
     /** A setting changed: the Lab features that are on follow ([Lab.now]), then the UI. */
     private fun changed() {
-        Lab.now = Lab.features(this).toSet()
+        Lab.follow { Lab.features(this).toSet() }
         _version.update { it + 1 }
     }
 
@@ -48,7 +48,7 @@ class Config private constructor(private val prefs: SharedPreferences) {
     // After the fields: both read settings.
     init {
         migrate()
-        Lab.now = Lab.features(this).toSet()
+        Lab.follow { Lab.features(this).toSet() }
     }
 
     @Suppress("UNCHECKED_CAST")

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:55]
+// LAST_UPDATED: [2026-12-24 Thu 13:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -135,6 +135,31 @@ class LabTest {
         assertNull(Keys.byName("lab.plugin-pages"))
         assertTrue("lab.plugin-pages" in Keys.REMOVED)
         assertEquals(mapOf("lab.on" to "on"), Keys.migrate(mapOf("lab.on" to "on", "lab.plugin-pages" to "on")))
+    }
+
+    /** Two settings changed at once, on two threads: what was read first never stands over what was read after it. */
+    @Test
+    fun theLastChangeStands() {
+        val before = Lab.now
+        try {
+            val setting = java.util.concurrent.atomic.AtomicReference(emptySet<Lab.Feature>())
+            val read = java.util.concurrent.CountDownLatch(1)
+            val slow = kotlin.concurrent.thread {
+                Lab.follow {
+                    val old = setting.get()
+                    read.countDown()
+                    Thread.sleep(100)
+                    old
+                }
+            }
+            read.await()
+            setting.set(setOf(Lab.Feature.LEARN))
+            Lab.follow { setting.get() }
+            slow.join()
+            assertEquals(setOf(Lab.Feature.LEARN), Lab.now)
+        } finally {
+            Lab.now = before
+        }
     }
 
     /** Learn commands: a word of `help`, there only with it on. */
