@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 13:46]
+// LAST_UPDATED: [2026-12-24 Thu 14:52]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -20,6 +20,7 @@ import com.mtwabpin.kolahal.commands.CommandParsing
 import com.mtwabpin.kolahal.commands.CommandSearch
 import com.mtwabpin.kolahal.commands.CommandsOff
 import com.mtwabpin.kolahal.commands.InstantRun
+import com.mtwabpin.kolahal.commands.LabCommands
 import com.mtwabpin.kolahal.commands.Pipes
 import com.mtwabpin.kolahal.commands.TtyCommands
 import com.mtwabpin.kolahal.data.Config
@@ -374,7 +375,8 @@ class CommandProcessor(context: Context, private val ui: TerminalUi) : CommandGr
                 "calls" -> people.calls(args)
                 "call", "dial" -> people.call(rest)
                 "sms", "text" -> people.sms(args)
-                "reply" -> replies.run(rest, chat)
+                // A command only while Lab has it: otherwise a plugin or an app of that name.
+                "reply" if LabCommands.isReply(name) -> replies.run(rest, chat)
                 "contacts", "contact" -> people.listContacts(rest)
                 "crashes" -> logCommands.crashes(args)
                 "setup" -> if (args.firstOrNull() == "text") systemCommands.setupText() else ui.openScreen(Screen.SETUP)

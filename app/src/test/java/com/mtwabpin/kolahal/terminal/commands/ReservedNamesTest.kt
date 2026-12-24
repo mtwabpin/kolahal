@@ -1,10 +1,12 @@
-// LAST_UPDATED: [2026-12-24 Thu 14:34]
+// LAST_UPDATED: [2026-12-24 Thu 14:52]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
 import com.mtwabpin.kolahal.commands.CommandCatalog
 import com.mtwabpin.kolahal.commands.ControlSpecs
 import com.mtwabpin.kolahal.commands.InstantRun
+import com.mtwabpin.kolahal.data.Lab
+import com.mtwabpin.kolahal.withLab
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -36,7 +38,13 @@ class ReservedNamesTest {
  */
 class DispatchNamesTest {
     /** The string labels of the `when (name)` in `execute`, read from the source. */
-    private val dispatched: Set<String> by lazy {
+    private val dispatched: Set<String> by lazy { labels("""(?:\s+if\s.*)?""").toSet() }
+
+    /** Those with no condition of their own (`"reply" if …`): these are commands whatever the Lab switches say. */
+    private val always: Set<String> by lazy { labels("").toSet() }
+
+    /** The labels whose line goes on with [condition] before its arrow. */
+    private fun labels(condition: String): List<String> {
         val lines =
             com.mtwabpin.kolahal.sourceFile("src/main/java/com/mtwabpin/kolahal/terminal/commands/CommandProcessor.kt")
                 .readLines()
@@ -45,10 +53,9 @@ class DispatchNamesTest {
         // Its own `else`, four spaces further in: one of a `when` inside a branch stands deeper.
         val otherwise = lines[start].takeWhile { it == ' ' } + "    else ->"
         val end = (start + 1 until lines.size).first { lines[it].startsWith(otherwise) }
-        val label = Regex("^\\s*((?:\"[^\"]+\",\\s*)*\"[^\"]+\")\\s*->")
-        (start + 1 until end).mapNotNull { label.find(lines[it])?.groupValues?.get(1) }
+        val label = Regex("^\\s*((?:\"[^\"]+\",\\s*)*\"[^\"]+\")$condition\\s*->")
+        return (start + 1 until end).mapNotNull { label.find(lines[it])?.groupValues?.get(1) }
             .flatMap { Regex("\"([^\"]+)\"").findAll(it).map { m -> m.groupValues[1] }.toList() }
-            .toSet()
     }
 
     @Test
@@ -59,7 +66,7 @@ class DispatchNamesTest {
 
     @Test
     fun everyNameDispatchedIsACommandOrAnotherNameForOne() {
-        for (name in dispatched) {
+        for (name in always) {
             assertTrue(
                 "$name is dispatched but isn't a command or a synonym (CommandCatalog.COMMANDS, CommandCatalog.SYNONYMS)",
                 name in CommandCatalog.RESERVED_NAMES
@@ -69,6 +76,13 @@ class DispatchNamesTest {
                 InstantRun.canonical(name) in CommandCatalog.COMMAND_NAMES
             )
         }
+    }
+
+    /** With every Lab feature on, the commands they add count too. */
+    @Test
+    fun soIsEveryNameLabAdds() = withLab(*Lab.Feature.entries.toTypedArray()) {
+        for (name in dispatched) assertTrue("$name is dispatched but isn't reserved", name in CommandCatalog.RESERVED_NAMES)
+        everyCommandIsDispatched()
     }
 
     @Test
