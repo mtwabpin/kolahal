@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 21:48]
+// LAST_UPDATED: [2026-12-24 Thu 16:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -412,7 +412,7 @@ internal fun NarrowRows(
             widths,
             maxHeight.value,
             moreDp.toFloat(),
-            listRowLeastDp(items, details = false, page = false),
+            listRowLeastDp(items, details = false),
             growDp,
             style,
             endStyle,
@@ -508,7 +508,7 @@ internal fun NarrowTiles(
             widths,
             maxHeight.value - heads.sumOf { it.heightDp } - gap.value * heads.size,
             moreDp + gap.value,
-            listRowLeastDp(items, details = true, page = false),
+            listRowLeastDp(items, details = true),
             growDp = 0f,
             style,
             endStyle,

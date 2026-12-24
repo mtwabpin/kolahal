@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:01]
+// LAST_UPDATED: [2026-12-24 Thu 16:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -64,6 +64,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -112,7 +113,8 @@ import com.mtwabpin.kolahal.ui.PAGE_WIDTH
 import com.mtwabpin.kolahal.ui.PageBack
 import com.mtwabpin.kolahal.ui.PageStack
 import com.mtwabpin.kolahal.ui.PopIn
-import com.mtwabpin.kolahal.ui.animatedItemsIndexed
+import com.mtwabpin.kolahal.ui.StayAtTop
+import com.mtwabpin.kolahal.ui.animatedItem
 import com.mtwabpin.kolahal.ui.clearOfSides
 import com.mtwabpin.kolahal.ui.closeOut
 import com.mtwabpin.kolahal.ui.crossFade
@@ -138,6 +140,9 @@ import java.time.ZoneId
 
 /** The test tag of a plugin page's card [index], from 0. */
 internal fun pageCardTag(index: Int) = "plugin-page-card-$index"
+
+/** The test tag of the list a plugin page's cards are in. */
+internal const val PAGE_CARDS_TAG = "plugin-page-cards"
 
 /** The test tag of a plugin page's button [index], from 0. */
 internal fun pageButtonTag(index: Int) = "plugin-page-button-$index"
@@ -188,8 +193,8 @@ internal object PageSaid {
  *   and the wavy line shows the run. An old page says its age after its subtitle ([PageSubtitleLine]),
  *   and one with a refresh runs it once as it comes back to the front ([PageAge.due]).
  * - The cards, top to bottom at the page's width, in the Plain look. A card's size gives its height,
- *   the same at any width ([WidgetSizes.pageHeightDp]). A list and a table are as tall as their rows
- *   ([pageListDp], [pageTableDp]), a text as tall as its lines, and a stat and an agenda as tall as
+ *   the same at any width ([WidgetSizes.pageHeightDp]). A list is no card but a heading over a group of rows, as the
+ *   app's own lists are ([pageList]). A table is as tall as its rows ([pageTableDp]), a text as tall as its lines, and a stat and an agenda as tall as
  *   what they hold, with their size as the least; a chart grows with a larger font ([pageChartDp]).
  *   The page scrolls. A tap on a card with an action, or on a row or a button inside it, runs the
  *   plugin again ([TerminalViewModel.pluginPageTap]).
@@ -465,17 +470,17 @@ private fun PluginPageBody(vm: TerminalViewModel, state: PluginPageState?, snack
 }
 
 /**
- * The page's [cards], top to bottom, between the bars' [padding]. A list is as tall as its rows,
- * whatever its size ([pageListDp]); a text is as tall as its lines ([pageTextDp]); a stat and an agenda
+ * The page's [cards], top to bottom, between the bars' [padding]. A list is a heading over its rows, whatever its
+ * size, each row an item of the page's own list, so only the rows in view are made ([pageList]). A text is as tall as its lines ([pageTextDp]); a stat and an agenda
  * show every value and event, at least as tall as their size ([pageStatDp], [pageAgendaDp]); a chart
  * grows with a larger font ([pageChartDp]); a web card is as tall as its page says ([WebArea.heightDp]); any other card is
  * as tall as its size. A card's own `title` is its name, and a card without one has none: no line,
- * and nothing a screen reader says, repeats the page's title. For a screen reader a list's card says
- * its heading and how many rows it has ([pageListWords]), and each row is an item of its own. A long-press on one with a menu, or on a
+ * and nothing a screen reader says, repeats the page's title. A long-press on one with a menu, or on a
  * row or an event with one, opens it ([menus]).
  *
  * A run that changes the page changes the card in each place, which stays where it is ([ChangesInPlace]); the
- * list stays where it was scrolled to. Another view of the page starts at the top.
+ * list stays where it was scrolled to, and at its top it stays there as rows come over the others ([StayAtTop]).
+ * Another view of the page starts at the top.
  */
 @Composable
 private fun PageCards(
@@ -498,11 +503,12 @@ private fun PageCards(
         if (lastView[0] != view) list.requestScrollToItem(0)
         lastView[0] = view
     }
+    StayAtTop(list, cards)
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val pageDp = (maxWidth - SIDE * 2).value.toInt()
         // Pictures are fetched as on the widgets page, from the hosts the plugin may reach. The cards
-        // draw as a page's ([LocalOnPage]): a list draws every row, a chart and its dots draw for the
-        // room a page has, and a picture that shows whole tells the page its height ([LocalPagePictures]).
+        // draw as a page's ([LocalOnPage]): a chart and its dots draw for the room a page has, and a
+        // picture that shows whole tells the page its height ([LocalPagePictures]).
         CompositionLocalProvider(
             LocalWidgetsShown provides true,
             LocalPictureScript provides state.script,
@@ -510,8 +516,10 @@ private fun PageCards(
             LocalPagePictures provides pictures,
             LocalPageKey provides PageKey(state.turn, state.page?.title),
         ) {
+            // How each list draws its rows, worked out once for all of them.
+            val plans = cards.mapIndexed { i, c -> key(i) { (c.spec as? WidgetSpec.Rows)?.let { rememberPageList(it, pageDp) } } }
             LazyColumn(
-                Modifier.fillMaxSize(),
+                Modifier.fillMaxSize().testTag(PAGE_CARDS_TAG),
                 state = list,
                 contentPadding = PaddingValues(
                     start = SIDE,
@@ -519,77 +527,82 @@ private fun PageCards(
                     top = padding.calculateTopPadding() + 8.dp,
                     bottom = padding.calculateBottomPadding() + 16.dp,
                 ),
-                verticalArrangement = Arrangement.spacedBy(GAP),
             ) {
-                // A card's place is its key.
-                animatedItemsIndexed(cards, key = { i, _ -> i }) { i, shownCard ->
-                    ChangesInPlace(
-                        state.script to shownCard,
-                        // A web card is the same one while its page is: new data goes to it, and nothing loads again.
-                        kind = Triple(state.script, shownCard.spec::class, (shownCard.spec as? WidgetSpec.Web)?.let { it.file ?: it.html }),
-                        label = "card",
-                        // A web card is as tall as its page says at each moment.
-                        resizes = shownCard.spec !is WidgetSpec.Web,
-                    ) { (plugin, card) ->
-                        // One that fades out as another plugin's page comes asks for nothing any more.
-                        val web = (card.spec as? WidgetSpec.Web)?.let { rememberWebArea(it, plugin) { t -> if (plugin == state.script) onWebTap(t) } }
-                        // A phone that can't show a web card has its words, as a text.
-                        val spec = card.spec.let { s ->
-                            if (s is WidgetSpec.Web && web?.state == WebArea.State.ABSENT) WidgetSpec.Text(s.base, s.alt) else s
-                        }
-                        // The card draws its own title alone ([LocalOnPage]). One without a title has the
-                        // page's in its menu, whose sheet needs a name. A screen reader hears only the card's
-                        // own: the top bar says the page's once, and no card repeats it.
-                        val own = spec.base.title
-                        val title = own ?: state.page?.title.orEmpty()
-                        val now = remember(spec) { System.currentTimeMillis() / 1000 }
-                        // A list's rows are items of their own here: the card says its heading and how many.
-                        val lastIsToday = rememberLastIsToday(spec, LocalContentSetAt.current)
-                        val description = remember(spec, own, zone, clock24, lastIsToday) {
-                            // Switches do too, and a card with nothing more to say is no item, unless it takes a press.
-                            if (spec is WidgetSpec.Rows) pageListWords(own, spec)
-                            else (spec as? WidgetSpec.Toggles)?.let { pageTogglesWords(own, it) }?.ifEmpty { null }
-                                ?: if (spec is WidgetSpec.Toggles && spec.base.menu.isEmpty() && spec.base.button == null && spec.cardTap == null) ""
-                                else WidgetWords.description(own, spec, now, zone, clock24, lastIsToday = lastIsToday)
-                        }
-                        val tap = spec.cardTap
-                        // A list and a table are as tall as their rows, and a text as its lines, whatever their size. A
-                        // stat and an agenda show every value and event, and their size is their least height. A chart grows
-                        // with a larger font. Any other card is as tall as its size, and a picture that shows whole as
-                        // its own shape.
-                        val sizeDp = WidgetSizes.pageHeightDp(card.size)
-                        val heightDp = when (spec) {
-                            is WidgetSpec.Rows -> pageListDp(spec, pageDp)
-                            is WidgetSpec.Table -> pageTableDp(spec, widthDp = pageDp)
-                            is WidgetSpec.Text -> pageTextDp(spec, pageDp)
-                            is WidgetSpec.Stat -> pageStatDp(spec, pageDp, sizeDp)
-                            is WidgetSpec.Agenda -> pageAgendaDp(spec, pageDp, sizeDp)
-                            is WidgetSpec.Chart -> pageChartDp(spec, sizeDp)
-                            is WidgetSpec.Toggles -> pageTogglesDp(spec, pageDp)
-                            is WidgetSpec.Web -> web?.heightDp ?: sizeDp
-                            else -> pictures.heightDp(spec, sizeDp)
-                        }
-                        // A shader's sliders are under its card, and change its scene with no run ([SceneControls]).
-                        val controls = if (spec is WidgetSpec.Shader) rememberSceneControls(spec) else null
-                        // A tap on a scene opens it over the whole screen, unless the card has a tap of its own.
-                        val full = if (spec is WidgetSpec.Shader) rememberFullScene(description) else null
-                        val opens = full?.takeIf { it.opens(tap) }
-                        CompositionLocalProvider(LocalSceneControls provides controls, LocalFullScene provides full, LocalWebArea provides web) {
-                            Column {
-                                WidgetCard(
-                                    title = title,
-                                    height = heightDp.dp,
-                                    spec = spec,
-                                    note = null,
-                                    description = description,
-                                    modifier = Modifier.testTag(pageCardTag(i)),
-                                    onClick = tap?.let { t -> { onTap(t) } } ?: opens?.let { it::show },
-                                    onClickLabel = if (opens != null) FullScene.OPEN else tap?.label,
-                                    onTap = onTap,
-                                    menus = menus,
-                                    stamp = stamp,
-                                )
-                                if (controls != null) SceneSliders(controls)
+                cards.forEachIndexed { i, shownCard ->
+                    val rows = shownCard.spec as? WidgetSpec.Rows
+                    val plan = plans[i]
+                    if (rows != null && plan != null) {
+                        pageList(i, rows, plan, rows.base.title ?: state.page?.title.orEmpty(), menus, onTap)
+                        return@forEachIndexed
+                    }
+                    // A card's place is its key. It has the room over it, as the rows of a list have less.
+                    animatedItem(key = i, contentType = shownCard.spec::class) {
+                        if (i > 0) Spacer(Modifier.height(GAP))
+                        ChangesInPlace(
+                            state.script to shownCard,
+                            // A web card is the same one while its page is: new data goes to it, and nothing loads again.
+                            kind = Triple(state.script, shownCard.spec::class, (shownCard.spec as? WidgetSpec.Web)?.let { it.file ?: it.html }),
+                            label = "card",
+                            // A web card is as tall as its page says at each moment.
+                            resizes = shownCard.spec !is WidgetSpec.Web,
+                        ) { (plugin, card) ->
+                            // One that fades out as another plugin's page comes asks for nothing any more.
+                            val web = (card.spec as? WidgetSpec.Web)?.let { rememberWebArea(it, plugin) { t -> if (plugin == state.script) onWebTap(t) } }
+                            // A phone that can't show a web card has its words, as a text.
+                            val spec = card.spec.let { s ->
+                                if (s is WidgetSpec.Web && web?.state == WebArea.State.ABSENT) WidgetSpec.Text(s.base, s.alt) else s
+                            }
+                            // The card draws its own title alone ([LocalOnPage]). One without a title has the
+                            // page's in its menu, whose sheet needs a name. A screen reader hears only the card's
+                            // own: the top bar says the page's once, and no card repeats it.
+                            val own = spec.base.title
+                            val title = own ?: state.page?.title.orEmpty()
+                            val now = remember(spec) { System.currentTimeMillis() / 1000 }
+                            val lastIsToday = rememberLastIsToday(spec, LocalContentSetAt.current)
+                            val description = remember(spec, own, zone, clock24, lastIsToday) {
+                                // Switches are items of their own, and a card with nothing more to say is no item, unless it takes a press.
+                                (spec as? WidgetSpec.Toggles)?.let { pageTogglesWords(own, it) }?.ifEmpty { null }
+                                    ?: if (spec is WidgetSpec.Toggles && spec.base.menu.isEmpty() && spec.base.button == null && spec.cardTap == null) ""
+                                    else WidgetWords.description(own, spec, now, zone, clock24, lastIsToday = lastIsToday)
+                            }
+                            val tap = spec.cardTap
+                            // A table is as tall as its rows, and a text as its lines, whatever their size. A
+                            // stat and an agenda show every value and event, and their size is their least height. A chart grows
+                            // with a larger font. Any other card is as tall as its size, and a picture that shows whole as
+                            // its own shape.
+                            val sizeDp = WidgetSizes.pageHeightDp(card.size)
+                            val heightDp = when (spec) {
+                                is WidgetSpec.Table -> pageTableDp(spec, widthDp = pageDp)
+                                is WidgetSpec.Text -> pageTextDp(spec, pageDp)
+                                is WidgetSpec.Stat -> pageStatDp(spec, pageDp, sizeDp)
+                                is WidgetSpec.Agenda -> pageAgendaDp(spec, pageDp, sizeDp)
+                                is WidgetSpec.Chart -> pageChartDp(spec, sizeDp)
+                                is WidgetSpec.Toggles -> pageTogglesDp(spec, pageDp)
+                                is WidgetSpec.Web -> web?.heightDp ?: sizeDp
+                                else -> pictures.heightDp(spec, sizeDp)
+                            }
+                            // A shader's sliders are under its card, and change its scene with no run ([SceneControls]).
+                            val controls = if (spec is WidgetSpec.Shader) rememberSceneControls(spec) else null
+                            // A tap on a scene opens it over the whole screen, unless the card has a tap of its own.
+                            val full = if (spec is WidgetSpec.Shader) rememberFullScene(description) else null
+                            val opens = full?.takeIf { it.opens(tap) }
+                            CompositionLocalProvider(LocalSceneControls provides controls, LocalFullScene provides full, LocalWebArea provides web) {
+                                Column {
+                                    WidgetCard(
+                                        title = title,
+                                        height = heightDp.dp,
+                                        spec = spec,
+                                        note = null,
+                                        description = description,
+                                        modifier = Modifier.testTag(pageCardTag(i)),
+                                        onClick = tap?.let { t -> { onTap(t) } } ?: opens?.let { it::show },
+                                        onClickLabel = if (opens != null) FullScene.OPEN else tap?.label,
+                                        onTap = onTap,
+                                        menus = menus,
+                                        stamp = stamp,
+                                    )
+                                    if (controls != null) SceneSliders(controls)
+                                }
                             }
                         }
                     }

@@ -1046,7 +1046,7 @@ in the pages' window. The plugin runs in =:script= and never draws; its page tra
    the page left one out. Beside a button of the page's own they are arrows, or names in a line over
    it, as its =pager= says ([[src:ui/widgets/PluginPageScreen.kt::internal object PageButtonRow][PageButtonRow]]), and a sideways swipe over the page turns it,
    as the tabs' swipe does ([[src:ui/FeatureTabs.kt::fun Modifier.tabSwipes][tabSwipes]]). Its =views= are =ConnectedChoices= under the title
-   ([[src:ui/widgets/PluginPageScreen.kt::private fun PageViews][PageViews]]); another view's cards come in a list of their own, at its top. Each is a tap
+   ([[src:ui/widgets/PluginPageScreen.kt::internal fun PageViews][PageViews]]); another view's cards come in a list of their own, at its top. Each is a tap
    with its =args= and its label as =event.label=.
 9. *A page over a page.* A tap on a page with =page = "plugin"= opens its run's page over the one
    that shows ([[src:terminal/PluginPageRuns.kt::internal object PluginPageStack][PluginPageStack]]): the pages under it are =PluginPageState.under=, so
@@ -1064,8 +1064,10 @@ runs are still marked, and =page.show= returns false in them.
 
 A page has the room a widget lacks, and no pager under a finger: =PageCards= gives its cards
 [[src:ui/widgets/ScriptWidgets.kt::internal val LocalOnPage][LocalOnPage]], the one difference from the widgets page. There a list keeps 60 rows
-(=WidgetParser.MAX_PAGE_ITEMS=) and is as tall as they are, with its footer under them
-(=pageListDp=); a text, a stat and an agenda show every word, value and event (=pageTextDp=,
+(=WidgetParser.MAX_PAGE_ITEMS=) and is no card: [[src:ui/widgets/PageList.kt::fun LazyListScope.pageList(][pageList]] adds a heading, a segment for each row and
+the footer to the page's own lazy list, so only the rows in view are made. What all rows share (the
+room for icons, the scale of the bars, where values go) is worked out once (=PageListPlan=), and a
+row has an arrow only where its tap opens a page (=PageListRows.opensPage=). A text, a stat and an agenda show every word, value and event (=pageTextDp=,
 =pageStatDp=, =pageAgendaDp=); a card is named by its own title alone; and a large chart names its
 points along the bottom and calls out its highest point, a line its lowest too (=ChartPoints=,
 =ChartMarks.shown=). A finger on its plot picks a point (=detectPicks=), which only the head shows:

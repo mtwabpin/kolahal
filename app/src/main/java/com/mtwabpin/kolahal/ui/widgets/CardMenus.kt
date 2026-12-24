@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:13]
+// LAST_UPDATED: [2026-12-24 Thu 16:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -38,6 +38,7 @@ import com.mtwabpin.kolahal.terminal.ActionPlace
 import com.mtwabpin.kolahal.terminal.CardMenu
 import com.mtwabpin.kolahal.terminal.LogAction
 import com.mtwabpin.kolahal.ui.Labeled
+import com.mtwabpin.kolahal.widgets.WidgetBase
 import com.mtwabpin.kolahal.widgets.WidgetButton
 import com.mtwabpin.kolahal.widgets.WidgetTap
 
@@ -193,6 +194,15 @@ internal fun Modifier.partTap(
  */
 @Immutable
 internal class CardButtonSlot(val button: WidgetButton, val onTap: ((WidgetTap) -> Unit)?)
+
+/**
+ * The menu of the card with [base], named [title]: its button's action first, so it is reached also where no button is drawn,
+ * then its own entries ([WidgetBase.menu]). Null without either. Pure.
+ */
+internal fun cardMenu(title: String, base: WidgetBase): CardMenu? {
+    val button = base.button?.tap?.takeIf { t -> base.menu.none { it.args == t.args } }
+    return (listOfNotNull(button) + base.menu).takeIf { it.isNotEmpty() }?.let { CardMenu(title, null, it) }
+}
 
 /** The card's button, for the content's name line ([NameLine]). Null on a card without one. */
 internal val LocalCardButton = compositionLocalOf<CardButtonSlot?> { null }
