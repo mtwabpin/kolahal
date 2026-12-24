@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:43]
+// LAST_UPDATED: [2026-12-24 Thu 17:07]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -49,6 +49,7 @@ import com.mtwabpin.kolahal.ui.ROW
 import com.mtwabpin.kolahal.ui.animatedItem
 import com.mtwabpin.kolahal.ui.home.colorOf
 import com.mtwabpin.kolahal.ui.largeText
+import com.mtwabpin.kolahal.ui.onFirstLine
 import com.mtwabpin.kolahal.ui.theme.segColors
 import com.mtwabpin.kolahal.ui.theme.segShapes
 import com.mtwabpin.kolahal.widgets.WidgetBase
@@ -356,9 +357,9 @@ private fun PageListRow(
         tap = PageListRows.tap(row, own.tap),
         menu = rowMenu(row),
         role = if (row.done != null) Role.Checkbox else Role.Button,
-        leading = if (plan.leading <= 0.dp) null else ({ PageRowMark(row, plan, color, role) }),
+        leading = if (plan.leading <= 0.dp) null else ({ Box(Modifier.onFirstLine()) { PageRowMark(row, plan, color, role) } }),
         trailing = if (value == null && !arrow && plan.bars == null) null else ({
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.onFirstLine(), verticalAlignment = Alignment.CenterVertically) {
                 if (plan.bars != null) RangeSlot(row, plan.bars, color ?: role, scheme.surfaceContainerHigh, type.labelLarge, muted)
                 else if (value != null) RowText(rowText(value), type.labelLarge, muted)
                 if (arrow) Icon(
