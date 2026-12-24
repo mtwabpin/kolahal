@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 14:59]
+// LAST_UPDATED: [2026-12-25 Fri 00:28]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -505,6 +505,26 @@ class CommandFamiliesTest {
                     it.id
                 ); store.remove(it.id)
             }
+        }
+    }
+
+    /** `plugin set` checks an option that is a number or a time as its field in the sheet does, and stores it as the plugin reads it. */
+    @Test
+    fun optionsWithAFieldAreCheckedAtThePrompt() {
+        val repo = com.mtwabpin.kolahal.data.ScriptRepository.get(context)
+        val s = repo.create(
+            "cptestfield",
+            com.mtwabpin.kolahal.data.ScriptLang.LUA,
+            "-- @option goal 8 [number 0..20] Glasses\n-- @option at 07:30 [time] When\nreturn 1"
+        )
+        try {
+            assertEquals(listOf("cptestfield: goal = 12"), run("plugin set cptestfield goal 12"))
+            assertEquals("goal must be a whole number from 0 to 20", run("plugin set cptestfield goal 40").single())
+            assertEquals(listOf("cptestfield: goal = 12"), run("plugin set cptestfield goal"))
+            assertEquals(listOf("cptestfield: at = 06:05"), run("plugin set cptestfield at 6:05"))
+            assertEquals("at must be a time\nWrite it as 07:30", run("plugin set cptestfield at soon").single())
+        } finally {
+            repo.delete(s.id)
         }
     }
 

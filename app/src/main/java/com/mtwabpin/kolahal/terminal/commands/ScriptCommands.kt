@@ -1,9 +1,10 @@
-// LAST_UPDATED: [2026-12-24 Thu 13:40]
+// LAST_UPDATED: [2026-12-25 Fri 00:28]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
 import android.content.Context
 import android.text.format.DateUtils
+import com.mtwabpin.kolahal.apps.AppRepository
 import com.mtwabpin.kolahal.commands.CommandParsing
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.LogContext
@@ -20,6 +21,7 @@ import com.mtwabpin.kolahal.data.shortTime
 import com.mtwabpin.kolahal.notify.Notifier
 import com.mtwabpin.kolahal.script.InstallConsent
 import com.mtwabpin.kolahal.script.LineDiff
+import com.mtwabpin.kolahal.script.OptionField
 import com.mtwabpin.kolahal.script.PlannedRuns
 import com.mtwabpin.kolahal.script.PluginData
 import com.mtwabpin.kolahal.script.PluginFolders
@@ -42,6 +44,7 @@ import com.mtwabpin.kolahal.terminal.ScriptChanges
 import com.mtwabpin.kolahal.terminal.ServiceAsks
 import com.mtwabpin.kolahal.terminal.TerminalUi
 import com.mtwabpin.kolahal.terminal.runNowWithText
+import java.time.LocalDate
 import java.time.ZoneId
 
 /**
@@ -659,7 +662,8 @@ class ScriptCommands(
 
     /**
      * `script set <name> [<option> [<value…>|--reset]]`: lists the script's `@option`s and their
-     * values, or changes one; the value "" is an empty text. A change goes as one in the Scripts sheet
+     * values, or changes one; the value "" is an empty text. A number, a day, a time or an app is checked
+     * as its field in the sheet does ([OptionField.typed]). A change goes as one in the Scripts sheet
      * does ([ScriptActions.optionSet]).
      */
     private fun option(s: Script, args: List<String>) {
@@ -678,7 +682,8 @@ class ScriptCommands(
                     LogContext.of(
                         LogContext.DESC to listOf(
                             o.desc,
-                            o.choices.joinToString("|")
+                            o.choices.joinToString("|"),
+                            o.field?.let(OptionField::words).orEmpty(),
                         ).filter { it.isNotBlank() }.joinToString(" · "),
                         LogContext.COMMAND to "plugin set ${s.name} ${o.name} ",
                     ) + LogContext.ALIGNED,
@@ -711,7 +716,11 @@ class ScriptCommands(
             }
 
             else -> {
-                val value = rest.joinToString(" ")
+                var value = rest.joinToString(" ")
+                if (o.field != null) when (val typed = OptionField.typed(o.name, o.field, value, LocalDate.now(), ::appNames)) {
+                    is OptionField.Typed.Ok -> value = typed.value
+                    is OptionField.Typed.No -> return error(typed.why)
+                }
                 if (o.choices.isNotEmpty() && value !in o.choices) return error(
                     "${o.name} must be one of ${
                         o.choices.joinToString(
@@ -724,6 +733,14 @@ class ScriptCommands(
                 ScriptActions.optionSet(context, s.name, o.name)
             }
         }
+    }
+
+    /** The apps the app list shows, by the names it shows and those they gave themselves, for an option that is an app. */
+    private fun appNames(): List<OptionField.AppName> {
+        val apps = AppRepository.get(context)
+        // The list may still be loading in a command typed right after a start.
+        if (apps.apps.value.isEmpty()) apps.awaitLoaded(3_000)
+        return apps.apps.value.flatMap { listOf(OptionField.AppName(it.label, it.pkg), OptionField.AppName(it.originalLabel, it.pkg)) }
     }
 
     /**

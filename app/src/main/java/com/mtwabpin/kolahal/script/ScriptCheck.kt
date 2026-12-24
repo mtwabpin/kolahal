@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 15:45]
+// LAST_UPDATED: [2026-12-25 Fri 00:28]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -14,7 +14,8 @@ import com.mtwabpin.kolahal.widgets.WidgetSize
  * - a name the API doesn't have (`http.gte`),
  * - a call that needs a `@uses` line the script lacks, and a file it names outside `files` ([namedFiles]),
  * - `@` lines Kolahal doesn't know or can't read (`@evrey 1h`, `@at 25:00`, `@on unlok`,
- *   `@on notification com.example/chat`, `@widget graph`, `@icon sunn`, `@connects https://x.com/`).
+ *   `@on notification com.example/chat`, `@widget graph`, `@icon sunn`, `@connects https://x.com/`,
+ *   `@option goal 30 [number 0..20] …`).
  * - `@modules` and `require` that don't agree ([modulesIssues]).
  * A plugin's modules are read as its main file is, but for the header, which only the main file has.
  * These are hints, not errors. The script is saved either way.
@@ -295,6 +296,10 @@ object ScriptCheck {
                             "@uses $it isn't valid: ${ScriptMeta.USES.joinToString(", ")}"
                         )
                     }
+
+                "option" -> ScriptMeta.option(rest)?.let { (option, problem) ->
+                    if (problem != null) out += Issue(i + 1, "@option ${option.name}: $problem")
+                }
 
                 "widget" -> widgetIssue(rest)?.let { out += Issue(i + 1, it) }
                 "icon" -> when (val icon = rest.trim()) {

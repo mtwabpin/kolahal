@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 15:45]
+// LAST_UPDATED: [2026-12-25 Fri 00:28]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -7,6 +7,7 @@ import com.mtwabpin.kolahal.data.StyledText
 import com.mtwabpin.kolahal.data.sha256Hex
 import com.mtwabpin.kolahal.script.ScriptMeta.value
 import com.mtwabpin.kolahal.shader.ShaderValues
+import com.mtwabpin.kolahal.widgets.FormField
 import com.mtwabpin.kolahal.widgets.WidgetIcons
 import com.mtwabpin.kolahal.widgets.WidgetKind
 import com.mtwabpin.kolahal.widgets.WidgetSize
@@ -23,7 +24,8 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
  *                            `notification <package> …` runs only for those apps ([notificationApps])
  *   -- @uses <what>[, ...] — what it needs, the internet too (see [USES]); without it, those calls fail
  *   -- @secret <NAME> <site> <description> — a key you set, read with secrets.get, sent only to <site> ([Secret])
- *   -- @option <name> <default> <description> — a setting you change without editing the code, read as options.<name> ([Option])
+ *   -- @option <name> <default> <description> — a setting you change without editing the code, read as options.<name> ([Option]).
+ *                            `[number 0..20]`, `[date]`, `[time]` or `[app]` before the description says what it takes ([OptionField])
  *   -- @connects <host> [<host> ...] — the hosts its requests go to; a request to another one stops the run ([connects])
  *
  * Directives that name the outside service it talks to, for About this service ([service]):
@@ -534,12 +536,15 @@ object ScriptMeta {
      * `script set`, without editing its code. The script reads it as `options.city`.
      * - The default is one word, `"quoted words"` or `""`.
      * - `metric|imperial` makes a choice. Its first value is the default.
+     * - `[number 0..20]`, `[date]`, `[time]` or `[app]` before the description makes it a form's [field]
+     *   ([OptionField]). Null for text and for a choice.
      */
     data class Option(
         val name: String,
         val default: String,
         val choices: List<String>,
-        val desc: String
+        val desc: String,
+        val field: FormField? = null,
     )
 
     private val optionLine = Regex("""^\s*(--|//)\s*@option\b[ \t]*(.*)$""", RegexOption.MULTILINE)
@@ -547,26 +552,30 @@ object ScriptMeta {
     private val optionRest = Regex("^(\"[^\"]*\"|\\S+)\\s*(.*)$")
 
     /** Every well-formed `@option` line. If a name appears twice, the first line wins. */
-    fun options(code: String): List<Option> = optionLine.findAll(code).mapNotNull { m ->
-        val parts = words(m.groupValues[2]).split(spaces, limit = 2)
-        val name = parts.getOrNull(0)?.takeIf(optionName::matches) ?: return@mapNotNull null
-        val rest = optionRest.find(parts.getOrNull(1).orEmpty().trim()) ?: return@mapNotNull Option(
-            name,
-            "",
-            emptyList(),
-            ""
-        )
+    fun options(code: String): List<Option> =
+        optionLine.findAll(code).mapNotNull { m -> option(m.groupValues[2])?.first }.distinctBy { it.name }.toList()
+
+    /**
+     * What an `@option` line says, from the [line]'s text after `@option`, and what is wrong with the brackets
+     * before its description ([OptionField.read]), if anything. Null when it names no option.
+     */
+    internal fun option(line: String): Pair<Option, String?>? {
+        val parts = words(line).split(spaces, limit = 2)
+        val name = parts.getOrNull(0)?.takeIf(optionName::matches) ?: return null
+        val rest = optionRest.find(parts.getOrNull(1).orEmpty().trim()) ?: return Option(name, "", emptyList(), "") to null
         val raw = rest.groupValues[1]
         val choices =
             if (!raw.startsWith('"') && '|' in raw) raw.split('|').filter { it.isNotEmpty() }
                 .distinct() else emptyList()
-        Option(
+        val read = OptionField.read(name, raw, choices.isNotEmpty(), rest.groupValues[2].trim())
+        return Option(
             name,
             choices.firstOrNull() ?: raw.removeSurrounding("\""),
             choices,
-            rest.groupValues[2].trim()
-        )
-    }.distinctBy { it.name }.toList()
+            read.desc,
+            read.field,
+        ) to read.problem
+    }
 
     /** `@widget stat 2x1`: the script has a widget of this [kind]. [size] is the size it gets when placed. */
     data class Widget(val kind: WidgetKind, val size: WidgetSize)

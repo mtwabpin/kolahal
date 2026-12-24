@@ -232,6 +232,10 @@ Where each ready-made widget is in the code:
 - *An option change* runs the placed widgets that read the option, wherever it is set: on the
   widget's settings page, in the script's sheet on the Scripts screen, or
   with =script set=.
+- *An option's field.* =[number 0..20 kg]=, =[date today..]=, =[time]= or =[app]= before an =@option='s description
+  (=OptionField=) makes it a form's field (=FormField=), checked by =FormChecks=. A tap on its row opens the time
+  picker, the calendar or the list of apps at once, and a pick there saves it; a number has a box. The plugin still reads text.
+  A value from before that doesn't fit is kept and isn't used, and the row says so.
 - *Backups.* A script widget whose script is missing is placed all the same. Its card says
   "Script removed" until you remove it or a script takes the name.
 - *The picker* lists Kolahal's own widgets as plain rows: a name, the kind and the start size, with

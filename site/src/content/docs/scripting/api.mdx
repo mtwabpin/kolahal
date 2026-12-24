@@ -11027,8 +11027,9 @@ if (args[0] === "add") {
 ### options
 
 The plugin's [`@option`](/scripting/overview/#options) settings by name, as text. Each value is the
-one you set in its sheet or with `plugin set`, or else the default from its line. In code typed at
-the prompt, `options` is empty.
+one you set in its sheet or with `plugin set`, or else the default from its line. An option can be
+[a number, a day, a time or an app](/scripting/overview/#a-number-a-day-a-time-or-an-app); its value is
+text too. In code typed at the prompt, `options` is empty.
 
 In a run for a [further widget](#several-widgets-from-one-plugin) of the plugin, each value is
 the one you set for that widget, or else the plugin's value, or else the default.

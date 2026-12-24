@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 15:09]
+// LAST_UPDATED: [2026-12-25 Fri 00:28]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -574,6 +574,10 @@ class ScriptActions(
         val store = ScriptOptions(context)
         return store.values(s.name, declared, widget) to store.changed(s.name, declared, widget)
     }
+
+    /** The values you set for [s], or for its further widget [widget], that its options can't use, by name ([ScriptOptions.unused]). */
+    fun optionsUnused(s: Script, widget: String = ""): Map<String, String> =
+        ScriptOptions(context).unused(s.name, ScriptMeta.options(s.code), widget)
 
     /**
      * Sets [option] for [script], from its Scripts sheet. A null value resets it to its default.

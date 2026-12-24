@@ -467,7 +467,7 @@
 </style>
 
 <script>
-	import { ACCESS_LABELS, byPlace, checkScript, checkShader, languageOf, paramRange } from '../lib/rules.mjs';
+	import { ACCESS_LABELS, byPlace, checkScript, checkShader, fieldWords, languageOf, paramRange } from '../lib/rules.mjs';
 	import { asPlugin, isCode, moduleName, namedIn } from '../lib/plugin-files.mjs';
 	import apiNames from '../data/api-names.json';
 	import wasmUrl from 'wasmoon/dist/glue.wasm?url';
@@ -701,7 +701,7 @@
 				if (h.every) out.push(item(`Runs every ${every(h.every)}`));
 				if (h.at.length) out.push(item(`Runs at ${h.at.join(', ')}`));
 				if (!h.command && !h.widget && !h.events.length && !h.every && !h.at.length) out.push(item('Runs when you start it from Plugins'));
-				for (const o of h.options) out.push(item(`Option: ${o.name}, ${o.choices.length ? o.choices.join(' or ') : o.default || '""'}`));
+				for (const o of h.options) out.push(item(`Option: ${o.name}, ${o.choices.length ? o.choices.join(' or ') : o.field ? fieldWords(o.field) : o.default || '""'}`));
 				for (const s of h.secrets) out.push(item(`Key: ${s.name}, sent only to ${s.hosts.join(', ')}`));
 				if (h.gives.length) out.push(item(`Gives shaders: ${h.gives.join(', ')}`));
 				if (h.shaders.length) out.push(item(`Brings shaders: ${h.shaders.join(', ')}`));

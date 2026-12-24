@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 13:40]
+// LAST_UPDATED: [2026-12-25 Fri 00:28]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -1364,7 +1364,13 @@ object ApiDocs {
             "<name> <default> <description>",
             "A setting you change without editing the code, read as options.<name>",
             example = "@option city Tokyo The city to show",
-            fields = listOf(f("<default>", "Its value until you set one. a|b|c offers a choice")),
+            fields = listOf(
+                f("<default>", "Its value until you set one. a|b|c offers a choice"),
+                f("[number 0..20 kg]", "Before the description: a number, its range and its unit, both optional. 0.00..1.00 takes two decimals. Needs Kolahal 1.18.0"),
+                f("[date today..]", "A day, 2026-12-25, picked from the calendar. Its range is optional. Needs Kolahal 1.18.0"),
+                f("[time]", "A time, 07:30, from the time picker. Needs Kolahal 1.18.0"),
+                f("[app]", "An app picked from yours: options has its package name. Needs Kolahal 1.18.0"),
+            ),
         ),
         Directive(
             "secret",

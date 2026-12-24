@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:19]
+// LAST_UPDATED: [2026-12-25 Fri 00:28]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.forms
 
@@ -323,10 +323,12 @@ private fun Picked() {
  * A text or a number field: one line, its label inside it, the hint while it is empty, a number's
  * unit at its end from the start. A text says its length near its limit ([FormFill.counter]).
  * [ime] is Next, or Done on the last such field, where it saves ([onDone]). [focus], on the first,
- * takes the focus and so the keyboard when the sheet opens.
+ * takes the focus and so the keyboard when the sheet opens. A plugin's option that is a number is
+ * set in this field too ([com.mtwabpin.kolahal.ui.scripts.OptionDialog]), as its day and its app are
+ * in [DayPicker] and [AppPicker].
  */
 @Composable
-private fun TypedField(
+internal fun TypedField(
     field: FormField,
     label: String,
     raw: String?,
@@ -456,15 +458,17 @@ private fun DateField(
 
 /**
  * The app's calendar dialog ([DayPickDialog]) for a date field: [label] on top, [day] picked, and
- * only the days within the field's limits can be picked. OK gives the day to [onPick].
+ * only the days within the field's limits can be picked. OK gives the day to [onPick]. With [onReset]
+ * it has Reset, which calls that.
  */
 @Composable
-private fun DayPicker(
+internal fun DayPicker(
     field: FormField.Date,
     label: String,
     day: LocalDate?,
     today: LocalDate,
     onDismiss: () -> Unit,
+    onReset: (() -> Unit)? = null,
     onPick: (LocalDate) -> Unit,
 ) {
     val allowed = remember(field, today) {
@@ -486,7 +490,9 @@ private fun DayPicker(
         years = years,
         selectable = allowed,
         onDismiss = onDismiss,
-        onPick = { it?.let(onPick) },
+        clearable = onReset != null,
+        clear = "Reset",
+        onPick = { if (it != null) onPick(it) else onReset?.invoke() },
     )
 }
 
@@ -644,10 +650,17 @@ private const val PICK_APP = "Pick an app…"
 
 /**
  * The user's apps as the app list shows them, hidden ones left out, each once, by name, with a
- * search field over them. A tap picks one ([onPick]). With [clearable], Clear gives null.
+ * search field over them. A tap picks one ([onPick]). With [clearable], Clear, or the word [clear], gives null.
  */
 @Composable
-private fun AppPicker(apps: List<AppEntry>, clearable: Boolean, onDismiss: () -> Unit, onPick: (AppEntry?) -> Unit) {
+internal fun AppPicker(
+    apps: List<AppEntry>,
+    clearable: Boolean,
+    onDismiss: () -> Unit,
+    title: String = PICK_APP.removeSuffix("…"),
+    clear: String = "Clear",
+    onPick: (AppEntry?) -> Unit,
+) {
     var query by remember { mutableStateOf("") }
     val listed = remember(apps) {
         apps.filterNot { it.hidden }.distinctBy { it.pkg }.sortedBy { it.label.lowercase() }
@@ -658,7 +671,7 @@ private fun AppPicker(apps: List<AppEntry>, clearable: Boolean, onDismiss: () ->
     }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { DialogBars(); Text(PICK_APP.removeSuffix("…")) },
+        title = { DialogBars(); Text(title) },
         text = {
             Column {
                 SearchField(query, { query = it }, "Search apps", Modifier.fillMaxWidth(), clear = "Clear")
@@ -682,7 +695,7 @@ private fun AppPicker(apps: List<AppEntry>, clearable: Boolean, onDismiss: () ->
         },
         confirmButton = {
             DialogButtons {
-                if (clearable) TextButton(shapes = ButtonDefaults.shapes(), onClick = { onPick(null) }) { Text("Clear") }
+                if (clearable) TextButton(shapes = ButtonDefaults.shapes(), onClick = { onPick(null) }) { Text(clear) }
                 TextButton(shapes = ButtonDefaults.shapes(), onClick = onDismiss) { Text("Cancel") }
             }
         },

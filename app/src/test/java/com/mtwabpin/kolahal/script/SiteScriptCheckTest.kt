@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 14:32]
+// LAST_UPDATED: [2026-12-25 Fri 00:28]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -7,6 +7,8 @@ import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.shader.ShaderCatalog
 import com.mtwabpin.kolahal.shader.ShaderMeta
 import com.mtwabpin.kolahal.shader.ShaderParam
+import com.mtwabpin.kolahal.widgets.FormChecks
+import com.mtwabpin.kolahal.widgets.FormField
 import com.mtwabpin.kolahal.widgets.WidgetKind
 import com.mtwabpin.kolahal.widgets.WidgetSize
 import org.json.JSONArray
@@ -109,6 +111,19 @@ class SiteScriptCheckTest {
         assertEquals("PRIVATE", ScriptAccess.PRIVATE.map { (item, reads) -> item to reads.what }, words("PRIVATE"))
     }
 
+    /** What an option takes, as the cases write it (site/scripts/check-rules.mjs): `text`, `choice`, `number 0..20 kg 0`, `date today..`. */
+    private fun takes(option: ScriptMeta.Option): String = when (val field = option.field) {
+        is FormField.Number -> {
+            fun text(limit: Double?) = limit?.let(FormChecks::numberText).orEmpty()
+            "number ${text(field.min)}..${text(field.max)} ${field.unit.orEmpty()} ${field.decimals}"
+        }
+
+        is FormField.Date -> "date ${field.min.orEmpty()}..${field.max.orEmpty()}"
+        is FormField.Time -> "time"
+        is FormField.App -> "app"
+        else -> if (option.choices.isEmpty()) "text" else "choice"
+    }
+
     /** What each of the cases uses, the events that run it, what it asks for and what the editor and the access dialogs say of it. */
     @Test
     fun thePluginCasesAreReadAsTheSiteReadsThem() {
@@ -139,6 +154,10 @@ class SiteScriptCheckTest {
             val lang = ScriptLang.entries.first { it.ext == case.getString("lang") }
             val issues = ScriptCheck.check(code, lang, if (texts == null) null else ScriptMeta.modules(code).associateWith { modules[it] })
             val said = issues.map { it.text }
+            case.optJSONArray("options")?.let { a ->
+                val options = List(a.length()) { i -> a.getJSONArray(i).let { o -> List(o.length()) { o.getString(it) } } }
+                assertEquals(about, options, ScriptMeta.options(code).map { listOf(it.name, it.default, takes(it), it.desc) })
+            }
             if (case.has("says")) assertEquals(about, case.words("says"), issues.map { "${it.file?.plus(":").orEmpty()}${it.line}: ${it.text}" })
             assertEquals(about, case.words("needs"), ScriptMeta.USES.filter { use -> said.any { it.endsWith("@uses $use` line") } })
             assertEquals(about, case.optString("warning").ifEmpty { null },

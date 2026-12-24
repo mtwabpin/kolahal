@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:24]
+// LAST_UPDATED: [2026-12-25 Fri 00:28]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -10,7 +10,9 @@ import com.mtwabpin.kolahal.widgets.WidgetRef
 /**
  * The values you gave a script's `@option`s ([ScriptMeta.options]), stored by script name, apart
  * from its code. An update keeps them, and backups include them. An option reads as its
- * default if you never set it, or if you set it to a choice its code no longer offers.
+ * default if you never set it, or if you set it to a choice its code no longer offers, or to a text
+ * that isn't the number, the day or the time the code asks for since ([OptionField]). What you set stays
+ * stored all the same, and its row says that it isn't used ([unused]).
  *
  * A script can have several widgets on the page, and each further one can have values of its own.
  * - `widget` is the widget's id ([WidgetRef.id]). "" is the script itself: its first widget, and
@@ -41,6 +43,17 @@ class ScriptOptions(private val context: Context) {
     ): Set<String> =
         changed(declared, store(script, widget).all())
 
+    /**
+     * What you set, for the script or with [widget] for that widget only, that isn't used: it was set before the
+     * code asked for a number, a day or a time, and is none, or it is out of the range the code has now. By name.
+     */
+    fun unused(
+        script: String,
+        declared: List<ScriptMeta.Option>,
+        widget: String = ""
+    ): Map<String, String> =
+        unused(declared, store(script, widget).all())
+
     /** Sets [option] to [value], for the script or for its widget [widget]. Null resets it: to its default, or to the script's value. */
     fun set(script: String, option: String, value: String?, widget: String = "") =
         store(script, widget).set(option, value)
@@ -67,14 +80,18 @@ class ScriptOptions(private val context: Context) {
          */
         fun furtherScopes(script: String) = Stores.OPTION_PREFIX + WidgetRef.further(script)
 
-        /** Whether [value] can be [option]'s: any text, or one of its choices when it has them. */
-        private fun takes(option: ScriptMeta.Option, value: String?): Boolean =
-            value != null && (option.choices.isEmpty() || value in option.choices)
+        /** Whether [value] can be [option]'s: any text, one of its choices when it has them, or what its field takes. */
+        private fun takes(option: ScriptMeta.Option, value: String?): Boolean = when {
+            value == null -> false
+            option.field != null -> OptionField.accepts(option.field, value)
+            else -> option.choices.isEmpty() || value in option.choices
+        }
 
         /**
          * The value of every option in [declared]. [own] is what you set for the script, and
          * [forWidget] what you set for one widget. The widget's value wins, then the script's, then
-         * the default. A value that is no longer one of the choices counts as not set.
+         * the default. A value that is no longer one of the choices, or that the option's field doesn't
+         * take, counts as not set.
          */
         internal fun values(
             declared: List<ScriptMeta.Option>,
@@ -85,7 +102,7 @@ class ScriptOptions(private val context: Context) {
                 o.name to (listOf(
                     forWidget[o.name],
                     own[o.name]
-                ).firstOrNull { takes(o, it) } ?: o.default)
+                ).firstOrNull { takes(o, it) }?.let { if (o.field == null) it else OptionField.clean(o.field, it) } ?: o.default)
             }
 
         /** The options in [declared] that have a value of their own in [set]. */
@@ -94,6 +111,17 @@ class ScriptOptions(private val context: Context) {
             set: Map<String, String>
         ): Set<String> =
             declared.filter { takes(it, set[it.name]) }.mapTo(HashSet()) { it.name }
+
+        /** The values in [set] that the fields of [declared] don't take, by name ([unused]). An empty one is left out. */
+        internal fun unused(
+            declared: List<ScriptMeta.Option>,
+            set: Map<String, String>
+        ): Map<String, String> = buildMap {
+            for (o in declared) {
+                val value = set[o.name]
+                if (o.field != null && !value.isNullOrBlank() && !takes(o, value)) put(o.name, value)
+            }
+        }
 
         /**
          * The widgets whose runs read an option's value that was just set for [changed]. They are

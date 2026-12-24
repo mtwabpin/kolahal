@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 21:03]
+// LAST_UPDATED: [2026-12-25 Fri 00:28]
 // REVIEWED: no
 package com.mtwabpin.kolahal.night
 
@@ -11,10 +11,13 @@ import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.LayoutInfo
 import androidx.compose.ui.layout.positionOnScreen
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.ViewRootForTest
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
@@ -33,6 +36,7 @@ import com.mtwabpin.kolahal.LogLinesSince
 import com.mtwabpin.kolahal.PictureTool
 import com.mtwabpin.kolahal.TestViewModels
 import com.mtwabpin.kolahal.apps.AppPrefs
+import com.mtwabpin.kolahal.apps.AppRepository
 import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Db
 import com.mtwabpin.kolahal.data.Keys
@@ -305,6 +309,8 @@ class AlignmentReportTest {
         val reminder = Reminder(1, at.ms + 3_600_000, "Call the dentist", repeat = null)
         val past = PastReminder(1, 1, "Water the plants", at.ms - 3_600_000)
         val option = ScriptMeta.Option("city", "London", emptyList(), "The city to show")
+        val number = ScriptMeta.options("-- @option goal 8 [number 0..20 glasses] What you aim for in a day").single()
+        val app = ScriptMeta.options("-- @option app \"\" [app] The app it counts").single()
         val choice = ScriptMeta.Option("units", "metric", listOf("metric", "imperial"), "What to measure in")
         val form = WidgetForm(
             title = "Add a trip", button = "Add",
@@ -326,6 +332,12 @@ class AlignmentReportTest {
             sheet("Dialog new plugin") { NewScriptDialog(emptySet(), {}) { _, _, _ -> } },
             sheet("Dialog option") { OptionDialog("Weather", option, "Paris", changed = true, onDismiss = {}) {} },
             sheet("Dialog option with choices") { OptionDialog("Weather", choice, "imperial", changed = true, onDismiss = {}) {} },
+            sheet("Dialog option number") { OptionDialog("Water", number, "12", changed = true, onDismiss = {}) {} },
+            sheet("Dialog option number not used") { OptionDialog("Water", number, "8", changed = false, onDismiss = {}, unused = "40") {} },
+            sheet("Dialog option app") {
+                val apps by AppRepository.get(LocalContext.current).apps.collectAsState()
+                OptionDialog("App time", app, "", changed = true, onDismiss = {}, apps = apps) {}
+            },
             sheet("Dialog secret") { SecretDialog("weather", ScriptMeta.Secret("API_KEY", listOf("api.example.com"), "The key of your account"), isSet = true, onDismiss = {}) {} },
             sheet("Dialog access") {
                 AccessDialog("Turn on weather.lua?", listOf("http", "location", "notifications"), "Turn on", hosts = "api.example.com", onDismiss = {}) {}

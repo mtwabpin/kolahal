@@ -1273,10 +1273,42 @@ The `@option` line gives:
 1. the option's name (letters, digits and `_`),
 2. its default: one word, `"several words"` in quotes, or `""` for none. `metric|imperial` makes a
    choice, and the first choice is the default.
-3. a short description.
+3. a short description. Brackets before it say that the option is [a number, a day, a time or an app](#a-number-a-day-a-time-or-an-app).
 
 The plugin reads `options.city`. The value is always text, so convert it with `tonumber` or
 `Number()` if you need a number.
+
+### A number, a day, a time or an app
+
+Words in brackets before the description say what an option takes. Kolahal then sets it with the same
+controls as a [form's field](/scripting/forms/#the-field-kinds), and takes only a value that fits. Needs Kolahal 1.18.0.
+
+```lua
+-- @option goal 8 [number 0..20 glasses] What you aim for in a day
+-- @option shade 0.5 [number 0.00..1.00] How dark the card is
+-- @option until "" [date today..] The day it ends
+-- @option at 07:30 [time] When it tells you
+-- @option app "" [app] The app it counts
+```
+
+| Brackets | How it is set | The plugin reads |
+| --- | --- | --- |
+| `[number]`, `[number 0..20]`, `[number 0..]`, `[number ..20 kg]` | A box with the number keyboard and the unit after it | `"8"`, `"0.25"` |
+| `[date]`, `[date today..]`, `[date 2026-01-01..2026-12-31]` | The calendar | `"2026-12-25"` |
+| `[time]` | The time picker, in 12- or 24-hour form as your clock is | `"07:30"` |
+| `[app]` | A list of your apps with a search | its package name, `"com.example.chat"` |
+
+- A range is optional, and so is either end of it. The unit is one word, up to 8 characters.
+- A number is a whole one, unless its range or its default has digits after the point. The most digits
+  written there are how many a value may have: `0.00..1.00` takes two.
+- With `""` as its default an option may be left empty, and then the plugin reads an empty text.
+- `today` in a range is the day on which the option is set. A day that has passed since stays as it is.
+- `plugin set` checks a value the same way. It takes an app's name or its package name.
+- If you add brackets to an option that people have set already, a value that doesn't fit isn't used:
+  the plugin reads the default. The value is kept, and the option's row shows it and says what it must be.
+- An `[app]` option can still hold a name that someone typed before it had the brackets.
+- Brackets that Kolahal can't read stay in the description, and the option takes any text. The editor
+  says what is wrong with them. An older Kolahal does the same with every option that has brackets.
 
 An option named `icon`, or whose name ends in `_icon` or `Icon`, offers the [icon names](/scripting/api/#icons)
 as you type its value, each with its icon, and `plugin set` completes them. An emoji still works.
@@ -1292,8 +1324,8 @@ Your values are stored apart from the code, by plugin name.
 - They are kept through updates and renames.
 - They are included in the [backup file](/guides/backup/).
 - They are deleted with the plugin.
-- If a value is no longer one of the choices (for example, an update removed it), the plugin reads
-  the default.
+- If a value is no longer one of the choices (for example, an update removed it), or doesn't fit the
+  option's [brackets](#a-number-a-day-a-time-or-an-app), the plugin reads the default.
 - When the plugin's widget is on the widgets page more than once, each further widget can have
   values of its own ([the same widget more than once](/guides/widgets/#the-same-widget-more-than-once)).
 

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:48]
+// LAST_UPDATED: [2026-12-25 Fri 00:28]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.SecureFlagPolicy
 import com.mtwabpin.kolahal.R
+import com.mtwabpin.kolahal.apps.AppEntry
 import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.HomeStyles
 import com.mtwabpin.kolahal.data.Script
@@ -77,6 +78,7 @@ import com.mtwabpin.kolahal.ui.produceIo
 import com.mtwabpin.kolahal.ui.saysChoice
 import com.mtwabpin.kolahal.ui.wordsAtStart
 import com.mtwabpin.kolahal.ui.widgets.IconPicks
+import com.mtwabpin.kolahal.ui.widgets.rememberClock24
 import com.mtwabpin.kolahal.widgets.WidgetIcons
 
 /** A dialog about a copy from Get plugins: the question before Update or Reset, or Compare. */
@@ -417,12 +419,14 @@ internal fun SecretDialog(
 }
 
 /**
- * Changes one of a script's options: the user picks one of its choices, or edits the value in a box.
- * Reset restores the value it falls back to.
+ * Changes one of a script's options: the user picks one of its choices, or edits the value in a box. An
+ * option that is a number, a day, a time or an app ([ScriptMeta.Option.field]) has a form's field
+ * ([OptionFieldDialog]); [apps] are the ones it offers. Reset restores the value it falls back to.
  * - [script] names what the option is for in the title: the script, or a widget ("Weather 2").
  * - [fallback] is the value Reset gives, and [fallbackName] what it is called: the declared default
  *   for the script itself. A further widget falls back to the script's own value, which may not be
  *   the default, so its page passes that ([com.mtwabpin.kolahal.ui.widgets.WidgetOptionWords.SCRIPTS_VALUE]).
+ * - [unused] is what was set and isn't used ([com.mtwabpin.kolahal.script.ScriptOptions.unused]), if anything.
  */
 @Composable
 internal fun OptionDialog(
@@ -433,12 +437,29 @@ internal fun OptionDialog(
     onDismiss: () -> Unit,
     fallback: String = option.default,
     fallbackName: String = "Default",
+    apps: List<AppEntry> = emptyList(),
+    unused: String? = null,
     onSave: (String?) -> Unit
 ) {
+    val title = "${option.name} for $script"
+    val fallbackLine = "$fallbackName: " + fallback.ifEmpty { "empty" }
+    if (option.field != null) {
+        OptionFieldDialog(
+            title, option.field, option.desc, current, unused,
+            reset = changed || unused != null,
+            fallback = fallback,
+            fallbackLine = fallbackLine,
+            apps = apps,
+            clock24 = rememberClock24(),
+            onDismiss = onDismiss,
+            onSave = onSave,
+        )
+        return
+    }
     var value by remember { mutableStateOf(TextFieldValue(current, TextRange(current.length))) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { DialogBars(); Text("${option.name} for $script") },
+        title = { DialogBars(); Text(title) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (option.desc.isNotBlank()) Text(
@@ -476,7 +497,7 @@ internal fun OptionDialog(
                     }
                 }
                 Text(
-                    "$fallbackName: " + fallback.ifEmpty { "empty" },
+                    fallbackLine,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

@@ -19,17 +19,17 @@ Comments at the top: `-- @name value` in Lua, `// @name value` in JavaScript.
 
 | Line | What it does |
 | --- | --- |
-| `@command` | Runs by its name at the prompt: `<name> args…`. |
+| `@command` | Runs at the prompt: `<name> args…`. |
 | `@desc <text>` | One line, shown in `help`, suggestions and Plugins. |
-| `@usage [<args>]` | Its arguments: `[<city>]`; its words are suggested as you type. Empty: it takes none. |
-| `@uses <what>, …` | See "What a plugin may use". A call without its item is an error. |
+| `@usage [<args>]` | Its arguments: `[<city>]`, suggested as you type. Empty: none. |
+| `@uses <what>, …` | See "What a plugin may use". A call without its item fails. |
 | `@on <event>, …` | The events under "Runs", down to `reminder`. `notification <package> …` runs only for those apps. |
-| `@share <kind>, …` | Takes what is shared with it from other apps: `text`, `link`, `image`. 1.14.0. |
+| `@share <kind>, …` | Takes what other apps share with it: `text`, `link`, `image`. 1.14.0. |
 | `@every 1h` | Its timer: `15m` (the shortest), `2h`, `1d`, a number of minutes, or `off`; at most a week. Online runs wait for a network. |
 | `@at 07:30, 18:00` | Daily times, HH:mm. On the minute with `allow alarms`, else within the hour. |
 | `@widget <kind> [<size>]` | Fills a card on the widgets page: see "Widgets". |
-| `@option <name> <default> <description>` | A setting the user changes, read as `options.<name>` (always text). |
-| `@secret <NAME> <site> <description>` | An API key the user sets, read with `secrets.get`, sent only to that site. |
+| `@option <name> <default> <description>` | A user's setting, read as `options.<name>` (text). |
+| `@secret <NAME> <site> <description>` | An API key, read with `secrets.get`, sent only to that site. |
 | `@connects <host> …` | Hosts it may request: `a.com`, `*.a.com`, `*`. |
 | `@service <name>`, `@terms <url>`, `@content ai\|people\|data` | For About this service. |
 | `@gives <name>, …` | Values it gives shaders with `shader.give` (up to 8): small letters, digits, `-` and `_`, at most 20. |
@@ -38,11 +38,11 @@ Comments at the top: `-- @name value` in Lua, `// @name value` in JavaScript.
 | `@notify` | Suggests notifications. |
 | `@title <text>` | Its name in Plugins. |
 | `@icon <name>` | A widget icon name, at the end of its lines in the GUI log. |
-| `@author <name>`, `@version <x.y>`, `@tags <word>, …` | Who wrote it; its version; search words. |
+| `@author <name>`, `@version <x.y>`, `@tags <word>, …` | Its author, version, search words. |
 | `@requires <x.y.z>` | The oldest Kolahal it runs on. |
 
-- `@option`: the name (a letter, then letters, digits, `_`; at most 32); the default is one word, `"several words"` or `""`; `metric|imperial` offers a choice, and the first word is the default. Set in its sheet or with `plugin set <name> <option> <value>`.
-- `@secret OWM_KEY api.openweathermap.org Your OpenWeather key`: the name (as above), the site (with its subdomains; several with commas; `*` is any), a description. Set in its sheet or with `plugin secret <name> <NAME>`.
+- `@option`: the name (a letter, then letters, digits, `_`; at most 32); the default: one word, `"several words"` or `""`; `metric|imperial` is a choice, the first its default. `[number 0..20 kg]`, `[number 0.0..1.0]`, `[date today..]`, `[time]` or `[app]` before the description checks it (1.18.0). Set in its sheet or by `plugin set <name> <option> <value>`.
+- `@secret OWM_KEY api.openweathermap.org Your OpenWeather key`: the name (as above), the site (and its subdomains; several with commas; `*`: any), a description. Set in its sheet or with `plugin secret`.
 - With `@uses tty` it is a command only: no `@every`, `@at`, `@on`, `@widget`, `@share` or `schedule.at`.
 
 ### Runs

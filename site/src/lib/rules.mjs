@@ -1,4 +1,4 @@
-// Copied from mtwabpin/kolahal-scripts (1.17.1, 6d4a046c1bd0), tools/rules.mjs, by scripts/copy-rules.mjs: change it there.
+// Copied from mtwabpin/kolahal-scripts (y-forms, 979cebb1cc32), tools/rules.mjs, by scripts/copy-rules.mjs: change it there.
 // The rules a Kolahal script (Lua or JavaScript) or shader (AGSL) is checked by, as plain functions of its
 // text: no file system, no compiler, no dependencies. It runs in Node and in a browser.
 //
@@ -205,6 +205,19 @@ export const AI_HOSTS = [
 const OWN_HOSTS = ['mtwabpin.github.io', 'example.com', 'example.org', 'example.net'];
 // As Kolahal's ScriptMeta.options: `@option name default description`, read as options.name.
 const OPTION_NAME = /^[A-Za-z][A-Za-z0-9_]{0,31}$/;
+// As Kolahal's OptionField: `[number 0..20 kg]`, `[date today..]`, `[time]` or `[app]` before an option's description
+// says what it takes ([optionField]). An older Kolahal shows the brackets in the description of a text option, so a
+// plugin with them needs no newer @requires.
+const FIELD = /^\[(number|date|time|app)(?:[ \t]+([^\]]*))?\][ \t]*(.*)$/;
+const FIELD_OPEN = /^\[(number|date|time|app)(?=[ \t]|$)/;
+const FIELD_AS_DEFAULT = /^\[(number|date|time|app)\]?$/;
+const FIELD_NUMBER = /^-?\d{1,9}(?:\.\d+)?$/;
+const FIELD_NUMBERS = /^(-?\d{1,9}(?:\.\d+)?)?\.\.(-?\d{1,9}(?:\.\d+)?)?$/;
+const FIELD_DAYS = /^(today|\d{4}-\d{2}-\d{2})?\.\.(today|\d{4}-\d{2}-\d{2})?$/;
+const FIELD_TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+const FIELD_UNIT = /^[^\d.+-]\S*$/;
+const UNIT_MAX = 8;
+const DECIMALS_MAX = 6;
 // The Kolahal each feature came in: an older one stops the script with an error, or reads the line wrong.
 const SINCE = {
   secrets: '0.4.0', // @secret, secrets.get
@@ -756,6 +769,95 @@ export function normalizeTime(raw) {
   return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
 }
 
+/** Whether [s] is a day of the calendar written as 2026-12-25. */
+function isDay(s) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+  const t = new Date(`${s}T00:00:00Z`);
+  return !Number.isNaN(t.getTime()) && t.toISOString().slice(0, 10) === s;
+}
+
+/** What a value of [field] ([optionField]'s) is, after "must be", as Kolahal's OptionField.words says it: "a whole number from 0 to 20". */
+export function fieldWords({ kind, min = null, max = null, decimals = 0 }) {
+  if (kind === 'time') return 'a time';
+  if (kind === 'app') return 'an app';
+  if (kind === 'date') {
+    if (min !== null && max !== null) return `a day from ${min} to ${max}`;
+    return min !== null ? `a day from ${min} on` : max !== null ? `a day up to ${max}` : 'a day';
+  }
+  const range = min !== null && max !== null ? ` from ${min} to ${max}` : min !== null ? `, at least ${min}` : max !== null ? `, at most ${max}` : '';
+  return `${decimals ? 'a number' : 'a whole number'}${range}${decimals ? `, with up to ${decimals} ${decimals === 1 ? 'decimal' : 'decimals'}` : ''}`;
+}
+
+/**
+ * As Kolahal's OptionField.read: the brackets before an option's description, from its default as written ([raw]), whether that
+ * is a choice, and what follows it ([rest]). Returns the field { kind, min, max, decimals, unit }, with only what it has, or null
+ * for text; the description without the brackets; and what is wrong with them. Brackets that don't read well stay in it.
+ */
+function optionField(raw, choices, rest) {
+  const wrong = (problem) => ({ field: null, desc: rest, problem });
+  const early = FIELD_AS_DEFAULT.exec(raw);
+  if (early) return wrong(`its default goes before [${early[1]}]`);
+  const m = FIELD.exec(rest);
+  if (!m) {
+    const open = FIELD_OPEN.exec(rest);
+    return wrong(open ? `[${open[1]} has no ] at its end` : null);
+  }
+  const [, kind, inside = '', desc] = m;
+  if (choices) return wrong(`[${kind}] doesn't go with choices`);
+  const def = raw.replace(/^"(.*)"$/, '$1');
+  const words = inside.trim().split(/[ \t]+/).filter(Boolean);
+  const ranged = (re) => (words[0] && words[0] !== '..' ? re.exec(words[0]) : null);
+  const field = { kind };
+  let fits;
+  if (kind === 'number') {
+    const range = ranged(FIELD_NUMBERS);
+    const more = range ? words.slice(1) : words;
+    const [unit] = more;
+    if (more.length > 1 || (unit && !FIELD_UNIT.test(unit))) return wrong('[number] takes a range and a unit of one word, such as [number 0..20 glasses]');
+    if (unit && [...unit].length > UNIT_MAX) return wrong(`its unit has at most ${UNIT_MAX} characters`);
+    const [min = '', max = ''] = range?.slice(1) ?? [];
+    const decimals = Math.max(...[min, max, FIELD_NUMBER.test(def) ? def : ''].map((n) => (n.split('.')[1] ?? '').length));
+    if (decimals > DECIMALS_MAX) return wrong(`at most ${DECIMALS_MAX} digits after the point`);
+    if (min && max && Number(min) > Number(max)) return wrong(`its range ${min}..${max} ends before it starts`);
+    if (min) field.min = Number(min) || 0;
+    if (max) field.max = Number(max) || 0;
+    field.decimals = decimals;
+    if (unit) field.unit = unit;
+    fits = FIELD_NUMBER.test(def) && !(Number(def) < field.min) && !(Number(def) > field.max);
+  } else if (kind === 'date') {
+    const range = ranged(FIELD_DAYS);
+    const [min = '', max = ''] = range?.slice(1) ?? [];
+    const bad = (day) => day && day !== 'today' && !isDay(day);
+    if (words.length > 1 || (words.length && !range) || bad(min) || bad(max)) {
+      return wrong('[date] takes a range of days, such as [date 2026-01-01..2026-12-31] or [date today..]');
+    }
+    // Which of two days comes first is known when neither is "today". Written so, they sort as days do.
+    const known = (day) => day && day !== 'today';
+    if (known(min) && known(max) && min > max) return wrong(`its range ${min}..${max} ends before it starts`);
+    if (min) field.min = min;
+    if (max) field.max = max;
+    fits = isDay(def) && !(known(min) && def < min) && !(known(max) && def > max);
+  } else {
+    if (words.length) return wrong(`[${kind}] has nothing else in its brackets`);
+    fits = kind === 'time' ? FIELD_TIME.test(def) : def.trim() !== '';
+  }
+  if (def !== '' && !fits) {
+    const such = { date: ', such as 2026-12-25', time: ', such as 07:30' }[kind] ?? '';
+    return wrong(`its default must be ${fieldWords(field)}${such}, or ""`);
+  }
+  return { field, desc: desc.trim(), problem: null };
+}
+
+/** As Kolahal's ScriptMeta.option: what an `@option` line says, from the text after `@option`; null when it names no option. */
+function optionLine(rest) {
+  const m = /^(\S+)\s*("[^"]*"|\S+)?\s*(.*)$/.exec(rest.trim());
+  if (!m || !OPTION_NAME.test(m[1])) return null;
+  const [, name, raw = '', words] = m;
+  const choices = !raw.startsWith('"') && raw.includes('|') ? [...new Set(raw.split('|').filter(Boolean))] : [];
+  const { field, desc, problem } = optionField(raw, choices.length > 0, words.trim());
+  return { name, default: choices[0] ?? raw.replace(/^"(.*)"$/, '$1'), choices, desc, field, problem };
+}
+
 /** As Kolahal's ScriptMeta.usesNames: the names on one `@uses` (or `@gives`) line, after it. */
 const usesNames = (rest) => rest.split(/[, \t]/).map((s) => s.trim().toLowerCase()).filter(Boolean);
 
@@ -1038,6 +1140,10 @@ function headerIssues(code) {
     if (name === 'uses') {
       const bad = usesNames(rest).find((u) => !USES.includes(u));
       if (bad) add(i + 1, `@uses ${bad} isn't valid: ${USES.join(', ')}`);
+    }
+    if (name === 'option') {
+      const option = optionLine(rest);
+      if (option?.problem) add(i + 1, `@option ${option.name}: ${option.problem}`);
     }
     if (name === 'widget') {
       const problem = widgetIssue(rest);
@@ -1697,11 +1803,9 @@ export function scriptHeader(code, modules) {
     secrets: every(code, 'secret').map(({ rest }) => /^(\S+)\s+([^\s,]+(?:\s*,\s*[^\s,]+)*)/.exec(rest.trim()))
       .filter((m) => m && SECRET_NAME.test(m[1]))
       .map(([, n, hosts]) => ({ name: n, hosts: hosts.split(',').map((h) => h.trim().toLowerCase()).filter(Boolean) })),
-    options: every(code, 'option').map(({ rest }) => /^(\S+)\s*("[^"]*"|\S+)?\s*(.*)$/.exec(rest.trim()))
-      .filter((m) => m && OPTION_NAME.test(m[1])).map(([, n, raw = '', desc]) => {
-        const choices = !raw.startsWith('"') && raw.includes('|') ? [...new Set(raw.split('|').filter(Boolean))] : [];
-        return { name: n, default: choices[0] ?? raw.replace(/^"(.*)"$/, '$1'), choices, desc };
-      }),
+    // Of two lines with one name, the first counts.
+    options: every(code, 'option').map(({ rest }) => optionLine(rest)).filter((o, i, all) => o && all.findIndex((x) => x?.name === o.name) === i)
+      .map(({ problem, ...option }) => option),
     shaders: [...new Set(every(code, 'shaders').flatMap(({ rest }) => usesNames(rest)).filter((n) => PACK_NAME.test(n)))],
     web: [...new Set(every(code, 'web').flatMap(({ rest }) => usesNames(rest)).filter((n) => WEB_NAME.test(n)))],
     modules: modulesOf(code),

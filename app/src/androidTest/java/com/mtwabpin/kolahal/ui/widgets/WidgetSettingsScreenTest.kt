@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:19]
+// LAST_UPDATED: [2026-12-25 Fri 00:28]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -16,6 +16,7 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.WindowInfo
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -26,6 +27,7 @@ import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
@@ -58,6 +60,7 @@ import com.mtwabpin.kolahal.script.ScriptMeta
 import com.mtwabpin.kolahal.script.ScriptOptions
 import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
+import com.mtwabpin.kolahal.ui.forms.formFieldTag
 import com.mtwabpin.kolahal.waitFor
 import com.mtwabpin.kolahal.waitForNode
 import com.mtwabpin.kolahal.waitForText
@@ -261,6 +264,59 @@ class WidgetSettingsScreenTest {
         compose.waitForNode(city("Tokyo"))
         compose.onNode(city("Tokyo")).performClick()
         inDialog("Default: London").assertExists()
+    }
+
+    /**
+     * An option that is a number has a form's box: it says what is wrong, and Save waits until it is right. A value from
+     * before the plugin asked for a number is still there: the row says that it isn't used, and the box starts with it.
+     */
+    @Test
+    fun anOptionThatIsANumberIsCheckedAndKeepsWhatWasSet() {
+        val s = t.place(
+            t.create("-goal", "-- @title $title\n-- @widget stat 2x1\n-- @option goal 8 [number 0..20 glasses] What you aim for\nwidget.show{ value = options.goal }")
+        )
+        val declared = ScriptMeta.options(s.code)
+        options.set(s.name, "goal", "8 a day")
+        val vm = show(s)
+        open(vm, title)
+
+        val row = hasTestTag("option goal")
+        compose.waitForNode(row and hasText("“8 a day” isn't used", substring = true))
+        compose.onNode(row and hasText("8 glasses")).performScrollTo().performClick()
+        val box = compose.onNodeWithTag(formFieldTag("goal"))
+        box.assert(hasText("8 a day"))
+        inDialog("Not a number").assertExists()
+        inDialog("Save").assertIsNotEnabled()
+        box.performTextReplacement("21")
+        inDialog("From 0 to 20").assertExists()
+        inDialog("Save").assertIsNotEnabled()
+        box.performTextReplacement("12")
+        inDialog("Save").assertIsEnabled().performClick()
+        compose.waitFor("the number isn't stored") { options.values(s.name, declared)["goal"] == "12" }
+        compose.waitForNode(row and hasText("12 glasses"))
+        compose.onAllNodesWithText("isn't used", substring = true).assertCountEquals(0)
+    }
+
+    /** An option that is an app opens the list of apps at once, and a tap on one saves it: its package is stored, its name shows. */
+    @Test
+    fun anOptionThatIsAnAppIsPickedFromTheList() {
+        val s = t.place(
+            t.create("-app", "-- @title $title\n-- @widget stat 2x1\n-- @option app \"\" [app] The app it counts\nwidget.show{ value = #options.app }")
+        )
+        val declared = ScriptMeta.options(s.code)
+        val vm = show(s)
+        waitUntil("the app list is empty") { vm.apps.value.any { !it.hidden } }
+        val picked = vm.apps.value.filterNot { it.hidden }.distinctBy { it.pkg }.minBy { it.label.lowercase() }
+        open(vm, title)
+
+        compose.onNodeWithTag("option app").performScrollTo().performClick()
+        inDialog("Reset").assertDoesNotExist()
+        compose.onAllNodes(hasText(picked.label) and hasClickAction() and hasAnyAncestor(isDialog())).onFirst().performClick()
+        compose.waitFor("the app isn't stored") { options.values(s.name, declared)["app"] == picked.pkg }
+        compose.waitForNode(hasTestTag("option app") and hasText(picked.label))
+        compose.onNodeWithTag("option app").performClick()
+        inDialog("Reset").performClick()
+        compose.waitFor("the app is still stored") { options.changed(s.name, declared).isEmpty() }
     }
 
     /**

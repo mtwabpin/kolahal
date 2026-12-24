@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 20:22]
+// LAST_UPDATED: [2026-12-25 Fri 00:28]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -98,7 +98,9 @@ import com.mtwabpin.kolahal.ui.SheetSection
 import com.mtwabpin.kolahal.ui.WrapRow
 import com.mtwabpin.kolahal.ui.wordsAtStart
 import com.mtwabpin.kolahal.ui.theme.Term
+import com.mtwabpin.kolahal.ui.widgets.rememberClock24
 import java.time.Instant
+import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
 
@@ -313,6 +315,10 @@ private fun ScriptSheetPage(
     ) {
         vm.scriptActions.optionValues(s)
     }
+    val optionsUnused by produceIo(emptyMap<String, String>(), s.code, s.name, optionsVersion, what = "Reading a plugin's options") {
+        vm.scriptActions.optionsUnused(s)
+    }
+    val clock24 = rememberClock24()
     var editingOption by remember(s.id) { mutableStateOf<ScriptMeta.Option?>(null) }
     // The apps its `@on notification` line names, by their names when installed, else by package.
     // A package means the personal profile's app: its line shows that one's icon beside its name.
@@ -514,7 +520,10 @@ private fun ScriptSheetPage(
             options.forEach { o ->
                 OptionRow(
                     o,
-                    optionValues.first[o.name] ?: o.default,
+                    OptionWords.shown(o, optionValues.first[o.name] ?: o.default, LocalDate.now(), clock24) { pkg ->
+                        installed.firstOrNull { it.pkg == pkg }?.label
+                    },
+                    unused = optionsUnused[o.name],
                     changed = o.name in optionValues.second
                 ) { editingOption = o }
             }
@@ -647,7 +656,9 @@ private fun ScriptSheetPage(
             o,
             optionValues.first[o.name] ?: o.default,
             changed = o.name in optionValues.second,
-            onDismiss = { editingOption = null }) { value ->
+            onDismiss = { editingOption = null },
+            apps = installed,
+            unused = optionsUnused[o.name]) { value ->
             editingOption = null
             vm.scriptActions.setOption(s.name, o.name, value)
         }
@@ -729,18 +740,22 @@ internal fun plannedRunDetail(run: PlannedRun): String? =
     listOfNotNull(run.id.takeIf { it != PlannedRuns.DEFAULT_ID }, run.args?.takeIf { it.isNotBlank() })
         .joinToString(" · ").ifEmpty { null }
 
-/** One option on a script's sheet: its name, what it is for, and its value (muted while it is the default). */
+/**
+ * One option on a script's sheet: its name, what it is for, and its value as [OptionWords.shown] says it (muted while
+ * it is the default). [unused]: what was set and isn't used, if anything.
+ */
 @Composable
 private fun OptionRow(
     option: ScriptMeta.Option,
     value: String,
+    unused: String?,
     changed: Boolean,
     onClick: () -> Unit
 ) {
     ValueRow(
         option.name,
-        option.desc,
-        value.ifEmpty { "—" },
+        OptionWords.detail(option, unused),
+        value,
         if (changed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
         // A value can be long (an address, a list): it gets one line, and the name keeps the rest.
         valueMaxWidth = 160.dp,

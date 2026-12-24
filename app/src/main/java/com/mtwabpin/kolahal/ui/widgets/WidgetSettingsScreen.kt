@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 17:07]
+// LAST_UPDATED: [2026-12-25 Fri 00:28]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -100,6 +100,7 @@ import com.mtwabpin.kolahal.ui.rowGap
 import com.mtwabpin.kolahal.ui.home.colorOf
 import com.mtwabpin.kolahal.ui.saysSwitch
 import com.mtwabpin.kolahal.ui.scripts.OptionDialog
+import com.mtwabpin.kolahal.ui.scripts.OptionWords
 import com.mtwabpin.kolahal.ui.settings.UndoMessage
 import com.mtwabpin.kolahal.ui.settings.undoMessage
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
@@ -127,6 +128,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.time.LocalDate
 
 /** The words under This card on a script widget's settings page: whose options these are. Pure, for tests. */
 internal object WidgetOptionWords {
@@ -536,6 +538,12 @@ private fun ScriptOptions(vm: TerminalViewModel, ref: WidgetRef, title: String) 
             withContext(Dispatchers.IO) { vm.scriptActions.optionValues(s).first }
         }.orEmpty()
     }
+    // What was set and isn't used, as an update asks for a number, a day or a time where it took any text.
+    val unused by produceState(emptyMap<String, String>(), script?.code, ref, version) {
+        value = script?.let { s -> withContext(Dispatchers.IO) { vm.scriptActions.optionsUnused(s, ref.id) } }.orEmpty()
+    }
+    val apps by vm.apps.collectAsStateWithLifecycle()
+    val clock24 = rememberClock24()
     var editing by remember(ref) { mutableStateOf<ScriptMeta.Option?>(null) }
 
     GroupHeader("This card")
@@ -549,18 +557,21 @@ private fun ScriptOptions(vm: TerminalViewModel, ref: WidgetRef, title: String) 
     )
     options.forEachIndexed { i, o ->
         val own = o.name in values.second
+        val detail = OptionWords.detail(o, unused[o.name])
         Box(Modifier.rowGap()) {
             SegmentedListItem(
                 onClick = { editing = o },
                 colors = segColors(),
                 shapes = segShapes(i, options.size),
-                supportingContent = if (o.desc.isNotBlank()) {
-                    { Text(o.desc) }
+                supportingContent = if (detail.isNotEmpty()) {
+                    { Text(detail) }
                 } else null,
                 trailingContent = {
                     // A value can be long (an address, a list): it gets one line, and the name keeps the rest.
                     Text(
-                        (values.first[o.name] ?: o.default).ifEmpty { "—" },
+                        OptionWords.shown(o, values.first[o.name] ?: o.default, LocalDate.now(), clock24) { pkg ->
+                            apps.firstOrNull { it.pkg == pkg }?.label
+                        },
                         style = MaterialTheme.typography.labelLarge,
                         color = if (own) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
@@ -585,6 +596,8 @@ private fun ScriptOptions(vm: TerminalViewModel, ref: WidgetRef, title: String) 
             onDismiss = { editing = null },
             fallback = fallback.second,
             fallbackName = fallback.first,
+            apps = apps,
+            unused = unused[o.name],
         ) { value ->
             editing = null
             vm.scriptActions.setWidgetOption(ref, o.name, value)

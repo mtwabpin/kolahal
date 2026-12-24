@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:39]
+// LAST_UPDATED: [2026-12-25 Fri 00:28]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -31,7 +31,7 @@ import java.time.LocalTime
  * - It opens on [start], or [fallback] when there is none, in 12- or 24-hour form as [clock24]
  *   says (`clock.24h`), as Kolahal's other clocks are.
  * - [confirm] (OK, or Add) gives the time to [onPick], and is tagged [confirmTag] when given. With
- *   [clearable], Clear gives null. Cancel and Back change nothing ([onDismiss]).
+ *   [clearable], Clear, or the word [clear], gives null. Cancel and Back change nothing ([onDismiss]).
  */
 @Composable
 internal fun TimePickDialog(
@@ -42,6 +42,7 @@ internal fun TimePickDialog(
     onPick: (LocalTime?) -> Unit,
     fallback: LocalTime = LocalTime.of(9, 0),
     clearable: Boolean = false,
+    clear: String = "Clear",
     confirm: String = "OK",
     confirmTag: String? = null,
 ) {
@@ -62,7 +63,7 @@ internal fun TimePickDialog(
         },
         dismissButton = {
             DialogButtons {
-                if (clearable) TextButton(shapes = ButtonDefaults.shapes(), onClick = { onPick(null) }) { Text("Clear") }
+                if (clearable) TextButton(shapes = ButtonDefaults.shapes(), onClick = { onPick(null) }) { Text(clear) }
                 TextButton(shapes = ButtonDefaults.shapes(), onClick = onDismiss) { Text("Cancel") }
             }
         },
@@ -82,8 +83,8 @@ internal fun TimePickDialog(
  * field.
  * - [title] on top; [day] picked, the calendar opening on the month of [opens].
  * - Only the days in [years] that [selectable] allows can be picked: all of them unless given.
- * - OK gives the day to [onPick], and is tagged [confirmTag] when given. With [clearable], Clear
- *   gives null. Cancel and Back change nothing ([onDismiss]).
+ * - OK gives the day to [onPick], and is tagged [confirmTag] when given. With [clearable], Clear, or
+ *   the word [clear], gives null. Cancel and Back change nothing ([onDismiss]).
  * - It has no pencil that turns it into a typed date: Material draws that field itself, where
  *   [noAutofill] can't reach it, in a dialog's window, which isn't kept from autofill.
  */
@@ -95,6 +96,7 @@ internal fun DayPickDialog(
     onDismiss: () -> Unit,
     onPick: (LocalDate?) -> Unit,
     clearable: Boolean = false,
+    clear: String = "Clear",
     years: IntRange = DatePickerDefaults.YearRange,
     selectable: SelectableDates = DatePickerDefaults.AllDates,
     confirmTag: String? = null,
@@ -117,7 +119,7 @@ internal fun DayPickDialog(
         },
         dismissButton = {
             DialogButtons {
-                if (clearable) TextButton(shapes = ButtonDefaults.shapes(), onClick = { onPick(null) }) { Text("Clear") }
+                if (clearable) TextButton(shapes = ButtonDefaults.shapes(), onClick = { onPick(null) }) { Text(clear) }
                 TextButton(shapes = ButtonDefaults.shapes(), onClick = onDismiss) { Text("Cancel") }
             }
         },
