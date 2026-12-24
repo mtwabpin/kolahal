@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:48]
+// LAST_UPDATED: [2026-12-25 Fri 00:19]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.forms
 
@@ -61,6 +61,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mtwabpin.kolahal.R
@@ -251,7 +252,11 @@ fun FormSheet(
                     if (form.savesOnPick && value != null) save(next)
                 }
 
-                is FormField.Switch -> PlainSwitchRow(label, raw == "true", enabled = enabled) { set(it.toString()) }
+                is FormField.Switch -> {
+                    PlainSwitchRow(label, raw == "true", Modifier.testTag(formFieldTag(field.name)), enabled = enabled) { set(it.toString()) }
+                    // Only the plugin says something of a switch ([FormRuns.Outcome.Refused]): it starts where the label does.
+                    FieldMessage(message, start = 0.dp)
+                }
                 is FormField.App -> AppField(field, label, raw, message, enabled, apps, set)
             }
         }
@@ -293,16 +298,16 @@ private fun SaveButton(word: String, danger: Boolean, enabled: Boolean, running:
     }
 }
 
-/** What is wrong with a field of chips or a row, under it, as a text field says it. It opens and closes rather than jumping. */
+/** What is wrong with a field of chips or a row, under it, [start] from the edge, as a text field says it. It opens and closes rather than jumping. */
 @Composable
-private fun FieldMessage(message: String?) {
+private fun FieldMessage(message: String?, start: Dp = 16.dp) {
     AnimatedContent(targetState = message, contentKey = { it != null }, transitionSpec = fadeSwap(), label = "field message") { shown ->
         if (shown != null) Text(
             shown,
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.error,
             modifier = Modifier
-                .padding(start = 16.dp, top = 4.dp)
+                .padding(start = start, top = 4.dp)
                 .announced(),
         )
     }

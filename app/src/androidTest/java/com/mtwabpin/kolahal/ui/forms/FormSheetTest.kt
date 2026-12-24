@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 14:06]
+// LAST_UPDATED: [2026-12-25 Fri 00:19]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.forms
 
@@ -113,6 +113,20 @@ class FormSheetTest {
         field("what").assertTextContains("Fed the cat twice")
         save().assertIsEnabled()
         assertEquals(1, runs.size)
+    }
+
+    /** A refusal of a switch shows under it, as any field's does, and goes as the switch is changed. */
+    @Test
+    fun refusedShowsUnderASwitch() {
+        val paid = FormField.Switch("paid", label = "Paid")
+        show(WidgetForm(title = "Add a bill", button = "Add", fields = listOf(paid)), FormRuns.Outcome.Refused("Pay it first", "paid"))
+        save().performClick()
+        compose.waitForText("Pay it first")
+        assertTrue(open)
+        field("paid").performClick()
+        compose.waitFor("the message goes") {
+            compose.onAllNodes(hasText("Pay it first")).fetchSemanticsNodes().isEmpty()
+        }
     }
 
     /**
