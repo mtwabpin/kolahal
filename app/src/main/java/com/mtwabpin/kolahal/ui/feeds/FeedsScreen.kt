@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:33]
+// LAST_UPDATED: [2026-12-24 Thu 12:06]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.feeds
 
@@ -48,6 +48,8 @@ import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -82,6 +84,9 @@ import com.mtwabpin.kolahal.Haptic
 import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.commands.CommandParsing
 import com.mtwabpin.kolahal.currentHaptics
+import com.mtwabpin.kolahal.data.ConfigKey
+import com.mtwabpin.kolahal.data.Keys
+import com.mtwabpin.kolahal.data.Lab
 import com.mtwabpin.kolahal.feeds.FeedInfo
 import com.mtwabpin.kolahal.feeds.FeedRepository
 import com.mtwabpin.kolahal.feeds.FeedScheduler
@@ -94,6 +99,7 @@ import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.MenuPopup
 import com.mtwabpin.kolahal.ui.SheetTitle
+import com.mtwabpin.kolahal.ui.TabTitle
 import com.mtwabpin.kolahal.ui.noAutofill
 import com.mtwabpin.kolahal.ui.onHandle
 import com.mtwabpin.kolahal.ui.pageSides
@@ -119,12 +125,14 @@ import com.mtwabpin.kolahal.ui.LabeledIconButton
 import com.mtwabpin.kolahal.ui.PageBack
 import com.mtwabpin.kolahal.ui.PageHint
 import com.mtwabpin.kolahal.ui.SwitchRow
-import com.mtwabpin.kolahal.ui.TabTitle
 import com.mtwabpin.kolahal.ui.fieldColors
 import com.mtwabpin.kolahal.ui.produceIo
 import com.mtwabpin.kolahal.ui.relative
 import com.mtwabpin.kolahal.ui.rememberSheetCloser
 import com.mtwabpin.kolahal.ui.settings.FEEDS_CATEGORY
+import com.mtwabpin.kolahal.ui.settings.applies
+import com.mtwabpin.kolahal.ui.settings.categorySettings
+import com.mtwabpin.kolahal.ui.settings.undoMessage
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
 import com.mtwabpin.kolahal.ui.theme.segColors
 import com.mtwabpin.kolahal.ui.theme.segShapes
@@ -162,13 +170,12 @@ private fun arranged(feeds: List<FeedInfo>?, order: List<Long>?): List<FeedInfo>
 }
 
 /**
- * The feed manager (Material 3 Expressive), the Feeds tab: the subscriptions. Reading is the
+ * The feed manager (Material 3 Expressive), the Feeds tab: subscriptions and settings. Reading is the
  * Feeds window's ([FeedReaderScreen]), which "Open feeds" opens ([openFeeds]). It shows:
  * - each subscription with its schedule and a switch that turns it on or off; a tap on one opens its
  *   settings in a bottom sheet, whose Show items opens the Feeds window on that feed; a handle at its
  *   start moves it in the order every list of feeds follows ([FeedRepository.move]);
- * - OPML import and export;
- * - the gear, at the end of the title row, which opens Settings → Feeds, also with no feeds.
+ * - OPML import and export, and the feeds settings. With Lab's Feeds page they are there, behind a gear in the title row.
  * Mark all read, on a feed's sheet, says what it marked, with Undo.
  *
  * Reads and writes go to [FeedRepository] on [Dispatchers.IO]. Lists query again whenever
@@ -195,6 +202,18 @@ fun FeedsScreen(
         repoVersion,
         what = "Reading the feeds"
     ) { repo.all() }
+    // The feeds settings, shown under the subscriptions. They are read here, not inside the list's content.
+    val configVersion = vm.config.version.collectAsStateWithLifecycle()
+    val applicable by remember {
+        derivedStateOf {
+            configVersion.value; Keys.ALL.filterTo(HashSet()) {
+            applies(
+                it,
+                vm.config
+            )
+        }
+        }
+    }
     val showFeeds = openFeeds ?: { feed -> GuiWindows.open(context, GuiWindow.FEEDS, feed = feed) }
     var sheetFeedId by rememberSaveable { mutableStateOf<Long?>(null) }
     var adding by rememberSaveable { mutableStateOf(false) }
@@ -261,6 +280,8 @@ fun FeedsScreen(
     GuiTheme {
         FeedListPage(
             vm = vm,
+            configVersion = configVersion,
+            applicable = applicable,
             feeds = feeds,
             snackbar = snackbar,
             onBack = vm::closeScreen,
@@ -353,6 +374,8 @@ fun FeedsScreen(
 @Composable
 private fun FeedListPage(
     vm: TerminalViewModel,
+    configVersion: State<Int>,
+    applicable: Set<ConfigKey<*>>,
     feeds: List<FeedInfo>?,
     snackbar: SnackbarHostState,
     onBack: () -> Unit,
@@ -367,6 +390,10 @@ private fun FeedListPage(
     onMove: (id: Long, to: Int) -> Deferred<Unit>,
 ) {
     val scope = rememberCoroutineScope()
+    // Lab's Feeds page has the settings: the gear, last in the title row as on the other tabs, opens it.
+    val gear = Lab.has(Lab.Feature.FEEDS_PAGE)
+    // "Reset …" with Undo, after a feed setting is reset to its default.
+    val undo = undoMessage(scope, snackbar)
 
     // The drag works as in Page order ([com.mtwabpin.kolahal.ui.settings.HomePagesScreen]), with the
     // handle at the start of a row, as the switch is at its end. The gesture reads these through
@@ -445,7 +472,7 @@ private fun FeedListPage(
     val reveal = rememberReveal(feeds != null && rows != null)
     val sides = pageSides()
     GuiListPage(
-        title = { TabTitle("Feeds") },
+        title = { if (gear) TabTitle("Feeds") else Text("Feeds") },
         subtitle = null,
         onBack = onBack,
         snackbar = snackbar,
@@ -513,7 +540,7 @@ private fun FeedListPage(
                 }
             }
         },
-        // Refresh all in the title row; Import and Export OPML, used rarely, in its menu; the gear last, as on the other tabs.
+        // Refresh all in the title row; Import and Export OPML, used rarely, in its menu.
         actions = {
             LabeledIconButton(
                 R.drawable.ic_refresh,
@@ -548,7 +575,7 @@ private fun FeedListPage(
                     }
                 }
             }
-            LabeledIconButton(R.drawable.ic_settings, "Feed settings", onClick = { vm.openSettingsCategory(FEEDS_CATEGORY) })
+            if (gear) LabeledIconButton(R.drawable.ic_settings, "Feed settings", onClick = { vm.openSettingsCategory(FEEDS_CATEGORY) })
         },
         floatingActionButton = {
             SmallExtendedFloatingActionButton(
@@ -560,7 +587,9 @@ private fun FeedListPage(
         tabs = { FeatureTabs(vm, Screen.FEEDS) },
         onTabSwipe = { next -> vm.swipeTab(Screen.FEEDS, next) },
     ) {
-        // First load: nothing until the feeds are read, a frame or two.
+        // First load: nothing until the feeds are read, a frame or two. Settings shown alone first would
+        // be the list's first row, and the list keeps its first row in place as rows come in above it,
+        // so the page would open scrolled past the subscriptions.
         if (feeds == null || rows == null) return@GuiListPage
         when {
             rows.isEmpty() -> {
@@ -627,6 +656,11 @@ private fun FeedListPage(
                     PageHint("Tap a feed for its settings. Drag it by its handle to change the order. Terminal: feed add <url> · feed read · feed fetch")
                 }
             }
+        }
+        // The feed settings are here, next to the feeds. Settings search finds them too.
+        if (!gear) {
+            animatedItem(key = "h:settings") { GroupHeader("Settings") }
+            categorySettings(vm, FEEDS_CATEGORY, configVersion, applicable, undo)
         }
     }
 }

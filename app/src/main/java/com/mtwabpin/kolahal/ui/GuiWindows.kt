@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:33]
+// LAST_UPDATED: [2026-12-24 Thu 12:06]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -82,7 +82,7 @@ object GuiWindows {
     }
 
     /**
-     * Opens the pages' window on its Feeds tab, the subscriptions, each with its settings: the Feeds
+     * Opens the pages' window on its Feeds tab, the subscriptions and their settings: the Feeds
      * window's Settings. The Feeds window stays, with its card in Recents.
      */
     fun openFeedSettings(context: Context) = PagesActivity.open(context, Screen.FEEDS)

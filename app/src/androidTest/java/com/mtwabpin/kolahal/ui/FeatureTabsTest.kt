@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:33]
+// LAST_UPDATED: [2026-12-24 Thu 12:06]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -51,6 +51,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.mtwabpin.kolahal.InstalledShaders
+import com.mtwabpin.kolahal.data.Lab
 import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.data.ScriptRepository
 import com.mtwabpin.kolahal.feeds.FeedRepository
@@ -71,6 +72,7 @@ import com.mtwabpin.kolahal.ui.settings.ShadersOverHome
 import com.mtwabpin.kolahal.ui.theme.KolahalTheme
 import com.mtwabpin.kolahal.waitFor
 import com.mtwabpin.kolahal.waitForNode
+import com.mtwabpin.kolahal.withLab
 import kotlin.math.abs
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -232,7 +234,7 @@ class FeatureTabsTest {
 
     /**
      * The tabs' actions are in the title row, and none is at the bottom: Scripts' Filters, Sort and
-     * Show details, Shaders' eye, Feeds' Refresh all with Import OPML and Export OPML in its menu, and the gear at the end of all three.
+     * Show details, Shaders' eye, the gear at the end of both, and Feeds' Refresh all with Import OPML and Export OPML in its menu.
      */
     @Test
     fun theActionsAreInTheTitleRow() {
@@ -242,7 +244,7 @@ class FeatureTabsTest {
         val actions = mapOf(
             Screen.SCRIPTS to listOf("Filters", "Sort", "Show details", "Plugin settings"),
             Screen.SHADERS to listOf("Hold to see the home screen", "Shader settings"),
-            Screen.FEEDS to listOf("Refresh all", "More options", "Feed settings"),
+            Screen.FEEDS to listOf("Refresh all", "More options"),
         )
         val labels = listOf("Settings", "Plugins", "Shaders", "Feeds")
         for ((label, screen) in labels.zip(FEATURE_TABS)) {
@@ -265,8 +267,23 @@ class FeatureTabsTest {
         assertEquals(before + 1, imports())
     }
 
+    /** With Lab's Feeds page the Feeds tab has a gear too, at the end of its title row, and Back from the page returns to the tab. */
+    @Test
+    fun withLabTheFeedsGearOpensItsPage(): Unit = withLab(Lab.Feature.FEEDS_PAGE) {
+        show(Screen.SETTINGS)
+        open("Feeds", Screen.FEEDS)
+        val gear = hasContentDescription("Feed settings") and hasClickAction()
+        compose.waitForNode(gear)
+        val near = with(compose.density) { 96.dp.toPx() }
+        assertTrue(compose.onNode(gear).fetchSemanticsNode().boundsInRoot.top < near)
+        compose.onNode(gear).performClick()
+        compose.waitFor("Feed settings isn't open") { vm.screen.value == Screen.SETTINGS && vm.settingsCategory.value == FEEDS_CATEGORY }
+        compose.pressBack()
+        compose.waitFor("Back doesn't return to Feeds") { vm.screen.value == Screen.FEEDS }
+    }
+
     /**
-     * The gear on Plugins, Shaders and Feeds opens their page of settings, and Back there returns to the tab.
+     * The gear on Plugins and on Shaders opens their page of settings, and Back there returns to the tab.
      * From Settings' own list, Back on the same page goes to that list.
      */
     @Test
@@ -275,7 +292,6 @@ class FeatureTabsTest {
         for ((label, screen, gear) in listOf(
             Triple("Plugins", Screen.SCRIPTS, "Plugin settings" to PLUGINS_CATEGORY),
             Triple("Shaders", Screen.SHADERS, "Shader settings" to SHADERS_CATEGORY),
-            Triple("Feeds", Screen.FEEDS, "Feed settings" to FEEDS_CATEGORY),
         )) {
             val (name, category) = gear
             // By Android's Back, then by the arrow in the title row.

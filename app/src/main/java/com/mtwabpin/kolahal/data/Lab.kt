@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:03]
+// LAST_UPDATED: [2026-12-24 Thu 12:06]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -93,6 +93,15 @@ object Lab {
                 "remind-line",
                 "Remind me of this line",
                 "Tap and hold a notification, a feed item, a link or a result in the log to be reminded of it later, or to add it to your todos",
+            ),
+        ),
+
+        /** The settings for all feeds on a page of Settings, in place of the end of the Feeds tab. */
+        FEEDS_PAGE(
+            switch = Switch(
+                "feeds-page",
+                "Feeds settings page",
+                "The settings for all feeds are on Settings → Feeds.\nA gear on the Feeds tab opens it, and the tab has only the feeds",
             ),
         ),
     }

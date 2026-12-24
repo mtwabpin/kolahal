@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:42]
+// LAST_UPDATED: [2026-12-24 Thu 12:06]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -23,6 +23,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -44,6 +45,7 @@ import com.mtwabpin.kolahal.CrashReports
 import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.commands.Access
 import com.mtwabpin.kolahal.commands.Accesses
+import com.mtwabpin.kolahal.data.ConfigKey
 import com.mtwabpin.kolahal.data.CustomThemes
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.Lab
@@ -757,6 +759,35 @@ private fun androidx.compose.foundation.lazy.LazyListScope.accessItems(
                 ask,
                 Modifier.padding(start = 16.dp, end = 16.dp, top = if (shows.keys.isEmpty()) 0.dp else 8.dp),
             )
+        }
+    }
+}
+
+/**
+ * Adds a settings category's grouped rows to a list in another screen. For example, the Feeds tab
+ * shows the feeds category. The caller must read [applicable] outside the list's content (see [SettingsScreen]).
+ * [undo] shows "Reset …" with Undo in the page's snackbar after a reset.
+ */
+internal fun androidx.compose.foundation.lazy.LazyListScope.categorySettings(
+    vm: TerminalViewModel,
+    id: String,
+    version: State<Int>,
+    applicable: Set<ConfigKey<*>>,
+    undo: UndoMessage? = null,
+) {
+    val category = allCategories().firstOrNull { it.id == id } ?: return
+    for ((title, all) in category.groups) {
+        val keys = all.filter { it in applicable }
+        if (keys.isEmpty()) continue
+        animatedItem(key = "h:$id:$title") {
+            if (title != null) GroupHeader(title) else Spacer(
+                Modifier.height(
+                    8.dp
+                )
+            )
+        }
+        keys.forEachIndexed { index, key ->
+            animatedItem(key = key.key) { SettingItem(vm, key, version, index, keys.size, undo) }
         }
     }
 }

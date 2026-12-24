@@ -1,14 +1,16 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:33]
+// LAST_UPDATED: [2026-12-24 Thu 12:06]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
 import com.mtwabpin.kolahal.BuildConfig
 import com.mtwabpin.kolahal.data.ConfigKey
 import com.mtwabpin.kolahal.data.Keys
+import com.mtwabpin.kolahal.data.Lab
 import com.mtwabpin.kolahal.data.SettingTitles
 import com.mtwabpin.kolahal.terminal.LineSwipes
 import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.ui.FEATURE_TABS
+import com.mtwabpin.kolahal.withLab
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -187,9 +189,19 @@ class SettingsCatalogTest {
         assertTrue(matches(Keys.PLUGINS_AUTO_UPDATE, "automatic"))
     }
 
-    /** What is for every feed is on the Feeds page of the main list, after Plugins, and search finds each setting. */
+    /** Without Lab's Feeds page the settings for feeds are in the Feeds tab: no row in the main list. The search finds them. */
     @Test
-    fun theFeedSettingsHaveAPage() {
+    fun theFeedSettingsAreInTheirTab() {
+        assertTrue(shownCategories(labOn = true).none { it.id == FEEDS_CATEGORY })
+        val category = allCategories().single { it.id == FEEDS_CATEGORY }
+        assertEquals("Refresh, log, read / unread, notifications", category.subtitle)
+        assertEquals(Keys.ALL.filter { it.key.startsWith("feeds.") }.toSet(), category.keys.toSet())
+        for (key in category.keys) assertTrue(key.key, matches(key, key.key))
+    }
+
+    /** With it, what is for every feed is on the Feeds page of the main list, after Plugins, and search finds each setting. */
+    @Test
+    fun theFeedSettingsHaveAPage() = withLab(Lab.Feature.FEEDS_PAGE) {
         val pages = shownCategories(labOn = false)
         val page = pages.single { it.id == FEEDS_CATEGORY }
         assertEquals("Feeds", page.title)

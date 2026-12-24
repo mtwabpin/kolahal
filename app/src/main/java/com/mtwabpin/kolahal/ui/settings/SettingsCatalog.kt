@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:42]
+// LAST_UPDATED: [2026-12-24 Thu 12:06]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -308,6 +308,20 @@ private val CATEGORIES = listOf(
         ),
     ),
     Category(
+        FEEDS_CATEGORY, "Feeds", "Refresh, log, read / unread, notifications", R.drawable.ic_rss,
+        listOf(
+            "In the log" to listOf(
+                Keys.FEEDS_LOG,
+                Keys.FEEDS_LOG_LINES,
+            ),
+            "Read / unread" to listOf(
+                Keys.FEEDS_READ_SHOWN,
+                Keys.FEEDS_BACKLOG_READ,
+            ),
+            "Refreshing" to listOf(Keys.FEEDS_WIFI),
+        ),
+    ),
+    Category(
         "suggestions", "Suggestions", "Style, icons, when they show", R.drawable.ic_keyboard_tab,
         listOf(
             null to listOf(
@@ -388,21 +402,6 @@ private val CATEGORIES = listOf(
     Category(
         PLUGINS_CATEGORY, "Plugins", "Automatic updates", R.drawable.ic_extension,
         listOf(null to listOf(Keys.PLUGINS_AUTO_UPDATE)),
-    ),
-    // The gear on the Feeds tab opens it.
-    Category(
-        FEEDS_CATEGORY, "Feeds", "New items in the log, read and unread, Wi-Fi", R.drawable.ic_rss,
-        listOf(
-            "In the log" to listOf(
-                Keys.FEEDS_LOG,
-                Keys.FEEDS_LOG_LINES,
-            ),
-            "Read / unread" to listOf(
-                Keys.FEEDS_READ_SHOWN,
-                Keys.FEEDS_BACKLOG_READ,
-            ),
-            "Refreshing" to listOf(Keys.FEEDS_WIFI),
-        ),
     ),
     Category(
         "gestures", "Gestures", "Double-tap and swipes", R.drawable.ic_touch,
@@ -489,7 +488,13 @@ private val BACKUP = Category(
     listOf(null to listOf(Keys.BACKUP_AUTO))
 )
 
-/** The Feeds page. The gear on the Feeds tab opens it too. */
+/** [CATEGORIES] with Lab's Feeds page ([Lab.Feature.FEEDS_PAGE]): Feeds stands after Plugins, and says what is on it. */
+private val withFeedsPage: List<Category> = CATEGORIES.single { it.id == FEEDS_CATEGORY }.let { feeds ->
+    val page = Category(feeds.id, feeds.title, "New items in the log, read and unread, Wi-Fi", feeds.icon, feeds.groups)
+    (CATEGORIES - feeds).flatMap { if (it.id == PLUGINS_CATEGORY) listOf(it, page) else listOf(it) }
+}
+
+/** The feeds category. It shows in the Feeds tab ([categorySettings]), not in the Settings list; with Lab's Feeds page ([Lab.Feature.FEEDS_PAGE]) only in the list. */
 internal const val FEEDS_CATEGORY = "feeds"
 
 /** The Plugins page. The gear on the Plugins tab opens it too. */
@@ -533,13 +538,14 @@ private val LAB = Category(
  * Every settings page. Each setting is on one, except the [Keys.CONFIG_ONLY] ones: a test checks this.
  * A build without the Assistant (BuildConfig.ASSISTANT) has no page for it.
  */
-internal fun allCategories() = CATEGORIES + (if (BuildConfig.ASSISTANT) listOf(assistantCategory()) else emptyList()) + BACKUP + LAB
+internal fun allCategories() = (if (Lab.has(Lab.Feature.FEEDS_PAGE)) withFeedsPage else CATEGORIES) + (if (BuildConfig.ASSISTANT) listOf(assistantCategory()) else emptyList()) + BACKUP + LAB
 
 /**
- * The pages the main list of Settings has a row for, in order: every page but Backup (under the list), and Lab only while it is on ([labOn]), last.
+ * The pages the main list of Settings has a row for, in order: every page but Feeds (in its tab, unless Lab's
+ * Feeds page is on) and Backup (under the list), and Lab only while it is on ([labOn]), last.
  */
 internal fun shownCategories(labOn: Boolean): List<Category> =
-    allCategories().filter { it.id != BACKUP_CATEGORY && (it.id != LAB_CATEGORY || labOn) }
+    allCategories().filter { (it.id != FEEDS_CATEGORY || Lab.has(Lab.Feature.FEEDS_PAGE)) && it.id != BACKUP_CATEGORY && (it.id != LAB_CATEGORY || labOn) }
 
 /**
  * Whether Settings search for [q] finds [key]: each word of [q], in any order, is in the setting's

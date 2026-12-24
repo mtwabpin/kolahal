@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:33]
+// LAST_UPDATED: [2026-12-24 Thu 12:06]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -28,7 +28,7 @@ enum class GuiWindow { NOTES, TODO, REMINDERS, USAGE, FEEDS, TOTP, AGENDA }
  *   with the same frame ([com.mtwabpin.kolahal.ui.CommandScreen]): a top bar with Back and the
  *   title, and no tab bar. They have no tab beside Settings and no row in it. Only `gui` opens them:
  *   the plain words `notes`, `todo`, `reminders`, `usage` and `agenda` write in the log instead, and `feeds` opens the
- *   Feeds tab, with the subscriptions, each with its settings.
+ *   Feeds tab, with the subscriptions and their settings.
  * - `config` is a page of the pages' window, as Settings is ([screen]): every setting with its controls. Only
  *   `gui` opens it; the plain word `config` opens Settings.
  * - `alias` is a page of that window too: your aliases, to add and edit. The plain word `alias` lists them
