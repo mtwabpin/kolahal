@@ -137,7 +137,7 @@ See [Productivity](/guides/productivity/), and [Text editor](/guides/text-editor
 | `todo [<text>\|add <text>] [#<tag>] [due <when>]` | | list open todos, or add one (`todo buy milk`, `todo buy milk #errands`, `todo pay rent due fri`); tap an item to tick it |
 | `todo <text> [by] <when>` |  | <Lab feature="answers" /> a due date without `due`: `todo call mom tomorrow`, `todo pay rent by fri` ([more ways to write a due date](/guides/productivity/#more-ways-to-write-a-due-date)) |
 | `todo #<tag>` | | list the open todos with that [tag](/guides/productivity/#tags) |
-| `todo done\|undo\|rm <n>` | | tick, untick or delete an item |
+| `todo done\|undo\|rm <n> …` | | tick, untick or delete an item, or several (`todo done 1 3`) |
 | `todo edit <n> <text>` | | change an item's text |
 | `todo due <n> <when\|none>` | | set an item's [due date](/guides/productivity/#todos), with a time if you like (`todo due 2 fri 18:30`), or take it away |
 | `todo pin\|unpin <n>` | | pin an item to the top of the list, or unpin it |

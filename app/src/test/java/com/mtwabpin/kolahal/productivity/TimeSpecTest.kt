@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:39]
+// LAST_UPDATED: [2026-12-25 Fri 00:31]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
@@ -306,6 +306,17 @@ class TimeSpecTest {
         assertNull(pickRef("#2", list) { it })
         assertNull(pickRef("4", list) { it })
         assertNull(pickRef("x", list) { it })
+    }
+
+    /** Several (`todo done 1 2`): each once, in their order; none of them when one isn't there. */
+    @Test
+    fun severalRefs() {
+        val list = listOf(10L, 20L, 30L)
+        assertEquals(listOf(30L, 10L), pickRefs(listOf("3", "1", "#30"), list) { it }.items)
+        assertNull(pickRefs(listOf("3", "1"), list) { it }.missing)
+        val none = pickRefs(listOf("1", "9", "x"), list) { it }
+        assertEquals(emptyList<Long>(), none.items)
+        assertEquals("9", none.missing)
     }
 
     @Test

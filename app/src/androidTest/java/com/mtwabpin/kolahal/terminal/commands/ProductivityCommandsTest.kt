@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:39]
+// LAST_UPDATED: [2026-12-25 Fri 00:31]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -53,6 +53,9 @@ class ProductivityCommandsTest {
     private val notes = NoteStore.get(context)
     private val reminders = ReminderStore.get(context)
     private var calendarAsked = 0
+
+    /** The Undo bars the commands offered: their words and their Undo. */
+    private val offered = mutableListOf<Pair<String, () -> Unit>>()
     private var calendar: String? = null
 
     @get:Rule
@@ -62,6 +65,10 @@ class ProductivityCommandsTest {
     private val ui = object : TerminalUiStub() {
         override fun requestCalendarPermission() {
             calendarAsked++
+        }
+
+        override fun offerUndo(text: String, undo: () -> Unit) {
+            offered += text to undo
         }
     }
     private val commands = CommandRunner(context, ui)
@@ -126,14 +133,42 @@ class ProductivityCommandsTest {
         assertNull(todos.all().firstOrNull { it.id == t.id })
     }
 
+    /** `todo done`, `undo` and `rm` take several todos, with one Undo for all; one that isn't there changes none. */
+    @Test
+    fun todoTakesSeveral() {
+        val two = listOf("pctest eggs", "pctest flour").map { run("todo add $it"); todo(it) }
+        val refs = two.joinToString(" ") { "#${it.id}" }
+        fun open() = two.map { !todo(it.text).done }
+        assertEquals(listOf("[x] pctest eggs", "[x] pctest flour"), run("todo done $refs"))
+        assertEquals(listOf(false, false), open())
+        assertEquals("2 todos marked done", offered.single().first)
+        offered.removeAt(0).second()
+        assertEquals(listOf(true, true), open())
+        assertEquals(two, two.map { todo(it.text) })
+
+        // One alone is put back with a tap on its line.
+        assertEquals(listOf("[x] pctest eggs"), run("todo done #${two[0].id} #${two[0].id}"))
+        assertTrue(offered.isEmpty())
+        run("todo undo $refs")
+        assertEquals("2 todos marked not done", offered.removeAt(0).first)
+
+        assertEquals(listOf("No todo '#999999'\n'todo' lists them with numbers"), run("todo rm $refs #999999"))
+        assertEquals(two, two.map { todo(it.text) })
+        assertEquals(listOf("Removed todo: pctest eggs", "Removed todo: pctest flour"), run("todo rm $refs"))
+        assertTrue(todos.all().none { t -> two.any { it.id == t.id } })
+        assertEquals("Deleted 2 todos", offered.single().first)
+        offered.removeAt(0).second()
+        assertEquals(two, two.map { todo(it.text) })
+    }
+
     /** What's missing or wrong says how it's used, and changes nothing. */
     @Test
     fun todoUsageErrors() {
         run("todo add pctest bread")
         val t = todo("pctest bread")
         assertEquals(listOf("Usage: todo add <text> [#tag] [due <when>]"), run("todo add"))
-        assertEquals(listOf("Usage: todo done <n>"), run("todo done"))
-        assertEquals(listOf("Usage: todo rm <n>"), run("todo rm"))
+        assertEquals(listOf("Usage: todo done <n> …"), run("todo done"))
+        assertEquals(listOf("Usage: todo rm <n> …"), run("todo rm"))
         assertEquals(listOf("Usage: todo edit <n> <new text>"), run("todo edit #${t.id}"))
         val none = commands.lines("todo done #999999").single()
         assertEquals("No todo '#999999'\n'todo' lists them with numbers", none.text)

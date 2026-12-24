@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 13:57]
+// LAST_UPDATED: [2026-12-25 Fri 00:31]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -450,6 +450,16 @@ class CompleterTest {
         assertTrue(lines("todo done ").toString(), "todo done 1" in lines("todo done "))
         assertFalse("todo done 2" in lines("todo done "))
         assertTrue("todo undo 2" in lines("todo undo "))
+    }
+
+    /** `todo done`, `undo` and `rm` take several: each place offers those that aren't typed yet. The others take one. */
+    @Test
+    fun todoOffersTheOnesNotTypedYet() {
+        todos = listOf(Todo(1, "milk", false), Todo(2, "bread", false), Todo(3, "eggs", true))
+        assertEquals(listOf("todo done 1 2"), lines("todo done 1 "))
+        assertEquals(listOf("todo rm 3 1", "todo rm 3 2"), lines("todo rm 3 "))
+        assertEquals(listOf("todo rm 3 2"), lines("todo rm 3 br"))
+        assertEquals(emptyList<String>(), lines("todo pin 1 "))
     }
 
     /** Commands and settings by what they do: `flash` finds torch, `silent` ring, `24` the 24-hour clock. */

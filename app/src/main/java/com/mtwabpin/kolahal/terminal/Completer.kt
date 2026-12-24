@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 14:14]
+// LAST_UPDATED: [2026-12-25 Fri 00:31]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -1979,18 +1979,18 @@ class Completer(private val context: Context, private val data: Data) {
             list.filter { it.starts(sub) }.map { Suggestion.Completion(it, "$head $it ") }
         } else emptyList()
 
-        // `todo done ` → the open items, by their list number (the one that `todo` shows).
-        fun items(labels: List<Pair<Int, String>>, icon: Int) = if (parts.size == 3) {
+        // `todo done ` → the open items, by their list number (the one that `todo` shows). [several]: the command
+        // takes more than one, and each place offers those that aren't typed yet (`todo done 1 `).
+        fun items(labels: List<Pair<Int, String>>, icon: Int, several: Boolean = false) = if (parts.size == 3 || several && parts.size > 3) {
+            val named = parts.subList(2, parts.size - 1)
+            val typed = parts.last()
             labels.filter { (n, text) ->
-                parts[2].isEmpty() || n.toString().startsWith(parts[2]) || text.contains(
-                    parts[2],
-                    ignoreCase = true
-                )
+                n.toString() !in named && (typed.isEmpty() || n.toString().startsWith(typed) || text.contains(typed, ignoreCase = true))
             }
                 .take(cap).map { (n, text) ->
                     Suggestion.Completion(
                         "$n. $text",
-                        "$head $sub $n",
+                        (listOf(head, sub) + named + "$n").joinToString(" "),
                         icon = icon
                     )
                 }
@@ -2000,14 +2000,15 @@ class Completer(private val context: Context, private val data: Data) {
         return when (cmd) {
             "todo" -> when (sub) {
                 "done", "toggle", "due", "tag" -> items(numberedTodos.filter { !it.second.done }
-                    .map { it.first to it.second.text }, R.drawable.ic_check)
+                    .map { it.first to it.second.text }, R.drawable.ic_check, several = sub == "done" || sub == "toggle")
 
                 "undo" -> items(numberedTodos.filter { it.second.done }
-                    .map { it.first to it.second.text }, R.drawable.ic_check)
+                    .map { it.first to it.second.text }, R.drawable.ic_check, several = true)
 
                 "rm", "edit" -> items(
                     numberedTodos.map { it.first to it.second.text },
-                    R.drawable.ic_check
+                    R.drawable.ic_check,
+                    several = sub == "rm",
                 )
 
                 "pin", "unpin" -> items(numberedTodos.filter { !it.second.done && it.second.pinned == (sub == "unpin") }

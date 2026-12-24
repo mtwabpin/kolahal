@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 13:57]
+// LAST_UPDATED: [2026-12-25 Fri 00:31]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -34,6 +34,7 @@ import com.mtwabpin.kolahal.productivity.TodoFields
 import com.mtwabpin.kolahal.productivity.TodoStore
 import com.mtwabpin.kolahal.productivity.TodoTags
 import com.mtwabpin.kolahal.productivity.pickRef
+import com.mtwabpin.kolahal.productivity.pickRefs
 import com.mtwabpin.kolahal.terminal.TerminalUi
 import com.mtwabpin.kolahal.terminal.TodoActions
 import java.time.Instant
@@ -84,11 +85,12 @@ class ProductivityCommands(context: Context, private val ui: TerminalUi) : Comma
         val w = words(rest)
         val sub = w.firstOrNull()?.lowercase()
         val all = todos.all()
-        fun pick(): Todo? = pickRef(w.getOrNull(1), all) { it.id }.also {
-            if (it == null) error(
-                "No todo '${w.getOrNull(1).orEmpty()}'\n'todo' lists them with numbers",
-                LogContext.of(LogContext.COPY to "todo")
-            )
+        fun none(ref: String) = error("No todo '$ref'\n'todo' lists them with numbers", LogContext.of(LogContext.COPY to "todo"))
+        fun pick(): Todo? = pickRef(w.getOrNull(1), all) { it.id }.also { if (it == null) none(w.getOrNull(1).orEmpty()) }
+        // `todo done 1 2`: every one named, or none of them when one isn't there.
+        fun pickAll(): List<Todo>? = pickRefs(w.drop(1), all) { it.id }.let { picked ->
+            picked.missing?.let(::none)
+            picked.items.takeIf { picked.missing == null }
         }
         // A word alone is a subcommand. With more words after it, it is the todo text (`todo clear out the garage`).
         // A tag alone (`todo #work`) lists the todos tagged so.
@@ -103,22 +105,28 @@ class ProductivityCommands(context: Context, private val ui: TerminalUi) : Comma
             "all" -> if (w.size == 1) listTodos(all, includeDone = true) else addTodo(rest.trim())
             "add" -> addTodo(rest.trim().substringAfter(' ', "").trim())
             "done", "undo", "toggle" -> {
-                if (w.size < 2) return error("Usage: todo $sub <n>")
-                val t = pick() ?: return
-                val done = when (sub) {
-                    "done" -> true
-                    "toggle" -> !t.done
-                    else -> false
+                if (w.size < 2) return error("Usage: todo $sub <n> …")
+                val picked = pickAll() ?: return
+                // One is put back with a tap on its line. Several have one Undo.
+                val was = if (picked.size > 1) picked.mapNotNull { todos.peek(it.id) } else emptyList()
+                picked.forEach { t ->
+                    val done = when (sub) {
+                        "done" -> true
+                        "toggle" -> !t.done
+                        else -> false
+                    }
+                    todos.setDone(t.id, done)
+                    todoLine(t.copy(done = done), null, info = true)
                 }
-                todos.setDone(t.id, done)
-                todoLine(t.copy(done = done), null, info = true)
+                if (was.isNotEmpty()) ui.offerUndo("${was.size} todos ${if (sub == "toggle") "changed" else TodoActions.ticked(sub == "done").lowercase()}") {
+                    todos.restore(was)
+                }
             }
 
             "rm", "remove", "delete" -> {
-                if (w.size < 2) return error("Usage: todo rm <n>")
-                val t = pick() ?: return
-                todos.remove(t.id)
-                info("Removed todo: ${t.text}")
+                if (w.size < 2) return error("Usage: todo rm <n> …")
+                val gone = (pickAll() ?: return).mapNotNull { t -> todos.take(t.id)?.also { info("Removed todo: ${t.text}") } }
+                if (gone.isNotEmpty()) ui.offerUndo(if (gone.size == 1) "Deleted todo" else "Deleted ${gone.size} todos") { todos.restore(gone) }
             }
 
             "edit" -> {

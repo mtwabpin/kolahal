@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 14:14]
+// LAST_UPDATED: [2026-12-25 Fri 00:31]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
@@ -108,6 +108,18 @@ fun <T> pickRef(ref: String?, list: List<T>, id: (T) -> Long): T? {
     if (r.startsWith("#")) return r.drop(1).toLongOrNull()
         ?.let { want -> list.firstOrNull { id(it) == want } }
     return r.toIntOrNull()?.let { list.getOrNull(it - 1) }
+}
+
+/** What [pickRefs] found: the [items], or the first of the words that names none ([missing]). */
+class PickedRefs<T>(val items: List<T>, val missing: String?)
+
+/**
+ * Picks the items several [refs] name (`todo done 1 2`), each as [pickRef] does, in their order and each once.
+ * All of them or none: when one names no item, there are no items and it is [PickedRefs.missing].
+ */
+fun <T> pickRefs(refs: List<String>, list: List<T>, id: (T) -> Long): PickedRefs<T> {
+    val items = refs.map { pickRef(it, list, id) ?: return PickedRefs(emptyList(), it) }
+    return PickedRefs(items.distinctBy(id), null)
 }
 
 /**

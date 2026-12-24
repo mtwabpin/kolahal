@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 13:35]
+// LAST_UPDATED: [2026-12-25 Fri 00:31]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -937,15 +937,15 @@ object CommandCatalog {
                 "todo <text> due <when>" to "add one due on a day",
                 "todo <text> #<tag>" to "add one with a tag",
                 "todo #<tag>" to "the ones with that tag",
-                "todo done <n>" to "tick one",
-                "todo undo <n>" to "untick one",
+                "todo done <n> …" to "tick one or more",
+                "todo undo <n> …" to "untick one or more",
                 "todo edit <n> <text>" to "change one",
                 "todo due <n> <when|none>" to "set or clear its date",
                 "todo pin <n>" to "pin one to the top",
                 "todo unpin <n>" to "unpin one",
                 "todo tag <n> <tag>" to "tag one",
                 "todo untag <n> <tag>" to "take a tag away",
-                "todo rm <n>" to "remove one",
+                "todo rm <n> …" to "remove one or more",
                 "todo all" to "with the ticked ones",
                 "todo clear" to "remove the ticked ones",
             ),

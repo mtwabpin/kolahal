@@ -17,6 +17,7 @@ todo buy milk #errands    # add one tagged errands
 todo #errands             # the open items tagged errands
 todo                      # open items, numbered
 todo done 2               # tick item 2 (todo undo 2 unticks it)
+todo done 1 3             # tick several; undo and rm take several too
 todo edit 1 buy oat milk  # change the text
 todo due 2 19 dec 18:30   # set its date and time (todo due 2 none takes it away)
 todo pin 2                # pin it to the top (todo unpin 1 unpins it)
@@ -30,6 +31,8 @@ todo clear                # delete all finished items
   **Delete**, under **Todo**.
 - `<n>` is the number that `todo` shows, in the list's order: pinned todos first. After you type
   `todo done `, the suggestion strip lists the open items. So you rarely need to remember numbers.
+- When you delete items, or tick or untick several at once, **Undo** shows under the log for a few seconds. When one of the
+  numbers isn't in the list, nothing changes.
 - A due date is a day, with a time if you like: `today`, `tomorrow`, `fri`, `19 dec`, `2027-01-05`,
   `fri 18:30`, `tomorrow at 9`. A weekday is the next one, today included. A date without a year is
   the next one to come. `due` counts only at the end of the text: `todo pay the dues` is just a todo.

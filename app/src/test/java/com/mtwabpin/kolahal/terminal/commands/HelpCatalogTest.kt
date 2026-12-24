@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 19:04]
+// LAST_UPDATED: [2026-12-25 Fri 00:31]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -66,7 +66,7 @@ class HelpCatalogTest {
     fun aUseFillsThePromptUpToItsFirstBlank() {
         assertEquals("script ", useCommand("script on|off <name>"))
         assertEquals("feed every ", useCommand("feed every <id> <2h>"))
-        assertEquals("todo done ", useCommand("todo done <n>"))
+        assertEquals("todo done ", useCommand("todo done <n> …"))
         assertEquals("mp ", useCommand("mp"))
     }
 }
