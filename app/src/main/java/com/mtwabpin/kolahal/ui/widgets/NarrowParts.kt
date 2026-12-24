@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 14:55]
+// LAST_UPDATED: [2026-12-24 Thu 15:58]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -318,6 +318,34 @@ internal fun fitLabel(text: String, style: TextStyle, widthDp: Float, lines: Int
 /** [fitted], as [fitWords] made it, for a label of up to [lines] lines: one line where a word would be broken. Pure. */
 internal fun labelFit(fitted: TextStyle, lines: Int): FittedLabel =
     if (fitted.hyphens == Hyphens.Auto) FittedLabel(fitted.copy(hyphens = Hyphens.None), 1) else FittedLabel(fitted, lines)
+
+/**
+ * [fits], the labels of buttons in one row as each fits alone ([fitLabel]), in one size: the smallest one's. A label
+ * keeps its number of lines. Pure.
+ */
+internal fun evenFits(fits: List<FittedLabel>): List<FittedLabel> {
+    val least = fits.minByOrNull { it.style.fontSize.value } ?: return fits
+    return fits.map { it.copy(style = least.style) }
+}
+
+/** The labels of a row of choices as [fitChoices] has them: each one's fit, and the room at each side of it, in dp. */
+internal data class FittedChoices(val labels: List<FittedLabel>, val sideDp: Float)
+
+/** The room at each side of a choice's label in a connected group, Material's, and the least where a word needs more. */
+private const val CHOICE_SIDE_DP = 16f
+private const val CHOICE_NARROW_SIDE_DP = 8f
+
+/**
+ * How [labels] go in a connected group of choices in [style], each choice [widthDp] wide: on up to two lines, with no
+ * word broken. A word too long for its line gets the room at its sides first, then all labels get smaller together
+ * ([evenFits]). Where a word is too long even then, its label ends in "…".
+ */
+@Composable
+internal fun fitChoices(labels: List<String>, style: TextStyle, widthDp: Float): FittedChoices {
+    val usual = labels.map { fitLabel(it, style, widthDp - 2 * CHOICE_SIDE_DP) }
+    val narrow = labels.map { fitLabel(it, style, widthDp - 2 * CHOICE_NARROW_SIDE_DP) }
+    return if (usual.all { it.style == style }) FittedChoices(usual, CHOICE_SIDE_DP) else FittedChoices(evenFits(narrow), CHOICE_NARROW_SIDE_DP)
+}
 
 /** [this] at [sp], with a line height in sp in proportion. */
 internal fun TextStyle.sized(sp: Float): TextStyle =

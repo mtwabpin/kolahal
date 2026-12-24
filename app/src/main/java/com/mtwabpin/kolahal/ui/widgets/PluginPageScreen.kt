@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:40]
+// LAST_UPDATED: [2026-12-24 Thu 15:58]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -34,6 +34,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.BottomAppBarDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
@@ -51,6 +52,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.pullToRefresh
@@ -642,10 +644,10 @@ private fun PageColumn(content: @Composable () -> Unit) {
  * A page's [views] under its title, as the app's own connected choices (Usage's Day, Week, Month,
  * Year), [PAGE_WIDTH] wide at most as the cards are. The one on is checked; a tap on another runs it
  * as a tap on the page does ([PageView.tap]), and a tap on the one on does nothing. A label takes
- * two lines where one is too short.
+ * two lines where one is too short, and no word is broken: all get smaller where one doesn't fit ([fitChoices]).
  */
 @Composable
-private fun PageViews(views: List<PageView>, onTap: (WidgetTap) -> Unit) {
+internal fun PageViews(views: List<PageView>, onTap: (WidgetTap) -> Unit) {
     Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
         Box(
             Modifier
@@ -653,18 +655,24 @@ private fun PageViews(views: List<PageView>, onTap: (WidgetTap) -> Unit) {
                 .windowInsetsPadding(TopAppBarDefaults.windowInsets.only(WindowInsetsSides.Horizontal)),
             contentAlignment = Alignment.TopCenter,
         ) {
-            Box(
+            BoxWithConstraints(
                 Modifier
                     .widthIn(max = PAGE_WIDTH)
                     .fillMaxWidth()
                     .padding(start = SIDE, end = SIDE, bottom = 8.dp)
             ) {
+                val each = (maxWidth - ButtonGroupDefaults.ConnectedSpaceBetween * (views.size - 1)) / views.size
+                val fitted = fitChoices(views.map { it.label }, ButtonDefaults.textStyleFor(ButtonDefaults.MinHeight), each.value)
                 ConnectedChoices(
                     choices = views.indices.map { it.toString() },
                     selected = views.indexOfFirst { it.on }.toString(),
                     tagPrefix = PAGE_VIEW_TAG,
                     label = { views[it.toInt()].label },
-                    lines = 2,
+                    fits = fitted.labels,
+                    contentPadding = PaddingValues(
+                        horizontal = fitted.sideDp.dp,
+                        vertical = ToggleButtonDefaults.contentPaddingFor(ToggleButtonDefaults.size).calculateTopPadding(),
+                    ),
                 ) { pick ->
                     val view = views[pick.toInt()]
                     if (!view.on) onTap(view.tap)
