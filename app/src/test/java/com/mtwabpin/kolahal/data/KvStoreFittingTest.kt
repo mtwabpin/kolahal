@@ -1,8 +1,10 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:41]
+// LAST_UPDATED: [2026-12-25 Fri 01:10]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** What of a backup's store a plugin's store here takes: the same limits as when the plugin stores it ([KvStore.set]). */
@@ -40,5 +42,18 @@ class KvStoreFittingTest {
         assertEquals("store full (over 16 MB)", KvStore.full(3, most, old = 5, more = 6))
         assertEquals(null, KvStore.full(3, most, old = 5, more = 5))
         assertEquals(null, KvStore.full(3, most - 10, old = 5, more = 10))
+    }
+
+    /** A kept answer is used until it is old. One kept while the clock was ahead is asked for again once the clock is right. */
+    @Test
+    fun aKeptAnswerFromTheFutureIsNotFresh() {
+        val now = 1_800_000_000_000L
+        val hour = 3_600_000L
+        assertTrue(KvStore.isFresh(now, now, hour))
+        assertTrue(KvStore.isFresh(now - hour + 1, now, hour))
+        assertFalse(KvStore.isFresh(now - hour, now, hour))
+        assertFalse(KvStore.isFresh(now + 1, now, hour))
+        assertFalse(KvStore.isFresh(now + 365 * 24 * hour, now, hour))
+        assertFalse(KvStore.isFresh(now, now, 0))
     }
 }

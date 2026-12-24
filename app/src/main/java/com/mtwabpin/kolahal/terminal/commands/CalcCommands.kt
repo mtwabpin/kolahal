@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:18]
+// LAST_UPDATED: [2026-12-25 Fri 01:10]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -75,7 +75,7 @@ class CalcCommands(
         val cached =
             cache.get(from)?.let { runCatching { Json.parse(it) as? Map<*, *> }.getOrNull() }
         val fresh = (cached?.get("at") as? Number)?.toLong()
-            ?.let { System.currentTimeMillis() - it < 6 * 3_600_000L } == true
+            ?.let { KvStore.isFresh(it, System.currentTimeMillis(), 6 * 3_600_000L) } == true
         val rates = if (fresh) {
             cached["rates"] as? Map<*, *>
         } else {

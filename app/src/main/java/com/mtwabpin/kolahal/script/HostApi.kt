@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:42]
+// LAST_UPDATED: [2026-12-25 Fri 01:10]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -2155,7 +2155,7 @@ class HostApi(
         val kept = cached?.get("body") as? String
         if (kept != null && redact(kept) != kept) {
             store.set(key, null)
-        } else if (cached != null && System.currentTimeMillis() - at < maxAgeSeconds * 1000L) {
+        } else if (cached != null && KvStore.isFresh(at, System.currentTimeMillis(), maxAgeSeconds * 1000L)) {
             return mapOf(
                 "status" to 200,
                 "ok" to true,

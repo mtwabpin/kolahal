@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:41]
+// LAST_UPDATED: [2026-12-25 Fri 01:10]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -170,6 +170,13 @@ class KvStore(context: Context, private val scope: String) {
 
         /** How long a counted size is trusted before the store is counted again. */
         private const val SIZE_FOR_MS = 10_000L
+
+        /**
+         * Whether an answer kept at [at] is younger than [maxAgeMs] at [now], and so used again. Both are on the
+         * phone's clock. One from the future is not: the clock was ahead when it was kept, and has been set
+         * back since. It would count as new until that time came.
+         */
+        fun isFresh(at: Long, now: Long, maxAgeMs: Long): Boolean = now - at in 0 until maxAgeMs
 
         /** The largest value a key may hold (bytes, as stored). It keeps every row readable through a cursor. */
         const val MAX_VALUE = 1024 * 1024
