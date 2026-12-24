@@ -48,6 +48,7 @@ Each keeps one of the lines above. Don't write its padding again: a copy is what
 | The 2 dp between rows, where the page's list has no gap of its own | =Modifier.rowGap()=                     | =GuiComponents=             |
 | A sheet, its title, its sections                | =GuiSheet=, =SheetTitle=, =SheetSection=                   | =GuiComponents=             |
 | Two buttons in one place of a dialog            | =DialogButtons=                                            | =GuiComponents=             |
+| One button at the foot of a page with a list    | =PageBar(end = …)=                                         | =PageBar=                   |
 | What a bottom bar holds                         | =Modifier.bottomBarRoom()=                                 | =PageBar=                   |
 | A line under a composer's bar, where its words start | =COMPOSER_TEXT_START=                                 | =ComposerBar=               |
 
@@ -66,6 +67,7 @@ If none fits, make a shared piece and add it here, then use it in every place bu
 | One page's list began 4 or 8 lower than the others        | The page had its own padding, or a first title with the room of a later one            | =LIST_TOP=, =GroupHeader(first = true)=                              |
 | A sheet's rows at 16 under a title at 24                  | A page's row was used on a sheet                                                       | Everything in a sheet is at 24                                       |
 | A small text beside a large number was 4 off              | They were centered. Texts in one line share a baseline                                 | =Modifier.alignByBaseline()= on both                                 |
+| "Continue to terminal" lay on a row's Fix button          | The button was in a box without a ground, so the rows showed around it                 | =PageBar(end = …)=, which has the bars' color                 |
 | Black words on a dark panel                               | A page drawn over a picture has no =Surface=, so nothing set the color for text        | Provide =LocalContentColor=, as =PanelWords= in =wallpaper/PicturePanel.kt= does |
 
 ** What looks wrong in the code and isn't

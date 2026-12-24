@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:49]
+// LAST_UPDATED: [2026-12-24 Thu 20:20]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -8,10 +8,8 @@ import android.os.Vibrator
 import android.os.VibratorManager
 import android.provider.Settings
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material3.Button
@@ -22,7 +20,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.mutableStateMapOf
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
@@ -31,8 +28,8 @@ import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.ui.ConnectedChoices
 import com.mtwabpin.kolahal.ui.GroupHeader
 import com.mtwabpin.kolahal.ui.IconLabel
+import com.mtwabpin.kolahal.ui.PageBar
 import com.mtwabpin.kolahal.ui.PageIntro
-import com.mtwabpin.kolahal.ui.bottomBarRoom
 import com.mtwabpin.kolahal.ui.copyText
 import com.mtwabpin.kolahal.ui.rowGap
 import com.mtwabpin.kolahal.ui.theme.segColors
@@ -162,15 +159,10 @@ private fun KindRow(kind: HapticsLab.Kind, index: Int, count: Int, state: Haptic
 @Composable
 internal fun HapticsCopyBar(report: () -> String) {
     val context = LocalContext.current
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .bottomBarRoom(),
-        contentAlignment = Alignment.CenterEnd,
-    ) {
+    PageBar(end = {
         Button(
             shapes = ButtonDefaults.shapes(),
             onClick = { copyText(context, "Haptics test", report()) },
         ) { IconLabel(R.drawable.ic_content_copy, "Copy report") }
-    }
+    })
 }

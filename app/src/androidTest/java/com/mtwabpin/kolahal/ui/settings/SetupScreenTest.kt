@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 22:18]
+// LAST_UPDATED: [2026-12-24 Thu 20:20]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -10,9 +10,12 @@ import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasNoClickAction
@@ -21,9 +24,12 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -257,6 +263,36 @@ class SetupScreenTest {
         assumeTrue("every check is done on this device", checks.any { !it.ok && it.fix != null })
         compose.onNodeWithText("Continue to terminal").performClick()
         compose.waitUntil(5_000) { vm.screen.value == Screen.TERMINAL }
+    }
+
+    /**
+     * The button's bar has a ground of its own: no row shows beside the button or behind it. Scrolled to its end, the list has
+     * its last row over the bar.
+     */
+    @Test
+    fun noRowIsUnderTheButton() {
+        show()
+        val checks = checks()
+        val density = compose.activity.resources.displayMetrics.density
+        val bar = compose.onNodeWithTag("page-bar", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val button = compose.onNode(hasText("Continue to terminal") or hasText("Done")).fetchSemanticsNode().boundsInRoot
+        val list = compose.onNode(hasScrollToNodeAction())
+        fun rows() = list.fetchSemanticsNode().children.map { it.boundsInRoot }.filter { it.height > 0f }
+        assertTrue("no row runs on behind the bar", rows().any { it.bottom > bar.top })
+
+        val image = compose.onRoot().captureToImage().toPixelMap()
+        // Beside the rows, where only the bar or the page can be.
+        val ground = image[(2 * density).toInt(), bar.center.y.toInt()]
+        val other = (bar.top.toInt() + 1 until bar.bottom.toInt() step 2).sumOf { y ->
+            (0 until button.left.toInt() - 2 step 2).count { x -> image[x, y] != ground }
+        }
+        assertEquals("points beside the button that aren't the bar's", 0, other)
+
+        scrollTo(checks.last())
+        list.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 5_000f) }
+        compose.waitForIdle()
+        val last = row(checks.last()).fetchSemanticsNode().boundsInRoot
+        assertTrue("the last row ends at ${last.bottom}, the bar starts at ${bar.top}", last.height > 0f && last.bottom <= bar.top - 8 * density + 1f)
     }
 
     /** The back arrow goes back to the page the checklist was opened from. */

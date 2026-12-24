@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:49]
+// LAST_UPDATED: [2026-12-24 Thu 20:20]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -27,6 +27,9 @@ import com.mtwabpin.kolahal.ui.theme.navigationBarScrim
  * [end] (the page's floating button, when it sits in the bar). A field takes the room it is given
  * with `weight`; without one, [end] goes to the row's end. The four tab pages have the navigation
  * bar instead ([FeatureTabs]).
+ *
+ * A page whose list has one button at its foot (Setup, the haptics test) gives it as [end] alone, at the row's end. A button in
+ * a plain box there has no ground: the rows scroll on behind it, and it covers what they have at their end.
  *
  * In the bottom app bars' color, as the Feeds window's bar, over the navigation bar. With three-button
  * navigation the page's color is behind the buttons, as under every list ([navigationBarScrim]), and

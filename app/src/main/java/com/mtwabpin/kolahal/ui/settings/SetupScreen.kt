@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:29]
+// LAST_UPDATED: [2026-12-24 Thu 20:20]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -7,7 +7,6 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
@@ -34,7 +33,7 @@ import com.mtwabpin.kolahal.ui.FadeText
 import com.mtwabpin.kolahal.ui.animatedSlot
 import com.mtwabpin.kolahal.ui.GuiListPage
 import com.mtwabpin.kolahal.ui.PageBack
-import com.mtwabpin.kolahal.ui.bottomBarRoom
+import com.mtwabpin.kolahal.ui.PageBar
 import com.mtwabpin.kolahal.ui.narrowOut
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
 import com.mtwabpin.kolahal.ui.theme.segColors
@@ -59,17 +58,12 @@ fun SetupScreen(vm: TerminalViewModel) {
             subtitle = { FadeText(if (checks.isEmpty()) "Checking…" else "$done of ${checks.size} done") },
             onBack = vm::closeScreen,
             bottomBar = {
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .bottomBarRoom(),
-                    contentAlignment = Alignment.CenterEnd
-                ) {
+                PageBar(end = {
                     Button(
                         shapes = ButtonDefaults.shapes(),
                         onClick = vm::closeScreen
                     ) { FadeText(if (checks.isNotEmpty() && done == checks.size) "Done" else "Continue to terminal") }
-                }
+                })
             },
             imePadding = false,
             bottom = 16.dp,
