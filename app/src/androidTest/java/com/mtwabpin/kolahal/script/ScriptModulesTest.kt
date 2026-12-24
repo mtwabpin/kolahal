@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 13:47]
+// LAST_UPDATED: [2026-12-24 Thu 14:17]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -195,6 +195,18 @@ class ScriptModulesTest {
         plugin("-- @modules a\nreturn 1", "a" to "return 1")
         val other = repo.create("smother", ScriptLang.LUA, "-- @modules a\nreturn require('a')")
         assertEquals(mapOf("a" to null), repo.byId(other.id)!!.required)
+    }
+
+    /** A file kept when its name was taken out of the line by hand isn't written over: add brings it back, rename says no. */
+    @Test
+    fun aKeptFileIsNotWrittenOver() {
+        val s = plugin(modules = mapOf("forecast" to "return 1", "icons" to "return 2"), code = "-- @modules forecast, icons")
+        assertTrue(edits.save(s.id, SaveRequest("-- @modules icons", s.code)) is CodeSave.Done)
+        assertTrue(edits.addModule(s.id, "forecast", "return 3") is ModuleEdit.Failed)
+        assertTrue(edits.renameModule(s.id, "icons", "forecast") is ModuleEdit.Failed)
+        assertEquals("return 1", PluginPack.modulesOf(context, s.name)["modules/forecast.lua"])
+        done(edits.addModule(s.id, "forecast"))
+        assertEquals(mapOf("icons" to "return 2", "forecast" to "return 1"), repo.byId(s.id)!!.modules)
     }
 
     /** What the editor calls: add, save, rename and delete, each with its Undo. */

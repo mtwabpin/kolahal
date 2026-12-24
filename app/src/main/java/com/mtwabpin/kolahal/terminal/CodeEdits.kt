@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 13:47]
+// LAST_UPDATED: [2026-12-24 Thu 14:17]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -161,17 +161,21 @@ class ScriptEdits(context: Context) {
 
     /**
      * Adds the module [module] with [text] to the plugin [id]: its file, and its name at the end of the `@modules` line,
-     * which is made when there is none. A name the line has already, with its file missing, gets the file.
+     * which is made when there is none. A name the line has already, with its file missing, gets the file. A file that was
+     * kept when its name was taken out of the line by hand is taken as it is: [text] is for one that isn't there.
      * The main file is written, so its text is to be saved first ([save]).
      */
     fun addModule(id: Long, module: String, text: String = ""): ModuleEdit = editModules(id) { s, files ->
         val names = s.parsed.modules
+        val file = PluginPack.moduleFile(module, s.lang)
+        val kept = files[file]
         when {
             !PluginPack.isModuleName(module) -> throw Refused(BAD_NAME)
             module in s.modules -> throw Refused("${s.name} already has $module.${s.lang.ext}")
             module !in names && names.size >= PluginPack.MAX_MODULES -> throw Refused(TOO_MANY)
+            kept != null && text.isNotBlank() && text != kept -> throw Refused(unnamed(s, module))
         }
-        ScriptMeta.withModules(s.code, s.lang, (names + module).distinct()) to files + (PluginPack.moduleFile(module, s.lang) to text)
+        ScriptMeta.withModules(s.code, s.lang, (names + module).distinct()) to files + (file to (kept ?: text))
     }
 
     /**
@@ -183,6 +187,7 @@ class ScriptEdits(context: Context) {
         when {
             !PluginPack.isModuleName(to) -> throw Refused(BAD_NAME)
             to in s.parsed.modules -> throw Refused("${s.name} already has $to.${s.lang.ext}")
+            PluginPack.moduleFile(to, s.lang) in files -> throw Refused(unnamed(s, to))
         }
         ScriptMeta.withModules(s.code, s.lang, s.parsed.modules.map { if (it == module) to else it }) to
                 files - PluginPack.moduleFile(module, s.lang) + (PluginPack.moduleFile(to, s.lang) to text)
@@ -199,6 +204,9 @@ class ScriptEdits(context: Context) {
         if (ModuleUndo.Code(s.code, files) != change.after) throw Refused("${s.name} changed since")
         change.before.main to change.before.modules
     }
+
+    /** What is said of a file that was kept when its name was taken out of the line, and would be written over. */
+    private fun unnamed(s: Script, module: String) = "${s.name} still has an older $module.${s.lang.ext}. Add $module to its @modules line to see it"
 
     /** Why a change to the modules isn't made: [message] is what is said. */
     private class Refused(override val message: String) : Exception(message)
