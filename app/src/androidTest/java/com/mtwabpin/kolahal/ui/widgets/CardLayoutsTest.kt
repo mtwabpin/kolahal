@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:24]
+// LAST_UPDATED: [2026-12-24 Thu 14:59]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -9,7 +9,9 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -73,14 +75,19 @@ class CardLayoutsTest {
         compose.waitFor("\"+3 more\" is still there with the switch off: ${texts()}") { !drawsMore() }
     }
 
-    /** Two switches in the Shape look at 2x1, their labels under them: the state is a word with the switch on alone. */
+    /**
+     * Two switches in the Shape look at 2x1, their labels under them: the state is a word under the label with the switch
+     * on alone. The word is only drawn, as a screen reader hears the state from the switch itself, so what shows here is
+     * the label, higher by half the word's line.
+     */
     @Test
     fun aNarrowShapeSwitchSaysItsStateWithTheSwitchOnly() {
         val items = listOf(true, false).map { WidgetSpec.Toggle(if (it) "Lamp" else "Fan", it, WidgetTap(args = if (it) "lamp" else "fan"), icon = "home") }
         show(WidgetSpec.Toggles(WidgetBase(title = "Home"), items), WidgetLook.SHAPE, 180.dp, 100.dp)
         compose.waitFor("the card has no switch, it draws ${texts()}") { "Lamp" in texts() }
-        assertFalse("${texts()}", "On" in texts())
-        withLab(Lab.Feature.CARD_LAYOUTS) { compose.waitFor("no state in ${texts()}") { texts().containsAll(listOf("On", "Off")) } }
-        compose.waitFor("the state is still there with the switch off: ${texts()}") { "On" !in texts() }
+        fun label() = compose.onNodeWithText("Lamp", useUnmergedTree = true).getUnclippedBoundsInRoot().top
+        val plain = label()
+        withLab(Lab.Feature.CARD_LAYOUTS) { compose.waitFor("no room for the state: the label is at ${label()}, it was at $plain") { label() < plain - 4.dp } }
+        compose.waitFor("the state is still there with the switch off: the label is at ${label()}, not $plain") { label() == plain }
     }
 }
