@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 17:05]
+// LAST_UPDATED: [2026-12-24 Thu 17:07]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -14,12 +14,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.DropdownMenuGroup
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -28,11 +25,9 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -89,9 +84,9 @@ import com.mtwabpin.kolahal.ui.AccessNeeds
 import com.mtwabpin.kolahal.ui.Action
 import com.mtwabpin.kolahal.ui.ActionGroup
 import com.mtwabpin.kolahal.ui.ConfirmDialog
-import com.mtwabpin.kolahal.ui.DialogBars
 import com.mtwabpin.kolahal.ui.GroupHeader
 import com.mtwabpin.kolahal.ui.GuiListPage
+import com.mtwabpin.kolahal.ui.GuiSheet
 import com.mtwabpin.kolahal.ui.LabeledIconButton
 import com.mtwabpin.kolahal.ui.NoMatchNote
 import com.mtwabpin.kolahal.ui.PageBack
@@ -107,7 +102,6 @@ import com.mtwabpin.kolahal.ui.noMatchText
 import com.mtwabpin.kolahal.ui.produceIo
 import com.mtwabpin.kolahal.ui.rememberMissing
 import com.mtwabpin.kolahal.ui.rememberNoticeSnackbar
-import com.mtwabpin.kolahal.ui.rememberSheetCloser
 import com.mtwabpin.kolahal.ui.scripts.StarterSetsRow
 import com.mtwabpin.kolahal.ui.settings.HOLD_THE_EYE
 import com.mtwabpin.kolahal.ui.settings.PEEK_FADE_MS
@@ -589,51 +583,37 @@ private fun AddShaderSheet(
     onReadFolder: () -> Unit,
     onTemplate: () -> Unit,
 ) {
-    val closer = rememberSheetCloser(onDismiss, rememberModalBottomSheetState())
-    ModalBottomSheet(
-        onDismissRequest = closer::dismissRequest,
-        sheetState = closer.state,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        dragHandle = { Box(closer.top) { BottomSheetDefaults.DragHandle() } },
-    ) {
-        DialogBars()
-        Column(
-            Modifier
-                .verticalScroll(rememberScrollState())
-                .navigationBarsPadding()
-                .padding(start = 16.dp, end = 16.dp, bottom = 16.dp)
-        ) {
-            ActionGroup(
-                listOf(
-                    Action(
-                        R.drawable.ic_download,
-                        "Get shaders",
-                        "Shared by people who use Kolahal, on GitHub",
-                        chevron = true,
-                        onClick = { closer.close(onGetMore) }
-                    ),
-                    Action(
-                        R.drawable.ic_upload,
-                        "Import a file",
-                        ".agsl; the file name becomes its name",
-                        onClick = { closer.close(onImport) }
-                    ),
-                    Action(
-                        R.drawable.ic_folder,
-                        "Read the plugin folder again",
-                        "The .agsl files in it, and in its ${Shaders.DIR} folder",
-                        onClick = { closer.close(onReadFolder) }
-                    ),
-                    Action(
-                        R.drawable.ic_edit,
-                        "Start from a template",
-                        "A short shader of your own to edit, with comments",
-                        chevron = true,
-                        onClick = { closer.close(onTemplate) }
-                    ),
-                )
+    GuiSheet(onDismiss, scroll = true) { closer ->
+        ActionGroup(
+            listOf(
+                Action(
+                    R.drawable.ic_download,
+                    "Get shaders",
+                    "Shared by people who use Kolahal, on GitHub",
+                    chevron = true,
+                    onClick = { closer.close(onGetMore) }
+                ),
+                Action(
+                    R.drawable.ic_upload,
+                    "Import a file",
+                    ".agsl; the file name becomes its name",
+                    onClick = { closer.close(onImport) }
+                ),
+                Action(
+                    R.drawable.ic_folder,
+                    "Read the plugin folder again",
+                    "The .agsl files in it, and in its ${Shaders.DIR} folder",
+                    onClick = { closer.close(onReadFolder) }
+                ),
+                Action(
+                    R.drawable.ic_edit,
+                    "Start from a template",
+                    "A short shader of your own to edit, with comments",
+                    chevron = true,
+                    onClick = { closer.close(onTemplate) }
+                ),
             )
-        }
+        )
     }
 }
 
@@ -659,42 +639,28 @@ private fun TemplateSheet(
         actions.templates().map { (name, meta) -> Triple(name, meta, Shaders.template(context, name)) }
     }
     val pictures = Shaders.supported && !rememberScreenReader()
-    val closer = rememberSheetCloser(onDismiss)
-    ModalBottomSheet(
-        onDismissRequest = closer::dismissRequest,
-        sheetState = closer.state,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        dragHandle = { Box(closer.top) { BottomSheetDefaults.DragHandle() } },
-    ) {
-        DialogBars()
-        Column(
-            Modifier
-                .verticalScroll(rememberScrollState())
-                .navigationBarsPadding()
-                .padding(start = 16.dp, end = 16.dp, bottom = 16.dp)
-        ) {
-            SheetTitle("Start from a template", Modifier.padding(start = 8.dp))
-            Text(
-                "It becomes one of your shaders, as a file in the plugin folder. Edit in its details opens it; for a file you changed elsewhere, 'shader reload' reads it again.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 8.dp, top = 4.dp, bottom = 12.dp),
+    GuiSheet(onDismiss, scroll = true) { closer ->
+        SheetTitle("Start from a template")
+        Text(
+            "It becomes one of your shaders, as a file in the plugin folder. Edit in its details opens it; for a file you changed elsewhere, 'shader reload' reads it again.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 4.dp, bottom = 12.dp),
+        )
+        templates?.let { all ->
+            ActionGroup(
+                all.map { (name, meta, _) ->
+                    Action(
+                        R.drawable.ic_code,
+                        meta.title ?: name,
+                        meta.description.orEmpty(),
+                        onClick = { closer.close { onPick(name) } }
+                    )
+                },
+                leading = if (pictures) {
+                    { i -> SmallShaderPreview(all[i].first, all[i].third, Modifier.testTag("template-preview ${all[i].first}")) }
+                } else null,
             )
-            templates?.let { all ->
-                ActionGroup(
-                    all.map { (name, meta, _) ->
-                        Action(
-                            R.drawable.ic_code,
-                            meta.title ?: name,
-                            meta.description.orEmpty(),
-                            onClick = { closer.close { onPick(name) } }
-                        )
-                    },
-                    leading = if (pictures) {
-                        { i -> SmallShaderPreview(all[i].first, all[i].third, Modifier.testTag("template-preview ${all[i].first}")) }
-                    } else null,
-                )
-            }
         }
     }
 }
