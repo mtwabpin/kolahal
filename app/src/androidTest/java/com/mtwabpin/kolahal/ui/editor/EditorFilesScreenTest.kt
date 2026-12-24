@@ -1,14 +1,16 @@
-// LAST_UPDATED: [2026-12-24 Thu 15:54]
+// LAST_UPDATED: [2026-12-24 Thu 15:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.editor
 
 import android.content.Context
 import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
@@ -109,7 +111,17 @@ class EditorFilesScreenTest {
     private fun editor() = compose.onNodeWithTag("editor").fetchSemanticsNode().config
     private fun text() = editor()[SemanticsProperties.EditableText].text
     private fun type(text: String) = compose.onNodeWithTag("editor").performTextReplacement(text)
-    private fun title() = compose.onNodeWithTag("editor-title").fetchSemanticsNode().config[SemanticsProperties.Text].joinToString()
+
+    /** The open file's name, with ` *` while it has unsaved text: the one text of the title row, whose buttons have none. */
+    private fun title() = compose.onNode(hasAnyAncestor(hasTestTag("editor-title")) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Text))
+        .fetchSemanticsNode().config[SemanticsProperties.Text].joinToString()
+
+    /** At least 48 dp of [node] take a tap; it can be drawn smaller. */
+    private fun fitsAThumb(node: SemanticsNodeInteraction) {
+        val height = node.fetchSemanticsNode().touchBoundsInRoot.height
+        val least = with(compose.density) { 48.dp.toPx() }
+        assertTrue("$height of $least px", height >= least - 1f)
+    }
     private fun message() = runCatching {
         compose.onNodeWithTag("message").fetchSemanticsNode().config[SemanticsProperties.Text].joinToString()
     }.getOrDefault("")
@@ -140,14 +152,14 @@ class EditorFilesScreenTest {
     @Test
     fun switchingKeepsEachFilesText() {
         open(plugin())
-        compose.onNodeWithContentDescription("Files").assertHeightIsAtLeast(48.dp)
+        fitsAThumb(compose.onNodeWithContentDescription("Files"))
         type("$main\n-- a")
         switch("forecast.lua")
         assertEquals("return 'sun'", text())
         type("return 'rain'")
         compose.waitFor("unsaved") { title() == "forecast.lua *" }
         tap("Files")
-        compose.onNodeWithTag("file forecast.lua").assertIsSelected().assertHeightIsAtLeast(48.dp)
+        fitsAThumb(compose.onNodeWithTag("file forecast.lua").assertIsSelected())
         compose.onNodeWithTag("file $name.lua").assertIsNotSelected()
         compose.onNodeWithText("$name.lua *").assertExists()
         compose.onNodeWithText("icons.lua").assertExists()
