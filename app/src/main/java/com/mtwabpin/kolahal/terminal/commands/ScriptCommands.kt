@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:28]
+// LAST_UPDATED: [2026-12-25 Fri 01:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -91,7 +91,7 @@ class ScriptCommands(
     fun status(args: List<String>) {
         val all = StatusLines.all(context)
         when (args.firstOrNull()) {
-            null, "ls" -> {
+            null, in CommandParsing.LIST -> {
                 // Only lines of scripts that are on. The pinned ones show at the top of home.
                 val on = scripts.all().filter { it.enabled }.associateBy { it.name }
                 val lines = all.filter { it.name in on }
@@ -132,7 +132,7 @@ class ScriptCommands(
         val sub = args.firstOrNull() ?: "ls"
         val target = args.getOrNull(1)
         when (sub) {
-            "ls", "list" -> listScripts()
+            in CommandParsing.LIST -> listScripts()
             "triggers", "events" -> listTriggers()
             "dir", "folder" -> {
                 folder.uri?.let { info("Plugin folder: ${it.lastPathSegment}") }
@@ -304,7 +304,7 @@ class ScriptCommands(
                 setAccess(s, items, sub == "allow")
             }
 
-            "rm", "delete" -> withScript(target) { s ->
+            in CommandParsing.REMOVE -> withScript(target) { s ->
                 scripts.delete(s.id)
                 logs.onStatusChanged()
                 info("Deleted ${s.name}")
@@ -579,7 +579,7 @@ class ScriptCommands(
                 }
             }
 
-            "rm", "remove" -> {
+            in CommandParsing.REMOVE -> {
                 if (what.isEmpty()) return error("Usage: plugin source rm <name>")
                 if (ScriptSources.find(
                         catalog.sources(),

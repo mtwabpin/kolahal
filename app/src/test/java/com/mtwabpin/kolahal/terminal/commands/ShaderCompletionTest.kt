@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:24]
+// LAST_UPDATED: [2026-12-25 Fri 01:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -108,13 +108,12 @@ class ShaderCompletionTest {
     }
 
     /**
-     * `shader` takes the words `script` and `feed` take: `ls`, `rm` (or `delete`), `save`, and `get --update`. The
-     * old words are no subcommands, offer no shaders after them, and are not in the usage line; the live wallpaper
-     * is `wallpaper shader`.
+     * `shader` takes the words `plugin` and `feed` take: `ls` (or `list`), `rm` (or `remove`, `delete`), `save`, and
+     * `get --update`. The old words are no subcommands and are not in the usage line; the live wallpaper is `wallpaper shader`.
      */
     @Test
     fun theOldWordsAreGone() {
-        val old = listOf("list", "remove", "copy", "update", "wallpaper")
+        val old = listOf("copy", "update", "wallpaper")
         val first = of("")
         for (word in old) {
             assertFalse(word, word in ShaderCommands.SUBCOMMANDS)
@@ -122,7 +121,11 @@ class ShaderCompletionTest {
             assertFalse(word, word in first)
             assertTrue(word, of(word, "").isEmpty())
         }
-        assertTrue(listOf("rm", "delete", "save").all { it in ShaderCommands.TAKE_NAME })
+        assertTrue(listOf("rm", "remove", "delete", "save").all { it in ShaderCommands.TAKE_NAME })
+        // The other spellings run, and complete what follows them, but aren't offered themselves.
+        for (word in listOf("list", "remove", "delete")) assertFalse(word, word in first)
+        assertEquals(of("rm", ""), of("remove", ""))
+        assertTrue(of("list", "").isEmpty())
         assertTrue(listOf("ls", "rm", "delete", "save").all { it in ShaderCatalog.WORDS })
         val usage = CommandCatalog.COMMAND_USAGES.getValue("shader")
         val words = UsageLine.choices(UsageLine.tokens(usage)[1]).mapNotNull { it.word }

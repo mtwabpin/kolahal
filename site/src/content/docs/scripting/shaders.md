@@ -384,7 +384,7 @@ a file, run `shader reload` to use it. To change one on the phone, open it in th
 | `shader edit <name>` | opens the shader's code in the [editor](#editing-one) |
 | `shader reload` | reads the `.agsl` files in the plugin folder again |
 | `shader save <name>` | writes a shader into the plugin folder's `shaders` folder, to edit it there. A template's name, such as `template-tint`, makes a shader of yours from it |
-| `shader rm <name> …` | deletes shaders of yours, or uninstalls installed ones. `shader delete <name>` does the same |
+| `shader rm <name> …` | deletes shaders of yours, or uninstalls installed ones. `shader remove` and `shader delete` do the same |
 
 ### Editing one
 

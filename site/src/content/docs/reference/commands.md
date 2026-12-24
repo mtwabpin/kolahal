@@ -83,7 +83,7 @@ To filter a command's output or run several commands in a row, see [Pipes](/gett
 | `feed #<tag>` | list the ones with that [tag](/guides/feeds/#tags) (also `feed ls #<tag>`) |
 | `feed add <url> [30m\|2h\|…]` | subscribe to a feed and fetch it now; then every hour, or as often as given |
 | `feed url <id> <url>` | change a feed's address (for a typo, or a feed that moved); its items and settings stay |
-| `feed rm <id>` | unsubscribe and delete the feed's items; its saved items stay, under Saved in the Feeds window |
+| `feed rm <id>` | unsubscribe and delete the feed's items; its saved items stay, under Saved in the Feeds window (aliases `remove`, `delete`) |
 | `feed fetch [id]` | refresh now (alias `refresh`) |
 | `feed read [id]` | show unread items, then mark them as read |
 | `feed all [id]` | show the 40 newest stored items, read or unread |
@@ -189,7 +189,7 @@ See [Productivity](/guides/productivity/), and [Text editor](/guides/text-editor
 
 | Subcommand | Description |
 | --- | --- |
-| `plugin ls` | list plugins with their timers, flags and last result (plain `plugin` does the same) |
+| `plugin ls` | list plugins with their timers, flags and last result (plain `plugin` and `plugin list` do the same) |
 | `plugin get [<name>\|<source>/<name>] [--refresh] [--replace]` | list the [shared plugins](/scripting/overview/#getting-plugins-from-others) of every source, or install or update one; a name goes to the first source that has it; one that uses something private, or comes from a source you added, asks first on a sheet; `--replace` overwrites a copy you edited (alias `install`) |
 | `plugin sources` | list the [sources](/scripting/overview/#your-own-plugins-repository) of Get plugins, with their addresses, how many plugins each has and when it was read |
 | `plugin source add <owner/name\|link>` | add a source: a GitHub repository as `owner/name`, or an `https://` link to an `index.json`. Kolahal doesn't check its plugins |
@@ -213,7 +213,7 @@ See [Productivity](/guides/productivity/), and [Text editor](/guides/text-editor
 | `plugin set <name> [<option> [<value>\|--reset]]` | list the plugin's [options](/scripting/overview/#options) and their values. With an option and a value, set it (`""` sets an empty text, `--reset` restores the default). A number, a day (`2026-12-25`), a time (`07:30`) or an app (its name) is checked first |
 | `plugin data <name> [clear]` | list what the plugin [keeps](/scripting/overview/#stored-data), one key and value to a line, sorted by key, and how much its database takes. With `clear`, clear it: the log offers **Undo** for a few seconds. Its code and settings stay |
 | `plugin mv <name> <new-name>` | [rename the plugin](/scripting/overview/#renaming-a-plugin) (alias `rename`) |
-| `plugin rm <name>` | delete the plugin with its timers, data and status line (alias `delete`) |
+| `plugin rm <name>` | delete the plugin with its timers, data and status line (aliases `remove`, `delete`) |
 | `plugin dir` | pick a sync folder |
 | `plugin export` | write every plugin and `kolahal.json` to the folder |
 | `plugin import` | read plugins back from the folder |
@@ -265,13 +265,13 @@ How home looks: its colors, its font, what is drawn over it and what is behind i
 | --- | --- | --- |
 | `theme <name>` | | `rose-pine` (the default) `green` `amber` `mono` `dracula` `solarized` `gruvbox` `gruvbox-material` `nord` `material-you` `material-you-soft` `material-you-tinted` `material-you-black`; each has a [dark and a light version](/guides/themes-and-settings/#light-and-dark). The `material-you` ones take their colors from [your wallpaper](/guides/themes-and-settings/#material-you), on Android 12 and newer |
 | `font [<name>\|import\|sans [off\|prompt\|all]]` | | terminal font: `system` `jetbrains-mono` `fira-code` `ibm-plex-mono` `source-code-pro` `iosevka` `custom`. With no arguments, lists them (tap one to use it). `import` picks a .ttf/.otf file. `sans prompt` uses the system font for the prompt, and `sans all` for everything (`font.sans`) |
-| `shader [<name>\|use <name>\|ls\|on\|off]` | | a [shader](/scripting/shaders/) over home and the screens, on Android 13 and newer: one you installed, or one of yours (`shader use <name>` does the same as `shader <name>`). Alone, or with `ls`, it lists them. With one that isn't installed, a line says so, and a tap on it gets it and turns it on. `on` brings back the last one, also after it was turned off for being slow; `off` always works |
+| `shader [<name>\|use <name>\|ls\|on\|off]` | | a [shader](/scripting/shaders/) over home and the screens, on Android 13 and newer: one you installed, or one of yours (`shader use <name>` does the same as `shader <name>`). Alone, or with `ls` or `list`, it lists them. With one that isn't installed, a line says so, and a tap on it gets it and turns it on. `on` brings back the last one, also after it was turned off for being slow; `off` always works |
 | `shader set <name> <parameter> <value>` · `shader reset <name>` | | change a shader's [parameters](/scripting/shaders/#parameters), such as the amount of snow, and reset them |
 | `shader set <name> <image> none` | | remove a shader's [photo](/scripting/shaders/#a-photo); without `none`, a tap opens its settings, where you choose it. Resetting its parameters keeps the photo |
 | `shader follow <name> <parameter> <value>` · `shader values` | | let a parameter [follow a value](/scripting/shaders/#values-to-follow), such as `battery`, `todos` or one a plugin gives; `values` lists them |
 | `shader play <name>` · `shader words <name> <words>` | | play a [one-off shader](/scripting/shaders/#one-off-shaders), such as `hearts`, once over home; `words` plays it when a notification has one of them, also [over the app in front](/scripting/shaders/#over-other-apps) |
 | `shader get [<name> …]` · `shader get <name> --use` · `shader get --update` | | [shared shaders](/scripting/shaders/#getting-shaders): `get` lists them and marks those with a newer version, or installs or updates the ones you name; `--use` also turns it on; `--update` updates every one you installed |
-| `shader check\|save\|rm <name>` · `shader reload` | | work with the installed shaders and [your own](/scripting/shaders/#adding-your-own): `check` says whether one compiles and what Kolahal sets for it, `save` writes its file to the plugin folder (`shader save template-tint` makes one of yours from a template), `rm` (or `delete`) uninstalls it, or deletes one of yours, and takes several names, `reload` reads the folder again |
+| `shader check\|save\|rm <name>` · `shader reload` | | work with the installed shaders and [your own](/scripting/shaders/#adding-your-own): `check` says whether one compiles and what Kolahal sets for it, `save` writes its file to the plugin folder (`shader save template-tint` makes one of yours from a template), `rm` (or `remove`, `delete`) uninstalls it, or deletes one of yours, and takes several names, `reload` reads the folder again |
 | `shader edit <name>` | | open a shader's code in the [editor](/scripting/shaders/#editing-one), a window of its own with its own card in Recents |
 | `wallpaper` | | says what the home screen wallpaper is: yours, the theme's color or a shader, and the lock screen's when it differs. Then it lists what the wallpaper can become, each as a line to tap |
 | `wallpaper theme` | | a plain wallpaper in your theme's color, so your wallpaper doesn't flash when you swipe home. It follows the theme until you set another wallpaper. Kolahal asks you to confirm first, because the old wallpaper can't be restored. The lock screen wallpaper doesn't change. **Settings → Look & feel → Wallpaper** has it too, with a shader and Android's list beside it. See the [FAQ](/reference/faq/#what-wallpaper-theme-does) |

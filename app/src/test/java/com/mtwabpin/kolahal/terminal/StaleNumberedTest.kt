@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:00]
+// LAST_UPDATED: [2026-12-25 Fri 01:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -35,7 +35,7 @@ class StaleNumberedTest {
             "notes rm 3", "notes remove 3", "notes delete 3",
             "remind rm 2", "remind cancel 2", "remind remove 2", "remind past rm 2", "remind past remove 2",
             "gui todo 2", "gui todo #12",
-            "feed read 4", "feed history 4 off", "feed notify 4 on", "feed tag 2 tech", "feed untag 2 tech",
+            "feed rm 4", "feed delete 4", "feed read 4", "feed history 4 off", "feed notify 4 on", "feed tag 2 tech", "feed untag 2 tech",
         ).forEach { assertTrue(it, Completer.staleNumbered(it)) }
     }
 

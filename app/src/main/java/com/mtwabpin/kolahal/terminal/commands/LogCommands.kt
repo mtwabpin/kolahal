@@ -1,9 +1,10 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:14]
+// LAST_UPDATED: [2026-12-25 Fri 01:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
 import android.content.Context
 import com.mtwabpin.kolahal.apps.AppRepository
+import com.mtwabpin.kolahal.commands.CommandParsing
 import com.mtwabpin.kolahal.commands.LogFilter
 import com.mtwabpin.kolahal.data.Lab
 import com.mtwabpin.kolahal.data.LogContext
@@ -27,7 +28,7 @@ class LogCommands(context: Context, private val ui: TerminalUi) : CommandGroup(c
     fun crashes(args: List<String>) {
         val reports = com.mtwabpin.kolahal.CrashReports.list(context)
         when (args.firstOrNull()?.lowercase()) {
-            null, "ls" -> {
+            null, in CommandParsing.LIST -> {
                 if (reports.isEmpty()) return info("No crash reports\nIf Kolahal stops unexpectedly, a report is kept here until you share or clear it")
                 reports.forEachIndexed { i, r ->
                     out(

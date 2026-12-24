@@ -1,9 +1,10 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:01]
+// LAST_UPDATED: [2026-12-25 Fri 01:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
 import android.content.Context
 import android.os.Build
+import com.mtwabpin.kolahal.commands.CommandParsing
 import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.LogContext
@@ -68,7 +69,7 @@ class ShaderCommands(
         val sub = args.firstOrNull()?.lowercase().orEmpty()
         val name = args.getOrNull(1)?.lowercase()
         when (sub) {
-            "", "ls" -> list()
+            "", in CommandParsing.LIST -> list()
             "use" -> use(name ?: return usage("shader"))
             "on" -> on()
             ShaderCatalog.OFF -> off()
@@ -84,7 +85,7 @@ class ShaderCommands(
             "reload" -> reload()
             "edit" -> edit(name ?: return usage("shader"))
             "save" -> save(name ?: return usage("shader"))
-            "rm", "delete" -> remove(args.drop(1).map { it.lowercase() }.distinct().ifEmpty { return usage("shader") })
+            in CommandParsing.REMOVE -> remove(args.drop(1).map { it.lowercase() }.distinct().ifEmpty { return usage("shader") })
             else -> use(sub)
         }
     }
@@ -597,7 +598,7 @@ class ShaderCommands(
             listOf("ls", "use", "on", "off", "set", "reset", "follow", "values", "play", "words", "get", "check", "reload", "edit", "save", "rm")
 
         /** The subcommands that take a shader's name: those that take one offer names when typed. */
-        val TAKE_NAME = setOf("use", "set", "reset", "follow", "play", "words", "get", "check", "edit", "save", "rm", "delete")
+        val TAKE_NAME = setOf("use", "set", "reset", "follow", "play", "words", "get", "check", "edit", "save") + CommandParsing.REMOVE
 
         /**
          * What completes the last word of `shader …`: the subcommands and shaders, then the shaders of
@@ -624,7 +625,7 @@ class ShaderCommands(
 
             parts.size == 2 -> SUBCOMMANDS + installed
             parts.size >= 3 && parts[1] == "get" -> shared - parts.subList(2, parts.size - 1).toSet()
-            parts.size >= 3 && parts[1] in setOf("rm", "delete") -> installed - parts.subList(2, parts.size - 1).toSet()
+            parts.size >= 3 && parts[1] in CommandParsing.REMOVE -> installed - parts.subList(2, parts.size - 1).toSet()
             parts.size != 3 -> emptyList()
             // A template's name makes a shader of the user's from it.
             parts[1] == "save" -> installed + ShaderCatalog.TEMPLATES.filter { it !in installed }

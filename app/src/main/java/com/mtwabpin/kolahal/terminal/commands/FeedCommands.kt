@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:53]
+// LAST_UPDATED: [2026-12-25 Fri 01:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -77,7 +77,7 @@ class FeedCommands(
             if (!exists(id)) return
         }
         when (sub) {
-            null, "ls", "list" -> {
+            null, in LISTS -> {
                 // In the order given on the Feeds tab. Each line names its feed by id, as the subcommands take it.
                 val all = com.mtwabpin.kolahal.feeds.FeedTags.filter(repo.all(), tag)
                 if (all.isEmpty()) return info("No feeds yet\n'feed add <url>' adds one\n'feeds' opens the manager and OPML import")
@@ -151,7 +151,7 @@ class FeedCommands(
                 )
             }
 
-            "rm", "remove" -> {
+            in CommandParsing.REMOVE -> {
                 id ?: return error("Usage: feed rm <id>")
                 if (!exists(id)) return
                 val kept = subscriptions.remove(id)
@@ -393,7 +393,7 @@ class FeedCommands(
         internal val TAKE_ALL = setOf("read", "all", "open", "fetch", "refresh")
 
         /** The subcommands that list the feeds: all of them, or those with the tag that follows. */
-        internal val LISTS = setOf("ls", "list")
+        internal val LISTS = CommandParsing.LIST
 
         /** `on` or `off`, in any case. Null for any other word, and for none. */
         private fun onOff(word: String?): Boolean? = when (word?.lowercase()) {

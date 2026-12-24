@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:34]
+// LAST_UPDATED: [2026-12-25 Fri 01:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -180,7 +180,7 @@ class ShaderGetTest {
             photo("sg-glow")
             photo("sg-own")
             run("shader rm sg-glow", "Uninstalled sg-glow")
-            run("shader rm sg-own", "Removed your sg-own")
+            run("shader remove sg-own", "Removed your sg-own")
             assertTrue(ShaderImages.has(context, "sg-glow", "photo"))
             assertFalse(ShaderImages.has(context, "sg-own", "photo"))
         } finally {

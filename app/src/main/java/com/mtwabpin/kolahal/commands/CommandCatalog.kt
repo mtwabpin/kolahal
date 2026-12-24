@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:31]
+// LAST_UPDATED: [2026-12-25 Fri 01:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -850,7 +850,7 @@ object CommandCatalog {
                 "shader edit <name>" to "open the editor",
                 "shader save <name>" to "save a shader's file in the plugin folder's shaders folder, to edit it there",
                 "shader save template-tint" to "a shader of your own to edit, from a template: template-empty, -tint, -scene, -moving, -touch, -value or -once",
-                "shader rm <name> …" to "uninstall shaders; one you wrote is deleted; delete does the same",
+                "shader rm <name> …" to "uninstall shaders; one you wrote is deleted; remove and delete do the same",
             ),
             sensitive = true,
         ),

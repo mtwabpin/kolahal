@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:54]
+// LAST_UPDATED: [2026-12-25 Fri 01:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -751,6 +751,7 @@ class BuiltInCommandsTest {
         assertEquals(emptyList<String>(), run("shaders"))
         assertEquals(listOf(Screen.SHADERS), screens.toList())
         assertEquals(run("shader ls"), run("shaders ls"))
+        assertEquals(run("shader ls"), run("shader list"))
         assertEquals(1, screens.size)
     }
 

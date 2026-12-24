@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:24]
+// LAST_UPDATED: [2026-12-25 Fri 01:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -22,7 +22,10 @@ object ShaderCatalog {
         "template-empty", "template-tint", "template-scene", "template-moving", "template-touch", "template-value", "template-once",
     )
 
-    /** What the `shader` command reads as its own words: no shader has one of these names. */
+    /**
+     * What the `shader` command reads as its own words: no shader has one of these names. It reads `list` and `remove`
+     * too, but a shader may already be called that: `shader use list` turns it on.
+     */
     val WORDS =
         listOf("ls", "use", "on", OFF, "set", "reset", "follow", "values", "play", "words", "get", "check", "reload", "save", "edit", "rm", "delete")
 

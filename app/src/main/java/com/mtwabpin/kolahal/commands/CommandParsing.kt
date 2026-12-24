@@ -1,9 +1,13 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:18]
+// LAST_UPDATED: [2026-12-25 Fri 01:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
 /** Pure helpers for reading and printing command arguments. */
 object CommandParsing {
+    /** The words that list what a command keeps (`plugin ls`), and those that take one away (`shader rm crt`): a command takes all of them, or none. */
+    val LIST = setOf("ls", "list")
+    val REMOVE = setOf("rm", "remove", "delete")
+
     /** A command's words without its flags (`-w`, `--resume`): what is left names an app or a thing. */
     fun withoutFlags(args: List<String>): String =
         args.filterNot { it.startsWith("-") }.joinToString(" ")

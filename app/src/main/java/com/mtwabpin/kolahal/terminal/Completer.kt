@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:54]
+// LAST_UPDATED: [2026-12-25 Fri 01:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -793,7 +793,7 @@ class Completer(private val context: Context, private val data: Data) {
             } else null
 
             "feed" -> when {
-                place == 1 -> usageChoice(cmd, parts, also = listOf("list", "remove", "refresh"))
+                place == 1 -> usageChoice(cmd, parts, also = CommandParsing.LIST + CommandParsing.REMOVE + "refresh")
                 place == 3 && (sub == "notify" || sub == "history") -> FixedList(listOf("on", "off"))
                 place == 3 && sub == "every" -> FixedList(INTERVALS - "off")
                 else -> null
@@ -810,7 +810,7 @@ class Completer(private val context: Context, private val data: Data) {
                 also = listOf("ls", "list", "find", "search", "remove", "delete", "add")
             ) else null
 
-            "crashes" -> if (place == 1) usageChoice(cmd, parts, also = listOf("ls"), except = setOf("clear")) else null
+            "crashes" -> if (place == 1) usageChoice(cmd, parts, also = CommandParsing.LIST, except = setOf("clear")) else null
             "data" -> if (place == 1) FixedList(dataWords()) else null
             "unlocks" -> if (place == 1) FixedList(yesterday() + listOf("week", "month")) else null
             "log" -> if (place == 1) usageChoice(cmd, parts) else null
@@ -869,7 +869,7 @@ class Completer(private val context: Context, private val data: Data) {
             sub == "source" -> if (parts.size == 3) FixedList(listOf("add", "rm")) else null
             parts.size == 3 -> when (sub) {
                 // A new name, a list that can be stale, a script to delete, or access to grant.
-                "new", "get", "install", "rm", "delete", "allow", in SCRIPT_NO_NAME -> null
+                "new", "get", "install", "allow", in CommandParsing.REMOVE, in SCRIPT_NO_NAME -> null
                 "diff" -> FixedList(names, offered = names.filter(data::isCopy), isWhole = named)
                 "on" -> FixedList(names, offered = scripts.filter { !it.enabled }.map { it.name }, isWhole = named)
                 "off" -> FixedList(names, offered = scripts.filter { it.enabled }.map { it.name }, isWhole = named)
@@ -904,12 +904,12 @@ class Completer(private val context: Context, private val data: Data) {
      */
     private fun shaderChoice(parts: List<String>): FixedList? = when {
         parts.size == 2 -> FixedList(
-            ShaderCommands.SUBCOMMANDS + Shaders.names + "delete",
+            ShaderCommands.SUBCOMMANDS + Shaders.names + CommandParsing.LIST + CommandParsing.REMOVE,
             offered = ShaderCommands.SUBCOMMANDS + Shaders.names - "reset",
             isWhole = ::knownShader,
         )
         parts.size != 3 -> null
-        parts[1] in setOf("get", "play", "rm", "delete", "reset", "save") -> null
+        parts[1] in setOf("get", "play", "reset", "save") || parts[1] in CommandParsing.REMOVE -> null
         // `shader use off` turns it off.
         parts[1] == "use" -> FixedList(Shaders.names + ShaderCatalog.OFF, isWhole = ::knownShader)
         parts[1] in ShaderCommands.TAKE_NAME -> FixedList(Shaders.names, isWhole = ::knownShader)
@@ -1397,7 +1397,7 @@ class Completer(private val context: Context, private val data: Data) {
                                 )
                             ).map { it.copy(replacement = it.replacement + " ") }
 
-                            4 if parts[2] == "rm" -> words(
+                            4 if parts[2] in CommandParsing.REMOVE -> words(
                                 data.scriptSources,
                                 R.drawable.ic_download
                             )
@@ -2121,6 +2121,7 @@ class Completer(private val context: Context, private val data: Data) {
         private val FEED_ID_SUBCOMMANDS = setOf(
             "rm",
             "remove",
+            "delete",
             "url",
             "read",
             "all",
@@ -2138,7 +2139,7 @@ class Completer(private val context: Context, private val data: Data) {
 
         /** `script <sub>`: the subcommands that take no script name. */
         private val SCRIPT_NO_NAME =
-            setOf("ls", "sources", "triggers", "dir", "export", "import", "new")
+            setOf("ls", "list", "sources", "triggers", "dir", "export", "import", "new")
 
         /**
          * Commands whose first argument is only one of the words of their usage line: Enter takes the one that
@@ -2167,7 +2168,7 @@ class Completer(private val context: Context, private val data: Data) {
 
         /** Other spellings `script` takes for its subcommands ([ScriptCommands.SUBCOMMANDS]): they count, but aren't picked. */
         private val SCRIPT_SPELLINGS = listOf(
-            "list", "events", "folder", "install", "enable", "disable", "delete", "rename", "show", "option", "options", "secrets",
+            "list", "events", "folder", "install", "enable", "disable", "remove", "delete", "rename", "show", "option", "options", "secrets",
         )
 
         /** How long `mute <app>` offers. Any other time is typed. */
@@ -2185,7 +2186,7 @@ class Completer(private val context: Context, private val data: Data) {
                 "|notes (${ProductivityCommands.NOTES_NUMBERED.joinToString("|")})" +
                 "|remind (${ProductivityCommands.REMIND_NUMBERED.joinToString("|")})" +
                 "|gui todo" +
-                "|feed (rm|remove|read|all|open|notify|history|every|tag|untag|fetch|refresh|on|off)) #?\\d+.*",
+                "|feed (rm|remove|delete|read|all|open|notify|history|every|tag|untag|fetch|refresh|on|off)) #?\\d+.*",
             RegexOption.IGNORE_CASE
         )
 

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 19:44]
+// LAST_UPDATED: [2026-12-25 Fri 01:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -155,7 +155,7 @@ class ScriptCommandsTest {
         }
         val to = "${prefix}pl2"
         assertEquals(listOf("Renamed ${s.name}.lua to $to.lua"), run("plugin mv ${s.name} $to"))
-        assertEquals(listOf("Deleted $to"), run("plugin rm $to"))
+        assertEquals(listOf("Deleted $to"), run("plugin remove $to"))
         assertNull(scripts.byName(to))
         val missing = lines("plugin rm $to").single()
         assertEquals("No plugin named '$to'\n'plugin ls' lists them", missing.text)
