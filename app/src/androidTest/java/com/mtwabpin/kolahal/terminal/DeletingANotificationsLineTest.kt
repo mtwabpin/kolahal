@@ -1,8 +1,9 @@
-// LAST_UPDATED: [2026-12-25 Fri 01:11]
+// LAST_UPDATED: [2026-12-25 Fri 03:57]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
 import android.app.Application
+import android.os.SystemClock
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.mtwabpin.kolahal.ConfigReset
@@ -163,6 +164,30 @@ class DeletingANotificationsLineTest {
         waitUntil("dismissed") { !showing("dd-tag-8") }
         assertTrue("its line stays", logs.recent(400).any { it.id == alex.id })
         assertTrue("offered with nothing to dismiss", dismiss().isEmpty())
+    }
+
+    /** A chat posts its notification again for each message: the earlier message's line has no Dismiss then, the newer one has. */
+    @Test
+    fun anEarlierMessageOfAChatHasNoDismiss() {
+        fun message(text: String): LogEntry {
+            shell("cmd notification post -i @android:drawable/ic_dialog_alert -S messaging --conversation dd-chat --message Alex:$text dd-tag-9 dd-unused")
+            return waitForValue("the line of $text") {
+                logs.recent(400).firstOrNull { it.id > before && StyledText.plain(it.text) == "dd-chat: Alex — $text" }
+            }
+        }
+        val vm = vms.terminal(app)
+        fun dismiss(line: LogEntry) = vm.actionsFor(line).filter { it.label == "Dismiss notification" }
+        val first = message("dd-one")
+        val early = dismiss(first).single()
+        // A notification posted within a second of a line counts as the line's.
+        SystemClock.sleep(DismissOnDelete.SLACK_MS + 500)
+        val second = message("dd-two")
+        assertTrue("offered for a message that isn't there any more", dismiss(first).isEmpty())
+        // From a menu opened before the second message came: it isn't dismissed either.
+        main { early.run() }
+        staysShowing("dd-tag-9")
+        main { dismiss(second).single().run() }
+        waitUntil("dismissed") { !showing("dd-tag-9") }
     }
 
     /** With the setting off, deleting a line only removes it from the log. */

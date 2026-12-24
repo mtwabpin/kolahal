@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 01:33]
+// LAST_UPDATED: [2026-12-25 Fri 03:57]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -285,14 +285,19 @@ class LogLineActions(
                     }
                 }
             }
-            // A line stays in the log long after its notification: then there is nothing left to dismiss.
-            if (NotificationActions.canDismiss(key)) danger += LogAction(
+            // A line stays in the log long after its notification: then there is nothing left to dismiss. Nor on an
+            // earlier message of a chat whose notification has a newer one. It may come while the menu is open.
+            fun canDismiss() = NotificationActions.canDismiss(key) { DismissOnDelete.stillAbout(entry.ts, ctx.copy ?: entry.text, it) }
+            if (canDismiss()) danger += LogAction(
                 "Dismiss notification",
                 destructive = true,
                 short = "Dismiss",
                 icon = icon(R.drawable.ic_close),
                 place = notification,
-            ) { NotificationActions.dismiss(key) }
+            ) {
+                if (canDismiss()) NotificationActions.dismiss(key)
+                else host.io { logs.add(LogKind.ERROR, "The notification is gone or has changed") }
+            }
         }
         ctx.values[LogContext.PHONE]?.let { number ->
             // The person's name when the line has it, else the number.

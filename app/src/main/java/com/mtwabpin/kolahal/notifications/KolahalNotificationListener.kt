@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 01:11]
+// LAST_UPDATED: [2026-12-25 Fri 03:57]
 // REVIEWED: no
 package com.mtwabpin.kolahal.notifications
 
@@ -189,8 +189,6 @@ class KolahalNotificationListener : NotificationListenerService() {
         val shown = NotificationStore.find(n.key)?.takeIf { !it.removed }
         NotificationStore.put(n, sbn.notification.contentIntent, NotifActions.of(sbn.notification))
         val extras = sbn.notification.extras
-        val message =
-            isMessage(extras.getString(Notification.EXTRA_TEMPLATE), sbn.notification.category)
         // Download/upload progress and "alert once" updates re-post the same key many times a
         // second. Keep the store up to date, but don't flood the log or fire scripts for each update.
         // A chat conversation is the exception: its silent update carries the next message.
@@ -199,13 +197,13 @@ class KolahalNotificationListener : NotificationListenerService() {
                 flags = sbn.notification.flags,
                 progressMax = extras.getInt(Notification.EXTRA_PROGRESS_MAX, 0),
                 indeterminate = extras.getBoolean(Notification.EXTRA_PROGRESS_INDETERMINATE, false),
-                message = message,
+                message = n.message,
                 changed = shown != null && shown.line != n.line,
             )
         ) return
         mirror()
         // Write the line after its icon is saved, so it never shows the app name first.
-        maybeLog(n, message, scope.launch { saveIcon(n, sbn) })
+        maybeLog(n, scope.launch { saveIcon(n, sbn) })
         // Scripts can't see notifications from the private space, just as they can't see its apps (apps.list).
         if (private) return
         // Neither do they play a one-off shader.
@@ -289,6 +287,7 @@ class KolahalNotificationListener : NotificationListenerService() {
                 ?.let(StyledText::strip),
             postTime = sbn.postTime,
             icon = NotifIcons.key(this, sbn.packageName, sbn.notification.smallIcon),
+            message = isMessage(extras.getString(Notification.EXTRA_TEMPLATE), sbn.notification.category),
         )
     }
 
@@ -300,12 +299,12 @@ class KolahalNotificationListener : NotificationListenerService() {
     private fun labelOf(pkg: String, serial: Long): String =
         com.mtwabpin.kolahal.apps.AppNames.label(this, pkg, serial) ?: pkg
 
-    private fun maybeLog(n: Notif, message: Boolean, iconSaved: kotlinx.coroutines.Job) {
+    private fun maybeLog(n: Notif, iconSaved: kotlinx.coroutines.Job) {
         if (!NotifPrefs.get(this).shouldLog(n.pkg)) return
         val line = n.line
         if (line.isEmpty()) return
         val now = System.currentTimeMillis()
-        if (!isNewLine(lastLogged[n.key], line, now, message)) return
+        if (!isNewLine(lastLogged[n.key], line, now, n.message)) return
         lastLogged[n.key] = now to line
         if (lastLogged.size > NotificationStore.CAP * 2) lastLogged.entries.removeAll { now - it.value.first > RATE_LIMIT_MS }
 

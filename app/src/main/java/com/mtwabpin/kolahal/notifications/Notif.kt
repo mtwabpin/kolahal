@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-21 Sat 16:22]
+// LAST_UPDATED: [2026-12-25 Fri 03:57]
 // REVIEWED: no
 package com.mtwabpin.kolahal.notifications
 
@@ -22,6 +22,8 @@ data class Notif(
     val removed: Boolean = false,
     /** The [NotifIcons] key of its status-bar icon, or null. The icon is saved in the background. */
     val icon: String? = null,
+    /** A chat's or another message: its app posts the notification again, under the same [key], for each new one. */
+    val message: Boolean = false,
 ) {
     val line: String get() = NotifFormat.line(title, text)
 }

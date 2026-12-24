@@ -1,9 +1,10 @@
-// LAST_UPDATED: [2026-11-28 Sat 17:45]
+// LAST_UPDATED: [2026-12-25 Fri 03:57]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
 import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.notifications.KolahalNotificationListener
+import com.mtwabpin.kolahal.notifications.Notif
 
 /**
  * Deleting a notification's line from the log also dismisses the notification (`notifs.dismiss-on-delete`).
@@ -41,6 +42,18 @@ object DismissOnDelete {
      * (muted in the log) is never taken for the line's. "The newest line with the key" would get both wrong.
      */
     fun about(lineTime: Long, postTime: Long): Boolean = postTime <= lineTime + SLACK_MS
+
+    /**
+     * Whether **Dismiss notification** on a line of [words], written at [lineTime], is about the notification [shown]
+     * now. A chat has one notification, posted again for each message: on the line of an earlier message, Dismiss
+     * would take away a newer one that may not have been read.
+     * - A chat posted again with the same words is still the line's: some apps post all their chats again when a
+     *   message comes in one of them.
+     * - Any other notification that changes (a parcel on its way, a count) stays one thing, and may change without a
+     *   new line: each of its lines dismisses it.
+     */
+    fun stillAbout(lineTime: Long, words: String, shown: Notif): Boolean =
+        !shown.message || about(lineTime, shown.postTime) || shown.line == words
 
     /**
      * The key of the notification that deleting a line with [ctx] dismisses. Null for a line that isn't a

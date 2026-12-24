@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-27 Fri 17:03]
+// LAST_UPDATED: [2026-12-25 Fri 03:57]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -6,6 +6,7 @@ import android.app.Notification
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.notifications.KolahalNotificationListener
+import com.mtwabpin.kolahal.notifications.Notif
 import com.mtwabpin.kolahal.notifications.NotificationActions
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -52,6 +53,21 @@ class DismissOnDeleteTest {
     @Test
     fun notWithoutNotificationAccess() {
         assertNull(DismissOnDelete.keyOf(message, on = true) { false })
+    }
+
+    /** Dismiss on a chat's line is about that message: not once a newer one has come, but still when the app posts the same again. */
+    @Test
+    fun anOlderMessagesLineDoesntOfferDismiss() {
+        val line = 1_000_000L
+        fun shown(text: String, at: Long, message: Boolean = true) =
+            Notif(key, "com.example.chat", 0, "Chat", "Alex", text, at, message = message)
+        fun offered(n: Notif) = DismissOnDelete.stillAbout(line, "Alex — See you at six", n)
+
+        assertTrue(offered(shown("See you at six", line - 40)))
+        assertFalse(offered(shown("Bring the tent", line + 60_000)))
+        assertTrue("posted again with the same words", offered(shown("See you at six", line + 60_000)))
+        // Not a chat: one thing that changes, which may write no new line.
+        assertTrue(offered(shown("2 stops away", line + 60_000, message = false)))
     }
 
     /** Another line dismisses nothing, and Android isn't asked about access for it. */

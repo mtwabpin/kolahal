@@ -22,7 +22,8 @@ notifications appear in the log as `title — text`. The line ends with the app'
 What you can do with a line:
 
 - **Tap** it to open the notification. If the notification is gone, the app opens.
-- **Long-press** it to dismiss it while it still shows, mute the app, or copy the text.
+- **Long-press** it to dismiss it while it still shows, mute the app, or copy the text. In a chat, only the line of
+  the message the notification shows now can dismiss it.
 - <Lab feature="reply" /> **Reply** in the long-press sheet [answers the message](#replying-to-a-message). The notification's own buttons,
   such as **Mark as read**, are there too while it is showing.
 - <Lab feature="remind-line" /> **Later** in the long-press sheet [reminds you of it](/guides/productivity/#from-a-line-in-the-log).
