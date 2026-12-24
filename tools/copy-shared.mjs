@@ -1,7 +1,8 @@
 // Kolahal's plugins and shaders are in their own repository, kolahal-scripts. This keeps the app's copies of them:
 //
 // - app/src/shared/scripts/<name>.lua or .js and app/src/shared/shaders/<name>.agsl: every shared plugin and shader, for
-//   the tests only (app/build.gradle.kts), so each is checked against this version of the app. Never in the app.
+//   the tests only (app/build.gradle.kts), so each is checked against this version of the app. Never in the app. The
+//   other code files of a plugin (its modules) are in app/src/shared/modules/<plugin>/.
 // - app/src/shared/source.json: the branch and commit they came from, and the SHA-256 of each file.
 // - app/src/main/assets/shaders-1.15.zip, the box: the shaders that came with Kolahal until 1.15 (BOX), which an update
 //   from it writes as the person's own files. In the app.
@@ -21,7 +22,7 @@ import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { crc32 } from 'node:zlib';
 
@@ -55,8 +56,23 @@ function sharedIn(checkout) {
 	for (const path of gitIn(checkout, 'ls-files', 'scripts', 'shaders').split('\n').sort()) {
 		const m = /^(scripts|shaders)\/([a-z0-9_-]+)\/\2\.(lua|js|agsl)$/.exec(path);
 		if (m) files.set(`${m[1]}/${m[2]}.${m[3]}`, readFileSync(join(checkout, path)));
+		const module = /^scripts\/([a-z0-9_-]+)\/modules\/([a-z0-9_-]+\.(?:lua|js))$/.exec(path);
+		if (module) files.set(`modules/${module[1]}/${module[2]}`, readFileSync(join(checkout, path)));
 	}
 	return files;
+}
+
+/** The copies here, by their path in app/src/shared. */
+function copies() {
+	const files = new Map();
+	for (const dir of ['modules', 'scripts', 'shaders']) {
+		if (!existsSync(join(SHARED, dir))) continue;
+		for (const entry of readdirSync(join(SHARED, dir), { recursive: true, withFileTypes: true })) {
+			const file = join(entry.parentPath, entry.name);
+			if (entry.isFile()) files.set(relative(SHARED, file), readFileSync(file));
+		}
+	}
+	return new Map([...files].sort(([a], [b]) => (a < b ? -1 : 1)));
 }
 
 /** The files of the box, by name, out of the shared [files]. */
@@ -108,8 +124,7 @@ const some = (paths) => paths.slice(0, 10).join('\n') + (paths.length > 10 ? `\n
 
 function check() {
 	const source = JSON.parse(readFileSync(SOURCE, 'utf8'));
-	const here = new Map(['scripts', 'shaders'].flatMap((dir) =>
-		readdirSync(join(SHARED, dir)).sort().map((file) => [`${dir}/${file}`, readFileSync(join(SHARED, dir, file))])));
+	const here = copies();
 	const again = 'Change it in kolahal-scripts, then run node tools/copy-shared.mjs with a checkout of it';
 	const changed = differing(hashes(here), source.files);
 	if (changed.length) fail(`Changed in app/src/shared:\n${some(changed)}\n${again}`);
@@ -148,11 +163,11 @@ function copy(checkout) {
 	if (!branch) fail(`${checkout} is on no branch\nCheck out the branch of the app's next version: --check compares the copy with it`);
 	const files = sharedIn(checkout);
 	const box = boxOf(files);
-	for (const dir of ['scripts', 'shaders']) {
-		rmSync(join(SHARED, dir), { recursive: true, force: true });
-		mkdirSync(join(SHARED, dir), { recursive: true });
+	for (const dir of ['modules', 'scripts', 'shaders']) rmSync(join(SHARED, dir), { recursive: true, force: true });
+	for (const [path, bytes] of files) {
+		mkdirSync(dirname(join(SHARED, path)), { recursive: true });
+		writeFileSync(join(SHARED, path), bytes);
 	}
-	for (const [path, bytes] of files) writeFileSync(join(SHARED, path), bytes);
 	const commit = git('rev-parse', 'HEAD');
 	writeFileSync(SOURCE, JSON.stringify({ repo: REPO, branch, commit, files: hashes(files) }, null, '\t') + '\n');
 	if (!boxHolds(box)) writeFileSync(BOX_FILE, zip(box));

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 18:26]
+// LAST_UPDATED: [2026-12-25 Fri 03:25]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -19,6 +19,20 @@ import org.junit.Test
 class LibraryFilesTest {
     private val files = sourceFile("src/shared/scripts").listFiles().orEmpty()
         .mapNotNull { f -> ScriptLang.of(f.extension)?.let { f to it } }.sortedBy { it.first.name }
+
+    /** The texts of plugin [file]'s other code files ([PluginModules]). */
+    private fun modulesOf(file: java.io.File): List<String> =
+        java.io.File(file.parentFile, "../modules/${file.nameWithoutExtension}").listFiles().orEmpty().map { it.readText() }
+
+    /** A plugin has the files its `@modules` line names, and no others. */
+    @Test
+    fun theModulesNamedAreThere() {
+        for ((f, lang) in files) assertEquals(
+            f.name,
+            ScriptMeta.modules(f.readText()).map { "$it.${lang.ext}" }.toSet(),
+            java.io.File(f.parentFile, "../modules/${f.nameWithoutExtension}").list().orEmpty().toSet(),
+        )
+    }
 
     /** The 60 that came with Kolahal until 1.15 are all shared, by the same names: copies of them update from there ([LibraryTakeover]). */
     @Test
@@ -107,7 +121,8 @@ class LibraryFilesTest {
 
     /**
      * Each `@option` is read, and each `options.<name>` read is declared: a typo would be nil. An option named as one of
-     * Lua's own words is read as `options["break"]`.
+     * Lua's own words is read as `options["break"]`. A plugin with several files may read them in any ([modulesOf]), and one
+     * that looks an option up by a name it has in a variable, `options[id]`, may read each it declares.
      */
     @Test
     fun optionsDeclaredAreTheOnesRead() {
@@ -115,10 +130,12 @@ class LibraryFilesTest {
         for ((f, _) in files) {
             val code = f.readText()
             val declared = ScriptMeta.options(code).map { it.name }.toSet()
-            val body = code.lines()
+            val body = (listOf(code) + modulesOf(f)).flatMap(String::lines)
                 .filterNot { it.trimStart().startsWith("--") || it.trimStart().startsWith("//") }
                 .joinToString("\n")
-            assertEquals(f.name, declared, read.findAll(body).map { it.groupValues[1] + it.groupValues[2] }.toSet())
+            val named = read.findAll(body).map { it.groupValues[1] + it.groupValues[2] }.toSet()
+            if (Regex("""\boptions\[\w""").containsMatchIn(body)) assertEquals(f.name, emptySet<String>(), named - declared)
+            else assertEquals(f.name, declared, named)
         }
         // The search above finds what it should.
         assertTrue(files.any { (f, _) -> f.name == "weather.lua" && ScriptMeta.options(f.readText()).isNotEmpty() })
