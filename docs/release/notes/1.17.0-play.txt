@@ -1,0 +1,12 @@
+What's new:
+• Tap a shader to see it on your home screen, full size, before you use it.
+• Shaders can move at up to 120 frames a second. The limit is 60 until you change it in Settings, under Shaders. A higher one uses more battery.
+• Empty pages have a picture and a short text.
+
+Changed:
+• Lists on plugin pages look like the app's own.
+• Rows, icons and buttons line up better.
+
+Fixed:
+• Words and tables on plugin cards are easier to read.
+• Pasted text with several lines shows whole.
