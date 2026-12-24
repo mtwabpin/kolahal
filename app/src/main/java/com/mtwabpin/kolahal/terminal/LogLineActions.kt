@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:54]
+// LAST_UPDATED: [2026-12-25 Fri 01:11]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -284,7 +284,8 @@ class LogLineActions(
                     }
                 }
             }
-            danger += LogAction(
+            // A line stays in the log long after its notification: then there is nothing left to dismiss.
+            if (NotificationActions.canDismiss(key)) danger += LogAction(
                 "Dismiss notification",
                 destructive = true,
                 short = "Dismiss",

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:49]
+// LAST_UPDATED: [2026-12-25 Fri 01:11]
 // REVIEWED: no
 package com.mtwabpin.kolahal.notifications
 
@@ -114,6 +114,10 @@ object NotificationActions {
         val button = NotificationStore.actions(key)?.buttons?.getOrNull(index)?.takeIf { it.title == title } ?: return false
         return send(context, button.intent)
     }
+
+    /** Whether [dismiss] can do anything for [key]: its notification still shows, and Kolahal may see it. */
+    fun canDismiss(key: String): Boolean =
+        KolahalNotificationListener.connected != null && NotificationStore.find(key)?.removed == false
 
     /** Removes the notification from the shade. False when the listener isn't connected. */
     fun dismiss(key: String): Boolean {

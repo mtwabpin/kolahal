@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 21:03]
+// LAST_UPDATED: [2026-12-25 Fri 01:11]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -628,11 +628,12 @@ class LogLineActionsTest {
     }
 
     /**
-     * A notification's long-press offers to open, mute or dismiss it; muting it, showing only that
-     * app's lines and copying it (as sensitive) are run here, the others only listed.
+     * A notification's long-press offers to open or mute it; muting it, showing only that app's lines
+     * and copying it (as sensitive) are run here, the others only listed. This one no longer shows, so
+     * there is nothing to dismiss (DeletingANotificationsLineTest has one that does).
      */
     @Test
-    fun aNotificationsLongPressOffersOpenMuteAndDismiss() {
+    fun aNotificationsLongPressOffersOpenAndMute() {
         val s = settingsApp()
         prefs.setPinned(s.key, false)
         val n = line(
@@ -656,7 +657,6 @@ class LogLineActionsTest {
                 "Star line",
                 "Copy text",
                 "Uninstall",
-                "Dismiss notification",
                 "Delete line",
             ),
             labels(n).filterNot { it.startsWith("Settings › ") },

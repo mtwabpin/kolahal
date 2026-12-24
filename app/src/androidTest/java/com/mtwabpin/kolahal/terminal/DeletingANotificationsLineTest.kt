@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 17:09]
+// LAST_UPDATED: [2026-12-25 Fri 01:11]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -151,6 +151,18 @@ class DeletingANotificationsLineTest {
         main { deleteLine(vm, alex).run() }
         waitUntil("dismissed") { !showing("dd-tag-4") }
         assertTrue(logs.recent(400).none { it.id == alex.id })
+    }
+
+    /** Dismiss notification in the long-press menu is there while the notification shows, and gone with it. */
+    @Test
+    fun dismissIsOfferedOnlyWhileItShows() {
+        val alex = posted("dd-tag-8", "dd-alex", "dd-dismiss")
+        val vm = vms.terminal(app)
+        fun dismiss() = vm.actionsFor(alex).filter { it.label == "Dismiss notification" }
+        main { dismiss().single().run() }
+        waitUntil("dismissed") { !showing("dd-tag-8") }
+        assertTrue("its line stays", logs.recent(400).any { it.id == alex.id })
+        assertTrue("offered with nothing to dismiss", dismiss().isEmpty())
     }
 
     /** With the setting off, deleting a line only removes it from the log. */
