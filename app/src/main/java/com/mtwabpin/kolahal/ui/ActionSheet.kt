@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:41]
+// LAST_UPDATED: [2026-12-24 Thu 08:44]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -126,7 +126,7 @@ internal fun TermSheet(
  *   app, the link. A group's destructive actions are red chips at its end. A group with an empty
  *   heading has none: a widget's menu, whose title already names what was pressed.
  * - last, nearest the thumb, the row of icons, a word under each, in fixed places: what every line
- *   has (Copy, Fresh, Star, Only this, Delete), or what every app has, held in a list (Open, App
+ *   has (Copy, Fresh, Star, Filter, Delete), or what every app has, held in a list (Open, App
  *   info, Favorite, Hide, Uninstall).
  * Such a sheet, like the quick actions, keeps the line, its details and link at the top, and opens
  * showing its end when it is taller than the screen: the groups scroll up from there.

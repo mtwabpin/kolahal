@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:57]
+// LAST_UPDATED: [2026-12-24 Thu 08:44]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -404,7 +404,7 @@ class LogLineActions(
         // Shows only this line's script, feed or app (or its kind), until the user taps ✕ on the filter bar.
         LogFilter.forLine(entry)
             ?.let { f ->
-                actions += LogAction("Show only ${f.label}", short = "Only this", icon = icon(R.drawable.ic_filter_list), place = ActionPlace.ONLY) { host.filterLog(f) }
+                actions += LogAction("Show only ${f.label}", short = "Filter", icon = icon(R.drawable.ic_filter_list), place = ActionPlace.ONLY) { host.filterLog(f) }
             }
         // A starred line is kept forever, beyond the log's limits and through a clear. `/@starred` finds it.
         actions += LogAction(

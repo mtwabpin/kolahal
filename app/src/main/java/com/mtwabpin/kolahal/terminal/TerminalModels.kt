@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 22:38]
+// LAST_UPDATED: [2026-12-24 Thu 08:44]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -172,7 +172,7 @@ sealed interface ActionPlace {
     companion object {
         const val SLOTS = 5
 
-        /** A line's row: Copy, Fresh (from here), Star, Only this, Delete. */
+        /** A line's row: Copy, Fresh (from here), Star, Filter, Delete. */
         val COPY = Row(0)
         val FRESH = Row(1)
         val STAR = Row(2)

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:56]
+// LAST_UPDATED: [2026-12-24 Thu 08:44]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -912,7 +912,7 @@ class LogLineActionsTest {
     /**
      * The GUI sheet's layout, per kind of line: every action has a place, its short words and an
      * icon; each is in exactly one place of the sheet ([MenuLayout]); the row is Copy, Fresh, Star,
-     * Only this, Delete; each thing the line names has its group, under its heading; a group's
+     * Filter, Delete; each thing the line names has its group, under its heading; a group's
      * destructive action is its last chip.
      */
     @Test
