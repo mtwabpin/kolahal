@@ -667,7 +667,7 @@ end
 
 A plugin may finish a todo in its `@on todo` run, or set Do Not Disturb in its `@on do-not-disturb` run. That event
 doesn't run the same plugin again, and neither does a reminder that it adds in an `@on reminder` run. Other plugins on the event do run, and what they do then doesn't run
-the first one either. A todo that a plugin finishes in a run you start, or on its timer, is an event for
+the first one either. After three plugins in a row, it ends: what the third does runs none. A todo that a plugin finishes in a run you start, or on its timer, is an event for
 every plugin, itself too.
 
 Kolahal can't tell what a command in [Termux](/guides/termux/) changed, so such a change runs the plugin again, at most

@@ -19,7 +19,7 @@ class EventCausesTest {
             val chain = events.removeFirst()
             for (id in EventCauses.others(plugins, chain)) {
                 out += id
-                check(out.size < 1_000) { "without end" }
+                check(out.size < 5_000) { "without end" }
                 events += EventCauses.chainOf(id, "todo", interactive = false, led = chain)
             }
         }
@@ -33,6 +33,14 @@ class EventCausesTest {
         assertEquals(listOf(1L, 2L, 2L, 1L), runs(listOf(1, 2)))
         assertEquals(15, runs(listOf(1, 2, 3)).size)
         assertEquals(listOf(2L), runs(listOf(1, 2), led = setOf(1)))
+    }
+
+    /** Many plugins that each finish a new todo: three in a row, not all of them in every order (1,956 runs for six). */
+    @Test
+    fun manyPluginsDoNotMultiply() {
+        assertEquals(6 + 6 * 5 + 6 * 5 * 4, runs((1L..6L).toList()).size)
+        assertEquals(emptyList<Long>(), EventCauses.others(listOf(4, 5), setOf(1, 2, 3)))
+        assertEquals(listOf(4L, 5L), EventCauses.others(listOf(2, 4, 5), setOf(1, 2)))
     }
 
     @Test

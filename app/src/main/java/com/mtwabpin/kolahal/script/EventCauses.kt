@@ -15,7 +15,7 @@ import com.mtwabpin.kolahal.productivity.ReminderStore
  *
  * A run that an event started has a chain ([HostApi.eventChain]): its plugin, and those whose event runs led to that
  * event. An event that such a run causes runs no plugin of its chain. Any other plugin still gets it, with a longer
- * chain, so a round of several plugins ends too. A run you start, or a timer's, has no chain: what it changes is an
+ * chain, up to [MOST], so a round of several plugins ends too. A run you start, or a timer's, has no chain: what it changes is an
  * event like any other.
  *
  * The runs are in the `:script` process and the events in the main one. A todo's chain goes with the message about it
@@ -25,6 +25,9 @@ import com.mtwabpin.kolahal.productivity.ReminderStore
 internal object EventCauses {
     /** How long after a run changed something Android's word of it may come. */
     const val MADE_MS = 10_000L
+
+    /** The most plugins that may lead to one event, one after the other. */
+    const val MOST = 3
 
     private const val PREFIX = "made:"
     private const val REMINDER = PREFIX + EventTable.REMINDER + ":"
@@ -117,8 +120,12 @@ internal object EventCauses {
     /** Two runs at once: which of them it was can't be told, so it was both, and the later one's plugin is the last. */
     internal fun both(earlier: Set<Long>, later: Set<Long>): Set<Long> = earlier - later + later
 
-    /** Which of [targets] an event runs that the plugins of [chain] led to. */
-    fun others(targets: List<Long>, chain: Set<Long>): List<Long> = targets.filter { it !in chain }
+    /**
+     * Which of [targets] an event runs that the plugins of [chain] led to: the others, and none once [MOST] have led to it.
+     * Each of them may cause an event for all the others, so without that end six plugins would make 1,956 runs of one event.
+     */
+    fun others(targets: List<Long>, chain: Set<Long>): List<Long> =
+        if (chain.size >= MOST) emptyList() else targets.filter { it !in chain }
 
     // ---- a note: when it was made, on the phone's clock since it started, and the plugins' ids ------
 
