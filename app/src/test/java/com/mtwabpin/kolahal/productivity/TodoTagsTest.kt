@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:58]
+// LAST_UPDATED: [2026-12-24 Thu 13:53]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
@@ -116,7 +116,41 @@ class TodoTagsTest {
         assertEquals("a".repeat(TodoTags.MAX_LENGTH), TodoTags.named("a".repeat(40)))
         // Cut where a space was: no sign is left at the end.
         assertEquals("a".repeat(23), TodoTags.named("a".repeat(23) + " bcd"))
-        for (none in listOf("", "  ", "2024", "3D Printing", "&", "\u0939\u093f\u0928\u094d\u0926\u0940")) assertNull(none, TodoTags.named(none))
+        for (none in listOf("", "  ", "2024", "3D Printing", "&", "\u093f")) assertNull(none, TodoTags.named(none))
+    }
+
+    /** Letters with marks of their own, such as Hindi's vowel signs, wherever a tag is typed, kept, read or matched. */
+    @Test
+    fun lettersWithMarks() {
+        val hindi = "\u0939\u093f\u0928\u094d\u0926\u0940"
+        assertEquals(hindi, TodoTags.of("#$hindi"))
+        assertEquals(TodoTags.Split("Read", listOf(hindi)), TodoTags.split("Read #$hindi"))
+        assertEquals(listOf(hindi, "work"), TodoTags.read(TodoTags.write(listOf(hindi, "work"))))
+        assertEquals("$hindi-news", TodoTags.named("$hindi News"))
+        assertEquals(hindi, TodoTags.field("#$hindi"))
+        val typed = "Read #" + hindi.take(2)
+        assertEquals(listOf(hindi), TodoTags.suggested(listOf("work", hindi), typed, TodoTags.typing(typed, typed.length)!!))
+        // One tag, whichever way its accent is written.
+        assertEquals("caf\u00e9", TodoTags.of("Cafe\u0301"))
+        assertEquals(TodoTags.of("caf\u00e9"), TodoTags.of("CAF\u00c9"))
+        // A small letter for Turkish's capital with a dot.
+        assertEquals("istanbul", TodoTags.of("\u0130stanbul"))
+        assertEquals("istanbul", TodoTags.field("\u0130stanbul"))
+        val turkish = "#\u0130st"
+        assertEquals(TodoTags.Typing(0, 4, "ist"), TodoTags.typing(turkish, 4))
+        // A mark goes with a letter, and counts as a character.
+        assertNull(TodoTags.of("\u093f"))
+        assertNull(TodoTags.of("a-\u093f"))
+        assertNull(TodoTags.of("\u0939\u093f".repeat(13)))
+    }
+
+    /** What the field of a tag keeps of what is typed: what a tag may hold, in lower case. */
+    @Test
+    fun theFieldKeepsWhatATagHolds() {
+        assertEquals("q4-review", TodoTags.field("#Q4-Review!"))
+        assertEquals("twowords_x", TodoTags.field("two words_x"))
+        assertEquals("a".repeat(TodoTags.MAX_LENGTH), TodoTags.field("a".repeat(40)))
+        assertEquals("", TodoTags.field("# "))
     }
 
     /** The tags of several things, whatever they are on: by the alphabet, and most used first. */

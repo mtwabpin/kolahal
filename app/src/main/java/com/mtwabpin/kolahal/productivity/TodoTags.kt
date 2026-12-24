@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:58]
+// LAST_UPDATED: [2026-12-24 Thu 13:53]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
@@ -9,6 +9,7 @@ import java.util.Locale
  * A todo's tags ([Todo.tags]): short lower-case words, such as `work` or `errands`. Pure.
  * A feed's tags follow the same rules ([com.mtwabpin.kolahal.feeds.FeedTags]).
  * - A tag is letters, digits, `-` and `_`, and starts with a letter; at most [MAX_LENGTH] characters.
+ *   A letter's marks go with it, such as the vowel signs of Hindi, and count as characters.
  *   A todo has at most [MAX] of them.
  * - Typed in a todo's text, a word that is `#` and a tag makes it one ([split]): "Buy milk #errands"
  *   is "Buy milk", tagged `errands`. Only the whole word counts: "Room #4", "C#", "#1 priority" and
@@ -22,30 +23,39 @@ object TodoTags {
     /** The most tags a todo has. */
     const val MAX = 8
 
-    /** A tag: a letter, then letters, digits, `-` and `_`. Lower case is the caller's ([of]). */
-    private val TAG = Regex("\\p{L}[\\p{L}\\p{Nd}_-]{0,${MAX_LENGTH - 1}}")
+    /** What a tag holds: a letter, a digit, `-` or `_`, or a mark (a vowel sign, an accent) after a letter. */
+    private const val PART = "(?:[\\p{L}\\p{Nd}_-]|(?<=[\\p{L}\\p{M}])\\p{M})"
+
+    /** A tag: a letter, then up to [MAX_LENGTH] [PART]s with it. Lower case is the caller's ([of]). */
+    private val TAG = Regex("\\p{L}$PART{0,${MAX_LENGTH - 1}}")
+    private val PARTS = Regex(PART)
+
+    /**
+     * [text] in lower case, each accent as one letter with its own where there is such a letter, so that a tag typed in
+     * two ways is one. Turkish's capital İ is an i: lower case alone leaves its dot as a mark.
+     */
+    private fun small(text: String): String =
+        Normalizer.normalize(Normalizer.normalize(text, Normalizer.Form.NFC).lowercase(Locale.ROOT).replace("i\u0307", "i"), Normalizer.Form.NFC)
 
     /** [word] as a tag: lower case, without a `#` before it; null when it is no tag. */
     fun of(word: String): String? {
-        val tag = word.trim().removePrefix("#").lowercase(Locale.ROOT)
+        val tag = small(word.trim().removePrefix("#"))
         return tag.takeIf { TAG.matches(it) }
     }
 
-    /** What a tag can't hold, in a [name]. */
-    private val OTHER = Regex("[^\\p{L}\\p{Nd}_-]+")
+    /** What a field that takes one tag keeps of [typed]: only what a tag may hold, in lower case. A `#` typed first goes. */
+    fun field(typed: String): String = PARTS.findAll(small(typed)).take(MAX_LENGTH).joinToString("") { it.value }
 
-    /** A letter with a mark of its own (a vowel sign), which a tag can't hold: without it the word is another. */
-    private val MARKED = Regex("\\p{L}\\p{M}")
+    /** What a tag can't hold, in a [name]. */
+    private val OTHER = Regex("(?:(?!$PART).)+", RegexOption.DOT_MATCHES_ALL)
 
     /**
      * The tag for [name], a name from elsewhere that may have spaces and signs, such as a folder in
      * another reader's file: "Tech News" is `tech-news`, "News & Politics" `news-politics`. Longer ones
-     * are cut. Null when no tag can say it: "2024", or a name in a script written with vowel signs.
+     * are cut. Null when no tag can say it: "2024".
      */
     fun named(name: String): String? {
-        val text = Normalizer.normalize(name, Normalizer.Form.NFC)
-        if (MARKED.containsMatchIn(text)) return null
-        return text.replace("'", "").replace("’", "").replace(OTHER, "-").trim('-', '_')
+        return small(name).replace("'", "").replace("’", "").replace(OTHER, "-").trim('-', '_')
             .take(MAX_LENGTH).trimEnd('-', '_').let(::of)
     }
 
@@ -128,8 +138,8 @@ object TodoTags {
         val word = text.substring(start, cursor)
         if (!word.startsWith("#")) return null
         val part = word.drop(1)
-        if (part.isNotEmpty() && of(part)?.let { it == part.lowercase(Locale.ROOT) } != true) return null
-        return Typing(start, cursor, part.lowercase(Locale.ROOT))
+        if (part.isEmpty()) return Typing(start, cursor, "")
+        return if (part[0] == '#') null else of(part)?.let { Typing(start, cursor, it) }
     }
 
     /** A tag being typed ([typing]): `#` at [start], the cursor at [end], and the letters after the `#` ([part]). */

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:00]
+// LAST_UPDATED: [2026-12-24 Thu 13:53]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -35,7 +35,6 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.productivity.TodoTags
-import java.util.Locale
 
 /** The most tags [TagsRow] offers at once: typing narrows them. */
 private const val OFFERED = 8
@@ -128,9 +127,7 @@ internal fun TagsRow(
         colors = fieldColors(),
         value = typed,
         // Only what a tag may hold, in lower case: a `#` typed first goes.
-        onValueChange = { v ->
-            typed = v.lowercase(Locale.ROOT).filter { it.isLetterOrDigit() || it == '-' || it == '_' }.take(TodoTags.MAX_LENGTH)
-        },
+        onValueChange = { typed = TodoTags.field(it) },
         label = { Text(if (fieldOpen) "Add a tag" else "Tag") },
         singleLine = true,
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, imeAction = ImeAction.Done),
