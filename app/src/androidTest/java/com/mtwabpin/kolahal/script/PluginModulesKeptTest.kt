@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 13:59]
+// LAST_UPDATED: [2026-12-24 Thu 14:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -262,6 +262,27 @@ class PluginModulesKeptTest {
         repo.saveCode(mine().id, "log(1)", byUser = true)
         folder.export(tree)
         assertFalse(file.exists())
+    }
+
+    /** A plugin whose module is missing here: the folder's copy, under the plugin's old name, isn't deleted by an export. */
+    @Test
+    @SdkSuppress(minSdkVersion = 29)
+    fun theFolderKeepsAModuleThatIsMissingHere() {
+        val s = made()
+        val picked = TestFolder(context, dir)
+        val tree = DocumentFile.fromTreeUri(picked.context, picked.tree)!!
+        ScriptFolder(picked.context).export(tree)
+        repo.rename(s.id, "mk-plain")
+        assertEquals(mapOf("days" to "return 'sunny'"), repo.byName("mk-plain")!!.modules)
+        PluginPack.put(context, "mk-plain", emptyMap()) {}
+        ScriptFolder(picked.context).export(tree)
+        val copy = File(dir, "modules/mk-weather/days.lua")
+        assertEquals("return 'sunny'", copy.readText())
+        // Once it is here again, the next export tidies up.
+        PluginPack.put(context, "mk-plain", mapOf("modules/days.lua" to "return 'sunny'")) {}
+        ScriptFolder(picked.context).export(tree)
+        assertFalse(copy.exists())
+        assertTrue(File(dir, "modules/mk-plain/days.lua").exists())
     }
 
     @Test

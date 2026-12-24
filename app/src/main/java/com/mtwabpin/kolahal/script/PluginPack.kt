@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 14:03]
+// LAST_UPDATED: [2026-12-24 Thu 14:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -24,7 +24,7 @@ import java.util.UUID
  * come and go with it, and the Shaders tab doesn't list its shaders.
  * - They come from Get plugins ([ScriptCatalog.install]), a backup ([restore]), a file or a folder ([ScriptImport]), and
  *   modules also from you ([PluginModules]).
- * - A folder for each plugin, by its name: a rename moves it, and a delete deletes it.
+ * - A folder for each plugin, by its name: a [rename] moves it, and a delete deletes it.
  * - Everywhere they are one map, text by name: a shader's name has no dot (`rings`), a web file's has its ending
  *   (`lesson.html`), and a module's has its folder too (`modules/forecast.lua`), so the three never meet.
  */
@@ -191,13 +191,23 @@ object PluginPack {
         if (version.isNotEmpty()) KvStore(context, Stores.PLUGIN_FILES).set(plugin, version)
     }
 
-    /** Makes the folders whole again when the process ended inside [replace]. Called at the start, before anything changes the files. */
-    fun settle(context: Context): Unit = synchronized(LOCK) {
-        root(context).list().orEmpty().filter { it.endsWith(OLD) }.map { it.removeSuffix(OLD) }
-            .forEach { plugin -> settle(root(context), plugin) { stored(context, plugin) } }
+    /**
+     * Makes the folders whole again when the process ended inside [replace] or [rename]. Called at the start, before anything
+     * changes the files, with the [names] of the plugins there are.
+     */
+    fun settle(context: Context, names: Set<String>) = settle(root(context), names) { stored(context, it) }
+
+    internal fun settle(root: File, names: Set<String>, stored: (String) -> String?): Unit = synchronized(LOCK) {
+        val found = root.list().orEmpty()
+        found.filter { it.endsWith(FROM) }.forEach {
+            // The rename was stored, or it wasn't: then the files are where they belong.
+            if (it.removeSuffix(FROM) in names) finishRename(root, it.removeSuffix(FROM)) else File(root, it).delete()
+        }
+        found.filter { it.endsWith(OLD) }.map { it.removeSuffix(OLD) }.forEach { plugin -> settle(root, plugin) { stored(plugin) } }
     }
 
     internal fun settle(root: File, plugin: String, stored: () -> String?): Unit = synchronized(LOCK) {
+        finishRename(root, plugin)
         val dir = File(root, plugin)
         val old = old(root, plugin)
         if (!old.exists()) return
@@ -219,8 +229,16 @@ object PluginPack {
      * two renames. Every process reads by it, and none moves a folder for it, as [replace] may be at work in another one.
      */
     private fun current(root: File, plugin: String): File {
-        val dir = File(root, plugin)
-        return if (dir.exists()) dir else old(root, plugin).takeIf { it.exists() } ?: dir
+        val home = homeOf(root, plugin)
+        val dir = File(root, home)
+        // Moved in this moment, it is under its own name.
+        return if (dir.exists()) dir else old(root, home).takeIf { it.exists() } ?: File(root, plugin)
+    }
+
+    /** The name of the folder [plugin]'s files are in: its own, or the one it had before a [rename] that isn't finished. */
+    private fun homeOf(root: File, plugin: String): String {
+        if (File(root, plugin).exists() || old(root, plugin).exists()) return plugin
+        return runCatching { File(root, plugin + FROM).takeIf { it.exists() }?.readText() }.getOrNull()?.takeIf(ScriptNames.NAME::matches) ?: plugin
     }
 
     /** Where [replace] sets [plugin]'s files aside. No plugin's name has a dot. */
@@ -262,6 +280,8 @@ object PluginPack {
         require(files.keys.all { isShader(it) || isWeb(it) || isModule(it) }) { "a file's name can't be used" }
         settle(root, plugin, stored)
         val dir = File(root, plugin)
+        // Its files are still under the name it had, and can't be moved.
+        if (homeOf(root, plugin) != plugin) throw IOException(FAILED)
         if (files.isEmpty() && !dir.exists()) return change("")
         val same = runCatching { files == all(root, plugin) }.getOrDefault(false)
         val new = File(root, "$plugin.new")
@@ -341,21 +361,72 @@ object PluginPack {
     /** The modules among the files of [plugin] ([all]), named in its `@modules` line or not. */
     fun modulesOf(context: Context, plugin: String): Map<String, String> = all(context, plugin).filterKeys(::isModule)
 
-    /** The plugin [from] is now called [to]. */
-    fun rename(context: Context, from: String, to: String): Unit = synchronized(LOCK) {
-        delete(context, to)
-        settle(root(context), from) { stored(context, to) }
-        dir(context, from).takeIf { it.exists() }?.renameTo(dir(context, to))
+    /**
+     * The plugin [from] is called [to] from now on, which [change] stores: that one step of the database and nothing else.
+     * Before it, a note says that the files of [to] are in the folder of [from]. So they are found at every moment, also when
+     * Kolahal ends before the folder has its new name, or can't rename it: that is done later then ([finishRename]).
+     */
+    fun rename(context: Context, from: String, to: String, change: () -> Unit) =
+        rename(root(context), from, to, { stored(context, from) }, change)
+
+    internal fun rename(root: File, from: String, to: String, stored: () -> String?, change: () -> Unit): Unit = synchronized(LOCK) {
+        settle(root, from, stored)
+        val home = homeOf(root, from)
+        // Named back before its folder was moved, it is where it belongs.
+        if (home != to) clear(root, to)
+        val note = File(root, to + FROM)
+        if (home != to && File(root, home).exists()) note.writeText(home)
+        try {
+            change()
+        } catch (e: Throwable) {
+            note.delete()
+            throw e
+        }
+        File(root, from + FROM).delete()
+        finishRename(root, to)
         changed(to)
+    }
+
+    /** Gives [plugin] the folder it still has under the name it had before, if any ([rename]). */
+    private fun finishRename(root: File, plugin: String) {
+        val note = File(root, plugin + FROM)
+        if (!note.exists()) return
+        val home = homeOf(root, plugin)
+        if (home == plugin || !File(root, home).exists() || File(root, home).renameTo(File(root, plugin))) note.delete()
+    }
+
+    /**
+     * Makes the name [plugin] free for one that is created: files left under it aren't its own. Those of a plugin that had the
+     * name and couldn't be moved yet are moved now. Throws when they can't be.
+     */
+    fun free(context: Context, plugin: String) = free(root(context), plugin)
+
+    internal fun free(root: File, plugin: String): Unit = synchronized(LOCK) {
+        for (note in root.list().orEmpty().filter { it.endsWith(FROM) }) {
+            val moved = note.removeSuffix(FROM)
+            if (moved == plugin || homeOf(root, moved) != plugin || !File(root, plugin).exists()) continue
+            finishRename(root, moved)
+            if (File(root, plugin).exists()) throw IOException(FAILED)
+        }
+        clear(root, plugin)
+    }
+
+    /** Deletes what is under the name [plugin]. */
+    private fun clear(root: File, plugin: String) {
+        for (name in listOf(plugin, plugin + OLD, plugin + FROM)) File(root, name).takeIf { it.exists() }?.let { remove(root, plugin, it) }
     }
 
     /** [plugin] was deleted. */
     fun delete(context: Context, plugin: String): Unit = synchronized(LOCK) {
-        dir(context, plugin).deleteRecursively()
-        old(root(context), plugin).deleteRecursively()
+        val root = root(context)
+        val home = homeOf(root, plugin)
+        if (home != plugin) remove(root, plugin, File(root, home))
+        clear(root, plugin)
         KvStore(context, Stores.PLUGIN_FILES).set(plugin, null)
     }
 
+    /** "weather.from": the name that the plugin weather had, while its files are still in the folder by that name ([rename]). */
+    private const val FROM = ".from"
     private const val OLD = ".old"
 
     private const val FAILED = "the plugin's files can't be saved"

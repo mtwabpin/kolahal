@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 14:03]
+// LAST_UPDATED: [2026-12-24 Thu 14:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -268,6 +268,54 @@ class PluginModulesTest {
             assertEquals(want.getValue("modules/forecast.lua"), read()["forecast"])
             at.deleteRecursively()
         }
+    }
+
+    /**
+     * Kolahal was stopped after a rename was stored and before the folder had its new name: the plugin has its modules all the
+     * same, and the next start finishes it. One that wasn't stored leaves them where they are.
+     */
+    @Test
+    fun aRenameCutShortLosesNothing() {
+        fun read(root: java.io.File, name: String) = PluginPack.modules(root, name, main, ScriptLang.LUA) { stored }
+        for (isStored in listOf(true, false)) {
+            put(both)
+            val at = folder.root.resolveSibling("${folder.root.name}-renamed")
+            assertThrows(Killed::class.java) {
+                PluginPack.rename(folder.root, "weather", "sky", { stored }) {
+                    assertTrue(folder.root.copyRecursively(at, overwrite = true))
+                    throw Killed()
+                }
+            }
+            assertEquals("not stored: as it was", both, PluginPack.all(folder.root, "weather"))
+            assertEquals(listOf("weather"), folder.root.list()?.toList())
+            val name = if (isStored) "sky" else "weather"
+            assertEquals(setOf("forecast", "icons"), read(at, name).keys)
+            assertEquals(both, PluginPack.all(at, name))
+            PluginPack.settle(at, setOf(name)) { stored }
+            assertEquals(listOf(name), at.list()?.toList())
+            assertEquals(setOf("forecast", "icons"), read(at, name).keys)
+            at.deleteRecursively()
+        }
+    }
+
+    /** A name that is free again: a new plugin by it has no files of the one that had it, whose files stay its own. */
+    @Test
+    fun aNameTakenAgainBringsNoFiles() {
+        put(both)
+        PluginPack.rename(folder.root, "weather", "sky", { stored }) {}
+        assertEquals(both, PluginPack.all(folder.root, "sky"))
+        // As if the folder couldn't be renamed then.
+        assertTrue(folder.root.resolve("sky").renameTo(folder.root.resolve("weather")))
+        folder.root.resolve("sky.from").writeText("weather")
+        assertEquals(both, PluginPack.all(folder.root, "sky"))
+        PluginPack.free(folder.root, "weather")
+        assertEquals(emptyMap<String, String>(), PluginPack.all(folder.root, "weather"))
+        assertEquals(both, PluginPack.all(folder.root, "sky"))
+        // Named back and forth, and a note that isn't a plugin's name.
+        PluginPack.rename(folder.root, "sky", "weather", { stored }) {}
+        assertEquals(listOf("weather"), folder.root.list()?.toList())
+        folder.root.resolve("other.from").writeText("../weather")
+        assertEquals(emptyMap<String, String>(), PluginPack.all(folder.root, "other"))
     }
 
     @Test

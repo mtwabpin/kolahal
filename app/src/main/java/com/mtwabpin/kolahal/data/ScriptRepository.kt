@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 14:03]
+// LAST_UPDATED: [2026-12-24 Thu 14:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -181,6 +181,7 @@ class ScriptRepository private constructor(private val context: Context) {
             serviceSeen?.let { put("service_seen", it) }
             put(KeptInternet.COLUMN, if (keepsInternet) 1 else 0)
         }
+        if (byName(name) == null) PluginPack.free(context, name)
         placing(name, files) { version ->
             db.writableDatabase.transaction {
                 insertOrThrow("scripts", null, row)
@@ -655,8 +656,23 @@ class ScriptRepository private constructor(private val context: Context) {
     fun rename(id: Long, to: String) {
         val s = byId(id) ?: return
         if (s.name == to) return
-        val w = db.writableDatabase
-        w.transaction {
+        check(byName(to) == null) { "there is a plugin named $to" }
+        PluginPack.rename(context, s.name, to) { storeRename(s, to) }
+        forgetOrigin(s.name)
+        changed()
+        // Its placed widgets follow the name. The list of placed widgets belongs to the main process.
+        runCatching { widgetsPage?.renameScript(s.name, to) }
+        // So do the shaders' parameters that follow its values.
+        if (!Singleton.inScriptProcess) {
+            ShaderParams.renameScript(context, s.name, to)
+            ShaderValues.load(context)
+        }
+        WidgetStates.bump()
+    }
+
+    /** The name of [s] is [to] now, for all that the database keeps by it, in one step ([rename]). */
+    private fun storeRename(s: Script, to: String) {
+        db.writableDatabase.transaction {
             update(
                 "scripts",
                 ContentValues().apply {
@@ -666,7 +682,7 @@ class ScriptRepository private constructor(private val context: Context) {
                 )
                 },
                 "id = ?",
-                arrayOf(id.toString())
+                arrayOf(s.id.toString())
             )
             delete("kv", "scope = ?", arrayOf(SecretStore.scope(to)))
             update(
@@ -706,17 +722,6 @@ class ScriptRepository private constructor(private val context: Context) {
                 scope
             )
         }
-        PluginPack.rename(context, s.name, to)
-        forgetOrigin(s.name)
-        changed()
-        // Its placed widgets follow the name. The list of placed widgets belongs to the main process.
-        runCatching { widgetsPage?.renameScript(s.name, to) }
-        // So do the shaders' parameters that follow its values.
-        if (!Singleton.inScriptProcess) {
-            ShaderParams.renameScript(context, s.name, to)
-            ShaderValues.load(context)
-        }
-        WidgetStates.bump()
     }
 
     /**
@@ -856,6 +861,7 @@ class ScriptRepository private constructor(private val context: Context) {
         val access = s.access.filterNot { (item, on) -> on && item == PluginFolders.USES }
         val row = ContentValues(deleted.row)
         row.put("access", ScriptAccess.encode(ScriptAccess.keepingWidget(access, placedAccess(s.name, s.code))))
+        PluginPack.free(context, s.name)
         placing(s.name, deleted.files) { version ->
             db.writableDatabase.transaction {
                 PluginPack.note(context, s.name, version)
@@ -966,11 +972,15 @@ class ScriptRepository private constructor(private val context: Context) {
     }
 
     /**
-     * Makes the plugins' files whole, when Kolahal was stopped in the middle of an update of one ([PluginPack.settle]).
+     * Makes the plugins' files whole, when Kolahal was stopped in the middle of an update or a rename of one ([PluginPack.settle]).
      * Called at the start. Not while the database is set aside as damaged: it can't say what belongs to what.
      */
     fun settleModules() {
-        if (!DamagedDb.held(context, DamagedDb.MAIN)) PluginPack.settle(context)
+        if (DamagedDb.held(context, DamagedDb.MAIN)) return
+        val names = db.readableDatabase.rawQuery("SELECT name FROM scripts", null).use { c ->
+            buildSet { while (c.moveToNext()) add(c.getString(0)) }
+        }
+        PluginPack.settle(context, names)
     }
 
     companion object : Singleton<ScriptRepository>(::ScriptRepository) {
