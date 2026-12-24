@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 20:24]
+// LAST_UPDATED: [2026-12-25 Fri 00:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -35,6 +35,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.key
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
@@ -396,6 +397,21 @@ internal const val UNREACHED_KEPT = "Can't reach GitHub. This is the list from b
 /** Why the code of a shared plugin or shader isn't shown. */
 internal fun downloadFailed(e: Throwable): String =
     if (ScriptCatalog.unreachable(e)) UNREACHED else "Can't download it: ${e.message}"
+
+/** Why what a sheet installs couldn't be downloaded ([failed]), and Try again: its button to install can't be tapped without it. */
+@Composable
+internal fun DownloadFailed(failed: Throwable, onRetry: () -> Unit) {
+    Column {
+        Text(downloadFailed(failed), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error, modifier = Modifier.announced())
+        TextButton(shapes = ButtonDefaults.shapes(), onClick = onRetry, modifier = Modifier.wordsAtStart()) { Text("Try again") }
+    }
+}
+
+/** Whether the sheet of one that stands at [state] has a button that needs its download ([SharedButtons]). */
+internal fun needsDownload(state: ScriptCatalog.State?): Boolean = when (state) {
+    null, ScriptCatalog.State.NOT_INSTALLED, ScriptCatalog.State.UPDATE_AVAILABLE, ScriptCatalog.State.MODIFIED -> true
+    else -> false
+}
 
 /**
  * What the sheet of a shared script or shader offers, by where it stands ([state]).
@@ -773,7 +789,9 @@ private fun SharedPage(
     var installSeen by remember(e.key) { mutableStateOf<String?>(null) }
     // Download the file and check it against the list, so the user can read it before installing.
     // So are the files it brings: it is ready to install when it has them all.
-    val files by produceState<Result<SharedFiles>?>(null, e.stamp) {
+    var tries by remember(e.key) { mutableIntStateOf(0) }
+    val files by produceState<Result<SharedFiles>?>(null, e.stamp, tries) {
+        value = null
         value = runCatching { SharedFiles(vm.scriptActions.sharedScriptCode(e), vm.scriptActions.sharedScriptFiles(e)) }
     }
     val code = files?.map { it.code }
@@ -815,6 +833,7 @@ private fun SharedPage(
             )
         },
     ) {
+        if (needsDownload(state)) files?.exceptionOrNull()?.let { failed -> DownloadFailed(failed) { tries++ } }
         Fact(
             "Runs",
             remember(text) { text?.let { scriptRuns(it) } ?: runs(e) }.ifEmpty { "manually" })

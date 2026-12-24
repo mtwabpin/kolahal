@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:23]
+// LAST_UPDATED: [2026-12-25 Fri 00:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -11,11 +11,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -49,11 +47,9 @@ import com.mtwabpin.kolahal.ui.GroupHeader
 import com.mtwabpin.kolahal.ui.GuiSheet
 import com.mtwabpin.kolahal.ui.SectionTitle
 import com.mtwabpin.kolahal.ui.SheetTitle
-import com.mtwabpin.kolahal.ui.announced
 import com.mtwabpin.kolahal.ui.largeText
 import com.mtwabpin.kolahal.ui.shaders.SmallShaderPreview
 import com.mtwabpin.kolahal.ui.withText
-import com.mtwabpin.kolahal.ui.wordsAtStart
 
 /** The tags of the row of sets, and of a set's sheet: tests find them by these. */
 internal const val SET_SHELF_TAG = "starter-sets"
@@ -204,12 +200,7 @@ internal fun SetSheet(vm: TerminalViewModel, set: StarterSet, plan: SetPlan, sta
                 "From ${set.source}, a source you added. Kolahal doesn't check plugins from it.",
                 style = type.bodyMedium,
             )
-            files?.exceptionOrNull()?.let { failed ->
-                Column {
-                    Text(downloadFailed(failed), style = type.bodyMedium, color = MaterialTheme.colorScheme.error, modifier = Modifier.announced())
-                    TextButton(shapes = ButtonDefaults.shapes(), onClick = { tries++ }, modifier = Modifier.wordsAtStart()) { Text("Try again") }
-                }
-            }
+            files?.exceptionOrNull()?.let { failed -> DownloadFailed(failed) { tries++ } }
             SectionTitle("Shader")
             val shader = set.shader
             Column(Modifier.semantics(mergeDescendants = true) {}) {

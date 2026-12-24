@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 20:22]
+// LAST_UPDATED: [2026-12-25 Fri 00:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -12,6 +12,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -26,6 +27,7 @@ import com.mtwabpin.kolahal.shader.SharedShader
 import com.mtwabpin.kolahal.terminal.ShaderActions
 import com.mtwabpin.kolahal.ui.ConfirmDialog
 import com.mtwabpin.kolahal.ui.editor.Syntax
+import com.mtwabpin.kolahal.ui.scripts.DownloadFailed
 import com.mtwabpin.kolahal.ui.scripts.Fact
 import com.mtwabpin.kolahal.ui.scripts.ReadOnlyCode
 import com.mtwabpin.kolahal.ui.scripts.SharedButtons
@@ -33,6 +35,7 @@ import com.mtwabpin.kolahal.ui.scripts.SharedCode
 import com.mtwabpin.kolahal.ui.scripts.SharedPageFrame
 import com.mtwabpin.kolahal.ui.scripts.SharedState
 import com.mtwabpin.kolahal.ui.scripts.addedSource
+import com.mtwabpin.kolahal.ui.scripts.needsDownload
 
 /**
  * One shared shader's page of the sheet of Get more: what it is, its code, and Install or Update. Installing doesn't turn
@@ -54,7 +57,9 @@ internal fun SharedShaderPage(
     val problem = problems[e.name]
     var confirmReplace by remember(e.key) { mutableStateOf(false) }
     // Download the file and check it against the list, so the user can read it before installing.
-    val code by produceState<Result<String>?>(null, e.sha256) {
+    var tries by remember(e.key) { mutableIntStateOf(0) }
+    val code by produceState<Result<String>?>(null, e.sha256, tries) {
+        value = null
         value = runCatching { actions.sharedCode(e) }
     }
     // The file says more than an older list does.
@@ -95,6 +100,7 @@ internal fun SharedShaderPage(
             )
         },
     ) {
+        if (needsDownload(state?.state)) code?.exceptionOrNull()?.let { failed -> DownloadFailed(failed) { tries++ } }
         val error = problem?.let { "Can't be used: $it" } ?: Shaders.NEEDS.takeIf { !Shaders.supported }
         error?.let {
             Text(

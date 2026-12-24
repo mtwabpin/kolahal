@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 20:22]
+// LAST_UPDATED: [2026-12-25 Fri 00:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -1320,6 +1320,42 @@ class GetMoreScreenTest {
         listed(tide)
         showShaders()
         compose.waitForText("No shaders shared yet")
+    }
+
+    /** Offline, the sheet of a shader and of a plugin says why nothing can be installed, and Try again gets it once there is a network. */
+    @Test
+    fun aSheetOfflineSaysSoAndTriesAgain() {
+        listedBoth(listOf(tide), listOf(glow))
+        val before = ScriptCatalog.reader
+        var offline = true
+        ScriptCatalog.reader = { url ->
+            when {
+                offline -> throw java.net.UnknownHostException("no network")
+                url.endsWith("gz-glow.agsl") -> glow.code.toByteArray()
+                url.endsWith("gstide.lua") -> tide.code.toByteArray()
+                else -> throw java.io.IOException("HTTP 404")
+            }
+        }
+        try {
+            show(kind = SharedKind.SHADER)
+            open("Soft glow")
+            compose.waitForNode(inSheet(UNREACHED))
+            offline = false
+            compose.onNode(inSheet("Try again")).performClick()
+            compose.waitForNode(inSheet("Install") and isEnabled(), 15_000)
+            compose.onNode(inSheet(UNREACHED)).assertDoesNotExist()
+            androidx.test.uiautomator.UiDevice.getInstance(InstrumentationRegistry.getInstrumentation()).pressBack()
+            compose.waitFor("the sheet stays") { compose.onAllNodes(hasTestTag(SHARED_PAGER_TAG)).fetchSemanticsNodes().isEmpty() }
+            offline = true
+            compose.onNode(chip("Plugins · 1")).performClick()
+            open("Tide times")
+            compose.waitForNode(inSheet(UNREACHED))
+            offline = false
+            compose.onNode(inSheet("Try again")).performClick()
+            compose.waitForNode(inSheet("Install") and isEnabled(), 15_000)
+        } finally {
+            ScriptCatalog.reader = before
+        }
     }
 
     /** The sheet shows the code before Install; installing doesn't turn it on, and then offers Use and Uninstall. */
