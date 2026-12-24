@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:28]
+// LAST_UPDATED: [2026-12-25 Fri 04:10]
 // REVIEWED: no
 package com.mtwabpin.kolahal.night
 
@@ -123,7 +123,8 @@ class ShadersHardConditionsTest {
         }
         config.set(Keys.SCREEN_SHADER, name)
         compose.waitFor("$name isn't drawn") { ActiveShaders.names.value == listOf(name) }
-        for (p in meta.params) for (value in listOf(p.min, p.max)) {
+        // The fade is one setting for all shaders (`screen.shader-fade`): `shader set` only says so.
+        for (p in meta.params - listOfNotNull(meta.fade).toSet()) for (value in listOf(p.min, p.max)) {
             val line = "shader set $name ${p.name} ${p.text(value)}"
             for (e in commands.lines(line)) if (e.kind == LogKind.ERROR) findings.add(done, "`$line` says: ${e.shownText}")
             // Some frames with it.
