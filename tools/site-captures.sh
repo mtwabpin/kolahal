@@ -45,10 +45,17 @@ tap() { sh_ input tap "$1" "$2"; }
 key() { sh_ input keyevent "$1"; }
 # t "<command>" [wait]: types a command at the prompt (the keyboard up) and presses Enter.
 t() {
-  local s=${1// /%s}
-  s=${s//\'/\\\'}; s=${s//\"/\\\"}; s=${s//(/\\(}; s=${s//)/\\)}; s=${s//&/\\&}
-  s=${s//</\\<}; s=${s//>/\\>}; s=${s//;/\\;}; s=${s//\*/\\*}
-  sh_ input text "$s"; sleep 0.6; key 66; sleep "${2:-2}"
+  # Word by word: a whole line at once sometimes arrives with letters swapped.
+  local s w words first=1
+  read -ra words <<< "$1"
+  for w in "${words[@]}"; do
+    [ $first = 1 ] || { sh_ input text %s; sleep 0.15; }
+    first=0
+    s=${w//\'/\\\'}; s=${s//\"/\\\"}; s=${s//(/\\(}; s=${s//)/\\)}; s=${s//&/\\&}
+    s=${s//</\\<}; s=${s//>/\\>}; s=${s//;/\\;}; s=${s//\*/\\*}
+    sh_ input text "$s"; sleep 0.2
+  done
+  sleep 0.5; key 66; sleep "${2:-2}"
 }
 # ty "<text>": types without Enter.
 ty() { local s=${1// /%s}; sh_ input text "${s//\*/\\*}"; }
@@ -121,11 +128,11 @@ agree() {
 
 # w_search <name>: on Arrange widgets, + and a search for name (the picker keeps the last search:
 # ✕ clears it first).
-w_search() { tap_ui "Add widget"; sleep 3; tap 975 492; sleep 1; tap 540 492; sleep 1.5; ty "$1"; sleep 2.5; kbdown; }
+w_search() { tap_ui "Add widget"; sleep 3; tap 975 621; sleep 1; tap 540 621; sleep 1.5; ty "$1"; sleep 2.5; kbdown; }
 # w_look <look>: the chosen card's look in the toolbar's Look row, then ✓ (Done).
 w_look() { sleep 2.5; tap_ui "${1^}" last; sleep 1; tap_ui Done; sleep 1.5; }
 # w_add <name> <look>: the first row the search finds, placed, in that look.
-w_add() { w_search "$1"; tap 540 825; sleep 3; w_look "$2"; }
+w_add() { w_search "$1"; tap 540 930; sleep 3; w_look "$2"; }
 
 # gboard_chip <on|off>: Gboard's "Show recently copied text and images in suggestions bar". The
 # emulator takes in the host's clipboard, so with it on a clipboard chip takes the number row's
@@ -165,7 +172,7 @@ setup() {
   sh_ pm grant "$APP" android.permission.POST_NOTIFICATIONS
   gboard_chip off
   home; sleep 2
-  tap 980 147; sleep 2   # Skip, on the first start's tour
+  tap_ui Skip; sleep 2   # on the first start's tour
   local c
   # Pictures are taken with the header's line at the very top of the screen: with the status bar
   # hidden and header.below-bar on (its default), an empty band stays where the bar was. Demos are
@@ -189,6 +196,10 @@ setup() {
   sh_ "cmd notification post -S bigtext -t Maya maya 'Are we still on for Saturday? I can bring the tent.'"
   t "alarm 7:00" 4   # the Clock app sets it; `restore` deletes it
   home; kbup
+  # Shaders don't come with the app: the ones the pictures use, from kolahal-scripts.
+  for c in pond dunes mountains candle lanterns hourglass record seismograph hearts hearts-fountain pulse; do
+    t "shader get $c" 3
+  done
   # The API reference's Water example (scripting/api.mdx → Taps) and the video's demo script focus
   # (docs/release/video.org → The demo script), typed into the editor; ✕ saves.
   sed -n '/^This widget counts glasses of water/,/^```$/p' site/src/content/docs/scripting/api.mdx \
@@ -203,7 +214,7 @@ setup() {
   done
   # The widgets, each in an expressive look (Bold, Split, Shape; never Plain or Tonal).
   t "widget add" 3
-  tap 540 492; sleep 1; ty Weather; sleep 1.5; kbdown; tap 540 825; w_look split
+  tap 540 621; sleep 1; ty Weather; sleep 1.5; kbdown; tap 540 930; w_look split
   w_add Battery bold
   w_add "World clocks" bold
   w_add Forecast split
@@ -249,11 +260,9 @@ restore() {
 
 # ---- the pictures (in the order they were taken) -----------------------------------------------
 
-# shots/widgets/add.png: the picker of widgets to add, each with its kind and size.
+# shots/widgets/add.png: the picker of widgets to add, each with a preview, its kind and size.
 widgets_add() {
   home; kbup; t "widget add" 3
-  tap 975 492; sleep 1   # ✕: the picker keeps the last search
-  key KEYCODE_BACK 2>/dev/null; sleep 1   # the search box takes the keyboard: Back closes it
   cap widgets-add-picker; site_shot widgets-add-picker shots/widgets/add.png
   key KEYCODE_BACK; sleep 1; home
 }
@@ -346,6 +355,7 @@ pinning() {
 schedule_times() {
   home; kbup; t "plugin get night-dnd" 3; agree "plugin get night-dnd"; t plugins 3
   tap_ui "Night Do Not Disturb"; sleep 2.5   # its card, the sixth by name
+  tap 300 560; sleep 1                       # takes the focus mark off the handle
   sh_ input swipe 540 2000 540 400 300; sleep 1; sh_ input swipe 540 2000 540 400 300; sleep 1.5
   cap schedule-times; site_shot schedule-times shots/schedule/times.png
   key KEYCODE_BACK; sleep 1; home
@@ -396,8 +406,8 @@ widget_looks() {
   home; kbup; t "widgets" 2.5   # Arrange widgets
   # A placed World clocks card opens its Options sheet: Back closes it. The new cards go at the
   # end of the page, Split beside Water and Shape under it.
-  w_search "World clocks"; tap 540 825; sleep 4; key KEYCODE_BACK; sleep 1.5; w_look split
-  w_search "World clocks"; tap 540 825; sleep 4; key KEYCODE_BACK; sleep 1.5; w_look shape
+  w_search "World clocks"; tap 540 930; sleep 4; key KEYCODE_BACK; sleep 1.5; w_look split
+  w_search "World clocks"; tap 540 930; sleep 4; key KEYCODE_BACK; sleep 1.5; w_look shape
   tap_ui Done; sleep 2.5; home; kbup; t "widget page" 3   # Done leaves to home
   sh_ input swipe 540 600 540 1800 300; sleep 2; cap widget-looks-top
   sh_ input swipe 540 1800 540 400 300; sleep 2; cap widget-looks-bottom
@@ -420,8 +430,8 @@ widget_looks() {
 widget_options() {
   home; kbup
   t "widget add" 2.5   # the picker (typed at home: the widgets page has no prompt)
-  tap 975 492; sleep 0.5; tap 540 492; sleep 0.8; ty Weather; sleep 1.5; kbdown
-  tap 540 825; sleep 4   # placed; its own page opens
+  tap 975 621; sleep 0.5; tap 540 621; sleep 0.8; ty Weather; sleep 1.5; kbdown
+  tap 540 930; sleep 4   # placed; its own page opens
   tap_ui city; sleep 2
   tap 540 1232; sleep 1; sh_ input keycombination 113 29; sleep 0.5; ty Paris; sleep 1
   tap_ui Save; sleep 4   # the card at the top runs again for Paris
@@ -558,7 +568,7 @@ selector() {
 # countdown, date tokyo london, a conversion, a todo added.
 parts_home() {
   home; kbup; t clear 1
-  t "countdown add 2026-12-25 Holidays" 3; t countdown 3; kbdown
+  t "countdown add $(date -d "+11 days" +%F) Holidays" 3; t countdown 3; kbdown
   sh_ input swipe 200 1880 200 1880 900; sleep 2   # long-press "Countdowns"
   tap_ui "Pin countdown to the top"; sleep 3   # its chip, under countdown
   kbup; t clear 1; t countdown 3; t "date tokyo london" 2; t "= 5 km in mi" 2
@@ -590,25 +600,28 @@ parts_typing() {
   tap 928 1360; sleep 1; t "config set keybar.show off" 2; kbdown
 }
 
-# parts/settings.png and shots/themes/settings.png: `settings`, its four tabs (Settings, Scripts,
-# Shaders, Feeds) and the first pages.
+# parts/settings.png: `settings`, its four tabs (Settings, Plugins, Shaders, Feeds) and the first
+# pages; shots/themes/settings.png: the list's end, with the Plugins and Shaders pages.
 parts_settings() {
   home; kbup; t settings 3
+  # Enter leaves the keyboard's focus on Back, which then shows its tooltip: to another tab and back.
+  tap_ui Plugins last; sleep 1.5; tap_ui Settings last; sleep 2
   cap parts-settings; site_shot parts-settings parts/settings.png
-  site_shot parts-settings shots/themes/settings.png
+  sh_ input swipe 540 1900 540 700 600; sleep 1; sh_ input swipe 540 1900 540 700 600; sleep 1.5   # to the end
+  cap settings-end; site_shot settings-end shots/themes/settings.png
 }
 
-# shots/access/cards.png: the Scripts tab as it opens (after parts_settings, and after parts_home,
+# shots/access/cards.png: the Plugins tab as it opens (after parts_settings, and after parts_home,
 # whose countdown gives Countdowns its status line); parts/scripts-tab.png: Focus turned off,
 # Countdowns' details open. Turns Focus on again after.
 parts_scripts() {
-  tap 404 2250; sleep 2.5       # Scripts, the second of four in the navigation bar
+  tap_ui Plugins last; sleep 2.5   # the tab: Settings has a page of that name too
   cap scripts-list; site_shot scripts-list shots/access/cards.png
-  tap 936 798; sleep 1.5        # Focus's switch: off
-  tap 806 558; sleep 2          # Countdowns' details arrow
+  tap 936 948; sleep 1.5        # Focus's switch: off
+  tap 806 706; sleep 2          # Countdowns' details arrow (parts_home pinned it: its pill is on)
   cap parts-scripts; site_shot parts-scripts parts/scripts-tab.png
-  tap 806 558; sleep 1.5
-  tap 936 798; sleep 1.5        # Focus on again
+  tap 806 706; sleep 1.5
+  tap 936 948; sleep 1.5        # Focus on again
   key KEYCODE_BACK; sleep 1; home
 }
 
@@ -616,7 +629,7 @@ parts_scripts() {
 # with their counts (Plugins is on), and the first plugins (setup's have Uninstall). It reads the list from GitHub.
 library() {
   home; kbup; t plugins 3
-  tap 854 2052; sleep 2; tap_ui "Get plugins"; sleep 5   # Add plugin (uiautomator misses it)
+  tap_ui "Add plugin"; sleep 2; tap_ui "Get plugins"; sleep 6
   cap library; site_shot library shots/access/library.png
   key KEYCODE_BACK; sleep 1; key KEYCODE_BACK; sleep 1; home
 }
@@ -778,27 +791,33 @@ play_scramble() {
 
 # raw/script-sheet-switches.png, shaders-list.png, shader-details-follows.png,
 # shader-details-slider.png: sheets in Settings (they once brought the status bar back):
-# weather.lua's sheet (its switches and its city), then the Shaders tab (`shaders`) with "screen
-# time" searched (the chips, Candle, Hourglass, Record and Seismograph, the search at the bottom)
-# and Candle's ⓘ, then "mountains" and its ⓘ. Each tab's search is the round button above Add
+# weather.lua's sheet (its switches), then the Shaders tab (`shaders`) with "screen
+# time" searched (the gear, the chips, Candle, Hourglass, Record and Seismograph, the search at the bottom)
+# and a tap on Candle's row, then "mountains" and a tap on its row: the sheet is the scene over the
+# whole of home, with one panel at the bottom. Each tab's search is the round button above Add
 # plugin / Add shader; its field sits at the bottom, where the navigation bar was.
 play_sheets() {
   home; kbup; t plugins 3
-  tap 986 1896; sleep 1; ty weather; sleep 1.5; key KEYCODE_BACK; sleep 1   # the search
-  tap 300 430; sleep 2.5    # Weather, the one row
+  tap_ui "Search plugins"; sleep 1; ty weather; sleep 1.5; key KEYCODE_BACK; sleep 1
+  tap 300 480; sleep 2.5; tap 300 560; sleep 1.5   # Weather, the one row; the second tap takes the focus mark off the handle
   cap script-sheet-switches; site_shot script-sheet-switches shots/access/switches.png
   key KEYCODE_BACK; sleep 1; key KEYCODE_BACK; sleep 1
-  home; kbup; t shaders 3
-  tap 986 1896; sleep 1; ty "screen time"; sleep 2; key KEYCODE_BACK; sleep 1.5
+  # A shader's sheet lies over home, so nothing is pinned there. Its scene moves (the Shaders tab
+  # says so when animations are off), so the animator's scale is 1 while these are taken.
+  sh_ settings put global animator_duration_scale 1
+  home; kbup; t "plugin unpin countdown" 2; t clear 1
+  t shaders 3
+  tap_ui "Search shaders"; sleep 1; ty "screen time"; sleep 2; key KEYCODE_BACK; sleep 1.5
   cap shaders-list; site_shot shaders-list shots/shaders/list.png
-  tap 943 526; sleep 3      # ⓘ on Candle, the first row
+  tap 400 560; sleep 3      # Candle, the first row: its sheet over home
   cap shader-details-follows; site_shot shader-details-follows shots/shader-parameters/follow.png
   key KEYCODE_BACK; sleep 1.5
-  tap 975 2243; sleep 1     # ✕ closes the search
-  tap 986 1896; sleep 1; ty mountains; sleep 2; key KEYCODE_BACK; sleep 1.5
-  tap 943 526; sleep 3      # ⓘ on Mountains
+  tap_ui "Close the search"; sleep 1
+  tap_ui "Search shaders"; sleep 1; ty mountains; sleep 2; key KEYCODE_BACK; sleep 1.5
+  tap 400 560; sleep 3      # Mountains
   cap shader-details-slider; site_shot shader-details-slider shots/shader-parameters/sliders.png
   key KEYCODE_BACK; sleep 1; key KEYCODE_BACK; sleep 1; home
+  sh_ settings put global animator_duration_scale 0
 }
 
 # ---- for the blog post on 0.5.17 (kept in raw/ only) --------------------------------------------
