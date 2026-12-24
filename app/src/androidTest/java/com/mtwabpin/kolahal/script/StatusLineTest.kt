@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:43]
+// LAST_UPDATED: [2026-12-25 Fri 00:29]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -141,6 +141,22 @@ class StatusLineTest {
         assertEquals(0.6f, stored()!!.progress!!, 0.001f)
         for (i in 1..40) h.status("n$i")
         assertEquals("n18", stored()!!.text)
+        // The last one waits for the run's end.
+        h.finish()
+        h.writeLast()
+        assertEquals("n40", stored()!!.text)
+    }
+
+    /** A run of a hundred steps ends on what it set last: the last step, or no line at all. */
+    @Test
+    fun aRunEndsOnItsLastLine() {
+        val steps = "for i = 1, 100 do status('step ' .. i, { progress = i / 100 }) end"
+        val s = script(steps)
+        runBlocking { ScriptRun.run(context, workDataOf(ScriptWorker.KEY_SCRIPT_ID to s.id)) }
+        assertEquals(StatusLine("liner", "step 100", 1f), stored())
+        scripts.saveCode(s.id, "$steps status(nil)", byUser = true)
+        runBlocking { ScriptRun.run(context, workDataOf(ScriptWorker.KEY_SCRIPT_ID to s.id)) }
+        assertNull(stored())
     }
 
     /** Unpinned, a script's line is still kept: its card and `status` show it. */

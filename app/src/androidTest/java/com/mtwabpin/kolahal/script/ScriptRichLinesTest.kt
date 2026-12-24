@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-28 Sat 13:13]
+// LAST_UPDATED: [2026-12-25 Fri 00:29]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -189,7 +189,7 @@ class ScriptRichLinesTest {
         assertEquals("last", lines().single().shownText)
     }
 
-    /** After the run, set is an error; past the limit, changes are ignored. */
+    /** After the run, set is an error; past the limit, a line gets its last change at the run's end. */
     @Test
     fun setHasLimits() {
         val h = host()
@@ -199,6 +199,8 @@ class ScriptRichLinesTest {
         )
         assertEquals("${HostApi.MAX_SETS_PER_RUN}", lines().single().shownText)
         h.finish()
+        h.writeLast()
+        assertEquals("${HostApi.MAX_SETS_PER_RUN + 5}", lines().single().shownText)
         val after = runCatching { h.setLine(1, false, "late") }.exceptionOrNull()?.message.orEmpty()
         assertTrue(after, after.contains("finished"))
     }

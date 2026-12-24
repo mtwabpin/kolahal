@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 00:41]
+// LAST_UPDATED: [2026-12-25 Fri 00:29]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -207,6 +207,36 @@ class RunLogTest {
         repeat(HostApi.MAX_SETS_PER_RUN + 5) { set(n, "${it + 1}") }
         log.flush()
         assertEquals(listOf("${HostApi.MAX_SETS_PER_RUN}"), texts)
+    }
+
+    /** Past the limit, a line waits for the run's end, and then has the last text the run gave it. */
+    @Test
+    fun theLastChangeOfALineCounts() {
+        val n = line("0")
+        val other = line("other")
+        repeat(HostApi.MAX_SETS_PER_RUN + 5) { set(n, "${it + 1}") }
+        set(other, "gone again")
+        set(other, "other")
+        over = true
+        set(n, "late")
+        log.end()
+        assertEquals(listOf("${HostApi.MAX_SETS_PER_RUN + 5}", "other"), texts)
+        log.end()
+        assertEquals(2, written.size)
+        assertTrue(changed.isEmpty())
+    }
+
+    /** The same for a line that is in the log already: one more write, at the end. */
+    @Test
+    fun theLastChangeOfAWrittenLineCounts() {
+        val n = line("0")
+        log.flush()
+        repeat(HostApi.MAX_SETS_PER_RUN + 5) { set(n, "${it + 1}") }
+        log.flush()
+        over = true
+        log.end()
+        assertEquals(mapOf(1L to ("${HostApi.MAX_SETS_PER_RUN + 5}" to plain)), changed.last())
+        assertEquals(2, changed.size)
     }
 
     @Test

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 14:12]
+// LAST_UPDATED: [2026-12-25 Fri 00:29]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -396,6 +396,17 @@ class HostApi(
     /** Writes buffered lines, and the changes to lines already written. The worker calls this when the run ends (success or failure). */
     fun flush() = runLog.flush()
 
+    /**
+     * What the run set last past a limit of its own goes out: its status line and its shader values ([RunWrites]), and its
+     * lines ([RunLog.end]). The worker calls this once at the end of the run, after [finish], but not for a run that
+     * Android stopped, which comes again. It never throws: the run's own end is on its way out.
+     */
+    internal fun writeLast() {
+        for (write in listOf(statusWrites::end, gaveValues::end, runLog::end)) {
+            runCatching { write() }.onFailure { android.util.Log.w("Kolahal", "a run's last write failed", it) }
+        }
+    }
+
     /** The words of this run's first lines ([RunLog.said]), for a page the run was to fill and didn't. */
     internal fun said(): List<String> = runLog.said()
 
@@ -434,8 +445,8 @@ class HostApi(
      * changes in place, where it is in the log. [markdown]: it was logged with `md.log`, so the new
      * text is Markdown too.
      * - It works only during the run. After the run, the line stays as it was last set.
-     * - A run can change its lines [MAX_SETS_PER_RUN] times. Later changes are ignored, as are
-     *   changes after the run's limits were reached.
+     * - A run can change its lines [MAX_SETS_PER_RUN] times. After that, each line gets its last change
+     *   when the run ends ([writeLast]). Changes after the run's limits were reached are ignored.
      * - Changes are written together with new lines, at most about every 300 ms, and before a request.
      */
     fun setLine(
@@ -1271,24 +1282,22 @@ class HostApi(
             text?.let(::redact)?.let(StyledText::plain)?.lines()?.firstOrNull()?.take(STATUS_MAX)
                 ?.takeIf { it.isNotBlank() }
         val extras = value?.let { StatusLines.encodeExtras(progress, refresh, color) }
-        // Each write tells home to redraw. So unchanged writes are skipped, and a loop stops after a few.
-        if (StatusLines.isSet(
-                context,
-                scriptName,
-                value,
-                extras
-            ) || ++statusWrites > MAX_STATUS_PER_RUN
-        ) return
-        StatusLines.set(context, scriptName, value, extras)
+        // Each write tells home to redraw. So unchanged writes are skipped, and a loop stops after a few ([RunWrites]).
+        statusWrites.write("") {
+            val changes = !StatusLines.isSet(context, scriptName, value, extras)
+            if (changes) StatusLines.set(context, scriptName, value, extras)
+            changes
+        }
     }
 
     /** Status line writes in this run. */
-    private var statusWrites = 0
+    private val statusWrites = RunWrites(MAX_STATUS_PER_RUN)
 
     /**
      * `shader.give(name, value)`: a value that shaders' parameters can follow ([ShaderValues]). [name] is one
      * of its `@gives` line, in any case: names are kept in small letters, as that line reads them.
-     * The same value again changes nothing, and a run can change [MAX_GIVES_PER_RUN].
+     * The same value again changes nothing, and a run can change [MAX_GIVES_PER_RUN]; past that, the last of each
+     * name is given when the run ends ([RunWrites]).
      */
     fun shaderGive(name: String, value: Any?) {
         live()
@@ -1302,12 +1311,11 @@ class HostApi(
         val text = ShaderValues.clean(value)
         // Home shows it in a shader's details, so it must never hold a secret.
         require(text == null || redact(text) == text) { "shader.give refused the value\nIt contains one of this plugin's secrets" }
-        if (gaveValues >= MAX_GIVES_PER_RUN) return
-        if (ShaderValues.give(context, scriptName, key, text)) gaveValues++
+        gaveValues.write(key) { ShaderValues.give(context, scriptName, key, text) }
     }
 
     /** The values this run changed. */
-    private var gaveValues = 0
+    private val gaveValues = RunWrites(MAX_GIVES_PER_RUN)
 
     /**
      * `shader.play(name, seconds?)`: a one-off shader over home, for [seconds] or its own time ([ShaderPlay]).
@@ -2444,8 +2452,8 @@ class HostApi(
         /** The longest pause `sleep` takes (milliseconds). */
         const val SLEEP_MAX_MS = 5_000L
 
-        /** How often one run can change a value it gives shaders. */
-        private const val MAX_GIVES_PER_RUN = 40
+        /** How often one run can change a value it gives shaders, before the last ones wait for its end. */
+        const val MAX_GIVES_PER_RUN = 40
 
         /** What `status(text, opts)` takes in opts. */
         private val STATUS_OPTIONS = listOf("progress", "refresh", "color")
@@ -2498,7 +2506,7 @@ class HostApi(
         /** The most notifications one run may post. */
         const val MAX_NOTIFY_PER_RUN = 10
 
-        /** The most status line writes one run may make. */
+        /** The most status line writes one run may make, before the last one waits for its end. */
         const val MAX_STATUS_PER_RUN = 20
 
         /** Where the runs' timers wait until a card hears of a new content ([runWidget]). */
@@ -2510,7 +2518,7 @@ class HostApi(
         /** The largest description `widget.show` stores, as JSON (bytes). */
         const val MAX_WIDGET_BYTES = 32 * 1024
 
-        /** How many times a run can change its lines with `line.set`. Later changes are ignored. */
+        /** How many times a run can change its lines with `line.set`, before the last ones wait for its end. */
         const val MAX_SETS_PER_RUN = 300
 
         /** At most this many buttons on a line (`ctx.actions`), each label at most [MAX_ACTION_LABEL] characters, its arguments [MAX_ACTION_ARGS]. */

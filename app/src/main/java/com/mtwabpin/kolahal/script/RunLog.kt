@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 00:41]
+// LAST_UPDATED: [2026-12-25 Fri 00:29]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -71,6 +71,9 @@ internal class RunLog(
     /** Changes to written lines, waiting for the next flush. */
     private val changes = LinkedHashMap<RunLine, Pair<String, LogContext>>()
     private var sets = 0
+
+    /** Past [HostApi.MAX_SETS_PER_RUN]: the last change to each line, for the run's end ([end]). */
+    private val held = LinkedHashMap<RunLine, Pair<String, LogContext>>()
 
     /** Returns the line's number for `line.set` (from 1) when it is a [LogKind.SCRIPT] line that will be logged, or 0. */
     fun add(kind: LogKind, text: String, ctx: LogContext): Int {
@@ -160,8 +163,9 @@ internal class RunLog(
      * where it is in the log.
      * - [content] gives the new text and context. It runs once the line is found, and before the lock
      *   is taken: it checks links and secrets, and may stop the run.
-     * - A run can change its lines [HostApi.MAX_SETS_PER_RUN] times. Later changes are ignored, as are
-     *   changes after the run's limits were reached, or after the run ended.
+     * - A run can change its lines [HostApi.MAX_SETS_PER_RUN] times. After that, each line gets its last
+     *   change when the run ends ([end]). Changes after the run's limits were reached, or after the run
+     *   ended, are ignored.
      * - Changes are written together with new lines, at most about every 300 ms.
      */
     fun set(number: Int, content: () -> Pair<String, LogContext>) {
@@ -169,24 +173,47 @@ internal class RunLog(
             ?: throw IllegalArgumentException("line.set: not a line this run logged")
         val (text, lineCtx) = content()
         synchronized(pending) {
+            if (full || over()) return
             // The same text again changes nothing, and doesn't count.
-            if (text == line.text && lineCtx == line.ctx) return
-            if (full || over() || ++sets > HostApi.MAX_SETS_PER_RUN) return
-            // Only what the line grew by counts toward the run's characters, and the run's limit holds here too.
-            val size = stored(text, lineCtx)
-            val grown = maxOf(0, size - line.length)
-            if (chars + grown > HostApi.MAX_CHARS_PER_RUN) return stopLogging("${HostApi.MAX_CHARS_PER_RUN / 1024}K characters")
-            chars += grown
-            line.text = text
-            line.ctx = lineCtx
-            line.length = size
-            when {
-                line.slot >= 0 -> pending[line.slot] =
-                    pending[line.slot].copy(text = text, ctx = lineCtx)
-
-                line.id > 0 -> changes[line] = text to lineCtx
+            if (text == line.text && lineCtx == line.ctx) {
+                held.remove(line)
+                return
             }
+            if (sets >= HostApi.MAX_SETS_PER_RUN) {
+                held[line] = text to lineCtx
+                return
+            }
+            sets++
+            put(line, text, lineCtx)
             if (now() - lastFlush > 300) flushLocked()
+        }
+    }
+
+    /** [line] is [text] with [lineCtx] from now on. Under the lock. */
+    private fun put(line: RunLine, text: String, lineCtx: LogContext) {
+        // Only what the line grew by counts toward the run's characters, and the run's limit holds here too.
+        val size = stored(text, lineCtx)
+        val grown = maxOf(0, size - line.length)
+        if (chars + grown > HostApi.MAX_CHARS_PER_RUN) return stopLogging("${HostApi.MAX_CHARS_PER_RUN / 1024}K characters")
+        chars += grown
+        line.text = text
+        line.ctx = lineCtx
+        line.length = size
+        when {
+            line.slot >= 0 -> pending[line.slot] =
+                pending[line.slot].copy(text = text, ctx = lineCtx)
+
+            line.id > 0 -> changes[line] = text to lineCtx
+        }
+    }
+
+    /** The run ended: each line that was changed past the limit of changes gets its last one, and all is written. */
+    fun end() {
+        synchronized(pending) {
+            if (held.isEmpty()) return
+            for ((line, last) in held) if (!full) put(line, last.first, last.second)
+            held.clear()
+            flushLocked()
         }
     }
 }

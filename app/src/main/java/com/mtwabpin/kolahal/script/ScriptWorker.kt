@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 21:03]
+// LAST_UPDATED: [2026-12-25 Fri 00:29]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -421,6 +421,8 @@ internal object ScriptRun {
             outcome.status
         } finally {
             host.finish()
+            // What it set last past a limit still counts. A stopped run comes again and says it then.
+            if (!stopped) host.writeLast()
             // A stopped run starts again and takes the share then, unless its picture has gone with this run's files.
             if (!stopped || shared?.picture != null) share?.let { PluginShare.drop(ctx, it) }
             // Here, so it happens however the run ends: with a result, an error, a timeout, or stopped by Android.

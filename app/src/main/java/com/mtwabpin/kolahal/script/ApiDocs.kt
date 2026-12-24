@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:28]
+// LAST_UPDATED: [2026-12-25 Fri 00:29]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -187,7 +187,7 @@ object ApiDocs {
         f("ctx.actions.style", "button or link. Without it, button"),
         f("ctx.gap", "true: a small space above the line, to start a new item of a list"),
         f("ctx.mono", "\"1\": the line keeps the terminal font"),
-        f("line.set(title, body?, ctx?)", "Changes the line in place while the plugin runs, up to ${HostApi.MAX_SETS_PER_RUN} times a run"),
+        f("line.set(title, body?, ctx?)", "Changes the line in place while the plugin runs, up to ${HostApi.MAX_SETS_PER_RUN} times a run. The last change always counts"),
     )
 
     private val EVENT_FIELDS = listOf(
@@ -469,7 +469,7 @@ object ApiDocs {
         ApiDoc(
             "status",
             "status(text, opts?)",
-            "Set this plugin's status line, shown in its card and in status, and at the top of home once you pin the plugin. nil or null clears it. ${HostApi.MAX_STATUS_PER_RUN} changes a run",
+            "Set this plugin's status line, shown in its card and in status, and at the top of home once you pin the plugin. nil or null clears it. ${HostApi.MAX_STATUS_PER_RUN} changes a run, and the last one always counts",
             fields = listOf(
                 f("text", "Its first line is used, up to ${HostApi.STATUS_MAX} characters"),
                 f("opts.progress", "0 to 1: a bar under the line at the top"),

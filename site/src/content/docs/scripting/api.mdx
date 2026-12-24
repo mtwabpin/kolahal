@@ -1006,7 +1006,8 @@ in place, where it is in the log. In Lua, `line:set(…)` works too.
 - Show progress: "Checking 3 of 5 sites…", with a [bar](#bars).
 - It takes what `log` takes. A line from `md.log` reads Markdown again.
 - It works only while the plugin runs. After that, the line stays as it was last set.
-- A run can change its lines 300 times. Later changes are ignored.
+- A run can change its lines 300 times. After that, a line gets its last change when the run ends. Kolahal
+  before 1.18.0 ignores later changes.
 - Changes show about every 300 ms, and before each request.
 - Kolahal versions before 0.4.16 return nothing from `log`. A plugin for those too can check
   `typeof fmt.bar === "function"` (JavaScript) or `fmt.bar ~= nil` (Lua) first.
@@ -1135,7 +1136,8 @@ Sets this plugin's status line. Kolahal uses the first line of `text`, at most 8
 - `status(nil)` / `status(null)` or an empty string clears the line.
 - It works only in saved plugins, because the line is stored under the plugin's name.
 - Tapping the line at the top runs the plugin.
-- A run can change the line at most 20 times. Setting the same line again doesn't count.
+- A run can change the line 20 times. After that, only the last change counts, and the line gets it when
+  the run ends. Setting the same line again doesn't count. Kolahal before 1.18.0 ignores later changes.
 
 `opts` can have:
 
@@ -1187,7 +1189,8 @@ Gives a value that [shaders' parameters can follow](/scripting/shaders/#values-t
   parameter's range; others, such as a temperature, are for a formula. `nil` / `null` takes the value away.
 - It stays until the plugin changes it, also after a restart. It goes when the plugin is switched off or deleted.
 - A plugin named `todos` or `screen` gives nothing, as Kolahal's own values have those names.
-- It works only in saved plugins. A run can change values 40 times. Giving the same value again doesn't count.
+- It works only in saved plugins. A run can change values 40 times. After that, the last value of each
+  name counts, and is given when the run ends. Giving the same value again doesn't count.
 - The plugin's sheet shows which parameters follow it.
 
 <Tabs syncKey="lang">
