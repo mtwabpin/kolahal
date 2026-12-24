@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-22 Sun 21:15]
+// LAST_UPDATED: [2026-12-25 Fri 01:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -65,11 +65,18 @@ object Calc {
     /** The result of [eval], formatted for the log: `1024`, `1.41421356237`, `1.5e+20`. */
     fun answer(text: String): String? = eval(text)?.let(::format)
 
+    /**
+     * Formats [v] for the log. Below 10^15:
+     * - A whole number is written exactly (`2^40` is 1099511627776).
+     * - Other numbers get 12 significant digits, which hides a double's noise (`0.1 + 0.2` is 0.3). From 10^10
+     *   up they get 15, so that the rounding never reaches the whole part.
+     */
     fun format(v: Double): String {
         if (v == 0.0) return "0"
         if (abs(v) !in 1e-9..<1e15) return BigDecimal(v).round(MathContext(10)).stripTrailingZeros()
             .toString().replace("E", "e")
-        return BigDecimal(v).round(MathContext(12)).stripTrailingZeros().toPlainString()
+        if (v % 1.0 == 0.0) return BigDecimal(v).toPlainString()
+        return BigDecimal(v).round(MathContext(if (abs(v) < 1e10) 12 else 15)).stripTrailingZeros().toPlainString()
     }
 
     private sealed interface Token

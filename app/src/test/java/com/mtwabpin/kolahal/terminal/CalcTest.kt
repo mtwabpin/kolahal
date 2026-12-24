@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-22 Sun 21:15]
+// LAST_UPDATED: [2026-12-25 Fri 01:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -38,6 +38,23 @@ class CalcTest {
         assertEquals("0.3", a("0.1 + 0.2"))
         assertEquals("1000", a("1e3"))
         assertEquals("-1", a("3 − 4"))
+    }
+
+    /** Every digit of a whole number below 10^15 is right: none is rounded to a zero. */
+    @Test
+    fun largeNumbers() {
+        assertEquals("1099511627776", a("2^40"))
+        assertEquals("1524155677489", a("1234567 * 1234567"))
+        assertEquals("-1099511627776", a("-(2^40)"))
+        assertEquals("999999999999999", a("10^15 - 1"))
+        assertEquals("15!", "1307674368000", a("15!"))
+        assertEquals("1000000000000", a("10^12"))
+        // The whole part of a number with decimals too.
+        assertEquals("1234567890123.5", a("1234567890123.5"))
+        assertEquals("12345678901.25", a("12345678901.25"))
+        assertEquals("3333333333.33", a("10^10 / 3"))
+        // From 10^15 up, a short form.
+        assertEquals("1.125899907e+15", a("2^50"))
     }
 
     @Test
