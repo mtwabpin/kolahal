@@ -6984,7 +6984,8 @@ Each card is `{ title, text, back, icon, color, button }`. Only `title` is neede
 | `color` | a role | The icon's color, in place of the card's. |
 | `button` | `{ icon, tap }` | A button at the end, for the card that shows. Its `tap` is an [action](#taps) with `args` or `url`, and needs a `label`. |
 
-- After the last card comes the first. The deck stays where it was when the plugin runs again.
+- After the last card comes the first. The deck stays where it was when the plugin runs again; a card that
+  shows its back turns to the front when another one takes its place.
 - The deck takes no `tap` of its own: it is an error. Put actions in a card's `button` or in the
   [`menu`](/scripting/forms/#menus).
 - Made for `2x2`, `4x1` and `4x2`. A large card has the title over it and dots under it.
