@@ -197,6 +197,7 @@ export default defineConfig({
 						{ slug: 'scripting/library' },
 						{ slug: 'scripting/examples' },
 						{ slug: 'scripting/editor' },
+						{ slug: 'shaders' },
 						{ slug: 'scripting/first-shader' },
 						{ slug: 'scripting/shaders' },
 					],

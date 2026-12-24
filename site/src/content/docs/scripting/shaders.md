@@ -11,8 +11,9 @@ behind its widgets. Shaders are written in AGSL, Android's version of GLSL.
 
 Shaders need **Android 13 or newer**.
 
-No shader comes with Kolahal. [Get shaders](#getting-shaders) has them, or type `shader get rain`. If you updated from 1.15.0 or
-older, the shaders that came with it are installed, and stay until you uninstall them.
+No shader comes with Kolahal. [Get shaders](#getting-shaders) has them, or type `shader get rain`. The [shader gallery](/shaders/)
+shows them all in your browser. If you updated from 1.15.0 or older, the shaders that came with it are installed, and stay
+until you uninstall them.
 
 ## Turning a shader on
 
@@ -419,6 +420,9 @@ An installed shader that you changed says **Edited**. It no longer updates by it
 **Shaders → Add shader → Get shaders** opens **Get more**, the list of what people share in
 [kolahal-scripts](https://github.com/mtwabpin/kolahal-scripts) on GitHub, with its **Shaders** filter on. Its
 [plugins](/scripting/overview/#getting-plugins-from-others) are in the same list. Each shader is reviewed before it is added.
+
+To look at them first, here or on a computer, open the [shader gallery](/shaders/): it has a picture of each, and a tap shows it live
+in the browser.
 
 Each shader's row has one button, which acts at once: **Install**, **Update**, or **Uninstall** for one that is installed and up to date.
 **Undo** in the message puts an uninstalled one back. A row without a button says why: **Edited** for a copy you changed,

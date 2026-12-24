@@ -23,6 +23,7 @@ site/
 ├── scripts/check-links.mjs post-build link, anchor and new-tab checker (part of pnpm build)
 ├── scripts/check-feed.mjs  post-build check of the blog's feed: its links and one item per post (part of pnpm build)
 ├── scripts/check-shaders.mjs compiles every shader in Get shaders, and the app's templates, with the Shader preview's CanvasKit (part of pnpm build)
+├── scripts/check-gallery.mjs the Shader gallery's logic: the list, search, filters and address, and the uniforms its pictures get (part of pnpm build)
 ├── scripts/check-rules.mjs what the Script check reads from a plugin, against scripts/plugin-cases.json, which the app's tests read too (part of pnpm build)
 ├── scripts/check-plugin-files.mjs how the Script check puts a plugin's files together: its main file and modules (part of pnpm build)
 ├── scripts/copy-rules.mjs  copies kolahal-scripts' tools/rules.mjs for the Script check, or checks the copy
@@ -43,7 +44,10 @@ site/
     ├── gallery.ts          the gallery's pictures, one line each
     ├── links.ts            links that leave the site open in a new tab
     ├── shots.ts            pictures by name, and their light-theme twins
-    ├── tools/              the Shader preview's parts: shader-meta.js (the app's ShaderMeta in JavaScript), canvaskit.mjs
+    ├── tools/              what the Shader preview and the Shader gallery share: shader-meta.js (the app's ShaderMeta in JavaScript),
+    │                       shader-engine.js (home, the uniforms, compiling and drawing), shader-sample.js (what stands in for a phone),
+    │                       shader-list.js (the shared shaders, search and filters), shader-store.js (reading them, kept for the visit),
+    │                       shader-pictures.js (the gallery's pictures), canvaskit.mjs
     └── styles/
         ├── tokens.css      the site's colors and type, light and dark (--s-*)
         └── site.css        the look: Starlight mapped to the tokens, and the app's palette (--k-*)
@@ -65,6 +69,14 @@ The tour (`/tour/`) is a page of short parts, each with screenshots, a command t
 the guide. Its pictures, the gallery's and the hero's phone are taken by name from
 `src/assets/shots/` (`src/shots.ts`): until a capture is there, the page shows one picture fewer.
 `CAPTURES.md` lists every capture and how to take it.
+
+## The shader gallery
+
+`/shaders/` lists what kolahal-scripts publishes for the site's version (`version` in `package.json`), read when the page is
+opened, as the app reads it: a shader shared later is there without a new build. No picture of it is a file: each is drawn in
+the visitor's browser. A shader that needs something of a phone (a photo, the screen time, a touch) gets a sample from
+`src/tools/shader-sample.js`, which also has the hour each picture is drawn at. A card opens the Shader preview with
+`?shader=<name>`, which is the address to share.
 
 ## Features in Lab
 

@@ -14,6 +14,8 @@ import mountains from '../assets/scenes/mountains-wide.jpg';
 import lanterns from '../assets/scenes/lanterns.webp';
 import candle from '../assets/scenes/candle.webp';
 
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+
 type Card = { src: ImageMetadata; name: string; text: string; alt: string; wide: boolean; pos: string; theme?: 'light' | 'dark' };
 const CARDS: Card[] = [
 	{ src: dunes, name: 'dunes', text: 'A caravan climbs the long dune once an hour.', alt: 'Sand dunes in pink and orange light under a pale sun', wide: true, pos: '60% 50%' },
@@ -24,11 +26,12 @@ const CARDS: Card[] = [
 ];
 ---
 
-<HomeSection id="a-scene-behind-it" title="A scene behind it" link={{ href: '/scripting/shaders/', text: 'About shaders' }}>
+<HomeSection id="a-scene-behind-it" title="A scene behind it" link={{ href: '/shaders/', text: 'See them all' }}>
 	<Fragment slot="lead">
 		<p>
 			Get shaders, in Kolahal, has {SHADERS} shaders. They draw behind home, or as your phone's wallpaper. Some are drawn from your
-			screen time and unlocks, which a shader can't send anywhere. Shaders need Android 13 or newer.
+			screen time and unlocks, which a shader can't send anywhere. Shaders need Android 13 or newer:
+			<a href={`${base}/scripting/shaders/`}>about shaders</a>.
 		</p>
 	</Fragment>
 	<ul class="sn-cards">

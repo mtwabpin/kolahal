@@ -1,6 +1,6 @@
 // What a shader file says about itself, and what Kolahal says of it: the app's ShaderMeta, ShaderParam and
 // ShaderClock.Pace, and the lines of `shader check` (ShaderCommands.checkLines), written again in JavaScript.
-// The Shader preview page (components/ShaderPreview.astro) and scripts/check-shaders.mjs use it.
+// The Shader preview and the Shader gallery (shader-engine.js) and scripts/check-shaders.mjs use it.
 // It follows app/src/main/java/com/mtwabpin/kolahal/shader/: change it with them.
 
 /** The shader's input: the surface it is drawn over. */
@@ -145,15 +145,22 @@ export function uniforms(source) {
 
 const LINE = /^([A-Za-z_]\w{0,39})\s+(\S+)\s*=\s*(\S+)\s*(.*)$/;
 const FOLLOW = /(?:^|\s+)@follow\s+(\S.*?)\s*$/;
+// A value alone, such as `battery` or `weather.rain`. With a formula there is more (`battery / 20`).
+const VALUE = /^[a-z][a-z0-9_-]*(?:\.[a-z][a-z0-9_-]*)?$/;
 const RANGE = /^(-?\d+(?:\.\d+)?)\.\.(-?\d+(?:\.\d+)?)$/;
 const CHOICE = /^[A-Za-z0-9][A-Za-z0-9-]{0,19}$/;
 
-/** Reads what follows `@param`: { name, title, min, max, default, whole, choices }. Null when it can't be read. */
+/**
+ * Reads what follows `@param`: { name, title, min, max, default, whole, choices, follow }. `follow` is the value it follows
+ * at first (`@follow battery`), null for none and for one with a formula. Null when the line can't be read.
+ */
 export function readParam(line) {
 	const m = LINE.exec(line.trim());
 	if (!m) return null;
 	const [, name, values, first, rest] = m;
 	const words = rest.replace(FOLLOW, '');
+	const followed = FOLLOW.exec(rest)?.[1];
+	const follow = followed && VALUE.test(followed) ? followed : null;
 	const title = words.trim() || name.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
 	const r = RANGE.exec(values);
 	if (r) {
@@ -162,7 +169,7 @@ export function readParam(line) {
 		const def = float(first);
 		if (def === null || min >= max || !(def >= min && def <= max)) return null;
 		const whole = !values.replaceAll('..', '').includes('.') && !first.includes('.');
-		return param({ name, title, min, max, default: def, whole, choices: [] });
+		return param({ name, title, min, max, default: def, whole, choices: [], follow });
 	}
 	const choices = values.split('|');
 	if (choices.length < 2 || choices.length > MAX_CHOICES) return null;
@@ -170,7 +177,7 @@ export function readParam(line) {
 	if (!choices.every((c) => CHOICE.test(c))) return null;
 	const def = choices.indexOf(first);
 	if (def < 0) return null;
-	return param({ name, title, min: 0, max: choices.length - 1, default: def, whole: true, choices });
+	return param({ name, title, min: 0, max: choices.length - 1, default: def, whole: true, choices, follow });
 }
 
 function param(p) {
@@ -310,6 +317,11 @@ export function wallpaperProblem(name, meta) {
 }
 
 // ---- ShaderClock ----------------------------------------------------------------------------
+
+/** The moment a scene that moves is shown at where it stands still, without `@still`: rain and snow fill the screen by then (ShaderStill.FIRST). */
+const STILL_FIRST = 40;
+/** The clock of a picture of a shader, in seconds: a one-off part way through, as in the app's lists, a moving one once its screen is full. */
+export const pictureSeconds = (meta) => (meta.once !== null ? meta.once * 0.4 : meta.animated ? meta.still ?? STILL_FIRST : 0);
 
 /** How often a shader that moves is drawn (ShaderClock.Pace.of). */
 export function pace(meta) {

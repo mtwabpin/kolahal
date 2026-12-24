@@ -1,0 +1,651 @@
+---
+/**
+ * The Shader gallery (shaders.mdx): every shader shared in kolahal-scripts, each with its picture, name and description,
+ * a search and filters. A tap opens it live in the Shader preview (tools/shader-preview, `?shader=<name>`).
+ *
+ * - The list is the one the app reads for the site's version (src/tools/shader-list.js), read when the page opens.
+ * - The pictures are drawn in the browser (src/tools/shader-pictures.js), only for cards near the screen, one after
+ *   another, never while the page scrolls or is hidden, and kept for the visit. A browser that saves data waits for a tap.
+ * - The search and the filters are in the address (`?q=rain&is=still&tag=water`), so a link has them. Coming back from a
+ *   shader, the page is where it was; the link back has `#shader-<name>`, whose card is brought into view.
+ */
+import data from '../data/themes.json';
+import { CANVASKIT_VERSION } from '../tools/canvaskit.mjs';
+import { REPO } from '../tools/shader-list.js';
+import { VERSION } from '../release';
+import { external } from '../links';
+
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+const theme = (data.themes as Record<string, { dark: Record<string, string>; light: Record<string, string> }>)[data.default];
+const payload = {
+	version: VERSION,
+	canvaskit: `${base}canvaskit/${CANVASKIT_VERSION}/`,
+	preview: `${base}tools/shader-preview/`,
+	theme: { dark: theme.dark, light: theme.light },
+};
+// In a script element: no "</script>" can end it early.
+const json = JSON.stringify(payload).replace(/</g, '\\u003c');
+---
+
+<div class="sg not-content" data-sg style={`--ground-dark:${theme.dark.background};--ground-light:${theme.light.background}`}>
+	<noscript>
+		<p class="sg-note">The gallery needs JavaScript. The shaders are <a href={REPO} {...external(REPO)}>on GitHub</a> too.</p>
+	</noscript>
+	<div hidden data-app>
+		<div class="sg-bar" role="search" aria-label="Shaders" data-bar>
+			<label class="sg-search">
+				<svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4.5 4.5" /></svg>
+				<input type="search" placeholder="Search shaders" aria-label="Search shaders" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" data-q />
+			</label>
+			<label class="sg-tag">
+				<span>Tag</span>
+				<select data-tag></select>
+			</label>
+			<div class="sg-chips" role="group" aria-label="Filters" data-chips></div>
+		</div>
+		<div class="sg-line">
+			<p role="status" data-count>Loading the shaders</p>
+			<button type="button" class="sg-plain" hidden data-all>Show all</button>
+		</div>
+		<div class="sg-note" role="alert" hidden data-lost>
+			<p>The list of shaders couldn't be read. Check that you are online. The shaders are <a href={REPO} {...external(REPO)}>on GitHub</a> too.</p>
+			<button type="button" class="sg-btn" data-again>Try again</button>
+		</div>
+		<div class="sg-note" hidden data-nopic>
+			<p data-nopic-text></p>
+			<button type="button" class="sg-btn" hidden data-draw></button>
+		</div>
+		<ul class="sg-grid" data-grid></ul>
+	</div>
+	<script type="application/json" data-sg-data set:html={json} />
+</div>
+
+<style is:global>
+	:root:has([data-sg]) {
+		--sl-content-width: 82rem;
+	}
+	.sg {
+		color: var(--s-ink-soft);
+	}
+	.sg [hidden] {
+		display: none !important;
+	}
+	.sg p {
+		margin: 0;
+	}
+	.sg :is(a, button, input, select):focus-visible {
+		outline: 2px solid var(--s-link);
+		outline-offset: 2px;
+	}
+
+	/* ---- The search, the tag and the chips ---- */
+	.sg-bar {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.75rem;
+	}
+	.sg-search {
+		position: relative;
+		flex: 1 1 16rem;
+		max-width: 26rem;
+	}
+	.sg-search svg {
+		position: absolute;
+		left: 0.875rem;
+		top: 50%;
+		width: 1.25rem;
+		height: 1.25rem;
+		margin-top: -0.625rem;
+		fill: none;
+		stroke: var(--s-muted);
+		stroke-width: 2;
+		stroke-linecap: round;
+		pointer-events: none;
+	}
+	.sg-search input,
+	.sg-tag select {
+		box-sizing: border-box;
+		min-height: 3rem;
+		border: 1px solid var(--s-rule);
+		border-radius: var(--s-radius-m);
+		background: var(--s-ground);
+		color: var(--s-ink);
+		/* 16 px at least: a smaller field makes a phone zoom in. */
+		font: 500 1rem var(--s-font-text);
+	}
+	.sg-search input {
+		width: 100%;
+		padding: 0 0.75rem 0 2.75rem;
+	}
+	.sg-search input::placeholder {
+		color: var(--s-muted);
+		opacity: 1;
+	}
+	.sg-tag {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.5rem;
+		font-size: 0.9375rem;
+		font-weight: 600;
+		color: var(--s-ink);
+	}
+	.sg-tag select {
+		padding: 0 0.75rem;
+		max-width: 14rem;
+	}
+	.sg-chips {
+		flex: 1 1 100%;
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.5rem;
+	}
+	.sg-chips button {
+		flex: none;
+		display: inline-flex;
+		align-items: center;
+		gap: 0.375rem;
+		min-height: 2.75rem;
+		padding: 0 1rem;
+		border: 1px solid var(--s-rule);
+		border-radius: var(--s-radius-m);
+		background: transparent;
+		color: var(--s-ink);
+		font: 600 0.9375rem var(--s-font-text);
+		white-space: nowrap;
+		cursor: pointer;
+	}
+	.sg-chips button span {
+		color: var(--s-muted);
+		font-weight: 500;
+		font-variant-numeric: tabular-nums;
+	}
+	.sg-chips button:hover {
+		background: color-mix(in srgb, var(--s-ink) 8%, transparent);
+	}
+	.sg-chips button[aria-pressed='true'],
+	.sg-chips button[aria-pressed='true']:hover {
+		border-color: var(--s-button);
+		background: var(--s-button);
+		color: var(--s-on-button);
+	}
+	.sg-chips button[aria-pressed='true'] span {
+		color: inherit;
+	}
+	@media (max-width: 40rem) {
+		/* One row that scrolls sideways, to the edges of the page. */
+		.sg-chips {
+			flex-wrap: nowrap;
+			margin-inline: calc(-1 * var(--sl-content-pad-x, 1rem));
+			padding: 3px var(--sl-content-pad-x, 1rem);
+			overflow-x: auto;
+			scrollbar-width: none;
+			scroll-padding-inline: var(--sl-content-pad-x, 1rem);
+		}
+		.sg-chips::-webkit-scrollbar {
+			display: none;
+		}
+		.sg-search {
+			max-width: none;
+		}
+		.sg-tag {
+			flex: 1 1 100%;
+		}
+		.sg-tag select {
+			flex: 1 1 auto;
+			max-width: none;
+		}
+	}
+
+	/* ---- How many, and what there is to say ---- */
+	.sg-line {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem 1rem;
+		min-height: 2.75rem;
+		margin: 0.75rem 0 0.5rem;
+		font-size: 0.9375rem;
+		color: var(--s-muted);
+		font-variant-numeric: tabular-nums;
+	}
+	.sg-plain {
+		min-height: 2.75rem;
+		padding: 0 0.5rem;
+		border: 0;
+		border-radius: var(--s-radius-m);
+		background: none;
+		color: var(--s-link);
+		font: 600 0.9375rem var(--s-font-text);
+		cursor: pointer;
+	}
+	.sg-plain:hover {
+		color: var(--s-link-hover);
+	}
+	.sg-note {
+		max-width: 60ch;
+		margin: 0 0 1.25rem;
+		padding: 0.875rem 1rem;
+		border-radius: var(--s-radius-m);
+		background: var(--s-note);
+		color: var(--s-on-note);
+	}
+	.sg-note a {
+		color: inherit;
+		text-underline-offset: 0.2em;
+	}
+	.sg-btn {
+		min-height: 2.75rem;
+		margin-top: 0.75rem;
+		padding: 0 1rem;
+		border: 1.5px solid currentColor;
+		border-radius: var(--s-radius-m);
+		background: transparent;
+		color: inherit;
+		font: 600 0.9375rem var(--s-font-text);
+		cursor: pointer;
+	}
+	.sg-btn:hover {
+		background: color-mix(in srgb, currentColor 10%, transparent);
+	}
+
+	/* ---- The cards: two in a row on a phone, more where they fit ---- */
+	.sg-grid {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(clamp(8rem, 44%, 11rem), 1fr));
+		gap: 1.5rem 1rem;
+	}
+	.sg-grid li {
+		margin: 0;
+		min-width: 0;
+		scroll-margin-top: calc(var(--sl-nav-height, 3.5rem) + 1rem);
+	}
+	.sg-card {
+		display: flex;
+		flex-direction: column;
+		gap: 0.25rem;
+		border-radius: var(--s-radius-l);
+		color: var(--s-ink-soft);
+		text-decoration: none;
+	}
+	.sg-pic {
+		position: relative;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		aspect-ratio: 9 / 16;
+		margin-bottom: 0.375rem;
+		border: 1px solid var(--s-phone-edge);
+		border-radius: var(--s-radius-l);
+		background: var(--ground-dark);
+		overflow: hidden;
+	}
+	:root[data-theme='light'] .sg-pic {
+		border-color: var(--s-rule);
+		background: var(--ground-light);
+	}
+	.sg-pic img {
+		position: absolute;
+		inset: 0;
+		display: block;
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+	}
+	.sg-pic span {
+		padding: 1rem;
+		font-size: 0.875rem;
+		text-align: center;
+		color: var(--s-muted);
+	}
+	.nopics .sg-pic {
+		display: none;
+	}
+	.sg-name {
+		font-size: 1rem;
+		font-weight: 600;
+		line-height: 1.35;
+		color: var(--s-ink);
+		overflow-wrap: anywhere;
+	}
+	.sg-card:hover .sg-name {
+		text-decoration: underline;
+		text-underline-offset: 0.2em;
+	}
+	/* The whole description is with the shader. */
+	.sg-desc {
+		display: -webkit-box;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 3;
+		line-clamp: 3;
+		overflow: hidden;
+		font-size: 0.875rem;
+		line-height: 1.45;
+	}
+</style>
+
+<script>
+	import { chips, found, fromQuery, isNone, none, tagsOf, toQuery, toggled, LOOKS } from '../tools/shader-list.js';
+	import { NoPictures, Pictures, keepPicture, keptPicture } from '../tools/shader-pictures.js';
+	import { getCode, getList, keep, keepFilters, keptList, read, savesData } from '../tools/shader-store.js';
+
+	type List = Awaited<ReturnType<typeof getList>>;
+	type Entry = List['shaders'][number];
+	type Mode = 'dark' | 'light';
+	interface Card {
+		entry: Entry;
+		li: HTMLLIElement;
+		pic: HTMLElement;
+		/** It is near the screen. */
+		near: boolean;
+		/** The theme of the picture it shows; null while it has none. */
+		shown: Mode | null;
+		/** The theme it couldn't be drawn in. */
+		failed: Mode | null;
+		/** How often its file couldn't be read. */
+		tries: number;
+	}
+
+	const root = document.querySelector<HTMLElement>('[data-sg]');
+	if (root) start(root);
+
+	function start(root: HTMLElement) {
+		const data = JSON.parse(root.querySelector('[data-sg-data]')!.textContent!) as {
+			version: string;
+			canvaskit: string;
+			preview: string;
+			theme: Record<Mode, Record<string, string>>;
+		};
+		const $ = <T extends Element = HTMLElement>(sel: string) => root.querySelector<T>(sel)!;
+		const q = $<HTMLInputElement>('[data-q]');
+		const tagSel = $<HTMLSelectElement>('[data-tag]');
+		const chipBox = $('[data-chips]');
+		const count = $('[data-count]');
+		const all = $('[data-all]');
+		const lost = $('[data-lost]');
+		const grid = $('[data-grid]');
+		const bar = $('[data-bar]');
+		$('[data-app]').hidden = false;
+		bar.hidden = true;
+
+		let shaders: Entry[] = [];
+		let list: List | null = null;
+		let cards: Card[] = [];
+		let filters = fromQuery(location.search);
+		keepFilters(filters);
+
+		// ---- The list ------------------------------------------------------------------------------
+		async function load() {
+			lost.hidden = true;
+			count.textContent = 'Loading the shaders';
+			try {
+				list = keptList(data.version) ?? (await getList(data.version));
+				if (!list.shaders.length) throw new Error('an empty list');
+			} catch {
+				count.textContent = '';
+				lost.hidden = false;
+				return;
+			}
+			shaders = list.shaders;
+			bar.hidden = false;
+			cards = shaders.map(card);
+			grid.append(...cards.map((c) => c.li));
+			q.value = filters.q;
+			show();
+			land();
+			for (const c of cards) watcher.observe(c.li);
+		}
+		$('[data-again]').addEventListener('click', load);
+
+		function card(entry: Entry): Card {
+			const li = document.createElement('li');
+			li.id = `shader-${entry.name}`;
+			const a = document.createElement('a');
+			a.className = 'sg-card';
+			a.href = `${data.preview}?shader=${entry.name}`;
+			const pic = document.createElement('div');
+			pic.className = 'sg-pic';
+			const name = document.createElement('span');
+			name.className = 'sg-name';
+			name.textContent = entry.title;
+			const desc = document.createElement('span');
+			desc.className = 'sg-desc';
+			desc.textContent = entry.desc;
+			a.append(pic, name, desc);
+			li.append(a);
+			return { entry, li, pic, near: false, shown: null, failed: null, tries: 0 };
+		}
+
+		// ---- The search and the filters ---------------------------------------------------------------
+		const chipButtons = LOOKS.map((l) => {
+			const b = document.createElement('button');
+			b.type = 'button';
+			b.append(`${l.label} `, document.createElement('span'));
+			b.addEventListener('click', () => set(toggled(filters, l.id)));
+			chipBox.append(b);
+			return { id: l.id, b };
+		});
+		function set(f: typeof filters) {
+			filters = f;
+			show();
+			address();
+			pump();
+		}
+		/** The address and the visit remember the filters. Not at each letter: browsers refuse an address that changes too often. */
+		let addressTimer = 0;
+		function address() {
+			clearTimeout(addressTimer);
+			addressTimer = window.setTimeout(remember, 250);
+		}
+		function remember() {
+			clearTimeout(addressTimer);
+			keepFilters(filters);
+			history.replaceState(history.state, '', location.pathname + toQuery(filters));
+		}
+		q.addEventListener('input', () => set({ ...filters, q: q.value }));
+		tagSel.addEventListener('change', () => set({ ...filters, tag: tagSel.value }));
+		all.addEventListener('click', () => {
+			// The button goes, so the keyboard's place goes back to the search. After a tap it doesn't: a phone's keyboard stays down.
+			const keys = all.matches(':focus-visible');
+			q.value = '';
+			set(none());
+			if (keys) q.focus();
+		});
+		q.addEventListener('keydown', (e) => {
+			if (e.key === 'Enter') q.blur();
+		});
+
+		function show() {
+			const left = new Set(found(shaders, filters).map((s) => s.name));
+			for (const c of cards) c.li.hidden = !left.has(c.entry.name);
+			const said = new Map(chips(shaders, filters).map((c) => [c.id, c]));
+			for (const { id, b } of chipButtons) {
+				const c = said.get(id);
+				b.hidden = !c;
+				b.setAttribute('aria-pressed', String(c?.on ?? false));
+				b.querySelector('span')!.textContent = String(c?.count ?? '');
+			}
+			tagSel.replaceChildren(new Option('Any', ''), ...tagsOf(shaders, filters).map((t) => new Option(`${t.tag} (${t.count})`, t.tag)));
+			tagSel.value = filters.tag;
+			const n = left.size;
+			const total = shaders.length;
+			count.textContent = !n ? 'No shader matches' : n === total ? `${total} shaders` : `${n} of ${total} shaders`;
+			all.hidden = isNone(filters);
+		}
+
+		// ---- Where the page was ----------------------------------------------------------------------
+		/** Back from a shader: the browser's own Back has the place, and the link back names the card. */
+		function land() {
+			const [nav] = performance.getEntriesByType('navigation') as PerformanceNavigationTiming[];
+			const y = history.state?.shadersAt;
+			if (nav?.type !== 'navigate' && typeof y === 'number') return scrollTo({ top: y, behavior: 'instant' });
+			const li = /^#shader-[a-z0-9_-]+$/.test(location.hash) ? document.getElementById(location.hash.slice(1)) : null;
+			if (!li || li.hidden) return;
+			li.scrollIntoView({ block: 'center', behavior: 'instant' });
+			li.querySelector('a')!.focus({ preventScroll: true });
+		}
+		const leave = () => {
+			if (list) history.replaceState({ ...history.state, shadersAt: scrollY }, '', location.pathname + toQuery(filters));
+			keepFilters(filters);
+		};
+		grid.addEventListener('click', leave);
+		addEventListener('pagehide', leave);
+
+		// ---- The pictures -------------------------------------------------------------------------------
+		const pictures = new Pictures(data.canvaskit);
+		const mode = (): Mode => (document.documentElement.dataset.theme === 'light' ? 'light' : 'dark');
+		const noPic = $('[data-nopic]');
+		const drawBtn = $('[data-draw]');
+		/** Whether pictures may be drawn: not before a tap where the browser saves data, nor where it can't. */
+		let may = true;
+		/** Kept once the pictures were asked for: they don't wait again on this visit. */
+		const ASKED = 'kolahal-shaders-pictures';
+
+		function put(c: Card, url: string, of: Mode) {
+			const img = c.pic.querySelector('img') ?? document.createElement('img');
+			img.alt = '';
+			img.decoding = 'async';
+			img.src = url;
+			if (!img.parentNode) c.pic.replaceChildren(img);
+			c.shown = of;
+		}
+		const watcher = new IntersectionObserver(
+			(seen) => {
+				for (const s of seen) {
+					const c = cards.find((k) => k.li === s.target);
+					if (c) c.near = s.isIntersecting;
+				}
+				pump();
+			},
+			{ rootMargin: '400px 0px' }
+		);
+
+		let scrolled = 0;
+		addEventListener('scroll', () => (scrolled = performance.now()), { passive: true });
+		const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
+		const idle = () =>
+			new Promise<void>((done) => ('requestIdleCallback' in window ? requestIdleCallback(() => done(), { timeout: 400 }) : setTimeout(done, 40)));
+		/** Until the page is seen, isn't being scrolled and has nothing else to do. */
+		async function quiet() {
+			for (;;) {
+				if (document.hidden) await new Promise((done) => document.addEventListener('visibilitychange', done, { once: true }));
+				else if (performance.now() - scrolled < 160) await wait(80);
+				else break;
+			}
+			await idle();
+		}
+
+		/** The cards near the screen that need a picture, the ones on it first, from the top; last those whose file failed before. */
+		function wanted(of: Mode) {
+			const now = cards.filter((c) => c.near && !c.li.hidden && c.shown !== of && c.failed !== of && c.tries < 3);
+			const far = (c: Card) => {
+				const { top, bottom } = c.li.getBoundingClientRect();
+				return bottom < 0 ? innerHeight - bottom : Math.max(0, top);
+			};
+			return now.map((c) => ({ c, far: far(c) })).sort((a, b) => a.c.tries - b.c.tries || a.far - b.far).map(({ c }) => c);
+		}
+
+		let pumping = false;
+		let resting = 0;
+		/** Draws what is wanted, one picture after another, until nothing is. */
+		async function pump() {
+			if (pumping || !list) return;
+			pumping = true;
+			clearTimeout(resting);
+			try {
+				for (;;) {
+					const of = mode();
+					const next = wanted(of);
+					// Those of this visit are there at once, also where nothing can be drawn.
+					for (const c of next) {
+						const url = keptPicture(c.entry, of);
+						if (url) put(c, url, of);
+					}
+					const left = next.filter((c) => c.shown !== of);
+					if (!left.length || !may) break;
+					// The files of the next few come together, while this one is drawn.
+					for (const c of left.slice(1, 4)) getCode(list, c.entry).catch(() => null);
+					await picture(left[0], of);
+				}
+			} catch (e) {
+				cannot(e instanceof NoPictures ? e.why : 'start');
+			}
+			pumping = false;
+			// Nothing to draw for a while: what draws is freed, and made again when it is needed.
+			resting = window.setTimeout(() => !pumping && pictures.end(), 15_000);
+		}
+		async function picture(c: Card, of: Mode) {
+			let code: string;
+			try {
+				code = await getCode(list!, c.entry);
+			} catch {
+				c.tries++;
+				await wait(400 * c.tries);
+				return;
+			}
+			await pictures.ready();
+			await quiet();
+			if (!c.near || c.li.hidden || of !== mode()) return;
+			const began = performance.now();
+			let url: string | null;
+			try {
+				url = await pictures.draw(c.entry.name, code, data.theme[of]);
+			} catch (e) {
+				if (e instanceof NoPictures) throw e;
+				// The browser took the graphics chip away meanwhile.
+				c.tries++;
+				return;
+			}
+			if (url) {
+				put(c, url, of);
+				keepPicture(c.entry, of, url);
+			} else {
+				c.failed = of;
+				const words = document.createElement('span');
+				words.textContent = 'No picture in this browser';
+				c.pic.replaceChildren(words);
+			}
+			// A slow chip gets as long a rest, so that the page stays smooth.
+			await wait(Math.min(1000, Math.max(24, performance.now() - began)));
+		}
+
+		function cannot(why: string) {
+			may = false;
+			root.classList.add('nopics');
+			$('[data-nopic-text]').textContent =
+				why === 'script'
+					? "The pictures couldn't be loaded. A tap still opens a shader."
+					: why === 'webgl'
+						? 'This browser has no WebGL, so there are no pictures here. A tap still opens a shader, drawn slowly.'
+						: "This browser can't draw the pictures. A tap still shows what a shader is.";
+			drawBtn.textContent = 'Try again';
+			drawBtn.hidden = why !== 'script';
+			noPic.hidden = false;
+		}
+		drawBtn.addEventListener('click', () => {
+			may = true;
+			keep(ASKED, true);
+			noPic.hidden = true;
+			root.classList.remove('nopics');
+			for (const c of cards) c.tries = 0;
+			pump();
+		});
+		if (savesData() && !read(ASKED)) {
+			may = false;
+			root.classList.add('nopics');
+			$('[data-nopic-text]').textContent = 'Your browser saves data, so the pictures wait. They load about 3 MB.';
+			drawBtn.textContent = 'Show pictures';
+			drawBtn.hidden = noPic.hidden = false;
+		}
+		// The site's theme was changed: the pictures follow, those near the screen first.
+		new MutationObserver(() => pump()).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+		addEventListener('online', () => {
+			for (const c of cards) c.tries = 0;
+			pump();
+		});
+
+		load();
+	}
+</script>
