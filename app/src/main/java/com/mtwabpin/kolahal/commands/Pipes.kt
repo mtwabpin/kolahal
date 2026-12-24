@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 13:46]
+// LAST_UPDATED: [2026-12-24 Thu 14:59]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -70,9 +70,14 @@ object Pipes {
 
     /**
      * Commands whose words are a text to keep, send or look up, or code: `todo wash up | share` is a todo. What the
-     * others print can go on to a [TAKERS] name.
+     * others print can go on to a [TAKERS] name, and so can what these print: with no words (`todo | copy`), or after a
+     * filter (`remind | grep tea | copy`), which ends the text ([inOwnText]).
      */
     private val OWN_TEXT = KEEP_WORDS - setOf("grep", "echo", "config") + setOf("search", "yt", "wiki", "maps", "play", "tts")
+
+    /** Whether a `|` after [stages], the first of them [command]'s, is still in the text of an [OWN_TEXT] command. */
+    private fun inOwnText(command: String, stages: List<String>) =
+        command in OWN_TEXT && stages.size == 1 && ' ' in stages[0].trim()
 
     /** The name in [TAKERS] that takes the output of a line split into [stages], or null. */
     fun taker(stages: List<String>): String? = stages.takeIf { it.size > 1 }?.last()?.takeIf { it in TAKERS }
@@ -87,7 +92,8 @@ object Pipes {
         if (!Lab.has(Lab.Feature.ANSWERS)) return null
         val (before, typed) = AT_A_PIPE.matchEntire(line)?.destructured ?: return null
         val command = InstantRun.canonical(line.trimStart().substringBefore(' ').substringBefore('|'))
-        if (command in OWN_TEXT || wholeLine(command) || line.trimStart().startsWith("=")) return null
+        if (wholeLine(command) || line.trimStart().startsWith("=")) return null
+        if (inOwnText(command, split(before.trimEnd().removeSuffix("|")))) return null
         val names = (SHOWN_HELP + TAKERS).filter { it.key.startsWith(typed) && it.key != typed }.toList()
         return if (names.isEmpty()) null else before to names
     }
@@ -120,7 +126,7 @@ object Pipes {
         val more = Lab.has(Lab.Feature.ANSWERS)
         for (pipe in (if (more) SPLIT else PLAIN_SPLIT).findAll(line)) {
             val stage = line.substring(start, pipe.range.first)
-            if (more && pipe.groupValues[2].isNotEmpty() && InstantRun.canonical(line.trimStart().substringBefore(' ')) in OWN_TEXT) continue
+            if (more && pipe.groupValues[2].isNotEmpty() && inOwnText(InstantRun.canonical(line.trimStart().substringBefore(' ')), stages + stage)) continue
             if (pipe.groupValues[1].isEmpty() && keepsItsWords(stage)) continue
             stages += stage
             start = pipe.range.last + 1

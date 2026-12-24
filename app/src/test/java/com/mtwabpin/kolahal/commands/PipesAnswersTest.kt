@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 13:46]
+// LAST_UPDATED: [2026-12-24 Thu 14:59]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -77,6 +77,11 @@ class PipesAnswersTest {
             assertEquals(line, listOf(line), Pipes.split(line))
         }
         assertEquals(listOf("help", "grep a|copy"), Pipes.split("help | grep a|copy"))
+        // After a filter, or with no words, there is no text left for it to be in.
+        assertEquals(listOf("remind", "grep tea", "copy"), Pipes.split("remind | grep tea | copy"))
+        assertEquals(listOf("todo tea", "head 1", "share"), Pipes.split("todo tea | head 1 | share"))
+        assertEquals(listOf("todo", "copy"), Pipes.split("todo | copy"))
+        assertEquals("no space before it: the text, as with a filter", listOf("todo|copy"), Pipes.split("todo|copy"))
     }
 
     @Test
@@ -97,6 +102,8 @@ class PipesAnswersTest {
         assertEquals(Pipes.SHOWN + Pipes.TAKERS.keys, names("help |"))
         assertEquals("help | grep feed | ", Pipes.offers("help | grep feed | c")?.first)
         assertEquals(listOf("count", "copy"), names("help | grep feed | c"))
+        assertEquals(listOf("count", "copy"), names("remind | grep tea | c"))
+        assertEquals(listOf("count", "copy"), names("todo | c"))
         for (line in listOf("help", "help | grep ", "help | grep", "help | zz", "help ||", "todo a | c", "js a | c", "t ls | c", "= 1 | c", "|", "")) {
             assertEquals(line, null, names(line))
         }
