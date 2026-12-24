@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:02]
+// LAST_UPDATED: [2026-12-24 Thu 16:07]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.editor
 
@@ -284,7 +284,8 @@ internal class EditorFiles(
          * text goes into a file ([drafts]). Of the copy a text was opened from, its SHA-256 is kept: enough to know whether
          * the stored one is still the same.
          *
-         * [script] is the plugin as it is stored when they come back.
+         * [script] is the plugin as it is stored when they come back. Unsaved text that can't be read again, as there was no
+         * space to keep it, is said to be lost.
          */
         fun saver(script: Script, drafts: EditorDrafts) = Saver<EditorFiles, Any>(
             save = { files ->
@@ -311,11 +312,15 @@ internal class EditorFiles(
                 fun text(kept: Any?) = (kept as? String) ?: (kept as? List<*>)?.let { drafts.read(it.single() as String) }
                 val messages = mutableStateOf<EditorMessage?>(null)
                 val states = LinkedHashMap<String?, EditorState>()
+                val lost = ArrayList<String?>()
                 for (entry in list.drop(3)) {
                     val (name, start, end, typed, base) = entry as List<*>
                     val stored = if (name is String) script.modules[name] else script.code
-                    val text = text(typed) ?: stored ?: continue
+                    val back = text(typed)
+                    if (back == null && typed != false) lost += name as? String
+                    val text = back ?: stored ?: continue
                     val saved = when {
+                        back == null -> text
                         base !is String || stored == text -> stored ?: CHANGED
                         stored != null && sha256Hex(stored.toByteArray()) == base -> stored
                         else -> CHANGED
@@ -330,6 +335,10 @@ internal class EditorFiles(
                         val undo = ModuleUndo.ofDelete(script, name as String, text(was) ?: continue, (names as List<*>).filterIsInstance<String>())
                         deleted(DeletedFile(name, undo))
                     }
+                    if (lost.isNotEmpty()) messages.value = EditorMessage(
+                        "The unsaved text of ${lost.joinToString(", ", transform = ::label)} is lost: the phone had no space to keep it",
+                        EditorMessage.Kind.ERROR,
+                    )
                 }
             },
         )
@@ -386,7 +395,7 @@ internal class EditorFiles(
  * window goes to the background with text that can't be saved, and read when Android brings it back.
  */
 internal class EditorDrafts(private val dir: File) {
-    /** Writes [text], as far as the phone has the space. Returns the name to [read] it by: its SHA-256. */
+    /** Writes [text], as far as the phone has the space: without it, [read] finds nothing. Returns the name to read it by: its SHA-256. */
     fun keep(text: String): String {
         val bytes = text.toByteArray()
         val name = sha256Hex(bytes)

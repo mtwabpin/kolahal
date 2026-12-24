@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:02]
+// LAST_UPDATED: [2026-12-24 Thu 16:07]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.editor
 
@@ -370,6 +370,19 @@ class EditorFilesTest {
             assertFalse(back.toSave().modules.getValue("icons").base == now["icons"])
             assertTrue("icons" in back.names)
         }
+    }
+
+    /** With no space for a long text while the window was closed, the file shows as it is stored, and the loss is said. */
+    @Test
+    fun aTextThatCouldNotBeKeptIsSaidToBeLost() {
+        files.type("icons", "x".repeat(EditorFiles.KEPT_MAX + 1))
+        files.type(null, "$main-- a")
+        val kept = files.kept()
+        drafts.clear()
+        val back = back(kept)
+        assertEquals("The unsaved text of icons.lua is lost: the phone had no space to keep it", back.said())
+        assertEquals("return 2", back["icons"]!!.value.text)
+        assertEquals("the others are there, and what is stored isn't unsaved", listOf<String?>(null), back.unsaved)
     }
 
     /** Nine files, all as large as they can be and none saved: what Android keeps stays small, and all of it comes back. */
