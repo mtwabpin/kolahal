@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 14:23]
+// LAST_UPDATED: [2026-12-24 Thu 14:27]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -401,6 +401,30 @@ class PluginModulesTest {
     fun anOlderKolahalLeavesItOut() {
         val code = "-- @modules forecast\n-- @requires ${ScriptMeta.MODULES_SINCE}"
         assertEquals(ImportPlan.Skip(ScriptImport.Why.NeedsNewer("1.17.0")), ImportPlan.plan(null, ScriptLang.LUA, code, "1.16.0", changedEarlier = false))
+    }
+
+    // ---- several files picked together ----
+
+    @Test
+    fun pickedTogetherAModuleIsNoPlugin() {
+        val p = PickedCode(mapOf("weather.lua" to main, "forecast.lua" to "-- the days\nreturn {}", "icons.js" to "x", "clock.lua" to plain))
+        assertEquals(setOf("forecast.lua"), p.modules)
+        assertEquals(mapOf("modules/forecast.lua" to "-- the days\nreturn {}"), p.of("weather.lua"))
+        assertEquals(emptyMap<String, String>(), p.problems)
+    }
+
+    /** Two that name each other, and a plugin that is called what another one calls its module: each is said, none is lost. */
+    @Test
+    fun aPluginAnotherOneNamesIsReported() {
+        val circle = PickedCode(mapOf("a.lua" to "-- @modules b", "b.lua" to "-- @modules a", "clock.lua" to plain))
+        assertEquals(setOf("a.lua", "b.lua"), circle.problems.keys)
+        assertEquals(emptySet<String>(), circle.modules)
+        val own = PickedCode(mapOf("weather.lua" to main, "forecast.lua" to "-- @desc The week\n-- @uses http", "icons.lua" to "return {}"))
+        assertEquals("it names forecast.lua as its module, which has a plugin's header", own.problems["weather.lua"])
+        assertEquals("it has a plugin's header, and weather.lua names it as its module", own.problems["forecast.lua"])
+        assertEquals("it is a module of weather.lua, which isn't taken", own.problems["icons.lua"])
+        assertEquals(emptySet<String>(), own.modules)
+        assertEquals("a file that names itself", emptyMap<String, String>(), PickedCode(mapOf("a.lua" to "-- @modules a")).problems)
     }
 
     // ---- one file ----
