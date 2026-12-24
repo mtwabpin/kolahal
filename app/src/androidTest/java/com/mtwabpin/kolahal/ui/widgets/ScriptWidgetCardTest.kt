@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:56]
+// LAST_UPDATED: [2026-12-24 Thu 17:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -377,8 +377,8 @@ class ScriptWidgetCardTest {
         )
         val bare = kept("list-bare", WidgetSpec.Rows(WidgetBase(title = "Inbox"), emptyList()))
         show(todo, long, empty, bare)
-        draws(todo, "Todo", "🛒", "Buy milk", "Today", "2", "Call mum")
-        says(todo, "Todo: Buy milk, Today, 2, Call mum")
+        draws(todo, "Todo", "🛒", "Buy milk", "today", "2", "Call mum")
+        says(todo, "Todo: Buy milk, today, 2, Call mum")
 
         draws(long, "Stories", "Story 1")
         val rows = texts(long).filter { it.startsWith("Story ") }
