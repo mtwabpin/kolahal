@@ -638,6 +638,7 @@ if (event && event.name === "battery") {
 
 - Only a change runs the plugin. How the phone is when Kolahal starts, or when you switch the plugin on, doesn't.
 - A change while Kolahal isn't running starts nothing. While Kolahal is your home app, Android keeps it running most of the time.
+- A run that waits for the 30 seconds to be over is lost if Kolahal stops before then.
 - Android decides when the battery is low: on most phones at 15%.
 - While the phone sleeps, a run may start some time after the event.
 - Kolahal listens for one of these, and for `screen-off`, only while a plugin that is on uses it.
