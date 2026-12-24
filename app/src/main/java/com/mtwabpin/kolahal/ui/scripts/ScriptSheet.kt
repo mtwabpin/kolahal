@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:19]
+// LAST_UPDATED: [2026-12-24 Thu 16:23]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -96,6 +96,7 @@ import com.mtwabpin.kolahal.ui.SheetPlace
 import com.mtwabpin.kolahal.ui.placeOf
 import com.mtwabpin.kolahal.ui.SheetAction
 import com.mtwabpin.kolahal.ui.SheetActions
+import com.mtwabpin.kolahal.ui.wordsAtStart
 import com.mtwabpin.kolahal.ui.theme.Term
 import java.time.Instant
 import java.time.LocalTime
@@ -622,12 +623,13 @@ private fun ScriptSheetPage(
 
         Spacer(Modifier.height(8.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (copy != null && copy.differs) {
+            val differs = copy != null && copy.differs
+            if (copy != null && differs) {
                 CompareButton { copyDialog = CopyDialog.COMPARE }
                 // Update or Reset to the shared version. An edited copy asks first; an unedited one changes at once.
                 if (copy.canRestore) CopyButton(copy) { restoreCopy(vm, s, copy) { copyDialog = CopyDialog.CONFIRM } }
             }
-            ErrorTextButton(onClick = { confirmDelete = true }) {
+            ErrorTextButton(onClick = { confirmDelete = true }, if (differs) Modifier else Modifier.wordsAtStart()) {
                 IconLabel(R.drawable.ic_delete, "Delete")
             }
         }

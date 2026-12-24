@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:10]
+// LAST_UPDATED: [2026-12-24 Thu 16:23]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -19,11 +19,13 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -846,17 +848,29 @@ internal fun ConfirmDialog(
 @Composable
 internal fun ErrorTextButton(
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
     enabled: Boolean = true,
     content: @Composable RowScope.() -> Unit
 ) {
     TextButton(
         shapes = ButtonDefaults.shapes(),
         onClick = onClick,
+        modifier = modifier,
         enabled = enabled,
         colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
         content = content,
     )
 }
+
+/**
+ * For a text button that begins a line of a sheet, a dialog or a card, or a row of them: its words, or its icon,
+ * start where the text above and under them does. The button's own padding hangs out before that, so its press
+ * keeps its full shape. On a page a text button needs none of it: at the page's margin, its words are where the
+ * rows' are.
+ */
+@Composable
+internal fun Modifier.wordsAtStart(): Modifier =
+    offset(x = -ButtonDefaults.contentPaddingFor(ButtonDefaults.MinHeight).calculateStartPadding(LocalLayoutDirection.current))
 
 /** The button at the bottom of a page that adds to its list, in reach of the thumb. */
 @Composable

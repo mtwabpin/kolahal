@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:10]
+// LAST_UPDATED: [2026-12-24 Thu 16:23]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.feeds
 
@@ -132,6 +132,7 @@ import com.mtwabpin.kolahal.ui.fieldColors
 import com.mtwabpin.kolahal.ui.produceIo
 import com.mtwabpin.kolahal.ui.relative
 import com.mtwabpin.kolahal.ui.rememberSheetCloser
+import com.mtwabpin.kolahal.ui.wordsAtStart
 import com.mtwabpin.kolahal.ui.settings.FEEDS_CATEGORY
 import com.mtwabpin.kolahal.ui.settings.applies
 import com.mtwabpin.kolahal.ui.settings.categorySettings
@@ -830,7 +831,7 @@ private fun FeedSheet(
         // - Edit address, to fix a typo or follow a feed that moved, without removing and adding it again.
         // - Remove feed.
         Spacer(Modifier.height(16.dp))
-        Row {
+        Row(Modifier.wordsAtStart(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             TextButton(shapes = ButtonDefaults.shapes(), onClick = onEditAddress) {
                 IconLabel(R.drawable.ic_edit, "Edit address")
             }

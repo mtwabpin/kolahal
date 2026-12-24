@@ -1,18 +1,16 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:11]
+// LAST_UPDATED: [2026-12-24 Thu 16:23]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -51,7 +49,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -101,6 +98,7 @@ import com.mtwabpin.kolahal.ui.shaders.SharedShaderPage
 import com.mtwabpin.kolahal.ui.SheetCloser
 import com.mtwabpin.kolahal.ui.SheetPager
 import com.mtwabpin.kolahal.ui.SheetPlace
+import com.mtwabpin.kolahal.ui.wordsAtStart
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
 import com.mtwabpin.kolahal.ui.theme.segColors
 import com.mtwabpin.kolahal.ui.theme.segShapes
@@ -442,6 +440,7 @@ internal fun SharedButtons(
 
             ScriptCatalog.State.MODIFIED -> ErrorTextButton(
                 onClick = onReplace,
+                modifier = Modifier.wordsAtStart(),
                 enabled = ready
             ) {
                 Text("Replace your edited copy")
@@ -475,15 +474,11 @@ internal fun SharedButtons(
 internal fun <T> SharedCode(result: Result<T>?, what: String = "code", show: @Composable (T) -> Unit) {
     // Folded at first: few read it, and its long lines, which scroll sideways, would take the swipe to the next page.
     var open by remember { mutableStateOf(false) }
-    // The button's own padding before its icon hangs out past the page's edge, so the icon lines up with the
-    // facts above it (Runs, Uses, …) and its press still has its full shape.
-    val padding = ButtonDefaults.TextButtonWithIconContentPadding
-    val start = padding.calculateStartPadding(LocalLayoutDirection.current)
+    // Its icon lines up with the facts above it (Runs, Uses, …).
     TextButton(
         shapes = ButtonDefaults.shapes(),
         onClick = { open = !open },
-        contentPadding = padding,
-        modifier = Modifier.offset(x = -start).testTag("shared-code-toggle"),
+        modifier = Modifier.wordsAtStart().testTag("shared-code-toggle"),
     ) { IconLabel(R.drawable.ic_code, if (open) "Hide $what" else "Show $what") }
     if (!open) return
     Spacer(Modifier.height(8.dp))

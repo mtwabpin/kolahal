@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:41]
+// LAST_UPDATED: [2026-12-24 Thu 16:23]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.totp
 
@@ -70,6 +70,7 @@ import com.mtwabpin.kolahal.ui.noAutofill
 import com.mtwabpin.kolahal.ui.openIn
 import com.mtwabpin.kolahal.ui.rememberSheetCloser
 import com.mtwabpin.kolahal.ui.turned
+import com.mtwabpin.kolahal.ui.wordsAtStart
 import kotlinx.coroutines.launch
 
 internal const val BETA_TITLE = "2FA codes are in beta"
@@ -321,7 +322,7 @@ internal fun AddSheet(onDismiss: () -> Unit, add: suspend (TotpAccount) -> Strin
             TextButton(
                 shapes = ButtonDefaults.shapes(),
                 onClick = { options = !options },
-                modifier = Modifier.testTag("totp-add-options"),
+                modifier = Modifier.wordsAtStart().testTag("totp-add-options"),
             ) {
                 Text("Options: $algorithm, $digits digits, $period s")
                 Spacer(Modifier.width(ButtonDefaults.IconSpacing))

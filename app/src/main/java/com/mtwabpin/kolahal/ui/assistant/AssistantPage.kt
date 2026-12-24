@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:19]
+// LAST_UPDATED: [2026-12-24 Thu 16:23]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.assistant
 
@@ -138,6 +138,7 @@ import com.mtwabpin.kolahal.ui.settings.VERSION_TEXT
 import com.mtwabpin.kolahal.ui.settings.emailDeveloper
 import com.mtwabpin.kolahal.ui.settings.openLink
 import com.mtwabpin.kolahal.ui.shrinkAway
+import com.mtwabpin.kolahal.ui.wordsAtStart
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
 import com.mtwabpin.kolahal.ui.theme.cutoutSafePadding
 import com.mtwabpin.kolahal.ui.theme.segColors
@@ -529,7 +530,7 @@ private fun ThreadItem(
 @Composable
 private fun Failure(message: String, raw: String?, problem: Problem?, onKey: () -> Unit, onSettings: () -> Unit, onRetry: (() -> Unit)?) {
     Surface(color = MaterialTheme.colorScheme.errorContainer, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth().testTag("assistant-error")) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             val lines = message.lines()
             SelectionContainer { Text(lines.first(), fontWeight = FontWeight.Medium) }
             if (lines.size > 1) SelectionContainer { Text(lines.drop(1).joinToString("\n"), style = MaterialTheme.typography.bodySmall) }
@@ -538,14 +539,14 @@ private fun Failure(message: String, raw: String?, problem: Problem?, onKey: () 
             }
             when (problem) {
                 Problem.BAD_KEY ->
-                    TextButton(shapes = ButtonDefaults.shapes(), onClick = onKey) { Text("Enter another key") }
+                    TextButton(shapes = ButtonDefaults.shapes(), onClick = onKey, modifier = Modifier.wordsAtStart()) { Text("Enter another key") }
                 Problem.NO_KEY ->
-                    TextButton(shapes = ButtonDefaults.shapes(), onClick = onKey) { Text("Add a key") }
+                    TextButton(shapes = ButtonDefaults.shapes(), onClick = onKey, modifier = Modifier.wordsAtStart()) { Text("Add a key") }
                 Problem.NO_MODEL, Problem.NO_CREDIT ->
-                    TextButton(shapes = ButtonDefaults.shapes(), onClick = onSettings) { Text("Open settings") }
+                    TextButton(shapes = ButtonDefaults.shapes(), onClick = onSettings, modifier = Modifier.wordsAtStart()) { Text("Open settings") }
                 else -> Unit
             }
-            if (onRetry != null) TextButton(shapes = ButtonDefaults.shapes(), onClick = onRetry) { Text("Try again") }
+            if (onRetry != null) TextButton(shapes = ButtonDefaults.shapes(), onClick = onRetry, modifier = Modifier.wordsAtStart()) { Text("Try again") }
         }
     }
 }

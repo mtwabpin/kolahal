@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:10]
+// LAST_UPDATED: [2026-12-24 Thu 16:23]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -60,6 +60,7 @@ import com.mtwabpin.kolahal.ui.PlainSwitchRow
 import com.mtwabpin.kolahal.ui.SheetTitle
 import com.mtwabpin.kolahal.ui.fieldColors
 import com.mtwabpin.kolahal.ui.noAutofill
+import com.mtwabpin.kolahal.ui.wordsAtStart
 import com.mtwabpin.kolahal.ui.theme.Term
 import com.mtwabpin.kolahal.ui.theme.page
 import com.mtwabpin.kolahal.widgets.WidgetPage
@@ -184,7 +185,7 @@ internal fun PageOptionsSheet(
             onChange = onStartHere,
         )
         if (pages.size > 1) {
-            Box(Modifier.padding(top = 8.dp)) {
+            Box(Modifier.padding(top = 8.dp).wordsAtStart()) {
                 ErrorTextButton(onClick = { sheet.slideDown { if (count > 0) confirm = true else onRemove() } }) {
                     IconLabel(R.drawable.ic_delete, "Remove page")
                 }

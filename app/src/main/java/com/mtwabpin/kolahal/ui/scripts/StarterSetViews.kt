@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:33]
+// LAST_UPDATED: [2026-12-24 Thu 16:23]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -53,6 +53,7 @@ import com.mtwabpin.kolahal.ui.announced
 import com.mtwabpin.kolahal.ui.largeText
 import com.mtwabpin.kolahal.ui.shaders.SmallShaderPreview
 import com.mtwabpin.kolahal.ui.withText
+import com.mtwabpin.kolahal.ui.wordsAtStart
 
 /** The tags of the row of sets, and of a set's sheet: tests find them by these. */
 internal const val SET_SHELF_TAG = "starter-sets"
@@ -206,7 +207,7 @@ internal fun SetSheet(vm: TerminalViewModel, set: StarterSet, plan: SetPlan, sta
             files?.exceptionOrNull()?.let { failed ->
                 Column {
                     Text(downloadFailed(failed), style = type.bodyMedium, color = MaterialTheme.colorScheme.error, modifier = Modifier.announced())
-                    TextButton(shapes = ButtonDefaults.shapes(), onClick = { tries++ }) { Text("Try again") }
+                    TextButton(shapes = ButtonDefaults.shapes(), onClick = { tries++ }, modifier = Modifier.wordsAtStart()) { Text("Try again") }
                 }
             }
             SectionTitle("Shader")
