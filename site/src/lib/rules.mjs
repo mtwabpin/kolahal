@@ -406,8 +406,9 @@ const USAGE_VALUES = [
 const OWN_VALUES = ['battery', 'charging', 'day', 'night', 'todos', ...USAGE_VALUES];
 const VALUE_GROUPS = ['unlocks', 'screen', 'todos'];
 const VALUE_ID = /[a-z0-9_][a-z0-9_-]*\.[a-z][a-z0-9_-]*|[a-z][a-z0-9_]*/g;
-// As Kolahal's ShaderClock.FPS and IDLE_MS, and ShaderMeta.MIN_SETTLES and MAX_STILL.
-const FPS_MAX = 30;
+// As Kolahal's ShaderClock.FPS, MAX_FPS and IDLE_MS, and ShaderMeta.MIN_SETTLES and MAX_STILL.
+const FPS = 30;
+const FPS_MAX = 120;
 const SETTLES = [0.5, 60];
 const STILL_MAX = 120;
 // As Kolahal's ShaderMeta.Image: `// @image photo Photo`, a photo the person picks, drawn through `uniform shader photo;`
@@ -1861,16 +1862,17 @@ export function shaderHeader(code) {
   const settles = toFloat(tags.get('settles')?.value ?? '');
   const animated = tags.has('animated') || once !== null;
   const uses = (n) => uniforms.some((u) => u.name === n);
-  // As ShaderClock.Pace.of: a one-off shader keeps the default.
+  // As ShaderClock.Pace.of: a one-off shader is drawn as often as it can be, unless it says, whatever is touched.
   const fpsRead = fps !== null && fps >= 1 && fps <= FPS_MAX ? fps : null;
   const settlesRead = settles !== null && settles >= SETTLES[0] && settles <= SETTLES[1] ? settles : null;
-  const pace = once !== null ? { fps: FPS_MAX, settles: SETTLES[1], readsTouch: false, onlyAfterTouch: false } : {
-    fps: fpsRead ?? FPS_MAX,
+  const pace = once !== null ? { fps: fpsRead ?? FPS_MAX, settles: SETTLES[1], readsTouch: false, onlyAfterTouch: false } : {
+    fps: fpsRead ?? FPS,
     settles: settlesRead ?? SETTLES[1],
     readsTouch: uses('touch') || uses('touchAge') || uses('pressed'),
     onlyAfterTouch: animated && uses('touchAge') && !uses('time') && !uses('progress') && settlesRead !== null,
   };
   const seconds = String(pace.settles);
+  const touched = Math.max(pace.fps, FPS);
   const image = imageOf(code);
   const data = dataLines(code).map((d) => d.data).filter(Boolean);
   const isImage = (n) => image !== null && (n === image.name || n === image.size);
@@ -1893,8 +1895,8 @@ export function shaderHeader(code) {
     tilt: uses('tilt'),
     suits: readSuits(said('suits')),
     redrawn: !animated ? null
-      : pace.onlyAfterTouch ? `redrawn ${FPS_MAX} times a second for ${seconds} s after a touch`
-        : pace.readsTouch && pace.fps < FPS_MAX ? `redrawn ${pace.fps} times a second, ${FPS_MAX} for ${seconds} s after a touch`
+      : pace.onlyAfterTouch ? `redrawn ${touched} times a second for ${seconds} s after a touch`
+        : pace.readsTouch && pace.fps < touched ? `redrawn ${pace.fps} times a second, ${touched} for ${seconds} s after a touch`
           : `redrawn ${pace.fps} times a second`,
   };
 }
