@@ -20,6 +20,7 @@ contacts sam              # search (alias: contact)
   `sms` always completes to the number, so you can type the message right after it.
 - If a name matches several contacts, Kolahal lists them. Tap one to call, or after `sms`, to start the
   message to it. Long-press one to send a message, open the contact or copy the number.
+- A number may have spaces, dashes, dots or slashes in it: `call 01.23.45.67.89`.
 - `call` opens the dialer with the number filled in. It never starts the call by itself.
 - `sms` opens your messaging app with the text filled in. You send it yourself.
 - You can still tap contact and number lines in the log later. A tap dials the number. A long-press lets you call,

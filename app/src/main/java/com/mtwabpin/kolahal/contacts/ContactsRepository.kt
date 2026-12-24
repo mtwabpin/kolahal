@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-26 Thu 19:01]
+// LAST_UPDATED: [2026-12-25 Fri 01:11]
 // REVIEWED: no
 package com.mtwabpin.kolahal.contacts
 
@@ -275,7 +275,19 @@ class ContactsRepository private constructor(private val context: Context) {
         private const val KEY_PICKED = "list"
         private const val MAX_PICKED = 200
 
-        fun looksLikeNumber(s: String) =
-            s.isNotBlank() && s.all { it.isDigit() || it in "+-() *#" } && s.count { it.isDigit() } >= 3
+        /**
+         * Pure. Whether [s] is a phone number, as people write one: `+44 20 7946 0000`, `555-1234`, `*100#`,
+         * `01.23.45.67.89`, `030/1234567`. One with a dot or a slash needs [MIN_DOTTED] digits: `24/7` may be a name.
+         */
+        fun looksLikeNumber(s: String): Boolean {
+            if (!s.all { it.isDigit() || it in "+-() *#" || it in DOTS }) return false
+            return s.count { it.isDigit() } >= if (s.any { it in DOTS }) MIN_DOTTED else 3
+        }
+
+        /** Pure. [number] for the phone or messaging app: without the dots and slashes, which not every app takes. */
+        fun dialable(number: String): String = number.filterNot { it in DOTS }
+
+        private const val DOTS = "./"
+        private const val MIN_DOTTED = 6
     }
 }

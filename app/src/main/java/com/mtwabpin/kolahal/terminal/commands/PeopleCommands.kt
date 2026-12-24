@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:19]
+// LAST_UPDATED: [2026-12-25 Fri 01:11]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -80,8 +80,9 @@ class PeopleCommands(context: Context, private val ui: TerminalUi) : CommandGrou
     }
 
     private fun dial(number: String) {
-        startActivity(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", number, null)))
-        info("Dialing $number", LogContext.of(LogContext.PHONE to number))
+        val plain = ContactsRepository.dialable(number)
+        startActivity(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", plain, null)))
+        info("Dialing $number", LogContext.of(LogContext.PHONE to plain))
     }
 
     fun sms(args: List<String>) {
@@ -95,13 +96,14 @@ class PeopleCommands(context: Context, private val ui: TerminalUi) : CommandGrou
     }
 
     private fun message(number: String, body: String) {
+        val plain = ContactsRepository.dialable(number)
         startActivity(
             Intent(
                 Intent.ACTION_SENDTO,
-                Uri.fromParts("smsto", number, null)
+                Uri.fromParts("smsto", plain, null)
             ).putExtra("sms_body", body)
         )
-        info("Message to $number", LogContext.of(LogContext.PHONE to number))
+        info("Message to $number", LogContext.of(LogContext.PHONE to plain))
     }
 
     fun listContacts(query: String) {
