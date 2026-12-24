@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:44]
+// LAST_UPDATED: [2026-12-25 Fri 00:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.tty
 
@@ -65,6 +65,9 @@ import com.mtwabpin.kolahal.ui.DialogBars
 
 /** An action's row is at least this tall, so it is easy to hit (the GUI's sheet has 48 dp rows). */
 private val ACTION_HEIGHT = 48.dp
+
+/** The most rows a paragraph of a box takes. The box scrolls, so what it says is whole with the largest text too. */
+private const val TEXT_ROWS = 60
 
 /**
  * A long-press menu on the grid ([SheetCells]): a box at the bottom of the screen with the line in
@@ -198,7 +201,7 @@ internal fun TtySecretSheet(
             add((if (isSet) "Set · type a new one to replace it" else "Paste the value") to CellStyle.of(Ink.DIM))
         }
         for ((text, style) in texts) {
-            val cells = remember(text, frame) { SheetCells.text(text, style, frame.cols, 6) }
+            val cells = remember(text, frame) { SheetCells.text(text, style, frame.cols, TEXT_ROWS) }
             TtyBand(cells, cells.rows * frame.cellH, Modifier.semantics { this.text = AnnotatedString(text) })
         }
         // The field's row: the box's sides, and the field between them.
@@ -227,9 +230,8 @@ internal fun TtySecretSheet(
             add("Cancel" to true)
             add("Save" to canSave)
         }
-        val buttons = remember(labels, frame) { SheetCells.buttons(labels, frame.cols) }
-        TtyBand(buttons, fieldHeight) { spot ->
-            val label = labels[spot.id].first
+        SheetButtons(labels, frame, fieldHeight) { i ->
+            val label = labels[i].first
             SpotAction(
                 onClick = {
                     when (label) {
@@ -246,6 +248,19 @@ internal fun TtySecretSheet(
         TtyBand(bottom, frame.cellH)
         LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     }
+}
+
+/**
+ * A sheet's buttons, each row [height] tall, on as many rows as they need ([SheetCells.buttonRows]). [labels]: each
+ * button's word and whether it can be used now. [action] gets a button's index in them.
+ */
+@Composable
+private fun SheetButtons(labels: List<Pair<String, Boolean>>, frame: TtyFrame, height: Int, action: (Int) -> SpotAction) {
+    val rows = remember(labels, frame) {
+        SheetCells.buttonRows(labels.map { it.first }, frame.cols)
+            .map { it.first to SheetCells.buttons(labels.slice(it), frame.cols) }
+    }
+    for ((first, cells) in rows) TtyBand(cells, height) { spot -> action(first + spot.id) }
 }
 
 /**
@@ -275,24 +290,22 @@ internal fun TtyServiceSheet(notice: ServiceNotice, onCancel: () -> Unit, onAgre
             notice.termsShown?.let { add("${notice.termsLabel}: $it" to CellStyle.of(Ink.DIM)) }
         }
         for ((text, style) in texts) {
-            val cells = remember(text, frame) { SheetCells.text(text, style, frame.cols, 6) }
+            val cells = remember(text, frame) { SheetCells.text(text, style, frame.cols, TEXT_ROWS) }
             TtyBand(cells, cells.rows * frame.cellH, Modifier.semantics { this.text = AnnotatedString(text) })
         }
         val buttonHeight = with(LocalDensity.current) { ACTION_HEIGHT.roundToPx() }
         notice.terms?.let { terms ->
-            val open = listOf("Open the terms" to true)
-            val cells = remember(frame) { SheetCells.buttons(open, frame.cols) }
-            TtyBand(cells, buttonHeight) {
-                SpotAction(onClick = { runCatching { uri.openUri(terms) } }, text = open[0].first)
+            val open = "Open the terms"
+            SheetButtons(listOf(open to true), frame, buttonHeight) {
+                SpotAction(onClick = { runCatching { uri.openUri(terms) } }, text = open)
             }
         }
         val labels = listOf(ServiceNotice.CANCEL to true, ServiceNotice.AGREE to true)
-        val buttons = remember(frame) { SheetCells.buttons(labels, frame.cols) }
-        TtyBand(buttons, buttonHeight) { spot ->
-            val agree = spot.id == 1
+        SheetButtons(labels, frame, buttonHeight) { i ->
+            val agree = i == 1
             SpotAction(
                 onClick = { if (agree) onAgree() else onCancel() },
-                text = labels[spot.id].first,
+                text = labels[i].first,
                 tag = if (agree) "service-notice-agree" else "service-notice-cancel",
             )
         }

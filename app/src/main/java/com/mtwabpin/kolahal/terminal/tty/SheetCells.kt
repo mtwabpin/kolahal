@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 10:52]
+// LAST_UPDATED: [2026-12-25 Fri 00:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.tty
 
@@ -81,21 +81,46 @@ object SheetCells {
     fun inner(cols: Int) = (cols - 4).coerceAtLeast(1)
 
     /**
+     * Which of [labels] go on each row of buttons ([buttons]) in a box [cols] wide, top to bottom: as many as fit on
+     * the last row, the ones before them on the row above, and so on. Large text leaves few cells, and a button that
+     * was left out couldn't be used at all.
+     */
+    fun buttonRows(labels: List<String>, cols: Int): List<IntRange> = buildList {
+        var last = labels.lastIndex
+        while (last >= 0) {
+            var first = last
+            var width = buttonWidth(labels[last])
+            while (first > 0 && width + BUTTON_GAP + buttonWidth(labels[first - 1]) <= inner(cols)) {
+                first--
+                width += BUTTON_GAP + buttonWidth(labels[first])
+            }
+            add(0, first..last)
+            last = first - 1
+        }
+    }
+
+    /** The cells between two buttons. */
+    private const val BUTTON_GAP = 2
+
+    private fun buttonWidth(label: String) = CellWidth.total("[ $label ]")
+
+    /**
      * Buttons in a row inside the box, from its right: `[ Cancel ]  [ Save ]`. Each is a spot with
      * its index in [labels]; a button that can't be used now ([enabled] false) is faint and no spot.
+     * They are those of one of [buttonRows]' rows: what doesn't fit is left out, but a lone button is cut short.
      */
     fun buttons(labels: List<Pair<String, Boolean>>, cols: Int): HomeCells {
         val inner = HomeWriter(inner(cols))
         var x = inner.cols
         for (i in labels.indices.reversed()) {
             val (label, enabled) = labels[i]
-            val text = "[ $label ]"
+            val text = if (labels.size == 1) cut("[ $label ]", inner.cols) else "[ $label ]"
             val width = CellWidth.total(text)
             if (x - width < 0) break
             x -= width
             inner.put(x, 0, text, CellStyle.of(Ink.PROMPT, flags = if (enabled) CellStyle.BOLD else CellStyle.FAINT))
             if (enabled) inner.spot(i, x, 0, width)
-            x -= 2
+            x -= BUTTON_GAP
         }
         return boxed(inner.build(), cols)
     }

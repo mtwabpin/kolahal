@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:33]
+// LAST_UPDATED: [2026-12-25 Fri 00:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.tty
 
@@ -406,6 +406,29 @@ class HomeCellsTest {
         assertEquals("│       [ Cancel ]  [ Save ] │", cells.text())
         assertEquals(listOf(0), cells.spots.map { it.id })
         assertTrue(cells.style(22).has(CellStyle.FAINT))
+    }
+
+    /** Buttons that don't fit on one row go on more: with a secret set, "Show it" was left out on a phone 42 cells wide. */
+    @Test
+    fun aSheetsButtonsTakeTheRowsTheyNeed() {
+        val labels = listOf("Show it", "Clear", "Cancel", "Save")
+        assertEquals(listOf(0..3), SheetCells.buttonRows(labels, 48))
+        assertEquals(listOf(0..0, 1..3), SheetCells.buttonRows(labels, 42))
+        assertEquals(listOf(0..0, 1..1, 2..3), SheetCells.buttonRows(labels, 24))
+        assertEquals(emptyList<IntRange>(), SheetCells.buttonRows(emptyList(), 24))
+        for (cols in 16..60) {
+            val rows = SheetCells.buttonRows(labels, cols)
+            assertEquals("each once at $cols", labels.indices.toList(), rows.flatten())
+            for (row in rows) {
+                val cells = SheetCells.buttons(row.map { labels[it] to true }, cols)
+                assertEquals("all on their row at $cols", row.count(), cells.spots.size)
+                cells.assertSpotsInside()
+            }
+        }
+        // One that is wider than the box is cut short, and still takes a tap.
+        val cut = SheetCells.buttons(listOf("I understand" to true), 16)
+        assertEquals("│ [ I underst… │", cut.text())
+        assertEquals(1, cut.spots.size)
     }
 
     @Test
