@@ -21,6 +21,7 @@ import com.mtwabpin.kolahal.terminal.ShaderActions
 import com.mtwabpin.kolahal.ui.wallpaper.WallpaperState
 import com.mtwabpin.kolahal.ui.wallpaper.WallpaperWriter
 import com.mtwabpin.kolahal.waitUntil
+import com.mtwabpin.kolahal.widgets.WidgetHost
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -136,22 +137,41 @@ class TodosValueTest {
     fun itReachesTheLiveWallpaper() {
         val chosen = WallpaperChoice.name.value
         try {
-            Shaders.save(context, WALLPAPER, "// @param stones 0..7 = 5 Stones @follow todos\nuniform shader content;\nuniform float stones;\nhalf4 main(float2 p) { return half4(stones / 7.0); }")
-            WallpaperChoice.set(context, WALLPAPER)
+            Shaders.save(context, FOLLOWS, CODE)
+            WallpaperChoice.set(context, FOLLOWS)
             scope.launch { WallpaperWriter.run(context) }
             val before = todos.openCount()
             follow()
             add("todos value for the wallpaper")
             waitUntil("not in the wallpaper's state") {
-                WallpaperState.read(context)?.let { it.name == WALLPAPER && it.given[ShaderValues.TODOS] == "${before + 1}" } == true
+                WallpaperState.read(context)?.let { it.name == FOLLOWS && it.given[ShaderValues.TODOS] == "${before + 1}" } == true
             }
-            val stones = Shaders.params(context, WALLPAPER).first { it.name == "stones" }
-            ShaderParams.setFollow(context, WALLPAPER, stones, null, null)
+            ShaderParams.setFollow(context, FOLLOWS, stones, null)
             waitUntil("still in the wallpaper's state") { WallpaperState.read(context)?.given?.isEmpty() == true }
         } finally {
             WallpaperChoice.set(context, chosen)
-            ShaderParams.reset(context, WALLPAPER)
-            Shaders.remove(context, WALLPAPER)
+            ShaderParams.reset(context, FOLLOWS)
+            Shaders.remove(context, FOLLOWS)
+        }
+    }
+
+    /** A shader behind a widgets page follows it as one on home does. */
+    @Test
+    fun aShaderBehindAPageGetsIt() {
+        val host = WidgetHost.get(context)
+        val shader = host.pages.value.first().shader
+        try {
+            Shaders.save(context, FOLLOWS, CODE)
+            assertEquals(null, value())
+            host.setPageShader(0, FOLLOWS)
+            waitFor("behind the page", todos.openCount())
+            add("todos value for a page")
+            waitFor("added", todos.openCount())
+            host.setPageShader(0, null)
+            waitUntil("the value stayed") { value() == null }
+        } finally {
+            host.setPageShader(0, shader)
+            Shaders.remove(context, FOLLOWS)
         }
     }
 
@@ -180,6 +200,10 @@ class TodosValueTest {
 
     private companion object {
         const val SCRIPT = "todosvaluetest"
-        const val WALLPAPER = "todos-wallpaper-test"
+
+        /** A shader whose stones are the open to-dos. */
+        const val FOLLOWS = "todos-follow-test"
+        const val CODE = "// @param stones 0..7 = 5 Stones @follow todos\nuniform shader content;\nuniform float stones;\n" +
+            "half4 main(float2 p) { return half4(stones / 7.0); }"
     }
 }

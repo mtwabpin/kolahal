@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:25]
+// LAST_UPDATED: [2026-12-25 Fri 00:20]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -14,6 +14,7 @@ import com.mtwabpin.kolahal.unlock.UnlockCounter
 import com.mtwabpin.kolahal.usage.AppUsage
 import com.mtwabpin.kolahal.usage.UsageAccess
 import com.mtwabpin.kolahal.usage.UsageHistory
+import com.mtwabpin.kolahal.widgets.WidgetHost
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.concurrent.ConcurrentHashMap
@@ -33,8 +34,8 @@ import kotlinx.coroutines.withContext
  * Works out Kolahal's values from the phone's use ([UsageValues]) and how many to-dos are open
  * ([ShaderValues.TODOS]), and hands them to [ShaderValues], and so to the live wallpaper's process with the rest of
  * its state. Main process; started from home's activity.
- * - Only while a shader in use follows one ([followed]): home's (`screen.shader`), or the live wallpaper's while
- *   Kolahal's is the phone's. While the Shaders screen is open, also those that the shaders it lists follow
+ * - Only while a shader in use follows one ([followed]): home's (`screen.shader`), one behind a widgets page, or the live
+ *   wallpaper's while Kolahal's is the phone's. While the Shaders screen is open, also those that the shaders it lists follow
  *   ([list]), so their details and previews show them. Only the values followed are handed over, and only when
  *   one changed.
  * - When: after an unlock ([UnlockCounter.unlocked], where `@on unlock` scripts fire); when home comes to the
@@ -91,7 +92,9 @@ object UsageWatch {
     @OptIn(FlowPreview::class)
     suspend fun run(context: Context, lifecycle: Lifecycle): Unit = coroutineScope {
         launch {
-            combine(Config.get(context).version, WallpaperChoice.name, ShaderParams.follows, Shaders.version, listed) { _, _, _, _, _ -> }
+            // The setting says too whether there are widgets pages.
+            val chosen = combine(WallpaperChoice.name, WidgetHost.get(context).pages) { _, _ -> }
+            combine(Config.get(context).version, chosen, ShaderParams.follows, Shaders.version, listed) { _, _, _, _, _ -> }
                 .debounce(TOGETHER_MS)
                 .collect { look(context) }
         }
@@ -158,15 +161,17 @@ object UsageWatch {
     }
 
     /**
-     * The values of [UsageValues], and [ShaderValues.TODOS], that the shaders in use follow: home's, and the live
-     * wallpaper's while Kolahal's is the phone's; and those of the shaders that the Shaders screen lists while it is open ([list]). Reads their
+     * The values of [UsageValues], and [ShaderValues.TODOS], that the shaders in use follow: home's, those behind the widgets
+     * pages, and the live wallpaper's while Kolahal's is the phone's (a card's follows none: its plugin sets it); and those of the shaders that the Shaders screen lists while it is open ([list]). Reads their
      * files and asks Android: not on the main thread.
      */
     private fun followed(context: Context): Set<String> {
-        val home = Config.get(context)[Keys.SCREEN_SHADER].takeIf { it != ShaderCatalog.OFF && Shaders.exists(it) }
+        val config = Config.get(context)
+        val home = config[Keys.SCREEN_SHADER].takeIf { it != ShaderCatalog.OFF && Shaders.exists(it) }
+        val pages = if (config[Keys.WIDGETS_SHOW]) WidgetHost.get(context).pages.value.mapNotNull { it.shader }.filter(Shaders::exists) else emptyList()
         val wallpaper = if (WallpaperChoice.isWallpaper(context)) WallpaperChoice.drawn() else null
         val shown = listed.value
-        return (listOfNotNull(home, wallpaper).distinct()
+        return ((listOfNotNull(home, wallpaper) + pages).distinct()
             // All of them, not [Shaders.params]: the live wallpaper's shader can follow one for its fade, too ([ShaderParam.isFade]).
             .flatMap { name -> Shaders.source(context, name)?.let(ShaderMeta::parse)?.params.orEmpty().mapNotNull { ShaderParams.follow(name, it) } } +
                 shown.flatMap { (name, params) -> params.mapNotNull { ShaderParams.follow(name, it) } })

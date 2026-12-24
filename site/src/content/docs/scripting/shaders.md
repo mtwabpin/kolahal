@@ -642,7 +642,7 @@ Screen time and `away` need usage access (type `allow usage`). Without it they h
 without it too, but only those Kolahal sees while it runs. So without usage access, a shader that follows any of these
 says "Needs usage access" on the **Shaders** tab and has an **Allow usage access** button in its details, and the
 **Follow** menu says "needs usage access" beside these values. The shader still draws, on the values it was set to. A `usual` value needs a day before today. Kolahal works these
-values out only while a shader on home or the live wallpaper follows one, or while the **Shaders** tab is open for the
+values out only while a shader on home, behind a widgets page or on the live wallpaper follows one, or while the **Shaders** tab is open for the
 shaders it lists: after you unlock the phone, when home comes back after five minutes or more, and every five minutes
 while home stays in front. Your open to-dos are counted only then too, and again each time the list changes: on the
 Todo page, in a widget, with `todo` or by a plugin. They need no permission.
