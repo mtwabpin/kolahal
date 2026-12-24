@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 01:03]
+// LAST_UPDATED: [2026-12-25 Fri 03:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -8,6 +8,7 @@ import com.mtwabpin.kolahal.apps.AppEntry
 import com.mtwabpin.kolahal.apps.AppPrefs
 import com.mtwabpin.kolahal.apps.AppRepository
 import com.mtwabpin.kolahal.apps.Fuzzy
+import com.mtwabpin.kolahal.apps.NamedApp
 import com.mtwabpin.kolahal.apps.NamedShortcut
 import com.mtwabpin.kolahal.apps.ProfileKind
 import com.mtwabpin.kolahal.apps.ShortcutSearch
@@ -1647,21 +1648,19 @@ class Completer(private val context: Context, private val data: Data) {
     private fun noName(arg: String) = arg.replace(FLAGS, "").isBlank()
 
     /**
-     * The app [cmd] acts on for [arg], as AppCommands picks it. `hide` and `pin` take the best match
-     * not hidden or pinned yet; `unhide` and `unpin` the best hidden or pinned one.
+     * The app [cmd] acts on for [arg], as AppCommands picks it ([NamedApp]). Null, or one that has no row, when all it
+     * would do is say that there is nothing to change.
      */
     private fun bestApp(cmd: String, arg: String): AppEntry? = when (cmd) {
-        "unhide" -> appsRepo.search(arg, includeHidden = true)
-            .firstOrNull { appPrefs.isHidden(it.key) }
-
+        "open" -> appsRepo.search(arg).firstOrNull()
+        "hide" -> NamedApp.best(appsRepo.searchRanked(arg, includeHidden = true)) { !it.hidden }
+        "unhide" -> NamedApp.among(appsRepo.searchRanked(arg, includeHidden = true)) { appPrefs.isHidden(it.key) }
+        "pin" -> appPrefs.pinned().toSet().let { pinned -> NamedApp.best(appsRepo.named(arg)) { it.key !in pinned } }
         "unpin" -> appPrefs.pinned().toSet().let { pinned ->
-            appsRepo.search(arg, includeHidden = true).firstOrNull { it.key in pinned }
+            NamedApp.among(appsRepo.searchRanked(arg, includeHidden = true)) { it.key in pinned }
         }
 
-        "pin" -> appPrefs.pinned().toSet()
-            .let { pinned -> appsRepo.search(arg).firstOrNull { it.key !in pinned } }
-
-        else -> appsRepo.search(arg).firstOrNull()
+        else -> NamedApp.among(appsRepo.named(arg)) { !it.hidden }
     }
 
     /**

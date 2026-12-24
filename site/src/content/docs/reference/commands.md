@@ -39,7 +39,7 @@ To filter a command's output or run several commands in a row, see [Pipes](/gett
 | `pin <app>` | `fav` | make an app a favorite. Favorites come first in the suggestions on an empty prompt (`suggestions.idle`) and have a star in the app selector. `pin` alone lists them |
 | `unpin <app>` | `unfav` | remove a favorite |
 | `pins` | `favs` | show a grid of pinned apps |
-| `rename <app> = <name>` | | give an app your own label; `rename <app> =` restores the original |
+| `rename <app> = <name>` | | give an app your own label; `rename <app> =`, with your label or its own name, restores the original |
 | `usage [<days> \| <app>]` | `screentime` | screen time for each app, named as Android names it (1–30 days), or one app in detail: today by hour and its last 7 days (needs Usage Access) |
 | `usage [summary \| week \| month \| year \| full] [<app>]` | `screentime` | screen time over Android's weeks, months and years: `summary`, a line for each with its time a day; `full` shows all; with an app after `week`, `month` or `year`, that app alone. A word is the word only on its own or before an app: `usage weekly` is the app Weekly (needs Usage Access) |
 | `usage yesterday` |  | <Lab feature="answers" /> screen time for each app yesterday |

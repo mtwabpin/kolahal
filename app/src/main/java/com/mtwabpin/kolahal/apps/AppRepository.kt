@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:54]
+// LAST_UPDATED: [2026-12-25 Fri 03:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.apps
 
@@ -485,6 +485,21 @@ class AppRepository private constructor(private val context: Context) {
     ): List<AppEntry> =
         searchRanked(query, kind, includeHidden).map { it.first }
 
+    /**
+     * The matches for a command that changes the app it names ([NamedApp]): as [searchRanked], and a hidden app too when
+     * [query] is its whole name. `mute maps` is about Maps though it is hidden, not about the next app that matches.
+     */
+    internal fun named(query: String, kind: ProfileKind? = null): List<Pair<AppEntry, Int>> =
+        searchRanked(query, kind, includeHidden = true).filter { (app, tier) -> !app.hidden || tier == EXACT }
+
+    /** The app that `rename` gave another name, by its own: `maps` once `rename maps = M` is done. */
+    internal fun renamed(name: String, kind: ProfileKind? = null): AppEntry? {
+        val q = Fuzzy.fold(name.trim())
+        return _apps.value.firstOrNull {
+            (kind == null || it.profile.kind == kind) && it.label != it.originalLabel && Fuzzy.fold(it.originalLabel) == q
+        }
+    }
+
     /** The last search. Instant run and the suggestions ask the same search on every key press. */
     private class Memo(
         val q: String,
@@ -678,9 +693,9 @@ class AppRepository private constructor(private val context: Context) {
             lowerComponent: String,
             q: String
         ): Int? = when {
-            lower == q -> 0
+            lower == q -> EXACT
             // The package, or package/activity, names one app exactly. This tells apart two apps with the same name.
-            lowerPkg == q || lowerComponent == q -> 0
+            lowerPkg == q || lowerComponent == q -> EXACT
             lower.startsWith(q) -> 1
             words.any { it.startsWith(q) } -> 2
             lower.contains(q) -> 3
@@ -717,6 +732,9 @@ class AppRepository private constructor(private val context: Context) {
 
         /** The tier of a match that is only a typing mistake ([Fuzzy.slip]). */
         private const val SLIP = 5
+
+        /** The tier of an app whose name, or package, is what was typed ([tierOf]). */
+        internal const val EXACT = 0
 
         /**
          * Returns the kind of profile [user] is, as seen from [me] (this app's user). Any profile that

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:25]
+// LAST_UPDATED: [2026-12-25 Fri 03:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -345,8 +345,8 @@ class AppCommandsTest {
     }
 
     /**
-     * Each acts on the best match it can change: `unpin Settings` unpins "Settings Extra" when only that
-     * one is pinned. When none can be changed, it says so.
+     * An app's whole name is that app, and what can't be changed about it is said: typed again, `hide Settings` and `pin Settings`
+     * leave "Settings Extra" alone. A part of the name takes the best match that can be unpinned: `unpin sett`.
      */
     @Test
     fun hideAndPinActOnAnAppTheyCanChange() {
@@ -373,8 +373,20 @@ class AppCommandsTest {
             prefs.setLabel(other.key, "Settings Extra")
             apps.refresh()
             waitUntil("the other app renamed") { apps.apps.value.any { it.key == other.key && it.label == "Settings Extra" } }
+            run("hide Settings")
+            waitUntil("Settings hidden again") { apps.apps.value.any { it.pkg == SETTINGS && it.hidden } }
+            assertEquals("Settings is hidden already\n'unhide settings' shows it again", run("hide Settings").single())
+            assertFalse(prefs.isHidden(other.key))
+            run("pin Settings")
+            assertEquals(listOf("Settings is pinned already"), run("pin Settings"))
+            assertFalse(prefs.isPinned(other.key))
+            run("unhide Settings")
+            run("unpin Settings")
+
             prefs.setPinned(other.key, true)
-            assertEquals(listOf("Unpinned Settings Extra"), run("unpin Settings"))
+            assertEquals("Settings isn't pinned\n'pins' lists the pinned apps", run("unpin Settings").single())
+            assertTrue(prefs.isPinned(other.key))
+            assertEquals(listOf("Unpinned Settings Extra"), run("unpin sett"))
             assertFalse(prefs.isPinned(other.key))
         } finally {
             prefs.setLabel(other.key, null)
@@ -421,6 +433,16 @@ class AppCommandsTest {
         assertEquals(listOf("Settings → Settings"), run("rename Llat Panel ="))
         assertEquals(null, prefs.label(s.key))
         waitUntil("its own name") { apps.apps.value.single { it.key == s.key }.label == "Settings" }
+
+        // Its own name still finds it, so typed again it doesn't rename the next app that matches.
+        run("rename Settings = Llat Panel")
+        waitUntil("the new name again") { apps.apps.value.single { it.key == s.key }.label == "Llat Panel" }
+        val names = prefs.labels()
+        assertEquals(listOf("Settings is called Llat Panel already"), run("rename Settings = Llat Panel"))
+        assertEquals(names, prefs.labels())
+        assertEquals(listOf("Settings → Settings"), run("rename settings ="))
+        waitUntil("its own name again") { apps.apps.value.single { it.key == s.key }.label == "Settings" }
+        assertEquals(listOf("Settings has its own name already"), run("rename settings ="))
 
         val usage = listOf("Usage: rename <app> [-w] = <new name>")
         assertEquals(usage, run("rename Settings"))

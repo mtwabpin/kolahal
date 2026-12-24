@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 03:43]
+// LAST_UPDATED: [2026-12-25 Fri 03:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -13,6 +13,9 @@ import com.mtwabpin.kolahal.CommandRunner
 import com.mtwabpin.kolahal.LogLinesSince
 import com.mtwabpin.kolahal.NotificationAccess
 import com.mtwabpin.kolahal.TerminalUiStub
+import com.mtwabpin.kolahal.apps.AppPrefs
+import com.mtwabpin.kolahal.apps.AppRepository
+import com.mtwabpin.kolahal.apps.ProfileKind
 import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogEntry
 import com.mtwabpin.kolahal.data.LogKind
@@ -736,6 +739,27 @@ class FeedCommandsTest {
         assertEquals(listOf("Notifications cleared"), run("notifs clear"))
         assertNull(NotificationStore.find(live.key))
         assertNull(NotificationStore.find(gone.key))
+    }
+
+    /** A hidden app still notifies: its name mutes it, not the next app that matches. */
+    @Test
+    fun notifsMuteFindsAHiddenApp() {
+        allowNotifications()
+        val apps = AppRepository.get(context)
+        val prefs = AppPrefs.get(context)
+        val settings = apps.apps.value.first { it.pkg == SETTINGS && it.profile.kind == ProfileKind.PERSONAL }
+        fun hidden() = apps.apps.value.single { it.key == settings.key }.hidden
+        try {
+            prefs.setHidden(settings.key, true)
+            apps.refresh()
+            waitUntil("Settings hidden") { hidden() }
+            assertEquals("Muted Settings\nIts notifications won't appear in the log", run("notifs mute settings").single())
+            assertTrue(SETTINGS in notifPrefs.muted.value)
+        } finally {
+            prefs.setHidden(settings.key, false)
+            apps.refresh()
+            waitUntil("Settings shown") { !hidden() }
+        }
     }
 
     /** `notifs mute` keeps an app's notifications out of the log until `unmute`; `notifs log off` keeps them all out. */

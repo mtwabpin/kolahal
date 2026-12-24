@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 01:03]
+// LAST_UPDATED: [2026-12-25 Fri 03:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -7,6 +7,7 @@ import android.os.Build
 import com.mtwabpin.kolahal.apps.AppEntry
 import com.mtwabpin.kolahal.apps.AppPrefs
 import com.mtwabpin.kolahal.apps.AppRepository
+import com.mtwabpin.kolahal.apps.NamedApp
 import com.mtwabpin.kolahal.apps.PrivateSpace
 import com.mtwabpin.kolahal.apps.ProfileKind
 import com.mtwabpin.kolahal.apps.ProfileWords
@@ -61,9 +62,9 @@ class AppCommands(
         val command = InstantRun.canonical(name)
         if (namesNoApp(command, args, openLast = Lab.has(Lab.Feature.OPEN_LAST))) return usage(command)
         when (name) {
-            // Each acts on the best match it can change: `unpin ma` unpins Maps, even when Mail matches better
-            // but isn't pinned. When none can be changed, it says so. The suggestions offer the same apps.
-            "hide" -> withAppItCanChange(args, can = { !it.hidden }) { app ->
+            // Which app each takes is [NamedApp]'s to say. One it can't change is said to be so. The suggestions mark
+            // the same app ([com.mtwabpin.kolahal.terminal.Completer]).
+            "hide" -> on(NamedApp.best(ranked(args)) { !it.hidden }, args) { app ->
                 if (app.hidden) info(
                     "${app.label} is hidden already\n'unhide ${appArg(app)}' shows it again",
                     copying("unhide ${appArg(app)}")
@@ -75,7 +76,7 @@ class AppCommands(
 
             "pin", "fav" -> if (args.isEmpty()) listPinned() else prefs.pinned().toSet()
                 .let { pinned ->
-                    withAppItCanChange(args, can = { it.key !in pinned }) { app ->
+                    on(NamedApp.best(named(args)) { it.key !in pinned }, args) { app ->
                         if (app.key in pinned) info("${app.label} is pinned already")
                         else {
                             prefs.setPinned(
@@ -95,7 +96,7 @@ class AppCommands(
                 }
 
             "unpin", "unfav" -> prefs.pinned().toSet().let { pinned ->
-                withAppItCanChange(args, can = { it.key in pinned }) { app ->
+                on(withThe(args) { it.key in pinned }, args) { app ->
                     if (app.key !in pinned) info("${app.label} isn't pinned\n'pins' lists the pinned apps", copying("pins"))
                     else {
                         prefs.setPinned(app.key, false); info("Unpinned ${app.label}")
@@ -104,7 +105,7 @@ class AppCommands(
             }
 
             "pins", "favs" -> listPinned()
-            "unhide" -> withAppItCanChange(args, can = { prefs.isHidden(it.key) }) { app ->
+            "unhide" -> on(withThe(args) { prefs.isHidden(it.key) }, args) { app ->
                 if (!prefs.isHidden(app.key)) info(
                     "${app.label} isn't hidden\n'apps hidden' lists the hidden apps",
                     copying("apps hidden")
@@ -168,15 +169,27 @@ class AppCommands(
         info("${if (hidden) "Hidden" else "Unhidden"} ${appLine(app)}", appContext(app))
     }
 
-    /** `rename <app> = <new label>`, or `rename <app> =` to restore the original. */
+    /**
+     * `rename <app> = <new label>`, or `rename <app> =` to restore the original. An app that was renamed is found by its own
+     * name too, when no other has it: `rename maps =` is about Maps, whatever it is called now.
+     */
     private fun rename(args: List<String>) {
         val eq = args.indexOf("=")
         if (eq <= 0) return error("Usage: rename <app> [-w] = <new name>")
-        withApp(args.subList(0, eq), includeHidden = true) { app ->
+        val words = args.subList(0, eq)
+        val ranked = ranked(words)
+        val called = if (ranked.firstOrNull()?.second == AppRepository.EXACT) null
+        else apps.renamed(CommandParsing.withoutFlags(words), ProfileKind.fromFlags(words))
+        on(called ?: ranked.firstOrNull()?.first, words) { app ->
             val label = args.drop(eq + 1).joinToString(" ").ifBlank { null }
+            val name = label ?: app.originalLabel
+            if (name == (prefs.label(app.key) ?: app.originalLabel)) return@on info(
+                if (name == app.originalLabel) "${app.label} has its own name already" else "${app.originalLabel} is called $name already",
+                appContext(app)
+            )
             prefs.setLabel(app.key, label)
             apps.refresh()
-            info("${app.originalLabel} → ${label ?: app.originalLabel}", appContext(app))
+            info("${app.originalLabel} → $name", appContext(app))
         }
     }
 
@@ -250,8 +263,15 @@ class AppCommands(
         info(ProfileMessages.none(kind, hidden), if (hidden) copying("home") else LogContext.EMPTY)
     }
 
-    private fun resolveApp(args: List<String>, includeHidden: Boolean = false): List<AppEntry> =
-        apps.search(CommandParsing.withoutFlags(args), ProfileKind.fromFlags(args), includeHidden)
+    private fun resolveApp(args: List<String>): List<AppEntry> =
+        apps.search(CommandParsing.withoutFlags(args), ProfileKind.fromFlags(args))
+
+    /** Every match for [args] (an app name and profile flags) with its tier, the hidden apps too, for [NamedApp]. */
+    private fun ranked(args: List<String>) =
+        apps.searchRanked(CommandParsing.withoutFlags(args), ProfileKind.fromFlags(args), includeHidden = true)
+
+    /** The matches for [args] with their tiers: a hidden app only by its whole name ([AppRepository.named]). */
+    private fun named(args: List<String>) = apps.named(CommandParsing.withoutFlags(args), ProfileKind.fromFlags(args))
 
     /**
      * No app matches [name]. Asked for in the private space ([kind]), that may be why: it is locked
@@ -268,27 +288,16 @@ class AppCommands(
 
     private fun noMatch(args: List<String>) = noMatch(CommandParsing.withoutFlags(args), ProfileKind.fromFlags(args))
 
-    /** Runs [action] on the best match for [args] (an app name and profile flags). If nothing matches, prints an error. */
-    fun withApp(args: List<String>, includeHidden: Boolean = false, action: (AppEntry) -> Unit) {
-        val matches = resolveApp(args, includeHidden)
-        when {
-            matches.isEmpty() -> noMatch(args)
-            else -> matches.first().let { typedFor(it.profile); action(it) }
-        }
-    }
+    /** Runs [action] on the app that [args] name (a name and profile flags): the best match, or a hidden app by its whole name. If nothing matches, prints an error. */
+    fun withApp(args: List<String>, action: (AppEntry) -> Unit) = on(NamedApp.among(named(args)) { !it.hidden }, args, action)
 
-    /**
-     * Runs [action] on the best match for [args] that [can] keeps: an app the command can change. If
-     * none can be, on the best match of all (hidden ones too), so the command can say why it does nothing.
-     */
-    private fun withAppItCanChange(
-        args: List<String>,
-        can: (AppEntry) -> Boolean,
-        action: (AppEntry) -> Unit
-    ) {
-        val matches = resolveApp(args, includeHidden = true)
-        if (matches.isEmpty()) return noMatch(args)
-        val app = matches.firstOrNull(can) ?: matches.first()
+    /** The match for [args] that [can] be changed ([NamedApp.among]), else the best one of all, so the command can say why it does nothing. */
+    private fun withThe(args: List<String>, can: (AppEntry) -> Boolean): AppEntry? =
+        ranked(args).let { NamedApp.among(it, can) ?: it.firstOrNull()?.first }
+
+    /** Runs [action] on [app], what [args] name. For none, prints an error. */
+    private fun on(app: AppEntry?, args: List<String>, action: (AppEntry) -> Unit) {
+        if (app == null) return noMatch(args)
         typedFor(app.profile)
         action(app)
     }
