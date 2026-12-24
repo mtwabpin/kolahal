@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:24]
+// LAST_UPDATED: [2026-12-24 Thu 18:26]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -105,17 +105,20 @@ class LibraryFilesTest {
         assertEquals("battery_charging_full", ScriptMeta.icon(code))
     }
 
-    /** Each `@option` is read, and each `options.<name>` read is declared: a typo would be nil. */
+    /**
+     * Each `@option` is read, and each `options.<name>` read is declared: a typo would be nil. An option named as one of
+     * Lua's own words is read as `options["break"]`.
+     */
     @Test
     fun optionsDeclaredAreTheOnesRead() {
-        val read = Regex("""\boptions\.(\w+)""")
+        val read = Regex("""\boptions(?:\.(\w+)|\["(\w+)"])""")
         for ((f, _) in files) {
             val code = f.readText()
             val declared = ScriptMeta.options(code).map { it.name }.toSet()
             val body = code.lines()
                 .filterNot { it.trimStart().startsWith("--") || it.trimStart().startsWith("//") }
                 .joinToString("\n")
-            assertEquals(f.name, declared, read.findAll(body).map { it.groupValues[1] }.toSet())
+            assertEquals(f.name, declared, read.findAll(body).map { it.groupValues[1] + it.groupValues[2] }.toSet())
         }
         // The search above finds what it should.
         assertTrue(files.any { (f, _) -> f.name == "weather.lua" && ScriptMeta.options(f.readText()).isNotEmpty() })
