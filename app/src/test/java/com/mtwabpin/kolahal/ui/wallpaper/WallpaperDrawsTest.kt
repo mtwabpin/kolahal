@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:01]
+// LAST_UPDATED: [2026-12-25 Fri 00:19]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.wallpaper
 
@@ -137,6 +137,9 @@ class WallpaperDrawsTest {
         assertTrue(WallpaperDraws.colorsChange(state, false, state.copy(set = state.set + ("wind" to "0.5")), false))
         assertTrue(WallpaperDraws.colorsChange(state, false, state.copy(follows = state.follows + ("wind" to "battery")), false))
         assertTrue(WallpaperDraws.colorsChange(state, false, state.copy(formulas = state.formulas + ("wind" to "battery / 20")), false))
+        // A photo picked for it, or taken away.
+        assertTrue(WallpaperDraws.colorsChange(state, false, state.copy(photo = 7L), false))
+        assertTrue(WallpaperDraws.colorsChange(state.copy(photo = 7L), false, state, false))
         // The colors of the theme that isn't in use.
         assertFalse(WallpaperDraws.colorsChange(state, false, state.copy(dark = mapOf("bg" to 0)), false))
         assertTrue(WallpaperDraws.colorsChange(state, false, state.copy(light = mapOf("bg" to 0)), false))

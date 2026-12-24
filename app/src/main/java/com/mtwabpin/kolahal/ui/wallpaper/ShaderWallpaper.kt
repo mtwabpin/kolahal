@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:01]
+// LAST_UPDATED: [2026-12-25 Fri 00:19]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.wallpaper
 
@@ -839,7 +839,7 @@ internal object WallpaperDraws {
 
     /**
      * Android takes its colors again when the picture's colors may be others: another shader's code, other
-     * colors of the theme in use, dark changed to light, or what the user set a parameter to or made it follow.
+     * colors of the theme in use, dark changed to light, what the user set a parameter to or made it follow, or another photo.
      * Not for a value a script gave or the cell's size, which change on their own. Not the first time: Android
      * asks for the colors itself. Not for the phone's own colors in a Material You theme, either
      * ([WallpaperState.phoneTheme]): Android makes those from the wallpaper's, so each would change the other,
@@ -851,6 +851,6 @@ internal object WallpaperDraws {
         val phones = next.phoneTheme.isNotEmpty() && next.phoneTheme == before.phoneTheme
         return next.code != before.code || dark != wasDark ||
             (!phones && (if (dark) next.dark else next.light) != (if (wasDark) before.dark else before.light)) ||
-            next.set != before.set || next.follows != before.follows || next.formulas != before.formulas
+            next.set != before.set || next.follows != before.follows || next.formulas != before.formulas || next.photo != before.photo
     }
 }
