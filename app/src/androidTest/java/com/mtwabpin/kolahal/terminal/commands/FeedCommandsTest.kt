@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:41]
+// LAST_UPDATED: [2026-12-24 Thu 13:57]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -355,6 +355,9 @@ class FeedCommandsTest {
         assertEquals(listOf("No feed #999999\n'feeds' lists them"), run("feed tag 999999 llattech"))
 
         assertEquals(listOf("Feed #${f.id} tagged #llatnews"), run("feed untag ${f.id} llattech"))
+        // One it hasn't is said, and nothing changes.
+        assertEquals(listOf("Feed #${f.id} has no tag #llatnone"), run("feed untag ${f.id} llatnone"))
+        assertEquals(listOf("llatnews"), feeds.byId(f.id)!!.tags)
         assertEquals(listOf("Feed #${f.id} has no tags"), run("feed untag ${f.id} llatnews llatnone"))
         assertEquals(emptyList<String>(), feeds.byId(f.id)!!.tags)
     }

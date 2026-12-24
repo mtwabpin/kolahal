@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 13:46]
+// LAST_UPDATED: [2026-12-24 Thu 13:57]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -295,6 +295,7 @@ class CommandFamiliesTest {
         assertEquals(2, run("todo #cptesthome").size - 1)
         assertTrue(run("todo untag $milk cptesthome").any { it.endsWith("[ ] cptest milk #cptestshop") })
         assertEquals(listOf("cptestshop"), todoStore.all().single { it.text == "cptest milk" }.tags)
+        assertEquals(listOf("Todo $milk has no tag #cptestnone"), run("todo untag $milk cptestnone"))
         assertTrue(run("todo tag $milk 4th").first().startsWith("Not a tag: '4th'"))
         assertEquals(listOf("No todos tagged #cptestnone\n'todo <text> #cptestnone' adds one"), run("todo #cptestnone"))
     }

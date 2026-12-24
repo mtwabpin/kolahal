@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 13:35]
+// LAST_UPDATED: [2026-12-24 Thu 13:57]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -972,6 +972,8 @@ class CompleterReviewTest {
         // The most used first, without those the feed has.
         assertEquals(listOf("feed tag 3 tech", "feed tag 3 linux"), lines("feed tag 3 "))
         assertEquals(listOf("feed tag 4 linux"), lines("feed tag 4 li"))
+        assertEquals(listOf("feed tag 4 #linux"), lines("feed tag 4 #li"))
+        assertEquals(listOf("feed untag 1 #tech"), lines("feed untag 1 #te"))
         assertEquals(listOf("feed untag 1 tech", "feed untag 1 linux"), lines("feed untag 1 "))
         assertEquals(emptyList<String>(), lines("feed untag 4 "))
 

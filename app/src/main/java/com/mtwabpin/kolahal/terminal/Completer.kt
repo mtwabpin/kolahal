@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 13:52]
+// LAST_UPDATED: [2026-12-24 Thu 13:57]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -1325,10 +1325,11 @@ class Completer(private val context: Context, private val data: Data) {
                     if (last.startsWith("#")) tags + feeds else feeds + tags
                 }
 
-                // The tags in use that the feed doesn't have, or those it has.
+                // The tags in use that the feed doesn't have, or those it has. With a `#` typed, they have one.
                 4 if (parts[1] == "tag" || parts[1] == "untag") -> {
                     val has = data.feeds.firstOrNull { it.id.toString() == parts[2].removePrefix("#") }?.tags.orEmpty()
-                    words(if (parts[1] == "untag") has else FeedTags.byUse(data.feeds) - has.toSet())
+                    val tags = if (parts[1] == "untag") has else FeedTags.byUse(data.feeds) - has.toSet()
+                    words(if (last.startsWith("#")) tags.map { "#$it" } else tags)
                 }
 
                 4 if (parts[1] == "notify" || parts[1] == "history") -> words(listOf("on", "off"))

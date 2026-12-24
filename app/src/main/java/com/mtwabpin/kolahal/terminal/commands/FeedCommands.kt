@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:00]
+// LAST_UPDATED: [2026-12-24 Thu 13:57]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -256,6 +256,7 @@ class FeedCommands(
                 if (sub == "tag" && (feed.tags + given).distinct().size > TodoTags.MAX) {
                     return error("A feed has at most ${TodoTags.MAX} tags\n'feed untag $id <tag>' takes one away")
                 }
+                if (sub == "untag" && given.none(feed.tags::contains)) return error("Feed #$id has no tag ${TodoTags.words(given)}")
                 val tags = (if (sub == "tag") repo.changeTags(id, add = given) else repo.changeTags(id, remove = given)).orEmpty()
                 info(if (tags.isEmpty()) "Feed #$id has no tags" else "Feed #$id tagged ${TodoTags.words(tags)}")
             }

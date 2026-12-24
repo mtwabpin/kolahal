@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 13:44]
+// LAST_UPDATED: [2026-12-24 Thu 13:57]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -172,6 +172,7 @@ class ProductivityCommands(context: Context, private val ui: TerminalUi) : Comma
                     return error("Not a tag: '$word'\n$TAG_RULE")
                 }
                 val given = named.mapNotNull { it.second }.distinct()
+                if (sub == "untag" && given.none(t.tags::contains)) return error("Todo ${w[1]} has no tag ${TodoTags.words(given)}")
                 val tags = if (sub == "tag") TodoTags.merged(t.tags, given) else t.tags - given.toSet()
                 if (sub == "tag" && t.tags.size + given.count { it !in t.tags } > TodoTags.MAX) {
                     return error("A todo has at most ${TodoTags.MAX} tags\n'todo untag ${w[1]} <tag>' takes one away")
