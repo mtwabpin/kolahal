@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 11:23]
+// LAST_UPDATED: [2026-12-24 Thu 15:58]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -121,7 +121,7 @@ class WidgetFieldsTest {
                 "points" to listOf(41, 58, 37), "style" to "bars", "min" to 0, "max" to 80, "value" to "46",
                 "label" to "unlocks today", "labels" to listOf("2 days ago", "today"), "summary" to "Unlocks",
                 "marks" to listOf(mapOf("at" to 2, "label" to "Release")), "goal" to mapOf("value" to 50, "label" to "Budget"),
-                "texts" to listOf("41 times", "58 times", "37 times"),
+                "texts" to listOf("41 times", "58 times", "37 times"), "highlight" to false,
             ),
             // Series come in place of points.
             mapOf(

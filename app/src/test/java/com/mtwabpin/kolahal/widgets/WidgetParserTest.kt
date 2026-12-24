@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 11:30]
+// LAST_UPDATED: [2026-12-24 Thu 16:12]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -128,7 +128,8 @@ class WidgetParserTest {
                 items = listOf(
                     WidgetSpec.Row(
                         "Story",
-                        detail = "By pg",
+                        // As the plugin wrote it: a row's detail is no label.
+                        detail = "by pg",
                         trailing = "120",
                         icon = "Y",
                         color = StyledText.ColorRole.WARN,
@@ -1874,7 +1875,7 @@ class WidgetParserTest {
             ), WidgetKind.LIST
         ) as WidgetSpec.Rows
         assertEquals(
-            WidgetSpec.Row(styled, detail = bold("D"), trailing = good("+2%")),
+            WidgetSpec.Row(styled, detail = bold("d"), trailing = good("+2%")),
             rows.items.single()
         )
         assertEquals(good("Sunny"), stat("label" to good("Sunny")).label)

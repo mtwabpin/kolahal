@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:18]
+// LAST_UPDATED: [2026-12-24 Thu 16:21]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -304,7 +304,7 @@ internal fun TextStyle.asValue(): TextStyle = copy(
 
 /**
  * A kind's big text, on one line, as a value ([asValue]). A text too long for its room gets
- * smaller, down to 12 sp, before it is cut with "…". A text whose digits alone changed (a countdown
+ * smaller, down to [least], before it is cut with "…". A text whose digits alone changed (a countdown
  * that ticks) keeps its size ([SteadyAutoSize]). [onTextLayout] gets its layout ([RollingText]).
  */
 @Composable
@@ -313,13 +313,14 @@ internal fun BigText(
     style: TextStyle,
     modifier: Modifier = Modifier,
     color: Color = MaterialTheme.colorScheme.onSurface,
+    least: TextUnit = 12.sp,
     onTextLayout: (TextLayoutResult) -> Unit = {}
 ) {
-    val size = remember(style) {
+    val size = remember(style, least) {
         val largest = style.fontSize.value.let { if (it.isNaN()) 22f else maxOf(it, 12f) }
         SteadyAutoSize(
             TextAutoSize.StepBased(
-                minFontSize = 12.sp,
+                minFontSize = least,
                 maxFontSize = largest.sp,
                 stepSize = 1.sp
             )

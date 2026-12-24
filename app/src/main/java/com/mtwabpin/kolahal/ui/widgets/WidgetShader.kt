@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:01]
+// LAST_UPDATED: [2026-12-24 Thu 16:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -9,7 +9,6 @@ import android.graphics.RuntimeShader
 import android.os.Build
 import android.os.SystemClock
 import androidx.annotation.RequiresApi
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -57,6 +56,8 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
@@ -187,6 +188,10 @@ internal fun ShaderCardBody(
     val name = title?.ifBlank { null }
     val texts = listOfNotNull(spec.value, spec.label, spec.caption, name).isNotEmpty()
     val large = box == WidgetSizes.Box.LARGE
+    // Where the words are on the card, and the first of their small lines in them, in px: the fade reaches its strength there.
+    val columnTop = remember { mutableFloatStateOf(0f) }
+    val lineTop = remember { mutableFloatStateOf(0f) }
+    val lined = (spec.label ?: name) != null
     Box(Modifier.fillMaxSize().then(if (full != null) Modifier.onGloballyPositioned(full::placed) else Modifier)) {
         val drawn = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) rememberScene(spec, controls) else null
         val scene = drawn?.scene
@@ -201,11 +206,14 @@ internal fun ShaderCardBody(
             SceneSurface(drawn.scene, full, draw, if (full?.open == true) 0 else asks) { full?.open == true || stands() }
             if (full?.open != true) move()
             else FullSceneView(full, spec, name, box, colors, controls, drawn.scene.meta.animated, clock.rests, asks, draw, move)
-            // The words read over any scene: its foot fades to the card's own color.
+            // The words read over any scene: it fades to the card's own color down to their first line, and stays so under them.
             if (texts) Box(
                 Modifier
                     .fillMaxSize()
-                    .background(Brush.verticalGradient(SCRIM_FROM to Color.Transparent, 1f to colors.card.copy(alpha = SCRIM_FOOT)))
+                    .drawBehind {
+                        val (from, to) = sceneFade(size.height, columnTop.floatValue + if (lined) lineTop.floatValue else 0f, SCRIM_RISE.toPx())
+                        drawRect(Brush.verticalGradient(listOf(Color.Transparent, colors.card.copy(alpha = SCRIM_WORDS)), startY = from, endY = to))
+                    }
             )
         }
         if (full != null) {
@@ -218,9 +226,10 @@ internal fun ShaderCardBody(
         Column(
             Modifier
                 .align(Alignment.BottomStart)
+                .onPlaced { columnTop.floatValue = it.positionInParent().y }
                 .padding(start = side, end = if (button) 60.dp else side, bottom = if (large) 18.dp else 10.dp)
         ) {
-            SceneWords(spec, name, box, colors)
+            SceneWords(spec, name, box, colors) { lineTop.floatValue = it }
             if (moves) clock.rests?.let { SceneRests(it, colors) }
             if (large) {
                 val note = spec.base.note?.let { FootLead(AnnotatedString(it), MaterialTheme.typography.labelMedium, roleColor(spec.base)) }
@@ -243,9 +252,28 @@ internal fun ShaderCardBody(
 internal fun SceneRests(why: String, colors: LookColors) =
     Text("Paused $why", style = MaterialTheme.typography.bodySmall, color = colors.muted, modifier = Modifier.padding(top = 4.dp))
 
-/** How far down the card the fade under the words starts, and how strong it is at the foot. */
+/**
+ * How far down the fade under a scene's words starts at the latest ([sceneFade]), how much over them at least, and how
+ * strong it is behind them: a title reads over a chessboard's white squares and in a light theme over its black pieces.
+ */
 internal const val SCRIM_FROM = 0.45f
+private val SCRIM_RISE = 40.dp
+internal const val SCRIM_WORDS = 0.8f
+
+/** From where on the whole screen, as a share of its height, the fade under the words has its strength ([SCRIM_WORDS]). */
+internal const val SCRIM_FULL_FROM = 0.8f
+
+/** How strong the fade over the whole screen's Back button is. */
 internal const val SCRIM_FOOT = 0.7f
+
+/**
+ * Where the fade under a scene's words starts and where it has its strength, in px from the top of a card [height] tall:
+ * at the words' first line, [words], and from [rise] over it, or from [SCRIM_FROM] down the card where that is higher. Pure.
+ */
+internal fun sceneFade(height: Float, words: Float, rise: Float): Pair<Float, Float> {
+    val to = words.coerceIn(1f, maxOf(height, 1f))
+    return minOf(height * SCRIM_FROM, to - rise) to to
+}
 
 /** The words of [spec] without its scene, at the foot of the room: where a card draws no scene ([KindBody]). */
 @Composable
@@ -258,9 +286,13 @@ internal fun ShaderTexts(spec: WidgetSpec.Shader, box: WidgetSizes.Box) =
  * The large value, the line under it (the card's [title] where [spec] has no label) and the caption. A symbol of a few
  * letters is much larger than a formula, which gets smaller until it fits on its line. A symbol in the terminal font
  * (`fmt.mono`) stands to its label as in `shader.picture`. Each line's first letter is on one edge. A small card has no caption.
+ * On the widgets page the title alone stays on one line, and gets smaller for it, so it covers little of the scene.
+ * [onLine] gets where the first line under the value starts, in px from the words' top: the scene is faded from there on.
  */
 @Composable
-internal fun ColumnScope.SceneWords(spec: WidgetSpec.Shader, title: String?, box: WidgetSizes.Box, colors: LookColors) {
+internal fun ColumnScope.SceneWords(
+    spec: WidgetSpec.Shader, title: String?, box: WidgetSizes.Box, colors: LookColors, onLine: (Float) -> Unit = {},
+) {
     val type = MaterialTheme.typography
     val large = box == WidgetSizes.Box.LARGE
     val mono = spec.value?.let(::inMono) == true
@@ -287,14 +319,17 @@ internal fun ColumnScope.SceneWords(spec: WidgetSpec.Shader, title: String?, box
     }
     (spec.label ?: title)?.let {
         val edge = rememberInkEdge()
+        val single = large && spec.label == null && !LocalOnPage.current
         Text(
             cardText(it),
+            autoSize = if (single) TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = 20.sp, stepSize = 1.sp) else null,
+            softWrap = !single,
             style = if (large) type.titleLarge.copy(fontSize = 20.sp, fontWeight = FontWeight.Medium) else type.titleSmall,
             color = colors.content,
-            maxLines = if (large) 2 else 1,
+            maxLines = if (large && !single) 2 else 1,
             overflow = TextOverflow.Ellipsis,
             onTextLayout = edge.read,
-            modifier = Modifier.padding(top = if (!large || spec.value == null) 0.dp else if (mono) 12.dp else 6.dp).then(edge.modifier),
+            modifier = Modifier.onPlaced { at -> onLine(at.positionInParent().y) }.padding(top = if (!large || spec.value == null) 0.dp else if (mono) 12.dp else 6.dp).then(edge.modifier),
         )
     }
     spec.caption?.takeIf { box != WidgetSizes.Box.SMALL }?.let {

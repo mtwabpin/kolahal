@@ -1048,7 +1048,7 @@ in the pages' window. The plugin runs in =:script= and never draws; its page tra
    the page left one out. Beside a button of the page's own they are arrows, or names in a line over
    it, as its =pager= says ([[src:ui/widgets/PluginPageScreen.kt::internal object PageButtonRow][PageButtonRow]]), and a sideways swipe over the page turns it,
    as the tabs' swipe does ([[src:ui/FeatureTabs.kt::fun Modifier.tabSwipes][tabSwipes]]). Its =views= are =ConnectedChoices= under the title
-   ([[src:ui/widgets/PluginPageScreen.kt::private fun PageViews][PageViews]]); another view's cards come in a list of their own, at its top. Each is a tap
+   ([[src:ui/widgets/PluginPageScreen.kt::internal fun PageViews][PageViews]]); another view's cards come in a list of their own, at its top. Each is a tap
    with its =args= and its label as =event.label=.
 9. *A page over a page.* A tap on a page with =page = "plugin"= opens its run's page over the one
    that shows ([[src:terminal/PluginPageRuns.kt::internal object PluginPageStack][PluginPageStack]]): the pages under it are =PluginPageState.under=, so
@@ -1081,7 +1081,8 @@ A table (=kind = "table"=) has two drawings. On a widget,
 (below) shows them all. Its rows follow =fmt.table='s rules (the
 =StyledText.TABLE_ROWS= and =TABLE_COLUMNS= limits, one line a cell), and the screen reader hears
 them as the log's table is said (=spokenTable=). [[src:ui/widgets/PageTable.kt::internal fun TableBody][TableBody]] draws it: each column as wide
-as its widest cell, the widest cut with "…" before the table grows wider than the card
+as its widest cell, with the room left over shared by those widths
+(=shareSpare=), the widest cut with "…" before the table grows wider than the card
 ([[src:ui/widgets/PageTable.kt::internal fun tableColumns][tableColumns]]), and sideways scrolling past that; =pageTableDp= makes the card as tall as its rows.
 
 Where =page.show= returns false, the plugin writes the same page to the log with =page.log=:

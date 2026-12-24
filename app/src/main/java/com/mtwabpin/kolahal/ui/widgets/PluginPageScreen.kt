@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:40]
+// LAST_UPDATED: [2026-12-24 Thu 16:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -34,6 +34,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.BottomAppBarDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
@@ -51,6 +52,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.pullToRefresh
@@ -642,10 +644,10 @@ private fun PageColumn(content: @Composable () -> Unit) {
  * A page's [views] under its title, as the app's own connected choices (Usage's Day, Week, Month,
  * Year), [PAGE_WIDTH] wide at most as the cards are. The one on is checked; a tap on another runs it
  * as a tap on the page does ([PageView.tap]), and a tap on the one on does nothing. A label takes
- * two lines where one is too short.
+ * two lines where one is too short, and no word is broken: all get smaller where one doesn't fit ([fitChoices]).
  */
 @Composable
-private fun PageViews(views: List<PageView>, onTap: (WidgetTap) -> Unit) {
+internal fun PageViews(views: List<PageView>, onTap: (WidgetTap) -> Unit) {
     Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
         Box(
             Modifier
@@ -653,18 +655,24 @@ private fun PageViews(views: List<PageView>, onTap: (WidgetTap) -> Unit) {
                 .windowInsetsPadding(TopAppBarDefaults.windowInsets.only(WindowInsetsSides.Horizontal)),
             contentAlignment = Alignment.TopCenter,
         ) {
-            Box(
+            BoxWithConstraints(
                 Modifier
                     .widthIn(max = PAGE_WIDTH)
                     .fillMaxWidth()
                     .padding(start = SIDE, end = SIDE, bottom = 8.dp)
             ) {
+                val each = (maxWidth - ButtonGroupDefaults.ConnectedSpaceBetween * (views.size - 1)) / views.size
+                val fitted = fitChoices(views.map { it.label }, ButtonDefaults.textStyleFor(ButtonDefaults.MinHeight), each.value)
                 ConnectedChoices(
                     choices = views.indices.map { it.toString() },
                     selected = views.indexOfFirst { it.on }.toString(),
                     tagPrefix = PAGE_VIEW_TAG,
                     label = { views[it.toInt()].label },
-                    lines = 2,
+                    fits = fitted.labels,
+                    contentPadding = PaddingValues(
+                        horizontal = fitted.sideDp.dp,
+                        vertical = ToggleButtonDefaults.contentPaddingFor(ToggleButtonDefaults.size).calculateTopPadding(),
+                    ),
                 ) { pick ->
                     val view = views[pick.toInt()]
                     if (!view.on) onTap(view.tap)
@@ -905,6 +913,8 @@ internal fun PageButtons(
  * takes two lines when one is too short, and ends in "…" past them. A word too long for its line makes
  * the label smaller and is never broken ([fitLabel]).
  * - One or two: Material's medium buttons, the icon before the label; next's arrow after it.
+ * - Previous and next alone: their labels are in one size, on one line where that takes no less than the
+ *   usual font size, and stay in 56 dp ([ActionFit]), so "1969 to 1942" keeps its arrow beside it.
  * - Three ([STACKED_FROM]): the smaller buttons, each icon over its label, as the long-press sheet's
  *   row of icons puts its words. Beside its icon a label would have 24 dp at the medium size, 44 dp
  *   at the small one: two or three letters. Over it, it has 72 dp a line, about nine letters.
@@ -919,6 +929,11 @@ private fun EvenButtons(slots: List<PageSlot>, answer: Int?, rowDp: Float, onTap
     val style = ButtonDefaults.textStyleFor(size)
     // Each button's width. Its label is fitted from it: the row asks the buttons for their height, which a layout that waits for its width can't say.
     val each = PageButtonRow.widthDp(rowDp, slots.size)
+    val turns = if (stacked || slots.any { it.turn == null }) null else {
+        val small = ButtonDefaults.textStyleFor(ButtonDefaults.MinHeight)
+        val iconDp = (ButtonDefaults.iconSizeFor(size) + ButtonDefaults.iconSpacingFor(size)).value
+        actionFits(slots.map { it.label.orEmpty() }, style, small, each - iconDp, oneLine = true)
+    }
     Row(
         horizontalArrangement = Arrangement.spacedBy(PageButtonRow.GAP_DP.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -934,7 +949,8 @@ private fun EvenButtons(slots: List<PageSlot>, answer: Int?, rowDp: Float, onTap
             val iconAfter = b.turn == PageSlot.Turn.NEXT
             val hasIcon = b.icon != null || b.link
             val beside = hasIcon && !stacked
-            val padding = ButtonDefaults.contentPaddingFor(
+            val turn = turns?.get(i)
+            val padding = if (turn != null) PaddingValues(horizontal = turn.sideDp.dp) else ButtonDefaults.contentPaddingFor(
                 size,
                 hasStartIcon = beside && !iconAfter,
                 hasEndIcon = beside && iconAfter,
@@ -955,7 +971,8 @@ private fun EvenButtons(slots: List<PageSlot>, answer: Int?, rowDp: Float, onTap
             ) {
                 val label = @Composable {
                     val words = b.label
-                    if (words != null) {
+                    if (words != null && turn != null) ActionLabel(words, turn)
+                    else if (words != null) {
                         val fit = fitLabel(words, style, each - taken.value)
                         Text(words, style = fit.style, textAlign = TextAlign.Center, maxLines = fit.lines, overflow = TextOverflow.Ellipsis)
                     }
@@ -1094,7 +1111,7 @@ private fun ActionButton(slot: PageSlot, runs: Boolean, widthDp: Float, modifier
     val icon = slot.icon != null || slot.link
     val iconDp = if (icon) (ButtonDefaults.iconSizeFor(size) + ButtonDefaults.iconSpacingFor(size)).value else 0f
     val words = slot.label.orEmpty()
-    val fit = actionFit(words, ButtonDefaults.textStyleFor(size), ButtonDefaults.textStyleFor(ButtonDefaults.MinHeight), widthDp - iconDp)
+    val fit = actionFits(listOf(words), ButtonDefaults.textStyleFor(size), ButtonDefaults.textStyleFor(ButtonDefaults.MinHeight), widthDp - iconDp).single()
     Button(
         onClick = { slot.tap?.let(onTap) },
         shapes = ButtonDefaults.shapesFor(size),
@@ -1105,19 +1122,23 @@ private fun ActionButton(slot: PageSlot, runs: Boolean, widthDp: Float, modifier
             SlotIcon(slot, runs, ButtonDefaults.iconSizeFor(size), fit.style)
             Spacer(Modifier.width(ButtonDefaults.iconSpacingFor(size)))
         }
-        Text(
-            words,
-            style = fit.style,
-            textAlign = TextAlign.Center,
-            maxLines = fit.lines,
-            overflow = TextOverflow.Ellipsis,
-            // As wide as its longer line, so the icon stays beside the words.
-            modifier = fit.widthDp?.let { Modifier.width(it.dp) } ?: Modifier,
-        )
+        ActionLabel(words, fit)
     }
 }
 
-/** How a label goes on a page's own button of a set height ([ActionButton]). */
+/** The label [words] of a button of 56 dp, as [fit] has it. */
+@Composable
+private fun ActionLabel(words: String, fit: FittedAction) = Text(
+    words,
+    style = fit.style,
+    textAlign = TextAlign.Center,
+    maxLines = fit.lines,
+    overflow = TextOverflow.Ellipsis,
+    // As wide as its longer line, so the icon stays beside the words.
+    modifier = fit.widthDp?.let { Modifier.width(it.dp) } ?: Modifier,
+)
+
+/** How a label goes on a button of a set height: a page's own ([ActionButton]), and its previous and next alone ([EvenButtons]). */
 internal object ActionFit {
     /** The room at each side of the label, and the least it gets. */
     const val SIDE_DP = 24f
@@ -1127,13 +1148,18 @@ internal object ActionFit {
     data class Step(val sideDp: Float, val sp: Float, val lines: Int)
 
     /**
-     * The ways to draw a label, best first: at [fullSp] on one line, with narrower sides, at [smallSp], then
-     * on two lines, smaller and smaller down to [leastSp].
+     * The ways to draw a label, best first: at [fullSp] on one line, with narrower sides, at [smallSp] and
+     * smaller down to [oneLineSp], then on two lines, smaller and smaller down to [leastSp].
      */
-    fun steps(fullSp: Float, smallSp: Float, leastSp: Float): List<Step> = buildList {
+    fun steps(fullSp: Float, smallSp: Float, leastSp: Float, oneLineSp: Float = smallSp): List<Step> = buildList {
         add(Step(SIDE_DP, fullSp, 1))
         add(Step(NARROW_SIDE_DP, fullSp, 1))
-        add(Step(NARROW_SIDE_DP, smallSp, 1))
+        var line = smallSp
+        while (line > oneLineSp) {
+            add(Step(NARROW_SIDE_DP, line, 1))
+            line -= 1f
+        }
+        add(Step(NARROW_SIDE_DP, oneLineSp, 1))
         var sp = smallSp
         while (sp >= leastSp) {
             add(Step(NARROW_SIDE_DP, sp, 2))
@@ -1145,36 +1171,43 @@ internal object ActionFit {
     fun choose(steps: List<Step>, fits: (Step) -> Boolean): Step? = steps.firstOrNull(fits)
 }
 
-/** A label as [actionFit] has it. [widthDp]: the width of the longer of two lines, null for one line. */
+/** A label as [actionFits] has it. [widthDp]: the width of the longer of two lines, null for one line. */
 private data class FittedAction(val style: TextStyle, val sideDp: Float, val lines: Int, val widthDp: Float?)
 
-/** The label [text] in a button of 56 dp with [roomDp] for it and its sides: [full] or [small], by [ActionFit]. No word is broken. */
+/**
+ * The labels [texts], each in a button of 56 dp with [roomDp] for it and its sides: [full] or [small], by [ActionFit],
+ * all by the first step that fits every one. No word is broken. With [oneLine] they get as small as the usual font size
+ * draws them before they take two lines.
+ */
 @Composable
-private fun actionFit(text: String, full: TextStyle, small: TextStyle, roomDp: Float): FittedAction {
+private fun actionFits(texts: List<String>, full: TextStyle, small: TextStyle, roomDp: Float, oneLine: Boolean = false): List<FittedAction> {
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
-    return remember(text, full, small, roomDp, measurer, density) {
-        val words = wordRanges(text).map { text.substring(it.first, it.last + 1) }
+    return remember(texts, full, small, roomDp, oneLine, measurer, density) {
+        val words = texts.flatMap { text -> wordRanges(text).map { text.substring(it.first, it.last + 1) } }
         fun styleOf(step: ActionFit.Step) = (if (step.sp == full.fontSize.value) full else small).let {
             if (it.fontSize.value == step.sp) it else it.sized(step.sp)
         }
         fun roomPx(step: ActionFit.Step) = with(density) { (roomDp - 2 * step.sideDp).coerceAtLeast(0f).dp.toPx() }
-        fun laidOut(step: ActionFit.Step) = measurer.measure(text, styleOf(step), constraints = Constraints(maxWidth = roomPx(step).toInt()))
+        fun laidOut(text: String, step: ActionFit.Step) = measurer.measure(text, styleOf(step), constraints = Constraints(maxWidth = roomPx(step).toInt()))
         val least = LABEL_LEAST_SP / density.fontScale
-        val steps = ActionFit.steps(full.fontSize.value, small.fontSize.value, least)
+        val line = if (oneLine) small.fontSize.value / density.fontScale.coerceAtLeast(1f) else small.fontSize.value
+        val steps = ActionFit.steps(full.fontSize.value, small.fontSize.value, least, line)
         val step = ActionFit.choose(steps) { step ->
             val style = styleOf(step)
-            if (step.lines == 1) measurer.measure(text, style, softWrap = false, maxLines = 1).size.width <= roomPx(step)
+            if (step.lines == 1) texts.all { measurer.measure(it, style, softWrap = false, maxLines = 1).size.width <= roomPx(step) }
             else words.all { measurer.measure(it, style, softWrap = false, maxLines = 1).size.width <= roomPx(step) } &&
-                laidOut(step).let { it.lineCount <= step.lines && it.size.height <= with(density) { ACTION_HEIGHT.toPx() } }
+                texts.all { text -> laidOut(text, step).let { it.lineCount <= step.lines && it.size.height <= with(density) { ACTION_HEIGHT.toPx() } } }
         }
-        when {
-            step == null -> FittedAction(small.sized(least), ActionFit.NARROW_SIDE_DP, 1, null)
-            step.lines == 1 -> FittedAction(styleOf(step), step.sideDp, 1, null)
-            else -> {
-                val drawn = laidOut(step)
-                val px = (0 until drawn.lineCount).maxOf { drawn.getLineRight(it) - drawn.getLineLeft(it) }
-                FittedAction(styleOf(step), step.sideDp, step.lines, with(density) { (px + 1f).toDp().value })
+        texts.map { text ->
+            when {
+                step == null -> FittedAction(small.sized(least), ActionFit.NARROW_SIDE_DP, 1, null)
+                step.lines == 1 -> FittedAction(styleOf(step), step.sideDp, 1, null)
+                else -> {
+                    val drawn = laidOut(text, step)
+                    val px = (0 until drawn.lineCount).maxOf { drawn.getLineRight(it) - drawn.getLineLeft(it) }
+                    FittedAction(styleOf(step), step.sideDp, step.lines, with(density) { (px + 1f).toDp().value })
+                }
             }
         }
     }

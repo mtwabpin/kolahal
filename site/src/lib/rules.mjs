@@ -1,4 +1,4 @@
-// Copied from mtwabpin/kolahal-scripts (plugin-events, b9b53eaa05e1), tools/rules.mjs, by scripts/copy-rules.mjs: change it there.
+// Copied from mtwabpin/kolahal-scripts (rules-1170, 25342ffe3f6a), tools/rules.mjs, by scripts/copy-rules.mjs: change it there.
 // The rules a Kolahal script (Lua or JavaScript) or shader (AGSL) is checked by, as plain functions of its
 // text: no file system, no compiler, no dependencies. It runs in Node and in a browser.
 //
@@ -245,6 +245,7 @@ const SINCE = {
   requestAuth: '1.12.0', // http.request's auth: an older Kolahal sends the request without it
   events: '1.17.0', // @on battery and the others of EVENTS_NEW: an older Kolahal doesn't know them, and never runs the plugin on them
   modules: '1.17.0', // @modules, require: an older Kolahal runs the main file without them, and stops at require
+  chartHighlight: '1.17.0', // a chart's highlight, CHART_HIGHLIGHT: an older Kolahal refuses the field
   widgetKinds: '1.12.0', // the widget kinds of KINDS_NEW, and a countdown's since
 };
 // Widgets of Kolahal 0.5.17: the versus and sky kinds, a progress widget's gauge, rings and stages, and a
@@ -364,6 +365,11 @@ const LIST_FIELDS_PAGES = [
 const LIST_FIELDS_EMPTY_DETAIL = [
   [new RegExp(`${NOT_DECLARED}emptyDetail["']?\\s*[:=](?!=)`), 'a list\'s emptyDetail', WIDGET_KINDS],
 ];
+// Charts of Kolahal 1.17.0: highlight, false for bars whose last one doesn't stand out. An older Kolahal refuses it:
+// "a chart widget has no field 'highlight'". A chart is found by its kind, on the @widget line or in the code, as a
+// page has charts too; there the field is looked for between the braces of the chart's card.
+const CHART_NAMED = new RegExp(`${NOT_DECLARED}kind["']?\\s*[:=]\\s*["'\`]\\s*chart\\s*["'\`]`, 'gi');
+const CHART_HIGHLIGHT = new RegExp(`${NOT_DECLARED}highlight["']?\\s*[:=](?!=)`);
 
 // ---- shaders (AGSL, Kolahal 0.5.17 and newer) -----------------------------------------------------------
 
@@ -854,15 +860,8 @@ export function readsOf(code, modules = {}) {
     page: has(code, 'page') || files.some((names) => PAGE_CALL.test(names)),
   };
 }
-/** As Kolahal's ScriptMeta.headerSize: how many lines of [code] come before the first one that is neither a comment nor empty. */
-const headerSize = (code) => {
-  const at = linesOf(code).findIndex((l) => l.trim() && !/^\s*(--|\/\/)/.test(l));
-  return at < 0 ? linesOf(code).length : at;
-};
-/** The `@modules` lines that count: those of the header. */
-const modulesLines = (code) => every(code, 'modules').filter(({ line }) => line <= headerSize(code));
-/** As Kolahal's ScriptMeta.modules: the names of its modules, from its header's `@modules` lines. */
-const modulesOf = (code) => [...new Set(modulesLines(code).flatMap(({ rest }) => usesNames(rest)).filter((n) => PACK_NAME.test(n)))].slice(0, MODULES_MAX);
+/** As Kolahal's ScriptMeta.modules: the names of its modules, from its `@modules` lines. */
+const modulesOf = (code) => [...new Set(every(code, 'modules').flatMap(({ rest }) => usesNames(rest)).filter((n) => PACK_NAME.test(n)))].slice(0, MODULES_MAX);
 /** The texts of [modules], by name, that the main file [code] names: the others never run. */
 const ownModules = (code, modules = {}) => Object.fromEntries(modulesOf(code).filter((n) => Object.hasOwn(modules, n)).map((n) => [n, modules[n]]));
 /** The switches on a script's page in Kolahal, in its order, but for its events ([ACCESS_LABELS]). [reads]: [readsOf]'s. */
@@ -953,14 +952,14 @@ function modulesIssues(code, lang, modules) {
   const out = [];
   const add = (line, text, file) => out.push(...(file ? inModule(file, [issue(line, text, 'kolahal')]) : [issue(line, text, 'kolahal')]));
   const named = new Map();
-  for (const { line, rest } of modulesLines(code)) {
+  for (const { line, rest } of every(code, 'modules')) {
     for (const n of usesNames(rest)) if (PACK_NAME.test(n) && !named.has(n)) named.set(n, line);
   }
   const own = ownModules(code, modules);
   const called = [[null, code], ...Object.entries(own)].flatMap(([file, text]) => requiresOf(text, lang).map((r) => ({ file, ...r })));
   if (!named.size) {
     // A line that names none has an issue of its own.
-    if (called.length && !modulesLines(code).length) add(called[0].line, `require needs a \`${lang === 'lua' ? '--' : '//'} @modules\` line`);
+    if (called.length && !every(code, 'modules').length) add(called[0].line, `require needs a \`${lang === 'lua' ? '--' : '//'} @modules\` line`);
     return out;
   }
   if (named.size > MODULES_MAX) add([...named.values()][0], `@modules names ${named.size} modules: at most ${MODULES_MAX}`);
@@ -1062,7 +1061,6 @@ function headerIssues(code) {
     }
     if (name === 'modules') {
       const names = usesNames(rest);
-      if (i >= headerSize(code)) return add(i + 1, '@modules counts only at the top, above the code');
       if (!names.length) add(i + 1, '@modules needs the names of its other code files, such as forecast, icons');
       const bad = names.find((n) => !PACK_NAME.test(n));
       if (bad !== undefined) add(i + 1, `@modules ${bad} isn't a module's name: small letters, digits and -, at most 40, without its ending`);
@@ -1508,6 +1506,11 @@ function libraryIssues(name, code, lang, modules = {}) {
   if (marked) newer.push('a table\'s mark');
   if (strong) newer.push('a table\'s strong');
   if (newer.length) needs(widget?.line ?? lineAt(body, (named[0] ?? marked ?? strong).index), `It uses ${newer.join(', ')}`, SINCE.widgetKinds);
+
+  const charts = lineKind === 'chart' && CHART_HIGHLIGHT.test(body)
+    ? [{ index: null }]
+    : [...body.matchAll(CHART_NAMED)].slice(0, CALLS_MAX).filter((m) => CHART_HIGHLIGHT.test(fieldsAround(body, m.index)));
+  if (charts.length) needs(widget?.line ?? lineAt(body, charts[0].index), 'It uses a chart\'s highlight', SINCE.chartHighlight);
 
   // API keys: named with @secret, sent only to a site it names, read with secrets.get.
   const secrets = every(code, 'secret').map(({ line, rest }) => ({ line, words: rest.trim().split(/\s+/) }));

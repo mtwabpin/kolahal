@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 16:37]
+// LAST_UPDATED: [2026-12-24 Thu 16:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -99,11 +99,11 @@ internal fun tableRowDp(lineDp: Int, least: Int): Int = maxOf(least, lineDp + RO
 /**
  * The widths of a table's columns, in px, from [natural], the width of each column's widest cell.
  * Pure, for [TableBody].
- * - All fit in [room] with [gap] between two: each is as wide as its widest cell, and the first takes
- *   the room left over, so the table is as wide as its card and the last column ends at its edge.
+ * - All fit in [room] with [gap] between two: each is as wide as its widest cell and shares the room
+ *   left over by that width ([shareSpare]), so the table is as wide as its card, its columns spread over it.
  * - Else a header wider than its column's cells takes a second line, as narrow as its cells or its
- *   longest word ([headed]), where that is enough for the table to fit; the first column then takes
- *   the room left over, so a date range keeps its line beside a column of numbers.
+ *   longest word ([headed]), where that is enough for the table to fit, so a date range keeps its line
+ *   beside a column of numbers; the room left over is shared the same way.
  * - Else the widest columns are cut to one width, the largest with which the table fits, and their
  *   long cells end in "…": the narrow ones, such as numbers, stay whole.
  * - No column is cut narrower than [least] (one narrower to begin with keeps its width), nor than
@@ -120,15 +120,31 @@ internal fun tableColumns(
 ): List<Int> {
     if (natural.isEmpty()) return emptyList()
     val gaps = gap * (natural.size - 1)
-    // Widths that fit, with the room left over given to the first column; null for widths too wide.
+    // Widths that fit, with the room left over shared; null for widths too wide.
     fun filled(widths: List<Int>): List<Int>? {
-        val total = widths.sum() + gaps
-        return if (total > room) null else widths.mapIndexed { i, w -> if (i == 0) w + room - total else w }
+        val spare = room - gaps - widths.sum()
+        return if (spare < 0) null else shareSpare(widths, spare)
     }
     filled(natural)?.let { return it }
     val narrow = natural.mapIndexed { c, w -> minOf(w, headed.getOrElse(c) { w }) }
     filled(narrow)?.let { return it }
     return cutColumns(narrow, room, gaps, least, words)
+}
+
+/**
+ * [widths] with [spare] shared among them in proportion to each, as a browser lays out a table: a column of long
+ * words gets more of it than one of two digits. Whole numbers that add up to all of it. Pure.
+ */
+internal fun shareSpare(widths: List<Int>, spare: Int): List<Int> {
+    val total = widths.sum()
+    if (total <= 0) return widths.mapIndexed { i, w -> if (i == 0) w + spare else w }
+    var before = 0
+    return widths.map { w ->
+        // From one running edge to the next, so nothing is lost to rounding.
+        val from = (spare.toLong() * before / total).toInt()
+        before += w
+        w + (spare.toLong() * before / total).toInt() - from
+    }
 }
 
 /** The widest of [natural] cut to one width so they fit [room] less [gaps] ([tableColumns]). */

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 21:48]
+// LAST_UPDATED: [2026-12-24 Thu 15:58]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -117,6 +117,7 @@ private fun BoldChart(spec: WidgetSpec.Chart, box: WidgetSizes.Box, color: Color
                 goal = ChartMarks.goalOnly(spec, box).goal?.value,
                 zones = zones,
                 empty = ChartPoints.emptyWords(spec),
+                highlight = spec.highlight,
             )
         }
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -364,6 +365,7 @@ private fun SplitChart(spec: WidgetSpec.Chart, box: WidgetSizes.Box, color: Colo
                     others = others,
                     zones = zones,
                     empty = ChartPoints.emptyWords(spec),
+                    highlight = spec.highlight,
                 )
                 // Dots have the days of the week instead.
                 if (!dots && box == WidgetSizes.Box.LARGE && spec.labels.isNotEmpty() && ChartPoints.emptyWords(spec) == null) {
@@ -530,6 +532,7 @@ private fun ShapedChart(spec: WidgetSpec.Chart, box: WidgetSizes.Box, color: Col
                 surface = c.shapeFill,
                 zones = zoneInks(spec.zones),
                 empty = ChartPoints.emptyWords(spec),
+                highlight = spec.highlight,
             )
         }
         // The plugin's note ("Done today", "42 today") as the last line, where Plain has it at the foot.
@@ -610,6 +613,7 @@ private fun BesideShapeChart(spec: WidgetSpec.Chart, box: WidgetSizes.Box, color
                 goal = ChartMarks.goalOnly(spec, box).goal?.value,
                 zones = zoneInks(spec.zones),
                 empty = ChartPoints.emptyWords(spec),
+                highlight = spec.highlight,
             )
         } else if (spec.style == "dots") {
             Dots(
@@ -630,6 +634,7 @@ private fun BesideShapeChart(spec: WidgetSpec.Chart, box: WidgetSizes.Box, color
                 surface = c.card,
                 shown = ChartMarks.goalOnly(spec, box),
                 empty = ChartPoints.emptyWords(spec),
+                highlight = spec.highlight,
             )
             if (large && spec.labels.isNotEmpty() && ChartPoints.emptyWords(spec) == null) Row(
                 Modifier
@@ -657,7 +662,8 @@ private fun BesideShapeChart(spec: WidgetSpec.Chart, box: WidgetSizes.Box, color
  * A [goal] is a dashed line across the pills in the quiet color, on their scale, which takes it in.
  * With [zones], a bar's pill is in its value's zone's color ([inkOf]), lighter when it is not the latest.
  * With [empty], a chart's words for a plot with nothing to draw ([ChartPoints.emptyWords]), those words
- * take the pills' place ([EmptyPlot]).
+ * take the pills' place ([EmptyPlot]). Without [highlight], a chart's own, every pill is in [accent]
+ * ([ChartMarks.full]).
  */
 @Composable
 private fun PillChart(
@@ -674,6 +680,7 @@ private fun PillChart(
     goal: Float? = null,
     zones: List<ZoneInk> = emptyList(),
     empty: String? = null,
+    highlight: Boolean = true,
 ) {
     if (empty != null) {
         EmptyPlot(empty, modifier)
@@ -706,12 +713,12 @@ private fun PillChart(
                 points.forEachIndexed { i, v ->
                     // A value at the bottom of the scale is still a round dot.
                     val h = PillPlot.pillHeight(size.height, WidgetWords.fraction(v - low, high - low), p)
-                    val latest = i == points.lastIndex
+                    val full = ChartMarks.full(i == points.lastIndex, highlight)
                     val own = if (bars && zones.isNotEmpty()) zones.inkOf(v, accent) else null
                     drawRoundRect(
                         when {
-                            own != null -> if (latest) own else olderBars(own)
-                            latest -> accent
+                            own != null -> if (full) own else olderBars(own)
+                            full -> accent
                             else -> rest
                         },
                         Offset(i * (p + s), size.height - h),

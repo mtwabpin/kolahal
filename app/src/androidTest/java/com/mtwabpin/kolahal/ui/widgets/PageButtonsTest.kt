@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 16:37]
+// LAST_UPDATED: [2026-12-24 Thu 16:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -200,6 +200,36 @@ class PageButtonsTest {
             )
             for (line in 0 until layout.lineCount - 1) {
                 assertTrue("$at: a word is broken", text[layout.getLineEnd(line) - 1] == ' ')
+            }
+        }
+    }
+
+    /** Previous and next alone: a label is on one line with its arrow beside it, in 56 dp, also at a large font. */
+    @Test
+    fun theLabelsOfPreviousAndNextStayOnOneLine() {
+        compose.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
+                GuiTheme {
+                    Box(Modifier.requiredWidth(widthDp.dp)) { PageButtons(emptyList(), previous, PageTurn("1969 to 1942", "2")) {} }
+                }
+            }
+        }
+        val words = SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult)
+        for (before in listOf(null, PageTurn("2002 to 1970", "0"))) for (width in listOf(411, 360)) for (font in listOf(1f, 1.5f, 2f)) {
+            previous = before
+            widthDp = width
+            fontScale = font
+            compose.waitForIdle()
+            val at = "after ${before?.label} at $width dp, font $font"
+            for (i in 0..1) assertEquals(at, 56f, bounds(i).height.value, 1f)
+            for (label in listOfNotNull(before?.label, "1969 to 1942")) {
+                val layouts = mutableListOf<TextLayoutResult>()
+                val node = compose.onNode(words and hasText(label), useUnmergedTree = true)
+                node.fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
+                val layout = layouts.single()
+                assertEquals("$label $at", 1, layout.lineCount)
+                assertFalse("$label $at is cut", layout.isLineEllipsized(0))
+                assertTrue("$label $at: ${layout.layoutInput.style.fontSize}", layout.layoutInput.style.fontSize.value * font >= 13f)
             }
         }
     }
