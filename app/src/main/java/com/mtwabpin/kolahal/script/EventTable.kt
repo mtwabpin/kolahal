@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 13:40]
+// LAST_UPDATED: [2026-12-24 Thu 14:12]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -203,11 +203,14 @@ internal object EventTable {
 
     /** Whether Do Not Disturb is on, whatever it lets through. Null when Android doesn't say. */
     fun dndOn(context: Context): Boolean? =
-        when (context.getSystemService(NotificationManager::class.java).currentInterruptionFilter) {
-            NotificationManager.INTERRUPTION_FILTER_UNKNOWN -> null
-            NotificationManager.INTERRUPTION_FILTER_ALL -> false
-            else -> true
-        }
+        dndOn(context.getSystemService(NotificationManager::class.java).currentInterruptionFilter)
+
+    /** The same for Android's [filter]. */
+    internal fun dndOn(filter: Int): Boolean? = when (filter) {
+        NotificationManager.INTERRUPTION_FILTER_UNKNOWN -> null
+        NotificationManager.INTERRUPTION_FILTER_ALL -> false
+        else -> true
+    }
 
     /** The ringer's mode in the words of the `ring` command. */
     internal fun ringerWord(mode: Int): String? = when (mode) {

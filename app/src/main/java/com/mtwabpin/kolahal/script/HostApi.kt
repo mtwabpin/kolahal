@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 13:40]
+// LAST_UPDATED: [2026-12-24 Thu 14:12]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -1797,10 +1797,9 @@ class HostApi(
         live()
         if (!may("dnd", "device.setDnd")) return false
         // Before the change: Android's word of it may come at once.
-        val on = filter != android.app.NotificationManager.INTERRUPTION_FILTER_ALL
-        runCatching { EventCauses.settingDnd(context, on, eventChain) }
+        val noted = runCatching { EventCauses.settingDnd(context, filter, eventChain) }.getOrDefault(emptyList())
         val done = com.mtwabpin.kolahal.control.Dnd.set(context, filter) == com.mtwabpin.kolahal.control.Dnd.Result.DONE
-        if (!done) runCatching { EventCauses.dndNotSet(context, on, eventChain) }
+        if (!done) runCatching { EventCauses.dndNotSet(context, noted) }
         return done
     }
 

@@ -2,6 +2,7 @@
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
+import android.app.NotificationManager
 import android.content.Context
 import android.os.SystemClock
 import com.mtwabpin.kolahal.data.KvStore
@@ -30,19 +31,32 @@ internal object EventCauses {
 
     private fun notes(context: Context) = KvStore(context, Stores.WORKER)
 
-    /** A run with [chain] is about to turn Do Not Disturb on or off ([on]). Nothing to note without a chain. */
-    fun settingDnd(context: Context, on: Boolean, chain: Set<Long>) {
-        if (chain.isEmpty()) return
-        // Left as it is, no change comes that would use up the note.
-        if (EventTable.dndOn(context) != on) note(context, "$PREFIX${EventTable.DND}:$on", chain)
-        // Android may change the ringer with it, to a mode that isn't known here.
-        note(context, PREFIX + EventTable.RINGER, chain)
+    /**
+     * A run with [chain] is about to set Do Not Disturb to Android's [filter]. Nothing to note without a chain. Returns what
+     * it noted, for [dndNotSet].
+     */
+    fun settingDnd(context: Context, filter: Int, chain: Set<Long>): List<String> {
+        if (chain.isEmpty()) return emptyList()
+        val now = context.getSystemService(NotificationManager::class.java).currentInterruptionFilter
+        return dndNotes(now, filter).onEach { note(context, it, chain) }
     }
 
-    /** The change that [settingDnd] was told of didn't come about. */
-    fun dndNotSet(context: Context, on: Boolean, chain: Set<Long>) {
-        if (chain.isEmpty()) return
-        notes(context).setAll(mapOf("$PREFIX${EventTable.DND}:$on" to null, PREFIX + EventTable.RINGER to null))
+    /**
+     * What going from the filter [now] to [filter] may change: Do Not Disturb, on or off, and the ringer, which Android may
+     * change with it, to a mode that isn't known here. Nothing when it stays as it is: no change would use up the notes.
+     */
+    internal fun dndNotes(now: Int, filter: Int): List<String> {
+        if (now == filter) return emptyList()
+        val on = EventTable.dndOn(filter)
+        return listOfNotNull(
+            "$PREFIX${EventTable.DND}:$on".takeIf { EventTable.dndOn(now) != on },
+            PREFIX + EventTable.RINGER,
+        )
+    }
+
+    /** The change didn't come about that [settingDnd] left the notes [noted] for. */
+    fun dndNotSet(context: Context, noted: List<String>) {
+        if (noted.isNotEmpty()) notes(context).setAll(noted.associateWith<String, String?> { null })
     }
 
     @Synchronized

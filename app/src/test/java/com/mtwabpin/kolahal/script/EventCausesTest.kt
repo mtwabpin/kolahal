@@ -1,7 +1,8 @@
-// LAST_UPDATED: [2026-12-24 Thu 14:11]
+// LAST_UPDATED: [2026-12-24 Thu 14:12]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
+import android.app.NotificationManager
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -54,6 +55,19 @@ class EventCausesTest {
         assertEquals(1L, EventCauses.maker(chain))
         assertEquals(1L, EventCauses.maker(EventCauses.read(EventCauses.write(5, chain), 5)))
         assertEquals(listOf(4L, 9L, 1L), EventCauses.both(linkedSetOf(1, 4), linkedSetOf(9, 1)).toList())
+    }
+
+    /** Do Not Disturb set to what it is changes nothing, so your own change of the ringer after it is yours. */
+    @Test
+    fun onlyAChangeOfDoNotDisturbIsNoted() {
+        val off = NotificationManager.INTERRUPTION_FILTER_ALL
+        val priority = NotificationManager.INTERRUPTION_FILTER_PRIORITY
+        val none = NotificationManager.INTERRUPTION_FILTER_NONE
+        for (filter in listOf(off, priority, none)) assertEquals(emptyList<String>(), EventCauses.dndNotes(filter, filter))
+        assertEquals(listOf("made:do-not-disturb:true", "made:ringer"), EventCauses.dndNotes(off, priority))
+        assertEquals(listOf("made:do-not-disturb:false", "made:ringer"), EventCauses.dndNotes(none, off))
+        // On all along, but what may sound is another.
+        assertEquals(listOf("made:ringer"), EventCauses.dndNotes(priority, none))
     }
 
     /** A note is for the change that comes right after it, and not for one you make later. */
