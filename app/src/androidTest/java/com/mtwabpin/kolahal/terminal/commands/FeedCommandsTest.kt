@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:00]
+// LAST_UPDATED: [2026-12-24 Thu 12:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -542,7 +542,7 @@ class FeedCommandsTest {
         assertEquals(listOf("Usage: feed rm <id>"), run("feed rm"))
         assertEquals(listOf("Usage: feed rm <id>"), run("feed rm first"))
         assertEquals(
-            listOf("Usage: feed [add <url> [<interval>]|url <id> <url>|ls|rm|fetch|read|all|open|notify|history|every|on|off] [<id>]"),
+            listOf("Usage: feed [add <url> [<interval>]|url <id> <url>|ls|rm|fetch|read|all|open|notify|history|every|tag|untag|on|off] [<id>|#tag]"),
             run("feed bogus")
         )
     }

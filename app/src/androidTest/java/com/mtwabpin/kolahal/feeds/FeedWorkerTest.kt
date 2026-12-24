@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:58]
+// LAST_UPDATED: [2026-12-24 Thu 12:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.feeds
 
@@ -159,7 +159,7 @@ class FeedWorkerTest {
             repo.changeTags(off.id, add = listOf("fwtesttag"))
             val id = FeedScheduler.fetchNow(context, tag = "fwtesttag")
             waitFor("the fetch done") { work.getWorkInfoById(id).get()?.state?.isFinished == true }
-            assertEquals("ok · 1 item", repo.byId(feed.id)!!.lastStatus)
+            assertEquals("ok · 1 item", repo.all().first { it.id == feed.id }.lastStatus)
             assertEquals(null, repo.byId(other.id)!!.lastFetch)
             assertEquals(null, repo.byId(off.id)!!.lastFetch)
         } finally {

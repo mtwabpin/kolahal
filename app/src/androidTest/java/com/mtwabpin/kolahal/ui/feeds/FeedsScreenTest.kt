@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:00]
+// LAST_UPDATED: [2026-12-24 Thu 12:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.feeds
 
@@ -450,7 +450,7 @@ class FeedsScreenTest {
         show()
         openSheet("KT Typo")
         compose.onNodeWithText("Edit address").performClick()
-        val box = compose.onNode(hasSetTextAction() and hasAnyAncestor(isDialog()))
+        val box = compose.onNode(hasSetTextAction() and hasAnyAncestor(isDialog()) and !hasTestTag("feed-sheet-new-tag"))
         box.assert(hasText(f.url))
         val fixed = "http://127.0.0.1:9/$MARK/fixed.xml"
         box.performTextReplacement(fixed)

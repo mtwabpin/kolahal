@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:00]
+// LAST_UPDATED: [2026-12-24 Thu 12:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.feeds
 
@@ -377,7 +377,7 @@ class FeedReaderScreenTest {
     @Test
     fun refreshFetchesTheTagsFeeds() {
         val (a, b, c) = taggedFeeds()
-        val before = repo.byId(c.id)!!.lastStatus
+        val before = repo.all().first { it.id == c.id }.lastStatus
         show()
         compose.waitForText("KR Alpha 1")
         pickFeed("#$TAG")
@@ -386,8 +386,8 @@ class FeedReaderScreenTest {
         compose.waitFor("a fetch of the tag", ms = 10_000) { work.getWorkInfosForUniqueWork("feeds-now-#$TAG").get().isNotEmpty() }
         compose.waitFor("the fetch done", ms = 30_000) { work.getWorkInfosForUniqueWork("feeds-now-#$TAG").get().all { it.state.isFinished } }
         // Nothing listens on the port: the ones fetched say so.
-        for (f in listOf(a, b)) assertNotEquals("ok", repo.byId(f.id)!!.lastStatus)
-        assertEquals(before, repo.byId(c.id)!!.lastStatus)
+        for (f in listOf(a, b)) assertEquals(true, repo.all().first { it.id == f.id }.lastStatus?.startsWith("error"))
+        assertEquals(before, repo.all().first { it.id == c.id }.lastStatus)
     }
 
     /** The tag picked is taken off its last feed, or that feed is turned off: the window shows All feeds. */

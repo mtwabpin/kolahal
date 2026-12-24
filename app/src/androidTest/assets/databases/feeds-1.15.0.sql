@@ -1,4 +1,4 @@
--- feeds.db as Kolahal 1.16.0 made it: the statements of its source, and a row or two in each table.
+-- feeds.db as Kolahal 1.15.0 made it: the statements of its source, and a row or two in each table.
 PRAGMA user_version = 6;
 CREATE TABLE IF NOT EXISTS feeds (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
