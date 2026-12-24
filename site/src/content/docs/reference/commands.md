@@ -18,7 +18,7 @@ How to read the usage:
 A command and the word after it work in any case: `Plugin Ls` is `plugin ls`.
 
 Where a usage has `…`, you can name several: `plugin off weather hn`, `feed rm 2 5`. If one of them isn't
-there, nothing is changed.
+there, nothing is changed. Only `plugin get` and `shader get` still install the others.
 
 To filter a command's output or run several commands in a row, see [Pipes](/getting-started/basics/#pipes) and
 [`&&`](/getting-started/basics/#running-commands-in-a-row).
@@ -194,7 +194,7 @@ See [Productivity](/guides/productivity/), and [Text editor](/guides/text-editor
 | Subcommand | Description |
 | --- | --- |
 | `plugin ls` | list plugins with their timers, flags and last result (plain `plugin` and `plugin list` do the same) |
-| `plugin get [<name>\|<source>/<name>] [--refresh] [--replace]` | list the [shared plugins](/scripting/overview/#getting-plugins-from-others) of every source, or install or update one; a name goes to the first source that has it; one that uses something private, or comes from a source you added, asks first on a sheet; `--replace` overwrites a copy you edited (alias `install`) |
+| `plugin get [<name>\|<source>/<name> …] [--refresh] [--replace]` | list the [shared plugins](/scripting/overview/#getting-plugins-from-others) of every source, or install or update those you name; a name goes to the first source that has it; one that uses something private, or comes from a source you added, asks first on a sheet; `--replace` overwrites a copy you edited (alias `install`) |
 | `plugin sources` | list the [sources](/scripting/overview/#your-own-plugins-repository) of Get plugins, with their addresses, how many plugins each has and when it was read |
 | `plugin source add <owner/name\|link>` | add a source: a GitHub repository as `owner/name`, or an `https://` link to an `index.json`. Kolahal doesn't check its plugins |
 | `plugin source rm <name>` | remove a source you added; the plugins you installed from it stay |
