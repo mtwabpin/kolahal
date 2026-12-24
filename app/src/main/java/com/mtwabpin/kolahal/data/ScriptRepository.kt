@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 01:02]
+// LAST_UPDATED: [2026-12-25 Fri 01:31]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -856,6 +856,8 @@ class ScriptRepository private constructor(private val context: Context) {
         internal val origin: String?,
         internal val data: PluginData.Kept,
         internal val unsaved: String?,
+        /** The highest id given to one of its further widgets ([WidgetHost.exportGiven]), or null when none was. */
+        internal val given: Int?,
     )
 
     /**
@@ -875,14 +877,15 @@ class ScriptRepository private constructor(private val context: Context) {
             delete(id)
             return null
         }
-        val deleted = Deleted(s, row, named, runs, PluginPack.all(context, s.name), ScriptCatalog(context).recorded(s.name), data, EditorTexts.take(context, id))
+        val deleted = Deleted(s, row, named, runs, PluginPack.all(context, s.name), ScriptCatalog(context).recorded(s.name), data, EditorTexts.take(context, id), runCatching { widgetsPage?.exportGiven()?.get(s.name) }.getOrNull())
         delete(id, keep = data.database)
         return deleted
     }
 
     /**
      * Brings [deleted] back as it was: its code, switches, timers and the runs it set, its options and keys, its files, what
-     * it stored, its status line, what its widgets showed and the text its editor couldn't save. The caller sets its timers again ([ScriptScheduler.sync]).
+     * it stored, its status line, what its widgets showed and the text its editor couldn't save. What it stored for a widget
+     * removed since stays that widget's alone: its id isn't given again ([com.mtwabpin.kolahal.widgets.GivenIds]). The caller sets its timers again ([ScriptScheduler.sync]).
      * - Its folder can't come back, as Kolahal gave up the access to it: its files are off until it has one ([PluginFolders]).
      * - Its place on the widgets page is as the placed list has it now ([placedAccess]).
      * False, with nothing changed, when a script has taken its name since. Throws when only what it stored couldn't be put back.
@@ -904,6 +907,7 @@ class ScriptRepository private constructor(private val context: Context) {
         PlannedRuns.putBack(context, s.id, deleted.runs)
         EditorTexts.putBack(context, s.id, deleted.unsaved)
         ScriptCatalog(context).record(s.name, deleted.origin)
+        deleted.given?.let { n -> runCatching { widgetsPage?.importGiven(mapOf(s.name to n)) } }
         changed()
         if (!Singleton.inScriptProcess) ShaderValues.load(context)
         WidgetStates.bump()

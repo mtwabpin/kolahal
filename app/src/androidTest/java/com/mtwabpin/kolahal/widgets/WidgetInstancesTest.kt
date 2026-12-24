@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:29]
+// LAST_UPDATED: [2026-12-25 Fri 01:31]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -296,6 +296,23 @@ class WidgetInstancesTest {
         assertFalse(on(s))
         assertNull(WidgetStates.placedIds(context, s.name))
         assertEquals(nothing, t.stored(again))
+    }
+
+    /**
+     * A plugin deleted and brought back with Undo still knows which widget ids it gave: a new widget doesn't
+     * get the id of one removed before, for which the plugin may have stored something.
+     */
+    @Test
+    fun aDeleteUndoneKeepsTheIdsGiven() {
+        val s = t.place(t.create("-u", code))
+        val second = t.placeAnother(s)
+        assertEquals("2", second.id)
+        host.remove(t.entry(second)!!.key)
+        host.remove(t.entry(WidgetRef(s.name))!!.key)
+        host.settle()
+        assertTrue(scripts.undelete(scripts.deleteForUndo(s.id)!!))
+        t.place(now(s))
+        assertEquals("3", t.placeAnother(now(s)).id)
     }
 
     /** One script may have six widgets. The seventh is refused, and nothing changes. */
