@@ -20,8 +20,9 @@
  * controls under it are used, then the code.
  *
  * With a shared shader's name in the address (`?shader=jellyfish`), as the Shader gallery opens it, the page is for looking
- * (the class `look`): the phone first, with the shader before and the one after it in the gallery's order, what it is and
- * how to get it in the app. The controls (narrow, behind Options) and the code are behind a button each. It is shown with
+ * (the class `look`): the phone first, with the switch Home / Wallpaper of the app's own sheet (it starts as the wallpaper,
+ * where the shader can be one), the shader before and the one after it in the gallery's order, what it is and how to get it
+ * in the app. The controls (narrow, behind Options) and the code are behind a button each. It is shown with
  * samples of what a phone would give it (src/tools/shader-sample.js). Opening a file, pasting or picking an example leaves this.
  */
 import data from '../data/themes.json';
@@ -129,6 +130,14 @@ const json = JSON.stringify(payload).replace(/</g, '\\u003c');
 				</div>
 			</div>
 			<p class="sp-cap"><span data-cap>Loading</span><span data-touch-cap>Tap to touch</span></p>
+			<div class="sp-place">
+				<fieldset class="sp-seg" data-place>
+					<legend class="sr-only">Shown on</legend>
+					<label><input type="radio" name="sp-place" value="home" data-on />Home</label>
+					<label><input type="radio" name="sp-place" value="wallpaper" data-on />Wallpaper</label>
+				</fieldset>
+				<p class="sp-hint" hidden data-place-hint></p>
+			</div>
 			<nav class="sp-turn" aria-label="Shared shaders" hidden data-turn>
 				<a href={payload.gallery} data-before><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" /></svg></a>
 				<span aria-live="polite"><span class="sr-only" data-at-name></span> <span data-at></span></span>
@@ -169,7 +178,7 @@ const json = JSON.stringify(payload).replace(/</g, '\\u003c');
 				</fieldset>
 			</div>
 
-			<fieldset class="sp-row">
+			<fieldset class="sp-row sp-on">
 				<legend class="sp-lab">Shown on</legend>
 				<div class="sp-seg">
 					<label><input type="radio" name="sp-on" value="home" checked data-on />Home</label>
@@ -644,8 +653,8 @@ const json = JSON.stringify(payload).replace(/</g, '\\u003c');
 	}
 
 	/* ---- For looking: a shared shader, opened from the gallery or a link ---- */
-	.sp:not(.look) :is(.sp-back, .sp-turn, .sp-about, .sp-coder),
-	.sp.look .sp-intro,
+	.sp:not(.look) :is(.sp-back, .sp-place, .sp-turn, .sp-about, .sp-coder),
+	.sp.look :is(.sp-intro, .sp-on),
 	.sp.look:not(.coded) :is(.sp-tools, .sp-code, .sp-note) {
 		display: none;
 	}
@@ -681,6 +690,20 @@ const json = JSON.stringify(payload).replace(/</g, '\\u003c');
 		outline: 2px solid var(--s-link);
 		outline-offset: 2px;
 		border-radius: var(--s-radius-m);
+	}
+	/* As high with the switch as with the words that stand there for a shader that is only for home: nothing under it moves. */
+	.sp-place {
+		display: grid;
+		align-items: center;
+		min-height: 3.125rem;
+		margin-top: 0.5rem;
+		text-align: center;
+	}
+	.sp-place label {
+		display: grid;
+		place-items: center;
+		min-height: 2.75rem;
+		padding-block: 0;
 	}
 	.sp-turn {
 		display: flex;
@@ -1383,14 +1406,11 @@ const json = JSON.stringify(payload).replace(/</g, '\\u003c');
 		const onceBtn = $('[data-once]');
 		function controlsFor(meta: Meta) {
 			const why = M.wallpaperProblem(good!.name, meta);
-			onInputs.find((i) => i.value === 'wallpaper')!.disabled = !!why;
-			if (why && state.on === 'wallpaper') {
-				state.on = 'home';
-				onInputs.find((i) => i.value === 'home')!.checked = true;
-			} else if (!why && state.look && asWallpaper && state.on === 'home') {
-				state.on = 'wallpaper';
-				onInputs.find((i) => i.value === 'wallpaper')!.checked = true;
-			}
+			for (const i of onInputs) if (i.value === 'wallpaper') i.disabled = !!why;
+			showOn(why ? 'home' : state.look ? (onPicked ?? 'wallpaper') : state.on);
+			placeBox.hidden = !!why;
+			placeHint.hidden = !why;
+			placeHint.textContent = why;
 			photoRow.hidden = meta.image === null;
 			touchCap.hidden = state.look && !meta.pace.readsTouch;
 			onHint.textContent = why ?? 'Wallpaper: the live wallpaper, with no text';
@@ -1402,8 +1422,15 @@ const json = JSON.stringify(payload).replace(/</g, '\\u003c');
 			onceBtn.hidden = meta.once === null;
 			contentDirty = true;
 		}
-		/** While looking, one shader after another is shown as the wallpaper once that was picked, those that can be. */
-		let asWallpaper = false;
+		const placeBox = $('[data-place]');
+		const placeHint = $('[data-place-hint]');
+		/** Home or Wallpaper, once somebody picked it while looking: the next ones are shown there too, those that can be. */
+		let onPicked: 'home' | 'wallpaper' | null = null;
+		/** Shows the shader on [on]; the switch under the phone and the one with the controls both say so. */
+		function showOn(on: 'home' | 'wallpaper') {
+			state.on = on;
+			for (const i of onInputs) i.checked = i.value === on;
+		}
 		const touchCap = $('[data-touch-cap]');
 		const photoRow = $('[data-photo-row]');
 		const photoBox = $<HTMLInputElement>('[data-photo]');
@@ -1413,8 +1440,8 @@ const json = JSON.stringify(payload).replace(/</g, '\\u003c');
 		});
 		onInputs.forEach((i) =>
 			i.addEventListener('change', () => {
-				state.on = i.value as 'home' | 'wallpaper';
-				asWallpaper = state.on === 'wallpaper';
+				showOn(i.value as 'home' | 'wallpaper');
+				if (state.look) onPicked = state.on;
 				contentDirty = dirty = true;
 			})
 		);
@@ -1869,6 +1896,7 @@ const json = JSON.stringify(payload).replace(/</g, '\\u003c');
 			if (!state.look) return;
 			state.look = false;
 			root.classList.remove('look', 'adjust', 'coded');
+			showOn('home');
 			lost.hidden = true;
 			$('.sp-grid').hidden = touchCap.hidden = false;
 			if (heading) heading.textContent = plainTitle.heading;
