@@ -1,6 +1,8 @@
 # What plugins were promised: every name of the plugin API, with the first Kolahal that had it.
 # ApiPromisesTest holds the app to it: a name listed here never goes, and a new one is added with its version.
-# - The version is that of the name in front. A field after the colon may be newer: site/src/lib/rules.mjs knows which.
+# - The version is that of the name in front. Up to 1.17.1 a field after the colon may be newer: site/src/lib/rules.mjs knows which.
+# - A field that came after 1.17.1 has a line of its own, with its version: "1.18.0 http.request: retries".
+# - What came after 1.17.1 needs a rule in kolahal-scripts' tools/rules.mjs. A "!" before its name says that it needs none.
 # - Many of the @ lines are older than 0.4.7, the first version with a list of them.
 # - "table" was a card of a plugin's page before 1.12.0, when it became a widget too.
 # - (lua) or (js): only in that language.
