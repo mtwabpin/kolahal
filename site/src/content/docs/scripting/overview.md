@@ -1384,6 +1384,21 @@ To share one of your plugins, see the repository's
 To write your own, start from a [template](/scripting/library/#templates): **Add plugin → New plugin**, or
 `plugin new <name> <template>`. Templates come with Kolahal, so they aren't in Get plugins.
 
+### Starter sets <Lab feature="starter-sets" />
+
+A starter set is a shader and a few plugins that go together. When a source has sets, they are at the top of Get more, each
+with a picture that shows its shader in your theme. Tap a set for its sheet:
+
+- Under each plugin's name is what it uses, as on the sheet before a single install.
+- **Install**, or **Allow and install**, installs all of it, with the plugins switched on. If something can't be
+  downloaded or installed, nothing of the set stays.
+- What you have already stays as it is. The set's shader is turned on only when you use none.
+- **Undo** on the message takes back everything the set brought, except a plugin or shader you changed since.
+- A plugin that keeps files gets its folder on its own sheet, in the Plugins tab. To place the plugins' widgets, use
+  [Arrange widgets](/guides/widgets/#arrange-and-resize).
+
+A set isn't shown when you have all of it, or while a search or a filter other than **Plugins** and **Shaders** is on.
+
 ### Automatic updates
 
 Plugins you installed from kolahal-scripts, and never edited, update by themselves:
@@ -1447,6 +1462,28 @@ three numbers: `https://owner.github.io/name/0.5.17/index.json`, with its files 
 and for the general list (`https://owner.github.io/name/index.json`) when the source has none. A
 repository with only the general list works with every version. One made from the template publishes
 each branch named like a version, such as `0.5.17`, in that version's folder.
+
+<Lab feature="starter-sets" /> The list can have [starter sets](#starter-sets) too, under `sets` in the `index.json`, beside its `scripts` and
+`shaders`:
+
+```json
+"sets": [
+  {
+    "name": "calm",
+    "title": "A calm home",
+    "desc": "A still pond, and the phase of the moon.",
+    "shader": "pond",
+    "plugins": ["sun", "moon"],
+    "lines": ["$ moon", "First quarter"]
+  }
+]
+```
+
+- The `shader` and the 1 to 6 `plugins` are names from the same list. A set that names one the list doesn't have, or one that
+  needs a newer Kolahal, isn't shown.
+- `lines`, up to 8 of up to 48 characters, are written over the shader in the set's picture. One that begins with `$ ` is
+  drawn as a command.
+- Kolahal shows up to 8 sets of each source.
 
 In the terminal:
 

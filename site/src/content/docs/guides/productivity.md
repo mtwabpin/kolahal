@@ -38,6 +38,17 @@ todo clear                # delete all finished items
 - The header can have a `todo` module. By default it is on the header's right side (`header.right`).
   It shows how many todos are open. Tap it to list them.
 
+### More ways to write a due date <Lab feature="answers" />
+
+```sh
+todo pay rent by fri      # by works as due does
+todo call mom tomorrow    # a day at the end is its due date
+```
+
+- A due date can also be `next week` or `in 2 weeks`.
+- Without `due`, the last words are the due date when they are `today`, `tomorrow` or `tonight`, start with a word such as
+  `on`, `in` or `next`, or have a clock time. A day's name alone stays text: `todo pack for sat`.
+
 ### Tags
 
 - A word that is `#` and a tag tags the todo: `todo buy milk #errands` adds "buy milk", tagged
@@ -148,6 +159,8 @@ notes rm 2                # delete
 Tap a note in the list to copy it. Long-press it for **Delete**, under **Note**. Tap the
 **Note saved** line that `note` prints to open that note in the Notes window.
 
+<Lab feature="answers" /> `notes` and a word searches too: `notes gate`. Use `notes grep` for a text that is one of its subcommands, such as "rm".
+
 ### Notes screen
 
 `gui notes` opens your notes in a window of their own, with its own card in Recents. Going home leaves
@@ -232,6 +245,41 @@ How Kolahal reads dates and times:
   the time as 2 AM. It doesn't set a reminder. Instead it shows two lines to tap: 2 AM for `tickets`, or 9:00 for `2 tickets`.
 - `remind --yes tomorrow 5:30 flight` skips the question. This is useful in an alias.
 - A duration, such as `remind 2h pills`, needs no confirmation.
+
+### More ways to write a time <Lab feature="answers" />
+
+```sh
+remind in half an hour stretch        # also: in 2 weeks, in 2 months, in 1 hour 30 min
+remind tonight call home              # also: noon, 6 pm
+remind tomorrow evening water the plants
+remind dentist next week
+remind party fri evening
+remind me to call mom at 6pm          # "me to" isn't part of the text
+remind every morning vitamins         # every day at 9:00
+remind every mon and thu 19:00 bins
+```
+
+- `morning` is 9:00, `afternoon` 15:00, `evening` 18:00 and `tonight` 20:00: `tomorrow morning`, `in the evening`. With a
+  time, the part of the day says which half you mean: `fri evening at 7`, `tonight 9`. After `tonight`, 12 and 1 to 4 are the
+  hours after midnight: `tonight 1`. As for any time before 6 AM, Kolahal asks first.
+- `fri` and `this fri` are the coming Friday, `next fri` is the one in next week. `next week` is its Monday, `next month`
+  its first day, `the 1st` the next one to come, and `this weekend` Saturday.
+- `14/3` is in the order your phone's language writes a date.
+- After the text, a time can also start with `this`, `next` or `the`, or have a part of the day.
+
+### From a line in the log <Lab feature="remind-line" />
+
+Long-press a notification, a feed's line, a link or a command's result to be reminded of it. Under **Later**, the sheet has:
+
+- **In 1 h**, **This evening 19:00** (until then) and **Tomorrow 09:00**
+- **Pick…** for another day and time, and to repeat it, as on the [Reminders screen](#reminders-screen)
+- **Add to todos**, which makes a [todo](#todos) of the line, with its link in the description
+
+The reminder has the line's text. When it goes off, a tap on its notification or on its line in the log opens the line's
+link, or its app. The log says what was set, and **Undo** takes it back.
+
+For an app in another profile, the notification opens Kolahal, and the reminder's line opens the app. Lines of a private
+space don't have **Later**, as their text would show in your reminders while the space is locked.
 
 ### Repeating reminders
 
@@ -364,6 +412,18 @@ alarms                    # show your alarms
 stopwatch                 # open the clock app (Android has no stopwatch shortcut)
 ```
 
+### More ways to set a timer or an alarm <Lab feature="answers" />
+
+```sh
+timer 1 hour 30 min       # the number and its unit can be two words
+timer tea 5m              # the label may come first
+alarm in 8h               # also: 6 am, 0600
+alarm weekdays 6:30 gym   # on days that repeat: every day, mon,wed, weekends
+```
+
+Android's clock apps can't be given one day further on, such as `alarm fri 7:00` on a Monday. Then a tap on the
+answer sets a [reminder](#reminders) for that time.
+
 ## Agenda
 
 ```sh
@@ -385,6 +445,15 @@ Tomorrow · Sun 18 Oct
   also grant it in the [setup checklist](/getting-started/setup/) (**Calendar (agenda)**).
 - Declined events and hidden calendars are skipped.
 
+### One day in the agenda <Lab feature="answers" />
+
+```sh
+agenda tomorrow           # one day: also fri, 14 march
+agenda weekend            # Saturday and Sunday
+agenda week               # the next 7 days (month is 31)
+agenda next week          # Monday to Sunday
+```
+
 ### Agenda screen
 
 `gui agenda` opens your calendar for the next 14 days in a window of its own, with its own card in
@@ -401,3 +470,31 @@ in the log.
 
 The list follows changes to your calendar, and an event leaves it when it ends. Back closes the
 window.
+
+### Reminders and todos in the agenda <Lab feature="agenda" />
+
+`agenda` and the Agenda screen also list your [reminders](#reminders) and your [todos](#todos) with a due day, among the
+events:
+
+```
+Today · Sat 17 Oct
+Overdue      [ ] Post the letter · Yesterday
+All day      Diwali
+09:30–10:00  Standup
+11:00        Reminder: Call the bank
+Any time     [ ] Pay the rent #home
+```
+
+- Overdue todos come first, under today only. Then come all-day events, what has a time, and last the todos with a day but
+  no time, as "Any time".
+- A repeating reminder is on each day it falls on, once a day. A snoozed one is at its new time.
+- Reminders that went off and done todos are not shown. A todo with **Remind me** shows once, as the todo.
+- In the log, a tap on a todo marks it done, as in `todo`, and one on a reminder types the command that cancels it, as in
+  `reminders`.
+- On the Agenda screen, a reminder has a bell and a todo a checkbox. Tap a reminder to edit it, a todo to open
+  [its page](#a-todos-page), and its checkbox to mark it done, with **Undo**.
+- To list only the calendar's events, use **More options** → **Hide reminders and todos** on the Agenda screen, or
+  `config agenda.todos off`. Both apply to the command and the screen.
+- Without the **Calendar** permission, your reminders and todos are listed with a line that asks for it.
+
+The Agenda widget can [show them too](/guides/widgets/#reminders-and-todos-on-the-card).

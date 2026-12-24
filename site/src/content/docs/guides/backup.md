@@ -115,6 +115,7 @@ Some things always stay on the phone:
 - notification and call lines
 - lines with someone's number
 - the `call` and `sms` lines you type
+- <Lab feature="reply" /> the `reply` lines you type, and the lines that say who you answered
 - your [2FA codes](/guides/two-factor-codes/#what-is-kept-and-where): export them from the 2FA settings instead
 - plugin secrets, such as the password of a server: set them again on a new phone
 - the [Assistant](/guides/assistant/)'s API keys and conversations
@@ -125,6 +126,9 @@ Some things always stay on the phone:
 - this phone's record of its calls and apps (a restore keeps the new phone's record, so it doesn't log every app as installed)
 
 The file can still contain private things, such as notes and the rest of the log. Keep it somewhere safe.
+
+<Lab feature="remind-line" /> A reminder or a todo you [made from a notification](/guides/productivity/#from-a-line-in-the-log) is in the file too, with the
+notification's text.
 
 ## Automatic backups
 

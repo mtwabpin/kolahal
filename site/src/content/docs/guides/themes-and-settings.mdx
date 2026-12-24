@@ -244,6 +244,8 @@ The pages are:
 - **Launching & search**: instant launch, Enter, search engine.
 - **Commands**: turn off the commands you don't use.
 - **Plugins**: [automatic updates](/scripting/overview/#automatic-updates) of plugins and shaders. The gear on the **Plugins** tab opens it too.
+- <Lab feature="feeds-page" /> **Feeds**: whether new [feed](/guides/feeds/) items go to the log and how many, when an item counts as read, and refreshing
+  on Wi-Fi only. The gear on the **Feeds** tab opens it too.
 - **Gestures**: the four [gestures](/guides/gestures/).
 - **Assistant**, in the full build: the [Assistant](/guides/assistant/)'s page beside home, its service and model, an API key for each service, rich answers or plain text, your own instructions, and its history. When the chosen service has no key, the page says so under the service, with a button to add one.
 
@@ -291,6 +293,30 @@ Let go to save the value and return to Settings.
 This shows the home screen with your current settings. Let go to return.
 
 The home screen is only a preview here. It doesn't respond to touch.
+
+### Folder access <Lab feature="folders" />
+
+**Settings → Lab → Folder access** lists the folders and files you picked, which Android lets Kolahal open again without
+asking. Under each is what uses it, such as backups or a plugin's files. **×** at the end of a row takes the access away, after
+a question that says what changes. Nothing in the folder is deleted.
+
+### Tables <Lab feature="tables" />
+
+**Settings → Lab → Tables** shows what Kolahal and your plugins keep in their databases on this phone. It only reads.
+
+- Tap a table to see its rows. Tap a column's name to sort by it, and again to turn the order around. **Search rows** finds
+  text in any column.
+- Tap a row to see all of it. **Copy** copies the row.
+- Values that look like keys, tokens or passwords are hidden.
+
+### Haptics test <Lab feature="haptics" />
+
+**Settings → Lab → Haptics test** plays each kind of vibration that Android has for touch. Phones differ in which they play.
+
+- At the top is what the phone says it supports. Below are the kinds Kolahal uses, each with what it is for, then the others.
+- Tap a row to play it, then mark what you felt: **Felt**, **Faint** or **Nothing**.
+- **Copy report** copies your answers, with the phone's model and its Android version, to paste in a message about a problem.
+  Nothing is sent.
 
 ## The config command
 

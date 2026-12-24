@@ -214,6 +214,19 @@ list of live wallpapers, for a phone whose wallpaper settings don't link to it.
 
 To see it behind the log, use [`log.wallpaper`](/reference/config/#log).
 
+## A still picture <Lab feature="picture" />
+
+A picture of a scene can be saved, shared or set as your wallpaper. Open the shader's details, pull them up and tap **Make a
+picture**, or type `wallpaper picture pond`. The picture fills the screen, as large as the wallpaper will be.
+
+- The shader's [parameters](#parameters) are there to change. They count for the picture only: home keeps its own.
+- **Frame** picks the moment of a scene that moves, and **Time of day** the hour of one that follows it.
+- Pick dark or light, and the size.
+- **Save to gallery** saves it in `Pictures/Kolahal`, with **Open** and **Undo**. **Set as wallpaper** hands it to Android's
+  wallpaper screen. **Share** is at the top.
+- Tap the picture to hide the controls, and again to bring them back.
+- Shaders that change text, [one-off shaders](#one-off-shaders) and those that show nothing without a touch have no picture.
+
 ## One-off shaders
 
 A one-off shader runs once for some seconds, over the shader that is on, and goes. It draws over everything on the
@@ -418,6 +431,8 @@ how many shaders it leaves:
 - A chip that would leave nothing isn't there.
 
 A sideways swipe on a shader's sheet goes through the list the chips and the search show.
+
+<Lab feature="starter-sets" /> The [starter sets](/scripting/overview/#starter-sets) at the top each install a shader and a few plugins that go with it.
 
 Tap a row for the shader's details: what it is, what you can change in it, its license and its code. They have **Install** too,
 and then **Use** and **Uninstall**: installing doesn't turn it on. The file must match the checksum in its list.

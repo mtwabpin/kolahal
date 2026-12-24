@@ -58,6 +58,27 @@ Type a command, or any part of an app name, and press Enter. Kolahal reads what 
 - If you mistype a command, Kolahal shows a **"did you mean"** line. Tap it to put the corrected command in the prompt.
 - `= <expression>` is a [calculator and unit converter](/guides/web-and-calculator/).
 
+### Learning the commands <Lab feature="learn" />
+
+`help learn` teaches the commands one at a time: what a command does, and a line to try. Tap the line to put it in the
+prompt. Once you have run the command, the log says so and names the next one. Commands you typed before are skipped.
+`help learn next` goes on without trying it, and `help learn list` shows the ones that are left.
+
+### Saving a typed line <Lab feature="save-line" />
+
+When a line is no command and no app, the suggestions offer to keep it: **Remind me**, **Add a todo**, **Save as a note** and
+**Search the web**. They show from three letters. Tap one to do it at once; nothing is saved without a tap or Enter.
+
+- **Remind me** shows when the line has a time that [`remind`](/guides/productivity/#reminders) can read, and says how it was read:
+  `dentist mon 10:30` shows *dentist, Mon 28 Dec 10:30*.
+- With a clock time (`dinner with asha 18:30`) or a span such as `in 10 min` (`tea in 10 min`), **Remind me** is highlighted, and Enter sets
+  the reminder.
+- With only a day (`pay rent friday`), it waits for a tap. Then, and without a time, no row is highlighted, and Enter only
+  says that the line isn't a command.
+- The log shows the command that ran, such as `remind dentist mon 10:30`, and what it did.
+- A line that starts with a command's name is that command's: `call mom 6pm` isn't offered. A command you
+  [turned off](/reference/commands/#turning-commands-off) has no row.
+
 ### Suggestions
 
 On an idle home screen, suggestions are hidden. They appear while you type, that is, while the on-screen keyboard is
@@ -85,6 +106,11 @@ The suggestions above the prompt change as you type:
   - Your earlier commands that start with what you typed. So `search ` or `yt ` offers your past
     searches.
 
+- <Lab feature="app-shortcuts" /> **App shortcuts**: up to three follow the apps, from the second letter
+  ([App shortcuts as you type](/guides/apps/#app-shortcuts-as-you-type)).
+- <Lab feature="reply" /> **After `reply`**: the people whose message can be answered
+  ([Replying to a message](/guides/notifications/#replying-to-a-message)).
+
 **Chips.** Command chips start with `$` (`$ maps`). App chips show the app name. The ✕ at the end of the
 prompt clears it. Tap a chip to use it. Tab inserts the first chip (on a hardware keyboard, or on the key bar if you add Tab there). For an app it inserts `open <app>`.
 The first chip is filled when Enter would also run it. `suggestions.max` sets the number of chips (default 30).
@@ -108,6 +134,18 @@ prompt, not chips.
 
 In both styles, each app's icon appears before its name. Commands show a terminal icon in the same place, so all names line up.
 **Show app icons** (`suggestions.icons`) turns the icons off, here and on the apps that `apps` and `pins` list. Work and private apps show the system's profile badge.
+
+### Finding what you saved <Lab feature="find-saved" />
+
+From three letters, the suggestions also show your open todos, your notes and your contacts with a word that starts with
+what you type. `mil` finds the todo *Buy milk*.
+
+- Up to two todos show. A tap opens the todo.
+- The notes share one row, with the first note's line and how many there are. A tap lists them.
+- Up to two contacts show, once Kolahal can see your contacts. A tap puts `call` and the name in the prompt, and nothing is
+  dialed until you press Enter.
+- Anyone who sees the screen as you type can read these rows.
+- With `todo`, `notes` or `call` [turned off](/reference/commands/#turning-commands-off), its rows don't show.
 
 ### App selector
 
@@ -264,6 +302,13 @@ Hide the bar with `log.gutter off`. To dim output older than the latest command,
   are deleted, except your commands (↑ still recalls them) and starred lines. `clear history` deletes the ↑ history but keeps the log.
   `clear all` removes both.
 
+### New lines by app <Lab feature="new-lines" />
+
+When two or more sources wrote to the log while you were away, chips over the prompt name them, each with its number of new
+lines, the one with the newest line first. Tap a chip to show only the lines of that source, as
+[`log only`](#filtering-by-source) does, and tap it again to show them all. The chips hide while you type, and go with your next
+command.
+
 ### Searching the log
 
 Type `/` and some words at the prompt. The log then shows only the lines that contain all of the words. This includes lines hidden
@@ -292,6 +337,28 @@ Typing `/@` suggests these names. Use two `@` names to find lines from either so
 
 Tap a result to see it in the log, among the lines around it. `Enter` hides the keyboard so more results fit. `Esc`, Back or clearing
 the prompt ends the search. Long-press and swipes work the same as in the log.
+
+### Searching by day and kind <Lab feature="log-search" />
+
+`@` also takes a day or a link:
+
+```sh
+/parcel @yesterday    # yesterday's lines about a parcel
+/@links @fri          # every link from Friday
+```
+
+- `@today`, `@yesterday`
+- `@fri` or `@friday`: the last Friday, or today if it is one
+- `@12dec`: the last 12 December, or `@2026-12-12` for a full date
+- `@links`: lines that open a link or have a web address in their text
+
+Two days find the lines of either, as two sources do. A source, a day, `@links` and `@starred` together find only the lines that
+fit all of them: `/@notifications @links @yesterday` finds the links in yesterday's notifications. A plugin, feed or app named like a
+short day comes first: with the plugin `sun`, `@sun` is its lines and `@sunday` is the day. An `@` word that is none of these is
+searched as text.
+
+Chips above the prompt offer the same: **Today**, **Yesterday**, **Links**, **Starred** and the kinds of source. Tap one to add it to
+the search, and again to take it out. Lines from more than one day are listed under their days.
 
 ### Starring lines
 
@@ -342,6 +409,27 @@ Rules:
 - A `|` starts a filter only when a filter name follows it. So `js a || b` and Lua code aren't affected.
 - The spaces around `|` are optional. But if there is no space before it, the `|` stays part of a `grep` pattern, code, quoted text
   and text you're saving. For example, `grep head|tail` finds either word, and `grep feed |head 3` is a second filter.
+
+#### More filters <Lab feature="answers" />
+
+- `grep` also takes `-c` to count the matches, `-w` to match whole words and `-F` to take the text as it is. The pattern may
+  be in quotes.
+- `sort -n` goes by number, also a time or a size (`usage | sort -n`), and `sort -u` drops repeats.
+- `uniq -c` puts how often each line came before it.
+- `tac` shows the last line first.
+
+Last in the line, one of these takes the output on, and it isn't printed:
+
+- `copy` copies it, and `share` hands it to another app
+- `note` saves it as a note
+- `search` searches the web for it
+- `tts` speaks it aloud
+
+```sh
+agenda | share
+history | tail 20 | note
+= 199*12 | copy               # the number alone
+```
 
 ### Running commands in a row
 
@@ -394,6 +482,8 @@ What the sheet offers, for example:
 - app shortcuts, app info, hide, uninstall, open the app in another profile
 - run or edit a plugin
 - dismiss a notification or mute its app
+- <Lab feature="reply" /> answer a message ([Replying to a message](/guides/notifications/#replying-to-a-message))
+- <Lab feature="remind-line" /> be reminded of the line later, or add it to your todos ([From a line in the log](/guides/productivity/#from-a-line-in-the-log))
 - copy text
 - delete the line, or a command with all its output (including a plugin's lines, which can appear later, under other lines)
 
@@ -407,6 +497,18 @@ What the sheet offers, for example:
   **Settings → Log → Swipes** sets what each side does (`log.swipe-left`, `log.swipe-right`): copy, delete, star, fresh from the line, run its command again, or none, which leaves the line still. Once you change one, left is left and right is right, whatever the page order.
 - **Long-press output** to run or edit the command that printed it.
 - **Two rows of suggestions** while typing (`suggestions.rows`).
+
+### Quick menu <Lab feature="quick-menu" />
+
+A button in the bottom corner of home, on the side of the app selector. Tap it for a ring with four sections, then tap a
+section and one of its items. Or press the button, slide to an item and lift your finger. An item runs as if you had typed it.
+
+- **Plugins** has your command plugins, the pinned ones first.
+- **Cmds** has the lines you typed most, then a few such as `torch` and `timer 5m`. Lines that could do harm with one tap,
+  such as `call`, `clear` and `uninstall`, are left out.
+- **Aliases** has your aliases, and **Screens** the first eight pages that `gui` opens.
+- A section with more than eight plugins or aliases has **More…** for the next ones.
+- The button hides while the keyboard or the app selector is open.
 
 ## The header
 
