@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 13:47]
+// LAST_UPDATED: [2026-12-24 Thu 13:59]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -117,7 +117,7 @@ class PluginModulesKeptTest {
         assertEquals(ScriptCatalog.State.INSTALLED, catalog.state(second, repo.all()))
 
         // A module you changed is your edit, and an update doesn't write over it by itself.
-        PluginPack.put(context, "mk-weather", mapOf("modules/days.lua" to "return 'mine'"), code) {}
+        PluginPack.put(context, "mk-weather", mapOf("modules/days.lua" to "return 'mine'")) {}
         assertEquals(ScriptCatalog.State.MODIFIED, catalog.state(second, repo.all()))
         assertTrue(catalog.copy(mine(), second)!!.edited)
         val third = listed(code, "days.lua" to "return 3")
@@ -127,6 +127,30 @@ class PluginModulesKeptTest {
         install(third, replace = true)
         assertEquals(mapOf("days" to "return 3"), mine().modules)
         assertFalse(catalog.copy(mine(), third)!!.edited)
+    }
+
+    /** Kolahal ends inside an update that changes a module alone: the old one runs until the start, and after it. */
+    @Test
+    fun anUpdateCutShortRunsTheOldModule() {
+        val s = made()
+        val root = PluginPack.dir(context, "mk-weather").parentFile!!
+        val at = File(dir, "at")
+        var inBetween: Map<String, String>? = null
+        runCatching {
+            PluginPack.replace(context, "mk-weather", mapOf("modules/days.lua" to "return 'new'")) {
+                inBetween = mine().modules
+                for (name in listOf("mk-weather", "mk-weather.old")) File(root, name).copyRecursively(File(at, name))
+                error("ended")
+            }
+        }
+        assertEquals("the code isn't stored yet", mapOf("days" to "return 'sunny'"), inBetween)
+        PluginPack.dir(context, "mk-weather").deleteRecursively()
+        at.copyRecursively(root)
+        assertEquals(mapOf("days" to "return 'sunny'"), mine().modules)
+        repo.settleModules()
+        assertEquals(mapOf("days" to "return 'sunny'"), mine().modules)
+        assertFalse(File(root, "mk-weather.old").exists())
+        assertEquals(s.code, mine().code)
     }
 
     /** A module that isn't the list's stops the whole update: the main file stays too. */
@@ -172,7 +196,7 @@ class PluginModulesKeptTest {
         Backup(context).export(Uri.fromFile(file))
         Backup(context).import(Uri.fromFile(file))
         assertTrue(mine().enabled)
-        PluginPack.put(context, "mk-weather", mapOf("modules/days.lua" to "return 'rain'"), code) {}
+        PluginPack.put(context, "mk-weather", mapOf("modules/days.lua" to "return 'rain'")) {}
         Backup(context).import(Uri.fromFile(file))
         assertEquals(mapOf("days" to "return 'sunny'"), mine().modules)
         assertFalse(mine().enabled)

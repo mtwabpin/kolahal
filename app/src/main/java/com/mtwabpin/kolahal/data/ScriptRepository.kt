@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 13:47]
+// LAST_UPDATED: [2026-12-24 Thu 13:59]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -118,7 +118,7 @@ class ScriptRepository private constructor(private val context: Context) {
 
     /**
      * The script [id] for a run: its code and its modules of one version. An update changes the two one after the other
-     * ([PluginPack.put]), and a run may read in between, from another process: it reads again then, for half a second at most.
+     * ([PluginPack.replace]), and a run may read in between, from another process: it reads again then, for half a second at most.
      */
     fun forRun(id: Long): Script? {
         var s = byId(id) ?: return null
@@ -178,18 +178,24 @@ class ScriptRepository private constructor(private val context: Context) {
             serviceSeen?.let { put("service_seen", it) }
             put(KeptInternet.COLUMN, if (keepsInternet) 1 else 0)
         }
-        placing(name, code, files) { db.writableDatabase.insertOrThrow("scripts", null, row) }
+        placing(name, files) { version ->
+            db.writableDatabase.transaction {
+                insertOrThrow("scripts", null, row)
+                PluginPack.note(context, name, version)
+            }
+        }
         changed()
         return byName(name)!!
     }
 
     /**
-     * Runs [write], which stores the [code] of the plugin [name], together with [files], all it has then ([PluginPack.put]).
-     * Null leaves its files alone. [write] is that one step of the database and nothing else: when it throws, nothing is
-     * stored and the old files are back. What follows from the change comes after, so that its failure can't do that.
+     * Runs [write], which stores the code of the plugin [name], together with [files], all it has then ([PluginPack.replace]).
+     * Null leaves its files alone. [write] is that one step of the database and nothing else, the version of the files with it
+     * ([PluginPack.note]): when it throws, nothing is stored and the old files are back. What follows from the change comes
+     * after, so that its failure can't do that.
      */
-    private fun <T> placing(name: String, code: String, files: Map<String, String>?, write: () -> T): T =
-        if (files == null) write() else PluginPack.put(context, name, files, code, write)
+    private fun <T> placing(name: String, files: Map<String, String>?, write: (version: String) -> T): T =
+        if (files == null) write("") else PluginPack.replace(context, name, files, write)
 
     /** Whether [files] ([placing]) give [s] other modules with the main file [code] than it has. */
     private fun otherModules(s: Script, code: String, files: Map<String, String>?): Boolean =
@@ -263,7 +269,7 @@ class ScriptRepository private constructor(private val context: Context) {
         var asks = emptyList<String>()
         var serviceOff = false
         var connectsGone = false
-        val s = change(id, code, files) { found ->
+        val s = change(id, files) { found ->
             val change = ScriptAccess.saved(found, code, byUser)
             put("code", code)
             put("access", ScriptAccess.encode(change.access + placed))
@@ -335,14 +341,17 @@ class ScriptRepository private constructor(private val context: Context) {
         return read
     }
 
-    /** [change], in which [block] puts the new [code], together with the script's [files] ([placing]). */
-    private fun change(id: Long, code: String, files: Map<String, String>?, block: ContentValues.(Script) -> Unit): Script? {
+    /** [change], in which [block] puts new code, together with the script's [files] ([placing]). */
+    private fun change(id: Long, files: Map<String, String>?, block: ContentValues.(Script) -> Unit): Script? {
         if (files == null) return change(id, block)
         val name = byId(id)?.name ?: return null
         val read = try {
-            placing(name, code, files) {
-                // Gone, or called something else since: its files go back to what they were.
-                db.writableDatabase.transaction { write(id, block)?.first?.takeIf { it.name == name } ?: throw Gone() }
+            placing(name, files) { version ->
+                db.writableDatabase.transaction {
+                    PluginPack.note(context, name, version)
+                    // Gone, or called something else since: its files go back to what they were.
+                    write(id, block)?.first?.takeIf { it.name == name } ?: throw Gone()
+                }
             }
         } catch (_: Gone) {
             return null
@@ -388,7 +397,7 @@ class ScriptRepository private constructor(private val context: Context) {
         val was = byId(id) ?: return
         val modulesChanged = otherModules(was, code, files)
         val placed = placedAccess(was.name, code)
-        val s = change(id, code, files) { now ->
+        val s = change(id, files) { now ->
             val change = ScriptAccess.replaced(now, code, keepsInternet)
             put("code", code)
             put("enabled", 0)
@@ -450,7 +459,7 @@ class ScriptRepository private constructor(private val context: Context) {
     fun putBack(before: Script, files: Map<String, String>? = null) {
         val access = if (PluginFolders.of(context, before.id) != null) before.access
         else before.access.filterNot { (item, on) -> on && item == PluginFolders.USES }
-        change(before.id, before.code, files) { now ->
+        change(before.id, files) { now ->
             put("code", before.code)
             put("enabled", if (before.enabled) 1 else 0)
             put("interval_min", before.intervalMin)
@@ -674,7 +683,8 @@ class ScriptRepository private constructor(private val context: Context) {
             // Its status line, the values it gives shaders, and which of its widgets are on the page. The placed list writes that row
             // again in a moment ([WidgetHost.renameScript]). Moved here, a run in between does not find the
             // script with its `widget` access on and no row, which would read as "the first widget is placed".
-            for (scope in listOf(Stores.STATUS, Stores.STATUS_EXTRAS, Stores.SHADER_VALUES, Stores.WIDGET_PLACED)) {
+            // The version of its files too, which move after this.
+            for (scope in listOf(Stores.STATUS, Stores.STATUS_EXTRAS, Stores.SHADER_VALUES, Stores.WIDGET_PLACED, Stores.PLUGIN_FILES)) {
                 delete("kv", "scope = ? AND k = ?", arrayOf(scope, to))
                 update(
                     "kv",
@@ -843,8 +853,9 @@ class ScriptRepository private constructor(private val context: Context) {
         val access = s.access.filterNot { (item, on) -> on && item == PluginFolders.USES }
         val row = ContentValues(deleted.row)
         row.put("access", ScriptAccess.encode(ScriptAccess.keepingWidget(access, placedAccess(s.name, s.code))))
-        placing(s.name, s.code, deleted.files) {
+        placing(s.name, deleted.files) { version ->
             db.writableDatabase.transaction {
+                PluginPack.note(context, s.name, version)
                 insertOrThrow("scripts", null, row)
                 deleted.named.forEach { insertWithOnConflict("kv", null, it, SQLiteDatabase.CONFLICT_REPLACE) }
             }
@@ -952,11 +963,12 @@ class ScriptRepository private constructor(private val context: Context) {
     }
 
     /**
-     * Makes the files of plugins with modules whole, when Kolahal was stopped in the middle of an update of one
-     * ([PluginPack.settle]). Called at the start.
+     * Makes the plugins' files whole, when Kolahal was stopped in the middle of an update of one ([PluginPack.settle]).
+     * Called at the start. Not while the database is set aside as damaged: it can't say what belongs to what.
      */
-    fun settleModules() = all().filter { ScriptMeta.parse(it.code).modules.isNotEmpty() }
-        .forEach { s -> PluginPack.settle(context, s.name) { byId(s.id)?.code } }
+    fun settleModules() {
+        if (!DamagedDb.held(context, DamagedDb.MAIN)) PluginPack.settle(context)
+    }
 
     companion object : Singleton<ScriptRepository>(::ScriptRepository) {
         /**

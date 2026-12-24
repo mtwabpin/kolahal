@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 13:03]
+// LAST_UPDATED: [2026-12-24 Thu 13:59]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -35,8 +35,18 @@ class PluginModulesTest {
     private fun script(code: String, modules: Map<String, String> = emptyMap(), name: String = "weather", lang: ScriptLang = ScriptLang.LUA) =
         Script(1, name, lang, code, 0, true, false, null, null, modules = modules)
 
-    private fun put(files: Map<String, String>, code: String, change: () -> Unit = {}) = PluginPack.put(folder.root, "weather", files, code, change)
-    private fun modules(code: String = main) = PluginPack.modules(folder.root, "weather", code, ScriptLang.LUA)
+    /** The version of the files that the database has, stored together with the code. */
+    private var stored: String? = null
+
+    /** Puts [files] in place. [before] runs with the new ones in place and the code not yet stored, [after] once it is. */
+    private fun put(files: Map<String, String>, before: () -> Unit = {}, after: () -> Unit = {}) =
+        PluginPack.replace(folder.root, "weather", files, { stored }) { version ->
+            before()
+            if (version.isNotEmpty()) stored = version
+            after()
+        }
+
+    private fun modules(code: String = main) = PluginPack.modules(folder.root, "weather", code, ScriptLang.LUA) { stored }
 
     // ---- a plugin without modules ----
 
@@ -57,10 +67,10 @@ class PluginModulesTest {
     fun aPluginWithoutThemIsKeptAsBefore() {
         assertEquals(emptyMap<String, String>(), PluginPack.modules(folder.root, "clock", plain, ScriptLang.LUA))
         var changed = false
-        PluginPack.put(folder.root, "clock", emptyMap(), plain) { changed = true }
+        PluginPack.put(folder.root, "clock", emptyMap()) { changed = true }
         assertTrue(changed)
         assertEquals("no folder is made for it", emptyList<String>(), folder.root.list()?.toList())
-        PluginPack.put(folder.root, "clock", mapOf("rings" to "a", "page.html" to "b"), plain) {}
+        PluginPack.put(folder.root, "clock", mapOf("rings" to "a", "page.html" to "b")) {}
         assertEquals(setOf("rings.agsl", "page.html"), folder.root.resolve("clock").list()?.toSet())
         assertEquals(mapOf("page.html" to "b", "rings" to "a"), PluginPack.all(folder.root, "clock"))
     }
@@ -137,7 +147,7 @@ class PluginModulesTest {
 
     @Test
     fun theyAreKeptWithTheMainFile() {
-        put(both + mapOf("rings" to "a", "page.html" to "b"), main)
+        put(both + mapOf("rings" to "a", "page.html" to "b"))
         assertEquals(mapOf("forecast" to "return { today = 1 }", "icons" to "return {}"), modules())
         assertEquals(both + mapOf("rings" to "a", "page.html" to "b"), PluginPack.all(folder.root, "weather"))
         // Only those the line names, and only in the plugin's language.
@@ -151,8 +161,8 @@ class PluginModulesTest {
     @Test
     fun aNameReadsNothingElse() {
         folder.root.resolve("secret.lua").writeText("outside")
-        PluginPack.put(folder.root, "other", mapOf("modules/key.lua" to "another plugin's"), "-- @modules key") {}
-        put(both, main)
+        PluginPack.put(folder.root, "other", mapOf("modules/key.lua" to "another plugin's")) {}
+        put(both)
         folder.root.resolve("weather/page.lua").writeText("beside them")
         for (name in listOf("../secret", "../../secret", "../../other/modules/key", "../page", ".main", "key", "secret")) {
             assertEquals(name, emptyMap<String, String>(), modules("-- @modules $name"))
@@ -161,53 +171,71 @@ class PluginModulesTest {
             assertEquals(plugin, emptyMap<String, String>(), PluginPack.modules(folder.root, plugin, main, ScriptLang.LUA))
         }
         for (bad in listOf("modules/../x.lua", "modules/.main", "modules/a.lua/../../b.lua", "modules/a.sh")) {
-            assertThrows(bad, IllegalArgumentException::class.java) { put(mapOf(bad to "x"), main) }
+            assertThrows(bad, IllegalArgumentException::class.java) { put(mapOf(bad to "x")) }
         }
         assertEquals("nothing was written", both, PluginPack.all(folder.root, "weather"))
     }
 
-    /** While an update is at work a run gets the modules of the code it has, the old ones or the new ones, never a mix. */
+    /** While an update is at work a run gets the modules of the code that is stored, the old ones or the new ones. The main file may be the same. */
     @Test
     fun aRunNeverGetsTheModulesOfAnotherVersion() {
-        put(both, main)
-        val newer = "$main-- 2\n"
+        put(both)
         val changed = mapOf("modules/forecast.lua" to "return { today = 2 }", "modules/icons.lua" to "return {}")
-        put(changed, newer) {
-            assertEquals("the old code is still stored", "return { today = 1 }", modules(main)["forecast"])
-            assertEquals("return { today = 2 }", modules(newer)["forecast"])
-        }
-        assertEquals("return { today = 2 }", modules(newer)["forecast"])
-        // To a version without modules: a run of the old code still has its own.
-        put(emptyMap(), plain) { assertEquals("return { today = 2 }", modules(newer)["forecast"]) }
+        put(
+            changed,
+            before = { assertEquals("nobody agreed to the new one yet", "return { today = 1 }", modules()["forecast"]) },
+            after = { assertEquals("return { today = 2 }", modules()["forecast"]) },
+        )
+        assertEquals("return { today = 2 }", modules()["forecast"])
+        // To a version without files: a run of the old code still has its own.
+        put(emptyMap(), before = { assertEquals("return { today = 2 }", modules()["forecast"]) })
+        assertEquals(emptyList<String>(), folder.root.list()?.toList())
     }
 
     @Test
     fun anUpdateThatFailsLeavesBothAsTheyWere() {
-        put(both, main)
+        put(both)
         assertThrows(IllegalStateException::class.java) {
-            put(mapOf("modules/forecast.lua" to "new"), "$main-- 2") { throw IllegalStateException("the code can't be stored") }
+            put(mapOf("modules/forecast.lua" to "new"), before = { throw IllegalStateException("the code can't be stored") })
         }
         assertEquals(both, PluginPack.all(folder.root, "weather"))
+        // Once the code is stored, an error doesn't take its modules away.
+        assertThrows(IllegalStateException::class.java) {
+            put(mapOf("modules/forecast.lua" to "new"), after = { throw IllegalStateException("something else") })
+        }
+        assertEquals(mapOf("modules/forecast.lua" to "new"), PluginPack.all(folder.root, "weather"))
         assertEquals(listOf("weather"), folder.root.list()?.toList())
     }
 
-    /** Kolahal was stopped inside an update. At the next start the modules are those of the code that is stored. */
+    private class Killed : Error()
+
+    /**
+     * Kolahal was stopped inside an update that changes a module and not the main file. At the next start the modules are
+     * those of the code that is stored: the old ones, until the new ones are stored with it.
+     */
     @Test
     fun anUpdateCutShortIsSettled() {
-        val newer = "$main-- 2\n"
         val changed = mapOf("modules/forecast.lua" to "new", "modules/icons.lua" to "new")
-        for ((stored, want) in listOf(main to both, newer to changed)) {
-            put(both, main)
-            // As it is between the swap of the folders and the end: the old folder is beside the new one.
-            val dir = folder.root.resolve("weather")
-            val old = folder.root.resolve("weather.old")
-            assertTrue(dir.copyRecursively(folder.root.resolve("kept")))
-            put(changed, newer)
-            assertTrue(folder.root.resolve("kept").renameTo(old))
-            assertEquals(want.getValue("modules/forecast.lua"), modules(stored)["forecast"])
-            PluginPack.settle(folder.root, "weather") { stored }
-            assertFalse(old.exists())
-            assertEquals(want, PluginPack.all(folder.root, "weather"))
+        for (isStored in listOf(false, true)) {
+            put(both)
+            // The folders as they are at that moment, kept aside from what the end of the call does to them.
+            val at = folder.root.resolveSibling("${folder.root.name}-$isStored")
+            var then: String? = null
+            fun stop() {
+                then = stored
+                assertTrue(folder.root.copyRecursively(at, overwrite = true))
+                throw Killed()
+            }
+            assertThrows(Killed::class.java) { put(changed, before = { if (!isStored) stop() }, after = { stop() }) }
+            assertEquals(setOf("weather", "weather.old"), at.list()?.toSet())
+            val want = if (isStored) changed else both
+            fun read() = PluginPack.modules(at, "weather", main, ScriptLang.LUA) { then }
+            assertEquals("a run before the next start", want.getValue("modules/forecast.lua"), read()["forecast"])
+            PluginPack.settle(at, "weather") { then }
+            assertEquals(listOf("weather"), at.list()?.toList())
+            assertEquals(want, PluginPack.all(at, "weather"))
+            assertEquals(want.getValue("modules/forecast.lua"), read()["forecast"])
+            at.deleteRecursively()
         }
     }
 

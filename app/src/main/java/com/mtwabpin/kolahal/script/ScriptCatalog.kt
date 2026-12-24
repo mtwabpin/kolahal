@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 13:47]
+// LAST_UPDATED: [2026-12-24 Thu 13:59]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -405,7 +405,7 @@ class ScriptCatalog(private val context: Context) {
      * [replace] lets it overwrite a copy you edited.
      *
      * [files]: the text of each file it brings, its modules too, by name, all from [download]. They change together with
-     * the code, or not at all ([PluginPack.put]).
+     * the code, or not at all ([PluginPack.replace]).
      */
     fun install(
         e: Entry,
