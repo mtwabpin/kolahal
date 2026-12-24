@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 10:40]
+// LAST_UPDATED: [2026-12-24 Thu 15:07]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.editor
 
@@ -50,6 +50,11 @@ internal class CursorScrollRule {
      */
     fun laidOut(text: String) {
         allows = !focused || chars != text
+        chars = text
+    }
+
+    /** Another file's text shows from now on: its layout is no typing, and it stays where it was scrolled. */
+    fun shows(text: String) {
         chars = text
     }
 

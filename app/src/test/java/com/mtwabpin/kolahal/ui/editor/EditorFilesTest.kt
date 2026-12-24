@@ -1,0 +1,239 @@
+// LAST_UPDATED: [2026-12-24 Thu 15:07]
+// REVIEWED: no
+package com.mtwabpin.kolahal.ui.editor
+
+import androidx.compose.runtime.saveable.SaverScope
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
+import com.mtwabpin.kolahal.data.Script
+import com.mtwabpin.kolahal.data.ScriptLang
+import com.mtwabpin.kolahal.terminal.CodePlace
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+
+/** A plugin's files in its editor ([EditorFiles]): which one shows, what is saved, what changes elsewhere, and what comes back. */
+class EditorFilesTest {
+    @get:Rule
+    val folder = TemporaryFolder()
+
+    private val main = "-- @modules forecast, icons\nlog(1)"
+    private val plugin = Script(
+        1, "weather", ScriptLang.LUA, main, 0, true, false, null, null,
+        modules = mapOf("forecast" to "return 1", "icons" to "return 2"),
+    )
+    private val files = of(plugin)
+    private val drafts get() = EditorDrafts(folder.root.resolve("drafts/1"))
+
+    private fun of(s: Script) = EditorFiles.of(s, emptyMap(), null, androidx.compose.runtime.mutableStateOf(null))
+    private fun EditorFiles.type(file: String?, text: String) = this[file]!!.edit(TextFieldValue(text, TextRange(text.length)))
+    private fun EditorFiles.said() = current.message?.text
+
+    @Test
+    fun eachFileKeepsItsOwnTextCursorAndUndo() {
+        files.type(null, "$main-- a")
+        files.open("forecast")
+        assertEquals("return 1", files.current.value.text)
+        files.type("forecast", "return 10")
+        files.open(null)
+        assertEquals(TextFieldValue("$main-- a", TextRange(main.length + 4)), files.current.value)
+        files.current.undo()
+        assertEquals(main, files.current.value.text)
+        assertEquals("return 10", files["forecast"]!!.value.text)
+        assertEquals(listOf("forecast"), files.unsaved)
+    }
+
+    @Test
+    fun theFindBarAndTheKeyboardStayAsTheyWere() {
+        files.main.findOpen = true
+        files.main.query = TextFieldValue("return")
+        files.main.focused = false
+        files.open("icons")
+        assertTrue(files.current.findOpen)
+        assertEquals("return", files.current.query.text)
+        assertFalse("the keyboard was down", files.current.takesFocus)
+        files.open("forecast", focus = true)
+        assertTrue(files.current.takesFocus)
+    }
+
+    @Test
+    fun whatIsSavedIsWhatHasUnsavedText() {
+        assertNull(files.toSave().main)
+        files.type("icons", "return 3")
+        val sent = files.toSave(overwrite = setOf("icons"))
+        assertNull(sent.main)
+        val request = sent.modules.getValue("icons")
+        assertEquals(listOf("return 3", "return 2", true), listOf(request.text, request.base, request.overwrite))
+        // Typed on while it was saved: that isn't.
+        files.type("icons", "return 33")
+        files.saved(sent, listOf("forecast", "icons"))
+        assertEquals("return 3", files["icons"]!!.saved)
+        assertEquals(listOf("icons"), files.unsaved)
+    }
+
+    /** "Line 12" in the file that shows, with its name in another, and the hint goes with the tap. */
+    @Test
+    fun aMessageSaysWhereAsSeenFromTheFileThatShows() {
+        val at = CodePlace("forecast", 12)
+        files.main.message = files.message(EditorPlace(at, "bad value", hint = " · tap to go there"), EditorMessage.Kind.ERROR)
+        assertEquals("forecast.lua, line 12: bad value · tap to go there", files.said())
+        files.open("icons")
+        assertEquals("forecast.lua, line 12: bad value · tap to go there", files.said())
+        files.current.message!!.action!!()
+        assertEquals("forecast", files.open)
+        assertEquals(12, files.current.goTo)
+        assertEquals("Line 12: bad value", files.said())
+        files.open(null)
+        assertEquals("forecast.lua, line 12: bad value", files.said())
+        assertEquals("Saved · line 3: x", files.message(EditorPlace(CodePlace(null, 3), "x", "Saved · "), EditorMessage.Kind.ERROR).text)
+        assertEquals("modules/weather.lua", files.label("weather"))
+    }
+
+    @Test
+    fun aChangeElsewhereTouchesOnlyItsFile() {
+        files.type("icons", "mine")
+        files.stored(main, mapOf("forecast" to "return 9", "icons" to "return 2"))
+        assertEquals("return 9", files["forecast"]!!.value.text)
+        assertEquals("forecast.lua changed elsewhere: this is how it is now", files.said())
+        files.stored(main, mapOf("forecast" to "return 9", "icons" to "theirs"))
+        assertEquals("mine", files["icons"]!!.value.text)
+        assertEquals("the save finds the change", "return 2", files.toSave().modules.getValue("icons").base)
+    }
+
+    /** Deleted elsewhere: with unsaved text it stays, last, and that is said once; without, it goes, and the main file shows. */
+    @Test
+    fun aDeletedFileStaysForItsUnsavedText() {
+        files.type("forecast", "mine")
+        files.open("icons")
+        files.stored("log(1)", emptyMap())
+        assertNull(files.open)
+        assertEquals(listOf("forecast"), files.names)
+        assertEquals("forecast.lua was deleted. Its unsaved text stays here, and saving asks first", files.said())
+        files.current.message = null
+        files.stored("log(2)", emptyMap())
+        assertFalse("not again", files.said().orEmpty().startsWith("forecast.lua"))
+        files.remove("forecast")
+        assertEquals(emptyList<String>(), files.names)
+    }
+
+    /** Its name was taken out of the line by hand and saved with it: its file is kept, and the editor doesn't show it any more. */
+    @Test
+    fun aFileThatTheSavedMainFileDoesntNameLeaves() {
+        files.type("icons", "mine")
+        files.type(null, "-- @modules forecast\nlog(1)")
+        files.open("icons")
+        val sent = files.toSave()
+        // The stored copy can be read before the save has answered.
+        files.stored("-- @modules forecast\nlog(1)", mapOf("forecast" to "return 1"))
+        files.saved(sent, listOf("forecast"))
+        assertEquals(listOf("forecast"), files.names)
+        assertNull(files.open)
+        assertNull(files.said())
+    }
+
+    /** The editor's own rename: the file keeps its undo steps and stays open, whichever of the answer and the read comes first. */
+    @Test
+    fun aRenamedFileIsTheSameOne() {
+        files.open("forecast")
+        val state = files.current
+        files.changing = true
+        files.renaming = "forecast" to "days"
+        val after = mapOf("days" to "return 1", "icons" to "return 2")
+        repeat(2) { files.stored("-- @modules days, icons\nlog(1)", after) }
+        assertEquals("days", files.open)
+        assertSame(state, files.current)
+        assertEquals(listOf("days", "icons"), files.names)
+        assertNull("its own change", files.said())
+        assertEquals("-- @modules days, icons\nlog(1)", files.main.value.text)
+    }
+
+    private fun EditorFiles.kept(): Any {
+        val saver = EditorFiles.saver(this@EditorFilesTest.plugin, drafts)
+        return with(saver) { SaverScope { true }.save(this@kept)!! }
+    }
+
+    private fun back(kept: Any, s: Script = plugin) = EditorFiles.saver(s, drafts).restore(kept)!!
+
+    /** The characters in what Android gets to keep. */
+    private fun size(kept: Any?): Int = when (kept) {
+        is String -> kept.length
+        is List<*> -> kept.sumOf(::size)
+        else -> 1
+    }
+
+    @Test
+    fun unsavedTextComesBack() {
+        files.type("icons", "mine")
+        files.open("icons")
+        files.current.findOpen = true
+        val back = back(files.kept())
+        assertEquals("icons", back.open)
+        assertEquals(files.current.value, back.current.value)
+        assertEquals("return 2", back.current.saved)
+        assertTrue(back.current.findOpen)
+        assertEquals(main, back.main.value.text)
+        assertEquals(listOf("icons"), back.unsaved)
+        // Saved on the way out, after this was kept: nothing is unsaved.
+        assertEquals(emptyList<String>(), back(files.kept(), plugin.copy(modules = plugin.modules + ("icons" to "mine"))).unsaved)
+    }
+
+    /** Changed or deleted elsewhere while the window was closed: the text is here, and saving asks. */
+    @Test
+    fun aChangeWhileItWasClosedIsFound() {
+        files.type("icons", "mine")
+        val kept = files.kept()
+        for (now in listOf(mapOf("icons" to "theirs"), emptyMap())) {
+            val back = back(kept, plugin.copy(modules = now))
+            assertEquals("mine", back["icons"]!!.value.text)
+            assertFalse(back.toSave().modules.getValue("icons").base == now["icons"])
+            assertTrue("icons" in back.names)
+        }
+    }
+
+    /** Nine files, all as large as they can be and none saved: what Android keeps stays small, and all of it comes back. */
+    @Test
+    fun nineLargeFilesFitAndComeBack() {
+        val names = (1..8).map { "m$it" }
+        val s = plugin.copy(code = "-- @modules ${names.joinToString()}", modules = names.associateWith { "return $it" })
+        val large = of(s)
+        for (name in names) large.type(name, name.repeat(32_000))
+        large.type(null, s.code + "\n" + "x".repeat(150_000))
+        val kept = large.kept()
+        assertTrue("${size(kept)}", size(kept) < EditorFiles.KEPT_MAX + 2_000)
+        val back = back(kept, s)
+        for (name in listOf(null) + names) assertEquals(large[name]!!.value.text, back[name]!!.value.text)
+        assertEquals(large.unsaved, back.unsaved)
+        // Saved text takes no room.
+        assertTrue(size(of(s.copy(code = "y".repeat(500_000))).kept()) < 1_000)
+        // A draft that was cut short isn't taken for the text.
+        val draft = folder.root.resolve("drafts/1").listFiles()!!.first()
+        val whole = draft.readText()
+        assertEquals(whole, drafts.read(draft.name))
+        draft.writeText(whole.dropLast(1))
+        assertNull(drafts.read(draft.name))
+        drafts.clear()
+        assertFalse(folder.root.resolve("drafts/1").exists())
+    }
+
+    @Test
+    fun severalUnsavedTextsAreCopiedUnderTheirNames() {
+        files.type("icons", "b")
+        assertEquals("b", files.unsavedText("--"))
+        files.type(null, "a")
+        assertEquals("-- weather.lua\na\n\n-- icons.lua\nb", files.unsavedText("--"))
+    }
+
+    @Test
+    fun aRunsStatusSaysItsFile() {
+        assertEquals(EditorLogic.Failure(CodePlace("forecast", 12), "bad value"), EditorLogic.failure("error: bad value (forecast:12)"))
+        assertEquals(EditorLogic.Failure(CodePlace("weather", 2), "x"), EditorLogic.failure("error: x (modules/weather:2)"))
+        assertEquals(EditorLogic.Failure(CodePlace(null, 7), "bad value"), EditorLogic.failure("error: bad value (line 7)"))
+        assertEquals("bad value", EditorLogic.failure("error: weather:7: bad value (line 7)")?.said)
+        for (none in listOf(null, "ok in 12ms", "timeout", "error: bad value", "stopped: internet off")) assertNull(none, EditorLogic.failure(none))
+    }
+}

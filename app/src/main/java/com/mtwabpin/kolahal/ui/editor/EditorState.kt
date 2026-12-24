@@ -1,7 +1,8 @@
-// LAST_UPDATED: [2026-12-04 Fri 16:57]
+// LAST_UPDATED: [2026-12-24 Thu 15:07]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.editor
 
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -17,12 +18,15 @@ import androidx.compose.ui.text.input.TextFieldValue
  * - runs [action], if it has one ("… · tap to save as");
  * - otherwise jumps to [line], if it has one;
  * - otherwise dismisses it.
+ *
+ * [place]: the line it is about, in a plugin's editor of several files. Its words follow the file that shows ([EditorFiles.message]).
  */
 internal class EditorMessage(
     val text: String,
     val kind: Kind,
     val line: Int? = null,
-    val action: (() -> Unit)? = null
+    val action: (() -> Unit)? = null,
+    val place: EditorPlace? = null,
 ) {
     /**
      * - [INFO] and [OK] go away after a few seconds.
@@ -68,6 +72,7 @@ internal class EditorLimit(val maxChars: Int, val maxLines: Int) {
  * - The find bar: whether it is open, what it looks for, and the matches found.
  * - [message]: what the last button did.
  * - [limit]: the most text it takes, or null for no limit. The script editor has none.
+ * - [messages]: where [message] is kept. A plugin's files share one ([EditorFiles]).
  */
 @Stable
 internal class EditorState(
@@ -76,6 +81,7 @@ internal class EditorState(
     saved: String = initial,
     flashLine: Int? = null,
     private val limit: EditorLimit? = null,
+    val messages: MutableState<EditorMessage?> = mutableStateOf(null),
 ) {
     var value by mutableStateOf(value)
     var saved by mutableStateOf(saved)
@@ -89,6 +95,12 @@ internal class EditorState(
     /** Whether the code field has the focus. The find bar's fields do not count. */
     var focused by mutableStateOf(false)
 
+    /** Whether the code gets the focus as it shows. Not when another file showed before it without. */
+    var takesFocus = true
+
+    /** Where the code was scrolled to, down and sideways, when another file took its place. */
+    var scrolled = 0 to 0
+
     var findOpen by mutableStateOf(false)
     var replaceOpen by mutableStateOf(false)
     var query by mutableStateOf(TextFieldValue(""))
@@ -100,7 +112,7 @@ internal class EditorState(
     var current by mutableIntStateOf(-1)
 
     var gotoOpen by mutableStateOf(false)
-    var message by mutableStateOf<EditorMessage?>(null)
+    var message by messages
 
     /**
      * A line (1-based) to put the cursor on, asked for from outside while the editor is open: the same
@@ -122,15 +134,15 @@ internal class EditorState(
     /**
      * The stored copy of [file] is now [stored], changed elsewhere. One that is the editor's text is its
      * own save, read back before the save has answered: nothing to say. Without unsaved text the editor
-     * shows the stored copy; with it, the message line says that saving asks.
+     * shows the stored copy, and says so unless [quiet]; with it, the message line says that saving asks.
      */
-    fun storedChanged(stored: String, file: String) {
+    fun storedChanged(stored: String, file: String, quiet: Boolean = false) {
         when {
             stored == saved -> Unit
             stored == value.text -> saved = stored
             !dirty -> {
                 replaceWithStored(stored)
-                message = EditorMessage("$file changed elsewhere: this is how it is now", EditorMessage.Kind.NOTE)
+                if (!quiet) message = EditorMessage("$file changed elsewhere: this is how it is now", EditorMessage.Kind.NOTE)
             }
 
             else -> message = EditorMessage(CHANGED_NOTE.format(file), EditorMessage.Kind.NOTE)
@@ -169,6 +181,17 @@ internal class EditorState(
 
     fun redo() = history.redo()
         ?.let { value = TextFieldValue(it, TextRange(it.length.coerceAtMost(value.selection.end))) }
+
+    /** The find bar, for a saver ([restoreFind]). */
+    fun keptFind(): ArrayList<Any?> = arrayListOf(findOpen, replaceOpen, query.text, replacement.text, ignoreCase)
+
+    fun restoreFind(kept: List<*>) {
+        findOpen = kept[0] as Boolean
+        replaceOpen = kept[1] as Boolean
+        query = TextFieldValue(kept[2] as String)
+        replacement = TextFieldValue(kept[3] as String)
+        ignoreCase = kept[4] as Boolean
+    }
 
     companion object {
         /**

@@ -1,10 +1,11 @@
-// LAST_UPDATED: [2026-12-23 Wed 02:31]
+// LAST_UPDATED: [2026-12-24 Thu 15:07]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.editor
 
 import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.script.ApiDoc
 import com.mtwabpin.kolahal.script.ApiDocs
+import com.mtwabpin.kolahal.terminal.CodePlace
 
 /** Pure helpers for the editors, with no Compose code: find, completion, inline docs and lines. */
 object EditorLogic {
@@ -431,6 +432,23 @@ object EditorLogic {
                 else RunResult("Error: $message", failed = true)
             }
         }
+
+    /** Where a failed run stopped, and the error's words. */
+    data class Failure(val at: CodePlace, val said: String)
+
+    private val PLACE_SUFFIX = Regex(""" \((?:line (\d+)|(?:modules/)?([a-z0-9-]+):(\d+))\)$""")
+
+    /**
+     * The line a run's recorded [status] ends with, for an editor that has the plugin's modules too: `error: <message> (line 7)`
+     * in the main file, `error: <message> (forecast:7)` in a module. Null when it has none.
+     */
+    fun failure(status: String?): Failure? {
+        if (status == null || !status.startsWith("error: ")) return null
+        val (line, module, moduleLine) = PLACE_SUFFIX.find(status)?.destructured ?: return null
+        val at = CodePlace(module.ifEmpty { null }, line.ifEmpty { moduleLine }.toIntOrNull() ?: return null)
+        // As in [runResult], without a place that the message starts with.
+        return Failure(at, status.removePrefix("error: ").replace(PLACE_SUFFIX, "").replace(Regex("""^\S+:${at.line}:\s*"""), ""))
+    }
 
     /** What the editor's message line adds after a plain Run of a script that takes arguments or events. */
     const val RUN_WITH_HINT = "Long-press Run for arguments or an event"

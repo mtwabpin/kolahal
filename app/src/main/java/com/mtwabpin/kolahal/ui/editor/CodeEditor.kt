@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:41]
+// LAST_UPDATED: [2026-12-24 Thu 15:07]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.editor
 
@@ -35,13 +35,13 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -50,6 +50,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -181,6 +182,7 @@ private val FAB_ROOM = 80.dp
  *   read where it is used, so the code's height changing (a bar opening) doesn't run the editor again.
  * - [hint]: one line above the symbol bar, shown while there is no message (inline docs).
  * - [aboveSymbols]: a row above the symbol bar (completions).
+ * - [atSymbolsEnd]: a button at the end of the symbol bar, which stays there while the symbols scroll (a plugin's files).
  * - [onKey]: the screen's own key shortcuts. It gets each key press first. True: the key is used.
  * - [onTab]: Tab in the code, with whether Shift is held. True: the screen used it. Otherwise it types two spaces.
  * - [onEscape]: Esc while the find bar is closed.
@@ -190,6 +192,8 @@ private val FAB_ROOM = 80.dp
  * - [focusOnOpen]: the code gets the focus, and the keyboard shows, as soon as the editor opens.
  *
  * When opened at [startLine], that line is scrolled into view.
+ *
+ * Another [state] in its place is another file: it shows where it was scrolled, and the keyboard stays as it is.
  *
  * Find (the title row's magnifier, or Ctrl+F) opens its bar at the bottom, right above the
  * completions and the symbol bar, so its previous and next arrows are under the thumb.
@@ -216,6 +220,7 @@ internal fun CodeEditor(
     belowCode: @Composable ColumnScope.(maxHeight: () -> Dp) -> Unit = {},
     hint: @Composable ColumnScope.() -> Unit = {},
     aboveSymbols: @Composable ColumnScope.() -> Unit = {},
+    atSymbolsEnd: @Composable () -> Unit = {},
     wrap: Boolean = false,
     focusOnOpen: Boolean = true,
 ) {
@@ -240,8 +245,9 @@ internal fun CodeEditor(
     // Scrolling to a match / line
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
-    val vScroll = rememberScrollState()
-    val hScroll = rememberScrollState()
+    val vScroll = rememberSaveable(state, saver = ScrollState.Saver) { ScrollState(state.scrolled.first) }
+    val hScroll = rememberSaveable(state, saver = ScrollState.Saver) { ScrollState(state.scrolled.second) }
+    DisposableEffect(state) { onDispose { state.scrolled = vScroll.value to hScroll.value } }
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
     var viewportHeight by remember { mutableIntStateOf(0) }
     var viewportWidth by remember { mutableIntStateOf(0) }
@@ -376,7 +382,7 @@ internal fun CodeEditor(
 
     // Matches are found off the main thread, with a short delay while typing.
     var lastSearch by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
-    LaunchedEffect(state.findOpen, state.query.text, state.ignoreCase, value.text) {
+    LaunchedEffect(state, state.findOpen, state.query.text, state.ignoreCase, value.text) {
         if (!state.findOpen || state.query.text.isEmpty()) {
             state.matches = EditorLogic.Matches.EMPTY
             state.current = -1
@@ -412,19 +418,20 @@ internal fun CodeEditor(
 
     // A line asked for while the editor is open ([EditorState.goTo]), once the text is laid out.
     val goTo = state.goTo
-    LaunchedEffect(goTo) {
+    LaunchedEffect(state, goTo) {
         if (goTo == null) return@LaunchedEffect
-        androidx.compose.runtime.snapshotFlow { layout != null }.first { it }
+        // This text, not the one of the file that showed before.
+        androidx.compose.runtime.snapshotFlow { layout?.layoutInput?.text?.text == state.value.text }.first { it }
         state.goTo = null
         gotoLine(goTo)
     }
 
     BackHandler(enabled = state.findOpen) { closeFind() }
-    LaunchedEffect(state) { if (focusOnOpen) runCatching { state.focus.requestFocus() } }
+    LaunchedEffect(state) { if (focusOnOpen && state.takesFocus) runCatching { state.focus.requestFocus() } }
     // The flashed line's band shows for 3 s, then fades out.
     val flashFade = remember { Animatable(1f) }
     val fadeOut = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
-    LaunchedEffect(state.flashLine) {
+    LaunchedEffect(state, state.flashLine) {
         if (state.flashLine != null) {
             flashFade.snapTo(1f)
             delay(3_000.milliseconds)
@@ -533,6 +540,11 @@ internal fun CodeEditor(
     val numbered = !wraps
     // The field shows its cursor after typing, not after a change of colors ([CursorScrollRule]).
     val cursorScroll = remember { CursorScrollRule() }
+    var showing by remember { mutableStateOf(state) }
+    if (showing !== state) {
+        showing = state
+        cursorScroll.shows(state.value.text)
+    }
     // The cursor the field scrolls into view stays above the floating button.
     cursorScroll.keepAbove = fabRoomPx.toFloat()
 
@@ -769,44 +781,47 @@ internal fun CodeEditor(
         // Read here, not inside the row's items, so a change updates the undo and redo buttons.
         val canUndo = state.history.canUndo
         val canRedo = state.history.canRedo
-        LazyRow(
+        Row(
             Modifier
                 .fillMaxWidth()
                 .background(Term.surface)
         ) {
-            item {
-                EditorIconButton(
-                    R.drawable.ic_undo,
-                    "Undo",
-                    enabled = canUndo
-                ) { state.undo() }
-            }
-            item {
-                EditorIconButton(
-                    R.drawable.ic_redo,
-                    "Redo",
-                    enabled = canRedo
-                ) { state.redo() }
-            }
-            items(SYMBOLS) { s ->
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .widthIn(min = 48.dp)
-                        .clickable(onClickLabel = if (s == "Ln") "Go to line" else "Insert", role = Role.Button) {
-                            if (s == "Ln") state.gotoOpen = true else state.insert(s)
-                        }
-                        .padding(horizontal = 12.dp),
-                ) {
-                    Text(
-                        if (s == "  ") "⇥" else s,
-                        style = Term.phoneText.copy(color = Term.fg, fontWeight = FontWeight.Bold),
-                        // The arrow's own name says nothing of what it types.
-                        modifier = if (s == "  ") Modifier.semantics { contentDescription = "Indent" } else Modifier,
-                    )
+            LazyRow(Modifier.weight(1f)) {
+                item {
+                    EditorIconButton(
+                        R.drawable.ic_undo,
+                        "Undo",
+                        enabled = canUndo
+                    ) { state.undo() }
+                }
+                item {
+                    EditorIconButton(
+                        R.drawable.ic_redo,
+                        "Redo",
+                        enabled = canRedo
+                    ) { state.redo() }
+                }
+                items(SYMBOLS) { s ->
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .widthIn(min = 48.dp)
+                            .clickable(onClickLabel = if (s == "Ln") "Go to line" else "Insert", role = Role.Button) {
+                                if (s == "Ln") state.gotoOpen = true else state.insert(s)
+                            }
+                            .padding(horizontal = 12.dp),
+                    ) {
+                        Text(
+                            if (s == "  ") "⇥" else s,
+                            style = Term.phoneText.copy(color = Term.fg, fontWeight = FontWeight.Bold),
+                            // The arrow's own name says nothing of what it types.
+                            modifier = if (s == "  ") Modifier.semantics { contentDescription = "Indent" } else Modifier,
+                        )
+                    }
                 }
             }
+            atSymbolsEnd()
         }
     }
 
