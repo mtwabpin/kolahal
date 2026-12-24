@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:41]
+// LAST_UPDATED: [2026-12-24 Thu 11:42]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -113,8 +113,7 @@ internal fun ConfigScreen(vm: TerminalViewModel) {
     val v = version.value
     val all = remember(v) {
         val tty = HomeStyles.ttyNow(config)
-        val lab = Lab.on(config)
-        Keys.ALL.filter { HomeStyles.applies(it, tty) && Lab.shows(it, lab) }
+        Keys.ALL.filter { HomeStyles.applies(it, tty) && Lab.shows(it, config) }
     }
     val changed = remember(v, all) { all.filterNot(config::isDefault).toSet() }
     val q = query.trim()

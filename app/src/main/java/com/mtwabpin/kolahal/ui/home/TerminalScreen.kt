@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:33]
+// LAST_UPDATED: [2026-12-24 Thu 11:42]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -641,7 +641,7 @@ fun TerminalScreen(vm: TerminalViewModel, preview: TerminalViewModel.Peek? = nul
     // The header says while home is scrambled, and the parts that show more than the rows read it.
     // The GUI style's log lines end with a script's `@icon`; the TTY style stays text only.
     // Lab's quick menu, in either style: nothing of it while Lab or its switch is off, or in Settings' preview.
-    val quickMenuOn = remember(configVersion) { Lab.quickMenu(config) } && preview == null
+    val quickMenuOn = remember(configVersion) { Lab.has(config, Lab.Feature.QUICK_MENU) } && preview == null
     // Its button hides while the log's notice shows, as it would cover the notice's Undo.
     val quickMenu: (@Composable (Boolean) -> Unit)? = if (quickMenuOn) {
         { notice -> QuickMenuButton(vm, quickMenuState, covered = state.menu != null || secretPrompt != null || notice, configVersion = configVersion) }

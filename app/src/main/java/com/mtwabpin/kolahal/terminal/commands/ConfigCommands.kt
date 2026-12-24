@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:24]
+// LAST_UPDATED: [2026-12-24 Thu 11:42]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -11,6 +11,7 @@ import com.mtwabpin.kolahal.data.HomeEntry
 import com.mtwabpin.kolahal.data.HomeOrder
 import com.mtwabpin.kolahal.data.HomeStyles
 import com.mtwabpin.kolahal.data.Keys
+import com.mtwabpin.kolahal.data.Lab
 import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.MaterialYou
 import com.mtwabpin.kolahal.data.WidgetsStart
@@ -38,8 +39,7 @@ class ConfigCommands(context: Context, private val ui: TerminalUi) : CommandGrou
                 val tty = HomeStyles.ttyNow(conf)
                 // A setting that does nothing in the home style (log.item-spacing in tty) isn't listed, nor
                 // lab.on while Lab is off.
-                val lab = com.mtwabpin.kolahal.data.Lab.on(conf)
-                Keys.ALL.filter { HomeStyles.applies(it, tty) && com.mtwabpin.kolahal.data.Lab.shows(it, lab) }.forEach { k ->
+                Keys.ALL.filter { HomeStyles.applies(it, tty) && Lab.shows(it, conf) }.forEach { k ->
                     val marker = if (conf.isDefault(k)) "" else " *"
                     val first = k.key.substringBefore(".") != group
                     group = k.key.substringBefore(".")
@@ -69,7 +69,7 @@ class ConfigCommands(context: Context, private val ui: TerminalUi) : CommandGrou
             }
 
             sub == "set" -> setKey(args.getOrNull(1), args.drop(2).joinToString(" "), raw)
-            Keys.byName(sub) != null -> setKey(sub, args.drop(1).joinToString(" "), raw)
+            Lab.setting(sub, conf) != null -> setKey(sub, args.drop(1).joinToString(" "), raw)
             else -> error("Usage: config <key> <value>\nOr: config ls, config get <key>, config reset <key|all>")
         }
     }
@@ -110,7 +110,7 @@ class ConfigCommands(context: Context, private val ui: TerminalUi) : CommandGrou
     }
 
     private inline fun withKey(name: String?, action: (ConfigKey<*>) -> Unit) {
-        val key = name?.let(Keys::byName)
+        val key = name?.let { Lab.setting(it, conf) }
         when {
             key != null -> action(key)
             name?.lowercase() in Keys.REMOVED -> name!!.lowercase()

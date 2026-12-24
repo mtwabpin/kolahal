@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:45]
+// LAST_UPDATED: [2026-12-24 Thu 11:42]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -212,8 +212,7 @@ class ConfigScreenTest {
         // Counted as the page counts: the settings this home style lists.
         val changed = compose.runOnIdle {
             val tty = HomeStyles.ttyNow(config)
-            val lab = Lab.on(config)
-            Keys.ALL.count { HomeStyles.applies(it, tty) && Lab.shows(it, lab) && !config.isDefault(it) }
+            Keys.ALL.count { HomeStyles.applies(it, tty) && Lab.shows(it, config) && !config.isDefault(it) }
         }
         assertTrue(changed >= 2)
         waitForText("$changed changed")

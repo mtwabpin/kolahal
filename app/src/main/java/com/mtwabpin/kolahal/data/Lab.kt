@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 22:49]
+// LAST_UPDATED: [2026-12-24 Thu 11:42]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -12,18 +12,33 @@ import com.mtwabpin.kolahal.shader.Shaders
  * left out of `config`, completion and Settings search ([shows]). The words a feature adds to a command
  * (`LabCommands`) show and work only while that feature is on ([features]).
  *
- * The one place that says whether a Lab feature is on: [has]. A new feature is one more [Feature].
+ * The one place that says whether a Lab feature is on: [has]. A new feature is one more [Feature]: give it a
+ * [Switch], and it is off until its switch on the Lab page is turned on. Its setting, its row, its title and its
+ * place in `config` come from there.
  */
 object Lab {
     /** A Lab feature's row on Settings' Lab page: what it is ([title]) and where to find it ([subtitle]). */
     class Row(val title: String, val subtitle: String)
 
     /**
-     * A Lab feature: its [row] on Settings' Lab page, none for one with a switch of its own there, and the
-     * oldest Android it works on ([minSdk]). On an older one it doesn't show, even with Lab on. The title and help of
-     * a switch are its setting's ([Keys], [SettingTitles]).
+     * A Lab feature's own switch on Settings' Lab page: the setting `lab.<name>` ([key]), off by default, with its
+     * [title] and, in a line, what it does ([help]).
      */
-    enum class Feature(val row: Row?, val minSdk: Int) {
+    class Switch(name: String, val title: String, help: String) {
+        val key: ConfigKey.Bool = ConfigKey.Bool("lab.$name", false, help)
+    }
+
+    /**
+     * A Lab feature. On Settings' Lab page it has either a [row] that leads to it, or a [switch] of its own.
+     * - [minSdk]: the oldest Android it works on. On an older one it doesn't show, even with Lab on.
+     * - [settings]: other settings that belong to it. `config`, completion and Settings leave them out while it is off.
+     */
+    enum class Feature(
+        val row: Row? = null,
+        val minSdk: Int = Build.VERSION_CODES.P,
+        val switch: Switch? = null,
+        val settings: Set<String> = emptySet(),
+    ) {
         /** A still picture of a scene: Make a picture in its details on the Shaders screen, `wallpaper picture <name>`. */
         PICTURE(
             Row(
@@ -51,39 +66,52 @@ object Lab {
             Build.VERSION_CODES.P,
         ),
 
-        /**
-         * The quick menu: a button on home, in both styles, that opens a ring of screens, commands, aliases and scripts.
-         * Its switch ([Keys.LAB_QUICK_MENU]) is on the Lab page, in place of a row.
-         */
-        QUICK_MENU(null, Build.VERSION_CODES.P),
+        /** The quick menu: a button in a bottom corner of home, in both styles, that opens a ring of screens, commands, aliases and scripts. */
+        QUICK_MENU(
+            switch = Switch(
+                "quick-menu",
+                "Quick menu",
+                "A button in a bottom corner of home that opens a ring of screens, commands, aliases and plugins.\nTap it, or press it and slide to one",
+            ),
+        ),
     }
+
+    /** The features with a switch of their own, in the order of the Lab page. */
+    val SWITCHES: List<Switch> = Feature.entries.mapNotNull { it.switch }
+
+    /** The feature that a setting outside `lab.` belongs to ([Feature.settings]). */
+    private val OWNER: Map<String, Feature> = Feature.entries.flatMap { f -> f.settings.map { it to f } }.toMap()
 
     /** Whether Lab is on in [config]. */
     fun on(config: Config): Boolean = config[Keys.LAB_ON]
 
-    /** Whether [feature] is on: Lab is, and this Android is new enough. */
-    fun has(config: Config, feature: Feature): Boolean = has(on(config), feature, Build.VERSION.SDK_INT)
+    /** Whether [feature] is on: Lab is, this Android is new enough, and its switch is on when it has one. */
+    fun has(config: Config, feature: Feature): Boolean =
+        has(on(config), feature, Build.VERSION.SDK_INT) && feature.switch?.let { config[it.key] } != false
 
-    /** The same, with Lab [on] or off, on Android [sdk]. */
+    /** Whether Lab offers [feature], its switch aside: with Lab [on] or off, on Android [sdk]. */
     fun has(on: Boolean, feature: Feature, sdk: Int): Boolean = on && sdk >= feature.minSdk
 
-    /** Whether the quick menu shows on home: Lab is on, and so is its switch ([Keys.LAB_QUICK_MENU]). */
-    fun quickMenu(config: Config): Boolean = has(config, Feature.QUICK_MENU) && config[Keys.LAB_QUICK_MENU]
+    /** The features that are on in [config], in order ([has]), as the commands see them (`LabCommands`). */
+    fun features(config: Config): List<Feature> = Feature.entries.filter { has(config, it) }
 
-    /**
-     * The features that are on in [config], in order, as the commands see them (`LabCommands`): one with a switch of
-     * its own (no [Feature.row]) only while that switch is on too.
-     */
-    fun features(config: Config): List<Feature> = features(on(config), Build.VERSION.SDK_INT).filter {
-        when (it) {
-            Feature.QUICK_MENU -> config[Keys.LAB_QUICK_MENU]
-            Feature.PICTURE, Feature.HAPTICS, Feature.FOLDERS, Feature.TABLES -> true
-        }
-    }
-
-    /** The features that are on, in order: Settings' Lab page has a row for each that has a [Feature.row]. */
+    /** The features Lab offers, in order: Settings' Lab page has a row for each that has a [Feature.row], and a switch for the others. */
     fun features(on: Boolean, sdk: Int): List<Feature> = Feature.entries.filter { has(on, it, sdk) }
 
-    /** Whether `config`, completion and Settings show the setting [key] while Lab is [on]: all but the `lab.` ones while it is off. */
-    fun shows(key: ConfigKey<*>, on: Boolean): Boolean = !key.key.startsWith("lab.") || on
+    /**
+     * Whether `config`, completion and Settings show the setting [key]: not a `lab.` one while Lab is off, nor one
+     * that belongs to a feature that is off ([Feature.settings]).
+     */
+    fun shows(key: ConfigKey<*>, config: Config): Boolean = shows(key, on(config)) { has(config, it) }
+
+    /** The same, with Lab [on] or off, and [has] for whether a feature is on. */
+    fun shows(key: ConfigKey<*>, on: Boolean, has: (Feature) -> Boolean): Boolean =
+        if (key.key.startsWith("lab.")) on else OWNER[key.key]?.let(has) ?: true
+
+    /**
+     * The setting that `config` knows by [name], or null. A `lab.` one typed in full is known while Lab is off too:
+     * that turns it on. One of a feature that is off isn't ([Feature.settings]).
+     */
+    fun setting(name: String, config: Config): ConfigKey<*>? =
+        Keys.byName(name)?.takeIf { key -> OWNER[key.key]?.let { has(config, it) } ?: true }
 }

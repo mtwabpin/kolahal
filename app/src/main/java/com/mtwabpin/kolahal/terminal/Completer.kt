@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:35]
+// LAST_UPDATED: [2026-12-24 Thu 11:42]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -750,11 +750,10 @@ class Completer(private val context: Context, private val data: Data) {
         return when (parts.size) {
             keyIndex + 1 -> {
                 val subs = if (keyIndex == 1) listOf("ls", "set", "get", "reset") else emptyList()
-                val lab = Lab.on(config)
                 FixedList(
                     subs + (if (keyIndex == 1) listOf("list") else emptyList()) + Keys.ALL.map { it.key },
-                    offered = subs + Keys.ALL.filter { HomeStyles.applies(it, tty) && Lab.shows(it, lab) }.map { it.key },
-                    isWhole = { Keys.byName(it) != null },
+                    offered = subs + Keys.ALL.filter { HomeStyles.applies(it, tty) && Lab.shows(it, config) }.map { it.key },
+                    isWhole = { Lab.setting(it, config) != null },
                 )
             }
 
@@ -905,7 +904,7 @@ class Completer(private val context: Context, private val data: Data) {
                 )
             }
         val settings =
-            Keys.ALL.asSequence().filter { HomeStyles.applies(it, tty) && Lab.shows(it, Lab.on(config)) && (says(SettingTitles[it.key].orEmpty()) || says(it.help)) }
+            Keys.ALL.asSequence().filter { HomeStyles.applies(it, tty) && Lab.shows(it, config) && (says(SettingTitles[it.key].orEmpty()) || says(it.help)) }
                 .map {
                     Suggestion.Completion(
                         it.key,
@@ -1370,9 +1369,8 @@ class Completer(private val context: Context, private val data: Data) {
                         // A setting that does nothing in the home style (log.item-spacing in tty) isn't offered, nor
                         // lab.on while Lab is off: typed in full it still works.
                         val tty = tty()
-                        val lab = Lab.on(config)
                         subs.map { Suggestion.Completion(it, "$prefix $it ") } +
-                                Keys.ALL.filter { it.key.starts(last) && HomeStyles.applies(it, tty) && Lab.shows(it, lab) }
+                                Keys.ALL.filter { it.key.starts(last) && HomeStyles.applies(it, tty) && Lab.shows(it, config) }
                                     .map {
                                         Suggestion.Completion(
                                             it.key,

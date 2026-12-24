@@ -1,7 +1,8 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:33]
+// LAST_UPDATED: [2026-12-24 Thu 11:42]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
+import android.os.Build
 import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.BuildConfig
 import com.mtwabpin.kolahal.commands.Accesses
@@ -10,6 +11,7 @@ import com.mtwabpin.kolahal.data.ConfigKey
 import com.mtwabpin.kolahal.data.HomeOrder
 import com.mtwabpin.kolahal.data.HomeStyles
 import com.mtwabpin.kolahal.data.Keys
+import com.mtwabpin.kolahal.data.Lab
 import com.mtwabpin.kolahal.data.SearchWords
 import com.mtwabpin.kolahal.data.SettingTitles
 import com.mtwabpin.kolahal.shader.Shaders
@@ -51,7 +53,7 @@ private val SHOWN_WHEN: Map<ConfigKey<*>, (Config) -> Boolean> = run {
     fun on(switch: ConfigKey.Bool): (Config) -> Boolean = { it[switch] }
     fun choice(key: ConfigKey.Choice, test: (String) -> Boolean): (Config) -> Boolean =
         { test(it[key]) }
-    mapOf(
+    mapOf<ConfigKey<*>, (Config) -> Boolean>(
         Keys.SEARCH_URL to choice(Keys.SEARCH_ENGINE) { it == "custom" },
         Keys.LAUNCH_INSTANT_MIN to choice(Keys.LAUNCH_INSTANT) { it != "off" },
         Keys.SUGGESTION_ROWS to choice(Keys.SUGGESTIONS_STYLE) { it == "chips" },
@@ -92,8 +94,10 @@ private val SHOWN_WHEN: Map<ConfigKey<*>, (Config) -> Boolean> = run {
         Keys.SHADER_OVER_APPS to { _: Config -> Shaders.supported },
         // Lab's switch shows on its page, which is there only while Lab is on ([Lab.shows]).
         Keys.LAB_ON to on(Keys.LAB_ON),
-        Keys.LAB_QUICK_MENU to on(Keys.LAB_ON),
-    )
+    ) + Lab.Feature.entries.mapNotNull { f ->
+        // A switch shows where Lab offers its feature: with Lab on, on an Android new enough.
+        f.switch?.let { it.key to { c: Config -> Lab.has(Lab.on(c), f, Build.VERSION.SDK_INT) } }
+    }
 }
 
 /**
@@ -512,8 +516,8 @@ private fun assistantCategory() = Category(
 )
 
 /**
- * Lab's page ([com.mtwabpin.kolahal.data.Lab]): a line on what Lab is, its switch, and a row for each Lab feature
- * ([labItems]). The main list has its row last, and only while Lab is on ([shownCategories]).
+ * Lab's page ([com.mtwabpin.kolahal.data.Lab]): a line on what Lab is, its switch, the
+ * features' own switches ([Lab.SWITCHES]), and a row for each other Lab feature ([labFeatures]). The main list has its row last, and only while Lab is on ([shownCategories]).
  */
 internal const val LAB_CATEGORY = "lab"
 
@@ -522,7 +526,7 @@ private val LAB = Category(
     "Lab",
     "Unfinished features that may change or go",
     R.drawable.ic_experiment,
-    listOf(null to listOf(Keys.LAB_ON, Keys.LAB_QUICK_MENU)),
+    listOf(null to listOf(Keys.LAB_ON) + Lab.SWITCHES.map { it.key }),
 )
 
 /**

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:33]
+// LAST_UPDATED: [2026-12-24 Thu 11:42]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -484,7 +484,8 @@ fun SettingsScreen(vm: TerminalViewModel) {
                                 Lab.Feature.HAPTICS -> { category.value = HAPTICS_PAGE }
                                 Lab.Feature.FOLDERS -> { category.value = FOLDERS_PAGE }
                                 Lab.Feature.TABLES -> { category.value = TABLES_PAGE }
-                                Lab.Feature.QUICK_MENU -> Unit
+                                // The others have a switch and no row.
+                                else -> Unit
                             }
                         }
                         if (open.id == "look") {

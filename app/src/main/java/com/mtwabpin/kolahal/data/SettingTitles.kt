@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:33]
+// LAST_UPDATED: [2026-12-24 Thu 11:42]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -76,7 +76,6 @@ object SettingTitles {
         "widgets.wallpaper" to "Transparency (%)",
         "widgets.corners" to "Widget corners",
         "lab.on" to "Lab",
-        "lab.quick-menu" to "Quick menu",
         "apps.page" to "Show the Apps page",
         "apps.layout" to "Apps page layout",
         "assistant.page" to "Show the Assistant page",
@@ -155,7 +154,7 @@ object SettingTitles {
         "feeds.backlog-read" to "Mark existing posts read when subscribing",
         "feeds.wifi" to "Refresh on Wi-Fi only",
         "plugins.auto-update" to "Update plugins and shaders automatically",
-    ) + HEADER_MODULES
+    ) + HEADER_MODULES + Lab.SWITCHES.associate { it.key.key to it.title }
 
     operator fun get(key: String): String? = ALL[key]
 }

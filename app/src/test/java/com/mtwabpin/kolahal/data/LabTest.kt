@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 22:49]
+// LAST_UPDATED: [2026-12-24 Thu 11:42]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -30,18 +30,48 @@ class LabTest {
         assertEquals("Lab", SettingTitles["lab.on"])
     }
 
+    /** Whether `config` shows [key], with Lab [on] and the features [has]. */
+    private fun shows(key: ConfigKey<*>, on: Boolean, vararg has: Lab.Feature) = Lab.shows(key, on) { it in has }
+
     @Test
     fun whileOffConfigAndCompletionLeaveItOut() {
-        assertFalse(Lab.shows(Keys.LAB_ON, on = false))
-        assertTrue(Lab.shows(Keys.LAB_ON, on = true))
-        assertFalse(Lab.shows(Keys.LAB_QUICK_MENU, on = false))
-        assertFalse(Keys.LAB_QUICK_MENU.default)
-        // Every other setting shows either way.
-        for (key in Keys.ALL.filter { !it.key.startsWith("lab.") }) {
-            assertTrue(key.key, Lab.shows(key, on = false))
-            assertTrue(key.key, Lab.shows(key, on = true))
+        assertFalse(shows(Keys.LAB_ON, on = false))
+        assertTrue(shows(Keys.LAB_ON, on = true))
+        for (switch in Lab.SWITCHES) {
+            assertFalse(switch.key.key, shows(switch.key, on = false))
+            assertTrue(switch.key.key, shows(switch.key, on = true))
         }
-        assertTrue(Keys.ALL.filter { Lab.shows(it, on = false) }.none { it.key.startsWith("lab.") })
+        assertTrue(Keys.ALL.filter { shows(it, on = false) }.none { it.key.startsWith("lab.") })
+    }
+
+    /** A setting that belongs to a feature shows only while that feature is on. Every other one shows either way. */
+    @Test
+    fun aFeaturesSettingsShowOnlyWithIt() {
+        val owned = Lab.Feature.entries.flatMap { f -> f.settings.map { it to f } }.toMap()
+        for (key in Keys.ALL.filter { !it.key.startsWith("lab.") }) {
+            val feature = owned[key.key]
+            assertEquals(key.key, feature == null, shows(key, on = false))
+            assertEquals(key.key, feature == null, shows(key, on = true))
+            if (feature != null) assertTrue(key.key, shows(key, on = true, feature))
+        }
+        // Each is a setting there is.
+        for (name in owned.keys) assertTrue(name, Keys.byName(name) != null)
+    }
+
+    /** Each switch is a `lab.` setting of its own, off by default, with a title and a description. */
+    @Test
+    fun aSwitchIsASettingOffByDefault() {
+        assertEquals(Lab.SWITCHES.size, Lab.SWITCHES.map { it.key.key }.toSet().size)
+        for (switch in Lab.SWITCHES) {
+            val key = switch.key
+            assertTrue(key.key, Regex("lab\\.[a-z]+(-[a-z]+)*").matches(key.key))
+            assertFalse(key.key, key.default)
+            assertSame(key, Keys.byName(key.key))
+            assertFalse(key.key, key in Keys.CONFIG_ONLY)
+            assertEquals(switch.title, SettingTitles[key.key])
+            assertTrue(key.key, key.help.isNotBlank() && switch.title.isNotBlank())
+        }
+        assertSame(Keys.LAB_QUICK_MENU, Lab.Feature.QUICK_MENU.switch!!.key)
     }
 
     @Test
@@ -50,29 +80,23 @@ class LabTest {
         assertEquals(LAB_CATEGORY, shownCategories(labOn = true).last().id)
         // The rest are as they were.
         assertEquals(shownCategories(labOn = false).map { it.id }, shownCategories(labOn = true).dropLast(1).map { it.id })
-        assertEquals(listOf(Keys.LAB_ON, Keys.LAB_QUICK_MENU), allCategories().single { it.id == LAB_CATEGORY }.keys)
+        assertEquals(listOf(Keys.LAB_ON) + Lab.SWITCHES.map { it.key }, allCategories().single { it.id == LAB_CATEGORY }.keys)
     }
 
     @Test
     fun aFeatureIsOnOnlyWithLabOnAndAnAndroidNewEnough() {
         assertEquals(emptyList<Lab.Feature>(), Lab.features(on = false, sdk = 36))
-        assertEquals(
-            listOf(Lab.Feature.PICTURE, Lab.Feature.HAPTICS, Lab.Feature.FOLDERS, Lab.Feature.TABLES, Lab.Feature.QUICK_MENU),
-            Lab.features(on = true, sdk = 36),
-        )
-        assertEquals(listOf(Lab.Feature.HAPTICS, Lab.Feature.FOLDERS, Lab.Feature.TABLES, Lab.Feature.QUICK_MENU), Lab.features(on = true, sdk = 28))
+        assertEquals(Lab.Feature.entries, Lab.features(on = true, sdk = 36))
+        assertEquals(Lab.Feature.entries - Lab.Feature.PICTURE, Lab.features(on = true, sdk = 28))
         assertTrue(Lab.has(on = true, Lab.Feature.PICTURE, sdk = 33))
         assertFalse(Lab.has(on = true, Lab.Feature.PICTURE, sdk = 32))
         assertFalse(Lab.has(on = false, Lab.Feature.PICTURE, sdk = 36))
     }
 
-    /**
-     * A feature with a switch of its own on the Lab page has no row there, so no title of its own: its switch's are
-     * its setting's. The others have a row.
-     */
+    /** On the Lab page a feature has a switch of its own or a row that leads to it, never both. */
     @Test
-    fun onlyAFeatureWithoutASwitchHasARow() {
-        assertEquals(listOf(Lab.Feature.QUICK_MENU), Lab.Feature.entries.filter { it.row == null })
+    fun aFeatureHasASwitchOrARow() {
+        for (feature in Lab.Feature.entries) assertTrue(feature.name, (feature.row == null) != (feature.switch == null))
         assertEquals("Quick menu", SettingTitles[Keys.LAB_QUICK_MENU.key])
     }
 
