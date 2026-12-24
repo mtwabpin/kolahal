@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:24]
+// LAST_UPDATED: [2026-12-24 Thu 15:50]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -101,7 +101,7 @@ abstract class WindowActivity : ComponentActivity(), HidesBars {
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         applyPhoneColors()
-        window.barIconsAgain(shownConfig, newConfig, ::lightPage)
+        window.barIconsAgain(shownConfig, newConfig, dark = { lightTop ?: lightPage() }, foot = { lightFoot ?: lightPage() })
         shownConfig = Configuration(newConfig)
     }
 
@@ -148,9 +148,20 @@ abstract class WindowActivity : ComponentActivity(), HidesBars {
     /** The window's background color: the theme's. The pages' window clears it while home shows through. */
     protected open fun windowBackground(): Int = Term.bg.toArgb()
 
-    /** The bars' icons, dark on a light theme, and the bars that [hiddenBars] hides. */
+    /** Whether a picture that a page draws under the status bar and the navigation bar is light there. Null: the page is plain. */
+    private var lightTop: Boolean? = null
+    private var lightFoot: Boolean? = null
+
+    /** For a page with a picture under the bars: their icons are dark where it is light. Null for both when the page goes. */
+    fun pictureUnderBars(lightTop: Boolean?, lightFoot: Boolean?) {
+        this.lightTop = lightTop
+        this.lightFoot = lightFoot
+        window.barIcons(dark = lightTop ?: lightPage(), foot = lightFoot ?: lightPage())
+    }
+
+    /** The bars' icons, dark on a light theme or picture, and the bars that [hiddenBars] hides. */
     private fun applyBars() {
-        window.barIcons(dark = lightPage())
+        window.barIcons(dark = lightTop ?: lightPage(), foot = lightFoot ?: lightPage())
         window.hideBars(hiddenBars)
     }
 

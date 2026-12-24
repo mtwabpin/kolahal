@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 15:21]
+// LAST_UPDATED: [2026-12-24 Thu 15:50]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -45,25 +45,25 @@ fun Window.hideBars(bars: HiddenBars) {
     if (bars.navigation) controller.hide(nav) else controller.show(nav)
 }
 
-/** The icons of Android's bars over this window: dark ones for a light page, or light ones. */
-fun Window.barIcons(dark: Boolean) {
+/** The icons of Android's bars over this window: dark ones for a light page, or light ones. [foot]: the navigation bar's, where they differ. */
+fun Window.barIcons(dark: Boolean, foot: Boolean = dark) {
     val controller = WindowCompat.getInsetsController(this, decorView)
     controller.isAppearanceLightStatusBars = dark
-    controller.isAppearanceLightNavigationBars = dark
+    controller.isAppearanceLightNavigationBars = foot
 }
 
 /**
  * Asks for dark icons once more, after a configuration change from [before] to [now] that brought new system colors
  * (a new wallpaper's). Android then makes its status bar anew and forgets what the window in front asked for: the icons
  * are white on a light page until another window comes. An activity that starts again asks again, but Kolahal's stay.
- * The same request twice isn't sent, so it is taken back for a moment first.
+ * The same request twice isn't sent, so it is taken back for a moment first. [foot]: as [barIcons] has it.
  */
-fun Window.barIconsAgain(before: Configuration?, now: Configuration, dark: () -> Boolean) {
+fun Window.barIconsAgain(before: Configuration?, now: Configuration, dark: () -> Boolean, foot: () -> Boolean = dark) {
     if (before == null || before.diff(now) and CONFIG_ASSETS_PATHS == 0) return
     decorView.postDelayed({
         if (!dark()) return@postDelayed
-        barIcons(false)
-        decorView.postDelayed({ barIcons(dark()) }, ICONS_BACK_MS)
+        barIcons(false, foot())
+        decorView.postDelayed({ barIcons(dark(), foot()) }, ICONS_BACK_MS)
     }, ICONS_AGAIN_MS)
 }
 
