@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 01:03]
+// LAST_UPDATED: [2026-12-25 Fri 01:12]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -396,20 +396,6 @@ class CompleterTest {
         )
         assertTrue("amber" in labels("theme am"))
         assertTrue(labels("config set no.such.key ").isEmpty())
-    }
-
-    /** `config get` and `config reset` take several keys and no value, so the place after a key offers other keys. */
-    @Test
-    fun configGetAndResetOfferMoreKeys() {
-        for (sub in listOf("get", "reset")) {
-            val rows = lines("config $sub clock.24h ")
-            assertTrue(rows.toString(), "config $sub clock.24h font.size" in rows.map { it.trim() })
-            assertTrue(rows.toString(), rows.none { it.trim() == "config $sub clock.24h on" || it.trim() == "config $sub clock.24h clock.24h" })
-        }
-        assertTrue("all" in labels("config reset "))
-        assertFalse("all" in labels("config get "))
-        entersAs("config get clock.24h font.si", "config get clock.24h font.size")
-        entersAs("config reset al", null)
     }
 
     /** `config set tty.<part> ` offers gui and tty, and says beside each what it does, as `home.style` does. */
@@ -1090,6 +1076,20 @@ class CompleterReviewTest {
         assertEquals("Enter's line for '$text'", line, completer.enterLine(text))
         assertEquals("Enter's row for '$text'", line, enterRow(text))
         assertTrue(text, completer.suggestions(text).drop(1).none { it.enter })
+    }
+
+    /** `config get` and `config reset` take several keys and no value, so the place after a key offers other keys. */
+    @Test
+    fun configGetAndResetOfferMoreKeys() {
+        for (sub in listOf("get", "reset")) {
+            val rows = lines("config $sub clock.24h ")
+            assertTrue(rows.toString(), "config $sub clock.24h font.size" in rows.map { it.trim() })
+            assertTrue(rows.toString(), rows.none { it.trim() == "config $sub clock.24h on" || it.trim() == "config $sub clock.24h clock.24h" })
+        }
+        assertTrue("all" in labels("config reset "))
+        assertFalse("all" in labels("config get "))
+        entersAs("config get clock.24h font.si", "config get clock.24h font.size")
+        entersAs("config reset al", null)
     }
 
     /** `gui fe`: only feeds starts with it, so its row is first and highlighted, and Enter runs it. */

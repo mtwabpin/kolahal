@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 01:03]
+// LAST_UPDATED: [2026-12-25 Fri 01:12]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -81,7 +81,7 @@ class ShaderCompletionTest {
         assertEquals(ShaderBox.NAMES.toSet() - "snow", of("check", "snow", "").toSet())
         assertEquals(listOf("0", "1", "2"), of("set", "snow", "amount", ""))
         assertEquals(listOf("round", "star"), of("set", "snow", "shape", ""))
-        assertTrue(of("reset", "snow", "amount", "").isEmpty())
+        assertTrue(of("reset", "snow", "amount", "shape", "").isEmpty())
         assertTrue(of("set", "other", "").isEmpty())
         assertTrue(of("use", "snow", "").isEmpty())
         val follow = ShaderCommands.completions(listOf("shader", "follow", "snow", "amount", ""), values = { listOf("battery") }, params = { params })
