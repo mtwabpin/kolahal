@@ -1,10 +1,12 @@
-// LAST_UPDATED: [2026-12-23 Wed 20:02]
+// LAST_UPDATED: [2026-12-24 Thu 15:07]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.mtwabpin.kolahal.data.Config
+import com.mtwabpin.kolahal.data.Lab
 import com.mtwabpin.kolahal.data.LogEntry
 import com.mtwabpin.kolahal.data.LogKind
 import com.mtwabpin.kolahal.data.LogRepository
@@ -66,23 +68,26 @@ class ScriptEditorViewModel(app: Application) : AndroidViewModel(app) {
     /** True when the script wasn't there to open. The window closes. */
     val missing: StateFlow<Boolean> = _missing.asStateFlow()
 
-    /** The line the editor opens at, the first time: an error's. Null for none. */
-    var startLine: Int? = null
+    /** Where the editor opens, the first time: an error's line. Null for none. */
+    var start: CodePlace? = null
         private set
 
-    private val _jumps = Channel<Int>(Channel.CONFLATED)
+    private val _jumps = Channel<CodePlace>(Channel.CONFLATED)
 
     /** Lines asked for once the editor is open: the same script opened again from an error's line. */
-    val jumps: Flow<Int> = _jumps.receiveAsFlow()
+    val jumps: Flow<CodePlace> = _jumps.receiveAsFlow()
+
+    /** What edits the plugin's modules too. Null while Lab's plugin files are off: the editor has the main file only, as it was opened. */
+    val files: PluginFilesEdits? = if (Lab.pluginFiles(Config.get(app))) Files() else null
 
     /**
-     * Opens script [id] at [line] when given. Later calls do nothing: the window was built again, its
+     * Opens script [id] at [place] when given. Later calls do nothing: the window was built again, its
      * script is open already.
      */
-    fun open(id: Long, line: Int?) {
+    fun open(id: Long, place: CodePlace?) {
         if (this.id != null) return
         this.id = id
-        startLine = line
+        start = place?.takeIf(::shown)
         viewModelScope.launch {
             val s = withContext(io) { edits.read(id) }
             if (s == null) _missing.value = true else _script.value = s
@@ -92,10 +97,13 @@ class ScriptEditorViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** The same script was opened again, at [line]: the cursor goes there. */
-    fun jump(line: Int) {
-        _jumps.trySend(line)
+    /** The same script was opened again, at [place]: the cursor goes there. */
+    fun jump(place: CodePlace) {
+        if (shown(place)) _jumps.trySend(place)
     }
+
+    /** Whether the editor has the file of [place]. */
+    private fun shown(place: CodePlace) = place.module == null || files != null
 
     /** The window is in front again: the script is read again, as it may have changed meanwhile. */
     fun onShown() {
@@ -123,6 +131,24 @@ class ScriptEditorViewModel(app: Application) : AndroidViewModel(app) {
     /** Saves the text and runs the script ([ScriptEdits.run]). */
     suspend fun run(request: SaveRequest, args: List<String>, event: Map<String, Any?>?): CodeSave =
         after(withContext(io) { edits.run(id ?: return@withContext CodeSave.Gone, request, args, event) })
+
+    /** The calls of [files]. As [save], each goes on to its end once called, and the script is read again before it answers. */
+    private inner class Files : PluginFilesEdits {
+        private suspend fun <T> call(gone: T, block: (Long) -> T): T =
+            saves.async { withContext(io) { block(id ?: return@withContext gone) }.also { read() } }.await()
+
+        private suspend fun edit(block: (Long) -> ModuleEdit) = call(ModuleEdit.Gone, block)
+
+        override suspend fun save(files: FilesToSave) = call(FilesSave(CodeSave.Gone)) { edits.saveFiles(it, files) }
+
+        override suspend fun run(files: FilesToSave, args: List<String>, event: Map<String, Any?>?) =
+            call(FilesSave(CodeSave.Gone)) { edits.runFiles(it, files, args, event) }
+
+        override suspend fun add(module: String) = edit { edits.addModule(it, module) }
+        override suspend fun rename(module: String, to: String) = edit { edits.renameModule(it, module, to) }
+        override suspend fun delete(module: String) = edit { edits.deleteModule(it, module) }
+        override suspend fun undo(change: ModuleUndo) = edit { edits.undo(change) }
+    }
 
     /**
      * What the editor shows next after [result]: the stored copy is read now, before the editor takes

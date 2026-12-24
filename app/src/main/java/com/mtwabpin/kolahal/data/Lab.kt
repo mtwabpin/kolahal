@@ -1,7 +1,8 @@
-// LAST_UPDATED: [2026-12-24 Thu 13:49]
+// LAST_UPDATED: [2026-12-24 Thu 15:09]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
+import android.content.Context
 import android.os.Build
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -198,6 +199,13 @@ object Lab {
                 "help learn shows one command and a line to try.\nOnce you have run it, the next one follows.\nThe commands you typed before are skipped",
             ),
         ),
+
+        /**
+         * A plugin's modules in the plugin editor: a Files button that opens, adds, renames and deletes them, one save for
+         * all, and an error in one opens it. Its switch ([Keys.LAB_PLUGIN_FILES]) is on the Lab page, in place of a row.
+         * Running, installing and backing up such a plugin never ask for it.
+         */
+        PLUGIN_FILES,
     }
 
     /** The features with a switch of their own, in the order of the Lab page. */
@@ -235,6 +243,13 @@ object Lab {
 
     /** The features that are on in [config], in order ([has]), as the commands see them (`LabCommands`). */
     fun features(config: Config): List<Feature> = Feature.entries.filter { has(config, it) }
+
+    /** Whether the plugin editor has the plugin's modules too: Lab is on, and so is the switch ([Keys.LAB_PLUGIN_FILES]). */
+    fun pluginFiles(config: Config): Boolean = has(config, Feature.PLUGIN_FILES) && config[Keys.LAB_PLUGIN_FILES]
+
+    /** The same for a run, whose process doesn't see the settings change ([SharedSettings]). */
+    fun pluginFiles(context: Context): Boolean =
+        SharedSettings.get(context, Keys.LAB_ON) && SharedSettings.get(context, Keys.LAB_PLUGIN_FILES)
 
     /** The features Lab offers, in order: Settings' Lab page has a row for each that has a [Feature.row], and a switch for the others. */
     fun features(on: Boolean, sdk: Int): List<Feature> = Feature.entries.filter { has(on, it, sdk) }

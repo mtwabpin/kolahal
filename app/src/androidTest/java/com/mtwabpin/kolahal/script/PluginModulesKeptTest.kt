@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 13:03]
+// LAST_UPDATED: [2026-12-24 Thu 14:15]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -68,8 +68,24 @@ class PluginModulesKeptTest {
     private fun mine() = repo.byName("mk-weather")!!
 
     /** The plugin mk-weather as you made it, with the module days. */
-    private fun made(text: String = "return 'sunny'") = PluginPack.put(context, "mk-weather", mapOf("modules/days.lua" to text), code) {
-        repo.create("mk-weather", ScriptLang.LUA, code)
+    private fun made(text: String = "return 'sunny'") = repo.create("mk-weather", ScriptLang.LUA, code, files = mapOf("modules/days.lua" to text))
+
+    /** Something after the code is stored fails: the timers can't be read back, say. */
+    @Test
+    fun aFailureAfterTheCodeIsStoredKeepsItsModules() {
+        install(listed(code, "days.lua" to "return 1"))
+        val second = listed("$code\nlog(2)", "days.lua" to "return 2")
+        // The kv table refuses what follows from an update: its status line and the like. The code is in another table.
+        val db = com.mtwabpin.kolahal.data.Db.get(context).writableDatabase
+        db.execSQL("CREATE TRIGGER mk_fail BEFORE DELETE ON kv BEGIN SELECT RAISE(ABORT, 'no'); END")
+        try {
+            db.execSQL("INSERT OR REPLACE INTO kv (scope, k, v) VALUES ('status', 'mk-weather', 'x')")
+            runCatching { install(second) }
+        } finally {
+            db.execSQL("DROP TRIGGER mk_fail")
+        }
+        assertEquals(second.sha256, sha256Hex(mine().code.toByteArray()))
+        assertEquals("the new code has the new module", mapOf("days" to "return 2"), mine().modules)
     }
 
     /** kolahal-scripts' list has mk-weather with [modules], by their files' names, and answers with its files. Its entry there. */
@@ -101,7 +117,7 @@ class PluginModulesKeptTest {
         assertEquals(ScriptCatalog.State.INSTALLED, catalog.state(second, repo.all()))
 
         // A module you changed is your edit, and an update doesn't write over it by itself.
-        PluginPack.put(context, "mk-weather", mapOf("modules/days.lua" to "return 'mine'"), code) {}
+        PluginPack.put(context, "mk-weather", mapOf("modules/days.lua" to "return 'mine'")) {}
         assertEquals(ScriptCatalog.State.MODIFIED, catalog.state(second, repo.all()))
         assertTrue(catalog.copy(mine(), second)!!.edited)
         val third = listed(code, "days.lua" to "return 3")
@@ -111,6 +127,30 @@ class PluginModulesKeptTest {
         install(third, replace = true)
         assertEquals(mapOf("days" to "return 3"), mine().modules)
         assertFalse(catalog.copy(mine(), third)!!.edited)
+    }
+
+    /** Kolahal ends inside an update that changes a module alone: the old one runs until the start, and after it. */
+    @Test
+    fun anUpdateCutShortRunsTheOldModule() {
+        val s = made()
+        val root = PluginPack.dir(context, "mk-weather").parentFile!!
+        val at = File(dir, "at")
+        var inBetween: Map<String, String>? = null
+        runCatching {
+            PluginPack.replace(context, "mk-weather", mapOf("modules/days.lua" to "return 'new'")) {
+                inBetween = mine().modules
+                for (name in listOf("mk-weather", "mk-weather.old")) File(root, name).copyRecursively(File(at, name))
+                error("ended")
+            }
+        }
+        assertEquals("the code isn't stored yet", mapOf("days" to "return 'sunny'"), inBetween)
+        PluginPack.dir(context, "mk-weather").deleteRecursively()
+        at.copyRecursively(root)
+        assertEquals(mapOf("days" to "return 'sunny'"), mine().modules)
+        repo.settleModules()
+        assertEquals(mapOf("days" to "return 'sunny'"), mine().modules)
+        assertFalse(File(root, "mk-weather.old").exists())
+        assertEquals(s.code, mine().code)
     }
 
     /** A module that isn't the list's stops the whole update: the main file stays too. */
@@ -156,7 +196,7 @@ class PluginModulesKeptTest {
         Backup(context).export(Uri.fromFile(file))
         Backup(context).import(Uri.fromFile(file))
         assertTrue(mine().enabled)
-        PluginPack.put(context, "mk-weather", mapOf("modules/days.lua" to "return 'rain'"), code) {}
+        PluginPack.put(context, "mk-weather", mapOf("modules/days.lua" to "return 'rain'")) {}
         Backup(context).import(Uri.fromFile(file))
         assertEquals(mapOf("days" to "return 'sunny'"), mine().modules)
         assertFalse(mine().enabled)
@@ -182,6 +222,23 @@ class PluginModulesKeptTest {
         assertEquals(mapOf("days" to "return 'sunny'"), mine().modules)
     }
 
+    /** A backup that lacks one of its modules: here it stays, and where there is none it is named, also with nothing said of modules. */
+    @Test
+    fun aModuleTheBackupLacksIsKeptOrNamed() {
+        val two = "-- @modules days, icons\nlog(1)"
+        val s = repo.create("mk-weather", ScriptLang.LUA, two, files = mapOf("modules/days.lua" to "return 1", "modules/icons.lua" to "return 2"))
+        val lacks = backup { if (it["name"] == "mk-weather") it["modules"] = mapOf("days.lua" to "return 1") }
+        assertEquals(emptyList<String>(), Backup(context).import(lacks).skipped.filter { "mk-weather" in it })
+        assertEquals(mapOf("days" to "return 1", "icons" to "return 2"), mine().modules)
+        repo.delete(s.id)
+        assertEquals(listOf("modules of plugin mk-weather (icons.lua)"), Backup(context).import(lacks).skipped.filter { "mk-weather" in it })
+        // The same again: nothing changes, and it is still said.
+        assertEquals(listOf("modules of plugin mk-weather (icons.lua)"), Backup(context).import(lacks).skipped.filter { "mk-weather" in it })
+        val silent = backup { if (it["name"] == "mk-weather") it.remove("modules") }
+        repo.delete(mine().id)
+        assertEquals(listOf("modules of plugin mk-weather (days.lua, icons.lua)"), Backup(context).import(silent).skipped.filter { "mk-weather" in it })
+    }
+
     /** A name in a backup never becomes a path. */
     @Test
     fun aBackupsNameIsNoPath() {
@@ -189,7 +246,7 @@ class PluginModulesKeptTest {
         val bad = backup { if (it["name"] == "mk-weather") it["modules"] = mapOf("../../mk-out.lua" to "return 1") }
         repo.delete(s.id)
         val result = Backup(context).import(bad)
-        assertEquals(listOf("modules of plugin mk-weather"), result.skipped.filter { "mk-weather" in it })
+        assertEquals(listOf("modules of plugin mk-weather (days.lua)"), result.skipped.filter { "mk-weather" in it })
         assertEquals(emptyMap<String, String>(), mine().modules)
         assertFalse(File(context.filesDir, "mk-out.lua").exists())
         assertFalse(File(context.filesDir, "plugin-shaders/mk-out.lua").exists())
@@ -222,6 +279,27 @@ class PluginModulesKeptTest {
         repo.saveCode(mine().id, "log(1)", byUser = true)
         folder.export(tree)
         assertFalse(file.exists())
+    }
+
+    /** A plugin whose module is missing here: the folder's copy, under the plugin's old name, isn't deleted by an export. */
+    @Test
+    @SdkSuppress(minSdkVersion = 29)
+    fun theFolderKeepsAModuleThatIsMissingHere() {
+        val s = made()
+        val picked = TestFolder(context, dir)
+        val tree = DocumentFile.fromTreeUri(picked.context, picked.tree)!!
+        ScriptFolder(picked.context).export(tree)
+        repo.rename(s.id, "mk-plain")
+        assertEquals(mapOf("days" to "return 'sunny'"), repo.byName("mk-plain")!!.modules)
+        PluginPack.put(context, "mk-plain", emptyMap()) {}
+        ScriptFolder(picked.context).export(tree)
+        val copy = File(dir, "modules/mk-weather/days.lua")
+        assertEquals("return 'sunny'", copy.readText())
+        // Once it is here again, the next export tidies up.
+        PluginPack.put(context, "mk-plain", mapOf("modules/days.lua" to "return 'sunny'")) {}
+        ScriptFolder(picked.context).export(tree)
+        assertFalse(copy.exists())
+        assertTrue(File(dir, "modules/mk-plain/days.lua").exists())
     }
 
     @Test

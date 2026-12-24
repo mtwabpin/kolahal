@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 13:03]
+// LAST_UPDATED: [2026-12-24 Thu 14:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -69,7 +69,7 @@ class ScriptFolder(private val context: Context) {
         val deleted = prefs.getStringSet(KEY_EXPORTED, emptySet()).orEmpty()
             .filterTo(HashSet()) { it !in current && !DamagedDb.held(context, DamagedDb.MAIN) }
         deleted.forEach { files[it]?.delete() }
-        exportModules(dir, all, deletedToo = prefs.getStringSet(KEY_EXPORTED, emptySet()).orEmpty())
+        val held = exportModules(dir, all, deletedToo = prefs.getStringSet(KEY_EXPORTED, emptySet()).orEmpty())
         // Keep the manifest entries of other phones' scripts too. Otherwise a phone that imports them
         // later would give them the timers their code suggests, not the ones set for them.
         val mine = all.mapTo(HashSet()) { it.name }
@@ -106,7 +106,7 @@ class ScriptFolder(private val context: Context) {
             it.write(Json.stringify(manifest).toByteArray())
         }
         // Remember what this export wrote. The next export deletes the files of scripts removed since then.
-        prefs.edit { putStringSet(KEY_EXPORTED, current + all.flatMap { modulePaths(it) }) }
+        prefs.edit { putStringSet(KEY_EXPORTED, current + all.flatMap { modulePaths(it) } + held) }
         return all.size
     }
 
@@ -116,18 +116,21 @@ class ScriptFolder(private val context: Context) {
     /**
      * Writes the modules of [all] into the folder [dir], and removes those that the last export wrote ([deletedToo]) and no
      * plugin here has now, by the rule for the plugins' own files. The folder isn't touched when there are neither.
+     * While a plugin here misses a module, the ones in the folder by its name stay, under any plugin's name: they may be the
+     * last copy. Returns those, for a later export to remove.
      */
-    private fun exportModules(dir: DocumentFile, all: List<Script>, deletedToo: Set<String>) {
+    private fun exportModules(dir: DocumentFile, all: List<Script>, deletedToo: Set<String>): Set<String> {
         val current = all.flatMap { modulePaths(it) }.toSet()
-        val gone = if (DamagedDb.held(context, DamagedDb.MAIN)) emptyList()
-        else deletedToo.filter { it.startsWith(PluginPack.MODULES) && it !in current }
-        if (current.isEmpty() && gone.isEmpty()) return
+        val missing = all.flatMapTo(HashSet<String>()) { s -> s.required.filterValues { it == null }.keys.map { "$it.${s.lang.ext}" } }
+        val (held, gone) = (if (DamagedDb.held(context, DamagedDb.MAIN)) emptyList()
+        else deletedToo.filter { it.startsWith(PluginPack.MODULES) && it !in current }).partition { it.substringAfterLast('/') in missing }
+        if (current.isEmpty() && gone.isEmpty()) return held.toSet()
         val root = dir.findFile(MODULES)?.takeIf { it.isDirectory }
         for (path in gone) {
             val (_, plugin, file) = path.split('/').takeIf { it.size == 3 } ?: continue
             root?.findFile(plugin)?.takeIf { it.isDirectory }?.findFile(file)?.delete()
         }
-        if (current.isEmpty()) return
+        if (current.isEmpty()) return held.toSet()
         val to = root ?: dir.createDirectory(MODULES) ?: throw IllegalStateException("can't create $MODULES")
         for (s in all) {
             if (s.modules.isEmpty()) continue
@@ -141,6 +144,7 @@ class ScriptFolder(private val context: Context) {
                 context.contentResolver.openOutputStream(file.uri, "wt")!!.use { it.write(text.toByteArray()) }
             }
         }
+        return held.toSet()
     }
 
     /**

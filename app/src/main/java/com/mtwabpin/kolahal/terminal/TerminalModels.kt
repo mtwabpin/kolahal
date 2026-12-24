@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:33]
+// LAST_UPDATED: [2026-12-24 Thu 15:09]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -72,7 +72,7 @@ sealed interface UiEvent {
      * window of its own for each script. With [line], the cursor goes to that line, also in a window
      * that is open already.
      */
-    data class OpenScriptEditor(val id: Long, val line: Int? = null) : UiEvent
+    data class OpenScriptEditor(val id: Long, val line: Int? = null, val module: String? = null) : UiEvent
 
     /** `shader edit`, the shader's details: opens shader [name] in the shader editor, a window of its own for each shader. */
     data class OpenShaderEditor(val name: String) : UiEvent

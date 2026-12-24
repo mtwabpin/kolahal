@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:47]
+// LAST_UPDATED: [2026-12-24 Thu 15:07]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -2024,6 +2024,10 @@ class WidgetWordsTest {
             WidgetWords.cardError("weather: status: no option colour\nOptions: progress, color\nTap to edit line 7")
         )
         // A switch that is off stopped the run: the log line allows it.
+        assertEquals(
+            "weather: bad value (days.lua, line 7)",
+            WidgetWords.cardError("weather: bad value\nTap to edit days.lua, line 7")
+        )
         assertEquals(
             "weather: internet is off for this plugin",
             WidgetWords.cardError("weather: internet is off for this plugin\nTap to allow it")

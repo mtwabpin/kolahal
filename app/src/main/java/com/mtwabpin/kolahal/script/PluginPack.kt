@@ -1,9 +1,11 @@
-// LAST_UPDATED: [2026-12-24 Thu 13:03]
+// LAST_UPDATED: [2026-12-24 Thu 14:23]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
 import android.content.Context
+import com.mtwabpin.kolahal.data.KvStore
 import com.mtwabpin.kolahal.data.ScriptLang
+import com.mtwabpin.kolahal.data.Stores
 import com.mtwabpin.kolahal.data.sha256Hex
 import com.mtwabpin.kolahal.shader.ShaderCatalog
 import com.mtwabpin.kolahal.shader.ShaderMeta
@@ -14,6 +16,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import java.io.File
 import java.io.IOException
+import java.util.UUID
 
 /**
  * The files a plugin brings with it: shaders (`@shaders`), for its own page and pictures, and the web files (`@web`) of
@@ -21,7 +24,7 @@ import java.io.IOException
  * come and go with it, and the Shaders tab doesn't list its shaders.
  * - They come from Get plugins ([ScriptCatalog.install]), a backup ([restore]), a file or a folder ([ScriptImport]), and
  *   modules also from you ([PluginModules]).
- * - A folder for each plugin, by its name: a rename moves it, and a delete deletes it.
+ * - A folder for each plugin, by its name: a [rename] moves it, and a delete deletes it.
  * - Everywhere they are one map, text by name: a shader's name has no dot (`rings`), a web file's has its ending
  *   (`lesson.html`), and a module's has its folder too (`modules/forecast.lua`), so the three never meet.
  */
@@ -47,8 +50,16 @@ object PluginPack {
     private val WEB = Regex("[a-z0-9][a-z0-9-]{0,39}\\.(html|css|js|svg)")
     private val MODULE = Regex("modules/[a-z0-9][a-z0-9-]{0,39}\\.(lua|js)")
 
-    /** In the modules' folder: the SHA-256 of the main file they came with ([folderFor]). No module's name starts with a dot. */
-    private const val MAIN = "modules/.main"
+    /**
+     * In the modules' folder: the id of this version of the files, another one at each [replace]. The database has the id of
+     * the version that belongs to the code stored ([note]). Under it a line for each module, its SHA-256 and its name, so that
+     * a reader knows whether what it read is of this version. No module's name starts with a dot.
+     */
+    private const val VERSION = "modules/.version"
+
+    /** How often [modules] reads again when the files changed under it, and how long it waits before. A swap of the folders takes less, and one update rarely follows another. */
+    private const val READS = 60
+    private const val READ_AGAIN_MS = 5L
 
     /** Held while a plugin's files change. */
     private val LOCK = Any()
@@ -118,71 +129,122 @@ object PluginPack {
      * The modules that [plugin]'s main file [code] names, text by name (`forecast`), in its order. One whose file isn't
      * there is left out. Empty, with nothing read, for a plugin without an `@modules` line.
      * - Only files of the plugin's language [lang] count, and only those the line names.
-     * - It takes no lock, as the script list is read inside a step of the database, which [put]'s change waits for. While
-     *   [put] is at work it reads the files that belong to [code] ([folderFor]).
+     * - It takes no lock, as the script list is read inside a step of the database, which [replace]'s change waits for. While
+     *   [replace] is at work it reads the files that belong to the code stored ([folderFor]), all of one version: when they
+     *   change while they are read, it reads them again. A file that isn't as its version has it counts as missing.
      */
     fun modules(context: Context, plugin: String, code: String, lang: ScriptLang): Map<String, String> =
-        modules(root(context), plugin, code, lang)
+        modules(root(context), plugin, code, lang) { stored(context, plugin) }
 
-    internal fun modules(root: File, plugin: String, code: String, lang: ScriptLang): Map<String, String> {
+    internal fun modules(root: File, plugin: String, code: String, lang: ScriptLang, stored: () -> String? = { null }): Map<String, String> {
         val names = ScriptMeta.parse(code).modules
         if (names.isEmpty() || !ScriptNames.NAME.matches(plugin)) return emptyMap()
-        val folder = folderFor(root, plugin, code)
-        return names.mapNotNull { name ->
-            runCatching { File(folder, moduleFile(name, lang)).takeIf { it.isFile }?.readText() }.getOrNull()?.let { name to it }
-        }.toMap()
+        var found = emptyMap<String, String>()
+        repeat(READS) { read ->
+            if (read > 0) Thread.sleep(READ_AGAIN_MS)
+            val folder = folderFor(root, plugin, stored)
+            val version = versionOf(folder)
+            val texts = names.mapNotNull { name ->
+                runCatching { File(folder, moduleFile(name, lang)).takeIf { it.isFile }?.readText() }.getOrNull()?.let { name to it }
+            }.toMap()
+            // No modules at all, and not because the folder was moved a moment ago.
+            if (version == null && folderFor(root, plugin, stored) == folder && versionOf(folder) == null) return emptyMap()
+            val sums = version?.sums.orEmpty()
+            found = texts.filter { (name, text) -> sums[moduleFile(name, lang)] == sha256Hex(text.toByteArray()) }
+            if (version != null && names.all { it in found || moduleFile(it, lang) !in sums }) return found
+            // Nothing changed meanwhile: a file is damaged, and reading it again wouldn't help.
+            if (version != null && folderFor(root, plugin, stored) == folder && versionOf(folder)?.id == version.id) return found
+        }
+        return found
     }
 
+    /** What [VERSION] says: the version's [id], and each module's SHA-256. */
+    private class Version(val id: String, val sums: Map<String, String>) {
+        fun text() = (listOf(id) + sums.map { (name, sum) -> "$sum $name" }).joinToString("\n")
+    }
+
+    /** The version of the files in [folder]. Null for files without modules. */
+    private fun versionOf(folder: File): Version? = runCatching { File(folder, VERSION).readLines() }.getOrNull()?.takeIf { it.isNotEmpty() }
+        ?.let { lines -> Version(lines.first(), lines.drop(1).associate { it.substringAfter(' ') to it.substringBefore(' ') }) }
+
     /**
-     * The folder with the files that belong to the main file [code] of [plugin]. It is [current], but for the moments in
-     * which [put] has swapped the folders and the new code isn't stored yet: the new folder names another main file then,
-     * and the old one is still beside it.
+     * The folder with the files that belong to [plugin]'s code as it is stored. It is [current], but while the old folder is
+     * still beside it: [replace] is at work then, or was when Kolahal ended. The new files count once the database has their
+     * version ([stored]), which is written in one step with the code. Until then the old ones do: nobody has agreed to the new
+     * ones yet, also when only a module differs.
      */
-    private fun folderFor(root: File, plugin: String, code: String): File {
+    private fun folderFor(root: File, plugin: String, stored: () -> String?): File {
         val dir = current(root, plugin)
         val old = old(root, plugin)
         if (dir == old || !old.exists()) return dir
-        val main = runCatching { File(dir, MAIN).readText() }.getOrNull() ?: return dir
-        return if (main == hashOf(code)) dir else old
+        // Files without a version have no modules, neither these nor the old ones.
+        val version = versionOf(dir) ?: return dir
+        return if (version.id == stored()) dir else old
     }
 
-    private fun hashOf(code: String) = sha256Hex(code.toByteArray())
+    /** The version of [plugin]'s files that belongs to its code as it is stored, for those with modules. A change of them is another one. */
+    internal fun stored(context: Context, plugin: String): String? = KvStore(context, Stores.PLUGIN_FILES).get(plugin)
 
     /**
-     * Makes the folders whole again when the process ended inside [put], so that the modules are those of the code stored
-     * ([code], read once no other change is at work). Called at the start, before anything changes the files.
+     * Stores the [version] that [replace] gives its change as that of [plugin]'s files. For the same step of the database that
+     * stores the plugin's code: from then on the new files count. Without a version, for files without modules, nothing.
      */
-    fun settle(context: Context, plugin: String, code: () -> String?) = settle(root(context), plugin, code)
+    fun note(context: Context, plugin: String, version: String) {
+        if (version.isNotEmpty()) KvStore(context, Stores.PLUGIN_FILES).set(plugin, version)
+    }
 
-    internal fun settle(root: File, plugin: String, code: () -> String?): Unit = synchronized(LOCK) {
-        if (!old(root, plugin).exists()) return
-        mend(root, plugin)
+    /**
+     * Makes the folders whole again when the process ended inside [replace] or [rename]. Called at the start, before anything
+     * changes the files, with the [names] of the plugins there are.
+     */
+    fun settle(context: Context, names: Set<String>) = settle(root(context), names) { stored(context, it) }
+
+    internal fun settle(root: File, names: Set<String>, stored: (String) -> String?): Unit = synchronized(LOCK) {
+        val found = root.list().orEmpty()
+        found.filter { it.endsWith(FROM) }.forEach {
+            // The rename was stored, or it wasn't: then the files are where they belong.
+            if (it.removeSuffix(FROM) in names) finishRename(root, it.removeSuffix(FROM)) else File(root, it).delete()
+        }
+        found.filter { it.endsWith(OLD) }.map { it.removeSuffix(OLD) }.forEach { plugin -> settle(root, plugin) { stored(plugin) } }
+    }
+
+    internal fun settle(root: File, plugin: String, stored: () -> String?): Unit = synchronized(LOCK) {
+        finishRename(root, plugin)
+        val dir = File(root, plugin)
         val old = old(root, plugin)
         if (!old.exists()) return
-        val dir = File(root, plugin)
-        if (folderFor(root, plugin, code() ?: return) == old) {
-            dir.deleteRecursively()
-            old.renameTo(dir)
-        } else old.deleteRecursively()
+        if (dir.exists() && folderFor(root, plugin, stored) == dir) return remove(root, plugin, old)
+        if (dir.exists()) remove(root, plugin, dir)
+        old.renameTo(dir)
+    }
+
+    /** Deletes [folder], one of [plugin]'s. It is out of the way at once, so no reader finds half of it. */
+    private fun remove(root: File, plugin: String, folder: File) {
+        val gone = File(root, "$plugin.gone")
+        gone.deleteRecursively()
+        if (!folder.renameTo(gone)) folder.deleteRecursively()
+        gone.deleteRecursively()
     }
 
     /**
-     * The folder [plugin]'s files are in now: its own, or the one [put] had set aside when its process ended between the
-     * two renames. Every process reads by it, and none moves a folder for it, as [put] may be at work in another one.
+     * The folder [plugin]'s files are in now: its own, or the one [replace] had set aside when its process ended between the
+     * two renames. Every process reads by it, and none moves a folder for it, as [replace] may be at work in another one.
      */
     private fun current(root: File, plugin: String): File {
-        val dir = File(root, plugin)
-        return if (dir.exists()) dir else old(root, plugin).takeIf { it.exists() } ?: dir
+        val home = homeOf(root, plugin)
+        val dir = File(root, home)
+        // Moved in this moment, it is under its own name.
+        return if (dir.exists()) dir else old(root, home).takeIf { it.exists() } ?: File(root, plugin)
     }
 
-    /** Where [put] sets [plugin]'s files aside. No plugin's name has a dot. */
-    private fun old(root: File, plugin: String) = File(root, "$plugin.old")
-
-    /** Puts back what an interrupted [put] left aside, before the folders change. */
-    private fun mend(root: File, plugin: String) {
-        val dir = File(root, plugin)
-        current(root, plugin).takeIf { it != dir }?.renameTo(dir)
+    /** The name of the folder [plugin]'s files are in: its own, or the one it had before a [rename] that isn't finished. */
+    private fun homeOf(root: File, plugin: String): String {
+        if (File(root, plugin).exists() || old(root, plugin).exists()) return plugin
+        return runCatching { File(root, plugin + FROM).takeIf { it.exists() }?.readText() }.getOrNull()?.takeIf(ScriptNames.NAME::matches) ?: plugin
     }
+
+    /** Where [replace] sets [plugin]'s files aside. No plugin's name has a dot. */
+    private fun old(root: File, plugin: String) = File(root, plugin + OLD)
 
     /** The text of each file [plugin] brought, by name. */
     fun all(context: Context, plugin: String): Map<String, String> = all(root(context), plugin)
@@ -198,56 +260,70 @@ object PluginPack {
     }
 
     /**
-     * Makes [files], text by name, the ones [plugin] has, together with [change], which changes the plugin itself.
+     * Makes [files], text by name, the ones [plugin] has, together with [change], which stores the plugin's code.
      * The files are written beside the old ones first, then the folders are swapped. When any of it fails, [change]
      * too, the old ones are back as they were and the error is thrown.
      *
-     * [main]: the plugin's code once [change] is done. It is noted beside the modules, so a run in another process that
-     * reads in between never gets the modules of one version with the main file of the other ([modules]).
+     * [change] gets the version of the files, and hands it to [note] in the step of the database that stores the code. It is
+     * empty for files without modules. The code and its modules are then of one version at every moment, for a run in another
+     * process and also when Kolahal is ended in between.
      */
-    fun <T> put(context: Context, plugin: String, files: Map<String, String>, main: String?, change: () -> T): T =
-        put(root(context), plugin, files, main, change)
+    fun <T> replace(context: Context, plugin: String, files: Map<String, String>, change: (version: String) -> T): T =
+        replace(root(context), plugin, files, { stored(context, plugin) }, change)
 
+    /** [replace], for files that change without the plugin's code. */
     fun <T> put(context: Context, plugin: String, files: Map<String, String>, change: () -> T): T =
-        put(root(context), plugin, files, null, change)
+        replace(context, plugin, files) { version -> change().also { note(context, plugin, version) } }
 
     internal fun <T> put(root: File, plugin: String, files: Map<String, String>, change: () -> T): T =
-        put(root, plugin, files, null, change)
+        replace(root, plugin, files, { null }) { change() }
 
-    internal fun <T> put(root: File, plugin: String, files: Map<String, String>, main: String?, change: () -> T): T = synchronized(LOCK) {
+    internal fun <T> replace(root: File, plugin: String, files: Map<String, String>, stored: () -> String?, change: (version: String) -> T): T = synchronized(LOCK) {
         require(files.keys.all { isShader(it) || isWeb(it) || isModule(it) }) { "a file's name can't be used" }
+        settle(root, plugin, stored)
         val dir = File(root, plugin)
-        mend(root, plugin)
-        if (files.isEmpty() && !dir.exists()) return change()
+        // Its files are still under the name it had, and can't be moved.
+        if (homeOf(root, plugin) != plugin) throw IOException(FAILED)
+        if (files.isEmpty() && !dir.exists()) return change("")
         val same = runCatching { files == all(root, plugin) }.getOrDefault(false)
         val new = File(root, "$plugin.new")
         val old = old(root, plugin)
         new.deleteRecursively()
-        old.deleteRecursively()
+        // Also over a version that had modules, and with no file at all: the folder says then that the old ones don't count.
+        val marked = files.keys.any(::isModule) || File(dir, MODULES).exists()
+        val version = if (marked) UUID.randomUUID().toString() else ""
         var placed = false
+        var undone = false
         try {
-            if (files.isNotEmpty()) {
+            if (files.isNotEmpty() || marked) {
                 if (!new.mkdirs()) throw IOException(FAILED)
-                // Also over a version that had modules: a run of that one needs to know that these files aren't its own.
-                if (files.keys.any(::isModule) || File(dir, MODULES).exists()) {
+                if (marked) {
                     if (!File(new, MODULES).mkdir()) throw IOException(FAILED)
-                    main?.let { File(new, MAIN).writeText(hashOf(it)) }
+                    val sums = files.filterKeys(::isModule).mapValues { sha256Hex(it.value.toByteArray()) }
+                    File(new, VERSION).writeText(Version(version, sums).text())
                 }
                 for ((name, text) in files) File(new, fileOf(name)).writeText(text)
             }
             if (dir.exists() && !dir.renameTo(old)) throw IOException(FAILED)
-            if (files.isNotEmpty()) {
+            if (new.exists()) {
                 if (!new.renameTo(dir)) throw IOException(FAILED)
                 placed = true
             }
-            change()
+            change(version)
         } catch (e: Throwable) {
-            if (placed) dir.deleteRecursively()
-            if (old.exists()) old.renameTo(dir)
+            // The database is asked: an error after the code was stored doesn't take its files back.
+            undone = !marked || runCatching { stored() }.getOrNull() != version
+            if (undone) {
+                if (placed) remove(root, plugin, dir)
+                if (old.exists()) old.renameTo(dir)
+            }
             throw e
         } finally {
             new.deleteRecursively()
-            old.deleteRecursively()
+            if (!undone) {
+                if (old.exists()) remove(root, plugin, old)
+                if (files.isEmpty()) remove(root, plugin, dir)
+            }
             // Also when it failed: the new files were there for a moment, and a card may have read them.
             if (!same) changed(plugin)
         }
@@ -287,19 +363,73 @@ object PluginPack {
     /** The modules among the files of [plugin] ([all]), named in its `@modules` line or not. */
     fun modulesOf(context: Context, plugin: String): Map<String, String> = all(context, plugin).filterKeys(::isModule)
 
-    /** The plugin [from] is now called [to]. */
-    fun rename(context: Context, from: String, to: String): Unit = synchronized(LOCK) {
-        delete(context, to)
-        mend(root(context), from)
-        dir(context, from).takeIf { it.exists() }?.renameTo(dir(context, to))
+    /**
+     * The plugin [from] is called [to] from now on, which [change] stores: that one step of the database and nothing else.
+     * Before it, a note says that the files of [to] are in the folder of [from]. So they are found at every moment, also when
+     * Kolahal ends before the folder has its new name, or can't rename it: that is done later then ([finishRename]).
+     */
+    fun rename(context: Context, from: String, to: String, change: () -> Unit) =
+        rename(root(context), from, to, { stored(context, from) }, change)
+
+    internal fun rename(root: File, from: String, to: String, stored: () -> String?, change: () -> Unit): Unit = synchronized(LOCK) {
+        settle(root, from, stored)
+        val home = homeOf(root, from)
+        // Named back before its folder was moved, it is where it belongs.
+        if (home != to) clear(root, to)
+        val note = File(root, to + FROM)
+        if (home != to && File(root, home).exists()) note.writeText(home)
+        try {
+            change()
+        } catch (e: Throwable) {
+            note.delete()
+            throw e
+        }
+        File(root, from + FROM).delete()
+        finishRename(root, to)
         changed(to)
+    }
+
+    /** Gives [plugin] the folder it still has under the name it had before, if any ([rename]). */
+    private fun finishRename(root: File, plugin: String) {
+        val note = File(root, plugin + FROM)
+        if (!note.exists()) return
+        val home = homeOf(root, plugin)
+        if (home == plugin || !File(root, home).exists() || File(root, home).renameTo(File(root, plugin))) note.delete()
+    }
+
+    /**
+     * Makes the name [plugin] free for one that is created: files left under it aren't its own. Those of a plugin that had the
+     * name and couldn't be moved yet are moved now. Throws when they can't be.
+     */
+    fun free(context: Context, plugin: String) = free(root(context), plugin)
+
+    internal fun free(root: File, plugin: String): Unit = synchronized(LOCK) {
+        for (note in root.list().orEmpty().filter { it.endsWith(FROM) }) {
+            val moved = note.removeSuffix(FROM)
+            if (moved == plugin || homeOf(root, moved) != plugin || !File(root, plugin).exists()) continue
+            finishRename(root, moved)
+            if (File(root, plugin).exists()) throw IOException(FAILED)
+        }
+        clear(root, plugin)
+    }
+
+    /** Deletes what is under the name [plugin]. */
+    private fun clear(root: File, plugin: String) {
+        for (name in listOf(plugin, plugin + OLD, plugin + FROM)) File(root, name).takeIf { it.exists() }?.let { remove(root, plugin, it) }
     }
 
     /** [plugin] was deleted. */
     fun delete(context: Context, plugin: String): Unit = synchronized(LOCK) {
-        dir(context, plugin).deleteRecursively()
-        old(root(context), plugin).deleteRecursively()
+        val root = root(context)
+        val home = homeOf(root, plugin)
+        if (home != plugin) remove(root, plugin, File(root, home))
+        clear(root, plugin)
+        KvStore(context, Stores.PLUGIN_FILES).set(plugin, null)
     }
+
+    /** "weather.from": the name that the plugin weather had, while its files are still in the folder by that name ([rename]). */
+    private const val FROM = ".from"
+    private const val OLD = ".old"
 
     private const val FAILED = "the plugin's files can't be saved"
 }

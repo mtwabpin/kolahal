@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 13:03]
+// LAST_UPDATED: [2026-12-24 Thu 14:15]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -40,11 +40,13 @@ internal class ScriptImport(private val context: Context) {
          * - [change]: what the import did to it.
          * - [off]: its code is new here, so it was left switched off, whatever came with it.
          * - [timersFailed]: its timers could not be set.
+         * - [missing]: the files its `@modules` line names that neither came with it nor were here, as `forecast.lua`.
          */
         data class Imported(
             val change: Change,
             val off: Boolean,
-            val timersFailed: Boolean = false
+            val timersFailed: Boolean = false,
+            val missing: List<String> = emptyList(),
         ) : Outcome
 
         /** Nothing was changed, because of [why]. */
@@ -85,9 +87,11 @@ internal class ScriptImport(private val context: Context) {
      * - [otherFiles]: the files that come with it ([PluginPack]) aren't those the plugin has here. They are reviewed as other
      *   code is, and it no longer counts as the copy installed from Get plugins.
      * - [modules]: the modules that came with the code, as [PluginPack] has them. Null when where it came from has none of them:
-     *   a file picked alone, or a folder or a backup from before there were any. The same code keeps those here then. They
-     *   are code: other ones than those here are reviewed as changed code is, and are put in place together with the code.
-     * - [partial]: take the code also when a module it names is missing, as from a backup, which has what there was.
+     *   a file picked alone, or a folder or a backup from before there were any. The same code keeps those here that didn't
+     *   come ([ImportPlan.modules]). They are code: other ones than those here are reviewed as changed code is, and are put in
+     *   place together with the code.
+     * - [partial]: take the code also when a module it names is missing, as from a backup, which has what there was. The
+     *   caller says which ones are ([Outcome.Imported.missing]).
      * - [resync]: set its timers again even when the import changed nothing. A picked file passes
      *   false: it brings no settings, so only replaced code can move a timer.
      */
@@ -106,12 +110,7 @@ internal class ScriptImport(private val context: Context) {
         val existing = scripts.byName(name)
         val names = ScriptMeta.parse(code).modules
         // What the code gets to run with. For a plugin that names none, nothing here does anything.
-        val came = when {
-            names.isEmpty() -> emptyMap()
-            modules != null -> PluginModules.texts(modules, lang)
-            existing?.code == code -> existing.modules
-            else -> emptyMap()
-        }
+        val came = ImportPlan.modules(existing, code, modules?.let { PluginModules.texts(it, lang) })
         val run = came.filterKeys { it in names }
         val otherModules = names.isNotEmpty() && existing != null && existing.modules != run
         val plan = when (val p = ImportPlan.plan(
@@ -126,19 +125,18 @@ internal class ScriptImport(private val context: Context) {
             is ImportPlan.Skip -> return Outcome.Skipped(p.why)
             is ImportPlan.Place -> p
         }
+        val missing = PluginModules.missing(code, run).map { "$it.${lang.ext}" }
         if (plan.step != ImportPlan.Step.KEEP) {
-            val missing = PluginModules.missing(code, run)
-            if (missing.isNotEmpty() && !partial) return Outcome.Skipped(Why.MissingModules(missing.map { "$it.${lang.ext}" }))
+            if (missing.isNotEmpty() && !partial) return Outcome.Skipped(Why.MissingModules(missing))
             if (!PluginPack.fits(PluginPack.sizes(PluginModules.files(came, lang)))) return Outcome.Skipped(Why.ModulesTooLarge)
         }
         val script = when (plan.step) {
-            ImportPlan.Step.CREATE -> withModules(name, lang, code, came) {
-                scripts.create(name, lang, code, enabled = false, keepsInternet = keepsInternet)
-            }
+            ImportPlan.Step.CREATE ->
+                scripts.create(name, lang, code, enabled = false, keepsInternet = keepsInternet, files = withModules(name, lang, came))
             // The script is switched off, to be reviewed like a new one. Its own timers stay, unless
             // its `@every` or `@at` lines changed (replaceCode handles that).
             ImportPlan.Step.REPLACE -> existing!!.also {
-                withModules(name, lang, code, came) { scripts.replaceCode(it.id, code, keepsInternet, modulesChanged = otherModules) }
+                scripts.replaceCode(it.id, code, keepsInternet, files = withModules(name, lang, came))
             }
             ImportPlan.Step.KEEP -> existing!!
         }
@@ -182,18 +180,17 @@ internal class ScriptImport(private val context: Context) {
         }
         val timersSet = (!resync && plan.step != ImportPlan.Step.REPLACE) ||
                 runCatching { after?.let { ScriptScheduler.sync(context, it) } }.isSuccess
-        return Outcome.Imported(change, off = plan.off, timersFailed = !timersSet)
+        return Outcome.Imported(change, off = plan.off, timersFailed = !timersSet, missing = missing)
     }
 
     /**
-     * Makes [modules], by `forecast`, those of the plugin [name] together with [change], which stores its [code]
-     * ([PluginPack.put]). Its other files stay. For a plugin that names none and has none, it is [change] alone.
+     * The files of the plugin [name] with [modules], by `forecast`, as its modules: they are stored together with its code.
+     * Its other files stay. Null, for no change to them, for a plugin that names no module and has none.
      */
-    private fun <T> withModules(name: String, lang: ScriptLang, code: String, modules: Map<String, String>, change: () -> T): T {
+    private fun withModules(name: String, lang: ScriptLang, modules: Map<String, String>): Map<String, String>? {
         val here = PluginPack.all(context, name)
-        if (modules.isEmpty() && here.keys.none(PluginPack::isModule)) return change()
-        val files = here.filterKeys { !PluginPack.isModule(it) } + PluginModules.files(modules, lang)
-        return PluginPack.put(context, name, files, code, change)
+        if (modules.isEmpty() && here.keys.none(PluginPack::isModule)) return null
+        return here.filterKeys { !PluginPack.isModule(it) } + PluginModules.files(modules, lang)
     }
 
     companion object {
@@ -247,6 +244,16 @@ internal object ImportPlan {
             existing.code != code || otherModules -> Place(Step.REPLACE, off = true)
             else -> Place(Step.KEEP, off = changedEarlier || otherFiles)
         }
+    }
+
+    /**
+     * The modules that [code] has after an import, by `forecast`: those that [came] with it (null: where it is from has none),
+     * and with the same main file as [existing]'s also those of it that didn't come. A copy that lacks one doesn't delete it.
+     */
+    fun modules(existing: Script?, code: String, came: Map<String, String>?): Map<String, String> {
+        if (ScriptMeta.modules(code).isEmpty()) return emptyMap()
+        val here = existing?.takeIf { it.code == code }?.modules.orEmpty()
+        return here + came.orEmpty()
     }
 
     /** A timer from a file, in minutes: 0 (none) to a week, and WorkManager's shortest for anything shorter. */

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 13:40]
+// LAST_UPDATED: [2026-12-24 Thu 15:09]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -646,6 +646,7 @@ class LuaEngine : ScriptEngine {
             end
 
             -- Coroutines get their own hook so they cannot dodge the timeout.
+            local running, costatus = coroutine.running, coroutine.status
             local cocreate, coresume = coroutine.create, coroutine.resume
             local function hooked(f)
               local co = cocreate(f)
@@ -800,24 +801,44 @@ class LuaEngine : ScriptEngine {
             __kolahal_modules = nil
             if modules then
               local done, opening, chain = {}, {}, {}
+              -- Raises [text] with the place of the require. `return require("x")` is a tail call, which leaves no place: the
+              -- next one is in this code, and says nothing.
+              local function fail(text)
+                error(text, getinfo(2, "t").istailcall and 0 or 3)
+              end
+              -- opening has the coroutine each open module runs in. One that yielded isn't part of a circle: it waits to be resumed.
+              local function waits(co)
+                local status = costatus(co)
+                return status == "suspended" or status == "dead"
+              end
               require = function(module)
-                if type(module) ~= "string" then error('require expects the name of a module\nSuch as require("forecast")', 2) end
+                if type(module) ~= "string" then fail('require expects the name of a module\nSuch as require("forecast")') end
                 local kept = done[module]
                 if kept then
                   if kept.failed then error(kept.value, 0) end
                   return kept.value
                 end
                 local code = modules[module]
-                if code == nil then error("no module named '" .. module .. "'\nName it on the @modules line", 2) end
-                if code == false then error("the module '" .. module .. "' is missing\nIts file isn't with this plugin", 2) end
+                if code == nil then fail("no module named '" .. module .. "'\nName it on the @modules line") end
+                if code == false then fail("the module '" .. module .. "' is missing\nIts file isn't with this plugin") end
                 if opening[module] then
-                  error("modules require each other in a circle: " .. concat(chain, ", ") .. ", " .. module, 2)
+                  if waits(opening[module]) then fail("the module '" .. module .. "' isn't finished\nIt called coroutine.yield before its return") end
+                  local names = {}
+                  for i = 1, #chain do
+                    if not waits(opening[chain[i]]) then names[#names + 1] = chain[i] end
+                  end
+                  fail("modules require each other in a circle: " .. concat(names, ", ") .. ", " .. module)
                 end
-                local depth = #chain
-                opening[module], chain[depth + 1] = true, module
+                opening[module], chain[#chain + 1] = running(), module
                 local fn, err = realload(code, "=" .. (module == name and "modules/" .. module or module), "t")
                 local res = fn and pack(rawpcall(fn)) or { false, err }
-                opening[module], chain[depth + 1] = nil, nil
+                opening[module] = nil
+                for i = #chain, 1, -1 do
+                  if chain[i] == module then
+                    for j = i, #chain do chain[j] = chain[j + 1] end
+                    break
+                  end
+                end
                 done[module] = { failed = not res[1], value = res[2] }
                 if not res[1] then error(res[2], 0) end
                 return res[2]

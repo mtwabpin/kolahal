@@ -52,6 +52,7 @@ ic_experiment            science                outline
 ic_extension             extension              outline
 ic_favorite              favorite               outline
 ic_favorite_fill         favorite               filled
+ic_file_copy             file_copy              outline
 ic_filter_list           filter_list            outline
 ic_find_replace          find_replace           outline
 ic_folder                folder                 outline
@@ -83,6 +84,7 @@ ic_nav_rss_feed          rss_feed               outline
 ic_nav_settings          settings               outline
 ic_nav_settings_fill     settings               filled
 ic_north                 north                  outline  width=14
+ic_note_add              note_add               outline
 ic_notifications         notifications          outline
 ic_notifications_off     notifications_off      outline
 ic_open_in_new           open_in_new            outline

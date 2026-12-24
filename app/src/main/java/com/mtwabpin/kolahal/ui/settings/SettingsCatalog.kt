@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 13:44]
+// LAST_UPDATED: [2026-12-24 Thu 15:09]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -97,7 +97,7 @@ private val SHOWN_WHEN: Map<ConfigKey<*>, (Config) -> Boolean> = run {
     ) + Lab.Feature.entries.mapNotNull { f ->
         // A switch shows where Lab offers its feature: with Lab on, on an Android new enough.
         f.switch?.let { it.key to { c: Config -> Lab.has(Lab.on(c), f, Build.VERSION.SDK_INT) } }
-    }
+    } + (Keys.LAB_PLUGIN_FILES to on(Keys.LAB_ON))
 }
 
 /**
@@ -531,7 +531,7 @@ private val LAB = Category(
     "Lab",
     "Unfinished features that may change or go",
     R.drawable.ic_experiment,
-    listOf(null to listOf(Keys.LAB_ON) + Lab.SWITCHES.map { it.key }),
+    listOf(null to listOf(Keys.LAB_ON) + Lab.SWITCHES.map { it.key } + Keys.LAB_PLUGIN_FILES),
 )
 
 /**

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 13:40]
+// LAST_UPDATED: [2026-12-24 Thu 15:09]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -373,6 +373,9 @@ object ScriptCheck {
         }
         return out.filter { it.file == null }.distinct().sortedBy { it.line } + inModules
     }
+
+    /** Whether [code] has a line of a plugin's header. */
+    internal fun hasHeader(code: String): Boolean = code.lineSequence().any { line -> directive.find(line)?.groupValues?.get(2) in DIRECTIVES }
 
     /** The header lines of the module [file], whose text is [code]: they do nothing there. */
     private fun headerIssues(file: String, code: String): List<Issue> = code.lines().mapIndexedNotNull { i, line ->

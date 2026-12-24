@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 13:03]
+// LAST_UPDATED: [2026-12-24 Thu 14:27]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -60,7 +60,7 @@ class ScriptFiles(private val context: Context) {
     /**
      * Creates or updates one script per `.lua` / `.js` file. The file name becomes the script name. An `.agsl` file becomes a
      * shader. A `.zip` is one script with the files it brings ([PluginFile]). A file that another picked one names in its
-     * `@modules` line comes in as that one's module, not as a script.
+     * `@modules` line comes in as that one's module, not as a script ([PickedCode]).
      */
     fun import(uris: List<Uri>): ImportResult {
         val created = ArrayList<String>()
@@ -71,22 +71,18 @@ class ScriptFiles(private val context: Context) {
         val codes = uris.associateWith { nameOf(it) }
             .filterValues { ScriptLang.of(it.substringAfterLast('.', "")) != null }
             .mapValues { (uri, name) -> name.lowercase() to runCatching { Files.readText(context, uri) } }
-        // The picked files that others name as their modules, by `forecast.lua`.
-        val picked = codes.values.toMap()
-        fun modulesOf(code: String, lang: ScriptLang): Map<String, String> = PluginModules.named(code, lang).mapNotNull { file ->
-            picked[file.removePrefix(PluginPack.MODULES)]?.getOrNull()?.let { file to it }
-        }.toMap()
-        val asModules = codes.values.flatMapTo(HashSet<String>()) { (name, code) ->
-            val lang = ScriptLang.of(name.substringAfterLast('.', ""))
-            if (lang == null) emptyList() else modulesOf(code.getOrNull().orEmpty(), lang).keys.map { it.removePrefix(PluginPack.MODULES) } - name
-        }
+        val picked = PickedCode(codes.values.mapNotNull { (name, code) -> code.getOrNull()?.let { name to it } }.toMap())
         for (uri in uris) {
             val fileName = nameOf(uri)
             if (isShader(fileName)) {
                 importShader(uri, fileName, shaders, skipped)
                 continue
             }
-            if (fileName.lowercase() in asModules) continue
+            if (fileName.lowercase() in picked.modules) continue
+            picked.problems[fileName.lowercase()]?.let { why ->
+                skipped += "$fileName ($why)"
+                continue
+            }
             val zip = if (!fileName.endsWith(".${PluginFile.EXT}", ignoreCase = true)) null else runCatching {
                 context.contentResolver.openInputStream(uri)?.let(PluginFile::read) ?: error("can't open the file")
             }.getOrElse {
@@ -116,7 +112,7 @@ class ScriptFiles(private val context: Context) {
             // Switching it on is the user's approval of its timers, triggers and `@uses`.
             // A file brings no settings: a new script gets the timers its code suggests, and only
             // replaced code sets a script's timers again.
-            val modules = zip?.files?.filterKeys(PluginPack::isModule) ?: modulesOf(code, lang).takeIf { it.isNotEmpty() }
+            val modules = zip?.files?.filterKeys(PluginPack::isModule) ?: picked.of(fileName.lowercase()).takeIf { it.isNotEmpty() }
             // The shaders and web files a zip brings. Without any, those here stay, as from a backup.
             val own = zip?.files?.filterKeys { !PluginPack.isModule(it) }.orEmpty()
             val otherFiles = own.isNotEmpty() && own != PluginPack.all(context, name).filterKeys { !PluginPack.isModule(it) }
@@ -148,4 +144,37 @@ class ScriptFiles(private val context: Context) {
         val files = PluginPack.all(context, script.name)
         Files.write(context, uri) { PluginFile.write(script, files, it) }
     }
+}
+
+/**
+ * Which of the code files picked together are plugins and which are modules of one. [picked]: their texts by name in small
+ * letters, `forecast.lua`.
+ *
+ * A file that another one names in its `@modules` line is that one's module. When it has a plugin's header itself, it may be
+ * meant as either, and two files can name each other: then neither it nor the one that names it is taken, and [problems]
+ * says so of both. Picked one after the other, the files come in as what they are.
+ */
+internal class PickedCode(private val picked: Map<String, String>) {
+    private val named: Map<String, List<String>> = picked.mapValues { (name, code) ->
+        val lang = ScriptLang.of(name.substringAfterLast('.', "")) ?: return@mapValues emptyList()
+        PluginModules.named(code, lang).map { it.removePrefix(PluginPack.MODULES) }.filter { it != name && it in picked }
+    }
+
+    /** Why a file isn't taken, by its name. */
+    val problems: Map<String, String> = LinkedHashMap<String, String>().apply {
+        for ((name, others) in named) for (other in others) if (ScriptCheck.hasHeader(picked.getValue(other))) {
+            putIfAbsent(name, "it names $other as its module, which has a plugin's header")
+            putIfAbsent(other, "it has a plugin's header, and $name names it as its module")
+        }
+        // Alone they would come in as plugins, which they aren't.
+        val refused = keys.toList()
+        val taken = named.filterKeys { it !in refused }.values.flatten().toSet()
+        for (name in refused) for (other in named[name].orEmpty()) if (other !in taken) putIfAbsent(other, "it is a module of $name, which isn't taken")
+    }
+
+    /** The files that come in as a module of another one. */
+    val modules: Set<String> = named.filterKeys { it !in problems }.values.flatten().toSet() - problems.keys
+
+    /** The modules that the file [name] brings, as [PluginPack] has them. */
+    fun of(name: String): Map<String, String> = named[name].orEmpty().associate { PluginPack.MODULES + it to picked.getValue(it) }
 }

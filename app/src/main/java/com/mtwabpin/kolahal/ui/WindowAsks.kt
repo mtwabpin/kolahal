@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 14:14]
+// LAST_UPDATED: [2026-12-24 Thu 15:09]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -183,7 +183,7 @@ class WindowAsks(
             // Notes, Todo and Usage: each a window of its own (terminal/GuiScreens.kt).
             is UiEvent.OpenWindow -> GuiWindows.open(activity, event.window, event.note, newNote = event.newNote, todo = event.todo, compose = event.compose, reminder = event.reminder)
             // The script and shader editors: a window of their own for each script and shader.
-            is UiEvent.OpenScriptEditor -> ScriptEditorActivity.open(activity, event.id, event.line)
+            is UiEvent.OpenScriptEditor -> ScriptEditorActivity.open(activity, event.id, event.line, event.module)
             is UiEvent.OpenShaderEditor -> ShaderEditorActivity.open(activity, event.name)
             // The terminal screen handles these: they are about its log, prompt and menu.
             UiEvent.ScrollToBottom, UiEvent.FocusPrompt, UiEvent.HideKeyboard, UiEvent.ShowQuick -> Unit

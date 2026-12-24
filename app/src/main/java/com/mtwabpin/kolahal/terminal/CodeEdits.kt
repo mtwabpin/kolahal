@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 13:03]
+// LAST_UPDATED: [2026-12-24 Thu 15:07]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -48,6 +48,42 @@ sealed interface CodeSave {
     data class Failed(val why: String) : CodeSave
 }
 
+/**
+ * The files of a plugin that have unsaved text in its editor, to save in one go ([ScriptEdits.saveFiles]): the [main] file,
+ * null when it has none, and its [modules] by `forecast`.
+ */
+class FilesToSave(val main: SaveRequest?, val modules: Map<String, SaveRequest> = emptyMap())
+
+/**
+ * What saving [FilesToSave] came to: [result], for all of them together. When it is [CodeSave.Changed], the [changed] ones, null
+ * for the main file. When it is [CodeSave.Done], the modules that the saved main file names ([names]).
+ */
+class FilesSave(val result: CodeSave, val changed: List<String?> = emptyList(), val names: List<String> = emptyList())
+
+/** A line of a plugin's code, 1-based: in the module [module] (`forecast`), or in the main file when null. */
+data class CodePlace(val module: String?, val line: Int)
+
+/** What the plugin editor calls to edit a plugin's modules too. Each call reads the plugin again before it answers. */
+interface PluginFilesEdits {
+    /** [ScriptEdits.saveFiles] */
+    suspend fun save(files: FilesToSave): FilesSave
+
+    /** [ScriptEdits.runFiles] */
+    suspend fun run(files: FilesToSave, args: List<String>, event: Map<String, Any?>?): FilesSave
+
+    /** [ScriptEdits.addModule], with an empty file. */
+    suspend fun add(module: String): ModuleEdit
+
+    /** [ScriptEdits.renameModule] */
+    suspend fun rename(module: String, to: String): ModuleEdit
+
+    /** [ScriptEdits.deleteModule] */
+    suspend fun delete(module: String): ModuleEdit
+
+    /** [ScriptEdits.undo] */
+    suspend fun undo(change: ModuleUndo): ModuleEdit
+}
+
 /** What adding, renaming or deleting a module came to ([ScriptEdits.addModule]). */
 sealed interface ModuleEdit {
     /** Done. [ScriptEdits.undo] with [undo] takes it back. */
@@ -69,6 +105,15 @@ class ModuleUndo internal constructor(
     internal val before: Code,
     internal val after: Code,
 ) {
+    /** The main file's code after the change. */
+    val main: String get() = after.main
+
+    /** The modules after the change that the main file names, in its order, by `forecast`. */
+    fun modules(lang: ScriptLang): Map<String, String> {
+        val texts = PluginModules.texts(after.modules, lang)
+        return ScriptMeta.modules(main).mapNotNull { name -> texts[name]?.let { name to it } }.toMap()
+    }
+
     /** The main file, and the modules' files by their names in [PluginPack], also one that the line doesn't name. */
     internal data class Code(val main: String, val modules: Map<String, String>)
 }
@@ -133,11 +178,53 @@ class ScriptEdits(context: Context) {
      */
     fun run(id: Long, request: SaveRequest, args: List<String>, event: Map<String, Any?>?): CodeSave {
         val saved = save(id, request)
-        if (saved !is CodeSave.Done) return saved
+        return if (saved is CodeSave.Done) start(id, args, event) ?: saved else saved
+    }
+
+    /** Runs the script [id] as it is stored. Null once it is on its way, or [CodeSave.Gone]. */
+    private fun start(id: Long, args: List<String>, event: Map<String, Any?>?): CodeSave? {
         val script = scripts.byId(id) ?: return CodeSave.Gone
         runNowWithText(app, script, args, event)
         logs.add(LogKind.INFO, runningText(script.name), ctx = LogContext.of(LogContext.SCRIPT to script.name))
-        return saved
+        return null
+    }
+
+    /**
+     * Saves the main file and the modules of the plugin [id] that have unsaved text, all in one step: a run gets all of them
+     * or none, and nothing is written when one of them can't be. As in [save], each is compared with what is stored first,
+     * and [FilesSave.changed] says which ones changed since the editor read them.
+     *
+     * A module that was deleted meanwhile counts as changed. With [SaveRequest.overwrite] it is there again, its name too.
+     */
+    fun saveFiles(id: Long, files: FilesToSave): FilesSave {
+        val before = scripts.byId(id) ?: return FilesSave(CodeSave.Gone)
+        val stored = PluginPack.modulesOf(app, before.name)
+        val modules = files.modules.mapKeys { PluginPack.moduleFile(it.key, before.lang) }
+        fun changed(request: SaveRequest, now: String?) = !request.overwrite && now != request.base && now != request.text
+        val changed = listOfNotNull(files.main).filter { changed(it, before.code) }.map { null } +
+            files.modules.filter { (name, it) -> changed(it, stored[PluginPack.moduleFile(name, before.lang)]) }.keys
+        if (changed.isNotEmpty()) return FilesSave(CodeSave.Changed(before.code), changed)
+        if (files.main == null && modules.isEmpty()) return FilesSave(CodeSave.Done(), names = before.parsed.modules)
+        val main = files.main?.text ?: before.code
+        val names = ScriptMeta.modules(main)
+        val again = files.modules.keys.filter { PluginPack.moduleFile(it, before.lang) !in stored && it !in names }
+        val code = if (again.isEmpty()) main else ScriptMeta.withModules(main, before.lang, names + again)
+        val after = if (modules.isEmpty()) null else fitting(code, before.lang, stored + modules.mapValues { it.value.text })
+        after?.let(::tooLarge)?.let { return FilesSave(CodeSave.Failed(it)) }
+        return FilesSave(
+            try {
+                CodeSave.Done(saveCode(before, code, after)).also { EditorSaves.tell(EditorSaves.Saved.Script(id)) }
+            } catch (e: Exception) {
+                CodeSave.Failed(e.message ?: e.javaClass.simpleName)
+            },
+            names = ScriptMeta.modules(code),
+        )
+    }
+
+    /** Saves the files ([saveFiles]) and runs the plugin, as [run] does. */
+    fun runFiles(id: Long, files: FilesToSave, args: List<String>, event: Map<String, Any?>?): FilesSave {
+        val saved = saveFiles(id, files)
+        return if (saved.result is CodeSave.Done) start(id, args, event)?.let { FilesSave(it) } ?: saved else saved
     }
 
     /**
@@ -161,17 +248,21 @@ class ScriptEdits(context: Context) {
 
     /**
      * Adds the module [module] with [text] to the plugin [id]: its file, and its name at the end of the `@modules` line,
-     * which is made when there is none. A name the line has already, with its file missing, gets the file.
+     * which is made when there is none. A name the line has already, with its file missing, gets the file. A file that was
+     * kept when its name was taken out of the line by hand is taken as it is: [text] is for one that isn't there.
      * The main file is written, so its text is to be saved first ([save]).
      */
     fun addModule(id: Long, module: String, text: String = ""): ModuleEdit = editModules(id) { s, files ->
         val names = s.parsed.modules
+        val file = PluginPack.moduleFile(module, s.lang)
+        val kept = files[file]
         when {
             !PluginPack.isModuleName(module) -> throw Refused(BAD_NAME)
             module in s.modules -> throw Refused("${s.name} already has $module.${s.lang.ext}")
             module !in names && names.size >= PluginPack.MAX_MODULES -> throw Refused(TOO_MANY)
+            kept != null && text.isNotBlank() && text != kept -> throw Refused(unnamed(s, module))
         }
-        ScriptMeta.withModules(s.code, s.lang, (names + module).distinct()) to files + (PluginPack.moduleFile(module, s.lang) to text)
+        ScriptMeta.withModules(s.code, s.lang, (names + module).distinct()) to files + (file to (kept ?: text))
     }
 
     /**
@@ -183,6 +274,7 @@ class ScriptEdits(context: Context) {
         when {
             !PluginPack.isModuleName(to) -> throw Refused(BAD_NAME)
             to in s.parsed.modules -> throw Refused("${s.name} already has $to.${s.lang.ext}")
+            PluginPack.moduleFile(to, s.lang) in files -> throw Refused(unnamed(s, to))
         }
         ScriptMeta.withModules(s.code, s.lang, s.parsed.modules.map { if (it == module) to else it }) to
                 files - PluginPack.moduleFile(module, s.lang) + (PluginPack.moduleFile(to, s.lang) to text)
@@ -194,11 +286,20 @@ class ScriptEdits(context: Context) {
         ScriptMeta.withModules(s.code, s.lang, s.parsed.modules - module) to files - PluginPack.moduleFile(module, s.lang)
     }
 
-    /** Takes back one change to the modules. Refused when the plugin's code changed again since: it would undo that too. */
+    /**
+     * Takes back one change to the modules. What was saved since stays: in the main file only its `@modules` line is put back.
+     * Refused when that line or one of the files it touched changed again since: it would undo that too.
+     */
     fun undo(change: ModuleUndo): ModuleEdit = editModules(change.id) { s, files ->
-        if (ModuleUndo.Code(s.code, files) != change.after) throw Refused("${s.name} changed since")
-        change.before.main to change.before.modules
+        val (before, after) = change.before to change.after
+        val touched = (before.modules.keys + after.modules.keys).filter { before.modules[it] != after.modules[it] }
+        if (touched.any { files[it] != after.modules[it] } || s.parsed.modules != ScriptMeta.modules(after.main)) throw Refused("${s.name} changed since")
+        val main = if (s.code == after.main) before.main else ScriptMeta.withModules(s.code, s.lang, ScriptMeta.modules(before.main))
+        main to files - touched.toSet() + before.modules.filterKeys { it in touched }
     }
+
+    /** What is said of a file that was kept when its name was taken out of the line, and would be written over. */
+    private fun unnamed(s: Script, module: String) = "${s.name} still has an older $module.${s.lang.ext}. Add $module to its @modules line to see it"
 
     /** Why a change to the modules isn't made: [message] is what is said. */
     private class Refused(override val message: String) : Exception(message)
@@ -245,19 +346,14 @@ class ScriptEdits(context: Context) {
      * - A removed line undoes what it had set. A timer set in the sheet stays.
      * - The timers are synced in every case, because whether the script waits for a network depends on the code.
      *
-     * [modules]: its modules' files, when they change with it ([PluginPack.put]: all of it is written, or nothing). Null
+     * [modules]: its modules' files, when they change with it ([ScriptRepository.saveCode]: all of it is written, or nothing). Null
      * leaves them alone.
      *
      * Returns what changed, such as "runs every 1h", or null.
      */
     private fun saveCode(before: Script, code: String, modules: Map<String, String>? = null): String? {
-        if (modules == null) scripts.saveCode(before.id, code, byUser = true)
-        else {
-            val others = PluginPack.all(app, before.name).filterKeys { !PluginPack.isModule(it) }
-            PluginPack.put(app, before.name, others + modules, code) {
-                scripts.saveCode(before.id, code, byUser = true, modulesChanged = true)
-            }
-        }
+        val files = modules?.let { PluginPack.all(app, before.name).filterKeys { name -> !PluginPack.isModule(name) } + it }
+        scripts.saveCode(before.id, code, byUser = true, files = files)
         val notes = ArrayList<String>()
         val minutes = ScriptMeta.intervalAfter(before.code, code, before.intervalMin)
         if (minutes != before.intervalMin) {

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 13:40]
+// LAST_UPDATED: [2026-12-24 Thu 15:09]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -9,6 +9,7 @@ import androidx.work.WorkerParameters
 import androidx.work.multiprocess.RemoteListenableWorker
 import com.google.common.util.concurrent.ListenableFuture
 import com.mtwabpin.kolahal.data.KvStore
+import com.mtwabpin.kolahal.data.Lab
 import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogKind
 import com.mtwabpin.kolahal.data.LogRepository
@@ -412,7 +413,9 @@ internal object ScriptRun {
                 modules = modules.keys,
                 place = {
                     errorPlace(it.message.orEmpty(), (it as? com.dokar.quickjs.QuickJsException)?.stack, lang, name, modules.keys)
-                })
+                },
+                opensModules = { Lab.pluginFiles(ctx) },
+                ext = lang.ext)
             // An item not decided yet stopped it: the offer to allow it, below, is the only line.
             if (outcome.switchOff && askedInstead(stop, host.undecided, asks = script != null && interactive)) failed = outcome.line
             else fail(outcome.line, if (outcome.extra.isEmpty()) errorCtx else errorCtx + outcome.extra)

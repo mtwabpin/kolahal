@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 19:04]
+// LAST_UPDATED: [2026-12-24 Thu 15:07]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.editor
 
@@ -13,12 +13,17 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import com.mtwabpin.kolahal.MainActivity
 import com.mtwabpin.kolahal.script.ScriptMeta
+import com.mtwabpin.kolahal.terminal.CodePlace
 import com.mtwabpin.kolahal.terminal.CodeSave
+import com.mtwabpin.kolahal.terminal.FilesToSave
+import com.mtwabpin.kolahal.terminal.PluginFilesEdits
 import com.mtwabpin.kolahal.terminal.ScriptEditorViewModel
 import com.mtwabpin.kolahal.ui.WindowActivity
 import com.mtwabpin.kolahal.ui.theme.Term
@@ -57,7 +62,7 @@ class ScriptEditorActivity : WindowActivity() {
         // Opened again from Recents, or built again after Android closed it: the line asked for when the
         // window first opened has been gone to already.
         val fromHistory = (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0
-        vm.open(id, lineOf(intent).takeIf { savedInstanceState == null && !fromHistory })
+        vm.open(id, placeOf(intent).takeIf { savedInstanceState == null && !fromHistory })
         lifecycleScope.launch {
             vm.script.filterNotNull().map { "${it.name}.${it.lang.ext}" }.distinctUntilChanged().collect(::nameWindow)
         }
@@ -72,7 +77,7 @@ class ScriptEditorActivity : WindowActivity() {
     /** The same script, opened again: at an error's line, the cursor goes there. */
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        lineOf(intent)?.let(vm::jump)
+        placeOf(intent)?.let(vm::jump)
     }
 
     override fun onStart() {
@@ -87,6 +92,7 @@ class ScriptEditorActivity : WindowActivity() {
 
     companion object {
         private const val EXTRA_LINE = "com.mtwabpin.kolahal.extra.LINE"
+        private const val EXTRA_MODULE = "com.mtwabpin.kolahal.extra.MODULE"
 
         /** Script [id]'s window's address: one window for each. */
         fun address(id: Long): Uri = Uri.parse("kolahal://script/$id")
@@ -94,17 +100,17 @@ class ScriptEditorActivity : WindowActivity() {
         private fun idOf(intent: Intent?): Long? =
             intent?.data?.takeIf { it.scheme == "kolahal" && it.host == "script" }?.lastPathSegment?.toLongOrNull()
 
-        private fun lineOf(intent: Intent): Int? =
-            intent.getIntExtra(EXTRA_LINE, 0).takeIf { it > 0 }
+        private fun placeOf(intent: Intent): CodePlace? =
+            intent.getIntExtra(EXTRA_LINE, 0).takeIf { it > 0 }?.let { CodePlace(intent.getStringExtra(EXTRA_MODULE), it) }
 
         /**
          * Opens script [id] in its window, or brings that window to the front as it was. With [line],
-         * the cursor goes to that line (an error's), also in a window that was open.
+         * the cursor goes to that line (an error's), also in a window that was open. [module]: the plugin's file it is in, null for the main one.
          */
-        fun open(context: Context, id: Long, line: Int? = null) {
+        fun open(context: Context, id: Long, line: Int? = null, module: String? = null) {
             val intent = Intent(Intent.ACTION_EDIT, address(id), context, ScriptEditorActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_DOCUMENT or if (context is android.app.Activity) 0 else Intent.FLAG_ACTIVITY_NEW_TASK)
-            if (line != null) intent.putExtra(EXTRA_LINE, line)
+            if (line != null) intent.putExtra(EXTRA_LINE, line).putExtra(EXTRA_MODULE, module)
             context.startActivity(intent)
         }
     }
@@ -115,15 +121,28 @@ class ScriptEditorActivity : WindowActivity() {
 private fun ScriptEditorWindow(vm: ScriptEditorViewModel, onClose: () -> Unit, onScreen: () -> Unit) {
     val script by vm.script.collectAsStateWithLifecycle()
     val gone by vm.gone.collectAsStateWithLifecycle()
+    val context = LocalContext.current
     Box(
         Modifier
             .fillMaxSize()
             .background(Term.bg),
     ) {
         val s = script ?: return@Box
+        // A plugin that draws a screen of its own draws it over home.
+        val edits = remember(vm) {
+            vm.files?.let { files ->
+                object : PluginFilesEdits by files {
+                    override suspend fun run(files: FilesToSave, args: List<String>, event: Map<String, Any?>?) =
+                        vm.files.run(files, args, event).also {
+                            if (it.result is CodeSave.Done && ScriptMeta.isScreen(vm.script.value?.code.orEmpty())) onScreen()
+                        }
+                }
+            }
+        }
         ScriptEditor(
             script = s,
-            jumpToLine = vm.startLine,
+            jumpToLine = vm.start?.line,
+            jumpToModule = vm.start?.module,
             lastRun = s.lastRun,
             lastStatus = s.lastStatus,
             onSave = vm::save,
@@ -134,11 +153,13 @@ private fun ScriptEditorWindow(vm: ScriptEditorViewModel, onClose: () -> Unit, o
             },
             runLines = vm::runLines,
             onClose = { saved ->
+                vm.script.value?.let { EditorDrafts.of(context, it.id).clear() }
                 vm.closed(saved)
                 onClose()
             },
             gone = gone,
             jumps = vm.jumps,
+            edits = edits,
         )
     }
 }

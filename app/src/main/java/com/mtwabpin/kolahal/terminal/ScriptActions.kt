@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 14:14]
+// LAST_UPDATED: [2026-12-24 Thu 15:09]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -433,7 +433,7 @@ class ScriptActions(
     private suspend fun putBack(done: List<Before>) {
         for (b in done) {
             scripts.byId(b.script.id) ?: continue
-            PluginPack.put(context, b.script.name, b.files, b.script.code) { scripts.putBack(b.script) }
+            scripts.putBack(b.script, b.files)
             scriptCatalog.record(b.script.name, b.sharedOrigin)
             secretStore.putBack(b.script.name, b.secrets)
             scripts.byId(b.script.id)?.let { ScriptScheduler.sync(context, it) }

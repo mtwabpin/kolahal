@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 13:40]
+// LAST_UPDATED: [2026-12-24 Thu 15:09]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -62,11 +62,12 @@ class JsEngine : ScriptEngine {
                                 host.options
                             )
                         };",
-                filename = "args.js",
+                filename = "kolahal/args.js",
             )
-            js.evaluate<Any?>(GUARD, filename = "guard.js")
-            js.evaluate<Any?>(TRANSACTION, filename = "transaction.js")
-            js.evaluate<Any?>(SCREEN, filename = "screen.js")
+            // Kolahal's own files have a folder in their names, for an error's place: no module of a plugin can be called that.
+            js.evaluate<Any?>(GUARD, filename = "kolahal/guard.js")
+            js.evaluate<Any?>(TRANSACTION, filename = "kolahal/transaction.js")
+            js.evaluate<Any?>(SCREEN, filename = "kolahal/screen.js")
             if (modules.isNotEmpty()) {
                 addModules(js, modules, chunkName)
                 // Each evaluation has a timeout of its own. The modules' reading counts for the run's.
@@ -98,11 +99,12 @@ class JsEngine : ScriptEngine {
 
     /**
      * Gives the script its `require` ([REQUIRE]). Each of [modules] is read here as a function that `require` calls the first
-     * time, so nothing of a module runs before that. Its file name is its own, for the line of an error, one line down as
+     * time, so a module's code runs then. (Text that closes that function runs its rest here already. It is the plugin's own code
+     * all the same, with the same access and limits.) Its file name is its own, for the line of an error, one line down as
      * the script's is. A module that can't be read throws at its `require`, as in Lua, and says its line itself.
      */
     private suspend fun addModules(js: QuickJs, modules: Map<String, String?>, script: String) {
-        js.evaluate<Any?>("($REQUIRE)(${Json.stringify(modules.mapValues { it.value != null })});", filename = "require.js")
+        js.evaluate<Any?>("($REQUIRE)(${Json.stringify(modules.mapValues { it.value != null })});", filename = "kolahal/require.js")
         for ((name, code) in modules) {
             if (code == null) continue
             val label = ScriptEngine.moduleLabel(name, script)
@@ -114,10 +116,10 @@ class JsEngine : ScriptEngine {
                 val line = e.lineNumber?.minus(1)?.takeIf { it > 0 }
                 val why = e.message.orEmpty().lineSequence().first().removePrefix("SyntaxError: ")
                 val text = if (line == null) "$label: $why" else "$label:$line: $why"
-                js.evaluate<Any?>("__kolahal_module(\"$name\", null, ${Json.stringify(text)});", filename = "require.js")
+                js.evaluate<Any?>("__kolahal_module(\"$name\", null, ${Json.stringify(text)});", filename = "kolahal/require.js")
             }
         }
-        js.evaluate<Any?>("delete globalThis.__kolahal_module;", filename = "require.js")
+        js.evaluate<Any?>("delete globalThis.__kolahal_module;", filename = "kolahal/require.js")
     }
 
     /** What the script's screen function that ran last returned, for [runScreen]. */
@@ -138,7 +140,7 @@ class JsEngine : ScriptEngine {
                 screenResult = null
                 val values = (listOf(callback, cols, rows) + args).joinToString { Json.stringify(it) }
                 try {
-                    js.evaluate<Any?>("__kolahal_screen_done(await __kolahal_screen($values));", filename = "screen.js")
+                    js.evaluate<Any?>("__kolahal_screen_done(await __kolahal_screen($values));", filename = "kolahal/screen.js")
                 } catch (_: QuickJsInterruptedException) {
                     throw ScreenSession.TimedOut()
                 }

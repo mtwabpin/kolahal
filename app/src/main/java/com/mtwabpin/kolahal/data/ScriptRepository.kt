@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 13:40]
+// LAST_UPDATED: [2026-12-24 Thu 15:09]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -14,6 +14,7 @@ import com.mtwabpin.kolahal.script.PlannedRuns
 import com.mtwabpin.kolahal.script.PluginData
 import com.mtwabpin.kolahal.script.PluginDb
 import com.mtwabpin.kolahal.script.PluginFolders
+import com.mtwabpin.kolahal.script.PluginModules
 import com.mtwabpin.kolahal.script.PluginParts
 import com.mtwabpin.kolahal.script.PluginPack
 import com.mtwabpin.kolahal.script.PluginWallpaper
@@ -121,15 +122,18 @@ class ScriptRepository private constructor(private val context: Context) {
 
     /**
      * The script [id] for a run: its code and its modules of one version. An update changes the two one after the other
-     * ([PluginPack.put]), and a run may read in between, from another process: it reads again then, for half a second at most.
+     * ([PluginPack.replace]), and a run may read in between, from another process: it reads again then, for half a second at most.
      */
     fun forRun(id: Long): Script? {
         var s = byId(id) ?: return null
+        if (s.required.isEmpty()) return s
         repeat(10) {
-            val whole = s.required.values.none { it == null }
-            if (ScriptMeta.parse(s.code).modules.isEmpty() || whole && changedAtOf(id) == (s.changedAt ?: 0)) return s
+            // Asked before the code is read and after its modules are: the same version means that nothing changed in between.
+            val version = PluginPack.stored(context, s.name)
+            val now = byId(id) ?: return null
+            if (now.name == s.name && PluginPack.stored(context, now.name) == version && now.required.values.none { it == null }) return now
+            s = now
             Thread.sleep(50)
-            s = byId(id) ?: return null
         }
         return s
     }
@@ -146,6 +150,7 @@ class ScriptRepository private constructor(private val context: Context) {
      * - Code from a file, a folder or a backup comes with [enabled] false, and asks when switched on.
      * - [serviceSeen]: the fingerprint of the service lines you just read About this service for, if you did.
      * - [keepsInternet]: it comes from a backup and had the internet before the line was needed ([KeptInternet.fromBackup]).
+     * - [files]: the files it brings ([PluginPack]), which are put in place together with it.
      */
     fun create(
         name: String,
@@ -154,13 +159,14 @@ class ScriptRepository private constructor(private val context: Context) {
         enabled: Boolean = true,
         serviceSeen: String? = null,
         keepsInternet: Boolean = false,
+        files: Map<String, String>? = null,
     ): Script {
         // Nothing from an earlier script with this name carries over: no status line a run left behind, no widget content, no values.
         StatusLines.clear(context, name)
         ShaderValues.forget(context, name)
         WidgetStates.forgetScript(context, name)
         db.writableDatabase.delete("kv", "scope = ?", arrayOf(SecretStore.scope(name)))
-        db.writableDatabase.insertOrThrow("scripts", null, ContentValues().apply {
+        val row = ContentValues().apply {
             put("name", name)
             put("lang", lang.ext)
             put("code", code)
@@ -177,11 +183,31 @@ class ScriptRepository private constructor(private val context: Context) {
             )
             put("changed_at", System.currentTimeMillis())
             serviceSeen?.let { put("service_seen", it) }
-            put(KeptInternet.COLUMN, if (keepsInternet) 1 else 0)
-        })
+            put(KeptInternet.COLUMN, if (keepsInternet && KeptInternet.mayKeep(code)) 1 else 0)
+        }
+        if (byName(name) == null) PluginPack.free(context, name)
+        placing(name, files) { version ->
+            db.writableDatabase.transaction {
+                insertOrThrow("scripts", null, row)
+                PluginPack.note(context, name, version)
+            }
+        }
         changed()
         return byName(name)!!
     }
+
+    /**
+     * Runs [write], which stores the code of the plugin [name], together with [files], all it has then ([PluginPack.replace]).
+     * Null leaves its files alone. [write] is that one step of the database and nothing else, the version of the files with it
+     * ([PluginPack.note]): when it throws, nothing is stored and the old files are back. What follows from the change comes
+     * after, so that its failure can't do that.
+     */
+    private fun <T> placing(name: String, files: Map<String, String>?, write: (version: String) -> T): T =
+        if (files == null) write("") else PluginPack.replace(context, name, files, write)
+
+    /** Whether [files] ([placing]) give [s] other modules with the main file [code] than it has. */
+    private fun otherModules(s: Script, code: String, files: Map<String, String>?): Boolean =
+        files != null && PluginModules.texts(files, s.lang).filterKeys { it in ScriptMeta.modules(code) } != s.modules
 
     /**
      * Whether any widget is already placed under [name], for a script whose [code] has a `@widget`
@@ -240,21 +266,23 @@ class ScriptRepository private constructor(private val context: Context) {
      *   that. Its notice shows when it is next turned on. Code from elsewhere that drops the line, and
      *   still declares the internet, may reach any website: a switched-on script is switched off, and a line
      *   offers to turn it on ([ScriptAccess.askToTurnOnWithoutConnects]).
-     * - [modulesChanged]: its modules change with the code, and are the new ones already ([PluginPack.put]). The code is
-     *   changed then even when its main file is the same.
+     * - [files]: all its files from now on, put in place together with the code ([placing]). Null leaves them alone. With
+     *   other modules the code is changed even when its main file is the same.
      */
-    fun saveCode(id: Long, code: String, byUser: Boolean = false, modulesChanged: Boolean = false) {
+    fun saveCode(id: Long, code: String, byUser: Boolean = false, files: Map<String, String>? = null) {
+        val was = byId(id) ?: return
+        val modulesChanged = otherModules(was, code, files)
         // The placed list is the main process's own, so it is read before the database's step, not inside it.
-        val placed = placedAccess(byId(id)?.name ?: return, code)
+        val placed = placedAccess(was.name, code)
         var asks = emptyList<String>()
         var serviceOff = false
         var connectsGone = false
-        val s = change(id) { found ->
+        val s = change(id, files) { found ->
             val change = ScriptAccess.saved(found, code, byUser)
             put("code", code)
             put("access", ScriptAccess.encode(change.access + placed))
             put("changed_at", System.currentTimeMillis())
-            put(KeptInternet.COLUMN, if (change.keepsInternet && !modulesChanged) 1 else 0)
+            put(KeptInternet.COLUMN, if (change.keepsInternet) 1 else 0)
             // You gave it a screen of its own: its timers go. (An update's go later, as you may undo it: [dropScreenTimers].)
             if (byUser && ScriptMeta.isScreen(code)) {
                 put("interval_min", 0)
@@ -316,18 +344,39 @@ class ScriptRepository private constructor(private val context: Context) {
      */
     private fun change(id: Long, block: ContentValues.(Script) -> Unit): Script? {
         var wrote = false
-        val read = db.writableDatabase.transaction {
-            val s = byId(id) ?: return@transaction null
-            val values = ContentValues().apply { block(s) }
-            if (values.size() > 0) {
-                update("scripts", values, "id = ?", arrayOf(id.toString()))
-                wrote = true
-            }
-            s
-        }
+        val read = db.writableDatabase.transaction { write(id, block).also { wrote = it?.second == true }?.first }
         if (wrote) changed()
         return read
     }
+
+    /** [change], in which [block] puts new code, together with the script's [files] ([placing]). */
+    private fun change(id: Long, files: Map<String, String>?, block: ContentValues.(Script) -> Unit): Script? {
+        if (files == null) return change(id, block)
+        val name = byId(id)?.name ?: return null
+        val read = try {
+            placing(name, files) { version ->
+                db.writableDatabase.transaction {
+                    PluginPack.note(context, name, version)
+                    // Gone, or called something else since: its files go back to what they were.
+                    write(id, block)?.first?.takeIf { it.name == name } ?: throw Gone()
+                }
+            }
+        } catch (_: Gone) {
+            return null
+        }
+        changed()
+        return read
+    }
+
+    /** The script [id] as it was, and whether [block] wrote anything: the inside of [change]'s transaction. */
+    private fun SQLiteDatabase.write(id: Long, block: ContentValues.(Script) -> Unit): Pair<Script, Boolean>? {
+        val s = byId(id) ?: return null
+        val values = ContentValues().apply { block(s) }
+        if (values.size() > 0) update("scripts", values, "id = ?", arrayOf(id.toString()))
+        return s to (values.size() > 0)
+    }
+
+    private class Gone : Exception()
 
     /** Forgets the values of `@secret` lines that the code no longer has, instead of keeping them unseen. */
     private fun forgetRemovedSecrets(script: String, code: String) {
@@ -350,17 +399,18 @@ class ScriptRepository private constructor(private val context: Context) {
      * - Its secret values ([com.mtwabpin.kolahal.script.SecretStore]) stay for the sites they were set
      *   for, except for `@secret` lines it no longer has.
      * - Its folder ([PluginFolders]) stays while it declares `files`, for when you allow that again.
-     * - [modulesChanged]: as for [saveCode].
+     * - [files]: as for [saveCode].
      */
-    fun replaceCode(id: Long, code: String, keepsInternet: Boolean = false, modulesChanged: Boolean = false) {
-        val placed = placedAccess(byId(id)?.name ?: return, code)
-        val s = change(id) { now ->
+    fun replaceCode(id: Long, code: String, keepsInternet: Boolean = false, files: Map<String, String>? = null) {
+        val was = byId(id) ?: return
+        val placed = placedAccess(was.name, code)
+        val s = change(id, files) { now ->
             val change = ScriptAccess.replaced(now, code, keepsInternet)
             put("code", code)
             put("enabled", 0)
             put("access", ScriptAccess.encode(change.access + placed))
             put("changed_at", System.currentTimeMillis())
-            put(KeptInternet.COLUMN, if (change.keepsInternet && !modulesChanged) 1 else 0)
+            put(KeptInternet.COLUMN, if (change.keepsInternet) 1 else 0)
         } ?: return
         // Its timers follow a changed `@every` or `@at` line, as after an edit. A timer set in its sheet stays.
         setInterval(id, ScriptMeta.intervalAfter(s.code, code, s.intervalMin))
@@ -410,12 +460,13 @@ class ScriptRepository private constructor(private val context: Context) {
      * a reset uses it, so the copy is exactly as it was: on again when the update switched it off
      * ([saveCode]), with the timers it had ([followSuggested]). Its options were never changed. Its place on the widgets page stays
      * as it is now: the placed list decides it, and the widget may have been placed or removed since
-     * [before] was read. Its files stay allowed only if it still has its folder ([PluginFolders]).
+     * [before] was read. Its files stay allowed only if it still has its folder ([PluginFolders]). [files]: those it brought,
+     * as they were ([placing]).
      */
-    fun putBack(before: Script) {
+    fun putBack(before: Script, files: Map<String, String>? = null) {
         val access = if (PluginFolders.of(context, before.id) != null) before.access
         else before.access.filterNot { (item, on) -> on && item == PluginFolders.USES }
-        change(before.id) { now ->
+        change(before.id, files) { now ->
             put("code", before.code)
             put("enabled", if (before.enabled) 1 else 0)
             put("interval_min", before.intervalMin)
@@ -608,8 +659,23 @@ class ScriptRepository private constructor(private val context: Context) {
     fun rename(id: Long, to: String) {
         val s = byId(id) ?: return
         if (s.name == to) return
-        val w = db.writableDatabase
-        w.transaction {
+        check(byName(to) == null) { "there is a plugin named $to" }
+        PluginPack.rename(context, s.name, to) { storeRename(s, to) }
+        forgetOrigin(s.name)
+        changed()
+        // Its placed widgets follow the name. The list of placed widgets belongs to the main process.
+        runCatching { widgetsPage?.renameScript(s.name, to) }
+        // So do the shaders' parameters that follow its values.
+        if (!Singleton.inScriptProcess) {
+            ShaderParams.renameScript(context, s.name, to)
+            ShaderValues.load(context)
+        }
+        WidgetStates.bump()
+    }
+
+    /** The name of [s] is [to] now, for all that the database keeps by it, in one step ([rename]). */
+    private fun storeRename(s: Script, to: String) {
+        db.writableDatabase.transaction {
             update(
                 "scripts",
                 ContentValues().apply {
@@ -619,7 +685,7 @@ class ScriptRepository private constructor(private val context: Context) {
                 )
                 },
                 "id = ?",
-                arrayOf(id.toString())
+                arrayOf(s.id.toString())
             )
             delete("kv", "scope = ?", arrayOf(SecretStore.scope(to)))
             update(
@@ -639,7 +705,8 @@ class ScriptRepository private constructor(private val context: Context) {
             // Its status line, the values it gives shaders, and which of its widgets are on the page. The placed list writes that row
             // again in a moment ([WidgetHost.renameScript]). Moved here, a run in between does not find the
             // script with its `widget` access on and no row, which would read as "the first widget is placed".
-            for (scope in listOf(Stores.STATUS, Stores.STATUS_EXTRAS, Stores.SHADER_VALUES, Stores.WIDGET_PLACED)) {
+            // The version of its files too, which move after this.
+            for (scope in listOf(Stores.STATUS, Stores.STATUS_EXTRAS, Stores.SHADER_VALUES, Stores.WIDGET_PLACED, Stores.PLUGIN_FILES)) {
                 delete("kv", "scope = ? AND k = ?", arrayOf(scope, to))
                 update(
                     "kv",
@@ -658,17 +725,6 @@ class ScriptRepository private constructor(private val context: Context) {
                 scope
             )
         }
-        PluginPack.rename(context, s.name, to)
-        forgetOrigin(s.name)
-        changed()
-        // Its placed widgets follow the name. The list of placed widgets belongs to the main process.
-        runCatching { widgetsPage?.renameScript(s.name, to) }
-        // So do the shaders' parameters that follow its values.
-        if (!Singleton.inScriptProcess) {
-            ShaderParams.renameScript(context, s.name, to)
-            ShaderValues.load(context)
-        }
-        WidgetStates.bump()
     }
 
     /**
@@ -808,8 +864,10 @@ class ScriptRepository private constructor(private val context: Context) {
         val access = s.access.filterNot { (item, on) -> on && item == PluginFolders.USES }
         val row = ContentValues(deleted.row)
         row.put("access", ScriptAccess.encode(ScriptAccess.keepingWidget(access, placedAccess(s.name, s.code))))
-        PluginPack.put(context, s.name, deleted.files, s.code) {
+        PluginPack.free(context, s.name)
+        placing(s.name, deleted.files) { version ->
             db.writableDatabase.transaction {
+                PluginPack.note(context, s.name, version)
                 insertOrThrow("scripts", null, row)
                 deleted.named.forEach { insertWithOnConflict("kv", null, it, SQLiteDatabase.CONFLICT_REPLACE) }
             }
@@ -887,7 +945,8 @@ class ScriptRepository private constructor(private val context: Context) {
             serviceSeen = getString(getColumnIndexOrThrow("service_seen")),
             keepsInternet = getInt(getColumnIndexOrThrow(KeptInternet.COLUMN)) != 0,
         ).let { s ->
-            if (ScriptMeta.parse(s.code).modules.isEmpty()) s
+            // Each row of each list comes by here: the code is only read closer when it can have the line.
+            if ("@modules" !in s.code || ScriptMeta.modules(s.code).isEmpty()) s
             else s.copy(modules = PluginPack.modules(context, s.name, s.code, s.lang))
         }
         // A script with a screen of its own has no timers, whatever was stored before it had the screen.
@@ -918,11 +977,16 @@ class ScriptRepository private constructor(private val context: Context) {
     }
 
     /**
-     * Makes the files of plugins with modules whole, when Kolahal was stopped in the middle of an update of one
-     * ([PluginPack.settle]). Called at the start.
+     * Makes the plugins' files whole, when Kolahal was stopped in the middle of an update or a rename of one ([PluginPack.settle]).
+     * Called at the start. Not while the database is set aside as damaged: it can't say what belongs to what.
      */
-    fun settleModules() = all().filter { ScriptMeta.parse(it.code).modules.isNotEmpty() }
-        .forEach { s -> PluginPack.settle(context, s.name) { byId(s.id)?.code } }
+    fun settleModules() {
+        if (DamagedDb.held(context, DamagedDb.MAIN)) return
+        val names = db.readableDatabase.rawQuery("SELECT name FROM scripts", null).use { c ->
+            buildSet { while (c.moveToNext()) add(c.getString(0)) }
+        }
+        PluginPack.settle(context, names)
+    }
 
     companion object : Singleton<ScriptRepository>(::ScriptRepository) {
         /**

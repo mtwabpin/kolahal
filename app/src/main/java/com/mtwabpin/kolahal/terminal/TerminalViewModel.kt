@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 14:14]
+// LAST_UPDATED: [2026-12-24 Thu 15:09]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -579,8 +579,8 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
      * Opens [script] in the script editor, a window of its own for each script, at [line] when given
      * (an error's): the window in front opens it ([UiEvent.OpenScriptEditor]). Home stays as it is.
      */
-    fun openEditorAt(script: Script, line: Int?) {
-        _events.tryEmit(UiEvent.OpenScriptEditor(script.id, line))
+    fun openEditorAt(script: Script, line: Int?, module: String? = null) {
+        _events.tryEmit(UiEvent.OpenScriptEditor(script.id, line, module))
     }
 
     private val _events = MutableSharedFlow<UiEvent>(extraBufferCapacity = 8)
@@ -1260,6 +1260,9 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
         override fun runCommand(cmd: String) = this@TerminalViewModel.runCommand(cmd)
         override fun openEditorAt(script: Script, line: Int?) =
             this@TerminalViewModel.openEditorAt(script, line)
+
+        override fun openModuleAt(script: Script, module: String, line: Int) =
+            this@TerminalViewModel.openEditorAt(script, line, module)
 
         override fun startActivity(intent: Intent) = this@TerminalViewModel.startActivity(intent)
         override fun filterLog(filter: LogFilter?) = this@TerminalViewModel.filterLog(filter)

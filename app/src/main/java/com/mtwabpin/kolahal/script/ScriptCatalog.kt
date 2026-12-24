@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 14:14]
+// LAST_UPDATED: [2026-12-24 Thu 15:09]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -409,7 +409,7 @@ class ScriptCatalog(private val context: Context) {
      * [replace] lets it overwrite a copy you edited.
      *
      * [files]: the text of each file it brings, its modules too, by name, all from [download]. They change together with
-     * the code, or not at all ([PluginPack.put]).
+     * the code, or not at all ([PluginPack.replace]).
      */
     fun install(
         e: Entry,
@@ -435,18 +435,19 @@ class ScriptCatalog(private val context: Context) {
             )
         ) throw IllegalStateException("${e.name} needs Kolahal ${ScriptMeta.requires(code)}")
         val existing = repo.byName(e.name)
+        // Recorded as soon as the code and its files are in place: what comes after can fail without making it an edited copy.
+        fun placed() = record(e.name, Origin(e.stamp, code, e.source, PluginModules.texts(files, e.lang)).text())
         val script = if (existing == null) {
             ScriptNames.clash(context, e.name)?.let { throw IllegalStateException(it) }
-            PluginPack.put(context, e.name, files, code) {
-                repo.create(e.name, e.lang, code, enabled = false, serviceSeen = serviceSeen).also { s ->
-                    repo.applySuggested(s.id, code)
-                    if (switchOn) {
-                        allow.filterKeys { it in uses }
-                            // Its files are allowed with a folder, once it is installed.
-                            .filterNot { (item, on) -> on && ScriptAccess.needsFolder(item) }
-                            .forEach { (item, on) -> repo.setAccess(s.id, item, on) }
-                        repo.setEnabled(s.id, true, grant = true)
-                    }
+            repo.create(e.name, e.lang, code, enabled = false, serviceSeen = serviceSeen, files = files).also { s ->
+                placed()
+                repo.applySuggested(s.id, code)
+                if (switchOn) {
+                    allow.filterKeys { it in uses }
+                        // Its files are allowed with a folder, once it is installed.
+                        .filterNot { (item, on) -> on && ScriptAccess.needsFolder(item) }
+                        .forEach { (item, on) -> repo.setAccess(s.id, item, on) }
+                    repo.setEnabled(s.id, true, grant = true)
                 }
             }
         } else {
@@ -457,14 +458,11 @@ class ScriptCatalog(private val context: Context) {
             if (origin.edited(existing) && !replace) throw IllegalStateException("you edited ${e.name}; replace it to install this version")
             // Read before the code changes, so the update doesn't switch it off to ask again.
             serviceSeen?.let { repo.setServiceSeen(existing.id, it) }
-            val modulesChanged = existing.modules != PluginModules.texts(files, e.lang)
-            PluginPack.put(context, e.name, files, code) {
-                repo.saveCode(existing.id, code, modulesChanged = modulesChanged)
-                repo.followSuggested(existing.id, origin.code, code)
-            }
+            repo.saveCode(existing.id, code, files = files)
+            placed()
+            repo.followSuggested(existing.id, origin.code, code)
             existing
         }
-        record(e.name, Origin(e.stamp, code, e.source, PluginModules.texts(files, e.lang)).text())
         return repo.byId(script.id)!!.also {
             ScriptScheduler.sync(context, it)
             // A script left off asks for its secrets when it is switched on.

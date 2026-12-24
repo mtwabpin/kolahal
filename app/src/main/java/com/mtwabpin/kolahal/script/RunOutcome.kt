@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 13:03]
+// LAST_UPDATED: [2026-12-24 Thu 15:07]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -49,8 +49,9 @@ internal data class RunOutcome(
  *   line in [error]. A REPL run has no line to edit.
  * - A Lua error starts with where it happened (`hn:12: bad value`). That start is left out: the
  *   line says the name once, and the line number under it (`hn: bad value`, then `Tap to edit line 12`).
- * - [place] finds the module it happened in, for a script with [modules] ([errorPlace]). The line says `At forecast:12`
- *   then: the editor opens the main file, where that line is another one.
+ * - [place] finds the module it happened in, for a script with [modules] ([errorPlace]). With [opensModules], the plugin
+ *   editor opens that one: `Tap to edit forecast.lua, line 12`. Otherwise it opens the main file, where that line is another
+ *   one, and the log line says `At forecast:12`. [ext] is the files' ending.
  * - The lines under the message's first line follow it, up to [MORE_LINES] of them: an API error
  *   gives the reason and the fix there. Lua's and JavaScript's stack traces are left out.
  */
@@ -64,6 +65,8 @@ internal fun runOutcome(
     timeoutS: Long = ScriptWorker.TIMEOUT_MS / 1000,
     modules: Collection<String> = emptyList(),
     place: (Throwable) -> ErrorPlace? = { null },
+    opensModules: () -> Boolean = { false },
+    ext: String = ScriptLang.LUA.ext,
 ): RunOutcome {
     if (stop == RunStop.Timeout) return RunOutcome("$name: timed out after ${timeoutS}s", "timeout")
     if (stop is RunStop.Denied && stop.item == PluginFolders.USES) {
@@ -99,7 +102,8 @@ internal fun runOutcome(
         ?.take(MORE_LINES)?.map { it.take(ScriptRepository.STATUS_MAX) }.orEmpty()
     val at = if (modules.isEmpty()) null else place(error)
     if (at?.module != null) return RunOutcome(
-        "$name: $msg" + more.joinToString("") { "\n$it" } + "\nAt $at",
+        "$name: $msg" + more.joinToString("") { "\n$it" } +
+                if (opensModules()) "\nTap to edit ${at.module.removePrefix(PluginPack.MODULES)}.$ext, line ${at.line}" else "\nAt $at",
         "error: $msg ($at)",
         mapOf(LogContext.COPY to (message ?: msg), LogContext.MODULE to at.toString()),
     )
@@ -191,6 +195,15 @@ private fun names(name: String, modules: Collection<String>) =
 /** Where in a script's code an error happened: in the module [module], by its label, or in the main file when null. */
 internal data class ErrorPlace(val module: String?, val line: Int) {
     override fun toString() = if (module == null) "$line" else "$module:$line"
+
+    companion object {
+        /** The module, by its own name, and the line that [text] names, such as `forecast:12`: a log line's ([com.mtwabpin.kolahal.data.LogContext.MODULE]). */
+        fun inModule(text: String): ErrorPlace? {
+            val module = text.substringBeforeLast(':').removePrefix(PluginPack.MODULES)
+            val line = text.substringAfterLast(':', "").toIntOrNull()?.takeIf { it > 0 } ?: return null
+            return if (PluginPack.isModuleName(module)) ErrorPlace(module, line) else null
+        }
+    }
 }
 
 /**
