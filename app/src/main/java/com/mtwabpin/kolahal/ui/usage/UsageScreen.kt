@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:48]
+// LAST_UPDATED: [2026-12-24 Thu 16:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.usage
 
@@ -27,6 +27,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.LastBaseline
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -337,7 +338,6 @@ private fun PickedNumbers(b: Bucket, words: AndroidBuckets.Words) {
                 .testTag("usage-bucket-header"),
         )
         Row(
-            verticalAlignment = Alignment.Bottom,
             horizontalArrangement = Arrangement.spacedBy(16.dp),
             modifier = Modifier
                 .fillMaxWidth()
@@ -346,6 +346,7 @@ private fun PickedNumbers(b: Bucket, words: AndroidBuckets.Words) {
             // One node: "Screen on, 6h 12m".
             Column(
                 Modifier
+                    .alignBy(LastBaseline)
                     .semantics(mergeDescendants = true) {}
                     .testTag("usage-screen-time")
             ) {
@@ -359,7 +360,8 @@ private fun PickedNumbers(b: Bucket, words: AndroidBuckets.Words) {
                     style = MaterialTheme.typography.headlineLarge,
                 )
             }
-            Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
+            // The last line of each on one baseline.
+            Column(Modifier.weight(1f).alignBy(LastBaseline), horizontalAlignment = Alignment.End) {
                 words.facts(b).forEach {
                     Text(
                         it,
