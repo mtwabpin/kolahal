@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 17:05]
+// LAST_UPDATED: [2026-12-24 Thu 17:35]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -31,6 +31,7 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -85,6 +86,7 @@ import com.mtwabpin.kolahal.ui.editor.ShaderEditor
 import com.mtwabpin.kolahal.ui.home.WindowQuestions
 import com.mtwabpin.kolahal.ui.settings.SHADERS_CATEGORY
 import com.mtwabpin.kolahal.ui.settings.SettingsOverHome
+import com.mtwabpin.kolahal.ui.settings.ShadersOverHome
 import com.mtwabpin.kolahal.ui.theme.KolahalTheme
 import com.mtwabpin.kolahal.ui.tty.ActiveShaders
 import com.mtwabpin.kolahal.ui.tty.LocalShaderSources
@@ -159,14 +161,16 @@ class ShadersScreenTest {
 
     /**
      * The Shaders tab. [plays]: on a phone that plays one-offs, for the tests that play one. The test
-     * device has animations off, and there a tap on a one-off says why it doesn't play.
+     * device has animations off, and there a tap on a one-off says why it doesn't play. [realHome]: with home itself as the
+     * sheet's picture, as in the app. The sample home of the others draws no one-off.
      */
-    private fun show(plays: Boolean = false): TerminalViewModel {
+    private fun show(plays: Boolean = false, realHome: Boolean = false): TerminalViewModel {
         val vm = vms.terminal(app)
         compose.setContent {
             if (plays) {
                 CompositionLocalProvider(LocalShaderSources provides ShaderSources(phone = { ShaderClock.Phone(false, false, false, true, 100) })) {
-                    ShadersScreen(vm.shaderActions, vm.notice, vm::openScreen, vm::closeScreen)
+                    if (realHome) KolahalTheme { ShadersOverHome(vm) }
+                    else ShadersScreen(vm.shaderActions, vm.notice, vm::openScreen, vm::closeScreen)
                 }
             } else ShadersScreen(vm.shaderActions, vm.notice, vm::openScreen, vm::closeScreen)
         }
@@ -301,7 +305,7 @@ class ShadersScreenTest {
     @Test
     fun aOneOffsRowOpensItsSheetAndItsPlayPlaysIt() {
         needsAndroid13()
-        val vm = show(plays = true)
+        val vm = show(plays = true, realHome = true)
         // As in the app, the Shaders screen is open: a tap that went home would change it.
         vm.openScreen(Screen.SHADERS)
         compose.openSearch("Search shaders", "shader-search").performTextInput("hearts")
@@ -314,6 +318,7 @@ class ShadersScreenTest {
             row("hearts").performSemanticsAction(SemanticsActions.OnClick)
             compose.mainClock.advanceTimeBy(2_000)
             compose.onNodeWithTag("shader-panel").assertExists()
+            compose.onNodeWithTag("home-picture").assertExists()
             assertNull(ShaderPlay.current.value)
             assertFalse("hearts" in ActiveShaders.names.value)
             tapOnSheet("Play")
@@ -1271,8 +1276,8 @@ class ShadersScreenTest {
     }
 
     /**
-     * A parameter's value can be typed, with a comma for the decimal point: the row's screen reader action opens
-     * the same box as a hold on its title. A value outside its range is not kept.
+     * A parameter's value can be typed, with a comma for the decimal point: a hold on its title opens the box, and so does
+     * the screen reader action of its slider, which says the title. A value outside its range is not kept.
      */
     @Test
     fun aParameterCanBeTyped() {
@@ -1281,10 +1286,7 @@ class ShadersScreenTest {
         try {
             show()
             openSheet("snowfall")
-            compose.onNodeWithTag("param amount", useUnmergedTree = true).performScrollTo()
-            val row = compose.onNode(hasText(param.title) and SemanticsMatcher.keyIsDefined(SemanticsActions.CustomActions))
-            val type = row.fetchSemanticsNode().config[SemanticsActions.CustomActions].single { it.label == "Type a value" }
-            compose.runOnUiThread { type.action() }
+            compose.onNodeWithText(param.title, useUnmergedTree = true).performScrollTo().performTouchInput { longClick() }
             val box = compose.onNodeWithTag("type-value")
             compose.onNodeWithText("0.0 to 2.0").assertExists()
 
@@ -1297,6 +1299,11 @@ class ShadersScreenTest {
             box.performImeAction()
             compose.waitFor("not set") { ShaderParams.of("snowfall", param) == 1.5f }
             box.assertDoesNotExist()
+
+            val slider = compose.onNodeWithTag("param amount", useUnmergedTree = true).assert(hasContentDescription(param.title))
+            val type = slider.fetchSemanticsNode().config[SemanticsActions.CustomActions].single { it.label == "Type a value" }
+            compose.runOnUiThread { type.action() }
+            box.assertExists()
         } finally {
             ShaderParams.reset(app, "snowfall")
         }
