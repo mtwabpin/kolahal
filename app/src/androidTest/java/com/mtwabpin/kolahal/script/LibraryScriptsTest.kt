@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:24]
+// LAST_UPDATED: [2026-12-24 Thu 19:44]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -9,6 +9,7 @@ import com.mtwabpin.kolahal.SharedPlugins
 import com.mtwabpin.kolahal.data.KvStore
 import com.mtwabpin.kolahal.data.LogEntry
 import com.mtwabpin.kolahal.data.LogRepository
+import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.data.ScriptRepository
 import com.mtwabpin.kolahal.data.Stores
 import com.mtwabpin.kolahal.data.StyledText
@@ -73,9 +74,15 @@ class LibraryScriptsTest {
             interactive = event == null || event["name"] in setOf("action", PluginPages.EVENT),
         )
         val args = argline.split(' ').filter(String::isNotEmpty)
+        // A test's stand-in for the network has http.get alone: http.cached asks that one, and keeps nothing.
+        val cached = when {
+            "http = {" !in before -> ""
+            entry.lang == ScriptLang.JS -> "http.cached = async (url) => ({ ...(await http.get(url)), cached: false });\n"
+            else -> "http.cached = function(url) local r = http.get(url); r.cached = false; return r end\n"
+        }
         runBlocking {
             ScriptEngine.forLang(entry.lang)
-                .run(before + library.code(entry), name, host, 10_000, false, args, event)
+                .run(before + cached + library.code(entry), name, host, 10_000, false, args, event)
         }
         host.flush()
     }
@@ -1070,9 +1077,9 @@ class LibraryScriptsTest {
         val card = mapOf(
             "title" to "Tokyo, JP", "icon" to "sun",
             "items" to listOf(
-                day("Fri", "sun", "clear", 18, 31),
-                day("Sat", "rain", "rain", 17, 28),
-                day("Sun", "storm", "thunderstorm", -1, 26)
+                day("Fri", "sun", "Clear", 18, 31),
+                day("Sat", "rain", "Rain", 17, 28),
+                day("Sun", "storm", "Thunderstorm", -1, 26)
             ),
             // A tap opens the page of 7 days.
             "tap" to mapOf("args" to "week", "page" to "plugin", "label" to "Open 7 days"),

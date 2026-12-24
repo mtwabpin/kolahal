@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:31]
+// LAST_UPDATED: [2026-12-24 Thu 19:44]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -239,9 +239,10 @@ class ScriptCommandsTest {
      */
     @Test
     fun getListsAndKeepsYourEdits() {
-        // One that isn't on the emulator already, and asks for nothing.
+        // One that isn't on the emulator already, asks for nothing, and is one file: the list here has no other files.
+        val more = Regex("""(?m)^(--|//) @(web|modules)\b""")
         val entry = shared.entries.first { e ->
-            scripts.byName(e.name) == null && !e.name.startsWith("template-") && ServiceNotice.of(e.name, shared.code(e)) == null &&
+            scripts.byName(e.name) == null && !more.containsMatchIn(shared.code(e)) && !e.name.startsWith("template-") && ServiceNotice.of(e.name, shared.code(e)) == null &&
                     ScriptAccess.asksFor(shared.code(e)).isEmpty() && ScriptNames.clash(context, e.name) == null
         }
         val file = "${entry.name}.${entry.lang.ext}"

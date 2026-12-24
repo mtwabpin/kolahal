@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:08]
+// LAST_UPDATED: [2026-12-24 Thu 19:44]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -63,10 +63,10 @@ class UsageSummaryCommandsTest {
         for (word in listOf("week", "month")) {
             val shown = texts("usage $word")
             if (shown.size == 1 && shown.single().startsWith("No usage recorded")) continue
-            assertTrue(
-                shown.first(),
-                Regex("≈(\\d+h( \\d+m)?|\\d+m) A day .*Total").containsMatchIn(shown.first())
-            )
+            // The time a day needs a week or a month that is over, or a week of the current one: a new emulator has neither.
+            val over = shown.any { Regex(" – (?!now)").containsMatchIn(it) }
+            val aDay = if (over) "≈(\\d+h( \\d+m)?|\\d+m) A day .*" else ""
+            assertTrue(shown.first(), Regex("${aDay}Total").containsMatchIn(shown.first()))
             assertTrue(shown.toString(), shown.none { it.startsWith("Android's") })
             // A row for each week or month, with its total and its time a day.
             val head = if (word == "week") "Week" else "Month"

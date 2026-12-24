@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 09:26]
+// LAST_UPDATED: [2026-12-24 Thu 19:44]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -141,12 +141,12 @@ class StyledWidgetTextTest {
         assertEquals(FontWeight.Bold, text("BTC").spanStyles.single().item.fontWeight)
         assertEquals(
             colorOf(StyledText.ColorRole.GOOD),
-            text("Up 1.2%").spanStyles.single().item.color
+            text("up 1.2%").spanStyles.single().item.color
         )
         val end = text("67,000 67,120")
         assertEquals(TextDecoration.LineThrough, end.spanStyles.single().item.textDecoration)
         assertEquals(0 to 6, end.spanStyles.single().let { it.start to it.end })
-        assertEquals(listOf("Prices: BTC, Up 1.2%, 67,000 67,120"), said())
+        assertEquals(listOf("Prices: BTC, up 1.2%, 67,000 67,120"), said())
     }
 
     /** A row's tag is on its chip, clear of the words before it: its words bold, in its color, marked for the chip. A screen reader hears the words. */
