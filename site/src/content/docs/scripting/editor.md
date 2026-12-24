@@ -80,6 +80,26 @@ undo  redo  ⇥  (  )  {  }  [  ]  "  '  =  .  ,  :  ;  #  -  ~  <  >  Ln
 - **Undo** and **redo** are the two curved arrows. They are dimmed when there is nothing to undo or redo.
 - `⇥` inserts two spaces.
 - `Ln` opens **Go to line**.
+- The button at the end of the row is for the plugin's [other code files](#several-files). It stays there while the symbols scroll.
+
+## Several files
+
+A plugin can have [modules](/scripting/overview/#several-code-files), more code files beside its main one. **Add file**, the button
+at the end of the symbol bar, adds the first one. After that the button is **Files**, and opens a menu:
+
+- Tap a file to open it. Files with unsaved changes have a `*`. Each has its own cursor and undo steps.
+- **Add file** asks for a name and opens the new, empty module. A plugin can have up to 8.
+- **Rename** and **Delete** are for the module that is open. After a rename, change the name in each `require` too.
+- **Restore** brings back a module you deleted. It is there until you close the editor.
+
+Adding, renaming and deleting also change the `@modules` line in the main file, and save all the files first.
+
+**Save**, **Run** and **Close** save all the files. A module that is too large isn't saved, and the message line says why. Its text is
+there again the next time you open the editor.
+
+When an error is in a module, tap its message, in the editor or in the log, to open that file at the line.
+
+Needs Kolahal 1.17.1.
 
 ## Find and replace
 
@@ -176,8 +196,7 @@ for JavaScript. There a tap copies what it would insert, and an example's view h
 
 ## Editing elsewhere
 
-For longer plugins, you may prefer a computer. The editor opens a plugin's main file, so its
-[modules](/scripting/overview/#several-code-files) are edited this way too. You can:
+For longer plugins, you may prefer a computer. You can:
 
 - export a plugin as a file,
 - sync a folder (`plugin dir`, `plugin export`, `plugin import`),
