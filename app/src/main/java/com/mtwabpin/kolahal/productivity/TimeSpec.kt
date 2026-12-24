@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:34]
+// LAST_UPDATED: [2026-12-24 Thu 12:39]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
@@ -13,8 +13,13 @@ import java.time.format.FormatStyle
 import java.time.temporal.TemporalAdjusters
 import java.util.Locale
 import kotlin.math.roundToLong
+import com.mtwabpin.kolahal.data.Lab
 
-/** Pure parsing of the times and durations that the user types after `remind`, `timer`, `alarm` and a todo's `due`. */
+/**
+ * Pure parsing of the times and durations that the user types after `remind`, `timer`, `alarm` and a todo's `due`.
+ * Without Lab's Answers ([Lab.Feature.ANSWERS]) [relativeSeconds], [parseWhen], [parseDue] and [parseRepeat] read what they
+ * read before it ([PlainTimes]).
+ */
 object TimeSpec {
     private val DURATION = Regex("^(?:(\\d+)d)?(?:(\\d+)h)?(?:(\\d+)m(?:in)?)?(?:(\\d+)s)?$")
     private val CLOCK = Regex("^(\\d{1,2})(?:[:.](\\d{2}))?\\s*(am|pm|a|p)?$")
@@ -70,7 +75,7 @@ object TimeSpec {
      * `in half an hour`), else null. Callers add it to the real clock, because across a DST change,
      * wall-clock math on [Parsed.at] is one hour off.
      */
-    fun relativeSeconds(tokens: List<String>): Long? = when (tokens.firstOrNull()?.lowercase()) {
+    fun relativeSeconds(tokens: List<String>): Long? = if (!Lab.has(Lab.Feature.ANSWERS)) PlainTimes.relativeSeconds(tokens) else when (tokens.firstOrNull()?.lowercase()) {
         null, "at", "on" -> null
         "in" -> span(tokens, 1)?.seconds
         else -> span(tokens, 0, twoWords = false)?.seconds
@@ -394,6 +399,7 @@ object TimeSpec {
      * Returns null when the tokens don't start with a time.
      */
     fun parseWhen(tokens: List<String>, now: LocalDateTime): Parsed? {
+        if (!Lab.has(Lab.Feature.ANSWERS)) return PlainTimes.parseWhen(tokens, now)
         val first = tokens.getOrNull(0)?.lowercase() ?: return null
         val today = now.toLocalDate()
         fun coming(time: LocalTime) = today.atTime(time).let { if (it.isAfter(now)) it else it.plusDays(1) }
@@ -455,6 +461,7 @@ object TimeSpec {
      * Returns null when the tokens don't start with a day or a time.
      */
     fun parseDue(tokens: List<String>, now: LocalDateTime): Due? {
+        if (!Lab.has(Lab.Feature.ANSWERS)) return PlainTimes.parseDue(tokens, now)
         val first = tokens.getOrNull(0)?.lowercase() ?: return null
         val today = now.toLocalDate()
         fun coming(time: LocalTime) = if (now.toLocalTime().isBefore(time)) today else today.plusDays(1)
@@ -500,6 +507,7 @@ object TimeSpec {
      * Returns null when [tokens] don't start with `every` and one of these.
      */
     fun parseRepeat(tokens: List<String>, now: LocalDateTime): Repeating? {
+        if (!Lab.has(Lab.Feature.ANSWERS)) return PlainTimes.parseRepeat(tokens, now)
         val (rule, j) = repeatRule(tokens, now.toLocalDate()) ?: return null
         val (time, end) = timeAfter(tokens, j, bareHour = false)
         if (time == null && tokens.getOrNull(j)?.lowercase() == "at") return null

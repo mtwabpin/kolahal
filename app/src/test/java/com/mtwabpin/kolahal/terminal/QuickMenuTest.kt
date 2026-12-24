@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:47]
+// LAST_UPDATED: [2026-12-24 Thu 12:39]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -6,6 +6,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import com.mtwabpin.kolahal.data.Lab
+import com.mtwabpin.kolahal.withLab
 
 /** The quick menu's Commands: your most used lines are offered as the fill is, by the style and `commands.off`. */
 class QuickMenuTest {
@@ -48,5 +50,17 @@ class QuickMenuTest {
         assertTrue(QuickMenu.harmful("m '--resume'", mapOf("m" to "open mail -w")))
         val used = QuickMenu.commands(mapOf("open mail -w \"--resume\"" to 9), emptySet(), none, tty = true)
         assertFalse(used.toString(), used.any { "resume" in it })
+    }
+
+    /** With Lab's `reply` on, a line of it isn't one tap away either; without it the word is no command. */
+    @Test
+    fun aReplyIsNeverOneTap() {
+        val lines = listOf("reply Sam yes", "REPLY sam yes", "echo a && reply Sam yes", "r Sam yes")
+        fun harmful() = lines.filter { QuickMenu.harmful(it, mapOf("r" to "reply")) }
+        assertEquals(emptyList<String>(), harmful())
+        withLab(Lab.Feature.REPLY) {
+            assertEquals(lines, harmful())
+            assertEquals(emptyList<String>(), QuickMenu.commands(mapOf("reply Sam yes" to 9), emptySet(), emptyMap(), tty = true).filter { "reply" in it })
+        }
     }
 }

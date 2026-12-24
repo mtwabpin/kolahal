@@ -1,9 +1,10 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:34]
+// LAST_UPDATED: [2026-12-24 Thu 12:39]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
 import java.time.LocalTime
 import java.util.Locale
+import com.mtwabpin.kolahal.data.Lab
 
 /**
  * The words after `=`, read: a unit conversion ([Units]), arithmetic ([Calc]) or a sum with times ([ClockMath]). The command, and the answer shown while
@@ -19,11 +20,13 @@ object CalcLine {
     /**
      * Answers [expr] at [now], or null when it is none of these: a currency, or Lua code.
      * Throws [ArithmeticException] when the arithmetic has no answer.
+     * Without Lab's Answers it reads a number of one unit in another (`5 km in mi`) and arithmetic alone.
      */
     fun read(expr: String, now: LocalTime = LocalTime.now()): Answer? {
         Units.parse(expr)?.let { (amount, from, to) -> Units.convert(amount, from, to) }?.let {
             return of(it.substringBefore(" = "), it.substringAfter("= "))
         }
+        if (!Lab.has(Lab.Feature.ANSWERS)) return Calc.answer(expr)?.let { Answer(it, expr.trim()) }
         Units.read(expr)?.let { return of(it.of, it.result) }
         ClockMath.answer(expr, now)?.let { return Answer(it, expr.trim()) }
         inBase(expr)?.let { return it }

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:19]
+// LAST_UPDATED: [2026-12-24 Thu 12:39]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -190,7 +190,7 @@ class ProductivityCommands(context: Context, private val ui: TerminalUi) : Comma
 
     /**
      * Adds the todo [typed]: its text, its tags typed in it (`#home`, [TodoTags.split]), and its due day
-     * when it ends with one ([TodoDue.split]): `todo add Pay rent #home due fri`.
+     * when it ends with `due <when>` ([TodoDue.split]): `todo add Pay rent #home due fri`.
      */
     private fun addTodo(typed: String) {
         val tagged = TodoTags.split(typed)
@@ -298,7 +298,7 @@ class ProductivityCommands(context: Context, private val ui: TerminalUi) : Comma
 
             "add" -> addNote(rest.trim().substringAfter(' ', ""))
             // `notes milk`: the notes with that text.
-            else -> listNotes(rest.trim())
+            else -> if (Lab.has(Lab.Feature.ANSWERS)) listNotes(rest.trim()) else error("Usage: notes [grep <text>|rm <n>]\n'note <text>' adds one")
         }
     }
 

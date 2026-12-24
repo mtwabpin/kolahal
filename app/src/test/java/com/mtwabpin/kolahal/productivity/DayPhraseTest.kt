@@ -1,15 +1,21 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:34]
+// LAST_UPDATED: [2026-12-24 Thu 12:39]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
+import com.mtwabpin.kolahal.LabOn
+import com.mtwabpin.kolahal.data.Lab
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Rule
 import org.junit.Test
 import java.time.LocalDate
 import java.util.Locale
 
 /** Questions about a day: `date 14 march`, `days until christmas`. */
 class DayPhraseTest {
+    @get:Rule
+    val lab = LabOn(Lab.Feature.ANSWERS)
+
     // Wednesday.
     private val today = LocalDate.of(2026, 12, 23)
 

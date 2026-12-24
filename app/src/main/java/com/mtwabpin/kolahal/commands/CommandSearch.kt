@@ -1,8 +1,9 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:47]
+// LAST_UPDATED: [2026-12-24 Thu 12:39]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
 import java.util.concurrent.ConcurrentHashMap
+import com.mtwabpin.kolahal.data.Lab
 
 /**
  * Finds a command by what it does, for `help flashlight`, for a line that names no command (`flashlight on`), and for the
@@ -22,20 +23,16 @@ object CommandSearch {
 
     /** Everyday words for what a command does, which its description doesn't use. */
     private val KEYWORDS: Map<String, String> = mapOf(
-        "media" to "music song player audio",
-        "volume" to "sound loud quiet louder quieter mute",
-        "ring" to "sound mute ringtone",
-        "brightness" to "light dim display",
-        "screen-timeout" to "sleep display",
-        "torch" to "light lamp",
+        "media" to "music song player",
+        "volume" to "sound loud quiet",
+        "brightness" to "light dim",
         "data" to "mobile cellular",
         "usage" to "screen time month year history",
         "wifi" to "wireless network internet",
         "bt" to "bluetooth headphones",
-        "=" to "math sum convert currency units percent",
-        "date" to "clock day days until countdown timezone",
-        "cal" to "date",
-        "theme" to "colors colors dark light",
+        "=" to "math sum",
+        "date" to "clock",
+        "theme" to "colors colours dark light",
         "tty" to "screen matrix clock pipes decode sl top boot screensaver memory",
         "gui" to "screen page notes reader",
         "shader" to "effect agsl glsl crt rain paper glow",
@@ -45,6 +42,20 @@ object CommandSearch {
         "allow" to "permission access grant usage notifications accessibility battery exact",
         "toggles" to "quick",
         "tts" to "say read voice",
+        "reply" to "respond message chat notification",
+    )
+
+    /** More of them, with Lab's Answers ([Lab.Feature.ANSWERS]). */
+    private val MORE_KEYWORDS: Map<String, String> = mapOf(
+        "media" to "audio",
+        "volume" to "louder quieter mute",
+        "ring" to "sound mute ringtone",
+        "brightness" to "display",
+        "screen-timeout" to "sleep display",
+        "torch" to "light lamp",
+        "=" to "convert currency units percent",
+        "date" to "day days until countdown timezone",
+        "cal" to "date",
         "todo" to "task tasks",
         "remind" to "reminder",
         "agenda" to "schedule meeting appointments",
@@ -52,9 +63,14 @@ object CommandSearch {
         "fetch" to "version about battery uptime",
         "backup" to "export restore",
         "sms" to "message",
-        "reply" to "respond message chat notification",
         "lock" to "screen off",
     )
+
+    private val ALL_KEYWORDS: Map<String, String> =
+        (KEYWORDS.keys + MORE_KEYWORDS.keys).associateWith { listOfNotNull(KEYWORDS[it], MORE_KEYWORDS[it]).joinToString(" ") }
+
+    /** The everyday words for what each command does now. */
+    private fun keywords(): Map<String, String> = if (Lab.has(Lab.Feature.ANSWERS)) ALL_KEYWORDS else KEYWORDS
 
     /** What people type for a command, and the line that does it: `flashlight on` is `torch on`. */
     private val INSTEAD: Map<String, String> = mapOf(
@@ -72,9 +88,9 @@ object CommandSearch {
         "wallpapers" to "wallpaper", "notification" to "notifs", "bookmark" to "pin", "favorite" to "pin", "delete" to "uninstall", "remove" to "uninstall",
     )
 
-    /** Whether [word] is an everyday word for what one of the [offered] commands does, so that `help <word>` lists it. */
+    /** Whether [word] is an everyday word for what one of the [offered] commands does, so that `help <word>` lists it: with Lab's Answers. */
     fun knows(word: String, offered: Collection<String>): Boolean =
-        KEYWORDS.any { (name, said) -> name in offered && words(said).any { it.equals(word, ignoreCase = true) } }
+        Lab.has(Lab.Feature.ANSWERS) && keywords().any { (name, said) -> name in offered && words(said).any { it.equals(word, ignoreCase = true) } }
 
     /** Whether [text] has a word that starts with [word]. */
     fun says(text: String, word: String): Boolean = words(text).any { it.startsWith(word, ignoreCase = true) }
@@ -84,16 +100,17 @@ object CommandSearch {
      * (`ring … silent`), but not short ones such as `on`.
      */
     fun says(spec: CommandSpec, word: String): Boolean =
-        says(spec.help, word) || says(KEYWORDS[spec.name].orEmpty(), word) || optionSays(spec, word)
+        says(spec.help, word) || says(keywords()[spec.name].orEmpty(), word) || optionSays(spec, word)
 
     private fun optionSays(spec: CommandSpec, word: String): Boolean =
         words(spec.usage).asSequence().drop(1).any { it.length >= 4 && it.startsWith(word, ignoreCase = true) }
 
     /**
      * The line that does what [line] asks for in another word: `flashlight on` is `torch on`, `man todo` is `help todo`.
-     * Null when its first word stands for none of the [offered] commands.
+     * Null when its first word stands for none of the [offered] commands, and without Lab's Answers.
      */
     fun instead(line: String, offered: Collection<String>): String? {
+        if (!Lab.has(Lab.Feature.ANSWERS)) return null
         val instead = INSTEAD[line.substringBefore(' ').lowercase()] ?: return null
         if (instead.substringBefore(' ') !in offered) return null
         // `silent mode`: the line is whole without the words after it.
@@ -120,10 +137,10 @@ object CommandSearch {
             return when {
                 INSTEAD[word]?.substringBefore(' ') == spec.name || INSTEAD[word + "s"]?.substringBefore(' ') == spec.name -> 5
                 long && (spec.aka + spec.name).any { it.startsWith(word) } -> 5
-                words(KEYWORDS[spec.name].orEmpty()).any { it == word || it == word + "s" } -> 4
+                words(keywords()[spec.name].orEmpty()).any { it == word || it == word + "s" } -> 4
                 long && says(spec.short, word) -> 3
                 long && says(spec.help, word) || !long && words(spec.help).any { it.equals(word, ignoreCase = true) } -> 2
-                long && (says(KEYWORDS[spec.name].orEmpty(), word) || optionSays(spec, word) || spec.uses.any { says(it.second, word) }) -> 1
+                long && (says(keywords()[spec.name].orEmpty(), word) || optionSays(spec, word) || spec.uses.any { says(it.second, word) }) -> 1
                 else -> 0
             }
         }

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:35]
+// LAST_UPDATED: [2026-12-24 Thu 12:39]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -118,7 +118,7 @@ class HelpCommands(
         info(key("long-press") + muted(" for more"))
         // No-break spaces keep the example on one line. A line may still break after "|" there; the word joiner stops it.
         info(muted("Pipes: ") + Pipes.SHOWN.joinToString(" ") { key(it) } + muted(" · help\u00A0|\u2060\u00A0grep\u00A0feed"))
-        info(muted("Last in a pipe: ") + Pipes.TAKERS.keys.joinToString(" ") { key(it) } + muted(" · notes\u00A0|\u2060\u00A0copy"))
+        if (Lab.has(Lab.Feature.ANSWERS)) info(muted("Last in a pipe: ") + Pipes.TAKERS.keys.joinToString(" ") { key(it) } + muted(" · notes\u00A0|\u2060\u00A0copy"))
         // The next command runs only if the one before it worked.
         info(muted("Chains: ") + key(Chains.AND) + muted(" · feed\u00A0fetch\u00A0&&\u2060\u00A0feed\u00A0read"))
     }
@@ -126,7 +126,7 @@ class HelpCommands(
     /**
      * `help todo`: that command in full. Its name large, what it does, then each way to use it
      * ([CommandSpec.uses], or its usage line), its other names, and a link to more in the guide.
-     * [words] that name no command find the commands by what they do ([CommandSearch]): `help flashlight`, `help turn off sound`.
+     * With Lab's Answers, [words] that name no command find the commands by what they do ([CommandSearch]): `help flashlight`, `help turn off sound`.
      */
     fun commandHelp(words: List<String>) {
         val word = words.first()
@@ -191,9 +191,10 @@ class HelpCommands(
         scripts.all().firstOrNull { it.name == typed && ScriptMeta.isCommand(it.code) }
             ?.let { return helpLine(it) }
         // Not a command. Show the commands it may be the start of, or a typo of, and those about it.
-        val query = words.joinToString(" ")
-        val about = CommandSearch.find(offered, query)
-        val near = if (words.size > 1) emptyList()
+        val more = Lab.has(Lab.Feature.ANSWERS)
+        val query = if (more) words.joinToString(" ") else word
+        val about = if (more) CommandSearch.find(offered, query) else emptyList()
+        val near = if (more && words.size > 1) emptyList()
         else offered.filter { it.name.startsWith(typed) || CommandParsing.isNear(typed, it.name) }
         if (near.isEmpty() && about.isEmpty()) return error("No command called '$query'\n'help' lists them all", LogContext.of(LogContext.COPY to "help"))
         info(if (near.isEmpty()) "Commands about '$query':" else "No command called '$word'; nearest:")

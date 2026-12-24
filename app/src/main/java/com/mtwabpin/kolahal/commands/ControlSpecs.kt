@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:35]
+// LAST_UPDATED: [2026-12-24 Thu 12:39]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -42,7 +42,6 @@ object ControlSpecs {
             uses = listOf(
                 "volume" to "the media volume now",
                 "volume <0-100>" to "set it, in percent",
-                "volume +10" to "ten percent more; volume -10 for less",
                 "volume up" to "one step louder",
                 "volume down" to "one step quieter",
                 "volume mute" to "mute it",
@@ -81,7 +80,6 @@ object ControlSpecs {
             uses = listOf(
                 "brightness" to "the brightness now",
                 "brightness <0-100>" to "set it, in percent",
-                "brightness +10" to "ten percent more; brightness -10 for less",
                 "brightness up" to "about 10% brighter",
                 "brightness down" to "about 10% darker",
                 "brightness auto" to "adaptive brightness",
@@ -116,10 +114,10 @@ object ControlSpecs {
         CommandSpec("nfc", "nfc", "NFC panel", short = "NFC panel", sensitive = true),
         CommandSpec(
             "data",
-            "data [today | yesterday | week | month]",
-            "Internet / mobile data panel; with today, yesterday, week or month, the data each app used",
+            "data [today | month]",
+            "Internet / mobile data panel; with today or month, the data each app used",
             short = "Mobile data panel",
-            args = "today · yesterday · week · month",
+            args = "today · month",
             sensitive = true
         ),
         CommandSpec(

@@ -1,7 +1,8 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:34]
+// LAST_UPDATED: [2026-12-24 Thu 12:39]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
+import com.mtwabpin.kolahal.data.Lab
 import com.mtwabpin.kolahal.productivity.DayPhrase
 import java.time.LocalDate
 
@@ -31,8 +32,9 @@ object Answers {
     private val WORDS_FIRST = Regex("^(?:how (?:many|much)|an?) ", RegexOption.IGNORE_CASE)
     private val CONNECTED = Regex("\\s(?:in|into|to|as|->|=)\\s", RegexOption.IGNORE_CASE)
 
-    /** What answers [line] on [today], or null when nothing does. */
+    /** What answers [line] on [today], or null when nothing does. Nothing does without Lab's switch ([Lab.Feature.ANSWERS]). */
     fun of(line: String, today: LocalDate = LocalDate.now()): Kind? {
+        if (!Lab.has(Lab.Feature.ANSWERS)) return null
         val text = line.trim()
         if (text.length < 2) return null
         if (DATE.matches(text) || DayPhrase.question(text, today) != null) return Kind.DAY

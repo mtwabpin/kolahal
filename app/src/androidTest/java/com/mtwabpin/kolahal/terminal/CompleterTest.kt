@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:11]
+// LAST_UPDATED: [2026-12-24 Thu 12:39]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -479,10 +479,25 @@ class CompleterTest {
             (completer.suggestions("= 5 km in mi").first() as Suggestion.Completion).big
         )
         assertTrue(completer.suggestions("= 2 +").isEmpty())
-        // Without the `=` too, when no command or app has that name.
-        assertEquals("= 1024", completer.suggestions("2^10").first().label)
-        assertEquals("5 km = 3.1069 mi", completer.suggestions("5 km in mi").first().label)
-        assertEquals("remind 2099-03-14 ", (completer.suggestions("days until 2099-03-14").first() as Suggestion.Completion).replacement)
+        // Without the `=` too, with Lab's Answers, when no command or app has that name.
+        val lines = listOf("2^10", "5 km in mi", "days until 2099-03-14")
+        for (line in lines) assertFalse(line, completer.suggestions(line).any { it is Suggestion.Completion && it.big != null })
+        withLab(Lab.Feature.ANSWERS) {
+            assertEquals("= 1024", completer.suggestions("2^10").first().label)
+            assertEquals("5 km = 3.1069 mi", completer.suggestions("5 km in mi").first().label)
+            assertEquals("remind 2099-03-14 ", (completer.suggestions("days until 2099-03-14").first() as Suggestion.Completion).replacement)
+        }
+        for (line in lines) assertFalse(line, completer.suggestions(line).any { it is Suggestion.Completion && it.big != null })
+    }
+
+    /** The names after a pipe, and the days after `data` and `agenda`, come with Lab's Answers alone. */
+    @Test
+    fun whatAnswersAddsAfterACommand() {
+        fun rows(text: String) = completer.suggestions(text).filterIsInstance<Suggestion.Completion>().map { it.replacement.trim() }
+        fun added() = listOf("help | copy" to "help | c", "data yesterday" to "data ", "unlocks yesterday" to "unlocks ", "agenda tomorrow" to "agenda ")
+            .filter { (line, typed) -> line in rows(typed) }.map { it.first }
+        assertEquals(emptyList<String>(), added())
+        withLab(Lab.Feature.ANSWERS) { assertEquals(listOf("help | copy", "data yesterday", "unlocks yesterday", "agenda tomorrow"), added()) }
     }
 
     @Test

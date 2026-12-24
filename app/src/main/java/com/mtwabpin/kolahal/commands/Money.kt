@@ -1,9 +1,10 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:34]
+// LAST_UPDATED: [2026-12-24 Thu 12:39]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
 import java.util.Currency
 import java.util.Locale
+import com.mtwabpin.kolahal.data.Lab
 
 /**
  * Amounts of money as people write them, for the `=` calculator: `$100 in eur`, `100 dollars in euros`, `usd 100 to inr`,
@@ -66,6 +67,7 @@ object Money {
      * is a weight, `100 pounds in euros` is money.
      */
     fun read(text: String, home: String? = home()): Exchange? {
+        if (!Lab.has(Lab.Feature.ANSWERS)) return null
         val line = text.trim()
         val connector = CONNECTOR.findAll(line).lastOrNull()
         if (connector != null) {

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:49]
+// LAST_UPDATED: [2026-12-24 Thu 12:39]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -244,7 +244,9 @@ class CommandProcessor(context: Context, private val ui: TerminalUi) : CommandGr
         when (taker) {
             "copy" -> {
                 // Lines from notifications and calls hold other people's words: the keyboard doesn't show them.
-                val private = lines.any { KolahalNotificationListener.CTX_KEY in it.ctx.values || it.source == CallEvents.SOURCE }
+                val private = lines.any {
+                    KolahalNotificationListener.CTX_KEY in it.ctx.values || LogContext.PERSONAL in it.ctx.values || it.source == CallEvents.SOURCE
+                }
                 val clip = ClipData.newPlainText("kolahal", text)
                 if (private || HomeScramble.get(context).on) clip.description.extras =
                     android.os.PersistableBundle().apply { putBoolean("android.content.extra.IS_SENSITIVE", true) }

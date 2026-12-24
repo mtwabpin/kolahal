@@ -1,6 +1,8 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:35]
+// LAST_UPDATED: [2026-12-24 Thu 12:39]
 // REVIEWED: no
 package com.mtwabpin.kolahal.control
+
+import com.mtwabpin.kolahal.data.Lab
 
 /** Pure argument parsing for the device-control commands. It is unit tested. */
 object ControlArgs {
@@ -37,8 +39,9 @@ object ControlArgs {
         else -> level(a)
     }
 
-    /** A level, or with a sign a change of it: `+10` is ten more, not ten. */
+    /** A level, or with a sign a change of it: `+10` is ten more, not ten. Without Lab's Answers `+10` is ten, and `-10` nothing. */
     private fun level(s: String): Level? = when {
+        !Lab.has(Lab.Feature.ANSWERS) -> percent(s)?.let(Level::Percent)
         s[0] == '+' -> percent(s.drop(1))?.let(Level::By)
         s[0] == '-' -> percent(s.drop(1))?.let { Level.By(-it) }
         else -> percent(s)?.let(Level::Percent)
@@ -60,13 +63,17 @@ object ControlArgs {
     fun toPercent(steps: Int, max: Int): Int =
         if (max <= 0) 0 else ((steps * 100 + max / 2) / max).coerceIn(0, 100)
 
-    /** Converts "30s", "1m", "2min", "5 minutes", "1h" or "90" (seconds) to milliseconds. Returns null when invalid or 0. */
+    /**
+     * Converts "30s", "1m", "2min", "1h" or "90" (seconds) to milliseconds, and with Lab's Answers "5 minutes" too. Returns
+     * null when invalid or 0.
+     */
     fun duration(arg: String?): Long? {
         val m = Regex("^(\\d+)\\s*(s|secs?|seconds?|m|mins?|minutes?|h|hrs?|hours?)?$").find(
             arg?.trim()?.lowercase() ?: return null
         ) ?: return null
         // Limit the number before multiplying. Without the limit, a huge number overflowed into a few minutes.
         val n = m.groupValues[1].toLongOrNull()?.takeIf { it in 1..MAX_DURATION_S } ?: return null
+        if (!Lab.has(Lab.Feature.ANSWERS) && m.groupValues[2] !in PLAIN_UNITS) return null
         val seconds = when (m.groupValues[2].firstOrNull()) {
             'm' -> n * 60
             'h' -> n * 3600
@@ -77,6 +84,9 @@ object ControlArgs {
 
     /** The longest duration accepted, in seconds: one year. */
     private const val MAX_DURATION_S = 366L * 86_400
+
+    /** The units [duration] knows without Lab's Answers. */
+    private val PLAIN_UNITS = setOf("", "s", "sec", "secs", "m", "min", "mins", "h", "hr", "hrs")
 
     /** Parses on/off words. Returns null for anything else, and the caller then toggles. */
     fun onOff(arg: String?): Boolean? = when (arg?.lowercase()) {

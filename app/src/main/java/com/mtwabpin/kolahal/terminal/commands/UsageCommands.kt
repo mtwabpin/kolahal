@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:35]
+// LAST_UPDATED: [2026-12-24 Thu 12:39]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -9,6 +9,7 @@ import com.mtwabpin.kolahal.apps.ProfileKind
 import com.mtwabpin.kolahal.commands.CommandParsing
 import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Keys
+import com.mtwabpin.kolahal.data.Lab
 import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.StyledText
 import com.mtwabpin.kolahal.data.TimeFormats
@@ -44,11 +45,12 @@ class UsageCommands(context: Context) : CommandGroup(context) {
             "${if (name == "data") "Data use" else "Storage per app"} needs usage access\nTap to allow it",
             "allow usage"
         )
+        val more = Lab.has(Lab.Feature.ANSWERS)
         when (name) {
             "data" -> when (args.firstOrNull()?.lowercase()) {
                 "today" -> dataSince(LocalDate.now(), "today")
-                "yesterday" -> dataSince(LocalDate.now().minusDays(1), "yesterday", LocalDate.now())
-                "week" -> dataSince(LocalDate.now().minusDays(6), "in 7 days")
+                "yesterday" if more -> dataSince(LocalDate.now().minusDays(1), "yesterday", LocalDate.now())
+                "week" if more -> dataSince(LocalDate.now().minusDays(6), "in 7 days")
                 "month" -> dataMonth()
                 else -> usage("data")
             }
@@ -427,7 +429,7 @@ class UsageCommands(context: Context) : CommandGroup(context) {
         when (args.firstOrNull()?.lowercase()) {
             "week" -> return unlocksChart(7)
             "month" -> return unlocksChart(30)
-            "yesterday" -> {
+            "yesterday" if Lab.has(Lab.Feature.ANSWERS) -> {
                 if (!com.mtwabpin.kolahal.usage.UsageAccess.granted(context)) noAccessNote()
                 val yesterday = LocalDate.now().minusDays(1)
                 val count = unlocks.history(2).firstOrNull { it.first == yesterday }?.second ?: return info("No unlocks counted yesterday")

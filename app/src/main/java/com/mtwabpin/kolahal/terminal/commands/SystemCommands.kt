@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:34]
+// LAST_UPDATED: [2026-12-24 Thu 12:39]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Keys
+import com.mtwabpin.kolahal.data.Lab
 import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogKind
 import com.mtwabpin.kolahal.data.LogRepository
@@ -75,9 +76,13 @@ class SystemCommands(
      * it is. One place shows its time large, with the place under it.
      */
     fun date(words: List<String>) {
-        DayPhrase.date(words, LocalDate.now())?.let { return dayAnswer(it) }
+        val more = Lab.has(Lab.Feature.ANSWERS)
+        if (more) DayPhrase.date(words, LocalDate.now())?.let { return dayAnswer(it) }
         val places = WorldClock.parse(words)
-            ?: return error("Unknown place or day '${words.joinToString(" ")}'\nUse a city (tokyo, new york), a zone (Asia/Tokyo), utc, or an offset like +5:30\nOr a day: 14 march, next fri, in 3 weeks, until 14 march")
+            ?: return error(
+                "Unknown place${if (more) " or day" else ""} '${words.joinToString(" ")}'\nUse a city (tokyo, new york), a zone (Asia/Tokyo), utc, or an offset like +5:30" +
+                        if (more) "\nOr a day: 14 march, next fri, in 3 weeks, until 14 march" else ""
+            )
         val now = java.time.Instant.now()
         val clock24 = Config.get(context)[Keys.CLOCK_24H]
         if (places.size == 1) {

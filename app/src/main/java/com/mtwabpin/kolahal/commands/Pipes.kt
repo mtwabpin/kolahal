@@ -1,8 +1,9 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:03]
+// LAST_UPDATED: [2026-12-24 Thu 12:39]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
 import com.mtwabpin.kolahal.commands.Pipes.keepsItsWords
+import com.mtwabpin.kolahal.data.Lab
 import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogKind
 import com.mtwabpin.kolahal.data.LogRepository.Pending
@@ -26,12 +27,14 @@ import java.util.concurrent.atomic.AtomicInteger
  * - Output that a command prints later (network replies, scripts) is not captured.
  * - `t` keeps its whole line, `|` included: Termux's shell runs it. So does `reply`: it is a message.
  * - At the end of the line, a [TAKERS] name takes what is left: `help | grep feed | copy`.
+ * - The [TAKERS], `tac` and most options of the filters are Lab's Answers ([Lab.Feature.ANSWERS]). Without it they are text.
  */
 object Pipes {
-    val FILTERS = listOf("grep", "head", "tail", "count", "wc", "sort", "uniq", "tac")
+    private val PLAIN_FILTERS = listOf("grep", "head", "tail", "count", "wc", "sort", "uniq")
+    val FILTERS: List<String> get() = if (Lab.has(Lab.Feature.ANSWERS)) PLAIN_FILTERS + "tac" else PLAIN_FILTERS
 
     /** The filters that `help` names. `wc` is another name for `count`. */
-    val SHOWN = listOf("grep", "head", "tail", "sort", "uniq", "tac", "count")
+    val SHOWN: List<String> get() = listOf("grep", "head", "tail", "sort", "uniq", "tac", "count").filter { it in FILTERS }
 
     /** What takes the output on, last in a line, by what each does with it. */
     val TAKERS: Map<String, String> = linkedMapOf(
@@ -42,8 +45,9 @@ object Pipes {
         "tts" to "Speak the output aloud",
     )
 
+    private val PLAIN_SPLIT = Regex("""(?<!\|)(\s*)\|\s*(?=(?:${PLAIN_FILTERS.joinToString("|")})\b)""")
     private val SPLIT = Regex(
-        """(?<!\|)(\s*)\|\s*(?=(?:${FILTERS.joinToString("|")})\b|(${TAKERS.keys.joinToString("|")})\s*$)"""
+        """(?<!\|)(\s*)\|\s*(?=(?:${PLAIN_FILTERS.joinToString("|")}|tac)\b|(${TAKERS.keys.joinToString("|")})\s*$)"""
     )
 
     /** Commands whose arguments are a regex, code, or words that are kept or sent exactly as typed. */
@@ -80,6 +84,7 @@ object Pipes {
      * and each name with what it does. Null when the line doesn't end so, or its command keeps the `|` as text.
      */
     fun offers(line: String): Pair<String, List<Pair<String, String>>>? {
+        if (!Lab.has(Lab.Feature.ANSWERS)) return null
         val (before, typed) = AT_A_PIPE.matchEntire(line)?.destructured ?: return null
         val command = InstantRun.canonical(line.trimStart().substringBefore(' ').substringBefore('|'))
         if (command in OWN_TEXT || wholeLine(command) || line.trimStart().startsWith("=")) return null
@@ -112,9 +117,10 @@ object Pipes {
         if (wholeLine(InstantRun.canonical(line.trimStart().substringBefore(' ')))) return listOf(line.trim()).filter { it.isNotEmpty() }
         val stages = ArrayList<String>()
         var start = 0
-        for (pipe in SPLIT.findAll(line)) {
+        val more = Lab.has(Lab.Feature.ANSWERS)
+        for (pipe in (if (more) SPLIT else PLAIN_SPLIT).findAll(line)) {
             val stage = line.substring(start, pipe.range.first)
-            if (pipe.groupValues[2].isNotEmpty() && InstantRun.canonical(line.trimStart().substringBefore(' ')) in OWN_TEXT) continue
+            if (more && pipe.groupValues[2].isNotEmpty() && InstantRun.canonical(line.trimStart().substringBefore(' ')) in OWN_TEXT) continue
             if (pipe.groupValues[1].isEmpty() && keepsItsWords(stage)) continue
             stages += stage
             start = pipe.range.last + 1
@@ -154,13 +160,16 @@ object Pipes {
         val name = parts[0].lowercase()
         val args = parts.drop(1)
         // Letters may stand together, as in a shell: `sort -rn` is `sort -r -n`.
-        val flags = args.filter { FLAGS.matches(it) }.flatMap { it.drop(1).toList() }.toSet()
+        val more = Lab.has(Lab.Feature.ANSWERS)
+        val flags = if (more) args.filter { FLAGS.matches(it) }.flatMap { it.drop(1).toList() }.toSet()
+        else if ("-r" in args) setOf('r') else emptySet()
         // Errors and the echoed command are not data. They pass through every stage unchanged.
         val (keep, data) = lines.partition { it.kind == LogKind.ERROR || it.kind == LogKind.COMMAND }
         val result = when (name) {
             "grep" -> {
-                val options = args.filter { GREP_FLAGS.matches(it) }.flatMap { it.drop(1).toList() }.toSet()
-                val pattern = unquoted(args.filterNot { GREP_FLAGS.matches(it) }.joinToString(" "))
+                val isOption = { arg: String -> if (more) GREP_FLAGS.matches(arg) else arg == "-v" || arg == "-i" }
+                val options = args.filter(isOption).flatMap { it.drop(1).toList() }.toSet()
+                val pattern = args.filterNot(isOption).joinToString(" ").let { if (more) unquoted(it) else it }
                 require(pattern.isNotEmpty()) { "Usage: … | grep [-v] <pattern>" }
                 val literal = Regex.escape(pattern)
                 val word = { p: String -> if ('w' in options) "\\b(?:$p)\\b" else p }

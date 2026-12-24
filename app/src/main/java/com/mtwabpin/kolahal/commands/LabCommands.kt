@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:19]
+// LAST_UPDATED: [2026-12-24 Thu 12:39]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -43,7 +43,76 @@ object LabCommands {
     /** The spec with the use shown as [line] saying [says] instead. */
     private fun CommandSpec.says(line: String, says: String) = copy(uses = uses.map { if (it.first == line) line to says else it })
 
+    /** The spec with a [use] more, after the one shown as [line]. */
+    private fun CommandSpec.uses(line: String, use: Pair<String, String>) = copy(uses = uses.flatMap { if (it.first == line) listOf(it, use) else listOf(it) })
+
+    /** The words Lab's Answers changes: each command says the ways to type it that the switch adds. */
+    private fun answers(command: String, to: CommandSpec.() -> CommandSpec) = Edit(Lab.Feature.ANSWERS, command, to)
+
     private val EDITS: List<Edit> = listOf(
+        answers("help") {
+            copy(
+                usage = "help [<command>|<words>]",
+                args = "<command> · <what it does>",
+                uses = listOf(
+                    "help" to "every command",
+                    "help todo" to "one command in full",
+                    "help flashlight" to "the commands about something",
+                ),
+            )
+        },
+        answers("volume") { uses("volume <0-100>", "volume +10" to "ten percent more; volume -10 for less") },
+        answers("brightness") { uses("brightness <0-100>", "brightness +10" to "ten percent more; brightness -10 for less") },
+        answers("data") {
+            copy(
+                usage = "data [today | yesterday | week | month]",
+                help = "Internet / mobile data panel; with today, yesterday, week or month, the data each app used",
+                args = "today · yesterday · week · month",
+            )
+        },
+        answers("unlocks") { copy(usage = "unlocks [<days> | yesterday | week | month]", args = "<days> · yesterday · week · month") },
+        answers("=") { copy(help = "Calculator · = 15% of 80 · = 5 km in mi · = 5 ft 10 in in cm · = 100 usd in eur") },
+        answers("usage") {
+            uses("usage", "usage yesterday" to "time per app yesterday").let { spec ->
+                spec.copy(uses = spec.uses.map { if (it.first == "usage month <app>") "usage <app> month" to it.second else it })
+            }
+        },
+        answers("date") {
+            copy(
+                usage = "date [<place>...|<day>|until <day>|since <day>]",
+                help = "Current date and time, the time in a city, a zone, utc or an offset, or what day a date is and how far away",
+                args = "<place>… · <day> · until <day> · since <day> · <day> to <day>",
+                uses = listOf(
+                    "date" to "now",
+                    "date tokyo london" to "the time in other places",
+                    "date 14 march" to "its weekday, and how far away it is",
+                    "date until 14 march" to "the days until then",
+                    "date 3 dec to 14 march" to "the days between",
+                ),
+            )
+        },
+        answers("todo") { says("todo <text> due <when>", "add one due on a day (or by fri, tomorrow)") },
+        answers("notes") {
+            copy(
+                usage = "notes [<text>|rm <n>]",
+                args = "<text> · rm <n>",
+                uses = uses.map { if (it.first == "notes grep <text>") "notes <text>" to it.second else it },
+            )
+        },
+        answers("remind") {
+            copy(help = "Notify later · 10m · in 2 weeks · 18:30 · tonight · tomorrow 9:00 · fri 8am · next fri · dec 3 10:00 · every mon 19:00 · rm <n> · past: the ones that went off · past clear")
+        },
+        answers("timer") { copy(help = "Start a timer in the clock app: 5m · 1 hour 30 min · 25 · tea 5m (no args: show timers)") },
+        answers("alarm") {
+            copy(help = "Set an alarm in the clock app · 7am · in 8h · weekdays 6:30 gym · every mon,wed 7:00", args = "[<days>] <HH:MM> [<label>]")
+        },
+        answers("agenda") {
+            copy(
+                usage = "agenda [<days>|<day>]",
+                help = "$help · tomorrow · fri · 14 march · week · next week",
+                args = "<days> · tomorrow · fri · week · next week",
+            )
+        },
         Edit(Lab.Feature.LOG_SEARCH, "log") {
             says("log only <kind>", "only commands, plugins, feeds, notifications, apps, calls, reminders, links or starred lines")
         },

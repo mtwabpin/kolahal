@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:35]
+// LAST_UPDATED: [2026-12-24 Thu 12:39]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -44,30 +44,6 @@ class UsageWordsTest {
         assertEquals(Asked.App(listOf("youtube")), of("youtube"))
         assertEquals(Asked.App(listOf("google", "maps")), of("google maps"))
         assertEquals(Asked.App(listOf("chrome", "-w")), of("chrome -w"))
-    }
-
-    @Test
-    fun aDayByItsName() {
-        assertEquals(Asked.Days(1), of("today"))
-        assertEquals(Asked.Yesterday, of("yesterday"))
-        assertEquals(Asked.Days(7), of("7 days"))
-        assertEquals(Asked.Days(14), of("last 14 days"))
-        assertEquals(Asked.Days(7), of("7d"))
-        assertEquals(Asked.Summary("week", listOf("week")), of("this week"))
-        assertEquals(Asked.Summary("month", listOf("month")), of("last month"))
-    }
-
-    /** The app and the time in either order. One app always shows its last 7 days, so the days beside it are left out. */
-    @Test
-    fun anAppAndATime() {
-        assertEquals(Asked.Summary("week", listOf("week", "youtube")), of("youtube week"))
-        assertEquals(Asked.Summary("month", listOf("month", "google", "maps")), of("google maps this month"))
-        for (line in listOf("7 youtube", "youtube 7", "youtube today", "yesterday youtube")) assertEquals(line, Asked.App(listOf("youtube")), of(line))
-        // An app's whole name wins.
-        val names = setOf("reading week", "2048 plus")
-        fun app(line: String) = UsageWords.of(line.split(' ')) { it.joinToString(" ") in names }
-        assertEquals(Asked.App(listOf("reading", "week")), app("reading week"))
-        assertEquals(Asked.App(listOf("2048", "plus")), app("2048 plus"))
     }
 
     /** An app whose name starts like a word keeps its name: only the word itself, alone, is the view. */

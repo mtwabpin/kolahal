@@ -1,7 +1,8 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:34]
+// LAST_UPDATED: [2026-12-24 Thu 12:39]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
+import com.mtwabpin.kolahal.data.Lab
 import com.mtwabpin.kolahal.data.TimeFormats
 import java.time.Instant
 import java.time.LocalDateTime
@@ -86,14 +87,14 @@ object ReminderPhrase {
 
     /**
      * The words after `remind` without the `me` or `me to` people say after it: `remind me to call mom at 6pm`
-     * is `remind call mom at 6pm`.
+     * is `remind call mom at 6pm`. With Lab's Answers only.
      */
     fun withoutMe(w: List<String>): List<String> =
-        if (w.size > 1 && w[0].lowercase(Locale.ROOT) == "me") withoutTo(w.drop(1)) else w
+        if (Lab.has(Lab.Feature.ANSWERS) && w.size > 1 && w[0].lowercase(Locale.ROOT) == "me") withoutTo(w.drop(1)) else w
 
     /** A reminder's words without the `to` they start with, except in "to do": `to call mom` is `call mom`. */
     private fun withoutTo(w: List<String>): List<String> =
-        if (w.size > 1 && w[0].lowercase(Locale.ROOT) == "to" && w[1].lowercase(Locale.ROOT) != "do") w.drop(1) else w
+        if (Lab.has(Lab.Feature.ANSWERS) && w.size > 1 && w[0].lowercase(Locale.ROOT) == "to" && w[1].lowercase(Locale.ROOT) != "do") w.drop(1) else w
 
     /**
      * The time in [w]: at the start (`in 20 min call mom`), or else the last words, when they are a
@@ -118,6 +119,7 @@ object ReminderPhrase {
      * after another word (fri evening). So "call mom in 20 min", "gym on fri", "gym fri 8am", "rent next week" and
      * "bins every mon 19:00" end in a time, but "dry clothes in the sun" and "pack for sat" stay text: a day's name
      * alone at the end is too often a word.
+     * Without Lab's Answers only in, at, on, every, today, tomorrow, tonight and a clock time in one word do that.
      */
     internal fun endsWithATime(tail: List<String>): Boolean {
         if (tail.isEmpty()) return false
@@ -127,20 +129,22 @@ object ReminderPhrase {
     /** Whether the word of [w] at [k] is one that a time at the end starts with. */
     private fun startsAnEnd(w: List<String>, k: Int): Boolean {
         val word = w[k].lowercase(Locale.ROOT)
+        if (!Lab.has(Lab.Feature.ANSWERS)) return word in PLAIN_END_STARTS
         return word in END_STARTS || (word == "day" && w.getOrNull(k + 1)?.lowercase(Locale.ROOT) == "after")
     }
 
     /** Whether a clock time (8am, 18:30), an hour with its half after a space (6 pm) or a word before a part of the day is at [i] of [w]. */
     private fun isTimeAt(w: List<String>, i: Int): Boolean {
         if (isClock(w[i])) return true
+        if (!Lab.has(Lab.Feature.ANSWERS)) return false
         val next = w.getOrNull(i + 1) ?: return false
         return TimeSpec.isPeriod(next) || (HOUR.matches(w[i]) && next.lowercase(Locale.ROOT) in HALVES)
     }
 
     internal fun isClock(word: String) = CLOCK_WORD.matches(word.lowercase(Locale.ROOT))
 
-    private val END_STARTS =
-        setOf("in", "at", "on", "every", "today", "tomorrow", "tonight", "this", "next", "the", "noon", "midday", "midnight")
+    private val PLAIN_END_STARTS = setOf("in", "at", "on", "every", "today", "tomorrow", "tonight")
+    private val END_STARTS = PLAIN_END_STARTS + setOf("this", "next", "the", "noon", "midday", "midnight")
 
     private val HOUR = Regex("^\\d{1,2}(?:[:.]\\d{2})?$")
     private val HALVES = setOf("am", "pm", "a.m.", "p.m.")

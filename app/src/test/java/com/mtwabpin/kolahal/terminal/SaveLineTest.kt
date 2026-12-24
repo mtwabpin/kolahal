@@ -1,10 +1,12 @@
-// LAST_UPDATED: [2026-12-24 Thu 00:06]
+// LAST_UPDATED: [2026-12-24 Thu 12:39]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
+import com.mtwabpin.kolahal.data.Lab
 import com.mtwabpin.kolahal.productivity.ReminderPhrase
 import com.mtwabpin.kolahal.productivity.TodoDue
 import com.mtwabpin.kolahal.terminal.SaveLine.Kind
+import com.mtwabpin.kolahal.withLab
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -154,5 +156,16 @@ class SaveLineTest {
             assertNull(line, offer(line, Kind.REMIND))
             assertFalse(line, enters(line))
         }
+    }
+
+    /** With Lab's Answers on as well, what `remind` and `todo` read then is what the rows say, and Enter still waits for an exact time. */
+    @Test
+    fun withAnswersOnToo(): Unit = withLab(Lab.Feature.ANSWERS) {
+        assertEquals("todo add dentist mon 10:30", offer("dentist mon 10:30", Kind.TODO)?.line)
+        assertEquals("dentist, due Mon 28 Dec 10:30", offer("dentist mon 10:30", Kind.TODO)?.says)
+        assertEquals("party, Fri 1 Jan 2027 09:00", offer("party next friday", Kind.REMIND)?.says)
+        assertFalse(enters("party next friday"))
+        assertNull(offer("pack for sat", Kind.REMIND))
+        assertTrue(enters("dentist mon 10:30"))
     }
 }

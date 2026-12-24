@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:19]
+// LAST_UPDATED: [2026-12-24 Thu 12:39]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -24,6 +24,7 @@ import com.mtwabpin.kolahal.productivity.ReminderScheduler
 import com.mtwabpin.kolahal.productivity.ReminderStore
 import com.mtwabpin.kolahal.productivity.TodoStore
 import com.mtwabpin.kolahal.shell
+import com.mtwabpin.kolahal.withLab
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -163,9 +164,10 @@ class ProductivityCommandsTest {
             run("notes rm #999999")
         )
         assertEquals(
-            listOf("No note contains 'pctest-bogus'"),
-            run("notes pctest-bogus")
+            listOf("Usage: notes [grep <text>|rm <n>]\n'note <text>' adds one"),
+            run("notes bogus")
         )
+        withLab(Lab.Feature.ANSWERS) { assertEquals(listOf("No note contains 'pctest-bogus'"), run("notes pctest-bogus")) }
         assertEquals(listOf("No note contains 'pctest-nowhere'"), run("notes grep pctest-nowhere"))
         assertEquals(listOf("Removed note: pctest plan"), run("notes rm #${n.id}"))
         assertTrue(notes.all().none { it.id == n.id })
@@ -260,12 +262,15 @@ class ProductivityCommandsTest {
         assertEquals(5_400, opened.single().getIntExtra(AlarmClock.EXTRA_LENGTH, 0))
         opened.clear()
 
-        // A number and its unit apart, and the label first.
-        assertEquals(listOf("Timer 10m — pctest tea"), run("timer 10 min pctest tea"))
-        assertEquals(600, opened.single().getIntExtra(AlarmClock.EXTRA_LENGTH, 0))
-        opened.clear()
-        assertEquals(listOf("Timer 5m — pctest tea"), run("timer pctest tea 5m"))
-        opened.clear()
+        // A number and its unit apart, and the label first, with Lab's Answers.
+        withLab(Lab.Feature.ANSWERS) {
+            assertEquals(listOf("Timer 10m — pctest tea"), run("timer 10 min pctest tea"))
+            assertEquals(600, opened.single().getIntExtra(AlarmClock.EXTRA_LENGTH, 0))
+            opened.clear()
+            assertEquals(listOf("Timer 5m — pctest tea"), run("timer pctest tea 5m"))
+            opened.clear()
+        }
+        assertEquals(listOf("Usage: timer <5m|1h30m|90s|25> [label]"), run("timer pctest tea 5m"))
 
         assertEquals(listOf("Timers can be at most 24h"), run("timer 25h"))
         assertEquals(listOf("Usage: timer <5m|1h30m|90s|25> [label]"), run("timer soon"))
@@ -291,15 +296,18 @@ class ProductivityCommandsTest {
         assertEquals(45, opened.single().getIntExtra(AlarmClock.EXTRA_MINUTES, -1))
         assertFalse(opened.single().hasExtra(AlarmClock.EXTRA_MESSAGE))
         opened.clear()
-        assertEquals(listOf("Alarm 19:00 every weekday — pctest gym"), run("alarm weekdays 7 pm pctest gym"))
-        assertEquals(19, opened.single().getIntExtra(AlarmClock.EXTRA_HOUR, -1))
-        assertEquals(listOf(2, 3, 4, 5, 6), opened.single().getIntegerArrayListExtra(AlarmClock.EXTRA_DAYS)?.sorted())
-        opened.clear()
-        // One day further on than the clock app can be given: a tap sets a reminder.
-        with(commands.lines("alarm 2099-12-03 7am pctest").single()) {
-            assertTrue(text, text.startsWith("The clock app can't be given a day\nTap to set a reminder for "))
-            assertEquals("remind --yes 2099-12-03 07:00 pctest", ctx.values[LogContext.RUN])
+        withLab(Lab.Feature.ANSWERS) {
+            assertEquals(listOf("Alarm 19:00 every weekday — pctest gym"), run("alarm weekdays 7 pm pctest gym"))
+            assertEquals(19, opened.single().getIntExtra(AlarmClock.EXTRA_HOUR, -1))
+            assertEquals(listOf(2, 3, 4, 5, 6), opened.single().getIntegerArrayListExtra(AlarmClock.EXTRA_DAYS)?.sorted())
+            opened.clear()
+            // One day further on than the clock app can be given: a tap sets a reminder.
+            with(commands.lines("alarm 2099-12-03 7am pctest").single()) {
+                assertTrue(text, text.startsWith("The clock app can't be given a day\nTap to set a reminder for "))
+                assertEquals("remind --yes 2099-12-03 07:00 pctest", ctx.values[LogContext.RUN])
+            }
         }
+        assertEquals(listOf("Usage: alarm <HH:MM|7am> [label]"), run("alarm weekdays 7 pm pctest gym"))
         assertEquals(listOf("Usage: alarm <HH:MM|7am> [label]"), run("alarm 25:00"))
         assertEquals(emptyList<Intent>(), opened.toList())
 
@@ -384,7 +392,8 @@ class ProductivityCommandsTest {
         assertNotNull(line.ctx.values[LogContext.EVENT]?.toLongOrNull())
 
         assertEquals(listOf("Nothing left on your calendar today"), run("agenda 1"))
-        assertTrue(run("agenda someday").single().startsWith("Usage: agenda"))
+        assertEquals(listed, run("agenda someday"))
+        withLab(Lab.Feature.ANSWERS) { assertTrue(run("agenda someday").single().startsWith("Usage: agenda")) }
         assertEquals(listed.take(2), run("agenda 2"))
 
         // With Lab's switch, reminders and todos with a due day join the events, in the order of the day.

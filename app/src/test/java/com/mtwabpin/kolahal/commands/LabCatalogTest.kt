@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:19]
+// LAST_UPDATED: [2026-12-24 Thu 12:39]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -78,6 +78,13 @@ class LabCatalogTest {
         assertEquals(listOf("help | reply Sam hi"), Pipes.split("help | reply Sam hi"))
         assertEquals("help | reply Sam hi", Pipes.spaced("help|reply Sam hi".replace("|", " | ")))
         assertTrue(InstantRun.isSensitive("reply Sam hi"))
+    }
+
+    /** "Did you mean" never makes a `reply` of a line in other words, with every feature on. */
+    @Test
+    fun noOtherWordStandsForReply() = withLab(*Lab.Feature.entries.toTypedArray()) {
+        val words = CommandCatalog.COMMANDS.flatMap { it.aka + it.name } + listOf("answer", "respond", "message", "msg", "text", "send", "chat")
+        for (word in words) assertFalse(word, CommandSearch.instead("$word sam yes", CommandCatalog.OFFERED_NAMES).orEmpty().startsWith("reply"))
     }
 
     /** Without its switch the word is nobody's: a line of it is split as any other. */

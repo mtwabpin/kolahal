@@ -1,15 +1,21 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:34]
+// LAST_UPDATED: [2026-12-24 Thu 12:39]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
+import com.mtwabpin.kolahal.LabOn
 import com.mtwabpin.kolahal.commands.Money.Exchange
+import com.mtwabpin.kolahal.data.Lab
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Rule
 import org.junit.Test
 import java.util.Locale
 
 /** Amounts of money as people write them. */
 class MoneyTest {
+    @get:Rule
+    val lab = LabOn(Lab.Feature.ANSWERS)
+
     private fun read(s: String, home: String? = "INR") = Money.read(s, home)
 
     @Test

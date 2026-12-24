@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:19]
+// LAST_UPDATED: [2026-12-24 Thu 12:39]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -20,15 +20,10 @@ object CommandCatalog {
     private val SPECS: List<CommandSpec> = listOf(
         CommandSpec(
             "help",
-            "help [<command>|<words>]",
+            "help [<command>]",
             "Show this list, or just one command",
             short = "This list",
-            args = "<command> · <what it does>",
-            uses = listOf(
-                "help" to "every command",
-                "help todo" to "one command in full",
-                "help flashlight" to "the commands about something",
-            ),
+            args = "<command>",
             aka = listOf("?"),
             sensitive = false
         ),
@@ -128,10 +123,10 @@ object CommandCatalog {
         ),
         CommandSpec(
             "unlocks",
-            "unlocks [<days> | yesterday | week | month]",
+            "unlocks [<days> | week | month]",
             "Unlock counts; week and month as a chart",
             short = "Unlock counts",
-            args = "<days> · yesterday · week · month",
+            args = "<days> · week · month",
             sensitive = false
         ),
         CommandSpec(
@@ -205,7 +200,7 @@ object CommandCatalog {
         CommandSpec(
             "=",
             "= <expr>",
-            "Calculator · = 15% of 80 · = 5 km in mi · = 5 ft 10 in in cm · = 100 usd in eur",
+            "Calculator · = 15% of 80 · = 5 km in mi · = 100 usd in eur",
             short = "Calculator",
             args = "15% of 80 · 5 km in mi · 100 usd in eur",
             sensitive = true
@@ -373,14 +368,13 @@ object CommandCatalog {
             args = "<days> · <app> · summary · week · month · year · full",
             uses = listOf(
                 "usage" to "time per app today",
-                "usage yesterday" to "time per app yesterday",
                 "usage <days>" to "time per app over 1 to 30 days",
                 "usage <app>" to "one app: today by hour, and its last 7 days",
                 "usage summary" to "each level: how far back, and the time a day",
                 "usage week" to "a row a week: its total and its time a day; the change; the top apps",
                 "usage month" to "the same, a row a month",
                 "usage year" to "a row a year, its top apps, and apps used less or new",
-                "usage <app> month" to "one app: a row a month, its share of screen time, when last used",
+                "usage month <app>" to "one app: a row a month, its share of screen time, when last used",
                 "usage full" to "the summary and every level",
             ),
             aka = listOf("screentime"),
@@ -700,17 +694,10 @@ object CommandCatalog {
         ),
         CommandSpec(
             "date",
-            "date [<place>...|<day>|until <day>|since <day>]",
-            "Current date and time, the time in a city, a zone, utc or an offset, or what day a date is and how far away",
+            "date [<place>...]",
+            "Current date and time, or the time in a city, a zone, utc or an offset",
             short = "Date and time",
-            args = "<place>… · <day> · until <day> · since <day> · <day> to <day>",
-            uses = listOf(
-                "date" to "now",
-                "date tokyo london" to "the time in other places",
-                "date 14 march" to "its weekday, and how far away it is",
-                "date until 14 march" to "the days until then",
-                "date 3 dec to 14 march" to "the days between",
-            ),
+            args = "<place>…",
             aka = listOf("time"),
             sensitive = false
         ),
@@ -943,7 +930,7 @@ object CommandCatalog {
             uses = listOf(
                 "todo" to "the list",
                 "todo <text>" to "add an item",
-                "todo <text> due <when>" to "add one due on a day (or by fri, tomorrow)",
+                "todo <text> due <when>" to "add one due on a day",
                 "todo <text> #<tag>" to "add one with a tag",
                 "todo #<tag>" to "the ones with that tag",
                 "todo done <n>" to "tick one",
@@ -969,11 +956,11 @@ object CommandCatalog {
             sensitive = true
         ),
         CommandSpec(
-            "notes", "notes [<text>|rm <n>]", "Your notes, pinned first, then newest (tap to copy)",
-            short = "Your notes", args = "<text> · rm <n>",
+            "notes", "notes [grep <text>|rm <n>]", "Your notes, pinned first, then newest (tap to copy)",
+            short = "Your notes", args = "grep <text> · rm <n>",
             uses = listOf(
                 "notes" to "your notes, pinned first, then newest; tap one to copy it",
-                "notes <text>" to "only the notes with this text",
+                "notes grep <text>" to "only the notes with this text",
                 "notes rm <n>" to "remove one",
             ),
             sensitive = true,
@@ -995,7 +982,7 @@ object CommandCatalog {
         CommandSpec(
             "remind",
             "remind <when> <text>",
-            "Notify later · 10m · in 2 weeks · 18:30 · tonight · tomorrow 9:00 · fri 8am · next fri · dec 3 10:00 · every mon 19:00 · rm <n> · past: the ones that went off · past clear",
+            "Notify later · 10m · 18:30 · tomorrow 9:00 · fri 8am · dec 3 10:00 · every mon 19:00 · rm <n> · past: the ones that went off · past clear",
             short = "Remind you later",
             args = "<when> <text> · rm <n> · past · past clear · past rm <n>",
             sensitive = true
@@ -1004,7 +991,7 @@ object CommandCatalog {
         CommandSpec(
             "timer",
             "timer <5m|1h30m> [<label>]",
-            "Start a timer in the clock app: 5m · 1 hour 30 min · 25 · tea 5m (no args: show timers)",
+            "Start a timer in the clock app (no args: show timers)",
             short = "A timer in the clock app",
             args = "<5m|1h30m> [<label>]",
             sensitive = true
@@ -1012,9 +999,9 @@ object CommandCatalog {
         CommandSpec(
             "alarm",
             "alarm <HH:MM> [<label>]",
-            "Set an alarm in the clock app · 7am · in 8h · weekdays 6:30 gym · every mon,wed 7:00",
+            "Set an alarm in the clock app",
             short = "An alarm in the clock app",
-            args = "[<days>] <HH:MM> [<label>]",
+            args = "<HH:MM> [<label>]",
             sensitive = true
         ),
         CommandSpec(
@@ -1033,10 +1020,10 @@ object CommandCatalog {
         ),
         CommandSpec(
             "agenda",
-            "agenda [<days>|<day>]",
-            "Upcoming calendar events (tap to open one) · tomorrow · fri · 14 march · week · next week",
+            "agenda [<days>]",
+            "Upcoming calendar events (tap to open one)",
             short = "Upcoming events",
-            args = "<days> · tomorrow · fri · week · next week",
+            args = "<days>",
             sensitive = false
         ),
     )
