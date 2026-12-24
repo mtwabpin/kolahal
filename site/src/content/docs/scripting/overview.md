@@ -573,9 +573,28 @@ A plugin can also run when something happens on the device. Add one or more `@on
 -- @on charger
 ```
 
-The supported events are `unlock`, `charger`, `unplug`, `wifi`, `offline`, `vpn`,
-`notification`, `boot` and `headset`. In an event run, the plugin gets an `event` object. `event.name` is the
-event. Some events add [more details](/scripting/api/#event).
+In an event run, the plugin gets an `event` object. `event.name` is the event. Most events add
+[more details](/scripting/api/#event).
+
+| Event | When it runs the plugin | Needs |
+| --- | --- | --- |
+| `unlock` | You unlock the phone | |
+| `charger`, `unplug` | The phone starts charging; the charger is unplugged | |
+| `wifi`, `offline` | The phone connects to Wi-Fi; it loses its network | |
+| `vpn` | A VPN goes on or off ([more](#a-vpn)) | Kolahal 1.15.0 |
+| `notification` | A notification comes ([from some apps](#notifications-from-some-apps) or all) | `@uses notifications` |
+| `boot` | The phone has restarted | |
+| `headset` | A headset connects | |
+| `battery` | The battery gets low, or is fine again | Kolahal 1.17.0 |
+| `screen-off` | The screen goes off | Kolahal 1.17.0 |
+| `do-not-disturb` | Do Not Disturb goes on or off | Kolahal 1.17.0 |
+| `ringer` | The ringer changes to normal, vibrate or silent | Kolahal 1.17.0 |
+| `power-saver` | Power saving goes on or off | Kolahal 1.17.0 |
+| `airplane` | Airplane mode goes on or off | Kolahal 1.17.0 |
+| `theme` | The phone's dark theme goes on or off | Kolahal 1.17.0 |
+| `alarm` | The time of the next alarm changes, or the last alarm is gone | Kolahal 1.17.0 |
+| `todo` | A todo is done ([more](#todos-and-reminders)) | `@uses todos`, Kolahal 1.17.0 |
+| `reminder` | A reminder is due ([more](#todos-and-reminders)) | `@uses reminders`, Kolahal 1.17.0 |
 
 ```lua
 -- @on charger
@@ -587,7 +606,71 @@ status((b.charging and "charging " or "on battery ") .. (b.level or "?") .. "%")
 The same event runs a plugin at most once in 30 seconds (a notification: once for each app). A loose
 cable can't start a run every second. A plugin with `@on` lines for both `charger` and `unplug`, or
 for both `wifi` and `offline`, still ends with the last state. If that came too soon, its run starts
-when the 30 seconds are over.
+when the 30 seconds are over. The same goes for an event that is a change of one thing, such as
+`do-not-disturb` or `alarm`.
+
+### Changes on the phone
+
+`battery`, `do-not-disturb`, `ringer`, `power-saver`, `airplane`, `theme` and `alarm` run the plugin
+when something changes, and `event` says how it is now. In Lua:
+
+```lua
+-- @requires 1.17.0
+-- @on battery, do-not-disturb
+if event and event.name == "battery" then
+  log(event.low and "Battery low: " .. event.level .. "%" or "The battery is fine again")
+elseif event and event.name == "do-not-disturb" then
+  log(event.on and "Do Not Disturb is on" or "Do Not Disturb is off")
+end
+```
+
+In JavaScript:
+
+```js
+// @requires 1.17.0
+// @on battery, do-not-disturb
+if (event && event.name === "battery") {
+  log(event.low ? `Battery low: ${event.level}%` : "The battery is fine again");
+} else if (event && event.name === "do-not-disturb") {
+  log(event.on ? "Do Not Disturb is on" : "Do Not Disturb is off");
+}
+```
+
+- Only a change runs the plugin. How the phone is when Kolahal starts, or when you switch the plugin on, doesn't.
+- A change while Kolahal isn't running starts nothing. While Kolahal is your home app, Android keeps it running most of the time.
+- Android decides when the battery is low: on most phones at 15%.
+- While the phone sleeps, a run may start some time after the event.
+- Kolahal listens for one of these, and for `screen-off`, only while a plugin that is on uses it.
+
+### Todos and reminders
+
+`@on todo` runs the plugin when a todo is done, wherever you or a plugin marked it: with the `todo` command, on
+the Todo page, on a widget. `@on reminder` runs it when a reminder is due, along with the
+reminder's notification. Each needs the same `@uses` line as reading them, and that switch on:
+
+```lua
+-- @requires 1.17.0
+-- @on todo
+-- @uses todos
+if event and event.name == "todo" then
+  log("Done: " .. event.text)
+end
+```
+
+- Each todo and each reminder counts by itself: three todos done in a row are three runs.
+- A todo that is opened again, or put back by Undo, runs nothing. Neither does a restored backup.
+- A reminder runs the plugin also when Kolahal isn't running, as Android starts it for the reminder. One that was
+  due while the phone was off comes after the start.
+
+### A plugin that causes its own event
+
+A plugin may finish a todo in its `@on todo` run, or set Do Not Disturb in its `@on do-not-disturb` run. That event
+doesn't run the same plugin again, and neither does a reminder that it adds in an `@on reminder` run. Other plugins on the event do run, and what they do then doesn't run
+the first one either. A todo that a plugin finishes in a run you start, or on its timer, is an event for
+every plugin, itself too.
+
+Kolahal can't tell what a command in [Termux](/guides/termux/) changed, so such a change runs the plugin again, at most
+once in 30 seconds.
 
 ### A VPN
 
@@ -916,9 +999,9 @@ Kolahal doesn't look for these in the code: what a plugin may ask for is what th
 | `apps` | [`apps.list`](/scripting/api/#appslist) |
 | `commands` | [`launcher.run`](/scripting/api/#launcherruncommand): terminal commands, and other plugins by name, when you start the plugin from the prompt. It includes `internet`, as a search sends its words to a site |
 | `dnd` | [`device.dnd` and `device.setDnd`](/scripting/api/#devicednd--devicesetdndmode): reading and setting Do Not Disturb |
-| `todos` | [`todos.list`](/scripting/api/#todoslist) and [`todos.setDone`](/scripting/api/#todossetdoneid-done): reading your todos, and marking one done or open again |
+| `todos` | [`todos.list`](/scripting/api/#todoslist) and [`todos.setDone`](/scripting/api/#todossetdoneid-done): reading your todos, and marking one done or open again. Also the [`@on todo`](#todos-and-reminders) trigger |
 | `notes` | [`notes.list`](/scripting/api/#noteslistn): reading your notes |
-| `reminders` | [`reminders.list`](/scripting/api/#reminderslist): reading the reminders that are set |
+| `reminders` | [`reminders.list`](/scripting/api/#reminderslist): reading the reminders that are set. Also the [`@on reminder`](#todos-and-reminders) trigger |
 | `calendar` | [`calendar.events`](/scripting/api/#calendareventsdays): reading the events of the next days from the phone's calendar. Kolahal also needs Android's calendar permission |
 | `feeds` | [`feeds.unread`](/scripting/api/#feedsunreadn): reading the unread items of the feeds you follow |
 | `usage` | [`usage.today`](/scripting/api/#usagetodayn), [`usage.days`](/scripting/api/#usagedaysn), [`usage.data`](/scripting/api/#usagedatasince), [`usage.unused`](/scripting/api/#usageunuseddays), [`usage.summary`](/scripting/api/#usagesummaryperiod-app): your screen time, data use and the apps you don't open |

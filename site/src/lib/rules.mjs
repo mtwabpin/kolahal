@@ -1,4 +1,4 @@
-// Copied from mtwabpin/kolahal-scripts (plugin-modules, 13b5d7ca43a1), tools/rules.mjs, by scripts/copy-rules.mjs: change it there.
+// Copied from mtwabpin/kolahal-scripts (plugin-events, b9b53eaa05e1), tools/rules.mjs, by scripts/copy-rules.mjs: change it there.
 // The rules a Kolahal script (Lua or JavaScript) or shader (AGSL) is checked by, as plain functions of its
 // text: no file system, no compiler, no dependencies. It runs in Node and in a browser.
 //
@@ -30,7 +30,10 @@ export const USES = ['internet', 'notifications', 'clipboard', 'apps', 'commands
 // As Kolahal's ScriptMeta.withInternet: they need the internet, so naming one declares it too.
 const NEED_INTERNET = ['commands', 'termux'];
 // As Kolahal's ScriptMeta.EVENTS: what `@on` may name.
-export const EVENTS = ['unlock', 'charger', 'unplug', 'wifi', 'offline', 'vpn', 'notification', 'boot', 'headset'];
+export const EVENTS = ['unlock', 'charger', 'unplug', 'wifi', 'offline', 'vpn', 'notification', 'boot', 'headset', 'battery', 'screen-off', 'do-not-disturb', 'ringer', 'power-saver', 'airplane', 'theme', 'alarm', 'todo', 'reminder'];
+// As Kolahal's EventTable: the events that came in SINCE.events, and the `@uses` item without which one that tells about your data runs nothing.
+export const EVENTS_NEW = EVENTS.slice(EVENTS.indexOf('battery'));
+export const EVENTS_NEW_USES = { todo: 'todos', reminder: 'reminders' };
 // As Kolahal's ScriptCheck.DIRECTIVES: every `@` line a script's header may have, in its order.
 export const DIRECTIVES = ['command', 'desc', 'usage', 'on', 'uses', 'secret', 'option', 'title', 'author', 'version', 'tags', 'every', 'at', 'notify', 'requires', 'widget', 'page', 'shaders', 'web', 'modules', 'share', 'gives', 'icon', 'connects', 'service', 'terms', 'content'];
 // As Kolahal's ScriptCheck.SCREEN_REFUSES: a script with a screen of its own runs only when you start it.
@@ -240,6 +243,7 @@ const SINCE = {
   vpn: '1.15.0', // device.vpn, @on vpn
   pager: '1.15.0', // a page's pager
   requestAuth: '1.12.0', // http.request's auth: an older Kolahal sends the request without it
+  events: '1.17.0', // @on battery and the others of EVENTS_NEW: an older Kolahal doesn't know them, and never runs the plugin on them
   modules: '1.17.0', // @modules, require: an older Kolahal runs the main file without them, and stops at require
   widgetKinds: '1.12.0', // the widget kinds of KINDS_NEW, and a countdown's since
 };
@@ -1010,8 +1014,12 @@ function headerIssues(code) {
       if (bad !== undefined) add(i + 1, `@at ${bad} isn't a time: HH:mm, such as 07:30`);
     }
     if (name === 'on') {
-      const problem = readOn(rest).problems[0];
-      if (problem) add(i + 1, problem[1]);
+      const { events, problems } = readOn(rest);
+      if (problems[0]) add(i + 1, problems[0][1]);
+      for (const [event] of events) {
+        const use = Object.hasOwn(EVENTS_NEW_USES, event) ? EVENTS_NEW_USES[event] : null;
+        if (use && !usesOf(code).includes(use)) add(i + 1, `@on ${event} needs a \`${m[1]} @uses ${use}\` line`);
+      }
     }
     if (name === 'uses') {
       const bad = usesNames(rest).find((u) => !USES.includes(u));
@@ -1385,6 +1393,8 @@ function libraryIssues(name, code, lang, modules = {}) {
   if (appsLine) needs(appsLine.line, '@on notification names apps', SINCE.notifyApps);
   const onVpn = onLines.find((o) => o.events.some(([e]) => e === 'vpn'));
   if (onVpn) needs(onVpn.line, 'It runs @on vpn', SINCE.vpn);
+  const onNew = onLines.find((o) => o.events.some(([e]) => EVENTS_NEW.includes(e)));
+  if (onNew) needs(onNew.line, `It runs @on ${onNew.events.find(([e]) => EVENTS_NEW.includes(e))[0]}`, SINCE.events);
   const onNotification = onLines.find((o) => o.events.some(([e]) => e === 'notification'));
   if (onNotification && !uses.includes('notifications')) add(onNotification.line, '@on notification needs a `@uses notifications` line');
 
