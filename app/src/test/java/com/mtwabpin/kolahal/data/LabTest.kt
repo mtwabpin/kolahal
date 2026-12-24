@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 15:09]
+// LAST_UPDATED: [2026-12-24 Thu 15:23]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -91,7 +91,7 @@ class LabTest {
         assertEquals(LAB_CATEGORY, shownCategories(labOn = true).last().id)
         // The rest are as they were.
         assertEquals(shownCategories(labOn = false).map { it.id }, shownCategories(labOn = true).dropLast(1).map { it.id })
-        assertEquals(listOf(Keys.LAB_ON) + Lab.SWITCHES.map { it.key } + Keys.LAB_PLUGIN_FILES, allCategories().single { it.id == LAB_CATEGORY }.keys)
+        assertEquals(listOf(Keys.LAB_ON) + Lab.SWITCHES.map { it.key }, allCategories().single { it.id == LAB_CATEGORY }.keys)
     }
 
     @Test
@@ -107,7 +107,7 @@ class LabTest {
     /** On the Lab page a feature has a switch of its own or a row that leads to it, never both. */
     @Test
     fun aFeatureHasASwitchOrARow() {
-        for (feature in Lab.Feature.entries - Lab.Feature.PLUGIN_FILES) assertTrue(feature.name, (feature.row == null) != (feature.switch == null))
+        for (feature in Lab.Feature.entries) assertTrue(feature.name, (feature.row == null) != (feature.switch == null))
         assertEquals("Quick menu", SettingTitles[Keys.LAB_QUICK_MENU.key])
     }
 

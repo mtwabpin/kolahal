@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 15:09]
+// LAST_UPDATED: [2026-12-24 Thu 15:23]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -26,8 +26,6 @@ import com.mtwabpin.kolahal.apps.AppPrefs
 import com.mtwabpin.kolahal.apps.AppRepository
 import com.mtwabpin.kolahal.apps.ProfileKind
 import com.mtwabpin.kolahal.commands.LogFilter
-import com.mtwabpin.kolahal.data.Config
-import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.Lab
 import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogEntry
@@ -888,16 +886,10 @@ class LogLineActionsTest {
         actions.onTap(error)
         assertTrue(home.modules.isEmpty())
         assertFalse(edit in actions.actionsFor(error).map { it.label })
-        val config = Config.get(context)
-        try {
-            config.set(Keys.LAB_ON, "on")
-            config.set(Keys.LAB_PLUGIN_FILES, "on")
+        withLab(Lab.Feature.PLUGIN_FILES) {
             actions.onTap(error)
             actions.actionsFor(error).single { it.label == edit }.run()
             assertEquals(List(2) { Triple(SCRIPT, "days", 4) }, home.modules)
-        } finally {
-            config.reset(Keys.LAB_ON)
-            config.reset(Keys.LAB_PLUGIN_FILES)
         }
     }
 

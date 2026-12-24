@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 15:09]
+// LAST_UPDATED: [2026-12-24 Thu 15:23]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -1009,16 +1009,6 @@ object Keys {
     /** Lab's quick menu ([Lab.Feature.QUICK_MENU]). The other switches of Lab's features have no name here: they are [Lab.SWITCHES]. */
     val LAB_QUICK_MENU: ConfigKey.Bool = Lab.Feature.QUICK_MENU.switch!!.key
 
-    /**
-     * Lab's plugin files ([Lab.Feature.PLUGIN_FILES]): the plugin editor has a plugin's modules too. Off by default: the
-     * editor has the main file only.
-     */
-    val LAB_PLUGIN_FILES = ConfigKey.Bool(
-        "lab.plugin-files",
-        false,
-        "Split a plugin into several code files, and edit them all in the plugin editor.\nThe button for them is at the end of the row of symbols"
-    )
-
     // The Assistant (assistant/, ui/assistant): only in a build that has it (BuildConfig.ASSISTANT, [ALL]).
     // Getters, not fields: the keys live in [AssistantConfig], built only when something reads them, so
     // a build without the Assistant names nothing of it here and R8 leaves it all out.
@@ -1162,7 +1152,6 @@ object Keys {
         WIDGET_CORNERS,
         LAB_ON,
         *Lab.SWITCHES.map { it.key }.toTypedArray(),
-        LAB_PLUGIN_FILES,
         *(if (com.mtwabpin.kolahal.BuildConfig.ASSISTANT) AssistantConfig.all() else emptyArray()),
         // Last, so they never take the place of another setting when the prompt suggests settings by what
         // they do (Completer): these change only how a part of home is drawn.

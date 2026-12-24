@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 15:07]
+// LAST_UPDATED: [2026-12-24 Thu 15:23]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.editor
 
@@ -28,6 +28,7 @@ import com.mtwabpin.kolahal.ConfigReset
 import com.mtwabpin.kolahal.LogLinesSince
 import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Keys
+import com.mtwabpin.kolahal.data.Lab
 import com.mtwabpin.kolahal.data.LogKind
 import com.mtwabpin.kolahal.data.LogRepository
 import com.mtwabpin.kolahal.data.Script
@@ -88,7 +89,7 @@ class EditorFilesScreenTest {
 
     private fun lab(value: String) = Config.get(context).run {
         set(Keys.LAB_ON, value)
-        set(Keys.LAB_PLUGIN_FILES, value)
+        set(Lab.Feature.PLUGIN_FILES.switch!!.key, value)
     }
 
     private fun closeWindows() = tasksOf(ScriptEditorActivity::class.java).forEach { runCatching { it.finishAndRemoveTask() } }
