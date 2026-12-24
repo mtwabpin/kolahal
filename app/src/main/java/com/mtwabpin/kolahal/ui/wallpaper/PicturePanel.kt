@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 15:50]
+// LAST_UPDATED: [2026-12-24 Thu 16:14]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.wallpaper
 
@@ -141,12 +141,14 @@ internal fun controlInsets(): WindowInsets = keptStatusBars()
 /**
  * What is over a picture that fills the window [width] × [height]: [top] at the top, and [panel] at its foot or its end
  * ([place]), with [messages] clear of it. [shown] false hides all but a message. All of it steps [aside] while a slider is
- * dragged. The panel leaves about half of the picture free; what doesn't fit in it scrolls.
+ * dragged. The panel leaves about half of the picture free: [part] is the most of the height it takes at the foot. What doesn't
+ * fit in it scrolls.
  */
 @Composable
 internal fun PictureOver(
     place: PicturePlace, width: Dp, height: Dp, shown: Boolean, aside: StepAside,
     top: @Composable (Modifier) -> Unit, panel: @Composable (Modifier) -> Unit, messages: @Composable (Modifier) -> Unit,
+    part: Float = if (largeText()) PANEL_PART_LARGE else PANEL_PART,
 ) {
     val ground = Modifier.stepAsideGround(aside, MaterialTheme.colorScheme.surfaceContainer, STEP_ASIDE_SHAPE)
     val room = Modifier.fillMaxSize().windowInsetsPadding(controlInsets()).padding(horizontal = 8.dp)
@@ -163,8 +165,7 @@ internal fun PictureOver(
         top(Modifier.padding(vertical = 4.dp))
         Column(Modifier.weight(1f).fillMaxWidth(), Arrangement.Bottom, Alignment.CenterHorizontally) {
             messages(Modifier.widthIn(max = PANEL_WIDEST).stepsAside())
-            val most = height * if (largeText()) PANEL_PART_LARGE else PANEL_PART
-            Shown(shown) { panel(Modifier.widthIn(max = PANEL_WIDEST).heightIn(max = most).then(ground)) }
+            Shown(shown) { panel(Modifier.widthIn(max = PANEL_WIDEST).heightIn(max = height * part).then(ground)) }
         }
     }
 }
@@ -212,10 +213,11 @@ private val PICTURE_LEAST = 112.dp
 
 /**
  * Back with the scene's [title] (null: Back alone, over a small picture) and Share ([onShare], null while there is nothing to
- * share), each on a ground of its own, so they read over any picture.
+ * share), each on a ground of its own, so they read over any picture. [place]: a small line under the title, where the scene is
+ * in a list.
  */
 @Composable
-internal fun PictureTop(title: String?, shown: Boolean, onBack: () -> Unit, onShare: (() -> Unit)?, modifier: Modifier) {
+internal fun PictureTop(title: String?, shown: Boolean, onBack: () -> Unit, onShare: (() -> Unit)?, modifier: Modifier, place: String? = null) {
     AnimatedVisibility(shown, enter = fadeIn(), exit = fadeOut()) {
         // Each button steps aside by itself: between them a tap is the picture's.
         Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -230,7 +232,10 @@ internal fun PictureTop(title: String?, shown: Boolean, onBack: () -> Unit, onSh
                 ) {
                     Icon(painterResource(R.drawable.ic_arrow_back), "Back")
                     Spacer(Modifier.width(12.dp))
-                    Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Column {
+                        Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (place != null) Text(place, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                    }
                 }
             }
             if (onShare != null) {

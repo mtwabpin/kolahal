@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 13:35]
+// LAST_UPDATED: [2026-12-24 Thu 16:14]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -7,6 +7,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -29,11 +30,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SegmentedListItem
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -43,12 +46,15 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -65,46 +71,47 @@ import com.mtwabpin.kolahal.shader.ShaderWords
 import com.mtwabpin.kolahal.shader.Shaders
 import com.mtwabpin.kolahal.shader.UsageWatch
 import com.mtwabpin.kolahal.shader.WallpaperChoice
+import com.mtwabpin.kolahal.terminal.Notice
 import com.mtwabpin.kolahal.terminal.PictureRequest
 import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.terminal.ShaderActions
 import com.mtwabpin.kolahal.terminal.ShaderRow
 import com.mtwabpin.kolahal.terminal.ShaderSheetRequest
-import com.mtwabpin.kolahal.terminal.Notice
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
-import com.mtwabpin.kolahal.ui.AddButton
-import com.mtwabpin.kolahal.ui.MenuPopup
-import com.mtwabpin.kolahal.ui.SheetTitle
-import com.mtwabpin.kolahal.ui.launchPicker
-import com.mtwabpin.kolahal.ui.rememberReveal
 import com.mtwabpin.kolahal.ui.AccessNeeds
 import com.mtwabpin.kolahal.ui.Action
 import com.mtwabpin.kolahal.ui.ActionGroup
-import com.mtwabpin.kolahal.ui.animatedItem
-import com.mtwabpin.kolahal.ui.animatedItemsIndexed
+import com.mtwabpin.kolahal.ui.AddButton
 import com.mtwabpin.kolahal.ui.ConfirmDialog
 import com.mtwabpin.kolahal.ui.DialogBars
 import com.mtwabpin.kolahal.ui.EmptyNote
 import com.mtwabpin.kolahal.ui.GroupHeader
 import com.mtwabpin.kolahal.ui.GuiListPage
 import com.mtwabpin.kolahal.ui.LabeledIconButton
+import com.mtwabpin.kolahal.ui.MenuPopup
 import com.mtwabpin.kolahal.ui.NoMatchNote
 import com.mtwabpin.kolahal.ui.PageBack
 import com.mtwabpin.kolahal.ui.PageHint
 import com.mtwabpin.kolahal.ui.PageSearch
+import com.mtwabpin.kolahal.ui.SheetTitle
 import com.mtwabpin.kolahal.ui.StayAtTop
 import com.mtwabpin.kolahal.ui.TabTitle
+import com.mtwabpin.kolahal.ui.animatedItem
+import com.mtwabpin.kolahal.ui.animatedItemsIndexed
 import com.mtwabpin.kolahal.ui.home.rememberScreenReader
+import com.mtwabpin.kolahal.ui.lastShown
+import com.mtwabpin.kolahal.ui.launchPicker
 import com.mtwabpin.kolahal.ui.noMatchText
 import com.mtwabpin.kolahal.ui.produceIo
 import com.mtwabpin.kolahal.ui.rememberMissing
 import com.mtwabpin.kolahal.ui.rememberNoticeSnackbar
+import com.mtwabpin.kolahal.ui.rememberReveal
 import com.mtwabpin.kolahal.ui.rememberSheetCloser
-import com.mtwabpin.kolahal.ui.settings.PEEK_FADE_MS
+import com.mtwabpin.kolahal.ui.scripts.StarterSetsRow
 import com.mtwabpin.kolahal.ui.settings.HOLD_THE_EYE
+import com.mtwabpin.kolahal.ui.settings.PEEK_FADE_MS
 import com.mtwabpin.kolahal.ui.settings.PeekButton
 import com.mtwabpin.kolahal.ui.settings.PeekHint
-import com.mtwabpin.kolahal.ui.scripts.StarterSetsRow
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
 import com.mtwabpin.kolahal.ui.theme.segColors
 import com.mtwabpin.kolahal.ui.theme.segShapes
@@ -132,12 +139,12 @@ private const val PHONE_CHECK_MS = 5_000L
  *   what uses one is drawn without it, and this is where to see why.
  * - The menu has Uninstall all, while it would do something: one question, with the number. It leaves the shaders in use, those
  *   the user edited and the user's own ([ShaderActions.uninstallable]).
- * - A shader's sheet swipes to the others in the page's order. Its Edit opens the shader's code in the editor
- *   ([onEdit]).
+ * - A shader's sheet is over the whole page, with home and that shader as its picture ([home]), and swipes to the others in the
+ *   page's order. Its Edit opens the shader's code in the editor ([onEdit]).
  * - Add shader: Get shaders, Import a file, Read the script folder again, Start from a template
  *   ([TemplateSheet]).
- * - A one-off plays over this screen, which stays ([ShaderActions.playHere]): the Play at its row's end and the Play in
- *   its sheet do the same. It plays at once: one that was playing ends, with nothing said. One that was turned off plays
+ * - A one-off plays over this screen, which stays ([ShaderActions.playHere]), and from its sheet over the home there. It
+ *   plays at once: one that was playing ends, with nothing said. One that was turned off plays
  *   from its sheet, and is on again ([ShaderPage.sheetPlays]). Where the phone keeps it from playing (battery saver and
  *   the like, [ShaderPage.noPlay]), Play says why.
  * - While moving shaders are paused (hot, battery saver and the like) or drawn less often (warm), a line at the top
@@ -165,6 +172,7 @@ fun ShadersScreen(
     tabs: (@Composable () -> Unit)? = null,
     onTabSwipe: ((next: Boolean) -> Unit)? = null,
     leadsToSets: suspend () -> Boolean = { false },
+    home: @Composable (ShaderRow?) -> Unit = { SampleHome(it) },
 ) {
     val files by Shaders.version.collectAsStateWithLifecycle()
     val trips by actions.trips.collectAsStateWithLifecycle()
@@ -242,14 +250,20 @@ fun ShadersScreen(
         }
     // An open search takes Back first (GuiListPage).
     PageBack(onBack = onBack)
-    // While home shows through (an eye is held), the page and an open sheet clear.
+    // A swipe on the sheet goes to the next or the one before in the page's order.
+    val order = mine + installed + once
+    val sheetOf = details?.takeIf { name -> order.any { it.name == name } }
+    val sheet = animateFloatAsState(if (sheetOf == null) 0f else 1f, tween(PEEK_FADE_MS), label = "sheet")
+    val sheetThere by remember { derivedStateOf { sheet.value > 0f } }
+    // While home shows through (an eye is held) or a sheet is over it, the page clears.
     val peeking by peek.collectAsStateWithLifecycle()
-    val shown = animateFloatAsState(if (peeking == null) 1f else 0f, tween(PEEK_FADE_MS), label = "peek")
+    val seen = animateFloatAsState(if (peeking == null) 1f else 0f, tween(PEEK_FADE_MS), label = "peek")
+    val shown = remember { derivedStateOf { seen.value * (1f - sheet.value) } }
     val reveal = rememberReveal(all != null)
     val scope = rememberCoroutineScope()
 
-    // A one-off that plays is drawn here, over everything on the page, as home draws one.
-    val played = rememberPlayedShader()
+    // A one-off that plays is drawn here, over everything on the page, as home draws one; under a sheet, the home there draws it.
+    val played = rememberPlayedShader(on = sheetOf == null)
     // The phone's state as the one-off's play reads it, so a test's own state counts here too.
     val context = LocalContext.current.applicationContext
     val sources = LocalShaderSources.current
@@ -286,11 +300,17 @@ fun ShadersScreen(
         val slowedLine = slowed
         StayAtTop(list, (slowedLine != null) to showMissing)
 
-        GuiListPage(
+        // Under an open sheet the page is there, but for nobody: no focus, nothing for a screen reader, and the sheet has its messages.
+        val under = if (sheetOf == null) Modifier
+        else Modifier.focusProperties { onEnter = { cancelFocusChange() } }.focusGroup().clearAndSetSemantics { }
+        val focus = LocalFocusManager.current
+        LaunchedEffect(sheetOf != null) { if (sheetOf != null) focus.clearFocus() }
+        val quiet = remember { SnackbarHostState() }
+        Box(under) { GuiListPage(
             title = { TabTitle("Shaders") },
             subtitle = null,
             onBack = onBack,
-            snackbar = snackbar,
+            snackbar = if (sheetOf == null) snackbar else quiet,
             actions = {
                 // With no shader there is none to see over home.
                 if (all?.isEmpty() != true) PeekButton(
@@ -406,18 +426,20 @@ fun ShadersScreen(
                             "Terminal: shader · shader <name> · shader off",
                 )
             }
-        }
+        } }
 
-        // A swipe on the sheet goes to the next or the one before in the page's order.
-        val order = mine + installed + once
-        details?.takeIf { name -> order.any { it.name == name } }?.let { name ->
+        // While the sheet goes, it stays as it was: its shader may be gone from the list.
+        val sheetName = lastShown(sheetOf)
+        val sheetRows = lastShown(order.takeIf { sheetOf != null })
+        if ((sheetOf != null || sheetThere) && sheetName != null && sheetRows != null) {
             ShaderSheet(
-                order, name, inUse, wallpaper, problems, actions,
-                shown = { shown.value },
-                onShow = { details = it },
+                sheetRows, sheetName, inUse, wallpaper, problems, actions, snackbar,
+                shown = { sheet.value },
+                home = home,
+                // Not once it is on its way out.
+                onShow = { if (details != null) details = it },
                 onPlay = playOrSay,
                 onAskNotifications = onAskNotifications,
-                onPeek = { shader -> onPeek(shader?.let { TerminalViewModel.Peek(null, false, it) }) },
                 onEdit = onEdit,
                 onDismiss = { details = null },
                 // Lab's pictures (data/Lab.kt): only while they are on.
@@ -468,7 +490,7 @@ internal fun ShadersNeedAndroid(modifier: Modifier = Modifier) {
  * One shader's row: its file, its title, its description, and what it is ([ShaderPage.notes]); the one in use says so
  * in the accent color. [problem] says why it couldn't be used. [inUse] is the one set.
  * - A tap opens its sheet ([onDetails]); a screen reader says "Show details" for it. It turns nothing on, so nothing
- *   marks a row as chosen. It works on Android 12 and older too, where the sheet's Use can't be pressed.
+ *   marks a row as chosen. It works on Android 12 and older too, where the sheet has no Use.
  * - A one-off has Play at its end ([play]: null for none, else whether it can be pressed; [onPlay] plays it).
  */
 @Composable

@@ -630,12 +630,15 @@ Screens, is the reference).
 - *Where it attaches*: three layers: home in the GUI style (`GuiHome`), home in the TTY style
   (`TtyHome`) and the screen host (`TtyScreenHost`). Each puts `rememberTtyShader`
   (`ui/tty/TtyShader.kt`) first in its modifier chain, so the shader covers the background too, and
-  a screen shows it in either home style. Settings' preview of home shows a shader only while the
-  eye in a shader's sheet is held (`rememberPeekShader`); a shader's details draw it over a small
-  sample (`rememberShaderPreview`, used by `ui/shaders/ShaderPreview.kt`), and Start from a template
+  a screen shows it in either home style. A shader's sheet has home itself as its picture, drawn by
+  the same code in the pages' window (`HomePicture`, `rememberPeekShader`), or the shader as the live
+  wallpaper draws it (`rememberWallpaperLook`). One of the two is drawn at a time, under the theme's
+  color until its shader is compiled (`ShaderPicture`, `ShownShader`). It obeys the same pauses as home,
+  Battery optimization mode and React to touch. Get more draws a shared shader over a small sample
+  (`rememberShaderPreview`, used by `ui/shaders/ShaderPreview.kt`), and Start from a template
   draws each template still, over a whole screen made small (`SmallShaderPreview`: the sample laid
   out at a smaller density, so the shader runs at the box's own pixels). No preview is marked in
-  `ShaderSafety`, logs a line or takes touches.
+  `ShaderSafety` or logs a line, and only the sheet's picture follows touches.
 - *Files*: the Model is the `shader/` package. `ShaderMeta` (the header and the uniforms, pure),
   `ShaderCatalog` (names and the templates), `ShaderUniforms` (sets the uniforms) and
   `ShaderSafety` are there, and the Android side is `shader/Shaders.kt` (compiling, the user's
@@ -751,7 +754,7 @@ Another name stays 0 (`shader check` lists those).
 | `pressed` | `float` | 1 while a finger is down on the surface |
 | `tilt` | `float2` | the phone's lean, about -1 to 1 each way (`ShaderTilt`) |
 | `battery`, `charging` | `float` | 0 to 1, and 1 while plugged in (the header's `DeviceStatus`) |
-| `corner` | `float` | the radius of the screen's rounded corners, px, the largest of the four: on home and a screen `WindowInsets.getRoundedCorner` of the window when the surface is as large as the window (`WindowCorner` in `ui/tty/TtyShader.kt`, read once), else 0 (the sample in a shader's details); in the live wallpaper `Display.getRoundedCorner`. It draws nothing again |
+| `corner` | `float` | the radius of the screen's rounded corners, px, the largest of the four: on home and a screen `WindowInsets.getRoundedCorner` of the window when the surface is as large as the window (`WindowCorner` in `ui/tty/TtyShader.kt`, read once), else 0 (a small sample); in the live wallpaper `Display.getRoundedCorner`. It draws nothing again |
 | `cutout` | `float4` | the camera's cutout at the top of the screen, px: left, top, right, bottom. On home and a screen `DisplayCutout.getBoundingRectTop` of the window's insets when the surface is as large as the window (`WindowCorner.cutout`, read again when the window's size changes), else 0; in the live wallpaper `Display.getCutout`, read with the surface's size. All 0 with no cutout at the top, as in landscape. It draws nothing again |
 | `wallpaper` | `float` | 1 in the live wallpaper (§7.9), else 0 |
 | `dark` | `float` | 1 for a dark theme |

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 15:49]
+// LAST_UPDATED: [2026-12-24 Thu 16:14]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -55,6 +55,7 @@ import com.mtwabpin.kolahal.data.CustomThemes
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.Lab
 import com.mtwabpin.kolahal.shader.Shaders
+import com.mtwabpin.kolahal.shader.WallpaperChoice
 import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.AccessNeeded
@@ -102,7 +103,7 @@ fun SettingsOverHome(vm: TerminalViewModel) {
     }
 }
 
-/** The Shaders tab, with home drawn underneath while its eye button is held. */
+/** The Shaders tab, with home drawn underneath while its eye button is held, and as the picture of a shader's sheet ([HomePicture]). */
 @Composable
 fun ShadersOverHome(vm: TerminalViewModel) {
     Box(Modifier.fillMaxSize()) {
@@ -113,6 +114,10 @@ fun ShadersOverHome(vm: TerminalViewModel) {
             onTabSwipe = { next -> vm.swipeTab(Screen.SHADERS, next) },
             tabs = { FeatureTabs(vm, Screen.SHADERS) },
             leadsToSets = vm.setActions::leadsToSets,
+            home = { shader ->
+                val version by vm.config.version.collectAsStateWithLifecycle()
+                HomePicture(vm, shader?.name, shows = WallpaperChoice.homeShare(remember(version) { vm.config[Keys.LOG_WALLPAPER] }, shader?.meta))
+            },
         )
     }
 }

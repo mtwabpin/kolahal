@@ -1,14 +1,27 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:41]
+// LAST_UPDATED: [2026-12-24 Thu 16:14]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
 import android.content.Context
 import android.content.Intent
-import android.widget.Toast
+import android.os.Build
+import android.view.WindowManager
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -16,12 +29,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -29,32 +42,58 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -62,22 +101,12 @@ import androidx.lifecycle.compose.currentStateAsState
 import com.mtwabpin.kolahal.BuildConfig
 import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.commands.Accesses
-import com.mtwabpin.kolahal.ui.AccessNeeded
-import com.mtwabpin.kolahal.ui.AccessNeeds
-import com.mtwabpin.kolahal.ui.OnSettled
-import com.mtwabpin.kolahal.ui.OpenIn
-import com.mtwabpin.kolahal.ui.SheetAction
-import com.mtwabpin.kolahal.ui.SheetActions
-import com.mtwabpin.kolahal.ui.SheetPager
-import com.mtwabpin.kolahal.ui.SheetPlace
-import com.mtwabpin.kolahal.ui.announced
-import com.mtwabpin.kolahal.ui.placeOf
-import com.mtwabpin.kolahal.ui.LabeledIconButton
 import com.mtwabpin.kolahal.shader.ShaderCatalog
 import com.mtwabpin.kolahal.shader.ShaderFit
 import com.mtwabpin.kolahal.shader.ShaderOverApps
 import com.mtwabpin.kolahal.shader.ShaderParams
 import com.mtwabpin.kolahal.shader.ShaderPhone
+import com.mtwabpin.kolahal.shader.ShaderPlay
 import com.mtwabpin.kolahal.shader.ShaderSurface
 import com.mtwabpin.kolahal.shader.ShaderWords
 import com.mtwabpin.kolahal.shader.Shaders
@@ -85,43 +114,66 @@ import com.mtwabpin.kolahal.shader.WallpaperChoice
 import com.mtwabpin.kolahal.terminal.ShaderActions
 import com.mtwabpin.kolahal.terminal.ShaderRow
 import com.mtwabpin.kolahal.terminal.commands.ShaderCommands
+import com.mtwabpin.kolahal.ui.AccessNeeded
+import com.mtwabpin.kolahal.ui.AccessNeeds
 import com.mtwabpin.kolahal.ui.ConfirmDialog
+import com.mtwabpin.kolahal.ui.ConnectedChoices
 import com.mtwabpin.kolahal.ui.ErrorTextButton
-import com.mtwabpin.kolahal.ui.GuiSheet
+import com.mtwabpin.kolahal.ui.LocalStepAside
+import com.mtwabpin.kolahal.ui.OnSettled
+import com.mtwabpin.kolahal.ui.OpenIn
+import com.mtwabpin.kolahal.ui.SHEET_FOOT_TAG
 import com.mtwabpin.kolahal.ui.SectionTitle
+import com.mtwabpin.kolahal.ui.SheetAction
+import com.mtwabpin.kolahal.ui.SheetActions
+import com.mtwabpin.kolahal.ui.SheetPager
+import com.mtwabpin.kolahal.ui.SheetPlace
+import com.mtwabpin.kolahal.ui.StepAside
+import com.mtwabpin.kolahal.ui.announced
 import com.mtwabpin.kolahal.ui.crossFade
 import com.mtwabpin.kolahal.ui.fieldColors
 import com.mtwabpin.kolahal.ui.home.rememberScreenReader
+import com.mtwabpin.kolahal.ui.inViewAtOpen
+import com.mtwabpin.kolahal.ui.largeText
 import com.mtwabpin.kolahal.ui.noAutofill
 import com.mtwabpin.kolahal.ui.openUsageAccess
+import com.mtwabpin.kolahal.ui.placeOf
 import com.mtwabpin.kolahal.ui.rememberMissing
+import com.mtwabpin.kolahal.ui.rememberStepAside
 import com.mtwabpin.kolahal.ui.scripts.Fact
-import com.mtwabpin.kolahal.ui.settings.HOLD_THE_EYE
-import com.mtwabpin.kolahal.ui.settings.PeekButton
 import com.mtwabpin.kolahal.ui.shrinkToFit
+import com.mtwabpin.kolahal.ui.stepsAside
+import com.mtwabpin.kolahal.ui.wallpaper.PictureBeside
+import com.mtwabpin.kolahal.ui.wallpaper.PictureMath
+import com.mtwabpin.kolahal.ui.wallpaper.PictureOver
+import com.mtwabpin.kolahal.ui.wallpaper.PicturePlace
+import com.mtwabpin.kolahal.ui.wallpaper.PictureTop
+import com.mtwabpin.kolahal.ui.widgets.fitLabel
 import kotlinx.coroutines.launch
 
+/** Where the picture of a shader's sheet shows it: over home, or as the phone's wallpaper. */
+internal enum class ShaderPlace(val label: String) { HOME("Home"), WALLPAPER("Wallpaper") }
+
 /**
- * The sheet for one shader on the Shaders screen ([name] of [rows]). Left and right swipe to the others,
- * in the list's order, as the preview is what one looks for.
- * - At its foot, pinned near the thumb ([ShaderFoot]): Use or Turn off (Play for a one-off, which plays it over the
- *   page: [ShaderPage.play]) and Edit (its code in the editor, [onEdit]). They are the shown shader's.
- * - A preview, which stays in place over the rest where there is room, then Check (does it
- *   compile, and which uniforms Kolahal sets), Share, and Save to folder (a copy in the script folder). Holding the eye shows home with the shader, in
- *   use or not ([onPeek]). Full screen, beside the eye, shows the shader alone over the whole window ([ShaderFullScreen]),
- *   where left and right swipe to the others that can be drawn, in the same order. The sheet stays under it as it was,
- *   and shows the one full screen ends on.
- * - Its photo, for one that takes one (`@image`): Choose… and Remove ([ShaderPhotoRow]).
- * - Its parameters, under the preview, which follows them ([ShaderParamRows]).
- * - Set as wallpaper, for one that can be ([WallpaperChoice]). Under it, with Lab's pictures on ([onPicture] not null),
- *   Make a picture: a still picture of it, to save or set as the wallpaper.
- * - Update, for one from Get shaders with a newer version. An edited one asks first.
- * - Uninstall, for one from a list: at once, as Undo puts it back and Get shaders has it. One the user edited asks first.
- * - Remove, for the user's own. Undo puts it back.
+ * The sheet for one shader on the Shaders tab ([name] of [rows]): the shader over the whole window, as it will look, and a
+ * panel over its foot. It is part of the page's window, over the list.
+ * - The picture ([ShaderPicture]) is [home], with its own log and this shader, in use or not, or with Wallpaper picked the
+ *   shader as the live wallpaper draws it. Looking changes no setting. A swipe left or right on it goes to the others, in the
+ *   list's order; a tap hides the panel, and another or Back brings it back.
+ * - The switch Home / Wallpaper, for one that can be a wallpaper ([WallpaperChoice]) and is drawn. It says what the first
+ *   button at the foot does: Use (Turn off; Play for a one-off, which plays here over home: [ShaderPage.play]) or Set as wallpaper.
+ *   Beside it is Edit (its code in the editor, [onEdit]).
+ * - Over them what one changes: its photo (`@image`, [ShaderPhotoRow]), its parameters ([ShaderParamRows]), the words that play a
+ *   one-off, and why it can't be used or drawn. While a finger drags a slider only that slider stays ([StepAside]).
+ * - Pulled up, the panel has the rest ([ShaderRest]): Update, what it is and what it suits, Make a picture with Lab's pictures on
+ *   ([onPicture] not null), Check, Share, Save to folder, Remove or Uninstall, Reset, and where it is from.
+ * - In a window wider than tall the panel is at its end, and in one of another shape than the phone (split screen) the whole
+ *   screen shows small beside or over the controls ([PictureMath.place]). There the panel has everything at once.
+ * - With a screen reader on nothing hides by itself: a button on the panel hides it, and another brings it back.
  *
- * One that was turned off has no preview: it may have crashed Kolahal.
- * [inUse] is the shader that is set, and [problems] why one couldn't be used. [shown] clears the sheet
- * while home is looked at through it.
+ * One that was turned off isn't drawn: it may have crashed Kolahal. The panel says why.
+ * [inUse] is the shader that is set, and [problems] why one couldn't be used. [shown]: how much of the sheet shows, as it comes
+ * and goes. [messages] are the page's.
  */
 @Composable
 internal fun ShaderSheet(
@@ -131,326 +183,443 @@ internal fun ShaderSheet(
     wallpaper: ShaderPage.Wallpaper?,
     problems: Map<String, String>,
     actions: ShaderActions,
+    messages: SnackbarHostState,
     shown: () -> Float,
+    home: @Composable (ShaderRow?) -> Unit,
     onShow: (String) -> Unit,
     onPlay: (String) -> Unit,
     onAskNotifications: () -> Unit,
-    onPeek: (String?) -> Unit,
     onEdit: (String) -> Unit,
     onDismiss: () -> Unit,
     onPicture: ((String) -> Unit)? = null,
 ) {
-    // The pager's count, its keys and its pages all read this one state. The sheet is composed apart
-    // from the page that passes [rows], sometimes before it in a frame: read as plain values, the
-    // count could be the new list's while the keys were still the old one's.
+    // The pager's count, its keys and its pages all read this one state.
     val current by rememberUpdatedState(rows)
     val pager = rememberPagerState(initialPage = rows.indexOfFirst { it.name == name }.coerceAtLeast(0)) { current.size }
-    // The shown shader's Use (Turn off, Play) and Edit are pinned at the sheet's foot, near the thumb.
-    GuiSheet(onDismiss, alpha = shown, sides = 0.dp, foot = { sheet ->
-        current.getOrNull(pager.currentPage)?.let { row ->
-            ShaderFoot(row, inUse, problems[row.name], actions, onPlay, onEdit, sheet::close)
+    OnSettled(pager) { page -> current.getOrNull(page)?.let { onShow(it.name) } }
+    // Another one asked for while the sheet is open (`gui shaders <name>`).
+    LaunchedEffect(name) {
+        val page = current.indexOfFirst { it.name == name }
+        if (page >= 0 && page != pager.currentPage && !pager.isScrollInProgress) pager.scrollToPage(page)
+    }
+    val row = current.getOrNull(pager.currentPage) ?: return
+    val problem = problems[row.name]
+    val drawable = canDraw(row, problem)
+    val screenReader = rememberScreenReader()
+
+    var picked by rememberSaveable { mutableStateOf(ShaderPlace.HOME) }
+    val switches = drawable && WallpaperChoice.problem(row.name, row.meta) == null
+    val on = if (switches) picked else ShaderPlace.HOME
+    var hidden by rememberSaveable { mutableStateOf(false) }
+    var pulledUp by rememberSaveable { mutableStateOf(false) }
+    // The rows of parameters that are open, kept while the sheet is.
+    val opened = rememberSaveable(saver = OPENED) { mutableStateMapOf() }
+
+    // A one-off that plays has home to itself: the panel goes, and is back once it ends.
+    val playing by ShaderPlay.current.collectAsStateWithLifecycle()
+    val plays = playing != null && playing?.name == row.name
+    var forPlay by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(plays) {
+        if (plays && !hidden) {
+            hidden = true
+            forPlay = true
+        } else if (!plays && forPlay) {
+            hidden = false
+            forPlay = false
         }
-    }) { sheet ->
-        // The rows of parameters that are open, kept while the sheet is: a page that is swiped away comes back as it was.
-        val opened = remember { mutableStateMapOf<String, Boolean>() }
-        // The shader full screen opened on, over the sheet, which keeps its place and scroll under it.
-        var full by rememberSaveable { mutableStateOf<String?>(null) }
-        val scope = rememberCoroutineScope()
-        OnSettled(pager) { page -> current.getOrNull(page)?.let { onShow(it.name) } }
-        SheetPager(
-            pager,
-            key = { current[it].name },
-            modifier = Modifier
-                .fillMaxHeight()
-                .testTag("shader-pager"),
-        ) { page ->
-            current.getOrNull(page)?.let { row ->
-                ShaderDetails(
-                    row, placeOf(page, current.size), wallpaper, problems[row.name], actions,
-                    // Under full screen, nothing here moves.
-                    front = page == pager.settledPage && full == null, shown, onAskNotifications, onPeek, sheet::close, opened, onPicture,
-                    onFullScreen = { full = row.name },
-                )
+    }
+
+    val context = LocalContext.current
+    val configuration = LocalConfiguration.current
+    val screen = remember(configuration) { context.getSystemService(WindowManager::class.java).screenSize(context) }
+    val aspect = screen.width.toFloat() / screen.height
+    BoxWithConstraints(
+        Modifier
+            .fillMaxSize()
+            .graphicsLayer { alpha = shown() }
+            .semantics { paneTitle = row.title }
+            .testTag("shader-sheet"),
+    ) {
+        val place = PictureMath.place(maxWidth.value, maxHeight.value, aspect)
+        // Beside a small picture nothing is covered, so nothing hides.
+        val alone = hidden && place.fills
+        val aside = rememberStepAside(MaterialTheme.colorScheme.surfaceContainer, enabled = place.fills && !screenReader)
+        BackHandler {
+            when {
+                alone -> hidden = false
+                pulledUp && place == PicturePlace.FOOT -> pulledUp = false
+                else -> onDismiss()
             }
         }
-        full?.let { start ->
-            val drawn = remember(current, problems) { current.filter { canDraw(it, problems[it.name]) } }
-            if (drawn.isNotEmpty()) ShaderFullScreen(drawn, start, onClose = { name ->
-                full = null
-                // The sheet shows the one full screen ended on, at once.
-                val page = current.indexOfFirst { it.name == name }
-                if (page >= 0 && page != pager.currentPage) scope.launch { pager.scrollToPage(page) }
-            })
+        if (place.fills && on == ShaderPlace.WALLPAPER && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) WallpaperBars(row, actions, screen, aspect)
+
+        val picture: @Composable (Modifier) -> Unit = { modifier ->
+            ShaderPicture(
+                // While one plays, home has the shader it has.
+                shader = if (plays) current.firstOrNull { it.name == inUse && canDraw(it, problems[it.name]) } else row.takeIf { drawable },
+                wallpaper = on == ShaderPlace.WALLPAPER,
+                covers = !plays && !screenReader,
+                turn = { pager.currentPageOffsetFraction },
+                whole = screen.takeUnless { place.fills },
+                home = home,
+                modifier = modifier,
+            ) { touches ->
+                SheetPager(
+                    pager,
+                    key = { current[it].name },
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .testTag("shader-pager")
+                        .then(touches)
+                        .then(
+                            if (!place.fills || screenReader) Modifier
+                            else Modifier
+                                .pointerInput(aside) { detectTapGestures { if (aside.held == null) hidden = !hidden } }
+                                .semantics { onClick(if (hidden) "Show the panel" else "Hide the panel") { hidden = !hidden; true } },
+                        ),
+                ) { page ->
+                    // The pages are empty: the one picture is under them.
+                    val title = current.getOrNull(page)?.title.orEmpty()
+                    Spacer(Modifier.fillMaxSize().semantics { contentDescription = "$title on ${if (on == ShaderPlace.HOME) "home" else "the wallpaper"}" })
+                }
+            }
+        }
+        val top: @Composable (Modifier) -> Unit = { modifier ->
+            if (alone && screenReader) FilledTonalButton(onClick = { hidden = false }, shapes = ButtonDefaults.shapes(), modifier = modifier) { Text("Show the panel") }
+            PictureTop(
+                row.title.takeIf { place.fills }, shown = !alone, onBack = onDismiss, onShare = null, modifier,
+                place = placeOf(pager.currentPage, current.size),
+            )
+        }
+        val foot: @Composable () -> Unit = {
+            ShaderFoot(row, on, inUse, wallpaper?.of(row.name), problem, screenReader, actions, onPlay, onEdit = { onDismiss(); onEdit(it) })
+        }
+        val pulls = place == PicturePlace.FOOT
+        // Here, not on the panel: it comes back where it was after a tap hid it.
+        val scroll = key(row.name) { rememberScrollState() }
+        val panel: @Composable (Modifier) -> Unit = { modifier ->
+            val scope = rememberCoroutineScope()
+            key(row.name) {
+                val pull = with(LocalDensity.current) { PULL.toPx() }
+                val up: (Boolean) -> Unit = { open ->
+                    pulledUp = open
+                    if (!open) scope.launch { scroll.animateScrollTo(0) }
+                }
+                val pulling = remember(scroll, pull) { PanelPull(pull, { pulledUp }, up) }
+                Column(modifier.testTag("shader-panel").padding(bottom = 8.dp)) {
+                    when {
+                        !place.fills -> Row(Modifier.padding(horizontal = SIDE), verticalAlignment = Alignment.CenterVertically) {
+                            Text(row.title, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+                            SheetPlace(placeOf(pager.currentPage, current.size))
+                        }
+                        screenReader -> FlowRow(Modifier.padding(horizontal = SIDE - 12.dp)) {
+                            if (pulls) TextButton(onClick = { up(!pulledUp) }, shapes = ButtonDefaults.shapes()) { Text(if (pulledUp) "Show less" else "Show more") }
+                            TextButton(onClick = { hidden = true }, shapes = ButtonDefaults.shapes()) { Text("Hide the panel") }
+                        }
+                        pulls -> PanelHandle(pulledUp, pull, onPull = up, onHide = { hidden = true })
+                        else -> Spacer(Modifier.height(12.dp))
+                    }
+                    if (switches) Part {
+                        ConnectedChoices(
+                            ShaderPlace.entries.map { it.name }, on.name, tagPrefix = "shader-place ",
+                            label = { ShaderPlace.valueOf(it).label }, contentPadding = PaddingValues(horizontal = 8.dp),
+                        ) { picked = ShaderPlace.valueOf(it) }
+                    }
+                    Column(
+                        Modifier
+                            .weight(1f, fill = false)
+                            .then(if (pulls) Modifier.nestedScroll(pulling) else Modifier)
+                            .verticalScroll(scroll)
+                            .testTag("shader-controls")
+                            // The ground of a slider that is alone goes a little over its row.
+                            .padding(vertical = 4.dp),
+                    ) {
+                        ShaderControls(row, problem, on, actions, opened, onAskNotifications)
+                        if (pulls) OpenIn(pulledUp) { ShaderRest(row, drawable, actions, onDismiss, onPicture) }
+                        else ShaderRest(row, drawable, actions, onDismiss, onPicture)
+                    }
+                    if (place.fills) foot()
+                }
+            }
+        }
+        val says: @Composable (Modifier) -> Unit = { modifier -> SnackbarHost(messages, modifier) }
+        CompositionLocalProvider(LocalStepAside provides aside) {
+            if (place.fills) {
+                picture(Modifier.fillMaxSize())
+                val most by animateFloatAsState(
+                    if (pulledUp) PART_PULLED_UP else if (largeText()) PART_LARGE else PART, MaterialTheme.motionScheme.defaultEffectsSpec(), label = "panel",
+                )
+                PictureOver(place, maxWidth, maxHeight, shown = !alone, aside, top, panel, says, part = most)
+            } else Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
+                CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
+                    PictureBeside(place, aspect, picture = { picture(it.clip(MaterialTheme.shapes.extraLarge)) }, top, panel, says, buttons = foot)
+                }
+            }
         }
     }
 }
 
+/** The most of the window's height the panel takes at the foot, with large text, and pulled up: then all there is under the top. */
+private const val PART = 0.46f
+private const val PART_LARGE = 0.56f
+private const val PART_PULLED_UP = 0.94f
+
+/** The room at the sides of what is on the panel. */
+private val SIDE = 16.dp
+
+/** How far a finger pulls the panel before it opens, closes or goes. */
+private val PULL = 24.dp
+
+/** Which rows of parameters are open, for the window's saved state. */
+private val OPENED = listSaver<SnapshotStateMap<String, Boolean>, String>(
+    save = { map -> map.filterValues { it }.keys.toList() },
+    restore = { names -> mutableStateMapOf<String, Boolean>().apply { names.forEach { put(it, true) } } },
+)
+
+/** The phone's whole screen in pixels, also from a window that has a part of it. */
+private fun WindowManager.screenSize(context: Context): IntSize {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) maximumWindowMetrics.bounds.let { return IntSize(it.width().coerceAtLeast(1), it.height().coerceAtLeast(1)) }
+    // Before Android 11 no shader is drawn: the window's own display is near enough for where the panel goes.
+    return context.resources.displayMetrics.let { IntSize(it.widthPixels.coerceAtLeast(1), it.heightPixels.coerceAtLeast(1)) }
+}
+
+/** A part of the panel without a slider: it steps aside while one is dragged. */
+@Composable
+private fun Part(modifier: Modifier = Modifier, content: @Composable () -> Unit) =
+    Box(modifier.stepsAside().fillMaxWidth().padding(horizontal = SIDE, vertical = 4.dp)) { content() }
+
 /**
- * The foot of a shader's sheet, pinned near the thumb: Use, or Turn off for the one in use ([inUse]), or Play for a
- * one-off (the sheet closes and it plays over the page; with a screen reader on, nothing plays: no Play, and a line
- * says so in its place). Play can be
- * pressed for a one-off that was turned off too, which plays and is on again ([ShaderPage.sheetPlays]). Then Edit
- * (its code in the editor; the sheet closes, as a script's sheet does)..
+ * Pulls the panel up once what scrolls in it is at its end and the finger goes on, and lets it down the same way from the top.
+ * It takes nothing of the scroll.
+ */
+private class PanelPull(private val far: Float, private val isUp: () -> Boolean, private val onPull: (Boolean) -> Unit) : NestedScrollConnection {
+    private var past = 0f
+
+    override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+        if (source != NestedScrollSource.UserInput) return Offset.Zero
+        past = if (consumed.y != 0f) 0f else past + available.y
+        if (past < -far && !isUp()) onPull(true)
+        else if (past > far && isUp()) onPull(false)
+        else return Offset.Zero
+        past = 0f
+        return Offset.Zero
+    }
+
+    override suspend fun onPreFling(available: Velocity): Velocity {
+        past = 0f
+        return Velocity.Zero
+    }
+}
+
+/**
+ * The panel's handle: a tap or a pull up shows all of the panel, a tap or a pull down less, and a pull down from there hides it.
+ * It is a touch target tall, and half of that is over the picture: the panel keeps the room.
+ */
+@Composable
+private fun PanelHandle(up: Boolean, far: Float, onPull: (Boolean) -> Unit, onHide: () -> Unit) {
+    var gone by remember { mutableFloatStateOf(0f) }
+    Box(
+        Modifier
+            .stepsAside()
+            .layout { measurable, constraints ->
+                val drawn = measurable.measure(constraints)
+                val over = HANDLE_OVER.roundToPx()
+                layout(drawn.width, drawn.height - over) { drawn.place(0, -over) }
+            }
+            .fillMaxWidth()
+            .height(48.dp)
+            .draggable(
+                rememberDraggableState { gone += it }, Orientation.Vertical,
+                onDragStarted = { gone = 0f },
+                onDragStopped = { if (gone < -far) onPull(true) else if (gone > far) { if (up) onPull(false) else onHide() } },
+            )
+            .clickable(interactionSource = null, indication = null, role = Role.Button, onClickLabel = if (up) "Show less" else "Show more") { onPull(!up) }
+            .semantics { contentDescription = "Panel" }
+            .testTag("shader-panel-handle"),
+        contentAlignment = Alignment.BottomCenter,
+    ) {
+        Box(Modifier.padding(bottom = 8.dp).size(32.dp, 4.dp).background(MaterialTheme.colorScheme.onSurfaceVariant, CircleShape))
+    }
+}
+
+/** How much of the handle's touch target is over the picture. */
+private val HANDLE_OVER = 28.dp
+
+/**
+ * The panel's two buttons, near the thumb. The first is what the switch says ([on]). For home: Use, or Turn off for the one in
+ * use ([inUse]), or Play for a one-off, which plays over home here. Play is there too for a one-off that was turned off, which
+ * plays and is on again ([ShaderPage.sheetPlays]). For the wallpaper: Set as wallpaper, and once it is that on every screen
+ * ([where]) the words that say so. Then Edit. A button that could do nothing is left out: the panel says why.
  */
 @Composable
 private fun ShaderFoot(
     row: ShaderRow,
+    on: ShaderPlace,
     inUse: String,
+    where: WallpaperChoice.Where?,
     problem: String?,
+    screenReader: Boolean,
     actions: ShaderActions,
     onPlay: (String) -> Unit,
     onEdit: (String) -> Unit,
-    /** Slides the sheet down, then runs what it is given. */
-    close: (then: () -> Unit) -> Unit,
 ) {
-    val on = row.name == inUse && !row.turnedOff
-    val play = ShaderPage.play(row, problem, Shaders.supported, rememberScreenReader())
-    val size = ButtonDefaults.MediumContainerHeight
-    // Use, Turn off and Play cross-fade when one becomes another: a tap on Use, or a swipe to a one-off.
+    val play = ShaderPage.play(row, problem, Shaders.supported, screenReader)
     val first = when {
-        row.meta.once != null -> if (play != null) FootButton.PLAY else null
-        on -> FootButton.TURN_OFF
+        on == ShaderPlace.WALLPAPER -> if (where == WallpaperChoice.Where.BOTH) null else FootButton.WALLPAPER
+        !Shaders.supported -> null
+        row.meta.once != null -> FootButton.PLAY.takeIf { ShaderPage.sheetPlays(row, play, problem, Shaders.supported) }
+        row.name == inUse && !row.turnedOff -> FootButton.TURN_OFF
         else -> FootButton.USE
     }
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        val wide = Modifier
-            .weight(1f)
-            .heightIn(size)
-        if (first != null) AnimatedContent(
-            first,
-            transitionSpec = crossFade(resize = false),
-            modifier = wide,
-            label = "foot",
-        ) { shown ->
-            val full = Modifier
-                .fillMaxWidth()
-                .heightIn(size)
-            when (shown) {
-                FootButton.PLAY -> Button(
-                    onClick = { close { onPlay(row.name) } },
-                    shapes = ButtonDefaults.shapesFor(size),
-                    enabled = ShaderPage.sheetPlays(row, play, problem, Shaders.supported),
-                    contentPadding = ButtonDefaults.contentPaddingFor(size),
-                    modifier = full,
-                ) {
-                    Icon(painterResource(R.drawable.ic_play_fill), null, Modifier.size(ButtonDefaults.iconSizeFor(size)))
-                    Spacer(Modifier.width(ButtonDefaults.iconSpacingFor(size)))
-                    Text("Play", style = ButtonDefaults.textStyleFor(size))
-                }
-                FootButton.TURN_OFF -> FilledTonalButton(
-                    onClick = { actions.off() },
-                    shapes = ButtonDefaults.shapesFor(size),
-                    contentPadding = ButtonDefaults.contentPaddingFor(size),
-                    modifier = full,
-                ) { Text("Turn off", style = ButtonDefaults.textStyleFor(size)) }
-                FootButton.USE -> Button(
-                    onClick = { actions.use(row.name) },
-                    shapes = ButtonDefaults.shapesFor(size),
-                    enabled = Shaders.supported,
-                    contentPadding = ButtonDefaults.contentPaddingFor(size),
-                    modifier = full,
-                ) { Text("Use", style = ButtonDefaults.textStyleFor(size)) }
+    val words = when {
+        first != null -> null
+        on == ShaderPlace.WALLPAPER -> ShaderPage.wallpaperButton(where)
+        else -> ShaderPage.noPlayLine(row, play)
+    }
+    val size = ButtonDefaults.MediumContainerHeight
+    val padding = ButtonDefaults.contentPaddingFor(size)
+    val direction = LocalLayoutDirection.current
+    val gap = 8.dp
+    BoxWithConstraints(
+        Modifier
+            .stepsAside()
+            .fillMaxWidth()
+            .padding(start = SIDE, end = SIDE, top = 4.dp)
+            .testTag(SHEET_FOOT_TAG),
+    ) {
+        val room = (maxWidth - gap) / 2 - padding.calculateLeftPadding(direction) - padding.calculateRightPadding(direction)
+        val label = @Composable { text: String, icon: Int? ->
+            if (icon != null) {
+                Icon(painterResource(icon), null, Modifier.size(ButtonDefaults.iconSizeFor(size)))
+                Spacer(Modifier.width(ButtonDefaults.iconSpacingFor(size)))
             }
-        } else ShaderPage.noPlayLine(row, play)?.let { why ->
-            // A one-off with no Play, as a screen reader is on: the line says why, where Play would be.
-            Text(
-                why,
+            val taken = if (icon == null) 0.dp else ButtonDefaults.iconSizeFor(size) + ButtonDefaults.iconSpacingFor(size)
+            val fit = fitLabel(text, ButtonDefaults.textStyleFor(size), (room - taken).value)
+            Text(text, style = fit.style, textAlign = TextAlign.Center, maxLines = fit.lines, overflow = TextOverflow.Ellipsis)
+        }
+        Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(gap), Alignment.CenterVertically) {
+            val half = Modifier
+                .weight(1f)
+                .fillMaxHeight()
+                .heightIn(size)
+            // They cross-fade when one becomes another: a tap on Use or the switch, or a swipe to a one-off.
+            if (first != null) AnimatedContent(first, transitionSpec = crossFade(resize = false), modifier = half, label = "foot") { button ->
+                val full = Modifier
+                    .fillMaxWidth()
+                    .fillMaxHeight()
+                    .heightIn(size)
+                when (button) {
+                    FootButton.TURN_OFF -> FilledTonalButton(
+                        onClick = { actions.off() }, shapes = ButtonDefaults.shapesFor(size), contentPadding = padding, modifier = full,
+                    ) { label("Turn off", null) }
+                    FootButton.PLAY -> Button(
+                        onClick = { onPlay(row.name) }, shapes = ButtonDefaults.shapesFor(size), contentPadding = padding, modifier = full,
+                    ) { label("Play", R.drawable.ic_play_fill) }
+                    FootButton.USE -> Button(
+                        onClick = { actions.use(row.name) }, shapes = ButtonDefaults.shapesFor(size), contentPadding = padding, modifier = full,
+                    ) { label("Use", null) }
+                    FootButton.WALLPAPER -> Button(
+                        onClick = { actions.setWallpaper(row.name) }, shapes = ButtonDefaults.shapesFor(size), contentPadding = padding,
+                        modifier = full.testTag("set-wallpaper"),
+                    ) { label(ShaderPage.wallpaperButton(where), null) }
+                }
+            } else if (words != null) Text(
+                words,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier
-                    .weight(1f)
-                    .align(Alignment.CenterVertically),
+                modifier = Modifier.weight(1f),
             )
-        }
-        FilledTonalButton(
-            onClick = { close { onEdit(row.name) } },
-            shapes = ButtonDefaults.shapesFor(size),
-            contentPadding = ButtonDefaults.contentPaddingFor(size),
-            modifier = wide,
-        ) {
-            Icon(painterResource(R.drawable.ic_edit), null, Modifier.size(ButtonDefaults.iconSizeFor(size)))
-            Spacer(Modifier.width(ButtonDefaults.iconSpacingFor(size)))
-            Text("Edit", style = ButtonDefaults.textStyleFor(size))
+            FilledTonalButton(
+                onClick = { onEdit(row.name) }, shapes = ButtonDefaults.shapesFor(size), contentPadding = padding, modifier = half,
+            ) { label("Edit", R.drawable.ic_edit) }
         }
     }
 }
 
 /** The first button at a shader sheet's foot. */
-private enum class FootButton { PLAY, TURN_OFF, USE }
+private enum class FootButton { PLAY, TURN_OFF, USE, WALLPAPER }
 
-/** Whether shader [row] can be drawn: its preview and full screen show. [problem]: why it couldn't be used. */
+/** Whether shader [row] can be drawn. [problem]: why it couldn't be used. */
 private fun canDraw(row: ShaderRow, problem: String?) = Shaders.supported && !row.turnedOff && problem == null
 
-/**
- * One shader's page of the sheet. Only the one in [front] moves, and its preview is the only one that may.
- * [onFullScreen]: Full screen was tapped.
- */
+/** What the panel has at rest: why the shader can't be used or drawn, and what one changes of it. */
 @Composable
-private fun ShaderDetails(
-    row: ShaderRow,
-    place: String,
-    wallpaper: ShaderPage.Wallpaper?,
-    problem: String?,
-    actions: ShaderActions,
-    front: Boolean,
-    shown: () -> Float,
-    onAskNotifications: () -> Unit,
-    onPeek: (String?) -> Unit,
-    /** Slides the sheet down, then runs what it is given. */
-    close: (then: () -> Unit) -> Unit,
-    opened: MutableMap<String, Boolean>,
-    onPicture: ((String) -> Unit)?,
-    onFullScreen: () -> Unit,
+private fun ShaderControls(
+    row: ShaderRow, problem: String?, on: ShaderPlace, actions: ShaderActions, opened: MutableMap<String, Boolean>, onAskNotifications: () -> Unit,
 ) {
+    val context = LocalContext.current
+    val settings by actions.settings.collectAsStateWithLifecycle()
+    if (row.turnedOff) Part { SheetError(ShaderPage.turnedOff(row)) }
+    problem?.let { Part { SheetError("Can't be used: $it") } }
+    if (!Shaders.supported) Part { SheetError(Shaders.NEEDS) }
+    if (on == ShaderPlace.HOME) remember(settings, row) { ShaderActions.wallpaperWarning(row.meta, row.name, actions.wallpaper()) }?.let { Part { SheetError(it) } }
+    if (remember(settings) { actions.still() }) ShaderPage.needsTouch(row.meta)?.let {
+        Part { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+    }
+    // Its photo, chosen with Android's photo picker, over its parameters.
+    row.meta.image?.let { image -> Part { ShaderPhotoRow(row.name, image, actions) } }
+    if (row.meta.ownParams.isNotEmpty()) ShaderParamRows(row.name, row.meta.ownParams, actions, opened = opened, plain = true)
+    // What its parameters follow of the phone's use needs usage access. Without it, they keep their own values.
+    val follows by ShaderParams.follows.collectAsStateWithLifecycle()
+    // A line closes once its access is given: each asked for so far stays, shown while it is missing.
+    val missing = rememberMissing(AccessNeeds.ofParams(row.meta.params, follows[row.name].orEmpty()))
+    val asked = remember(row.name) { LinkedHashSet<String>() }.apply { addAll(missing) }
+    asked.forEach {
+        key(it) { OpenIn(it in missing) { Part { AccessNeeded(it, { openUsageAccess(context) }) } } }
+    }
+    if (row.meta.once != null) Part { ShaderWordsField(row.name, actions, onAskNotifications) }
+}
+
+/** The rest of the panel, pulled up. [onDismiss] closes the sheet: what takes the shader away, or opens another page, does. */
+@Composable
+private fun ShaderRest(row: ShaderRow, drawable: Boolean, actions: ShaderActions, onDismiss: () -> Unit, onPicture: ((String) -> Unit)?) {
     var confirmReplace by remember(row.name) { mutableStateOf(false) }
     var confirmUninstall by remember(row.name) { mutableStateOf(false) }
     // Checked again only when asked: a changed file has no result yet.
     var check by remember(row.name, row.code) { mutableStateOf<Shaders.Check?>(null) }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
-    val drawable = canDraw(row, problem)
-
-    // The preview stays in place while what is under it scrolls: what one changes there shows in it. Where the
-    // sheet hasn't room for both, such as on a phone on its side, it scrolls too. The room without the keyboard
-    // decides, so the preview doesn't jump while one types; the keyboard makes it smaller.
-    BoxWithConstraints(
-        Modifier
-            .fillMaxSize()
-            .graphicsLayer { alpha = shown() }
-    ) {
-      val fixed = maxHeight >= PINNED_ROOM
-      BoxWithConstraints(
-          Modifier
-              .fillMaxSize()
-              .imePadding()
-      ) {
-      val high = maxOf(maxHeight * 0.36f, 140.dp)
-      Column(Modifier.fillMaxSize()) {
-        Row(Modifier.padding(horizontal = 24.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(row.title, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
-                SheetPlace(place)
-            }
-            if (drawable) LabeledIconButton(
-                R.drawable.ic_fullscreen,
-                "Full screen",
-                onClick = onFullScreen,
-                modifier = Modifier.testTag("shader-full-screen"),
-                tint = MaterialTheme.colorScheme.primary,
-            )
-            // A message of the page would be behind the sheet.
-            if (drawable) PeekButton(
-                onHold = { holding -> onPeek(row.name.takeIf { holding }) },
-                onTap = { Toast.makeText(context, HOLD_THE_EYE, Toast.LENGTH_SHORT).show() },
-            )
-        }
-        if (drawable && fixed) ShaderPreview(
-            row.name, row.code, Modifier.padding(start = 24.dp, end = 24.dp, top = 12.dp), moves = front, size = Modifier.height(high),
-        )
-        Spacer(Modifier.height(12.dp))
-        Column(
-            Modifier
-                .weight(1f)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp)
-        ) {
-        if (drawable && !fixed) ShaderPreview(row.name, row.code, Modifier.padding(top = 12.dp), moves = front)
-        row.meta.description?.let {
-            if (drawable && !fixed) Spacer(Modifier.height(12.dp))
-            Text(it, style = MaterialTheme.typography.bodyLarge)
-        }
-        // Its photo, chosen with Android's photo picker, over its parameters.
-        row.meta.image?.let { image ->
-            Spacer(Modifier.height(16.dp))
-            ShaderPhotoRow(row.name, image, actions)
-        }
-        if (row.meta.ownParams.isNotEmpty()) {
-            Spacer(Modifier.height(16.dp))
-            ShaderParamRows(row.name, row.meta.ownParams, actions, opened = opened)
-        }
-        // What its parameters follow of the phone's use needs usage access. Without it, they keep their own values.
-        val follows by ShaderParams.follows.collectAsStateWithLifecycle()
-        // A line closes once its access is given: each asked for so far stays, shown while it is missing.
-        val missing = rememberMissing(AccessNeeds.ofParams(row.meta.params, follows[row.name].orEmpty()))
-        val asked = remember(row.name) { LinkedHashSet<String>() }.apply { addAll(missing) }
-        asked.forEach {
-            key(it) {
-                OpenIn(it in missing) { AccessNeeded(it, { openUsageAccess(context) }, Modifier.padding(top = 16.dp)) }
-            }
-        }
-        if (row.meta.once != null) ShaderWordsField(row.name, actions, onAskNotifications, Modifier.padding(top = 16.dp))
+    Column(Modifier.stepsAside().padding(horizontal = SIDE)) {
+        if (row.origin?.newer == true) FilledTonalButton(
+            onClick = {
+                if (row.origin.edited) confirmReplace = true
+                else row.latest?.let { actions.install(it) }
+            },
+            shapes = ButtonDefaults.shapes(),
+            modifier = Modifier
+                .padding(top = 8.dp)
+                .fillMaxWidth(),
+        ) { Text(ShaderPage.update(row)) }
+        row.meta.description?.let { Text(it, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(top = 12.dp)) }
         if (row.meta.suits.isNotEmpty()) SuitsRow(row.meta.suits, Modifier.padding(top = 16.dp))
-        val settings by actions.settings.collectAsStateWithLifecycle()
-        if (remember(settings) { actions.still() }) ShaderPage.needsTouch(row.meta)?.let {
-            Text(
-                it,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 16.dp),
-            )
-        }
-        if (row.turnedOff) SheetError(ShaderPage.turnedOff(row))
-        problem?.let { SheetError("Can't be used: $it") }
-        ShaderActions.wallpaperWarning(row.meta, row.name, actions.wallpaper())?.let { SheetError(it) }
-        if (!Shaders.supported) SheetError(Shaders.NEEDS)
-
-        // Use (Turn off, Play) and Edit are at the sheet's foot ([ShaderFoot]); a newer version is offered here.
-        val size = ButtonDefaults.MediumContainerHeight
-        if (row.origin?.newer == true) {
-            Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(16.dp))
+        if (onPicture != null && ShaderPage.makesPicture(row.meta, drawable, picturesOn = true)) {
             FilledTonalButton(
-                onClick = {
-                    if (row.origin.edited) confirmReplace = true
-                    else row.latest?.let { actions.install(it) }
-                },
-                shapes = ButtonDefaults.shapesFor(size),
-                contentPadding = ButtonDefaults.contentPaddingFor(size),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(size),
-            ) { Text(ShaderPage.update(row), style = ButtonDefaults.textStyleFor(size)) }
-        }
-        val wallpaperButton = drawable && WallpaperChoice.problem(row.name, row.meta) == null
-        if (wallpaperButton) {
-            val where = wallpaper?.of(row.name)
-            Spacer(Modifier.height(if (row.origin?.newer == true) 8.dp else 16.dp))
-            FilledTonalButton(
-                onClick = { actions.setWallpaper(row.name) },
+                onClick = { onDismiss(); onPicture(row.name) },
                 shapes = ButtonDefaults.shapes(),
-                enabled = where != WallpaperChoice.Where.BOTH,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .testTag("set-wallpaper"),
+                    .testTag("make-picture"),
             ) {
-                Icon(painterResource(R.drawable.ic_wallpaper), null, Modifier.size(ButtonDefaults.IconSize))
+                Icon(painterResource(R.drawable.ic_image), null, Modifier.size(ButtonDefaults.IconSize))
                 Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-                Text(ShaderPage.wallpaperButton(where))
+                Text("Make a picture")
             }
-            if (onPicture != null && ShaderPage.makesPicture(row.meta, drawable, picturesOn = true)) {
-                Spacer(Modifier.height(8.dp))
-                FilledTonalButton(
-                    onClick = { close { onPicture(row.name) } },
-                    shapes = ButtonDefaults.shapes(),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("make-picture"),
-                ) {
-                    Icon(painterResource(R.drawable.ic_image), null, Modifier.size(ButtonDefaults.IconSize))
-                    Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-                    Text("Make a picture")
-                }
-            }
+            Spacer(Modifier.height(8.dp))
         }
-        Spacer(Modifier.height(if (wallpaperButton || row.origin?.newer == true) 8.dp else 16.dp))
         SheetActions(
             buildList {
                 add(SheetAction("Check", R.drawable.ic_rule) { scope.launch { check = actions.check(row.name) } })
                 add(SheetAction("Share", R.drawable.ic_share) { share(context, row) })
-                // Its message is on the page, behind the sheet.
-                add(SheetAction("Save", R.drawable.ic_save, "Save to folder") { close { actions.copyToFolder(row.name) } })
-                if (row.yours) add(SheetAction("Remove", R.drawable.ic_delete, error = true) { close { actions.remove(row.name) } })
+                add(SheetAction("Save", R.drawable.ic_save, "Save to folder") { actions.copyToFolder(row.name) })
+                // Undo is on the list, which the shader is gone from.
+                if (row.yours) add(SheetAction("Remove", R.drawable.ic_delete, error = true) { onDismiss(); actions.remove(row.name) })
                 else add(SheetAction("Uninstall", R.drawable.ic_delete, error = true) {
-                    if (row.own) confirmUninstall = true else close { actions.uninstall(listOf(row.name)) }
+                    if (row.own) confirmUninstall = true
+                    else {
+                        onDismiss()
+                        actions.uninstall(listOf(row.name))
+                    }
                 })
             }
         )
@@ -458,7 +627,7 @@ private fun ShaderDetails(
         if (row.origin?.edited == true && !row.origin.newer && row.latest != null) {
             ErrorTextButton(onClick = { confirmReplace = true }) { Text("Reset to shared version") }
         }
-        check?.let { CheckResult(it) }
+        check?.let { key(it) { CheckResult(it) } }
 
         Spacer(Modifier.height(16.dp))
         Text(
@@ -470,11 +639,7 @@ private fun ShaderDetails(
         row.meta.once?.let { Fact("Plays for", if (it % 1f == 0f) "${it.toInt()} s" else "$it s") } ?: Fact("Moves", if (row.meta.animated) "yes" else "no")
         if (row.meta.tilt) Fact("Uses tilt", "yes")
         row.meta.license?.let { Fact("License", it) }
-
-        Spacer(Modifier.height(16.dp))
-        }
-      }
-      }
+        Spacer(Modifier.height(8.dp))
     }
 
     if (confirmUninstall) ConfirmDialog(
@@ -482,23 +647,22 @@ private fun ShaderDetails(
         "You edited it, and your changes are lost.",
         "Uninstall",
         onDismiss = { confirmUninstall = false },
-    ) { confirmUninstall = false; close { actions.remove(row.name) } }
+    ) {
+        confirmUninstall = false
+        onDismiss()
+        actions.remove(row.name)
+    }
     val latest = row.latest
-    if (confirmReplace && latest != null) {
-        ConfirmDialog(
-            "Replace ${row.name}.${ShaderCatalog.EXT}?",
-            "Your copy differs from the shared one. Its code is replaced and your changes are lost.",
-            "Replace",
-            onDismiss = { confirmReplace = false },
-        ) { confirmReplace = false; actions.install(latest, replace = true) }
+    if (confirmReplace && latest != null) ConfirmDialog(
+        "Replace ${row.name}.${ShaderCatalog.EXT}?",
+        "Your copy differs from the shared one. Its code is replaced and your changes are lost.",
+        "Replace",
+        onDismiss = { confirmReplace = false },
+    ) {
+        confirmReplace = false
+        actions.install(latest, replace = true)
     }
 }
-
-/**
- * The height a shader's details need to keep the preview in place over the rest: about a third for it, the rest for what
- * scrolls. The sheet's foot ([ShaderFoot]) is not part of it, so the phones that kept it in place before the foot still do.
- */
-private val PINNED_ROOM = 440.dp
 
 private fun from(row: ShaderRow): String = row.origin?.source ?: "you"
 
@@ -517,6 +681,8 @@ private fun CheckResult(check: Shaders.Check) {
         Modifier
             .padding(top = 12.dp)
             .announced()
+            // It can be under the panel's edge.
+            .inViewAtOpen(true)
             .testTag("shader-check")
     ) {
         val problem = check.problem

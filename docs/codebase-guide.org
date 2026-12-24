@@ -584,7 +584,7 @@ adding one back), the pages' window's for the widget picker.
 | widgets page              | [[src:ui/widgets/HostedWidgets.kt::fun WidgetPanel][ui/widgets/HostedWidgets.kt]]                                                                                    | beside the log (=HomePager=); see [[*Widgets][Widgets]]                                |
 | Settings                  | [[src:ui/settings/SettingsScreen.kt::fun SettingsScreen][ui/settings/SettingsScreen.kt]]                                                                                   | pages come from [[src:ui/settings/SettingsCatalog.kt::private val CATEGORIES][ui/settings/SettingsCatalog.kt]]                                    |
 | Script manager and editor | [[src:ui/scripts/ScriptsScreen.kt::fun ScriptsScreen][ui/scripts/ScriptsScreen.kt]], [[src:ui/editor/ScriptEditor.kt::fun ScriptEditor][ui/editor/ScriptEditor.kt]]                                                                | editor logic in =EditorLogic.kt= (unit-tested)                           |
-| Shaders                   | [[src:ui/shaders/ShadersScreen.kt::fun ShadersScreen(][ui/shaders/ShadersScreen.kt]], =ui/scripts/GetMoreScreen.kt=                                                       | home drawn under it while its eye is held, so a shader can be seen on it |
+| Shaders                   | [[src:ui/shaders/ShadersScreen.kt::fun ShadersScreen(][ui/shaders/ShadersScreen.kt]], =ui/scripts/GetMoreScreen.kt=                                                       | home drawn under it while its eye is held, and as the picture of a shader's sheet |
 | Text editor               | [[src:ui/TextEditorActivity.kt::class TextEditorActivity][ui/TextEditorActivity.kt]], [[src:ui/editor/TextEditorScreen.kt::fun TextEditorScreen][ui/editor/TextEditorScreen.kt]]                                                       | a window of its own; shares =CodeEditor= with the script editor          |
 | Notes, Todo, Reminders, Usage, Feeds, Agenda | [[src:ui/notes/NotesScreen.kt::internal fun NotesScreen][ui/notes/NotesScreen.kt]], =ui/todo/TodoScreen.kt=, =ui/reminders/RemindersScreen.kt=, =ui/usage/UsageScreen.kt=, =ui/feeds/FeedReaderScreen.kt=, =ui/agenda/AgendaScreen.kt= | a window of its own each (=gui notes=, =gui todo=, =gui reminders=, =gui usage=, =gui feeds=, =gui agenda=); see below |
 | 2FA codes                 | =ui/totp/TotpActivity.kt=, =ui/totp/TotpScreen.kt= | a secure window of its own (=gui totp=, =gui 2fa=); the accounts come from =totp/TotpStore= after the unlock; see below |
@@ -659,7 +659,9 @@ task of its own (=taskAffinity= =.pages=, =singleTask=), with one card named Kol
 - *Home under a page.* Settings, Shaders and =gui config= draw home under themselves while the eye
   is held or a look slider dragged (=HomeUnder=). The window is opaque to Android, so
   home behind it stops and its shader with it; only during such a look does it show the phone's
-  wallpaper behind it, when home's look does.
+  wallpaper behind it, when home's look does. A shader's sheet has home as its picture for as long as
+  it is open (=HomePicture=), and then the window shows the phone's wallpaper only where that
+  shader lets it through (=homePicture=).
 - *Process death.* The window keeps its stack and the open category, theme, widget, header
   module and plugin page in its saved state, and puts them back when the new ViewModel has no pages.
 - *Questions.* The access questions ([[src:ui/home/WindowQuestions.kt::fun WindowQuestions][WindowQuestions]]) show over the window in front, so
@@ -952,9 +954,9 @@ the uniforms it declares, draws a still one only when something changes, and dra
 screen reader on. =corner= is the window's rounded corner and =cutout= the camera's cutout at its
 top when the surface fills the window. Two fingers held still for a second turn it off.
 
-The screens: the Shaders tab (=ShadersScreen=, =ShaderPage=, =ShaderSheet=, whose Use and Edit
-are pinned at its foot with =GuiSheet='s =foot=, as Run, Edit and Export are on a script's
-=ScriptSheet=), which draws home under itself while its eye is held, so the shader is seen as you change it, and Get more, which it shares with the plugins; =ShaderActions= is their helper and
+The screens: the Shaders tab (=ShadersScreen=, =ShaderPage=, =ShaderSheet=, a picture
+over the whole window (=ShaderPicture=) with a panel over its foot, laid out as Lab's pictures are
+(=PictureOver=, =StepAside=)), and Get more, which it shares with the plugins; =ShaderActions= is their helper and
 =ShaderCommands= the =shader= command. The live wallpaper is [[src:ui/wallpaper/ShaderWallpaper.kt::class ShaderWallpaper][ShaderWallpaper]], in a process of its
 own (see [[*Four processes][Four processes]]); =WallpaperChoice= is the shader it draws.
 
