@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 15:09]
+// LAST_UPDATED: [2026-12-24 Thu 21:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -106,7 +106,7 @@ data class LogContext(val values: Map<String, String> = emptyMap()) {
         /** The source line of a script error. A tap opens the editor at that line. */
         const val LINE = "line"
 
-        /** The module and line of a script error that happened in one of its modules: `forecast:12`. A tap opens the editor there, when it opens modules ([Lab.pluginFiles]). */
+        /** The module and line of a script error that happened in one of its modules: `forecast:12`. A tap opens the editor there. */
         const val MODULE = "module"
 
         /**

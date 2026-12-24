@@ -1,10 +1,11 @@
-// LAST_UPDATED: [2026-11-24 Tue 00:50]
+// LAST_UPDATED: [2026-12-24 Thu 21:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.editor
 
 import androidx.compose.runtime.saveable.SaverScope
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
+import com.mtwabpin.kolahal.terminal.SaveRequest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -134,5 +135,20 @@ class EditorStateTest {
         val back = saver.restore(kept)!!
         assertEquals(TextFieldValue(big, TextRange(500)), back.value)
         assertFalse(back.dirty)
+    }
+
+    /** The unsaved text of a window from before the editor had all files is found in its saved state, wherever it is there. */
+    @Test
+    fun anOlderWindowsUnsavedTextIsFound() {
+        fun kept(text: String, saved: String): Any? {
+            val saver = EditorState.saver("stored", flashLine = null)
+            return with(saver) { scope.save(EditorState(saved, TextFieldValue(text))) }
+        }
+        assertEquals(SaveRequest("mine", "stored"), unsavedOfOneFile(kept("mine", "stored")))
+        assertEquals(SaveRequest("mine", "older"), unsavedOfOneFile(listOf(false, listOf(1, 2), listOf(kept("mine", "older")))))
+        // Nothing unsaved, too long to have been kept, and no such state at all.
+        assertNull(unsavedOfOneFile(kept("stored", "stored")))
+        assertNull(unsavedOfOneFile(kept("x".repeat(KEPT_TEXT_MAX + 1), "stored")))
+        for (other in listOf(null, 1, "mine", emptyList<Any>(), List(7) { "x" }, List(7) { listOf("a", 1, 1) })) assertNull(unsavedOfOneFile(other))
     }
 }

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 15:09]
+// LAST_UPDATED: [2026-12-24 Thu 21:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -18,7 +18,6 @@ import com.mtwabpin.kolahal.commands.LabCommands
 import com.mtwabpin.kolahal.commands.LogFilter
 import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Keys
-import com.mtwabpin.kolahal.data.Lab
 import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogEntry
 import com.mtwabpin.kolahal.data.LogKind
@@ -90,9 +89,9 @@ class LogLineActions(
     private val appPrefs = AppPrefs.get(context)
     private val scripts = ScriptRepository.get(context)
 
-    /** The line of a plugin's module that [entry]'s error is at, while the editor opens modules. */
+    /** The line of a plugin's module that [entry]'s error is at. */
     private fun moduleLine(entry: LogEntry): ErrorPlace? =
-        entry.ctx.values[LogContext.MODULE]?.takeIf { Lab.pluginFiles(Config.get(context)) }?.let(ErrorPlace::inModule)
+        entry.ctx.values[LogContext.MODULE]?.let(ErrorPlace::inModule)
 
     /** Single tap: runs the most likely action for this line. */
     fun onTap(entry: LogEntry) {

@@ -1,8 +1,10 @@
-// LAST_UPDATED: [2026-12-24 Thu 17:32]
+// LAST_UPDATED: [2026-12-24 Thu 21:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.editor
 
 import android.content.Context
+import android.os.Bundle
+import androidx.compose.runtime.saveable.SaverScope
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
@@ -23,15 +25,12 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import com.mtwabpin.kolahal.ConfigReset
 import com.mtwabpin.kolahal.LogLinesSince
 import com.mtwabpin.kolahal.TestViewModels
-import com.mtwabpin.kolahal.data.Config
-import com.mtwabpin.kolahal.data.Keys
-import com.mtwabpin.kolahal.data.Lab
 import com.mtwabpin.kolahal.data.LogKind
 import com.mtwabpin.kolahal.data.LogRepository
 import com.mtwabpin.kolahal.data.Script
@@ -42,6 +41,10 @@ import com.mtwabpin.kolahal.resumed
 import com.mtwabpin.kolahal.script.PluginModules
 import com.mtwabpin.kolahal.script.ScriptScheduler
 import com.mtwabpin.kolahal.tasksOf
+import com.mtwabpin.kolahal.terminal.CodeSave
+import com.mtwabpin.kolahal.terminal.SaveRequest
+import com.mtwabpin.kolahal.terminal.ScriptEditorViewModel
+import com.mtwabpin.kolahal.terminal.ScriptEdits
 import com.mtwabpin.kolahal.waitFor
 import com.mtwabpin.kolahal.waitUntil
 import org.junit.After
@@ -54,9 +57,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * A plugin's files in its editor window ([EditorFiles]), with Lab's plugin files on: the button and its menu, switching,
- * one save for all, an error's file and line, a rotation, and adding, renaming, deleting and Undo. With the switch off, a
- * plugin that has modules opens as any other does. Plugins of the test are named from [PREFIX].
+ * A plugin's files in its editor window ([EditorFiles]): the button and its menu, switching,
+ * one save for all, an error's file and line, a rotation, and adding, renaming, deleting and Undo. Plugins of the test are named from [PREFIX].
  */
 @RunWith(AndroidJUnit4::class)
 class EditorFilesScreenTest {
@@ -65,9 +67,6 @@ class EditorFilesScreenTest {
 
     @get:Rule
     val logLines = LogLinesSince()
-
-    @get:Rule
-    val configReset = ConfigReset()
 
     @get:Rule
     val viewModels = TestViewModels()
@@ -82,7 +81,6 @@ class EditorFilesScreenTest {
     @Before
     fun setUp() {
         closeWindows()
-        lab("on")
     }
 
     @After
@@ -92,11 +90,6 @@ class EditorFilesScreenTest {
             ScriptScheduler.cancel(context, it.id)
             scripts.delete(it.id)
         }
-    }
-
-    private fun lab(value: String) = Config.get(context).run {
-        set(Keys.LAB_ON, value)
-        set(Lab.Feature.PLUGIN_FILES.switch!!.key, value)
     }
 
     private fun closeWindows() = tasksOf(ScriptEditorActivity::class.java).forEach { runCatching { it.finishAndRemoveTask() } }
@@ -196,6 +189,7 @@ class EditorFilesScreenTest {
         says("Saved")
         assertEquals("$main\n-- a", now(s).code)
         assertEquals("return 'rain'", now(s).modules["forecast"])
+        assertEquals("the file without changes stays", "return 'x'", now(s).modules["icons"])
         switch("icons.lua")
         type("return 'y'")
         switch("$name.lua")
@@ -416,46 +410,43 @@ class EditorFilesScreenTest {
         for (action in listOf("Add file", "Rename forecast.lua", "Delete forecast.lua")) compose.onNodeWithText(action).assertDoesNotExist()
     }
 
-    /** A window that waits in Recents while the switch is turned off is the same when it comes back, with the unsaved text of all files. */
+    /**
+     * A window of 1.17.0 comes back after an update, with text it couldn't save as the plugin had changed elsewhere. The text is
+     * there as unsaved text, and saving asks. The plugin's modules are there too.
+     */
     @Test
-    fun aWindowKeepsItsFilesWhenTheSwitchGoesOff() {
+    fun theUnsavedTextOfAnOlderWindowComesBack() {
         val s = plugin()
-        val window = open(s)
-        lab("off")
-        val state = android.os.Bundle()
-        instrumentation.runOnMainSync { instrumentation.callActivityOnSaveInstanceState(window, state) }
-        assertTrue(state.getBoolean(ScriptEditorActivity.STATE_FILES))
-        fun files(withFiles: Boolean?): Boolean {
-            var there = false
-            instrumentation.runOnMainSync {
-                val vm = viewModels.scriptEditor(context.applicationContext as android.app.Application)
-                vm.open(s.id, null, withFiles)
-                there = vm.files != null
-            }
-            return there
+        val old = EditorState(main, TextFieldValue("$main\n-- mine"))
+        val kept = with(EditorState.saver(main, null)) { SaverScope { true }.save(old) } as ArrayList<*>
+        // As Compose keeps it: by keys that differ from today's, a list for each.
+        val window = Bundle().apply {
+            putBundle("a", Bundle().apply {
+                putBundle("b", Bundle().apply {
+                    putSerializable("1", arrayListOf(0))
+                    putSerializable("2", arrayListOf(kept))
+                })
+            })
         }
-        assertTrue("the process ended meanwhile", files(true))
-        assertFalse("a new window", files(null))
-        lab("on")
-        assertFalse("one that opened without them", files(false))
-        assertTrue(files(null))
-    }
-
-    /** With the switch off the editor has the main file only, also of a plugin with modules, and a save leaves them alone. */
-    @Test
-    fun theSwitchOffChangesNothing() {
-        lab("off")
-        val s = plugin()
-        open(s, 2, "forecast")
-        assertEquals("$name.lua", title())
-        assertEquals(main, text())
-        assertFalse(shown("Files"))
-        assertFalse(shown("Add file"))
-        type("$main\n-- a")
-        tap("Save")
-        says("Saved")
-        assertEquals("$main\n-- a", now(s).code)
-        assertEquals(s.modules, now(s).modules)
+        // Once through a parcel, as it comes from Android.
+        val state = android.os.Parcel.obtain().run {
+            writeBundle(window)
+            setDataPosition(0)
+            readBundle(null)!!.also { recycle() }
+        }
+        assertEquals(SaveRequest("$main\n-- mine", main), unsavedOfOneFile(state))
+        scripts.saveCode(s.id, "$main\n-- theirs", byUser = true)
+        lateinit var vm: ScriptEditorViewModel
+        instrumentation.runOnMainSync {
+            vm = viewModels.scriptEditor(context.applicationContext as android.app.Application)
+            vm.open(s.id, null, unsavedOfOneFile(state))
+        }
+        waitUntil("read") { vm.script.value != null }
+        val files = EditorFiles.opened(vm.script.value!!, null, vm.unsaved)
+        assertEquals("$main\n-- mine", files.main.value.text)
+        assertEquals(listOf<String?>(null) to listOf("forecast", "icons"), files.unsaved to files.names)
+        val asked = ScriptEdits(context).saveFiles(s.id, files.toSave())
+        assertEquals(CodeSave.Changed("$main\n-- theirs"), asked.result)
     }
 
     private companion object {

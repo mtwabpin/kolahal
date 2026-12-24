@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 13:00]
+// LAST_UPDATED: [2026-12-24 Thu 21:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.editor
 
@@ -39,6 +39,7 @@ import com.mtwabpin.kolahal.data.LogKind
 import com.mtwabpin.kolahal.data.Script
 import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.terminal.CodeSave
+import com.mtwabpin.kolahal.terminal.OneFileEdits
 import com.mtwabpin.kolahal.ui.theme.KolahalTheme
 import com.mtwabpin.kolahal.ui.theme.Palettes
 import com.mtwabpin.kolahal.ui.theme.Term
@@ -57,6 +58,7 @@ class ScriptEditorTest {
     private val script =
         Script(1, "edtest", ScriptLang.LUA, "log('hi')", 0, true, false, null, null)
     private var lastRun by mutableStateOf<Long?>(null)
+    private var status = "ok in 12ms"
     private var ran: Pair<List<String>, Map<String, Any?>?>? = null
 
     private fun show(
@@ -70,9 +72,8 @@ class ScriptEditorTest {
                     script = script.copy(code = code),
                     jumpToLine = null,
                     lastRun = lastRun,
-                    lastStatus = "ok in 12ms",
-                    onSave = { CodeSave.Done(changed) },
-                    onRun = { _, args, event ->
+                    lastStatus = status,
+                    edits = OneFileEdits(save = { CodeSave.Done(changed) }) { args, event ->
                         ran = args to event
                         if (saveFails != null) {
                             CodeSave.Failed(saveFails.message!!)
@@ -218,6 +219,22 @@ class ScriptEditorTest {
                 .fetchSemanticsNodes().isNotEmpty()
         }
         assertEquals(emptyList<String>() to null, ran)
+    }
+
+    /** A plain run of a command that fails: the line that failed, and Run with…. A tap goes to the line. */
+    @Test
+    fun aFailedRunOfACommandSaysTheLineAndRunWith() {
+        status = "error: boom (line 2)"
+        show(code = "-- @command\nerror('boom')")
+        compose.onNodeWithContentDescription("Run").performClick()
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("Line 2: boom · tap to go there · Long-press Run for arguments or an event")
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag("message").performClick()
+        compose.waitUntil(3_000) {
+            compose.onNodeWithTag("editor").fetchSemanticsNode().config[SemanticsProperties.TextSelectionRange] == TextRange(12)
+        }
     }
 
     /**

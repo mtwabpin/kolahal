@@ -1,12 +1,10 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:05]
+// LAST_UPDATED: [2026-12-24 Thu 21:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.mtwabpin.kolahal.data.Config
-import com.mtwabpin.kolahal.data.Lab
 import com.mtwabpin.kolahal.data.LogEntry
 import com.mtwabpin.kolahal.data.LogKind
 import com.mtwabpin.kolahal.data.LogRepository
@@ -72,7 +70,7 @@ class ScriptEditorViewModel(app: Application) : AndroidViewModel(app) {
     var start: CodePlace? = null
         private set
 
-    /** The texts that the plugin's last editor couldn't save, for this one to open with. Null for none, and while [files] is. */
+    /** The texts that the plugin's last editor couldn't save, for this one to open with. Null for none. */
     var unsaved: FilesToSave? = null
         private set
 
@@ -81,26 +79,21 @@ class ScriptEditorViewModel(app: Application) : AndroidViewModel(app) {
     /** Lines asked for once the editor is open: the same script opened again from an error's line. */
     val jumps: Flow<CodePlace> = _jumps.receiveAsFlow()
 
-    /**
-     * What edits the plugin's modules too. Null while Lab's plugin files are off: the editor has the main file only. It stays as
-     * the window opened ([open]).
-     */
-    var files: PluginFilesEdits? = null
-        private set
+    /** What saves, runs and changes the plugin's files. */
+    val files: PluginFilesEdits = Files()
 
     /**
      * Opens script [id] at [place] when given. Later calls do nothing: the window was built again, its
-     * script is open already. [withFiles]: whether the window had its modules too ([files]) before Android ended the process.
-     * It has them again then, whatever Lab's switch says by now: the unsaved text it kept is of all files. Null for a new window.
+     * script is open already. [left]: the main file's text that this window had before Kolahal was updated, and couldn't save.
      */
-    fun open(id: Long, place: CodePlace?, withFiles: Boolean? = null) {
+    fun open(id: Long, place: CodePlace?, left: SaveRequest? = null) {
         if (this.id != null) return
         this.id = id
-        files = if (withFiles ?: Lab.pluginFiles(Config.get(getApplication()))) Files() else null
-        start = place?.takeIf(::shown)
+        start = place
         viewModelScope.launch {
             val s = withContext(io) {
-                if (files != null) unsaved = edits.unsaved(id)
+                val kept = edits.unsaved(id)
+                unsaved = if (left == null) kept else FilesToSave(left, kept?.modules.orEmpty())
                 edits.read(id)
             }
             if (s == null) _missing.value = true else _script.value = s
@@ -112,11 +105,8 @@ class ScriptEditorViewModel(app: Application) : AndroidViewModel(app) {
 
     /** The same script was opened again, at [place]: the cursor goes there. */
     fun jump(place: CodePlace) {
-        if (shown(place)) _jumps.trySend(place)
+        _jumps.trySend(place)
     }
-
-    /** Whether the editor has the file of [place]. */
-    private fun shown(place: CodePlace) = place.module == null || files != null
 
     /** The window is in front again: the script is read again, as it may have changed meanwhile. */
     fun onShown() {
@@ -135,17 +125,9 @@ class ScriptEditorViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /**
-     * Saves the editor's text ([ScriptEdits.save]). The script is read again after a save. Once called, the
-     * save goes on to its end, also when the caller is canceled because the window closes.
+     * The calls of [files]. Once called, each goes on to its end, also when the caller is canceled because the window closes. The
+     * script is read again before it answers, so the editor doesn't take its own save for a change made elsewhere.
      */
-    suspend fun save(request: SaveRequest): CodeSave =
-        saves.async { after(withContext(io) { edits.save(id ?: return@withContext CodeSave.Gone, request) }) }.await()
-
-    /** Saves the text and runs the script ([ScriptEdits.run]). */
-    suspend fun run(request: SaveRequest, args: List<String>, event: Map<String, Any?>?): CodeSave =
-        after(withContext(io) { edits.run(id ?: return@withContext CodeSave.Gone, request, args, event) })
-
-    /** The calls of [files]. As [save], each goes on to its end once called, and the script is read again before it answers. */
     private inner class Files : PluginFilesEdits {
         private suspend fun <T> call(gone: T, block: (Long) -> T): T =
             saves.async { withContext(io) { block(id ?: return@withContext gone) }.also { read() } }.await()
@@ -161,19 +143,6 @@ class ScriptEditorViewModel(app: Application) : AndroidViewModel(app) {
         override suspend fun rename(module: String, to: String) = edit { edits.renameModule(it, module, to) }
         override suspend fun delete(module: String) = edit { edits.deleteModule(it, module) }
         override suspend fun undo(change: ModuleUndo) = edit { edits.undo(change) }
-    }
-
-    /**
-     * What the editor shows next after [result]: the stored copy is read now, before the editor takes
-     * the result, so the editor doesn't take its own save for a change made elsewhere.
-     */
-    private suspend fun after(result: CodeSave): CodeSave {
-        when (result) {
-            is CodeSave.Done, is CodeSave.Changed -> read()
-            CodeSave.Gone -> _gone.value = true
-            is CodeSave.Failed -> Unit
-        }
-        return result
     }
 
     /** What the script logged from [since] on: a run's output, for the editor. */

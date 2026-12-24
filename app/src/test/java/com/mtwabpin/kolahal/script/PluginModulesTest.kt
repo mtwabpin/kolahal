@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:02]
+// LAST_UPDATED: [2026-12-24 Thu 21:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -544,20 +544,19 @@ class PluginModulesTest {
             "weather", RuntimeException("forecast:12: bad value"), null, repl = false, redact = { it }, errorLine = { 12 },
             modules = names, place = { lua(it.message.orEmpty()) },
         )
-        assertEquals("weather: bad value\nAt forecast:12", o.line)
+        assertEquals("weather: bad value\nTap to edit forecast.lua, line 12", o.line)
         assertEquals("error: bad value (forecast:12)", o.status)
         assertFalse("a tap doesn't open the main file at another file's line", LogContext.LINE in o.extra)
         assertEquals("forecast:12", o.extra[LogContext.MODULE])
         assertEquals(ErrorPlace("forecast", 12), ErrorPlace.inModule("forecast:12"))
         assertEquals(ErrorPlace("weather", 2), ErrorPlace.inModule("modules/weather:2"))
         for (bad in listOf("", "12", "forecast", "forecast:0", "../x:3")) assertNull(bad, ErrorPlace.inModule(bad))
-        // While the editor opens modules.
-        val opens = runOutcome(
+        val js = runOutcome(
             "weather", RuntimeException("forecast:12: bad value"), null, repl = false, redact = { it }, errorLine = { 12 },
-            modules = names, place = { lua(it.message.orEmpty()) }, opensModules = { true }, ext = "js",
+            modules = names, place = { lua(it.message.orEmpty()) }, ext = "js",
         )
-        assertEquals("weather: bad value\nTap to edit forecast.js, line 12", opens.line)
-        assertEquals(o.status to o.extra, opens.status to opens.extra)
+        assertEquals("weather: bad value\nTap to edit forecast.js, line 12", js.line)
+        assertEquals(o.status to o.extra, js.status to js.extra)
         val own = runOutcome(
             "weather", RuntimeException("weather:3: bad value"), null, repl = false, redact = { it }, errorLine = { null },
             modules = names, place = { lua(it.message.orEmpty()) },
@@ -567,7 +566,7 @@ class PluginModulesTest {
             "weather", RuntimeException("SyntaxError: forecast:2: unexpected token"), null, repl = false, redact = { it }, errorLine = { null },
             modules = names, place = { js(it.message.orEmpty()) },
         )
-        assertEquals("weather: SyntaxError: unexpected token\nAt forecast:2", syntax.line)
+        assertEquals("weather: SyntaxError: unexpected token\nTap to edit forecast.lua, line 2", syntax.line)
     }
 
     /** A module may have the plugin's own name: its lines aren't the main file's. */

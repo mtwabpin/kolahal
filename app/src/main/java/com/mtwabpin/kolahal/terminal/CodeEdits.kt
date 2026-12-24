@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:02]
+// LAST_UPDATED: [2026-12-24 Thu 21:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -30,7 +30,7 @@ import kotlinx.coroutines.flow.SharedFlow
  */
 data class SaveRequest(val text: String, val base: String, val overwrite: Boolean = false)
 
-/** What saving an editor's text came to ([ScriptEdits.save], [ShaderEdits.save]). */
+/** What saving an editor's text came to ([ScriptEdits.saveFiles], [ShaderEdits.save]). */
 sealed interface CodeSave {
     /**
      * Written. [changed]: what saving changed beyond the code, such as "runs every 1h" (scripts).
@@ -154,7 +154,7 @@ class ModuleUndo internal constructor(
  * their own, with view models of their own, so home's view model doesn't see their saves happen. One
  * for the process, as the stores are.
  * - A script saved: home reads its scripts again (the list, the commands, the header and widgets).
- *   Its timers and access are set by the save itself ([ScriptEdits.save]).
+ *   Its timers and access are set by the save itself ([ScriptEdits.saveFiles]).
  * - A shader saved: what home last found wrong with it is forgotten ([ShaderActions.forget]). The
  *   shader over home and the live wallpaper read the file again by themselves ([Shaders.version]).
  */
@@ -189,34 +189,6 @@ class ScriptEdits(context: Context) {
     /** The texts of script [id] that the editor's last save didn't write ([saveFiles]), or null for none. */
     fun unsaved(id: Long): FilesToSave? = UnsavedTexts.of(app, id).read()
 
-    /**
-     * Saves the editor's text as script [id]'s code ([saveCode]), unless the stored code changed since
-     * the editor read it and [SaveRequest.overwrite] isn't set: then nothing is written and the answer
-     * is [CodeSave.Changed]. Home hears of the save ([EditorSaves]).
-     */
-    fun save(id: Long, request: SaveRequest): CodeSave {
-        val before = scripts.byId(id) ?: return CodeSave.Gone
-        if (!request.overwrite && before.code != request.base && before.code != request.text) {
-            return CodeSave.Changed(before.code)
-        }
-        return try {
-            CodeSave.Done(saveCode(before, request.text)).also { EditorSaves.tell(EditorSaves.Saved.Script(id)) }
-        } catch (_: ScriptRepository.CodeChanged) {
-            save(id, request)
-        } catch (e: Exception) {
-            CodeSave.Failed(e.message ?: e.javaClass.simpleName)
-        }
-    }
-
-    /**
-     * Saves the text ([save]) and runs the script, with [args] and as [event] when given (the editor's
-     * "Run with"). The log says "Running x…", as for `script run`. It runs only when it was saved.
-     */
-    fun run(id: Long, request: SaveRequest, args: List<String>, event: Map<String, Any?>?): CodeSave {
-        val saved = save(id, request)
-        return if (saved is CodeSave.Done) start(id, args, event) ?: saved else saved
-    }
-
     /** Runs the script [id] as it is stored. Null once it is on its way, or [CodeSave.Gone]. */
     private fun start(id: Long, args: List<String>, event: Map<String, Any?>?): CodeSave? {
         val script = scripts.byId(id) ?: return CodeSave.Gone
@@ -226,9 +198,9 @@ class ScriptEdits(context: Context) {
     }
 
     /**
-     * Saves the main file and the modules of the plugin [id] that have unsaved text, all in one step. As in [save], each is
-     * compared with what is stored first: when one changed since the editor read it, nothing is written, and
-     * [FilesSave.changed] says which.
+     * Saves the main file and the modules of the plugin [id] that have unsaved text, all in one step ([saveCode]). Each is
+     * compared with what is stored first: when one changed since the editor read it, and [SaveRequest.overwrite] isn't set for
+     * it, nothing is written, and [FilesSave.changed] says which. Home hears of the save ([EditorSaves]).
      *
      * A module that was deleted meanwhile counts as changed. With [SaveRequest.overwrite] it is there again, its name too.
      *
@@ -292,7 +264,10 @@ class ScriptEdits(context: Context) {
         return files to held
     }
 
-    /** Saves the files ([saveFiles]) and runs the plugin, as [run] does. It doesn't run when one of them wasn't saved. */
+    /**
+     * Saves the files ([saveFiles]) and runs the plugin, with [args] and as [event] when given (the editor's "Run with"). The log
+     * says "Running x…", as for `script run`. It doesn't run when one of the files wasn't saved.
+     */
     fun runFiles(id: Long, files: FilesToSave, args: List<String>, event: Map<String, Any?>?): FilesSave {
         val saved = saveFiles(id, files)
         if (saved.result !is CodeSave.Done || saved.held.isNotEmpty()) return saved
@@ -300,7 +275,7 @@ class ScriptEdits(context: Context) {
     }
 
     /**
-     * Saves the editor's text as the module [module] (`forecast`) of the plugin [id], as [save] does for its main file:
+     * Saves the editor's text as the module [module] (`forecast`) of the plugin [id], as [saveFiles] does for several files:
      * [SaveRequest.base] is the module's text as the editor read it. The main file and the timers stay as they are.
      * [CodeSave.Gone] when the plugin was deleted, or no longer has the module.
      */
@@ -324,7 +299,7 @@ class ScriptEdits(context: Context) {
      * Adds the module [module] with [text] to the plugin [id]: its file, and its name at the end of the `@modules` line,
      * which is made when there is none. A name the line has already, with its file missing, gets the file. A file that was
      * kept when its name was taken out of the line by hand is taken as it is: [text] is for one that isn't there.
-     * The main file is written, so its text is to be saved first ([save]).
+     * The main file is written, so its text is to be saved first ([saveFiles]).
      */
     fun addModule(id: Long, module: String, text: String = ""): ModuleEdit = editModules(id) { s, files ->
         val names = s.parsed.modules

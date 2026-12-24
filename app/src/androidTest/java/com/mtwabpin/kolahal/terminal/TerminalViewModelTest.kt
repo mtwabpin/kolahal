@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:18]
+// LAST_UPDATED: [2026-12-24 Thu 21:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -770,7 +770,7 @@ class TerminalViewModelTest {
             waitUntil("the script read") { editor.script.value?.id == s.id }
             val since = System.currentTimeMillis()
             val code = "log(\"$token ran\")"
-            val result = runBlocking { editor.run(SaveRequest(code, base = "log(1)"), emptyList(), null) }
+            val result = runBlocking { editor.files.run(FilesToSave(SaveRequest(code, base = "log(1)")), emptyList(), null).result }
             assertTrue("$result", result is CodeSave.Done)
             assertEquals(code, scripts.byId(s.id)!!.code)
             assertEquals(name, line("Running $name…").ctx.values[LogContext.SCRIPT])
