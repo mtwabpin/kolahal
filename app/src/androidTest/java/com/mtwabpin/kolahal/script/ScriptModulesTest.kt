@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 14:17]
+// LAST_UPDATED: [2026-12-24 Thu 14:18]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -200,12 +200,12 @@ class ScriptModulesTest {
     /** A file kept when its name was taken out of the line by hand isn't written over: add brings it back, rename says no. */
     @Test
     fun aKeptFileIsNotWrittenOver() {
-        val s = plugin(modules = mapOf("forecast" to "return 1", "icons" to "return 2"), code = "-- @modules forecast, icons")
+        val s = plugin("-- @modules forecast, icons", "forecast" to "return 1", "icons" to "return 2")
         assertTrue(edits.save(s.id, SaveRequest("-- @modules icons", s.code)) is CodeSave.Done)
         assertTrue(edits.addModule(s.id, "forecast", "return 3") is ModuleEdit.Failed)
         assertTrue(edits.renameModule(s.id, "icons", "forecast") is ModuleEdit.Failed)
         assertEquals("return 1", PluginPack.modulesOf(context, s.name)["modules/forecast.lua"])
-        done(edits.addModule(s.id, "forecast"))
+        assertTrue(edits.addModule(s.id, "forecast") is ModuleEdit.Done)
         assertEquals(mapOf("icons" to "return 2", "forecast" to "return 1"), repo.byId(s.id)!!.modules)
     }
 
