@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 10:48]
+// LAST_UPDATED: [2026-12-24 Thu 15:07]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -28,6 +28,9 @@ object SharedSettings {
         Keys.THEME_ALWAYS_DARK,
         Keys.FONT_SIZE,
         Keys.LOG_LINE_HEIGHT,
+        // An error in a plugin's module says "Tap to edit" when the editor opens modules ([Lab.pluginFiles]).
+        Keys.LAB_ON,
+        Keys.LAB_PLUGIN_FILES,
     )
 
     fun <T> get(context: Context, key: ConfigKey<T>): T {

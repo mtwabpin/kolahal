@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 22:43]
+// LAST_UPDATED: [2026-12-24 Thu 15:07]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -93,6 +93,7 @@ private val SHOWN_WHEN: Map<ConfigKey<*>, (Config) -> Boolean> = run {
         // Lab's switch shows on its page, which is there only while Lab is on ([Lab.shows]).
         Keys.LAB_ON to on(Keys.LAB_ON),
         Keys.LAB_QUICK_MENU to on(Keys.LAB_ON),
+        Keys.LAB_PLUGIN_FILES to on(Keys.LAB_ON),
     )
 }
 
@@ -521,7 +522,7 @@ private val LAB = Category(
     "Lab",
     "Unfinished features that may change or go",
     R.drawable.ic_experiment,
-    listOf(null to listOf(Keys.LAB_ON, Keys.LAB_QUICK_MENU)),
+    listOf(null to listOf(Keys.LAB_ON, Keys.LAB_QUICK_MENU, Keys.LAB_PLUGIN_FILES)),
 )
 
 /**

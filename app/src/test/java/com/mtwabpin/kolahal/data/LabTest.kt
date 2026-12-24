@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 22:49]
+// LAST_UPDATED: [2026-12-24 Thu 15:07]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -36,6 +36,8 @@ class LabTest {
         assertTrue(Lab.shows(Keys.LAB_ON, on = true))
         assertFalse(Lab.shows(Keys.LAB_QUICK_MENU, on = false))
         assertFalse(Keys.LAB_QUICK_MENU.default)
+        assertFalse(Lab.shows(Keys.LAB_PLUGIN_FILES, on = false))
+        assertFalse(Keys.LAB_PLUGIN_FILES.default)
         // Every other setting shows either way.
         for (key in Keys.ALL.filter { !it.key.startsWith("lab.") }) {
             assertTrue(key.key, Lab.shows(key, on = false))
@@ -50,17 +52,17 @@ class LabTest {
         assertEquals(LAB_CATEGORY, shownCategories(labOn = true).last().id)
         // The rest are as they were.
         assertEquals(shownCategories(labOn = false).map { it.id }, shownCategories(labOn = true).dropLast(1).map { it.id })
-        assertEquals(listOf(Keys.LAB_ON, Keys.LAB_QUICK_MENU), allCategories().single { it.id == LAB_CATEGORY }.keys)
+        assertEquals(listOf(Keys.LAB_ON, Keys.LAB_QUICK_MENU, Keys.LAB_PLUGIN_FILES), allCategories().single { it.id == LAB_CATEGORY }.keys)
     }
 
     @Test
     fun aFeatureIsOnOnlyWithLabOnAndAnAndroidNewEnough() {
         assertEquals(emptyList<Lab.Feature>(), Lab.features(on = false, sdk = 36))
         assertEquals(
-            listOf(Lab.Feature.PICTURE, Lab.Feature.HAPTICS, Lab.Feature.FOLDERS, Lab.Feature.TABLES, Lab.Feature.QUICK_MENU),
+            listOf(Lab.Feature.PICTURE, Lab.Feature.HAPTICS, Lab.Feature.FOLDERS, Lab.Feature.TABLES, Lab.Feature.QUICK_MENU, Lab.Feature.PLUGIN_FILES),
             Lab.features(on = true, sdk = 36),
         )
-        assertEquals(listOf(Lab.Feature.HAPTICS, Lab.Feature.FOLDERS, Lab.Feature.TABLES, Lab.Feature.QUICK_MENU), Lab.features(on = true, sdk = 28))
+        assertEquals(listOf(Lab.Feature.HAPTICS, Lab.Feature.FOLDERS, Lab.Feature.TABLES, Lab.Feature.QUICK_MENU, Lab.Feature.PLUGIN_FILES), Lab.features(on = true, sdk = 28))
         assertTrue(Lab.has(on = true, Lab.Feature.PICTURE, sdk = 33))
         assertFalse(Lab.has(on = true, Lab.Feature.PICTURE, sdk = 32))
         assertFalse(Lab.has(on = false, Lab.Feature.PICTURE, sdk = 36))
@@ -72,7 +74,7 @@ class LabTest {
      */
     @Test
     fun onlyAFeatureWithoutASwitchHasARow() {
-        assertEquals(listOf(Lab.Feature.QUICK_MENU), Lab.Feature.entries.filter { it.row == null })
+        assertEquals(listOf(Lab.Feature.QUICK_MENU, Lab.Feature.PLUGIN_FILES), Lab.Feature.entries.filter { it.row == null })
         assertEquals("Quick menu", SettingTitles[Keys.LAB_QUICK_MENU.key])
     }
 
