@@ -439,9 +439,9 @@ and then **Use** and **Uninstall**: installing doesn't turn it on. The file must
 
 Shaders from kolahal-scripts that you never edited update by themselves, in the
 [same daily check as plugins](/scripting/overview/#automatic-updates). One line in the log names them. A version that needs a
-newer Kolahal, or doesn't compile on your phone, isn't taken. With [battery optimization mode](#battery-optimization-mode) on, a
-new version of a shader in use shows when its picture is next drawn again. One you edited is replaced only when you ask, and
-**Undo** puts your copy back.
+newer Kolahal, or doesn't compile on your phone, isn't taken, with **Update** neither: the one you have stays. With
+[battery optimization mode](#battery-optimization-mode) on, a new version of a shader in use shows when its picture is next
+drawn again. One you edited is replaced only when you ask, and **Undo** puts your copy back.
 
 The sources are the same as for plugins: [add your own](/scripting/overview/#your-own-plugins-repository)
 with **Sources**, at the bottom of the page. Kolahal doesn't check the shaders of a source you add. As for

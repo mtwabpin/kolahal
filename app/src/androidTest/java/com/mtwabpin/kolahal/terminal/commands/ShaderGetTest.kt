@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:26]
+// LAST_UPDATED: [2026-12-25 Fri 00:18]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -200,6 +200,20 @@ class ShaderGetTest {
         assertThrows(IllegalStateException::class.java) { lists.store.install(e, "// @requires 99\n$code") }
         assertNull(Shaders.source(context, "sg-glow"))
         assertNull(lists.store.recorded("sg-glow"))
+    }
+
+    /** A new version that this phone can't draw isn't taken by hand either: the one at hand may be in use. */
+    @Test
+    fun aVersionThePhoneCantDrawIsntTaken() {
+        lists.installed(glow)
+        val broken = glow.copy(version = "2.0", code = "$code\nhalf4 more() { return nothing; }")
+        lists.listed(broken)
+        val e = entry("sg-glow")
+        val why = assertThrows(IllegalStateException::class.java) { lists.store.install(e, broken.code) }
+        assertTrue(why.message, why.message!!.startsWith("this phone can't draw the new version of sg-glow, so yours stays\n"))
+        assertThrows(IllegalStateException::class.java) { lists.store.install(e, broken.code, replace = true) }
+        assertEquals(code, Shaders.source(context, "sg-glow"))
+        assertEquals(ScriptCatalog.State.UPDATE_AVAILABLE, lists.store.state(e))
     }
 
     /** An edited copy stays until it may be replaced, and one of another source always. */

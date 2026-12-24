@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:26]
+// LAST_UPDATED: [2026-12-25 Fri 00:18]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -56,10 +56,14 @@ class ShaderStore(
 
     /**
      * Installs [e] with [code] from [download]: a new file, or a new version of the one installed from the
-     * same source. [replace] lets it overwrite a copy the user edited.
+     * same source. [replace] lets it overwrite a copy the user edited. A new version that this phone can't draw isn't taken:
+     * the one at hand may be in use.
      */
     fun install(e: SharedShader, code: String, replace: Boolean = false) {
         check(e, code)
+        if (Shaders.exists(e.name)) compileError(code)?.let {
+            throw IllegalStateException("this phone can't draw the new version of ${e.name}, so yours stays\n$it")
+        }
         when (state(e)) {
             ScriptCatalog.State.NEEDS_NEWER -> throw IllegalStateException("${e.name} needs Kolahal ${e.requires}")
             ScriptCatalog.State.NAME_TAKEN -> throw IllegalStateException(taken(e))
@@ -80,6 +84,10 @@ class ShaderStore(
         ShaderMeta.problems(code).firstOrNull()
             ?.let { throw IllegalStateException("${e.name} can't be used: $it") }
     }
+
+    /** Why this phone can't draw [code]; null when it can, and on an Android that draws no shader. */
+    private fun compileError(code: String): ShaderMeta.CompileError? =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) Shaders.compileError(code) else null
 
     /** Saves [code] as shader [name], installed as [origin] says. A version that waited ([hold]) is no longer wanted. */
     private fun put(name: String, code: String, origin: SharedShaders.Origin) {
@@ -117,7 +125,7 @@ class ShaderStore(
      */
     fun update(e: SharedShader, code: String, redraw: Int? = null): Boolean {
         check(e, code)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && Shaders.compileError(code) != null) return false
+        if (compileError(code) != null) return false
         // Asked last: it may have been edited or uninstalled while its file came.
         if (state(e) != ScriptCatalog.State.UPDATE_AVAILABLE) return false
         val origin = SharedShaders.Origin.of(e, code)
