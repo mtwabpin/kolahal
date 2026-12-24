@@ -2200,6 +2200,9 @@ const json = JSON.stringify(payload).replace(/</g, '\\u003c');
 				if (loaded) check();
 				begin();
 				requestAnimationFrame(draw);
+				// On a first visit the shader's file is here before the compiler is: the next one had to wait for it.
+				const shown = state.look && loaded && list?.shaders.find((s) => s.name === state.name);
+				if (shown) ahead(shown);
 			},
 			(e) => cannot(e.where === 'script' ? "The compiler couldn't be loaded. Reload the page to try again." : "The compiler couldn't be started in this browser.")
 		);
