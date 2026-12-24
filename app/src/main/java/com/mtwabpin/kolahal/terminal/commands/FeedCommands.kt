@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 01:02]
+// LAST_UPDATED: [2026-12-25 Fri 01:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -340,13 +340,21 @@ class FeedCommands(
                     prefs.unmute(pkg)
                     info("Unmuted ${apps.apps.value.firstOrNull { it.pkg == pkg }?.label ?: pkg}\n$WILL_APPEAR")
                 }
-                ?: appCommands.withApp(args.drop(1)) { app -> prefs.unmute(app.pkg); info("Unmuted ${app.label}\n$WILL_APPEAR") }
+                ?: appCommands.withApp(args.drop(1)) { app ->
+                    if (!prefs.isMuted(app.pkg)) info("${app.label} isn't muted")
+                    else {
+                        prefs.unmute(app.pkg)
+                        info("Unmuted ${app.label}\n$WILL_APPEAR")
+                    }
+                }
 
             "mute" -> muteTime(args.drop(1)).let { (named, until) ->
                 appCommands.withApp(named) { app ->
                     if (until == null) {
+                        // Muted for a while only, it is muted for good now, which is no "already".
+                        val already = prefs.isMuted(app.pkg) && app.pkg !in prefs.mutedUntil()
                         prefs.mute(app.pkg)
-                        info("Muted ${app.label}\nIts notifications won't appear in the log")
+                        info("${if (already) "Already muted:" else "Muted"} ${app.label}\nIts notifications won't appear in the log")
                     } else {
                         prefs.muteUntil(app.pkg, until)
                         info("Muted ${app.label} until ${shortWhen(until)}\nIts notifications won't appear in the log until then")
@@ -376,11 +384,13 @@ class FeedCommands(
             }
 
             "clear" -> {
-                actions.dismissAll()
+                // While Android isn't connected to Kolahal's listener, just after a start, none can be dismissed.
+                if (!actions.dismissAll()) return error("Notifications can't be dismissed right now\nTry again in a moment")
+                val none = store.items.value.isEmpty()
                 store.clear()
                 // Also delete the snapshot that scripts read, so cleared notifications don't stay on disk.
                 com.mtwabpin.kolahal.notifications.KolahalNotificationListener.clearMirror(context)
-                info("Notifications cleared")
+                info(if (none) "No notifications to clear" else "Notifications cleared")
             }
 
             else -> usage("notifs")

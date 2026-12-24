@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 01:02]
+// LAST_UPDATED: [2026-12-25 Fri 01:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -115,6 +115,7 @@ class ScriptCommands(
                 val names = args.drop(1).map { it.lowercase() }.distinct()
                 val every = names.isEmpty() || names == listOf("all")
                 val there = all.map { it.name }
+                if (every && there.isEmpty()) return info("No status lines to clear")
                 if (!every) names.firstOrNull { it !in there }?.let {
                     return error("$it has no status line\n'status' lists them", copy("status"))
                 }
@@ -341,8 +342,8 @@ class ScriptCommands(
     /** `plugin pin <name>` and `plugin unpin <name>`: the status line of [s] at the top of home, or no longer. */
     private fun pin(s: Script, pin: Boolean) {
         // A pin that its code no longer has a line for can still go.
-        val pinned = !pin && s.grants.allows(ScriptAccess.HEADER)
-        if (!pinned && !s.parsed.setsStatus) return error("${s.name} has no status line to pin\nIt never calls status()")
+        if (!pin && !s.grants.allows(ScriptAccess.HEADER)) return info("${s.name} isn't pinned", scriptCtx(s))
+        if (pin && !s.parsed.setsStatus) return error("${s.name} has no status line to pin\nIt never calls status()")
         // A script that is off never runs, so its pinned line would show nothing. Unpinning still works.
         if (pin && !s.enabled) return error(
             "${s.name} is off\n'plugin on ${s.name}' turns it on, then pin it",
@@ -658,6 +659,8 @@ class ScriptCommands(
         when {
             rest.isEmpty() -> ui.askSecret(s, d.name)
             rest == listOf("--clear") -> {
+                // One set for other sites is there too, and goes.
+                if (!store.isSet(s.name, d) && !store.hostsChanged(s.name, d)) return info("${s.name}: ${d.name} isn't set", scriptCtx(s))
                 store.set(s.name, d.name, null, d.hosts)
                 info("${s.name}: ${d.name} cleared", scriptCtx(s))
             }
@@ -1004,8 +1007,9 @@ class ScriptCommands(
         val grants = scripts.byId(s.id)?.grants
         // The internet together with private data is said under the line, as on the script's page.
         val pair = grants?.takeIf { enabled }?.let { ScriptAccess.privateWithInternet(it) }.orEmpty()
+        val now = if (enabled) "on" else "off"
         info(
-            "${s.name}: ${if (enabled) "turned on" else "turned off"}" + ScriptAccess.warningHint(pair),
+            "${s.name}: ${if (s.enabled == enabled) "already $now" else "turned $now"}" + ScriptAccess.warningHint(pair),
             scriptCtx(s)
         )
         if (enabled) canUse(s)

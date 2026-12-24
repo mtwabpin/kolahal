@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 01:02]
+// LAST_UPDATED: [2026-12-25 Fri 01:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -450,6 +450,9 @@ class AppCommands(
                 val on = args[0] == "on"
                 if (Build.VERSION.SDK_INT < 29) {
                     error("Toggling profiles needs Android 10+")
+                } else if (runCatching { context.getSystemService(android.os.UserManager::class.java).isQuietModeEnabled(profile.user) }.getOrNull() == !on) {
+                    // Read from Android, not from the list, which may be a moment old.
+                    info(ProfileMessages.already(kind, on))
                 } else when (apps.setQuietMode(profile, !on)) {
                     com.mtwabpin.kolahal.apps.ProfileQuiet.Result.DONE -> info(ProfileMessages.changing(kind, on))
                     com.mtwabpin.kolahal.apps.ProfileQuiet.Result.NEEDS_PIN -> info(ProfileMessages.needsLock(kind))

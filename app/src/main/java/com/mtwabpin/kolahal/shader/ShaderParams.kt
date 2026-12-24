@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:25]
+// LAST_UPDATED: [2026-12-25 Fri 01:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -199,6 +199,10 @@ object ShaderParams {
             putString(key(shader, param.name) + FORMULA, work)
         }
     }
+
+    /** Whether anything is kept for [shader]'s parameters, which [reset] takes away: a value, or what one follows. */
+    fun isChanged(shader: String): Boolean =
+        listOf(_values, _follows, _formulas).any { !it.value[shader].isNullOrEmpty() }
 
     /** The shader's parameters are as it comes, or only [param]: what they follow, too. */
     fun reset(context: Context, shader: String, param: ShaderParam? = null) {

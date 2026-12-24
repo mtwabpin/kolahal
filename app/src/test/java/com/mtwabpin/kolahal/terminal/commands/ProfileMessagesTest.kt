@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-26 Thu 19:20]
+// LAST_UPDATED: [2026-12-25 Fri 01:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -40,6 +40,8 @@ class ProfileMessagesTest {
         assertEquals("Private space: ", ProfileMessages.statusName(private))
         assertEquals("Unlocking the private space…", ProfileMessages.changing(private, on = true))
         assertEquals("Locking the private space…", ProfileMessages.changing(private, on = false))
+        assertEquals("Private space is already locked", ProfileMessages.already(private, on = false))
+        assertEquals("Work profile is already on", ProfileMessages.already(work, on = true))
         assertEquals("Resuming the work profile…", ProfileMessages.changing(work, on = true))
         assertEquals("Pausing the work profile…", ProfileMessages.changing(work, on = false))
         assertEquals("Unlocking the private space…\nAndroid asks for your lock first", ProfileMessages.needsLock(private))

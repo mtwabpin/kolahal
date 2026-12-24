@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 01:02]
+// LAST_UPDATED: [2026-12-25 Fri 01:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -184,7 +184,7 @@ class ProductivityCommands(context: Context, private val ui: TerminalUi) : Comma
                 val pin = sub == "pin"
                 pickAll()?.forEach { t ->
                     todos.setPinned(t.id, pin)
-                    info((if (pin) "Pinned to the top: " else "Unpinned: ") + t.text)
+                    info((if (pin) "Pinned to the top: " else if (t.pinned) "Unpinned: " else "Not pinned: ") + t.text)
                 }
             }
 

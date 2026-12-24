@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 01:02]
+// LAST_UPDATED: [2026-12-25 Fri 01:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -729,6 +729,7 @@ class FeedCommandsTest {
             listOf("Unmuted Settings\nIts notifications will appear in the log"),
             run("notifs unmute Settings")
         )
+        assertEquals(listOf("Settings isn't muted"), run("notifs unmute Settings"))
         assertFalse(SETTINGS in notifPrefs.muted.value)
         if (mutedBefore.isEmpty()) assertEquals(listOf("No muted apps"), run("notifs muted"))
         assertEquals(listOf("No app matches 'zzqqxx'"), run("notifs mute zzqqxx"))

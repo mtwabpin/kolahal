@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 01:02]
+// LAST_UPDATED: [2026-12-25 Fri 01:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -154,6 +154,7 @@ class ShaderCommands(
         when {
             text.isBlank() -> info(ShaderWords.words.value[name]?.let { "$name plays on: $it" } ?: "$name has no words")
             text.lowercase() == ShaderCatalog.OFF -> {
+                if (ShaderWords.words.value[name] == null) return info("$name has no words")
                 ShaderWords.set(context, name, "")
                 info("$name plays on no words")
             }
@@ -269,8 +270,9 @@ class ShaderCommands(
             params.find(it) ?: return error("$name has no parameter '$it'\nIt has ${params.joinToString { p -> p.name }}")
         }.distinct()
         if (given.isEmpty()) {
+            val changed = ShaderParams.isChanged(name)
             ShaderParams.reset(context, name, null)
-            return info("$name: parameters reset")
+            return info(if (changed) "$name: parameters reset" else "$name: no parameter was changed")
         }
         given.forEach { param ->
             ShaderParams.reset(context, name, param)

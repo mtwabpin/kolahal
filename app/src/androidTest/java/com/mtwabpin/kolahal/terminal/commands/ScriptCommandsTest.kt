@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 01:02]
+// LAST_UPDATED: [2026-12-25 Fri 01:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -126,6 +126,10 @@ class ScriptCommandsTest {
         assertEquals("1", statuses.all()[a.name])
         assertEquals(listOf("Cleared status: ${a.name}, ${b.name}"), run("status clear ${a.name} ${b.name}"))
         assertNull(statuses.all()[b.name])
+        assertEquals(listOf("${a.name}: unpinned"), run("plugin unpin ${a.name}"))
+        assertEquals(listOf("${a.name} isn't pinned"), run("plugin unpin ${a.name}"))
+        run("plugin off ${a.name}")
+        assertEquals(listOf("${a.name}: already off"), run("plugin off ${a.name}"))
         assertEquals(listOf("Deleted ${a.name}", "Deleted ${b.name}"), run("plugin rm ${a.name} ${b.name}"))
         assertTrue(scripts.all().none { it.id == a.id || it.id == b.id })
     }
@@ -428,6 +432,7 @@ class ScriptCommandsTest {
             listOf("${s.name}: API_KEY cleared"),
             run("script secret ${s.name} API_KEY --clear")
         )
+        assertEquals(listOf("${s.name}: API_KEY isn't set"), run("script secret ${s.name} API_KEY --clear"))
         assertEquals(
             listOf("${s.name} has no @secret NOPE\nIt has: API_KEY"),
             run("script secret ${s.name} NOPE x")

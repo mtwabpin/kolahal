@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 01:02]
+// LAST_UPDATED: [2026-12-25 Fri 01:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -58,7 +58,7 @@ class LogCommands(context: Context, private val ui: TerminalUi) : CommandGroup(c
             }
 
             "clear" -> com.mtwabpin.kolahal.CrashReports.clear(context).let { n ->
-                info(if (n == 1) "Deleted 1 crash report" else "Deleted $n crash reports")
+                info(if (n == 0) "No crash reports to delete" else if (n == 1) "Deleted 1 crash report" else "Deleted $n crash reports")
             }
 
             else -> usage("crashes")

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-26 Thu 19:20]
+// LAST_UPDATED: [2026-12-25 Fri 01:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -48,6 +48,10 @@ internal object ProfileMessages {
     /** `private on` or `work off` was done: [on], what was asked. */
     fun changing(kind: ProfileKind, on: Boolean): String =
         "${ProfileWords.changing(kind, on)} the ${ProfileWords.name(kind)}…"
+
+    /** `private on` or `work off` when it is so already. */
+    fun already(kind: ProfileKind, on: Boolean): String =
+        "${ProfileWords.title(kind)} is already ${if (on) ProfileWords.on(kind) else ProfileWords.off(kind)}"
 
     /** Turning [kind] on needs its lock first: Android asks for it. */
     fun needsLock(kind: ProfileKind): String =

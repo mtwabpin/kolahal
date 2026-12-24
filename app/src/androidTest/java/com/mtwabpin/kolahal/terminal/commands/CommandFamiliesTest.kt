@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 01:02]
+// LAST_UPDATED: [2026-12-25 Fri 01:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -264,6 +264,7 @@ class CommandFamiliesTest {
         assertTrue(todoStore.all().single { it.text == "cptest rent" }.pinned)
         assertEquals(1, number())
         assertEquals(listOf("Unpinned: cptest rent"), run("todo unpin 1"))
+        assertEquals(listOf("Not pinned: cptest rent"), run("todo unpin ${number()}"))
         assertFalse(todoStore.all().single { it.text == "cptest rent" }.pinned)
     }
 
@@ -724,6 +725,7 @@ class CommandFamiliesTest {
         assertTrue(run("crashes share 5").single().startsWith("No crash report 5"))
         assertTrue(run("crashes bogus").single().startsWith("Usage: crashes"))
         assertEquals(listOf("Deleted 1 crash report"), run("crashes clear"))
+        assertEquals(listOf("No crash reports to delete"), run("crashes clear"))
         assertFalse(crashDir.listFiles().orEmpty().any())
     }
 
