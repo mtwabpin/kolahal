@@ -12,6 +12,7 @@
  * - The screen: home drawn on a 2D canvas in the site's terminal font, the page a step under opaque and the text
  *   opaque (ShaderMeta.PAGE_ALPHA), handed to the shader as `content`. It sets the uniforms ShaderUniforms.set does,
  *   only those the shader declares, and draws at its @fps (ShaderClock): a still one only when something changes.
+ *   One too heavy for the visitor's device is drawn at fewer pixels.
  * - Controls: its parameters, the theme (every theme in data/themes.json, dark and light), home or the live
  *   wallpaper, the phone's wallpaper behind the log (log.wallpaper), the clock, touches (a click, a tap, Enter),
  *   and more inputs (battery, charging, tilt, the hour and the day).
@@ -24,7 +25,8 @@
  * where the shader can be one), an arrow on each side to the one before and after it in the gallery's order (or a swipe),
  * what it is and how to get it in the app. The phone is as large as leaves all of that on one screen. The controls (narrow,
  * behind Options) and the code are behind a button each. It is shown with samples of what a phone would give it
- * (src/tools/shader-sample.js). Opening a file, pasting or picking an example leaves this.
+ * (src/tools/shader-sample.js). The next one is read and compiled while this one is looked at, and the picture before stays
+ * until the new one is drawn. Opening a file, pasting or picking an example leaves this.
  */
 import data from '../data/themes.json';
 import { CANVASKIT_VERSION, SKIA_MILESTONE } from '../tools/canvaskit.mjs';
@@ -845,6 +847,8 @@ const json = JSON.stringify(payload).replace(/</g, '\\u003c');
 		border-radius: calc(var(--high) * 0.05 + var(--edge));
 	}
 	.look .sp-screen {
+		background-position: center;
+		background-size: cover;
 		height: var(--high);
 		border-radius: calc(var(--high) * 0.05);
 		touch-action: pan-y pinch-zoom;
@@ -1119,6 +1123,7 @@ const json = JSON.stringify(payload).replace(/</g, '\\u003c');
 	import * as E from '../tools/shader-engine.js';
 	import { around, isNewer, nameIn, toQuery } from '../tools/shader-list.js';
 	import { needsTouch, sampleOf, sampleValues, drawPhoto, PHOTO } from '../tools/shader-sample.js';
+	import { keptPicture } from '../tools/shader-pictures.js';
 	import { getCode, getList, keptFilters, savesData, wantsStill } from '../tools/shader-store.js';
 
 	type Palette = Record<string, string>;
@@ -1260,8 +1265,14 @@ const json = JSON.stringify(payload).replace(/</g, '\\u003c');
 			if (shared) for (const [k, v] of sampleValues(meta)) values.set(k, v);
 			state.photo = photoBox.checked = shared && meta.image?.required === true;
 			loaded = true;
+			// While looking, one that doesn't compile isn't shown as the one before.
+			if (state.look) good = current = null;
+			thin = firstThin(name, meta);
+			resetPace();
+			resize();
 			check();
 			begin();
+			paintNow();
 		}
 		/** While looking, a picture that is full at once: a scene some time in, a one-off from its start (paused, part way through), and one that needs a touch just touched. */
 		function begin() {
@@ -1361,6 +1372,24 @@ const json = JSON.stringify(payload).replace(/</g, '\\u003c');
 		/** The text as it is now: its meta, and its problem if it has one. */
 		let current: { meta: Meta; problem: { line: number | null; text: string } | null } | null = null;
 
+		/** The last few that compiled, by their code: this one, the next one, made ahead, and those just seen. */
+		const compiled = new Map<string, any>();
+		const KEPT = 5;
+		/** What E.compile makes of [source], kept. It frees the oldest, never what is on the screen. */
+		function compile(source: string) {
+			const made = compiled.get(source) ?? E.compile(ck, source);
+			if (made.problem) return made;
+			compiled.delete(source);
+			compiled.set(source, made);
+			for (const [old, it] of compiled) {
+				if (compiled.size <= KEPT) break;
+				if (it === good?.made || it === made) continue;
+				it.effect.delete();
+				compiled.delete(old);
+			}
+			return made;
+		}
+
 		function check() {
 			const source = text.value;
 			const meta = M.parse(source);
@@ -1368,10 +1397,9 @@ const json = JSON.stringify(payload).replace(/</g, '\\u003c');
 			const first = M.problems(source)[0];
 			if (first) problem = { line: null, text: first };
 			else if (ck) {
-				const made = E.compile(ck, source);
+				const made = compile(source);
 				if (made.problem) problem = made.problem;
 				else {
-					good?.made.effect.delete();
 					const before = good?.meta.params ?? [];
 					good = { made, meta, name: state.name };
 					if (forceParams || !sameParams(before, meta.params)) drawParams(meta.params);
@@ -1674,6 +1702,43 @@ const json = JSON.stringify(payload).replace(/</g, '\\u003c');
 
 		/** The size of the screen, in px of the canvas, and its pixel ratio. */
 		const size = { w: 1, h: 1, ratio: 1 };
+		/** The share of the pixels' width and height that is drawn: less than 1 for a shader too heavy for this device; and what each one seen got. */
+		let thin = 1;
+		const thins = new Map<string, number>();
+		/** How often it was drawn since when, while it moves. */
+		const paceOf = { from: 0, last: 0, frames: 0 };
+		/** How long the last drawing kept the page busy, in ms. */
+		let drawMs = 0;
+		/** Fewer pixels were decided after the last frame: the next one is drawn so. */
+		let thinner = false;
+		/** What a shader begins with: all pixels, or what it got before. Without the graphics chip one that moves begins with few. */
+		const firstThin = (name: string, meta: Meta) => thins.get(name) ?? (software && E.usesClock(meta) ? 0.4 : 1);
+		function resetPace() {
+			paceOf.from = 0;
+		}
+		/** Under this many frames a second for SLOW_MS it is too heavy, and one that asks for fewer when it gets two thirds of them. */
+		const SLOW_FPS = 12;
+		const SLOW_MS = 3000;
+		/** Counts a frame drawn at [now], of a shader that wants one each [frame] ms; draws fewer pixels once it is too slow. */
+		function countFrame(now: number, frame: number) {
+			// A long gap isn't the shader: the page was hidden, or it has only just begun again.
+			if (!paceOf.from || now - paceOf.last > 1500 + drawMs) {
+				Object.assign(paceOf, { from: now, last: now, frames: 0 });
+				return;
+			}
+			paceOf.last = now;
+			paceOf.frames++;
+			const ms = now - paceOf.from;
+			const fps = (paceOf.frames * 1000) / ms;
+			// Under half of that it doesn't take as long to see.
+			if (ms < (fps < SLOW_FPS / 2 ? SLOW_MS / 2 : SLOW_MS)) return;
+			resetPace();
+			if (fps >= Math.min(SLOW_FPS, (1000 / frame) * 0.67) || thin <= 0.3) return;
+			// As many fewer as should do, in one step, but never less than half the width at once.
+			thin = Math.max(0.3, thin * Math.max(0.5, Math.min(0.8, Math.sqrt(fps / (SLOW_FPS * 1.5)))));
+			thins.set(state.name, thin);
+			resize();
+		}
 		/** The share of the phone's wallpaper behind the page (WallpaperChoice.homeShare): none for a shader that brings its ground. */
 		const share = () => (state.behind && good && M.wallpaperProblem(good.name, good.meta) ? 0.5 : 0);
 
@@ -1697,18 +1762,21 @@ const json = JSON.stringify(payload).replace(/</g, '\\u003c');
 
 		function resize() {
 			const r = screen.getBoundingClientRect();
-			const ratio = Math.min(window.devicePixelRatio || 1, software ? 1 : 2);
+			const ratio = Math.min(window.devicePixelRatio || 1, software ? 1 : 2) * thin;
 			const w = Math.max(1, Math.round(r.width * ratio));
 			const h = Math.max(1, Math.round(r.height * ratio));
 			dp = state.look ? r.width / 340 : 0.82;
 			if (w === size.w && h === size.h && ratio === size.ratio && surface) return;
+			if (touch && size.w > 1) Object.assign(touch, { x: (touch.x * w) / size.w, y: (touch.y * h) / size.h });
 			Object.assign(size, { w, h, ratio });
+			// This clears it; it is drawn again before the browser shows it.
 			canvas.width = w;
 			canvas.height = h;
 			if (!ck) return;
 			surface?.delete();
 			surface = gl ? ck.MakeOnScreenGLSurface(gl, w, h, ck.ColorSpace.SRGB) : ck.MakeSWCanvasSurface(canvas);
 			contentDirty = dirty = true;
+			paintNow();
 		}
 		new ResizeObserver(resize).observe(screen);
 
@@ -1749,6 +1817,10 @@ const json = JSON.stringify(payload).replace(/</g, '\\u003c');
 		function draw(now: number) {
 			requestAnimationFrame(draw);
 			if (!surface || !fontsReady) return;
+			if (thinner) {
+				thinner = false;
+				resize();
+			}
 			const meta = good?.meta;
 			let frame: number | null = null;
 			const moving = !!meta && state.playing && E.usesClock(meta);
@@ -1771,6 +1843,27 @@ const json = JSON.stringify(payload).replace(/</g, '\\u003c');
 				lastTick = now;
 			}
 			lastDraw = now;
+			if (moving && frame !== null) countFrame(now, frame);
+			paintNow();
+		}
+		/** Draws what is on the screen as it is now. */
+		function paintNow() {
+			const began = performance.now();
+			paintScreen();
+			drawMs = performance.now() - began;
+			// Without the graphics chip each frame of one that moves holds up the page, so the next one is smaller at once.
+			if (software && drawMs > 200 && thin > 0.3 && good && state.playing && E.usesClock(good.meta)) {
+				thin = Math.max(0.3, thin * Math.max(0.4, Math.sqrt(120 / drawMs)));
+				thins.set(state.name, thin);
+				thinner = true;
+			}
+		}
+		function paintScreen() {
+			if (!surface || !fontsReady) return;
+			// While looking, nothing is drawn until there is a shader: what is there stays, the one before or the gallery's picture.
+			if (state.look && !good && !current?.problem) return;
+			dirty = false;
+			const meta = good?.meta;
 			$('[data-time]').textContent =
 				`${state.seconds.toFixed(1)} s` + (meta?.once != null ? `, progress ${E.progress(state.seconds, meta.once).toFixed(2)}` : '');
 			if (contentDirty) {
@@ -1796,6 +1889,7 @@ const json = JSON.stringify(payload).replace(/</g, '\\u003c');
 				sk.drawImage(image, 0, 0, null);
 			}
 			surface.flush();
+			screen.style.backgroundImage = '';
 		}
 
 		// ---- Touches ---------------------------------------------------------------------------
@@ -1885,8 +1979,15 @@ const json = JSON.stringify(payload).replace(/</g, '\\u003c');
 			root.classList.add('look');
 			lost.hidden = true;
 			$('.sp-grid').hidden = false;
-			cap.textContent = 'Loading';
-			if (!good) state.name = name;
+			if (!good) {
+				state.name = name;
+				cap.textContent = 'Loading';
+				touches();
+			}
+			// The one before stays; only when its file takes a moment is there a word.
+			const slow = window.setTimeout(() => {
+				if (ask === asked && lost.hidden) cap.textContent = 'Loading';
+			}, 300);
 			try {
 				list ??= await getList(data.version);
 			} catch {
@@ -1903,6 +2004,10 @@ const json = JSON.stringify(payload).replace(/</g, '\\u003c');
 				return lose(`There is no shared shader named ${name}. The gallery has them all.`, null);
 			}
 			describe(entry);
+			// The first one: the gallery's picture of it stands in until it is drawn.
+			const picture = good ? null : keptPicture(entry, state.mode);
+			if (picture) screen.style.backgroundImage = `url(${picture})`;
+			if (!good && entry.live) showOn(onPicked ?? 'wallpaper');
 			let code: string;
 			try {
 				code = await getCode(list, entry);
@@ -1912,20 +2017,46 @@ const json = JSON.stringify(payload).replace(/</g, '\\u003c');
 				return lose(`${entry.title} couldn't be loaded. Check that you are online.`, () => look(name));
 			}
 			if (ask !== asked) return;
-			forget();
+			clearTimeout(slow);
 			load(entry.name, code, true);
 			exampleSel.value = SHARED + entry.name;
-			// The next one is ready when it is asked for.
-			const next = around(list.shaders, keptFilters(), name)?.after;
-			if (next && next !== entry && !savesData()) getCode(list, next).catch(() => null);
+			ahead(entry);
 		}
-		/** Takes the shader before off the screen: what is shown is never another one than the title says. */
+		/** Reads the shader after [entry] and compiles it, so that it is there at once when it is asked for. Not while the browser saves data. */
+		async function ahead(entry: Entry) {
+			const next = around(list!.shaders, keptFilters(), entry.name)?.after;
+			if (!next || next === entry || savesData()) return;
+			const ask = asked;
+			const code = await getCode(list!, next).catch(() => null);
+			// Not in the first moment of this one, and when the page has nothing else to do.
+			await new Promise((done) => setTimeout(done, 600));
+			await new Promise<void>((done) => ('requestIdleCallback' in window ? requestIdleCallback(() => done(), { timeout: 1000 }) : done()));
+			if (!code || ask !== asked || !ck || M.problems(code).length || compiled.has(code)) return;
+			const made = compile(code);
+			if (!made.problem && gl) warm(made, M.parse(code));
+		}
+		/** Draws a compiled shader once, a few px large and off the screen: only then does the graphics chip's own compiler run. */
+		function warm(made: any, meta: Meta) {
+			const small = ck.MakeRenderTarget(gl, 8, 8);
+			if (!small) return;
+			const blank = E.clearShader(ck);
+			try {
+				const uniforms = E.uniformsOf(meta, made, { ...frameNow(), values: sampleValues(meta) });
+				E.drawShader(ck, small.getCanvas(), paint.p, { made, meta, uniforms, content: content ?? blank, photo: null, clear: blank, w: 8, h: 8 });
+				small.flush();
+			} catch {
+				// Then it is compiled when it is shown.
+			}
+			blank.delete();
+			small.delete();
+		}
+		/** Takes the shader before off the screen, when the one asked for can't be shown: what is there is never another one than the title says. */
 		function forget() {
-			good?.made.effect.delete();
 			good = null;
 			current = null;
 			loaded = false;
-			dirty = contentDirty = true;
+			screen.style.backgroundImage = '';
+			canvas.width = canvas.height = size.w = size.h = 1;
 		}
 		/** The words around the picture, and the ways to the others. */
 		function describe(entry: Entry) {
@@ -2071,6 +2202,7 @@ const json = JSON.stringify(payload).replace(/</g, '\\u003c');
 				gl = E.webgl(ck, canvas);
 				if (!gl) {
 					software = true;
+					thin = firstThin(state.name, M.parse(text.value));
 					msg.textContent = 'This browser has no WebGL, so the picture is drawn without the graphics chip: slowly, and at a lower resolution.';
 					msg.hidden = false;
 				}
