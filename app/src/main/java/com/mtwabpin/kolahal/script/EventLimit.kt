@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 13:40]
+// LAST_UPDATED: [2026-12-24 Thu 14:11]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -67,11 +67,15 @@ internal class EventLimit<T>(private val gapMs: Long) {
         return false
     }
 
-    /** The plugin [id] made [event]'s thing [state] itself, so it knows, and what waits about it is out of date. */
-    fun made(id: Long, event: String, state: String) {
-        val side = id to event
-        waiting -= side
-        knows[side] = says(event, state)
+    /**
+     * The plugin [maker] made [event]'s thing [state] in its own run, so it knows, and gets no run for it. Another of
+     * [targets] that gets none either isn't taken to know: the next event tells it. What waits for any of them about the
+     * thing is no longer true, and goes.
+     */
+    fun made(maker: Long, targets: List<Long>, event: String, state: String) {
+        for (id in targets) waiting -= id to event
+        waiting -= maker to event
+        knows[maker to event] = says(event, state)
     }
 
     /** What [thing] was no longer holds, and no event says so: what waits about it goes. */

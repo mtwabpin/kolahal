@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 13:40]
+// LAST_UPDATED: [2026-12-24 Thu 14:11]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -138,7 +138,7 @@ class TriggerDispatcher private constructor(private val context: Context) {
             if (targets.isEmpty()) return@runCatching
             val data = mapOf("name" to event) + (payload() ?: return@runCatching).filterValues { it != null }
                 .mapValues { (_, v) -> clip(v) }
-            if (state != null) for (id in targets) if (id in chain) limit.made(id, event, state)
+            if (state != null) EventCauses.maker(chain)?.let { limit.made(it, targets, event, state) }
             for (id in EventCauses.others(targets, chain)) {
                 // A VPN's off soon after its on must still run: without it the plugin would take the VPN to be on.
                 if (event != "vpn" && !limit.happened(id, event, Told(data, chain), now, part, state)) continue

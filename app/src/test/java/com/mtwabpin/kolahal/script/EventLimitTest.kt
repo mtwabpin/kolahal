@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 13:40]
+// LAST_UPDATED: [2026-12-24 Thu 14:12]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -134,7 +134,7 @@ class EventLimitTest {
             val (state, second) = h.split(" ")
             val ms = second.toInt() * 1000L
             until(ms - 1)
-            if (state.startsWith("=")) limit.made(1, event, state.drop(1))
+            if (state.startsWith("=")) limit.made(1, listOf(1), event, state.drop(1))
             else if (limit.happened(1, event, state, ms, state = state)) runs += "$state $second"
         }
         until(600_000)
@@ -168,6 +168,39 @@ class EventLimitTest {
         assertEquals("on 0", states("do-not-disturb", "on 0, =off 1"))
         assertEquals("on 0, on 30", states("do-not-disturb", "on 0, =off 1, on 2"))
         assertEquals("on 0, off 1", states("do-not-disturb", "on 0, off 1, on 2, =off 3"))
+    }
+
+    /**
+     * Plugin 2 set Do Not Disturb on, and 1, which that ran, set it off again: neither gets a run for the off. 1 knows. 2
+     * doesn't, so when it goes on and off once more, it is told.
+     */
+    @Test
+    fun onlyTheOneThatMadeTheChangeKnows() {
+        val limit = EventLimit<String>(30_000)
+        fun happens(id: Long, state: String, s: Int) = limit.happened(id, "do-not-disturb", state, s * 1000L, state = state)
+        assertTrue(happens(2, "on", 0))
+        assertTrue(happens(2, "off", 1))
+        assertTrue(happens(1, "off", 1))
+        limit.made(2, listOf(1, 2), "do-not-disturb", "on")
+        assertTrue(happens(1, "on", 2))
+        limit.made(1, listOf(1, 2), "do-not-disturb", "off")
+        assertEquals(null, limit.next())
+        // You switch it on, and off. 2 takes it to be on since its own run, so the off waits for it; 1 has known off all along.
+        assertEquals(false, happens(1, "on", 5))
+        assertEquals(false, happens(2, "on", 5))
+        assertEquals(false, happens(1, "off", 6))
+        assertEquals(false, happens(2, "off", 6))
+        assertEquals(listOf(2L), limit.due(31_000).map { it.id })
+    }
+
+    /** What waits for a plugin that gets no run for the change isn't true any more, so it doesn't run later either. */
+    @Test
+    fun whatWaitsIsDroppedWhenItIsNoLongerTrue() {
+        val limit = EventLimit<String>(30_000)
+        for ((s, state) in listOf("on", "off", "on").withIndex()) limit.happened(2, "do-not-disturb", state, s * 1000L, state = state)
+        assertEquals(30_000L, limit.next())
+        limit.made(1, listOf(1, 2), "do-not-disturb", "off")
+        assertEquals(null, limit.next())
     }
 
     /** Each todo has its own limit: ten done in a row are ten runs. */

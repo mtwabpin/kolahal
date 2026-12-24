@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 13:40]
+// LAST_UPDATED: [2026-12-24 Thu 14:11]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -44,6 +44,16 @@ class EventCausesTest {
         assertEquals(emptySet<Long>(), EventCauses.chainOf(3, "action", interactive = false, led = emptySet()))
         assertEquals(emptySet<Long>(), EventCauses.chainOf(3, null, interactive = false, led = emptySet()))
         assertEquals(emptySet<Long>(), EventCauses.chainOf(null, "todo", interactive = false, led = emptySet()))
+    }
+
+    /** The plugin whose run it was is the last of a chain, through a note and with two runs at once too. */
+    @Test
+    fun whoMadeTheChange() {
+        assertEquals(null, EventCauses.maker(emptySet()))
+        val chain = EventCauses.chainOf(1, "todo", interactive = false, led = linkedSetOf(9, 4))
+        assertEquals(1L, EventCauses.maker(chain))
+        assertEquals(1L, EventCauses.maker(EventCauses.read(EventCauses.write(5, chain), 5)))
+        assertEquals(listOf(4L, 9L, 1L), EventCauses.both(linkedSetOf(1, 4), linkedSetOf(9, 1)).toList())
     }
 
     /** A note is for the change that comes right after it, and not for one you make later. */

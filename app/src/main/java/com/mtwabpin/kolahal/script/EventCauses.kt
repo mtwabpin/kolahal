@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 13:40]
+// LAST_UPDATED: [2026-12-24 Thu 14:11]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -49,8 +49,7 @@ internal object EventCauses {
     private fun note(context: Context, key: String, chain: Set<Long>) {
         val notes = notes(context)
         val now = SystemClock.elapsedRealtime()
-        // Two runs at once: which of them it was can't be told, so it was both.
-        notes.set(key, write(now, chain + read(notes.get(key), now)))
+        notes.set(key, write(now, both(read(notes.get(key), now), chain)))
     }
 
     /** The plugins that led to [event], now that its thing is [state]. Empty when no plugin did. */
@@ -90,7 +89,13 @@ internal object EventCauses {
      * and itself. None for a run you started (a sample of an event too), a timer's or a tap's.
      */
     fun chainOf(id: Long?, on: String?, interactive: Boolean, led: Set<Long>): Set<Long> =
-        if (id == null || on == null || on !in ScriptMeta.EVENTS || interactive) emptySet() else led + id
+        if (id == null || on == null || on !in ScriptMeta.EVENTS || interactive) emptySet() else led - id + id
+
+    /** The plugin of [chain] whose run it was: the last. Those before it led to that run. */
+    fun maker(chain: Set<Long>): Long? = chain.lastOrNull()
+
+    /** Two runs at once: which of them it was can't be told, so it was both, and the later one's plugin is the last. */
+    internal fun both(earlier: Set<Long>, later: Set<Long>): Set<Long> = earlier - later + later
 
     /** Which of [targets] an event runs that the plugins of [chain] led to. */
     fun others(targets: List<Long>, chain: Set<Long>): List<Long> = targets.filter { it !in chain }
