@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 12:40]
+// LAST_UPDATED: [2026-12-24 Thu 15:58]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -136,5 +136,15 @@ class FigureLayoutsTest {
         assertEquals("larger than the card", listOf(1), stackedParts(listOf(32, 90), 73, 6, must = 1))
         assertEquals(listOf(0, 1, 2), stackedParts(listOf(20, 30, 10), 72, 6, must = 0))
         assertEquals(emptyList<Int>(), stackedParts(emptyList(), 72, 6, must = 0))
+    }
+
+    /** The labels of a row are in one size, the smallest one needs, each on the lines it had. */
+    @Test
+    fun aRowsLabelsAreInOneSize() {
+        val style = TextStyle(fontSize = 14.sp)
+        val fits = evenFits(listOf(FittedLabel(style, 2), FittedLabel(style.sized(11f), 2), FittedLabel(style.sized(10f), 1)))
+        assertEquals(listOf(10f, 10f, 10f), fits.map { it.style.fontSize.value })
+        assertEquals(listOf(2, 2, 1), fits.map { it.lines })
+        assertEquals(emptyList<FittedLabel>(), evenFits(emptyList()))
     }
 }
