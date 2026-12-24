@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:48]
+// LAST_UPDATED: [2026-12-24 Thu 16:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.onboarding
 
@@ -85,6 +85,7 @@ import com.mtwabpin.kolahal.ui.theme.Term
 import com.mtwabpin.kolahal.ui.theme.segColors
 import com.mtwabpin.kolahal.ui.theme.segShapes
 import com.mtwabpin.kolahal.ui.widenIn
+import com.mtwabpin.kolahal.ui.wordsAtStart
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 
@@ -136,13 +137,13 @@ fun OnboardingScreen(vm: TerminalViewModel) {
                 TourBar(
                     Modifier
                         .fillMaxWidth()
-                        .bottomBarRoom(),
+                        .bottomBarRoom(TOUR_MARGIN),
                     start = {
                         // Back, then Skip beside it; on the first page Skip has Back's place. No Skip on the last.
                         // Each fades and opens or closes its room as the page changes.
                         val enter = widenIn()
                         val exit = narrowOut()
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.wordsAtStart(), verticalAlignment = Alignment.CenterVertically) {
                             AnimatedVisibility(pager.currentPage > 0, enter = enter, exit = exit) {
                                 TextButton(
                                     shapes = ButtonDefaults.shapes(),
@@ -204,6 +205,9 @@ fun OnboardingScreen(vm: TerminalViewModel) {
         }
     }
 }
+
+/** The sides of the tour's pages, and of the bar under them. */
+private val TOUR_MARGIN = 24.dp
 
 /**
  * The tour's bottom bar: [start] (Back and Skip) at the start, [end] (Next) at the end, and [dots]
@@ -274,7 +278,7 @@ private fun Page(
     Column(
         Modifier
             .fillMaxSize()
-            .padding(horizontal = 24.dp)
+            .padding(horizontal = TOUR_MARGIN)
     ) {
         Text(
             title,

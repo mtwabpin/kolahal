@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:29]
+// LAST_UPDATED: [2026-12-24 Thu 16:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -17,6 +17,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.mtwabpin.kolahal.ui.theme.navigationBarScrim
 
@@ -79,11 +80,11 @@ internal fun PageBar(
 
 /**
  * The room around what a page's bottom bar holds, a field or buttons: clear of the navigation bar, the page's margin
- * at the sides, and 8 dp over and under it.
+ * at the sides, and 8 dp over and under it. [sides]: the margin of a page that has another.
  */
 @Composable
-internal fun Modifier.bottomBarRoom(): Modifier =
-    windowInsetsPadding(BottomAppBarDefaults.windowInsets).padding(horizontal = PAGE_MARGIN, vertical = 8.dp)
+internal fun Modifier.bottomBarRoom(sides: Dp = PAGE_MARGIN): Modifier =
+    windowInsetsPadding(BottomAppBarDefaults.windowInsets).padding(horizontal = sides, vertical = 8.dp)
 
 /** Which parts a [PageBar]'s row has: a field, actions. */
 private data class RowKind(val field: Boolean, val actions: Boolean)
