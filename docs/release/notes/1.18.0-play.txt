@@ -1,10 +1,9 @@
 What's new:
 • Swipe between the tabs of Settings and the page follows your finger.
 • Options of plugins open a calendar, a clock or a list of apps.
-• Deleting a plugin or a todo with a command can be undone.
+• Notes, todos, reminders, feeds and plugins deleted with a command can be undone.
 
 Fixed:
 • The log no longer stands still after you make Kolahal your home app.
 • Changing the words of a reminder leaves its time alone.
-• Numbers with dots or slashes can be called.
 • Home shows your photo in a shader without a flash.
