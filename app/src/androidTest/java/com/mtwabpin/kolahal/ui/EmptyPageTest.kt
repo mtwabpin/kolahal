@@ -1,11 +1,15 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:19]
+// LAST_UPDATED: [2026-12-24 Thu 16:20]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertCountEquals
@@ -21,6 +25,8 @@ import com.mtwabpin.kolahal.ConfigReset
 import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.HomeStyles
 import com.mtwabpin.kolahal.data.Keys
+import com.mtwabpin.kolahal.ui.settings.CrashRow
+import com.mtwabpin.kolahal.ui.settings.crashReportsPage
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
 import org.junit.Assert.assertFalse
 import org.junit.Rule
@@ -63,5 +69,18 @@ class EmptyPageTest {
         compose.onNodeWithText("No todos yet").assertExists()
         compose.onNodeWithText("Add one below").assertExists()
         compose.onNodeWithTag(EMPTY_PICTURE_TAG).assertDoesNotExist()
+    }
+
+    /** Crash reports explains its rows only when there are some: nothing while they are read, and nothing over the empty page. */
+    @Test
+    fun crashReportsWithNoneHasNoHint() {
+        var crashes by mutableStateOf<List<CrashRow>?>(null)
+        compose.setContent { GuiTheme { LazyColumn { crashReportsPage(crashes, onOpen = {}, onDeleteAll = {}) } } }
+        val hint = hasText("keeps its last 10 crash reports", substring = true)
+        compose.onNode(hint).assertDoesNotExist()
+        compose.runOnIdle { crashes = emptyList() }
+        compose.onNodeWithText("No crash reports").assertExists()
+        compose.onNode(hint).assertDoesNotExist()
+        compose.onNodeWithText("Delete all").assertDoesNotExist()
     }
 }

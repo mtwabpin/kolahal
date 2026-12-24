@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:19]
+// LAST_UPDATED: [2026-12-24 Thu 16:20]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -332,7 +332,14 @@ internal fun LazyListScope.crashReportsPage(
     onOpen: (CrashRow) -> Unit,
     onDeleteAll: () -> Unit,
 ) {
-    item(key = "crashes:about") {
+    if (crashes == null) return
+    if (crashes.isEmpty()) {
+        animatedItem(key = "crashes:none") {
+            EmptyPage(EmptyPicture.CALM, "No crash reports", "If Kolahal stops unexpectedly, a report is kept here")
+        }
+        return
+    }
+    animatedItem(key = "crashes:about") {
         Text(
             "Kolahal keeps its last 10 crash reports on this phone. Tap one to email it to the developer, " +
                     "share it or delete it.",
@@ -340,13 +347,6 @@ internal fun LazyListScope.crashReportsPage(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
         )
-    }
-    if (crashes == null) return
-    if (crashes.isEmpty()) {
-        animatedItem(key = "crashes:none") {
-            EmptyPage(EmptyPicture.CALM, "No crash reports", "If Kolahal stops unexpectedly, a report is kept here")
-        }
-        return
     }
     animatedItem(key = "crashes:list") {
         // The group shrinks when a report is deleted, rather than at once.

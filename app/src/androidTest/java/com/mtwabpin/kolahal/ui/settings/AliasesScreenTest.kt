@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:46]
+// LAST_UPDATED: [2026-12-24 Thu 16:20]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -117,6 +117,14 @@ class AliasesScreenTest {
         compose.waitUntil(5_000) { vm.screen.value == Screen.ALIASES }
         add.assertIsDisplayed()
         waitForText("Aliases")
+    }
+
+    /** With no alias the page says so, without the hint about the rows' switch: there are no rows. */
+    @Test
+    fun withNoneThereIsNoHintAboutRows() {
+        show()
+        waitForText("No aliases yet")
+        assertFalse(compose.onAllNodes(hasText("The switch makes an alias eager", substring = true)).fetchSemanticsNodes().isNotEmpty())
     }
 
     @Test

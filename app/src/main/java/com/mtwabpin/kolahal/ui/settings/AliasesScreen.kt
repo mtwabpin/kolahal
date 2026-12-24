@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:19]
+// LAST_UPDATED: [2026-12-24 Thu 16:20]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -110,7 +110,7 @@ internal fun AliasesScreen(vm: TerminalViewModel) {
                     onEager = { editing.setEager(row, it) },
                 )
             }
-            animatedItem(key = "about") {
+            if (rows.isNotEmpty()) animatedItem(key = "about") {
                 PageHint(
                     "The switch makes an alias eager: it becomes what it stands for as soon as its name is typed at the start of the " +
                             "line, so nothing else starting with that name can be typed. Tap an alias to edit or remove it. Terminal: alias · " +

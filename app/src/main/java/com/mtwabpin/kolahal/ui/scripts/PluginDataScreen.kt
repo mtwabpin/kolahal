@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:19]
+// LAST_UPDATED: [2026-12-24 Thu 16:20]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -128,7 +128,7 @@ internal fun PluginDataScreen(vm: TerminalViewModel) {
             title = { Text(STORED_DATA) },
             subtitle = {
                 Text(
-                    listOfNotNull("${s.name}.${s.lang.ext}", size?.let { PluginData.summary(it) })
+                    listOfNotNull("${s.name}.${s.lang.ext}", size?.takeIf { !it.isNone }?.let { PluginData.summary(it) })
                         .joinToString(" · "),
                 )
             },
@@ -136,7 +136,7 @@ internal fun PluginDataScreen(vm: TerminalViewModel) {
             snackbar = snackbar,
             actions = {
                 Spacer(Modifier.weight(1f))
-                ErrorTextButton(onClick = { confirm = true }, enabled = size?.isNone == false) {
+                if (size?.isNone == false) ErrorTextButton(onClick = { confirm = true }) {
                     IconLabel(R.drawable.ic_delete, "Clear data")
                 }
             },
@@ -157,7 +157,7 @@ internal fun PluginDataScreen(vm: TerminalViewModel) {
             if (database > 0) animatedItem(key = "database") {
                 PageHint("Its database takes ${PluginData.bytes(database)}: the tables it made with db.exec.")
             }
-            animatedItem(key = "about") {
+            if (size?.isNone == false) animatedItem(key = "about") {
                 PageHint(
                     "What the plugin keeps between runs, with store.set and db.exec. Clear data leaves its code, options, " +
                             "secrets and timers. Terminal: plugin data ${s.name} · plugin data ${s.name} clear",

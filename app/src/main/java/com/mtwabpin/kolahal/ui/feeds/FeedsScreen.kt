@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:19]
+// LAST_UPDATED: [2026-12-24 Thu 16:20]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.feeds
 
@@ -614,12 +614,6 @@ private fun FeedListPage(
                 animatedItem(key = "import") {
                     ActionGroup(
                         listOf(
-                            Action(
-                                R.drawable.ic_add,
-                                "Add a feed",
-                                "Paste a site or feed address (RSS or Atom)",
-                                onClick = onAdd
-                            ),
                             Action(
                                 R.drawable.ic_upload,
                                 "Import OPML",
