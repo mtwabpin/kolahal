@@ -1,18 +1,24 @@
-// LAST_UPDATED: [2026-12-24 Thu 13:40]
+// LAST_UPDATED: [2026-12-25 Fri 00:38]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
 import android.content.res.Configuration
 import android.media.AudioManager
 import com.mtwabpin.kolahal.data.ScriptLang
+import com.mtwabpin.kolahal.sourceFile
 import com.mtwabpin.kolahal.ui.scripts.PILL_ICONS
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
-/** The events of [EventTable]: each has all that an event needs, and those about your data run nothing without it allowed. */
+/**
+ * The events of [EventTable]: each has all that an event needs, and those about your data run nothing without it allowed.
+ * The older ones ([ScriptMeta.EVENTS]) are held to the same: each is told to the plugins, and has its icon, its fields and
+ * its place in the guides.
+ */
 class EventTableTest {
     @Test
     fun theEvents() {
@@ -96,5 +102,45 @@ class EventTableTest {
         assertEquals(listOf("1: @on reminder needs a `// @uses reminders` line"), said("// @on battery, reminder", ScriptLang.JS))
         assertEquals(emptyList<String>(), said("-- @on todo, reminder\n-- @uses todos, reminders"))
         assertFalse(said("-- @on dnd").isEmpty())
+    }
+
+    /** An event without a row in the table is one that some receiver tells [TriggerDispatcher.fire], by its name. */
+    @Test
+    fun eachOlderEventIsFired() {
+        val told = Regex("""\bfire\(\s*"([\w-]+)"""")
+        val fired = sourceFile("src/main/java/com/mtwabpin/kolahal").walk().filter { it.extension == "kt" }
+            .flatMap { file -> told.findAll(file.readText()).map { it.groupValues[1] } }.toSet()
+        assertEquals(ScriptMeta.EVENTS.toSet() - EventTable.NAMES.toSet(), fired)
+    }
+
+    /** A switch without an icon is a pill with its word alone among pills with icons, and nothing else says that it was forgotten. */
+    @Test
+    fun eachSwitchHasItsIcon() {
+        val switches = ScriptMeta.EVENTS + ScriptMeta.USES + ScriptAccess.HEADER
+        assertEquals(emptyList<String>(), switches.filter { it !in PILL_ICONS })
+    }
+
+    /** What `event` holds is in the reference, under the event's name. A new event without a sample is named here, or has one. */
+    @Test
+    fun theReferenceHasTheFieldsOfEachEvent() {
+        val fields = ApiDocs.find("event", ScriptLang.LUA)!!.fields.flatMap { f -> f.name.split(", ").map { it to f.doc } }.toMap()
+        val missing = ScriptMeta.EVENTS.flatMap { event ->
+            (ScriptMeta.sampleEvent(event).keys - "name")
+                .filter { !Regex("(?<![\\w-])$event(?![\\w-])").containsMatchIn(fields[it].orEmpty()) }.map { "$event: $it" }
+        }
+        assertEquals(emptyList<String>(), missing)
+        assertEquals(listOf("unlock", "offline", "screen-off"), ScriptMeta.EVENTS.filter { ScriptMeta.sampleEvent(it).size == 1 })
+    }
+
+    /** The guide's table, the reference's and skill.md's name every event: each is a list by hand. */
+    @Test
+    fun theGuidesNameEachEvent() {
+        val docs = File(sourceFile("src").absoluteFile.parentFile.parentFile, "site/src/content/docs/scripting")
+        val guide = File(docs, "overview.md").readText().substringAfter("| Event | When it runs the plugin |").substringBefore("\n\n")
+        val reference = File(docs, "api.mdx").readText().substringAfter("\n### event\n").substringBefore("\nOther runs:")
+        val skill = sourceFile("src/main/assets/skill/scripts.md").readText().substringAfter("| `event.name` |").substringBefore("\n\n")
+        for ((where, text) in mapOf("overview.md" to guide, "api.mdx" to reference, "skill/scripts.md" to skill)) {
+            assertEquals(where, emptyList<String>(), ScriptMeta.EVENTS.filter { "`$it`" !in text })
+        }
     }
 }
