@@ -67,7 +67,7 @@ When you import a file:
 - The `data` section **replaces** what is on the phone: todos, notes, reminders, feeds, the log and so on.
   After that, Kolahal applies the readable sections above. So if you edited those sections by hand, your edits win.
 - Plugin stores and options are matched to their plugin by name. A plugin on the phone that isn't in the file stays, with its
-  options and what it stored, and still gets updates.
+  options, what it stored, its folder and the runs it set, and still gets updates.
 - What the file has of a plugin's `store` replaces what the plugin stored on the phone. A plugin that has nothing stored in
   the file keeps its own.
 - Kolahal schedules reminders, feeds and timers again, and then restarts to load everything.

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 22:38]
+// LAST_UPDATED: [2026-12-25 Fri 00:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -103,7 +103,10 @@ object PluginFolders {
     @VisibleForTesting
     internal fun remember(context: Context, scriptId: Long, tree: Uri) = store(context).set(scriptId.toString(), tree.toString())
 
-    /** Forgets the plugin's folder, and releases its grant when nothing else uses it. The files stay. */
+    /**
+     * Forgets the plugin's folder, and releases its grant when nothing else uses it. The files stay. Also when a restored
+     * backup brought the plugin: it asks for its folder again.
+     */
     fun clear(context: Context, scriptId: Long) {
         val old = of(context, scriptId) ?: return
         store(context).set(scriptId.toString(), null)
@@ -113,10 +116,6 @@ object PluginFolders {
     /** Whether [tree] is the folder of any plugin ([Files.releaseFolder] asks). */
     fun uses(context: Context, tree: Uri): Boolean =
         store(context).all().any { (key, value) -> key.toLongOrNull() != null && value == tree.toString() }
-
-    /** Forgets every plugin's folder: a restored backup replaces the plugins, and each asks for its folder again. */
-    internal fun forgetAll(context: Context) =
-        store(context).all().keys.mapNotNull { it.toLongOrNull() }.forEach { clear(context, it) }
 
     /**
      * Copies where Kolahal keeps plugins and automatic backups into the database, where `:script` reads it: that

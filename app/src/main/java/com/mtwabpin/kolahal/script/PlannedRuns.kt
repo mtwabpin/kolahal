@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 22:02]
+// LAST_UPDATED: [2026-12-25 Fri 00:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -158,12 +158,9 @@ object PlannedRuns {
             })
         }
 
-    /** Forgets everything kept for a script, and its alarm: the script is deleted. */
+    /** Forgets everything kept for a script, and its alarm: the script is deleted, or a restored backup replaces what it had stored when it set them. */
     internal fun forget(context: Context, scriptId: Long) =
         Db.get(context).writableDatabase.transaction(exclusive = false) { drop(context, this, scriptId) }
-
-    /** Forgets every script's runs. A restored backup replaces what the plugins had stored when they set them. */
-    internal fun forgetAll(context: Context) = scriptsIn(context).forEach { forget(context, it) }
 
     /**
      * The alarm of a script went off: starts its runs that are due, the oldest first, and sets the

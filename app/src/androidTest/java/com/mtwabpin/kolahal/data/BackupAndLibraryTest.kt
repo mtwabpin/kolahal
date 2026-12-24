@@ -15,6 +15,8 @@ import com.mtwabpin.kolahal.apps.AppPrefs
 import com.mtwabpin.kolahal.calls.CallEvents
 import com.mtwabpin.kolahal.eventually
 import com.mtwabpin.kolahal.script.Json
+import com.mtwabpin.kolahal.script.PlannedRuns
+import com.mtwabpin.kolahal.script.PluginFolders
 import com.mtwabpin.kolahal.script.PluginParts
 import com.mtwabpin.kolahal.script.LibraryTakeover
 import com.mtwabpin.kolahal.script.ScriptCatalog
@@ -1623,6 +1625,36 @@ class BackupAndLibraryTest {
         } finally {
             file.delete()
             listOf("bktest", "bknew").forEach(catalog::forget)
+        }
+    }
+
+    /** Nor does it lose the runs it set and its folder. One in the file does: what it stored is the file's, and it asks for its folder again. */
+    @Test
+    fun aPluginThatIsntInTheFileKeepsItsRunsAndFolder() {
+        val code = "-- @uses schedule\nlog('x')"
+        val file = File(context.cacheDir, "kolahal-backup-runs.json")
+        val at = System.currentTimeMillis() + 86_400_000
+        fun fill(id: Long, folder: String) {
+            Db.get(context).writableDatabase.insertOrThrow(PlannedRuns.TABLE, null, android.content.ContentValues().apply {
+                put("script", id)
+                put("id", "later")
+                put("at", at)
+            })
+            PluginFolders.remember(context, id, Uri.parse("content://bk/tree/$folder"))
+        }
+        try {
+            val inFile = scripts.create("bktest", ScriptLang.LUA, code)
+            file.writeText(Backup(context).text())
+            val since = scripts.create("bknew", ScriptLang.LUA, code)
+            fill(inFile.id, "one")
+            fill(since.id, "two")
+            Backup(context).import(Uri.fromFile(file))
+            assertEquals(emptyList<String>(), PlannedRuns.of(context, inFile.id).map { it.id })
+            assertNull(PluginFolders.of(context, inFile.id))
+            assertEquals(listOf("later"), PlannedRuns.of(context, since.id).map { it.id })
+            assertEquals("content://bk/tree/two", PluginFolders.of(context, since.id)?.toString())
+        } finally {
+            file.delete()
         }
     }
 

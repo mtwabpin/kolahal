@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:08]
+// LAST_UPDATED: [2026-12-25 Fri 00:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -300,7 +300,7 @@ class PluginFolderRunTest {
         assertFalse(has(deleted))
 
         val restored = plugin(ScriptLang.LUA)
-        PluginFolders.forgetAll(app)
+        PluginFolders.clear(app, restored.id)
         assertFalse(has(restored))
         assertEquals("mine", File(folder.dir, "mine.txt").readText())
     }

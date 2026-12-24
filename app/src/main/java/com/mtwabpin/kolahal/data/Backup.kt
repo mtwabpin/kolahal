@@ -534,9 +534,11 @@ class Backup(private val context: Context) {
                 context,
                 "Scheduling feeds"
             ) { com.mtwabpin.kolahal.feeds.FeedScheduler.sync(context) }
-            // What the plugins had stored is the backup's now, so the runs they set before it go.
-            Quietly.run(context, "Clearing the runs plugins set") { com.mtwabpin.kolahal.script.PlannedRuns.forgetAll(context) }
-            Quietly.run(context, "Clearing the folders plugins had") { com.mtwabpin.kolahal.script.PluginFolders.forgetAll(context) }
+            // What the file's plugins had stored is the backup's now, so the runs they set before it go, and each asks for its
+            // folder again. Any other plugin here has what it stored, and keeps both.
+            val ids = taken.mapNotNull { scripts.byName(it)?.id }
+            Quietly.run(context, "Clearing the runs plugins set") { ids.forEach { com.mtwabpin.kolahal.script.PlannedRuns.forget(context, it) } }
+            Quietly.run(context, "Clearing the folders plugins had") { ids.forEach { com.mtwabpin.kolahal.script.PluginFolders.clear(context, it) } }
             Quietly.run(context, "Scheduling plugins") { ScriptScheduler.syncAll(context) }
         }
         // A backup decides where searches go, what a gesture or a tap on the header runs and what an alias runs. List those worth a look:
