@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-24 Tue 19:38]
+// LAST_UPDATED: [2026-12-25 Fri 01:13]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -15,6 +15,7 @@ import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.apps.AppEntry
 import com.mtwabpin.kolahal.apps.ProfileKind
 import com.mtwabpin.kolahal.ui.DialogBars
+import com.mtwabpin.kolahal.ui.DialogBody
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
 
 /**
@@ -40,10 +41,12 @@ fun ResumeProfileDialog(app: AppEntry, onResume: () -> Unit, onDismiss: () -> Un
             },
             title = { DialogBars(); Text(if (private) "Unlock the private space?" else "Resume work apps?") },
             text = {
-                Text(
-                    if (private) "${app.label} is in your private space, which is locked. Android asks for your lock, then Kolahal opens ${app.label}."
-                    else "${app.label} is a work app, and work apps are paused. Kolahal turns them on, then opens ${app.label}.",
-                )
+                DialogBody {
+                    Text(
+                        if (private) "${app.label} is in your private space, which is locked. Android asks for your lock, then Kolahal opens ${app.label}."
+                        else "${app.label} is a work app, and work apps are paused. Kolahal turns them on, then opens ${app.label}.",
+                    )
+                }
             },
             confirmButton = {
                 TextButton(

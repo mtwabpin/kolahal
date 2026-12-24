@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:41]
+// LAST_UPDATED: [2026-12-25 Fri 01:13]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.editor
 
@@ -73,6 +73,7 @@ import com.mtwabpin.kolahal.currentHaptics
 import com.mtwabpin.kolahal.script.PlannedRuns
 import com.mtwabpin.kolahal.script.PluginShare
 import com.mtwabpin.kolahal.ui.DialogBars
+import com.mtwabpin.kolahal.ui.DialogBody
 import com.mtwabpin.kolahal.ui.Labeled
 import com.mtwabpin.kolahal.ui.closeOut
 import com.mtwabpin.kolahal.ui.fieldColors
@@ -227,7 +228,7 @@ internal fun RunWithDialog(
             },
             containerColor = if (material) AlertDialogDefaults.containerColor else Term.surface,
             text = {
-                Column {
+                DialogBody {
                     TextField(
                         shape = TextFieldDefaults.roundedShape,
                         colors = fieldColors(),
@@ -490,28 +491,30 @@ internal fun GotoLineDialog(lineCount: Int, onDismiss: () -> Unit, onGo: (Int) -
             onDismissRequest = onDismiss,
             title = { DialogBars(); Text("Go to line") },
             text = {
-                TextField(
-                    shape = TextFieldDefaults.roundedShape,
-                    colors = fieldColors(),
-                    value = text,
-                    onValueChange = { text = it.filter(Char::isDigit).take(9) },
-                    label = { Text("Line (1–$lineCount)") },
-                    singleLine = true,
-                    isError = text.isNotEmpty() && line == null,
-                    keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.Number,
-                        imeAction = ImeAction.Go
-                    ),
-                    keyboardActions = KeyboardActions(onGo = { line?.let(onGo) }),
-                    modifier = Modifier.noAutofill()
-                        .focusRequester(focus)
-                        .onPreviewKeyEvent { e ->
-                            if (e.type == KeyEventType.KeyDown && e.isEnter()) {
-                                line?.let(onGo)
-                                true
-                            } else false
-                        },
-                )
+                DialogBody {
+                    TextField(
+                        shape = TextFieldDefaults.roundedShape,
+                        colors = fieldColors(),
+                        value = text,
+                        onValueChange = { text = it.filter(Char::isDigit).take(9) },
+                        label = { Text("Line (1–$lineCount)") },
+                        singleLine = true,
+                        isError = text.isNotEmpty() && line == null,
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Number,
+                            imeAction = ImeAction.Go
+                        ),
+                        keyboardActions = KeyboardActions(onGo = { line?.let(onGo) }),
+                        modifier = Modifier.noAutofill()
+                            .focusRequester(focus)
+                            .onPreviewKeyEvent { e ->
+                                if (e.type == KeyEventType.KeyDown && e.isEnter()) {
+                                    line?.let(onGo)
+                                    true
+                                } else false
+                            },
+                    )
+                }
             },
             confirmButton = {
                 TextButton(

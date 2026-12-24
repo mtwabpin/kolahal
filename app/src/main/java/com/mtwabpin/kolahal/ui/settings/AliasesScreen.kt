@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:56]
+// LAST_UPDATED: [2026-12-25 Fri 01:13]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -51,6 +51,7 @@ import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.terminal.AliasEditing
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.terminal.commands.Aliases
+import com.mtwabpin.kolahal.ui.DialogBody
 import com.mtwabpin.kolahal.ui.EmptyPage
 import com.mtwabpin.kolahal.ui.EmptyPicture
 import com.mtwabpin.kolahal.ui.animatedItem
@@ -220,7 +221,7 @@ private fun AliasDialog(
         icon = { Icon(painterResource(R.drawable.ic_shortcut), null) },
         title = { DialogBars(); Text(if (row == null) "Add alias" else "Edit alias") },
         text = {
-            Column {
+            DialogBody {
                 TextField(
                     shape = TextFieldDefaults.roundedShape,
                     colors = fieldColors(),

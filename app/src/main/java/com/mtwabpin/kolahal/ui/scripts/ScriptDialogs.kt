@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:28]
+// LAST_UPDATED: [2026-12-25 Fri 01:13]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -65,6 +65,7 @@ import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.ConnectedChoices
 import com.mtwabpin.kolahal.ui.ConfirmDialog
 import com.mtwabpin.kolahal.ui.DialogBars
+import com.mtwabpin.kolahal.ui.DialogBody
 import com.mtwabpin.kolahal.ui.DialogButtons
 import com.mtwabpin.kolahal.ui.ErrorTextButton
 import com.mtwabpin.kolahal.ui.IconLabel
@@ -155,7 +156,7 @@ private fun RestoreDialog(
         icon = { Icon(painterResource(R.drawable.ic_refresh), null) },
         title = { DialogBars(); Text("${if (update) "Update" else "Reset"} ${s.name}.${s.lang.ext}?") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            DialogBody(4.dp) {
                 Text(
                     if (update) "Your edits will be lost. It gets the new shared version."
                     else "Your edits will be lost. It gets the shared version back.",
@@ -364,7 +365,7 @@ internal fun SecretDialog(
         properties = DialogProperties(securePolicy = SecureFlagPolicy.SecureOn),
         title = { DialogBars(); Text("${secret.name} for $script") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            DialogBody(8.dp) {
                 if (secret.desc.isNotBlank()) Text(
                     secret.desc,
                     style = MaterialTheme.typography.bodyMedium
@@ -461,7 +462,7 @@ internal fun OptionDialog(
         onDismissRequest = onDismiss,
         title = { DialogBars(); Text(title) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            DialogBody(8.dp) {
                 if (option.desc.isNotBlank()) Text(
                     option.desc,
                     style = MaterialTheme.typography.bodyMedium
@@ -541,29 +542,31 @@ internal fun RenameDialog(
         icon = { Icon(painterResource(R.drawable.ic_edit), null) },
         title = { DialogBars(); Text("Rename ${s.name}.${s.lang.ext}") },
         text = {
-            TextField(
-                shape = TextFieldDefaults.roundedShape,
-                colors = fieldColors(),
-                value = name,
-                onValueChange = { name = it },
-                label = { Text("Name") },
-                suffix = { Text(".${s.lang.ext}") },
-                singleLine = true,
-                isError = problem != null,
-                supportingText = {
-                    Text(
-                        problem
-                            ?: "Its keys, timers and status line are kept. A copy from Get plugins becomes yours and no longer gets updates."
-                    )
-                },
-                keyboardOptions = KeyboardOptions(
-                    autoCorrectEnabled = false,
-                    capitalization = KeyboardCapitalization.None,
-                    imeAction = ImeAction.Done
-                ),
-                keyboardActions = KeyboardActions(onDone = { if (valid) onRename(clean) }),
-                modifier = Modifier.noAutofill().fillMaxWidth(),
-            )
+            DialogBody {
+                TextField(
+                    shape = TextFieldDefaults.roundedShape,
+                    colors = fieldColors(),
+                    value = name,
+                    onValueChange = { name = it },
+                    label = { Text("Name") },
+                    suffix = { Text(".${s.lang.ext}") },
+                    singleLine = true,
+                    isError = problem != null,
+                    supportingText = {
+                        Text(
+                            problem
+                                ?: "Its keys, timers and status line are kept. A copy from Get plugins becomes yours and no longer gets updates."
+                        )
+                    },
+                    keyboardOptions = KeyboardOptions(
+                        autoCorrectEnabled = false,
+                        capitalization = KeyboardCapitalization.None,
+                        imeAction = ImeAction.Done
+                    ),
+                    keyboardActions = KeyboardActions(onDone = { if (valid) onRename(clean) }),
+                    modifier = Modifier.noAutofill().fillMaxWidth(),
+                )
+            }
         },
         confirmButton = {
             TextButton(

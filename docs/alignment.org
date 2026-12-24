@@ -47,6 +47,7 @@ Each keeps one of the lines above. Don't write its padding again: a copy is what
 | Chips or buttons that wrap                      | =WrapRow=                                                  | =GuiComponents=             |
 | The 2 dp between rows, where the page's list has no gap of its own | =Modifier.rowGap()=                     | =GuiComponents=             |
 | A sheet, its title, its sections                | =GuiSheet=, =SheetTitle=, =SheetSection=                   | =GuiComponents=             |
+| What a dialog says, between title and buttons   | =DialogBody=, which scrolls; Material's dialog cuts it off | =GuiComponents=             |
 | Two buttons in one place of a dialog            | =DialogButtons=                                            | =GuiComponents=             |
 | One button at the foot of a page with a list    | =PageBar(end = …)=                                         | =PageBar=                   |
 | What a bottom bar holds                         | =Modifier.bottomBarRoom()=                                 | =PageBar=                   |

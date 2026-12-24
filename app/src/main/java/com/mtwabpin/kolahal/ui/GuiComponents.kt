@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:36]
+// LAST_UPDATED: [2026-12-25 Fri 01:13]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -391,6 +391,18 @@ internal fun largeText(): Boolean = LocalDensity.current.fontScale > 1.3f
 /** This width for a card of a set width with a name in it: up to half wider as the text grows, so the name still fits. */
 @Composable
 internal fun Dp.withText(): Dp = this * LocalDensity.current.fontScale.coerceIn(1f, 1.5f)
+
+/**
+ * What stands between a dialog's title and its buttons, one under the other, [gap] apart. Material's dialog keeps the
+ * buttons and cuts off what doesn't fit over them: with large text, over the keyboard, or on a phone on its side. This
+ * scrolls instead, and goes to the field one types in.
+ */
+@Composable
+internal fun DialogBody(gap: Dp = 0.dp, content: @Composable ColumnScope.() -> Unit) = Column(
+    Modifier.verticalScroll(rememberScrollState()),
+    verticalArrangement = Arrangement.spacedBy(gap),
+    content = content,
+)
 
 /** Two buttons in one place of a dialog, as Clear beside Cancel: 8 dp apart, as the dialog's own two are. */
 @Composable
@@ -906,7 +918,7 @@ internal fun ConfirmDialog(
             { Icon(painterResource(icon), null) }
         } else null,
         title = { DialogBars(); Text(title) },
-        text = { Text(text) },
+        text = { DialogBody { Text(text) } },
         confirmButton = { ErrorTextButton(onClick = onConfirm) { Text(confirm) } },
         dismissButton = {
             TextButton(shapes = ButtonDefaults.shapes(), onClick = onDismiss) {

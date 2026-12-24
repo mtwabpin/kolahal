@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:49]
+// LAST_UPDATED: [2026-12-25 Fri 01:13]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.totp
 
@@ -57,6 +57,7 @@ import com.mtwabpin.kolahal.totp.TotpInput
 import com.mtwabpin.kolahal.ui.ConfirmDialog
 import com.mtwabpin.kolahal.ui.ConnectedChoices
 import com.mtwabpin.kolahal.ui.DialogBars
+import com.mtwabpin.kolahal.ui.DialogBody
 import com.mtwabpin.kolahal.ui.ErrorTextButton
 import com.mtwabpin.kolahal.ui.FieldLabel
 import com.mtwabpin.kolahal.ui.GuiSheet
@@ -99,7 +100,7 @@ internal fun BetaDialog(onClose: () -> Unit, onAccept: () -> Unit) {
         properties = DialogProperties(dismissOnClickOutside = false),
         modifier = Modifier.testTag("totp-beta"),
         title = { DialogBars(); Text(BETA_TITLE) },
-        text = { Text(BETA_TEXT) },
+        text = { DialogBody { Text(BETA_TEXT) } },
         confirmButton = { TextButton(shapes = ButtonDefaults.shapes(), onClick = onAccept) { Text("I understand") } },
         dismissButton = { TextButton(shapes = ButtonDefaults.shapes(), onClick = onClose) { Text("Close") } },
     )
@@ -384,7 +385,7 @@ internal fun RenameDialog(account: TotpAccount, onDismiss: () -> Unit, onSave: (
         modifier = Modifier.testTag("totp-rename"),
         title = { DialogBars(); Text("Rename") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            DialogBody(12.dp) {
                 TotpField(issuer, { issuer = it }, "Issuer", "totp-rename-issuer",
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Next))
                 TotpField(name, { name = it }, "Name", "totp-rename-name",
@@ -414,7 +415,7 @@ internal fun ExportPasswordDialog(onDismiss: () -> Unit, onExport: (CharArray) -
         modifier = Modifier.testTag("totp-export-password"),
         title = { DialogBars(); Text("Encrypted export") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            DialogBody(12.dp) {
                 Text("Only this password opens the file. Aegis and Kolahal can import it.")
                 SecretField(password, { password = it }, "Password", "totp-export-pw", done = ImeAction.Next)
                 SecretField(again, { again = it }, "Password again", "totp-export-pw-again", error = problem)
@@ -440,7 +441,7 @@ internal fun PlainExportDialog(onDismiss: () -> Unit, onExport: () -> Unit) {
         modifier = Modifier.testTag("totp-export-plain"),
         icon = { Icon(painterResource(R.drawable.ic_lock_open), null) },
         title = { DialogBars(); Text("Export without a password?") },
-        text = { Text(PLAIN_WARNING) },
+        text = { DialogBody { Text(PLAIN_WARNING) } },
         confirmButton = { ErrorTextButton(onClick = onExport) { Text("Export") } },
         dismissButton = { TextButton(shapes = ButtonDefaults.shapes(), onClick = onDismiss) { Text("Cancel") } },
     )
@@ -468,7 +469,7 @@ internal fun TaskDialog(task: TotpTask, actions: TotpActions) {
                 modifier = Modifier.testTag("totp-import-password"),
                 title = { DialogBars(); Text(IMPORT_PASSWORD_TITLE) },
                 text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    DialogBody(12.dp) {
                         Text(IMPORT_PASSWORD_TEXT)
                         SecretField(
                             password,

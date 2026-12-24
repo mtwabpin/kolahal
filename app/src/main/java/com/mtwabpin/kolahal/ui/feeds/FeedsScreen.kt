@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:36]
+// LAST_UPDATED: [2026-12-25 Fri 01:13]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.feeds
 
@@ -7,7 +7,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -97,6 +96,7 @@ import com.mtwabpin.kolahal.script.Files
 import com.mtwabpin.kolahal.terminal.GuiWindow
 import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
+import com.mtwabpin.kolahal.ui.DialogBody
 import com.mtwabpin.kolahal.ui.EmptyPage
 import com.mtwabpin.kolahal.ui.EmptyPicture
 import com.mtwabpin.kolahal.ui.MenuPopup
@@ -888,7 +888,7 @@ private fun FeedAddressDialog(
         icon = { Icon(painterResource(R.drawable.ic_rss), null) },
         title = { DialogBars(); Text(title) },
         text = {
-            Column {
+            DialogBody {
                 TextField(
                     shape = TextFieldDefaults.roundedShape,
                     colors = fieldColors(),

@@ -1,11 +1,13 @@
-// LAST_UPDATED: [2026-12-24 Thu 18:26]
+// LAST_UPDATED: [2026-12-25 Fri 01:13]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
 import android.app.Application
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.mtwabpin.kolahal.LogLinesSince
@@ -48,6 +50,14 @@ class NotificationAccessTest {
         assertEquals(false, answer)
         compose.onNodeWithText("Allow").performClick()
         assertEquals(true, answer)
+    }
+
+    /** With large text, what is said is taller than the dialog: its last words are a scroll away, not cut off. */
+    @Test
+    fun theWholeTextIsInReach() {
+        compose.setContent { NotificationAccessDialog(onAllow = {}, onDismiss = {}) }
+        compose.onNodeWithText("Android's Notification access screen opens next", substring = true).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Allow").assertIsDisplayed()
     }
 
     /** `allow read-notifications` with access off asks before anything opens; Not now leaves a line to ask again. */

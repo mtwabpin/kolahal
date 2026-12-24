@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:32]
+// LAST_UPDATED: [2026-12-25 Fri 01:13]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.assistant
 
@@ -53,6 +53,7 @@ import com.mtwabpin.kolahal.ui.Action
 import com.mtwabpin.kolahal.ui.ConfirmDialog
 import com.mtwabpin.kolahal.ui.ConnectedChoices
 import com.mtwabpin.kolahal.ui.DialogBars
+import com.mtwabpin.kolahal.ui.DialogBody
 import com.mtwabpin.kolahal.ui.GroupHeader
 import com.mtwabpin.kolahal.ui.PageHint
 import com.mtwabpin.kolahal.ui.RowEndIconButton
@@ -265,7 +266,7 @@ private fun KeyDialog(service: Service, onDismiss: () -> Unit, onSave: (String) 
         onDismissRequest = onDismiss,
         title = { DialogBars(); Text("${service.company} API key") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            DialogBody(12.dp) {
                 Text("It's kept sealed on this phone, never in a backup, and sent only to ${service.host}.")
                 TextField(
                     shape = TextFieldDefaults.roundedShape,

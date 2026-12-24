@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 15:50]
+// LAST_UPDATED: [2026-12-25 Fri 01:13]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.wallpaper
 
@@ -13,10 +13,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -93,6 +91,7 @@ import com.mtwabpin.kolahal.terminal.ShaderActions
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.ConnectedChoices
 import com.mtwabpin.kolahal.ui.DialogBars
+import com.mtwabpin.kolahal.ui.DialogBody
 import com.mtwabpin.kolahal.ui.ErrorTextButton
 import com.mtwabpin.kolahal.ui.LocalStepAside
 import com.mtwabpin.kolahal.ui.PageBack
@@ -481,7 +480,7 @@ private fun PictureComposer(name: String, config: Config, onBack: () -> Unit, on
             icon = { Icon(painterResource(R.drawable.ic_wallpaper), null) },
             title = { DialogBars(); Text(PictureMath.QUESTION) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                DialogBody(16.dp) {
                     Text(PictureMath.replaces(a.live))
                     ConnectedChoices(PictureWallpaper.Where.entries.map { it.name }, where.name, tagPrefix = "picture-where ",
                         label = { PictureWallpaper.Where.valueOf(it).label }) { where = PictureWallpaper.Where.valueOf(it) }

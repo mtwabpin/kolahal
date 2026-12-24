@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 00:36]
+// LAST_UPDATED: [2026-12-25 Fri 01:13]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.editor
 
@@ -33,6 +33,7 @@ import com.mtwabpin.kolahal.terminal.LogAction
 import com.mtwabpin.kolahal.ui.ActionMenu
 import com.mtwabpin.kolahal.ui.ActionSheet
 import com.mtwabpin.kolahal.ui.DialogBars
+import com.mtwabpin.kolahal.ui.DialogBody
 import com.mtwabpin.kolahal.ui.crossFade
 import com.mtwabpin.kolahal.ui.editor.TextEditorViewModel.Phase
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
@@ -216,7 +217,7 @@ internal fun EditorQuestion(
         AlertDialog(
             onDismissRequest = onCancel,
             title = { DialogBars(); Text(title) },
-            text = { Text(text) },
+            text = { DialogBody { Text(text) } },
             confirmButton = {
                 TextButton(
                     shapes = ButtonDefaults.shapes(),

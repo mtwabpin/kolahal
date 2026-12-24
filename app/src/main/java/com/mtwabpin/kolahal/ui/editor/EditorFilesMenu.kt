@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:03]
+// LAST_UPDATED: [2026-12-25 Fri 01:13]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.editor
 
@@ -39,6 +39,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.script.PluginPack
 import com.mtwabpin.kolahal.ui.DialogBars
+import com.mtwabpin.kolahal.ui.DialogBody
 import com.mtwabpin.kolahal.ui.MenuPopup
 import com.mtwabpin.kolahal.ui.fieldColors
 import com.mtwabpin.kolahal.ui.inViewAtOpen
@@ -153,25 +154,27 @@ internal fun FileNameDialog(
             onDismissRequest = onDismiss,
             title = { DialogBars(); Text(title) },
             text = {
-                TextField(
-                    shape = TextFieldDefaults.roundedShape,
-                    colors = fieldColors(),
-                    value = value,
-                    // A capital from the keyboard is the small letter: names have no others.
-                    onValueChange = { value = it.copy(text = it.text.lowercase()) },
-                    label = { Text("Name") },
-                    suffix = { Text(".$ext") },
-                    supportingText = { Text(why ?: hint) },
-                    isError = why != null,
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(
-                        autoCorrectEnabled = false,
-                        capitalization = KeyboardCapitalization.None,
-                        imeAction = ImeAction.Done,
-                    ),
-                    keyboardActions = KeyboardActions(onDone = { done() }),
-                    modifier = Modifier.noAutofill().focusRequester(focus).testTag("file-name"),
-                )
+                DialogBody {
+                    TextField(
+                        shape = TextFieldDefaults.roundedShape,
+                        colors = fieldColors(),
+                        value = value,
+                        // A capital from the keyboard is the small letter: names have no others.
+                        onValueChange = { value = it.copy(text = it.text.lowercase()) },
+                        label = { Text("Name") },
+                        suffix = { Text(".$ext") },
+                        supportingText = { Text(why ?: hint) },
+                        isError = why != null,
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(
+                            autoCorrectEnabled = false,
+                            capitalization = KeyboardCapitalization.None,
+                            imeAction = ImeAction.Done,
+                        ),
+                        keyboardActions = KeyboardActions(onDone = { done() }),
+                        modifier = Modifier.noAutofill().focusRequester(focus).testTag("file-name"),
+                    )
+                }
             },
             confirmButton = {
                 TextButton(shapes = ButtonDefaults.shapes(), onClick = ::done, enabled = ready) { Text(confirm) }

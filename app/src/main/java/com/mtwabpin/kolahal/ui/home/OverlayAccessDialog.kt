@@ -1,9 +1,7 @@
-// LAST_UPDATED: [2026-12-23 Wed 22:43]
+// LAST_UPDATED: [2026-12-25 Fri 01:13]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -17,6 +15,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.ui.DialogBars
+import com.mtwabpin.kolahal.ui.DialogBody
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
 
 /**
@@ -37,7 +36,7 @@ fun OverlayAccessDialog(onAllow: () -> Unit, onDismiss: () -> Unit) {
             icon = { Icon(painterResource(R.drawable.ic_shader), null) },
             title = { DialogBars(); Text("Let Kolahal display over other apps?") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                DialogBody(10.dp) {
                     Text(OVERLAY_ACCESS_WHAT)
                     Text(OVERLAY_ACCESS_POINTS)
                     Text(OVERLAY_ACCESS_DATA)

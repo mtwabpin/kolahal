@@ -1,9 +1,7 @@
-// LAST_UPDATED: [2026-12-24 Thu 18:26]
+// LAST_UPDATED: [2026-12-25 Fri 01:13]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -17,6 +15,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.ui.DialogBars
+import com.mtwabpin.kolahal.ui.DialogBody
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
 
 /**
@@ -37,7 +36,7 @@ fun NotificationAccessDialog(onAllow: () -> Unit, onDismiss: () -> Unit) {
             icon = { Icon(painterResource(R.drawable.ic_notifications), null) },
             title = { DialogBars(); Text("Let Kolahal read your notifications?") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                DialogBody(10.dp) {
                     Text("With notification access, Kolahal reads the notifications your apps post: which app, the title and the text.")
                     Text(
                         "• They show in the log as they arrive, and with notifs.\n" +

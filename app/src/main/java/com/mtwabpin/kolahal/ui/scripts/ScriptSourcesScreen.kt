@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:19]
+// LAST_UPDATED: [2026-12-25 Fri 01:13]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -37,6 +37,7 @@ import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.script.ScriptCatalog
 import com.mtwabpin.kolahal.script.ScriptSources
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
+import com.mtwabpin.kolahal.ui.DialogBody
 import com.mtwabpin.kolahal.ui.animatedItem
 import com.mtwabpin.kolahal.ui.animatedItemsIndexed
 import com.mtwabpin.kolahal.ui.DialogBars
@@ -166,7 +167,7 @@ private fun AddSourceDialog(onDismiss: () -> Unit, onAdd: (ScriptSources.Source)
         icon = { Icon(painterResource(R.drawable.ic_download), null) },
         title = { DialogBars(); Text("Add source") },
         text = {
-            Column {
+            DialogBody {
                 TextField(
                     shape = TextFieldDefaults.roundedShape,
                     colors = fieldColors(),

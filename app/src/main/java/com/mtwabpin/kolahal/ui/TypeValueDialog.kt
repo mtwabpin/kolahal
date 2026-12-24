@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:47]
+// LAST_UPDATED: [2026-12-25 Fri 01:13]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -77,36 +77,38 @@ internal fun <T : Any> TypeValueDialog(
         onDismissRequest = onDismiss,
         title = { DialogBars(); Text(title) },
         text = {
-            TextField(
-                shape = TextFieldDefaults.roundedShape,
-                colors = fieldColors(),
-                value = text,
-                onValueChange = {
-                    text = it
-                    tried = false
-                },
-                singleLine = true,
-                isError = typed == null && (text.text.isNotBlank() || tried),
-                supportingText = { Text(range) },
-                keyboardOptions = KeyboardOptions(
-                    keyboardType = if (decimals) KeyboardType.Decimal else KeyboardType.Number,
-                    imeAction = ImeAction.Done,
-                ),
-                keyboardActions = KeyboardActions(onDone = { applyTyped() }),
-                modifier = Modifier.noAutofill()
-                    .fillMaxWidth()
-                    .focusRequester(focus)
-                    // Enter on a keyboard that sends keys rather than Done.
-                    .onPreviewKeyEvent { e ->
-                        if (e.type == KeyEventType.KeyDown && (e.key == Key.Enter || e.key == Key.NumPadEnter)) {
-                            applyTyped()
-                            true
-                        } else false
-                    }
-                    .testTag("type-value"),
-            )
-            // In the dialog's own window, once the box is there: the keyboard opens with it.
-            LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+            DialogBody {
+                TextField(
+                    shape = TextFieldDefaults.roundedShape,
+                    colors = fieldColors(),
+                    value = text,
+                    onValueChange = {
+                        text = it
+                        tried = false
+                    },
+                    singleLine = true,
+                    isError = typed == null && (text.text.isNotBlank() || tried),
+                    supportingText = { Text(range) },
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = if (decimals) KeyboardType.Decimal else KeyboardType.Number,
+                        imeAction = ImeAction.Done,
+                    ),
+                    keyboardActions = KeyboardActions(onDone = { applyTyped() }),
+                    modifier = Modifier.noAutofill()
+                        .fillMaxWidth()
+                        .focusRequester(focus)
+                        // Enter on a keyboard that sends keys rather than Done.
+                        .onPreviewKeyEvent { e ->
+                            if (e.type == KeyEventType.KeyDown && (e.key == Key.Enter || e.key == Key.NumPadEnter)) {
+                                applyTyped()
+                                true
+                            } else false
+                        }
+                        .testTag("type-value"),
+                )
+                // In the dialog's own window, once the box is there: the keyboard opens with it.
+                LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+            }
         },
         confirmButton = {
             TextButton(
