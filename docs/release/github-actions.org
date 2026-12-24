@@ -165,7 +165,8 @@ gh run download <run id> -n kolahal-X.Y.Z-apks    # both APKs, signed with the r
 These need an emulator or a phone, so they stay out of GitHub Actions:
 
 - the on-device tests (=connectedDebugAndroidTest= or =tools/device-tests.sh=, on the emulator
-  only), and the coverage figure in README.org → Tests that comes from them (=tools/coverage.pl=);
+  only);
+- the coverage figure in README.org → Tests (=tools/coverage.pl=), about once a week, apart from releases;
 - regenerating the startup (baseline) profile;
 - installing the release on the maintainer's phone.
 

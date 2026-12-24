@@ -581,8 +581,8 @@ Most conflicts come from a few shared lists, not from the code a feature adds. T
   =Stores.PREFS= and the pages in =SettingsCatalog=. Keep them that way, and add yours beside related
   entries rather than at the end, where everyone else is adding too.
 - A new script API goes in =HostApi= as usual, but keep long logic in its own file and call it from there.
-- Leave these to the maintainer, who sets them when releasing: the version in =app/build.gradle.kts=
-  and =site/package.json=, =docs/release/notes/=, and the coverage figure in =README.org=.
+- Leave these to the maintainer: the version in =app/build.gradle.kts= and =site/package.json= and
+  =docs/release/notes/=, set when releasing, and the coverage figure in =README.org=, measured about once a week.
 - Do one thing per pull request, and don't reformat or move code you aren't otherwise changing.
 - A file is worth splitting when it holds separate concerns that change for different reasons, not
   because it's long. =ui/home/AppSelector.kt= is one long gesture: it stays whole. =script/HostApi.kt=
