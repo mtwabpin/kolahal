@@ -1,10 +1,11 @@
-// LAST_UPDATED: [2026-12-24 Thu 15:09]
+// LAST_UPDATED: [2026-12-25 Fri 00:19]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
 import android.content.Context
 import androidx.core.content.edit
 import com.mtwabpin.kolahal.BuildConfig
+import com.mtwabpin.kolahal.data.Saving
 import com.mtwabpin.kolahal.data.Script
 import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.data.ScriptRepository
@@ -275,13 +276,13 @@ class ScriptCatalog(private val context: Context) {
 
     /**
      * Keeps [raw] as [source]'s list, read now from version [folder] (null: the general list), with
-     * the folder and this Kolahal's version ([readKept]).
+     * the folder and this Kolahal's version ([readKept]). When it can't be written, as on a full phone, the list kept before stays.
      */
     @androidx.annotation.VisibleForTesting
     internal fun keep(source: ScriptSources.Source, raw: String, folder: String? = null) {
-        cacheFile(source).writeText(
-            ScriptSources.keptText(ScriptSources.Read(raw, folder), BuildConfig.VERSION_NAME)
-        )
+        val text = ScriptSources.keptText(ScriptSources.Read(raw, folder), BuildConfig.VERSION_NAME)
+        // One at a time: the daily check and Get more may read the list together.
+        synchronized(Parsed) { Saving.file(cacheFile(source), text) }
         Parsed.byFile.remove(cacheFile(source).path)
         prefs.edit(commit = true) { putLong(fetchedKey(source), System.currentTimeMillis()) }
     }

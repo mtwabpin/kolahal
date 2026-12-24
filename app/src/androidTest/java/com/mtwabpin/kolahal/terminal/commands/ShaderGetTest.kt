@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:18]
+// LAST_UPDATED: [2026-12-25 Fri 00:19]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -24,6 +24,7 @@ import com.mtwabpin.kolahal.shader.ShaderStore
 import com.mtwabpin.kolahal.shader.ShaderUpdates
 import com.mtwabpin.kolahal.shader.Shaders
 import com.mtwabpin.kolahal.waitUntil
+import java.io.File
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -129,6 +130,24 @@ class ShaderGetTest {
     fun updateNeedsAnInstalledShader() {
         Shaders.save(context, "sg-own", code)
         run("shader get --update", "No shader was installed with 'shader get'")
+    }
+
+    /** A list that can't be written leaves the one kept before as it was, and says why. */
+    @Test
+    fun aListThatCantBeKeptLeavesTheOneBefore() {
+        lists.listed(glow)
+        lists.serve(glow, later)
+        // Something in the way of the file that the list is written to first.
+        val part = File(context.filesDir, "script-catalog.json.part")
+        assertTrue(File(part, "in-the-way").mkdirs())
+        try {
+            val listing = lists.catalog.listing(ScriptSources.DEFAULT, refresh = true)
+            assertEquals(listOf("sg-glow"), listing.shaders.map { it.name })
+            assertTrue(listing.error != null)
+        } finally {
+            part.deleteRecursively()
+        }
+        assertEquals(listOf("sg-glow", "sg-later"), lists.catalog.listing(ScriptSources.DEFAULT, refresh = true).shaders.map { it.name })
     }
 
     // ---- installing ------------------------------------------------------------------------
