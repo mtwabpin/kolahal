@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:20]
+// LAST_UPDATED: [2026-12-24 Thu 17:34]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.feeds
 
@@ -207,7 +207,8 @@ class FeedsScreenTest {
         InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
         compose.waitFor("the menu is still open") { compose.onAllNodesWithText("Export OPML").fetchSemanticsNodes().isEmpty() }
         compose.onNodeWithText("Add a feed").assertDoesNotExist()
-        compose.onNodeWithText("Add feed").performClick()
+        // The button's words are its icon's description, for a screen reader: the text beside it is left out there.
+        compose.onNode(hasContentDescription("Add feed") and hasClickAction()).performClick()
         compose.onNodeWithText("Feed URL").assertExists()
     }
 
