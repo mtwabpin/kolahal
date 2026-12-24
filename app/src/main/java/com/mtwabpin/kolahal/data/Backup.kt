@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 15:09]
+// LAST_UPDATED: [2026-12-24 Thu 16:28]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -389,7 +389,7 @@ class Backup(private val context: Context) {
         var disabled = 0
         // One for this import: it keeps a later entry with the same name from switching the script on.
         val importer = ScriptImport(context)
-        // The file's plugins that came in. Any other plugin here isn't the file's, whatever its name, and keeps its own database.
+        // The file's plugins that came in. Any other plugin here isn't the file's, whatever its name, and keeps its own data and database.
         val taken = HashSet<String>()
         (root["scripts"] as? List<*>)?.filterIsInstance<Map<*, *>>()?.forEach { m ->
             val name = m["name"]?.toString()?.lowercase()
@@ -471,7 +471,7 @@ class Backup(private val context: Context) {
                 }
                 .onFailure { skipped += "widgets" }
         }
-        if (data != null) FullBackup.importScriptStores(context, data)
+        if (data != null) FullBackup.importScriptStores(context, data, taken)
         // A backup from 1.15 or older has plugins from the library that came with Kolahal then.
         Quietly.run(context, "Updating library plugins") { LibraryTakeover.run(context) }
         // The last thing replaced, and before the timers are set again below: a plugin's next run finds all of its data.

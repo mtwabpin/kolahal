@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 15:07]
+// LAST_UPDATED: [2026-12-24 Thu 16:07]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.editor
 
@@ -19,13 +19,19 @@ import com.mtwabpin.kolahal.data.Script
 import com.mtwabpin.kolahal.data.sha256Hex
 import com.mtwabpin.kolahal.script.PluginPack
 import com.mtwabpin.kolahal.terminal.CodePlace
+import com.mtwabpin.kolahal.terminal.CodeSave
+import com.mtwabpin.kolahal.terminal.FilesSave
 import com.mtwabpin.kolahal.terminal.FilesToSave
+import com.mtwabpin.kolahal.terminal.ModuleUndo
 import com.mtwabpin.kolahal.terminal.SaveRequest
 import java.io.File
 import java.util.concurrent.TimeUnit
 
 /** A message's line of code, and the words around it: "Saved · " [before], what is wrong there ([said]), and the [hint] for a tap. */
 internal class EditorPlace(val at: CodePlace, val said: String, val before: String = "", val hint: String = "")
+
+/** A file that was deleted in the editor: its name, the [undo] that brings it back, and what the editor had of it ([state]), unsaved text too. */
+internal class DeletedFile(val name: String, val undo: ModuleUndo, val state: EditorState? = null)
 
 /**
  * The files of one plugin in its editor: the [main] file and its modules, each with a text, a cursor, undo steps and a stored
@@ -124,15 +130,60 @@ internal class EditorFiles(
         )
     }
 
-    /** [files] were saved. A module that the main file doesn't name in its `@modules` line any more ([named]) leaves the editor. */
-    fun saved(files: FilesToSave, named: List<String>) {
-        files.main?.let { main.saved = it.text }
+    /**
+     * [files] were saved, as [save] says: those it held back keep their unsaved text. A module that the main file doesn't name
+     * in its `@modules` line any more leaves the editor.
+     */
+    fun saved(files: FilesToSave, save: FilesSave) {
+        if (files.main != null || save.main != null) {
+            val code = save.main ?: files.main!!.text
+            // The save put the name of a deleted module in the line again. What was typed since stays, as unsaved text.
+            if (code != main.value.text && main.value.text == (files.main?.text ?: main.saved)) main.replaceWithStored(code)
+            main.saved = code
+        }
         for ((name, request) in files.modules) {
             val state = states[name] ?: continue
+            if (name in save.held) continue
             state.saved = request.text
-            if (name in named || state.dirty) continue
+            if (name in save.names || state.dirty) continue
             if (messages.value?.text == DELETED_NOTE.format(label(name))) messages.value = null
             remove(name)
+        }
+    }
+
+    /** What is said of the files that a save held back ([FilesSave.held]), or null for none. [saved]: whether it says that the others were saved. */
+    fun held(held: Map<String, String>, saved: Boolean): String? {
+        val (name, why) = held.entries.firstOrNull() ?: return null
+        val more = if (held.size > 1) " (and ${held.size - 1} more)" else ""
+        return (if (saved) "Saved, but not ${label(name)}: " else "${label(name)} isn't saved: ") + why + more
+    }
+
+    /** How many saves are under way ([saving]). */
+    private var saves = 0
+
+    /** What [stored] was given while a save was under way. */
+    private var waiting: Pair<String, Map<String, String>>? = null
+
+    /**
+     * Saves [files] with [save], and takes in what was saved. What the plugin is stored with can be read before the save has
+     * answered. It waits for the answer then, so the editor doesn't take its own save for a change made elsewhere.
+     */
+    suspend fun saving(files: FilesToSave, save: suspend (FilesToSave) -> FilesSave): FilesSave {
+        saves++
+        var written: String? = null
+        try {
+            return save(files).also {
+                if (it.result !is CodeSave.Done) return@also
+                saved(files, it)
+                written = it.main
+            }
+        } finally {
+            val (code, modules) = waiting ?: (null to emptyMap())
+            if (--saves == 0) {
+                waiting = null
+                // One from before the save is followed by the one that has it.
+                if (code != null && (written == null || code == written)) stored(code, modules)
+            }
         }
     }
 
@@ -142,17 +193,48 @@ internal class EditorFiles(
         else files.joinToString("\n\n") { "$comment ${label(it)}\n${this[it]!!.value.text}" }
     }
 
+    /** Whether the texts can't be changed for a moment ([EditorState.locked]): from the save before a change of the files until it is made. */
+    var locked = false
+        set(value) {
+            field = value
+            (states.values + main).forEach { it.locked = value }
+        }
+
     /** True while the editor itself adds, renames, deletes or brings back a module: what is stored then is no change made elsewhere. */
     var changing = false
 
     /** A rename the editor asked for, from one name to the other: the file keeps its text, cursor and undo steps. */
     var renaming: Pair<String, String>? = null
 
+    /** The module that the editor is deleting: it goes also with unsaved text, which its [DeletedFile] keeps. */
+    var deleting: String? = null
+
+    /** The files deleted here since the window opened, the last delete of each name. */
+    private var deleted by mutableStateOf(emptyList<DeletedFile>())
+
+    /** Those that can come back: no other file has the name now. */
+    val restorable: List<DeletedFile> get() = deleted.filter { it.name !in names }
+
+    fun deleted(file: DeletedFile) {
+        deleted = deleted.filter { it.name != file.name } + file
+    }
+
+    /** [file] is stored again: the editor has it as it was, with its unsaved text, cursor and undo steps. */
+    fun restored(file: DeletedFile) {
+        deleted = deleted - file
+        val stored = states[file.name] ?: return
+        if (file.state != null && file.state.saved == stored.saved) states[file.name] = file.state
+    }
+
     /** The modules that were deleted elsewhere and stay for their unsaved text, once the message line said so. */
     private val lost = HashSet<String>()
 
     /** The plugin is stored with the main file [code] and [modules] now. Each file takes that in as [EditorState.storedChanged] says. */
     fun stored(code: String, modules: Map<String, String>) {
+        if (saves > 0) {
+            waiting = code to modules
+            return
+        }
         renaming?.let { (from, to) ->
             val state = states[from]
             if (state != null && to in modules && from !in modules) {
@@ -169,7 +251,7 @@ internal class EditorFiles(
         }
         val gone = states.keys.filter { it !in modules }
         for (name in gone) when {
-            !states.getValue(name).dirty -> remove(name)
+            !states.getValue(name).dirty || name == deleting -> remove(name)
             lost.add(name) -> messages.value = EditorMessage(DELETED_NOTE.format(label(name)), EditorMessage.Kind.NOTE)
         }
         lost.retainAll(gone.toSet())
@@ -197,44 +279,48 @@ internal class EditorFiles(
         internal const val KEPT_MAX = 2 * KEPT_TEXT_MAX
 
         /**
-         * Keeps the files while the window is in the background: which one is open, each cursor, the find bar, and the
-         * texts that aren't saved. A saved text comes back from storage, so it isn't kept. Past [KEPT_MAX] together, a
+         * Keeps the files while the window is in the background: which one is open, each cursor, the find bar, the
+         * texts that aren't saved, and the files that were deleted here, to bring back. A saved text comes back from storage, so it isn't kept. Past [KEPT_MAX] together, a
          * text goes into a file ([drafts]). Of the copy a text was opened from, its SHA-256 is kept: enough to know whether
          * the stored one is still the same.
          *
-         * [script] is the plugin as it is stored when they come back.
+         * [script] is the plugin as it is stored when they come back. Unsaved text that can't be read again, as there was no
+         * space to keep it, is said to be lost.
          */
         fun saver(script: Script, drafts: EditorDrafts) = Saver<EditorFiles, Any>(
             save = { files ->
                 var left = KEPT_MAX
+                fun kept(text: String): Any = if (text.length <= left) text.also { left -= it.length } else arrayListOf(drafts.keep(text))
                 val order = (listOf(files.open, null) + files.names).distinct()
-                arrayListOf<Any>(files.open ?: false, files.current.keptFind()).apply {
+                val gone = ArrayList<Any>()
+                arrayListOf<Any>(files.open ?: false, files.current.keptFind(), gone).apply {
                     for (name in order) {
                         val state = files[name] ?: continue
                         val text = state.value.text
-                        val typed: Any = when {
-                            !state.dirty -> false
-                            text.length <= left -> text.also { left -= it.length }
-                            else -> arrayListOf(drafts.keep(text))
-                        }
                         add(
                             arrayListOf(
-                                name ?: false, state.value.selection.start, state.value.selection.end, typed,
+                                name ?: false, state.value.selection.start, state.value.selection.end, if (state.dirty) kept(text) else false,
                                 if (state.dirty) sha256Hex(state.saved.toByteArray()) else false,
                             )
                         )
                     }
+                    for (file in files.restorable) file.undo.deleted?.let { (name, text) -> gone.add(arrayListOf(name, kept(text), ArrayList(file.undo.names))) }
                 }
             },
             restore = { kept ->
                 val list = kept as List<*>
+                fun text(kept: Any?) = (kept as? String) ?: (kept as? List<*>)?.let { drafts.read(it.single() as String) }
                 val messages = mutableStateOf<EditorMessage?>(null)
                 val states = LinkedHashMap<String?, EditorState>()
-                for (entry in list.drop(2)) {
+                val lost = ArrayList<String?>()
+                for (entry in list.drop(3)) {
                     val (name, start, end, typed, base) = entry as List<*>
                     val stored = if (name is String) script.modules[name] else script.code
-                    val text = (typed as? String) ?: (typed as? List<*>)?.let { drafts.read(it.single() as String) } ?: stored ?: continue
+                    val back = text(typed)
+                    if (back == null && typed != false) lost += name as? String
+                    val text = back ?: stored ?: continue
                     val saved = when {
+                        back == null -> text
                         base !is String || stored == text -> stored ?: CHANGED
                         stored != null && sha256Hex(stored.toByteArray()) == base -> stored
                         else -> CHANGED
@@ -242,9 +328,57 @@ internal class EditorFiles(
                     val at = TextRange((start as Int).coerceIn(0, text.length), (end as Int).coerceIn(0, text.length))
                     states[name as? String] = EditorState(stored ?: text, TextFieldValue(text, at), saved, messages = messages)
                 }
-                of(script, states, list[0] as? String, messages).apply { current.restoreFind(list[1] as List<*>) }
+                of(script, states, list[0] as? String, messages).apply {
+                    current.restoreFind(list[1] as List<*>)
+                    for (entry in list[2] as List<*>) {
+                        val (name, was, names) = entry as List<*>
+                        val undo = ModuleUndo.ofDelete(script, name as String, text(was) ?: continue, (names as List<*>).filterIsInstance<String>())
+                        deleted(DeletedFile(name, undo))
+                    }
+                    if (lost.isNotEmpty()) messages.value = EditorMessage(
+                        "The unsaved text of ${lost.joinToString(", ", transform = ::label)} is lost: the phone had no space to keep it",
+                        EditorMessage.Kind.ERROR,
+                    )
+                }
             },
         )
+
+        /**
+         * The files of [script] as its editor opens, at [place] when given. Texts that the last editor couldn't save ([unsaved])
+         * are there again as unsaved text, and the message line says so.
+         */
+        internal fun opened(script: Script, place: CodePlace?, unsaved: FilesToSave?): EditorFiles {
+            fun stored(file: String?) = if (file == null) script.code else script.modules[file]
+            val messages = mutableStateOf<EditorMessage?>(null)
+            val states = LinkedHashMap<String?, EditorState>()
+            val left = listOfNotNull(unsaved?.main?.let { null to it }) + unsaved?.modules.orEmpty().toList()
+            for ((file, request) in left) {
+                val now = stored(file)
+                if (now == request.text) continue
+                val at = TextRange(if (file == null) request.text.length else 0)
+                val saved = if (now != null && now == request.base) now else CHANGED
+                // Typed over the stored copy, so Undo shows that one.
+                states[file] = EditorState(now ?: request.text, TextFieldValue(now ?: request.text), saved, messages = messages)
+                    .apply { edit(TextFieldValue(request.text, at)) }
+            }
+            val back = states.keys.toList()
+            if (place != null) (states[place.module] ?: stored(place.module)?.let { EditorState(it, TextFieldValue(it), messages = messages) })?.let {
+                it.value = it.value.copy(selection = selectionAtLine(it.value.text, place.line))
+                it.flashLine = place.line
+                states[place.module] = it
+            }
+            val files = of(script, states, place?.module, messages)
+            if (back.isNotEmpty()) {
+                val more = if (back.size > 1) " (and ${back.size - 1} more)" else ""
+                val text = "Your unsaved text of ${files.label(back.first())} is here$more"
+                messages.value = if (back.first() == files.open) EditorMessage(text, EditorMessage.Kind.NOTE)
+                else EditorMessage("$text · tap to open it", EditorMessage.Kind.NOTE, action = {
+                    files.open(back.first())
+                    messages.value = null
+                })
+            }
+            return files
+        }
 
         /** The files of [script], as they are stored, but for those [states] has already. */
         internal fun of(script: Script, states: Map<String?, EditorState>, open: String?, messages: MutableState<EditorMessage?>): EditorFiles {
@@ -261,7 +395,7 @@ internal class EditorFiles(
  * window goes to the background with text that can't be saved, and read when Android brings it back.
  */
 internal class EditorDrafts(private val dir: File) {
-    /** Writes [text], as far as the phone has the space. Returns the name to [read] it by: its SHA-256. */
+    /** Writes [text], as far as the phone has the space: without it, [read] finds nothing. Returns the name to read it by: its SHA-256. */
     fun keep(text: String): String {
         val bytes = text.toByteArray()
         val name = sha256Hex(bytes)
@@ -290,17 +424,12 @@ internal class EditorDrafts(private val dir: File) {
     }
 }
 
-/** The files of [script] in its editor, kept over a rotation and the end of the process. It opens at [place] when given. */
+/** The files of [script] in its editor, kept over a rotation and the end of the process. It opens as [EditorFiles.opened] says. */
 @Composable
-internal fun rememberEditorFiles(script: Script, place: CodePlace?): EditorFiles {
+internal fun rememberEditorFiles(script: Script, place: CodePlace?, unsaved: FilesToSave?): EditorFiles {
     val drafts = EditorDrafts.of(LocalContext.current, script.id)
     return rememberSaveable(script.id, saver = EditorFiles.saver(script, drafts)) {
         drafts.clear()
-        val messages = mutableStateOf<EditorMessage?>(null)
-        val text = if (place?.module == null) script.code else script.modules[place.module]
-        val states = if (place == null || text == null) emptyMap() else mapOf(
-            place.module to EditorState(text, TextFieldValue(text, selectionAtLine(text, place.line)), flashLine = place.line, messages = messages)
-        )
-        EditorFiles.of(script, states, place?.module, messages)
+        EditorFiles.opened(script, place, unsaved)
     }
 }

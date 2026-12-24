@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 13:44]
+// LAST_UPDATED: [2026-12-24 Thu 16:28]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -206,11 +206,15 @@ object FullBackup {
         }
     }
 
-    /** After the scripts exist (by name), puts each script's store back under its new id. */
-    fun importScriptStores(context: Context, data: Map<*, *>) {
+    /**
+     * After the scripts exist (by name), puts each script's store back under its new id. Only for those that came from the
+     * file ([taken]): another plugin here that has the name of one that was skipped keeps its own data as it is.
+     */
+    fun importScriptStores(context: Context, data: Map<*, *>, taken: Set<String>) {
         val stores = data["scriptStores"] as? Map<*, *> ?: return
         val repo = ScriptRepository.get(context)
         stores.forEach { (name, entries) ->
+            if (name.toString() !in taken) return@forEach
             val script = repo.byName(name.toString()) ?: return@forEach
             val kv = KvStore(context, ScriptRepository.scopeOf(script.id))
             // runCatching: an oversized value (e.g. an old cached HTTP body) is skipped, not fatal.

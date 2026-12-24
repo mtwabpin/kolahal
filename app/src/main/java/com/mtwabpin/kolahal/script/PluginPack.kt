@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 14:23]
+// LAST_UPDATED: [2026-12-24 Thu 15:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -63,6 +63,9 @@ object PluginPack {
 
     /** Held while a plugin's files change. */
     private val LOCK = Any()
+
+    /** Runs [block] with no other change to any plugin's files in between: for one that reads them and writes what comes of it. */
+    fun <T> holding(block: () -> T): T = synchronized(LOCK) { block() }
 
     private val _versions = MutableStateFlow(emptyMap<String, Int>())
 

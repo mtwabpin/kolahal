@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:19]
+// LAST_UPDATED: [2026-12-24 Thu 17:05]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -670,21 +670,18 @@ internal fun GuiSheet(
     onDismiss: () -> Unit,
     scroll: Boolean = false,
     scrimColor: Color = BottomSheetDefaults.ScrimColor,
-    /** How much of the sheet shows, 0 to 1: it clears while home is looked at through it. */
-    alpha: () -> Float = { 1f },
     /** The space at the sides: 0 for content that goes from edge to edge. */
     sides: Dp = 24.dp,
     closer: SheetCloser = rememberSheetCloser(onDismiss),
     foot: (@Composable ColumnScope.(SheetCloser) -> Unit)? = null,
     content: @Composable ColumnScope.(SheetCloser) -> Unit,
 ) {
-    val shown = alpha()
     ModalBottomSheet(
         onDismissRequest = closer::dismissRequest,
         sheetState = closer.state,
-        scrimColor = scrimColor.copy(alpha = scrimColor.alpha * shown),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = shown),
-        dragHandle = { Box(closer.top.graphicsLayer { this.alpha = shown }) { BottomSheetDefaults.DragHandle() } },
+        scrimColor = scrimColor,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        dragHandle = { Box(closer.top) { BottomSheetDefaults.DragHandle() } },
     ) {
         DialogBars()
         if (foot == null) Column(
@@ -701,7 +698,6 @@ internal fun GuiSheet(
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .graphicsLayer { this.alpha = alpha() }
                     .navigationBarsPadding()
                     .padding(start = 24.dp, end = 24.dp, top = 12.dp, bottom = 16.dp)
                     .testTag(SHEET_FOOT_TAG),

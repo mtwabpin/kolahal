@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 15:50]
+// LAST_UPDATED: [2026-12-24 Thu 16:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.wallpaper
 
@@ -52,6 +52,7 @@ import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearWavyProgressIndicator
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -59,6 +60,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.ToggleButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
@@ -141,33 +143,41 @@ internal fun controlInsets(): WindowInsets = keptStatusBars()
 /**
  * What is over a picture that fills the window [width] × [height]: [top] at the top, and [panel] at its foot or its end
  * ([place]), with [messages] clear of it. [shown] false hides all but a message. All of it steps [aside] while a slider is
- * dragged. The panel leaves about half of the picture free; what doesn't fit in it scrolls.
+ * dragged. The panel leaves about half of the picture free: [part] is the most of the height it takes at the foot. What doesn't
+ * fit in it scrolls.
  */
 @Composable
 internal fun PictureOver(
     place: PicturePlace, width: Dp, height: Dp, shown: Boolean, aside: StepAside,
     top: @Composable (Modifier) -> Unit, panel: @Composable (Modifier) -> Unit, messages: @Composable (Modifier) -> Unit,
+    part: Float = if (largeText()) PANEL_PART_LARGE else PANEL_PART,
 ) {
     val ground = Modifier.stepAsideGround(aside, MaterialTheme.colorScheme.surfaceContainer, STEP_ASIDE_SHAPE)
     val room = Modifier.fillMaxSize().windowInsetsPadding(controlInsets()).padding(horizontal = 8.dp)
-    if (place == PicturePlace.END) Row(room) {
-        Column(Modifier.weight(1f).fillMaxHeight()) {
-            top(Modifier.padding(vertical = 8.dp))
-            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.BottomCenter) { messages(Modifier.stepsAside()) }
-        }
-        Spacer(Modifier.width(8.dp))
-        Box(Modifier.fillMaxHeight().padding(top = 8.dp), contentAlignment = Alignment.Center) {
-            Shown(shown) { panel(Modifier.width(minOf(PANEL_AT_END, width / 2)).then(ground)) }
-        }
-    } else Column(room) {
-        top(Modifier.padding(vertical = 4.dp))
-        Column(Modifier.weight(1f).fillMaxWidth(), Arrangement.Bottom, Alignment.CenterHorizontally) {
-            messages(Modifier.widthIn(max = PANEL_WIDEST).stepsAside())
-            val most = height * if (largeText()) PANEL_PART_LARGE else PANEL_PART
-            Shown(shown) { panel(Modifier.widthIn(max = PANEL_WIDEST).heightIn(max = most).then(ground)) }
+    PanelWords {
+        if (place == PicturePlace.END) Row(room) {
+            Column(Modifier.weight(1f).fillMaxHeight()) {
+                top(Modifier.padding(vertical = 8.dp))
+                Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.BottomCenter) { messages(Modifier.stepsAside()) }
+            }
+            Spacer(Modifier.width(8.dp))
+            Box(Modifier.fillMaxHeight().padding(top = 8.dp), contentAlignment = Alignment.Center) {
+                Shown(shown) { panel(Modifier.width(minOf(PANEL_AT_END, width / 2)).then(ground)) }
+            }
+        } else Column(room) {
+            top(Modifier.padding(vertical = 4.dp))
+            Column(Modifier.weight(1f).fillMaxWidth(), Arrangement.Bottom, Alignment.CenterHorizontally) {
+                messages(Modifier.widthIn(max = PANEL_WIDEST).stepsAside())
+                Shown(shown) { panel(Modifier.widthIn(max = PANEL_WIDEST).heightIn(max = height * part).then(ground)) }
+            }
         }
     }
 }
+
+/** [content] with its words in the theme's color for text. Nothing around a picture page sets one, and without it they are black. */
+@Composable
+private fun PanelWords(content: @Composable () -> Unit) =
+    CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface, content)
 
 /** [content], fading in and out. */
 @Composable
@@ -183,27 +193,29 @@ internal fun PictureBeside(
     place: PicturePlace, aspect: Float, picture: @Composable (Modifier) -> Unit, top: @Composable (Modifier) -> Unit,
     panel: @Composable (Modifier) -> Unit, messages: @Composable (Modifier) -> Unit, buttons: @Composable () -> Unit,
 ) {
-    Column(Modifier.fillMaxSize().windowInsetsPadding(controlInsets()).padding(top = 8.dp)) {
-        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-            val width = maxWidth
-            val height = maxHeight
-            val shown = @Composable { modifier: Modifier ->
-                Box(modifier, contentAlignment = Alignment.TopCenter) {
-                    picture(Modifier.aspectRatio(aspect))
-                    top(Modifier.padding(4.dp))
+    PanelWords {
+        Column(Modifier.fillMaxSize().windowInsetsPadding(controlInsets()).padding(top = 8.dp)) {
+            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                val width = maxWidth
+                val height = maxHeight
+                val shown = @Composable { modifier: Modifier ->
+                    Box(modifier, contentAlignment = Alignment.TopCenter) {
+                        picture(Modifier.aspectRatio(aspect))
+                        top(Modifier.padding(4.dp))
+                    }
                 }
+                if (place == PicturePlace.BESIDE) Row(Modifier.fillMaxSize()) {
+                    // Room for Back and Share over a narrow picture.
+                    shown(Modifier.padding(start = 8.dp).width((height * aspect).coerceIn(PICTURE_LEAST, maxOf(PICTURE_LEAST, width * 0.45f))))
+                    panel(Modifier.weight(1f))
+                } else Column(Modifier.fillMaxSize()) {
+                    shown(Modifier.padding(horizontal = 8.dp).fillMaxWidth().height(minOf(width / aspect, height * 0.5f)))
+                    panel(Modifier.weight(1f))
+                }
+                messages(Modifier.align(Alignment.BottomCenter))
             }
-            if (place == PicturePlace.BESIDE) Row(Modifier.fillMaxSize()) {
-                // Room for Back and Share over a narrow picture.
-                shown(Modifier.padding(start = 8.dp).width((height * aspect).coerceIn(PICTURE_LEAST, maxOf(PICTURE_LEAST, width * 0.45f))))
-                panel(Modifier.weight(1f))
-            } else Column(Modifier.fillMaxSize()) {
-                shown(Modifier.padding(horizontal = 8.dp).fillMaxWidth().height(minOf(width / aspect, height * 0.5f)))
-                panel(Modifier.weight(1f))
-            }
-            messages(Modifier.align(Alignment.BottomCenter))
+            buttons()
         }
-        buttons()
     }
 }
 
@@ -212,10 +224,11 @@ private val PICTURE_LEAST = 112.dp
 
 /**
  * Back with the scene's [title] (null: Back alone, over a small picture) and Share ([onShare], null while there is nothing to
- * share), each on a ground of its own, so they read over any picture.
+ * share), each on a ground of its own, so they read over any picture. [place]: a small line under the title, where the scene is
+ * in a list.
  */
 @Composable
-internal fun PictureTop(title: String?, shown: Boolean, onBack: () -> Unit, onShare: (() -> Unit)?, modifier: Modifier) {
+internal fun PictureTop(title: String?, shown: Boolean, onBack: () -> Unit, onShare: (() -> Unit)?, modifier: Modifier, place: String? = null) {
     AnimatedVisibility(shown, enter = fadeIn(), exit = fadeOut()) {
         // Each button steps aside by itself: between them a tap is the picture's.
         Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -230,7 +243,10 @@ internal fun PictureTop(title: String?, shown: Boolean, onBack: () -> Unit, onSh
                 ) {
                     Icon(painterResource(R.drawable.ic_arrow_back), "Back")
                     Spacer(Modifier.width(12.dp))
-                    Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Column {
+                        Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (place != null) Text(place, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                    }
                 }
             }
             if (onShare != null) {

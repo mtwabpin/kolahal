@@ -1,13 +1,15 @@
-// LAST_UPDATED: [2026-12-24 Thu 15:09]
+// LAST_UPDATED: [2026-12-24 Thu 16:14]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -34,10 +36,13 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -50,6 +55,7 @@ import com.mtwabpin.kolahal.data.CustomThemes
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.Lab
 import com.mtwabpin.kolahal.shader.Shaders
+import com.mtwabpin.kolahal.shader.WallpaperChoice
 import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.AccessNeeded
@@ -68,6 +74,7 @@ import com.mtwabpin.kolahal.ui.NoMatchNote
 import com.mtwabpin.kolahal.ui.PageBack
 import com.mtwabpin.kolahal.ui.PageSearch
 import com.mtwabpin.kolahal.ui.PageStack
+import com.mtwabpin.kolahal.ui.PagesActivity
 import com.mtwabpin.kolahal.ui.StayAtTop
 import com.mtwabpin.kolahal.ui.home.TerminalScreen
 import com.mtwabpin.kolahal.ui.produceIo
@@ -76,6 +83,7 @@ import com.mtwabpin.kolahal.ui.rememberNoticeSnackbar
 import com.mtwabpin.kolahal.ui.shaders.ShadersNeedAndroid
 import com.mtwabpin.kolahal.ui.shaders.ShadersScreen
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
+import com.mtwabpin.kolahal.ui.theme.KolahalTheme
 import com.mtwabpin.kolahal.ui.widgets.WidgetPanel
 import com.mtwabpin.kolahal.widgets.WidgetHost
 import kotlinx.coroutines.Dispatchers
@@ -95,7 +103,7 @@ fun SettingsOverHome(vm: TerminalViewModel) {
     }
 }
 
-/** The Shaders tab, with home drawn underneath while its eye button is held. */
+/** The Shaders tab, with home drawn underneath while its eye button is held, and as the picture of a shader's sheet ([HomePicture]). */
 @Composable
 fun ShadersOverHome(vm: TerminalViewModel) {
     Box(Modifier.fillMaxSize()) {
@@ -106,7 +114,37 @@ fun ShadersOverHome(vm: TerminalViewModel) {
             onTabSwipe = { next -> vm.swipeTab(Screen.SHADERS, next) },
             tabs = { FeatureTabs(vm, Screen.SHADERS) },
             leadsToSets = vm.setActions::leadsToSets,
+            home = { shader ->
+                val version by vm.config.version.collectAsStateWithLifecycle()
+                HomePicture(vm, shader?.name, shows = WallpaperChoice.homeShare(remember(version) { vm.config[Keys.LOG_WALLPAPER] }, shader?.meta))
+            },
         )
+    }
+}
+
+/**
+ * Home as the picture of a page, for as long as the page has it: home's own log page in its own style, with the lines that are
+ * on it now, and with [shader] over it, whichever one is turned on (null: none). A one-off that plays, plays over it.
+ * [shows]: how much of the phone's wallpaper shows behind the log there, in percent.
+ * - It is the one drawn: home's window is stopped behind this one.
+ * - It is only looked at: it takes no touch, no key and no focus, and a screen reader gets nothing of it.
+ */
+@Composable
+internal fun HomePicture(vm: TerminalViewModel, shader: String?, shows: Int) {
+    val window = LocalActivity.current as? PagesActivity
+    DisposableEffect(window, shows > 0) {
+        window?.homePicture(wallpaper = shows > 0)
+        onDispose { window?.homePicture(wallpaper = false) }
+    }
+    Box(
+        Modifier
+            .fillMaxSize()
+            .focusProperties { onEnter = { cancelFocusChange() } }
+            .focusGroup()
+            .clearAndSetSemantics { testTag = "home-picture" },
+    ) {
+        // In home's own theme, not the page's.
+        KolahalTheme { TerminalScreen(vm, preview = TerminalViewModel.Peek(null, typing = false, shader, plays = true)) }
     }
 }
 
