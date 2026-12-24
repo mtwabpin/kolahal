@@ -11,3 +11,4 @@ Changed:
 Fixed:
 • Home starts when the phone's storage is full.
 • Apps open at once while a command is running.
+• TalkBack and large text work better.

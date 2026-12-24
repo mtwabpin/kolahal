@@ -1,7 +1,7 @@
 {
 	"repo": "mtwabpin/kolahal-scripts",
 	"branch": "1.16.0",
-	"commit": "57462578912085c3478a2e33c7f1985c18472627",
+	"commit": "24484e056fcfa0e004ed07ef84a8695816030549",
 	"files": {
 		"scripts/app-time.lua": "8d0e38e72daecbc526e333efa3958956d73968335ce502b8d22eb510d9544da5",
 		"scripts/aqi.js": "054d924e00709a0dd1f202f1a722c05798e8b750dd5f1e81455dd0fbdf2101a7",
