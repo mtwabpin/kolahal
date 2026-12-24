@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-14 Mon 12:10]
+// LAST_UPDATED: [2026-12-24 Thu 16:19]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -131,8 +131,8 @@ import com.mtwabpin.kolahal.ui.Action
 import com.mtwabpin.kolahal.ui.ActionGroup
 import com.mtwabpin.kolahal.ui.ConfirmDialog
 import com.mtwabpin.kolahal.ui.GroupHeader
-import com.mtwabpin.kolahal.ui.LabeledIconButton
 import com.mtwabpin.kolahal.ui.PageHint
+import com.mtwabpin.kolahal.ui.RowEndIconButton
 import com.mtwabpin.kolahal.ui.keptStatusBars
 import com.mtwabpin.kolahal.ui.lastShown
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
@@ -1357,7 +1357,9 @@ private fun PendingRow(
                     onClick = { found?.let { onReAdd(it, w) } },
                     enabled = found != null
                 ) { Text("Add again") }
-                LabeledIconButton(R.drawable.ic_delete, "Forget", onClick = onDismiss)
+                // The button's own room before its icon, which it doesn't take here.
+                Spacer(Modifier.width(8.dp))
+                RowEndIconButton(R.drawable.ic_delete, "Forget", onClick = onDismiss)
             }
         },
     ) { Text(pendingTitle(label, kind), maxLines = 2, overflow = TextOverflow.Ellipsis) }

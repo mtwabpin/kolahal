@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 13:03]
+// LAST_UPDATED: [2026-12-24 Thu 16:19]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -90,6 +90,7 @@ import com.mtwabpin.kolahal.ui.home.scriptColor
 import com.mtwabpin.kolahal.ui.produceIo
 import com.mtwabpin.kolahal.ui.relative
 import com.mtwabpin.kolahal.ui.OnSettled
+import com.mtwabpin.kolahal.ui.RowEndIconButton
 import com.mtwabpin.kolahal.ui.SheetPager
 import com.mtwabpin.kolahal.ui.SheetPlace
 import com.mtwabpin.kolahal.ui.placeOf
@@ -690,6 +691,7 @@ private fun PlannedRunList(runs: List<PlannedRun>, clock24: Boolean, onCancel: (
                 .fillMaxWidth()
                 .heightIn(min = 48.dp)
                 .testTag("$PLANNED_RUN_TAG ${run.id}"),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f)) {
@@ -707,7 +709,7 @@ private fun PlannedRunList(runs: List<PlannedRun>, clock24: Boolean, onCancel: (
                     )
                 }
             }
-            LabeledIconButton(
+            RowEndIconButton(
                 R.drawable.ic_close,
                 "Cancel this run",
                 onClick = { onCancel(run) },

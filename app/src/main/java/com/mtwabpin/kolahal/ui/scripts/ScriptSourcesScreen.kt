@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 22:02]
+// LAST_UPDATED: [2026-12-24 Thu 16:19]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -41,9 +41,9 @@ import com.mtwabpin.kolahal.ui.animatedItem
 import com.mtwabpin.kolahal.ui.animatedItemsIndexed
 import com.mtwabpin.kolahal.ui.DialogBars
 import com.mtwabpin.kolahal.ui.GuiListPage
-import com.mtwabpin.kolahal.ui.LabeledIconButton
 import com.mtwabpin.kolahal.ui.PageBack
 import com.mtwabpin.kolahal.ui.PageHint
+import com.mtwabpin.kolahal.ui.RowEndIconButton
 import com.mtwabpin.kolahal.ui.fieldColors
 import com.mtwabpin.kolahal.ui.noAutofill
 import com.mtwabpin.kolahal.ui.relative
@@ -141,7 +141,7 @@ private fun SourceRow(l: ScriptCatalog.Listing, index: Int, count: Int, onRemove
             }
         },
         trailingContent = if (l.source.builtIn) null else {
-            { LabeledIconButton(R.drawable.ic_delete, "Remove", onClick = onRemove) }
+            { RowEndIconButton(R.drawable.ic_delete, "Remove", onClick = onRemove) }
         },
     ) { Text(l.source.name) }
 }

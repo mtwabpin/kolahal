@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 22:38]
+// LAST_UPDATED: [2026-12-24 Thu 16:19]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -15,7 +15,7 @@ import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.ui.ConfirmDialog
 import com.mtwabpin.kolahal.ui.EmptyNote
 import com.mtwabpin.kolahal.ui.GroupHeader
-import com.mtwabpin.kolahal.ui.LabeledIconButton
+import com.mtwabpin.kolahal.ui.RowEndIconButton
 import com.mtwabpin.kolahal.ui.theme.segColors
 import com.mtwabpin.kolahal.ui.theme.segShapes
 
@@ -66,7 +66,7 @@ private fun GrantRow(grant: FolderAccess.Grant, index: Int, count: Int, onRemove
                 if (!grant.opens) Text("Can't be opened", color = MaterialTheme.colorScheme.error)
             }
         },
-        trailingContent = { LabeledIconButton(R.drawable.ic_close, "Remove access to ${grant.name}", onClick = onRemove) },
+        trailingContent = { RowEndIconButton(R.drawable.ic_close, "Remove access to ${grant.name}", onClick = onRemove) },
     ) { Text(grant.name) }
 }
 

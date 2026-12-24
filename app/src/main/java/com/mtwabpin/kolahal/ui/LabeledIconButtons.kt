@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 10:40]
+// LAST_UPDATED: [2026-12-24 Thu 16:19]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -16,7 +16,11 @@ import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 
 /*
  * Icon buttons that say what they do. A long-press on one shows its label in a small bubble above
@@ -77,3 +81,29 @@ internal fun LabeledIconButton(
         )
     }
 }
+
+/**
+ * A [LabeledIconButton] at the end of a row, or of a title: its icon ends where the row's switches, chevrons and
+ * values do, not the button around it. It takes the icon's room in the row, and touches on 48 dp ([touchArea]).
+ */
+@Composable
+internal fun RowEndIconButton(
+    @DrawableRes icon: Int,
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    tint: Color? = null,
+) = LabeledIconButton(icon, label, onClick, Modifier.touchArea(24.dp).then(modifier), tint = tint)
+
+/**
+ * Takes [shown] (square) in the layout, but measures what follows at the 48 dp minimum touch size,
+ * centered over it. A small icon button in a line of text then keeps the line's height and still has
+ * a 48 dp touch area. The 10 dp or so outside [shown] can overlap what is beside it.
+ */
+internal fun Modifier.touchArea(shown: Dp): Modifier =
+    layout { measurable, _ ->
+        val touch = 48.dp.roundToPx()
+        val size = shown.roundToPx()
+        val placeable = measurable.measure(Constraints.fixed(touch, touch))
+        layout(size, size) { placeable.place((size - touch) / 2, (size - touch) / 2) }
+    }

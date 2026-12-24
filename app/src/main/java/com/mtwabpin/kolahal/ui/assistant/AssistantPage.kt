@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:40]
+// LAST_UPDATED: [2026-12-24 Thu 16:19]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.assistant
 
@@ -122,6 +122,7 @@ import com.mtwabpin.kolahal.ui.LabeledIconButton
 import com.mtwabpin.kolahal.ui.MenuPopup
 import com.mtwabpin.kolahal.ui.SwitchRow
 import com.mtwabpin.kolahal.ui.EmptyNote
+import com.mtwabpin.kolahal.ui.RowEndIconButton
 import com.mtwabpin.kolahal.ui.animatedItemsIndexed
 import com.mtwabpin.kolahal.ui.closeOut
 import com.mtwabpin.kolahal.ui.composerTextPadding
@@ -778,7 +779,7 @@ private fun HistorySheet(
                         Text("${dateOf(s.updated)} · ${Services.byId(s.service).name}${if (s.id == current) " · open now" else ""}")
                     },
                     trailingContent = {
-                        LabeledIconButton(R.drawable.ic_delete, "Delete $title", { delete(s.id) }, modifier = Modifier.testTag("delete ${s.id}"))
+                        RowEndIconButton(R.drawable.ic_delete, "Delete $title", { delete(s.id) }, modifier = Modifier.testTag("delete ${s.id}"))
                     },
                     modifier = Modifier.testTag("conversation ${s.id}"),
                 ) { Text(title, maxLines = 2, overflow = TextOverflow.Ellipsis) }
