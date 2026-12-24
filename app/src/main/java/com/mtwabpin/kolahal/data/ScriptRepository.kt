@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:30]
+// LAST_UPDATED: [2026-12-24 Thu 13:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -72,7 +72,22 @@ data class Script(
     val serviceSeen: String? = null,
     /** It has no `@uses internet` line and may have the internet all the same, as it did before the line was needed ([KeptInternet]). */
     val keepsInternet: Boolean = false,
+    /**
+     * The modules its `@modules` line names, text by name, for `require` ([PluginPack.modules]). One whose file is missing
+     * isn't in it. Empty for a plugin without the line.
+     */
+    val modules: Map<String, String> = emptyMap(),
 ) {
+    /** What its code does and its header says, read from its main file and its modules ([ScriptMeta.Parsed]). */
+    val parsed: ScriptMeta.Parsed get() = ScriptMeta.parse(code, modules)
+
+    /** All its code as one text, to compare by or to keep something by: its main file, and its modules after it if it has any. */
+    val allCode: String
+        get() = if (modules.isEmpty()) code else code + modules.entries.joinToString("") { (name, text) -> "\u0000$name\u0000$text" }
+
+    /** What `require` can give a run of it: each name of its `@modules` line, with its text, or null when its file is missing. */
+    val required: Map<String, String?> get() = ScriptMeta.parse(code).modules.associateWith { modules[it] }
+
     val grants: ScriptAccess.Grants get() = ScriptAccess.grants(code, access, keepsInternet)
 
     /** Its widget is on: Add widget offers it, and its cards show ([PluginParts]). */
@@ -99,6 +114,21 @@ class ScriptRepository private constructor(private val context: Context) {
         ).use { c ->
             if (c.moveToFirst()) ScriptAccess.parse(c.getString(0)) else null
         }
+
+    /**
+     * The script [id] for a run: its code and its modules of one version. An update changes the two one after the other
+     * ([PluginPack.put]), and a run may read in between, from another process: it reads again then, for half a second at most.
+     */
+    fun forRun(id: Long): Script? {
+        var s = byId(id) ?: return null
+        repeat(10) {
+            val whole = s.required.values.none { it == null }
+            if (ScriptMeta.parse(s.code).modules.isEmpty() || whole && changedAtOf(id) == (s.changedAt ?: 0)) return s
+            Thread.sleep(50)
+            s = byId(id) ?: return null
+        }
+        return s
+    }
 
     /** When script [id]'s code last changed ([Script.changedAt]): 0 for never, or when it is gone. No code is read. */
     fun changedAtOf(id: Long): Long =
@@ -206,8 +236,10 @@ class ScriptRepository private constructor(private val context: Context) {
      *   that. Its notice shows when it is next turned on. Code from elsewhere that drops the line, and
      *   still declares the internet, may reach any website: a switched-on script is switched off, and a line
      *   offers to turn it on ([ScriptAccess.askToTurnOnWithoutConnects]).
+     * - [modulesChanged]: its modules change with the code, and are the new ones already ([PluginPack.put]). The code is
+     *   changed then even when its main file is the same.
      */
-    fun saveCode(id: Long, code: String, byUser: Boolean = false) {
+    fun saveCode(id: Long, code: String, byUser: Boolean = false, modulesChanged: Boolean = false) {
         // The placed list is the main process's own, so it is read before the database's step, not inside it.
         val placed = placedAccess(byId(id)?.name ?: return, code)
         var asks = emptyList<String>()
@@ -218,7 +250,7 @@ class ScriptRepository private constructor(private val context: Context) {
             put("code", code)
             put("access", ScriptAccess.encode(change.access + placed))
             put("changed_at", System.currentTimeMillis())
-            put(KeptInternet.COLUMN, if (change.keepsInternet) 1 else 0)
+            put(KeptInternet.COLUMN, if (change.keepsInternet && !modulesChanged) 1 else 0)
             // You gave it a screen of its own: its timers go. (An update's go later, as you may undo it: [dropScreenTimers].)
             if (byUser && ScriptMeta.isScreen(code)) {
                 put("interval_min", 0)
@@ -247,7 +279,8 @@ class ScriptRepository private constructor(private val context: Context) {
             else ScriptAccess.askToReadService(context, s.name)
         }
         // Code that no longer sets a status line leaves none behind on its card, in `status` or pinned.
-        if (ScriptMeta.setsStatus(s.code) && !ScriptMeta.setsStatus(code)) StatusLines.clear(
+        val now = ScriptMeta.parse(code, PluginPack.modules(context, s.name, code, s.lang))
+        if ((modulesChanged || s.parsed.setsStatus) && !now.setsStatus) StatusLines.clear(
             context,
             s.name
         )
@@ -260,7 +293,8 @@ class ScriptRepository private constructor(private val context: Context) {
         )
         // An update's widgets keep what the old code showed until the page runs the new code: the
         // next time it shows them, as for content that is old.
-        if (!byUser && WidgetStates.outdatedBy(s.code, code)) WidgetStates.markOutdated(context, s.name)
+        if (!byUser && (WidgetStates.outdatedBy(s.code, code) || modulesChanged && ScriptMeta.widget(code) != null))
+            WidgetStates.markOutdated(context, s.name)
         forgetRemovedSecrets(s.name, code)
         forgetFolderUnlessUsed(id, code)
         if (!byUser && s.enabled) ScriptAccess.askToAllow(context, s.name, asks, "now requests")
@@ -312,8 +346,9 @@ class ScriptRepository private constructor(private val context: Context) {
      * - Its secret values ([com.mtwabpin.kolahal.script.SecretStore]) stay for the sites they were set
      *   for, except for `@secret` lines it no longer has.
      * - Its folder ([PluginFolders]) stays while it declares `files`, for when you allow that again.
+     * - [modulesChanged]: as for [saveCode].
      */
-    fun replaceCode(id: Long, code: String, keepsInternet: Boolean = false) {
+    fun replaceCode(id: Long, code: String, keepsInternet: Boolean = false, modulesChanged: Boolean = false) {
         val placed = placedAccess(byId(id)?.name ?: return, code)
         val s = change(id) { now ->
             val change = ScriptAccess.replaced(now, code, keepsInternet)
@@ -321,7 +356,7 @@ class ScriptRepository private constructor(private val context: Context) {
             put("enabled", 0)
             put("access", ScriptAccess.encode(change.access + placed))
             put("changed_at", System.currentTimeMillis())
-            put(KeptInternet.COLUMN, if (change.keepsInternet) 1 else 0)
+            put(KeptInternet.COLUMN, if (change.keepsInternet && !modulesChanged) 1 else 0)
         } ?: return
         // Its timers follow a changed `@every` or `@at` line, as after an edit. A timer set in its sheet stays.
         setInterval(id, ScriptMeta.intervalAfter(s.code, code, s.intervalMin))
@@ -769,7 +804,7 @@ class ScriptRepository private constructor(private val context: Context) {
         val access = s.access.filterNot { (item, on) -> on && item == PluginFolders.USES }
         val row = ContentValues(deleted.row)
         row.put("access", ScriptAccess.encode(ScriptAccess.keepingWidget(access, placedAccess(s.name, s.code))))
-        PluginPack.put(context, s.name, deleted.files) {
+        PluginPack.put(context, s.name, deleted.files, s.code) {
             db.writableDatabase.transaction {
                 insertOrThrow("scripts", null, row)
                 deleted.named.forEach { insertWithOnConflict("kv", null, it, SQLiteDatabase.CONFLICT_REPLACE) }
@@ -846,7 +881,10 @@ class ScriptRepository private constructor(private val context: Context) {
             },
             serviceSeen = getString(getColumnIndexOrThrow("service_seen")),
             keepsInternet = getInt(getColumnIndexOrThrow(KeptInternet.COLUMN)) != 0,
-        )
+        ).let { s ->
+            if (ScriptMeta.parse(s.code).modules.isEmpty()) s
+            else s.copy(modules = PluginPack.modules(context, s.name, s.code, s.lang))
+        }
         // A script with a screen of its own has no timers, whatever was stored before it had the screen.
         val timed = script.intervalMin > 0 || script.atTimes.isNotEmpty()
         return if (timed && ScriptMeta.isScreen(script.code)) script.copy(intervalMin = 0, atTimes = emptyList()) else script
@@ -873,6 +911,13 @@ class ScriptRepository private constructor(private val context: Context) {
             }
         }
     }
+
+    /**
+     * Makes the files of plugins with modules whole, when Kolahal was stopped in the middle of an update of one
+     * ([PluginPack.settle]). Called at the start.
+     */
+    fun settleModules() = all().filter { ScriptMeta.parse(it.code).modules.isNotEmpty() }
+        .forEach { s -> PluginPack.settle(context, s.name) { byId(s.id)?.code } }
 
     companion object : Singleton<ScriptRepository>(::ScriptRepository) {
         /**

@@ -1,7 +1,8 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:44]
+// LAST_UPDATED: [2026-12-24 Thu 13:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
+import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.data.StyledText
 import com.mtwabpin.kolahal.data.sha256Hex
 import com.mtwabpin.kolahal.script.ScriptMeta.value
@@ -42,18 +43,28 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
  *   -- @gives <name>[, ...] — the values it gives shaders ([gives])
  *   -- @shaders <name>[, ...] — the shaders it brings ([shaders], [PluginPack])
  *   -- @web <file>[, ...]  — the web files it brings, for its page's web cards ([web], [PluginPack])
+ *   -- @modules <name>[, ...] — its other code files, for `require` ([modules], [PluginModules])
  *   -- @widget <kind> [<size>] — it has a widget for the widgets page ([Widget]): `@widget stat 2x1`
  *   -- @page [<args>]      — it has a page (`page.show`): `gui <name>` runs it with these arguments ([page])
  *   -- @share <kind>[, ...] — it takes what you share from another app: text, link, image ([shares], [PluginShare])
  */
 object ScriptMeta {
     /**
+     * The first Kolahal with `@modules`: a plugin that has the line says it needs this one or a later one, as an older
+     * Kolahal would run its main file without them.
+     */
+    const val MODULES_SINCE = "1.17.0"
+
+    /**
      * What a script's code says of itself, each read once, when first asked ([parse]). The script list
      * changes at every run, but code rarely does: the Scripts screen, the widgets, the command list
      * and each access check read the details from here, not from the code again.
+     *
+     * Its header lines are read from its main file [code] alone: a header line in one of its [modules] counts for nothing.
+     * What the code does ([goesOnline], [setsStatus], [postsNotifications], [hasPage], [usage]) is read from them all.
      */
-    class Parsed(private val code: String) {
-        private val names by lazy { Names(code) }
+    class Parsed(private val code: String, private val files: Collection<String> = emptyList()) {
+        private val names by lazy { listOf(Names(code)) + files.map(::Names) }
         val title by lazy { title(code) }
         val icon by lazy { icon(code) }
         val description by lazy { description(code) }
@@ -70,17 +81,18 @@ object ScriptMeta {
         val gives by lazy { gives(code) }
         val shaders by lazy { shaders(code) }
         val web by lazy { web(code) }
-        val goesOnline get() = names.online
+        val modules by lazy { modules(code) }
+        val goesOnline get() = names.any { it.online }
         val connects by lazy { connects(code) }
         val service by lazy { service(code) }
-        val setsStatus get() = names.status
-        val postsNotifications get() = names.notify
+        val setsStatus get() = names.any { it.status }
+        val postsNotifications get() = names.any { it.notify }
         val page by lazy { page(code) }
-        val hasPage by lazy { page != null || names.showsPage }
+        val hasPage by lazy { page != null || names.any { it.showsPage } }
         val shares by lazy { shares(code) }
 
         /** The command line's usage for a script called [name] ([usage]). */
-        fun usage(name: String): String? = usage(code, name)
+        fun usage(name: String): String? = usage(code, name).takeUnless { it == name && usageLine.find(code) == null && files.any(::readsArgs) }
     }
 
     /**
@@ -88,14 +100,19 @@ object ScriptMeta {
      * the lists are read in the same order each time, so with one script too many none would be found again.
      */
     private const val PARSED_KEPT = 256
-    private val parsed = object : LinkedHashMap<String, Parsed>(64, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Parsed>) =
+    private val parsed = object : LinkedHashMap<Any, Parsed>(64, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Any, Parsed>) =
             size > PARSED_KEPT
     }
 
     /** [code]'s details, read once per version of the code ([Parsed]). Any thread. */
     fun parse(code: String): Parsed =
         synchronized(parsed) { parsed.getOrPut(code) { Parsed(code) } }
+
+    /** The same for a plugin with [modules], text by name ([PluginPack.modules]): what its code does is read from them too. */
+    fun parse(code: String, modules: Map<String, String>): Parsed =
+        if (modules.isEmpty()) parse(code)
+        else synchronized(parsed) { parsed.getOrPut(code to modules) { Parsed(code, modules.values) } }
 
     private val command = Regex("""^\s*(--|//)\s*@command\b""", RegexOption.MULTILINE)
     private val desc = Regex("""^\s*(--|//)[ \t]*@desc[ \t]+(.+)$""", RegexOption.MULTILINE)
@@ -599,6 +616,41 @@ object ScriptMeta {
     fun web(code: String): List<String> =
         webLine.findAll(code).flatMap { usesNames(it.groupValues[2]) }.filter(PluginPack::isWeb).distinct().toList()
 
+    private val modulesLine = Regex("""^\s*(--|//)\s*@modules\b(.*)$""", RegexOption.MULTILINE)
+
+    /** The names of its modules, from its `@modules` lines, as [shaders]: `forecast`, for `modules/forecast.lua`. At most [PluginPack.MAX_MODULES]. */
+    fun modules(code: String): List<String> =
+        modulesLine.findAll(code).flatMap { usesNames(it.groupValues[2]) }.filter(PluginPack::isModuleName).distinct()
+            .take(PluginPack.MAX_MODULES).toList()
+
+    /**
+     * [code] with its `@modules` lines naming [names], and nothing else changed. The first line is written anew where it
+     * is, and the others go. Without one, the line comes after the header's last one. No [names]: no line.
+     */
+    fun withModules(code: String, lang: ScriptLang, names: List<String>): String {
+        val mark = if (lang == ScriptLang.LUA) "--" else "//"
+        val line = if (names.isEmpty()) null else "$mark @modules ${names.joinToString(", ")}"
+        val lines = code.split("\n")
+        // A file with Windows line endings keeps them.
+        val end = if (lines.first().endsWith("\r")) "\r" else ""
+        val at = lines.indexOfFirst { modulesLine.containsMatchIn(it.removeSuffix("\r")) }
+        if (at < 0) {
+            if (line == null) return code
+            val header = lines.takeWhile { it.isBlank() || it.trimStart().startsWith(mark) }
+            val last = header.indexOfLast { headerLine.containsMatchIn(it) }
+            return (lines.take(last + 1) + (line + end) + lines.drop(last + 1)).joinToString("\n")
+        }
+        return lines.mapIndexedNotNull { i, text ->
+            when {
+                !modulesLine.containsMatchIn(text.removeSuffix("\r")) -> text
+                i == at && line != null -> line + if (text.endsWith("\r")) "\r" else ""
+                else -> null
+            }
+        }.joinToString("\n")
+    }
+
+    private val headerLine = Regex("""^\s*(--|//)\s*@[a-z]+\b""")
+
     fun title(code: String): String? = value(code, "title")
 
     /**
@@ -702,12 +754,15 @@ object ScriptMeta {
      * - Null when unknown. Then nothing is suggested after the name, and it never runs without Enter.
      */
     fun usage(code: String, name: String): String? {
-        val m = usageLine.find(code) ?: return if (argRef.containsMatchIn(bare(code))) null else name
+        val m = usageLine.find(code) ?: return if (readsArgs(code)) null else name
         val rest = words(m.groupValues[2])
         val args =
             if (rest == name || rest.startsWith("$name ")) rest.removePrefix(name).trim() else rest
         return if (args.isEmpty()) name else "$name $args"
     }
+
+    /** Whether the code reads what is typed after the command's name. */
+    private fun readsArgs(code: String) = argRef.containsMatchIn(bare(code))
 
     /** Known events from every `@on` line, in [EVENTS] order. Unknown names are ignored. */
     fun events(code: String): List<String> {

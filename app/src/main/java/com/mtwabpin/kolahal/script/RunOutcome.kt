@@ -1,8 +1,9 @@
-// LAST_UPDATED: [2026-12-22 Tue 22:38]
+// LAST_UPDATED: [2026-12-24 Thu 13:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
 import com.mtwabpin.kolahal.data.LogContext
+import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.data.ScriptRepository
 
 /** What stopped a run before it ended by itself ([HostApi.stoppedBy]). It is recorded where it happens, never read from a message. */
@@ -48,6 +49,8 @@ internal data class RunOutcome(
  *   line in [error]. A REPL run has no line to edit.
  * - A Lua error starts with where it happened (`hn:12: bad value`). That start is left out: the
  *   line says the name once, and the line number under it (`hn: bad value`, then `Tap to edit line 12`).
+ * - [place] finds the module it happened in, for a script with [modules] ([errorPlace]). The line says `At forecast:12`
+ *   then: the editor opens the main file, where that line is another one.
  * - The lines under the message's first line follow it, up to [MORE_LINES] of them: an API error
  *   gives the reason and the fix there. Lua's and JavaScript's stack traces are left out.
  */
@@ -59,6 +62,8 @@ internal fun runOutcome(
     redact: (String) -> String,
     errorLine: (Throwable) -> Int?,
     timeoutS: Long = ScriptWorker.TIMEOUT_MS / 1000,
+    modules: Collection<String> = emptyList(),
+    place: (Throwable) -> ErrorPlace? = { null },
 ): RunOutcome {
     if (stop == RunStop.Timeout) return RunOutcome("$name: timed out after ${timeoutS}s", "timeout")
     if (stop is RunStop.Denied && stop.item == PluginFolders.USES) {
@@ -87,12 +92,18 @@ internal fun runOutcome(
     // The first line as the script made it, without Lua's `hn:12: ` before it. It can be any
     // length, so cut it for the line and the status.
     val first = message?.lines()?.firstOrNull { it.isNotBlank() }
-    val msg = (first?.let { it.replace(position(name), "").ifBlank { it } }
+    val msg = (first?.let { said -> said.replace(position(name, modules)) { it.groupValues[1] }.ifBlank { said } }
         ?: error.javaClass.simpleName).take(ScriptRepository.STATUS_MAX)
     val more = message?.lines()?.dropWhile { it.isBlank() }?.drop(1)
         ?.takeWhile { it.isNotBlank() && !it.first().isWhitespace() && !it.startsWith("stack traceback") }
         ?.take(MORE_LINES)?.map { it.take(ScriptRepository.STATUS_MAX) }.orEmpty()
-    val line = if (repl) null else errorLine(error)
+    val at = if (modules.isEmpty()) null else place(error)
+    if (at?.module != null) return RunOutcome(
+        "$name: $msg" + more.joinToString("") { "\n$it" } + "\nAt $at",
+        "error: $msg ($at)",
+        mapOf(LogContext.COPY to (message ?: msg), LogContext.MODULE to at.toString()),
+    )
+    val line = if (repl) null else if (modules.isEmpty()) errorLine(error) else at?.line
     val extra = buildMap {
         put(LogContext.COPY, message ?: msg)
         line?.let { put(LogContext.LINE, it.toString()) }
@@ -166,6 +177,39 @@ private const val MORE_LINES = 2
 
 /**
  * Where a Lua error of the script [name] happened, at the start of its message: `hn:12: `. A
- * script that throws an error again can have it twice (`hn:40: hn:12: `), so each is matched.
+ * script that throws an error again can have it twice (`hn:40: hn:12: `), so each is matched. With [modules], theirs
+ * too, and that of a module JavaScript couldn't read, after the error's kind: `SyntaxError: forecast:12: `.
  */
-private fun position(name: String) = Regex("""^\s*(?:${Regex.escape(name)}:\d+:\s*)+""")
+private fun position(name: String, modules: Collection<String>) =
+    if (modules.isEmpty()) Regex("""^()\s*(?:${Regex.escape(name)}:\d+:\s*)+""")
+    else Regex("""^\s*(\w*Error: )?(?:${names(name, modules)}:\d+:\s*)+""")
+
+/** The main file and the modules of the script [name], as an error's place names them, for a pattern. */
+private fun names(name: String, modules: Collection<String>) =
+    (modules.map { ScriptEngine.moduleLabel(it, name) } + name).joinToString("|", "(?:", ")") { Regex.escape(it) }
+
+/** Where in a script's code an error happened: in the module [module], by its label, or in the main file when null. */
+internal data class ErrorPlace(val module: String?, val line: Int) {
+    override fun toString() = if (module == null) "$line" else "$module:$line"
+}
+
+/**
+ * Where the error of the script [name] with [modules] happened, or null when it doesn't say.
+ * - Lua's [message] starts with it: `forecast:12: bad value`. One thrown again starts with each place, the last where it
+ *   began. Otherwise the first place in the text counts.
+ * - JavaScript's [stack] has a frame for each call, the innermost first, with its file: `at f (forecast.js:13:5)`. The
+ *   first one of the script's own files counts. Each file has one line before the script's code ([JsEngine]).
+ */
+internal fun errorPlace(message: String, stack: String?, lang: ScriptLang, name: String, modules: Collection<String>): ErrorPlace? {
+    val files = names(name, modules)
+    fun place(m: MatchResult, before: Int) = m.groupValues[2].toIntOrNull()?.minus(before)?.takeIf { it > 0 }
+        ?.let { line -> ErrorPlace(m.groupValues[1].takeIf { it != name }, line) }
+    // A module that JavaScript couldn't read has its place in the message, as Lua's errors do.
+    val leading = Regex("""^\s*(?:\w*Error: )?((?:$files:\d+:\s*)+)""").find(message)
+    if (leading != null) return Regex("""($files):(\d+):""").findAll(leading.groupValues[1]).last().let { place(it, 0) }
+    return when (lang) {
+        ScriptLang.LUA -> Regex("""(?:^|\s)($files):(\d+):""").find(message)?.let { place(it, 0) }
+        ScriptLang.JS -> stack?.lineSequence()
+            ?.firstNotNullOfOrNull { Regex("""(?:^\s*at |\()($files)\.js:(\d+)""").find(it) }?.let { place(it, 1) }
+    }
+}

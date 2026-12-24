@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 19:04]
+// LAST_UPDATED: [2026-12-24 Thu 13:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -53,7 +53,7 @@ class HelpCommands(
     /** Prints a script command's row in `help`, in the same form as a built-in's: its @desc, and its @usage under it. */
     private fun helpLine(s: Script, column: String = s.name) {
         val desc = ScriptMeta.description(s.code) ?: "${s.lang.ext} plugin"
-        val args = ScriptMeta.usage(s.code, s.name)?.removePrefix(s.name)?.trim()?.ifEmpty { null }
+        val args = s.parsed.usage(s.name)?.removePrefix(s.name)?.trim()?.ifEmpty { null }
         out(
             s.name,
             LogContext.of(

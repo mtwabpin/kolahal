@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:31]
+// LAST_UPDATED: [2026-12-24 Thu 13:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -52,9 +52,10 @@ object ScriptAccess {
     /**
      * Everything a script with [code] can be switched for, in display order: the internet, pinning when its code sets
      * a status line, its widget, what else it declares, and its events. [keepsInternet] is [Script.keepsInternet].
+     * [modules] ([Script.modules]) count for the status line alone: a header line in a module declares nothing.
      */
-    fun items(code: String, keepsInternet: Boolean = false): List<String> {
-        val parsed = ScriptMeta.parse(code)
+    fun items(code: String, keepsInternet: Boolean = false, modules: Map<String, String> = emptyMap()): List<String> {
+        val parsed = ScriptMeta.parse(code, modules)
         val declared = declared(code, keepsInternet)
         return listOfNotNull(
             INTERNET.takeIf { it in declared },
@@ -72,10 +73,11 @@ object ScriptAccess {
      * `script allow|deny`. [WIDGET] isn't one: placing the widget turns it on, and removing it turns
      * it off ([com.mtwabpin.kolahal.widgets.WidgetHost.placeScript]).
      */
-    fun switchable(code: String, keepsInternet: Boolean = false): List<String> = items(code, keepsInternet) - WIDGET
+    fun switchable(code: String, keepsInternet: Boolean = false, modules: Map<String, String> = emptyMap()): List<String> =
+        items(code, keepsInternet, modules) - WIDGET
 
     /** [switchable] of the script [s]. */
-    fun switchable(s: Script): List<String> = switchable(s.code, s.keepsInternet)
+    fun switchable(s: Script): List<String> = switchable(s.code, s.keepsInternet, s.modules)
 
     fun label(item: String): String = when (item) {
         INTERNET -> "Internet"

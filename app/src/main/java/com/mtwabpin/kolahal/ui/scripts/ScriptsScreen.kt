@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:40]
+// LAST_UPDATED: [2026-12-24 Thu 13:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -143,7 +143,7 @@ internal class SecretsRead(val ids: Set<Long>, val names: Map<Long, SecretNames>
  */
 @Composable
 internal fun codesOf(scripts: List<Script>): List<Triple<String, ScriptLang, String>> =
-    remember(scripts) { scripts.map { Triple(it.name, it.lang, it.code) } }
+    remember(scripts) { scripts.map { Triple(it.name, it.lang, it.allCode) } }
 
 /**
  * A copy from Get plugins, compared with where it came from.
@@ -183,9 +183,9 @@ internal data class ScriptCopy(
 internal data class SharedCopy(val copy: ScriptCatalog.Copy, val entry: ScriptCatalog.Entry?)
 
 /** Facts read from a script's code, for its card and the filters. They are read once per version of the code. */
-internal class ScriptCode(code: String, name: String) {
+internal class ScriptCode(code: String, name: String, modules: Map<String, String> = emptyMap()) {
     // Read once per code for every screen and check ([ScriptMeta.parse]).
-    private val p = ScriptMeta.parse(code)
+    private val p = ScriptMeta.parse(code, modules)
     val title = p.title
     val desc = p.description
     val author = p.author

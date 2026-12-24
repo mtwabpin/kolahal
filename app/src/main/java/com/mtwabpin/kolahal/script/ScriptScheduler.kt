@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:18]
+// LAST_UPDATED: [2026-12-24 Thu 13:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -57,7 +57,7 @@ object ScriptScheduler {
         val minutes = script.intervalMin.coerceAtLeast(MIN_INTERVAL_MIN).toLong()
         val request = PeriodicWorkRequestBuilder<ScriptWorker>(minutes, TimeUnit.MINUTES)
             // Only a script that goes online waits for a network. A battery log runs offline too.
-            .apply { if (ScriptMeta.parse(script.code).goesOnline) setConstraints(online()) }
+            .apply { if (script.parsed.goesOnline) setConstraints(online()) }
             .setInputData(remoteData(context) {
                 putLong(ScriptWorker.KEY_SCRIPT_ID, script.id)
                 putBoolean(ScriptWorker.KEY_SCHEDULED, true)
@@ -148,7 +148,7 @@ object ScriptScheduler {
     fun runScheduled(context: Context, script: Script, event: String, args: List<String> = emptyList(), queue: String? = null) {
         val request = OneTimeWorkRequestBuilder<ScriptWorker>()
             .apply {
-                if (ScriptMeta.parse(script.code).goesOnline) setConstraints(online())
+                if (script.parsed.goesOnline) setConstraints(online())
             }
             .setInputData(remoteData(context) {
                 putLong(ScriptWorker.KEY_SCRIPT_ID, script.id)
@@ -198,6 +198,9 @@ object ScriptScheduler {
     fun syncAll(context: Context) {
         com.mtwabpin.kolahal.data.Quietly.run(context, "Removing timers of plugins with a screen") {
             ScriptRepository.get(context).dropScreenTimers()
+        }
+        com.mtwabpin.kolahal.data.Quietly.run(context, "Checking the plugins' files") {
+            ScriptRepository.get(context).settleModules()
         }
         Stores.DAILY_SCHEDULE.open(context)
             .edit { putLong(KEY_SYNCED_AT, System.currentTimeMillis()) }
@@ -450,7 +453,7 @@ object ScriptScheduler {
         val wm = WorkManager.getInstance(context)
         val queue = refreshQueue(script.id)
         val request = OneTimeWorkRequestBuilder<ScriptWorker>()
-            .apply { if (ScriptMeta.parse(script.code).goesOnline) setConstraints(online()) }
+            .apply { if (script.parsed.goesOnline) setConstraints(online()) }
             .setInputData(remoteData(context) {
                 putLong(ScriptWorker.KEY_SCRIPT_ID, script.id)
                 putBoolean(ScriptWorker.KEY_SCHEDULED, true)
