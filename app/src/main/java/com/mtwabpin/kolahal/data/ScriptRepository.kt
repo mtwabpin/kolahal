@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 13:59]
+// LAST_UPDATED: [2026-12-24 Thu 14:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -122,11 +122,14 @@ class ScriptRepository private constructor(private val context: Context) {
      */
     fun forRun(id: Long): Script? {
         var s = byId(id) ?: return null
+        if (s.required.isEmpty()) return s
         repeat(10) {
-            val whole = s.required.values.none { it == null }
-            if (ScriptMeta.parse(s.code).modules.isEmpty() || whole && changedAtOf(id) == (s.changedAt ?: 0)) return s
+            // Asked before the code is read and after its modules are: the same version means that nothing changed in between.
+            val version = PluginPack.stored(context, s.name)
+            val now = byId(id) ?: return null
+            if (now.name == s.name && PluginPack.stored(context, now.name) == version && now.required.values.none { it == null }) return now
+            s = now
             Thread.sleep(50)
-            s = byId(id) ?: return null
         }
         return s
     }

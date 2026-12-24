@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 13:59]
+// LAST_UPDATED: [2026-12-24 Thu 14:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -36,6 +36,7 @@ class PluginModulesTest {
         Script(1, name, lang, code, 0, true, false, null, null, modules = modules)
 
     /** The version of the files that the database has, stored together with the code. */
+    @Volatile
     private var stored: String? = null
 
     /** Puts [files] in place. [before] runs with the new ones in place and the code not yet stored, [after] once it is. */
@@ -190,6 +191,36 @@ class PluginModulesTest {
         // To a version without files: a run of the old code still has its own.
         put(emptyMap(), before = { assertEquals("return { today = 2 }", modules()["forecast"]) })
         assertEquals(emptyList<String>(), folder.root.list()?.toList())
+    }
+
+    /** One update after the other while a run reads: what it gets is always one version, and whole. */
+    @Test
+    fun aReadIsOfOneVersion() {
+        val names = (1..8).map { "m$it" }
+        val code = "-- @modules ${names.joinToString()}"
+        fun version(n: Int) = names.associate { "modules/$it.lua" to "return $n -- $it" }
+        put(version(0))
+        var writing = true
+        val writer = kotlin.concurrent.thread {
+            for (n in 1..150) put(version(n))
+            writing = false
+        }
+        var reads = 0
+        while (writing || reads == 0) {
+            val read = modules(code)
+            assertEquals("whole", names.toSet(), read.keys)
+            assertEquals("of one version: $read", 1, read.values.map { it.substringBefore(" --") }.toSet().size)
+            reads++
+        }
+        writer.join()
+    }
+
+    /** A file that isn't what was put there, half written when the phone lost its power, isn't run. */
+    @Test
+    fun aDamagedFileCountsAsMissing() {
+        put(both)
+        folder.root.resolve("weather/modules/forecast.lua").writeText("return { tod")
+        assertEquals(setOf("icons"), modules().keys)
     }
 
     @Test

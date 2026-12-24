@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 13:59]
+// LAST_UPDATED: [2026-12-24 Thu 14:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -6,6 +6,7 @@ import android.content.Context
 import com.mtwabpin.kolahal.data.KvStore
 import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.data.Stores
+import com.mtwabpin.kolahal.data.sha256Hex
 import com.mtwabpin.kolahal.shader.ShaderCatalog
 import com.mtwabpin.kolahal.shader.ShaderMeta
 import com.mtwabpin.kolahal.shader.Shaders
@@ -51,9 +52,14 @@ object PluginPack {
 
     /**
      * In the modules' folder: the id of this version of the files, another one at each [replace]. The database has the id of
-     * the version that belongs to the code stored ([note]). No module's name starts with a dot.
+     * the version that belongs to the code stored ([note]). Under it a line for each module, its SHA-256 and its name, so that
+     * a reader knows whether what it read is of this version. No module's name starts with a dot.
      */
     private const val VERSION = "modules/.version"
+
+    /** How often [modules] reads again when the files changed under it, and how long it waits before. A swap of the folders takes less. */
+    private const val READS = 5
+    private const val READ_AGAIN_MS = 5L
 
     /** Held while a plugin's files change. */
     private val LOCK = Any()
@@ -124,7 +130,8 @@ object PluginPack {
      * there is left out. Empty, with nothing read, for a plugin without an `@modules` line.
      * - Only files of the plugin's language [lang] count, and only those the line names.
      * - It takes no lock, as the script list is read inside a step of the database, which [replace]'s change waits for. While
-     *   [replace] is at work it reads the files that belong to the code stored ([folderFor]).
+     *   [replace] is at work it reads the files that belong to the code stored ([folderFor]), all of one version: when they
+     *   change while they are read, it reads them again. A file that isn't as its version has it counts as missing.
      */
     fun modules(context: Context, plugin: String, code: String, lang: ScriptLang): Map<String, String> =
         modules(root(context), plugin, code, lang) { stored(context, plugin) }
@@ -132,11 +139,31 @@ object PluginPack {
     internal fun modules(root: File, plugin: String, code: String, lang: ScriptLang, stored: () -> String? = { null }): Map<String, String> {
         val names = ScriptMeta.parse(code).modules
         if (names.isEmpty() || !ScriptNames.NAME.matches(plugin)) return emptyMap()
-        val folder = folderFor(root, plugin, stored)
-        return names.mapNotNull { name ->
-            runCatching { File(folder, moduleFile(name, lang)).takeIf { it.isFile }?.readText() }.getOrNull()?.let { name to it }
-        }.toMap()
+        var found = emptyMap<String, String>()
+        repeat(READS) { read ->
+            if (read > 0) Thread.sleep(READ_AGAIN_MS)
+            val folder = folderFor(root, plugin, stored)
+            val version = versionOf(folder)
+            val texts = names.mapNotNull { name ->
+                runCatching { File(folder, moduleFile(name, lang)).takeIf { it.isFile }?.readText() }.getOrNull()?.let { name to it }
+            }.toMap()
+            // No modules at all, and not because the folder was moved a moment ago.
+            if (version == null && folderFor(root, plugin, stored) == folder && versionOf(folder) == null) return emptyMap()
+            val sums = version?.sums.orEmpty()
+            found = texts.filter { (name, text) -> sums[moduleFile(name, lang)] == sha256Hex(text.toByteArray()) }
+            if (version != null && names.all { it in found || moduleFile(it, lang) !in sums }) return found
+        }
+        return found
     }
+
+    /** What [VERSION] says: the version's [id], and each module's SHA-256. */
+    private class Version(val id: String, val sums: Map<String, String>) {
+        fun text() = (listOf(id) + sums.map { (name, sum) -> "$sum $name" }).joinToString("\n")
+    }
+
+    /** The version of the files in [folder]. Null for files without modules. */
+    private fun versionOf(folder: File): Version? = runCatching { File(folder, VERSION).readLines() }.getOrNull()?.takeIf { it.isNotEmpty() }
+        ?.let { lines -> Version(lines.first(), lines.drop(1).associate { it.substringAfter(' ') to it.substringBefore(' ') }) }
 
     /**
      * The folder with the files that belong to [plugin]'s code as it is stored. It is [current], but while the old folder is
@@ -149,12 +176,12 @@ object PluginPack {
         val old = old(root, plugin)
         if (dir == old || !old.exists()) return dir
         // Files without a version have no modules, neither these nor the old ones.
-        val version = runCatching { File(dir, VERSION).readText() }.getOrNull() ?: return dir
-        return if (version == stored()) dir else old
+        val version = versionOf(dir) ?: return dir
+        return if (version.id == stored()) dir else old
     }
 
-    /** The version of [plugin]'s files that belongs to its code as it is stored, for those with modules. */
-    private fun stored(context: Context, plugin: String): String? = KvStore(context, Stores.PLUGIN_FILES).get(plugin)
+    /** The version of [plugin]'s files that belongs to its code as it is stored, for those with modules. A change of them is another one. */
+    internal fun stored(context: Context, plugin: String): String? = KvStore(context, Stores.PLUGIN_FILES).get(plugin)
 
     /**
      * Stores the [version] that [replace] gives its change as that of [plugin]'s files. For the same step of the database that
@@ -250,7 +277,8 @@ object PluginPack {
                 if (!new.mkdirs()) throw IOException(FAILED)
                 if (marked) {
                     if (!File(new, MODULES).mkdir()) throw IOException(FAILED)
-                    File(new, VERSION).writeText(version)
+                    val sums = files.filterKeys(::isModule).mapValues { sha256Hex(it.value.toByteArray()) }
+                    File(new, VERSION).writeText(Version(version, sums).text())
                 }
                 for ((name, text) in files) File(new, fileOf(name)).writeText(text)
             }
