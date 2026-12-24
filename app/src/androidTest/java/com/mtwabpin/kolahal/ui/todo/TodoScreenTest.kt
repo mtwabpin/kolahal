@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 13:55]
+// LAST_UPDATED: [2026-12-24 Thu 14:59]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.todo
 
@@ -98,6 +98,9 @@ class TodoScreenTest {
     private var logStart = 0L
     private var sortBefore = TodoSort.CUSTOM
     private var tagBefore: String? = null
+
+    /** The emulator's own todos, set aside during a test. */
+    private var others = emptyList<TodoStore.Kept>()
     private lateinit var vm: TodoViewModel
 
     @Before
@@ -108,11 +111,14 @@ class TodoScreenTest {
         tagBefore = store.tag()
         store.setTag(null)
         clean()
+        // Other todos count too: for Reorder, which needs two to move, and among the handles.
+        others = store.all().mapNotNull { store.take(it.id) }
     }
 
     @After
     fun tearDown() {
         clean()
+        store.restore(others)
         store.setSort(sortBefore)
         store.setTag(tagBefore)
         logs.recent(200).filter { it.id > logStart }.forEach { logs.delete(it.id) }
