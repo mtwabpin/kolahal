@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:47]
+// LAST_UPDATED: [2026-12-24 Thu 16:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -32,6 +32,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
+import com.mtwabpin.kolahal.ui.smallFloating
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -98,7 +99,7 @@ internal fun PeekButton(onHold: (Boolean) -> Unit, onTap: () -> Unit, modifier: 
     if (floating) SmallFloatingActionButton(
         onClick = { if (!held) onTap() },
         interactionSource = interactions,
-        modifier = modifier,
+        modifier = modifier.smallFloating(),
     ) {
         Icon(painterResource(R.drawable.ic_visibility), contentDescription = "Hold to see the home screen")
     } else IconButton(

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:29]
+// LAST_UPDATED: [2026-12-24 Thu 16:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -47,21 +47,26 @@ internal class PageSearch(
 /**
  * The button that opens a tab page's search: a floating button with the search icon, at the bottom
  * end. [small] over the page's own floating button (Add script), stacked; a standard one alone.
- * The small one's touch area is wider than it is, so it moves by the difference to line up with the
- * end of the button under it.
+ * The small one lines up with the end of the button under it ([smallFloating]).
  */
 @Composable
 internal fun SearchButton(label: String, small: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) =
     Labeled(label, modifier) {
         val icon = @Composable { Icon(painterResource(R.drawable.ic_search), contentDescription = label) }
-        if (small) {
-            val inset = ((LocalMinimumInteractiveComponentSize.current - SMALL_FAB) / 2).coerceAtLeast(0.dp)
-            SmallFloatingActionButton(onClick = onClick, modifier = Modifier.offset(x = inset), content = icon)
-        } else FloatingActionButton(onClick = onClick, content = icon)
+        if (small) SmallFloatingActionButton(onClick = onClick, modifier = Modifier.smallFloating(), content = icon)
+        else FloatingActionButton(onClick = onClick, content = icon)
     }
 
 /** Material's small floating button, 40 dp square. */
 private val SMALL_FAB = 40.dp
+
+/**
+ * For a small floating button at a page's end: its touch area is wider than it is, so it moves by the difference, to end
+ * where the page's rows and its larger buttons do.
+ */
+@Composable
+internal fun Modifier.smallFloating(): Modifier =
+    offset(x = ((LocalMinimumInteractiveComponentSize.current - SMALL_FAB) / 2).coerceAtLeast(0.dp))
 
 /**
  * The open search, in the navigation bar's place: the field, with the search icon in front and ✕ at
