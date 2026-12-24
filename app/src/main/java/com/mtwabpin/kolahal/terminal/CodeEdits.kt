@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 13:03]
+// LAST_UPDATED: [2026-12-24 Thu 13:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -245,19 +245,14 @@ class ScriptEdits(context: Context) {
      * - A removed line undoes what it had set. A timer set in the sheet stays.
      * - The timers are synced in every case, because whether the script waits for a network depends on the code.
      *
-     * [modules]: its modules' files, when they change with it ([PluginPack.put]: all of it is written, or nothing). Null
+     * [modules]: its modules' files, when they change with it ([ScriptRepository.saveCode]: all of it is written, or nothing). Null
      * leaves them alone.
      *
      * Returns what changed, such as "runs every 1h", or null.
      */
     private fun saveCode(before: Script, code: String, modules: Map<String, String>? = null): String? {
-        if (modules == null) scripts.saveCode(before.id, code, byUser = true)
-        else {
-            val others = PluginPack.all(app, before.name).filterKeys { !PluginPack.isModule(it) }
-            PluginPack.put(app, before.name, others + modules, code) {
-                scripts.saveCode(before.id, code, byUser = true, modulesChanged = true)
-            }
-        }
+        val files = modules?.let { PluginPack.all(app, before.name).filterKeys { name -> !PluginPack.isModule(name) } + it }
+        scripts.saveCode(before.id, code, byUser = true, files = files)
         val notes = ArrayList<String>()
         val minutes = ScriptMeta.intervalAfter(before.code, code, before.intervalMin)
         if (minutes != before.intervalMin) {

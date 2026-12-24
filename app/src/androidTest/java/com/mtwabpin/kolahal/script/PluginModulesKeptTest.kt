@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 13:03]
+// LAST_UPDATED: [2026-12-24 Thu 13:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -68,8 +68,24 @@ class PluginModulesKeptTest {
     private fun mine() = repo.byName("mk-weather")!!
 
     /** The plugin mk-weather as you made it, with the module days. */
-    private fun made(text: String = "return 'sunny'") = PluginPack.put(context, "mk-weather", mapOf("modules/days.lua" to text), code) {
-        repo.create("mk-weather", ScriptLang.LUA, code)
+    private fun made(text: String = "return 'sunny'") = repo.create("mk-weather", ScriptLang.LUA, code, files = mapOf("modules/days.lua" to text))
+
+    /** Something after the code is stored fails: the timers can't be read back, say. */
+    @Test
+    fun aFailureAfterTheCodeIsStoredKeepsItsModules() {
+        install(listed(code, "days.lua" to "return 1"))
+        val second = listed("$code\nlog(2)", "days.lua" to "return 2")
+        // The kv table refuses what follows from an update: its status line and the like. The code is in another table.
+        val db = com.mtwabpin.kolahal.data.Db.get(context).writableDatabase
+        db.execSQL("CREATE TRIGGER mk_fail BEFORE DELETE ON kv BEGIN SELECT RAISE(ABORT, 'no'); END")
+        try {
+            db.execSQL("INSERT OR REPLACE INTO kv (scope, k, v) VALUES ('status', 'mk-weather', 'x')")
+            runCatching { install(second) }
+        } finally {
+            db.execSQL("DROP TRIGGER mk_fail")
+        }
+        assertEquals(second.sha256, sha256Hex(mine().code.toByteArray()))
+        assertEquals("the new code has the new module", mapOf("days" to "return 2"), mine().modules)
     }
 
     /** kolahal-scripts' list has mk-weather with [modules], by their files' names, and answers with its files. Its entry there. */

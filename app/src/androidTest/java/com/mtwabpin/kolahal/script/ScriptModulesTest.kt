@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 13:03]
+// LAST_UPDATED: [2026-12-24 Thu 13:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -160,7 +160,7 @@ class ScriptModulesTest {
     }
 
     private fun plugin(code: String, vararg modules: Pair<String, String>, lang: ScriptLang = ScriptLang.LUA, name: String = "smtest"): Script =
-        PluginPack.put(context, name, PluginModules.files(mapOf(*modules), lang), code) { repo.create(name, lang, code) }.let { repo.byId(it.id)!! }
+        repo.create(name, lang, code, files = PluginModules.files(mapOf(*modules), lang))
 
     private fun start(s: Script) = runBlocking {
         ScriptRun.run(context, workDataOf(ScriptWorker.KEY_SCRIPT_ID to s.id, ScriptWorker.KEY_INTERACTIVE to true))

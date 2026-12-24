@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 13:03]
+// LAST_UPDATED: [2026-12-24 Thu 13:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -132,13 +132,12 @@ internal class ScriptImport(private val context: Context) {
             if (!PluginPack.fits(PluginPack.sizes(PluginModules.files(came, lang)))) return Outcome.Skipped(Why.ModulesTooLarge)
         }
         val script = when (plan.step) {
-            ImportPlan.Step.CREATE -> withModules(name, lang, code, came) {
-                scripts.create(name, lang, code, enabled = false, keepsInternet = keepsInternet)
-            }
+            ImportPlan.Step.CREATE ->
+                scripts.create(name, lang, code, enabled = false, keepsInternet = keepsInternet, files = withModules(name, lang, came))
             // The script is switched off, to be reviewed like a new one. Its own timers stay, unless
             // its `@every` or `@at` lines changed (replaceCode handles that).
             ImportPlan.Step.REPLACE -> existing!!.also {
-                withModules(name, lang, code, came) { scripts.replaceCode(it.id, code, keepsInternet, modulesChanged = otherModules) }
+                scripts.replaceCode(it.id, code, keepsInternet, files = withModules(name, lang, came))
             }
             ImportPlan.Step.KEEP -> existing!!
         }
@@ -186,14 +185,13 @@ internal class ScriptImport(private val context: Context) {
     }
 
     /**
-     * Makes [modules], by `forecast`, those of the plugin [name] together with [change], which stores its [code]
-     * ([PluginPack.put]). Its other files stay. For a plugin that names none and has none, it is [change] alone.
+     * The files of the plugin [name] with [modules], by `forecast`, as its modules: they are stored together with its code.
+     * Its other files stay. Null, for no change to them, for a plugin that names no module and has none.
      */
-    private fun <T> withModules(name: String, lang: ScriptLang, code: String, modules: Map<String, String>, change: () -> T): T {
+    private fun withModules(name: String, lang: ScriptLang, modules: Map<String, String>): Map<String, String>? {
         val here = PluginPack.all(context, name)
-        if (modules.isEmpty() && here.keys.none(PluginPack::isModule)) return change()
-        val files = here.filterKeys { !PluginPack.isModule(it) } + PluginModules.files(modules, lang)
-        return PluginPack.put(context, name, files, code, change)
+        if (modules.isEmpty() && here.keys.none(PluginPack::isModule)) return null
+        return here.filterKeys { !PluginPack.isModule(it) } + PluginModules.files(modules, lang)
     }
 
     companion object {
