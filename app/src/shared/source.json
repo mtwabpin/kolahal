@@ -1,6 +1,6 @@
 {
 	"repo": "mtwabpin/kolahal-scripts",
-	"branch": "1.17.0",
+	"branch": "1.17.1",
 	"commit": "6d4a046c1bd0aab988f0145a97b15a262a716242",
 	"files": {
 		"scripts/2048.lua": "374a76c1bcabd63f96a02b95119b68d26509905c2e57499e842c76cfa3dd42f1",
