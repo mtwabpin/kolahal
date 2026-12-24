@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 13:49]
+// LAST_UPDATED: [2026-12-25 Fri 00:26]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -97,7 +97,7 @@ sealed class LogFilter {
         // case for ASCII only, so a word with other letters isn't narrowed.
         override val sql
             get() = word.takeIf { w -> w.isNotEmpty() && w.all { it.code < 128 } }?.let { w ->
-                val letters = w.toList().joinToString("%")
+                val letters = anyI(w.toList().joinToString("%"))
                 Sql(
                     "(source LIKE ? OR ctx LIKE ?)",
                     listOf("%$letters%", "%\"${LogContext.SCRIPT}\":\"%$letters%")
@@ -135,6 +135,12 @@ sealed class LogFilter {
         )
 
         fun key(name: String?): String = name.orEmpty().lowercase().filter { it.isLetterOrDigit() }
+
+        /**
+         * The LIKE pattern [pattern] with any letter where it has an i. Turkish's İ and ı are an i when case is ignored
+         * here ("İnternet" is `internet`), but not to LIKE. The lines it lets through are checked as they are read.
+         */
+        fun anyI(pattern: String): String = pattern.replace('i', '_').replace('I', '_')
 
         /** A line whose context has [key] (stored as JSON, so the key is in quotes). */
         private fun hasKey(key: String) = Sql("ctx LIKE ?", listOf("%\"$key\"%"))

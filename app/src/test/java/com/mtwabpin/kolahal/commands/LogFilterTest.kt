@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 13:49]
+// LAST_UPDATED: [2026-12-25 Fri 00:26]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -151,6 +151,15 @@ class LogFilterTest {
         assertEquals(LogFilter.OfKind(Kind.REMINDERS), LogFilter.forLine(reminder))
         assertEquals(LogFilter.OfKind(Kind.COMMANDS), LogFilter.forLine(typed))
         assertEquals(LogFilter.OfKind(Kind.COMMANDS), LogFilter.forLine(printed))
+    }
+
+    /** Turkish's capital İ is an i to [LogFilter.matches], but not to the database: its pattern takes any letter there. */
+    @Test
+    fun aNameWithATurkishIIsLetThroughByTheDatabase() {
+        val filter = LogFilter.forLine(line(LogKind.SCRIPT, "İnternet", LogContext.SCRIPT to "İnternet"))!!
+        assertTrue(filter.matches(line(LogKind.SCRIPT, "İnternet")))
+        assertEquals("internet", filter.word)
+        assertEquals("%_%n%t%e%r%n%e%t%", filter.sql!!.args.first())
     }
 
     @Test

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-21 Sat 14:05]
+// LAST_UPDATED: [2026-12-25 Fri 00:26]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -114,6 +114,21 @@ class LogSearchTest {
         add("$token Éclair")
         assertEquals(setOf("$token Éclair"), texts(token, "éclair"))
         assertEquals(setOf("$token Éclair"), texts(token, "ÉCLAIR"))
+    }
+
+    /** Turkish's İ and ı are an i when case is ignored, which LIKE doesn't know: in a search, and in `log only`. */
+    @Test
+    fun aTurkishIIsAnI() {
+        add("$token İnternet")
+        add("$token Isparta")
+        assertEquals(setOf("$token İnternet"), texts(token, "internet"))
+        assertEquals(setOf("$token Isparta"), texts(token, "isparta"))
+        add("$token mail", source = "İnternet$token")
+        val only = com.mtwabpin.kolahal.commands.LogFilter.Named("İnternet$token")
+        assertEquals(
+            listOf("$token mail"),
+            logs.search(emptyList(), match = only::matches, narrowBy = only.sql).entries.map { it.text },
+        )
     }
 
     @Test

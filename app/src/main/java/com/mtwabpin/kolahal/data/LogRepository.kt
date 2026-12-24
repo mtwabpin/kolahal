@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 13:49]
+// LAST_UPDATED: [2026-12-25 Fri 00:26]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -420,7 +420,7 @@ class LogRepository private constructor(private val context: Context) {
             args += StyledText.GLOB
             args += StyledText.GLOB
             for (w in words) {
-                val like = "%" + w.replace("%", "\\%").replace("_", "\\_") + "%"
+                val like = "%" + com.mtwabpin.kolahal.commands.LogFilter.anyI(w.replace("%", "\\%").replace("_", "\\_")) + "%"
                 repeat(3) { args += like }
             }
         }
