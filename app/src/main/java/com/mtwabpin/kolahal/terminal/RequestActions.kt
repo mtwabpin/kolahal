@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 19:04]
+// LAST_UPDATED: [2026-12-25 Fri 01:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -182,7 +182,7 @@ class RequestActions(private val context: Context, private val host: Host) {
             val name = FontFiles.importFrom(context, uri)
             fontErrorShown = false
             withContext(Dispatchers.Main) {
-                config.set(Keys.FONT, FontFiles.CUSTOM)
+                LastChange.get(context).settings { config.set(Keys.FONT, FontFiles.CUSTOM) }
             }
             notice("Font = custom (${name ?: "imported font"})")
         }
@@ -197,7 +197,7 @@ class RequestActions(private val context: Context, private val host: Host) {
                 Files.readText(context, uri),
                 Files.displayName(context, uri)
             )
-            withContext(Dispatchers.Main) { config.set(Keys.THEME, name) }
+            withContext(Dispatchers.Main) { LastChange.get(context).settings { config.set(Keys.THEME, name) } }
             notice(if (added) "Theme $name imported and in use" else "You already have theme $name: it's in use")
         }
     }

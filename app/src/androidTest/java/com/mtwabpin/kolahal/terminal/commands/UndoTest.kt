@@ -1,8 +1,9 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:54]
+// LAST_UPDATED: [2026-12-25 Fri 01:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
 import android.app.Application
+import android.net.Uri
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.mtwabpin.kolahal.CommandRunner
@@ -13,11 +14,15 @@ import com.mtwabpin.kolahal.apps.AppPrefs
 import com.mtwabpin.kolahal.apps.AppRepository
 import com.mtwabpin.kolahal.apps.ProfileKind
 import com.mtwabpin.kolahal.data.Config
+import com.mtwabpin.kolahal.data.CustomThemes
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.Lab
+import com.mtwabpin.kolahal.shader.Shaders
 import com.mtwabpin.kolahal.terminal.AliasEditing
 import com.mtwabpin.kolahal.terminal.LastChange
+import com.mtwabpin.kolahal.ui.theme.Palettes
 import com.mtwabpin.kolahal.waitUntil
+import java.io.File
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -101,6 +106,32 @@ class UndoTest {
         assertTrue(config.isDefault(Keys.LOG_SPACING) && config.isDefault(Keys.FONT_SIZE))
     }
 
+    /** The Shaders tab and an imported theme set theirs beside the settings' own rows. */
+    @Test
+    fun aShaderAndAnImportedThemeCount() {
+        val vm = vms.terminal(app)
+        val shared = File(app.cacheDir, "undo theme.json")
+        try {
+            Shaders.save(app, SHADER, "half4 main(float2 p) { return half4(0.0); }")
+            config.set(Keys.SCREEN_SHADER, SHADER)
+            vm.shaderActions.off()
+            waitUntil("the shader is taken back") { undo().any { it.startsWith("Undone: screen.shader = $SHADER\n") } }
+            assertEquals(SHADER, config[Keys.SCREEN_SHADER])
+
+            config.set(Keys.THEME, "nord")
+            last.forget()
+            shared.writeText(CustomThemes.encode(Palettes.colorsOf(Palettes.amber), THEME))
+            vm.importTheme(Uri.fromFile(shared))
+            waitUntil("the theme is in use") { config[Keys.THEME] == THEME }
+            waitUntil("the theme is taken back") { undo().any { it.startsWith("Undone: theme = nord\n") } }
+        } finally {
+            config.reset(Keys.SCREEN_SHADER)
+            Shaders.remove(app, SHADER)
+            CustomThemes.delete(app, THEME)
+            shared.delete()
+        }
+    }
+
     @Test
     fun anAppAndAnAliasAreTakenBack() {
         val key = settings().key
@@ -160,5 +191,7 @@ class UndoTest {
     private companion object {
         const val SETTINGS = "com.android.settings"
         const val ALIAS = "undotest"
+        const val SHADER = "zz-undo"
+        const val THEME = "undo-test"
     }
 }
