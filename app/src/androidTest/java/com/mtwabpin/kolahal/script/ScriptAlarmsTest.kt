@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:32]
+// LAST_UPDATED: [2026-12-25 Fri 00:20]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -182,6 +182,32 @@ class ScriptAlarmsTest {
         fun ran() = logs.recent(limit = 200).filter { it.source == name }.map { StyledText.plain(it.text) }
         waitUntil("it didn't run", 30_000) { ran().isNotEmpty() }
         holdsFor(5_000, every = 250) { assertEquals(listOf("ran at 21:15"), ran()) }
+    }
+
+    /** A run that has waited for a network since an earlier day gives way to today's, so they don't all run at once later. */
+    @Test
+    fun aRunLeftFromAnEarlierDayGivesWay() {
+        val wm = androidx.work.WorkManager.getInstance(context)
+        val script = scripts.create(name, ScriptLang.LUA, "log('ran at ' .. event.time)")
+        scripts.setAtTimes(script.id, listOf("21:15"))
+        ScriptScheduler.sync(context, scripts.byId(script.id)!!)
+        // Yesterday's, still waiting: here for its delay, as the test's phone is online.
+        val waiting = androidx.work.OneTimeWorkRequestBuilder<ScriptWorker>()
+            .setInitialDelay(1, java.util.concurrent.TimeUnit.HOURS).build()
+        wm.enqueueUniqueWork(
+            ScriptScheduler.dailyQueue(script.id, "21:15"),
+            androidx.work.ExistingWorkPolicy.REPLACE,
+            waiting
+        ).result.get()
+        makeDue(script.id, "21:15")
+        context.sendBroadcast(
+            Intent(context, ScriptAlarmReceiver::class.java)
+                .setAction("${ScriptAlarms.ACTION}/${script.id}/21:15")
+                .putExtra(ScriptAlarms.EXTRA_ID, script.id)
+                .putExtra(ScriptAlarms.EXTRA_TIME, "21:15")
+        )
+        waitUntil("today's didn't run", 30_000) { logs.recent(limit = 200).any { it.source == name } }
+        assertEquals(androidx.work.WorkInfo.State.CANCELLED, wm.getWorkInfoById(waiting.id).get()?.state)
     }
 
     @Test

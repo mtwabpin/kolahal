@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 14:12]
+// LAST_UPDATED: [2026-12-25 Fri 00:20]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -146,7 +146,7 @@ object ScriptScheduler {
      * waits for a network only if the script goes online. Runs with the same [queue] go one after
      * another, in the order they were added.
      */
-    fun runScheduled(context: Context, script: Script, event: String, args: List<String> = emptyList(), queue: String? = null) {
+    fun runScheduled(context: Context, script: Script, event: String, args: List<String> = emptyList(), queue: String) {
         val request = OneTimeWorkRequestBuilder<ScriptWorker>()
             .apply {
                 if (script.parsed.goesOnline) setConstraints(online())
@@ -159,10 +159,16 @@ object ScriptScheduler {
             })
             .addTag("script")
             .build()
-        val wm = WorkManager.getInstance(context)
-        if (queue == null) wm.enqueue(request)
-        else wm.enqueueUniqueWork(queue, androidx.work.ExistingWorkPolicy.APPEND_OR_REPLACE, request)
+        WorkManager.getInstance(context)
+            .enqueueUniqueWork(queue, androidx.work.ExistingWorkPolicy.APPEND_OR_REPLACE, request)
     }
+
+    /**
+     * The queue of a run at the daily [time] of the script [scriptId], when it can't run in the foreground. Each time has
+     * its own, and the next day's run takes the place of one that still waits there. So a plugin that goes online runs once
+     * for each of its times after days without a network, not once for each day.
+     */
+    internal fun dailyQueue(scriptId: Long, time: String) = "script-$scriptId-at-$time"
 
     private fun online() =
         Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
@@ -228,7 +234,10 @@ object ScriptScheduler {
         synchronized(dailyLock) {
             val prefs = Stores.DAILY_SCHEDULE.open(context)
             DueTimes.read(prefs.getString(dailyKey(scriptId), null), 0)
-                .forEach { ScriptAlarms.cancel(context, scriptId, it.time) }
+                .forEach {
+                    ScriptAlarms.cancel(context, scriptId, it.time)
+                    WorkManager.getInstance(context).cancelUniqueWork(dailyQueue(scriptId, it.time))
+                }
             prefs.edit { remove(dailyKey(scriptId)) }
         }
         PlannedRuns.forget(context, scriptId)

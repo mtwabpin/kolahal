@@ -284,7 +284,8 @@ Daily times are alarms:
   phone is on again. If several times passed, they run one after another, the earliest first. After
   days off, each time still runs only once.
 - The plugin can tell which daily time started it ([`event.time`](/scripting/api/#event)).
-- It waits for a network only if the plugin makes requests and there is no network.
+- It waits for a network only if the plugin makes requests and there is no network. After days without
+  one, each time runs once, not once for each day.
 
 A plugin can also set its own next runs, with [`schedule.at`](/scripting/api/#schedule) and an
 [`@uses schedule`](#what-a-plugin-may-use) line. Which to use when you write one:

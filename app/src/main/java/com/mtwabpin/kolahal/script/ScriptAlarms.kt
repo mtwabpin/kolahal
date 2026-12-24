@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 13:03]
+// LAST_UPDATED: [2026-12-25 Fri 00:20]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -14,6 +14,7 @@ import android.os.IBinder
 import android.os.PowerManager
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
+import androidx.work.WorkManager
 import androidx.work.workDataOf
 import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.data.Quietly
@@ -119,6 +120,7 @@ class ScriptAlarmReceiver : BroadcastReceiver() {
      * none, when another alarm was first, or several, when the phone was off.
      * - A single one runs in the foreground when Android allows it ([ScriptRunService]).
      * - Several go in one queue, so they run in the order they were due.
+     * - The run of an earlier day may still wait for a network: this one takes its place ([ScriptScheduler.dailyQueue]).
      */
     private fun startDaily(context: Context, id: Long) {
         val script = ScriptRepository.get(context).byId(id) ?: return
@@ -126,8 +128,10 @@ class ScriptAlarmReceiver : BroadcastReceiver() {
         val times = ScriptScheduler.dailyTimes(script)
         for (time in due) {
             val event = ScriptScheduler.atEvent(time, times)
+            val own = ScriptScheduler.dailyQueue(id, time)
+            WorkManager.getInstance(context).cancelUniqueWork(own)
             if (due.size > 1) ScriptScheduler.runScheduled(context, script, event, queue = "script-$id-daily")
-            else if (!ScriptRunService.start(context, script, event)) ScriptScheduler.runScheduled(context, script, event)
+            else if (!ScriptRunService.start(context, script, event)) ScriptScheduler.runScheduled(context, script, event, queue = own)
         }
     }
 }

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:08]
+// LAST_UPDATED: [2026-12-25 Fri 00:20]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -241,7 +241,7 @@ class ScriptScreenHomeTest {
         val why = "${s.name} ${com.mtwabpin.kolahal.script.ScriptMeta.SCREEN_ONLY}"
         refuses(vm, why) { ScriptScheduler.runForEvent(app, s.id, mapOf("name" to "unlock")) }
         refuses(vm, why) { ScriptScheduler.runForEvent(app, s.id, mapOf("name" to "boot")) }
-        refuses(vm, why) { ScriptScheduler.runScheduled(app, s, ScriptScheduler.atEvent("07:00", listOf("07:00"))) }
+        refuses(vm, why) { ScriptScheduler.runScheduled(app, s, ScriptScheduler.atEvent("07:00", listOf("07:00")), queue = ScriptScheduler.dailyQueue(s.id, "07:00")) }
     }
 
     /** A pinned line's and a widget's refresh aren't even queued for it. */
