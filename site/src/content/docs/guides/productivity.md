@@ -165,19 +165,18 @@ can share the screen with home or another app in split screen.
 - Tap a note to edit it, or **New note** to write one. The first line is the title, in large type;
   the rest is the note. It saves as you type, and when you leave.
 - Web addresses in a note are underlined, and the note keeps them as typed. Put the cursor in one
-  (`https://`, `http://` or `www.`) and **Open** with the address shows at the bottom; tap it to open
+  (`https://`, `http://` or `www.`) and a button with the address shows at the bottom; tap it to open
   the page in your browser.
 - Lists: a line that starts with `- ` is a bullet, and one that starts with `1. ` a numbered item.
-  While you type in a note, **Bullets**, **Numbers** and **Checklist** are at the bottom: each turns
+  While you type in a note, the buttons at the bottom are **Bullets**, **Numbers** and **Checklist**: each turns
   the line the cursor is on, or every line you select, into that kind of list, or back into plain
   text. Enter starts the next item, the next number too; Enter on an empty item ends the list.
   Backspace at the start of an item removes its bullet, number or box.
 - Checklists: a line that starts with `- [ ] ` is a checklist item, shown with a checkbox. Tap the
   box to check the item; it is struck through, and the note keeps it as `- [x] `. Enter after an
   item starts an unchecked one.
-- While an item is checked, **Reset checklist** is at the bottom (**Reset** beside the list buttons
-  while you type; dimmed when nothing is checked): it unchecks every item at once, to use the list
-  again. **Undo** checks them again, unless the note has changed since.
+- While an item is checked, the menu (⋮) has **Reset checklist**: it unchecks every item at once, to
+  use the list again. **Undo** checks them again, unless the note has changed since.
 - The note stays plain text, so `note`, `notes`, backups and widgets show the lists as typed. In the
   list of notes, checklist items show as ☐ and ☑, checked ones struck through.
 - The menu (⋮) has **Share** and **Delete**. Delete shows **Undo** for a while. A note you empty is

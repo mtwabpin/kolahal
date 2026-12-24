@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 23:42]
+// LAST_UPDATED: [2026-12-24 Thu 12:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.notes
 
@@ -7,29 +7,35 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.OutputTransformation
 import androidx.compose.foundation.text.input.TextFieldBuffer
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.material3.BottomAppBarDefaults
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldColors
@@ -49,7 +55,6 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.ParagraphStyle
@@ -72,9 +77,10 @@ import com.mtwabpin.kolahal.ui.Labeled
 import com.mtwabpin.kolahal.ui.fadeSwap
 import com.mtwabpin.kolahal.ui.fieldColors
 import com.mtwabpin.kolahal.ui.noAutofill
+import com.mtwabpin.kolahal.ui.theme.navigationBarScrim
+import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
-import kotlin.math.roundToInt
 
 /*
  * A note's body with its lists ([NoteLists]). The text stays plain; the editor shows it as lists:
@@ -279,116 +285,95 @@ internal fun convertLines(state: TextFieldState, kind: NoteLists.Kind) {
     state.edit { become(edit.text, edit.start, edit.end) }
 }
 
-/** The height of the tool row's buttons, over their labels. */
-private val TOOL_HEIGHT = 40.dp
+/** The height of the editor's bar: one row, as tall as a touch target. */
+private val BAR_HEIGHT = 48.dp
+
+/** The width of a list button. */
+private val TOOL_WIDTH = 56.dp
 
 /**
- * The bar's tools: one row of equal places that fills the bar. While the body is typed in
- * ([lists]): Bullets, Numbers and Checklist, the kind of the cursor's lines ([current]) shown on,
- * and Reset checklist, dimmed while nothing is checked ([canReset]), so the four keep their places.
- * Without typing there are no lines to turn, and Reset checklist has the row to itself. The two rows
- * cross-fade as one gives way to the other.
+ * The editor's bar at the bottom, one row that never grows, so the text over it stays where it is:
+ * - Bullets, Numbers and Checklist while the body is typed in ([lists]), the kind of the cursor's
+ *   lines ([current]) shown on. A long press says a button's name.
+ * - At its end, the button that opens [link], the one the cursor is in, fading in and out. It shows
+ *   the address, shortened to the room there is.
+ *
+ * In the bottom bars' color, over the navigation bar, as [com.mtwabpin.kolahal.ui.PageBar].
  */
 @Composable
-internal fun ToolRow(
+internal fun NoteBar(
     lists: Boolean,
     current: NoteLists.Kind?,
-    canReset: Boolean,
+    link: String?,
     onKind: (NoteLists.Kind) -> Unit,
-    onReset: () -> Unit,
-    modifier: Modifier = Modifier,
+    onOpen: (String) -> Unit,
 ) {
-    AnimatedContent(
-        targetState = lists,
-        transitionSpec = fadeSwap(),
-        label = "tool row",
-        modifier = modifier.fillMaxWidth(),
-    ) { lists -> ToolPlaces(lists, current, canReset, onKind, onReset) }
-}
-
-/** The tool row's places, with the list tools while [lists] ([ToolRow]). */
-@Composable
-private fun ToolPlaces(
-    lists: Boolean,
-    current: NoteLists.Kind?,
-    canReset: Boolean,
-    onKind: (NoteLists.Kind) -> Unit,
-    onReset: () -> Unit,
-) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        if (lists) {
-            Tool(R.drawable.ic_format_list_bulleted, "Bullets", "note-bullets", current == NoteLists.Kind.BULLET) { onKind(NoteLists.Kind.BULLET) }
-            Tool(R.drawable.ic_format_list_numbered, "Numbers", "note-numbers", current == NoteLists.Kind.NUMBER) { onKind(NoteLists.Kind.NUMBER) }
-            Tool(R.drawable.ic_checklist, "Checklist", "note-checklist", current == NoteLists.Kind.CHECKLIST) { onKind(NoteLists.Kind.CHECKLIST) }
+    Surface(color = BottomAppBarDefaults.containerColor, modifier = Modifier.fillMaxWidth().navigationBarScrim()) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .windowInsetsPadding(BottomAppBarDefaults.windowInsets)
+                .fillMaxWidth()
+                .height(BAR_HEIGHT)
+                .padding(horizontal = 8.dp)
+                .testTag("note-bar"),
+        ) {
+            if (lists) {
+                Tool(R.drawable.ic_format_list_bulleted, "Bullets", "note-bullets", current == NoteLists.Kind.BULLET) { onKind(NoteLists.Kind.BULLET) }
+                Tool(R.drawable.ic_format_list_numbered, "Numbers", "note-numbers", current == NoteLists.Kind.NUMBER) { onKind(NoteLists.Kind.NUMBER) }
+                Tool(R.drawable.ic_checklist, "Checklist", "note-checklist", current == NoteLists.Kind.CHECKLIST) { onKind(NoteLists.Kind.CHECKLIST) }
+            }
+            AnimatedContent(
+                targetState = link,
+                contentKey = { it != null },
+                transitionSpec = fadeSwap(),
+                contentAlignment = Alignment.CenterEnd,
+                label = "note link",
+                modifier = Modifier.weight(1f),
+            ) { url ->
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
+                    if (url != null) LinkButton(url) { onOpen(url) }
+                }
+            }
         }
-        Tool(
-            icon = R.drawable.ic_restart,
-            label = if (lists) "Reset" else "Reset checklist",
-            tag = "note-reset-checklist",
-            on = null,
-            enabled = canReset,
-            name = "Reset checklist",
-            onClick = onReset,
-        )
     }
 }
 
-/**
- * One of the tool row's places: a button as wide as the place, with [label] under it. A toggle while
- * [on] is given, shown on when it is true; a plain button without it. [name] is what a screen reader
- * and the long-press bubble say.
- */
+/** Opens [url]: its icon and its address. A screen reader says "Open" before the address. */
 @Composable
-private fun RowScope.Tool(
-    @DrawableRes icon: Int,
-    label: String,
-    tag: String,
-    on: Boolean?,
-    enabled: Boolean = true,
-    name: String = label,
-    onClick: () -> Unit,
-) {
-    val fill = Modifier
-        .fillMaxWidth()
-        .height(TOOL_HEIGHT)
-        .testTag(tag)
-    Column(
-        Modifier.weight(1f),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(2.dp),
+private fun LinkButton(url: String, onClick: () -> Unit) {
+    val address = NoteLinks.label(url)
+    Button(
+        onClick = onClick,
+        shapes = ButtonDefaults.shapes(),
+        contentPadding = PaddingValues(horizontal = 16.dp),
+        modifier = Modifier
+            .semantics { contentDescription = "Open $address" }
+            .testTag("note-open-link"),
     ) {
-        if (on != null) Labeled(name, Modifier.fillMaxWidth()) {
-            IconToggleButton(
-                checked = on,
-                onCheckedChange = { onClick() },
-                enabled = enabled,
-                shapes = IconButtonDefaults.toggleableShapes(),
-                colors = IconButtonDefaults.iconToggleButtonColors(
-                    checkedContainerColor = MaterialTheme.colorScheme.primary,
-                    checkedContentColor = MaterialTheme.colorScheme.onPrimary,
-                ),
-                modifier = fill,
-            ) { Icon(painterResource(icon), name) }
-        } else Labeled(name, Modifier.fillMaxWidth()) {
-            IconButton(
-                onClick = onClick,
-                enabled = enabled,
-                shapes = IconButtonDefaults.shapes(),
-                modifier = fill,
-            ) { Icon(painterResource(icon), name) }
-        }
-        Text(
-            label,
-            style = MaterialTheme.typography.labelSmall,
-            color = when {
-                !enabled -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
-                on == true -> MaterialTheme.colorScheme.onSurface
-                else -> MaterialTheme.colorScheme.onSurfaceVariant
-            },
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.clearAndSetSemantics {},
-        )
+        Icon(painterResource(R.drawable.ic_open_in_new), null, Modifier.size(ButtonDefaults.IconSize))
+        Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+        Text(address, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/** One of the bar's list buttons, shown on while [on]. [name] is what a screen reader and the long-press bubble say. */
+@Composable
+private fun Tool(@DrawableRes icon: Int, name: String, tag: String, on: Boolean, onClick: () -> Unit) {
+    Labeled(name) {
+        IconToggleButton(
+            checked = on,
+            onCheckedChange = { onClick() },
+            shapes = IconButtonDefaults.toggleableShapes(),
+            colors = IconButtonDefaults.iconToggleButtonColors(
+                checkedContainerColor = MaterialTheme.colorScheme.primary,
+                checkedContentColor = MaterialTheme.colorScheme.onPrimary,
+            ),
+            modifier = Modifier
+                .width(TOOL_WIDTH)
+                .testTag(tag),
+        ) { Icon(painterResource(icon), name) }
     }
 }
 

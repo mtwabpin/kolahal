@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:45]
+// LAST_UPDATED: [2026-12-24 Thu 12:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.notes
 
@@ -8,14 +8,12 @@ import android.content.Intent
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assert
-import androidx.compose.ui.test.assertIsEnabled
-import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotFocused
+import androidx.compose.ui.test.assertTouchHeightIsEqualTo
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
-import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -34,6 +32,7 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.compose.ui.unit.dp
 import com.mtwabpin.kolahal.data.LogKind
 import com.mtwabpin.kolahal.data.LogRepository
 import com.mtwabpin.kolahal.productivity.NoteStore
@@ -387,7 +386,7 @@ class NotesScreenTest {
         // In the middle of the address.
         field.performTextInputSelection(TextRange(12))
         compose.waitFor("the button isn't shown") { button().isNotEmpty() }
-        compose.onNodeWithText("Open example.com/page", useUnmergedTree = true).assertExists()
+        compose.onNodeWithContentDescription("Open example.com/page").assertExists()
         // Under the note, at the bottom (the cursor's handle is a window of its own, so not onRoot).
         val at = button().single().boundsInRoot
         val note = field.fetchSemanticsNode().boundsInRoot
@@ -571,21 +570,19 @@ class NotesScreenTest {
     }
 
     /**
-     * While an item is checked the bar has Reset checklist, without typing in the note. It unchecks
+     * While an item is checked the menu has Reset checklist. It unchecks
      * every item; Undo checks them again.
      */
     @Test
     fun resetChecklistUnchecksEveryItemAndUndoChecksThemAgain() {
         val id = openNote("$MARK trip\n- [x] passport\n- [ ] tickets\nnotes\n- [X] charger")
+        openMenu()
         compose.waitForNode(hasTestTag("note-reset-checklist"))
         compose.onNodeWithTag("note-reset-checklist").performClick()
         waitUntil("unchecked") { text(id) == "$MARK trip\n- [ ] passport\n- [ ] tickets\nnotes\n- [ ] charger" }
         compose.waitForText("Checklist reset")
-        // Nothing is checked: the button goes.
-        compose.waitFor("Reset checklist stays") { compose.onAllNodesWithTag("note-reset-checklist").fetchSemanticsNodes().isEmpty() }
         compose.onNodeWithText("Undo").performClick()
         waitUntil("checked again") { text(id) == "$MARK trip\n- [x] passport\n- [ ] tickets\nnotes\n- [x] charger" }
-        compose.waitForNode(hasTestTag("note-reset-checklist"))
     }
 
     /**
@@ -595,6 +592,7 @@ class NotesScreenTest {
     @Test
     fun undoOfResetChecklistLeavesANoteChangedSince() {
         val id = openNote("$MARK trip\nlist\n- [ ] a\n- [x] b")
+        openMenu()
         compose.waitForNode(hasTestTag("note-reset-checklist"))
         compose.onNodeWithTag("note-reset-checklist").performClick()
         waitUntil("unchecked") { text(id) == "$MARK trip\nlist\n- [ ] a\n- [ ] b" }
@@ -609,51 +607,52 @@ class NotesScreenTest {
         assertEquals("$MARK trip\n\nlist\n- [ ] a\n- [ ] b", text(id))
     }
 
-    /**
-     * While the body is typed in, the tool row has Bullets, Numbers, Checklist and Reset checklist,
-     * equally wide and filling the bar. With the cursor in a link, Open <link> gets a row of its
-     * own above it, as wide as the bar's content.
-     */
-    @Test
-    fun theToolRowIsEvenAndTheLinkHasARowAbove() {
-        val body = "- read https://example.com/a-rather-long-page-name"
-        openNote("$MARK links\n$body\n- [x] done")
-        cursorAt(body.indexOf("example"))
-        compose.waitForNode(hasTestTag("note-open-link"))
-        compose.onNodeWithTag("note-bullets").assertIsOn()
-        compose.onNodeWithTag("note-reset-checklist").assertIsEnabled()
-        val bar = compose.onNodeWithTag("page-bar").fetchSemanticsNode().boundsInRoot
-        fun at(tag: String) = compose.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
-        val tools = listOf("note-bullets", "note-numbers", "note-checklist", "note-reset-checklist").map(::at)
-        val link = at("note-open-link")
-        for (b in tools + link) {
-            assertTrue("$b isn't in the bar $bar", b.top >= bar.top && b.bottom <= bar.bottom)
-        }
-        // Equal widths, side by side in one row, from the bar's start margin to its end margin.
-        val width = tools.first().width
-        for (b in tools) assertEquals("the tools' widths", width, b.width, 1.5f)
-        for (b in tools) assertEquals("the tools' row", tools.first().top, b.top, 1.5f)
-        tools.zipWithNext().forEach { (a, b) -> assertTrue("$a and $b overlap", a.right <= b.left) }
-        val margin = tools.first().left - bar.left
-        assertEquals("the row's end margin", margin, bar.right - tools.last().right, 1.5f)
-        val gaps = tools.zipWithNext().sumOf { (a, b) -> (b.left - a.right).toDouble() }
-        assertTrue("the tools leave room: $gaps between them", gaps < width / 2)
-        // The link: its own row above, with the same margins.
-        assertTrue("the link ends at ${link.bottom}, the tools start at ${tools.first().top}", link.bottom <= tools.first().top)
-        assertEquals("the link's start", tools.first().left, link.left, 1.5f)
-        assertEquals("the link's end", tools.last().right, link.right, 1.5f)
+    /** Opens the note's menu. */
+    private fun openMenu() {
+        compose.onNodeWithContentDescription("More options").performClick()
+        compose.waitForText("Share")
     }
 
-    /** While nothing is checked, Reset checklist keeps its place in the tool row, dimmed. */
+    /**
+     * The bar is one row, 48 dp tall, with a link in it or not: the list buttons, then at its end the
+     * button that opens the link the cursor is in, a long address shortened. The note keeps its height.
+     */
     @Test
-    fun resetChecklistIsDimmedWhileNothingIsChecked() {
-        openNote("$MARK todo\n- [ ] buy milk")
-        cursorAt(8)
-        compose.onNodeWithTag("note-reset-checklist").assertIsNotEnabled()
-        box("buy milk").performClick()
-        compose.waitFor("Reset checklist stays dimmed") {
-            compose.onAllNodes(hasTestTag("note-reset-checklist") and isEnabled()).fetchSemanticsNodes().isNotEmpty()
+    fun theBarIsOneRowWithTheLinkAtItsEnd() {
+        val body = "plain\n- read https://example.com/a-rather-long-page-name-that-goes-on-and-on"
+        openNote("$MARK links\n$body")
+        cursorAt(2)
+        compose.waitForNode(hasTestTag("note-bullets"))
+        fun at(tag: String) = compose.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
+        val (bar, note) = at("note-bar") to at("note-body")
+        assertEquals("the bar's height", with(compose.density) { 48.dp.toPx() }, bar.height, 1.5f)
+        assertEquals(0, compose.onAllNodesWithTag("note-open-link").fetchSemanticsNodes().size)
+
+        cursorAt(body.indexOf("example"))
+        compose.waitForNode(hasTestTag("note-open-link"))
+        compose.waitForIdle()
+        assertEquals("the bar", bar, at("note-bar"))
+        assertEquals("the note", note, at("note-body"))
+        val row = listOf("note-bullets", "note-numbers", "note-checklist", "note-open-link").map(::at)
+        for (b in row) assertTrue("$b isn't in the bar $bar", b.left >= bar.left && b.right <= bar.right && b.top >= bar.top - 1 && b.bottom <= bar.bottom + 1)
+        row.zipWithNext().forEach { (a, b) -> assertTrue("$a and $b overlap", a.right <= b.left) }
+        for (tag in listOf("note-bullets", "note-numbers", "note-checklist", "note-open-link")) {
+            compose.onNodeWithTag(tag).assertTouchHeightIsEqualTo(48.dp)
         }
+    }
+
+    /** While nothing is checked, the menu has no Reset checklist, and without typing there is no bar. */
+    @Test
+    fun resetChecklistIsInTheMenuOnlyWhileAnItemIsChecked() {
+        openNote("$MARK todo\n- [ ] buy milk")
+        compose.waitFor("a bar without typing") { compose.onAllNodesWithTag("note-bar").fetchSemanticsNodes().isEmpty() }
+        openMenu()
+        assertEquals(0, compose.onAllNodesWithTag("note-reset-checklist").fetchSemanticsNodes().size)
+        androidx.test.uiautomator.UiDevice.getInstance(androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()).pressBack()
+        box("buy milk").performClick()
+        compose.waitForIdle()
+        openMenu()
+        compose.waitForNode(hasTestTag("note-reset-checklist"))
     }
 
     /**
