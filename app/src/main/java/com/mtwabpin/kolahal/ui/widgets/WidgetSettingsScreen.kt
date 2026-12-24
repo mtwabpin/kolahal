@@ -96,6 +96,7 @@ import com.mtwabpin.kolahal.ui.GroupHeader
 import com.mtwabpin.kolahal.ui.clearOfSides
 import com.mtwabpin.kolahal.ui.produceIo
 import com.mtwabpin.kolahal.ui.PageBack
+import com.mtwabpin.kolahal.ui.onFirstLine
 import com.mtwabpin.kolahal.ui.rowGap
 import com.mtwabpin.kolahal.ui.home.colorOf
 import com.mtwabpin.kolahal.ui.saysSwitch
@@ -576,7 +577,7 @@ private fun ScriptOptions(vm: TerminalViewModel, ref: WidgetRef, title: String) 
                         color = if (own) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.widthIn(max = 160.dp),
+                        modifier = Modifier.onFirstLine().widthIn(max = 160.dp),
                     )
                 },
                 modifier = Modifier.testTag("option ${o.name}"),
