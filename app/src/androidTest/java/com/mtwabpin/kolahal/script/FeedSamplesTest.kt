@@ -99,6 +99,19 @@ class FeedSamplesTest {
         assertEquals("https://example.com/a", link("<guid>https://example.com/1</guid><link>https://example.com/a</link>"))
     }
 
+    /** Atom: when an entry was published, whichever of the two dates comes first; when it changed, without the other. */
+    @Test
+    fun anEntrysDateIsWhenItWasPublished() {
+        fun date(dates: String) = RssParser.parse(
+            "<feed xmlns=\"http://www.w3.org/2005/Atom\"><title>T</title><entry><title>P</title>$dates</entry></feed>"
+        ).items.single().date
+        val published = "<published>2026-12-01T10:00:00Z</published>"
+        val updated = "<updated>2026-12-03T10:00:00Z</updated>"
+        assertEquals("2026-12-01T10:00:00Z", date(updated + published))
+        assertEquals("2026-12-01T10:00:00Z", date(published + updated))
+        assertEquals("2026-12-03T10:00:00Z", date(updated))
+    }
+
     /** YouTube: the thumbnail in a media group, not the video; the channel as the author. */
     @Test
     fun youTube() {

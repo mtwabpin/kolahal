@@ -138,6 +138,9 @@ object RssParser {
         /** An RSS `<guid>` that is the item's address (`isPermaLink`, true unless it says false). */
         var guidLink: String? = null
         var date: String? = null
+
+        /** When an Atom entry last changed: its date only when it doesn't say when it was published. */
+        var updated: String? = null
         var summary: String? = null
         var htmlImage: FeedFields.Picture? = null
         val thumbnails = ArrayList<FeedFields.Picture>()
@@ -157,7 +160,7 @@ object RssParser {
         fun item(): Item {
             val l = plain(link ?: guidLink)
             val s = plain(summary)
-            val d = plain(date)
+            val d = plain(date ?: updated)
             val t = plain(title?.let(::stripHtml))?.trim().orEmpty()
             return Item(
                 // Without a title (a Mastodon post): its text's start, else its link.
@@ -243,7 +246,8 @@ object RssParser {
                         // Some feeds have no <link> beside it. An Atom <id> is a name, also when it looks like an address.
                         if (permaLink && WEB.containsMatchIn(id)) cur.guidLink = id
                     }
-                    cur != null && ((core && (name == "pubdate" || name == "published" || name == "updated")) || (ns == DC && name == "date")) ->
+                    cur != null && core && name == "updated" -> if (cur.updated == null) cur.updated = readText(parser).trim()
+                    cur != null && ((core && (name == "pubdate" || name == "published")) || (ns == DC && name == "date")) ->
                         if (cur.date == null) cur.date = readText(parser).trim()
 
                     cur != null && ((core && (name == "description" || name == "summary" || name == "content")) || (ns == CONTENT && name == "encoded")) -> {
