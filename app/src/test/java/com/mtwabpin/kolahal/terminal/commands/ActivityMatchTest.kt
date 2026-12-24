@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-22 Sun 22:51]
+// LAST_UPDATED: [2026-12-25 Fri 03:55]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -140,5 +140,16 @@ class ActivityMatchTest {
         assertEquals("ettin" to "wifi", split("ettin wifi"))
         assertNull(split("zzqq wifi"))
         assertNull(ActivityMatch.split(emptyList(), ::tier))
+    }
+
+    /** A pasted text of thousands of words is split with a few searches: one for every split took minutes. */
+    @Test
+    fun aLongTextIsSplitWithFewSearches() {
+        val text = List(4_000) { "word$it" }
+        var searches = 0
+        fun split(words: List<String>) = ActivityMatch.split(words) { searches++; tier(it) }
+        assertNull(split(text))
+        assertEquals("play store" to text.joinToString(" "), split(listOf("play", "store") + text))
+        assertEquals("$searches searches", true, searches <= 24)
     }
 }

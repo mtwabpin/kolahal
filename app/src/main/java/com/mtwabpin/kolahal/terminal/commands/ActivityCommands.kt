@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:54]
+// LAST_UPDATED: [2026-12-25 Fri 03:55]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -107,17 +107,22 @@ object ActivityMatch {
      * 4. the first word, matched in any way.
      *
      * [tierOf] gives how well a text matches its best app: 0 the whole name, 1 a prefix, 2 the start
-     * of a word, higher is looser, null is no app. Returns null when no app matches.
+     * of a word, higher is looser, null is no app. Returns null when no app matches. Only the first [NAME_WORDS]
+     * words can be the app's: each try is a search of all apps, and a pasted text has thousands of words.
      */
     fun split(words: List<String>, tierOf: (String) -> Int?): Pair<String, String>? {
         if (words.isEmpty()) return null
         fun cut(n: Int) = words.take(n).joinToString(" ") to words.drop(n).joinToString(" ")
-        val tiers = (words.size downTo 1).associateWith { tierOf(words.take(it).joinToString(" ")) }
-        (words.size downTo 1).firstOrNull { tiers[it] == 0 }?.let { return cut(it) }
+        val most = words.size.coerceAtMost(NAME_WORDS)
+        val tiers = (most downTo 1).associateWith { tierOf(words.take(it).joinToString(" ")) }
+        (most downTo 1).firstOrNull { tiers[it] == 0 }?.let { return cut(it) }
         if ((tiers[words.size] ?: 9) <= 2) return cut(words.size)
-        (words.size - 1 downTo 1).firstOrNull { (tiers[it] ?: 9) <= 2 }?.let { return cut(it) }
+        (most downTo 1).firstOrNull { (tiers[it] ?: 9) <= 2 }?.let { return cut(it) }
         return if (tiers[1] != null) cut(1) else null
     }
+
+    /** The most words an app's name has. */
+    private const val NAME_WORDS = 12
 }
 
 /**
