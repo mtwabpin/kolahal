@@ -305,6 +305,19 @@ most 15 times a second. A line at the top of the **Shaders** tab says when they 
 and why, and so does `shader`. Shaders that follow the phone's lean stop following
 it [at the same times](#tilt-and-power).
 
+### Maximum frame rate
+
+A moving shader is drawn 30 times a second, unless it says otherwise. Shaders with fast motion, such as rain, say 60. **Maximum frame rate** in
+**Settings → Shaders** (`config set screen.shader-fps 60`) is the most any shader gets: 30, 60 or 120 frames a second. The default
+is 60. A higher rate makes fast motion smoother and uses more battery.
+
+It applies to every shader that moves: on home, the full-screen screens, plugin pages and widgets, in full screen, as the
+[live wallpaper](#as-a-live-wallpaper), in previews and to [one-off shaders](#one-off-shaders), which are drawn as often as it allows.
+With 120, only a shader that asks for more than 60, and one-off shaders, change, and only on a screen that shows as many.
+
+A shader is drawn at every frame of the screen, or at every second, third or fourth one, so its motion stays even. On a
+screen of 90 or 144 frames a second, 60 becomes 45 or 48 for that reason.
+
 ### Battery optimization mode
 
 A moving shader is drawn many times a second, which uses battery. Turn on **Battery optimization mode** in
@@ -483,7 +496,7 @@ Good to know:
   images, files or network.
 - Look at a few pixels around each one, not hundreds. A shader that does too much work makes home slow.
 - An `@animated` shader runs over every pixel of the screen at each frame. A scene that moves slowly costs a
-  third with `// @fps 10`, and one that moves only after a touch costs nothing once it fades with `// @settles`.
+  third with `// @fps 10`, one with `// @fps 60` costs twice as much, and one that moves only after a touch costs nothing once it fades with `// @settles`.
 - A still shader can put its scene in a function of its own, `half4 scene(float2 xy)`: see [A scene of its own](#a-scene-of-its-own).
 - To draw behind the text only, as the scenes do, tell the page from what is on it by its alpha. Kolahal
   draws the page a step under opaque (an alpha of 254/255) while a shader reads it, and text, icons, photos
@@ -538,9 +551,9 @@ Comments at the top say what the shader is. All are optional:
 | `// @suits dark good, light fair, wallpaper poor` | [what it works well over](#what-it-works-well-over): `good`, `fair` or `poor`. A one-off can add `apps good`, to play [over other apps](#over-other-apps) |
 | `// @text` | it works on text, so it can't be a [live wallpaper](#as-a-live-wallpaper) |
 | `// @once 6` | it is a [one-off](#one-off-shaders), and runs for this many seconds |
-| `// @animated` | it changes on its own, so it is drawn up to 30 times a second. Without it a shader is only drawn when the screen changes, so it uses no power while the screen is still |
-| `// @fps 10` | an `@animated` shader is drawn this many times a second, from 1 to 30 (30 without it). Use it for a scene that moves slowly, such as drifting mist, which looks the same at 10 |
-| `// @settles 4` | a touch changes the picture for this many seconds, from 0.5 to 60 (60 without it). Use it for ripples or ink that fade: a shader that reads the touch is drawn 30 times a second for that long, and one whose only clock is `touchAge` stops then until the next touch |
+| `// @animated` | it changes on its own, so it is drawn 30 times a second, or as often as `@fps` says. Without it a shader is only drawn when the screen changes, so it uses no power while the screen is still |
+| `// @fps 10` | an `@animated` shader is drawn this many times a second, from 1 to 120 (30 without it), and at most as often as the [maximum frame rate](#maximum-frame-rate). Use 10 for a scene that moves slowly, such as drifting mist, which looks the same at 10, and 60 for fast motion, such as rain. 10, 12, 15, 20, 30, 60 and 120 fit most screens evenly. Kolahal 1.16 and older draw a shader with more than 30 at 30 |
+| `// @settles 4` | a touch changes the picture for this many seconds, from 0.5 to 60 (60 without it). Use it for ripples or ink that fade: a shader that reads the touch is drawn 30 times a second for that long, or as often as its `@fps` when that is more, and one whose only clock is `touchAge` stops then until the next touch |
 | `// @author …` | who made it. A shared shader needs it, as it does `@version` and `@license` |
 | `// @version 1.0` | its version |
 | `// @license MIT` | its license |
@@ -698,7 +711,7 @@ Kolahal reads the phone's motion sensor only while a shader that declares `tilt`
 shader's preview on the **Shaders** tab) in front, or as your live wallpaper while the wallpaper shows. It stops in battery saver, with **Remove animations** on, when the phone is hot or nearly out of
 battery, and after a minute without a touch unless the phone is charging. `tilt` then goes back to `0, 0`.
 
-A shader that isn't `@animated` is drawn again only when the lean changes, at most 30 times a second. On a
+A shader that isn't `@animated` is drawn again only when the lean changes, at most 30 times a second. One that moves with `@fps 60` follows the lean 60 times a second. On a
 table it isn't drawn at all.
 
 - Leave text where it is: use `tilt` for what is behind it or for its color. Text that moves with the

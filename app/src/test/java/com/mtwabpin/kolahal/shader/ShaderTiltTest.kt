@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-22 Sun 22:51]
+// LAST_UPDATED: [2026-12-24 Thu 16:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -253,11 +253,30 @@ class ShaderTiltTest {
         assertTrue("${tilt.x}", tilt.x > 0.3f)
     }
 
+    /** For a shader that is drawn more often than 30 times a second the lean changes at each reading. */
+    @Test
+    fun aFastShaderGetsEachReading() {
+        fun changes(fps: Int, hz: Int): Int {
+            val lean = ShaderTilt().apply { this.fps = fps }
+            // The phone turns steadily for a second: each reading is a change that shows.
+            return (0..hz).count { i ->
+                val g = held(45.0, right = 40.0 * i / hz)
+                lean.gravity(g[0], g[1], g[2], shaky = false, rotation = 0, atNs = i * 1_000_000_000L / hz)
+            }
+        }
+        val usual = changes(ShaderTilt.FPS, 60)
+        assertTrue("$usual", usual in 15..31)
+        val fast = changes(60, 60)
+        assertTrue("$fast", fast > usual * 3 / 2)
+        // Fewer than the usual is the usual.
+        assertEquals(ShaderTilt.FPS, ShaderTilt().apply { fps = 10 }.fps)
+    }
+
     /** The host sets it, as two numbers. */
     @Test
     fun theHostKnowsIt() {
         assertEquals(listOf(ShaderTilt.FLOATS), ShaderMeta.KNOWN[ShaderTilt.NAME])
-        // A lean draws no more often than a shader that moves.
+        // A lean draws a still shader no more often than one that moves without `@fps`.
         assertEquals(ShaderClock.FPS, ShaderTilt.FPS)
     }
 

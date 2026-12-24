@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 22:45]
+// LAST_UPDATED: [2026-12-24 Thu 16:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.wallpaper
 
@@ -91,6 +91,22 @@ class WallpaperWriterTest {
             waitFor("touch isn't on") { it.touch }
         } finally {
             config.reset(Keys.SHADER_TOUCH)
+        }
+    }
+
+    /** `screen.shader-fps` goes over at once, so the wallpaper is drawn at the new rate without a restart. */
+    @Test
+    fun itFollowsTheMaximumFrameRate() {
+        val config = Config.get(context)
+        scope.launch { WallpaperWriter.run(context) }
+        WallpaperChoice.set(context, "dunes")
+        try {
+            for (fps in listOf(30, 120, 60)) {
+                config.set(Keys.SHADER_FPS, "$fps")
+                waitFor("not at most $fps") { it.name == "dunes" && it.fps == fps }
+            }
+        } finally {
+            config.reset(Keys.SHADER_FPS)
         }
     }
 

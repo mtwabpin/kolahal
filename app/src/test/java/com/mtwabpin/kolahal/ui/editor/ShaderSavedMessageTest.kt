@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-24 Tue 00:50]
+// LAST_UPDATED: [2026-12-24 Thu 16:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.editor
 
@@ -36,7 +36,7 @@ class ShaderSavedMessageTest {
     @Test
     fun aProblemWithoutALineCountsTheRest() {
         val m = shaderSavedMessage(
-            check("it needs 'uniform shader content;', the surface it draws over", listOf("'@fps 99': write a whole number from 1 to 30")),
+            check("it needs 'uniform shader content;', the surface it draws over", listOf("'@fps 144': write a whole number from 1 to 120")),
         )
         assertEquals("Saved · can't be used: it needs 'uniform shader content;', the surface it draws over (and 1 more)", m.text)
         assertEquals(EditorMessage.Kind.ERROR, m.kind)
@@ -46,10 +46,10 @@ class ShaderSavedMessageTest {
     /** A header line that is left out doesn't keep it from being used: it compiles, and the line says what to write. */
     @Test
     fun aWarningIsShownAfterWhatItFound() {
-        val warned = check(warnings = listOf("'@fps 99': write a whole number from 1 to 30"))
+        val warned = check(warnings = listOf("'@fps 144': write a whole number from 1 to 120"))
         val m = shaderSavedMessage(warned)
         assertEquals(
-            "Saved · ${ShaderCommands.checkLines(warned).first()} · '@fps 99': write a whole number from 1 to 30",
+            "Saved · ${ShaderCommands.checkLines(warned).first()} · '@fps 144': write a whole number from 1 to 120",
             m.text,
         )
         assertEquals(EditorMessage.Kind.ERROR, m.kind)

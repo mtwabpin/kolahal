@@ -31,8 +31,8 @@ Comments at the top, all optional:
 | `// @data electrons 8` | Numbers a plugin gives: `uniform float electrons[8];` (1 to 64; 4 lines; 1.15.0). |
 | `// @suits dark good, light fair, wallpaper poor` | How it looks over a dark theme, a light theme and a wallpaper behind the log: `good`, `fair` or `poor`. A one-off adds `apps good` to play over other apps, on a clear `content`. |
 | `// @text` | It works on text, so it can't be a live wallpaper. |
-| `// @animated` | It changes by itself: drawn up to 30 times a second, and `time` moves. Without it, it is drawn only when something changes. |
-| `// @fps 10` | Frames a second when animated, 1 to 30, for slow scenes. |
+| `// @animated` | It changes by itself: drawn 30 times a second, and `time` moves. Without it, it is drawn only when something changes. |
+| `// @fps 10` | Frames a second, 1 to 120: 10 for slow motion, 60 for fast. |
 | `// @settles 4` | Seconds a touch changes it, 0.5 to 60 (60). One whose only clock is `touchAge` stops after that until the next touch. |
 | `// @once 3` | A one-off: plays for this many seconds (1 to 10) over the shader that is on, then goes. Start and end with nothing. |
 | `// @author …`, `// @version 1.0`, `// @license MIT`, `// @tags glow, rain` | Who made it; search words. |

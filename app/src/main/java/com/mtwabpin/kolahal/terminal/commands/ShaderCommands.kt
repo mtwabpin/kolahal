@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:25]
+// LAST_UPDATED: [2026-12-24 Thu 16:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -323,7 +323,7 @@ class ShaderCommands(
         val problem = check.problem
         if (problem != null) error(Shaders.problemLine(name, problem))
         else {
-            val (first, rest) = checkLines(check).let { it.first() to it.drop(1) }
+            val (first, rest) = checkLines(check, ShaderClock.most(Config.get(context)[Keys.SHADER_FPS])).let { it.first() to it.drop(1) }
             info(if (Shaders.supported) "Shader $name $first" else "Shader $name $NO_PROBLEMS\n$toCompile")
             rest.forEach { out(it) }
         }
@@ -653,8 +653,11 @@ class ShaderCommands(
             }
         }
 
-        /** What [check] found in a shader without problems, in lines: "compiles" first, for after its name. */
-        internal fun checkLines(check: Shaders.Check): List<String> = listOfNotNull(
+        /**
+         * What [check] found in a shader without problems, in lines: "compiles" first, for after its name. [most]: the user's
+         * maximum frame rate, as [redrawn] takes it.
+         */
+        internal fun checkLines(check: Shaders.Check, most: Int = ShaderClock.MAX_FPS): List<String> = listOfNotNull(
             if (Shaders.supported) "compiles" else "$NO_PROBLEMS · $toCompile",
             check.sets.takeIf { it.isNotEmpty() }?.let { "Kolahal sets: ${it.joinToString()}" },
             check.unset.takeIf { it.isNotEmpty() }?.let { "Not set by Kolahal, so 0: ${it.joinToString()}" },
@@ -662,18 +665,18 @@ class ShaderCommands(
             check.params.filterNot { it.isFade }.takeIf { it.isNotEmpty() }
                 ?.let { all -> "Parameters: ${all.joinToString { "${it.name} ${it.range}" }}" },
             check.params.firstOrNull { it.isFade }?.let { "Set by ${Keys.SHADER_FADE.key}: ${it.name}" },
-            if (check.animated) "Animated: ${redrawn(check.pace)}" else null,
+            if (check.animated) "Animated: ${redrawn(check.pace, most)}" else null,
         )
 
-        /** How often a shader that moves is drawn, as [checkLines] says it. */
-        internal fun redrawn(pace: ShaderClock.Pace): String {
+        /** How often a shader that moves is drawn, as [checkLines] says it, and where the user's maximum frame rate [most] is lower. */
+        internal fun redrawn(pace: ShaderClock.Pace, most: Int = ShaderClock.MAX_FPS): String {
             val seconds = (pace.settlesMs / 1000f).let { if (it == it.toInt().toFloat()) it.toInt().toString() else it.toString() }
-            return when {
-                pace.onlyAfterTouch -> "redrawn ${ShaderClock.FPS} times a second for $seconds s after a touch"
-                pace.readsTouch && pace.fps < ShaderClock.FPS ->
-                    "redrawn ${pace.fps} times a second, ${ShaderClock.FPS} for $seconds s after a touch"
+            val said = when {
+                pace.onlyAfterTouch -> "redrawn ${pace.touchedFps} times a second for $seconds s after a touch"
+                pace.touchedFps > pace.fps -> "redrawn ${pace.fps} times a second, ${pace.touchedFps} for $seconds s after a touch"
                 else -> "redrawn ${pace.fps} times a second"
             }
+            return if (pace.touchedFps > most) "$said, limited to $most by ${Keys.SHADER_FPS.key}" else said
         }
 
         /** The command that installs shader [name] and turns it on, or plays it when it is a one-off. */

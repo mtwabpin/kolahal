@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 15:23]
+// LAST_UPDATED: [2026-12-24 Thu 16:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -90,6 +90,7 @@ private val SHOWN_WHEN: Map<ConfigKey<*>, (Config) -> Boolean> = run {
         // No shader is drawn before Android 13: the Shaders page says so instead ([SHADERS_CATEGORY]).
         Keys.SHADER_FADE to { _: Config -> Shaders.supported },
         Keys.SHADER_TOUCH to { _: Config -> Shaders.supported },
+        Keys.SHADER_FPS to { _: Config -> Shaders.supported },
         Keys.SHADER_STILL to { _: Config -> Shaders.supported },
         Keys.SHADER_OVER_APPS to { _: Config -> Shaders.supported },
         // Lab's switch shows on its page, which is there only while Lab is on ([Lab.shows]).
@@ -229,11 +230,12 @@ private val CATEGORIES = listOf(
     ),
     // What is for every shader. The shaders themselves are on the Shaders tab, whose gear opens this page.
     Category(
-        SHADERS_CATEGORY, "Shaders", "Fade, touch, battery optimization", R.drawable.ic_shader,
+        SHADERS_CATEGORY, "Shaders", "Fade, touch, frame rate, battery optimization", R.drawable.ic_shader,
         listOf(
             null to listOf(
                 Keys.SHADER_FADE,
                 Keys.SHADER_TOUCH,
+                Keys.SHADER_FPS,
                 Keys.SHADER_STILL,
             ),
             // Its title stands over what the setting needs, while an access is missing ([NEEDS_ACCESS]).

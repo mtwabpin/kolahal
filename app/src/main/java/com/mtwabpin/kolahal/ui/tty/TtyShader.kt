@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 13:57]
+// LAST_UPDATED: [2026-12-24 Thu 16:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.tty
 
@@ -32,6 +32,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -49,6 +50,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.preferredFrameRate
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -63,6 +65,7 @@ import com.mtwabpin.kolahal.shader.ShaderDate
 import com.mtwabpin.kolahal.shader.ShaderFrame
 import com.mtwabpin.kolahal.shader.ShaderImages
 import com.mtwabpin.kolahal.shader.ShaderMeta
+import com.mtwabpin.kolahal.shader.ShaderPacer
 import com.mtwabpin.kolahal.shader.ShaderParams
 import com.mtwabpin.kolahal.shader.ShaderPhone
 import com.mtwabpin.kolahal.shader.ShaderPlay
@@ -141,6 +144,38 @@ private fun rememberShaderTouch(): Boolean {
     return remember(config, version) { config[Keys.SHADER_TOUCH] }
 }
 
+/** The user's Maximum frame rate (`screen.shader-fps`, [ShaderClock.most]), read again when a setting changes. */
+@Composable
+internal fun rememberShaderFps(): Int {
+    val context = LocalContext.current.applicationContext
+    val config = remember(context) { Config.get(context) }
+    val version by config.version.collectAsStateWithLifecycle()
+    return remember(config, version) { ShaderClock.most(config[Keys.SHADER_FPS]) }
+}
+
+/**
+ * Waits for the frame that a shader drawn [fps] times a second is drawn at, and returns its time in ns ([ShaderPacer]).
+ * [sleep] waits as long as it is given, in ms, or less for something that [ShaderPacer.hurry] was called for.
+ */
+internal suspend fun ShaderPacer.nextFrame(fps: Int, sleep: suspend (Long) -> Unit = { delay(it) }): Long {
+    val ms = sleepMs(System.nanoTime(), fps)
+    if (ms > 0L) sleep(ms)
+    while (true) {
+        val frame = withFrameNanos { it }
+        if (due(frame, fps)) return frame
+    }
+}
+
+/**
+ * Asks the screen for a rate that [fps] frames a second fit evenly while the layers in this are drawn ([ShaderClock.asks]):
+ * Android 15 and newer. Nothing for a rate that every screen shows. What scrolls or moves over the shader still gets the
+ * screen's highest rate, as Compose asks for that itself. Put it right before the layer that the shader is on.
+ */
+internal fun Modifier.asksScreen(fps: Int): Modifier {
+    val asks = ShaderClock.asks(fps)
+    return if (asks > 0f && Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) preferredFrameRate(asks) else this
+}
+
 /**
  * The moment of its clock that a shader with [meta] is kept still at (`screen.shader-still`, [ShaderStill]), read again
  * when the setting changes. Null while it isn't kept still.
@@ -185,9 +220,9 @@ internal val LocalShaderSources = staticCompositionLocalOf { ShaderSources() }
  * (otherwise what fits, in the middle).
  *
  * - The shader gets only the uniforms it declares ([ShaderMeta.KNOWN]).
- * - A still shader is drawn only when what it shows or a touch changes; one that is `@animated` at
- *   most [ShaderClock.FPS] times a second, or as often as its `@fps` and `@settles` say ([ShaderClock.frameMs]),
- *   while home is in front ([ShaderClock.moves]).
+ * - A still shader is drawn only when what it shows or a touch changes; one that is `@animated` as often as its `@fps`
+ *   and `@settles` say, under the user's maximum ([ShaderClock.fps], [rememberShaderFps]), at the screen's own frames
+ *   ([ShaderPacer]), while home is in front ([ShaderClock.moves]).
  * - A still shader that declares `date` is also drawn once a minute, while home is in front ([FollowDate]).
  * - One that declares `tilt` follows the phone's lean, under the same conditions as one that moves
  *   ([FollowTilt]). Nothing listens to the motion sensor for any other.
@@ -284,10 +319,11 @@ private fun shaderLayer(name: String, grid: TtyGrid, cols: Int, left: Int, home:
     ActiveMark(shader.name)
     ArmWhileShown(shader.id, safety, lifecycle)
     ProveWhenShown(shader.id, safety, lifecycle)
-    if (shader.meta.animated && !kept) AnimateShader(shader, clock, touch, hidden, touchOn)
+    val most = rememberShaderFps()
+    if (shader.meta.animated && !kept) AnimateShader(shader, clock, touch, most, hidden, touchOn)
     val day = remember(shader) { ShaderDay() }
     if ((!shader.meta.animated || kept) && shader.meta.uses(ShaderDate.NAME)) FollowDate(shader, day, hidden)
-    if (shader.meta.tilt && !kept) FollowTilt(shader, touch)
+    if (shader.meta.tilt && !kept) FollowTilt(shader, touch, most)
     val battery = rememberShaderBattery(shader)
     val params = rememberLiveParams(shader, lines = true, glides = !kept)
     val corner = rememberWindowCorner()
@@ -299,6 +335,7 @@ private fun shaderLayer(name: String, grid: TtyGrid, cols: Int, left: Int, home:
     if (shader.scene != null && (!shader.meta.animated || kept)) KeepScene(inputs, hidden)
     if (over != null) DrawOverShader(over, shader.meta)
     return (over?.surface ?: Modifier)
+        .asksScreen(if (kept) 0 else shader.fpsAt(most))
         .shaderEffect(inputs, clock, touch, battery, corner, day, hidden, touchOn, still)
         .pointerInput(shader, touchOn) {
             watchTouches(
@@ -451,8 +488,9 @@ private fun previewParts(
     if (touches) LaunchedEffect(touch, touchOn) { if (!touchOn) touch.forget() }
     // A one-off shader shows what it is at a moment in the middle, until it moves: again and again here.
     val clock = remember(shader) { ShaderTime((shader.meta.once ?: 0f) * 0.4f) }
-    if (shader.meta.animated && moves && !kept) AnimateShader(shader, clock, touch, touchOn = touchOn)
-    if (shader.meta.tilt && moves && !kept) FollowTilt(shader, touch)
+    val most = rememberShaderFps()
+    if (shader.meta.animated && moves && !kept) AnimateShader(shader, clock, touch, most, touchOn = touchOn)
+    if (shader.meta.tilt && moves && !kept) FollowTilt(shader, touch, most)
     val battery = rememberShaderBattery(shader)
     val params = rememberLiveParams(shader, lines, glides = !kept)
     // The sample in a shader's details is smaller than the window: its corner is 0. Settings' preview of home is the whole window.
@@ -463,7 +501,7 @@ private fun previewParts(
     val day = remember(shader) { ShaderDay() }
     if (minute != null) SideEffect { day.minute = minute.toInt() }
     if (over != null) DrawOverShader(over, shader.meta)
-    val look = (over?.surface ?: Modifier).shaderEffect(inputs, clock, touch, battery, corner, day.takeIf { minute != null }, touchOn = touchOn, still = still)
+    val look = (over?.surface ?: Modifier).asksScreen(if (kept || !moves) 0 else shader.fpsAt(most)).shaderEffect(inputs, clock, touch, battery, corner, day.takeIf { minute != null }, touchOn = touchOn, still = still)
     if (!touches) return ShaderLayers(look, Modifier)
     return ShaderLayers(look, Modifier.pointerInput(shader, touchOn) {
         watchTouches(
@@ -584,6 +622,8 @@ private fun playedLayer(playing: ShaderPlay.Playing, grid: TtyGrid, cols: Int, l
     val shown = LocalTerminalShown.current
     val focused = LocalWindowInfo.current.isWindowFocused
     val lifecycle = LocalLifecycleOwner.current.lifecycle
+    // A setting that changes meanwhile doesn't start it again.
+    val fps by rememberUpdatedState(shader.fpsAt(rememberShaderFps()))
     ActiveMark(shader.name)
     ArmWhileShown(shader.id, safety, lifecycle)
     LaunchedEffect(playing, shader, shown, focused) {
@@ -591,13 +631,12 @@ private fun playedLayer(playing: ShaderPlay.Playing, grid: TtyGrid, cols: Int, l
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             val late = System.currentTimeMillis() - playing.at > ShaderPlay.WAIT_MS
             if (!late && ShaderClock.moves(sources.phone(context), 0L)) {
-                var last = -1L
+                val pacer = ShaderPacer()
                 while (clock.seconds < seconds) {
-                    val now = withFrameNanos { it } / 1_000_000L
-                    // A long gap (a pause) counts as one frame, so it goes on where it was.
-                    if (last >= 0) clock.step((now - last).coerceIn(0L, 100L))
+                    val rate = fps
+                    // After a pause it goes on where it was. It is over soon, so a warm phone doesn't slow it down.
+                    clock.step(pacer.drawn(pacer.nextFrame(rate), rate).coerceAtMost(ShaderPlay.STEP_NS))
                     playing.elapsed = clock.seconds
-                    last = now
                 }
             }
             ShaderPlay.done(playing)
@@ -611,7 +650,7 @@ private fun playedLayer(playing: ShaderPlay.Playing, grid: TtyGrid, cols: Int, l
         ShaderInputs(shader, grid, cols, left, params, seconds) { ShaderPlay.done(playing) }
     }
     BindPhoto(shader, inputs)
-    return Modifier.shaderEffect(inputs, clock, touch, battery, corner)
+    return Modifier.asksScreen(fps).shaderEffect(inputs, clock, touch, battery, corner)
 }
 
 /**
@@ -715,57 +754,55 @@ internal fun ProveWhenShown(
 
 /**
  * Moves the shader's [clock] while home is in front, when the phone's state allows it ([ShaderClock.moves]).
- * Not while the surface is [hidden] under a full-screen screen. As often as its header asks ([ShaderClock.frameMs]):
- * a touch on one that reads it brings the next frame at once, and one whose only clock is the touch waits for one.
+ * Not while the surface is [hidden] under a full-screen screen. As often as its header asks, [most] times a second at most
+ * ([ShaderClock.fps]): a touch on one that reads it brings the next frame at once, and one whose only clock is the touch waits for one.
  * With [touchOn] off no touch hurries it, and one whose only clock is the touch never moves: nothing runs for it.
  */
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
 @Composable
-private fun AnimateShader(shader: LoadedShader, clock: ShaderTime, touch: ShaderTouch, hidden: Boolean = false, touchOn: Boolean = true) {
+private fun AnimateShader(
+    shader: LoadedShader, clock: ShaderTime, touch: ShaderTouch, most: Int, hidden: Boolean = false, touchOn: Boolean = true,
+) {
     val context = LocalContext.current
     val sources = LocalShaderSources.current
     val shown = LocalTerminalShown.current
     val focused = LocalWindowInfo.current.isWindowFocused
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(shader, shown, focused, hidden, touchOn) {
+    LaunchedEffect(shader, shown, focused, hidden, touchOn, most) {
         if (!shown || !focused || hidden) return@LaunchedEffect
         val pace = ShaderClock.Pace.of(shader.meta, touchOn)
         if (pace.stands) return@LaunchedEffect
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-            var last = -1L
-            var checkedAt = -1L
+            val pacer = ShaderPacer()
+            var fps: Int? = null
+            var checkedAt: Long? = null
             var allowed = false
             var warm = false
             try {
                 while (true) {
-                    val now = withFrameNanos { it } / 1_000_000L
-                    if (checkedAt < 0 || now - checkedAt >= CHECK_MS) {
+                    val rate = fps
+                    val now = if (rate == null) withFrameNanos { it } else pacer.nextFrame(rate) { ms ->
+                        // It sleeps until just before the frame it wants, or until a touch that wants one sooner.
+                        if (!ShaderClock.touchHurries(pace, rate, most, warm)) delay(ms)
+                        else if (untilTouch(touch, ms)) pacer.hurry()
+                    }
+                    if (checkedAt.let { it == null || now - it >= CHECK_MS * 1_000_000L }) {
                         val phone = sources.phone(context)
                         allowed = ShaderClock.moves(phone, SystemClock.uptimeMillis() - touch.uptime)
                         warm = phone.warm
                         checkedAt = now
                     }
-                    val frameMs = if (allowed) ShaderClock.frameMs(pace, touch.sinceMs())?.let { ShaderClock.eased(it, warm) } else null
-                    moving(shader, clock, frameMs != null)
-                    if (frameMs != null) {
-                        // A long gap (a pause) counts as one frame, so nothing jumps.
-                        val delta = if (last < 0) frameMs else ShaderClock.step(now - last, frameMs)
-                        clock.step(delta)
-                        last = now
-                        val spent = (System.nanoTime() / 1_000_000L - now).coerceAtLeast(0L)
-                        // Wakes just before the next frame it wants, or at a touch that wants one sooner.
-                        val wait = (frameMs - spent - 4).coerceIn(0L, frameMs)
-                        if (!warm && ShaderClock.touchHurries(pace, frameMs)) untilTouch(touch, wait) else delay(wait)
-                    } else if (allowed) {
-                        // The touch has settled, or there was none: nothing changes until the next one.
-                        last = -1L
-                        untilTouch(touch, null)
-                        checkedAt = -1L
+                    val next = if (allowed) ShaderClock.fps(pace, touch.sinceMs(), most, warm) else null
+                    fps = next
+                    moving(shader, clock, next != null)
+                    if (next != null) {
+                        clock.step(pacer.drawn(now, next))
                     } else {
-                        // Still: it costs nothing. A touch, or the phone charging, starts it again.
-                        last = -1L
-                        delay(IDLE_CHECK_MS)
-                        checkedAt = -1L
+                        // Still. With its touch settled, or none yet, nothing changes until the next one. Otherwise it costs
+                        // nothing either: a touch, or the phone charging, starts it again.
+                        if (allowed) untilTouch(touch, null) else delay(IDLE_CHECK_MS)
+                        pacer.restart()
+                        checkedAt = null
                     }
                 }
             } finally {
@@ -783,12 +820,16 @@ private fun moving(shader: LoadedShader, clock: ShaderTime, on: Boolean) {
     ActiveShaders.moving(shader.name, on)
 }
 
-/** Waits for the next touch on the surface, or [ms] at most (null: as long as it takes). */
-private suspend fun untilTouch(touch: ShaderTouch, ms: Long?) {
+/** Waits for the next touch on the surface, or [ms] at most (null: as long as it takes). True when one came. */
+private suspend fun untilTouch(touch: ShaderTouch, ms: Long?): Boolean {
     val at = touch.uptime
     val next = suspend { snapshotFlow { touch.uptime }.first { it != at } }
-    if (ms == null) next() else withTimeoutOrNull(ms) { next() }
+    return (if (ms == null) next() else withTimeoutOrNull(ms) { next() }) != null
 }
+
+/** How many frames a second it is drawn at most, under the user's maximum [most]: 0 when it doesn't move by itself. */
+private fun LoadedShader.fpsAt(most: Int): Int =
+    if (!meta.animated && meta.once == null) 0 else ShaderClock.fps(ShaderClock.Pace.of(meta), 0L, most) ?: 0
 
 /**
  * Draws a still shader, or one kept still, that declares `date` again at each full minute, while home is in front:
@@ -814,18 +855,19 @@ private fun FollowDate(shader: LoadedShader, day: ShaderDay, hidden: Boolean) {
 
 /**
  * Keeps the phone's lean live ([LiveTilt]) for a shader that declares `tilt`, while home is in front and
- * the phone's state allows a moving shader ([ShaderClock.moves]). Otherwise it lets go: the lean goes
- * back to 0, and nothing runs until a touch, or until the battery's level or the charger changes.
+ * the phone's state allows a moving shader ([ShaderClock.moves]), as often as the shader needs it ([ShaderClock.tiltFps],
+ * for [most]). Otherwise it lets go: the lean goes back to 0, and nothing runs until a touch, or until the battery's level or the charger changes.
  * Home under a full-screen screen keeps its hold, and the screen's surface holds it too: one listener.
  */
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
 @Composable
-private fun FollowTilt(shader: LoadedShader, touch: ShaderTouch) {
+private fun FollowTilt(shader: LoadedShader, touch: ShaderTouch, most: Int) {
     val context = LocalContext.current
     val sources = LocalShaderSources.current
     val shown = LocalTerminalShown.current
     val focused = LocalWindowInfo.current.isWindowFocused
     val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val fps by rememberUpdatedState(ShaderClock.tiltFps(ShaderClock.Pace.of(shader.meta), shader.meta.animated, most))
     LaunchedEffect(shader, shown, focused) {
         if (!shown || !focused) return@LaunchedEffect
         val status = DeviceStatus.get(context).status
@@ -836,7 +878,7 @@ private fun FollowTilt(shader: LoadedShader, touch: ShaderTouch) {
                     val touched = touch.uptime
                     val powered = power(status.value)
                     if (ShaderClock.moves(sources.phone(context), SystemClock.uptimeMillis() - touched)) {
-                        LiveTilt.hold(context, touch, sources.gravity)
+                        LiveTilt.hold(context, touch, fps, sources.gravity)
                         delay(CHECK_MS)
                     } else {
                         LiveTilt.release(touch)
@@ -1030,9 +1072,9 @@ private class ShaderTime(start: Float = 0f) {
     var seconds by mutableFloatStateOf(start)
         private set
 
-    /** Moves it on by [ms]. */
-    fun step(ms: Long) {
-        elapsed.add(ms)
+    /** Moves it on by [ns]. */
+    fun step(ns: Long) {
+        elapsed.add(ns)
         seconds = elapsed.seconds
     }
 
