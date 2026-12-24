@@ -37,6 +37,7 @@ site/
     ├── content/docs/blog/  the blog's posts; a post with a `date` is in the RSS feed, newest first
     ├── lib/rules.mjs       kolahal-scripts' rules, copied (scripts/copy-rules.mjs), with rules.source.json
     ├── lib/plugin-files.mjs which of the files given to the Script check is the main one, and its modules
+    ├── lib/lab-tag.mjs     the Lab tag: `<Lab feature="…" />` in a page, .md or .mdx
     ├── lib/rss.mjs         the blog's RSS feed as text: posts in, XML out
     ├── pages/blog/rss.xml.js the feed at /blog/rss.xml, from the docs collection's posts
     ├── gallery.ts          the gallery's pictures, one line each
@@ -64,6 +65,18 @@ The tour (`/tour/`) is a page of short parts, each with screenshots, a command t
 the guide. Its pictures, the gallery's and the hero's phone are taken by name from
 `src/assets/shots/` (`src/shots.ts`): until a capture is there, the page shows one picture fewer.
 `CAPTURES.md` lists every capture and how to take it.
+
+## Features in Lab
+
+A feature that is in the app's Lab (`Lab.kt`) is documented when it is added, in the page and section where it belongs, with its tag
+on each heading, list item and table row that is about it: `### Quick menu <Lab feature="quick-menu" />`. The tag's name is the
+feature's in `Lab.kt`, in lower case with `-` for `_`. The tag changes neither the heading's text nor its anchor. The feature also has
+a line on the Lab page (`reference/lab.md`), which its tags link to, and one on the privacy page, under Features in Lab.
+
+When the feature leaves Lab, delete its tags (`grep -rn 'feature="quick-menu"' src/content/docs`) and its line on the Lab page. The
+text stays: write it so that it is right without the tag. `SiteLabTest`, among the app's unit tests, fails for a feature without a tag
+and for a tag whose feature isn't in Lab. After a change to `lib/lab-tag.mjs` itself, delete `.astro/` and `node_modules/.astro/`:
+Astro keeps the pages it rendered before.
 
 ## Adding a picture to the gallery
 
