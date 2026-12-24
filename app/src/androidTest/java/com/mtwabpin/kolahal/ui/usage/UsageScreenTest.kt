@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:46]
+// LAST_UPDATED: [2026-12-25 Fri 00:39]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.usage
 
@@ -16,6 +16,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -72,7 +73,7 @@ class UsageScreenTest {
 
     /** The rows, events, data and storage a test gives the screen. [eventsFrom]: where its event log starts. */
     private class Fake(
-        val rows: Map<Level, AndroidBuckets.Read>,
+        @Volatile var rows: Map<Level, AndroidBuckets.Read>,
         val names: Map<String, String>,
         val log: List<Event>,
         val eventsFrom: Long?,
@@ -225,6 +226,32 @@ class UsageScreenTest {
         compose.onNodeWithTag("usage-app-com.example.old").assert(!hasText("opened", substring = true))
         compose.onNodeWithTag("usage-list")
             .performScrollToNode(hasText("Opens and the timeline come from Android's event log, which starts", substring = true))
+    }
+
+    /** An app's page whose app isn't in the newest bucket when the window comes back closes: it doesn't open again with a bucket that has the app. */
+    @Test
+    fun anAppsPageGoneWithItsBucketStaysClosed() {
+        val source = fake()
+        val restoration = StateRestorationTester(compose)
+        restoration.setContent { UsageScreen(onClose = { closed = true }, source) }
+        compose.waitForText("Test App 1")
+        tap("usage-app-com.example.app1")
+        compose.waitFor("the app's page") { has("usage-app-page") }
+        source.rows = mapOf(
+            Level.DAYS to AndroidBuckets.Read(
+                listOf(
+                    stat("com.example.app2", open, open + hour, 10 * min, lastUsed = open + min),
+                    stat("com.example.app1", before, open, hour, lastUsed = open - hour),
+                ),
+                emptyList(),
+            ),
+        )
+        restoration.emulateSavedInstanceStateRestore()
+        compose.waitForText("Test App 2")
+        tap("usage-bar-$before")
+        compose.waitForText("Test App 1")
+        compose.waitForIdle()
+        assertTrue("the app's page opened by itself", !has("usage-app-page") && has("usage-list"))
     }
 
     /** An app's page: Android's fields with its opens, its chart, data, storage and whether it is inactive; Back returns to the bucket it came from. */

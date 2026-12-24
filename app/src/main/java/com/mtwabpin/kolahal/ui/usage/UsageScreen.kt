@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:56]
+// LAST_UPDATED: [2026-12-25 Fri 00:39]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.usage
 
@@ -19,6 +19,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -165,6 +166,9 @@ private fun UsagePages(source: BucketSource, onBack: () -> Unit) {
     }
 
     val app = page?.let { pkg -> bucket?.apps?.firstOrNull { it.pkg == pkg } }
+    // The bucket read now doesn't have the app (a new day began meanwhile): the list shows, and the page is closed,
+    // or it would open by itself with the next bucket that has the app.
+    LaunchedEffect(bucket, app) { if (bucket != null && app == null) page = null }
     // The same OpenApp while what it holds is the same: a new one at each recomposition would be a new target
     // for the page's motion, and one during the slide drops the list going out.
     val open = remember(app, bucket, shown) { if (app != null && bucket != null && shown != null) OpenApp(app, bucket, shown) else null }
