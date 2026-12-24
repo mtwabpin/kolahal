@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:54]
+// LAST_UPDATED: [2026-12-25 Fri 00:25]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -11,6 +11,7 @@ import com.mtwabpin.kolahal.apps.PrivateSpace
 import com.mtwabpin.kolahal.apps.ProfileKind
 import com.mtwabpin.kolahal.apps.ProfileWords
 import com.mtwabpin.kolahal.commands.CommandParsing
+import com.mtwabpin.kolahal.commands.InstantRun
 import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogKind
 import com.mtwabpin.kolahal.data.StyledText
@@ -56,6 +57,11 @@ class AppCommands(
 
     /** Runs one of [NAMES]. */
     fun run(name: String, args: List<String>) {
+        val command = InstantRun.canonical(name)
+        // No app named, or only a flag: the command says what it needs. `pin` alone lists the pinned apps.
+        if (command in NEEDS_APP && CommandParsing.withoutFlags(args).isBlank() && (command != "pin" || args.isNotEmpty())) {
+            return usage(command)
+        }
         when (name) {
             // Each acts on the best match it can change: `unpin ma` unpins Maps, even when Mail matches better
             // but isn't pinned. When none can be changed, it says so. The suggestions offer the same apps.
@@ -497,6 +503,9 @@ class AppCommands(
                 .mapNotNull { (i, l) -> listOfNotNull(rank(l.first), rank(l.second)?.plus(1)).minOrNull()?.let { i to it } }
                 .minByOrNull { it.second }?.first
         }
+
+        /** The commands that act on the app named after them, by their own names ([InstantRun.canonical]). */
+        private val NEEDS_APP = setOf("hide", "unhide", "pin", "unpin", "open", "info", "uninstall", "shortcuts")
 
         /** Commands handled by [run]. */
         val NAMES = setOf(

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 13:57]
+// LAST_UPDATED: [2026-12-25 Fri 00:25]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -715,6 +715,8 @@ class FeedCommandsTest {
         assertFalse(SETTINGS in notifPrefs.muted.value)
         if (mutedBefore.isEmpty()) assertEquals(listOf("No muted apps"), run("notifs muted"))
         assertEquals(listOf("No app matches 'zzqqxx'"), run("notifs mute zzqqxx"))
+        assertEquals(listOf("Usage: notifs mute <app>"), run("notifs mute"))
+        assertEquals(listOf("Usage: notifs unmute <app>"), run("notifs unmute"))
 
         assertEquals(listOf("Notifications no longer appear in the log"), run("notifs log off"))
         assertFalse(notifPrefs.logToTerminal)

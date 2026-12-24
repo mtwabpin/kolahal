@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 17:09]
+// LAST_UPDATED: [2026-12-25 Fri 00:25]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -92,6 +92,17 @@ class AppCommandsTest {
     private fun lines(line: String) = commands.ownLines(line)
 
     private fun run(line: String): List<String> = lines(line).map { it.text }
+
+    /** A command that acts on an app, with no app after it, says how it is used. */
+    @Test
+    fun aCommandWithoutItsAppSaysItsUsage() {
+        assertEquals(listOf("Usage: info <app> [-w]"), run("info"))
+        assertEquals(listOf("Usage: info <app> [-w]"), run("info -w"))
+        assertEquals(listOf("Usage: uninstall <app> [-w]"), run("uninstall"))
+        assertEquals(listOf("Usage: shortcuts <app>"), run("shortcuts"))
+        assertEquals(listOf("Usage: unpin <app>"), run("unfav"))
+        assertEquals(listOf("Usage: open <app>[:shortcut] [-w|-p|-s]"), run("open -s"))
+    }
 
     /** The packages a grid line's chips stand for, in order. */
     private fun gridPackages(e: LogEntry): List<String> =

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 13:57]
+// LAST_UPDATED: [2026-12-25 Fri 00:25]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -286,7 +286,9 @@ class FeedCommands(
             fix("Notification access is off\nTap to allow it", "allow read-notifications")
             return
         }
-        when (args.firstOrNull()) {
+        val sub = args.firstOrNull()
+        if ((sub == "mute" || sub == "unmute") && CommandParsing.withoutFlags(args.drop(1)).isBlank()) return error("Usage: notifs $sub <app>")
+        when (sub) {
             null, "all" -> {
                 val list =
                     if (args.firstOrNull() == "all") store.items.value.take(40) else store.active()
