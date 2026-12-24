@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:01]
+// LAST_UPDATED: [2026-12-25 Fri 00:21]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.tty
 
@@ -1074,23 +1074,35 @@ private fun rememberWindowCorner(): WindowCorner {
  * The radius of the window's rounded corners, in px, for the `corner` uniform: the largest of the four that
  * Android reports for the window ([android.view.WindowInsets.getRoundedCorner], Android 12 and newer, so always
  * here), when the surface is as large as the window. A smaller surface, as the sample in a shader's details, gets 0.
- * Read once the window has its insets: the radius doesn't change while a window lives.
  *
  * It also has the camera's cutout at the top of the window, for the `cutout` uniform ([cutout]).
+ *
+ * Both are read once the window has its insets, and again when its size is another: a rotation moves the camera to a side,
+ * and a fold takes home's window to a display with other corners.
  */
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
 private class WindowCorner(private val view: View) {
     private var radius: Float? = null
-
-    /** The top cutout as last read, and the window's size it was read at: a rotation moves the camera to a side. */
     private var top: Rect? = null
-    private var topW = -1
-    private var topH = -1
+
+    /** The window's size that [radius] and [top] were read at. */
+    private var readW = -1
+    private var readH = -1
+
+    /** Forgets what was read when [root]'s size is another. */
+    private fun sized(root: View) {
+        if (readW == root.width && readH == root.height) return
+        readW = root.width
+        readH = root.height
+        radius = null
+        top = null
+    }
 
     /** The radius for a surface [w] × [h] px. Not a state: reading it draws nothing again. */
     fun of(w: Float, h: Float): Float {
         val root = view.rootView
         if (root.width <= 0 || w < root.width - 1f || h < root.height - 1f) return 0f
+        sized(root)
         radius?.let { return it }
         val insets = view.rootWindowInsets ?: return 0f
         return CORNERS.maxOf { insets.getRoundedCorner(it)?.radius ?: 0 }.toFloat().also { radius = it }
@@ -1105,13 +1117,8 @@ private class WindowCorner(private val view: View) {
         out.fill(0f)
         val root = view.rootView
         if (root.width <= 0 || w < root.width - 1f || h < root.height - 1f) return
-        if (top == null || topW != root.width || topH != root.height) {
-            val insets = view.rootWindowInsets ?: return
-            top = insets.displayCutout?.boundingRectTop ?: Rect()
-            topW = root.width
-            topH = root.height
-        }
-        val r = top ?: return
+        sized(root)
+        val r = top ?: (view.rootWindowInsets ?: return).let { it.displayCutout?.boundingRectTop ?: Rect() }.also { top = it }
         if (r.isEmpty) return
         out[0] = r.left.toFloat()
         out[1] = r.top.toFloat()
