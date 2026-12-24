@@ -1,11 +1,13 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:43]
+// LAST_UPDATED: [2026-12-25 Fri 02:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -44,6 +46,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsPropertyReceiver
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.text
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.AnnotatedString
@@ -837,6 +840,35 @@ internal fun MoreWords(more: Int, muted: Color, modifier: Modifier = Modifier) {
             .opensList()
             .padding(start = 8.dp)
     )
+}
+
+/**
+ * "+3 more" at the end of the line with a card's [name] in [nameStyle], as [MoreWords]. Where the name would be cut beside it,
+ * it is "+3" alone, so a small card with large text still says what it is. [after]: the room of what follows it on the line.
+ */
+@Composable
+internal fun MoreAfterName(more: Int, name: String?, nameStyle: TextStyle, muted: Color, after: Dp = 0.dp) {
+    val style = MaterialTheme.typography.labelMedium
+    val measurer = rememberTextMeasurer()
+    val words = cardText(name.orEmpty())
+    val density = LocalDensity.current
+    val wide = remember(words, nameStyle, density) { measurer.measure(words, nameStyle, maxLines = 1, softWrap = false).size.width }
+    Layout(
+        content = {
+            for (text in listOf("+$more more", "+$more")) {
+                Text(text, style = style, color = muted, maxLines = 1, softWrap = false, modifier = Modifier.clearAndSetSemantics {})
+            }
+        },
+        modifier = Modifier
+            .opensList()
+            .padding(start = 8.dp)
+            .semantics { text = AnnotatedString("+$more more") },
+    ) { (long, short), constraints ->
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val whole = long.maxIntrinsicWidth(constraints.maxHeight)
+        val shown = (if (wide + whole + after.roundToPx() <= constraints.maxWidth) long else short).measure(loose)
+        layout(shown.width, shown.height) { shown.place(0, 0) }
+    }
 }
 
 /**

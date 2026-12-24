@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:43]
+// LAST_UPDATED: [2026-12-25 Fri 02:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -207,6 +207,9 @@ internal fun cardMenu(title: String, base: WidgetBase): CardMenu? {
 /** The card's button, for the content's name line ([NameLine]). Null on a card without one. */
 internal val LocalCardButton = compositionLocalOf<CardButtonSlot?> { null }
 
+/** The side of the card's button ([CardButton]). */
+private val CARD_BUTTON = 40.dp
+
 /** The test tag of the card's button. */
 internal const val CARD_BUTTON_TAG = "card-button"
 
@@ -229,7 +232,7 @@ internal fun CardButton(slot: CardButtonSlot, modifier: Modifier = Modifier) {
     }
     if (onTap == null) Box(
         modifier
-            .size(40.dp)
+            .size(CARD_BUTTON)
             .clip(CircleShape)
             .background(colors.containerColor),
         contentAlignment = Alignment.Center,
@@ -245,7 +248,7 @@ internal fun CardButton(slot: CardButtonSlot, modifier: Modifier = Modifier) {
                 shapes = IconButtonDefaults.shapes(),
                 colors = colors,
                 modifier = Modifier
-                    .size(40.dp)
+                    .size(CARD_BUTTON)
                     .semantics {
                         contentDescription = tap.label.orEmpty()
                         saysWorking(working)
@@ -283,14 +286,12 @@ internal fun NameLine(badge: String?, role: Color, modifier: Modifier = Modifier
             MaterialTheme.typography.labelMediumEmphasized,
             Modifier.padding(start = 12.dp)
         )
-        if (more > 0) Text(
-            "+$more more",
-            style = MaterialTheme.typography.labelMedium,
-            color = lookColors().muted,
-            maxLines = 1,
-            modifier = Modifier
-                .opensList()
-                .padding(start = 8.dp)
+        if (more > 0) MoreAfterName(
+            more,
+            LocalUntitled.current,
+            MaterialTheme.typography.labelMedium,
+            lookColors().muted,
+            after = if (button != null) CARD_BUTTON + 8.dp else 0.dp,
         )
         if (button != null) CardButton(button, Modifier.padding(start = 8.dp))
     }

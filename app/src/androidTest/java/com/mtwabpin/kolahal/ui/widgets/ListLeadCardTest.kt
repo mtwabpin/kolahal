@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 17:36]
+// LAST_UPDATED: [2026-12-25 Fri 02:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -12,11 +12,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -27,6 +30,7 @@ import com.mtwabpin.kolahal.widgets.WidgetButton
 import com.mtwabpin.kolahal.widgets.WidgetSpec
 import com.mtwabpin.kolahal.widgets.WidgetTap
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -124,6 +128,26 @@ class ListLeadCardTest {
             val words = compose.onNodeWithText(more, useUnmergedTree = true).getUnclippedBoundsInRoot()
             val button = compose.onNodeWithTag(CARD_BUTTON_TAG, useUnmergedTree = true).getUnclippedBoundsInRoot()
             assertTrue("at $width dp, font $font: $words, $button", button.left - words.right >= 7.dp)
+        }
+    }
+
+    /** Where the card's name would be cut beside "+4 more", that is "+4" alone: the name is whole on a small card with large text too. */
+    @Test
+    fun theNameComesBeforeMore() {
+        setUp()
+        val gym = WidgetSpec.Rows(
+            WidgetBase(title = "Gym week", button = WidgetButton("add", WidgetTap(args = "add", label = "Add"))),
+            rows("Squat", "Bench press", "Deadlift", "Pull-ups", "Plank", "Biceps curl"),
+        )
+        for ((width, font, whole) in listOf(Triple(380, 1.5f, true), Triple(194, 1.5f, false))) {
+            show(gym, width, font)
+            val more = (1..5).map { "+$it more" }.single(::drawn)
+            val words = compose.onNodeWithText(more, useUnmergedTree = true).getUnclippedBoundsInRoot()
+            // "+4 more" is more than 50 dp wide with this text, "+4" less.
+            assertEquals("at $width dp: $words", whole, words.right - words.left > 50.dp)
+            val name = ArrayList<TextLayoutResult>()
+            compose.onNodeWithText("Packing", useUnmergedTree = true).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(name) }
+            assertFalse("at $width dp the name is cut", name.single().hasVisualOverflow)
         }
     }
 }

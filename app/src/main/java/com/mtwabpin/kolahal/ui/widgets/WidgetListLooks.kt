@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:46]
+// LAST_UPDATED: [2026-12-25 Fri 02:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -250,15 +250,7 @@ private fun BoldRows(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((Widge
                 }
                 // The Todos card's Undo, for a few seconds after a tick, in the title's line height.
                 FadingUndo(LocalListUndo.current, role, type.labelMediumEmphasized, Modifier.padding(start = 8.dp))
-                if (more > 0) Text(
-                    "+$more more",
-                    style = type.labelMedium,
-                    color = c.muted,
-                    maxLines = 1,
-                    modifier = Modifier
-                        .opensList()
-                        .padding(start = 8.dp)
-                )
+                if (more > 0) MoreAfterName(more, title, type.labelMediumEmphasized, c.muted)
             }
             if (first != null) {
                 val firstColor = first.color?.let { k -> colorOf(k) } ?: role
@@ -1068,15 +1060,7 @@ private fun SplitRows(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((Widg
                                 )
                             }
                             FadingUndo(LocalListUndo.current, role, type.labelLargeEmphasized, Modifier.padding(start = 8.dp))
-                            if (more > 0) Text(
-                                "+$more more",
-                                style = type.labelMedium,
-                                color = c.muted,
-                                maxLines = 1,
-                                modifier = Modifier
-                                    .opensList()
-                                    .padding(start = 8.dp)
-                            )
+                            if (more > 0) MoreAfterName(more, title, type.labelLargeEmphasized, c.muted)
                         }
                     }
                     if (lead != null) Tile(
@@ -1511,15 +1495,7 @@ private fun ShapeRows(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((Widg
                             modifier = Modifier.weight(1f)
                         )
                     }
-                    if (more > 0) Text(
-                        "+$more more",
-                        style = type.labelMedium,
-                        color = c.muted,
-                        maxLines = 1,
-                        modifier = Modifier
-                            .opensList()
-                            .padding(start = 8.dp)
-                    )
+                    if (more > 0) MoreAfterName(more, title, type.labelLargeEmphasized, c.muted)
                 }
                 Spacer(Modifier.height(6.dp))
             }
