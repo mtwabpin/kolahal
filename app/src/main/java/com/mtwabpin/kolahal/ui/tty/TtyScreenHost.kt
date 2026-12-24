@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 21:29]
+// LAST_UPDATED: [2026-12-25 Fri 00:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.tty
 
@@ -146,9 +146,10 @@ fun TtyScreenHost(
     val shown = LocalTerminalShown.current
     val focused = LocalWindowInfo.current.isWindowFocused
     val lifecycle = LocalLifecycleOwner.current.lifecycle
+    // Why a moving screen shows one still frame; null when it moves, and for a screen that never does.
     val still = remember(screen) {
         val heat = ShaderPhone.heat(context.getSystemService(PowerManager::class.java))
-        screen.animated && (!ValueAnimator.areAnimatorsEnabled() || ShaderPhone.hot(heat))
+        if (screen.animated) whyStill(ValueAnimator.areAnimatorsEnabled(), ShaderPhone.hot(heat)) else null
     }
     val fps = remember(screen) {
         val power = context.getSystemService(PowerManager::class.java)
@@ -180,10 +181,10 @@ fun TtyScreenHost(
             screen.resize(cols, rows)
             state.stillDrawn = false
         }
-        if (still) {
+        if (still != null) {
             if (!state.stillDrawn) {
                 screen.still(buffer)
-                hint(buffer, "Animations are off · tap to close")
+                hint(buffer, "$still · tap to close")
                 state.stillDrawn = true
                 frames++
             }
@@ -192,7 +193,7 @@ fun TtyScreenHost(
                 while (true) {
                     screen.still(buffer)
                     if (!buffer.dirty.isEmpty) {
-                        hint(buffer, "Animations are off · tap to close")
+                        hint(buffer, "$still · tap to close")
                         frames++
                     }
                     delay(screen.stillEveryMs)
@@ -353,6 +354,13 @@ private class HostState {
         val at = place?.takeIf { it.isAttached }?.positionInWindow() ?: return null
         return log.minus(at.x.roundToInt(), at.y.roundToInt())
     }
+}
+
+/** Why a screen that moves stands still: Android's animations are off, or the phone is [hot]. Null when it may move. */
+internal fun whyStill(animations: Boolean, hot: Boolean): String? = when {
+    !animations -> "Animations are off"
+    hot -> "The phone is hot"
+    else -> null
 }
 
 /** The bottom row says why nothing moves. */

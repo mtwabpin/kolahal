@@ -374,8 +374,8 @@ What the screens show:
 
 They pause while the screen is off or another app is open, and close if you're away for more than
 30 seconds. In battery saver they run at a lower frame rate. With **Remove animations** on in
-Android's accessibility settings, `matrix`, `pipes`, `sl` and `boot` show a single still frame, and
-`decode` shows the plain text.
+Android's accessibility settings, or while the phone is hot, `matrix`, `pipes`, `sl` and `boot` show a
+single still frame, and `decode` shows the plain text. The bottom row says which of the two it is.
 
 Instant launch never opens them, and plugins can't run them: type the whole name and press Enter.
 In the TTY style a screen's name is Kolahal's command, so it runs the screen, not an alias, a plugin
