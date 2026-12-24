@@ -494,6 +494,8 @@ this phone.
   otherwise its arguments reach the native conversion unchecked, or it escapes the cap on calls
   waiting at once. A call that reaches outside checks the script's access (=may=), and one with an
   effect calls =live()= first. Document it in =site/src/content/docs/scripting/api.mdx=.
+  Each name goes into =app/src/test/resources/api/promises.txt= with the version it comes in, and stays:
+  =ApiPromisesTest= fails when a name that plugins may use is gone, or a new one isn't listed.
 - New widget kind :: a value in =WidgetKind= and a class of =WidgetSpec= (=widgets/WidgetSpec.kt=,
   with its JSON form), what =widget.show= accepts for it in =widgets/WidgetParser.kt=, its card in a
   file of its own called from =KindBody= (=ui/widgets/WidgetKinds.kt=; =ui/widgets/WidgetStat.kt= and

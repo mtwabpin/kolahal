@@ -1,0 +1,251 @@
+# What plugins were promised: every name of the plugin API, with the first Kolahal that had it.
+# ApiPromisesTest holds the app to it: a name listed here never goes, and a new one is added with its version.
+# - The version is that of the name in front. A field after the colon may be newer: site/src/lib/rules.mjs knows which.
+# - Many of the @ lines are older than 0.4.7, the first version with a list of them.
+# - "table" was a card of a plugin's page before 1.12.0, when it became a widget too.
+# - (lua) or (js): only in that language.
+
+[functions]
+0.1.0 log: ctx.url, ctx.copy, ctx.image, ctx.actions, ctx.actions.label, ctx.actions.args, ctx.actions.form, ctx.actions.danger, ctx.actions.style, ctx.gap, ctx.mono, line.set
+0.4.1 logs
+0.4.1 md
+0.4.1 md.log
+0.4.1 md.escape
+0.4.1 fmt
+0.4.1 fmt.bold
+0.4.1 fmt.italic
+0.4.1 fmt.underline
+0.4.1 fmt.strike
+1.15.0 fmt.mono
+0.4.1 fmt.code
+0.4.1 fmt.color: role
+0.4.1 fmt.list
+0.4.16 fmt.table: rows, header, align
+0.4.16 fmt.tag: role
+0.4.16 fmt.link: url
+0.4.16 fmt.bar: value, max, color
+0.4.16 fmt.bars: rows, max, color, unit
+0.4.16 fmt.ranges: rows, min, max, color, unit
+0.5.0 fmt.stats: items
+0.4.1 fmt.plain
+0.5.38 fmt.clock: t
+0.5.38 fmt.day: t
+0.5.38 fmt.ago: t
+0.5.38 fmt.duration
+0.1.0 notify: ctx.url, ctx.actions, ctx.actions.label, ctx.actions.args, ctx.actions.url
+0.1.0 status: text, opts.progress, opts.color, opts.refresh
+0.4.0 allowed: header, widget, notifications, clipboard, apps, commands, dnd, work, todos, notes, reminders, calendar, feeds, usage, tty, effects, termux, backup, internet, schedule, files, wallpaper, add
+0.5.8 widget
+0.5.8 widget.show: kind, title, icon, color, shape, tap, tap.args, tap.url, tap.label, tap.page, tap.form, tap.danger, staleAfter, refresh, note, badge, footer, button, menu
+0.5.8 widget.clear
+0.5.38 page
+0.5.38 page.show: title, subtitle, cards, cards.kind, cards.title, cards.size, buttons, buttons.label, buttons.icon, buttons.args, buttons.url, buttons.page, buttons.form, buttons.danger, refresh, staleAfter, previous, next, pager, views, views.label, views.args, views.on, event, event.instance, page.show
+0.5.38 page.log: title, subtitle, cards, stat, list, table, chart, buttons
+0.5.33 form
+0.5.33 form.error: message, field
+0.5.17 shader
+0.5.17 shader.give: name, value
+0.5.17 shader.play: seconds
+1.15.0 shader.redraw
+1.15.0 shader.picture: shader, params, data, value, label, caption, lines, dark, time, file, size
+0.5.17 tty
+0.5.17 tty.screen: fps, title, start, frame, key, tap, resize, stop, g.cols, g.rows, g.put, g.fill, g.clear, g.box, g.bar, style
+0.1.0 sleep
+0.1.0 print (lua)
+1.17.0 require
+0.1.0 args
+0.1.0 argline
+0.1.0 event: name, time, times, id, at, label, widget, values, instance, level, plug, app, pkg, kind, title, text, url, file, network, on, low, mode, dark, done, pinned, tags, description, due, allDay, repeats, type, device, mic, uptime
+0.4.7 options
+0.1.0 http
+0.1.0 http.get: status, ok, body, headers
+0.1.0 http.cached: seconds, cached
+0.1.0 http.request: url, method, body, contentType, headers, timeout, auth, save, file, response.file, response.size
+1.13.0 http.base64: file
+0.1.0 rss
+0.1.0 rss.fetch: title, link, icon, items, items.title, items.link, items.id, items.date, items.time, items.summary, items.image, items.author, items.duration, items.comments
+0.1.0 rss.fresh
+0.1.0 rss.parse
+0.1.0 store
+0.1.0 store.get
+0.1.0 store.set
+1.13.0 db
+1.13.0 db.query: sql, values, row
+1.13.0 db.exec: sql, values, changes, id
+1.13.0 db.batch: sql, rows
+1.13.0 db.transaction: function
+1.13.0 db.size
+1.13.0 db.export: save
+0.4.0 secrets
+0.4.0 secrets.get
+0.1.0 clipboard
+0.1.0 clipboard.get
+0.1.0 clipboard.set
+0.1.0 device
+0.1.0 device.battery: level, charging
+0.1.0 device.network
+1.15.0 device.vpn
+0.1.0 device.unlocks: days
+0.5.28 device.unlockLimit
+0.4.4 device.dnd
+0.4.4 device.setDnd: mode
+0.4.4 device.work
+0.4.4 device.setWork: on
+0.1.0 apps
+0.1.0 apps.list: label, pkg, profile
+0.1.0 notifications
+0.1.0 notifications.recent: n, pkg, app, title, text, time
+0.5.8 todos
+0.5.8 todos.list: id, text, done, pinned, tags, description, due, allDay
+0.5.8 todos.setDone: id, done
+1.14.0 todos.add: text, description, due, allDay, pinned, tags
+0.5.8 notes
+0.5.8 notes.list: n, id, text, created, pinned
+1.14.0 notes.add: text, title, pinned
+0.5.8 reminders
+0.5.8 reminders.list: id, text, at, repeats
+1.14.0 reminders.add: text, time, repeats
+0.5.8 calendar
+0.5.8 calendar.events: days, id, title, starts, ends, allDay
+0.5.8 feeds
+0.5.8 feeds.unread: n, id, feed, title, link, date, summary, image, author, duration, comments, time
+0.5.12 usage
+0.5.12 usage.today: n, total, limit, color, apps
+0.5.12 usage.days: n
+0.5.12 usage.data: since, mobile, wifi, plan, pace, daysLeft
+0.5.12 usage.unused: days, app, pkg, bytes
+0.5.15 usage.summary: period, app, perDay, rows, rows.from, rows.to, rows.minutes, rows.perDay, rows.unlocks, rows.current, top
+0.1.0 launcher
+0.1.0 launcher.run: command
+1.9.0 termux
+1.9.0 termux.run: line, timeout, stdout, stderr, code
+1.12.0 backup
+1.12.0 backup.text: http.request
+1.13.0 backup.zip: file, size, left
+1.13.0 backup.files: files, files.name, files.file, files.size, left
+1.12.0 schedule
+1.12.0 schedule.at: time, id, args, event
+1.12.0 schedule.list: id, at, args
+1.12.0 schedule.cancel: id
+1.13.0 files
+1.13.0 files.list: name, size, changed
+1.13.0 files.read
+1.13.0 files.write: name, text
+1.13.0 files.delete
+1.13.0 files.zip: save, entries, name, file, text
+1.13.0 wallpaper
+1.13.0 wallpaper.set: file, where, home
+0.5.20 web
+0.5.20 web.open: url
+0.1.0 json (lua)
+0.1.0 json.encode (lua)
+0.1.0 json.decode (lua)
+0.1.0 console (js)
+0.1.0 console.log (js)
+0.1.0 console.error (js)
+
+[@ lines]
+0.4.7 command
+0.4.7 desc
+0.4.7 usage
+0.4.7 on
+0.4.7 uses
+0.4.7 secret
+0.4.7 option
+0.4.7 title
+0.4.7 author
+0.4.7 version
+0.4.7 tags
+0.4.7 every
+0.4.7 at
+0.4.7 notify
+0.4.7 requires
+0.5.8 widget
+0.5.38 page
+1.15.0 shaders
+1.15.0 web
+1.17.0 modules
+1.14.0 share
+0.5.17 gives
+0.5.31 icon
+0.5.36 connects
+0.5.36 service
+0.5.36 terms
+0.5.36 content
+
+[@uses]
+0.2.0 notifications
+0.2.0 clipboard
+0.2.0 apps
+0.4.0 commands
+0.4.4 dnd
+0.4.4 work
+0.5.8 todos
+0.5.8 notes
+0.5.8 reminders
+0.5.8 calendar
+0.5.8 feeds
+0.5.12 usage
+0.5.29 tty
+0.5.17 effects
+1.9.0 termux
+1.12.0 backup
+1.16.0 internet
+1.12.0 schedule
+1.13.0 files
+1.13.0 wallpaper
+1.14.0 add
+
+[@on]
+0.1.0 unlock
+0.1.0 charger
+0.1.0 unplug
+0.1.0 wifi
+0.1.0 offline
+1.15.0 vpn
+0.1.0 notification
+0.1.0 boot
+0.1.0 headset
+1.17.0 battery
+1.17.0 screen-off
+1.17.0 do-not-disturb
+1.17.0 ringer
+1.17.0 power-saver
+1.17.0 airplane
+1.17.0 theme
+1.17.0 alarm
+1.17.0 todo
+1.17.0 reminder
+
+[widgets]
+0.5.8 stat: value, label, unit, delta, trend, more, more.value, more.label, progress, moving, points, scene, target
+0.5.8 text: text, caption
+0.5.8 list: items, items.title, items.detail, items.trailing, items.icon, items.color, items.tap, items.done, items.range, items.range.low, items.range.high, items.range.value, items.image, items.app, items.menu, empty, lead, lead.value, lead.unit, lead.label, avatars, emptyDetail
+0.5.8 progress: value, max, text, label, style, items, items.label, items.value, items.max, items.text, items.color, items.unit, items.moving, moving, min, unit, zones, zones.from, zones.color, stages, stage, details
+0.5.8 chart: points, style, min, max, value, label, labels, texts, summary, marks, marks.at, marks.label, goal, goal.value, goal.label, series, series.points, series.label, series.color, series.texts, zones, zones.from, zones.color, last, empty, highlight
+0.5.8 countdown: to, from, since, label, style, reached
+0.5.8 buttons: items, items.label, items.icon, items.color, items.tap, items.value
+0.5.8 toggles: items, items.label, items.icon, items.on, items.tap, items.value
+0.5.8 clock: zones, zones.zone, zones.label, seconds
+0.5.8 agenda: events, events.title, events.starts, events.ends, events.allDay, events.where, events.color, events.tap, events.menu, events.id, days, empty
+0.5.8 image: image, alt, caption, fit
+0.5.17 versus: sides, sides.name, sides.mark, sides.color, sides.value, sides.text, sides.detail, sides.score, sides.clock, sides.lines, score, turn, moving, caption
+0.5.17 sky: rises, sets, phase, waxing, phases, phases.phase, phases.waxing, phases.at
+1.12.0 tiles: items, items.label, items.value, items.unit, items.icon, items.color, items.trend, items.tap
+1.12.0 columns: items, items.top, items.icon, items.value, items.detail, items.level, items.color, items.now
+0.5.38 table: rows, header, align, mark, strong
+1.12.0 code: value, format, label
+1.12.0 terminal: lines, running
+1.12.0 choice: items, items.label, items.tap, items.icon, items.value, selected
+1.12.0 counter: value, step, min, max, goal, unit, label
+1.12.0 share: items, items.label, items.value, items.text, items.color, value, unit, label
+1.12.0 trip: from, from.name, from.code, from.at, to, to.name, to.code, to.at, progress, left, status, statusColor, facts, facts.label, facts.value
+1.12.0 deck: items, items.title, items.text, items.back, items.icon, items.color, items.button, items.button.icon, items.button.tap
+1.15.0 shader: shader, alt, params, data, value, label, caption, moves, sliders, sliders.param, sliders.label, sliders.min, sliders.max, sliders.step, sliders.value, sliders.unit, sliders.color
+1.15.0 web: file, html, data, alt
+
+[on every widget]
+0.5.8 card: kind, title, icon, color, shape, tap, tap.args, tap.url, tap.label, tap.page, tap.form, tap.danger, staleAfter, refresh, note, badge, footer, button, menu
+0.5.33 menu: label, args, url, page, form, danger
+0.5.33 button: icon, tap
+0.5.33 form: title, button, fields, fields.name, fields.kind, fields.label, fields.value, fields.optional, fields.default, fields.hint, fields.min, fields.max, fields.decimals, fields.unit, fields.notIn, fields.choices, fields.choices.value, fields.choices.label, fields.choices.icon
