@@ -21,9 +21,10 @@
  *
  * With a shared shader's name in the address (`?shader=jellyfish`), as the Shader gallery opens it, the page is for looking
  * (the class `look`): the phone first, with the switch Home / Wallpaper of the app's own sheet (it starts as the wallpaper,
- * where the shader can be one), the shader before and the one after it in the gallery's order, what it is and how to get it
- * in the app. The controls (narrow, behind Options) and the code are behind a button each. It is shown with
- * samples of what a phone would give it (src/tools/shader-sample.js). Opening a file, pasting or picking an example leaves this.
+ * where the shader can be one), an arrow on each side to the one before and after it in the gallery's order (or a swipe),
+ * what it is and how to get it in the app. The phone is as large as leaves all of that on one screen. The controls (narrow,
+ * behind Options) and the code are behind a button each. It is shown with samples of what a phone would give it
+ * (src/tools/shader-sample.js). Opening a file, pasting or picking an example leaves this.
  */
 import data from '../data/themes.json';
 import { CANVASKIT_VERSION, SKIA_MILESTONE } from '../tools/canvaskit.mjs';
@@ -121,15 +122,24 @@ const json = JSON.stringify(payload).replace(/</g, '\\u003c');
 		</div>
 
 		<div class="sp-view">
-			<div class="sp-phone">
-				<div class="sp-screen" data-screen tabindex="0" role="button" aria-describedby="sp-touch-hint" aria-label="Touch the screen">
-					<canvas data-canvas></canvas>
-					<div class="sp-status" aria-hidden="true"><span data-clock>21:14</span><span data-level>64%</span></div>
-					<span class="sp-cut" aria-hidden="true" data-cut></span>
-					<span class="sp-ring" aria-hidden="true" hidden data-ring></span>
+			<div class="sp-stage" data-stage>
+				<div class="sp-phone" data-phone>
+					<div class="sp-screen" data-screen tabindex="0" role="button" aria-describedby="sp-touch-hint" aria-label="Touch the screen">
+						<canvas data-canvas></canvas>
+						<div class="sp-status" aria-hidden="true"><span data-clock>21:14</span><span data-level>64%</span></div>
+						<span class="sp-cut" aria-hidden="true" data-cut></span>
+						<span class="sp-ring" aria-hidden="true" hidden data-ring></span>
+					</div>
 				</div>
+				<nav class="sp-turn" aria-label="Shared shaders" hidden data-turn>
+					<a href={payload.gallery} data-before><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" /></svg></a>
+					<a href={payload.gallery} data-after><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" /></svg></a>
+				</nav>
 			</div>
-			<p class="sp-cap"><span data-cap>Loading</span><span data-touch-cap>Tap to touch</span></p>
+			<p class="sp-cap">
+				<span class="sp-at" aria-live="polite"><span class="sr-only" data-at-name></span> <span data-at></span></span>
+				<span data-cap>Loading</span><span data-touch-cap>Tap to touch</span>
+			</p>
 			<div class="sp-place">
 				<fieldset class="sp-seg" data-place>
 					<legend class="sr-only">Shown on</legend>
@@ -138,11 +148,6 @@ const json = JSON.stringify(payload).replace(/</g, '\\u003c');
 				</fieldset>
 				<p class="sp-hint" hidden data-place-hint></p>
 			</div>
-			<nav class="sp-turn" aria-label="Shared shaders" hidden data-turn>
-				<a href={payload.gallery} data-before><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" /></svg></a>
-				<span aria-live="polite"><span class="sr-only" data-at-name></span> <span data-at></span></span>
-				<a href={payload.gallery} data-after><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" /></svg></a>
-			</nav>
 		</div>
 
 		<div class="sp-about">
@@ -653,7 +658,7 @@ const json = JSON.stringify(payload).replace(/</g, '\\u003c');
 	}
 
 	/* ---- For looking: a shared shader, opened from the gallery or a link ---- */
-	.sp:not(.look) :is(.sp-back, .sp-place, .sp-turn, .sp-about, .sp-coder),
+	.sp:not(.look) :is(.sp-back, .sp-place, .sp-turn, .sp-at, .sp-about, .sp-coder),
 	.sp.look :is(.sp-intro, .sp-on),
 	.sp.look:not(.coded) :is(.sp-tools, .sp-code, .sp-note) {
 		display: none;
@@ -669,7 +674,7 @@ const json = JSON.stringify(payload).replace(/</g, '\\u003c');
 		stroke-linejoin: round;
 	}
 	.sp-back {
-		margin: 0 0 0.5rem;
+		margin: 0 0 0.25rem;
 	}
 	.sp-back a {
 		display: inline-flex;
@@ -705,17 +710,9 @@ const json = JSON.stringify(payload).replace(/</g, '\\u003c');
 		min-height: 2.75rem;
 		padding-block: 0;
 	}
-	.sp-turn {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: 0.5rem;
-		margin-top: 0.25rem;
-		font-size: 0.875rem;
-		color: var(--s-muted);
-		font-variant-numeric: tabular-nums;
-	}
 	.sp-turn a {
+		position: absolute;
+		top: calc(50% - 1.5rem);
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;
@@ -723,6 +720,13 @@ const json = JSON.stringify(payload).replace(/</g, '\\u003c');
 		height: 3rem;
 		border-radius: var(--s-radius-m);
 		color: var(--s-ink);
+	}
+	/* The arrow, not its button, is in line with the page's edge. */
+	.sp-turn a:first-child {
+		left: -0.75rem;
+	}
+	.sp-turn a:last-child {
+		right: -0.75rem;
 	}
 	.sp-turn a:hover {
 		background: var(--s-wash);
@@ -766,6 +770,10 @@ const json = JSON.stringify(payload).replace(/</g, '\\u003c');
 		background: none;
 		color: var(--s-on-code);
 		font-size: 0.875rem;
+	}
+	/* It breaks between its words, not at a dash in one. */
+	.sp-cmd span {
+		display: inline-block;
 		overflow-wrap: anywhere;
 	}
 	.sp .sp-cmd .sp-btn {
@@ -791,37 +799,121 @@ const json = JSON.stringify(payload).replace(/</g, '\\u003c');
 	.look .sp-ctl {
 		max-width: 34em;
 	}
-	/* A finger that moves up or down over the phone scrolls the page. */
-	.look .sp-screen {
-		touch-action: pan-y;
-	}
 	.look .sp-grid {
 		grid-template-areas: 'view' 'about' 'ctl' 'coder' 'code';
 	}
-	@container (min-width: 36rem) {
+	/* Less over the phone than other pages have, so that more of it fits. */
+	:root:has(.sp.look) .k-section {
+		display: none;
+	}
+	:root:has(.sp.look) main .content-panel:first-of-type {
+		padding-block: 1.25rem 0;
+	}
+	:root:has(.sp.look) h1#_top {
+		margin: 0;
+	}
+	:root:has(.sp.look) .content-panel:has(> .sl-container > h1#_top) + .content-panel {
+		padding-top: 0;
+	}
+	/*
+	 * The phone in its own shape, as high as leaves room for what is over and under it on one screen (--around), and no
+	 * wider than leaves room for the arrows beside it. --high is the height of its screen; all of it is sized by that.
+	 */
+	.look .sp-grid {
+		--around: 17.25rem;
+		--shape: 0.4667;
+		--edge: 0.375rem;
+		--high: max(15rem, min(37.5rem, 100svh - var(--around), (100cqw - 6rem - 2 * var(--edge)) / var(--shape)));
+	}
+	/* A finger that moves up or down over the phone scrolls the page; sideways it goes to the next one. */
+	.look .sp-view {
+		position: static;
+		margin: 0;
+		padding: 0;
+		touch-action: pan-y pinch-zoom;
+	}
+	.look .sp-stage {
+		position: relative;
+		width: 100%;
+		max-width: 26rem;
+		margin-inline: auto;
+	}
+	.look .sp-phone {
+		width: calc(var(--high) * var(--shape) + 2 * var(--edge) + 2px);
+		margin-inline: auto;
+		padding: var(--edge);
+		border-radius: calc(var(--high) * 0.05 + var(--edge));
+	}
+	.look .sp-screen {
+		height: var(--high);
+		border-radius: calc(var(--high) * 0.05);
+		touch-action: pan-y pinch-zoom;
+	}
+	.look .sp-screen:not([role]) {
+		cursor: default;
+	}
+	.look .sp-status {
+		top: calc(var(--high) * 0.0125);
+		inset-inline: calc(var(--high) * 0.0375);
+		font-size: max(0.5rem, var(--high) * 0.0183);
+	}
+	.look .sp-cut {
+		top: calc(var(--high) * 0.0167);
+		width: calc(var(--high) * 0.02);
+		height: calc(var(--high) * 0.02);
+		margin-left: calc(var(--high) * -0.01);
+	}
+	.look .sp-cap {
+		justify-content: center;
+		min-height: 1.25rem;
+		font-variant-numeric: tabular-nums;
+	}
+	.look .sp-cap [data-cap]:empty {
+		display: none;
+	}
+	.look .sp-place {
+		width: 100%;
+		max-width: 18rem;
+		margin-inline: auto;
+	}
+	@container (min-width: 44rem) {
 		.look .sp-grid {
-			grid-template-columns: 18.75rem minmax(0, 1fr);
+			--around: 19rem;
+			--edge: 0.5625rem;
+			grid-template-columns: auto minmax(0, 1fr);
 			grid-template-rows: auto 1fr;
 			grid-template-areas: 'view about' 'view ctl' 'coder coder' 'code code';
-			column-gap: 2rem;
+			column-gap: 2.5rem;
+		}
+		.look .sp-stage {
+			width: calc(var(--high) * var(--shape) + 2 * var(--edge) + 6rem);
 		}
 		.sp-options {
 			display: none;
 		}
 	}
-	@container (max-width: 35.99rem) {
+	@container (max-width: 43.99rem) {
 		.look:not(.adjust) .sp-ctl {
 			display: none;
 		}
-		/* The phone as large as fits with the buttons under it. Under Options it is small and stays in view, as in the tool. */
-		.look:not(.adjust) .sp-view {
-			position: static;
-			width: min(100%, 20rem);
+		.look :is(.sp-about, .sp-ctl) {
+			width: 100%;
+			max-width: 34em;
 			margin-inline: auto;
 		}
-		.look:not(.adjust) .sp-screen {
-			height: min(37.5rem, 100svh - 15rem);
-			min-height: 18rem;
+		/* Under Options it is small and stays in view, as in the tool. */
+		.look.adjust .sp-grid {
+			--high: clamp(11rem, 34svh, 18rem);
+		}
+		.look.adjust .sp-view {
+			position: sticky;
+			top: calc(var(--sl-nav-height, 3.5rem) + 0.25rem);
+			z-index: 3;
+			padding-bottom: 0.5rem;
+			background: var(--s-sheet);
+		}
+		.look.adjust :is(.sp-cap, .sp-place:has(> [data-place][hidden])) {
+			display: none;
 		}
 	}
 
@@ -1412,7 +1504,7 @@ const json = JSON.stringify(payload).replace(/</g, '\\u003c');
 			placeHint.hidden = !why;
 			placeHint.textContent = why;
 			photoRow.hidden = meta.image === null;
-			touchCap.hidden = state.look && !meta.pace.readsTouch;
+			touches();
 			onHint.textContent = why ?? 'Wallpaper: the live wallpaper, with no text';
 			behindHint.textContent = why
 				? state.behind
@@ -1432,6 +1524,14 @@ const json = JSON.stringify(payload).replace(/</g, '\\u003c');
 			for (const i of onInputs) i.checked = i.value === on;
 		}
 		const touchCap = $('[data-touch-cap]');
+		/** The phone is a button only where a touch does something. */
+		function touches() {
+			const on = touchable();
+			touchCap.hidden = $('#sp-touch-hint').hidden = !on;
+			screen.tabIndex = on ? 0 : -1;
+			if (on) screen.setAttribute('role', 'button');
+			else screen.removeAttribute('role');
+		}
 		const photoRow = $('[data-photo-row]');
 		const photoBox = $<HTMLInputElement>('[data-photo]');
 		photoBox.addEventListener('change', () => {
@@ -1561,8 +1661,8 @@ const json = JSON.stringify(payload).replace(/</g, '\\u003c');
 		themed();
 
 		// ---- Home, drawn as the shader's input -------------------------------------------------
-		/** CSS px for one dp: the screen is a phone about 360 dp wide, drawn smaller. */
-		const DP = 0.82;
+		/** CSS px for one dp: the screen is a phone about 340 dp wide, drawn smaller; while looking, as much smaller as it fits. */
+		let dp = 0.82;
 		const page = document.createElement('canvas');
 		let fontsReady = false;
 		Promise.all(['400', '600'].map((w) => document.fonts.load(`${w} 12px "JetBrains Mono"`)))
@@ -1584,7 +1684,7 @@ const json = JSON.stringify(payload).replace(/</g, '\\u003c');
 			E.drawHome(page.getContext('2d')!, {
 				w: size.w,
 				h: size.h,
-				scale: DP * size.ratio,
+				scale: dp * size.ratio,
 				palette: palette(),
 				time: phoneTime(),
 				name: good?.name ?? state.name,
@@ -1600,6 +1700,7 @@ const json = JSON.stringify(payload).replace(/</g, '\\u003c');
 			const ratio = Math.min(window.devicePixelRatio || 1, software ? 1 : 2);
 			const w = Math.max(1, Math.round(r.width * ratio));
 			const h = Math.max(1, Math.round(r.height * ratio));
+			dp = state.look ? r.width / 340 : 0.82;
 			if (w === size.w && h === size.h && ratio === size.ratio && surface) return;
 			Object.assign(size, { w, h, ratio });
 			canvas.width = w;
@@ -1619,7 +1720,7 @@ const json = JSON.stringify(payload).replace(/</g, '\\u003c');
 			return {
 				w: size.w,
 				h: size.h,
-				scale: DP * size.ratio,
+				scale: dp * size.ratio,
 				palette: palette(),
 				seconds: state.seconds,
 				touch,
@@ -1717,14 +1818,17 @@ const json = JSON.stringify(payload).replace(/</g, '\\u003c');
 			ringTimer = window.setTimeout(() => ring.classList.add('gone'), 300);
 			dirty = true;
 		}
+		/** Whether a touch does something: always in the tool; while looking, for a shader that reads touches. */
+		const touchable = () => !state.look || !!good?.meta.pace.readsTouch;
 		screen.addEventListener('pointerdown', (e) => {
+			if (!touchable()) return;
 			screen.setPointerCapture(e.pointerId);
 			touchAt(e.clientX, e.clientY);
 		});
 		screen.addEventListener('pointerup', release);
 		screen.addEventListener('pointercancel', release);
 		screen.addEventListener('keydown', (e) => {
-			if ((e.key === 'Enter' || e.key === ' ') && !e.repeat) {
+			if ((e.key === 'Enter' || e.key === ' ') && !e.repeat && touchable()) {
 				e.preventDefault();
 				const r = screen.getBoundingClientRect();
 				touchAt(r.left + r.width / 2, r.top + r.height / 2);
@@ -1830,7 +1934,13 @@ const json = JSON.stringify(payload).replace(/</g, '\\u003c');
 			document.title = plainTitle.page.replace(plainTitle.heading, () => entry.title);
 			$('[data-turn]').hidden = false;
 			$('[data-desc]').textContent = entry.desc;
-			$('[data-cmd]').textContent = `shader get ${entry.name} --use`;
+			$('[data-cmd]').replaceChildren(
+				...['shader', 'get', entry.name, '--use'].flatMap((word, i) => {
+					const part = document.createElement('span');
+					part.textContent = word;
+					return i ? [' ', part] : [part];
+				})
+			);
 			$('[data-needs]').textContent = isNewer(entry.requires, data.version) ? ` This one needs Kolahal ${entry.requires} or newer.` : '';
 			$('[data-get]').hidden = false;
 			copyBtn.textContent = 'Copy';
@@ -1868,6 +1978,36 @@ const json = JSON.stringify(payload).replace(/</g, '\\u003c');
 			turn(name);
 		});
 
+		// A finger's swipe over the phone, or beside it, goes on, as on the app's sheet: left to the next one. On a shader that
+		// reads touches the phone is the shader's, and only beside and under it is swiped.
+		const view = $('.sp-view');
+		const phone = $('[data-phone]');
+		/** How far a swipe goes, in px. */
+		const SWIPE = 40;
+		let swipe: { id: number; x: number; y: number; across: boolean } | null = null;
+		view.addEventListener('pointerdown', (e) => {
+			swipe = null;
+			const at = e.target as Element;
+			if (!state.look || e.pointerType === 'mouse' || !e.isPrimary || at.closest('a, fieldset') || (touchable() && screen.contains(at))) return;
+			swipe = { id: e.pointerId, x: e.clientX, y: e.clientY, across: false };
+		});
+		view.addEventListener('pointermove', (e) => {
+			if (swipe?.id !== e.pointerId) return;
+			const x = e.clientX - swipe.x;
+			swipe.across ||= Math.abs(x) > 10 && Math.abs(x) > 1.5 * Math.abs(e.clientY - swipe.y);
+			if (swipe.across && !wantsStill()) phone.style.transform = `translateX(${Math.max(-24, Math.min(24, x / 3))}px)`;
+		});
+		const swiped = (e: PointerEvent) => {
+			if (swipe?.id !== e.pointerId) return;
+			const x = e.clientX - swipe.x;
+			const name = $(x > 0 ? '[data-before]' : '[data-after]').dataset.name;
+			if (e.type === 'pointerup' && swipe.across && Math.abs(x) >= SWIPE && name) turn(name);
+			swipe = null;
+			phone.style.transform = '';
+		};
+		view.addEventListener('pointerup', swiped);
+		view.addEventListener('pointercancel', swiped);
+
 		const optionsBtn = $('[data-options]');
 		optionsBtn.addEventListener('click', () => {
 			optionsBtn.setAttribute('aria-expanded', String(root.classList.toggle('adjust')));
@@ -1898,7 +2038,8 @@ const json = JSON.stringify(payload).replace(/</g, '\\u003c');
 			root.classList.remove('look', 'adjust', 'coded');
 			showOn('home');
 			lost.hidden = true;
-			$('.sp-grid').hidden = touchCap.hidden = false;
+			$('.sp-grid').hidden = false;
+			touches();
 			if (heading) heading.textContent = plainTitle.heading;
 			document.title = plainTitle.page;
 			history.replaceState(history.state, '', location.pathname);
