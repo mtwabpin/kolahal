@@ -89,7 +89,7 @@ To filter a command's output or run several commands in a row, see [Pipes](/gett
 | `feed #<tag>` | list the ones with that [tag](/guides/feeds/#tags) (also `feed ls #<tag>`) |
 | `feed add <url> [30m\|2h\|…]` | subscribe to a feed and fetch it now; then every hour, or as often as given |
 | `feed url <id> <url>` | change a feed's address (for a typo, or a feed that moved); its items and settings stay |
-| `feed rm <id> …` | unsubscribe and delete the feed's items; its saved items stay, under Saved in the Feeds window (aliases `remove`, `delete`) |
+| `feed rm <id> …` | unsubscribe and delete the feed's items; its saved items stay, under Saved in the Feeds window. **Undo** under the log brings it back for a few seconds (aliases `remove`, `delete`) |
 | `feed fetch [<id> …]` | refresh now (alias `refresh`) |
 | `feed read [<id>]` | show unread items, then mark them as read |
 | `feed all [<id>]` | show the 40 newest stored items, read or unread |

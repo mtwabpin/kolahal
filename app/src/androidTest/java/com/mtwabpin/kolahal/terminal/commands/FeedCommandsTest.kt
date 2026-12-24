@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 01:03]
+// LAST_UPDATED: [2026-12-25 Fri 03:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -60,6 +60,9 @@ class FeedCommandsTest {
 
     private var asked = 0
     private val screens = mutableListOf<Screen>()
+
+    /** The Undo bars the commands offered: their words and their Undo. */
+    private val offered = mutableListOf<Pair<String, () -> Unit>>()
     private val commands = CommandRunner(context, object : TerminalUiStub() {
         override fun openScreen(screen: Screen) {
             screens += screen
@@ -67,6 +70,10 @@ class FeedCommandsTest {
 
         override fun askNotificationAccess() {
             asked++
+        }
+
+        override fun offerUndo(text: String, undo: () -> Unit) {
+            offered += text to undo
         }
     })
 
@@ -565,6 +572,23 @@ class FeedCommandsTest {
         assertNotNull(feeds.byId(a.id))
         assertEquals(listOf("Removed feed #${a.id}", "Removed feed #${b.id}"), run("feed rm ${a.id} ${b.id}"))
         assertNull(feeds.byId(b.id))
+    }
+
+    /** `feed rm` offers Undo, one for all it removed, which brings them back with their items. */
+    @Test
+    fun feedRmHasUndo() {
+        val a = feed("undo-a")
+        val b = feed("undo-b")
+        items(a, 2)
+        run("feed rm ${a.id} ${b.id}")
+        assertEquals("Removed 2 feeds", offered.single().first)
+        offered.removeAt(0).second()
+        assertEquals(listOf(a.url, b.url), listOf(a, b).map { feeds.byId(it.id)?.url })
+        assertEquals(2, feeds.unreadCount(a.id))
+        run("feed rm ${b.id}")
+        assertEquals("Removed feed", offered.removeAt(0).first)
+        run("feed rm ${b.id}")
+        assertTrue(offered.isEmpty())
     }
 
     /**

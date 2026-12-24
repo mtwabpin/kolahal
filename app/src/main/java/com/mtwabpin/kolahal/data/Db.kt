@@ -1,8 +1,10 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:49]
+// LAST_UPDATED: [2026-12-25 Fri 03:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
+import android.content.ContentValues
 import android.content.Context
+import android.database.DatabaseUtils
 import android.database.sqlite.SQLiteDatabase
 import com.mtwabpin.kolahal.data.Db.Companion.VERSION
 import com.mtwabpin.kolahal.script.PluginDb
@@ -379,6 +381,12 @@ class Db internal constructor(context: Context, name: String) : KeptDb(context, 
 /** The number that [sql] returns (a count, the largest id): its first row's first column, or 0 if there is no row. */
 fun SQLiteDatabase.number(sql: String, vararg args: String): Long =
     rawQuery(sql, args).use { c -> if (c.moveToFirst()) c.getLong(0) else 0L }
+
+/** The rows of [table] that [where] picks, every column as it is stored: what Undo of a delete inserts again. */
+internal fun SQLiteDatabase.rows(table: String, where: String, vararg args: String): List<ContentValues> =
+    query(table, null, where, args, null, null, null).use { c ->
+        buildList { while (c.moveToNext()) add(ContentValues().also { DatabaseUtils.cursorRowToContentValues(c, it) }) }
+    }
 
 /** Whether the database has the table [name]. */
 internal fun hasTable(db: SQLiteDatabase, name: String): Boolean =

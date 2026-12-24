@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-05 Sat 03:08]
+// LAST_UPDATED: [2026-12-25 Fri 03:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.feeds
 
@@ -147,6 +147,70 @@ class FeedRemoveTest {
         repo.setEnabled(back.id, false)
         assertEquals(f.id, back.id)
         assertFalse(back.notify)
+    }
+
+    /**
+     * Undo of a removal ([FeedRepository.take], [FeedRepository.restore]): the feed is as it was, its place among the others,
+     * its login, its settings, and every item with what was read, saved or only logged. The next fetch finds none of them new.
+     */
+    @Test
+    fun undoBringsAFeedBackAsItWas() {
+        val f = repo.add("http://me:secret@127.0.0.1:9/feed-remove-test/undo-${System.nanoTime()}.xml", "undo", intervalMin = 120)
+        try {
+            val after = feed("after")
+            repo.setEnabled(f.id, false)
+            repo.setNotify(f.id, true)
+            repo.changeTags(f.id, add = listOf("linux", "tech"))
+            items(f, 4, saved = setOf("g2"))
+            repo.items(f.id).first { it.guid == "g3" }.let { repo.markRead(it.id) }
+            repo.setHistory(f.id, false)
+            repo.insertItems(f.id, listOf(FeedRepository.NewItem("only-logged", "Only logged", null, null, null)))
+            repo.recordFetch(f.id, "ok", etag = "\"v1\"", lastModified = "yesterday", icon = "https://example.com/icon.png")
+            fun state() = Triple(repo.byId(f.id), repo.all().map { it.id }, repo.items(f.id, limit = 1000))
+            val before = state()
+
+            val gone = repo.take(f.id)!!
+            assertEquals(1, gone.kept)
+            assertNull(repo.byId(f.id))
+            assertEquals(listOf("g2"), saved(f.id).map { it.guid })
+            assertNull("removed already", repo.take(f.id))
+            // What is left of it can go meanwhile, the row with the last saved item.
+            repo.setSaved(saved(f.id).single().id, false)
+            assertTrue(repo.all(withRemoved = true).none { it.id == f.id })
+
+            repo.restore(gone)
+            assertEquals(before, state())
+            assertTrue(before.second.indexOf(f.id) < before.second.indexOf(after.id))
+            assertFalse(repo.neverFetched(f.id))
+            val listed = listOf("g1", "g2", "g3", "g4", "only-logged").map { FeedRepository.NewItem(it, it, null, null, null) }
+            assertTrue(repo.insertItems(f.id, listed).isEmpty())
+        } finally {
+            repo.items(f.id, limit = 1000, savedOnly = true).forEach { repo.setSaved(it.id, false) }
+            repo.remove(f.id)
+        }
+    }
+
+    /** Undo after the address was subscribed to again: one feed, the first one, with the post that came since, and what was read stays read. */
+    @Test
+    fun undoAfterSubscribingAgainLeavesOneFeed() {
+        for (kept in listOf(emptySet<String>(), setOf("g1"))) {
+            val f = feed("twice")
+            items(f, 2, saved = kept)
+            repo.markFeedRead(f.id)
+            val gone = repo.take(f.id)!!
+            val again = repo.add(f.url)
+            repo.setEnabled(again.id, false)
+            repo.insertItems(again.id, listOf("g0", "g1", "g2").map { FeedRepository.NewItem(it, it, null, null, null) })
+
+            repo.restore(gone)
+            assertEquals(f.id, repo.byUrl(f.url)!!.id)
+            assertEquals("twice", repo.byUrl(f.url)!!.title)
+            assertEquals(1, repo.all(withRemoved = true).count { it.url == f.url })
+            val now = repo.items(f.id, limit = 1000)
+            assertEquals(listOf("g0", "g1", "g2"), now.map { it.guid }.sorted())
+            assertEquals(listOf("g0"), now.filter { !it.read }.map { it.guid })
+            assertEquals(kept, now.filter { it.saved }.map { it.guid }.toSet())
+        }
     }
 
     /** A feed moved to a removed feed's address takes its saved items. */

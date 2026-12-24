@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:54]
+// LAST_UPDATED: [2026-12-25 Fri 03:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -66,7 +66,7 @@ class CommandProcessor(context: Context, private val ui: TerminalUi) : CommandGr
     private val replies = ReplyCommands(context, ui)
     private val appCommands = AppCommands(context, ::background)
     private val usageCommands by lazy { UsageCommands(context) }
-    private val feedCommands = FeedCommands(context, appCommands)
+    private val feedCommands = FeedCommands(context, ui, appCommands)
     private val editCommands = EditCommands(context, ui)
     private val shaderCommands by lazy { ShaderCommands(context, ui, ::background) }
     private val aliasCommands = AliasCommands(context)

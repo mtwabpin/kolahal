@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:21]
+// LAST_UPDATED: [2026-12-25 Fri 03:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.feeds
 
@@ -10,6 +10,7 @@ import android.database.sqlite.SQLiteStatement
 import androidx.core.database.sqlite.transaction
 import com.mtwabpin.kolahal.data.Singleton
 import com.mtwabpin.kolahal.data.number
+import com.mtwabpin.kolahal.data.rows
 import com.mtwabpin.kolahal.productivity.TodoTags
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -198,17 +199,7 @@ class FeedRepository private constructor(private val context: Context) {
         w.transaction {
             // A feed removed with saved items at that address gives them to this one, and goes.
             val gone = w.number("SELECT id FROM feeds WHERE url = ? AND removed = 1", normalized)
-            if (gone != 0L) {
-                val (to, from) = id.toString() to gone.toString()
-                w.execSQL("UPDATE OR IGNORE items SET feed_id = ? WHERE feed_id = ?", arrayOf(to, from))
-                // Those this feed has already are saved here instead.
-                w.execSQL(
-                    "UPDATE items SET saved = 1 WHERE feed_id = ? AND guid IN (SELECT guid FROM items WHERE feed_id = ? AND saved = 1)",
-                    arrayOf(to, from),
-                )
-                w.delete("items", "feed_id = ?", arrayOf(from))
-                w.delete("feeds", "id = ?", arrayOf(from))
-            }
+            if (gone != 0L) moveItems(w, from = gone, to = id)
             w.update(
                 "feeds",
                 ContentValues().apply {
@@ -223,6 +214,18 @@ class FeedRepository private constructor(private val context: Context) {
         return byId(id) ?: error("Couldn't change the feed's address")
     }
 
+    /** Gives feed [to] the items of feed [from], and deletes [from]. An item both have stays as [to] has it, saved when either was. */
+    private fun moveItems(w: SQLiteDatabase, from: Long, to: Long) {
+        val both = arrayOf(to.toString(), from.toString())
+        w.execSQL("UPDATE OR IGNORE items SET feed_id = ? WHERE feed_id = ?", both)
+        w.execSQL(
+            "UPDATE items SET saved = 1 WHERE feed_id = ? AND guid IN (SELECT guid FROM items WHERE feed_id = ? AND saved = 1)",
+            both,
+        )
+        w.delete("items", "feed_id = ?", arrayOf(from.toString()))
+        w.delete("feeds", "id = ?", arrayOf(from.toString()))
+    }
+
     /**
      * Unsubscribes from feed [id] and deletes its items, but not those saved for later. A feed with
      * saved items keeps its row, marked removed, with only them: it isn't fetched, listed, exported
@@ -232,25 +235,73 @@ class FeedRepository private constructor(private val context: Context) {
      */
     fun remove(id: Long): Int {
         val w = db.writableDatabase
-        val args = arrayOf(id.toString())
         var kept = 0
-        w.transaction {
-            // Delete items explicitly rather than by the cascade, in case foreign keys were off for this connection.
-            w.delete("items", "feed_id = ? AND saved = 0", args)
-            kept = w.number("SELECT COUNT(*) FROM items WHERE feed_id = ?", id.toString()).toInt()
-            if (kept == 0) w.delete("feeds", "id = ?", args)
-            else w.update(
-                "feeds",
-                ContentValues().apply {
-                    put("removed", 1)
-                    FETCH_STATE.forEach { putNull(it) }
-                },
-                "id = ?",
-                args,
-            )
-        }
+        w.transaction { kept = drop(w, id) }
         changed()
         return kept
+    }
+
+    /** What [remove] does to the tables, in the transaction of its caller. */
+    private fun drop(w: SQLiteDatabase, id: Long): Int {
+        val args = arrayOf(id.toString())
+        // Delete items explicitly rather than by the cascade, in case foreign keys were off for this connection.
+        w.delete("items", "feed_id = ? AND saved = 0", args)
+        val kept = w.number("SELECT COUNT(*) FROM items WHERE feed_id = ?", id.toString()).toInt()
+        if (kept == 0) w.delete("feeds", "id = ?", args)
+        else w.update(
+            "feeds",
+            ContentValues().apply {
+                put("removed", 1)
+                FETCH_STATE.forEach { putNull(it) }
+            },
+            "id = ?",
+            args,
+        )
+        return kept
+    }
+
+    /**
+     * A subscription as it was before [take] removed it, for Undo ([restore]): its row and its items', every column. [kept]
+     * is how many saved items stayed, as [remove] returns.
+     */
+    class Removed internal constructor(
+        internal val id: Long,
+        internal val feed: ContentValues,
+        internal val items: List<ContentValues>,
+        val kept: Int,
+    )
+
+    /** Removes subscription [id] as [remove] does, and hands it back for Undo ([restore]). Null when there is no such subscription. */
+    fun take(id: Long): Removed? {
+        val w = db.writableDatabase
+        var gone: Removed? = null
+        w.transaction {
+            val feed = w.rows("feeds", "id = ? AND removed = 0", id.toString()).firstOrNull() ?: return@transaction
+            val items = w.rows("items", "feed_id = ?", id.toString())
+            gone = Removed(id, feed, items, kept = drop(w, id))
+        }
+        if (gone != null) changed()
+        return gone
+    }
+
+    /**
+     * Subscribes again to a feed that [take] removed, as it was: its id, its place, its settings and tags, its items, read or
+     * not, those it only logged too. What its last fetch learnt comes back as well, so the next one finds no old post new.
+     * Subscribed to again meanwhile, it still is one feed: this one, with the new posts the other fetched.
+     */
+    fun restore(gone: Removed) {
+        val w = db.writableDatabase
+        val id = gone.id.toString()
+        w.transaction {
+            val again = w.number("SELECT id FROM feeds WHERE url = ? AND id != ?", gone.feed.getAsString("url"), id)
+            // Two feeds can't have one address: until its items have moved, the one added since has another.
+            if (again != 0L) w.execSQL("UPDATE feeds SET url = ? WHERE id = ?", arrayOf("again:$again", again.toString()))
+            // Its row is there while it has saved items.
+            if (w.update("feeds", gone.feed, "id = ?", arrayOf(id)) == 0) w.insertOrThrow("feeds", null, gone.feed)
+            for (item in gone.items) w.insertWithOnConflict("items", null, item, SQLiteDatabase.CONFLICT_REPLACE)
+            if (again != 0L) moveItems(w, from = again, to = gone.id)
+        }
+        changed()
     }
 
     /** The subscription [id]; null for a removed feed ([remove]), as for one that doesn't exist. */

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 01:03]
+// LAST_UPDATED: [2026-12-25 Fri 03:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -19,11 +19,13 @@ import com.mtwabpin.kolahal.data.TimeFormats
 import com.mtwabpin.kolahal.notifications.MuteTime
 import com.mtwabpin.kolahal.productivity.TodoTags
 import com.mtwabpin.kolahal.script.ScriptScheduler
+import com.mtwabpin.kolahal.terminal.TerminalUi
 import java.time.ZoneId
 
 /** The `feed` / `feeds`, `rss` and `notifs` commands. Like the other command groups, they live outside [CommandProcessor]. */
 class FeedCommands(
     context: Context,
+    private val ui: TerminalUi,
     /** Finds the app that `notifs mute <app>` names. */
     private val appCommands: AppCommands,
 ) : CommandGroup(context) {
@@ -168,10 +170,15 @@ class FeedCommands(
             }
 
             in CommandParsing.REMOVE -> {
-                ids(args.drop(1), "feed rm <id> …")?.forEach { each ->
-                    val kept = subscriptions.remove(each)
-                    // Saved items stay, under Saved in the Feeds window.
-                    info("Removed feed #$each" + if (kept > 0) "\n" + com.mtwabpin.kolahal.feeds.FeedWords.savedKept(kept) else "")
+                val named = ids(args.drop(1), "feed rm <id> …") ?: return
+                val gone = named.mapNotNull { each ->
+                    subscriptions.take(each)?.also {
+                        // Saved items stay, under Saved in the Feeds window.
+                        info("Removed feed #$each" + if (it.kept > 0) "\n" + com.mtwabpin.kolahal.feeds.FeedWords.savedKept(it.kept) else "")
+                    }
+                }
+                if (gone.isNotEmpty()) ui.offerUndo(if (gone.size == 1) "Removed feed" else "Removed ${gone.size} feeds") {
+                    gone.forEach(subscriptions::restore)
                 }
             }
 

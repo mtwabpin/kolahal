@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 15:35]
+// LAST_UPDATED: [2026-12-25 Fri 03:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.feeds
 
@@ -37,6 +37,16 @@ class FeedSubscriptions(private val context: Context) {
     /** Unsubscribes from feed [id] ([FeedRepository.remove]). Returns how many saved items were kept. */
     fun remove(id: Long): Int =
         repo.remove(id).also { FeedScheduler.sync(context) }
+
+    /** Unsubscribes from feed [id] as [remove] does, and hands it back for Undo ([restore]); null when there is no such feed. */
+    fun take(id: Long): FeedRepository.Removed? =
+        repo.take(id).also { FeedScheduler.sync(context) }
+
+    /** Puts back a feed that [take] removed, as it was ([FeedRepository.restore]). It is fetched again when it is due. */
+    fun restore(feed: FeedRepository.Removed) {
+        repo.restore(feed)
+        FeedScheduler.sync(context)
+    }
 
     fun setEnabled(id: Long, on: Boolean) {
         repo.setEnabled(id, on)

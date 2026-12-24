@@ -1,11 +1,10 @@
-// LAST_UPDATED: [2026-12-25 Fri 01:31]
+// LAST_UPDATED: [2026-12-25 Fri 03:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
 import android.content.ContentValues
 import android.content.Context
 import android.database.Cursor
-import android.database.DatabaseUtils
 import android.database.sqlite.SQLiteDatabase
 import androidx.core.database.sqlite.transaction
 import com.mtwabpin.kolahal.script.KeptInternet
@@ -924,11 +923,8 @@ class ScriptRepository private constructor(private val context: Context) {
         "scope = ? AND $where" to listOf(scope) + args
     }
 
-    /** The rows of [table] as they are stored. */
     private fun rows(table: String, where: String, args: List<String>): List<ContentValues> =
-        db.readableDatabase.query(table, null, where, args.toTypedArray(), null, null, null).use { c ->
-            buildList { while (c.moveToNext()) add(ContentValues().also { DatabaseUtils.cursorRowToContentValues(c, it) }) }
-        }
+        db.readableDatabase.rows(table, where, *args.toTypedArray())
 
     /** After every write: the caches reload, and the share menus of other apps have what the plugins take now. */
     private fun changed() {
