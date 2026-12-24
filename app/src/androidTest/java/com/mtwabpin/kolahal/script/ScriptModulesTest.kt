@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 15:54]
+// LAST_UPDATED: [2026-12-24 Thu 16:02]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -402,10 +402,19 @@ class ScriptModulesTest {
         val now = repo.byId(s.id)!!
         assertEquals("-- @modules a, b\nreturn 1\n-- 2", now.code)
         assertEquals(mapOf("a" to "return 1", "b" to "return 3"), now.modules)
-        // The line was changed since: that would be undone too.
+        // Other files came and went since: only this one's name goes back.
         val again = (edits.deleteModule(s.id, "a") as ModuleEdit.Done).undo
+        val other = (edits.deleteModule(s.id, "b") as ModuleEdit.Done).undo
         assertTrue(edits.addModule(s.id, "c") is ModuleEdit.Done)
-        assertTrue(edits.undo(again) is ModuleEdit.Failed)
+        assertTrue(edits.undo(again) is ModuleEdit.Done)
+        assertTrue(edits.undo(other) is ModuleEdit.Done)
+        assertEquals(mapOf("a" to "return 1", "b" to "return 3", "c" to ""), repo.byId(s.id)!!.modules)
+        assertTrue(repo.byId(s.id)!!.code, repo.byId(s.id)!!.code.startsWith("-- @modules c, a, b\n"))
+        // Another file has the name.
+        val last = (edits.deleteModule(s.id, "a") as ModuleEdit.Done).undo
+        assertTrue(edits.addModule(s.id, "a", "return 9") is ModuleEdit.Done)
+        assertEquals(ModuleEdit.Failed("smtest already has a.lua"), edits.undo(last))
+        assertEquals("return 9", repo.byId(s.id)!!.modules["a"])
     }
 
     /** They move with a rename, go with a delete, and come back with its Undo. */

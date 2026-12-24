@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:00]
+// LAST_UPDATED: [2026-12-24 Thu 16:02]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.editor
 
@@ -11,6 +11,7 @@ import com.mtwabpin.kolahal.terminal.CodePlace
 import com.mtwabpin.kolahal.terminal.CodeSave
 import com.mtwabpin.kolahal.terminal.FilesSave
 import com.mtwabpin.kolahal.terminal.FilesToSave
+import com.mtwabpin.kolahal.terminal.ModuleUndo
 import com.mtwabpin.kolahal.terminal.SaveRequest
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -274,6 +275,58 @@ class EditorFilesTest {
         assertEquals(listOf("days", "icons"), files.names)
         assertNull("its own change", files.said())
         assertEquals("-- @modules days, icons\nlog(1)", files.main.value.text)
+    }
+
+    /** Deletes [name] as the editor does. */
+    private fun EditorFiles.delete(name: String) {
+        val had = this[name]
+        val undo = ModuleUndo.ofDelete(plugin(), name, had!!.saved, names)
+        deleting = name
+        changing = true
+        stored("-- @modules ${(names - name).joinToString()}\nlog(1)", (names - name).associateWith { this[it]!!.saved })
+        changing = false
+        deleting = null
+        deleted(DeletedFile(name, undo, had))
+    }
+
+    private fun plugin() = plugin
+
+    /** A file that was deleted here can come back as long as no other has its name, with the text that wasn't saved. */
+    @Test
+    fun aDeletedFileCanComeBack() {
+        files.type("forecast", "too large")
+        files.delete("forecast")
+        files.delete("icons")
+        assertEquals("gone, unsaved text or not", emptyList<String>(), files.names)
+        assertNull("its own change", files.said())
+        assertEquals(listOf("forecast", "icons"), files.restorable.map { it.name })
+
+        val forecast = files.restorable.first()
+        assertEquals("forecast" to "return 1", forecast.undo.deleted)
+        files.stored("-- @modules forecast\nlog(1)", mapOf("forecast" to "return 1"))
+        assertEquals("another file has the name", listOf("icons"), files.restorable.map { it.name })
+        files.restored(forecast)
+        assertEquals("too large", files["forecast"]!!.value.text)
+        assertEquals(listOf("forecast"), files.unsaved)
+        assertSame(forecast.state, files["forecast"])
+        files.delete("forecast")
+        assertEquals(listOf("icons", "forecast"), files.restorable.map { it.name })
+    }
+
+    /** So can one that was deleted before Android ended the process, however large it is. */
+    @Test
+    fun aDeletedFileCanComeBackLater() {
+        val large = "x".repeat(EditorFiles.KEPT_MAX + 1)
+        val s = plugin.copy(modules = plugin.modules + ("forecast" to large))
+        val files = of(s)
+        files.delete("forecast")
+        files.delete("icons")
+        val kept = files.kept()
+        assertTrue(size(kept) < 1_000)
+        val back = back(kept, s.copy(code = "log(1)", modules = emptyMap()))
+        assertEquals(listOf("forecast" to large, "icons" to "return 2"), back.restorable.map { it.undo.deleted })
+        assertEquals(listOf(listOf("forecast", "icons"), listOf("icons")), back.restorable.map { it.undo.names })
+        assertNull(back.said())
     }
 
     private fun EditorFiles.kept(): Any {

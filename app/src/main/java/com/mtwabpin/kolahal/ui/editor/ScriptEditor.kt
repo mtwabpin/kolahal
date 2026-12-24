@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:00]
+// LAST_UPDATED: [2026-12-24 Thu 16:02]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.editor
 
@@ -114,7 +114,8 @@ import kotlin.time.Duration.Companion.milliseconds
  * - A module that is too large stays open as unsaved text while the others are saved, and the message line says why. It
  *   doesn't keep the window open: the text is there the next time ([unsaved]), and [onKept] gets what to say of it.
  * - An error in a module says its file and line, and a tap opens it there. [jumpToModule]: the file of [jumpToLine].
- * - Adding, renaming, deleting and Undo change the main file's `@modules` line, so all is saved first.
+ * - Adding, renaming, deleting and Undo change the main file's `@modules` line, so all is saved first. A deleted file can
+ *   be brought back until the window closes, by a tap on the message and in the files' menu ([EditorFiles.restorable]).
  *
  * Keys:
  * - Ctrl+S saves; Ctrl+R saves and runs; Ctrl+Shift+R opens Run with.
@@ -307,8 +308,6 @@ fun ScriptEditor(
                 if (quiet && !saved.kept) state.message = EditorMessage(NOT_KEPT, EditorMessage.Kind.ERROR)
                 return@launch
             }
-            // What a tap would undo was before this save.
-            if (state.message?.kind == EditorMessage.Kind.NOTE && state.message?.action != null) state.message = null
             if (then != null) return@launch then(saved)
             files.held(saved.held, saved = saved.main != null)?.let {
                 saves++
@@ -458,6 +457,7 @@ fun ScriptEditor(
                 } finally {
                     files.changing = false
                     files.renaming = null
+                    files.deleting = null
                     files.locked = false
                 }
             }
@@ -488,15 +488,20 @@ fun ScriptEditor(
         }
     }
 
+    /** Brings back a file that was deleted here. */
+    fun restoreFile(edits: PluginFilesEdits, file: DeletedFile) = change(edits, { edits.undo(file.undo) }) {
+        files.restored(file)
+        files.open(file.name)
+        state.message = EditorMessage("${files.label(file.name)} is back", EditorMessage.Kind.OK)
+    }
+
     fun deleteFile(edits: PluginFilesEdits, name: String) {
         val was = files.label(name)
-        change(edits, { edits.delete(name) }) { made ->
-            state.message = EditorMessage("Deleted $was · tap to undo", EditorMessage.Kind.NOTE, action = {
-                change(edits, { edits.undo(made) }) {
-                    files.open(name)
-                    state.message = EditorMessage("$was is back", EditorMessage.Kind.OK)
-                }
-            })
+        val had = files[name]
+        change(edits, { files.deleting = name; edits.delete(name) }) { made ->
+            val file = DeletedFile(name, made, had)
+            files.deleted(file)
+            state.message = EditorMessage("Deleted $was · tap to undo", EditorMessage.Kind.NOTE, action = { restoreFile(edits, file) })
         }
     }
 
@@ -628,6 +633,7 @@ fun ScriptEditor(
                         onAdd = { adding = true },
                         onRename = { renaming = it },
                         onDelete = { deleteFile(edits, it) },
+                        onRestore = { restoreFile(edits, it) },
                     )
                 },
                 aboveSymbols = {

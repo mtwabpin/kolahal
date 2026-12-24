@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 15:54]
+// LAST_UPDATED: [2026-12-24 Thu 16:02]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -126,8 +126,27 @@ class ModuleUndo internal constructor(
         return ScriptMeta.modules(main).mapNotNull { name -> texts[name]?.let { name to it } }.toMap()
     }
 
+    /** The names on the `@modules` line before the change. */
+    internal val names: List<String> get() = ScriptMeta.modules(before.main)
+
+    /** The file that the change deleted, or null when it did something else. */
+    private val file: String? =
+        (before.modules.keys - after.modules.keys).singleOrNull()?.takeIf { before.modules.size == after.modules.size + 1 }
+
+    /** The module that the change deleted ([ScriptEdits.deleteModule]) and its text, or null when it did something else. */
+    internal val deleted: Pair<String, String>? get() = file?.let { PluginModules.nameOf(it) to before.modules.getValue(it) }
+
     /** The main file, and the modules' files by their names in [PluginPack], also one that the line doesn't name. */
     internal data class Code(val main: String, val modules: Map<String, String>)
+
+    internal companion object {
+        /** The Undo of a delete of [module] from [script], made again from what an editor kept of it: its [text], and the [names] there were ([ModuleUndo.names]). */
+        fun ofDelete(script: Script, module: String, text: String, names: List<String>) = ModuleUndo(
+            script.id,
+            Code(ScriptMeta.withModules("", script.lang, names), mapOf(PluginPack.moduleFile(module, script.lang) to text)),
+            Code("", emptyMap()),
+        )
+    }
 }
 
 /**
@@ -343,13 +362,25 @@ class ScriptEdits(context: Context) {
 
     /**
      * Takes back one change to the modules. What was saved since stays: in the main file only its `@modules` line is put back.
-     * Refused when that line or one of the files it touched changed again since: it would undo that too.
+     * Refused when that line or one of the files it touched changed again since: it would undo that too. A deleted module
+     * comes back whatever changed since, but for another file of its name or no room: only its own name goes in the line.
      */
     fun undo(change: ModuleUndo): ModuleEdit = editModules(change.id) { s, files ->
         val (before, after) = change.before to change.after
         val touched = (before.modules.keys + after.modules.keys).filter { before.modules[it] != after.modules[it] }
-        if (touched.any { files[it] != after.modules[it] } || s.parsed.modules != ScriptMeta.modules(after.main)) throw Refused("${s.name} changed since")
-        val main = if (s.code == after.main) before.main else ScriptMeta.withModules(s.code, s.lang, ScriptMeta.modules(before.main))
+        val names = s.parsed.modules
+        val deleted = change.deleted?.first
+        when {
+            deleted != null && touched.any { it in files } -> throw Refused("${s.name} already has $deleted.${s.lang.ext}")
+            deleted != null && deleted !in names && names.size >= PluginPack.MAX_MODULES -> throw Refused(TOO_MANY)
+            touched.any { files[it] != after.modules[it] } || deleted == null && names != ScriptMeta.modules(after.main) ->
+                throw Refused("${s.name} changed since")
+        }
+        val main = when {
+            s.code == after.main -> before.main
+            deleted != null -> ScriptMeta.withModules(s.code, s.lang, PluginModules.putBack(names, deleted, change.names))
+            else -> ScriptMeta.withModules(s.code, s.lang, change.names)
+        }
         main to files - touched.toSet() + before.modules.filterKeys { it in touched }
     }
 

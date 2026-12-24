@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 15:45]
+// LAST_UPDATED: [2026-12-24 Thu 16:02]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -141,6 +141,18 @@ class PluginModulesTest {
         assertEquals("-- @modules c\n$help", ScriptMeta.withModules("-- @modules a\n$help", lua, listOf("c")))
         assertEquals(help, ScriptMeta.withModules("-- @modules a\n$help", lua, emptyList()))
         assertEquals("-- @modules a\n$help", ScriptMeta.withModules(help, lua, listOf("a")))
+    }
+
+    /** A deleted file's name goes back to its place among those that are there now. */
+    @Test
+    fun aNameGoesBackToItsPlace() {
+        val had = listOf("a", "b", "c")
+        assertEquals(had, PluginModules.putBack(listOf("a", "c"), "b", had))
+        assertEquals(had, PluginModules.putBack(listOf("b", "c"), "a", had))
+        assertEquals(listOf("a", "c", "new"), PluginModules.putBack(listOf("a", "new"), "c", had))
+        assertEquals("none it was with", listOf("x", "a"), PluginModules.putBack(listOf("x"), "a", had))
+        assertEquals(listOf("b"), PluginModules.putBack(emptyList(), "b", had))
+        assertEquals("already there", listOf("a", "b"), PluginModules.putBack(listOf("a", "b"), "b", had))
     }
 
     /** What the line has beside the names that count isn't the editor's to remove: a ninth name, a word that is no name. */

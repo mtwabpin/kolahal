@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 15:58]
+// LAST_UPDATED: [2026-12-24 Thu 16:02]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.editor
 
@@ -346,7 +346,7 @@ class EditorFilesScreenTest {
         assertEquals(now(s).code, text())
     }
 
-    /** Delete is done at once, and its message takes it back, until the next save. */
+    /** Delete is done at once. Its message takes it back, and so does the menu, as long as the window is open. */
     @Test
     fun aDeleteCanBeUndone() {
         val s = plugin()
@@ -369,8 +369,23 @@ class EditorFilesScreenTest {
         says("Deleted forecast.lua")
         type(text() + "\n-- a")
         tap("Save")
-        compose.waitFor("no undo any more") { "Saved" in message() }
+        says("Saved")
         assertEquals(setOf("icons"), now(s).modules.keys)
+        switch("icons.lua")
+        menu("Delete icons.lua")
+        says("Deleted icons.lua")
+        assertEquals(emptyMap<String, String>(), now(s).modules)
+        // With the main file alone the menu is there for them.
+        menu("Restore forecast.lua")
+        says("forecast.lua is back")
+        assertEquals("return 'rain'", text())
+        menu("Restore icons.lua")
+        says("icons.lua is back")
+        assertEquals(mapOf("forecast" to "return 'rain'", "icons" to "return 'x'"), now(s).modules)
+        assertEquals("$main\n-- a", now(s).code)
+        tap("Files")
+        compose.onNodeWithTag("file icons.lua").assertIsSelected()
+        assertTrue(compose.onAllNodesWithText("Restore forecast.lua").fetchSemanticsNodes().isEmpty())
     }
 
     /** With the switch off the editor has the main file only, also of a plugin with modules, and a save leaves them alone. */
