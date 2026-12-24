@@ -1,8 +1,9 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:33]
+// LAST_UPDATED: [2026-12-24 Thu 17:34]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.reminders
 
 import android.app.Application
+import android.view.View
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.runtime.CompositionLocalProvider
@@ -11,9 +12,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -48,6 +51,7 @@ import com.mtwabpin.kolahal.data.LogRepository
 import com.mtwabpin.kolahal.productivity.ReminderScheduler
 import com.mtwabpin.kolahal.productivity.ReminderStore
 import com.mtwabpin.kolahal.gone
+import com.mtwabpin.kolahal.keyboardUp
 import com.mtwabpin.kolahal.productivity.TodoStore
 import com.mtwabpin.kolahal.productivity.reminderAlarmSet
 import com.mtwabpin.kolahal.productivity.storageFull
@@ -94,6 +98,7 @@ class RemindersScreenTest {
     private val logs = LogRepository.get(app)
     private var logStart = 0L
     private lateinit var vm: RemindersViewModel
+    private var view: View? = null
 
     @Before
     fun setUp() {
@@ -144,7 +149,19 @@ class RemindersScreenTest {
 
     private fun show() {
         vm = vms.reminders(app)
-        compose.setContent { RemindersScreen(vm, onClose = {}) }
+        compose.setContent {
+            view = LocalView.current
+            RemindersScreen(vm, onClose = {})
+        }
+    }
+
+    /** Types [words] in the composer, with a tap in its field first, and returns the field once the keyboard has brought the composer up. */
+    private fun write(words: String): SemanticsNodeInteraction {
+        val field = compose.onNodeWithTag("reminder-add")
+        field.performClick()
+        field.performTextInput(words)
+        compose.keyboardUp(view, hasTestTag("reminder-composer"))
+        return field
     }
 
     /** Holds the row that shows [text] and picks [item] in its menu. */
@@ -179,9 +196,7 @@ class RemindersScreenTest {
         assumeTrue("too near midnight", LocalTime.now().isBefore(LocalTime.of(23, 30)))
         show()
         compose.waitForText(EXAMPLES)
-        val field = compose.onNodeWithTag("reminder-add")
-        field.performClick()
-        field.performTextInput("$MARK tea")
+        write("$MARK tea")
         tap("reminder-add-when-in15")
         compose.onNodeWithTag("reminder-add-when-in15").assertIsSelected()
         compose.waitForText("In 15 min (", substring = true)
@@ -207,9 +222,7 @@ class RemindersScreenTest {
     @Test
     fun aReminderThatCantBeStoredComesBackToTheComposer() {
         show()
-        val field = compose.onNodeWithTag("reminder-add")
-        field.performClick()
-        field.performTextInput("$MARK pills")
+        write("$MARK pills")
         tap("reminder-add-when-tomorrow")
         tap("reminder-add-repeat-day")
         storageFull(app, "reminders", MARK) {
@@ -228,9 +241,7 @@ class RemindersScreenTest {
     @Test
     fun addARepeatingOneByTouch() {
         show()
-        val field = compose.onNodeWithTag("reminder-add")
-        field.performClick()
-        field.performTextInput("$MARK pills")
+        write("$MARK pills")
         tap("reminder-add-when-tomorrow")
         tap("reminder-add-repeat-day")
         compose.waitForText("every day", substring = true)
@@ -248,9 +259,7 @@ class RemindersScreenTest {
     @Test
     fun addByKeyboard() {
         show()
-        val field = compose.onNodeWithTag("reminder-add")
-        field.performClick()
-        field.performTextInput("in 20 min $MARK call mom")
+        val field = write("in 20 min $MARK call mom")
         compose.waitForNode(hasTestTag("reminder-add") and SemanticsMatcher.expectValue(TimeWords, "in 20 min"))
         compose.onNodeWithTag("reminder-add-when-own").assertIsSelected().assertTextContains("In 20 min")
         compose.onNodeWithTag("reminder-add-summary").assertTextContains("In 20 min (", substring = true)
@@ -266,9 +275,7 @@ class RemindersScreenTest {
     @Test
     fun aTypedTimeChoosesItsChip() {
         show()
-        val field = compose.onNodeWithTag("reminder-add")
-        field.performClick()
-        field.performTextInput("$MARK call mom in 15 min")
+        write("$MARK call mom in 15 min")
         compose.waitForNode(hasTestTag("reminder-add") and SemanticsMatcher.expectValue(TimeWords, "in 15 min"))
         compose.onNodeWithTag("reminder-add-when-in15").assertIsSelected()
         assertTrue("no chip of its own", compose.onAllNodesWithTag("reminder-add-when-own").fetchSemanticsNodes().isEmpty())
@@ -278,9 +285,7 @@ class RemindersScreenTest {
     @Test
     fun aChipReplacesATypedTime() {
         show()
-        val field = compose.onNodeWithTag("reminder-add")
-        field.performClick()
-        field.performTextInput("$MARK call mom in 20 min")
+        val field = write("$MARK call mom in 20 min")
         compose.waitForNode(hasTestTag("reminder-add-when-own"))
         tap("reminder-add-when-tomorrow")
         compose.waitFor("the time's words leave the field") { fieldText() == "$MARK call mom" }
@@ -298,9 +303,7 @@ class RemindersScreenTest {
         compose.waitForText(EXAMPLES)
         fun height() = compose.onNodeWithTag("reminder-composer").fetchSemanticsNode().boundsInRoot.height
         val empty = height()
-        val field = compose.onNodeWithTag("reminder-add")
-        field.performClick()
-        field.performTextInput("$MARK whenever")
+        write("$MARK whenever")
         compose.waitForIdle()
         assertEquals("height while typing", empty, height())
         compose.onNodeWithTag("reminder-add-button").performClick()
@@ -350,9 +353,7 @@ class RemindersScreenTest {
     @Test
     fun pickMakesAReminderForAChosenDayAndTime() {
         show()
-        val field = compose.onNodeWithTag("reminder-add")
-        field.performClick()
-        field.performTextInput("$MARK dentist")
+        write("$MARK dentist")
         tap("reminder-add-when-pick")
         compose.waitForText("Pick a time")
         // The day after tomorrow, at 10:10: it starts at 9:00.
@@ -374,9 +375,7 @@ class RemindersScreenTest {
     @Test
     fun moreSetsDaysOfTheWeek() {
         show()
-        val field = compose.onNodeWithTag("reminder-add")
-        field.performClick()
-        field.performTextInput("$MARK bins")
+        write("$MARK bins")
         tap("reminder-add-when-tomorrow")
         tap("reminder-add-repeat-more")
         compose.waitForText("On these days")
