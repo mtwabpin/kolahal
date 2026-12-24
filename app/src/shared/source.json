@@ -1,7 +1,7 @@
 {
 	"repo": "mtwabpin/kolahal-scripts",
-	"branch": "1.16.0",
-	"commit": "24484e056fcfa0e004ed07ef84a8695816030549",
+	"branch": "plugin-events",
+	"commit": "b9b53eaa05e1437b031eb4d08e8eeead315912aa",
 	"files": {
 		"scripts/app-time.lua": "8d0e38e72daecbc526e333efa3958956d73968335ce502b8d22eb510d9544da5",
 		"scripts/aqi.js": "054d924e00709a0dd1f202f1a722c05798e8b750dd5f1e81455dd0fbdf2101a7",
@@ -55,8 +55,8 @@
 		"scripts/template-api-key.lua": "ff20650fc75cfe949435878ca6a3040aa65a3cdffd85b9f931bec91a96274ca8",
 		"scripts/template-command-js.js": "ec7769c850aff277e433adcd762544eba76f1b15e7d89dfecc0fc2d87db6ca41",
 		"scripts/template-command.lua": "7866602afed8537ce2bc5ded24667ed4d477ba36576e73b5f113ba52c0ae6524",
-		"scripts/template-event-js.js": "fbfc9cb4290e12ebbba75d3a9f9294b3cb4cf27b908c4d14f5820fd258b04752",
-		"scripts/template-event.lua": "3b7a13e8526de0e86bdc836d34ea1a15276694e492478eb7d2fcab3641b68503",
+		"scripts/template-event-js.js": "836d26c1754f8da86709e1ed08da7bef19855c6f74029569726ae5b2cb6eb054",
+		"scripts/template-event.lua": "23a969eeef1139983a43f16b1b2bfe1a5bca6aaa57a296bb1055ed4e14d8a67d",
 		"scripts/template-fetch.lua": "444bb31318b2ec9a68362eb1fa604b15363ea21ab257c31aece65e5cf1891c78",
 		"scripts/template-js.js": "b3faa60621b7151554ba62e89d6d7e058bf7190508a374244b875cfd087bc74b",
 		"scripts/template-logs-js.js": "6a299a1dc54ad5b5a5ea22d394dbec290bcd0ccf8c0aa967fa4d88b70d9607f8",
