@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:28]
+// LAST_UPDATED: [2026-12-24 Thu 21:13]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -252,6 +252,18 @@ class BackupAndLibraryTest {
             safety.last = last
             com.mtwabpin.kolahal.shader.Shaders.remove(context, "bk-fade")
             com.mtwabpin.kolahal.shader.ShaderParams.reset(context, "bk-fade")
+        }
+    }
+
+    /** A backup with the switch of plugins with several files, from when they were in Lab, comes in with nothing skipped. */
+    @Test
+    fun aRemovedSettingInABackupIsNotSaidToBeSkipped() {
+        val file = File(context.cacheDir, "kolahal-backup-removed-setting.json")
+        try {
+            file.writeText("""{"kolahal":3,"config":{"lab.plugin-files":"on"}}""")
+            assertEquals(emptyList<String>(), Backup(context).import(Uri.fromFile(file)).skipped)
+        } finally {
+            file.delete()
         }
     }
 

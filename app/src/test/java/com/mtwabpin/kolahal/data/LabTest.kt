@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 15:23]
+// LAST_UPDATED: [2026-12-24 Thu 21:13]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -135,6 +135,13 @@ class LabTest {
         assertNull(Keys.byName("lab.plugin-pages"))
         assertTrue("lab.plugin-pages" in Keys.REMOVED)
         assertEquals(mapOf("lab.on" to "on"), Keys.migrate(mapOf("lab.on" to "on", "lab.plugin-pages" to "on")))
+    }
+
+    /** Plugins with several files are no Lab feature either: a value saved for `lab.plugin-files`, here or in a backup, is dropped. */
+    @Test
+    fun pluginFilesAreOutOfLab() {
+        assertNull(Keys.byName("lab.plugin-files"))
+        assertEquals(mapOf("lab.on" to "on"), Keys.migrate(mapOf("lab.on" to "on", "lab.plugin-files" to "on")))
     }
 
     /** Two settings changed at once, on two threads: what was read first never stands over what was read after it. */

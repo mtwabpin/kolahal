@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:01]
+// LAST_UPDATED: [2026-12-24 Thu 21:13]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -1241,6 +1241,8 @@ object Keys {
     val REMOVED: Map<String, String> = mapOf(
         // 0.5.38: every plugin's page opens unless its own Page switch is off.
         "lab.plugin-pages" to "plugin pages are always on: switch one plugin's page off with plugin page <name> off, or Page on its sheet",
+        // 1.17.1: the plugin editor has all of a plugin's files.
+        "lab.plugin-files" to "plugins can always have several files: the button at the end of the plugin editor's symbol bar is for them",
     )
 
     /** `widgets.start` was a switch until 0.5.34: on opened home on page 1, off on the log. */
