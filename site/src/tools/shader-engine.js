@@ -166,6 +166,40 @@ export function uniformsOf(meta, { slots, count }, f) {
 	return u;
 }
 
+// ---- How fast it is drawn -----------------------------------------------------------------------
+
+/** Under this many frames a second for SLOW_MS a shader is too heavy, and one that asks for fewer when it gets two thirds of them. */
+const SLOW_FPS = 12;
+const SLOW_MS = 3000;
+/** The least share of the pixels' width and height that is drawn. */
+export const THINNEST = 0.3;
+
+/** How often a shader that moves was drawn, for countFrame: since when, at which rate, and how often. */
+export const newPace = () => ({ from: 0, last: 0, frames: 0, frame: 0 });
+
+/**
+ * Counts in [pace] a frame drawn at [now], of a shader that wants one each [frame] ms, and says what share of the pixels'
+ * width and height to draw from here on: [thin], as now, or less once it is too slow. [busy]: how long a frame keeps the page busy, in ms.
+ */
+export function countFrame(pace, now, frame, thin, busy = 0) {
+	// A long gap isn't the shader: the page was hidden, or it has only just begun again. Nor are the frames before a touch,
+	// or after it, that it wanted at another rate.
+	if (!pace.from || frame !== pace.frame || now - pace.last > 1500 + busy) {
+		Object.assign(pace, { from: now, last: now, frames: 0, frame });
+		return thin;
+	}
+	pace.last = now;
+	pace.frames++;
+	const ms = now - pace.from;
+	const fps = (pace.frames * 1000) / ms;
+	// Under half of that it doesn't take as long to see.
+	if (ms < (fps < SLOW_FPS / 2 ? SLOW_MS / 2 : SLOW_MS)) return thin;
+	pace.from = 0;
+	if (fps >= Math.min(SLOW_FPS, (1000 / frame) * 0.67) || thin <= THINNEST) return thin;
+	// As many fewer as should do, in one step, but never less than half the width at once.
+	return Math.max(THINNEST, thin * Math.max(0.5, Math.min(0.8, Math.sqrt(fps / (SLOW_FPS * 1.5)))));
+}
+
 // ---- CanvasKit --------------------------------------------------------------------------------
 
 /**

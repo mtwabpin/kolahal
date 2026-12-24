@@ -128,6 +128,24 @@ same(given('rain').photoSize, [0, 0]);
 ok(given('day-ring').h7[0] > 0 && given('kintsugi').d1[0] === 0.35 && given('koi').rest[0] === 480);
 ok(given('ink').touchAge[0] > 0 && given('ink').touchAge[0] < 4 && given('fireflies').touchAge[0] === M.NEVER);
 
+// How many pixels are drawn once frames that take [ms] each were counted for 12 s, with a touch at [touchAt].
+const thinned = (name, ms, touchAt) => {
+	const { pace } = M.parse(codes.get(name));
+	const counted = E.newPace();
+	let thin = 1;
+	for (let now = ms, last = 0; now < 12_000; now += ms) {
+		const frame = M.frameMs(pace, now >= touchAt ? now - touchAt : null);
+		if (frame === null || !M.due(now - last, frame)) continue;
+		last = now;
+		thin = E.countFrame(counted, now, frame, thin, ms);
+	}
+	return thin;
+};
+// One drawn 10 times a second, and 30 after a touch, isn't slow because it was just touched.
+for (let at = 3000; at < 6200; at += 50) same([at, thinned('aura', 1000 / 60, at), thinned('contour', 1000 / 60, at)], [at, 1, 1]);
+// One that really is slow is drawn at fewer.
+ok(thinned('aura', 250, Infinity) < 1 && thinned('aura', 250, 5000) < 1 && thinned('fireflies', 200, Infinity) < 1);
+
 // Drawn small, over the page alone: each has something on it.
 const surface = ck.MakeSurface(size.w, size.h);
 const paint = new ck.Paint();

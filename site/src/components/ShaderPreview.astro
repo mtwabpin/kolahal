@@ -1709,7 +1709,7 @@ const json = JSON.stringify(payload).replace(/</g, '\\u003c');
 		let thin = 1;
 		const thins = new Map<string, number>();
 		/** How often it was drawn since when, while it moves. */
-		const paceOf = { from: 0, last: 0, frames: 0 };
+		const paceOf = E.newPace();
 		/** How long the last drawing kept the page busy, in ms. */
 		let drawMs = 0;
 		/** Fewer pixels were decided after the last frame: the next one is drawn so. */
@@ -1719,26 +1719,11 @@ const json = JSON.stringify(payload).replace(/</g, '\\u003c');
 		function resetPace() {
 			paceOf.from = 0;
 		}
-		/** Under this many frames a second for SLOW_MS it is too heavy, and one that asks for fewer when it gets two thirds of them. */
-		const SLOW_FPS = 12;
-		const SLOW_MS = 3000;
 		/** Counts a frame drawn at [now], of a shader that wants one each [frame] ms; draws fewer pixels once it is too slow. */
 		function countFrame(now: number, frame: number) {
-			// A long gap isn't the shader: the page was hidden, or it has only just begun again.
-			if (!paceOf.from || now - paceOf.last > 1500 + drawMs) {
-				Object.assign(paceOf, { from: now, last: now, frames: 0 });
-				return;
-			}
-			paceOf.last = now;
-			paceOf.frames++;
-			const ms = now - paceOf.from;
-			const fps = (paceOf.frames * 1000) / ms;
-			// Under half of that it doesn't take as long to see.
-			if (ms < (fps < SLOW_FPS / 2 ? SLOW_MS / 2 : SLOW_MS)) return;
-			resetPace();
-			if (fps >= Math.min(SLOW_FPS, (1000 / frame) * 0.67) || thin <= 0.3) return;
-			// As many fewer as should do, in one step, but never less than half the width at once.
-			thin = Math.max(0.3, thin * Math.max(0.5, Math.min(0.8, Math.sqrt(fps / (SLOW_FPS * 1.5)))));
+			const share = E.countFrame(paceOf, now, frame, thin, drawMs);
+			if (share === thin) return;
+			thin = share;
 			thins.set(state.name, thin);
 			resize();
 		}
@@ -1855,8 +1840,8 @@ const json = JSON.stringify(payload).replace(/</g, '\\u003c');
 			paintScreen();
 			drawMs = performance.now() - began;
 			// Without the graphics chip each frame of one that moves holds up the page, so the next one is smaller at once.
-			if (software && drawMs > 200 && thin > 0.3 && good && state.playing && E.usesClock(good.meta)) {
-				thin = Math.max(0.3, thin * Math.max(0.4, Math.sqrt(120 / drawMs)));
+			if (software && drawMs > 200 && thin > E.THINNEST && good && state.playing && E.usesClock(good.meta)) {
+				thin = Math.max(E.THINNEST, thin * Math.max(0.4, Math.sqrt(120 / drawMs)));
 				thins.set(state.name, thin);
 				thinner = true;
 			}
