@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:19]
+// LAST_UPDATED: [2026-12-25 Fri 03:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.forms
 
@@ -20,6 +20,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.mtwabpin.kolahal.apps.AppEntry
 import com.mtwabpin.kolahal.apps.Profile
@@ -200,6 +201,13 @@ class FormSheetTest {
         field("app").performScrollTo().performClick()
         compose.waitFor("the list of apps") { count("Search apps") == 1 }
         assertEquals("Clear with no app picked", 0, count("Clear"))
+        // A search that finds no app says so, and an emptied one lists them again.
+        compose.onNodeWithText("Search apps").performTextInput("xyz")
+        compose.waitForText("No app matches “xyz”")
+        assertEquals(0, count("Maps"))
+        compose.onNodeWithText("xyz").performTextReplacement("map")
+        compose.waitForText("Maps")
+        assertEquals(0, count("No app matches “map”"))
         compose.onNodeWithText("Maps").performClick()
         compose.waitFor("Maps is picked") { count("Search apps") == 0 && count("Maps") == 1 }
         field("app").performScrollTo().performClick()

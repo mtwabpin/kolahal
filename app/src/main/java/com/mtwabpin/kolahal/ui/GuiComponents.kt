@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 01:13]
+// LAST_UPDATED: [2026-12-25 Fri 03:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -996,16 +996,16 @@ internal fun EmptyNote(
 /**
  * The line a page's search or filters show when they keep nothing ([noMatchText]). It starts where the rows' text
  * starts, under the search field. With [onShowAll], a Show all button under it clears them. A page with
- * nothing to list uses [EmptyPage].
+ * nothing to list uses [EmptyPage]. A dialog's rows have no padding of their own: [sides] is 0 there.
  */
 @Composable
-internal fun NoMatchNote(text: String, onShowAll: (() -> Unit)? = null) {
+internal fun NoMatchNote(text: String, sides: Dp = 16.dp, onShowAll: (() -> Unit)? = null) {
     Column {
         Text(
             text,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier
-                .padding(16.dp)
+                .padding(horizontal = sides, vertical = 16.dp)
                 .announced()
         )
         // The button's own padding puts its label where the line above starts.

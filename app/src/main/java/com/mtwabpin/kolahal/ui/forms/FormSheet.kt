@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:28]
+// LAST_UPDATED: [2026-12-25 Fri 03:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.forms
 
@@ -75,6 +75,7 @@ import com.mtwabpin.kolahal.ui.DialogBars
 import com.mtwabpin.kolahal.ui.DialogButtons
 import com.mtwabpin.kolahal.ui.FieldLabel
 import com.mtwabpin.kolahal.ui.GuiSheet
+import com.mtwabpin.kolahal.ui.NoMatchNote
 import com.mtwabpin.kolahal.ui.PlainSwitchRow
 import com.mtwabpin.kolahal.ui.SearchField
 import com.mtwabpin.kolahal.ui.SheetCloser
@@ -86,6 +87,7 @@ import com.mtwabpin.kolahal.ui.fieldColors
 import com.mtwabpin.kolahal.ui.home.AppIcon
 import com.mtwabpin.kolahal.ui.home.SheetShown
 import com.mtwabpin.kolahal.ui.noAutofill
+import com.mtwabpin.kolahal.ui.noMatchText
 import com.mtwabpin.kolahal.ui.rememberKeyboardDown
 import com.mtwabpin.kolahal.ui.rememberSheetCloser
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
@@ -650,7 +652,7 @@ private const val PICK_APP = "Pick an app…"
 
 /**
  * The user's apps as the app list shows them, hidden ones left out, each once, by name, with a
- * search field over them. A tap picks one ([onPick]). With [clearable], Clear, or the word [clear], gives null.
+ * search field over them, which says so when no app matches. A tap picks one ([onPick]). With [clearable], Clear, or the word [clear], gives null.
  */
 @Composable
 internal fun AppPicker(
@@ -677,6 +679,7 @@ internal fun AppPicker(
                 SearchField(query, { query = it }, "Search apps", Modifier.fillMaxWidth(), clear = "Clear")
                 Spacer(Modifier.height(8.dp))
                 LazyColumn(Modifier.heightIn(max = 360.dp)) {
+                    if (shown.isEmpty() && query.isNotBlank()) item(key = "none") { NoMatchNote(noMatchText("app", query), sides = 0.dp) }
                     items(shown, key = { it.key }) { app ->
                         Row(
                             verticalAlignment = Alignment.CenterVertically,

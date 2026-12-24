@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:24]
+// LAST_UPDATED: [2026-12-25 Fri 03:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -260,7 +260,7 @@ internal fun GetMoreScreen(vm: TerminalViewModel, kind: SharedKind) {
             if (!shared.loading && ready && shown.isEmpty() && shared.failed.isEmpty()) {
                 val narrowed = query.isNotBlank() || filters.standing != null || filters.tags.isNotEmpty()
                 animatedItem(key = "none") {
-                    NoMatchNote(list.nothing(filters), if (!narrowed) null else ({ query = ""; filters = SharedFilters(filters.kind) }))
+                    NoMatchNote(list.nothing(filters), onShowAll = if (!narrowed) null else ({ query = ""; filters = SharedFilters(filters.kind) }))
                 }
             }
             elsewhere?.let { (text, there) ->
