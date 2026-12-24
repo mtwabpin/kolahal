@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 21:24]
+// LAST_UPDATED: [2026-12-24 Thu 16:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -19,8 +19,8 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.os.SystemClock
 import android.util.TypedValue
+import android.view.Choreographer
 import android.view.RoundedCorner
 import android.view.View
 import android.view.WindowInsets
@@ -29,11 +29,14 @@ import androidx.annotation.RequiresApi
 import androidx.core.content.ContextCompat
 import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Keys
+import com.mtwabpin.kolahal.shader.ShaderClock
 import com.mtwabpin.kolahal.shader.ShaderFrame
 import com.mtwabpin.kolahal.shader.ShaderMeta
 import com.mtwabpin.kolahal.shader.ShaderOverApps
+import com.mtwabpin.kolahal.shader.ShaderPacer
 import com.mtwabpin.kolahal.shader.ShaderParams
 import com.mtwabpin.kolahal.shader.ShaderPhone
+import com.mtwabpin.kolahal.shader.ShaderPlay
 import com.mtwabpin.kolahal.shader.ShaderUniforms
 import com.mtwabpin.kolahal.shader.ShaderValues
 import com.mtwabpin.kolahal.ui.theme.Palettes
@@ -51,7 +54,7 @@ import java.util.WeakHashMap
  *   activity, no service and no notification. It takes no touch and no focus ([ShaderOverApps.WINDOW_FLAGS]) and
  *   is no more opaque than Android passes touches through ([ShaderOverApps.alpha]), so the app under it works
  *   as before. It covers the whole screen, the camera's cutout and under the bars too.
- * - A plain view draws the shader each frame with the uniforms it has on home ([ShaderUniforms]): the theme's
+ * - A plain view draws the shader as often as home does with the uniforms it has on home ([ShaderUniforms]): the theme's
  *   colors, the cell's size, the battery, the screen's corner and cutout, its parameters, and `progress` from 0
  *   to 1. Nothing under it can be read: `content` is clear, and what the shader returns lies over the app. It
  *   has no touches and no lean.
@@ -217,15 +220,43 @@ private class OverlayWindow(
         added = false
     }
 
-    /** Draws the shader over all of the window, again at each frame of the screen until it has run. */
+    /** Draws the shader over all of the window until it has run, at the screen's frames that fit its rate ([ShaderPacer]). */
     private inner class ShaderView(context: Context) : View(context) {
         private val paint = Paint()
         private val frame = ShaderFrame()
         private var uniforms: ShaderUniforms? = null
         private var params = FloatArray(0)
 
-        /** When the frame before was drawn, by the phone's uptime; below 0 before the first. */
-        private var last = -1L
+        /** Which of the screen's frames it is drawn at, how many a second, and its clock. */
+        private val pacer = ShaderPacer()
+        private val fps = ShaderClock.fps(ShaderClock.Pace.of(ready.meta), null, ShaderClock.most(Config.get(context)[Keys.SHADER_FPS])) ?: ShaderClock.FPS
+        private val elapsed = ShaderClock.Elapsed()
+
+        /** The frame of the screen that is one to draw, until it is drawn; null for a draw that comes for another reason. */
+        private var frameNs: Long? = null
+
+        private val next = Choreographer.FrameCallback { at ->
+            if (gone) return@FrameCallback
+            if (!pacer.due(at, fps)) return@FrameCallback awaitFrame()
+            frameNs = at
+            invalidate()
+        }
+
+        init {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) ShaderClock.asks(fps).let { if (it > 0f) requestedFrameRate = it }
+        }
+
+        /** Waits for the next frame to draw, however many draws ask for it. */
+        private fun awaitFrame() {
+            val choreographer = Choreographer.getInstance()
+            choreographer.removeFrameCallback(next)
+            choreographer.postFrameCallbackDelayed(next, pacer.sleepMs(System.nanoTime(), fps))
+        }
+
+        override fun onDetachedFromWindow() {
+            Choreographer.getInstance().removeFrameCallback(next)
+            super.onDetachedFromWindow()
+        }
 
         override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
             super.onSizeChanged(w, h, oldw, oldh)
@@ -258,10 +289,9 @@ private class OverlayWindow(
             // A full-screen app is in front when the status bar doesn't show: nothing plays over it.
             if (!ShaderOverApps.plays(now.copy(statusBar = insets.isVisible(WindowInsets.Type.statusBars())))) return removeAfterDraw()
             val set = uniforms ?: prepare()
-            val at = SystemClock.uptimeMillis()
-            // A long gap (a pause) counts as one frame, as on home.
-            if (last >= 0) frame.seconds += (at - last).coerceIn(0L, 100L) / 1000f
-            last = at
+            frameNs?.let { elapsed.add(pacer.drawn(it, fps).coerceAtMost(ShaderPlay.STEP_NS)) }
+            frameNs = null
+            frame.seconds = elapsed.seconds
             if (frame.seconds >= ready.seconds) return removeAfterDraw()
             frame.width = width.toFloat()
             frame.height = height.toFloat()
@@ -269,7 +299,7 @@ private class OverlayWindow(
             set.set(frame) { params[it] }
             canvas.drawRect(0f, 0f, frame.width, frame.height, paint)
             drawn = true
-            postInvalidateOnAnimation()
+            awaitFrame()
         }
 
         /**

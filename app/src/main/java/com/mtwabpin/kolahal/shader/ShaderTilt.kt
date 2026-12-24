@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-22 Sun 22:51]
+// LAST_UPDATED: [2026-12-24 Thu 16:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -17,13 +17,24 @@ import kotlin.math.sqrt
  * - On the screen's own sides, whichever way it is turned.
  * - Smoothed ([SMOOTH_S]), so it glides.
  * - [x] and [y] change only when the lean has changed by more than [DEADBAND], and at most [FPS]
- *   times a second. So a phone on a table changes nothing, whatever noise its sensor has.
+ *   times a second, or as often as a shader that is drawn more often needs ([fps]). So a phone on a table changes nothing, whatever noise its sensor has.
  *
  * When nothing feeds it any more, [ease] takes it back to 0.
  *
  * Plain Kotlin, and a reading allocates nothing (ShaderTiltTest). For one thread at a time.
  */
 class ShaderTilt {
+    /**
+     * How many times a second [x] and [y] may change, [FPS] or more. Above it each reading counts, as the sensor is then
+     * read that often: half a period apart, as readings aren't quite evenly spaced.
+     */
+    var fps = FPS
+        set(value) {
+            field = maxOf(value, FPS)
+            frameNs = if (field > FPS) 500_000_000L / field else FRAME_NS
+        }
+    private var frameNs = FRAME_NS
+
     /** The uniform's first number: the lean to the right. */
     var x = 0f
         private set
@@ -111,7 +122,7 @@ class ShaderTilt {
         smoothY += (pitch.coerceIn(-1f, 1f) - smoothY) * glide
 
         if (abs(smoothX - x) <= DEADBAND && abs(smoothY - y) <= DEADBAND) return false
-        if (atNs - shownNs < FRAME_NS) return false
+        if (atNs - shownNs < frameNs) return false
         shownNs = atNs
         x = smoothX
         y = smoothY
@@ -178,7 +189,7 @@ class ShaderTilt {
         /** How many numbers it holds. */
         const val FLOATS = 2
 
-        /** The most changes a second: as many as a moving shader is drawn. */
+        /** The most changes a second, unless a shader needs more ([fps]). */
         const val FPS = ShaderClock.FPS
 
         /** What counts as level follows the phone with this time constant, in seconds. */

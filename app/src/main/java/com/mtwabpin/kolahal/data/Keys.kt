@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 15:23]
+// LAST_UPDATED: [2026-12-24 Thu 16:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -688,6 +688,21 @@ object Keys {
         "How much a shader's picture gives way low on the screen, where the newest lines are (%).\nIt applies on home and the full-screen screens, where the log is. At 0 the picture goes down to the bottom. Effects over the text, such as crt and paper, don't fade"
     )
     /**
+     * The most frames a second a moving shader is drawn, wherever one is: `@fps` may ask for up to 120 (shader/ShaderClock.kt).
+     * Settings → Shaders sets it. Its default is [com.mtwabpin.kolahal.shader.ShaderClock.MOST].
+     */
+    val SHADER_FPS = ConfigKey.Choice(
+        "screen.shader-fps",
+        "60",
+        listOf("30", "60", "120"),
+        "The most frames a second a moving shader is drawn at.\nA higher rate makes fast motion smoother and uses more battery. A shader with slow motion keeps its own lower rate",
+        notes = mapOf(
+            "30" to "Uses the least battery",
+            "60" to "Smooth on most screens",
+            "120" to "The smoothest, on a 120 Hz screen. Uses the most battery",
+        ),
+    )
+    /**
      * A moving shader is drawn as one frame, and again only when something it shows changes, or when a
      * plugin asks (shader/ShaderStill.kt): on home, the full-screen screens, the widgets pages and the live wallpaper. Settings → Shaders sets it.
      */
@@ -1102,6 +1117,7 @@ object Keys {
         SCREEN_SHADER,
         SHADER_FADE,
         SHADER_TOUCH,
+        SHADER_FPS,
         SHADER_STILL,
         // A build without drawing over other apps (BuildConfig.SHADER_OVER_APPS) has no setting for it.
         *listOfNotNull(SHADER_OVER_APPS.takeIf { com.mtwabpin.kolahal.BuildConfig.SHADER_OVER_APPS }).toTypedArray(),

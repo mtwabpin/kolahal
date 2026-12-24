@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:40]
+// LAST_UPDATED: [2026-12-24 Thu 16:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -44,7 +44,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.snapshots.SnapshotStateMap
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -80,6 +79,7 @@ import com.mtwabpin.kolahal.shader.ShaderClock
 import com.mtwabpin.kolahal.shader.ShaderDate
 import com.mtwabpin.kolahal.shader.ShaderFrame
 import com.mtwabpin.kolahal.shader.ShaderMeta
+import com.mtwabpin.kolahal.shader.ShaderPacer
 import com.mtwabpin.kolahal.shader.ShaderSafety
 import com.mtwabpin.kolahal.shader.ShaderStill
 import com.mtwabpin.kolahal.shader.ShaderUniforms
@@ -96,6 +96,9 @@ import com.mtwabpin.kolahal.ui.tty.CHECK_MS
 import com.mtwabpin.kolahal.ui.tty.LocalShaderSources
 import com.mtwabpin.kolahal.ui.tty.ProveWhenShown
 import com.mtwabpin.kolahal.ui.tty.ShaderCache
+import com.mtwabpin.kolahal.ui.tty.asksScreen
+import com.mtwabpin.kolahal.ui.tty.nextFrame
+import com.mtwabpin.kolahal.ui.tty.rememberShaderFps
 import com.mtwabpin.kolahal.ui.tty.rememberTtyGrid
 import com.mtwabpin.kolahal.ui.wallpaper.PictureWords
 import com.mtwabpin.kolahal.ui.wallpaper.WallpaperWriter
@@ -193,11 +196,11 @@ internal fun ShaderCardBody(
             val move = @Composable {
                 if (drawn.controls != null && drawn.spec.moves && drawn.scene.meta.animated) MoveScene(drawn.scene, drawn.controls, clock, cardSeen())
             }
-            SceneSurface(drawn.scene, full, draw) {
-                full?.open == true || drawn.controls?.playing != true || !drawn.spec.moves || !drawn.scene.meta.animated || clock.rests != null
-            }
+            val stands = { drawn.controls?.playing != true || !drawn.spec.moves || !drawn.scene.meta.animated || clock.rests != null }
+            val asks = if (stands()) 0 else ShaderClock.fps(drawn.scene.pace, null, rememberShaderFps()) ?: 0
+            SceneSurface(drawn.scene, full, draw, if (full?.open == true) 0 else asks) { full?.open == true || stands() }
             if (full?.open != true) move()
-            else FullSceneView(full, spec, name, box, colors, controls, drawn.scene.meta.animated, clock.rests, draw, move)
+            else FullSceneView(full, spec, name, box, colors, controls, drawn.scene.meta.animated, clock.rests, asks, draw, move)
             // The words read over any scene: its foot fades to the card's own color.
             if (texts) Box(
                 Modifier
@@ -386,8 +389,9 @@ private class SceneClock(start: Float) {
         private set
     var rests by mutableStateOf<String?>(null)
 
-    fun step(ms: Long) {
-        elapsed.add(ms)
+    /** Moves it on by [ns]. */
+    fun step(ns: Long) {
+        elapsed.add(ns)
         seconds = elapsed.seconds
     }
 }
@@ -500,12 +504,14 @@ private fun sceneDrawing(drawn: DrawnScene, clock: SceneClock, card: Color): Dra
  * [scene] on its card, drawn by [draw]. Its marks in [ShaderSafety] stay while it is open over the whole screen
  * ([full]), and count for it there. The card then keeps one frame, drawn again as the scene comes back to it.
  *
+ * While it moves it asks the screen for [asks] frames a second ([asksScreen]).
+ *
  * While the scene stands [still], its layer keeps its pixels, so a scroll, a swipe or a moving background behind the
  * card doesn't run the shader again. A moving scene has a new picture in each frame, and keeping it would only cost a copy.
  */
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
 @Composable
-private fun SceneSurface(scene: Scene, full: FullScene?, draw: DrawScope.() -> Unit, still: () -> Boolean) {
+private fun SceneSurface(scene: Scene, full: FullScene?, draw: DrawScope.() -> Unit, asks: Int, still: () -> Boolean) {
     val context = LocalContext.current.applicationContext
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val safety = remember(context) { ShaderSafety.get(context) }
@@ -515,6 +521,7 @@ private fun SceneSurface(scene: Scene, full: FullScene?, draw: DrawScope.() -> U
         Modifier
             .fillMaxSize()
             .testTag(SCENE_TAG)
+            .asksScreen(asks)
             .graphicsLayer { compositingStrategy = if (still()) CompositingStrategy.Offscreen else CompositingStrategy.Auto }
             .drawBehind {
                 if (full?.open == true && !full.closing) Snapshot.withoutReadObservation { draw() }
@@ -524,8 +531,9 @@ private fun SceneSurface(scene: Scene, full: FullScene?, draw: DrawScope.() -> U
 }
 
 /**
- * Moves the [clock] while [controls] say it plays, the page is in front and the phone lets a shader move. The phone is
- * asked every [CHECK_MS]. After a minute with nothing touched the scene pauses by itself, and Play starts it again.
+ * Moves the [clock] while [controls] say it plays, the page is in front and the phone lets a shader move, as often as the
+ * scene's header asks under the user's maximum ([ShaderClock.fps], [ShaderPacer]). The phone is asked every [CHECK_MS].
+ * After a minute with nothing touched the scene pauses by itself, and Play starts it again.
  */
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
 @Composable
@@ -535,38 +543,33 @@ private fun MoveScene(scene: Scene, controls: SceneControls, clock: SceneClock, 
     val focused = LocalWindowInfo.current.isWindowFocused
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val playing = controls.playing
-    LaunchedEffect(scene, controls, seen, focused, playing) {
+    val most = rememberShaderFps()
+    LaunchedEffect(scene, controls, seen, focused, playing, most) {
         if (!seen || !focused) return@LaunchedEffect
-        // The frames of its header alone: no touch reaches it.
-        val frame = 1_000L / (scene.meta.fps ?: ShaderClock.FPS)
+        val pace = scene.pace
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             controls.touchedAt = SystemClock.uptimeMillis()
-            var last = -1L
-            var checkedAt = -1L
-            var frameMs = frame
+            val pacer = ShaderPacer()
+            var checkedAt: Long? = null
+            var fps = ShaderClock.FPS
             while (true) {
-                val now = withFrameNanos { it } / 1_000_000L
-                if (checkedAt < 0 || now - checkedAt >= CHECK_MS) {
+                val now = pacer.nextFrame(fps)
+                if (checkedAt.let { it == null || now - it >= CHECK_MS * 1_000_000L }) {
                     val phone = sources.phone(context)
                     clock.rests = ShaderClock.rests(phone)
-                    frameMs = ShaderClock.eased(frame, phone.warm)
+                    fps = ShaderClock.fps(pace, null, most, phone.warm) ?: ShaderClock.FPS
                     checkedAt = now
                     if (playing && clock.rests == null && !ShaderClock.moves(phone, SystemClock.uptimeMillis() - controls.touchedAt)) {
                         controls.playing = false
                     }
                 }
                 if (playing && clock.rests == null) {
-                    // A long gap (a pause) counts as one frame, so nothing jumps.
-                    clock.step(if (last < 0) frameMs else ShaderClock.step(now - last, frameMs))
-                    last = now
-                    val spent = (System.nanoTime() / 1_000_000L - now).coerceAtLeast(0L)
-                    // Wakes just before the next frame it wants.
-                    delay((frameMs - spent - 4).coerceIn(0L, frameMs))
+                    clock.step(pacer.drawn(now, fps))
                 } else {
                     // Still: only the phone's state is asked, so the button comes and goes with it.
-                    last = -1L
+                    pacer.restart()
                     delay(CHECK_MS)
-                    checkedAt = -1L
+                    checkedAt = null
                 }
             }
         }
@@ -583,6 +586,9 @@ private class Compiled(val id: String, val meta: ShaderMeta, val runtime: Runtim
 private class Scene @RequiresApi(Build.VERSION_CODES.TIRAMISU) constructor(private val compiled: Compiled) {
     val id get() = compiled.id
     val meta get() = compiled.meta
+
+    /** The frames of its header alone: no touch reaches it. */
+    val pace = ShaderClock.Pace(fps = ShaderClock.Pace.of(compiled.meta).fps)
     private val runtime = compiled.runtime
     private val paint = Paint().apply { shader = runtime }
     private val frame = ShaderFrame()

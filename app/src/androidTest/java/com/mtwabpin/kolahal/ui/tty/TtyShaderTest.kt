@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:25]
+// LAST_UPDATED: [2026-12-24 Thu 16:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.tty
 
@@ -402,6 +402,14 @@ class TtyShaderTest {
             stops++
             to = null
         }
+
+        /** The readings a second it was last asked for. */
+        @Volatile
+        var fps = 0
+
+        override fun rate(fps: Int) {
+            this.fps = fps
+        }
     }
 
     private val gravity = FakeGravity()
@@ -509,6 +517,31 @@ class TtyShaderTest {
         phone = phone.copy(batterySaver = true)
         compose.waitFor("the sensor is still read", 15_000) { gravity.stops == 1 }
         compose.waitFor("it still leans") { LiveTilt.x == 0f && LiveTilt.y == 0f }
+    }
+
+    /**
+     * The sensor gives as many readings as the shader is drawn a second: 60 for a moving one with `@fps 60`, the usual
+     * for another, and never more than `screen.shader-fps`, which acts at once.
+     */
+    @Test
+    fun theSensorGivesMoreReadingsOnlyForAFastShader() {
+        needsAndroid13()
+        ttyHome(sources)
+        useLeaning()
+        compose.waitFor("the sensor isn't read") { gravity.starts == 1 }
+        assertEquals(ShaderClock.FPS, gravity.fps)
+        // Its clock is the touch, and it doesn't move before the first: Compose's test clock comes to rest.
+        Shaders.save(
+            app, "zz-ink",
+            "// @animated\n// @fps 60\n// @settles 1\nuniform shader content;\nuniform float touchAge;\nuniform float2 tilt;\n" +
+                    "half4 main(float2 p) { return content.eval(p) * (1.0 - 0.1 * abs(tilt.x) - 0.1 * step(100.0, touchAge)); }",
+        )
+        config.set(Keys.SCREEN_SHADER, "zz-ink")
+        compose.waitFor("not 60 a second: ${gravity.fps}") { "zz-ink" in drawn() && gravity.fps == 60 }
+        config.set(Keys.SHADER_FPS, "30")
+        compose.waitFor("over the maximum: ${gravity.fps}") { gravity.fps == 30 }
+        config.set(Keys.SHADER_FPS, "120")
+        compose.waitFor("not 60 a second again: ${gravity.fps}") { gravity.fps == 60 }
     }
 
     // ---- a finger --------------------------------------------------------------------------

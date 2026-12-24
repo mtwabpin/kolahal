@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 18:08]
+// LAST_UPDATED: [2026-12-24 Thu 16:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -18,6 +18,7 @@ internal object ChoiceLabels {
         Keys.SCREEN_HIDE_BARS.key to mapOf("status" to "Status bar"),
         Keys.FONT_SANS.key to mapOf("prompt" to "Prompt only"),
         Keys.SEARCH_ENGINE.key to mapOf("duckduckgo" to "DuckDuckGo"),
+        Keys.SHADER_FPS.key to mapOf("30" to "30 fps", "60" to "60 fps", "120" to "120 fps"),
         Keys.WIDGET_CORNERS.key to mapOf("own" to "Its own", "slight" to "Slightly rounded", "very" to "Very rounded"),
         // The Apps page: "Grid by letter" says what the grid is split by.
         Keys.APPS_LAYOUT.key to mapOf("grid-letters" to "Grid by letter"),

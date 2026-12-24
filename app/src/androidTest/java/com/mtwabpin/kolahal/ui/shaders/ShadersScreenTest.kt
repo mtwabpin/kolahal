@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:41]
+// LAST_UPDATED: [2026-12-24 Thu 16:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -514,8 +514,8 @@ class ShadersScreenTest {
     private fun switch(key: ConfigKey.Bool) = hasText(key.key) and isToggleable()
 
     /**
-     * Settings → Shaders has what is for every shader: how far down it fades, React to touch, on at first, and Battery
-     * optimization mode, off at first. A change is kept.
+     * Settings → Shaders has what is for every shader: how far down it fades, React to touch, on at first, the maximum
+     * frame rate, 60 at first and one tap to change, and Battery optimization mode, off at first. A change is kept.
      */
     @Test
     fun theSettingsPageHasTheShadersSettings() {
@@ -526,6 +526,11 @@ class ShadersScreenTest {
         compose.onNodeWithText("Fade toward the newest lines").assertExists()
         compose.onNodeWithTag("slider ${Keys.SHADER_FADE.key}").performSemanticsAction(SemanticsActions.SetProgress) { it(40f) }
         compose.waitFor("the fade isn't kept") { config[Keys.SHADER_FADE] == 40 }
+        list.performScrollToKey(Keys.SHADER_FPS.key)
+        compose.onNodeWithText("Maximum frame rate").assertExists()
+        assertEquals("60", config[Keys.SHADER_FPS])
+        compose.onNodeWithText("120 fps").performSemanticsAction(SemanticsActions.OnClick)
+        compose.waitFor("the maximum isn't kept") { config[Keys.SHADER_FPS] == "120" }
         for ((key, on) in listOf(Keys.SHADER_TOUCH to true, Keys.SHADER_STILL to false)) {
             list.performScrollToKey(key.key)
             assertEquals(key.key, on, config[key])

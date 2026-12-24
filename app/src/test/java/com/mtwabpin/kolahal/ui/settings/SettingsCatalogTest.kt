@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 13:35]
+// LAST_UPDATED: [2026-12-24 Thu 16:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -165,15 +165,20 @@ class SettingsCatalogTest {
         val page = shownCategories(labOn = false).single { it.id == SHADERS_CATEGORY }
         assertEquals("Shaders", page.title)
         val overApps = listOf(Keys.SHADER_OVER_APPS).filter { BuildConfig.SHADER_OVER_APPS }
-        assertEquals(listOf(Keys.SHADER_FADE, Keys.SHADER_TOUCH, Keys.SHADER_STILL) + overApps, page.keys)
+        assertEquals(listOf(Keys.SHADER_FADE, Keys.SHADER_TOUCH, Keys.SHADER_FPS, Keys.SHADER_STILL) + overApps, page.keys)
         assertEquals("Fade toward the newest lines", SettingTitles[Keys.SHADER_FADE.key])
         assertEquals("React to touch", SettingTitles[Keys.SHADER_TOUCH.key])
+        assertEquals("Maximum frame rate", SettingTitles[Keys.SHADER_FPS.key])
         assertEquals("Battery optimization mode", SettingTitles[Keys.SHADER_STILL.key])
+        // Three values, so each is one tap on its row.
+        assertEquals(listOf("30 fps", "60 fps", "120 fps"), Keys.SHADER_FPS.choices.map { ChoiceLabels.of(Keys.SHADER_FPS, it) })
+        assertEquals("60", Keys.SHADER_FPS.default)
         // While its slider is dragged, home shows through, as the log.
         assertEquals(false, PEEK_SLIDERS[Keys.SHADER_FADE.key])
         for ((key, words) in mapOf(
             Keys.SHADER_FADE to listOf("screen.shader-fade", "fade", "shader fade"),
             Keys.SHADER_TOUCH to listOf("screen.shader-touch", "react to touch", "shader touch"),
+            Keys.SHADER_FPS to listOf("screen.shader-fps", "maximum frame rate", "fps", "smoother"),
             Keys.SHADER_STILL to listOf("screen.shader-still", "battery optimization mode", "still shaders", "shader battery"),
             Keys.SHADER_OVER_APPS to listOf("screen.shader-over-apps", "over other apps", "one-off"),
         )) for (q in words) assertTrue("$q: ${key.key}", matches(key, q))
