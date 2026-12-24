@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:02]
+// LAST_UPDATED: [2026-12-24 Thu 17:32]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -251,7 +251,7 @@ class ScriptModulesTest {
         assertTrue(edits.addModule(s.id, "more") is ModuleEdit.Done)
     }
 
-    /** The same for the bytes of all together, in the editor's save. */
+    /** The same for the bytes of all together, in the editor's save: the text there is no room for is held back, with the same words, and kept. */
     @Test
     fun aKeptFileIsNotDroppedForASave() {
         val large = "x".repeat(60 * 1024)
@@ -260,7 +260,11 @@ class ScriptModulesTest {
         val line = "-- @modules b, c, d, e"
         assertTrue(edits.save(s.id, SaveRequest(line, s.code)) is CodeSave.Done)
         val saved = edits.saveFiles(s.id, FilesToSave(null, mapOf("e" to SaveRequest(large, ""))))
-        assertTrue("${saved.result}", "still has a.lua" in (saved.result as CodeSave.Failed).why)
+        assertEquals(CodeSave.Done() to null, saved.result to saved.main)
+        assertEquals(setOf("e"), saved.held.keys)
+        assertTrue("${saved.held}", "still has a.lua" in saved.held.getValue("e"))
+        assertEquals("", repo.byId(s.id)!!.modules["e"])
+        assertEquals(large, edits.unsaved(s.id)!!.modules.getValue("e").text)
         assertEquals(large, PluginPack.modulesOf(context, s.name)["modules/a.lua"])
     }
 
