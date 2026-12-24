@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 21:14]
+// LAST_UPDATED: [2026-12-24 Thu 21:18]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -20,9 +20,8 @@ class SiteLabTest {
 
     private val labPage = docs.resolve("reference/lab.md")
 
-    /** Plugins with several files are leaving Lab, and are described without a tag. */
-    private val inLab: Set<String> =
-        Lab.Feature.entries.map { it.name }.filter { it != "PLUGIN_FILES" }.map { it.lowercase().replace('_', '-') }.toSet()
+    /** The features in Lab, by the names their tags have. */
+    private val inLab: Set<String> = Lab.Feature.entries.map { it.name.lowercase().replace('_', '-') }.toSet()
 
     /** The features tagged in each page, by the page's path. */
     private val tags: Map<File, List<String>> =
