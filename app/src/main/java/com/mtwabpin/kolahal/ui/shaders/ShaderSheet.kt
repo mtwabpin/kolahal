@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 17:07]
+// LAST_UPDATED: [2026-12-24 Thu 20:23]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -144,6 +144,7 @@ import com.mtwabpin.kolahal.ui.shrinkToFit
 import com.mtwabpin.kolahal.ui.tty.rememberShaderFps
 import com.mtwabpin.kolahal.ui.stepsAside
 import com.mtwabpin.kolahal.ui.wordsAtStart
+import com.mtwabpin.kolahal.ui.wallpaper.PANEL_FOOT_GAP
 import com.mtwabpin.kolahal.ui.wallpaper.PictureBeside
 import com.mtwabpin.kolahal.ui.wallpaper.PictureMath
 import com.mtwabpin.kolahal.ui.wallpaper.PictureOver
@@ -483,7 +484,7 @@ private fun ShaderFoot(
         Modifier
             .stepsAside()
             .fillMaxWidth()
-            .padding(start = SIDE, end = SIDE, top = 4.dp)
+            .padding(start = SIDE, end = SIDE, top = PANEL_FOOT_GAP)
             .testTag(SHEET_FOOT_TAG),
     ) {
         val room = (maxWidth - gap) / 2 - padding.calculateLeftPadding(direction) - padding.calculateRightPadding(direction)

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 17:35]
+// LAST_UPDATED: [2026-12-24 Thu 20:23]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -1256,6 +1256,28 @@ class ShadersScreenTest {
             }
             assertTrue("${param.name}: its name runs into its button", parts[0].right <= parts[1].left + 1f)
             assertTrue("${param.name}: its button runs into its value", parts[1].right <= parts[2].left + 1f)
+        }
+    }
+
+    /** The last parameter's bar is as far over the buttons at the panel's foot as they are from the panel's side. */
+    @Test
+    fun theLastParameterIsClearOfTheButtons() {
+        needsAndroid13()
+        withUsageAccess("allow") {
+            show()
+            compose.openSearch("Search shaders", "shader-search").performTextInput("candle")
+            compose.waitForNode(hasTestTag("shader candle"))
+            openSheet("candle", pulledUp = false)
+            compose.onNodeWithTag("follow level").performScrollTo()
+            compose.onNodeWithTag("shader-controls").performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 5_000f) }
+            compose.waitForIdle()
+            fun bounds(tag: String) = compose.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
+            val panel = bounds("shader-panel")
+            val foot = bounds(SHEET_FOOT_TAG)
+            val bar = bounds("value level")
+            val side = foot.left - panel.left
+            assertEquals("the buttons' side", 16 * app.resources.displayMetrics.density, side, 2f)
+            assertTrue("$bar isn't $side over $foot", bar.height > 0f && foot.top - bar.bottom >= side - 2f)
         }
     }
 

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 17:07]
+// LAST_UPDATED: [2026-12-24 Thu 20:23]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.wallpaper
 
@@ -132,6 +132,12 @@ private const val PANEL_PART_LARGE = 0.56f
 /** The room at the sides of what is on the panel, and the least room of a line over a slider, so a value never moves it. */
 private val SIDE = 16.dp
 private val LINE = 28.dp
+
+/**
+ * The room over the buttons at the foot of a panel over a picture, this one's and a shader's sheet's. With the 8 dp that a row and the
+ * controls keep under them, the last row is 16 dp over the buttons, as far as they are from the panel's sides.
+ */
+internal val PANEL_FOOT_GAP = 8.dp
 
 /** Where the controls may be: clear of Android's bars, the camera and the keyboard, and a little over navigation buttons. */
 @Composable
@@ -448,7 +454,7 @@ internal fun PictureButtons(onSet: () -> Unit, onSave: () -> Unit) {
     val padding = ButtonDefaults.contentPaddingFor(height)
     val direction = LocalLayoutDirection.current
     val gap = 8.dp
-    BoxWithConstraints(Modifier.stepsAside().fillMaxWidth().padding(start = SIDE, end = SIDE, top = 4.dp, bottom = 8.dp)) {
+    BoxWithConstraints(Modifier.stepsAside().fillMaxWidth().padding(start = SIDE, end = SIDE, top = PANEL_FOOT_GAP, bottom = 8.dp)) {
         val room = (maxWidth - gap) / 2 - padding.calculateLeftPadding(direction) - padding.calculateRightPadding(direction)
         val words = @Composable { text: String ->
             val fit = fitLabel(text, ButtonDefaults.textStyleFor(height), room.value)
