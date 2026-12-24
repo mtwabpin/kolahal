@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 19:11]
+// LAST_UPDATED: [2026-12-24 Thu 20:25]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -105,8 +105,8 @@ class WidgetTitlesTest {
         assertEquals("Added", pickerAdded(1))
         val most = com.mtwabpin.kolahal.widgets.WidgetRef.MAX_PER_SCRIPT
         assertNull(pickerAdded(0, most))
-        assertEquals("Added · tap to add another", pickerAdded(1, most))
-        assertEquals("Added · tap to add another", pickerAdded(5, most))
+        assertEquals("Added · 1 of 6", pickerAdded(1, most))
+        assertEquals("Added · 5 of 6", pickerAdded(5, most))
         assertEquals("Added · 6 of 6", pickerAdded(6, most))
     }
 

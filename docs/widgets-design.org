@@ -777,8 +777,8 @@ know from home screens. One cell is 3 columns.
 - An older Kolahal skips a line whose provider has no =/=. So going back to an older version
   drops these widgets and breaks nothing.
 - A built-in widget is placed once; the picker then says "Added". A script's widget can be
-  placed up to 6 times; the picker says "Added · tap to add another", and "Added · 6 of 6" at
-  the most.
+  placed up to 6 times; the picker counts them, "Added · 1 of 6", and its row is off at
+  "Added · 6 of 6".
 
 *** Placed, and the =widget= access item
 

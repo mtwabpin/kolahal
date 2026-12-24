@@ -1,18 +1,28 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:56]
+// LAST_UPDATED: [2026-12-24 Thu 20:25]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
 import android.app.Application
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -28,6 +38,9 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.mtwabpin.kolahal.LogLinesSince
@@ -158,7 +171,7 @@ class WidgetPickerScriptsTest {
         compose.waitForText("Added $title")
         scrollTo(row)
         // A script's own widget can be placed again, and the row says so.
-        compose.waitForNode(row and hasText("Added · tap to add another"))
+        compose.waitForNode(row and hasText("Added · 1 of 6"))
 
         // Its row to the top of the list: lower down, the "Added" snackbar would take the tap. (The app
         // leaves the picker after a widget is placed; here it stays.)
@@ -208,9 +221,9 @@ class WidgetPickerScriptsTest {
         }
         val row = hasText("Wpick City") and hasText("Stat") and hasClickAction()
         scrollTo(row)
-        compose.waitForNode(row and hasText("Added · tap to add another"))
-        // Below its most, a script's row stays on.
-        compose.onNode(row).assertIsEnabled()
+        compose.waitForNode(row and hasText("Added · 1 of 6"))
+        // Below its most, a script's row stays on, and says what a tap does.
+        compose.onNode(row and hasClickLabel(ADD_ANOTHER)).assertIsEnabled()
         compose.onNode(row).performClick()
 
         val second = WidgetRef(s.name, "2")
@@ -249,7 +262,7 @@ class WidgetPickerScriptsTest {
         compose.setContent { WidgetPickerScreen(vm) { } }
         val row = hasText(title) and hasText("Stat") and hasClickAction()
         scrollTo(row)
-        compose.waitForNode(row and hasText("Added · tap to add another"))
+        compose.waitForNode(row and hasText("Added · 1 of 6"))
         compose.onNode(row).performClick()
         t.placed(s)
         assertEquals(setOf(WidgetRef(s.name), second), t.host.placedOf(s.name).toSet())
@@ -258,6 +271,36 @@ class WidgetPickerScriptsTest {
             (t.stored(s.name).spec as com.mtwabpin.kolahal.widgets.WidgetSpec.Stat).value
         )
         compose.waitForText("Added $title")
+    }
+
+    /** The words beside the check mark are whole, on one line and inside the card, at the usual and at 1.5 times text size. */
+    @Test
+    fun theAddedWordsStayOnOneLine() {
+        val s = t.place(t.create("-weather", code))
+        val vm = model(Screen.WIDGET_PICKER, s)
+        var font by mutableFloatStateOf(1f)
+        compose.setContent {
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density, font)) {
+                Box(Modifier.size(360.dp, 640.dp)) { WidgetPickerScreen(vm) { } }
+            }
+        }
+        val row = hasText(title) and hasText("Stat") and hasClickAction()
+        for (size in listOf(1f, 1.5f)) {
+            compose.runOnIdle { font = size }
+            scrollTo(row)
+            val words = hasText("Added · 1 of 6") and SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult)
+            val node = compose.onNode(words, useUnmergedTree = true)
+            val layouts = mutableListOf<TextLayoutResult>()
+            node.fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
+            val drawn = layouts.single()
+            assertEquals("at $size", 1, drawn.lineCount)
+            // Not hasVisualOverflow: it can say so of a line that is whole.
+            assertTrue("at $size: the words are cut", drawn.getLineRight(0) - drawn.getLineLeft(0) <= drawn.size.width + 1)
+            val at = node.getUnclippedBoundsInRoot()
+            val card = compose.onNode(row).getUnclippedBoundsInRoot()
+            assertTrue("at $size: $at isn't inside $card", at.left >= card.left + 16.dp && at.right <= card.right - 16.dp)
+        }
     }
 
     /** At six widgets of one script the row counts them and is off: a tap places no more, and says nothing. */
