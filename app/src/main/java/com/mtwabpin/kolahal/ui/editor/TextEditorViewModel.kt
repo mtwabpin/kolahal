@@ -101,6 +101,12 @@ class TextEditorViewModel(app: Application, private val saved: SavedStateHandle)
 
     private var uri: Uri? = null
 
+    /**
+     * A picker's answer that came while the file was still being read. Android had closed the editor behind the
+     * picker: the window is built again, and its answer comes before the text is back. It runs once the text shows.
+     */
+    private var answer: (() -> Unit)? = null
+
     @Volatile
     private var document: TextDocument? = null
     private val editing get() = (phase as? Phase.Editing)?.state
@@ -189,6 +195,7 @@ class TextEditorViewModel(app: Application, private val saved: SavedStateHandle)
                     }
                 }
             }
+            answer?.also { answer = null }?.invoke()
         }
     }
 
@@ -404,9 +411,13 @@ class TextEditorViewModel(app: Application, private val saved: SavedStateHandle)
      *   something was typed meanwhile, this window then stays, with the text.
      */
     fun saveAs(to: Uri?, openElsewhere: Boolean = false) {
+        if (to == null) return
+        if (phase == Phase.Loading) {
+            answer = { saveAs(to, openElsewhere) }
+            return
+        }
         val doc = document ?: return
         val state = editing ?: return
-        if (to == null) return
         // The same file, picked again to replace it.
         if (to == uri) return save(overwrite = true)
         val text = state.value.text
@@ -488,10 +499,14 @@ class TextEditorViewModel(app: Application, private val saved: SavedStateHandle)
      *   the moved text, and its own typing would write over it. So nothing moves, and the editor says so.
      */
     fun reopened(to: Uri?, openElsewhere: Boolean = false) {
+        if (to == null) return
+        if (phase == Phase.Loading) {
+            answer = { reopened(to, openElsewhere) }
+            return
+        }
         val doc = document ?: return
         val state = editing ?: return
         val from = uri ?: return
-        if (to == null) return
         if (to == from) {
             state.message = EditorMessage(
                 "That is the same read-only file. Open the file inside its folder",

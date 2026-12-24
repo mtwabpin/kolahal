@@ -1,7 +1,8 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:18]
+// LAST_UPDATED: [2026-12-25 Fri 01:09]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
+import android.app.Application
 import android.content.ContentValues
 import android.content.Intent
 import android.content.pm.ActivityInfo
@@ -24,6 +25,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -283,6 +285,29 @@ class TextEditorActivityTest {
         } finally {
             closeTasksOf(TextEditorActivity::class.java)
         }
+    }
+
+    /**
+     * Android closed the editor behind the Save as picker: a new view model gets the picker's answer
+     * while it still reads the file. The copy gets the unsaved text once that is back.
+     */
+    @Test
+    fun saveAsAnsweredBeforeTheTextIsBackIsSaved() {
+        val uri = file("one\n")
+        val copy = file("")
+        edit(uri).use { scenario ->
+            type("never saved\n")
+            scenario.moveToState(Lifecycle.State.CREATED)
+        }
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            val vm = TextEditorViewModel(context.applicationContext as Application, SavedStateHandle())
+            vm.open(uri)
+            assertEquals(TextEditorViewModel.Phase.Loading, vm.phase)
+            vm.saveAs(copy)
+        }
+        waitUntil("the copy is written") { onDisk(copy) == "never saved\n" }
+        waitUntil("no draft is left for the first file") { !drafts.has(uri.toString()) }
+        assertEquals("one\n", onDisk(uri))
     }
 
     /** What is typed while Save, on closing, writes the file is not dropped: the editor asks again. */
