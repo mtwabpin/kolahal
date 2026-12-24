@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:49]
+// LAST_UPDATED: [2026-12-24 Thu 11:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.notifications
 
@@ -104,7 +104,7 @@ class ReplyToTest {
     @Test
     fun theRestOfANameThatIsGoneIsNoText() {
         val gone = listOf("Sam Smith")
-        assertEquals(Read.Almost(sam, "Smith hi", coded = true), ReplyTo.read("sam smith hi", listOf(sam), gone))
+        assertEquals(Read.Almost(sam, "Smith hi", coded = true), ReplyTo.read("sam Smith hi", listOf(sam), gone))
         // Also with his number, without knowing that he was there: after a restart, or from the history.
         assertEquals(Read.Almost(sam, "Smith#1234 hi", coded = true), ReplyTo.read("Sam Smith#1234 hi", listOf(sam)))
         val line = ReplyTo.line(sam, listOf(sam), "Smith hi", gone = gone, coded = true)

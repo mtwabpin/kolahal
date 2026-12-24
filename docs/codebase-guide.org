@@ -192,7 +192,7 @@ The text field doesn't decide anything. It shows =vm.input= and reports what the
    =ttyScreen= (the screen running over the log, or null), =pinned= (the status lines you pinned).
 
 2. *Text-field state*: =input= is a Compose =mutableStateOf= holding a =TextFieldValue=, not a
-   =StateFlow= ([[src:terminal/PromptActions.kt::var input by mutableStateOf][here]], in the prompt's helper). Text fields are the usual exception: Compose's
+   =StateFlow= ([[src:terminal/PromptActions.kt::private var shown by mutableStateOf][here]], in the prompt's helper). Text fields are the usual exception: Compose's
    guidance is to keep a text field's state in =MutableState=, because a flow delivers its value a
    frame later and a field that lags behind the keyboard can drop characters or jump the cursor.
 
@@ -1090,7 +1090,7 @@ The page's buttons that run the plugin become the line's buttons. It never opens
 ** Lab
 
 Features that aren't finished are in Lab, hidden until it is turned on. A Lab feature is one more
-value of =Lab.Feature= (=data/Lab.kt=), asked with =Lab.has=. Give it a =Switch= (a name, a title, a line
+value of =Lab.Feature= (=data/Lab.kt=), asked with =Lab.has(feature)=. Give it a =Switch= (a name, a title, a line
 that says what it does) and it has a switch of its own on the Lab page, off by default: its setting is
 =lab.<name>=. What it adds to a command's help goes through =LabCommands=, and a setting that belongs to it
 is named in its =settings=, so that nothing of it shows while Lab or its switch is off.

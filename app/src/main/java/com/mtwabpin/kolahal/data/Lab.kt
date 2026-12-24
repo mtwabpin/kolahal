@@ -1,8 +1,11 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:42]
+// LAST_UPDATED: [2026-12-24 Thu 11:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
 import android.os.Build
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import com.mtwabpin.kolahal.shader.Shaders
 
 /**
@@ -81,6 +84,17 @@ object Lab {
 
     /** The feature that a setting outside `lab.` belongs to ([Feature.settings]). */
     private val OWNER: Map<String, Feature> = Feature.entries.flatMap { f -> f.settings.map { it to f } }.toMap()
+
+    /**
+     * The features that are on now ([features]). [Config] keeps it, so that code with no settings at hand can ask ([has]):
+     * the parser of a command line, a card. It is snapshot state: a screen that asks is drawn again when a switch changes.
+     * Only home's process has the settings: in the others, where plugins run, none is on.
+     */
+    var now: Set<Feature> by mutableStateOf(emptySet())
+        internal set
+
+    /** Whether [feature] is on now. */
+    fun has(feature: Feature): Boolean = feature in now
 
     /** Whether Lab is on in [config]. */
     fun on(config: Config): Boolean = config[Keys.LAB_ON]

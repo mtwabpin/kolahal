@@ -1,7 +1,8 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:24]
+// LAST_UPDATED: [2026-12-24 Thu 11:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal
 
+import com.mtwabpin.kolahal.data.Lab
 import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogEntry
 import com.mtwabpin.kolahal.data.LogKind
@@ -9,6 +10,7 @@ import com.mtwabpin.kolahal.data.LogRepository.Pending
 import com.mtwabpin.kolahal.shader.ShaderBox
 import com.mtwabpin.kolahal.shader.ShaderCatalog
 import org.junit.Assert.assertTrue
+import org.junit.rules.ExternalResource
 import java.io.File
 import java.util.Locale
 import java.util.TimeZone
@@ -39,6 +41,28 @@ fun manifestActivity(name: String): String {
         .also { assertTrue("no activity $name", it >= 0) }
     val end = listOf("/>", "</activity>").map { manifest.indexOf(it, start) }.filter { it >= 0 }.min()
     return manifest.substring(manifest.lastIndexOf("<activity", start), end)
+}
+
+/** Lab's [features] on for each test of the class, and no other ([Lab.now]). Without this rule none is on. */
+class LabOn(private vararg val features: Lab.Feature) : ExternalResource() {
+    override fun before() {
+        Lab.now = features.toSet()
+    }
+
+    override fun after() {
+        Lab.now = emptySet()
+    }
+}
+
+/** What [block] gives with only [features] of Lab on. */
+fun <T> withLab(vararg features: Lab.Feature, block: () -> T): T {
+    val before = Lab.now
+    Lab.now = features.toSet()
+    try {
+        return block()
+    } finally {
+        Lab.now = before
+    }
 }
 
 /** A line in the log, what a test doesn't set left plain. */

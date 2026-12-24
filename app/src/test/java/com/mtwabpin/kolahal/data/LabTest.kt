@@ -1,10 +1,11 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:42]
+// LAST_UPDATED: [2026-12-24 Thu 11:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
 import com.mtwabpin.kolahal.commands.CommandCatalog
 import com.mtwabpin.kolahal.commands.LabCommands
 import com.mtwabpin.kolahal.ui.settings.LAB_CATEGORY
+import com.mtwabpin.kolahal.withLab
 import com.mtwabpin.kolahal.ui.settings.allCategories
 import com.mtwabpin.kolahal.ui.settings.shownCategories
 import org.junit.Assert.assertEquals
@@ -56,6 +57,16 @@ class LabTest {
         }
         // Each is a setting there is.
         for (name in owned.keys) assertTrue(name, Keys.byName(name) != null)
+    }
+
+    /** What code without the settings asks: none is on until [Config] says so. */
+    @Test
+    fun aFeatureIsOnWhileItIsAmongTheOnesThatAre() {
+        for (feature in Lab.Feature.entries) {
+            assertFalse(feature.name, Lab.has(feature))
+            withLab(feature) { assertEquals(listOf(feature), Lab.Feature.entries.filter(Lab::has)) }
+            assertFalse(feature.name, Lab.has(feature))
+        }
     }
 
     /** Each switch is a `lab.` setting of its own, off by default, with a title and a description. */

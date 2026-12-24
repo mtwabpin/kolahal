@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:24]
+// LAST_UPDATED: [2026-12-24 Thu 11:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -14,8 +14,10 @@ class Config private constructor(private val prefs: SharedPreferences) {
     private val _version = MutableStateFlow(0)
     val version: StateFlow<Int> = _version.asStateFlow()
 
-    init {
-        migrate()
+    /** A setting changed: the Lab features that are on follow ([Lab.now]), then the UI. */
+    private fun changed() {
+        Lab.now = Lab.features(this).toSet()
+        _version.update { it + 1 }
     }
 
     /**
@@ -33,7 +35,7 @@ class Config private constructor(private val prefs: SharedPreferences) {
             saved.keys.filter { it !in moved }.forEach { remove(it) }
             moved.forEach { (k, v) -> putString(k, v) }
         }
-        _version.update { it + 1 }
+        changed()
     }
 
     // Every change goes through set()/reset(), which bump the version directly. (Android keeps only a
@@ -42,6 +44,12 @@ class Config private constructor(private val prefs: SharedPreferences) {
 
     /** Values shown but not saved, for example a slider being dragged in Settings, with home visible underneath. */
     private val previews = java.util.concurrent.ConcurrentHashMap<String, String>()
+
+    // After the fields: both read settings.
+    init {
+        migrate()
+        Lab.now = Lab.features(this).toSet()
+    }
 
     @Suppress("UNCHECKED_CAST")
     operator fun <T> get(key: ConfigKey<T>): T {
@@ -65,7 +73,7 @@ class Config private constructor(private val prefs: SharedPreferences) {
      */
     fun keep(key: ConfigKey<*>, raw: String) {
         prefs.edit { putString(key.key, raw) }
-        _version.update { it + 1 }
+        changed()
     }
 
     /** Shows [raw] for [key] everywhere without saving it. Null goes back to the saved value. */
@@ -75,7 +83,7 @@ class Config private constructor(private val prefs: SharedPreferences) {
         } else {
             if (previews.put(key.key, raw) == raw) return
         }
-        _version.update { it + 1 }
+        changed()
     }
 
     /** Returns false if [raw] is not a valid value for [key]. */
@@ -88,13 +96,13 @@ class Config private constructor(private val prefs: SharedPreferences) {
                 key.format(value)
             )
         }
-        _version.update { it + 1 }
+        changed()
         return true
     }
 
     fun reset(key: ConfigKey<*>) {
         prefs.edit { remove(key.key) }
-        _version.update { it + 1 }
+        changed()
     }
 
     fun isDefault(key: ConfigKey<*>) = !prefs.contains(key.key)
