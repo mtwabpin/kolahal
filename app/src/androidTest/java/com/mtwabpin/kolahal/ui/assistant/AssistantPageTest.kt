@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 16:15]
+// LAST_UPDATED: [2026-12-25 Fri 00:57]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.assistant
 
@@ -42,6 +42,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performScrollToKey
@@ -911,6 +912,33 @@ class AssistantPageTest {
         assertEquals(kept.toJson(), store.load(kept.id)?.toJson())
         compose.waitForNode(hasTestTag("conversation ${kept.id}"))
         compose.onNodeWithText("open now", substring = true).assertExists()
+    }
+
+    /** A tap on an answer's button while a question waits asks nothing and doesn't say it was tapped; after the answer it goes. */
+    @Test
+    fun aTapWhileAQuestionWaitsGoesNowhere() {
+        val gate = CountDownLatch(1)
+        val asker = FakeAsker({ Answers.MORE }, {
+            gate.await(20, TimeUnit.SECONDS)
+            Answers.COMPARISON
+        }, { Answers.DASHBOARD })
+        show(asker)
+        ask("Dinner ideas?")
+        waitIdle(asker, 1)
+        compose.waitForText("Show three more", ms = 10_000)
+        ask("Train or car?")
+        compose.waitFor("not asked") { asker.asked.size == 2 }
+        compose.onNodeWithText("Show three more").performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("You tapped Show three more").assertDoesNotExist()
+        gate.countDown()
+        waitIdle(asker, 2)
+        compose.waitFor("still waiting") { compose.onAllNodesWithText("Waiting for Claude").fetchSemanticsNodes().isEmpty() }
+        assertEquals(2, asker.asked.size)
+        thread.performScrollToIndex(2)
+        compose.onNodeWithText("Show three more").performScrollTo().performClick()
+        waitIdle(asker, 3)
+        assertEquals("Waiting for Claude. Tap again after its answer", tapWaits("Claude"))
     }
 
     /** Leaving the page and coming back finds the conversation as it was, its answer drawn again. */

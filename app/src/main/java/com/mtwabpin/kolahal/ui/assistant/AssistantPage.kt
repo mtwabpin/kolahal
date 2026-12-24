@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:36]
+// LAST_UPDATED: [2026-12-25 Fri 00:57]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.assistant
 
@@ -214,9 +214,15 @@ fun AssistantPage(config: Config, onSettings: () -> Unit, asker: Asker? = null, 
         }
     }
     LaunchedEffect(processor) {
+        var said: Toast? = null
         processor.outboundEvents.collect { event ->
             when (event) {
-                is A2uiClientEventMessage -> session.tapped(askWith(), event)
+                // An answer's own buttons can't be dimmed while a question waits, as the page's are: a tap says why it
+                // does nothing. Once for several taps in a row.
+                is A2uiClientEventMessage -> if (!session.tapped(askWith(), event)) {
+                    said?.cancel()
+                    said = Toast.makeText(app, tapWaits(session.waitingFor), Toast.LENGTH_SHORT).also { it.show() }
+                }
                 is A2uiClientErrorMessage -> session.rendererError(errorJson(event), event.message)
             }
         }
@@ -404,6 +410,9 @@ fun AssistantPage(config: Config, onSettings: () -> Unit, asker: Asker? = null, 
     }
 }
 
+
+/** What a tap on an answer's button says while [service] is asked something else. */
+internal fun tapWaits(service: String) = "Waiting for $service. Tap again after its answer"
 
 @Composable
 private fun ThreadItem(

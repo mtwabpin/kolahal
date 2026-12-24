@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 19:25]
+// LAST_UPDATED: [2026-12-25 Fri 00:57]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.assistant
 
@@ -292,12 +292,13 @@ internal class AssistantSession(
         waiting.cancel()
     }
 
-    /** A tap on an answer's button: its action goes to the model as the next turn. */
-    fun tapped(with: AskWith, event: A2uiClientEventMessage) {
-        if (busy) return
+    /** A tap on an answer's button: its action goes to the model as the next turn. False, and nothing goes, while a question waits. */
+    fun tapped(with: AskWith, event: A2uiClientEventMessage): Boolean {
+        if (busy) return false
         val action = Entry(Kind.ACTION, actionJson(event), talk.takeNotes())
         items += Item.Tapped(tapName(action.text, talk.entries))
         send(with, action, null)
+        return true
     }
 
     /** The service of the answer the item at [index] is part of: the answer's own, up to the next question. */
