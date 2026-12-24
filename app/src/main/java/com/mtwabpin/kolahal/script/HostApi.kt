@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:29]
+// LAST_UPDATED: [2026-12-25 Fri 00:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -375,7 +375,7 @@ class HostApi(
     }
 
     private val logs = LogRepository.get(context)
-    private val store = KvStore(context, scriptId?.let(ScriptRepository::scopeOf) ?: "repl")
+    private val store = KvStore(context, scriptId?.let(ScriptRepository::scopeOf) ?: Stores.PROMPT)
 
     /** Visible side effects (log lines, status, notifications). A REPL run with none prints "nil". */
     var effects = 0

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:53]
+// LAST_UPDATED: [2026-12-25 Fri 00:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -38,6 +38,19 @@ class KvStoreLimitsTest {
         kv.set("one-more", "v")
         assertEquals("v", kv.get("one-more"))
         assertEquals(KvStore.MAX_KEYS, kv.all().size)
+    }
+
+    /** The store of lines typed at the prompt has a plugin's limits: `lua` with a loop of store.set can't fill the phone either. */
+    @Test
+    fun thePromptsStoreHasTheLimitsToo() {
+        val prompt = KvStore(context, Stores.PROMPT)
+        val before = prompt.takeAll()
+        try {
+            for (i in 0 until KvStore.MAX_KEYS) prompt.set("k$i", "v")
+            assertThrows(IllegalArgumentException::class.java) { prompt.set("one-more", "v") }
+        } finally {
+            prompt.replaceAll(before)
+        }
     }
 
     /** The size the database counts is what the plugin's sheet shows, the same as counting every value read. */

@@ -77,11 +77,12 @@ object FullBackup {
                 if (scope in Stores.THIS_PHONE) return@filter false
                 // Script secrets never leave the phone (and only its Keystore key can read them anyway).
                 if (scope.startsWith(Stores.SECRET_PREFIX)) return@filter false
-                if (!scope.startsWith(Stores.SCRIPT_PREFIX)) return@filter true
-                // Stores of deleted scripts are dropped. The rest move under the script's name, except what
-                // http.cached keeps: it is only a cache, and a cache from before 0.4.9 can hold a key.
+                // Nor what http.cached keeps, also at the prompt: it is only a cache, and one from before 0.4.9 can hold a key.
                 val k = row["k"].toString()
-                if (!k.startsWith(HostApi.HTTP_CACHE)) scriptNames[scope]?.let { name ->
+                if (k.startsWith(HostApi.HTTP_CACHE)) return@filter false
+                if (!scope.startsWith(Stores.SCRIPT_PREFIX)) return@filter true
+                // Stores of deleted scripts are dropped. The rest move under the script's name.
+                scriptNames[scope]?.let { name ->
                     scriptKv.getOrPut(
                         name
                     ) { LinkedHashMap() }[k] = row["v"] as? String

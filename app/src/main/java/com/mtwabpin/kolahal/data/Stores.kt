@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 13:59]
+// LAST_UPDATED: [2026-12-25 Fri 00:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -241,6 +241,9 @@ object Stores {
     /** A script's own store (`store`, `rss.fresh`): "script:<id>". A backup keys it by the script's name, as ids differ between phones. */
     const val SCRIPT_PREFIX = "script:"
 
+    /** The store of `lua` and `js` lines typed at the prompt. It has a script's limits, and goes into a backup as it is. */
+    const val PROMPT = "repl"
+
     /** A script's secret values: "secret:<name>". Never in a backup. */
     const val SECRET_PREFIX = "secret:"
 
@@ -272,5 +275,5 @@ object Stores {
         ASSISTANT,
     )
 
-    val SCOPES = THIS_PHONE + listOf(STATUS, STATUS_EXTRAS, FX, UNLOCKS, LOG_MARKS, TODO_LIST)
+    val SCOPES = THIS_PHONE + listOf(STATUS, STATUS_EXTRAS, FX, UNLOCKS, LOG_MARKS, TODO_LIST, PROMPT)
 }

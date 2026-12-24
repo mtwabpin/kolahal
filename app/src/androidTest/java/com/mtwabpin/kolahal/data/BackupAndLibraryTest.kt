@@ -1168,14 +1168,22 @@ class BackupAndLibraryTest {
     fun cachedResponsesStayOutOfBackups() {
         val repo = ScriptRepository.get(context)
         val script = repo.create("bkcache", ScriptLang.LUA, "log('x')")
+        // The store of lines typed at the prompt goes into a backup as it is, but not this.
+        val prompt = KvStore(context, Stores.PROMPT)
         try {
+            prompt.set("http.cache:https://example.com/", "bk-typed-response")
+            prompt.set("bk-typed", "kept")
             KvStore(context, ScriptRepository.scopeOf(script.id)).apply {
                 set("http.cache:https://example.com/", "a response")
                 set("mine", "kept")
             }
             val stores = FullBackup.export(context)["scriptStores"] as Map<*, *>
             assertEquals(mapOf("mine" to "kept"), stores["bkcache"])
+            val kv = ((FullBackup.export(context)["tables"] as Map<*, *>)["kv"] as List<*>).filterIsInstance<Map<*, *>>()
+            assertEquals(listOf("kept"), kv.filter { it["scope"] == Stores.PROMPT && "bk-typed" in it.toString() }.map { it["v"] })
         } finally {
+            prompt.set("http.cache:https://example.com/", null)
+            prompt.set("bk-typed", null)
             repo.delete(script.id)
         }
     }

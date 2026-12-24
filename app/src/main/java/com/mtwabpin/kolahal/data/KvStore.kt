@@ -11,6 +11,9 @@ import com.mtwabpin.kolahal.data.KvStore.Companion.SIZE_FOR_MS
 class KvStore(context: Context, private val scope: String) {
     private val db = Db.get(context)
 
+    /** Whether scripts fill it: then the whole store has a limit, not only each value. */
+    private val counted = scope.startsWith(Stores.SCRIPT_PREFIX) || scope == Stores.PROMPT
+
     fun all(): Map<String, String> {
         val out = LinkedHashMap<String, String>()
         db.readableDatabase.rawQuery(
@@ -37,8 +40,8 @@ class KvStore(context: Context, private val scope: String) {
         val bytes = value?.toByteArray()?.size ?: 0
         require(bytes <= MAX_VALUE) { "value too large (over ${MAX_VALUE / 1024} KB)" }
         require(key.length <= MAX_KEY) { "key too long (over $MAX_KEY characters)" }
-        // A script's whole store is limited too, keys included, so a loop of store.set can't fill the phone.
-        if (scope.startsWith(Stores.SCRIPT_PREFIX)) return synchronized(sizes) {
+        // A script's whole store is limited too, keys included, so a loop of store.set can't fill the phone. The prompt's too.
+        if (counted) return synchronized(sizes) {
             setCounted(
                 key,
                 value,
@@ -110,7 +113,7 @@ class KvStore(context: Context, private val scope: String) {
      * script's store, whose size [set] counts write by write.
      */
     fun setAll(values: Map<String, String?>) {
-        require(!scope.startsWith(Stores.SCRIPT_PREFIX)) { "a script's store is set one key at a time" }
+        require(!counted) { "a script's store is set one key at a time" }
         if (values.isEmpty()) return
         for ((key, value) in values) {
             require(
