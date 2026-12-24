@@ -59,6 +59,9 @@ object FullBackup {
         Table({ FeedDb.get(it).writableDatabase }, "items", "feed items"),
     )
 
+    /** The names of the tables a backup has. */
+    internal val tableNames: List<String> get() = TABLES.map { it.name }
+
     fun export(context: Context): Map<String, Any?> {
         // A mark set just before (a hide) may still wait to be written. The backup must have it.
         LogRepository.get(context).marks.flush()

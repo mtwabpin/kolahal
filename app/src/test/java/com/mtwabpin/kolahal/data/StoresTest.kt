@@ -1,7 +1,9 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:36]
+// LAST_UPDATED: [2026-12-25 Fri 00:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
+import com.mtwabpin.kolahal.productivity.ReminderStore
+import com.mtwabpin.kolahal.script.PlannedRuns
 import com.mtwabpin.kolahal.sourceFile
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -54,6 +56,64 @@ class StoresTest {
         assertEquals(notToCloud, excluded("data_extraction_rules.xml", "cloud-backup"))
         // Android 11 and older read backup_rules.xml instead.
         assertEquals(notToCloud, excluded("backup_rules.xml", null))
+    }
+
+    /**
+     * Every table of kolahal.db and feeds.db is in a backup file, or is left out here with a reason. One that is in neither
+     * would be lost on the way to another phone, and nobody would know.
+     */
+    @Test
+    fun everyTableIsInABackupOrLeftOutOnPurpose() {
+        val made = listOf("data/Db.kt", "feeds/FeedDb.kt").flatMap { file ->
+            Regex("""CREATE TABLE IF NOT EXISTS (\S+)""").findAll(sourceFile("src/main/java/com/mtwabpin/kolahal/$file").readText()).map { it.groupValues[1] }
+        }.map {
+            when {
+                "PlannedRuns.TABLE" in it -> PlannedRuns.TABLE
+                "ReminderStore.PAST" in it -> ReminderStore.PAST
+                else -> it
+            }
+        }
+        val leftOut = setOf(
+            // In a readable section of their own, "scripts".
+            "scripts",
+            // The runs plugins set: a restore clears them, as what the plugins stored is the backup's then.
+            PlannedRuns.TABLE,
+        )
+        assertEquals("add it to FullBackup.TABLES, or here with why not", made.toSet() - leftOut, FullBackup.tableNames.toSet())
+    }
+
+    /** A place under `filesDir`: the source file that names it, and whether it goes to Android's cloud backup and in a transfer to a new phone. */
+    private class Folder(val source: String, val path: String?, val toCloud: Boolean, val toNewPhone: Boolean = true)
+
+    /** Where Kolahal keeps files of its own. What is in noBackupFilesDir never leaves the phone, and isn't here. */
+    private val folders = listOf(
+        Folder("CrashReports.kt", "crash/", toCloud = false, toNewPhone = false),
+        Folder("Documents.kt", "editor-drafts/", toCloud = false),
+        Folder("FontFiles.kt", "fonts/", toCloud = true),
+        Folder("NotifIcons.kt", "notif-icons/", toCloud = false),
+        Folder("PluginPack.kt", "plugin-shaders/", toCloud = false),
+        // The lists of Get more: files of the folder itself, read again anyway.
+        Folder("ScriptCatalog.kt", null, toCloud = true),
+        Folder("ShaderImages.kt", "shader-images/", toCloud = false),
+        Folder("Shaders.kt", "shaders/", toCloud = true),
+        Folder("Themes.kt", "themes/", toCloud = true),
+        Folder("WallpaperState.kt", "wallpaper/", toCloud = false, toNewPhone = false),
+    )
+
+    /** A new folder under `filesDir` goes to the cloud unless res/xml says otherwise, so each must be in [folders], and the rules must say the same. */
+    @Test
+    fun everyFolderSaysWhereItGoes() {
+        val used = sources.filter { f -> f.readLines().any { Regex("""File\([^)]*\bfilesDir\b""").containsMatchIn(it) || it.trim() == "context.filesDir," } }
+        assertEquals("add its folder to the list here, and to res/xml when it stays out", folders.map { it.source }.toSet(), used.map { it.name }.toSet())
+        fun out(xml: String, section: String? = null): Set<String> {
+            val text = sourceFile("src/main/res/xml/$xml").readText()
+            val part = if (section == null) text else text.substringAfter("<$section>").substringBefore("</$section>")
+            return Regex("""<exclude domain="file" path="([^"]+)"""").findAll(part).map { it.groupValues[1] }.toSet()
+        }
+        val notToCloud = folders.filter { !it.toCloud }.map { it.path }.toSet()
+        assertEquals(notToCloud, out("data_extraction_rules.xml", "cloud-backup"))
+        assertEquals(notToCloud, out("backup_rules.xml"))
+        assertEquals(folders.filter { !it.toNewPhone }.map { it.path }.toSet(), out("data_extraction_rules.xml", "device-transfer"))
     }
 
     /** The plugins' databases are a folder beside kolahal.db, and go where it goes: to a new phone, not to the cloud. */
