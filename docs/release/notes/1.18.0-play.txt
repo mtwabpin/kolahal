@@ -4,7 +4,7 @@ What's new:
 • Deleting a plugin or a todo with a command can be undone.
 
 Fixed:
+• The log no longer stands still after you make Kolahal your home app.
 • Changing the words of a reminder leaves its time alone.
-• Automatic backups never replace those of another phone.
 • Numbers with dots or slashes can be called.
 • Home shows your photo in a shader without a flash.
