@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:47]
+// LAST_UPDATED: [2026-12-24 Thu 15:07]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -1224,7 +1224,7 @@ internal object WidgetWords {
         title.firstOrNull { it.isLetterOrDigit() }?.uppercase()
 
     /** The last line of a failed run's log line: a tap on that line opens the editor at the line. */
-    private val EDIT_LINE = Regex("""Tap to edit line (\d+)""")
+    private val EDIT_LINE = Regex("""Tap to edit (\S+\.(?:lua|js), )?line (\d+)""")
 
     /**
      * A failed run's error as a card shows it: its first line ([firstLine]) without what only the
@@ -1232,12 +1232,12 @@ internal object WidgetWords {
      * a nil value", then "Tap to edit line 7" on the last line. A tap on that line edits the script
      * or allows an item. A tap on the card runs the script again, or opens the Scripts screen after
      * a switch stopped the run, so the card promises no more.
-     * "Tap to edit line 7" on the last line adds "(line 7)" to the first.
+     * "Tap to edit line 7" on the last line adds "(line 7)" to the first, and "Tap to edit days.lua, line 7" adds "(days.lua, line 7)".
      */
     fun cardError(error: String?): String? {
         val line = firstLine(error) ?: return null
         val edit = error.orEmpty().lines().drop(1).lastOrNull()?.trim()
-            ?.let { EDIT_LINE.matchEntire(it) }?.let { " (line ${it.groupValues[1]})" }.orEmpty()
+            ?.let { EDIT_LINE.matchEntire(it) }?.let { " (${it.groupValues[1]}line ${it.groupValues[2]})" }.orEmpty()
         return line + edit
     }
 

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 08:44]
+// LAST_UPDATED: [2026-12-24 Thu 15:07]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -26,6 +26,8 @@ import com.mtwabpin.kolahal.apps.AppPrefs
 import com.mtwabpin.kolahal.apps.AppRepository
 import com.mtwabpin.kolahal.apps.ProfileKind
 import com.mtwabpin.kolahal.commands.LogFilter
+import com.mtwabpin.kolahal.data.Config
+import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogEntry
 import com.mtwabpin.kolahal.data.LogKind
@@ -121,6 +123,12 @@ class LogLineActionsTest {
 
         override fun openEditorAt(script: Script, line: Int?) {
             editors += script.name to line
+        }
+
+        val modules = mutableListOf<Triple<String, String, Int>>()
+
+        override fun openModuleAt(script: Script, module: String, line: Int) {
+            modules += Triple(script.name, module, line)
         }
 
         override fun startActivity(intent: Intent) {
@@ -738,6 +746,29 @@ class LogLineActionsTest {
             source = "Llat Feed"
         )
         assertTrue(labels(same).none { it == "Open image" })
+    }
+
+    /** An error in a plugin's module opens that file, while the editor has them all. */
+    @Test
+    fun anErrorInAModuleOpensItsFile() {
+        val s = scripts.create(SCRIPT, ScriptLang.LUA, "log('llat ran')")
+        home.scriptList = listOf(s)
+        val error = line(LogKind.ERROR, "$SCRIPT: boom\nAt days:4", LogContext.SCRIPT to SCRIPT, LogContext.MODULE to "days:4", source = SCRIPT)
+        val edit = "Edit days.lua at line 4"
+        actions.onTap(error)
+        assertTrue(home.modules.isEmpty())
+        assertFalse(edit in actions.actionsFor(error).map { it.label })
+        val config = Config.get(context)
+        try {
+            config.set(Keys.LAB_ON, "on")
+            config.set(Keys.LAB_PLUGIN_FILES, "on")
+            actions.onTap(error)
+            actions.actionsFor(error).single { it.label == edit }.run()
+            assertEquals(List(2) { Triple(SCRIPT, "days", 4) }, home.modules)
+        } finally {
+            config.reset(Keys.LAB_ON)
+            config.reset(Keys.LAB_PLUGIN_FILES)
+        }
     }
 
     /** A script's line opens the editor at its error when tapped; long-pressed, it runs, edits and switches the script. */

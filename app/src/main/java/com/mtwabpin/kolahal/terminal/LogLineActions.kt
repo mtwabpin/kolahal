@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 13:03]
+// LAST_UPDATED: [2026-12-24 Thu 15:07]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -17,6 +17,7 @@ import com.mtwabpin.kolahal.apps.ProfileWords
 import com.mtwabpin.kolahal.commands.LogFilter
 import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Keys
+import com.mtwabpin.kolahal.data.Lab
 import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogEntry
 import com.mtwabpin.kolahal.data.LogKind
@@ -27,6 +28,7 @@ import com.mtwabpin.kolahal.data.StyledText
 import com.mtwabpin.kolahal.data.shownText
 import com.mtwabpin.kolahal.notifications.NotifPrefs
 import com.mtwabpin.kolahal.notifications.NotificationActions
+import com.mtwabpin.kolahal.script.ErrorPlace
 import com.mtwabpin.kolahal.script.Json
 import com.mtwabpin.kolahal.script.ScriptAccess
 import com.mtwabpin.kolahal.script.ScriptScheduler
@@ -60,6 +62,9 @@ class LogLineActions(
         fun runsOnTap(line: String): Boolean
         fun runCommand(cmd: String)
         fun openEditorAt(script: Script, line: Int?)
+
+        /** The same at a line of one of its modules. */
+        fun openModuleAt(script: Script, module: String, line: Int) = openEditorAt(script, null)
         fun startActivity(intent: Intent)
 
         /** Runs `log only …` from a line's long-press menu. */
@@ -74,6 +79,10 @@ class LogLineActions(
     private val appPrefs = AppPrefs.get(context)
     private val scripts = ScriptRepository.get(context)
 
+    /** The line of a plugin's module that [entry]'s error is at, while the editor opens modules. */
+    private fun moduleLine(entry: LogEntry): ErrorPlace? =
+        entry.ctx.values[LogContext.MODULE]?.takeIf { Lab.pluginFiles(Config.get(context)) }?.let(ErrorPlace::inModule)
+
     /** Single tap: runs the most likely action for this line. */
     fun onTap(entry: LogEntry) {
         val ctx = entry.ctx
@@ -82,6 +91,11 @@ class LogLineActions(
             errorLine != null && ctx.script != null -> {
                 val name = ctx.script!!
                 host.io { scripts.byName(name)?.let { host.openEditorAt(it, errorLine) } }
+            }
+
+            ctx.script != null && moduleLine(entry) != null -> {
+                val (name, at) = ctx.script!! to moduleLine(entry)!!
+                host.io { scripts.byName(name)?.let { host.openModuleAt(it, at.module!!, at.line) } }
             }
 
             ctx.values[LogContext.OPEN_NOTE]?.toLongOrNull() != null ->
@@ -333,6 +347,14 @@ class LogLineActions(
                     actions += LogAction("Edit $name at line $line", short = "Edit at line $line", icon = icon(R.drawable.ic_bug), place = script) {
                         host.io {
                             scripts.byId(s.id)?.let { host.openEditorAt(it, line) }
+                        }
+                    }
+                }
+                moduleLine(entry)?.let { at ->
+                    val file = "${at.module}.${s.lang.ext}"
+                    actions += LogAction("Edit $file at line ${at.line}", short = "Edit at line ${at.line}", icon = icon(R.drawable.ic_bug), place = script) {
+                        host.io {
+                            scripts.byId(s.id)?.let { host.openModuleAt(it, at.module!!, at.line) }
                         }
                     }
                 }
