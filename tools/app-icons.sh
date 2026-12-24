@@ -60,7 +60,6 @@ ic_format_list_bulleted  format_list_bulleted   outline
 ic_format_list_numbered  format_list_numbered   outline
 ic_forum                 forum                  outline
 ic_fullscreen            fullscreen             outline
-ic_fullscreen_exit       fullscreen_exit        outline
 ic_headset               headphones             outline
 ic_help                  help                   outline
 ic_home                  home                   outline

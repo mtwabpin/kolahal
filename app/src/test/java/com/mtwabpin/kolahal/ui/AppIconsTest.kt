@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:57]
+// LAST_UPDATED: [2026-12-24 Thu 16:14]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -57,7 +57,6 @@ class AppIconsTest {
             "ic_visibility" to "ic_visibility_off",
             "ic_notifications" to "ic_notifications_off",
             "ic_lock" to "ic_lock_open",
-            "ic_fullscreen" to "ic_fullscreen_exit",
         )
         for ((on, off) in fills + others) assertNotEquals("$on and $off", drawing(on), drawing(off))
     }
