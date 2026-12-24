@@ -178,7 +178,7 @@ you. Both are in **Settings → Header → Daily limits**.
 | `apps.layout` | choice: `list` `grid-letters` `grid` | `list` | how the Apps page shows your apps. `list`: a row for each app under its first letter. `grid-letters`: icons in rows of four under each letter. `grid`: one grid of icons, A to Z, without letters. Not in Settings |
 | `suggestions.max` | number 0–30 | `30` | the most suggestions shown while you type |
 | `search.engine` | choice: `duckduckgo` `google` `bing` `brave` `startpage` `kagi` `custom` | `duckduckgo` | web search engine for `search` / `g` |
-| `search.url` | text | `https://duckduckgo.com/?q=%s` | custom search URL (`%s` is replaced by the search text). Used when `search.engine` is `custom` |
+| `search.url` | text | `https://duckduckgo.com/?q=%s` | custom search URL, with `%s` where the search text goes; one without `%s` is refused. Used when `search.engine` is `custom` |
 | `commands.off` | text | empty | built-in commands turned off, separated by commas, such as `yt,wiki,maps` (`none`: all on). See [turning commands off](/reference/commands/#turning-commands-off). In Settings it is the Commands page |
 | `commands.on` | text | empty | built-in commands that are off until you turn them on, turned on: for now only `t`, which runs a command in [Termux](/guides/termux/) (`none`: off). A command in `commands.off` stays off. See [off until you turn it on](/reference/commands/#off-until-you-turn-it-on). In Settings it is the switch of `t` on the Commands page |
 

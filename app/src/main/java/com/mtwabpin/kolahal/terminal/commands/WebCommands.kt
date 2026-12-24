@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-22 Sun 22:51]
+// LAST_UPDATED: [2026-12-25 Fri 00:30]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -31,9 +31,7 @@ class WebCommands(context: Context) : CommandGroup(context) {
             "kagi" -> "https://kagi.com/search?q=%s"
             "youtube" -> "https://www.youtube.com/results?search_query=%s"
             "wikipedia" -> "https://en.wikipedia.org/w/index.php?search=%s"
-            "custom" -> conf[Keys.SEARCH_URL].takeIf { it.contains("%s") }
-                ?: "https://duckduckgo.com/?q=%s"
-
+            "custom" -> conf[Keys.SEARCH_URL]
             else -> "https://duckduckgo.com/?q=%s"
         }
         val url = template.replace("%s", Uri.encode(query))

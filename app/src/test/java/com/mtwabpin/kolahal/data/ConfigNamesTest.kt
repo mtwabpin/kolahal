@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:44]
+// LAST_UPDATED: [2026-12-25 Fri 00:30]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -36,6 +36,19 @@ class ConfigNamesTest {
         assertNull(Keys.HEADER_LEFT.parse("time,date,time"))
         assertEquals(listOf("alarm", "todo", "battery"), headerSide(Keys.HEADER_RIGHT.default))
         assertEquals(emptyList<String>(), headerSide("none"))
+    }
+
+    /** The custom search address has a place for the query, and a scheme, which the phone needs to open it. */
+    @Test
+    fun aSearchAddressHasAPlaceForTheQuery() {
+        assertEquals("https://search.example/?q=%s", Keys.SEARCH_URL.parse(" https://search.example/?q=%s "))
+        assertEquals("https://search.example/?q=%s", Keys.SEARCH_URL.parse("search.example/?q=%s"))
+        assertEquals("https://localhost:8080/?q=%s", Keys.SEARCH_URL.parse("localhost:8080/?q=%s"))
+        assertEquals("http://10.0.0.2:8080/?q=%s", Keys.SEARCH_URL.parse("http://10.0.0.2:8080/?q=%s"))
+        assertEquals("geo:0,0?q=%s", Keys.SEARCH_URL.parse("geo:0,0?q=%s"))
+        assertNull(Keys.SEARCH_URL.parse("https://search.example/?q="))
+        assertNull(Keys.SEARCH_URL.parse(""))
+        assertEquals(Keys.SEARCH_URL.default, Keys.SEARCH_URL.parse(Keys.SEARCH_URL.default))
     }
 
     @Test

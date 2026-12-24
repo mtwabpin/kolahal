@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:20]
+// LAST_UPDATED: [2026-12-25 Fri 00:30]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -216,9 +216,9 @@ class BuiltInCommandsTest {
         config.set(Keys.SEARCH_ENGINE, "custom")
         config.set(Keys.SEARCH_URL, "https://search.example/find?words=%s")
         assertEquals("https://search.example/find?words=pctest", opens("search pctest"))
-        // An address with no %s to put the words in: the default engine.
-        config.set(Keys.SEARCH_URL, "https://search.example/")
-        assertEquals("https://duckduckgo.com/?q=pctest", opens("search pctest"))
+        // An address with no %s to put the words in is refused, and the one before stays.
+        assertTrue(run("config set search.url https://search.example/").single().startsWith("Invalid value for search.url"))
+        assertEquals("https://search.example/find?words=pctest", opens("search pctest"))
 
         assertEquals(
             "https://www.youtube.com/results?search_query=pctest%20song",

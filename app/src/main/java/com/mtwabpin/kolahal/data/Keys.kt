@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 21:13]
+// LAST_UPDATED: [2026-12-25 Fri 00:30]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -905,7 +905,8 @@ object Keys {
     val SEARCH_URL = ConfigKey.Text(
         "search.url",
         "https://duckduckgo.com/?q=%s",
-        "Custom search URL (%s = query), used when search.engine = custom"
+        "Custom search URL, used when search.engine = custom.\nIt needs %s where the query goes",
+        ::searchUrl,
     )
 
     val TTS_VOICE = ConfigKey.Text(
@@ -1268,6 +1269,18 @@ internal fun headerParts(raw: String): String? {
     if (parts == listOf("none") || parts.isEmpty()) return "none"
     if (parts.any { it !in Keys.HEADER_PARTS } || parts.distinct().size != parts.size) return null
     return parts.joinToString(",")
+}
+
+/** What an address starts with when it names its scheme: "https:", "geo:". A port after a host ("localhost:8080/") is none. */
+private val SCHEME = Regex("^[A-Za-z][A-Za-z0-9+.-]*:(?!\\d+/)")
+
+/**
+ * [raw] as the address a search opens ([Keys.SEARCH_URL]), or null when it has no `%s` for the query: every search would
+ * then go somewhere else than the user set, without a word. One typed without `https://` gets it, as `url` does.
+ */
+internal fun searchUrl(raw: String): String? {
+    val text = raw.trim()
+    return if ("%s" !in text) null else if (SCHEME.containsMatchIn(text)) text else "https://$text"
 }
 
 /** A header side's parts, read from its value ([Keys.HEADER_LEFT], [Keys.HEADER_RIGHT]). */
