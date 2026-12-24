@@ -206,6 +206,8 @@ can share the screen with home or another app in split screen.
 Text from any app can go straight into your notes:
 
 - **Share** it and pick **Add to Notes**. A shared web page becomes its title, then its link.
+- A text file (.txt or .md) can be shared the same way. Its name is the note's title, unless the text starts with a
+  heading. A file that isn't text, or is larger than about 500,000 characters, isn't saved, and the message says so.
 - Or select text and tap **Add to Notes** in the menu over it, next to Copy and Share (it may be
   under ⋮).
 

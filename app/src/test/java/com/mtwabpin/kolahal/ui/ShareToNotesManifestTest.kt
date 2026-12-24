@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-18 Fri 16:51]
+// LAST_UPDATED: [2026-12-25 Fri 03:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -37,7 +37,7 @@ class ShareToNotesManifestTest {
         assertTrue(share, "android:exported=\"true\"" in share)
         assertEquals(
             listOf(
-                listOf("android.intent.action.SEND", "android.intent.category.DEFAULT", "text/plain"),
+                listOf("android.intent.action.SEND", "android.intent.category.DEFAULT", "text/plain", "text/markdown"),
                 listOf("android.intent.action.PROCESS_TEXT", "android.intent.category.DEFAULT", "text/plain"),
             ),
             filters,

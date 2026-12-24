@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-21 Sat 16:22]
+// LAST_UPDATED: [2026-12-25 Fri 03:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.documents
 
@@ -86,8 +86,8 @@ object TextFiles {
         /** The text, with `\n` for every line break, and how the file was written. */
         data class Text(val text: String, val format: TextFormat) : Decoded
 
-        /** The file can't be edited. [why] is a sentence for the user. */
-        data class Refused(val why: String) : Decoded
+        /** The file can't be edited. [why] is a sentence for the user. [large]: it is text that is too long, or has too many lines. */
+        data class Refused(val why: String, val large: Boolean = false) : Decoded
     }
 
     private val TOO_LONG = "It is too long to edit here: the editor takes up to ${
@@ -104,7 +104,7 @@ object TextFiles {
     } lines."
 
     fun decode(bytes: ByteArray): Decoded {
-        if (bytes.size > MAX_BYTES) return Decoded.Refused(TOO_LONG)
+        if (bytes.size > MAX_BYTES) return Decoded.Refused(TOO_LONG, large = true)
         if (bytes.size >= 2 && ((bytes[0] == 0xFE.toByte() && bytes[1] == 0xFF.toByte()) || (bytes[0] == 0xFF.toByte() && bytes[1] == 0xFE.toByte()))) {
             return Decoded.Refused("It is UTF-16 text. The editor reads and writes UTF-8 only.")
         }
@@ -122,7 +122,7 @@ object TextFiles {
         } catch (_: CharacterCodingException) {
             return Decoded.Refused("It is not UTF-8 text. It may be a binary file, or text in an older encoding.")
         }
-        if (raw.length > MAX_CHARS) return Decoded.Refused(TOO_LONG)
+        if (raw.length > MAX_CHARS) return Decoded.Refused(TOO_LONG, large = true)
 
         var crlf = 0
         var lf = 0
@@ -138,7 +138,7 @@ object TextFiles {
             }
             i++
         }
-        if (crlf + lf + cr >= MAX_LINES) return Decoded.Refused(TOO_MANY_LINES)
+        if (crlf + lf + cr >= MAX_LINES) return Decoded.Refused(TOO_MANY_LINES, large = true)
         // The most common ending wins. With equal counts, the simpler one does.
         val ending = when {
             crlf > lf && crlf >= cr -> LineEnding.CRLF

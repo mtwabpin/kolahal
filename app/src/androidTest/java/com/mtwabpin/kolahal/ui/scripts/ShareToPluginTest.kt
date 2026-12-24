@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 02:31]
+// LAST_UPDATED: [2026-12-25 Fri 03:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -112,15 +112,15 @@ class ShareToPluginTest {
     fun anAddressTheOtherAppMayNotReadIsRefused() {
         val other = Uri.parse("content://com.example.other/1")
         // Named, but not given.
-        assertNull(PluginShare.picture(context, picture(other)))
-        assertNull(PluginShare.picture(context, given(picture(other), Uri.parse("content://com.example.other/2"))))
-        assertNotNull(PluginShare.picture(context, given(picture(other), other)))
+        assertNull(PluginShare.file(context, picture(other)))
+        assertNull(PluginShare.file(context, given(picture(other), Uri.parse("content://com.example.other/2"))))
+        assertNotNull(PluginShare.file(context, given(picture(other), other)))
         for (own in listOf(
             "content://${context.packageName}.fileprovider/x",
             "content://0@${context.packageName}.pictures/x",
             "file://${context.filesDir}/x",
             "android.resource://${context.packageName}/1",
-        )) Uri.parse(own).let { assertNull(own, PluginShare.picture(context, given(picture(it), it))) }
+        )) Uri.parse(own).let { assertNull(own, PluginShare.file(context, given(picture(it), it))) }
         // Of another type.
         assertNull(PluginShare.item(context, Intent(Intent.ACTION_SEND).setType("image/png").putExtra(Intent.EXTRA_STREAM, "text")))
         assertNull(PluginShare.item(context, Intent(Intent.ACTION_VIEW).putExtra(Intent.EXTRA_TEXT, "words")))

@@ -224,8 +224,8 @@
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|smallestScreenSize|uiMode|density|assetsPaths"
             android:windowSoftInputMode="adjustResize|stateAlwaysHidden" />
 
-        <!-- Add to Notes: text another app shares (its share menu) or text selected in it (the menu over
-             the selection) becomes a new note at once, and a bar over that app says so, with Open
+        <!-- Add to Notes: text or a text file another app shares (its share menu) or text selected in it (the
+             menu over the selection) becomes a new note at once, and a bar over that app says so, with Open
              (ui/notes/ShareToNotesActivity.kt).
              - Theme.Kolahal.Share: a floating, see-through window at the bottom; the app stays in front under it.
              - taskAffinity "": never home's task, so home isn't brought forward: it opens over the other app.
@@ -244,6 +244,8 @@
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="text/plain" />
+                <!-- What Android calls an .md file. -->
+                <data android:mimeType="text/markdown" />
             </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.PROCESS_TEXT" />

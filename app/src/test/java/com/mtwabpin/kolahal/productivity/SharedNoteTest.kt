@@ -1,7 +1,8 @@
-// LAST_UPDATED: [2026-12-18 Fri 16:51]
+// LAST_UPDATED: [2026-12-25 Fri 03:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
+import com.mtwabpin.kolahal.documents.TextFiles
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -92,6 +93,49 @@ class SharedNoteTest {
         assertTrue(note.cut)
         assertEquals("x".repeat(SharedNote.MAX_CHARS - 1), note.text)
         assertFalse(Character.isHighSurrogate(note.text.last()))
+    }
+
+    private fun file(text: String, name: String? = "Groceries.txt") = SharedNote.ofFile(text.toByteArray(), name)
+
+    /** A shared text file is a note under its name, without the ending. */
+    @Test
+    fun aFileIsItsNameThenItsText() {
+        assertEquals(SharedFile.Note(SharedNote("Groceries\noat milk\neggs")), file("oat milk\r\neggs\r\n"))
+        assertEquals(SharedFile.Note(SharedNote("Trip plan\n- pack")), file("- pack", "Trip plan.MD"))
+        // What isn't a text file's ending stays, and a file without a name has none.
+        assertEquals(SharedFile.Note(SharedNote("notes.2026\noat milk")), file("oat milk", "notes.2026"))
+        assertEquals(SharedFile.Note(SharedNote("oat milk")), file("oat milk", null))
+    }
+
+    /** A text with a title of its own keeps it: a heading, or the file's name. */
+    @Test
+    fun aFileWithATitleKeepsIt() {
+        assertEquals(SharedFile.Note(SharedNote("# Trip plan\n\nPack")), file("\uFEFF\n# Trip plan\n\nPack\n", "notes.md"))
+        assertEquals(SharedFile.Note(SharedNote("Groceries\noat milk")), file("Groceries\noat milk"))
+        // A tag, or a number sign alone, is no heading.
+        assertEquals(SharedFile.Note(SharedNote("Groceries\n#home eggs")), file("#home eggs"))
+    }
+
+    /** What is no text, too large or empty is refused, and says why. */
+    @Test
+    fun aFileThatCantBeANoteSaysWhy() {
+        val png = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0x0D)
+        assertEquals(SharedFile.None(SharedFile.NOT_TEXT), SharedNote.ofFile(png, "photo.txt"))
+        assertEquals(SharedFile.None(SharedFile.NOT_TEXT), SharedNote.ofFile("ä".toByteArray(Charsets.ISO_8859_1), "old.txt"))
+        assertEquals(SharedFile.None(SharedFile.TOO_LARGE), SharedNote.ofFile(ByteArray(TextFiles.MAX_BYTES + 1) { 'x'.code.toByte() }, "log.txt"))
+        assertEquals(SharedFile.None(SharedFile.TOO_LARGE), file("\n".repeat(TextFiles.MAX_LINES)))
+        // Its name alone is no note.
+        assertEquals(SharedFile.None(SharedFile.EMPTY), file(""))
+        assertEquals(SharedFile.None(SharedFile.EMPTY), file(" \n\n"))
+    }
+
+    /** Longer than a note keeps, but a file the editor would open: cut as a shared text is. */
+    @Test
+    fun aLongFileIsCut() {
+        val read = file("x".repeat(SharedNote.MAX_CHARS + 10)) as SharedFile.Note
+        assertTrue(read.note.cut)
+        assertEquals(SharedNote.MAX_CHARS, read.note.text.length)
+        assertTrue(read.note.text.startsWith("Groceries\nxxx"))
     }
 
     /** What the cut leaves ends in no spaces. */

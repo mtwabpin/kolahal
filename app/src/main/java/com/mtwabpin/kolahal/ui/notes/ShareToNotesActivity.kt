@@ -1,8 +1,10 @@
-// LAST_UPDATED: [2026-12-18 Fri 16:51]
+// LAST_UPDATED: [2026-12-25 Fri 03:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.notes
 
+import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.view.Gravity
 import android.view.MotionEvent
@@ -36,8 +38,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.lifecycle.lifecycleScope
 import com.mtwabpin.kolahal.data.Config
+import com.mtwabpin.kolahal.documents.ContentDocuments
+import com.mtwabpin.kolahal.documents.TextFiles
 import com.mtwabpin.kolahal.productivity.NoteStore
+import com.mtwabpin.kolahal.productivity.SharedFile
 import com.mtwabpin.kolahal.productivity.SharedNote
+import com.mtwabpin.kolahal.script.PluginShare
 import com.mtwabpin.kolahal.terminal.GuiWindow
 import com.mtwabpin.kolahal.ui.GuiWindows
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
@@ -56,6 +62,8 @@ import java.util.Locale
  * Add to Notes: text from another app becomes a new note at once, and the person stays in that app.
  * - From its share menu ([Intent.ACTION_SEND], `text/plain`): the text, with the subject as its first
  *   line when there is one (a web page: its title, then its link) ([SharedNote.of]).
+ * - A text file from there ([Intent.EXTRA_STREAM], without a text beside it): what it holds, under its
+ *   name ([SharedNote.ofFile]).
  * - From the menu over selected text ([Intent.ACTION_PROCESS_TEXT]): the selection. Nothing is given
  *   back, so the selection stays as it was.
  *
@@ -95,23 +103,36 @@ class ShareToNotesActivity : ComponentActivity() {
         }
         // After setContent: a floating window gets its own size there.
         placeAtTheBottom()
-        val note = sharedNote(intent)
-        if (note == null) {
-            shown = Shown(NOTHING_TO_SAVE)
+        val shared = sharedFile(this, intent)
+        val words = if (shared == null) sharedNote(intent) else null
+        if (shared == null && words == null) {
+            // A file that Kolahal may not open is there, but can't be read.
+            val file = runCatching { intent.hasExtra(Intent.EXTRA_STREAM) }.getOrDefault(false)
+            shown = Shown(if (file) SharedFile.NOT_OPENED else NOTHING_TO_SAVE)
             return
         }
         lifecycleScope.launch {
             // Saved even when the person leaves at once: the bar can go, the note mustn't.
-            val id = withContext(Dispatchers.IO + NonCancellable) {
-                runCatching { NoteStore.get(applicationContext).add(note.text) }.getOrNull()?.takeIf { it > 0 }
+            val done = withContext(Dispatchers.IO + NonCancellable) {
+                when (val read = if (shared != null) fileNote(applicationContext, shared) else null) {
+                    is SharedFile.None -> Shown(read.why)
+                    is SharedFile.Note -> save(read.note)
+                    null -> words?.let(::save) ?: Shown(NOTHING_TO_SAVE)
+                }
             }
-            shown = when {
-                id == null -> Shown(NOT_SAVED)
-                note.cut -> Shown(SAVED + "\n" + cutTo(SharedNote.MAX_CHARS), id)
-                else -> Shown(SAVED, id)
-            }
+            shown = done
             // The window's name, which TalkBack may read too.
-            title = if (id != null) SAVED else NOT_SAVED
+            title = if (done.note != null) SAVED else done.message
+        }
+    }
+
+    /** Saves [note], off the main thread, and says what the bar says then. */
+    private fun save(note: SharedNote): Shown {
+        val id = runCatching { NoteStore.get(applicationContext).add(note.text) }.getOrNull()?.takeIf { it > 0 }
+        return when {
+            id == null -> Shown(NOT_SAVED)
+            note.cut -> Shown(SAVED + "\n" + cutTo(SharedNote.MAX_CHARS), id)
+            else -> Shown(SAVED, id)
         }
     }
 
@@ -202,6 +223,22 @@ class ShareToNotesActivity : ComponentActivity() {
 
         /** The bar's second line when the text was longer than a note keeps. */
         fun cutTo(max: Int) = "Cut to the first ${"%,d".format(Locale.ROOT, max)} characters"
+
+        /**
+         * The text file [intent] shares, or null when it shares none, or one Kolahal may not open ([PluginShare.file]).
+         * An app that sends a text with its file means the text.
+         */
+        fun sharedFile(context: Context, intent: Intent?): Uri? = runCatching {
+            intent?.takeIf { it.action == Intent.ACTION_SEND && it.getCharSequenceExtra(Intent.EXTRA_TEXT).isNullOrBlank() }
+                ?.let { PluginShare.file(context, it) }
+        }.getOrNull()
+
+        /** The note from [file], or why there is none. Call it off the main thread. */
+        fun fileNote(context: Context, file: Uri): SharedFile = runCatching {
+            val source = ContentDocuments(context)
+            val address = file.toString()
+            SharedNote.ofFile(source.read(address, TextFiles.MAX_BYTES), source.info(address).takeIf { it.listed }?.name)
+        }.getOrElse { SharedFile.None(SharedFile.NOT_OPENED) }
 
         /** The note from what [intent] brings: a share's text and subject, or the selected text. */
         fun sharedNote(intent: Intent?): SharedNote? = runCatching {

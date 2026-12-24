@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:41]
+// LAST_UPDATED: [2026-12-25 Fri 03:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -73,7 +73,7 @@ import kotlin.concurrent.thread
  * It shows the sheet for a single plugin too: any app can open this window without the share menu,
  * and Android doesn't tell the two apart, so the tap here is what shows that you want it. Only
  * [ScriptScheduler.runIfOn], after that tap, starts a plugin. For the same reason:
- * - what the intent holds is read as untrusted ([PluginShare.item], [PluginShare.picture]);
+ * - what the intent holds is read as untrusted ([PluginShare.item], [PluginShare.file]);
  * - a tap counts only once the sheet has shown for a moment ([SETTLE_MS]), and not through another
  *   app's window over it.
  *
@@ -129,7 +129,7 @@ class ShareToPluginActivity : ComponentActivity() {
     private fun share(item: PluginShare.Item, script: Script, label: String) {
         if (sharingWith != null || SystemClock.uptimeMillis() - shownAt < SETTLE_MS) return
         sharingWith = label
-        val picture = if (item.picture) PluginShare.picture(this, intent) ?: return close(NOTHING) else null
+        val picture = if (item.picture) PluginShare.file(this, intent) ?: return close(NOTHING) else null
         lifecycleScope.launch { close(handOver(applicationContext, item, script.id, picture) ?: "Shared with $label") }
     }
 

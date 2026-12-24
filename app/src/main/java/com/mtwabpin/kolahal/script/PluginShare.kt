@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 02:31]
+// LAST_UPDATED: [2026-12-25 Fri 03:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -91,7 +91,7 @@ internal object PluginShare {
     fun item(context: Context, intent: Intent?): Item? = runCatching {
         if (intent?.action != Intent.ACTION_SEND) return null
         val image = isImage(intent)
-        if (image && picture(context, intent) == null) return null
+        if (image && file(context, intent) == null) return null
         item(
             intent.getCharSequenceExtra(Intent.EXTRA_TEXT),
             intent.getCharSequenceExtra(Intent.EXTRA_SUBJECT) ?: intent.getCharSequenceExtra(Intent.EXTRA_TITLE),
@@ -103,13 +103,14 @@ internal object PluginShare {
     private fun isImage(intent: Intent) = intent.type.orEmpty().startsWith("image/", ignoreCase = true)
 
     /**
-     * The address of the picture that [intent] shares, or null for one that Kolahal won't open:
+     * The address of the file that [intent] shares, a picture for a plugin or a text file for Notes, or null for one
+     * that Kolahal won't open:
      * - only a `content:` address, and never one of Kolahal's own providers;
      * - only one that Android gave this window with the share: it is in the intent's clip, with the flag to
      *   read it. Android checks then that the app that shared may read it itself. Without this check,
      *   an app could name a file that only Kolahal may read, such as one in a folder you picked.
      */
-    fun picture(context: Context, intent: Intent): Uri? = runCatching {
+    fun file(context: Context, intent: Intent): Uri? = runCatching {
         val uri = IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java) ?: return null
         val clip = intent.clipData ?: return null
         val given = intent.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION != 0 &&
