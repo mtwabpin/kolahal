@@ -257,6 +257,12 @@ class Backup(private val context: Context) {
         val root =
             Json.parse(file.text) as? Map<*, *> ?: throw IllegalStateException("not a Kolahal backup")
         if (root["kolahal"] == null) throw IllegalStateException("not a Kolahal backup (missing \"kolahal\")")
+        // Asked before anything is replaced. The databases of the plugins are on the phone by now, and are only moved.
+        if (root["data"] is Map<*, *>) roomFor(utf8Size(file.text)).let { needs ->
+            if (context.filesDir.usableSpace < needs) throw java.io.IOException(
+                "${Saving.FULL}\nThis backup needs ${needs / (1024 * 1024)} MB free\nNothing on the phone changed"
+            )
+        }
         return try {
             restore(root, file)
         } catch (e: Throwable) {
@@ -697,6 +703,12 @@ class Backup(private val context: Context) {
 
         /** Whether an eager alias's [body] presses Enter: its last word is `RET`, as the prompt reads it. */
         private fun pressesEnter(body: String): Boolean = body == "RET" || body.endsWith(" RET")
+
+        /**
+         * The free storage that a full restore of a kolahal.json of [size] bytes needs: its rows are written beside the
+         * database first, and then into it.
+         */
+        internal fun roomFor(size: Long): Long = 2 * size + 1024 * 1024
 
         /**
          * What [TooBig] says to make smaller, for a backup of [size] bytes whose shader photos take [photos]: the photos

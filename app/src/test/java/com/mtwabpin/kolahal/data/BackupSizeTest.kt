@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:40]
+// LAST_UPDATED: [2026-12-25 Fri 00:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -27,6 +27,13 @@ class BackupSizeTest {
             val s = String(CharArray(r.nextInt(0, 40)) { pool[r.nextInt(pool.length)] })
             assertEquals(s.toByteArray().size.toLong(), utf8Size(s))
         }
+    }
+
+    /** Room for the rows twice: beside the database, then in it. A phone with less is told before anything is replaced. */
+    @Test
+    fun aRestoreNeedsRoomForItsRowsTwice() {
+        val mb = 1024L * 1024
+        assertEquals(21 * mb, Backup.roomFor(10 * mb))
     }
 
     /** A backup too big to import names what to make smaller: the shader photos when they are more than half of it, else the log. */

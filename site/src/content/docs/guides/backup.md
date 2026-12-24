@@ -73,8 +73,9 @@ When you import a file:
 - Kolahal 1.12 and older can't import the zip. To use a backup there, unpack it and import `kolahal.json`, which has everything but the databases.
 - Unknown or invalid settings are skipped and listed. So is an entry under `data` that doesn't fit, such as an item of a feed
   that you took out of the file.
-- If the import can't finish, for example because the phone's storage is full, Kolahal says so and restarts. Some of what was
-  on the phone is replaced by then. Import the file again.
+- If the phone doesn't have enough free storage for the backup, Kolahal says how much it needs, and changes nothing.
+- If the import can't finish, Kolahal says so and restarts. Some of what was on the phone is replaced by then. Import the
+  file again.
 - Aliases with the same name as a built-in command are skipped.
 - **New plugins are imported switched off.** This lets you review them before they run on a timer.
 - A plugin that already exists (same name and language) keeps its `enabled` flag only if its code

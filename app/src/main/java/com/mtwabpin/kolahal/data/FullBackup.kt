@@ -4,12 +4,12 @@ package com.mtwabpin.kolahal.data
 
 import android.content.ContentValues
 import android.content.Context
+import android.content.SharedPreferences
 import android.database.Cursor
 import android.database.sqlite.SQLiteConstraintException
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteDatatypeMismatchException
 import android.util.Base64
-import androidx.core.content.edit
 import androidx.core.database.sqlite.transaction
 import com.mtwabpin.kolahal.apps.AppPrefs
 import com.mtwabpin.kolahal.apps.ProfileMemory
@@ -26,6 +26,7 @@ import com.mtwabpin.kolahal.feeds.FeedDb
 import com.mtwabpin.kolahal.script.HostApi
 import com.mtwabpin.kolahal.script.ScriptOptions
 import com.mtwabpin.kolahal.widgets.WidgetRef
+import java.io.IOException
 
 /**
  * The raw half of a backup: the preference files and database tables that hold user data ([PREFS],
@@ -170,7 +171,7 @@ object FullBackup {
                 "config" -> entries.filterValues { tagged -> (tagged as? Map<*, *>)?.keys?.none { it in TYPED } == true }
                 else -> entries
             }
-            importPrefs(context, PREFS.getValue(file), safe)
+            importPrefs(PREFS.getValue(file).open(context), safe)
         }
         // The log's marks came as kv rows. Now that the lines are in, no mark may point past the newest one ([LogMarks.restored]).
         LogRepository.get(context).let { it.marks.restored(it.maxId()) }
@@ -307,13 +308,14 @@ object FullBackup {
     /** The tag [importPrefs] reads [tagged] by: the first of [TYPED] it has, else `s`. */
     private fun tagIn(tagged: Map<*, *>): String = listOf("b", "i", "l", "f", "set").firstOrNull { it in tagged } ?: "s"
 
-    private fun importPrefs(context: Context, prefs: Stores.Prefs, entries: Map<*, *>) {
-        val file = prefs.open(context)
+    /** Makes [entries], tagged as [exportPrefs] tags them, what the preference [file] holds. Throws when they can't be stored. */
+    internal fun importPrefs(file: SharedPreferences, entries: Map<*, *>) {
         // A value of another kind than this phone holds under the key (only an edited file has one) is left out:
         // Kolahal reads each key as one kind, and Android throws for another, at every start.
         val kinds = file.all.mapValues { (_, v) -> tagOf(v) }
-        // Use commit, not apply, because the app restarts right after a restore.
-        file.edit(commit = true) {
+        // Use commit, not apply, because the app restarts right after a restore, and only commit says when it couldn't be
+        // written: the settings would be the file's until the restart, and the old ones again after it.
+        val stored = file.edit().apply {
             clear()
             entries.forEach { (k, tagged) ->
                 val key = k?.toString() ?: return@forEach
@@ -332,7 +334,8 @@ object FullBackup {
                     else -> putString(key, m["s"]?.toString())
                 }
             }
-        }
+        }.commit()
+        if (!stored) throw IOException("The phone's storage can't be written")
     }
 
     // ---- tables ------------------------------------------------------------------------------
