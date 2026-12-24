@@ -56,7 +56,7 @@ for a [one-off](#one-off-shaders)), beside **Edit**.
 
 - Some take a [photo](#a-photo) you pick: its row, over the parameters, has **Choose…**, which opens Android's photo
   picker, and **Remove**. Until you choose one it says **Theme colors**, or **No photo yet** for `photo-frame`.
-- Some shaders have **parameters**, such as the amount of snow: sliders under the preview, which follows them as you
+- Some shaders have **parameters**, such as the amount of snow: sliders on the panel, and the picture follows them as you
   drag. To type a number instead, long-press the parameter's name or its value. **Reset**, at the end of the **Parameters**
   heading, sets them all to their defaults; it shows once one differs.
 - A parameter that [follows a value](#values-to-follow) is one line: what it follows, its value and a thin bar for it.
@@ -288,7 +288,7 @@ A shader can make the screen hard to read. These always work:
 
 - Type `shader off`. The keyboard and the prompt work, even when you can't see them.
 - Hold two fingers still on the screen for a second.
-- **Turn off** in the details of the one in use, on the **Shaders** tab, which has no shader over it.
+- **Turn off** in the details of the one in use, on the **Shaders** tab. The tab and the panel have no shader over them.
 - `config set screen.shader off`.
 
 Shaders also stop on their own:
