@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:54]
+// LAST_UPDATED: [2026-12-25 Fri 00:31]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -24,6 +24,17 @@ class TodoActionsTest {
     fun deleteFinishedCountsTheTodos() {
         assertEquals("Deleted 1 finished todo", TodoActions.deletedFinished(1))
         assertEquals("Deleted 4 finished todos", TodoActions.deletedFinished(4))
+    }
+
+    /** With a tag picked or in a search, Delete finished takes only the todos shown, and says which. */
+    @Test
+    fun deleteFinishedSaysWhichTodos() {
+        assertEquals("Delete finished", TodoActions.deleteFinishedLabel(null, found = false))
+        assertEquals("Delete finished tagged #home", TodoActions.deleteFinishedLabel("home", found = false))
+        assertEquals("Delete finished results", TodoActions.deleteFinishedLabel(null, found = true))
+        assertEquals("Deleted 1 finished todo tagged #home", TodoActions.deletedFinished(1, "home"))
+        assertEquals("No finished todos to delete", TodoActions.noneFinished())
+        assertEquals("No finished todos tagged #home to delete", TodoActions.noneFinished("home"))
     }
 
     @Test

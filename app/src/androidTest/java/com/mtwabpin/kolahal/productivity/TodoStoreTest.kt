@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:47]
+// LAST_UPDATED: [2026-12-25 Fri 00:31]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
@@ -101,6 +101,19 @@ class TodoStoreTest {
         } finally {
             others.putBack()
         }
+    }
+
+    /** With ids, only the finished todos among them go: the ones a list shows while a tag is picked. */
+    @Test
+    fun takeDoneAmongTheShownLeavesTheRest() {
+        val open = store.add("$MARK open", tags = listOf("tdtesthome"))
+        val home = store.add("$MARK home done", tags = listOf("tdtesthome"))
+        val work = store.add("$MARK work done", tags = listOf("tdtestwork"))
+        store.setDone(home, true)
+        store.setDone(work, true)
+        assertEquals(emptyList<TodoStore.Kept>(), store.takeDone(emptyList()))
+        assertEquals(listOf(home), store.takeDone(listOf(open, home)).map { it.id })
+        assertEquals(setOf(open, work), mine().map { it.id }.toSet())
     }
 
     /** A new todo goes last; Move up, Move down and a drag's new order move it among the open ones; a pin puts it first. */

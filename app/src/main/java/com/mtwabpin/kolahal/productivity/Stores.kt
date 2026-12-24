@@ -457,8 +457,12 @@ class TodoStore private constructor(context: Context) {
     /** Deletes todo [id] and hands it back, for Undo ([restore]). Null when there is no such todo. */
     fun take(id: Long): Kept? = takeWhere("id = ?", arrayOf(id.toString())).firstOrNull()
 
-    /** Deletes the finished todos, as [clearDone] does, and hands them back for Undo ([restore]). */
-    fun takeDone(): List<Kept> = takeWhere("done = 1", null)
+    /**
+     * Deletes the finished todos, as [clearDone] does, and hands them back for Undo ([restore]). With [among], only
+     * those whose id is in it: the ones a list shows while a tag or a search leaves others out.
+     */
+    fun takeDone(among: Collection<Long>? = null): List<Kept> =
+        takeWhere(if (among == null) "done = 1" else "done = 1 AND id IN (${among.joinToString(",")})", null)
 
     /**
      * Todo [id] as it is now, for Undo of a change to it: [restore] puts it back so. A tick, a todo's page as it

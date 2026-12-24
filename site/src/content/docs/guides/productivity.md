@@ -106,7 +106,8 @@ with that id.
   the todos with every word you type in their text, description or tags, finished ones too, whatever
   tag is picked. × or Back closes it.
 - The menu (⋮), in the title row, has **Reorder** and **Delete finished**, as `todo clear` does, with
-  Undo too.
+  Undo too. With a tag picked, or in a search, it deletes only the finished todos shown, and its name
+  says so: **Delete finished tagged #work**, **Delete finished results**.
 - **Reorder** shows a handle at the end of each todo that isn't pinned: drag one by its handle to
   move it; held near the top or bottom, the list scrolls. While you reorder, a tap on a row neither
   opens nor ticks it, and the bar at the bottom is hidden. **Done** in the title row, or Back, ends

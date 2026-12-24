@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:56]
+// LAST_UPDATED: [2026-12-25 Fri 00:31]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -190,12 +190,15 @@ class TodoActions(context: Context, private val scope: CoroutineScope, private v
         }
     }
 
-    /** Deletes the finished todos, as `todo clear` does, with Undo. */
-    fun deleteFinished() {
+    /**
+     * Deletes the finished todos, with Undo: all of them, as `todo clear` does, or with [among] only those with these
+     * ids, which a [tag] or a search left in the list.
+     */
+    fun deleteFinished(among: List<Long>? = null, tag: String? = null) {
         scope.launch {
-            val gone = withContext(writes) { saving(NONE_DELETED) { store.takeDone() } } ?: return@launch
-            if (gone.isEmpty()) return@launch host.notice("No finished todos to delete", undo = null, log = true)
-            host.notice(deletedFinished(gone.size), undo = { write { store.restore(gone) } }, log = true)
+            val gone = withContext(writes) { saving(NONE_DELETED) { store.takeDone(among) } } ?: return@launch
+            if (gone.isEmpty()) return@launch host.notice(noneFinished(tag), undo = null, log = true)
+            host.notice(deletedFinished(gone.size, tag), undo = { write { store.restore(gone) } }, log = true)
         }
     }
 
@@ -218,7 +221,19 @@ class TodoActions(context: Context, private val scope: CoroutineScope, private v
         /** What a tick says: [done], or open again. */
         fun ticked(done: Boolean): String = if (done) "Marked done" else "Marked not done"
 
-        /** What Delete finished says when it deleted [n] todos. */
-        fun deletedFinished(n: Int): String = "Deleted $n finished todo${if (n == 1) "" else "s"}"
+        /** What Delete finished is called: it deletes the finished todos the list shows, all of them, a [tag]'s or a search's ([found]). */
+        fun deleteFinishedLabel(tag: String?, found: Boolean): String = when {
+            found -> "Delete finished results"
+            tag != null -> "Delete finished tagged #$tag"
+            else -> "Delete finished"
+        }
+
+        /** What Delete finished says when it deleted [n] todos, with [tag] when only that one's. */
+        fun deletedFinished(n: Int, tag: String? = null): String = "Deleted $n finished todo${if (n == 1) "" else "s"}" + tagged(tag)
+
+        /** What Delete finished says when there was none. */
+        fun noneFinished(tag: String? = null): String = "No finished todos" + tagged(tag) + " to delete"
+
+        private fun tagged(tag: String?): String = if (tag == null) "" else " tagged #$tag"
     }
 }

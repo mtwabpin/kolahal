@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:56]
+// LAST_UPDATED: [2026-12-25 Fri 00:31]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.todo
 
@@ -105,6 +105,7 @@ import com.mtwabpin.kolahal.productivity.TodoOrder
 import com.mtwabpin.kolahal.productivity.TodoSort
 import com.mtwabpin.kolahal.productivity.TodoStore
 import com.mtwabpin.kolahal.productivity.TodoTags
+import com.mtwabpin.kolahal.terminal.TodoActions
 import com.mtwabpin.kolahal.terminal.TodoViewModel
 import com.mtwabpin.kolahal.ui.CommandScreen
 import com.mtwabpin.kolahal.ui.EmptyPage
@@ -200,7 +201,8 @@ internal fun TodoScreen(vm: TodoViewModel, onClose: () -> Unit) {
  * - A long press on a row opens its menu: Pin to top or Unpin and Set date… while it is open, and
  *   Delete. A screen reader has Move up and Move down on a row that can move (Sort on Custom, no search).
  * - The menu beside Sort has Reorder, while the list can be dragged ([TodoReorder.offered]), and
- *   Delete finished. Reorder shows a handle at the end of each open todo that isn't pinned, and a
+ *   Delete finished, which deletes the finished todos shown: with a tag picked only that tag's, in a
+ *   search only those it found, and its name says so. Reorder shows a handle at the end of each open todo that isn't pinned, and a
  *   drag on a handle moves the todo to its place, the list scrolling while it is held near an edge
  *   ([DragEdgeScroll]); the rows then neither open nor tick, the title says Reorder, the composer is
  *   hidden, and Done in the title row (or Back) ends it. With it off there are no handles and no drag.
@@ -398,13 +400,16 @@ private fun TodoList(vm: TodoViewModel, snackbar: SnackbarHostState, onClose: ()
                                 },
                                 modifier = Modifier.testTag("todo-reorder"),
                             )
+                            // Only the finished todos shown go: a search's while there is one, else the picked tag's.
+                            val found = searching && query.isNotBlank()
+                            val ofTag = tag.takeIf { !searching }
                             DropdownMenuItem(
-                                text = { Text("Delete finished") },
+                                text = { Text(TodoActions.deleteFinishedLabel(ofTag, found)) },
                                 leadingIcon = { Icon(painterResource(R.drawable.ic_clear_all), null) },
                                 shape = MenuDefaults.itemShape(count - 1, count).shape,
                                 onClick = {
                                     menu = false
-                                    actions.deleteFinished()
+                                    actions.deleteFinished(finished.map { it.id }.takeIf { found || ofTag != null }, ofTag)
                                 },
                             )
                         }
