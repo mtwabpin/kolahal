@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 15:09]
+// LAST_UPDATED: [2026-12-24 Thu 16:13]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -1267,17 +1267,17 @@ internal object WidgetWords {
     /**
      * The height of each of a list's rows, in dp. [shown] of [count] rows are drawn ([rowsShown]),
      * each at least [rowDp] tall, with [gapDp] between two, in a box [heightDp] tall.
-     * - They grow to share the box's height evenly, up to [ROW_MAX_DP]: a short list fills its
+     * - They grow to share the box's height evenly, up to [maxDp]: a short list fills its
      *   card, and so do the rows of a long one before "+3 more", as the mockup has them.
      * - When some are left out, [moreDp] is kept for the "+3 more" line under them (0 where it is
      *   elsewhere, as at the end of the name line).
      * - A row never gets smaller than [rowDp].
      */
-    fun rowHeight(count: Int, shown: Int, heightDp: Float, rowDp: Int, gapDp: Int = 0, moreDp: Int = 0): Float {
+    fun rowHeight(count: Int, shown: Int, heightDp: Float, rowDp: Int, gapDp: Int = 0, moreDp: Int = 0, maxDp: Int = ROW_MAX_DP): Float {
         if (shown <= 0) return rowDp.toFloat()
         val room = heightDp - if (shown < count) moreDp else 0
         val share = (room + gapDp) / shown - gapDp
-        return share.coerceIn(rowDp.toFloat(), maxOf(rowDp, ROW_MAX_DP).toFloat())
+        return share.coerceIn(rowDp.toFloat(), maxOf(rowDp, maxDp).toFloat())
     }
 
     /**

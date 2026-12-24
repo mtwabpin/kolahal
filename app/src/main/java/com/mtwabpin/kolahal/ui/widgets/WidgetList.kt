@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:56]
+// LAST_UPDATED: [2026-12-24 Thu 16:13]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -88,7 +88,8 @@ private const val MORE_DP = 20
  *   lines ([WidgetWords.textRowDp]).
  * - The rows drawn grow to share the height evenly, up to 56 dp ([WidgetWords.rowHeight]), so
  *   they fill the card: three days of a forecast fill a 2x2 card, and so do three of five todos. Rows under a lead
- *   keep their height, as the mockup's Reminders card has them, and so do rows on a page.
+ *   keep their height, as the mockup's Reminders card has them, or are a little lower where two fit only so
+ *   ([leadRows]). Rows on a page keep theirs too.
  * - A narrow list (under 200 dp) leaves the second lines out, but in a tall card.
  * - A tall card ([listForm]) uses its height: longer titles, and second lines where every row still
  *   fits with them ([tallRows]). One cell wide, a row's texts are under each other ([NarrowRows]).
@@ -98,8 +99,8 @@ private const val MORE_DP = 20
  * - A large list has the card's name over its rows ([CardName]): "Groceries", with "+3 more" at
  *   the end of that line ([NamedRows]). The card's button is at the end of that line too
  *   ([NameLine]); a list without the line has no button. Elsewhere "+3 more" is the line under the rows.
- * - The lead: in a large box, the big value and its label over the rows. A small or a wide box
- *   has room for the lead alone.
+ * - The lead: in a large box, the big value and its label over the rows, with "+3 more" at the end of
+ *   the value's line where it fits beside it. A small or a wide box has room for the lead alone.
  * - With no rows (and no lead): the card's icon and its `empty` words, centered ([EmptyCard]).
  * - The card's badge ([shownBadge]): at the end of the name line in a large box, else at the end
  *   of the first line: the lead's value, or the first row's words, before its trailing text.
@@ -157,11 +158,13 @@ internal fun RowsBody(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((Widg
 
         else -> BoxWithConstraints(Modifier.fillMaxSize()) {
             val form = listForm(maxWidth, maxHeight, LocalOnPage.current)
+            val plan = leadRows(spec, maxWidth, maxHeight, form)
             Column(Modifier.fillMaxSize()) {
-                LeadLine(lead, MaterialTheme.typography.headlineMedium, centered = false, badge, role, form)
+                Box(if (plan != null) Modifier.height(plan.leadDp.dp) else Modifier) {
+                    LeadLine(lead, MaterialTheme.typography.headlineMedium, centered = false, badge, role, form, plan?.more ?: 0)
+                }
                 if (spec.items.isNotEmpty()) {
-                    Spacer(Modifier.height(8.dp))
-                    // Under a lead the rows keep their height, as the mockup's Reminders card has them.
+                    Spacer(Modifier.height(LEAD_GAP_DP.dp))
                     Box(
                         Modifier
                             .weight(1f)
@@ -171,8 +174,10 @@ internal fun RowsBody(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((Widg
                             spec.items,
                             onTap,
                             roleColor(spec.base),
-                            fill = false,
+                            growDp = plan?.growDp ?: 0,
                             pictures = RowPictures.shape(spec.avatars),
+                            moreDp = if (plan != null) 0 else MORE_DP,
+                            least = plan?.least,
                             form = form,
                         )
                     }
@@ -181,6 +186,49 @@ internal fun RowsBody(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((Widg
         }
     }
 }
+
+/** The room under a list's lead, over its rows, in dp. */
+private const val LEAD_GAP_DP = 8
+
+/**
+ * How a list's rows go under its lead where "+3 more" is at the end of the lead's line ([leadRows]): the lead is
+ * [leadDp] tall, [more] rows are left out, and a row is [least] tall at least, or null for its usual least, and
+ * grows to [growDp].
+ */
+private class LeadRows(val leadDp: Int, val more: Int, val least: Int?, val growDp: Int)
+
+/**
+ * The rows of [spec] under its lead in a large card [width] wide and [height] tall ([LeadRows]), as many as fit.
+ * "+3 more" is at the end of the value's line, as it is at the end of a name line, so it takes no room of the
+ * rows'. Where only one row of the usual height fits, the rows may be as low as with the name hidden
+ * ([NAMELESS_ROW_DP]), so a second one shows. Null on a page, where every row shows, one cell wide, and where the
+ * words don't fit beside the value: "+3 more" is under the rows there.
+ */
+@Composable
+private fun leadRows(spec: WidgetSpec.Rows, width: Dp, height: Dp, form: ListForm?): LeadRows? {
+    val lead = spec.lead ?: return null
+    if (LocalOnPage.current || form == ListForm.NARROW || spec.items.isEmpty()) return null
+    val type = MaterialTheme.typography
+    val valueDp = titleWidthDp(lead.value, type.headlineMedium) + (lead.unit?.let { titleWidthDp(it, type.titleMedium) + 4f } ?: 0f)
+    val badgeDp = shownBadge(spec, WidgetSizes.Box.LARGE)?.let { titleWidthDp(it, type.labelMediumEmphasized) + 16f + BADGE_GAP.value } ?: 0f
+    if (valueDp + badgeDp + 8f + titleWidthDp("+${spec.items.size} more", type.labelMedium) > width.value) return null
+    val leadDp = linesDp(type.headlineMedium) +
+        (lead.label?.let { textDp(AnnotatedString(it), type.bodySmall, width.value.toInt(), maxLines = if (form == ListForm.TALL) 2 else 1) } ?: 0)
+    val roomDp = height.value.toInt() - leadDp - LEAD_GAP_DP
+    val usual = listRowDp(spec.items, listDetails(spec.items, width.value), page = false)
+    val least = NAMELESS_ROW_DP.takeIf { spec.items.size > 1 && 2 * usual > roomDp }
+    val shown = if (form == ListForm.TALL) {
+        plainTallRows(spec.items, width, roomDp.toFloat(), moreDp = 0, pictures = true, least, usual).shown
+    } else {
+        WidgetWords.rowsShown(spec.items.size, roomDp, listRowDp(spec.items, listDetails(spec.items, width.value), page = false, least), 0)
+    }
+    return LeadRows(leadDp, spec.items.size - shown, least, usual)
+}
+
+/** How wide [text] is on one line in [style], in dp. */
+@Composable
+private fun titleWidthDp(text: String, style: TextStyle): Float =
+    with(LocalDensity.current) { titleWidth(AnnotatedString(text), style).toDp().value }
 
 /** The room under a large list's name line, over its rows, in dp ([NamedRows]). */
 private const val NAME_GAP_DP = 8
@@ -311,7 +359,7 @@ internal fun nameLineDp(): Int =
  * A list's lead: the value big, its unit small, and the label under them. The card's [badge], in
  * [role], is at the end of the value's line where it fits beside it ([BadgedLine]). In a tall card
  * ([form]) the label takes two lines, or in a narrow one three, and there the unit goes under a value
- * it doesn't fit beside ([BesideOrUnder]).
+ * it doesn't fit beside ([BesideOrUnder]). With [more] rows left out under it, "+3 more" ends the value's line.
  */
 @Composable
 private fun LeadLine(
@@ -321,11 +369,12 @@ private fun LeadLine(
     badge: String? = null,
     role: Color = Color.Unspecified,
     form: ListForm? = null,
+    more: Int = 0,
 ) {
     val type = MaterialTheme.typography
     val muted = lookColors().muted
     val unit = lead.unit
-    Column(horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start) {
+    val value = @Composable {
         BadgedLine(badge, role) {
             if (form == ListForm.NARROW && unit != null) BesideOrUnder(
                 first = { BigText(lead.value, style) },
@@ -350,6 +399,12 @@ private fun LeadLine(
                 }
             }
         }
+    }
+    Column(horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start) {
+        if (more > 0) Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) { value() }
+            MoreWords(more, muted)
+        } else value()
         lead.label?.let {
             Text(
                 it,
@@ -379,7 +434,7 @@ private fun plainTallRows(
     moreDp: Int,
     pictures: Boolean,
     least: Int? = null,
-    fill: Boolean = true,
+    growDp: Int = WidgetWords.ROW_MAX_DP,
 ): TallRows {
     val type = MaterialTheme.typography
     val mark = LocalDoneMark.current
@@ -400,7 +455,7 @@ private fun plainTallRows(
         roomDp,
         moreDp.toFloat(),
         WidgetWords.textRowDp(least?.let { minOf(own, it) } ?: own, linesDp(type.bodyMedium)),
-        growDp = if (fill) WidgetWords.ROW_MAX_DP.toFloat() else 0f,
+        growDp = growDp.toFloat(),
         style = type.bodyMedium,
         endStyle = type.labelLarge,
         detailsFit = listBars(items, width, true, picture?.dp)?.marks == listBars(items, width, false, picture?.dp)?.marks,
@@ -437,13 +492,13 @@ internal fun listRowLeastDp(items: List<WidgetSpec.Row>, details: Boolean, page:
 
 /**
  * A list's rows, as many as fit the box, then "+3 more" ([RowsBody]); on a plugin's page
- * ([LocalOnPage]), every row, each as tall as its title's one or two lines ([pageRows]). With
- * [fill], the rows drawn share the box's height (up to [WidgetWords.ROW_MAX_DP] each), less the
+ * ([LocalOnPage]), every row, each as tall as its title's one or two lines ([pageRows]). The
+ * rows drawn share the box's height (up to [growDp] each; with 0 they keep their own), less the
  * "+3 more" line, but not on a page. [role] is the card's color, for the bars of rows with a range.
  * The card's [badge] is on the first row ([ListRow]). With [pictures] (a large box's), rows with an
  * `image` have it at their start in that shape, and rows with an `app` its icon, as big as the rows'
- * height lets it be ([RowPictures.plainDp]). With [moreDp] 0, "+3 more" is elsewhere (the name
- * line's end, [NamedRows]) and the rows take all the room; with [moreEnds] too, it ends the last
+ * height lets it be ([RowPictures.plainDp]). With [moreDp] 0, "+3 more" is elsewhere (the end of
+ * the name line, [NamedRows], or of the lead's, [leadRows]) and the rows take all the room; with [moreEnds] too, it ends the last
  * row ([NamelessRows]). With [moreAtEnd] its line is at the list's end side. [least] lets rows be
  * lower than their own least height ([NAMELESS_ROW_DP]). In a tall card ([form]) the rows are the ones
  * [plainTallRows] picks, or in a narrow one [NarrowRows], which always has "+3 more" under them.
@@ -455,7 +510,7 @@ private fun RowList(
     items: List<WidgetSpec.Row>,
     onTap: ((WidgetTap) -> Unit)?,
     role: Color,
-    fill: Boolean = true,
+    growDp: Int = WidgetWords.ROW_MAX_DP,
     badge: String? = null,
     pictures: Shape? = null,
     moreDp: Int = MORE_DP,
@@ -476,13 +531,13 @@ private fun RowList(
             pictures ?: RowPictures.shape(false),
             lookColors(role = role).card,
             check = MaterialTheme.colorScheme.primary,
-            growDp = if (fill) WidgetWords.ROW_MAX_DP.toFloat() else 0f,
+            growDp = growDp.toFloat(),
         )
         return
     }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val plan = if (form == ListForm.TALL) {
-            plainTallRows(items, maxWidth, maxHeight.value, moreDp, pictures != null, least, fill)
+            plainTallRows(items, maxWidth, maxHeight.value, moreDp, pictures != null, least, growDp)
         } else null
         val details = plan?.details ?: listDetails(items, maxWidth.value)
         val rowDp = listRowDp(items, details, all, least.takeUnless { all })
@@ -492,12 +547,13 @@ private fun RowList(
         val moreLine = plan?.moreLine ?: (moreDp > 0 && WidgetWords.showsMore(items.size, shown, heightDp, rowDp, moreDp))
         // The rows drawn share the height, so they fill the card. On a page the card is as tall as its
         // rows ([pageListDp]), so each keeps its own height.
-        val rowHeight = if (fill && !all) WidgetWords.rowHeight(
+        val rowHeight = if (!all) WidgetWords.rowHeight(
             items.size,
             shown,
             maxHeight.value,
             rowDp,
             moreDp = if (moreLine) moreDp else 0,
+            maxDp = growDp,
         ).dp else rowDp.dp
         val rows = items.take(shown)
         val picture = pictures?.takeIf { rows.any { it.hasPicture } }
