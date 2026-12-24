@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-21 Sat 14:05]
+// LAST_UPDATED: [2026-12-25 Fri 00:21]
 // REVIEWED: no
 package com.mtwabpin.kolahal
 
@@ -8,6 +8,8 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogRepository
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -62,6 +64,19 @@ class CrashReportsTest {
         CrashReports.announce(context)
         CrashReports.announce(context)
         assertEquals(listOf("crashes share 20260102-120000"), notices(second))
+    }
+
+    /** An end that Android recorded finds the report saved just before it: of its own process, and not an older crash's. */
+    @Test
+    fun anEndFindsItsReport() {
+        report("20260101-120000", "java.lang.IllegalStateException: old")
+        report("20260102-120000", "java.lang.IllegalStateException: new")
+        val now = 1_800_000_000_000L
+        File(dir, "20260101-120000-crash.txt").setLastModified(now - 3_600_000)
+        File(dir, "20260102-120000-crash.txt").setLastModified(now - 2_000)
+        assertTrue(CrashReports.crashOf(context, "test", now)!!.contains(": new"))
+        assertNull(CrashReports.crashOf(context, "test:script", now))
+        assertNull(CrashReports.crashOf(context, "test", now + 3_600_000))
     }
 
     @Test

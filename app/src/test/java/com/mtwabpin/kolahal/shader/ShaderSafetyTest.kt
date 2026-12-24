@@ -1,7 +1,8 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:25]
+// LAST_UPDATED: [2026-12-25 Fri 00:21]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
+import com.mtwabpin.kolahal.CrashText
 import com.mtwabpin.kolahal.data.sha256Hex
 import com.mtwabpin.kolahal.shader.ShaderSafety.Exit
 import com.mtwabpin.kolahal.shader.ShaderSafety.Mark
@@ -508,6 +509,33 @@ class ShaderSafetyTest {
         safety.turnedOn()
         assertFalse(safety.keptFromPages(id))
         assertTrue(safety.version.value > seen)
+    }
+
+    /** A crash that no shader had a part in, such as a card's own, leaves the shaders beside it on. */
+    @Test
+    fun aCrashElsewhereIsNoShadersFault() {
+        fun report(error: String) = CrashText.format("Kolahal", "Android", "x", "crash in com.mtwabpin.kolahal, thread main, drawing the widget weather", error)
+        val card = "java.lang.IllegalArgumentException: maxWidth(-8) must be >= than minWidth(0)\n\tat android.graphics.Canvas.drawRect(Canvas.java:1)\n\tat a.b(c:1)"
+        assertEquals(Exit.OTHER, ShaderSafety.crashed(report(card)))
+        assertEquals(Exit.CRASH, ShaderSafety.crashed(report("$card\nCaused by: x\n\tat android.graphics.RuntimeShader.setInputShader(RuntimeShader.java:9)")))
+        assertEquals(Exit.CRASH, ShaderSafety.crashed(report("$card\n\tat android.graphics.Shader.getNativeInstance(Shader.java:9)")))
+        assertEquals(Exit.CRASH, ShaderSafety.crashed(report("$card\n\tat android.graphics.RenderEffect.createRuntimeShaderEffect(RenderEffect.java:9)")))
+        assertEquals("it may be the shader that took it", Exit.CRASH, ShaderSafety.crashed(report("java.lang.OutOfMemoryError: Failed to allocate")))
+        assertEquals("nobody knows", Exit.CRASH, ShaderSafety.crashed(null))
+        safety.arm(id, Mark.PAGE)
+        safety.arm(third, Mark.PAGE)
+        assertEquals(emptyList<String>(), safety.pageRecover(ShaderSafety.crashed(report(card))))
+        assertFalse(safety.keptFromPages(id) || safety.keptFromPages(third))
+        assertNull(pageArmed)
+    }
+
+    /** A dozen shader cards that ran well are all known: none is marked again as its page comes back. */
+    @Test
+    fun aDozenProvenShadersStayProven() {
+        val ids = (1..12).map { ShaderSafety.id("s$it", "half4 main() {}") }
+        ids.forEach { safety.proven(it, Mark.PAGE) }
+        ids.forEach { safety.arm(it, Mark.PAGE) }
+        assertNull(pageArmed)
     }
 
     /** Only the last few pages' shaders are marked, and kept from the pages. */

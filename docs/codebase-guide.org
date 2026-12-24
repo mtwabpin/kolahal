@@ -941,7 +941,7 @@ The facts are in =shader/=, part of the Model and plain Kotlin where it can be:
   (=overBegin=), and hands it to the window, [[src:ui/shaders/ShaderOverlay.kt::internal object ShaderOverlay][ShaderOverlay]] in =ui/shaders/=: one overlay window
   that takes no touch, set as home is made (=MainActivity=), gone when the shader has run.
 - [[src:shader/ShaderSafety.kt::class ShaderSafety][ShaderSafety]]: a shader is armed in a store before its first frame; if Kolahal dies with it on
-  screen, it is off at the next start. Its mark is a hash of what is drawn (=ShaderMeta.drawing=), so an update that only says
+  screen, it is off at the next start, unless the crash's report names no shader class of Android's (=crashed=). Its mark is a hash of what is drawn (=ShaderMeta.drawing=), so an update that only says
   something else in the header leaves it off. The marks of 1.15 are renamed once (=renew=). =ShaderClock= says when an animated shader's time may move
   (not in battery saver, when hot, or long untouched).
 - =ShaderStore= and =SharedShaders= install shaders from the sources of Get more, and record which file came from where.

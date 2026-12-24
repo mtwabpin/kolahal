@@ -1,12 +1,25 @@
-// LAST_UPDATED: [2026-11-21 Sat 14:05]
+// LAST_UPDATED: [2026-12-25 Fri 00:21]
 // REVIEWED: no
 package com.mtwabpin.kolahal
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CrashTextTest {
+    /** A crash of the plugins' process is not home's, whose name it starts with. */
+    @Test
+    fun aReportSaysWhichProcessCrashed() {
+        fun of(what: String) = CrashText.format("Kolahal", "Android", "x", what, "java.lang.IllegalStateException: boom")
+        val home = "com.mtwabpin.kolahal"
+        assertTrue(CrashText.crashedIn(of("crash in $home, thread main"), home))
+        assertFalse(CrashText.crashedIn(of("crash in $home:script, thread main"), home))
+        assertTrue(CrashText.crashedIn(of("crash in $home:script, thread main"), "$home:script"))
+        assertFalse(CrashText.crashedIn(of("not responding in $home, pid 7"), home))
+    }
+
     private val report = CrashText.format(
         app = "Kolahal 0.3.1 (9, play)",
         device = "Android 16 (API 36) · samsung SM-S911B",

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:23]
+// LAST_UPDATED: [2026-12-25 Fri 00:21]
 // REVIEWED: no
 package com.mtwabpin.kolahal
 
@@ -143,6 +143,14 @@ object CrashReports {
             }
             .sortedByDescending { it.time }
 
+    /** Android may show its "stopped" dialog between a crash and the end of the process, for as long as it is left there: a few minutes at most. */
+    private const val DIALOG_MS = 10 * 60_000L
+
+    /** The text of the report of [process]'s crash, which Android says ended at [at] (milliseconds). Null when none was saved, or it is deleted. */
+    fun crashOf(context: Context, process: String, at: Long): String? =
+        list(context).filter { it.kind == Kind.CRASH && it.time in at - DIALOG_MS..at + 5_000 }
+            .firstNotNullOfOrNull { r -> r.text().takeIf { CrashText.crashedIn(it, process) } }
+
     /** Deletes every report and returns how many there were. */
     fun clear(context: Context): Int {
         val files = dir(context).listFiles().orEmpty()
@@ -265,6 +273,10 @@ object CrashReports {
 internal object CrashText {
     fun format(app: String, device: String, time: String, what: String, body: String): String =
         "Kolahal crash report\n$app\n$device\nWhen: $time\nWhat: $what\n\n$body\n"
+
+    /** Whether [report] is of a crash of the process [name], and not of another one of Kolahal's. */
+    fun crashedIn(report: String, name: String): Boolean =
+        report.lineSequence().take(8).any { it.startsWith("What: ${CrashReports.Kind.CRASH.label} in $name,") }
 
     /** Returns the error's first line: the exception and its message, or the first line Android gave. */
     fun summary(report: String): String =

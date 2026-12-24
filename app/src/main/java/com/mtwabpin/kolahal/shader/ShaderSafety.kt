@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:25]
+// LAST_UPDATED: [2026-12-25 Fri 00:21]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -9,6 +9,7 @@ import android.content.SharedPreferences
 import android.os.Build
 import androidx.annotation.RequiresApi
 import androidx.core.content.edit
+import com.mtwabpin.kolahal.CrashReports
 import com.mtwabpin.kolahal.data.KvStore
 import com.mtwabpin.kolahal.data.Singleton
 import com.mtwabpin.kolahal.data.Stores
@@ -41,7 +42,7 @@ class ShaderSafety(private val store: Store, private val alsoOn: () -> Unit = {}
         fun set(key: String, value: String?, now: Boolean = false)
     }
 
-    /** How the process that held the mark ended. */
+    /** How the process that held the mark ended. A crash in Kotlin code that no shader had a part in ([crashed]) is [OTHER]. */
     enum class Exit { CRASH, HANG, OTHER, UNKNOWN }
 
     /**
@@ -277,8 +278,11 @@ class ShaderSafety(private val store: Store, private val alsoOn: () -> Unit = {}
         /** After this many trips in a row, `screen.shader` goes off. */
         const val MAX_TRIPS = 3
 
-        /** How many shaders are kept from other apps, or from widgets pages, at most: the last ones. */
-        const val MAX_BARRED = 8
+        /**
+         * How many shaders are kept from other apps, or from widgets pages, at most: the last ones. As many are marked on the
+         * pages, and known there as [proven]: more than the pages' cards have, or the first ones are marked over and over.
+         */
+        const val MAX_BARRED = 64
 
         private const val TRIPPED = "shader.tripped"
         private const val WHY = "shader.why"
@@ -324,6 +328,17 @@ class ShaderSafety(private val store: Store, private val alsoOn: () -> Unit = {}
          */
         fun pictures(context: Context) = ShaderSafety(PictureMarks(context))
 
+        /** What a crash's report names when a shader may have done it: Android's shader classes, or the end of the memory, which any code may meet. */
+        private val SHADER_TRACE = Regex("""\bandroid\.graphics\.\w*(Shader|RenderEffect)\b|\bOutOfMemoryError\b""")
+
+        /**
+         * What a crash in Kotlin code, with its saved [report], says of the shaders that were marked. Every shader on the
+         * widgets pages is marked, so without this one card's fault would turn off all of them. A graphics driver doesn't
+         * fail this way: it ends Kolahal in native code, or hangs. Without a report nobody knows, so the marks count.
+         */
+        internal fun crashed(report: String?): Exit =
+            if (report == null || SHADER_TRACE.containsMatchIn(report)) Exit.CRASH else Exit.OTHER
+
         /** How the last process of Kolahal's that is gone ended: the exit that left a mark. [process]: home's, or another by its name. */
         fun lastExit(context: Context, process: String = context.packageName): Exit {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return Exit.UNKNOWN
@@ -338,8 +353,8 @@ class ShaderSafety(private val store: Store, private val alsoOn: () -> Unit = {}
                 .filter { it.processName == process }.maxByOrNull { it.timestamp }
                 ?: return Exit.UNKNOWN
             return when (info.reason) {
-                ApplicationExitInfo.REASON_CRASH, ApplicationExitInfo.REASON_CRASH_NATIVE,
-                ApplicationExitInfo.REASON_INITIALIZATION_FAILURE -> Exit.CRASH
+                ApplicationExitInfo.REASON_CRASH -> crashed(CrashReports.crashOf(context, process, info.timestamp))
+                ApplicationExitInfo.REASON_CRASH_NATIVE, ApplicationExitInfo.REASON_INITIALIZATION_FAILURE -> Exit.CRASH
 
                 ApplicationExitInfo.REASON_ANR -> Exit.HANG
                 // The user, an update, a settings change, low memory or Kolahal itself ended it: no sign of the shader's fault.
