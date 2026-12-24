@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:39]
+// LAST_UPDATED: [2026-12-24 Thu 13:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -148,6 +148,13 @@ object Pipes {
                 .joinToString("  ") { StyledText.plain(it) }.trimEnd()
         }.trim('\n')
     }
+
+    /**
+     * Whether one of [lines] has somebody else's words in it ([LogContext.ofPeople]), or is of an app in the private space
+     * ([isPrivate], by the profile's serial). What a [TAKERS] name makes of them stays out of backups too.
+     */
+    fun ofPeople(lines: List<Pending>, isPrivate: (Long) -> Boolean): Boolean =
+        lines.any { it.ctx.ofPeople(it.source) || it.ctx.userSerial?.let(isPrivate) == true }
 
     fun apply(lines: List<Pending>, stages: List<String>): Result<List<Pending>> = runCatching {
         var out = lines

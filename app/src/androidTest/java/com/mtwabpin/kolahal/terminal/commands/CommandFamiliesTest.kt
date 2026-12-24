@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:39]
+// LAST_UPDATED: [2026-12-24 Thu 13:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -127,6 +127,19 @@ class CommandFamiliesTest {
             assertEquals(listOf("Copied"), run("= 6*7 | copy"))
             assertTrue(run("help | grep zzzzz | copy").single().startsWith("Nothing to copy"))
         }
+    }
+
+    /** Lines of somebody else's words, here a reminder made from a message: what a pipe makes of them is marked as they are. */
+    @Test
+    fun aPipeKeepsTheMarkOfPeoplesWords(): Unit = withLab(Lab.Feature.ANSWERS) {
+        val reminders = com.mtwabpin.kolahal.productivity.ReminderStore.get(context)
+        val at = System.currentTimeMillis() + 3_600_000
+        fun marked(line: String) = commands.lines(line).map { it.ctx.values[LogContext.PERSONAL] }
+        reminders.add(at, "cptest own")
+        assertEquals(listOf(null), marked("remind | grep cptest | copy"))
+        reminders.add(at, "cptest theirs", opens = LogContext.of(LogContext.PERSONAL to "1"))
+        assertEquals(listOf("1"), marked("remind | grep cptest | copy"))
+        assertEquals(listOf("1"), marked("remind | grep cptest | note"))
     }
 
     /** `help todo` is that command alone; a synonym finds its command, a near miss the nearest ones. */

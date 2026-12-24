@@ -1,13 +1,17 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:39]
+// LAST_UPDATED: [2026-12-24 Thu 13:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
 import com.mtwabpin.kolahal.LabOn
+import com.mtwabpin.kolahal.calls.CallEvents
 import com.mtwabpin.kolahal.data.Lab
 import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogKind
+import com.mtwabpin.kolahal.notifications.KolahalNotificationListener
 import com.mtwabpin.kolahal.pending
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -96,5 +100,23 @@ class PipesAnswersTest {
         for (line in listOf("help", "help | grep ", "help | grep", "help | zz", "help ||", "todo a | c", "js a | c", "t ls | c", "= 1 | c", "|", "")) {
             assertEquals(line, null, names(line))
         }
+    }
+
+    /** A pipe that a line of somebody else's words went through: what is made of it keeps the mark, a copy, a search, a note. */
+    @Test
+    fun linesOfPeopleAreKnown() {
+        fun line(source: String?, vararg ctx: Pair<String, String?>) = pending(LogKind.SCRIPT, "x").copy(source = source, ctx = LogContext.of(*ctx))
+        val own = line("weather", LogContext.COPY to "x")
+        assertFalse(Pipes.ofPeople(listOf(own)) { false })
+        assertFalse(Pipes.ofPeople(emptyList()) { true })
+        for (theirs in listOf(
+            line("Chat", KolahalNotificationListener.CTX_KEY to "0|chat|1"),
+            line(CallEvents.SOURCE),
+            line(null, LogContext.PHONE to "+15550122"),
+            line(null, LogContext.PERSONAL to "1"),
+        )) assertTrue(theirs.toString(), Pipes.ofPeople(listOf(own, theirs)) { false })
+        // An app's line from the private space, too.
+        assertTrue(Pipes.ofPeople(listOf(line("Chat", LogContext.USER to "11"))) { it == 11L })
+        assertFalse(Pipes.ofPeople(listOf(line("Chat", LogContext.USER to "10"))) { it == 11L })
     }
 }

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:55]
+// LAST_UPDATED: [2026-12-24 Thu 13:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -11,7 +11,7 @@ import android.provider.Settings
 import com.mtwabpin.kolahal.apps.AppEntry
 import com.mtwabpin.kolahal.apps.AppPrefs
 import com.mtwabpin.kolahal.apps.AppRepository
-import com.mtwabpin.kolahal.calls.CallEvents
+import com.mtwabpin.kolahal.apps.ProfileMemory
 import com.mtwabpin.kolahal.commands.Answers
 import com.mtwabpin.kolahal.commands.ApiCommand
 import com.mtwabpin.kolahal.commands.Chains
@@ -34,7 +34,6 @@ import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.data.ScriptRepository
 import com.mtwabpin.kolahal.data.TimeFormats
 import com.mtwabpin.kolahal.data.WorkWatch
-import com.mtwabpin.kolahal.notifications.KolahalNotificationListener
 import com.mtwabpin.kolahal.script.ScriptMeta
 import com.mtwabpin.kolahal.script.ScriptScheduler
 import com.mtwabpin.kolahal.terminal.Screen
@@ -254,13 +253,19 @@ class CommandProcessor(context: Context, private val ui: TerminalUi) : CommandGr
         val text = Pipes.text(lines)
         if (text.isBlank()) return error("Nothing to $taker\nOnly what a command prints at once can go through a pipe")
         if (!fromApp && CommandsOff.isOff(taker, off())) return error("$taker is turned off in Settings → Commands")
+        // Lines from notifications and calls hold other people's words: the keyboard doesn't show them, and what is logged
+        // of them here is marked as they are, so it stays out of backups.
+        val private = Pipes.ofPeople(lines, ProfileMemory.privateCheck(context))
+        if (!private) return take(taker, text, fromApp, private = false)
+        val (_, added) = logs.capture { take(taker, text, fromApp, private = true) }
+        logs.addAll(added.map { it.copy(ctx = it.ctx + mapOf(LogContext.PERSONAL to "1")) })
+    }
+
+    /** Has [taker] do its work with [text]; [private]: somebody else's words are in it. */
+    private fun take(taker: String, text: String, fromApp: Boolean, private: Boolean) {
         val count = text.count { it == '\n' } + 1
         when (taker) {
             "copy" -> {
-                // Lines from notifications and calls hold other people's words: the keyboard doesn't show them.
-                val private = lines.any {
-                    KolahalNotificationListener.CTX_KEY in it.ctx.values || LogContext.PERSONAL in it.ctx.values || it.source == CallEvents.SOURCE
-                }
                 val clip = ClipData.newPlainText("kolahal", text)
                 if (private || HomeScramble.get(context).on) clip.description.extras =
                     android.os.PersistableBundle().apply { putBoolean("android.content.extra.IS_SENSITIVE", true) }
