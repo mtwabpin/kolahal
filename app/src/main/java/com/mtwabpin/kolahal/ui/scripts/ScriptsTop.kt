@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:41]
+// LAST_UPDATED: [2026-12-24 Thu 16:26]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -250,7 +250,7 @@ internal fun CountLine(shown: Int, total: Int, sort: ScriptSort?) {
     Row(
         Modifier
             .fillMaxWidth()
-            .padding(horizontal = 4.dp)
+            .padding(horizontal = 16.dp)
     ) {
         Text(
             if (shown == total) "$total ${if (total == 1) "plugin" else "plugins"}" else "$shown of $total plugins",
