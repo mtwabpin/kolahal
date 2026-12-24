@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:56]
+// LAST_UPDATED: [2026-12-24 Thu 20:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.night
 
@@ -139,8 +139,9 @@ import kotlin.math.roundToInt
  *
  * - `--arg align=Todo,Settings`: only the stops whose name has one of these words.
  * - `--arg fonts=1`: the font sizes, `1,1.5` without it.
+ * - `--arg theme=nord`: another theme than the default, and `--arg light=1` its light version.
  *
- * Each stop is the dark theme in the emulator's own window: first the pages with nothing on them, then all of them with
+ * Each stop is the default theme, dark, in the emulator's own window: first the pages with nothing on them, then all of them with
  * content. A long page is measured a screen at a time. It writes to `files/alignment`:
  * - `<font>-<stop>[-<screen>].png`: a picture of the screen.
  * - `bounds.tsv`: every text, icon, switch, box (a card, a chip, a filled button) and control of each picture, in dp from the
@@ -432,7 +433,7 @@ class AlignmentReportTest {
                 val before = Term.palette
                 compose.runOnUiThread {
                     decor = compose.activity.window.decorView
-                    Term.palette = Palettes.named(Keys.THEME.default, dark = true)
+                    Term.palette = Palettes.named(argument("theme") ?: Keys.THEME.default, dark = argument("light") == null)
                     stop.before()
                 }
                 try {
