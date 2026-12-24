@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-21 Sat 14:05]
+// LAST_UPDATED: [2026-12-25 Fri 01:11]
 // REVIEWED: no
 package com.mtwabpin.kolahal.notifications
 
@@ -23,6 +23,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -236,6 +237,23 @@ class KolahalNotificationListenerTest {
 
         repo.delete(reader.id)
         post("kn-tag-9", "kn-later", "kn-text")
+        waitUntil("the copy goes") { mirror.get(KolahalNotificationListener.MIRROR_KEY) == null }
+    }
+
+    /** A script added while notifications show finds them at once, and the copy goes with it: no other notification has to come. */
+    @Test
+    fun aScriptAddedLaterFindsThoseShowing() {
+        post("kn-tag-16", "kn-before", "kn-text")
+        waitForValue("in the feed") { inFeed("kn-before") }
+        // The look this post itself brings is over, with no script to keep a copy for.
+        Thread.sleep(1_500)
+        assertNull(mirror.get(KolahalNotificationListener.MIRROR_KEY))
+
+        val reader = repo.create("kn-reader", ScriptLang.LUA, "-- @uses notifications\nreturn 1")
+        waitUntil("a copy for the script") {
+            mirror.get(KolahalNotificationListener.MIRROR_KEY)?.contains("kn-before") == true
+        }
+        repo.delete(reader.id)
         waitUntil("the copy goes") { mirror.get(KolahalNotificationListener.MIRROR_KEY) == null }
     }
 

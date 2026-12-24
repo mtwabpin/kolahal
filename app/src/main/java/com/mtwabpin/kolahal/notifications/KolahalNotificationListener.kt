@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:03]
+// LAST_UPDATED: [2026-12-25 Fri 01:11]
 // REVIEWED: no
 package com.mtwabpin.kolahal.notifications
 
@@ -17,13 +17,17 @@ import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogKind
 import com.mtwabpin.kolahal.data.LogRepository
 import com.mtwabpin.kolahal.data.Quietly
+import com.mtwabpin.kolahal.data.ScriptRepository
 import com.mtwabpin.kolahal.data.Stores
 import com.mtwabpin.kolahal.data.StyledText
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.lang.ref.WeakReference
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -64,6 +68,7 @@ class KolahalNotificationListener : NotificationListenerService() {
         }
         scope.launch { accepted.forEach { (sbn, n) -> saveIcon(n, sbn) } }
         mirror()
+        followReaders()
         // If access was turned off and on again, now playing listens to media sessions again.
         MediaRepository.get(this).reconnect()
     }
@@ -89,19 +94,48 @@ class KolahalNotificationListener : NotificationListenerService() {
      */
     private val mirrorWork = Dispatchers.IO.limitedParallelism(1)
 
+    /** What [mirror] last went by: whether a script may read notifications. Null before its first look. */
+    @Volatile
+    private var mirroredFor: Boolean? = null
+
+    private var readersJob: kotlinx.coroutines.Job? = null
+
+    /**
+     * Writes the copy when the first script that may read it comes (added, switched on, allowed), and clears it when
+     * the last one goes: until the next notification such a script would find none of those showing.
+     */
+    @OptIn(FlowPreview::class)
+    private fun followReaders() {
+        readersJob?.cancel()
+        readersJob = scope.launch {
+            // Changes that come together, as those of an install, are one look.
+            ScriptRepository.changes.debounce(400.milliseconds).collect {
+                val wanted = readersWanted()
+                // On the main thread, as every other call of [mirror].
+                if (wanted != null && wanted != mirroredFor) withContext(Dispatchers.Main) { mirror() }
+            }
+        }
+    }
+
+    /** Whether a script may read notifications (`@uses notifications`). Null when that can't be read now. */
+    private fun readersWanted(): Boolean? {
+        var wanted: Boolean? = null
+        Quietly.storing(this, "Reading which plugins use notifications") {
+            wanted = com.mtwabpin.kolahal.script.TriggerDispatcher.get(this).wantsNotifications()
+        }
+        return wanted
+    }
+
     /** Scripts run in the :script process, so they read a copy of the feed from the shared database. */
     private fun mirror() {
         mirrorJob?.cancel()
         mirrorJob = scope.launch(mirrorWork) {
             kotlinx.coroutines.delay(400.milliseconds)
-            // Keep a copy only while a script may read it (`@uses notifications`). Otherwise keep no copy.
-            var wanted: Boolean? = null
-            Quietly.storing(this@KolahalNotificationListener, "Reading which plugins use notifications") {
-                wanted = com.mtwabpin.kolahal.script.TriggerDispatcher.get(this@KolahalNotificationListener).wantsNotifications()
-            }
+            // Keep a copy only while a script may read it. Otherwise keep no copy.
             // Not known now: the copy stays as it is until the next notification.
-            if (wanted == null) return@launch
-            if (wanted == false) {
+            val wanted = readersWanted() ?: return@launch
+            mirroredFor = wanted
+            if (!wanted) {
                 // Only this listener writes the copy, so after a clear it stays cleared.
                 if (!mirrorCleared) mirrorCleared = clearMirror(this@KolahalNotificationListener)
                 return@launch
@@ -130,6 +164,7 @@ class KolahalNotificationListener : NotificationListenerService() {
         NotificationStore.forgetActions()
         // Access was removed or the listener was unbound. Don't leave a copy of other apps'
         // notifications on disk.
+        readersJob?.cancel()
         mirrorJob?.cancel()
         // Run it synchronously (it is one small delete), so onDestroy can't skip it by canceling the scope.
         clearMirror(this)
