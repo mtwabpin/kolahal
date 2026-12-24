@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 01:30]
+// LAST_UPDATED: [2026-12-25 Fri 01:34]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -86,6 +86,16 @@ class JsonTest {
         )
         assertEquals(7L, Json.normalizeLua(7.0))
         assertEquals(emptyMap<String, Any?>(), Json.normalizeLua(emptyMap<Any, Any>()))
+    }
+
+    /** A whole number of any size keeps its digits, as a value and as a key: Lua's own are 64 bits, and so are many ids. */
+    @Test
+    fun aLargeWholeNumberStaysExact() {
+        val id = 1_234_567_890_123_456_789L
+        assertEquals("""{"id":$id}""", Json.stringify(Json.normalizeLua(mapOf("id" to id))))
+        assertEquals(listOf("a", "b"), Json.normalizeLua(mapOf(1L to "a", 2L to "b")))
+        // Cut to 32 bits, this key would be 1, and the table a list.
+        assertEquals(mapOf("4294967297" to "a"), Json.normalizeLua(mapOf(4_294_967_297L to "a")))
     }
 
     /** A line's context holds text only: a table is written as JSON, a whole number without `.0`, and nil is left out. */

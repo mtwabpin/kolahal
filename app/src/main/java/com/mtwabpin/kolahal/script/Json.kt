@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 01:30]
+// LAST_UPDATED: [2026-12-25 Fri 01:34]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -65,8 +65,8 @@ object Json {
     }
 
     /**
-     * [v] as a whole number, or null when it has a fraction or is too big to be exact. Lua's numbers
-     * are all doubles, so a script's `3` arrives as `3.0`.
+     * [v] as a whole number, or null when it has a fraction or is too big to be exact. What a script
+     * works out is often a double: Lua's `6 / 2` arrives as `3.0`.
      */
     private fun whole(v: Double): Long? =
         if (v % 1.0 == 0.0 && v in -9.0e15..9.0e15) v.toLong() else null
@@ -108,7 +108,7 @@ object Json {
         is Map<*, *> -> {
             val n = v.size
             val isSequence = n > 0 && v.keys.all { k ->
-                k is Number && k.toDouble() % 1.0 == 0.0 && k.toInt() in 1..n
+                k is Number && k.toDouble() % 1.0 == 0.0 && k.toLong() in 1..n.toLong()
             }
             if (isSequence) {
                 val byIndex = HashMap<Int, Any?>(n * 2)

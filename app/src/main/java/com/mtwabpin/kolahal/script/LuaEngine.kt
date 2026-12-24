@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 01:31]
+// LAST_UPDATED: [2026-12-25 Fri 01:34]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -446,7 +446,7 @@ class LuaEngine : ScriptEngine {
                 }
                     ?: throw IllegalArgumentException(bad)
                 val opts =
-                    if (l.top >= 2 && l.isTable(2)) Json.normalizeLua(l.toMap(2)) as? Map<*, *> else null
+                    if (l.top >= 2 && l.isTable(2)) Json.normalizeLua(l.mapAt(2)) as? Map<*, *> else null
                 l.pushValue(
                     StyledText.table(
                         rows,
@@ -476,7 +476,7 @@ class LuaEngine : ScriptEngine {
         lua.table(
             "json",
             "decode" to { l: Lua -> l.pushValue(Json.decode(l.checkString())); 1 },
-            "encode" to { l: Lua -> l.push(Json.stringify(Json.normalizeLua(l.toObject(1)))); 1 },
+            "encode" to { l: Lua -> l.push(Json.stringify(Json.normalizeLua(l.valueAt(1)))); 1 },
         )
     }
 
@@ -495,7 +495,7 @@ class LuaEngine : ScriptEngine {
     private fun Lua.str(index: Int): String? = when {
         top < index || isNil(index) -> null
         isBoolean(index) -> toBoolean(index).toString()
-        isTable(index) -> Json.stringify(Json.normalizeLua(toMap(index)))
+        isTable(index) -> Json.stringify(Json.normalizeLua(mapAt(index)))
         else -> toString(index)
     }
 
@@ -526,7 +526,7 @@ class LuaEngine : ScriptEngine {
             Lua.LuaType.NUMBER -> toNumber(i)
             Lua.LuaType.STRING -> toString(i)
             Lua.LuaType.BOOLEAN -> toBoolean(i)
-            Lua.LuaType.TABLE -> Json.normalizeLua(toMap(i))
+            Lua.LuaType.TABLE -> Json.normalizeLua(mapAt(i))
             else -> null
         }
     }
@@ -582,12 +582,35 @@ class LuaEngine : ScriptEngine {
         }
     }
 
+    /**
+     * The table at [index], and those inside it, for [Json.normalizeLua]. Not LuaJava's own `toMap`: that
+     * reads every number as a double, and a whole one over 2^53, such as a post's id, came out as another.
+     */
+    private fun Lua.mapAt(index: Int): Map<Any?, Any?> {
+        checkStack(2)
+        val at = if (index > 0) index else top + index + 1
+        val map = HashMap<Any?, Any?>()
+        pushNil()
+        while (next(at) != 0) {
+            map[valueAt(-2)] = valueAt(-1)
+            pop(1)
+        }
+        return map
+    }
+
+    /** The value at [index] as a Kotlin value: a whole number as a Long, a table as [mapAt] reads it. */
+    private fun Lua.valueAt(index: Int): Any? = when (type(index)) {
+        Lua.LuaType.NUMBER -> if (isInteger(index)) toInteger(index) else toNumber(index)
+        Lua.LuaType.TABLE -> mapAt(index)
+        else -> toObject(index)
+    }
+
     private fun Lua.mapArg(index: Int): Map<*, *>? =
-        if (top >= index && isTable(index)) Json.normalizeLua(toMap(index)) as? Map<*, *> else null
+        if (top >= index && isTable(index)) Json.normalizeLua(mapAt(index)) as? Map<*, *> else null
 
     /** Argument [index] as a list, or null when it isn't a list. An empty table counts as an empty list, because it has no keys to tell. */
     private fun Lua.listArg(index: Int): List<*>? =
-        if (isTable(index)) Json.listOrNull(Json.normalizeLua(toMap(index))) else null
+        if (isTable(index)) Json.listOrNull(Json.normalizeLua(mapAt(index))) else null
 
     private fun Lua.pushValue(value: Any?) {
         if (value == null) pushNil() else push(value, Lua.Conversion.FULL)

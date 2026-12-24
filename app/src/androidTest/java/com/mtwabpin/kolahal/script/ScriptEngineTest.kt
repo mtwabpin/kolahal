@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 01:31]
+// LAST_UPDATED: [2026-12-25 Fri 01:34]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -482,6 +482,15 @@ class ScriptEngineTest {
             val took = (System.nanoTime() - started) / 1_000_000
             assertTrue("took $took ms", took >= 340)
         }
+    }
+
+    /** An id over 2^53 stays the same number through Lua's json, a table given to Kolahal, and back. */
+    @Test
+    fun aLargeIdStaysExactInLua() {
+        assertEquals("""{"id":1234567890123456789}""", lua("json.encode(json.decode('{\"id\":1234567890123456789}'))"))
+        assertEquals("[1,2.5,3]", lua("json.encode({ 1, 2.5, 6 / 2 })"))
+        assertEquals("""{"a":{"b":[1,2]}}""", lua("json.encode({ a = { b = { 1, 2 } } })"))
+        assertEquals("7", lua("json.encode(7)"))
     }
 
     /** End to end: snippet goes through WorkManager into the :script process and back via the DB. */
