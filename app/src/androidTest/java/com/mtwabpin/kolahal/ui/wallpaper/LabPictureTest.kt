@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:11]
+// LAST_UPDATED: [2026-12-24 Thu 15:50]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.wallpaper
 
@@ -8,22 +8,33 @@ import android.graphics.Color
 import android.graphics.ColorSpace
 import android.provider.MediaStore
 import androidx.activity.ComponentActivity
+import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.captureToImage
-import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollToKeyAction
 import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -35,6 +46,8 @@ import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -65,6 +78,7 @@ import com.mtwabpin.kolahal.ui.theme.Palettes
 import com.mtwabpin.kolahal.waitFor
 import com.mtwabpin.kolahal.waitForNode
 import com.mtwabpin.kolahal.waitForText
+import java.time.LocalDate
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -74,7 +88,6 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.time.LocalDate
 
 /**
  * Lab ([com.mtwabpin.kolahal.data.Lab]) and its first feature, a picture from a shader: 8 taps on the version turn
@@ -251,24 +264,36 @@ class LabPictureTest {
         assertEquals(0, pictureRows())
     }
 
-    /** The composer, open for the scene [name]. */
-    private fun composer(name: String) {
+    /**
+     * The composer, open for the scene [name], in the whole window or in one of [window]. [tester]: for a test that has the
+     * page's state saved and given back.
+     */
+    private fun composer(name: String, window: DpSize? = null, tester: StateRestorationTester? = null) {
         config.set(Keys.LAB_ON, "on")
         PictureRequest.ask(name)
         lateinit var vm: TerminalViewModel
-        compose.runOnUiThread { vm = vms.terminal(app) }
-        compose.setContent { KolahalTheme { PictureScreen(vm) } }
+        compose.runOnUiThread {
+            vm = vms.terminal(app)
+            // As the pages' window: the picture is under Android's bars, so the window has the screen's shape.
+            compose.activity.enableEdgeToEdge()
+        }
+        val page = @Composable {
+            KolahalTheme {
+                if (window == null) PictureScreen(vm)
+                else Box(Modifier.size(window).consumeWindowInsets(WindowInsets.safeDrawing)) { PictureScreen(vm) }
+            }
+        }
+        if (tester != null) tester.setContent(page) else compose.setContent(page)
         compose.waitForNode(hasTestTag("picture-preview"), ms = 10_000)
+        compose.waitForNode(hasTestTag("picture-controls"))
     }
 
-    /** The list is lazy: a row is there only once it is scrolled to, by its key. */
-    private fun scrollTo(key: String) {
-        compose.onNode(hasScrollToKeyAction()).performScrollToKey(key)
-    }
+    private fun count(tag: String) = compose.onAllNodesWithTag(tag).fetchSemanticsNodes().size
 
-    /** Makes the parameter [param] follow the value called [label], in its Follow menu. Not with touches: a row can be under a bar. */
+    private fun bounds(tag: String) = compose.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
+
+    /** Makes the parameter [param] follow the value called [label], in its Follow menu. Not with touches: a row can be under the panel's edge. */
     private fun follow(param: String, label: String) {
-        scrollTo("params")
         compose.onNodeWithTag("follow $param").performSemanticsAction(SemanticsActions.OnClick)
         val row = hasText("$label ·", substring = true) and hasClickAction()
         compose.waitForNode(row, ms = 10_000)
@@ -276,7 +301,99 @@ class LabPictureTest {
         compose.waitForIdle()
     }
 
-    private fun preview(): Bitmap = compose.onNodeWithTag("picture-preview").captureToImage().asAndroidBitmap()
+    /** The part of the picture that nothing is over: between Back and the panel. */
+    private fun preview(): Bitmap {
+        val whole = compose.onNodeWithTag("picture-preview").captureToImage().asAndroidBitmap()
+        val top = bounds("picture-back").bottom.toInt() + 8
+        return Bitmap.createBitmap(whole, 0, top, whole.width, bounds("picture-panel").top.toInt() - 8 - top)
+    }
+
+    /** A tap on the picture, clear of what is over it. */
+    private fun tapThePicture() = compose.onNodeWithTag("picture-preview").performTouchInput { click(percentOffset(0.5f, 0.3f)) }
+
+    /** The color of Save to gallery over its words, or of the picture where the panel is away. */
+    private fun saveButton(): Int = compose.onNodeWithTag("picture-save").captureToImage().asAndroidBitmap().let { it.getPixel(it.width / 2, 8) }
+
+    /** While a finger drags a slider the rest goes and that slider stays where it is; when it lifts, the rest is back. */
+    @Test
+    fun thePanelStepsAsideWhileASliderIsDragged() {
+        needsAndroid13()
+        composer("pond")
+        compose.onNodeWithTag("picture-hour").performScrollTo()
+        compose.waitForIdle()
+        val button = saveButton()
+        val slider = bounds("picture-hour")
+        compose.onNodeWithTag("picture-hour").performTouchInput {
+            down(center)
+            repeat(5) { moveBy(Offset(width / 20f, 0f)) }
+        }
+        compose.waitFor("the panel stays") { saveButton() != button }
+        assertEquals(slider, bounds("picture-hour"))
+        compose.onNodeWithTag("picture-hour").performTouchInput { up() }
+        compose.waitFor("the panel stays away") { saveButton() == button }
+        assertEquals(slider, bounds("picture-hour"))
+    }
+
+    /** A tap on the picture hides everything over it. Another brings it back, and so does Back, which leaves only after that. */
+    @Test
+    fun aTapHidesTheControlsAndATapOrBackBringsThemBack() {
+        needsAndroid13()
+        composer("pond")
+        fun shown() = count("picture-panel") + count("picture-back") + count("picture-share")
+        for (back in listOf(false, true)) {
+            compose.waitFor("the controls aren't there") { shown() == 3 }
+            tapThePicture()
+            compose.waitFor("the controls stay") { shown() == 0 }
+            if (back) compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() } else tapThePicture()
+        }
+        compose.waitFor("Back didn't bring them back") { shown() == 3 }
+    }
+
+    /** What was picked is there after Android stopped Kolahal: the look, the size, the arrangement, the hour and a parameter. */
+    @Test
+    fun theChoicesAreKept() {
+        needsAndroid13()
+        val tester = StateRestorationTester(compose)
+        composer("pond", tester = tester)
+        compose.onNodeWithTag("picture-look light").performSemanticsAction(SemanticsActions.OnClick)
+        compose.onNodeWithTag("picture-size 2k").performSemanticsAction(SemanticsActions.OnClick)
+        compose.onNodeWithTag("picture-shuffle").performSemanticsAction(SemanticsActions.OnClick)
+        compose.onNodeWithTag("picture-hour").performSemanticsAction(SemanticsActions.SetProgress) { it(6 * 60f) }
+        val param = ShaderMeta.parse(Shaders.source(app, "pond")!!).ownParams.first { it.choices.isEmpty() && it.follow == null }
+        compose.onNodeWithTag("param ${param.name}").performSemanticsAction(SemanticsActions.SetProgress) { it(param.max) }
+        compose.waitForIdle()
+        fun arrangement() = compose.onNodeWithText("Arrangement ", substring = true).fetchSemanticsNode().config[SemanticsProperties.Text]
+        val picked = arrangement()
+        tester.emulateSavedInstanceStateRestore()
+        compose.waitForNode(hasTestTag("picture-controls"), ms = 10_000)
+        compose.onNodeWithTag("picture-look light").assertIsOn()
+        compose.onNodeWithTag("picture-size 2k").assertIsOn()
+        assertEquals(picked, arrangement())
+        compose.onNodeWithTag("picture-hour").assert(hasStateDescription("06:00"))
+        compose.onNodeWithTag("param ${param.name}").assert(hasStateDescription(param.text(param.max)))
+    }
+
+    /** In split screen the whole picture is beside the controls, in the screen's shape, and nothing is over it but Back and Share. */
+    @Test
+    fun inASplitScreenThePictureIsBesideTheControls() {
+        needsAndroid13()
+        composer("pond", window = DpSize(360.dp, 400.dp))
+        val screen = compose.activity.windowManager.maximumWindowMetrics.bounds
+        val picture = bounds("picture-preview")
+        assertEquals(screen.width().toFloat() / screen.height(), picture.width / picture.height, 0.02f)
+        assertTrue("the controls are over it", bounds("picture-panel").left >= picture.right)
+        assertTrue("the buttons are over it", bounds("picture-save").top >= picture.bottom)
+    }
+
+    /** The sizes are in one row, also where the text is large. */
+    @Test
+    fun theSizesAreInOneRow() {
+        needsAndroid13()
+        composer("pond")
+        val rows = compose.onAllNodes(SemanticsMatcher("a size") { it.config.getOrNull(SemanticsProperties.TestTag).orEmpty().startsWith("picture-size ") })
+            .fetchSemanticsNodes().map { it.positionInRoot.y to it.size.height }.toSet()
+        assertEquals("$rows", 1, rows.size)
+    }
 
     /** Waits for a parameter's row that has exactly [value]. */
     private fun waitForValue(value: String) = compose.waitFor("no row has $value") {
@@ -290,9 +407,7 @@ class LabPictureTest {
         composer("snowfall")
         follow("amount", "Time of day")
         fun hour(hour: Int) {
-            scrollTo("hour")
             compose.onNodeWithTag("picture-hour").performSemanticsAction(SemanticsActions.SetProgress) { it(hour * 60f) }
-            scrollTo("params")
         }
         // The amount is 0 to 2: a quarter of the day is a quarter of that.
         hour(6)
@@ -327,21 +442,18 @@ class LabPictureTest {
         }
     }
 
-    /** Reset is over the arrangement only while it isn't the scene's own, and brings that back. */
+    /** Reset is beside the arrangement only while it isn't the scene's own, and brings that back. */
     @Test
     fun resetBringsBackTheScenesArrangement() {
         needsAndroid13()
         composer("pond")
-        val reset = hasText("Reset") and hasClickAction() and hasAnyAncestor(hasTestTag("picture-seed-heading"))
-        fun resets() = compose.onAllNodes(reset).fetchSemanticsNodes().size
-        scrollTo("h:seed")
-        compose.waitForText("The scene's own")
-        assertEquals(0, resets())
+        compose.waitForText("The scene's own arrangement")
+        assertEquals(0, count("picture-seed-reset"))
         compose.onNodeWithTag("picture-shuffle").performSemanticsAction(SemanticsActions.OnClick)
-        compose.waitForNode(reset)
-        compose.onNode(reset).performSemanticsAction(SemanticsActions.OnClick)
-        compose.waitForText("The scene's own")
-        compose.waitFor("Reset stays") { resets() == 0 }
+        compose.waitForNode(hasTestTag("picture-seed-reset"))
+        compose.onNodeWithTag("picture-seed-reset").performSemanticsAction(SemanticsActions.OnClick)
+        compose.waitForText("The scene's own arrangement")
+        compose.waitFor("Reset stays") { count("picture-seed-reset") == 0 }
     }
 
     /** An hour, a look and maybe a photo to draw a scene with ([everySceneFollowsItsOptions]), [later] seconds after its first moment. */
@@ -429,14 +541,9 @@ class LabPictureTest {
         needsAndroid13()
         composer("pond")
         // Pond has parameters: one heading over them, the rows' own, with Reset beside it.
-        compose.onNode(hasScrollToKeyAction()).performScrollToKey("params")
         assertEquals(1, compose.onAllNodesWithText("Parameters").fetchSemanticsNodes().size)
         // Pond moves, follows the hour and declares seed.
-        // The list is lazy: a row is there only once it is scrolled to, by its key.
-        for ((key, tag) in listOf("frame" to "picture-frame", "hour" to "picture-hour", "seed" to "picture-shuffle", "size" to "picture-size screen")) {
-            scrollTo(key)
-            compose.onNodeWithTag(tag).assertExists()
-        }
+        for (tag in listOf("picture-frame", "picture-hour", "picture-shuffle", "picture-size screen")) compose.onNodeWithTag(tag).performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("picture-save").performClick()
         compose.waitForText("Saved to Pictures/Kolahal", ms = 20_000)
         assertEquals(before + 1, saved())

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:41]
+// LAST_UPDATED: [2026-12-24 Thu 15:50]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -59,7 +59,6 @@ class ScreenReaderTest {
             "LogView.kt" to 1, // a line of the log
             "Prompt.kt" to 1, "TtyPrompt.kt" to 1, // the line around the text field
             "TourPreviews.kt" to 2, "TtySheet.kt" to 1, // what is behind a sheet, and the tour's log line
-            "PictureScreen.kt" to 1, // its role is in its semantics
             "FullScene.kt" to 1, "ScriptWidgets.kt" to 1, "WidgetCode.kt" to 2, "WidgetKinds.kt" to 1, "WidgetsArrangedPage.kt" to 1, // whole cards
         )
         val bare = Regex("""^(?!\s*(?:\*|//|import|.*\bfun )).*\b(?:combinedClickable|clickable)( \{|\()""", RegexOption.MULTILINE)

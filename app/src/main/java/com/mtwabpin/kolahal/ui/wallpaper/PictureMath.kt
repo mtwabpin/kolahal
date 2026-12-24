@@ -1,8 +1,10 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:25]
+// LAST_UPDATED: [2026-12-24 Thu 15:50]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.wallpaper
 
 import android.graphics.Bitmap
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import com.mtwabpin.kolahal.shader.ShaderDate
 import com.mtwabpin.kolahal.shader.ShaderFrame
 import com.mtwabpin.kolahal.shader.ShaderMeta
@@ -14,6 +16,8 @@ import com.mtwabpin.kolahal.shader.UsageValues
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
+import kotlin.math.abs
+import kotlin.math.sqrt
 
 /**
  * A size a picture can be drawn at ([PictureMath.sizes]): its [id], its [label] (This screen, 2K, 4K) and its pixels.
@@ -58,6 +62,24 @@ data class PictureLook(
     override fun hashCode(): Int = listOf(colors, dark, params, time, date?.toList(), seed, screenW, cellW, cellH, battery, charging, photo?.let(System::identityHashCode), data, screenH).hashCode()
 }
 
+/** Where the page of Lab's pictures has the picture and its controls ([PictureMath.place]). */
+enum class PicturePlace {
+    /** The picture is the whole window, with the controls over its foot. */
+    FOOT,
+
+    /** The picture is the whole window, wider than tall, with the controls over its end. */
+    END,
+
+    /** The window has another shape, as in split screen: the whole picture, with the controls beside it. */
+    BESIDE,
+
+    /** The same, for a picture wider than the window is: the controls are under it. */
+    UNDER;
+
+    /** Whether the picture is the whole window. */
+    val fills: Boolean get() = this == FOOT || this == END
+}
+
 /** What Lab's pictures work out without Android: the sizes, the file's name, the uniforms of a frame and which controls show. */
 object PictureMath {
     /** The short side of a 2K and a 4K picture, in pixels. */
@@ -96,6 +118,34 @@ object PictureMath {
 
     /** The size a picture has: the one picked ([id]) while it is offered, or else the first, This screen. Null when none can be drawn. */
     fun size(sizes: List<PictureSize>, id: String?): PictureSize? = sizes.firstOrNull { it.id == id } ?: sizes.firstOrNull()
+
+    /** How far a window's shape may be from the picture's and still be filled by it: a size is rounded to whole pixels. */
+    private const val SAME_SHAPE = 0.01f
+
+    /** Where the picture and its controls go in a window [width] × [height], for a picture [aspect] as wide as it is tall. */
+    fun place(width: Float, height: Float, aspect: Float): PicturePlace {
+        val window = if (height > 0f) width / height else aspect
+        return when {
+            abs(window / aspect - 1f) <= SAME_SHAPE -> if (window > 1f) PicturePlace.END else PicturePlace.FOOT
+            window > aspect -> PicturePlace.BESIDE
+            else -> PicturePlace.UNDER
+        }
+    }
+
+    /** The most pixels a frame has while a slider is dragged ([dragScale]). */
+    private const val DRAG_PIXELS = 1_000_000f
+
+    /**
+     * How much smaller, a side, the picture on the page is drawn while a slider is dragged, when each step of the finger is
+     * a new frame of [width] × [height] pixels: a heavy scene then keeps up with the finger. When it lifts, it is drawn whole.
+     */
+    fun dragScale(width: Int, height: Int): Float = sqrt(DRAG_PIXELS / (width.toFloat() * height).coerceAtLeast(1f)).coerceAtMost(1f)
+
+    /** From this luminance on dark icons are easier to read than white ones. */
+    private const val LIGHT = 0.3f
+
+    /** Whether [pixels], a part of a picture under one of Android's bars, are light: the bar's icons are dark there. */
+    fun light(pixels: IntArray): Boolean = pixels.isNotEmpty() && pixels.sumOf { Color(it).luminance().toDouble() } / pixels.size > LIGHT
 
     /** The picture's file name: `kolahal-pond-20261127-193005.png`, for shader [shader] saved [at]. */
     fun fileName(shader: String, at: LocalDateTime): String =
