@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:20]
+// LAST_UPDATED: [2026-12-25 Fri 00:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.reminders
 
@@ -26,6 +26,7 @@ import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -347,6 +348,25 @@ class RemindersScreenTest {
         text.performClick()
         text.performTextInput("$MARK whenever")
         compose.onNodeWithTag("reminder-add-button").assertIsEnabled()
+    }
+
+    /** The words and the chips chosen are there again when Android makes the window again. */
+    @Test
+    fun theChipsChosenAreKept() {
+        vm = vms.reminders(app)
+        val restoration = StateRestorationTester(compose)
+        restoration.setContent {
+            view = LocalView.current
+            RemindersScreen(vm, onClose = {})
+        }
+        write("$MARK kept")
+        tap("reminder-add-when-tomorrow")
+        tap("reminder-add-repeat-day")
+        restoration.emulateSavedInstanceStateRestore()
+        compose.waitForNode(hasTestTag("reminder-add"))
+        assertEquals("$MARK kept", fieldText())
+        compose.onNodeWithTag("reminder-add-when-tomorrow").assertIsSelected()
+        compose.onNodeWithTag("reminder-add-repeat-day").assertIsSelected()
     }
 
     /** Pick…: a day by its chip, the time by its steppers, Done; the picked time is its own chip, and Add sets it. */

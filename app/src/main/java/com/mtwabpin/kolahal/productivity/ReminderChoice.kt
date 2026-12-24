@@ -285,6 +285,38 @@ object ReminderChoice {
     /** Every year on [day]'s date: `year:12-19`. */
     fun yearlyRule(day: LocalDate): String = String.format(Locale.ROOT, "year:%02d-%02d", day.monthValue, day.dayOfMonth)
 
+    /** [time] and [repeats] as words to keep while the window is made again, for [restored]. */
+    fun saved(time: Time?, repeats: Repeats): List<String> = listOf(
+        when (time) {
+            null -> ""
+            is Time.In -> time.seconds.toString()
+            is Time.At -> time.local.toString()
+        },
+        when (repeats) {
+            Repeats.Once -> ""
+            Repeats.Weekly -> "weekly"
+            Repeats.Monthly -> "monthly"
+            Repeats.Yearly -> "yearly"
+            is Repeats.Rule -> repeats.rule
+        },
+    )
+
+    /** What [saved] kept. */
+    fun restored(saved: List<String>): Pair<Time?, Repeats> {
+        val (time, repeats) = saved
+        return when {
+            time.isEmpty() -> null
+            'T' in time -> Time.At(LocalDateTime.parse(time))
+            else -> Time.In(time.toLong())
+        } to when (repeats) {
+            "" -> Repeats.Once
+            "weekly" -> Repeats.Weekly
+            "monthly" -> Repeats.Monthly
+            "yearly" -> Repeats.Yearly
+            else -> Repeats.Rule(repeats)
+        }
+    }
+
     private val WEEKDAYS = setOf(DayOfWeek.MONDAY, DayOfWeek.TUESDAY, DayOfWeek.WEDNESDAY, DayOfWeek.THURSDAY, DayOfWeek.FRIDAY)
     private val WEEKEND = setOf(DayOfWeek.SATURDAY, DayOfWeek.SUNDAY)
 

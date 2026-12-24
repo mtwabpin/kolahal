@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:20]
+// LAST_UPDATED: [2026-12-25 Fri 00:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.reminders
 
@@ -35,6 +35,8 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.runtime.setValue
@@ -555,9 +557,15 @@ internal fun ReminderField(
     )
 }
 
-/** A draft of its own for the add composer: its words kept as the window is made again. */
+/** A draft of its own for the add composer: its words and what the chips chose are kept as the window is made again. */
 @Composable
 internal fun rememberAddDraft(): ReminderDraft {
     val field = rememberTextFieldState()
-    return remember(field) { ReminderDraft(field) }
+    val saver = remember(field) {
+        listSaver<ReminderDraft, String>(
+            save = { ReminderChoice.saved(it.time, it.repeats) },
+            restore = { kept -> ReminderChoice.restored(kept).let { (time, repeats) -> ReminderDraft(field, time, repeats) } },
+        )
+    }
+    return rememberSaveable(field, saver = saver) { ReminderDraft(field) }
 }

@@ -219,6 +219,14 @@ class ReminderChoiceTest {
         assertEquals("month:31", ReminderChoice.rule(last, other))
     }
 
+    /** What the chips chose reads back as it was, when the window is made again. */
+    @Test
+    fun aChoiceIsKept() {
+        val times = listOf(null, Time.In(900), Time.At(now.withMinute(0)), Time.At(now))
+        val repeats = listOf(Repeats.Once, Repeats.Weekly, Repeats.Monthly, Repeats.Yearly, Repeats.Rule("mon,thu"), Repeats.Rule("month:31"))
+        for (time in times) for (r in repeats) assertEquals(time to r, ReminderChoice.restored(ReminderChoice.saved(time, r)))
+    }
+
     @Test
     fun theDaysOfMore() {
         assertNull(ReminderChoice.daysRule(emptySet()))
