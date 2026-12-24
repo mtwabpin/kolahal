@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:30]
+// LAST_UPDATED: [2026-12-25 Fri 00:34]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -13,6 +13,7 @@ import com.mtwabpin.kolahal.script.ScriptCatalog
 import com.mtwabpin.kolahal.script.ScriptFiles
 import com.mtwabpin.kolahal.script.ScriptFolder
 import com.mtwabpin.kolahal.script.ScriptMeta
+import com.mtwabpin.kolahal.script.UndoneUpdate
 import com.mtwabpin.kolahal.shader.ParamTarget
 import com.mtwabpin.kolahal.shader.ShaderCatalog
 import com.mtwabpin.kolahal.shader.ShaderFit
@@ -458,13 +459,14 @@ class ShaderActions(
         scripts.installing(e) {
             val code = sharedCode(e)
             val before = Shaders.source(context, e.name)
-            val from = store.recorded(e.name)
+            val from = store.recorded(e.name) ?: store.origin(e.name)?.text()
             store.install(e, code, replace)
             forgetProblems(listOf(e.name))
             if (before == null) host.notice("Installed ${e.name}")
             else host.notice(
                 "Updated ${e.name}" + e.version.ifBlank { null }?.let { " to $it" }.orEmpty(),
-                undo = { putBack(e.name, before, from) },
+                // The daily check doesn't bring back the version that is undone.
+                undo = { putBack(e.name, before, UndoneUpdate.mark(from, e.sha256)) },
             )
         }
     }

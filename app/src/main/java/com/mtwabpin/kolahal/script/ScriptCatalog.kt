@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:33]
+// LAST_UPDATED: [2026-12-25 Fri 00:34]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -526,9 +526,11 @@ class ScriptCatalog(private val context: Context) {
     /**
      * A copy installed from here: its entry's [Entry.stamp] then ([sha256]) and the [code] installed, and the [source] it came
      * from. A record from before sources has no source: it came from kolahal-scripts. [modules]: those installed with it, text
-     * by name; without any, the record says nothing of them.
+     * by name; without any, the record says nothing of them. [undone]: the version that the user undid ([UndoneUpdate]).
      */
-    internal data class Origin(val sha256: String, val code: String, val source: String, val modules: Map<String, String> = emptyMap()) {
+    internal data class Origin(
+        val sha256: String, val code: String, val source: String, val modules: Map<String, String> = emptyMap(), val undone: String? = null,
+    ) {
         /** As it is stored ([originIn]). */
         fun text(): String = Json.stringify(
             buildMap<String, Any> {
@@ -536,6 +538,7 @@ class ScriptCatalog(private val context: Context) {
                 put("code", code)
                 put("source", source)
                 if (modules.isNotEmpty()) put("modules", modules)
+                putAll(UndoneUpdate.field(undone))
             }
         )
 
@@ -609,6 +612,7 @@ class ScriptCatalog(private val context: Context) {
                 m["code"]?.toString() ?: return null,
                 m["source"]?.toString() ?: SOURCE,
                 (m["modules"] as? Map<*, *>).orEmpty().entries.associate { (name, text) -> name.toString() to text.toString() },
+                UndoneUpdate.of(m),
             )
         }
 

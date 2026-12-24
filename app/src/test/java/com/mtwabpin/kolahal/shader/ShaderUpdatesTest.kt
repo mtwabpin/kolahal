@@ -1,8 +1,9 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:26]
+// LAST_UPDATED: [2026-12-25 Fri 00:34]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
 import com.mtwabpin.kolahal.script.ScriptCatalog
+import com.mtwabpin.kolahal.script.UndoneUpdate
 import com.mtwabpin.kolahal.shader.SharedShaders.Origin
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -57,6 +58,18 @@ class ShaderUpdatesTest {
     fun aVersionThatWaitsIsntFetchedAgain() {
         assertTrue(updated(waiting = entry().sha256).isEmpty())
         assertEquals(listOf("rain"), updated(waiting = Origin.shared("another").sha256))
+    }
+
+    /** The version that Undo took away isn't installed again by itself; the next one is. Its record comes back from a backup with that. */
+    @Test
+    fun aVersionThatWasUndoneStaysAway() {
+        val undone = Origin.read(UndoneUpdate.mark(Origin.shared(old).text(), entry().sha256))!!
+        assertEquals(Origin.shared(old).copy(undone = entry().sha256), undone)
+        assertTrue(updated(origin = undone).isEmpty())
+        assertEquals(listOf("rain"), updated(origin = undone, list = listOf(entry(code = "$next\n// 1.2"))))
+        assertEquals(undone, Origin.read(undone.text()))
+        // While another version's file is about to come, the record of the one before keeps it.
+        assertEquals(undone, Origin.read(Origin.shared(next).text(before = undone)) { old })
     }
 
     /** A shader of a backup that the list lacks stays wanted: it is given up after three days of this version's own list, not before. */

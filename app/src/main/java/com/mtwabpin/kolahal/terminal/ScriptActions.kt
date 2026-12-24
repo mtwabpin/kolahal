@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:28]
+// LAST_UPDATED: [2026-12-25 Fri 00:34]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -34,6 +34,7 @@ import com.mtwabpin.kolahal.script.ScriptScheduler
 import com.mtwabpin.kolahal.script.ScriptSources
 import com.mtwabpin.kolahal.script.SecretStore
 import com.mtwabpin.kolahal.script.StarterSet
+import com.mtwabpin.kolahal.script.UndoneUpdate
 import com.mtwabpin.kolahal.shader.SharedShader
 import com.mtwabpin.kolahal.terminal.commands.reason
 import com.mtwabpin.kolahal.widgets.WidgetHost
@@ -401,7 +402,8 @@ class ScriptActions(
             val now = scripts.byId(r.script.id) ?: continue
             val before = Before(
                 now,
-                scriptCatalog.recorded(now.name),
+                // The daily check doesn't bring back the version that Undo takes away.
+                UndoneUpdate.mark(scriptCatalog.recorded(now.name), r.shared.stamp),
                 secretStore.kept(now.name),
                 PluginPack.all(context, now.name),
             )

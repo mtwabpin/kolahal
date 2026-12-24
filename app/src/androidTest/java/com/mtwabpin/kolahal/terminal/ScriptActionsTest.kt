@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:24]
+// LAST_UPDATED: [2026-12-25 Fri 00:34]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -11,6 +11,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
+import com.mtwabpin.kolahal.BuildConfig
 import com.mtwabpin.kolahal.LogLinesSince
 import com.mtwabpin.kolahal.data.KvStore
 import com.mtwabpin.kolahal.data.LogContext
@@ -25,6 +26,7 @@ import com.mtwabpin.kolahal.script.PlannedRun
 import com.mtwabpin.kolahal.script.PlannedRuns
 import com.mtwabpin.kolahal.script.PluginDb
 import com.mtwabpin.kolahal.script.PluginFolders
+import com.mtwabpin.kolahal.script.PluginUpdates
 import com.mtwabpin.kolahal.script.ScriptAccess
 import com.mtwabpin.kolahal.script.ScriptCatalog
 import com.mtwabpin.kolahal.script.PluginTemplates
@@ -836,6 +838,9 @@ class ScriptActionsTest {
         assertEquals(old, now(s).code)
         assertEquals(old, shared.recorded("countdown"))
         assertEquals(ScriptCatalog.State.UPDATE_AVAILABLE, shared.state(countdown))
+        // By hand it can come again. The daily check leaves it out.
+        val due = PluginUpdates.toUpdate(listOf(now(s)), ScriptCatalog(context)::origin, listOf(entry("countdown")), BuildConfig.VERSION_NAME)
+        assertEquals(emptyList<String>(), due.map { it.first.name })
     }
 
     /** Several at once say how many; one Undo puts all of them back. */

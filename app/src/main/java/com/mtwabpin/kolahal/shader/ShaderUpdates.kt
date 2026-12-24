@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:26]
+// LAST_UPDATED: [2026-12-25 Fri 00:34]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -76,7 +76,8 @@ object ShaderUpdates {
     /**
      * The shaders that update, each with its entry in [list]: installed from kolahal-scripts ([originOf]: what was recorded
      * at install), with the code that came ([codeOf]), whose entry has another file and doesn't need a Kolahal newer than
-     * [kolahal]. [waiting]: the SHA-256 of a version that is here already and waits; that one isn't fetched again.
+     * [kolahal]. Not to a version that the user undid ([com.mtwabpin.kolahal.script.UndoneUpdate]). [waiting]: the SHA-256
+     * of a version that is here already and waits; that one isn't fetched again.
      */
     internal fun toUpdate(
         installed: List<String>,
@@ -91,7 +92,8 @@ object ShaderUpdates {
             val e = official[name] ?: return@mapNotNull null
             val origin = originOf(name)?.takeIf { it.source == ScriptCatalog.SOURCE } ?: return@mapNotNull null
             e.takeIf {
-                SharedShaders.state(e, codeOf(name), origin, kolahal) == ScriptCatalog.State.UPDATE_AVAILABLE && waiting(name) != e.sha256
+                SharedShaders.state(e, codeOf(name), origin, kolahal) == ScriptCatalog.State.UPDATE_AVAILABLE && e.sha256 != origin.undone &&
+                    waiting(name) != e.sha256
             }
         }
     }

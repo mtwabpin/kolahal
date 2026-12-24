@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:13]
+// LAST_UPDATED: [2026-12-25 Fri 00:34]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -88,6 +88,22 @@ class PluginUpdatesTest {
         val origin = origins(installedFrom(mood, sha = brings(old).stamp))
         assertEquals(emptyList<String>(), due(listOf(mood), origin, listOf(brings(old))))
         assertEquals(listOf("mood"), due(listOf(mood), origin, listOf(brings(new))))
+    }
+
+    /** The version that Undo took away isn't installed again by itself; the next one is, and so is any after a record of 1.17. */
+    @Test
+    fun aVersionThatWasUndoneStaysAway() {
+        val mood = script("mood")
+        val installed = installedFrom(mood).second
+        val undone = ScriptCatalog.originIn(UndoneUpdate.mark(installed.text(), new))!!
+        assertEquals(installed.copy(undone = new), undone)
+        assertFalse("still as it came", undone.edited(mood))
+        assertEquals(emptyList<String>(), due(listOf(mood), origins("mood" to undone), listOf(entry("mood"))))
+        assertEquals(listOf("mood"), due(listOf(mood), origins("mood" to undone), listOf(entry("mood", sha = "c".repeat(64)))))
+        // Stored again, as a backup's copy is, it stays so.
+        assertEquals(undone, ScriptCatalog.originIn(undone.text()))
+        assertNull(ScriptCatalog.originIn(installed.text())!!.undone)
+        assertNull("nothing was recorded", UndoneUpdate.mark(null, new))
     }
 
     @Test

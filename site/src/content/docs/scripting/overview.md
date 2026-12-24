@@ -1413,7 +1413,8 @@ Updates:
   newer shows **Edited · Reset**, which brings the shared version back. **Compare** shows what you changed.
 - Your options, access and pinning stay, and so do timers you changed or switched off. A timer you
   never changed follows the one the new version suggests.
-- **Undo** puts your copy back, with its timers, and switched on again if the update switched it off.
+- **Undo** puts your copy back, with its timers, and switched on again if the update switched it off. The daily check doesn't
+  install that version again. It takes the next one, and you can still update by hand at any time.
 
 In the terminal:
 

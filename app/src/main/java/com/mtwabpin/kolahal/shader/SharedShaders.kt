@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 22:02]
+// LAST_UPDATED: [2026-12-25 Fri 00:34]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -7,6 +7,7 @@ import com.mtwabpin.kolahal.script.Json
 import com.mtwabpin.kolahal.script.ScriptCatalog
 import com.mtwabpin.kolahal.script.ScriptMeta
 import com.mtwabpin.kolahal.script.ScriptSources
+import com.mtwabpin.kolahal.script.UndoneUpdate
 
 /** One shader in a source's list (Get more, and `shader get`). */
 data class SharedShader(
@@ -93,9 +94,9 @@ object SharedShaders {
 
     /**
      * What is recorded of a shader installed from a list: the list's [sha256], the hash of the
-     * [code] as it was saved, and the [source].
+     * [code] as it was saved, and the [source]. [undone]: the version that the user undid ([UndoneUpdate]).
      */
-    data class Origin(val sha256: String, val code: String, val source: String) {
+    data class Origin(val sha256: String, val code: String, val source: String, val undone: String? = null) {
         /** Whether [text] is still what was installed. */
         fun isCode(text: String): Boolean = hashOf(text) == code
 
@@ -108,7 +109,7 @@ object SharedShaders {
             fields() + (if (redraw != null) mapOf("redraw" to redraw) else emptyMap()) + (if (before != null) mapOf("before" to before.fields()) else emptyMap())
         )
 
-        private fun fields(): Map<String, Any?> = mapOf("sha256" to sha256, "code" to code, "source" to source)
+        private fun fields(): Map<String, Any?> = mapOf("sha256" to sha256, "code" to code, "source" to source) + UndoneUpdate.field(undone)
 
         companion object {
             /** The record of [e], installed with the code [text]. */
@@ -139,6 +140,7 @@ object SharedShaders {
                     m["sha256"]?.toString() ?: return null,
                     m["code"]?.toString() ?: return null,
                     m["source"]?.toString() ?: return null,
+                    UndoneUpdate.of(m),
                 )
             }
 

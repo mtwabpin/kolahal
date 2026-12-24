@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 13:03]
+// LAST_UPDATED: [2026-12-25 Fri 00:34]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -31,6 +31,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  *   ask again ([ScriptRepository.saveCode]).
  * - A timer nobody changed follows the new version's suggestion. One set or switched off by hand stays.
  * - One log line names what was updated ([line]). There is no Undo: only copies you never edited update.
+ * - A version you updated to by hand and undid isn't installed again; the next one is ([UndoneUpdate]).
  * - `plugins.auto-update` off: nothing is read or updated ([on]).
  */
 object PluginUpdates {
@@ -74,7 +75,8 @@ object PluginUpdates {
      * The [installed] plugins that update, each with its entry in the official [list]: copies
      * installed from kolahal-scripts ([originOf]: what was recorded at install), not edited since,
      * whose entry has other code or files ([ScriptCatalog.Entry.stamp]) in the same language, and doesn't need a Kolahal newer
-     * than [kolahal]. A plugin the list no longer has, or one from a source the user added, stays.
+     * than [kolahal]. Not to a version that the user undid ([UndoneUpdate]). A plugin the list no longer has, or one from a
+     * source the user added, stays.
      */
     internal fun toUpdate(
         installed: List<Script>,
@@ -89,6 +91,7 @@ object PluginUpdates {
             val updates = origin.source == ScriptCatalog.SOURCE &&
                     !origin.edited(s) &&
                     e.stamp != origin.sha256 &&
+                    e.stamp != origin.undone &&
                     e.lang == s.lang &&
                     (e.requires == null || !ScriptMeta.isNewer(e.requires, kolahal))
             if (updates) s to e else null

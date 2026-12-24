@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:22]
+// LAST_UPDATED: [2026-12-25 Fri 00:34]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -1612,6 +1612,12 @@ class ShadersScreenTest {
         openSheet("zz-glow")
         tapOnSheet("Update to 1.1")
         compose.waitFor("it isn't updated") { Shaders.source(app, "zz-glow") == next.code }
+        // Undo holds: the daily check doesn't install that version again. By hand it can come again.
+        compose.waitForText("Undo")
+        compose.onNodeWithText("Undo").performClick()
+        compose.waitFor("it isn't undone") { Shaders.source(app, "zz-glow") == glow.code }
+        assertEquals(next.sha, ShaderStore(app).origin("zz-glow")?.undone)
+        assertEquals(ScriptCatalog.State.UPDATE_AVAILABLE, lists.store.state(lists.store.cached().first { it.name == "zz-glow" }))
     }
 
     /** Add shader offers the list of shared ones, a file and the folder; the first opens its screen. */
