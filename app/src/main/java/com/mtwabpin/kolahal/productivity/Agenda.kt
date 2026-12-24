@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 01:10]
+// LAST_UPDATED: [2026-12-25 Fri 04:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
@@ -132,8 +132,8 @@ object Agenda {
     /**
      * Pure. Groups events by day for [days] days from [from]. Days without events are left out.
      * - All-day events (UTC dates, end exclusive) come first. They repeat on every day they cover.
-     * - A timed event shows on the day it starts. If it started before [from] and is still running,
-     *   it shows on [from].
+     * - A timed event shows on every day it covers too, the end exclusive ([EventDays]). On a day it takes
+     *   whole it is with the all-day events ([wholeDay]).
      * - Timed events that ended before [now], or before [from] starts, are dropped: [query] reads a day
      *   more on each side, so with a later [from] today's events are among them.
      */
@@ -161,15 +161,22 @@ object Agenda {
                 if (maxOf(e.begin, e.end) < now) continue
                 // Over by the first day: one that ends as the day starts too, but not one with no length then.
                 if (e.begin < start && e.end <= start) continue
-                val day = maxOf(Instant.ofEpochMilli(e.begin).atZone(zone).toLocalDate(), from)
-                if (day.isAfter(last)) continue
-                byDay.getOrPut(day) { ArrayList() } += e
+                var d = maxOf(EventDays.first(e.begin, zone), from)
+                val stop = minOf(EventDays.last(e.begin, e.end, zone), last)
+                while (!d.isAfter(stop)) {
+                    byDay.getOrPut(d) { ArrayList() } += e
+                    d = d.plusDays(1)
+                }
             }
         }
         return byDay.map { (day, list) ->
-            day to list.sortedWith(compareBy({ !it.allDay }, { it.begin }, { it.title }))
+            day to list.sortedWith(compareBy({ !wholeDay(it, day, zone) }, { it.begin }, { it.title }))
         }
     }
+
+    /** Whether [e] takes the whole of [day], one of its days: an all-day event, or a day in the middle of a longer one. */
+    fun wholeDay(e: AgendaEvent, day: LocalDate, zone: ZoneId): Boolean =
+        e.allDay || EventDays.part(day, e.begin, e.end, zone) == EventDays.Part.WHOLE
 
     /**
      * Pure. The events of [days] days from today, as [query] gave them at [now] (in milliseconds),
@@ -177,7 +184,7 @@ object Agenda {
      * a script's `calendar.events` both show this list.
      * - [group] says which events count. The read is a day wider on each side than what is shown,
      *   and an event that has ended is left out.
-     * - An all-day event of several days is in the group of each of its days. It is one event here.
+     * - An event of several days is in the group of each of its days. It is one event here.
      * - The calendar keeps an all-day event at midnight UTC. Here it starts at midnight in [zone]
      *   and ends at the midnight after its last day. Left at UTC it would show a day early west of
      *   UTC, and stay for hours east of it. One that started before today starts today.

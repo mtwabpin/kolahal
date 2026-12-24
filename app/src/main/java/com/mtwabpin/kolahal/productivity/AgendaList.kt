@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:19]
+// LAST_UPDATED: [2026-12-25 Fri 04:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
@@ -16,7 +16,8 @@ import java.util.Locale
  * - A day is "Today", "Tomorrow", then its date ("Mon 22 Dec"), as the Reminders window and the
  *   Agenda card say them.
  * - An event's time is its range in the clock's words ("10:00–11:00", "10:00 AM–11:00 AM"), as
- *   `agenda` writes it, or "All day". One that is on now says so first ("Now · 10:00–11:00").
+ *   `agenda` writes it, or "All day". One that goes on past midnight is under each of its days: "From 22:00",
+ *   "All day" and "Until 14:00" ([time]). One that is on now says so first ("Now · 10:00–11:00").
  * - A reminder has its time, and a todo its time, "Any time" or "Overdue". Under its text each says
  *   what it is: "Reminder, every day", "Todo #home, due today".
  */
@@ -47,14 +48,17 @@ object AgendaList {
      * ([detail]: an event's place, else what it is), and whether it is on [now], as only an event can be.
      */
     data class Row(val item: DayPlan.Item, val time: String, val title: String, val detail: String?, val now: Boolean) {
-        /** The line over the title: the time, after "Now · " while it is on. */
-        val shownTime: String get() = if (now) "$NOW · $time" else time
+        /** The line over the title: the time, after "Now · " while it is on ("Now · until 14:00"). */
+        val shownTime: String get() = if (now) "$NOW · $timeAfterNow" else time
+
+        /** The time after another word: "from 22:00", "until 14:00". */
+        private val timeAfterNow: String get() = time.replaceFirstChar { it.lowercase() }
 
         /** What a screen reader says for the row: "Now, 10:00 to 11:00, Standup, Room 2". */
         val spoken: String
             get() = listOfNotNull(
                 NOW.takeIf { now },
-                time.replace("–", " to "),
+                (if (now) timeAfterNow else time).replace("–", " to "),
                 title,
                 detail,
             ).joinToString(", ")
@@ -80,7 +84,7 @@ object AgendaList {
         return DayPlan.group(events, reminders, todos, zone, now, DAYS).map { (day, list) ->
             Day(day, label(day, today, locale), list.map { item ->
                 when (item) {
-                    is DayPlan.Event -> row(item.event, zone, now, clock24, locale)
+                    is DayPlan.Event -> row(item.event, zone, now, clock24, locale, day)
                     is DayPlan.Remind -> Row(
                         item,
                         TimeFormats.clockFormat(clock24, locale).format(Instant.ofEpochMilli(item.at).atZone(zone)),
@@ -129,13 +133,37 @@ object AgendaList {
     fun label(day: LocalDate, today: LocalDate, locale: Locale = Locale.getDefault()): String =
         TimeFormats.dayName(day, today, locale)
 
-    /** [e]'s row at [now]. An event with no length has its start alone. An all-day event is never on now. */
-    fun row(e: AgendaEvent, zone: ZoneId, now: Long, clock24: Boolean, locale: Locale = Locale.getDefault()): Row {
-        val item = DayPlan.Event(e)
-        if (e.allDay) return Row(item, ALL_DAY, e.title, e.where, now = false)
+    /**
+     * [e]'s row under [day] (the day it starts when not given) at [now]. It is on now under today alone, and an event
+     * that takes the whole day never is.
+     */
+    fun row(
+        e: AgendaEvent,
+        zone: ZoneId,
+        now: Long,
+        clock24: Boolean,
+        locale: Locale = Locale.getDefault(),
+        day: LocalDate = EventDays.first(e.begin, zone),
+    ): Row = Row(
+        DayPlan.Event(e),
+        time(e, day, zone, clock24, locale),
+        e.title,
+        e.where,
+        now = e.begin <= now && now < e.end && day == EventDays.first(now, zone) && !Agenda.wholeDay(e, day, zone),
+    )
+
+    /**
+     * When [e] is on [day], one of its days: its range, or its start alone when it has no length. One that goes on past
+     * midnight has "From 22:00" on its first day, "All day" on those between and "Until 14:00" on its last.
+     */
+    fun time(e: AgendaEvent, day: LocalDate, zone: ZoneId, clock24: Boolean, locale: Locale = Locale.getDefault()): String {
+        if (Agenda.wholeDay(e, day, zone)) return ALL_DAY
         val clock = TimeFormats.clockFormat(clock24, locale)
         fun at(ms: Long) = clock.format(Instant.ofEpochMilli(ms).atZone(zone))
-        val time = if (e.end <= e.begin) at(e.begin) else "${at(e.begin)}–${at(e.end)}"
-        return Row(item, time, e.title, e.where, now = e.begin <= now && now < e.end)
+        return when (EventDays.part(day, e.begin, e.end, zone)) {
+            EventDays.Part.START -> "From ${at(e.begin)}"
+            EventDays.Part.END -> "Until ${at(e.end)}"
+            else -> if (e.end <= e.begin) at(e.begin) else "${at(e.begin)}–${at(e.end)}"
+        }
     }
 }

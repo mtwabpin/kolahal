@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 03:41]
+// LAST_UPDATED: [2026-12-25 Fri 04:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -13,7 +13,6 @@ import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.TimeFormats
 import com.mtwabpin.kolahal.notify.Notifier
 import com.mtwabpin.kolahal.productivity.Agenda
-import com.mtwabpin.kolahal.productivity.AgendaEvent
 import com.mtwabpin.kolahal.productivity.AgendaList
 import com.mtwabpin.kolahal.productivity.CanceledReminder
 import com.mtwabpin.kolahal.productivity.ClockWords
@@ -663,20 +662,14 @@ class ProductivityCommands(context: Context, private val ui: TerminalUi) : Comma
         val is24h = conf[Keys.CLOCK_24H]
         val timeFmt = TimeFormats.clockFormat(is24h)
         val dayFmt = TimeFormats.dayFormat()
-        fun span(e: AgendaEvent): String {
-            val b = timeFmt.format(Instant.ofEpochMilli(e.begin).atZone(zone))
-            val en = timeFmt.format(Instant.ofEpochMilli(e.end).atZone(zone))
-            return if (e.end <= e.begin) b else "$b–$en"
-        }
-
-        fun time(item: DayPlan.Item): String = when (item) {
-            is DayPlan.Event -> if (item.event.allDay) AgendaList.ALL_DAY else span(item.event)
+        fun time(item: DayPlan.Item, day: LocalDate): String = when (item) {
+            is DayPlan.Event -> AgendaList.time(item.event, day, zone, is24h)
             is DayPlan.Remind -> timeFmt.format(Instant.ofEpochMilli(item.at).atZone(zone))
             is DayPlan.Task -> AgendaList.todoTime(item, is24h)
         }
 
         // At least as wide as "All day", so the titles line up from one day to the next.
-        val width = maxOf(7, grouped.flatMap { it.second }.maxOf { time(it).length })
+        val width = maxOf(7, grouped.maxOf { (day, items) -> items.maxOf { time(it, day).length } })
         grouped.forEach { (day, items) ->
             val label = when (day) {
                 today -> "Today · "
@@ -686,7 +679,7 @@ class ProductivityCommands(context: Context, private val ui: TerminalUi) : Comma
             // A gap above each day; what is in it is one line each, close together.
             info(label, LogContext(LogContext.ITEM))
             items.forEach { item ->
-                val start = time(item).padEnd(width) + "  "
+                val start = time(item, day).padEnd(width) + "  "
                 when (item) {
                     is DayPlan.Event -> item.event.let { e ->
                         out(

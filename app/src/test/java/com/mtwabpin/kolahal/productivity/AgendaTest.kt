@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 01:10]
+// LAST_UPDATED: [2026-12-25 Fri 04:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
@@ -48,6 +48,27 @@ class AgendaTest {
         assertEquals(listOf(today), Agenda.group(listOf(e), zone, today, 1, now).map { it.first })
     }
 
+    /** An event with times over several days is on each of them: on a day it takes whole before what has a time, as an all-day event. */
+    @Test
+    fun aTimedEventOfSeveralDaysIsOnEachOfThem() {
+        val events = listOf(
+            AgendaEvent(1, "Conference", local(17, 14), local(20, 12), false),
+            AgendaEvent(2, "Standup", local(18, 9), local(18, 10), false),
+            AgendaEvent(3, "Holiday", utcDay(18), utcDay(19), true),
+            AgendaEvent(4, "Lunch", local(20, 11), local(20, 13), false),
+        )
+        val g = Agenda.group(events, zone, today, 7, now)
+        assertEquals(listOf(17, 18, 19, 20), g.map { it.first.dayOfMonth })
+        assertEquals(
+            listOf(listOf("Conference"), listOf("Conference", "Holiday", "Standup"), listOf("Conference"), listOf("Conference", "Lunch")),
+            g.map { (_, list) -> list.map { it.title } },
+        )
+        // Only as many days as asked for.
+        assertEquals(listOf(17, 18), Agenda.group(events, zone, today, 2, now).map { it.first.dayOfMonth })
+        // For a plugin and the card it is one event still.
+        assertEquals(1, Agenda.shown(events, zone, now, 7).count { it.title == "Conference" })
+    }
+
     /** `agenda tomorrow`: today's events still to come aren't tomorrow's. One that runs past midnight is. */
     @Test
     fun aLaterFirstDayHasOnlyItsOwnEvents() {
@@ -62,9 +83,9 @@ class AgendaTest {
         val g = Agenda.group(events, zone, tomorrow, 1, now)
         assertEquals(listOf(tomorrow), g.map { it.first })
         assertEquals(listOf("Night shift", "At midnight", "Dinner"), g.single().second.map { it.title })
-        // With today first, each is on the day it starts.
+        // With today first, the one that runs past midnight is on both days, and the one that ends at midnight isn't.
         assertEquals(
-            listOf(listOf("Dentist", "Until midnight", "Night shift"), listOf("At midnight", "Dinner")),
+            listOf(listOf("Dentist", "Until midnight", "Night shift"), listOf("Night shift", "At midnight", "Dinner")),
             Agenda.group(events, zone, today, 2, now).map { (_, list) -> list.map { it.title } },
         )
     }

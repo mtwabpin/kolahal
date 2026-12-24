@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:19]
+// LAST_UPDATED: [2026-12-25 Fri 04:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
@@ -85,6 +85,33 @@ class AgendaListTest {
         assertFalse(row.now)
         assertEquals("All day", row.shownTime)
         assertEquals("All day, Trip", row.spoken)
+    }
+
+    /** An event over several days with times is under each: when it starts, all day between, and until when on its last. */
+    @Test
+    fun anEventOfSeveralDaysSaysWhatItTakesOfEach() {
+        val fair = AgendaEvent(1, "Fair", local(19, 10), local(21, 14), false, where = "Hall 3")
+        val days = AgendaList.days(listOf(fair), zone, now, clock24 = true, locale = locale)
+        assertEquals(listOf("Today", "Tomorrow", "Mon 21 Dec"), days.map { it.label })
+        assertEquals(listOf("Now · from 10:00", "All day", "Until 14:00"), days.map { it.rows.single().shownTime })
+        assertEquals(
+            listOf("Now, from 10:00, Fair, Hall 3", "All day, Fair, Hall 3", "Until 14:00, Fair, Hall 3"),
+            days.map { it.rows.single().spoken },
+        )
+        // On its last day it is on now until then; on a day it takes whole it says no more than that.
+        assertEquals(
+            "Now · until 14:00",
+            AgendaList.days(listOf(fair), zone, local(21, 9), clock24 = true, locale = locale).single().rows.single().shownTime,
+        )
+        assertEquals("All day", AgendaList.days(listOf(fair), zone, local(20, 9), clock24 = true, locale = locale)[0].rows.single().shownTime)
+        // Past midnight by an hour is a day of its own; up to midnight isn't.
+        val party = AgendaEvent(2, "Party", local(19, 22), local(20, 1), false)
+        val film = AgendaEvent(3, "Film", local(19, 21), local(20, 0), false)
+        assertEquals(
+            listOf("21:00–00:00 Film", "From 22:00 Party", "Until 01:00 Party"),
+            AgendaList.days(listOf(party, film), zone, now, clock24 = true, locale = locale).flatMap { it.rows }.map { "${it.shownTime} ${it.title}" },
+        )
+        assertEquals("until 2:00 pm", AgendaList.time(fair, LocalDate.of(2026, 12, 21), zone, clock24 = false, locale = locale).lowercase())
     }
 
     private fun todo(id: Long, text: String, day: Int, time: LocalTime? = null, tags: List<String> = emptyList()) =

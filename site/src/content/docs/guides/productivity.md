@@ -449,6 +449,8 @@ Tomorrow · Sun 18 Oct
 ```
 
 - All-day events come first. Events that already ended today are not shown.
+- An event over several days is listed on each of them: "From 22:00" on the first day, "Until 14:00" on the last, and
+  "All day" between.
 - Tap an event to open it in your calendar app.
 - The first time, `agenda` prints a line. Tap it to grant the **Calendar** permission. You can
   also grant it in the [setup checklist](/getting-started/setup/) (**Calendar (agenda)**).
@@ -473,6 +475,7 @@ in the log.
   for a day in the next year. Days with nothing on them are left out.
 - Each event shows its time, such as "10:00–11:00" or "All day", its title, and under it its place.
   An event that is on now says "Now" before its time.
+- An event over several days is under each of them, as in the log.
 - Tap an event to open it in your calendar app.
 - With nothing in the next 14 days, it says so.
 - Without the **Calendar** permission, it says so, with **Allow calendar**.

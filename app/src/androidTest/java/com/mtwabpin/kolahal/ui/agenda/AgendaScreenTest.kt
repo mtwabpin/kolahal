@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:19]
+// LAST_UPDATED: [2026-12-25 Fri 04:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.agenda
 
@@ -103,10 +103,12 @@ class AgendaScreenTest {
 
     @Test
     fun theNextDaysUnderTodayAndTomorrowWithTheOneOnNowSaidSo() {
-        // On now: began 10 minutes ago. Minutes only, as the row shows them.
+        // On now: began 10 minutes ago. Minutes only, as the row shows them. Within today: past midnight it would
+        // be on two days, and say so.
         val now = System.currentTimeMillis() / 60_000 * 60_000
-        val begin = now - 10 * 60_000
-        val end = now + 50 * 60_000
+        fun midnight(day: LocalDate) = day.atStartOfDay(zone).toInstant().toEpochMilli()
+        val begin = maxOf(now - 10 * 60_000, midnight(LocalDate.now(zone)))
+        val end = minOf(now + 50 * 60_000, midnight(LocalDate.now(zone).plusDays(1)))
         insert("$ACCOUNT-standup", begin, end, where = "Room-2")
         val tomorrow = LocalDate.now(zone).plusDays(1).atTime(10, 0).atZone(zone).toInstant().toEpochMilli()
         insert("$ACCOUNT-dentist", tomorrow, tomorrow + 1_800_000)

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:33]
+// LAST_UPDATED: [2026-12-25 Fri 04:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
@@ -31,8 +31,8 @@ object DayPlan {
     /**
      * The [days] days from [from] (today when not given) at [now] (milliseconds), each with its items. Days with
      * nothing are left out. The day is the phone's, in [zone].
-     * - Which events count, and under which day, is [Agenda.group]'s: all-day events come before what
-     *   has a time, and an event that has ended is gone.
+     * - Which events count, and under which days, is [Agenda.group]'s: one of several days is under each, all-day
+     *   events come before what has a time, and an event that has ended is gone.
      * - A reminder shows from now on, a repeating one on each day it falls on, once a day
      *   ([times]). A snoozed one is at its new time, as the store has it.
      * - An open todo shows on its due day, at its time, or last in the day when it has none. One whose
@@ -56,7 +56,7 @@ object DayPlan {
             byDay.getOrPut(day) { ArrayList() } += placed
         }
         for ((day, list) in Agenda.group(events, zone, from, days, now)) for (e in list) {
-            put(day, Placed(Event(e), if (e.allDay) Place.ALL_DAY else Place.TIMED, e.begin))
+            put(day, Placed(Event(e), if (Agenda.wholeDay(e, day, zone)) Place.ALL_DAY else Place.TIMED, e.begin))
         }
         // A todo's own reminder carries the todo's words, at the todo's time (TodoStore).
         val own = todos.mapNotNullTo(HashSet()) { t -> TodoReminder.due(t, zone)?.let { it to t.text } }
