@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:41]
+// LAST_UPDATED: [2026-12-24 Thu 20:35]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.onboarding
 
@@ -89,6 +89,7 @@ import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.terminal.ActionIcon
 import com.mtwabpin.kolahal.terminal.LineSwipe
 import com.mtwabpin.kolahal.terminal.LogAction
+import com.mtwabpin.kolahal.terminal.MonthCalendar
 import com.mtwabpin.kolahal.terminal.Suggestion
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.home.AppIcon
@@ -495,9 +496,7 @@ internal fun QuickPreview(vm: TerminalViewModel) {
     val version by vm.config.version.collectAsStateWithLifecycle()
     val clock24 = remember(version) { vm.config[Keys.CLOCK_24H] }
     val apps = rememberApps()
-    val month = remember {
-        java.time.LocalDate.now().format(java.time.format.DateTimeFormatter.ofPattern("MMMM yyyy"))
-    }
+    val month = remember { calSample(java.time.LocalDate.now()).first() }
     var open by remember { mutableStateOf(false) }
     // Taken when the sheet opens, so battery and network show their state then, and kept while it slides away.
     var rows by remember { mutableStateOf<List<LogAction>>(emptyList()) }
@@ -512,7 +511,7 @@ internal fun QuickPreview(vm: TerminalViewModel) {
             Line("Lunch at 1?", source = "Messages")
             Line("Launched ${apps.firstOrNull()?.label ?: "Maps"}", color = Term.dim)
             CommandLine("cal", logTime(clock24))
-            Line("    $month", color = Term.dim)
+            Line(month, color = Term.dim)
             Spacer(Modifier.height(4.dp))
             PreviewPrompt("", onQuick = {
                 rows = vm.quickActions().takeLast(QUICK_ROWS)
@@ -609,6 +608,13 @@ private fun QuickRow(action: LogAction, onTap: () -> Unit) {
     }
 }
 
+/** What `cal` prints for [today], cut to the week that has it: the month, the names of the days and that week ([MonthCalendar.lines]). */
+internal fun calSample(today: java.time.LocalDate, locale: java.util.Locale = java.util.Locale.getDefault()): List<String> {
+    val mark = '\u0000'
+    val lines = MonthCalendar.lines(java.time.YearMonth.from(today), today, locale) { "$mark$it" }
+    return lines.take(2) + lines.first { mark in it }.replace("$mark", "")
+}
+
 /** The look preview: the header line (when `header.show` is on), a few log lines with their times, and the prompt. */
 @Composable
 internal fun LookPreview(vm: TerminalViewModel) {
@@ -622,12 +628,7 @@ internal fun LookPreview(vm: TerminalViewModel) {
             ?.takeIf { it in 0..100 } ?: 80
     }
     val now = remember { Date() }
-    val (month, week) = remember {
-        val today = java.time.LocalDate.now()
-        val monday = today.with(java.time.DayOfWeek.MONDAY)
-        today.format(java.time.format.DateTimeFormatter.ofPattern("MMMM yyyy")) to
-                (0L..6L).joinToString(" ") { "%2d".format(monday.plusDays(it).dayOfMonth) }
-    }
+    val (month, days, week) = remember { calSample(java.time.LocalDate.now()) }
     HomeFrame(230.dp) {
         // Drawn like the real header, when it is on: the time and date, then the battery at the end.
         val locale = LocalConfiguration.current.locales[0]
@@ -663,8 +664,8 @@ internal fun LookPreview(vm: TerminalViewModel) {
             verticalArrangement = Arrangement.spacedBy(1.dp)
         ) {
             CommandLine("cal", logTime(clock24, now))
-            Line("    $month", color = Term.dim)
-            Line("Mo Tu We Th Fr Sa Su", color = Term.dim)
+            Line(month, color = Term.dim)
+            Line(days, color = Term.dim)
             Line(week)
             PreviewPrompt("")
         }
