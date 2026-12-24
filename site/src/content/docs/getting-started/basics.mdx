@@ -296,7 +296,7 @@ Hide the bar with `log.gutter off`. To dim output older than the latest command,
 - **Scrolling.** When you scroll up, a ↓ button takes you back to the newest lines. If you repeat a command and nothing was printed
   in between (`settings`, `settings`), no new line is added.
 - **Older lines.** Scroll to the top to load older lines. Kolahal deletes lines older than `log.keep-days` (60) and lines beyond the
-  newest `log.keep-lines` (5000). Typed commands are counted separately, so your ↑ history is kept. Starred lines are always kept
+  newest `log.keep-lines` (5000). Typed commands don't go by age and are counted separately, so your ↑ history is kept. Starred lines are always kept
   (see [Starring lines](#starring-lines)).
 - **Clearing.** `clear` (or `Ctrl+L`) clears the screen. For a few seconds, an **Undo** button appears under the log. After that, the lines
   are deleted, except your commands (↑ still recalls them) and starred lines. `clear history` deletes the ↑ history but keeps the log.

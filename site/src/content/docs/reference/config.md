@@ -114,7 +114,7 @@ three settings of the log differ here:
 | `log.fold` | number 0–60 | `8` | fold a log line taller than this many lines of text, under "▾ N more lines"; a tap shows the rest. A line only a line or two longer shows whole. `0`: never fold |
 | `log.wallpaper` | number 0–100 | `0` | how much of the phone's wallpaper shows behind the log, in percent. `0` is none. A higher number shows less of the theme's color. A [scene shader](/scripting/shaders/#what-it-works-well-over) hides it while it is on |
 | `chips.height` | number 20–64 | `44` | height (dp) of suggestion chips, the suggestion list's rows and app chips in the log |
-| `log.keep-days` | number 1–365 | `60` | delete log lines older than this many days (checked at least twice a day). Starred lines are kept |
+| `log.keep-days` | number 1–365 | `60` | delete log lines older than this many days (checked at least twice a day). Typed commands are kept for the ↑ history, and `clear history` deletes them. Starred lines are kept |
 | `log.keep-lines` | number 500–50000 | `5000` | delete the oldest log lines beyond this number. Typed commands are counted separately, so ↑ history is kept. Starred lines are kept and not counted. Only with `config set`: the settings screen doesn't show it |
 | `log.tips` | bool | `on` | for your first two weeks, one line a day about something you haven't used yet. Tap it to try it |
 | `log.fresh` | number 0–240 | `10` | show a clean home screen after you've been away this many minutes (0: never). Earlier output is one tap away. `fresh` does this at once |
