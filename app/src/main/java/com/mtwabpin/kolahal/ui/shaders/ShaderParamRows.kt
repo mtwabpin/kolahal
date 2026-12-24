@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 17:07]
+// LAST_UPDATED: [2026-12-24 Thu 20:23]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -297,7 +297,8 @@ private fun ParamRow(
         ) {
             FollowLine(
                 name = {
-                    Box(hold.heightIn(min = 48.dp), contentAlignment = Alignment.CenterStart) {
+                    // A name that can be held is a touch target.
+                    Box(if (typable) hold.heightIn(min = TOUCH_LINE) else Modifier, contentAlignment = Alignment.CenterStart) {
                         Text(param.title, style = MaterialTheme.typography.bodyLarge, modifier = if (typable) Modifier.saidBySlider() else Modifier)
                     }
                 },
@@ -493,11 +494,15 @@ private fun ChoiceRows(choices: List<String>, selected: String, tagPrefix: Strin
 private val NAME_GAP = 8.dp
 private val VALUE_GAP = 12.dp
 
+/** The height of a line with a touch target in it. */
+private val TOUCH_LINE = 48.dp
+
 /**
  * The line of a number that follows a value: its [name] at the start, then its Follow [button], and its [value] at
- * the end, centered on the line. The value has the room it needs first, then the name, as long as the button keeps
- * what it needs or half of what is left; the button has the rest, and its words end in "…" where they don't fit. A
- * name with less room than it needs wraps.
+ * the end, centered on the line.
+ * - Where they don't fit, a button that needs no more than half of the room keeps it, and the name beside it wraps.
+ * - A wider button goes under the name, at the start and with the whole line, so its words are never cut. The value stays
+ *   on the name's line.
  */
 @Composable
 private fun FollowLine(
@@ -515,15 +520,26 @@ private fun FollowLine(
         val wants = title.maxIntrinsicWidth(Constraints.Infinity)
         val width = if (constraints.hasBoundedWidth) constraints.maxWidth else wants + nameGap + needs + valueGap + shown.width
         val room = (width - shown.width - nameGap - valueGap).coerceAtLeast(0)
-        val least = minOf(needs, room / 2)
-        val nameWidth = minOf(wants, room - least)
-        val titlePlaced = title.measure(Constraints(maxWidth = nameWidth))
-        val buttonPlaced = follow.measure(Constraints(maxWidth = minOf(needs, room - nameWidth)))
-        val height = constraints.constrainHeight(maxOf(titlePlaced.height, buttonPlaced.height, shown.height))
-        layout(width, height) {
-            titlePlaced.placeRelative(0, (height - titlePlaced.height) / 2)
-            buttonPlaced.placeRelative(width - shown.width - valueGap - buttonPlaced.width, (height - buttonPlaced.height) / 2)
-            shown.placeRelative(width - shown.width, (height - shown.height) / 2)
+        if (wants + needs > room && needs > room / 2) {
+            val titlePlaced = title.measure(Constraints(maxWidth = (width - shown.width - valueGap).coerceAtLeast(0)))
+            val buttonPlaced = follow.measure(Constraints(maxWidth = width))
+            // The name is where it is on a line with the button, and right over the button's touch area.
+            val line = maxOf(titlePlaced.height, shown.height)
+            val top = ((TOUCH_LINE.roundToPx() - line) / 2).coerceAtLeast(0)
+            layout(width, constraints.constrainHeight(top + line + buttonPlaced.height)) {
+                titlePlaced.placeRelative(0, top + (line - titlePlaced.height) / 2)
+                shown.placeRelative(width - shown.width, top + (line - shown.height) / 2)
+                buttonPlaced.placeRelative(0, top + line)
+            }
+        } else {
+            val titlePlaced = title.measure(Constraints(maxWidth = minOf(wants, room - needs)))
+            val buttonPlaced = follow.measure(Constraints(maxWidth = needs))
+            val height = constraints.constrainHeight(maxOf(titlePlaced.height, buttonPlaced.height, shown.height))
+            layout(width, height) {
+                titlePlaced.placeRelative(0, (height - titlePlaced.height) / 2)
+                buttonPlaced.placeRelative(width - shown.width - valueGap - buttonPlaced.width, (height - buttonPlaced.height) / 2)
+                shown.placeRelative(width - shown.width, (height - shown.height) / 2)
+            }
         }
     }
 }
@@ -542,6 +558,7 @@ private fun ValueBar(param: ShaderParam, value: Float) {
             .height(4.dp)
             .clip(CircleShape)
             .background(MaterialTheme.colorScheme.secondaryContainer)
+            .testTag("value ${param.name}")
     ) {
         Box(
             Modifier
@@ -645,9 +662,9 @@ private fun ParamSlider(shader: String, param: ShaderParam, value: Float, action
  * it follows may have nothing yet: then what is set counts. With [onFormula], the menu also offers a formula
  * for the value it follows ([FormulaField]).
  *
- * The button says what it follows in the fewest words beside its link icon ([ShaderSeries.followsOne]), on one line
- * that ends in "…" where it doesn't fit, and a screen reader hears "Follows" and the value's whole name. With [icon] it is the link icon alone,
- * which says the whole name on a long-press, as the app's other icon buttons do ([Labeled]).
+ * The button says what it follows in the fewest words beside its link icon ([ShaderSeries.followsOne]), on two
+ * lines where one is too short for them, and a screen reader hears "Follows" and the value's whole name. With [icon] it is the
+ * link icon alone, which says the whole name on a long-press, as the app's other icon buttons do ([Labeled]).
  */
 @Composable
 private fun FollowButton(
@@ -690,7 +707,7 @@ private fun FollowButton(
             Text(
                 short,
                 style = ButtonDefaults.textStyleFor(ButtonDefaults.ExtraSmallContainerHeight),
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
         }

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 14:59]
+// LAST_UPDATED: [2026-12-24 Thu 20:25]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.CompositionLocalProvider
@@ -19,6 +20,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
@@ -30,6 +32,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotFocused
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -275,6 +278,51 @@ class HomeScreenTest {
         }
         return vm
     }
+
+    /**
+     * In a page's picture of home, nothing of home is drawn where the page has Back and a name over it, in either style: not
+     * the header, a pinned line or the log's older lines. Without the page they are there.
+     */
+    @Test
+    fun nothingIsDrawnUnderWhatAPageHasOverHome() =
+        withStatusLine("covered-home", "NZ 136/8", pinned = true) {
+            config.set(Keys.HEADER_SHOW, "on")
+            val logs = LogRepository.get(app)
+            repeat(60) { logs.add(LogKind.OUTPUT, "covered line $it") }
+            val vm = vms.terminal(app)
+            val top = CoveredTop()
+            var covered by mutableStateOf<CoveredTop?>(null)
+            compose.setContent {
+                KolahalTheme {
+                    Box(Modifier.size(360.dp, 700.dp).testTag("frame").then(top.onPicture).consumeWindowInsets(WindowInsets.safeDrawing)) {
+                        CompositionLocalProvider(LocalCoveredTop provides covered) {
+                            TerminalScreen(vm, preview = TerminalViewModel.Peek(null, typing = false))
+                        }
+                        // Where the page's Back and name are. It draws nothing itself.
+                        Box(Modifier.padding(4.dp).size(200.dp, 60.dp).then(top.onCover))
+                    }
+                }
+            }
+            val bottom = with(compose.density) { 64.dp.roundToPx() }
+            /** How many points differ from home's margin, from its top to the end of what is over it. */
+            fun drawn(): Int {
+                val image = compose.onNodeWithTag("frame").captureToImage().toPixelMap()
+                val ground = image[1, bottom - 1]
+                return (0 until bottom).sumOf { y -> (0 until image.width).count { x -> image[x, y] != ground } }
+            }
+            for (style in listOf("gui", "tty")) {
+                config.set(Keys.HOME_STYLE, style)
+                val there = if (style == "tty") hasTestTag("tty-home") else hasText("covered line 59", substring = true)
+                compose.waitUntil(5_000) { compose.onAllNodes(there).fetchSemanticsNodes().isNotEmpty() }
+                compose.waitForIdle()
+                assertTrue("$style: home has nothing at its top", drawn() > 0)
+                compose.runOnIdle { covered = top }
+                compose.waitForIdle()
+                assertEquals("$style: points drawn under the page's top", 0, drawn())
+                compose.runOnIdle { covered = null }
+                compose.waitForIdle()
+            }
+        }
 
     /** The header stays one line while typing; the pinned header steps aside for the suggestions. */
     @Test

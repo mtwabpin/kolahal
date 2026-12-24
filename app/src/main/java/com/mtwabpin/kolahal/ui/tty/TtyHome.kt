@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 15:49]
+// LAST_UPDATED: [2026-12-24 Thu 20:25]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.tty
 
@@ -74,8 +74,10 @@ import com.mtwabpin.kolahal.terminal.UndoOffer
 import com.mtwabpin.kolahal.ui.home.HeldNotice
 import com.mtwabpin.kolahal.ui.home.HomeCalls
 import com.mtwabpin.kolahal.ui.home.HomeState
+import com.mtwabpin.kolahal.ui.home.LocalCoveredTop
 import com.mtwabpin.kolahal.ui.home.LocalTerminalShown
 import com.mtwabpin.kolahal.ui.home.LogArea
+import com.mtwabpin.kolahal.ui.home.UnderCover
 import com.mtwabpin.kolahal.ui.home.rememberHasPinned
 import com.mtwabpin.kolahal.ui.home.rememberNoticeRoom
 import com.mtwabpin.kolahal.ui.home.pinchToZoomFont
@@ -203,23 +205,27 @@ internal fun TtyHome(
             val typing = if (preview) previewTyping else (state.promptFocused && WindowInsets.isImeVisible)
             val searching = typing || hasInput
             val showHeader = remember(configVersion) { config[Keys.HEADER_SHOW] }
-            if (showHeader) TtyHeader(
-                status = status,
-                unlocks = unlocks,
-                profiles = profiles,
-                todoCount = todoCount,
-                config = config,
-                version = configVersion,
-                onTarget = calls.onHeaderTap,
-                onProfileTap = calls.onProfileTap,
-                onCommand = calls.onHeaderCommand,
-                onSwipeDown = { calls.onGesture(Keys.GESTURE_SWIPE_DOWN) },
-            ) else Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars.union(WindowInsets.displayCutout)))
+            // In a page's picture of home, the place of what the page has over it stays free.
+            val covered = LocalCoveredTop.current
+            UnderCover(covered) {
+                if (showHeader) TtyHeader(
+                    status = status,
+                    unlocks = unlocks,
+                    profiles = profiles,
+                    todoCount = todoCount,
+                    config = config,
+                    version = configVersion,
+                    onTarget = calls.onHeaderTap,
+                    onProfileTap = calls.onProfileTap,
+                    onCommand = calls.onHeaderCommand,
+                    onSwipeDown = { calls.onGesture(Keys.GESTURE_SWIPE_DOWN) },
+                ) else Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars.union(WindowInsets.displayCutout)))
+            }
             // What's playing and the pinned status lines; hidden while typing, so the suggestions have the room. The rows
             // expand when the first item comes and shrink when the last goes, as they do when typing starts and stops.
             val pinned by rememberHasPinned(nowPlaying, pinnedLines)
             AnimatedVisibility(
-                visible = !searching && pinned,
+                visible = !searching && pinned && covered == null,
                 enter = expandVertically(expandFrom = Alignment.Top) + fadeIn(),
                 exit = shrinkVertically(shrinkTowards = Alignment.Top) + fadeOut(),
             ) {

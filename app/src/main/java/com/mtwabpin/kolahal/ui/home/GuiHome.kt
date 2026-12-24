@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 15:49]
+// LAST_UPDATED: [2026-12-24 Thu 20:25]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -261,23 +261,27 @@ internal fun GuiHome(
         val searching = typing || hasInput
         // With header.show off there is no header. The pinned header and the log start under the camera.
         val showHeader = remember(configVersion) { config[Keys.HEADER_SHOW] }
-        if (showHeader) Header(
-            status = status,
-            unlocks = unlocks,
-            profiles = profiles,
-            todoCount = todoCount,
-            config = config,
-            version = configVersion,
-            onTarget = calls.onHeaderTap,
-            onProfileTap = calls.onProfileTap,
-            onCommand = calls.onHeaderCommand,
-            onSwipeDown = { calls.onGesture(Keys.GESTURE_SWIPE_DOWN) },
-        ) else Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars.union(WindowInsets.displayCutout)))
+        // In a page's picture of home, the place of what the page has over it stays free.
+        val covered = LocalCoveredTop.current
+        UnderCover(covered) {
+            if (showHeader) Header(
+                status = status,
+                unlocks = unlocks,
+                profiles = profiles,
+                todoCount = todoCount,
+                config = config,
+                version = configVersion,
+                onTarget = calls.onHeaderTap,
+                onProfileTap = calls.onProfileTap,
+                onCommand = calls.onHeaderCommand,
+                onSwipeDown = { calls.onGesture(Keys.GESTURE_SWIPE_DOWN) },
+            ) else Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars.union(WindowInsets.displayCutout)))
+        }
         // What's playing and the pinned status lines, shown in turns. The line expands when the first item comes
         // and shrinks away when the last goes, as it does for a search.
         val pinned by rememberHasPinned(nowPlaying, pinnedLines)
         androidx.compose.animation.AnimatedVisibility(
-            visible = !searching && pinned,
+            visible = !searching && pinned && covered == null,
             enter = androidx.compose.animation.expandVertically(expandFrom = Alignment.Top) + androidx.compose.animation.fadeIn(),
             exit = androidx.compose.animation.shrinkVertically(shrinkTowards = Alignment.Top) + androidx.compose.animation.fadeOut(),
         ) {

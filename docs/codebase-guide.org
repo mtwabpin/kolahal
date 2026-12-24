@@ -661,7 +661,8 @@ task of its own (=taskAffinity= =.pages=, =singleTask=), with one card named Kol
   home behind it stops and its shader with it; only during such a look does it show the phone's
   wallpaper behind it, when home's look does. A shader's sheet has home as its picture for as long as
   it is open (=HomePicture=), and then the window shows the phone's wallpaper only where that
-  shader lets it through (=homePicture=).
+  shader lets it through (=homePicture=). Home leaves the place of the sheet's Back and name free there
+  (=CoveredTop=, =UnderCover=).
 - *Process death.* The window keeps its stack and the open category, theme, widget, header
   module and plugin page in its saved state, and puts them back when the new ViewModel has no pages.
 - *Questions.* The access questions ([[src:ui/home/WindowQuestions.kt::fun WindowQuestions][WindowQuestions]]) show over the window in front, so

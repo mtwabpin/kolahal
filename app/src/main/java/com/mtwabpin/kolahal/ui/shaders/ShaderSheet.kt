@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 17:07]
+// LAST_UPDATED: [2026-12-24 Thu 20:25]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -131,6 +131,8 @@ import com.mtwabpin.kolahal.ui.StepAside
 import com.mtwabpin.kolahal.ui.announced
 import com.mtwabpin.kolahal.ui.crossFade
 import com.mtwabpin.kolahal.ui.fieldColors
+import com.mtwabpin.kolahal.ui.home.CoveredTop
+import com.mtwabpin.kolahal.ui.home.LocalCoveredTop
 import com.mtwabpin.kolahal.ui.home.rememberScreenReader
 import com.mtwabpin.kolahal.ui.inViewAtOpen
 import com.mtwabpin.kolahal.ui.largeText
@@ -144,6 +146,7 @@ import com.mtwabpin.kolahal.ui.shrinkToFit
 import com.mtwabpin.kolahal.ui.tty.rememberShaderFps
 import com.mtwabpin.kolahal.ui.stepsAside
 import com.mtwabpin.kolahal.ui.wordsAtStart
+import com.mtwabpin.kolahal.ui.wallpaper.PANEL_FOOT_GAP
 import com.mtwabpin.kolahal.ui.wallpaper.PictureBeside
 import com.mtwabpin.kolahal.ui.wallpaper.PictureMath
 import com.mtwabpin.kolahal.ui.wallpaper.PictureOver
@@ -254,6 +257,8 @@ internal fun ShaderSheet(
         }
         if (place.fills && on == ShaderPlace.WALLPAPER && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) WallpaperBars(row, actions, screen, aspect)
 
+        // Back and the name are over home's first lines: home leaves their place free, and has it back while they are hidden.
+        val covered = remember(place.fills, screen) { CoveredTop(screen.height.takeUnless { place.fills }) }
         val picture: @Composable (Modifier) -> Unit = { modifier ->
             ShaderPicture(
                 // While one plays, home has the shader it has.
@@ -262,8 +267,8 @@ internal fun ShaderSheet(
                 covers = !plays && !screenReader,
                 turn = { pager.currentPageOffsetFraction },
                 whole = screen.takeUnless { place.fills },
-                home = home,
-                modifier = modifier,
+                home = { shader -> CompositionLocalProvider(LocalCoveredTop provides covered.takeUnless { alone }) { home(shader) } },
+                modifier = modifier.then(covered.onPicture),
             ) { touches ->
                 SheetPager(
                     pager,
@@ -288,7 +293,7 @@ internal fun ShaderSheet(
         val top: @Composable (Modifier) -> Unit = { modifier ->
             if (alone && screenReader) FilledTonalButton(onClick = { hidden = false }, shapes = ButtonDefaults.shapes(), modifier = modifier) { Text("Show the panel") }
             PictureTop(
-                row.title.takeIf { place.fills }, shown = !alone, onBack = onDismiss, onShare = null, modifier,
+                row.title.takeIf { place.fills }, shown = !alone, onBack = onDismiss, onShare = null, modifier.then(covered.onCover),
                 place = placeOf(pager.currentPage, current.size),
             )
         }
@@ -483,7 +488,7 @@ private fun ShaderFoot(
         Modifier
             .stepsAside()
             .fillMaxWidth()
-            .padding(start = SIDE, end = SIDE, top = 4.dp)
+            .padding(start = SIDE, end = SIDE, top = PANEL_FOOT_GAP)
             .testTag(SHEET_FOOT_TAG),
     ) {
         val room = (maxWidth - gap) / 2 - padding.calculateLeftPadding(direction) - padding.calculateRightPadding(direction)
