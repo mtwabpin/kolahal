@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:39]
+// LAST_UPDATED: [2026-12-25 Fri 01:10]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
@@ -134,7 +134,8 @@ object Agenda {
      * - All-day events (UTC dates, end exclusive) come first. They repeat on every day they cover.
      * - A timed event shows on the day it starts. If it started before [from] and is still running,
      *   it shows on [from].
-     * - Timed events that ended before [now] are dropped.
+     * - Timed events that ended before [now], or before [from] starts, are dropped: [query] reads a day
+     *   more on each side, so with a later [from] today's events are among them.
      */
     fun group(
         events: List<AgendaEvent>,
@@ -144,6 +145,7 @@ object Agenda {
         now: Long
     ): List<Pair<LocalDate, List<AgendaEvent>>> {
         val last = from.plusDays(days.toLong() - 1)
+        val start = from.atStartOfDay(zone).toInstant().toEpochMilli()
         val byDay = sortedMapOf<LocalDate, MutableList<AgendaEvent>>()
         for (e in events) {
             if (e.allDay) {
@@ -157,6 +159,8 @@ object Agenda {
                 }
             } else {
                 if (maxOf(e.begin, e.end) < now) continue
+                // Over by the first day: one that ends as the day starts too, but not one with no length then.
+                if (e.begin < start && e.end <= start) continue
                 val day = maxOf(Instant.ofEpochMilli(e.begin).atZone(zone).toLocalDate(), from)
                 if (day.isAfter(last)) continue
                 byDay.getOrPut(day) { ArrayList() } += e

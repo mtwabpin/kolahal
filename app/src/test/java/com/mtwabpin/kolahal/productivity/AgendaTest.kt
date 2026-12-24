@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:39]
+// LAST_UPDATED: [2026-12-25 Fri 01:10]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
@@ -46,6 +46,27 @@ class AgendaTest {
     fun ongoingEventShowsToday() {
         val e = AgendaEvent(1, "Night shift", local(16, 22), local(17, 14), false)
         assertEquals(listOf(today), Agenda.group(listOf(e), zone, today, 1, now).map { it.first })
+    }
+
+    /** `agenda tomorrow`: today's events still to come aren't tomorrow's. One that runs past midnight is. */
+    @Test
+    fun aLaterFirstDayHasOnlyItsOwnEvents() {
+        val events = listOf(
+            AgendaEvent(1, "Dentist", local(17, 15), local(17, 16), false),
+            AgendaEvent(2, "Until midnight", local(17, 20), local(18, 0), false),
+            AgendaEvent(3, "Night shift", local(17, 22), local(18, 2), false),
+            AgendaEvent(4, "At midnight", local(18, 0), local(18, 0), false),
+            AgendaEvent(5, "Dinner", local(18, 20), local(18, 21), false),
+        )
+        val tomorrow = today.plusDays(1)
+        val g = Agenda.group(events, zone, tomorrow, 1, now)
+        assertEquals(listOf(tomorrow), g.map { it.first })
+        assertEquals(listOf("Night shift", "At midnight", "Dinner"), g.single().second.map { it.title })
+        // With today first, each is on the day it starts.
+        assertEquals(
+            listOf(listOf("Dentist", "Until midnight", "Night shift"), listOf("At midnight", "Dinner")),
+            Agenda.group(events, zone, today, 2, now).map { (_, list) -> list.map { it.title } },
+        )
     }
 
     // ---- shown: what the Agenda card and a script's calendar.events both show ----
