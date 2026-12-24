@@ -636,11 +636,13 @@ library() {
 
 # parts/editor.png: unlock-chart.lua in the editor with the keyboard up, from above its top bar to
 # the symbol bar. A letter typed and deleted hides the cursor's handle that a tap leaves.
+# shots/scripts/editor.png: the same with the keyboard down, the whole screen.
 parts_editor() {
   home; kbup; t "plugin edit unlock-chart" 3
   tap 700 1000; sleep 2; sh_ input text x; sleep 0.5; key 67; sleep 1.5
   cap parts-editor; site_crop parts-editor 1080x1440+0+80 parts/editor.png
-  kbdown; tap_ui Close; sleep 2; home
+  kbdown; cap editor-script; site_shot editor-script shots/scripts/editor.png
+  tap_ui Close; sleep 2; home
 }
 
 # setup.png: the `setup` checklist.

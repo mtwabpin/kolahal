@@ -110,7 +110,7 @@ windows have a band above their title again, so the script's taps there moved do
 | `shots/log/scramble.png` | `scramble on` over the log | `play_scramble` | `scramble` |
 | `shots/log/fresh.png` | after `fresh`: "▴ 12 earlier lines · tap to show" | `fresh` | `log-fresh` |
 | `shots/scripts/weather.png`, `weather-light.png` | `weather` over `pond`, and over `mountains` light | `play_home` | `home-pond-dark`, `home-mountains-light` |
-| `shots/scripts/editor.png` | the editor | (Play captures) | `editor-script` |
+| `shots/scripts/editor.png` | the editor with the keyboard down | `parts_editor` | `editor-script` |
 | `shots/scripts/forecast.png` | `forecast lisbon` | `forecast` | `scripts-forecast` |
 | `shots/access/switches.png` | weather.lua's sheet: its switches (the plugin, its widget, its page) and its access | `play_sheets` | `script-sheet-switches` |
 | `shots/access/library.png` | Get more, on its Plugins chip: the search, the chips with their counts, and the first plugins with Install | `library` | `library` |
@@ -159,7 +159,7 @@ the `parts/` pictures: after taking one again, check each mark still sits on wha
 | `parts/widgets-page.png` | the widgets page | `tools/site-pictures.sh` (`WidgetGalleryTest#thePageIsDrawnAndSaved`) | |
 | `parts/settings.png` | Settings: the pages, the search button, and the tabs Settings, Plugins, Shaders and Feeds in the navigation bar | `parts_settings` | `parts-settings` |
 | `parts/scripts-tab.png` | the Plugins tab with its gear: Countdowns' details open, Focus off | `parts_scripts` | `parts-scripts` |
-| `parts/editor.png` | the editor with the keyboard up: the title row, the floating Run button, the symbol bar | `parts_editor` | `parts-editor` |
+| `parts/editor.png` | the editor with the keyboard up: the title row, the floating Run button, the symbol bar with Add file | `parts_editor` | `parts-editor` |
 | `setup.png` | the setup checklist, 7 of 14 done (the full build) | `setup_checklist` | `setup` |
 | `app-grid.png` | `apps` over a short log: personal and work apps in three columns, a count in each heading, "+8 more" | `profiles` | `app-grid` |
 | `terminal-feeds.png` | countdown pinned, the feed list and a conversion | `terminal_feeds` | `terminal-feeds` |
