@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 21:03]
+// LAST_UPDATED: [2026-12-25 Fri 00:42]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -213,5 +213,20 @@ class ScriptFixesTest {
         assertNull(store.get("http.cache:a"))
         assertEquals(mapOf("http.cache:b" to "2", "http.cachex" to "3", "seen" to "4"), store.all())
         store.all().keys.forEach { store.set(it, null) }
+    }
+
+    /** A store full of cached responses takes what the script itself stores: the responses go. Its own values never do. */
+    @Test
+    fun cachedResponsesMakeRoomForStoreSet() {
+        val id = 900_000_000L + System.nanoTime() % 1_000_000
+        val store = KvStore(app, ScriptRepository.scopeOf(id))
+        val host = HostApi(app, "sfstore", scriptId = id, notifyEnabled = false)
+        try {
+            store.replaceAll(mapOf("mine" to "1") + (1 until KvStore.MAX_KEYS).associate { "http.cache:$it" to "x" })
+            host.storeSet("new", "2")
+            assertEquals(mapOf("mine" to "1", "new" to "2"), store.all())
+        } finally {
+            store.takeAll()
+        }
     }
 }

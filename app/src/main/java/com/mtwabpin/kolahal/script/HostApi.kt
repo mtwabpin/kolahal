@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:33]
+// LAST_UPDATED: [2026-12-25 Fri 00:42]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -1235,11 +1235,7 @@ class HostApi(
     fun commit() = synchronized(pendingSeen) {
         pendingSeen.forEach { (key, ids) ->
             val value = Json.stringify(ids)
-            // If the store is full of cached responses, remove them to make room, as a cache write does.
-            runCatching { store.set(key, value) }.recoverCatching {
-                store.deleteStartingWith("http.cache:")
-                store.set(key, value)
-            }.getOrThrow()
+            keep(key, value)
         }
         pendingSeen.clear()
     }
@@ -2177,12 +2173,7 @@ class HostApi(
                 ?: 0) < KvStore.MAX_VALUE / 2 && (body == null || redact(body) == body)
         ) {
             val entry = Json.stringify(mapOf("at" to System.currentTimeMillis(), "body" to body))
-            // Cached responses count toward the store's limits. When the store is full, the other cached
-            // responses make room: they are only a cache, and a full store would refuse the script's own values.
-            runCatching { store.set(key, entry) }.recoverCatching {
-                store.deleteStartingWith(HTTP_CACHE, except = key)
-                store.set(key, entry)
-            }
+            runCatching { keep(key, entry) }
         }
         return resp + ("cached" to false)
     }
@@ -2215,6 +2206,17 @@ class HostApi(
         live()
         // A store goes into backups, so it must never hold a secret.
         require(redact(key) == key && (value == null || redact(value) == value)) { "store.set refused the key or value\nIt contains one of this plugin's secrets" }
+        keep(key, value)
+    }
+
+    /**
+     * Sets [key] in the store. Cached responses count toward the store's limits. When it is full, the other ones make room:
+     * they are only a cache, and must not keep out what the script itself stores.
+     */
+    private fun keep(key: String, value: String?) = try {
+        store.set(key, value)
+    } catch (_: KvStore.Full) {
+        store.deleteStartingWith(HTTP_CACHE, except = key)
         store.set(key, value)
     }
 
