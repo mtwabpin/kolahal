@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-23 Mon 11:21]
+// LAST_UPDATED: [2026-12-25 Fri 00:19]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -61,13 +61,19 @@ object Shortcuts {
     fun clean(list: List<Shortcut>): List<Shortcut> = list.mapNotNull { s ->
         val command = oneLine(s.command).takeWhole(MAX_COMMAND).trim()
         if (command.isEmpty()) return@mapNotNull null
-        val label = oneLine(s.label).ifEmpty { command }
-            .let { if (it.length <= MAX_LABEL) it else it.takeWhole(MAX_LABEL - 1).trimEnd() + "…" }
+        val label = cutLabel(oneLine(s.label).ifEmpty { command })
         val icon = s.icon?.let(::oneLine)
             ?.let { if (WidgetIcons.isName(it)) it else it.takeSeen(MAX_ICON, WidgetParser.MAX_ICON_UNITS) }
             ?.takeIf { it.isNotEmpty() }
         Shortcut(label, command, icon)
     }.take(MAX)
+
+    /** [label] cut at [MAX_LABEL] with "…". */
+    private fun cutLabel(label: String): String =
+        if (label.length <= MAX_LABEL) label else label.takeWhole(MAX_LABEL - 1).trimEnd() + "…"
+
+    /** The label you gave [shortcut], which is [clean], or empty where its command is its label, cut or whole: then a new command is the label too. */
+    fun ownLabel(shortcut: Shortcut): String = shortcut.label.takeIf { it != cutLabel(shortcut.command) }.orEmpty()
 
     // ---- what the editor does to a list: each gives a new, clean list -------------------------
 
@@ -109,7 +115,7 @@ object Shortcuts {
             val command =
                 if (s.command.length > MAX_REVIEW) s.command.takeWhole(MAX_REVIEW - 1) + "…" else s.command
             // A shortcut with no label of its own has its command as the label: say it once.
-            if (s.label == s.command) "shortcut $command" else "shortcut ${s.label} = $command"
+            if (ownLabel(s).isEmpty()) "shortcut $command" else "shortcut ${s.label} = $command"
         }
     }
 

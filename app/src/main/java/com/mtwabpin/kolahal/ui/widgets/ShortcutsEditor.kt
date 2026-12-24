@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:19]
+// LAST_UPDATED: [2026-12-25 Fri 00:19]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -249,9 +249,7 @@ private fun ShortcutDialog(
 ) {
     var command by rememberSaveable { mutableStateOf(initial?.command.orEmpty()) }
     // A label that is only the command was not typed: the box starts empty for it.
-    var label by rememberSaveable {
-        mutableStateOf(initial?.label?.takeIf { it != initial.command }.orEmpty())
-    }
+    var label by rememberSaveable { mutableStateOf(initial?.let(Shortcuts::ownLabel).orEmpty()) }
     var icon by rememberSaveable { mutableStateOf(initial?.icon.orEmpty()) }
     val picks = remember(command, commands) { ShortcutPicks.matching(command, commands) }
     val plain = KeyboardOptions(

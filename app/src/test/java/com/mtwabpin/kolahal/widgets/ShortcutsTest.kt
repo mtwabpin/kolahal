@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-23 Mon 11:21]
+// LAST_UPDATED: [2026-12-25 Fri 00:19]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -42,6 +42,20 @@ class ShortcutsTest {
                     Shortcut("Dnd", " dnd ")
                 )
             )
+        )
+    }
+
+    /** A button without a label of its own says its new command when that changes, also where the old one was cut to fit it. */
+    @Test
+    fun aCommandAsTheLabelIsNoLabel() {
+        fun own(label: String, command: String) = Shortcuts.ownLabel(Shortcuts.clean(listOf(Shortcut(label, command))).single())
+        assertEquals("", own("", "torch"))
+        assertEquals("", own("", "remind tomorrow 9:00 call the bank"))
+        assertEquals("Bank", own("Bank", "remind tomorrow 9:00 call the bank"))
+        assertEquals("L".repeat(23) + "…", own("L".repeat(40), "torch"))
+        assertEquals(
+            listOf("shortcut remind tomorrow 9:00 call the bank"),
+            Shortcuts.review(emptyList(), Shortcuts.clean(listOf(Shortcut("", "remind tomorrow 9:00 call the bank")))),
         )
     }
 
