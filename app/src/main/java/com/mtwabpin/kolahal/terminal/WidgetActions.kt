@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 14:14]
+// LAST_UPDATED: [2026-12-25 Fri 00:20]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -17,6 +17,7 @@ import com.mtwabpin.kolahal.script.FormRuns
 import com.mtwabpin.kolahal.script.PluginTaps
 import com.mtwabpin.kolahal.script.ScriptMeta
 import com.mtwabpin.kolahal.script.ScriptScheduler
+import com.mtwabpin.kolahal.terminal.commands.reason
 import com.mtwabpin.kolahal.widgets.WidgetRef
 import com.mtwabpin.kolahal.widgets.WidgetTap
 import kotlinx.coroutines.flow.StateFlow
@@ -353,7 +354,7 @@ class WidgetActions internal constructor(
     /** Opens [intent] in its own task. When nothing can open it, the log says so. */
     private fun start(intent: Intent) {
         runCatching { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-            .onFailure { host.io { logs.add(LogKind.ERROR, "Can't open: ${it.message}") } }
+            .onFailure { host.io { logs.add(LogKind.ERROR, "Can't open it\n${it.reason()}") } }
     }
 
     override fun openScripts() = host.openScreen(Screen.SCRIPTS)

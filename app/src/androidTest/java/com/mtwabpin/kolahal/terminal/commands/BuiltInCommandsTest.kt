@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:56]
+// LAST_UPDATED: [2026-12-25 Fri 00:20]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -154,6 +154,14 @@ class BuiltInCommandsTest {
 
     /** Runs [line] and returns the non-command lines it printed. */
     private fun run(line: String) = commands.run(line)
+
+    /** Nothing on the phone opens it (`play` without the Play Store): the line says so in words, not with Android's intent. */
+    @Test
+    fun whatNoAppOpensIsSaidInWords() {
+        // Without the monitor, so Android looks for an app.
+        instrumentation.removeMonitor(monitor)
+        assertEquals(listOf("url: No app on this phone can open this"), run("url kolahaltestnosuchscheme://x"))
+    }
 
     /** The newest line printed after [from] that [matches], once there is one. */
     private fun printed(

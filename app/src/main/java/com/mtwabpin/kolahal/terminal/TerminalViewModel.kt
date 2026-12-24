@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 15:49]
+// LAST_UPDATED: [2026-12-25 Fri 00:20]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -1453,7 +1453,7 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
 
     private fun startActivity(intent: Intent) {
         runCatching { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-            .onFailure { io { logs.add(LogKind.ERROR, "Can't open: ${it.message}") } }
+            .onFailure { io { logs.add(LogKind.ERROR, "Can't open it\n${it.reason()}") } }
     }
 
     /**

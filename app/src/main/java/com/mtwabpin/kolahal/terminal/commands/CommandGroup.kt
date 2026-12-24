@@ -1,7 +1,8 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:34]
+// LAST_UPDATED: [2026-12-25 Fri 00:20]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import com.mtwabpin.kolahal.commands.CommandCatalog
@@ -15,8 +16,13 @@ import com.mtwabpin.kolahal.shader.ShaderStore
 import com.mtwabpin.kolahal.shader.Shaders
 import java.time.LocalDate
 
-/** What went wrong, for a line the user reads: the error's message, or the error's class name when it has none. */
-internal fun Throwable.reason(): String = message ?: javaClass.simpleName
+/**
+ * What went wrong, for a line the user reads: the error's message, or the error's class name when it has none.
+ * When no app opens what was asked for (`play` without the Play Store), Android's message is the raw intent, so it is
+ * said in words.
+ */
+internal fun Throwable.reason(): String =
+    if (this is ActivityNotFoundException) "No app on this phone can open this" else message ?: javaClass.simpleName
 
 /** Base class for each group of commands. It gives them ways to print to the log and to start other screens. */
 abstract class CommandGroup(protected val context: Context) {
