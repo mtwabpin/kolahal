@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 13:40]
+// LAST_UPDATED: [2026-12-24 Thu 14:02]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -47,6 +47,10 @@ class PluginEventsDeviceTest {
     /** What the test changed on the phone, to put back. */
     private val undo = mutableListOf<() -> Unit>()
 
+    private fun after(block: () -> Unit) {
+        undo.add(block)
+    }
+
     @Before
     fun start() {
         removeScripts()
@@ -58,7 +62,7 @@ class PluginEventsDeviceTest {
     @After
     fun tearDown() {
         removeScripts()
-        undo.reversed().forEach { runCatching(it) }
+        undo.asReversed().forEach { runCatching(it) }
         todos.all().filter { mark in it.text }.forEach { todos.remove(it.id) }
         reminders.all().filter { mark in it.text }.forEach {
             ReminderScheduler.cancel(context, it.id)
@@ -107,7 +111,7 @@ class PluginEventsDeviceTest {
     @Test
     fun theRingerChanges() {
         val was = audio.ringerMode
-        undo += { audio.ringerMode = was }
+        after { audio.ringerMode = was }
         audio.ringerMode = AudioManager.RINGER_MODE_NORMAL
         val s = plugin("ringer", "event.mode")
         waitFollowed("ringer")
@@ -133,7 +137,7 @@ class PluginEventsDeviceTest {
     @Test
     fun aPluginDoesNotRunItselfByWhatItSets() {
         shell("cmd notification allow_dnd $pkg")
-        undo += { shell("cmd notification disallow_dnd $pkg") }
+        after { shell("cmd notification disallow_dnd $pkg") }
         dndOff()
         val sets = plugin("do-not-disturb", "event.on", uses = "dnd", then = "store.set('set', tostring(device.setDnd(event.on and 'off' or 'on')))")
         val hears = plugin("do-not-disturb", "event.on", suffix = "b")
@@ -149,14 +153,14 @@ class PluginEventsDeviceTest {
 
     private fun dndOff() {
         shell("cmd notification set_dnd off")
-        undo += { shell("cmd notification set_dnd off") }
+        after { shell("cmd notification set_dnd off") }
         waitUntil("Do Not Disturb is off") { EventTable.dndOn(context) == false }
     }
 
     @Test
     fun theDarkThemeGoesOnAndOff() {
         val night = shell("cmd uimode night").substringAfter(':').trim()
-        undo += { shell("cmd uimode night $night") }
+        after { shell("cmd uimode night $night") }
         shell("cmd uimode night no")
         waitUntil("the light theme") { EventTable.dark(context.resources.configuration.uiMode) == false }
         val s = plugin("theme", "event.dark")
@@ -167,7 +171,7 @@ class PluginEventsDeviceTest {
 
     @Test
     fun theBatteryGetsLowAndPowerSavingGoesOn() {
-        undo += {
+        after {
             shell("cmd power set-mode 0")
             shell("cmd battery reset")
         }
@@ -189,7 +193,7 @@ class PluginEventsDeviceTest {
     @Test
     fun airplaneModeGoesOn() {
         assumeTrue(android.os.Build.VERSION.SDK_INT >= 30)
-        undo += { shell("cmd connectivity airplane-mode disable") }
+        after { shell("cmd connectivity airplane-mode disable") }
         val s = plugin("airplane", "event.on")
         waitFollowed("airplane")
         shell("cmd connectivity airplane-mode enable")
@@ -205,7 +209,7 @@ class PluginEventsDeviceTest {
         // Sooner than any alarm of the emulator's own.
         val at = System.currentTimeMillis() + 20 * 60_000
         val nothing = PendingIntent.getBroadcast(context, 0, Intent("$pkg.$mark").setPackage(pkg), PendingIntent.FLAG_IMMUTABLE)
-        undo += { alarms.cancel(nothing) }
+        after { alarms.cancel(nothing) }
         alarms.setAlarmClock(AlarmManager.AlarmClockInfo(at, nothing), nothing)
         waitRan(s, "${at / 1000}")
     }
