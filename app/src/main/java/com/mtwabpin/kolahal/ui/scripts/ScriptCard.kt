@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 17:20]
+// LAST_UPDATED: [2026-12-24 Thu 20:20]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
@@ -34,6 +35,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -71,7 +73,11 @@ import com.mtwabpin.kolahal.ui.largeText
 import com.mtwabpin.kolahal.ui.relative
 import com.mtwabpin.kolahal.ui.turned
 import com.mtwabpin.kolahal.ui.wordsAtEnd
+import com.mtwabpin.kolahal.ui.theme.EDGE_CONTRAST
 import com.mtwabpin.kolahal.ui.theme.Term
+import com.mtwabpin.kolahal.ui.theme.WORDS_CONTRAST
+import com.mtwabpin.kolahal.ui.theme.contrastRatio
+import com.mtwabpin.kolahal.ui.theme.legibleOn
 import java.time.ZoneId
 
 /*
@@ -179,8 +185,9 @@ internal fun ScriptCard(
     // Show on or off at a glance: an on script's card uses the theme color, an off script's card fades into the page.
     // The colors change over the theme's effects motion as the switch slides, and the details arrow turns.
     val effects = MaterialTheme.motionScheme.defaultEffectsSpec<Color>()
+    val card = if (live) colors.primaryContainer else colors.surfaceContainerLow
     // The card's color and the arrow are read in the surface and while drawing, so their frames don't run the card again.
-    val container = animateColorAsState(if (live) colors.primaryContainer else colors.surfaceContainerLow, effects, label = "card")
+    val container = animateColorAsState(card, effects, label = "card")
     val dot by animateColorAsState(
         if (!live) colors.outlineVariant else if (failed) colors.error else colors.primary,
         effects,
@@ -278,7 +285,7 @@ internal fun ScriptCard(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
-                if (!large) pills.firstOrNull()?.let { CardPill(it) }
+                if (!large) pills.firstOrNull()?.let { CardPill(it, card) }
             }
             // A second pill gets a line of its own, so the summary keeps its room.
             for (pill in if (large) pills else pills.drop(1)) {
@@ -287,7 +294,7 @@ internal fun ScriptCard(
                         .fillMaxWidth()
                         .padding(top = 4.dp),
                     horizontalArrangement = Arrangement.End
-                ) { CardPill(pill) }
+                ) { CardPill(pill, card) }
             }
             if (large) Row(
                 Modifier.fillMaxWidth(),
@@ -296,6 +303,7 @@ internal fun ScriptCard(
             ) { controls() }
             if (expanded) ScriptDetails(
                 info,
+                card,
                 line,
                 missingKeys,
                 planned,
@@ -328,19 +336,41 @@ internal const val PRIVATE_ONLINE_MARK = "Can read private data and use the inte
 private class Pill(val label: String?, val action: String, val icon: Int, val onClick: () -> Unit)
 
 /**
- * A [Pill]: an extra small outlined button, with its label and action split by a thin line. The
- * whole pill is one button. Its 48 dp touch area sets the height of the line it sits in.
+ * The colors of a pill on a card: its [ground], its [words] and icon, and its [edge].
+ * The theme's muted and accent colors are made for the page, and are lost on the tinted card of a plugin that is on.
+ */
+internal data class PillColors(val ground: Color, val words: Color, val edge: Color)
+
+/**
+ * The colors of an access pill on a card of the color [card], so that both states read on both cards in every theme
+ * ([legibleOn]): the words on their ground, and the pill on the card by its ground or its edge.
+ * - [on]: filled with the accent. It has an edge only where the accent is too near the card's color.
+ * - Off: outlined and muted.
+ */
+internal fun accessPillColors(colors: ColorScheme, card: Color, on: Boolean): PillColors = if (on) PillColors(
+    ground = colors.primary,
+    words = legibleOn(colors.primary, colors.onPrimary, WORDS_CONTRAST),
+    edge = if (contrastRatio(colors.primary, card) >= EDGE_CONTRAST) Color.Transparent else legibleOn(card, colors.primary, EDGE_CONTRAST),
+) else PillColors(
+    ground = Color.Transparent,
+    words = legibleOn(card, colors.outline, WORDS_CONTRAST),
+    edge = legibleOn(card, colors.outline, EDGE_CONTRAST),
+)
+
+/**
+ * A [Pill]: an extra small outlined button, with its label and action split by a thin line, readable on
+ * the [card]'s color ([legibleOn]). The whole pill is one button. Its 48 dp touch area sets the height of the line it sits in.
  */
 @Composable
-private fun CardPill(pill: Pill) {
+private fun CardPill(pill: Pill, card: Color) {
     val colors = MaterialTheme.colorScheme
     val size = ButtonDefaults.ExtraSmallContainerHeight
     val text = ButtonDefaults.textStyleFor(size)
     OutlinedButton(
         onClick = pill.onClick,
         shapes = ButtonDefaults.shapesFor(size),
-        colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.primary),
-        border = BorderStroke(1.dp, colors.outline),
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = legibleOn(card, colors.primary, WORDS_CONTRAST)),
+        border = BorderStroke(1.dp, legibleOn(card, colors.outline, EDGE_CONTRAST)),
         contentPadding = ButtonDefaults.contentPaddingFor(size, hasStartIcon = true),
         modifier = Modifier
             .padding(start = 8.dp)
@@ -349,13 +379,13 @@ private fun CardPill(pill: Pill) {
     ) {
         pill.label?.let {
             // Two lines with large text, rather than taking the action's room.
-            Text(it, style = text, color = colors.onSurfaceVariant, maxLines = 2, modifier = Modifier.weight(1f, fill = false))
+            Text(it, style = text, color = legibleOn(card, colors.onSurfaceVariant, WORDS_CONTRAST), maxLines = 2, modifier = Modifier.weight(1f, fill = false))
             Box(
                 Modifier
                     .padding(horizontal = 8.dp)
                     .width(1.dp)
                     .height(16.dp)
-                    .background(colors.outlineVariant)
+                    .background(legibleOn(card, colors.outline, EDGE_CONTRAST))
             )
         }
         Icon(painterResource(pill.icon), null, Modifier.size(ButtonDefaults.iconSizeFor(size)))
@@ -377,6 +407,8 @@ private fun CardPill(pill: Pill) {
 @Composable
 private fun ScriptDetails(
     info: ScriptInfo,
+    /** The card's color, which its pills are drawn on. */
+    card: Color,
     line: String?,
     missingKeys: List<String>,
     planned: Long?,
@@ -501,6 +533,7 @@ private fun ScriptDetails(
                             AccessPill(
                                 item.replaceFirstChar { it.uppercase() },
                                 allowed,
+                                card,
                                 PILL_ICONS[item]
                             ) { onAccess(item, !allowed) }
                         }
@@ -545,6 +578,7 @@ private fun ScriptDetails(
                         AccessPill(
                             "Notifies",
                             s.notify,
+                            card,
                             R.drawable.ic_notifications
                         ) { onNotify(!s.notify) }
                         continue
@@ -556,6 +590,7 @@ private fun ScriptDetails(
                     AccessPill(
                         if (item in grants.undecided) "$name · not allowed yet" else name,
                         allowed,
+                        card,
                         PILL_ICONS[item]
                     ) { onAccess(item, !allowed) }
                 }
@@ -750,13 +785,14 @@ private fun OutlinedAction(label: String, icon: Int, iconTint: Color? = null, on
 }
 
 /**
- * One thing a script may do. Its color shows on or off: filled with the theme color when on, faded
- * when off. A tap switches it. It takes the space of its visible 32 dp; its 48 dp touch area spills
+ * One thing a script may do. Its color shows on or off: filled with the theme color when on, outlined
+ * and muted when off, and readable on the [card]'s color in both ([accessPillColors]). A tap switches it. It takes the space of its visible 32 dp; its 48 dp touch area spills
  * over the space around it, so rows of pills sit close.
  */
 @Composable
-private fun AccessPill(label: String, on: Boolean, icon: Int?, onToggle: () -> Unit) {
-    val colors = MaterialTheme.colorScheme
+private fun AccessPill(label: String, on: Boolean, card: Color, icon: Int?, onToggle: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val colors = remember(scheme, card, on) { accessPillColors(scheme, card, on) }
     val large = largeText()
     val close = if (large) Modifier else Modifier.layout { measurable, constraints ->
         val p = measurable.measure(constraints.copy(minHeight = 0))
@@ -779,16 +815,18 @@ private fun AccessPill(label: String, on: Boolean, icon: Int?, onToggle: () -> U
             }
         },
         colors = FilterChipDefaults.filterChipColors(
-            labelColor = colors.outline,
-            iconColor = colors.outline,
-            selectedContainerColor = colors.primary,
-            selectedLabelColor = colors.onPrimary,
-            selectedLeadingIconColor = colors.onPrimary,
+            labelColor = colors.words,
+            iconColor = colors.words,
+            selectedContainerColor = colors.ground,
+            selectedLabelColor = colors.words,
+            selectedLeadingIconColor = colors.words,
         ),
         border = FilterChipDefaults.filterChipBorder(
             enabled = true,
             selected = on,
-            borderColor = colors.outlineVariant
+            borderColor = colors.edge,
+            selectedBorderColor = colors.edge,
+            selectedBorderWidth = 1.dp,
         ),
         modifier = close.semantics { stateDescription = if (on) "on" else "off" },
     )
