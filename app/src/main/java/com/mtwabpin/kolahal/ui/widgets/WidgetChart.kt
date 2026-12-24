@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:56]
+// LAST_UPDATED: [2026-12-24 Thu 15:58]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -246,6 +246,7 @@ internal fun ChartBody(spec: WidgetSpec.Chart, box: WidgetSizes.Box) {
                     names = names,
                     picked = picked.takeIf { pickable },
                     onPick = choose.takeIf { pickable },
+                    highlight = spec.highlight,
                 )
                 // The first and the last name, or the two labels, under the plot.
                 if (spec.labels.isNotEmpty() && empty == null && names == null) Row(
@@ -300,6 +301,7 @@ internal fun ChartBody(spec: WidgetSpec.Chart, box: WidgetSizes.Box) {
                 others = others,
                 zones = zones,
                 empty = empty,
+                highlight = spec.highlight,
             )
         }
 
@@ -325,6 +327,7 @@ internal fun ChartBody(spec: WidgetSpec.Chart, box: WidgetSizes.Box) {
                     .fillMaxWidth(),
                 surface,
                 zones = zones,
+                highlight = spec.highlight,
             )
         }
     }
@@ -387,7 +390,7 @@ internal fun ChartLegend(
 
 /**
  * The color of a chart's older bars, or older pills, in [role]: lighter, so the latest, in full
- * color, is the news. Plain's and Tonal's bars, and Bold's and Shape's pills ([PillChart]).
+ * color, is the news ([ChartMarks.full] says which is which). Plain's and Tonal's bars, and Bold's and Shape's pills ([PillChart]).
  */
 internal fun olderBars(role: Color): Color = role.copy(alpha = 0.4f)
 
@@ -444,6 +447,8 @@ internal fun List<ZoneInk>.inkOf(value: Float, card: Color): Color = lastOrNull 
  * - With [onPick], a finger on the plot picks the slot under it ([detectPicks]), and [picked] is the
  *   slot picked: a hairline in the quiet color stands through it, behind the plot; its bars are in
  *   full color, and on a line each series has a ring on its point there.
+ * - Without [highlight], a chart's own, the latest bar is no news: the bars are alike but for the marked
+ *   and the picked ones ([ChartMarks.full]).
  */
 @Composable
 internal fun Plot(
@@ -462,6 +467,7 @@ internal fun Plot(
     names: List<String>? = null,
     picked: Int? = null,
     onPick: ((Int?) -> Unit)? = null,
+    highlight: Boolean = true,
 ) {
     if (empty != null) {
         EmptyPlot(empty, modifier)
@@ -549,7 +555,8 @@ internal fun Plot(
             fun barLeft(s: Int, j: Int) = s * slot + (slot - group) / 2 + j * (thick + inner)
             // The picked slot's hairline, behind its bars.
             picked?.takeIf { it in 0 until n }?.let { drawPick(it * slot + slot / 2, floor, quiet) }
-            // The latest group is in full color, the others lighter: the latest value is the news. A marked bar of the first series is in full color too, and so is the picked group.
+            // The latest group is in full color, the others lighter ([ChartMarks.full]). A marked bar of the first series is in full color too, and so is the picked group.
+            val called = marked.isNotEmpty() || picked != null
             all.forEachIndexed { j, ink ->
                 val before = Path()
                 val latest = Path()
@@ -560,7 +567,7 @@ internal fun Plot(
                     val x = barLeft(s, j)
                     // A value at the bottom of the scale still shows as a sliver.
                     val barTop = (top + tall * (1f - level(v))).coerceAtMost(floor - line)
-                    val full = s == n - 1 || (j == 0 && s in marked) || s == picked
+                    val full = ChartMarks.full(s == n - 1, highlight, marked = j == 0 && s in marked, picked = s == picked, called = called)
                     val bar = RoundRect(
                         Rect(
                             x,

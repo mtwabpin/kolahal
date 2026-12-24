@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:33]
+// LAST_UPDATED: [2026-12-24 Thu 15:58]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -396,6 +396,8 @@ sealed interface WidgetSpec {
      *   day the content was set, which is today for a card that ran today. Only dots have it.
      * - [empty]: the words in the plot's place while it has nothing to draw: fewer than two points
      *   for a line or bars, none for dots (ChartPoints.emptyWords). Null: the plot draws what it has.
+     * - [highlight]: whether the last bar stands out from the others, as today's does (ChartMarks.full).
+     *   Without it all bars are alike but those marked: the hours of a day, weeks that are over.
      */
     data class Chart(
         override val base: WidgetBase,
@@ -414,6 +416,7 @@ sealed interface WidgetSpec {
         val last: String? = null,
         val texts: List<String> = emptyList(),
         val empty: String? = null,
+        val highlight: Boolean = true,
     ) : WidgetSpec
 
     /**

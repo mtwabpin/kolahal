@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 13:47]
+// LAST_UPDATED: [2026-12-24 Thu 15:58]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -1254,6 +1254,7 @@ object WidgetParser {
      * - `last`: dots only, the day of the last dot ([lastDay]).
      * - `empty`: up to [MAX_LABEL], the words the card shows in the plot's place while it has
      *   nothing to draw, as a list's `empty`.
+     * - `highlight`: bars only, false where the last one isn't the news ([barHighlight]).
      * - `labels`: two, or one for each point ([chartLabels]). `texts`: a point's value in words, one
      *   for each point, or with series one for each point of its own series ([pointTexts]).
      */
@@ -1300,7 +1301,15 @@ object WidgetParser {
             last = lastDay(t, style),
             texts = if (series == null) pointTexts(t, all.size) else noTexts(t),
             empty = t.label("empty", MAX_LABEL),
+            highlight = barHighlight(t, style),
         )
+    }
+
+    /** A chart's `highlight`: whether its last bar stands out, true without it. Only bars take it. */
+    private fun barHighlight(t: Table, style: String): Boolean {
+        val given = t.flagOrNull("highlight") ?: return true
+        if (style != "bars") t.failOnShow("highlight goes with style 'bars'")
+        return given
     }
 
     /** The last [MAX_POINTS] of [all], a chart's or a series' `points` as given, each a finite number. */

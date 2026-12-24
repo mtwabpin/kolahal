@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-30 Mon 21:42]
+// LAST_UPDATED: [2026-12-24 Thu 15:58]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -74,5 +74,21 @@ class ChartMarksTest {
         assertEquals("marked: point 3", WidgetWords.marksSummary(chart.copy(marks = listOf(WidgetSpec.ChartMark(3)), goal = null)))
         assertNull(WidgetWords.marksSummary(chart.copy(marks = emptyList(), goal = null)))
         assertNull(WidgetWords.marksSummary(chart.copy(style = "dots")))
+    }
+
+    /** The last bar is in full color, and so are marked and picked ones. Without the highlight all are, unless one is called out. */
+    @Test
+    fun whichBarsAreInFullColor() {
+        /** The bars in full color of 4, with those of [marks] marked and [picked] picked. */
+        fun full(highlight: Boolean, marks: Set<Int> = emptySet(), picked: Int? = null) = (0..3).filter {
+            ChartMarks.full(it == 3, highlight, marked = it in marks, picked = it == picked, called = marks.isNotEmpty() || picked != null)
+        }
+        assertEquals(listOf(3), full(true))
+        assertEquals(listOf(1, 3), full(true, marks = setOf(1)))
+        assertEquals(listOf(0, 3), full(true, picked = 0))
+        assertEquals(listOf(0, 1, 2, 3), full(false))
+        assertEquals(listOf(1), full(false, marks = setOf(1)))
+        assertEquals(listOf(0, 1), full(false, marks = setOf(1), picked = 0))
+        assertEquals(listOf(3), full(false, marks = setOf(3)))
     }
 }
