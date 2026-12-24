@@ -38,7 +38,8 @@ import com.mtwabpin.kolahal.ui.theme.rememberWordsOn
  * 9:00), or on a chip of its own, and how it repeats ([ReminderChoice.of]). A time typed in the
  * words works as in the composer ([ReminderDraft]); one the words had already ("Standup at 18:30")
  * stays part of them.
- * - Save ([onSave]) sets the words without the time, at the time chosen, read again as it is saved;
+ * - Save ([onSave]) sets the words without the time, at the time chosen, read again as it is saved, or
+ *   at its own time to the second when that was left alone;
  *   when it can't (no time, one that has passed, no words), the summary's line says why instead,
  *   until something changes. Delete ([onDelete]) deletes it, with Undo; Cancel and Back change
  *   nothing. The three are as tall as the field.
@@ -54,7 +55,7 @@ internal fun EditReminderSheet(
 ) {
     val draft = remember(r.id) {
         val (time, repeats) = ReminderChoice.of(r, at.zone)
-        ReminderDraft(TextFieldState(r.text), time, repeats, original = r.text)
+        ReminderDraft(TextFieldState(r.text), time, repeats, original = r.text, edited = r)
     }
     ReminderSheet(draft, at, clock24, "Edit reminder", "Save", "reminder-edit", onDismiss, onSave, onDelete)
 }

@@ -63,6 +63,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.productivity.Repeat
+import com.mtwabpin.kolahal.productivity.Reminder
 import com.mtwabpin.kolahal.productivity.ReminderChoice
 import com.mtwabpin.kolahal.productivity.ReminderChoice.Repeats
 import com.mtwabpin.kolahal.productivity.ReminderChoice.RepeatChip
@@ -111,6 +112,8 @@ internal fun rememberMoment(): Moment {
  *
  * [original]: the words of the reminder it starts from (Edit, Remind again); null in the composer. A
  * time among those is the reminder's text, not a time typed ([ReminderChoice.typed]).
+ * [edited]: the reminder Edit changes. While its time and repeat are as they were, Save leaves them
+ * alone ([ReminderChoice.edited]).
  */
 @Stable
 internal class ReminderDraft(
@@ -118,6 +121,7 @@ internal class ReminderDraft(
     time: Time? = null,
     repeats: Repeats = Repeats.Once,
     val original: String? = null,
+    private val edited: Reminder? = null,
 ) {
     var time by mutableStateOf(time)
     var repeats by mutableStateOf(repeats)
@@ -128,7 +132,10 @@ internal class ReminderDraft(
         val typed = ReminderChoice.typed(line, at.local, at.ms, at.zone, original)
         val time = typed?.time ?: time
         val repeats = if (typed?.due?.rule != null) typed.repeats else repeats
-        val due = time?.let { ReminderChoice.due(it, repeats, at.local, at.ms, at.zone) }
+        val due = time?.let {
+            if (edited != null) ReminderChoice.edited(edited, it, repeats, at.local, at.ms, at.zone)
+            else ReminderChoice.due(it, repeats, at.local, at.ms, at.zone)
+        }
         return DraftLook(line, typed, time, repeats, due, typed?.rest ?: line.trim())
     }
 

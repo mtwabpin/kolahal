@@ -150,6 +150,21 @@ object ReminderChoice {
     fun due(time: Time, repeats: Repeats, now: LocalDateTime, nowMs: Long, zone: ZoneId): ReminderPhrase.When? =
         ReminderPhrase.readWhen(words(time, repeats, now), now, nowMs, zone)
 
+    /**
+     * What saving [r] in its Edit sheet sets, with [time] repeating as [repeats] chosen there. Null when
+     * that has passed.
+     * - Both as they were ([of]) and its time still ahead: [r]'s own time and rule, untouched. Read again
+     *   from the chips it could be another: they have no seconds, a repeating one whose next time was
+     *   moved on (snoozed, or set by a plugin for a later day) would come back to today, and
+     *   one a clock change moved for a day would stay at that hour.
+     * - Else as [due].
+     */
+    fun edited(r: Reminder, time: Time, repeats: Repeats, now: LocalDateTime, nowMs: Long, zone: ZoneId): ReminderPhrase.When? {
+        if (r.at <= nowMs || of(r, zone) != (time to repeats)) return due(time, repeats, now, nowMs, zone)
+        val local = Instant.ofEpochMilli(r.at).atZone(zone).toLocalDateTime()
+        return ReminderPhrase.When(r.at, local, consumed = 0, rule = r.repeat, time = r.time, relative = false)
+    }
+
     /** [r]'s time and how it repeats, as the chips show them: its next time, to the minute. */
     fun of(r: Reminder, zone: ZoneId): Pair<Time, Repeats> {
         val at = Instant.ofEpochMilli(r.at).atZone(zone).toLocalDateTime().withSecond(0).withNano(0)

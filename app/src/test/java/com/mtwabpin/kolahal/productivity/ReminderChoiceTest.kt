@@ -148,6 +148,37 @@ class ReminderChoiceTest {
         assertEquals("dentist", edited("dentist tomorrow 9am", "dentist")!!.rest)
     }
 
+    /** Edit, then Save with only the words changed: the reminder keeps its own time, to the second, and its rule. */
+    @Test
+    fun aTimeLeftAloneStaysAsItWas() {
+        fun edited(r: Reminder, at: Long = nowMs, change: (Pair<Time, Repeats>) -> Pair<Time, Repeats> = { it }): ReminderPhrase.When? {
+            val (time, repeats) = change(ReminderChoice.of(r, zone))
+            val local = java.time.Instant.ofEpochMilli(at).atZone(zone).toLocalDateTime()
+            return ReminderChoice.edited(r, time, repeats, local, at, zone)
+        }
+
+        // Set for 16:45:20: the chips say 16:45, and in that minute "16:45" has passed.
+        val once = Reminder(1, ms(LocalDateTime.of(2026, 12, 14, 16, 45, 20)), "x")
+        assertEquals(once.at, edited(once)!!.at)
+        assertEquals(once.at, edited(once, at = ms(LocalDateTime.of(2026, 12, 14, 16, 45, 10)))!!.at)
+
+        // Every day at 18:00, today's snoozed, so its next is tomorrow's: it stays tomorrow's.
+        val daily = Reminder(2, ms(LocalDateTime.of(2026, 12, 15, 18, 0)), "x", "day", "18:00")
+        assertEquals(daily.at, edited(daily)!!.at)
+        assertEquals("day" to "18:00", edited(daily)!!.let { it.rule to it.time })
+        // Moved for a day by a clock change: it goes back to its own hour after.
+        val moved = Reminder(3, ms(LocalDateTime.of(2026, 12, 15, 3, 30)), "x", "day", "02:30")
+        assertEquals("02:30", edited(moved)!!.time)
+
+        // Another time or repeat chosen: read from the chips, as in the composer.
+        val evening = Time.At(LocalDateTime.of(2026, 12, 14, 19, 0))
+        assertEquals(ms(evening.local), edited(daily) { evening to it.second }!!.at)
+        assertNull(edited(daily) { it.first to Repeats.Once }!!.rule)
+        // Its time has come while the sheet was open.
+        assertNull(edited(once, at = once.at))
+        assertEquals(ms(LocalDateTime.of(2026, 12, 16, 18, 0)), edited(daily, at = daily.at)!!.at)
+    }
+
     @Test
     fun withoutTheTimeWords() {
         assertEquals("call mom", ReminderChoice.without("in 20 min call mom", 0, 9))
