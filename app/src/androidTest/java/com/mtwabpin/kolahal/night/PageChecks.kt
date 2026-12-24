@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:28]
+// LAST_UPDATED: [2026-12-25 Fri 03:59]
 // REVIEWED: no
 package com.mtwabpin.kolahal.night
 
@@ -204,13 +204,25 @@ internal class PageChecks(private val findings: Findings, private val net: Crash
                 }
             }
             // A row of a list is a button for a screen reader too, and may shorten what it quotes: only short words count.
-            val cut = drawn.hasVisualOverflow || drawn.isLineEllipsized(drawn.lineCount - 1)
+            val cut = overflows(drawn) || drawn.isLineEllipsized(drawn.lineCount - 1)
             if (cut && text.length <= SHORT) findings.add(done, "the button '$text' is cut off")
         }
     }
 
-    /** Whether all of [n] shows: nothing cuts it. */
+    /**
+     * Whether a line of [t] is wider than its text's place, or the lines are higher than it. Not `hasVisualOverflow`: a layout
+     * read through semantics is made for all the width the text could have had, so that is true of every short text.
+     */
+    private fun overflows(t: TextLayoutResult): Boolean =
+        (0 until t.lineCount).any { t.getLineRight(it) - t.getLineLeft(it) > t.size.width + 1 } ||
+            t.getLineBottom(t.lineCount - 1) > t.size.height + 1
+
+    /**
+     * Whether all of [n] shows: nothing cuts it. A list also has rows it isn't showing, prepared ahead or kept for later,
+     * which still say where they last were.
+     */
     private fun whole(n: SemanticsNode): Boolean {
+        if (!n.layoutInfo.isPlaced) return false
         val shown = n.boundsInRoot
         return shown.width > 0 && shown.height > 0 && shown.width >= n.size.width - 1 && shown.height >= n.size.height - 1
     }
