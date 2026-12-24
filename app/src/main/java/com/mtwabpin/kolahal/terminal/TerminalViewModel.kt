@@ -970,6 +970,14 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
     /** A search result was tapped. The search ends, and the log shows that line, loading older lines as far back as needed. */
     fun showInLog(entry: LogEntry) {
         setText("")
+        goToLine(entry)
+    }
+
+    /** Another day for the log, picked after a tap on the line that names one. */
+    val logDays = LogDays(logs, locks = { lockedPrivate(appsRepo.profiles.value) }, io = ::io, show = ::goToLine)
+
+    /** Scrolls the log to [entry], loading older lines as far back as needed. */
+    private fun goToLine(entry: LogEntry) {
         _events.tryEmit(UiEvent.HideKeyboard)
         // `log only …` could hide the line, so it ends, as it does when a command runs.
         // A starred line that a clear removed from the screen shows only among the starred lines.

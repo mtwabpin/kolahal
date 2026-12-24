@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 20:02]
+// LAST_UPDATED: [2026-12-25 Fri 00:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -392,7 +392,7 @@ class LogPager(
      * The next reload reads them. The caller asks for that reload.
      */
     fun reach(id: Long) {
-        pageLimit = maxOf(pageLimit, (logs.countFrom(id) + 20).coerceAtMost(MAX_PAGE))
+        pageLimit = maxOf(pageLimit, (logs.countFrom(id) + BEFORE_IT).coerceAtMost(MAX_PAGE))
     }
 
     /**
@@ -543,5 +543,13 @@ class LogPager(
         _rowsLoaded.value = true
         afterShown(after)
         owedRead = null
+    }
+
+    companion object {
+        /** How many lines before the one it is to show the page holds ([reach]). */
+        private const val BEFORE_IT = 20
+
+        /** How many of the newest lines [reach] can get to, the lines before one with them. */
+        internal const val REACHED = MAX_PAGE - BEFORE_IT
     }
 }

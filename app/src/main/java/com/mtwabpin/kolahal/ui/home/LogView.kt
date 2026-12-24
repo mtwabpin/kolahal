@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:33]
+// LAST_UPDATED: [2026-12-25 Fri 00:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -111,9 +111,12 @@ import java.text.SimpleDateFormat
 import java.time.LocalDate
 import java.util.Date
 
-/** [today] comes from [rememberToday], so "Yesterday" moves at midnight even when the launcher stays on screen for days. */
+/**
+ * [today] comes from [rememberToday], so "Yesterday" moves at midnight even when the launcher stays on screen for days.
+ * [onTap]: what a tap does, for a whole row 48 dp tall; null for a line that takes none.
+ */
 @Composable
-fun DayDivider(row: LogRow.Day, today: LocalDate) {
+fun DayDivider(row: LogRow.Day, today: LocalDate, onTap: ((LocalDate) -> Unit)? = null) {
     // Built on each composition, not remembered, so the dividers follow a change of language.
     val label =
         if (row.day == today.minusDays(1)) "Yesterday"
@@ -123,6 +126,13 @@ fun DayDivider(row: LogRow.Day, today: LocalDate) {
         style = Term.small,
         // A heading, as on the grid: a screen reader steps from day to day.
         modifier = Modifier
+            .then(
+                if (onTap == null) Modifier else Modifier
+                    .fillMaxWidth()
+                    .clickable(onClickLabel = DAY_TAP_LABEL, role = Role.Button) { onTap(row.day) }
+                    .heightIn(min = 48.dp)
+                    .wrapContentHeight(Alignment.Bottom)
+            )
             .semantics { heading() }
             .padding(top = 14.dp, bottom = 4.dp),
     )

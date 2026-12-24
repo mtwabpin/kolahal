@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-28 Sat 17:45]
+// LAST_UPDATED: [2026-12-25 Fri 00:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -14,6 +14,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.dp
 import com.mtwabpin.kolahal.terminal.LogRow
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -33,6 +36,9 @@ internal class LogScroll(val list: LazyListState) {
     /** The line a search result jumped to, highlighted for a moment. */
     var flash by mutableStateOf<Long?>(null)
 
+    /** A day's first line, by id, that the log is to go to: the line that names the day goes to the top, with the day under it. */
+    var dayToTop: Long? = null
+
     /** Whether the list is scrolled away from the newest lines, so "Scroll to bottom" shows. */
     val awayFromBottom by derivedStateOf { list.firstVisibleItemIndex > 2 }
 
@@ -46,6 +52,9 @@ internal class LogScroll(val list: LazyListState) {
         list.requestScrollToItem(0)
     }
 }
+
+/** The height kept at the top of the log for the line that names a day, when the log goes there ([LogScroll.dayToTop]). */
+private val DAY_HEIGHT = 56.dp
 
 /** No newest row seen yet. */
 private object Unseen
@@ -72,6 +81,7 @@ internal fun rememberLogScroll(
     val atNewest by rememberUpdatedState(onAtNewest)
     val loadOlder by rememberUpdatedState(onLoadOlder)
     val jumpDone by rememberUpdatedState(onJumpDone)
+    val dayHeight = with(LocalDensity.current) { DAY_HEIGHT.roundToPx() }
     LaunchedEffect(list) {
         snapshotFlow {
             list.isScrollInProgress to
@@ -110,6 +120,20 @@ internal fun rememberLogScroll(
         val id = jumpTo ?: return@LaunchedEffect
         val index = rows.indexOfFirst { it is LogRow.Entry && it.entry.id == id }
         if (index < 0) return@LaunchedEffect
+        if (scroll.dayToTop == id) {
+            val top = if (rows.getOrNull(index + 1) is LogRow.Day) index + 1 else index
+            val room = list.layoutInfo.run { viewportEndOffset - afterContentPadding }
+            // The list is reversed, so an item asked for sits at the bottom: as far up as this, it is the first on screen.
+            scroll.followNewest = false
+            list.requestScrollToItem(top, -(room - dayHeight).coerceAtLeast(0))
+            withFrameNanos {}
+            withFrameNanos {}
+            // Less than a screen of lines after it: the log is at its end, and follows new lines as before.
+            scroll.followNewest = list.firstVisibleItemIndex == 0
+            scroll.dayToTop = null
+            jumpDone()
+            return@LaunchedEffect
+        }
         // If it is one of the newest lines, keep following new ones.
         scroll.followNewest = index <= 3
         list.requestScrollToItem((index - 3).coerceAtLeast(0))

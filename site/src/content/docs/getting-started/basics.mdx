@@ -360,6 +360,16 @@ searched as text.
 Chips above the prompt offer the same: **Today**, **Yesterday**, **Links**, **Starred** and the kinds of source. Tap one to add it to
 the search, and again to take it out. Lines from more than one day are listed under their days.
 
+### Going to a day <Lab feature="log-days" />
+
+In the log, a line such as **Yesterday** or **Fri 18 Dec** names each day. Tap it to open a calendar, pick another day, and the
+log goes to that day's first line.
+
+- Only days with lines can be picked, as far back as the log scrolls: 5,000 lines at most. How long lines stay is set by
+  `log.keep-days` and `log.keep-lines`.
+- Earlier lines that a fresh screen had hidden show again.
+- While the log shows only some lines (`log only …`), the line takes no tap.
+
 ### Starring lines
 
 To keep a line, long-press it and tap **Star**. A starred line looks the same as other lines, but:

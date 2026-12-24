@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 15:49]
+// LAST_UPDATED: [2026-12-25 Fri 00:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -654,7 +654,11 @@ fun TerminalScreen(vm: TerminalViewModel, preview: TerminalViewModel.Peek? = nul
         { notice -> QuickMenuButton(vm, quickMenuState, covered = state.menu != null || secretPrompt != null || notice, configVersion = configVersion) }
     } else null
     val scriptIcons by vm.scriptIcons.collectAsStateWithLifecycle()
-    CompositionLocalProvider(LocalScramble provides scramble, LocalScriptIcons provides scriptIcons) {
+    // Lab: a tap on the line that names a day goes to another. Not over a filter's lines, which aren't all of a day's, nor on scrambled dates.
+    val logDaysOn = remember(configVersion) { Lab.has(config, Lab.Feature.LOG_DAYS) } && preview == null
+    val onDayTap = remember(vm) { { day: java.time.LocalDate -> currentKeyboard?.hide(); vm.logDays.ask(day) } }.takeIf { logDaysOn && filter == null && scramble == null }
+    if (logDaysOn) LogDayDialog(vm, state.scroll)
+    CompositionLocalProvider(LocalScramble provides scramble, LocalScriptIcons provides scriptIcons, LocalDayTap provides onDayTap) {
         if (tty) TtyHome(
             state = state,
             calls = calls,

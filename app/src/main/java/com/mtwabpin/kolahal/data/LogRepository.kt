@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:26]
+// LAST_UPDATED: [2026-12-25 Fri 00:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -368,6 +368,26 @@ class LogRepository private constructor(private val context: Context) {
             ),
         ).use { c ->
             while (c.moveToNext()) out += c.entry()
+        }
+        out.reverse()
+        return out
+    }
+
+    /**
+     * The ids and times of the newest [limit] lines, oldest first: those a fresh screen hides too, but not what a clear took. Without
+     * the lines of the profiles [without], by serial.
+     */
+    fun times(limit: Int, without: Set<Long> = emptySet()): List<Pair<Long, Long>> {
+        val out = ArrayList<Pair<Long, Long>>()
+        db.readableDatabase.rawQuery(
+            "SELECT id, ts, ctx FROM logs WHERE id > ? ORDER BY id DESC LIMIT ?",
+            arrayOf(marks.long(LogMarks.CLEARED_UP_TO).toString(), limit.toString()),
+        ).use { c ->
+            while (c.moveToNext()) {
+                val hidden = without.isNotEmpty() && c.getString(2)?.takeIf { "\"${LogContext.USER}\"" in it }
+                    ?.let { LogContext.fromJson(it).userSerial } in without
+                if (!hidden) out += c.getLong(0) to c.getLong(1)
+            }
         }
         out.reverse()
         return out

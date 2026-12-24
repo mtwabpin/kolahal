@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 20:25]
+// LAST_UPDATED: [2026-12-25 Fri 00:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -426,7 +426,7 @@ internal fun GuiHome(
                             // A deleted line fades out while the lines around it close the gap, and in again on Undo.
                             Box(lineMotion(state.motion)) {
                                 when (row) {
-                                    is LogRow.Day -> DayDivider(row, today)
+                                    is LogRow.Day -> DayDivider(row, today, LocalDayTap.current)
                                     is LogRow.Unread -> UnreadDivider(row)
                                     is LogRow.Entry -> {
                                         val model = rememberLineModel(row, lineOptions)

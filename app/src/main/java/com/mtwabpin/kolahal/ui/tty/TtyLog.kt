@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:14]
+// LAST_UPDATED: [2026-12-25 Fri 00:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.tty
 
@@ -88,11 +88,13 @@ import com.mtwabpin.kolahal.terminal.tty.GridApp
 import com.mtwabpin.kolahal.terminal.tty.LineLayout
 import com.mtwabpin.kolahal.terminal.tty.LogLook
 import com.mtwabpin.kolahal.terminal.tty.screens.ShownLogSource
+import com.mtwabpin.kolahal.ui.home.DAY_TAP_LABEL
 import com.mtwabpin.kolahal.ui.home.FoldState
 import com.mtwabpin.kolahal.ui.home.HomeClock
 import com.mtwabpin.kolahal.ui.home.HomeCalls
 import com.mtwabpin.kolahal.ui.home.HomeState
 import com.mtwabpin.kolahal.ui.home.LineMotion
+import com.mtwabpin.kolahal.ui.home.LocalDayTap
 import com.mtwabpin.kolahal.ui.home.lineMotion
 import com.mtwabpin.kolahal.ui.home.detectLineSwipe
 import com.mtwabpin.kolahal.ui.home.foundIn
@@ -324,7 +326,9 @@ private fun TtyList(
                             // Built on each composition, not remembered, so the dividers follow a change of language.
                             val label = dayLabel(row, today, LocalConfiguration.current.locales[0])
                             val block = remember(label, cols, rtl) { LineLayout.day(label, cols, rtl) }
-                            TtyText(block, grid, originX, Modifier.semantics {
+                            val onTap = LocalDayTap.current.takeIf { search == null }
+                            val tap = if (onTap == null) Modifier else Modifier.clickable(onClickLabel = DAY_TAP_LABEL, role = Role.Button) { onTap(row.day) }
+                            TtyText(block, grid, originX, tap.semantics {
                                 heading()
                                 text = AnnotatedString(label)
                             })

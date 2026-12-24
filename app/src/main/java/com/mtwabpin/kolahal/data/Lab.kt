@@ -87,6 +87,15 @@ object Lab {
             ),
         ),
 
+        /** A tap on the line that names a day in the log opens a calendar of the days with lines, and the log goes to one (`LogDays`, in terminal). */
+        LOG_DAYS(
+            switch = Switch(
+                "log-days",
+                "Go to a day in the log",
+                "Tap the line that names a day in the log, such as Yesterday, to pick another day.\nThe log goes to its first line",
+            ),
+        ),
+
         /** `undo`: the last change made by a command or in Settings is taken back ([Changes], and `LastChange`, in terminal). */
         UNDO(
             switch = Switch(
