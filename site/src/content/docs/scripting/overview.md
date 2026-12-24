@@ -826,18 +826,60 @@ log("Tokyo", forecast.today("Tokyo"));
 exports.today = (city) => `Clear in ${city}`;
 ```
 
+### Adding it to Kolahal
+
+1. Make a folder for the plugin, on a computer or on the phone, with the modules in a `modules` folder inside it. The main file's
+   name becomes the plugin's name:
+
+   ```
+   weather/
+     weather.lua
+     modules/
+       forecast.lua
+       icons.lua
+   ```
+
+2. Name each module on the main file's `@modules` line, with commas between them: `-- @modules forecast, icons`.
+3. To look for mistakes first, open the folder in the [Plugin check](/tools/script-check/).
+4. Zip the folder. On the phone, open **Plugins → Add plugin → Import a file** and pick the zip.
+5. The plugin is added switched off. Turn it on with its switch, or with `plugin on weather`.
+
+You can also add it without a zip: put the main file and its modules side by side in one folder on the phone, and pick them all
+together in step 4.
+
+If a module is missing, nothing is added, and a message names its file.
+
+### Changing it
+
+The [plugin editor](/scripting/editor/) opens the main file. To change a module:
+
+1. Change its file on the computer or in a text editor. If you no longer have the files, open the plugin's sheet and tap
+   **Export**: it saves them all as a zip, laid out as above.
+2. Zip the folder and pick the zip again, as when you added it. The same name updates the plugin.
+3. Turn the plugin on again: new code always arrives switched off.
+
+If you change plugins often, sync a folder instead of making zips. Pick it with `plugin dir`, and `plugin import` reads what
+changed in it. All your plugins share this folder, so each has a folder of its own under `modules`:
+
+```
+weather.lua
+modules/weather/forecast.lua
+modules/weather/icons.lua
+```
+
+`plugin export` writes the plugins you already have there the same way. More in [Folder sync](/guides/backup/#folder-sync).
+
+### Limits and rules
+
 - Up to 8 modules, 64 KB each and 256 KB together. A name has small letters, digits and `-`, at most 40.
-- Only the main file has a header. What the plugin may use comes from its `@uses` lines, for the modules too, and a header
-  line in a module counts for nothing.
+- All the files of a plugin are in one language.
+- Only the main file has a header. What the plugin may use comes from its `@uses` lines, for the modules too. A module with a
+  header of its own can't be picked together with the main file.
+- A module can require another module of the plugin, but two can't require each other.
 - An error in a module names its file and line, such as `forecast:12`.
 - Modules are installed, updated, renamed and deleted with the plugin, and a backup has them.
-- The [plugin editor](/scripting/editor/) opens the main file. To change a module, [edit it elsewhere](/scripting/editor/#editing-elsewhere),
-  in the plugin folder or in the files you exported.
-- To add a plugin from files, pick the main file and its modules together, or its zip. **Export** saves a plugin with modules
-  as a zip.
-- In the plugin folder and in a repository they are in a `modules` folder: `modules/weather/forecast.lua` in the plugin folder,
-  `scripts/weather/modules/forecast.lua` in a [repository](https://github.com/mtwabpin/kolahal-scripts/blob/main/CONTRIBUTING.md#a-plugin-with-several-code-files).
-- The [Plugin check](/tools/script-check/) checks all the files of a plugin together.
+- To share one in a [repository](https://github.com/mtwabpin/kolahal-scripts/blob/main/CONTRIBUTING.md#a-plugin-with-several-code-files),
+  use the same folder: `scripts/weather/weather.lua` and `scripts/weather/modules/forecast.lua`.
 - Needs Kolahal 1.17.0.
 
 ## Shaders a plugin brings
