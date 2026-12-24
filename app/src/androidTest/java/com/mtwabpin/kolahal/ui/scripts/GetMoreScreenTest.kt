@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:24]
+// LAST_UPDATED: [2026-12-24 Thu 09:20]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -480,6 +480,8 @@ class GetMoreScreenTest {
     /** Offline with no list kept: one sentence and Try again, which shows the list once GitHub answers. */
     @Test
     fun offlineWithNoListSaysSoAndTriesAgain() {
+        // The time of the last read stays, as when only the file is gone.
+        listed(tide)
         cacheFile.delete()
         var offline = true
         val before = ScriptCatalog.reader

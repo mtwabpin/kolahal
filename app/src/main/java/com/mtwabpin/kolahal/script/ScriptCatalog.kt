@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 22:02]
+// LAST_UPDATED: [2026-12-24 Thu 09:20]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -193,7 +193,8 @@ class ScriptCatalog(private val context: Context) {
     private fun fetchedKey(s: ScriptSources.Source) =
         if (s.builtIn) "fetched" else "fetched:${s.index}"
 
-    private fun readAt(s: ScriptSources.Source) = prefs.getLong(fetchedKey(s), 0).takeIf { it > 0 }
+    /** When the list kept of [s] was read; null when none is kept, also when only its time is left. */
+    private fun readAt(s: ScriptSources.Source) = prefs.getLong(fetchedKey(s), 0).takeIf { it > 0 && cacheFile(s).exists() }
 
     /** Every source's list from the last download, in source order. Null when no list is kept yet. */
     fun cached(): List<Entry>? =
