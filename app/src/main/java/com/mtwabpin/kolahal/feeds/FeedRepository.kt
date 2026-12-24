@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:58]
+// LAST_UPDATED: [2026-12-25 Fri 00:21]
 // REVIEWED: no
 package com.mtwabpin.kolahal.feeds
 
@@ -569,11 +569,24 @@ class FeedRepository private constructor(private val context: Context) {
         if (n > 0) changed()
     }
 
-    /** Counts the stored items of [feedId], read or not. 0 means no fetch has succeeded yet. */
+    /** Counts the stored items of [feedId], read or not. */
     fun itemCount(feedId: Long): Int = db.readableDatabase.number(
         "SELECT COUNT(*) FROM items WHERE feed_id = ?",
         feedId.toString()
     ).toInt()
+
+    /**
+     * True while no fetch of [feedId] has worked since it was subscribed to: what the next one brings is
+     * the feed's backlog, not news.
+     * - A failed fetch doesn't count, and one that found the feed empty does: its first post is news.
+     * - A feed subscribed to again has the items saved from it before, and no others ([remove]).
+     * - A feed whose address changed ([setUrl]) forgot its fetches, but not its items.
+     */
+    fun neverFetched(feedId: Long): Boolean = db.readableDatabase.number(
+        "SELECT COUNT(*) FROM feeds WHERE id = ? AND (last_status IS NULL OR last_status LIKE 'error:%') " +
+                "AND NOT EXISTS (SELECT 1 FROM items WHERE feed_id = feeds.id AND saved = 0)",
+        feedId.toString()
+    ) > 0
 
     // ---- used by FeedFetcher ----
 

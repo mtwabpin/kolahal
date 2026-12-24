@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:51]
+// LAST_UPDATED: [2026-12-25 Fri 00:21]
 // REVIEWED: no
 package com.mtwabpin.kolahal.feeds
 
@@ -71,9 +71,7 @@ class FeedFetcher(context: Context) {
     suspend fun fetchOne(feed: Feed): Result {
         var done: Result? = null
         return try {
-            // Don't use `lastFetch == null`. A failed attempt also sets last_fetch, and that must not
-            // turn the backlog into "new" items on the next success.
-            val first = repo.itemCount(feed.id) == 0
+            val first = repo.neverFetched(feed.id)
             Result(feed, fetch(feed) { done = Result(feed, it, null, first) }, null, first)
         } catch (e: CancellationException) {
             done ?: throw e
@@ -103,6 +101,8 @@ class FeedFetcher(context: Context) {
         val (parsed, etag, lastModified) = download
 
         if (parsed.items.isEmpty() && parsed.title == null) throw IOException("not a feed")
+        // Asked before its items are stored and this fetch is recorded.
+        val first = repo.neverFetched(feed.id)
         val fresh = repo.insertItems(feed.id, parsed.items.map {
             FeedRepository.NewItem(
                 // guid uses the raw link, not the safe one, so duplicate checks against existing rows still work.
@@ -118,9 +118,6 @@ class FeedFetcher(context: Context) {
                 published = it.published,
             )
         })
-        // If every stored item arrived just now, this is the first successful fetch. (Pruning may
-        // have dropped some items, so the check is <=.)
-        val first = repo.itemCount(feed.id) <= fresh.size
         val newTitle = parsed.title?.takeIf { feed.title.isNullOrBlank() && it.isNotBlank() }
         val n = parsed.items.size
         val status =

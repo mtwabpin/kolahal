@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 17:09]
+// LAST_UPDATED: [2026-12-25 Fri 00:21]
 // REVIEWED: no
 package com.mtwabpin.kolahal.feeds
 
@@ -200,6 +200,36 @@ class FeedFetcherTest {
         val result = fetchOne()
         assertTrue(result.first)
         assertEquals("ok · 2 items", status())
+    }
+
+    /** A feed with no posts yet was fetched all the same: its first post is news. */
+    @Test
+    fun theFirstPostOfAnEmptyFeedIsNews() {
+        serve("200 OK", rss("Cptest Feed"), RSS_TYPE)
+        assertTrue(fetchOne().first)
+        assertEquals("ok · 0 items", status())
+        serve("200 OK", rss("Cptest Feed", item("p1", "First post", "/posts/1")), RSS_TYPE)
+        val result = fetchOne()
+        assertFalse(result.first)
+        assertEquals(listOf("First post"), result.newItems.map { it.title })
+        assertEquals("ok · 1 new", status())
+    }
+
+    /** Subscribed to again, a feed has only the items saved from it: the others come as its backlog. */
+    @Test
+    fun aFeedSubscribedToAgainBringsItsBacklog() {
+        val body = rss("Cptest Feed", item("p2", "Second post", "/posts/2"), item("p1", "First post", "/posts/1"))
+        serve("200 OK", body, RSS_TYPE)
+        val saved = fetchOne().newItems.last()
+        repo.setSaved(saved.id, true)
+        repo.remove(feed.id)
+        assertEquals(feed.id, repo.add(feed.url).id)
+        repo.setEnabled(feed.id, false)
+        val result = fetchOne()
+        assertTrue(result.first)
+        assertEquals(listOf("Second post"), result.newItems.map { it.title })
+        // Nothing saved is left behind for the next test.
+        repo.setSaved(saved.id, false)
     }
 
     /**

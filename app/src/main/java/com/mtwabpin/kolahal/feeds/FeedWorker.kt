@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:58]
+// LAST_UPDATED: [2026-12-25 Fri 00:21]
 // REVIEWED: no
 package com.mtwabpin.kolahal.feeds
 
@@ -116,7 +116,7 @@ class FeedWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
                 repo.markRead(newItems.map { it.id })
                 if (toLog) lines += LogRepository.Pending(
                     LogKind.INFO,
-                    "$source: subscribed\n${newItems.size} earlier posts marked read",
+                    "$source: subscribed\n${newItems.size} earlier ${if (newItems.size == 1) "post" else "posts"} marked read",
                     source,
                     (if (logOnly) LogContext.EMPTY else LogContext.of(LogContext.COMMAND to "feed all ${feed.id}")) + feedCtx,
                     ts,

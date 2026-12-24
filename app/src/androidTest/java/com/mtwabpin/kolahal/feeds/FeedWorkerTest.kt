@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:41]
+// LAST_UPDATED: [2026-12-25 Fri 00:21]
 // REVIEWED: no
 package com.mtwabpin.kolahal.feeds
 
@@ -141,6 +141,15 @@ class FeedWorkerTest {
             "3 new — Post e",
             posted.extras.getCharSequence(Notification.EXTRA_TEXT).toString()
         )
+    }
+
+    /** One post in the feed is "1 earlier post". */
+    @Test
+    fun oneEarlierPostIsSaidAsOne() {
+        config.set(Keys.FEEDS_BACKLOG_READ, "on")
+        body = rss("a")
+        FeedScheduler.fetchNow(context, feed.id)
+        waitFor("the backlog line") { mine().any { it.text == "Fwtest: subscribed\n1 earlier post marked read" } }
     }
 
     /** A fetch of a tag fetches the feeds that are on and have it, and no other. */
