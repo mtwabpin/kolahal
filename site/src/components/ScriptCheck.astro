@@ -10,6 +10,8 @@
  *   running and gives the message the phone logs. JavaScript's by acorn, for ES2023 with `return` and `await`
  *   at the top, as Kolahal runs a script as the body of an async function in QuickJS. Each is loaded only when a
  *   script of its language is checked, from this site.
+ * - A plugin with modules is checked as one: its files are chosen or dropped together, or as their folder, or added one by one
+ *   to paste into. Which is the main file is src/lib/plugin-files.mjs' to say. The row of files shows only with a module.
  * - The results are drawn as the log draws them, in the app's colors (--k-*): a short first line, hints under it.
  */
 ---
@@ -17,8 +19,10 @@
 <div class="sc not-content" data-script-check>
 	<div class="sc-bar">
 		<div class="sc-actions">
-			<button type="button" class="sc-button" data-open>Open file</button>
-			<input type="file" accept=".lua,.js,.agsl,text/plain" hidden data-file />
+			<button type="button" class="sc-button" data-open>Open files</button>
+			<input type="file" accept=".lua,.js,.agsl,text/plain" multiple hidden data-file />
+			<button type="button" class="sc-button quiet" hidden data-open-folder>Open folder</button>
+			<input type="file" webkitdirectory hidden data-folder />
 			<button type="button" class="sc-button" data-paste>Paste</button>
 			<button type="button" class="sc-button quiet" data-example>Example</button>
 		</div>
@@ -36,7 +40,7 @@
 					<span class="sc-label">Name</span>
 					<input type="text" data-name placeholder="plugin" spellcheck="false" autocomplete="off" />
 				</label>
-				<label class="sc-lang">
+				<label class="sc-lang" data-lang-box>
 					<span class="sc-label">Language</span>
 					<select data-lang>
 						<option value="lua">Lua 5.4</option>
@@ -45,6 +49,11 @@
 					</select>
 				</label>
 				<span class="sc-lines" data-lines></span>
+			</div>
+			<div class="sc-files" data-files-row>
+				<div class="sc-tabs" role="group" aria-label="Files" data-tabs></div>
+				<button type="button" class="sc-tab add" data-add>Add module</button>
+				<button type="button" class="sc-tab add" hidden data-remove>Remove module</button>
 			</div>
 			<div class="sc-editor" data-drop>
 				<div class="sc-gutter" aria-hidden="true"><pre data-gutter>1</pre></div>
@@ -57,9 +66,9 @@
 						autocomplete="off"
 						autocapitalize="off"
 						aria-label="Code to check"
-						placeholder="Drop a .lua, .js or .agsl file here, or paste a plugin"></textarea>
+						placeholder="Drop a .lua, .js or .agsl file here, or a plugin's folder, or paste a plugin"></textarea>
 				</div>
-				<p class="sc-drop-hint" aria-hidden="true">Drop the file to check it</p>
+				<p class="sc-drop-hint" aria-hidden="true">Drop to check</p>
 			</div>
 		</section>
 
@@ -214,6 +223,52 @@
 	}
 	.sc-lines {
 		margin-left: auto;
+	}
+	.sc-files,
+	.sc-tabs {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0 0.25rem;
+	}
+	.sc-files {
+		padding: 0 0.5rem;
+		border-bottom: 1px solid var(--s-code-rule);
+	}
+	.sc-files[hidden],
+	.sc-file [hidden],
+	.sc-tab[hidden],
+	.sc-button[hidden] {
+		display: none;
+	}
+	.sc-code :global(.sc-tab) {
+		min-height: 2.75rem;
+		padding: 0.25rem 0.625rem;
+		border: 0;
+		border-bottom: 2px solid transparent;
+		background: transparent;
+		color: var(--s-code-label);
+		font: 0.875rem var(--s-font-mono);
+		cursor: pointer;
+	}
+	.sc-code :global(.sc-tab.add) {
+		font: 600 0.8125rem var(--s-font-text);
+	}
+	.sc-code :global(.sc-tab.bad) {
+		color: var(--k-error-on-code);
+	}
+	.sc-code :global(.sc-tab[aria-pressed='true']) {
+		border-bottom-color: currentColor;
+		color: var(--s-on-code);
+	}
+	.sc-code :global(.sc-tab.bad[aria-pressed='true']) {
+		color: var(--k-error-on-code);
+	}
+	.sc-code :global(.sc-tab:hover) {
+		color: var(--s-on-code);
+	}
+	.sc-code :global(.sc-tab:focus-visible) {
+		outline: 2px solid var(--s-link);
+		outline-offset: -2px;
 	}
 	.sc-editor {
 		position: relative;
@@ -412,11 +467,15 @@
 </style>
 
 <script>
-	import { ACCESS_LABELS, checkScript, checkShader, languageOf, paramRange } from '../lib/rules.mjs';
+	import { ACCESS_LABELS, byPlace, checkScript, checkShader, languageOf, paramRange } from '../lib/rules.mjs';
+	import { asPlugin, isCode, moduleName, namedIn } from '../lib/plugin-files.mjs';
 	import apiNames from '../data/api-names.json';
 	import wasmUrl from 'wasmoon/dist/glue.wasm?url';
 
-	type Issue = { line: number; text: string; level: 'error' | 'warning'; rules: 'kolahal' | 'library' | 'syntax' };
+	type Issue = { line: number; text: string; level: 'error' | 'warning'; rules: 'kolahal' | 'library' | 'syntax'; file?: string };
+	/** One code file of the plugin: its name without the ending, and its text. The first is the main file. */
+	type CodeFile = { name: string; text: string };
+	type Given = { path: string; text: string };
 
 	const root = document.querySelector<HTMLElement>('[data-script-check]');
 	if (root) setUp(root);
@@ -434,13 +493,26 @@
 		const reads = $<HTMLUListElement>('[data-reads]');
 		const not = $<HTMLUListElement>('[data-not]');
 		const fileInput = $<HTMLInputElement>('[data-file]');
+		const folderInput = $<HTMLInputElement>('[data-folder]');
 		const editor = $<HTMLElement>('[data-drop]');
+		const langBox = $<HTMLElement>('[data-lang-box]');
+		const filesRow = $<HTMLElement>('[data-files-row]');
+		const tabs = $<HTMLElement>('[data-tabs]');
+		const removeButton = $<HTMLButtonElement>('[data-remove]');
 		// How many problems the log shows: odd text can have thousands.
 		const SHOWN = 200;
 		// The language follows the code until someone picks one.
 		let langPicked = false;
 		let marked: number | null = null;
 		let run = 0;
+		// The plugin's files, and the one in the editor. Its text is the editor's: [keep] brings it back here.
+		const MODULES_MAX = 8;
+		let files: CodeFile[] = [{ name: '', text: '' }];
+		let current = 0;
+		// Lines to mark in the numbers, by file: the main file's under ''.
+		let badLines = new Map<string, Set<number>>();
+		// The files given with the plugin that aren't its code.
+		let leftOut: string[] = [];
 		let timer: ReturnType<typeof setTimeout> | undefined;
 
 		const mode = () => root.querySelector<HTMLInputElement>('input[name="sc-mode"]:checked')?.value ?? 'phone';
@@ -454,7 +526,54 @@
 			mark.style.height = `${lineHeight()}px`;
 		}
 
-		function goTo(line: number) {
+		const mainName = () => files[0].name.trim() || 'plugin';
+		/** The module in the editor, or '' for the main file, as an issue's `file` names it. */
+		const fileOf = (i: number) => (i === 0 ? '' : files[i].name);
+
+		function keep() {
+			files[current].text = code.value;
+			files[current].name = current === 0 ? nameInput.value : nameInput.value.trim().toLowerCase();
+		}
+
+		/** The row of files: a tab for each once there is a module. A shader has none. */
+		function drawFiles() {
+			filesRow.hidden = langSelect.value === 'agsl';
+			langBox.hidden = current !== 0;
+			removeButton.hidden = current === 0;
+			$<HTMLElement>('[data-add]').hidden = files.length > MODULES_MAX;
+			tabs.replaceChildren(
+				...(files.length > 1 ? files : []).map((f, i) => {
+					const tab = document.createElement('button');
+					tab.type = 'button';
+					tab.className = badLines.get(fileOf(i))?.size ? 'sc-tab bad' : 'sc-tab';
+					tab.textContent = `${i ? f.name || 'module' : mainName()}.${langSelect.value}`;
+					tab.setAttribute('aria-pressed', String(i === current));
+					tab.addEventListener('click', () => { keep(); show(i); });
+					return tab;
+				}),
+			);
+		}
+
+		/** Puts file [i] in the editor. The one that was there is kept first ([keep]), by who calls this. */
+		function show(i: number) {
+			current = i;
+			code.value = files[i].text;
+			nameInput.value = files[i].name;
+			nameInput.placeholder = i ? 'module' : 'plugin';
+			code.setSelectionRange(0, 0);
+			code.scrollTop = 0;
+			marked = null;
+			placeMark();
+			drawFiles();
+			drawGutter(badLines.get(fileOf(i)) ?? new Set());
+		}
+
+		function goTo(line: number, file = '') {
+			const at = Math.max(0, files.findIndex((_, i) => fileOf(i) === file));
+			if (at !== current) {
+				keep();
+				show(at);
+			}
 			const lines = code.value.split('\n');
 			const start = lines.slice(0, line - 1).reduce((n, l) => n + l.length + 1, 0);
 			code.focus({ preventScroll: true });
@@ -484,7 +603,7 @@
 		let lua: Promise<any> | null = null;
 		let acorn: Promise<typeof import('acorn')> | null = null;
 
-		async function syntax(lang: string, name: string, text: string): Promise<Issue | null> {
+		async function syntax(lang: string, name: string, text: string, module = false): Promise<Issue | null> {
 			if (lang === 'lua') {
 				lua ??= import('wasmoon').then(({ LuaFactory }) => new LuaFactory(wasmUrl).createEngine());
 				const engine = await lua;
@@ -504,7 +623,8 @@
 						ecmaVersion: 2023,
 						sourceType: 'script',
 						allowReturnOutsideFunction: true,
-						allowAwaitOutsideFunction: true,
+						// A module runs at its require, which gives its exports at once: it can't wait.
+						allowAwaitOutsideFunction: !module,
 					});
 					return null;
 				} catch (e: any) {
@@ -549,8 +669,8 @@
 			const go = document.createElement('button');
 			go.type = 'button';
 			go.className = 'sc-go';
-			go.textContent = `Go to line ${x.line}`;
-			go.addEventListener('click', () => goTo(x.line));
+			go.textContent = x.file ? `Go to ${x.file}:${x.line}` : `Go to line ${x.line}`;
+			go.addEventListener('click', () => goTo(x.line, x.file));
 			li.append(box, go);
 			return li;
 		}
@@ -585,6 +705,9 @@
 				for (const s of h.secrets) out.push(item(`Key: ${s.name}, sent only to ${s.hosts.join(', ')}`));
 				if (h.gives.length) out.push(item(`Gives shaders: ${h.gives.join(', ')}`));
 				if (h.shaders.length) out.push(item(`Brings shaders: ${h.shaders.join(', ')}`));
+				if (h.modules.length) out.push(item(`Modules: ${h.modules.join(', ')}`));
+				const unnamed = files.slice(1).map((f) => f.name).filter((n) => !h.modules.includes(n));
+				if (unnamed.length) out.push(item(`Not on the @modules line, so not read: ${unnamed.map((n) => n || 'a file without a name').join(', ')}`, 'warn'));
 				if (h.web.length) out.push(item(`Brings web files: ${h.web.join(', ')}`));
 				// The switches of its page in Kolahal, and what the app says of the internet (ScriptAccess).
 				const access = h.access.map((a: string) => (ACCESS_LABELS as Record<string, string>)[a] ?? a);
@@ -600,11 +723,12 @@
 				if (h.notify && h.notifies) out.push(item('Suggests allowing notifications'));
 				if (h.warning) out.push(item(h.warning, 'warn'));
 			}
+			if (leftOut.length) out.push(item(`Not part of the plugin, so not read: ${leftOut.join(', ')}`, 'warn'));
 			if (h.requires) out.push(item(`Needs Kolahal ${h.requires} or newer`));
 			reads.replaceChildren(...out);
 		}
 
-		function drawNot(lang: string) {
+		function drawNot(lang: string, modules: string[] = []) {
 			const lines =
 				lang === 'agsl'
 					? [
@@ -618,37 +742,50 @@
 								? 'JavaScript is read as ES2023 by acorn: QuickJS on the phone words its errors another way'
 								: 'Lua is read by Lua 5.4 itself, as on the phone',
 						];
+			if (modules.length && files.length === 1) lines.unshift(`Its modules, ${modules.join(', ')}: open them with it, or add them here`);
 			if (mode() === 'phone') lines.push('What sharing on kolahal-scripts asks for: switch Check for to see it');
 			not.replaceChildren(...lines.map((l) => item(l)));
 		}
 
 		async function check() {
 			const mine = ++run;
-			const text = code.value;
+			keep();
+			const text = files[0].text;
 			const lang = langSelect.value;
-			const typed = nameInput.value.trim();
-			const name = typed || 'plugin';
+			const typed = files[0].name.trim();
+			const name = mainName();
 			if (!text.trim()) {
 				countOut.textContent = 'Nothing to check yet';
 				countOut.classList.remove('ok', 'bad');
 				log.replaceChildren();
 				reads.replaceChildren(item('The header\'s lines, once there is a plugin', 'dim'));
 				drawNot(lang);
+				badLines = new Map();
+				drawFiles();
 				drawGutter(new Set());
 				return;
 			}
+			const others = lang === 'agsl' ? [] : files.slice(1);
+			// One file alone is checked alone: which of its modules are there isn't known.
+			const modules = others.length ? Object.fromEntries(others.filter((f) => f.name).map((f) => [f.name, f.text])) : undefined;
 			const result: any = lang === 'agsl'
 				? checkShader({ name: typed || undefined, code: text })
-				: checkScript({ name: typed || undefined, code: text, lang, api: (apiNames as any)[lang] });
-			let stx: Issue | null = null;
+				: checkScript({ name: typed || undefined, code: text, lang, api: (apiNames as any)[lang], modules });
+			const stx: Issue[] = [];
 			try {
-				stx = await syntax(lang, name, text);
+				const own = await syntax(lang, name, text);
+				if (own) stx.push(own);
+				for (const f of others) {
+					if (!result.header.modules.includes(f.name)) continue;
+					const its = await syntax(lang, f.name, f.text, true);
+					if (its) stx.push({ ...its, file: f.name });
+				}
 			} catch (e) {
 				console.warn('The syntax check failed', e);
 			}
 			if (mine !== run) return;
-			const issues: Issue[] = [...(stx ? [stx] : []), ...result.kolahal, ...(mode() === 'library' ? result.library : [])]
-				.sort((a, b) => a.line - b.line);
+			const issues: Issue[] = [...stx, ...result.kolahal, ...(mode() === 'library' ? result.library : [])]
+				.sort(byPlace);
 			const errors = issues.filter((x) => x.level === 'error').length;
 			const warnings = issues.length - errors;
 			const parts = [
@@ -661,8 +798,11 @@
 			log.replaceChildren(...issues.slice(0, SHOWN).map((x) => drawIssue(x, lang === 'agsl' ? name : null)));
 			if (issues.length > SHOWN) log.append(item(`And ${issues.length - SHOWN} more`));
 			drawReads(lang, name, result);
-			drawNot(lang);
-			drawGutter(new Set(issues.map((x) => x.line)));
+			drawNot(lang, result.header.modules);
+			badLines = new Map();
+			for (const x of issues) badLines.set(x.file ?? '', (badLines.get(x.file ?? '') ?? new Set()).add(x.line));
+			drawFiles();
+			drawGutter(badLines.get(fileOf(current)) ?? new Set());
 		}
 
 		const soon = () => {
@@ -670,31 +810,85 @@
 			timer = setTimeout(check, 250);
 		};
 
-		function load(text: string, fileName: string | null) {
-			code.value = text.replace(/\r\n?/g, '\n');
+		const plain = (text: string) => text.replace(/\r\n?/g, '\n');
+
+		/** Text pasted over the file in the editor. With [fileName], a plugin's main file, alone or with its [modules], in place of all; [others] were given with it and aren't its. */
+		function load(text: string, fileName: string | null, modules: CodeFile[] = [], others: string[] = []) {
 			if (fileName) {
-				nameInput.value = fileName.replace(/\.[^.]*$/, '').toLowerCase();
+				leftOut = others;
+				files = [{ name: fileName.replace(/\.[^.]*$/, '').toLowerCase(), text: plain(text) }, ...modules.map((m) => ({ name: m.name, text: plain(m.text) }))];
 				langPicked = false;
+				badLines = new Map();
+				current = 0;
+			} else {
+				keep();
+				files[current].text = plain(text);
 			}
-			if (!langPicked) langSelect.value = languageOf(fileName, code.value);
-			marked = null;
-			placeMark();
-			code.scrollTop = 0;
+			if (current === 0 && !langPicked) langSelect.value = languageOf(fileName, files[0].text);
+			show(current);
 			check();
 		}
 
-		async function readFile(file: File) {
-			if (file.size > 1024 * 1024) {
-				countOut.textContent = `${file.name} is larger than 1 MB: Kolahal takes at most 64 KB`;
-				countOut.classList.remove('ok');
-				countOut.classList.add('bad');
-				return;
+		function refuse(text: string) {
+			countOut.textContent = text;
+			countOut.classList.remove('ok');
+			countOut.classList.add('bad');
+		}
+
+		/** Checks the files chosen or dropped, each with its path in its folder, as one plugin. */
+		async function readFiles(chosen: { path: string; file: File }[], inFolder: boolean) {
+			const picked = chosen.length === 1 && !inFolder ? chosen : chosen.filter(({ path }) => isCode(path, inFolder));
+			if (!picked.length) return refuse('There is no .lua, .js or .agsl file in it');
+			if (picked.length > 50) return refuse('That is more than one plugin: open one plugin\'s folder');
+			const large = picked.find(({ file }) => file.size > 1024 * 1024);
+			if (large) return refuse(`${large.file.name} is larger than 1 MB: Kolahal takes at most 64 KB`);
+			const given: Given[] = await Promise.all(picked.map(async ({ path, file }) => ({ path, text: await file.text() })));
+			keep();
+			// A module of the plugin that is open goes with it.
+			const own = given.map(({ path, text }) => ({ name: moduleName(path, langSelect.value), text }));
+			if (own.every((m) => m.name !== null && namedIn(files[0].text).includes(m.name))) {
+				for (const { name, text } of own as CodeFile[]) {
+					const at = files.findIndex((f, i) => i > 0 && f.name === name);
+					if (at > 0) files[at].text = plain(text);
+					else files.push({ name, text: plain(text) });
+				}
+				show(current);
+				return check();
 			}
-			load(await file.text(), file.name);
+			const plugin = asPlugin(given)!;
+			const nameOf = (path: string) => path.replace(/^.*\//, '');
+			load(plugin.main.text, nameOf(plugin.main.path), plugin.modules, plugin.left.map(nameOf));
+		}
+
+		/** What was dropped: files, and what is in a folder, with their paths. */
+		async function dropped(data: DataTransfer): Promise<{ chosen: { path: string; file: File }[]; inFolder: boolean }> {
+			// Read before the first wait: what was dropped is gone after it.
+			const entries = [...data.items].map((i) => i.webkitGetAsEntry?.()).filter((e): e is FileSystemEntry => !!e);
+			const plainFiles = [...data.files].map((file) => ({ path: file.name, file }));
+			if (!entries.some((e) => e.isDirectory)) return { chosen: plainFiles, inFolder: false };
+			const chosen: { path: string; file: File }[] = [];
+			let seen = 0;
+			const walk = async (entry: FileSystemEntry, depth: number): Promise<void> => {
+				// A plugin's folder is small: a whole disk isn't read.
+				if (++seen > 500 || depth > 3) return;
+				if (entry.isFile) {
+					const file = await new Promise<File>((ok, no) => (entry as FileSystemFileEntry).file(ok, no));
+					chosen.push({ path: entry.fullPath.replace(/^\//, ''), file });
+					return;
+				}
+				const reader = (entry as FileSystemDirectoryEntry).createReader();
+				for (;;) {
+					const some = await new Promise<FileSystemEntry[]>((ok, no) => reader.readEntries(ok, no));
+					if (!some.length) return;
+					for (const e of some) await walk(e, depth + 1);
+				}
+			};
+			for (const e of entries) await walk(e, 0);
+			return { chosen, inFolder: true };
 		}
 
 		code.addEventListener('input', () => {
-			if (!langPicked) {
+			if (!langPicked && current === 0) {
 				const guess = languageOf(null, code.value);
 				if (code.value.trim() && guess !== langSelect.value) langSelect.value = guess;
 			}
@@ -707,7 +901,11 @@
 			gutter.style.transform = `translateY(${-code.scrollTop}px)`;
 			placeMark();
 		});
-		nameInput.addEventListener('input', soon);
+		nameInput.addEventListener('input', () => {
+			keep();
+			drawFiles();
+			soon();
+		});
 		langSelect.addEventListener('change', () => {
 			langPicked = true;
 			check();
@@ -716,9 +914,32 @@
 
 		$<HTMLButtonElement>('[data-open]').addEventListener('click', () => fileInput.click());
 		fileInput.addEventListener('change', () => {
-			const file = fileInput.files?.[0];
-			if (file) readFile(file);
+			const chosen = [...(fileInput.files ?? [])].map((file) => ({ path: file.name, file }));
+			if (chosen.length) readFiles(chosen, false);
 			fileInput.value = '';
+		});
+		const openFolder = $<HTMLButtonElement>('[data-open-folder]');
+		// Phones have no folder to choose.
+		openFolder.hidden = !('webkitdirectory' in folderInput) || matchMedia('(pointer: coarse)').matches;
+		openFolder.addEventListener('click', () => folderInput.click());
+		folderInput.addEventListener('change', () => {
+			const chosen = [...(folderInput.files ?? [])].map((file) => ({ path: file.webkitRelativePath || file.name, file }));
+			if (chosen.length) readFiles(chosen, true);
+			folderInput.value = '';
+		});
+		$<HTMLButtonElement>('[data-add]').addEventListener('click', () => {
+			keep();
+			// The first that the line names and isn't here, or one to name.
+			const name = namedIn(files[0].text).find((n) => !files.some((f, i) => i > 0 && f.name === n)) ?? '';
+			files.push({ name, text: '' });
+			show(files.length - 1);
+			(name ? code : nameInput).focus();
+			check();
+		});
+		removeButton.addEventListener('click', () => {
+			files.splice(current, 1);
+			show(0);
+			check();
 		});
 		$<HTMLButtonElement>('[data-paste]').addEventListener('click', async () => {
 			try {
@@ -756,15 +977,16 @@
 			}
 		});
 		root.addEventListener('drop', (e) => {
-			const file = e.dataTransfer?.files?.[0];
+			const data = e.dataTransfer;
 			depth = 0;
 			editor.classList.remove('dropping');
-			if (!file) return;
+			if (!data?.files.length) return;
 			e.preventDefault();
-			readFile(file);
+			dropped(data).then(({ chosen, inFolder }) => readFiles(chosen, inFolder)).catch(() => refuse('It can\'t be read'));
 		});
 
 		drawNot(langSelect.value);
+		drawFiles();
 		drawGutter(new Set());
 	}
 

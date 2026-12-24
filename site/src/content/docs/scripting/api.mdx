@@ -156,6 +156,7 @@ each function. A tap on an example copies it, or puts it in the plugin you are e
 | [`backup.zip()`](#backupzip) | `{ file, size, left }`: your whole backup as a zip |
 | [`backup.files()`](#backupfiles) | `{ files = [{ name, file, size }], left }`: the files of that zip |
 | [`sleep(ms)`](#sleepms) | nothing |
+| [`require(name)`](#requirename) | what one of the plugin's modules gives |
 | [`args`, `argline`](#args-and-argline) | arguments of a command run |
 | [`event`](#event) | what started an event run |
 | [`options`](#options) | its `@option` settings |
@@ -10930,6 +10931,51 @@ for (let left = 3; left > 0; left--) {
   await sleep(1000);
 }
 line.set("Started");
+```
+</TabItem>
+</Tabs>
+
+### require(name)
+
+Runs one of the plugin's own [modules](/scripting/overview/#several-code-files), named on its `@modules` line, and returns what
+it gives: what a Lua module returns, or a JavaScript module's `module.exports`.
+
+- A module runs once in a run. The second `require` gives the same value.
+- A module can require another one. Two that require each other stop the run with an error.
+- `name` is the name on the `@modules` line, without an ending. A path, a link or another plugin's file doesn't work.
+- A module has the same API as the main file, and what the main file's `@uses` lines allow.
+- `require` isn't async in JavaScript, so a module can't use `await` outside its `async` functions.
+- It needs Kolahal 1.17.0 or newer. A plugin that calls it has `@requires 1.17.0`.
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+-- @modules forecast
+-- @requires 1.17.0
+local forecast = require("forecast")
+log(forecast.today("Tokyo"))
+```
+
+`forecast.lua`:
+
+```lua
+return {
+  today = function(city) return "Clear in " .. city end,
+}
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+// @modules forecast
+// @requires 1.17.0
+const forecast = require("forecast");
+log(forecast.today("Tokyo"));
+```
+
+`forecast.js`:
+
+```js
+exports.today = (city) => `Clear in ${city}`;
 ```
 </TabItem>
 </Tabs>

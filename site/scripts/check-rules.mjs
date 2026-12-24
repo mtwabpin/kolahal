@@ -1,6 +1,7 @@
 // Checks what the Script check page reads from a plugin's code (src/lib/rules.mjs) against plugin-cases.json: the
 // status line and notifications its code names, its @uses, the calls that lack their @uses line, and the warning
-// about private data. The app's SiteScriptCheckTest runs the app's own reading over the same cases,
+// about private data. A case with `modules` has the texts of the plugin's other code files by name, and `says` has all
+// that Kolahal's editor says of it, each with its place: `2: …` in the main file, `forecast:2: …` in a module. The app's SiteScriptCheckTest runs the app's own reading over the same cases,
 // so the page and the app say the same. Part of `pnpm build`; `node scripts/check-rules.mjs [<rules.mjs>]` runs it alone.
 import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -12,8 +13,8 @@ const { NEEDS, checkScript } = await import(pathToFileURL(rules));
 const cases = JSON.parse(readFileSync(join(here, 'plugin-cases.json'), 'utf8'));
 
 let failed = 0;
-for (const { about, lang, code, reads, uses = [], needs = [], warning = null } of cases) {
-	const { header, kolahal } = checkScript({ code, lang });
+for (const { about, lang, code, reads, uses = [], needs = [], warning = null, modules, says } of cases) {
+	const { header, kolahal } = checkScript({ code, lang, modules });
 	const has = { status: header.status, notify: header.notifies };
 	// As its page lists them: the internet, pinning, notifications, then what else it declares.
 	const access = [
@@ -27,6 +28,7 @@ for (const { about, lang, code, reads, uses = [], needs = [], warning = null } o
 		['access', header.access, access],
 		['needs @uses', lacks, needs],
 		['warning', header.warning, warning],
+		...(says ? [['says', kolahal.map((x) => `${x.file ? `${x.file}:` : ''}${x.line}: ${x.text}`), says]] : []),
 	]) {
 		if (JSON.stringify(got) === JSON.stringify(want)) continue;
 		failed++;

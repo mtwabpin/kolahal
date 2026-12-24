@@ -1,4 +1,4 @@
-// Copied from mtwabpin/kolahal-scripts (1.16.0, 24484e056fcf), tools/rules.mjs, by scripts/copy-rules.mjs: change it there.
+// Copied from mtwabpin/kolahal-scripts (plugin-modules, 13b5d7ca43a1), tools/rules.mjs, by scripts/copy-rules.mjs: change it there.
 // The rules a Kolahal script (Lua or JavaScript) or shader (AGSL) is checked by, as plain functions of its
 // text: no file system, no compiler, no dependencies. It runs in Node and in a browser.
 //
@@ -17,7 +17,8 @@
 // Syntax isn't checked here: check.mjs has luac and Node for that, the website Lua 5.4 and acorn.
 //
 // An issue is { line, text, level, rules }: its line, counted from 1; its words, a short first line with any
-// hints under it, one to a line ("\n"); "error" or "warning"; "kolahal" or "library".
+// hints under it, one to a line ("\n"); "error" or "warning"; "kolahal" or "library". One in a plugin's module
+// has `file` too, the module's name (forecast): without it, the issue is in the main file.
 // tools/examples.mjs has sample scripts and what each gets, and tools/rules.test.mjs checks them.
 
 // ---- what Kolahal reads -------------------------------------------------------------------------------
@@ -31,7 +32,7 @@ const NEED_INTERNET = ['commands', 'termux'];
 // As Kolahal's ScriptMeta.EVENTS: what `@on` may name.
 export const EVENTS = ['unlock', 'charger', 'unplug', 'wifi', 'offline', 'vpn', 'notification', 'boot', 'headset'];
 // As Kolahal's ScriptCheck.DIRECTIVES: every `@` line a script's header may have, in its order.
-export const DIRECTIVES = ['command', 'desc', 'usage', 'on', 'uses', 'secret', 'option', 'title', 'author', 'version', 'tags', 'every', 'at', 'notify', 'requires', 'widget', 'page', 'shaders', 'web', 'share', 'gives', 'icon', 'connects', 'service', 'terms', 'content'];
+export const DIRECTIVES = ['command', 'desc', 'usage', 'on', 'uses', 'secret', 'option', 'title', 'author', 'version', 'tags', 'every', 'at', 'notify', 'requires', 'widget', 'page', 'shaders', 'web', 'modules', 'share', 'gives', 'icon', 'connects', 'service', 'terms', 'content'];
 // As Kolahal's ScriptCheck.SCREEN_REFUSES: a script with a screen of its own runs only when you start it.
 export const SCREEN_REFUSES = ['every', 'at', 'on', 'widget', 'share'];
 // As Kolahal's ScriptMeta.SHARES: what an @share line may take from another app's share menu.
@@ -128,6 +129,9 @@ const WEB_NAME = /^[a-z0-9][a-z0-9-]{0,39}\.(html|css|js|svg)$/;
 export const PACK_MAX = 8;
 export const WEB_MAX = 12;
 export const PACK_BYTES = 256 * 1024;
+// Its modules, in modules/ and on its `@modules` line: each as large as a script, and PACK_BYTES together. A module's name
+// is a shader's (PACK_NAME), without the ending.
+export const MODULES_MAX = 8;
 // As Kolahal's WidgetIcons.isName, in shape only: an icon's name is lower-case letters, digits and _, perhaps with
 // .fill, at most 48 characters with it (MaterialSymbols.MAX_NAME). Whether the font has the name isn't checked:
 // its 4,000 names stay in the app, so `@icon sunn` passes here and Kolahal's editor points it out.
@@ -236,6 +240,7 @@ const SINCE = {
   vpn: '1.15.0', // device.vpn, @on vpn
   pager: '1.15.0', // a page's pager
   requestAuth: '1.12.0', // http.request's auth: an older Kolahal sends the request without it
+  modules: '1.17.0', // @modules, require: an older Kolahal runs the main file without them, and stops at require
   widgetKinds: '1.12.0', // the widget kinds of KINDS_NEW, and a countdown's since
 };
 // Widgets of Kolahal 0.5.17: the versus and sky kinds, a progress widget's gauge, rings and stages, and a
@@ -703,6 +708,10 @@ const linesOf = (code) => code.split(/\r\n|\n|\r/);
 /** One `@` line: its comment mark, its name and what follows. */
 const DIRECTIVE_LINE = /^\s*(--|\/\/)\s*@(\w+)\b[ \t]*(.*)$/;
 const issue = (line, text, rules, level = 'error') => ({ line, text, level, rules });
+/** [issues] of the module [file]. */
+const inModule = (file, issues) => issues.map((x) => ({ ...x, file }));
+/** Issues in the order they are shown in: the main file's first, each file's by line. */
+export const byPlace = (a, b) => (a.file ?? '').localeCompare(b.file ?? '') || a.line - b.line;
 
 /** As Kolahal's CommandParsing.editDistance: Levenshtein's. */
 export function editDistance(a, b) {
@@ -828,17 +837,22 @@ const hostsOf = (rest) => rest.toLowerCase().split(/[\s,]+/).filter(Boolean);
 const connectsOf = (code) => [...new Set(every(code, 'connects').flatMap(({ rest }) => hostsOf(rest)))];
 /**
  * What Kolahal shows a switch for by the names in a script's code ([namesIn]), as its ScriptMeta.Parsed reads them. What
- * the script may do isn't here: its `@uses` line says that ([usesOf]).
+ * the script may do isn't here: its `@uses` line says that ([usesOf]). [modules]: the texts of its modules by name, which
+ * are read as the main file is, but for the header.
  */
-export function readsOf(code) {
+export function readsOf(code, modules = {}) {
   // Where the language isn't known, the word image on an @share line would count: it isn't a picture that it fetches.
-  const names = namesIn(commentLang(code) ? code : code.replace(SHARE_LINE, ''));
+  const files = [code, ...Object.values(ownModules(code, modules))].map((text) => namesIn(commentLang(text) ? text : text.replace(SHARE_LINE, '')));
   return {
-    status: STATUS.test(names) && (STATUS_CALL.test(names) || !OWN_STATUS.test(names)),
-    notifies: NOTIFY.test(names),
-    page: has(code, 'page') || PAGE_CALL.test(names),
+    status: files.some((names) => STATUS.test(names) && (STATUS_CALL.test(names) || !OWN_STATUS.test(names))),
+    notifies: files.some((names) => NOTIFY.test(names)),
+    page: has(code, 'page') || files.some((names) => PAGE_CALL.test(names)),
   };
 }
+/** As Kolahal's ScriptMeta.modules: the names of its modules, from its `@modules` lines. */
+const modulesOf = (code) => [...new Set(every(code, 'modules').flatMap(({ rest }) => usesNames(rest)).filter((n) => PACK_NAME.test(n)))].slice(0, MODULES_MAX);
+/** The texts of [modules], by name, that the main file [code] names: the others never run. */
+const ownModules = (code, modules = {}) => Object.fromEntries(modulesOf(code).filter((n) => Object.hasOwn(modules, n)).map((n) => [n, modules[n]]));
 /** The switches on a script's page in Kolahal, in its order, but for its events ([ACCESS_LABELS]). [reads]: [readsOf]'s. */
 export const accessOf = (code, reads = readsOf(code)) => [
   ...usesOf(code).filter((u) => u === 'internet'), ...(reads.status ? ['header'] : []), ...(reads.notifies ? ['notify'] : []),
@@ -908,16 +922,78 @@ function widgetIssue(rest) {
   return null;
 }
 
+/** As Kolahal's ScriptCheck.requires: each `require` in [code], as { line, name }, whose name is null when it isn't a text. */
+function requiresOf(code, lang) {
+  const body = codeOnly(code, lang);
+  if (/\b(?:local|let|const|var|function)\s+require\b/.test(body)) return [];
+  const text = /\s*\(?\s*(["'`])([^"'`\\\n]*)\1/y;
+  return [...body.matchAll(/(?<![.\w:$])require\b(?!\s*(?::|=(?!=)))/g)].slice(0, REQUIRES_MAX).map((m) => {
+    text.lastIndex = m.index + 'require'.length;
+    return { line: lineAt(body, m.index), name: text.exec(code)?.[2] ?? null };
+  });
+}
+
+/**
+ * As Kolahal's ScriptCheck.modulesIssues: where the `@modules` line, the `require` calls and the files don't agree.
+ * [modules]: the texts of the plugin's modules by name, or undefined when its files aren't known.
+ */
+function modulesIssues(code, lang, modules) {
+  const out = [];
+  const add = (line, text, file) => out.push(...(file ? inModule(file, [issue(line, text, 'kolahal')]) : [issue(line, text, 'kolahal')]));
+  const named = new Map();
+  for (const { line, rest } of every(code, 'modules')) {
+    for (const n of usesNames(rest)) if (PACK_NAME.test(n) && !named.has(n)) named.set(n, line);
+  }
+  const own = ownModules(code, modules);
+  const called = [[null, code], ...Object.entries(own)].flatMap(([file, text]) => requiresOf(text, lang).map((r) => ({ file, ...r })));
+  if (!named.size) {
+    // A line that names none has an issue of its own.
+    if (called.length && !every(code, 'modules').length) add(called[0].line, `require needs a \`${lang === 'lua' ? '--' : '//'} @modules\` line`);
+    return out;
+  }
+  if (named.size > MODULES_MAX) add([...named.values()][0], `@modules names ${named.size} modules: at most ${MODULES_MAX}`);
+  for (const { file, line, name } of called) if (name !== null && !named.has(name)) add(line, `require: '${name}' isn't on the @modules line`, file);
+  if (!modules) return out;
+  for (const name of modulesOf(code)) {
+    if (!Object.hasOwn(own, name)) add(named.get(name), `@modules ${name}: its file ${name}.${lang} is missing`);
+    else if (!called.some((r) => r.name === name || r.name === null)) add(named.get(name), `@modules ${name} isn't used: nothing requires it`);
+  }
+  return out;
+}
+
+/** [issues] without one said twice on its line, in the order of their lines. */
+function tidy(issues) {
+  const seen = new Set();
+  return issues.filter((x) => !seen.has(`${x.line}\n${x.text}`) && seen.add(`${x.line}\n${x.text}`)).sort((a, b) => a.line - b.line);
+}
+
 /**
  * What Kolahal's editor says about [code] when it is saved (ScriptCheck.check), in its words. [api]: the API's
  * names in this language, { names, namespaces }, as the website keeps them (api-names.json); without it, calls
- * aren't checked against the API.
+ * aren't checked against the API. [modules]: as [modulesIssues]'. The main file's issues come first.
  */
-function editorIssues(code, lang, api) {
+function editorIssues(code, lang, api, modules) {
+  const uses = usesOf(code);
+  const between = modulesIssues(code, lang, modules);
+  return [
+    ...tidy([...headerIssues(code), ...between.filter((x) => !x.file), ...codeIssues(code, lang, api, uses)]),
+    ...Object.entries(ownModules(code, modules)).flatMap(([file, text]) => tidy([
+      // A header line does nothing in a module.
+      ...linesOf(text).flatMap((line, i) => {
+        const name = DIRECTIVE_LINE.exec(line)?.[2];
+        return DIRECTIVES.includes(name) ? inModule(file, [issue(i + 1, `@${name} counts for nothing in a module: only the main file has a header`, 'kolahal')]) : [];
+      }),
+      ...inModule(file, codeIssues(text, lang, api, uses)),
+      ...between.filter((x) => x.file === file),
+    ])),
+  ];
+}
+
+/** The part of [editorIssues] about the header of the main file [code]. */
+function headerIssues(code) {
   const lines = linesOf(code);
   const out = [];
   const add = (line, text) => out.push(issue(line, text, 'kolahal'));
-  const comment = lang === 'lua' ? '--' : '//';
   // The lines of which only the first counts, as they come.
   const once = new Set();
   lines.forEach((line, i) => {
@@ -968,6 +1044,12 @@ function editorIssues(code, lang, api) {
       const bad = names.find((n) => !WEB_NAME.test(n));
       if (bad !== undefined) add(i + 1, `@web ${bad} isn't a web file's name: small letters, digits and -, at most 40, then .html, .css, .js or .svg`);
     }
+    if (name === 'modules') {
+      const names = usesNames(rest);
+      if (!names.length) add(i + 1, '@modules needs the names of its other code files, such as forecast, icons');
+      const bad = names.find((n) => !PACK_NAME.test(n));
+      if (bad !== undefined) add(i + 1, `@modules ${bad} isn't a module's name: small letters, digits and -, at most 40, without its ending`);
+    }
     if (name === 'gives') {
       const bad = usesNames(rest).find((g) => !GIVES_NAME.test(g));
       if (bad) add(i + 1, `@gives ${bad} isn't a name: small letters, digits, - and _, at most 20`);
@@ -998,9 +1080,15 @@ function editorIssues(code, lang, api) {
       if (SCREEN_REFUSES.includes(m[2]) && !off) add(i + 1, `@${m[2]} doesn't work with @uses tty: a plugin that draws a full screen runs only when you start it`);
     });
   }
+  return out;
+}
 
+/** The part of [editorIssues] about what one file's [code] calls: what the API doesn't have, or what the plugin's `@uses` lines, [uses], don't declare. */
+function codeIssues(code, lang, api, uses) {
+  const out = [];
+  const add = (line, text) => out.push(issue(line, text, 'kolahal'));
+  const comment = lang === 'lua' ? '--' : '//';
   const body = codeOnly(code, lang);
-  const uses = usesOf(code);
   for (const [use, call] of NEEDS) {
     if (uses.includes(use)) continue;
     const hit = call.exec(body);
@@ -1031,14 +1119,14 @@ function editorIssues(code, lang, api) {
       }
     }
   }
-  const seen = new Set();
-  return out.filter((x) => !seen.has(`${x.line}\n${x.text}`) && seen.add(`${x.line}\n${x.text}`))
-    .sort((a, b) => a.line - b.line);
+  return out;
 }
 
 /** How much of the code from a call on is read for its arguments, and how many calls: enough for any plugin, and odd text ends soon. */
 const CALL_MAX = 16 * 1024;
 const CALLS_MAX = 150;
+/** How many `require` calls of one file are read, as Kolahal's ScriptCheck.REQUIRES_MAX. */
+const REQUIRES_MAX = 500;
 
 /**
  * The arguments of each call that [call] finds in [body] ([fieldsOf]'s): from the bracket after its name (a Lua call
@@ -1261,8 +1349,12 @@ function pageIssues(body, lang) {
   return out.filter(([line, text]) => !seen.has(`${line}\n${text}`) && seen.add(`${line}\n${text}`));
 }
 
-/** What this repository asks of a script it shares, besides what Kolahal's editor says ([editorIssues]). */
-function libraryIssues(name, code, lang) {
+/**
+ * What this repository asks of a script it shares, besides what Kolahal's editor says ([editorIssues]). Of a module it asks
+ * less: what is newer than its plugin's @requires can't be there, as `@modules` needs a newer Kolahal than all of it.
+ */
+function libraryIssues(name, code, lang, modules = {}) {
+  const own = Object.entries(ownModules(code, modules)).map(([file, text]) => ({ file, text, body: fieldsOf(text, lang) }));
   const out = [];
   const add = (line, text, level) => out.push(issue(line, text, 'library', level));
   const body = fieldsOf(code, lang);
@@ -1303,6 +1395,14 @@ function libraryIssues(name, code, lang) {
     const given = textIn(m);
     if (!gives.includes(given.toLowerCase())) add(lineAt(body, m.index), `shader.give("${given}") needs a \`@gives ${given.toLowerCase()}\` line`);
   }
+  for (const { file, text, body: inIt } of own) {
+    for (const m of inIt.matchAll(/(?<![.\w])shader\s*\.\s*give\s*\(\s*["'`]([^"'`]*)["'`]/g)) {
+      const given = text.slice(m.index + m[0].length - 1 - m[1].length, m.index + m[0].length - 1);
+      if (!gives.includes(given.toLowerCase())) {
+        out.push(...inModule(file, [issue(lineAt(inIt, m.index), `shader.give("${given}") needs a \`@gives ${given.toLowerCase()}\` line`, 'library')]));
+      }
+    }
+  }
   const giveLine = firstHit(/(?<![.\w])shader\s*\.\s*give\b/);
   if (giveLine && !gives.length) add(giveLine, 'shader.give needs a @gives line');
   if (uses.includes('tty')) needs(lineOf(code, 'uses'), 'It uses tty', SINCE.tty);
@@ -1322,6 +1422,14 @@ function libraryIssues(name, code, lang) {
     const twice = brings.find((n, i) => brings.indexOf(n) !== i);
     if (twice) add(lineOf(code, line), `@${line} names ${twice} twice`);
   }
+  if (has(code, 'modules')) needs(lineOf(code, 'modules'), 'It has an @modules line', SINCE.modules);
+  const requested = every(code, 'modules').flatMap(({ rest }) => usesNames(rest));
+  const again = requested.find((n, i) => requested.indexOf(n) !== i);
+  if (again) add(lineOf(code, 'modules'), `@modules names ${again} twice`);
+  for (const n of Object.keys(modules)) if (!requested.includes(n)) add(lineOf(code, 'modules'), `modules/${n}.${lang} isn't on the plugin's @modules line`);
+  const together = own.reduce((n, { text }) => n + sizeOf(text), 0);
+  if (together > PACK_BYTES) add(lineOf(code, 'modules'), `The modules are ${together} bytes together\nA plugin can have at most ${PACK_BYTES}`);
+  for (const { file, text } of own) out.push(...inModule(file, [...oddBreaks(text, 'library'), ...sizes(text, sizeOf(text), 'library')]));
   const webCard = firstHit(new RegExp(`${NOT_DECLARED}kind["']?\\s*[:=]\\s*["'\`]\\s*web\\s*["'\`]`, 'i'));
   if (webCard) needs(webCard, 'It has a web card', SINCE.pack);
   const shaderCard = firstHit(new RegExp(`${NOT_DECLARED}kind["']?\\s*[:=]\\s*["'\`]\\s*shader\\s*["'\`]`, 'i'));
@@ -1419,6 +1527,13 @@ function libraryIssues(name, code, lang) {
   for (const [option, line] of read) {
     if (!optionNames.includes(option)) add(line, `options.${option} needs a \`@option ${option} <default> <description>\` line`);
   }
+  for (const { file, body: inIt } of own) {
+    for (const m of inIt.matchAll(/\boptions\.(\w+)/g)) {
+      if (optionNames.includes(m[1]) || read.has(m[1])) continue;
+      read.set(m[1], 1);
+      out.push(...inModule(file, [issue(lineAt(inIt, m.index), `options.${m[1]} needs a \`@option ${m[1]} <default> <description>\` line`, 'library')]));
+    }
+  }
   if (options.length || read.size) needs(options[0]?.line ?? [...read.values()][0], 'It has options', SINCE.options);
   const webOpen = firstHit(/(?<![.\w])web\s*\.\s*open\b/);
   if (webOpen) needs(webOpen, 'It calls web.open', SINCE.webOpen);
@@ -1458,19 +1573,25 @@ function libraryIssues(name, code, lang) {
   // line's words, so the code compares the first word with a string of its own (`args[1] == "month"`).
   const pageLine = every(code, 'page')[0];
   const gui = `gui ${name ?? '<name>'}`;
+  const pageModule = own.find((m) => PAGE_SHOW.test(m.body));
+  const showsPage = pageShow || pageModule;
+  if (!pageShow && pageModule && !pageLine) {
+    out.push(...inModule(pageModule.file, [issue(lineAt(pageModule.body, PAGE_SHOW.exec(pageModule.body).index), `page.show needs a \`${lang === 'lua' ? '--' : '//'} @page\` line\n${gui} opens the page only with one, and runs the plugin with its words`, 'library')]));
+  }
   if (pageShow && !pageLine) {
     add(pageShow, `page.show needs a \`${lang === 'lua' ? '--' : '//'} @page\` line\n${gui} opens the page only with one, and runs the plugin with its words`);
   }
-  if (pageLine && !pageShow) add(pageLine.line, `@page needs a page.show call\nWithout one ${gui} has no page to open`);
+  if (pageLine && !showsPage) add(pageLine.line, `@page needs a page.show call\nWithout one ${gui} has no page to open`);
   const pageWord = pageLine?.rest.trim().split(/\s+/)[0];
-  if (pageShow && pageWord) {
+  if (showsPage && pageWord) {
     const word = new RegExp(`(?<![\\w-])${pageWord.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w-])`);
-    if (!stringsOf(code, lang).some((s) => word.test(s))) {
+    if (![code, ...own.map((m) => m.text)].some((text) => stringsOf(text, lang).some((s) => word.test(s)))) {
       add(pageLine.line, `@page ${pageWord}: the code never reads "${pageWord}"\n${gui} runs the plugin with it to open the page`, 'warning');
     }
   }
 
   if (pageShow) out.push(...pageIssues(body, lang).map(([line, text]) => issue(line, text, 'library', 'warning')));
+  for (const { file, body: inIt } of own) if (PAGE_SHOW.test(inIt)) out.push(...inModule(file, pageIssues(inIt, lang).map(([line, text]) => issue(line, text, 'library', 'warning'))));
 
   // The hosts it reaches and the service it names (Kolahal 0.5.36). An older Kolahal ignores these lines.
   // Kolahal's editor checks how each line is written ([editorIssues]); the library asks besides for a host
@@ -1497,14 +1618,14 @@ function libraryIssues(name, code, lang) {
   if (everyLine && parseInterval(everyLine.rest.trim()) === 0) add(everyLine.line, `@every ${everyLine.rest.trim()}: the library takes 15m, 1h or 1d\nOr no @every line`);
 
   out.push(...sizes(code, sizeOf(code), 'library'));
-  return out.sort((a, b) => a.line - b.line);
+  return out.sort(byPlace);
 }
 
-/** What Kolahal reads from a script's header (ScriptMeta), for people: what it is, how it runs, what it asks for. */
-export function scriptHeader(code) {
+/** What Kolahal reads from a script's header (ScriptMeta), for people: what it is, how it runs, what it asks for. [modules]: as [readsOf]'s. */
+export function scriptHeader(code, modules) {
   const screen = isScreen(code);
   const uses = usesOf(code);
-  const reads = readsOf(code);
+  const reads = readsOf(code, modules);
   const access = accessOf(code, reads);
   const onLines = every(code, 'on').map(({ rest }) => readOn(rest));
   const named = new Set(onLines.flatMap((o) => o.events.map(([e]) => e)));
@@ -1553,6 +1674,7 @@ export function scriptHeader(code) {
       }),
     shaders: [...new Set(every(code, 'shaders').flatMap(({ rest }) => usesNames(rest)).filter((n) => PACK_NAME.test(n)))],
     web: [...new Set(every(code, 'web').flatMap(({ rest }) => usesNames(rest)).filter((n) => WEB_NAME.test(n)))],
+    modules: modulesOf(code),
     gives: [...new Set(every(code, 'gives').flatMap(({ rest }) => usesNames(rest)).filter((g) => GIVES_NAME.test(g)))].slice(0, GIVES_MAX),
   };
 }
@@ -1561,15 +1683,17 @@ export function scriptHeader(code) {
  * Checks a script. [name]: its name, as its folder's or file's, without the extension; without one, the
  * library's rules for names are left out. [lang]: "lua" or "js", else read from [fileName] or the code.
  * [api]: { names, namespaces } in that language, to check calls against the API as Kolahal's editor does.
+ * [modules]: the texts of its other code files by name, { forecast: "…" }, {} when it has none; without it, only
+ * [code] is checked, and a file it names isn't missed.
  * Returns the issues by the "kolahal" and the "library" rules, and what Kolahal reads from the header.
  */
-export function checkScript({ name, code, lang, fileName, api } = {}) {
+export function checkScript({ name, code, lang, fileName, api, modules } = {}) {
   const l = lang ?? languageOf(fileName, code);
   return {
     lang: l,
-    kolahal: [...editorIssues(code, l, api), ...olderKolahalIssues(code, l)].sort((a, b) => a.line - b.line),
-    library: libraryIssues(name, code, l),
-    header: scriptHeader(code),
+    kolahal: [...editorIssues(code, l, api, modules), ...olderKolahalIssues(code, l)].sort(byPlace),
+    library: libraryIssues(name, code, l, modules),
+    header: scriptHeader(code, modules),
   };
 }
 

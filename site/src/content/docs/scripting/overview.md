@@ -691,6 +691,7 @@ them, and [Kolahal's plugins](/scripting/library/) have them too.
 | `@gives <name>[, …]` | The values it gives [shaders](/scripting/shaders/#values-to-follow) with `shader.give`. |
 | `@shaders <name>[, …]` | The [shaders the plugin brings](#shaders-a-plugin-brings) with it. |
 | `@web <file>[, …]` | The [web files the plugin brings](#web-files-a-plugin-brings) for its page. |
+| `@modules <name>[, …]` | The plugin's [other code files](#several-code-files). |
 | `@widget <kind> [<size>]` | The plugin has a [widget](#widgets) for the widgets page, of this kind. The size is the one it starts with. |
 | `@page [<args>]` | The plugin has a [page](/scripting/api/#pages): `gui <name>` runs it with these arguments to open it. |
 | `@share <kind>[, …]` | The plugin takes what you [share with it](#share-with-a-plugin): `text`, `link`, `image`. |
@@ -699,6 +700,57 @@ them, and [Kolahal's plugins](/scripting/library/) have them too.
 
 The [Plugin check](/tools/script-check/) reads a plugin's header and syntax in your browser, as the
 editor would, before the plugin goes on the phone.
+
+## Several code files
+
+A long plugin can be split into modules: more files in the same language, which its main file takes in with
+[`require`](/scripting/api/#requirename). The main file has the header and names them, without their ending:
+
+```lua
+-- @title Weather
+-- @modules forecast
+-- @requires 1.17.0
+local forecast = require("forecast")
+log("Tokyo", forecast.today("Tokyo"))
+```
+
+```lua
+-- forecast.lua
+local forecast = {}
+
+function forecast.today(city)
+  return "Clear in " .. city
+end
+
+return forecast
+```
+
+The same in JavaScript, where a module gives what it puts in `module.exports` or `exports`:
+
+```js
+// @title Weather
+// @modules forecast
+// @requires 1.17.0
+const forecast = require("forecast");
+log("Tokyo", forecast.today("Tokyo"));
+```
+
+```js
+// forecast.js
+exports.today = (city) => `Clear in ${city}`;
+```
+
+- Up to 8 modules, 64 KB each and 256 KB together. A name has small letters, digits and `-`, at most 40.
+- Only the main file has a header. What the plugin may use comes from its `@uses` lines, for the modules too, and a header
+  line in a module counts for nothing.
+- An error in a module names its file and line, such as `forecast:12`.
+- Modules are installed, updated, renamed and deleted with the plugin, and a backup has them.
+- To add a plugin from files, pick the main file and its modules together, or its zip. **Export** saves a plugin with modules
+  as a zip.
+- In the plugin folder and in a repository they are in a `modules` folder: `modules/weather/forecast.lua` in the plugin folder,
+  `scripts/weather/modules/forecast.lua` in a [repository](https://github.com/mtwabpin/kolahal-scripts/blob/main/CONTRIBUTING.md#a-plugin-with-several-code-files).
+- The [Plugin check](/tools/script-check/) checks all the files of a plugin together.
+- Needs Kolahal 1.17.0.
 
 ## Shaders a plugin brings
 
@@ -818,6 +870,7 @@ Plugins run in a separate `:script` process. If an engine crashes, the home scre
     open. Each call of its functions has 1 second.
   - In Lua, `string.rep` refuses results over 16 MB.
   - If memory grows past 128 MB between checks, the run is stopped and the plugin process restarts.
+  - Its [modules](#several-code-files) count in both: the limits are for the whole run.
 - A run can log at most **500 lines** and **256K characters**. Error lines count, and so do each
   line's link and other details. Past either limit, one line says that the rest wasn't logged.
 - A run can send at most **10 commands** with `launcher.run`. A plugin started by another plugin's
@@ -826,8 +879,9 @@ Plugins run in a separate `:script` process. If an engine crashes, the home scre
   started opens any.
 - **Lua**:
   - Each run gets a fresh state.
-  - These are removed: `java`, `io`, `package`, `require`, `debug`, `dofile`, `loadfile` and the
-    process-level `os` functions. `os.time`, `os.date`, `os.clock` and `os.difftime` remain.
+  - These are removed: `java`, `io`, `package`, `debug`, `dofile`, `loadfile` and the
+    process-level `os` functions. [`require`](/scripting/api/#requirename) is Kolahal's own: it gives the plugin's
+    modules and nothing else. `os.time`, `os.date`, `os.clock` and `os.difftime` remain.
   - Only text chunks can be loaded.
   - An instruction-count hook enforces the timeout and the memory cap. The hook also covers
     coroutines, and `pcall`, `xpcall` and `coroutine.resume` can't catch these errors.
