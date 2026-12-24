@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-21 Sat 14:05]
+// LAST_UPDATED: [2026-12-25 Fri 01:09]
 // REVIEWED: no
 package com.mtwabpin.kolahal.documents
 
@@ -27,12 +27,14 @@ interface DocumentSource {
  * - [name]: the file's name as its app gives it, or the last part of its address.
  * - [size], [modified]: its length in bytes and when it last changed (ms), or null when its app doesn't say.
  * - [writable]: whether Kolahal may write it, as far as Android says. Only a write shows it for sure.
+ * - [listed]: its app still has the file, though it may not be able to give its text now (a cloud file with no internet).
  */
 data class DocumentInfo(
     val name: String,
     val size: Long? = null,
     val modified: Long? = null,
-    val writable: Boolean = true
+    val writable: Boolean = true,
+    val listed: Boolean = true,
 )
 
 /** The file can't be read or written. The message is a sentence for the user, without a full stop. */

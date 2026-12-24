@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:53]
+// LAST_UPDATED: [2026-12-25 Fri 01:09]
 // REVIEWED: no
 package com.mtwabpin.kolahal.documents
 
@@ -73,8 +73,9 @@ class TextDocument(
          * The file can't be read. [why] says so, without a full stop.
          * [draft] is the unsaved text kept from before, if there is any: the editor opens with it,
          * and it can be saved as another file.
+         * [listed]: its app still has the file ([DocumentInfo.listed]), so opening it later may work.
          */
-        data class Unavailable(val why: String, val draft: String?) : Opened
+        data class Unavailable(val why: String, val draft: String?, val listed: Boolean = false) : Opened
     }
 
     /** Reads the file, and brings back the draft if there is one. */
@@ -88,7 +89,7 @@ class TextDocument(
             is Reread.Unavailable -> {
                 // A file out of reach has no name of its own to give: the draft's is the one it had.
                 if (draft == null) name = read.info.name
-                Opened.Unavailable(read.why, draft?.text)
+                Opened.Unavailable(read.why, draft?.text, read.info.listed)
             }
             // The file is something else now. The unsaved text was written for what it was, so it is kept.
             is Reread.Refused -> {

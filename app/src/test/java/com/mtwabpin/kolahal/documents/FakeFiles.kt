@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-21 Sat 14:05]
+// LAST_UPDATED: [2026-12-25 Fri 01:09]
 // REVIEWED: no
 package com.mtwabpin.kolahal.documents
 
@@ -22,6 +22,9 @@ class FakeFiles : DocumentSource {
 
     /** Why no file can be read or written now, or null. */
     var unreachable: String? = null
+
+    /** Why no file can be read now, though its app still lists it (a cloud file with no internet), or null. */
+    var offline: String? = null
 
     /** Why writes fail now, or null. */
     var writeFails: String? = null
@@ -48,7 +51,8 @@ class FakeFiles : DocumentSource {
 
     override fun info(uri: String): DocumentInfo {
         val f = files[uri]?.takeIf { unreachable == null } ?: return DocumentInfo(
-            TextDocument.nameIn(uri)
+            TextDocument.nameIn(uri),
+            listed = false,
         )
         return DocumentInfo(
             f.name,
@@ -60,7 +64,7 @@ class FakeFiles : DocumentSource {
 
     override fun read(uri: String, max: Int): ByteArray {
         reads++
-        unreachable?.let { throw DocumentUnavailable(it) }
+        (unreachable ?: offline)?.let { throw DocumentUnavailable(it) }
         return files[uri]?.bytes
             ?: throw DocumentUnavailable("This file can't be opened to read: it was moved or deleted")
     }

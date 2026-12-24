@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:53]
+// LAST_UPDATED: [2026-12-25 Fri 01:09]
 // REVIEWED: no
 package com.mtwabpin.kolahal.documents
 
@@ -238,6 +238,20 @@ class TextDocumentTest {
         doc.adopt(fresh)
         assertEquals("theirs\n", doc.fileText)
         assertEquals(Saved.Done("theirs\nmine\n"), doc.save("theirs\nmine\n"))
+    }
+
+    /** A cloud file with no internet can't be read, but its app still has it. A deleted file, or one with no permission, is gone. */
+    @Test
+    fun aFileOutOfReachForNowIsStillListed() {
+        files.put(notes, "one\n")
+        files.offline = "no internet"
+        assertEquals(Opened.Unavailable("no internet", null, listed = true), document().open())
+        files.offline = null
+        files.unreachable = "no permission"
+        assertEquals(Opened.Unavailable("no permission", null, listed = false), document().open())
+        files.unreachable = null
+        files.files.remove(notes)
+        assertFalse((document().open() as Opened.Unavailable).listed)
     }
 
     /** Reading again says when the file can't be read, or is no longer text, and leaves the document as it was. */

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:17]
+// LAST_UPDATED: [2026-12-25 Fri 01:09]
 // REVIEWED: no
 package com.mtwabpin.kolahal.documents
 
@@ -37,9 +37,11 @@ class ContentDocuments(context: Context) : DocumentSource {
         var size: Long? = null
         var modified: Long? = null
         var flags: Int? = null
+        var listed = false
         runCatching {
             resolver.query(address, null, null, null, null)?.use { c ->
                 if (!c.moveToFirst()) return@use
+                listed = true
                 fun column(name: String) =
                     c.getColumnIndex(name).takeIf { it >= 0 && !c.isNull(it) }
                 name = column(OpenableColumns.DISPLAY_NAME)?.let(c::getString)
@@ -59,7 +61,8 @@ class ContentDocuments(context: Context) : DocumentSource {
             name?.takeIf { it.isNotBlank() } ?: TextDocument.nameIn(uri),
             size,
             modified?.takeIf { it > 0 },
-            !readOnlyGrant(address) && supported
+            !readOnlyGrant(address) && supported,
+            listed,
         )
     }
 

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:53]
+// LAST_UPDATED: [2026-12-25 Fri 01:09]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.editor
 
@@ -174,8 +174,9 @@ class TextEditorViewModel(app: Application, private val saved: SavedStateHandle)
                 is TextDocument.Opened.Unavailable -> {
                     val draft = opened.draft
                     if (draft == null) {
-                        // It can't be opened again from the recent list either.
-                        onFile { Documents.forget(app, uri.toString()) }
+                        // It can't be opened again from the recent list either. One that its app still has stays
+                        // there: a file in the cloud opens again once there is internet.
+                        if (!opened.listed) onFile { Documents.forget(app, uri.toString()) }
                         phase = Phase.Failed("Can't open ${doc.name}", "${opened.why}.")
                     } else {
                         show(
