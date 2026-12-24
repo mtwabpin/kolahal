@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:48]
+// LAST_UPDATED: [2026-12-24 Thu 16:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -72,6 +72,7 @@ import com.mtwabpin.kolahal.ui.SheetActions
 import com.mtwabpin.kolahal.ui.bottomBarRoom
 import com.mtwabpin.kolahal.ui.copyText
 import com.mtwabpin.kolahal.ui.onFirstLine
+import com.mtwabpin.kolahal.ui.rowGap
 import com.mtwabpin.kolahal.ui.theme.Term
 import com.mtwabpin.kolahal.ui.theme.navigationBarScrim
 import com.mtwabpin.kolahal.ui.theme.segColors
@@ -123,12 +124,14 @@ internal fun LazyListScope.tablesPage(databases: List<DatabaseSummary>?, onOpen:
 @Composable
 private fun TableListRow(table: TableSummary, index: Int, count: Int, onOpen: () -> Unit) {
     if (table.problem != null) SegmentedListItem(
+        modifier = Modifier.rowGap(),
         shapes = segShapes(index, count),
         colors = segColors(),
         supportingContent = { Text("Can't be read: ${table.problem}", color = MaterialTheme.colorScheme.error) },
     ) { Text(table.name, fontFamily = Term.fontFamily) }
     else SegmentedListItem(
         onClick = onOpen,
+        modifier = Modifier.rowGap(),
         shapes = segShapes(index, count),
         colors = segColors(),
         supportingContent = { Text("${Tables.count(table.rows, "row")}, ${Tables.count(table.columns.toLong(), "column")}") },

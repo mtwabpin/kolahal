@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:33]
+// LAST_UPDATED: [2026-12-24 Thu 16:50]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -8,12 +8,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.ui.ConfirmDialog
 import com.mtwabpin.kolahal.ui.EmptyNote
 import com.mtwabpin.kolahal.ui.GroupHeader
 import com.mtwabpin.kolahal.ui.PageIntro
 import com.mtwabpin.kolahal.ui.RowEndIconButton
+import com.mtwabpin.kolahal.ui.rowGap
 import com.mtwabpin.kolahal.ui.theme.segColors
 import com.mtwabpin.kolahal.ui.theme.segShapes
 
@@ -50,6 +52,7 @@ private fun LazyListScope.group(title: String, grants: List<FolderAccess.Grant>,
 @Composable
 private fun GrantRow(grant: FolderAccess.Grant, index: Int, count: Int, onRemove: () -> Unit) {
     SegmentedListItem(
+        modifier = Modifier.rowGap(),
         shapes = segShapes(index, count),
         colors = segColors(),
         supportingContent = {

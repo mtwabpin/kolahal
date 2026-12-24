@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:48]
+// LAST_UPDATED: [2026-12-24 Thu 16:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -27,7 +27,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Slider
@@ -85,6 +84,7 @@ import com.mtwabpin.kolahal.ui.saysChoice
 import com.mtwabpin.kolahal.ui.withText
 import com.mtwabpin.kolahal.widgets.WidgetPages
 import com.mtwabpin.kolahal.ui.rememberHoldToType
+import com.mtwabpin.kolahal.ui.rowGap
 import com.mtwabpin.kolahal.ui.saysSwitch
 import com.mtwabpin.kolahal.ui.saysValue
 import com.mtwabpin.kolahal.ui.touchArea
@@ -188,7 +188,7 @@ internal fun SettingItem(
         }
     }
 
-    Box(Modifier.padding(bottom = ListItemDefaults.SegmentedGap)) {
+    Box(Modifier.rowGap()) {
         when (key) {
             is ConfigKey.Bool -> SegmentedListItem(
                 colors = segColors(),

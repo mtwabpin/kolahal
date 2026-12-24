@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:32]
+// LAST_UPDATED: [2026-12-24 Thu 16:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -21,7 +21,6 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MediumFlexibleTopAppBar
 import androidx.compose.material3.OutlinedButton
@@ -72,6 +71,7 @@ import com.mtwabpin.kolahal.ui.home.HeaderMonitor
 import com.mtwabpin.kolahal.ui.noAutofill
 import com.mtwabpin.kolahal.ui.openIn
 import com.mtwabpin.kolahal.ui.pageSides
+import com.mtwabpin.kolahal.ui.rowGap
 import com.mtwabpin.kolahal.ui.saysSwitch
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
 import com.mtwabpin.kolahal.ui.theme.Term
@@ -292,7 +292,7 @@ internal fun HeaderModuleScreen(vm: TerminalViewModel) {
                     // The TTY style's labels show only while home is in that style.
                     val shown = rows.filter { inputs.tty || !HeaderModuleWords.ttyOnly(it) }
                     shown.forEachIndexed { i, key ->
-                        Box(Modifier.padding(bottom = ListItemDefaults.SegmentedGap)) {
+                        Box(Modifier.rowGap()) {
                             OptionRow(vm, module, key, version, inputs, i, shown.size, commandPicked) { commandPicked = it }
                         }
                     }

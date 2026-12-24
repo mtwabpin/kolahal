@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:48]
+// LAST_UPDATED: [2026-12-24 Thu 16:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -90,6 +90,7 @@ import com.mtwabpin.kolahal.ui.home.BatteryGlyph
 import com.mtwabpin.kolahal.ui.noAutofill
 import com.mtwabpin.kolahal.ui.onFirstLine
 import com.mtwabpin.kolahal.ui.rememberNoticeSnackbar
+import com.mtwabpin.kolahal.ui.rowGap
 import com.mtwabpin.kolahal.ui.saidBySlider
 import com.mtwabpin.kolahal.ui.saysValue
 import com.mtwabpin.kolahal.ui.touchArea
@@ -320,7 +321,7 @@ fun ThemeBuilderScreen(vm: TerminalViewModel) {
                         val (title, help) = ROLE_TEXT.getValue(role)
                         val color = draft.getValue(keyOf(role))
                         val index = CustomThemes.ROLES.indexOf(role)
-                        Box(Modifier.padding(bottom = androidx.compose.material3.ListItemDefaults.SegmentedGap)) {
+                        Box(Modifier.rowGap()) {
                             SegmentedListItem(
                                 onClick = { picking = role },
                                 colors = segColors(),

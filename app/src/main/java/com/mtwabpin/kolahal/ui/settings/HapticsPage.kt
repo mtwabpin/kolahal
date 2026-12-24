@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:33]
+// LAST_UPDATED: [2026-12-24 Thu 16:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -34,6 +34,7 @@ import com.mtwabpin.kolahal.ui.IconLabel
 import com.mtwabpin.kolahal.ui.PageIntro
 import com.mtwabpin.kolahal.ui.bottomBarRoom
 import com.mtwabpin.kolahal.ui.copyText
+import com.mtwabpin.kolahal.ui.rowGap
 import com.mtwabpin.kolahal.ui.theme.segColors
 import com.mtwabpin.kolahal.ui.theme.segShapes
 
@@ -135,6 +136,7 @@ private fun KindRow(kind: HapticsLab.Kind, index: Int, count: Int, state: Haptic
     val view = LocalView.current
     SegmentedListItem(
         onClick = { state.returned[kind.name] = view.performHapticFeedback(kind.constant) },
+        modifier = Modifier.rowGap(),
         shapes = segShapes(index, count),
         colors = segColors(),
         supportingContent = {

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:48]
+// LAST_UPDATED: [2026-12-24 Thu 16:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -356,6 +356,9 @@ internal fun WrapRow(modifier: Modifier = Modifier, content: @Composable FlowRow
     itemVerticalAlignment = Alignment.CenterVertically,
     content = content,
 )
+
+/** The gap under a row of a group, on a page whose list has none of its own between its items: Settings and what looks like it. */
+internal fun Modifier.rowGap(): Modifier = padding(bottom = ListItemDefaults.SegmentedGap)
 
 /** The title of a sheet, or of a page's part as large as one: a heading for a screen reader, which can jump to it. */
 @Composable
