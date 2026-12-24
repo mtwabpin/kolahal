@@ -389,11 +389,12 @@ this phone.
 
 ** Common changes
 
-- New command :: add a =CommandSpec= to =CommandCatalog.COMMANDS= (=commands/CommandCatalog.kt=;
+- New command :: add a =CommandSpec= to =CommandCatalog.SPECS= (=commands/CommandCatalog.kt=;
   help and completion read it), with its other names in =aka=. It has to say =sensitive=: true if it
   changes state, costs money, runs code or leaves the launcher, so it never runs without Enter or from
   a script. When only some arguments do that, it says false and they go in
-  =InstantRun.sensitiveArguments=. Add a branch to the =when= in =CommandProcessor.execute= (or the name to its group's
+  =InstantRun.sensitiveArguments=; =InstantRunTest= fails for a word of a harmless command that is neither there nor
+  in the test's list of harmless words. Add a branch to the =when= in =CommandProcessor.execute= (or the name to its group's
   =NAMES=, as =AppCommands= has), and the name to a =HELP_SECTIONS= group; a command offered to
   nobody (as =skill.md=) goes in =CommandCatalog.HIDDEN= instead: it isn't suggested, listed or run
   by instant launch, and runs when typed in full. If a build leaves it out,
@@ -487,23 +488,69 @@ this phone.
   =CommandProcessor=, the same path as typing it, so the plain word still works and does the same;
   =commands.off= hides it from =gui= as from the prompt. Settings, Scripts, Shaders, Widgets, Setup
   and the tour are opened this way. Name it in the =gui= command's help too.
-- New script API :: add it to =HostApi=, bind it in both =LuaEngine= and =JsEngine=, and describe it in
-  =ApiDocs= (=ApiDocsTest= checks that the names match). A new JavaScript namespace goes into
-  =guard.js='s =spaces= list (=JsEngine.GUARD=; =ApiDocsTest= checks that too), and an async
-  function that waits is marked so in the loop that installs the guards (as =http= and =rss= are):
-  otherwise its arguments reach the native conversion unchecked, or it escapes the cap on calls
-  waiting at once. A call that reaches outside checks the script's access (=may=), and one with an
-  effect calls =live()= first. Document it in =site/src/content/docs/scripting/api.mdx=.
-  Each name goes into =app/src/test/resources/api/promises.txt= with the version it comes in, and stays:
-  =ApiPromisesTest= fails when a name that plugins may use is gone, or a new one isn't listed.
+- New script API :: these places, in this order:
+  1. The function in =HostApi=, bound in both =LuaEngine= and =JsEngine=. A call that reaches outside checks the
+     script's access (=may=), and one with an effect calls =live()= first. A new JavaScript namespace goes into
+     =guard.js='s =spaces= list (=JsEngine.GUARD=), and a function that waits is marked so in the loop that installs the
+     guards (as =http= and =rss= are): otherwise its arguments reach the native conversion unchecked, or it
+     escapes the cap on calls waiting at once. =ApiDocsTest= checks both.
+  2. Its entry in =ApiDocs= (=ApiDocsTest=) and an example in =ApiExamples= (=ApiExamplesTest=).
+  3. The =@uses= it needs, in =ScriptCheck.NEEDS=. One that needs none goes in =OPEN= in =ApiAccessTest=, with why.
+  4. Its name in =app/src/test/resources/api/promises.txt= with the version it comes in, where it stays:
+     =ApiPromisesTest= fails when a name that plugins may use is gone, or a new one isn't listed. An option that a
+     function gains later has a line of its own there, with its version.
+  5. The guides: =site/src/content/docs/scripting/api.mdx= (no test asks for a function's part there) and the guide
+     for assistants, =assets/skill/scripts.md= (=SkillTextTest=).
+  6. The website's checker: =SiteScriptCheckTest= writes =app/build/api-names.json=, to copy over
+     =site/src/data/api-names.json=. In kolahal-scripts, on the branch named after the next version, =tools/rules.mjs= gets the version the name needs (=SINCE= and the
+     rule that reads it), then =node site/scripts/copy-rules.mjs= copies the file here. Without that rule a plugin
+     isn't told to say =@requires=, and stops in an older Kolahal: =ApiPromisesTest= fails until it is there. =tools/api-names.json= there is the
+     same file as the site's.
+- New =@uses= name :: the list over =ScriptMeta.USES= says each place: label and help, its calls, short name and icon,
+  the =@uses= tables, and whether it reads something private (=ScriptAccess.PRIVATE= or =NOT_PRIVATE=). =ScriptUsesTest=,
+  =ScriptFiltersTest= and =ScriptPrivacyTest= check them, and =SiteScriptCheckTest= that kolahal-scripts' rules have it. A private one also changes
+  =site/src/content/docs/reference/privacy.mdx=, which no test asks for.
+- New =@= line :: read it in =ScriptMeta=, with its problems for the editor, and describe it in =ApiDocs= with an example
+  in =ApiExamples= (=ApiExamplesTest= reads each back). Then =promises.txt= under =[@ lines]=, the lines' tables in
+  =scripting/overview.md= and =assets/skill/scripts.md= (=SkillTextTest= checks the second), and =DIRECTIVES= in kolahal-scripts' rules
+  (=SiteScriptCheckTest=), with the version it needs.
+- New event for =@on= :: a row in =EventTable=, whose comment lists the other places: the words in =ApiDocs= and
+  =ScriptAccess.NOT_PRIVATE=, the icon, =tools/rules.mjs= of kolahal-scripts (=EVENTS=, and =EVENTS_NEW_USES= when it needs an
+  access), and the tables of =overview.md=, =api.mdx= and =assets/skill/scripts.md=. Then =promises.txt= under =[@on]=.
+  =EventTableTest= fails for a place left out, =EventWatchTest= covers when it is listened for. What a
+  state it reads tells about you goes in =reference/privacy.mdx=, which no test asks for.
+- Something new kept for a plugin :: a row, a scope or a file under its name or its id. Delete it in
+  =ScriptRepository.delete=, move it in =rename= when it goes by the name, and bring it back in =undelete= (=deleteForUndo=
+  keeps it). Declare it in =Stores=, and say whether a backup has it. Add it to =fill= in =PluginLeftoversTest= (a device
+  test), which looks for what a deleted plugin left behind; nothing fails while it isn't there. A new column
+  of =scripts= is in the backup or in =BackupPluginRowTest='s list of those left out, with why.
+- New process :: a component with =android:process= in the manifest, and the process in its =<processes>= list: without
+  it Android refuses to install the app (=WebPageTest= compares them). =LauncherApp.onCreate= runs in it too, up to the check for the
+  main process, and a class marked =mainOnly= throws there. Add it to the table in [[file:codebase-guide.org::*Four processes][Four processes]].
+- New feature in Lab :: a feature that isn't finished, off until it is turned on:
+  1. A value of =Lab.Feature= (=data/Lab.kt=) with a =Switch=: a name, a title and a line that says what it does. Its
+     setting is =lab.<name>=, and Settings' Lab page shows it by itself. The code asks =Lab.has(feature)=.
+  2. With it off, nothing shows and nothing new is stored. A command it adds, and the words it adds to one, go in =LabCommands=
+     (=commands/LabCommands.kt=), not in the catalog; a setting of its own is named in its =settings=. A unit
+     test turns it on with =withLab(feature)=; test it off too.
+  3. The website has it from the first day: its text where it belongs with the tag =<Lab feature="…" />=, its line on
+     the Lab page (=reference/lab.md=), and what it reads, stores and sends on the privacy page under Features in
+     Lab, by the title of its switch. =SiteLabTest= fails without them. The README and the release notes for Play and GitHub leave
+     it out.
+  4. When it is finished: delete the value, its checks and its tags, and put =lab.<name>= among the removed settings
+     (=Keys.REMOVED=). The text stays. See =site/README.md= (Features in Lab).
 - New widget kind :: a value in =WidgetKind= and a class of =WidgetSpec= (=widgets/WidgetSpec.kt=,
   with its JSON form), what =widget.show= accepts for it in =widgets/WidgetParser.kt=, its card in a
   file of its own called from =KindBody= (=ui/widgets/WidgetKinds.kt=; =ui/widgets/WidgetStat.kt= and
   =ui/widgets/WidgetStatLooks.kt= show the pattern), its words for a screen reader (=ui/widgets/WidgetWords.kt=) and
-  its fields in =ApiDocs=. The =when=s over kinds have no =else=, so the compiler finds the rest.
+  its fields in =WidgetFields=, which the parser, the stored form and the editor's reference read. The =when=s over kinds
+  have no =else=, so the compiler finds the rest, its looks (=widgets/WidgetLook.kt=) and its height on a page among them.
   One of them is =OddCards= in the device tests: give the kind its longest content and its limits there, and
   =OddCardsTest= draws it in every look and fails when a card throws or never settles.
-  =WidgetParserTest=, =WidgetFieldsTest= and =WidgetSpecJsonTest= cover the parsing; an example
+  =WidgetParserTest=, =WidgetFieldsTest= and =WidgetSpecJsonTest= cover the parsing. Its table of fields in =api.mdx= is
+  written by hand (=SiteWidgetFieldsTest= compares it), as its line in =assets/skill/widgets.md= is (=SkillTextTest=). Its
+  name and fields go in =promises.txt= under =[widgets]=, and its name, sizes and version in kolahal-scripts' rules
+  (=WIDGET_KINDS= and the lists after it; =SiteScriptCheckTest=). An example
   in =ReferenceExamples= must be in =api.mdx= word for word (=ReferenceExamplesTest=). The design:
   [[file:widgets-design.org][widgets-design.org]].
 - Log line behavior :: the tap and long-press logic is in =LogLineActions.onTap= / =actionsFor=,

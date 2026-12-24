@@ -379,7 +379,7 @@ framework. Two things to know:
 *** Where data lives
 
 In short: =kolahal.db= ([[src:data/Db.kt::class Db][data/Db.kt]]) holds the log, the scripts, the =kv= key-value
-scopes ([[src:data/KvStore.kt::class KvStore][data/KvStore.kt]]), todos, notes and reminders, shared by both processes (WAL);
+scopes ([[src:data/KvStore.kt::class KvStore][data/KvStore.kt]]), todos, notes and reminders, shared by the main process and =:script= (WAL);
 =feeds.db= the feeds; =SharedPreferences= the settings ([[src:data/Config.kt::class Config private constructor][data/Config.kt]]) and other small things; files
 the user's shaders, themes, font and the editor's drafts; memory only, the recent notifications
 ([[src:notifications/NotificationStore.kt::object NotificationStore][NotificationStore]]). Each store, file by file and table by table:
@@ -1104,12 +1104,12 @@ The page's buttons that run the plugin become the line's buttons. It never opens
 
 Features that aren't finished are in Lab, hidden until it is turned on. A Lab feature is one more
 value of =Lab.Feature= (=data/Lab.kt=), asked with =Lab.has(feature)=. Give it a =Switch= (a name, a title, a line
-that says what it does) and it has a switch of its own on the Lab page, off by default: its setting is
+that says what it does) and it has a switch of its own on the Lab page, off by default (every step: [[file:developing.org::*Common changes][Common changes]], New feature in Lab): its setting is
 =lab.<name>=. What it adds to a command's help goes through =LabCommands=, and a setting that belongs to it
 is named in its =settings=, so that nothing of it shows while Lab or its switch is off. The README and the release
 notes don't mention it either. The website does, from the day it is added: its text is in the page where it belongs, with the Lab tag
 (=<Lab feature="quick-menu" />=, see =site/README.md=), and it has a line on the Lab page. When the feature leaves Lab, its tags and that line
-go and the text stays. =SiteLabTest= compares the tags with =Lab.Feature=. No page says how Lab's own page is made to appear.
+go and the text stays. =SiteLabTest= compares the tags, that line and the privacy page with =Lab.Feature=. No page says how Lab's own page is made to appear.
 The privacy page says what every feature reads, stores and sends, those in Lab too (its section
 Features in Lab). So a new Lab feature, or a change to what one does with data, changes that page as well.
 
