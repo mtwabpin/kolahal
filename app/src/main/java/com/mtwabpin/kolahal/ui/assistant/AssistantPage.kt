@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:23]
+// LAST_UPDATED: [2026-12-24 Thu 16:26]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.assistant
 
@@ -122,6 +122,7 @@ import com.mtwabpin.kolahal.ui.LabeledIconButton
 import com.mtwabpin.kolahal.ui.MenuPopup
 import com.mtwabpin.kolahal.ui.SwitchRow
 import com.mtwabpin.kolahal.ui.EmptyNote
+import com.mtwabpin.kolahal.ui.PAGE_MARGIN
 import com.mtwabpin.kolahal.ui.RowEndIconButton
 import com.mtwabpin.kolahal.ui.animatedItemsIndexed
 import com.mtwabpin.kolahal.ui.closeOut
@@ -228,7 +229,7 @@ fun AssistantPage(config: Config, onSettings: () -> Unit, asker: Asker? = null, 
                     .systemBarsPadding()
                     .cutoutSafePadding()
                     .imePadding()
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                    .padding(horizontal = PAGE_MARGIN, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 // Actions, not settings, and rarely wanted mid-sentence: hidden while a question is typed, the
