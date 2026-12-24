@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 20:02]
+// LAST_UPDATED: [2026-12-25 Fri 00:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -31,6 +31,14 @@ class DamagedDbTest {
         assertEquals("Kolahal's database was damaged\nNotes, todos, reminders, plugins and the log start empty$hints", DamagedDb.line(DamagedDb.MAIN))
         assertEquals("The feeds' database was damaged\nFeeds, their items and what you saved start empty$hints", DamagedDb.line(DamagedDb.FEEDS))
     }
+
+    /** With a safety copy, a tap leads to it, and the line still names the other two ways. */
+    @Test
+    fun theLineOffersTheSafetyCopy() = assertEquals(
+        "Kolahal's database was damaged\nNotes, todos, reminders, plugins and the log start empty\nThe damaged file is kept\n" +
+                "Tap to see what the safety copy of 20 Dec 2026 has\nOr use Settings → Backup → Import a backup\nWithout either, run 'backup start-over'",
+        DamagedDb.line(DamagedDb.MAIN, "20 Dec 2026"),
+    )
 
     @Test
     fun aMovedFileTellsWhichDatabaseItWas() {

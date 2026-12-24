@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 20:02]
+// LAST_UPDATED: [2026-12-25 Fri 00:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -41,7 +41,8 @@ import kotlin.concurrent.withLock
  *
  * While a damaged database waits for its owner ([held]), nothing that follows from the empty one may delete what is left
  * elsewhere: plugins' databases, older backups, a plugin folder's files. A full import ends that, unless the backup was made
- * meanwhile and so lacks the same ([Backup.DAMAGED]), or `backup start-over` ([startOver]). The moved files stay after it too.
+ * meanwhile and so lacks the same ([Backup.DAMAGED]). So do `backup start-over` ([startOver]) and bringing back the safety
+ * copy ([SafetyCopy.bringBack]). The moved files stay after it too.
  */
 object DamagedDb {
     const val MAIN = "kolahal.db"
@@ -90,16 +91,24 @@ object DamagedDb {
         return waiting.isNotEmpty()
     }
 
-    /** The log's line about the damaged database [name], while it is [held] ([LogRepository.tellDamaged]). */
-    internal fun line(name: String): String =
+    /**
+     * The log's line about the damaged database [name], while it is [held] ([LogRepository.tellDamaged]). [copyOf]: the day of
+     * the newest safety copy ([SafetyCopy]), when there is one. A tap shows what it has then.
+     */
+    internal fun line(name: String, copyOf: String? = null): String =
         (if (name == FEEDS) "The feeds' database was damaged\nFeeds, their items and what you saved start empty"
         else "Kolahal's database was damaged\nNotes, todos, reminders, plugins and the log start empty") +
-            "\nThe damaged file is kept\nTap for Settings → Backup → Import a backup\nWithout a backup, run '$START_OVER'"
+            "\nThe damaged file is kept\n" +
+            (if (copyOf == null) "Tap for Settings → Backup → Import a backup\nWithout a backup, run '$START_OVER'"
+            else "Tap to see what the safety copy of $copyOf has\nOr use Settings → Backup → Import a backup\nWithout either, run '$START_OVER'")
 
     /** What a backup made while a database is [held] says of itself, wherever it is made. */
     internal const val WITHOUT = "Without what was in the damaged database"
 
     internal const val START_OVER = "backup start-over"
+
+    /** Shows what the newest safety copy has, and then asks ([SafetyCopy]). */
+    internal const val SAFETY_COPY = "backup safety-copy"
 
     // ---- when damage is found --------------------------------------------------------------
 
@@ -182,8 +191,15 @@ object DamagedDb {
 
     private val ERROR = Regex("""error code[= ](\d+)""")
 
+    /** Whether the whole of [file], a database that nobody writes, can be read and makes sense. False too when that can't be told. */
+    internal fun isSound(file: File): Boolean = try {
+        reader(file).use { db -> db.rawQuery("PRAGMA quick_check(1)", null).use { it.moveToFirst() && it.getString(0) == "ok" } }
+    } catch (_: SQLiteException) {
+        false
+    }
+
     /** A connection that only reads, and leaves the file alone whatever it finds. */
-    private fun reader(file: File): SQLiteDatabase =
+    internal fun reader(file: File): SQLiteDatabase =
         SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READONLY, DatabaseErrorHandler { })
 
     /** The connections to moved files that this process still had. Never closed, and held here, as Android closes a lost one. */

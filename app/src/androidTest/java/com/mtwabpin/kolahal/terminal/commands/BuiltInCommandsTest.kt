@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:30]
+// LAST_UPDATED: [2026-12-25 Fri 00:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -665,6 +665,8 @@ class BuiltInCommandsTest {
             listOf("Usage: backup [now|every <daily|weekly|off>|dir]"),
             run("backup bogus")
         )
+        // A word of Lab's Safety copy, which is off.
+        assertEquals(listOf("Usage: backup [now|every <daily|weekly|off>|dir]"), run("backup safety-copy"))
         assertEquals(listOf("Usage: restart [plugins]"), run("restart bogus"))
         assertEquals(listOf("Usage: clear [history|all]"), run("clear bogus"))
         assertEquals(listOf("Usage: widget [add|ls|page [<page>]]"), run("widget bogus"))

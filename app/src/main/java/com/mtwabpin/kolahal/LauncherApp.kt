@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:34]
+// LAST_UPDATED: [2026-12-25 Fri 00:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal
 
@@ -26,6 +26,7 @@ import com.mtwabpin.kolahal.data.LogRepository
 import com.mtwabpin.kolahal.data.PluginBackup
 import com.mtwabpin.kolahal.data.Quietly
 import com.mtwabpin.kolahal.data.Reserve
+import com.mtwabpin.kolahal.data.SafetyCopy
 import com.mtwabpin.kolahal.data.SharedSettings
 import com.mtwabpin.kolahal.data.Singleton
 import com.mtwabpin.kolahal.data.Stores
@@ -417,6 +418,14 @@ class LauncherApp : Application(), Configuration.Provider {
         scope.launch {
             config.version.map { config[Keys.BACKUP_AUTO] }.distinctUntilChanged().collect {
                 runCatching { AutoBackup.sync(this@LauncherApp) }
+            }
+        }
+        // So does Lab's Safety copy follow its switch.
+        scope.launch {
+            var atStart = true
+            config.version.map { Lab.has(config, Lab.Feature.SAFETY_COPY) }.distinctUntilChanged().collect { on ->
+                runCatching { SafetyCopy.follow(this@LauncherApp, on, atStart) }
+                atStart = false
             }
         }
         // The Wi-Fi-only setting changes every feed's schedule, whether it is set, reset or restored.

@@ -1,15 +1,17 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:30]
+// LAST_UPDATED: [2026-12-25 Fri 00:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
 import android.content.Context
 import android.content.Intent
 import com.mtwabpin.kolahal.data.Config
+import com.mtwabpin.kolahal.data.DamagedDb
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.Lab
 import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogKind
 import com.mtwabpin.kolahal.data.LogRepository
+import com.mtwabpin.kolahal.data.SafetyCopy
 import com.mtwabpin.kolahal.data.StyledText
 import com.mtwabpin.kolahal.data.TimeFormats
 import com.mtwabpin.kolahal.productivity.DayPhrase
@@ -406,7 +408,8 @@ class SystemCommands(
      * - `backup every daily|weekly|off` sets automatic backups.
      * - `backup dir` picks the folder.
      * - `backup start-over` goes on without a database that was damaged. Only the line that says so names it
-     *   ([com.mtwabpin.kolahal.data.DamagedDb.line]): there is nothing for it to do otherwise.
+     *   ([com.mtwabpin.kolahal.data.DamagedDb.line]): there is nothing for it to do otherwise. With a safety copy, it asks first.
+     * - `backup safety-copy` brings back Lab's Safety copy, after a look at what it has ([safetyCopy]). The same line names it.
      */
     fun backup(args: List<String>) {
         val auto = com.mtwabpin.kolahal.data.AutoBackup
@@ -443,12 +446,48 @@ class SystemCommands(
             }
 
             "dir", "folder" -> ui.askBackupFolder(thenBackUp = false)
-            "start-over" ->
-                if (com.mtwabpin.kolahal.data.DamagedDb.startOver(context)) {
+            "start-over" -> {
+                val copy = if (args.getOrNull(1) == "--yes" || !DamagedDb.held(context, DamagedDb.MAIN)) null else SafetyCopy(context).newest()
+                if (copy != null) {
+                    info("There is a safety copy of ${copy.day}\nTap to see what it has", LogContext.of(LogContext.RUN to DamagedDb.SAFETY_COPY))
+                    info("Tap to go on without it", LogContext.of(LogContext.RUN to "${DamagedDb.START_OVER} --yes"))
+                } else if (DamagedDb.startOver(context)) {
                     info("Going on without the damaged database\nOld backups are deleted as usual again")
                 } else info("No damaged database is set aside")
+            }
+
+            // A word of `backup` only with the feature on, or while there is a copy.
+            "safety-copy" -> if (SafetyCopy.isOn(context) || SafetyCopy(context).all().isNotEmpty()) safetyCopy(args.getOrNull(1) == "--yes") else usage("backup")
 
             else -> usage("backup")
+        }
+    }
+
+    /** Says what the newest safety copy has, and brings it back once that is [confirmed]. Only while a damaged database is set aside. */
+    private fun safetyCopy(confirmed: Boolean) = background("safety copy") {
+        val copies = SafetyCopy(context)
+        val copy = copies.newest()
+        when {
+            copy == null -> info("There is no safety copy yet\nOne is made once a week, while the phone charges and is idle")
+            !DamagedDb.held(context, DamagedDb.MAIN) -> info("The last safety copy is of ${copy.day}\nNo damaged database is set aside, so there is nothing to bring back")
+            !confirmed -> {
+                info(SafetyCopy.offer(copy.day, copies.contents(copy), feedsToo = DamagedDb.held(context, DamagedDb.FEEDS)))
+                info("Tap to bring it back\nKolahal restarts after it", LogContext.of(LogContext.RUN to "${DamagedDb.SAFETY_COPY} --yes"))
+            }
+
+            else -> {
+                val back = copies.bringBack(copy)
+                SafetyCopy.settle(context)
+                info(
+                    listOfNotNull(
+                        "The safety copy of ${copy.day} is back, restarting to load it",
+                        if (back.left == 0L) null else "${back.left} of its rows didn't fit and were left out",
+                        if (back.stale.isEmpty()) null
+                        else "Modules changed after the copy: ${back.stale.joinToString()}\nUpdate these plugins, or import them again",
+                    ).joinToString("\n")
+                )
+                com.mtwabpin.kolahal.LauncherApp.restart(context, afterMs = 2_000)
+            }
         }
     }
 

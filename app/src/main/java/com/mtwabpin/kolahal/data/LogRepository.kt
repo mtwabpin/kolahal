@@ -929,8 +929,11 @@ class LogRepository private constructor(private val context: Context) {
      */
     internal fun tellDamaged(name: String) {
         if (!DamagedDb.held(context, name)) return
-        val text = DamagedDb.line(name)
-        val ctx = LogContext.of(LogContext.RUN to "settings", LogContext.COPY to DamagedDb.START_OVER)
+        // Only while Lab's Safety copy is on are there any, and only of the main database.
+        val copy = if (name == DamagedDb.MAIN) SafetyCopy(context).newest() else null
+        val text = DamagedDb.line(name, copy?.day)
+        val ctx = if (copy == null) LogContext.of(LogContext.RUN to "settings", LogContext.COPY to DamagedDb.START_OVER)
+        else LogContext.of(LogContext.RUN to DamagedDb.SAFETY_COPY, LogContext.COPY to DamagedDb.SAFETY_COPY)
         val added = db.writableDatabase.compileStatement(
             "INSERT INTO logs (ts, kind, text, ctx) SELECT ?1, ?2, ?3, ?4 WHERE NOT EXISTS (SELECT 1 FROM logs WHERE kind = ?2 AND text = ?3)"
         ).use { line ->

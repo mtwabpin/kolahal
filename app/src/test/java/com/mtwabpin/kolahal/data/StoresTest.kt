@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:41]
+// LAST_UPDATED: [2026-12-25 Fri 00:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -136,6 +136,21 @@ class StoresTest {
         assertTrue(rule in rules.substringBefore("</cloud-backup>"))
         assertFalse(rule in rules.substringAfter("<device-transfer>"))
         assertTrue(rule in sourceFile("src/main/res/xml/backup_rules.xml").readText())
+    }
+
+    /** Lab's safety copies are for this phone alone. Android leaves noBackupFilesDir out of the cloud and of a transfer. */
+    @Test
+    fun theSafetyCopiesStayOnThisPhone() {
+        val source = sourceFile("src/main/java/com/mtwabpin/kolahal/data/SafetyCopy.kt").readText()
+        assertTrue("private val folder = File(context.noBackupFilesDir, " in source)
+        assertEquals("they are only there", 1, Regex("private val folder").findAll(source).count())
+    }
+
+    /** What a safety copy leaves out of the key-value rows, said for each scope about this phone. A new one is left out until it is added here. */
+    @Test
+    fun aSafetyCopyHasWhatTheNewDatabaseCantKnow() {
+        assertEquals(setOf(Stores.PLUGIN_FOLDERS, Stores.PLUGIN_FILES), Stores.THIS_PHONE.toSet() - SafetyCopy.LEFT_OUT.toSet())
+        assertEquals("the marks of the log, which isn't in it", setOf(Stores.LOG_MARKS), SafetyCopy.LEFT_OUT.toSet() - Stores.THIS_PHONE.toSet())
     }
 
     /** The shaders plugins brought go where the plugins do: to a new phone, not to the cloud. */

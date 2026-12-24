@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 15:46]
+// LAST_UPDATED: [2026-12-25 Fri 00:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -187,6 +187,9 @@ object PluginPack {
 
     /** The version of [plugin]'s files that belongs to its code as it is stored, for those with modules. A change of them is another one. */
     internal fun stored(context: Context, plugin: String): String? = KvStore(context, Stores.PLUGIN_FILES).get(plugin)
+
+    /** The version of [plugin]'s files on the phone. Null for files without modules, or without files. */
+    internal fun versionHere(context: Context, plugin: String): String? = versionOf(current(root(context), plugin))?.id
 
     /**
      * Stores the [version] that [replace] gives its change as that of [plugin]'s files. For the same step of the database that

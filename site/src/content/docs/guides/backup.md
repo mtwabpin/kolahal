@@ -195,6 +195,33 @@ can damage one of them. Then:
   the new database.
 - If you have no backup, run `backup start-over`. Older backups and unused plugin databases are then deleted as usual.
 
+### A safety copy on the phone <Lab feature="safety-copy" />
+
+Turn on **Settings → Lab → Safety copy**, and Kolahal copies its database once a week, while the phone charges and isn't in use.
+You don't pick a folder. If the database is damaged later, the line in the log offers the newest copy.
+If you have a newer backup file, import that instead: it has the log and feeds too.
+
+- Tap the line, or run `backup safety-copy`. Kolahal says of which day the copy is, what comes back and what doesn't. Nothing
+  changes until you tap **Tap to bring it back**. Kolahal then restarts.
+- These come back as they were on that day: notes, todos, reminders, and plugins with their timers, options, secrets and
+  what they stored. The databases of these plugins never left the phone, so they are as you last had them.
+- These don't: the log, feeds, Assistant conversations, and what you added or changed after that day. The database of a plugin
+  that you added after that day is deleted, as after an import. Feeds are in a database of their own, which stays as it is
+  unless it is damaged too.
+- What you added since the damage stays. If you added a plugin again, that one stays, and the old one of the same name isn't
+  brought back. To get the old one with its data, delete the new one first.
+- Reminders whose time has passed don't go off. They go to Past, or to their next time if they repeat. A run that a plugin
+  planned for a time that has passed is left out.
+- If a plugin's [modules](/scripting/overview/#several-code-files) changed after that day, Kolahal names the plugin. Update it, or import it again.
+
+Kolahal keeps the last two copies, and only one if two would take more than twice the room of the database. It makes none when the
+phone's storage is nearly full, and it checks each copy before it counts. While a damaged database waits, it makes no
+copies. If a copy can't be made, a line in the log says why.
+
+`backup safety-copy` also says of which day the last copy is. Turning the switch off deletes the copies.
+
+The copies stay on the phone, and are lost with it. Keep using a [backup](#automatic-backups) as well.
+
 ## Moving to a new phone
 
 On Android 12 and newer, Android can transfer your data from your old phone to the new one, over a cable or Wi-Fi.
