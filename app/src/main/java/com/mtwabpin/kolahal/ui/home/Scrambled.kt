@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:49]
+// LAST_UPDATED: [2026-12-24 Thu 12:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.control.NowPlaying
+import com.mtwabpin.kolahal.data.Lab
 import com.mtwabpin.kolahal.data.StatusLine
 import com.mtwabpin.kolahal.terminal.ActionIcon
 import com.mtwabpin.kolahal.terminal.ActionPlace
@@ -83,7 +84,7 @@ internal fun scrambledMenu(menu: ActionMenu, s: Scramble): ActionMenu {
             a.copy(
                 // Later's words hold a time, but nothing of the user's.
                 label = if (a.label in PLAIN_LABELS || isLater(a)) a.label else s.text(a.label, MENU + 10 + i),
-                short = if (a.short in PLAIN_SHORTS || isLater(a)) a.short else s.text(a.short, MENU + 500 + i),
+                short = if (a.short in PLAIN_SHORTS || isLater(a) || isReply(a)) a.short else s.text(a.short, MENU + 500 + i),
                 place = place,
                 // A shortcut's own picture can be a person's photo: the plain icon shows, and nothing loads.
                 icon = if (a.icon is ActionIcon.Shortcut) ActionIcon.Drawable(ActionIcon.Shortcut.NEUTRAL) else a.icon,
@@ -93,6 +94,9 @@ internal fun scrambledMenu(menu: ActionMenu, s: Scramble): ActionMenu {
 }
 
 private fun isLater(a: LogAction) = (a.place as? ActionPlace.Group)?.key == Later.GROUP
+
+/** Lab's Reply in a message's sheet. */
+private fun isReply(a: LogAction) = a.short == "Reply" && Lab.has(Lab.Feature.REPLY)
 
 /** The sheets' labels that hold nothing of the user's: the same words on every line. */
 private val PLAIN_LABELS = setOf(
@@ -111,7 +115,7 @@ private val PLAIN_SHORTS = setOf(
     "Copy", "Copy output", "Fresh", "Star", "Unstar", "Only this", "Delete", "Delete with output", "Run again",
     "Edit in prompt", "Open", "Copy command", "App info", "Copy package", "Favorite", "Unfavorite",
     "Hide", "Unhide", "Uninstall", "Personal profile", "Work profile", "Private space",
-    "Clone profile", "Mute app", "Dismiss", "Reply", "Call", "Message", "Contact", "Share", "Run now",
+    "Clone profile", "Mute app", "Dismiss", "Call", "Message", "Contact", "Share", "Run now",
     "Pin to top", "Unpin", "Edit", "Turn off", "Turn on", "Mute", "Notify", "Done", "Not done",
     "Cancel",
 ) + PLAIN_LABELS

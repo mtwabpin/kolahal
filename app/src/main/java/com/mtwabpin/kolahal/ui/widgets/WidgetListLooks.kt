@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:24]
+// LAST_UPDATED: [2026-12-24 Thu 12:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -1543,7 +1543,7 @@ private fun ShapeRows(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((Widg
                                 style = type.titleSmallEmphasized,
                                 color = c.content,
                                 maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                overflow = if (cardLayouts) TextOverflow.Ellipsis else TextOverflow.Clip
                             )
                         }
                         lead.label?.let { DotText(it, type.bodySmall, c.muted, lines = 2) }
