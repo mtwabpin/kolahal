@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 20:22]
+// LAST_UPDATED: [2026-12-24 Thu 21:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -66,7 +66,9 @@ import com.mtwabpin.kolahal.ui.SHEET_FOOT_TAG
 import com.mtwabpin.kolahal.ui.SentEvents
 import com.mtwabpin.kolahal.ui.theme.KolahalTheme
 import com.mtwabpin.kolahal.ui.tty.TtySecretSheet
+import com.mtwabpin.kolahal.eventually
 import com.mtwabpin.kolahal.keyboardDown
+import com.mtwabpin.kolahal.keyboardUp
 import com.mtwabpin.kolahal.openSearch
 import com.mtwabpin.kolahal.stays
 import com.mtwabpin.kolahal.waitFor
@@ -450,21 +452,24 @@ class ScriptSheetTest {
     fun dailyAtIsSetWhenTheSheetCloses() {
         create("local x = 1")
         openSheet()
-        val box = compose.onNode(hasSetTextAction() and hasText("Daily at"))
+        val field = hasSetTextAction() and hasText("Daily at")
+        val box = compose.onNode(field)
         // The times go in once the keyboard has the field: as it comes up it sends back the text it
         // was given, an empty field, which would clear times set before it.
         box.performScrollTo().performClick()
         val keyboard = app.getSystemService(android.view.inputmethod.InputMethodManager::class.java)
         compose.waitUntil(5_000) { keyboard.isAcceptingText }
-        compose.waitForIdle()
+        compose.keyboardUp(view, field)
         box.performTextReplacement("07:30, 19:00")
+        compose.waitForNode(field and hasText("07:30, 19:00"))
         val device =
             androidx.test.uiautomator.UiDevice.getInstance(androidx.test.platform.app.InstrumentationRegistry.getInstrumentation())
-        // The first Back can only close the keyboard; the next closes the sheet.
-        repeat(2) {
-            if (script().atTimes.isNotEmpty()) return@repeat
+        // A Back closes the keyboard, if it is up, and the next one the sheet. One can be lost in a full run.
+        for (i in 1..4) {
+            if (compose.onAllNodes(field).fetchSemanticsNodes().isEmpty()) break
             device.pressBack()
             compose.waitForIdle()
+            eventually(1_000) { compose.onAllNodes(field).fetchSemanticsNodes().isEmpty() }
         }
         compose.waitFor("two daily times") { script().atTimes == listOf("07:30", "19:00") }
     }
