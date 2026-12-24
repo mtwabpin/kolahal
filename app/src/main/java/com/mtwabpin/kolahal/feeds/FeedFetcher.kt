@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:21]
+// LAST_UPDATED: [2026-12-25 Fri 00:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.feeds
 
@@ -11,6 +11,7 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import okhttp3.Call
 import okhttp3.Callback
+import okhttp3.Credentials
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Request
 import okhttp3.Response
@@ -91,6 +92,7 @@ class FeedFetcher(context: Context) {
             .apply {
                 feed.etag?.let { header("If-None-Match", it) }
                 feed.lastModified?.let { header("If-Modified-Since", it) }
+                login(feed.url)?.let { header("Authorization", it) }
             }
             .build()
         val download = download(Net.client.newCall(request))
@@ -257,6 +259,17 @@ class FeedFetcher(context: Context) {
                 ?: if (SCHEME.containsMatchIn(raw)) null else feedUrl.toHttpUrlOrNull()
                     ?.resolve(raw)
             return resolved?.takeIf { it.scheme == "http" || it.scheme == "https" }?.toString()
+        }
+
+        /**
+         * The name and password in a feed's address (`https://me:secret@example.com/feed`), as the header that
+         * gives them to its server; null with none. OkHttp leaves them out of the request by itself, and
+         * drops the header when the server sends the request on to another site.
+         */
+        internal fun login(url: String): String? {
+            val address = url.toHttpUrlOrNull() ?: return null
+            if (address.username.isEmpty() && address.password.isEmpty()) return null
+            return Credentials.basic(address.username, address.password, Charsets.UTF_8)
         }
 
         /** An explicit URI scheme (RFC 3986). Links with a scheme are never resolved relative to the feed. */

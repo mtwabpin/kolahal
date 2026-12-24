@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-21 Sat 16:22]
+// LAST_UPDATED: [2026-12-25 Fri 00:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.feeds
 
@@ -29,6 +29,15 @@ class FeedLinkTest {
             "https://example.com/blog/feed.xml?page=2",
             FeedFetcher.safeLink("?page=2", base)
         )
+    }
+
+    /** A name and password in the address go to the server as a login; an address without them sends none. */
+    @Test
+    fun anAddressesLoginIsSent() {
+        // "me:secret" and "me:p@ss:é", in base64.
+        assertEquals("Basic bWU6c2VjcmV0", FeedFetcher.login("https://me:secret@example.com/feed"))
+        assertEquals("Basic bWU6cEBzczrDqQ==", FeedFetcher.login("https://me:p%40ss%3A%C3%A9@example.com/feed"))
+        assertNull(FeedFetcher.login(base))
     }
 
     @Test
