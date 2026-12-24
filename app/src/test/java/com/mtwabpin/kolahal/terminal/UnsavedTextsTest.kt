@@ -1,7 +1,8 @@
-// LAST_UPDATED: [2026-12-24 Thu 15:54]
+// LAST_UPDATED: [2026-12-24 Thu 21:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
+import com.mtwabpin.kolahal.data.EditorTexts
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -32,6 +33,19 @@ class UnsavedTextsTest {
         texts.keep(FilesToSave(null))
         assertFalse(file.exists())
         assertNull(texts.read())
+    }
+
+    /** A start deletes what is there of plugins that are gone, half-written files and drafts too, and nothing else. */
+    @Test
+    fun aStartDeletesThoseOfDeletedPlugins() {
+        val unsaved = folder.newFolder("editor-unsaved")
+        val drafts = folder.newFolder("editor-drafts")
+        for (name in listOf("1.json", "2.json", "12.json", "2.json.part", "other.json")) unsaved.resolve(name).writeText("{}")
+        for (name in listOf("1", "2")) drafts.resolve(name).apply { mkdir(); resolve("a").writeText("a") }
+        EditorTexts.sweep(listOf(unsaved, drafts, folder.root.resolve("none"))) { it == 1L }
+        assertEquals(setOf("1.json", "other.json"), unsaved.list()!!.toSet())
+        assertEquals(listOf("1"), drafts.list()!!.toList())
+        assertTrue(drafts.resolve("1/a").exists())
     }
 
     /** No space, or no folder: it says so by throwing, and a damaged file is none. */

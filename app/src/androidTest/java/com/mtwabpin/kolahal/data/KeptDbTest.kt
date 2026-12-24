@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 20:01]
+// LAST_UPDATED: [2026-12-24 Thu 21:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -412,19 +412,25 @@ class KeptDbTest {
         assertTrue("the file stays", mark.exists())
     }
 
-    /** The empty database knows no plugin, and home's start deletes the databases of plugins it doesn't know. */
+    /** The empty database knows no plugin, and home's start deletes the databases and the unsaved text of plugins it doesn't know. */
     @Test
     fun aStartDeletesNoPluginsDatabase() {
         val plugins = PluginDb.file(context, LOST).apply { parentFile!!.mkdirs(); writeText("sound") }
+        val typed = EditorTexts.unsaved(context, LOST).apply { parentFile!!.mkdirs(); writeText("{}") }
+        fun sweep() {
+            PluginDb.sweep(context)
+            EditorTexts.sweep(context)
+        }
         try {
             setAside()
-            PluginDb.sweep(context)
-            assertTrue(plugins.exists())
+            sweep()
+            assertTrue(plugins.exists() && typed.exists())
             DamagedDb.startOver(context)
-            PluginDb.sweep(context)
-            assertFalse(plugins.exists())
+            sweep()
+            assertFalse(plugins.exists() || typed.exists())
         } finally {
             plugins.delete()
+            typed.delete()
         }
     }
 

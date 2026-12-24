@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 21:03]
+// LAST_UPDATED: [2026-12-24 Thu 21:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -6,6 +6,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.work.workDataOf
 import com.mtwabpin.kolahal.LogLinesSince
+import com.mtwabpin.kolahal.data.EditorTexts
 import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogRepository
 import com.mtwabpin.kolahal.data.Script
@@ -433,5 +434,38 @@ class ScriptModulesTest {
         assertNull(repo.byName("smother"))
         assertTrue(repo.undelete(gone))
         assertEquals(mapOf("a" to "return 1"), repo.byName("smother")!!.modules)
+    }
+
+    /** Text the editor couldn't save stays with a rename and with new code, goes with a delete, and comes back with its Undo. */
+    @Test
+    fun unsavedTextFollowsThePlugin() {
+        val s = plugin("return 1")
+        val file = EditorTexts.unsaved(context, s.id)
+        val typed = FilesToSave(SaveRequest("return 'mine'", base = "return 0"))
+        assertEquals(CodeSave.Changed("return 1"), edits.saveFiles(s.id, typed).result)
+        repo.rename(s.id, "smother")
+        repo.replaceCode(s.id, "return 2")
+        assertEquals("return 'mine'", edits.unsaved(s.id)!!.main!!.text)
+        val gone = repo.deleteForUndo(s.id)!!
+        assertFalse(file.exists())
+        // Its window is still open, and saves as it goes to the background.
+        assertEquals(CodeSave.Gone, edits.saveFiles(s.id, typed).result)
+        assertFalse(file.exists())
+        assertTrue(repo.undelete(gone))
+        assertEquals("return 'mine'", edits.unsaved(s.id)!!.main!!.text)
+        repo.delete(s.id)
+        assertFalse(file.exists())
+    }
+
+    /** What an earlier version left of a deleted plugin goes at a start; that of a plugin that is there stays. */
+    @Test
+    fun aStartClearsTheUnsavedTextOfDeletedPlugins() {
+        val s = plugin("return 1")
+        edits.saveFiles(s.id, FilesToSave(SaveRequest("return 'mine'", base = "return 0")))
+        val lost = EditorTexts.unsaved(context, 987_654_321_012L).apply { writeText("{}") }
+        val draft = EditorTexts.drafts(context, 987_654_321_012L).apply { mkdirs(); resolve("a").writeText("a") }
+        EditorTexts.sweep(context)
+        assertFalse(lost.exists() || draft.exists())
+        assertEquals("return 'mine'", edits.unsaved(s.id)!!.main!!.text)
     }
 }

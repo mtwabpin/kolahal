@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 21:03]
+// LAST_UPDATED: [2026-12-24 Thu 21:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -207,14 +207,15 @@ class ScriptEdits(context: Context) {
      * A module there is no room for holds up no other file: it isn't written, and [FilesSave.held] says why. Every text that
      * wasn't written is kept for the next time the editor opens ([unsaved]), but for a plugin that was deleted.
      */
-    fun saveFiles(id: Long, files: FilesToSave): FilesSave {
-        val saved = PluginPack.holding { compareAndSave(id, files) }
+    fun saveFiles(id: Long, files: FilesToSave): FilesSave = PluginPack.holding {
+        val saved = compareAndSave(id, files)
         val left = when (saved.result) {
             CodeSave.Gone -> FilesToSave(null)
             is CodeSave.Done -> FilesToSave(null, files.modules.filterKeys { it in saved.held })
             else -> files
         }
-        return saved.copy(kept = runCatching { UnsavedTexts.of(app, id).keep(left) }.isSuccess)
+        // Still held: a delete of the plugin meanwhile waits, and then takes this with it ([com.mtwabpin.kolahal.data.EditorTexts]).
+        saved.copy(kept = runCatching { UnsavedTexts.of(app, id).keep(left) }.isSuccess)
     }
 
     private fun compareAndSave(id: Long, files: FilesToSave): FilesSave {

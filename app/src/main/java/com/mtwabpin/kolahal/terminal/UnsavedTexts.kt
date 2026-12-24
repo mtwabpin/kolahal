@@ -1,8 +1,9 @@
-// LAST_UPDATED: [2026-12-24 Thu 15:54]
+// LAST_UPDATED: [2026-12-24 Thu 21:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
 import android.content.Context
+import com.mtwabpin.kolahal.data.EditorTexts
 import com.mtwabpin.kolahal.data.Saving
 import org.json.JSONObject
 import java.io.File
@@ -12,7 +13,7 @@ import java.io.File
  * one changed elsewhere or the save failed. So they are there when the plugin is opened in the editor again, also after its
  * window was swiped away. Each has the stored copy it was made from, as a save compares them ([SaveRequest.base]).
  *
- * They go once they are saved or discarded, never by age.
+ * They go once they are saved or discarded, or with the plugin ([EditorTexts]), never by age.
  */
 internal class UnsavedTexts(private val file: File) {
     /** Makes [files] the ones that are kept. With none, nothing is. Throws when they can't be written; the ones before stay then. */
@@ -44,6 +45,6 @@ internal class UnsavedTexts(private val file: File) {
         private const val BASE = "base"
 
         /** Those of the plugin [id]. Its files are the phone's own: the text belongs to an editor here, so no backup has them. */
-        fun of(context: Context, id: Long) = UnsavedTexts(File(context.noBackupFilesDir, "editor-unsaved/$id.json"))
+        fun of(context: Context, id: Long) = UnsavedTexts(EditorTexts.unsaved(context, id))
     }
 }

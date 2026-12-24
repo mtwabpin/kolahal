@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 15:46]
+// LAST_UPDATED: [2026-12-24 Thu 21:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -814,6 +814,7 @@ class ScriptRepository private constructor(private val context: Context) {
         PluginFolders.clear(context, id)
         PluginWallpaper.forget(context, id)
         PluginDb.delete(context, id, except = keep)
+        EditorTexts.delete(context, id)
         // The last errors of its quiet runs, its further widgets' too, and of the runs Kolahal started by itself.
         val error = ScriptRun.errorKey(id, "")
         KvStore(context, Stores.WORKER).run {
@@ -833,6 +834,7 @@ class ScriptRepository private constructor(private val context: Context) {
         internal val files: Map<String, String>,
         internal val origin: String?,
         internal val data: PluginData.Kept,
+        internal val unsaved: String?,
     )
 
     /**
@@ -852,14 +854,14 @@ class ScriptRepository private constructor(private val context: Context) {
             delete(id)
             return null
         }
-        val deleted = Deleted(s, row, named, runs, PluginPack.all(context, s.name), ScriptCatalog(context).recorded(s.name), data)
+        val deleted = Deleted(s, row, named, runs, PluginPack.all(context, s.name), ScriptCatalog(context).recorded(s.name), data, EditorTexts.take(context, id))
         delete(id, keep = data.database)
         return deleted
     }
 
     /**
      * Brings [deleted] back as it was: its code, switches, timers and the runs it set, its options and keys, its files, what
-     * it stored, its status line and what its widgets showed. The caller sets its timers again ([ScriptScheduler.sync]).
+     * it stored, its status line, what its widgets showed and the text its editor couldn't save. The caller sets its timers again ([ScriptScheduler.sync]).
      * - Its folder can't come back, as Kolahal gave up the access to it: its files are off until it has one ([PluginFolders]).
      * - Its place on the widgets page is as the placed list has it now ([placedAccess]).
      * False, with nothing changed, when a script has taken its name since. Throws when only what it stored couldn't be put back.
@@ -879,6 +881,7 @@ class ScriptRepository private constructor(private val context: Context) {
             }
         }
         PlannedRuns.putBack(context, s.id, deleted.runs)
+        EditorTexts.putBack(context, s.id, deleted.unsaved)
         ScriptCatalog(context).record(s.name, deleted.origin)
         changed()
         if (!Singleton.inScriptProcess) ShaderValues.load(context)
