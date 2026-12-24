@@ -87,6 +87,7 @@ import com.mtwabpin.kolahal.ui.ConfirmDialog
 import com.mtwabpin.kolahal.ui.GroupHeader
 import com.mtwabpin.kolahal.ui.GuiListPage
 import com.mtwabpin.kolahal.ui.GuiSheet
+import com.mtwabpin.kolahal.ui.LIST_TOP
 import com.mtwabpin.kolahal.ui.LabeledIconButton
 import com.mtwabpin.kolahal.ui.NoMatchNote
 import com.mtwabpin.kolahal.ui.PageBack
@@ -329,7 +330,8 @@ fun ShadersScreen(
             search = if (all?.isEmpty() == true) null else PageSearch(query, { query = it }, "Search shaders", "shader-search"),
             tabs = tabs,
             onTabSwipe = onTabSwipe,
-            top = 0.dp,
+            // The chips stand 8 dp down by themselves, in their 48 dp for touch. Anything else that comes first has the room of every list.
+            top = if (!Shaders.supported || slowedLine != null || showMissing || all?.isEmpty() == true) LIST_TOP else 0.dp,
             state = list,
         ) {
             if (!Shaders.supported) item(key = "needs") { ShadersNeedAndroid() }
