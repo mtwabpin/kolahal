@@ -309,8 +309,15 @@ class HostApi(
     private fun undeclared(call: String, what: String) =
         IllegalStateException("$call needs a `${ScriptCheck.usesLine(lang, what)}` line\nAdd it at the top of the plugin")
 
-    /** `allowed(what)` for scripts: whether the user lets this script use [what]. */
-    fun allowed(what: String): Boolean = grants?.allows(what.trim().lowercase()) ?: true
+    /**
+     * `allowed(what)` for scripts: whether the user lets this script use [what]. For "widget" it says what `widget.show`
+     * returns: whether the widget this run fills is placed, which isn't so when only another of the script's widgets is.
+     */
+    fun allowed(what: String): Boolean {
+        val g = grants ?: return true
+        val item = what.trim().lowercase()
+        return if (item == ScriptAccess.WIDGET) widgetPlacedNow() else g.allows(item)
+    }
 
     /** Items that are declared, not yet decided, and asked for in this run. The worker offers to allow them. */
     val undecided = LinkedHashSet<String>()

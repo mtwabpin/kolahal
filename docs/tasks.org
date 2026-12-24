@@ -62,12 +62,13 @@ ships (the release notes then say what changed).
   show" is left for a script that showed nothing or cleared its widget.
 - Remark:
 
-** TODO [#B] =allowed("widget")= says yes while this run's widget isn't placed /(checked)/  :scripts:
+** DONE [#B] =allowed("widget")= says yes while this run's widget isn't placed /(checked)/  :scripts:
 - =script/HostApi.kt= (=allowed=) reads the access switch, which is on while any widget of the
   script is placed.
 - With only a further widget placed, timer runs fill the first widget, which isn't there, so hn and
   unlock-chart do their work for nothing. The guide says it "tells the same" as =widget.show=.
 - Fix: answer it as =widget.show= does. Small.
+- Done on 25 December 2026: it says whether the widget this run fills is placed.
 - Remark:
 
 ** DONE [#B] A tap's args over 200 characters are cut, so the run gets other args  :scripts:

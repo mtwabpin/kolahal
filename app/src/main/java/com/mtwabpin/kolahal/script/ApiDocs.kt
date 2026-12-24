@@ -484,7 +484,7 @@ object ApiDocs {
             // Every `@uses` item is named, from the list itself: a new item can't be left out here.
             fields = listOf(
                 f(ScriptAccess.HEADER, "Its status line at the top of home, once you pin it"),
-                f(ScriptAccess.WIDGET, "Its widget: true once you placed it"),
+                f(ScriptAccess.WIDGET, "Its widget: true once you placed the one this run fills"),
             ) + ScriptMeta.USES.map { f(it, ScriptAccess.label(it)) },
         ),
         ApiDoc(

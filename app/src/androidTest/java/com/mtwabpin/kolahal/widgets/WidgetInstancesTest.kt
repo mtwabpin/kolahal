@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:18]
+// LAST_UPDATED: [2026-12-25 Fri 00:29]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -13,6 +13,7 @@ import com.mtwabpin.kolahal.data.Backup
 import com.mtwabpin.kolahal.data.FullBackup
 import com.mtwabpin.kolahal.data.KvStore
 import com.mtwabpin.kolahal.data.Script
+import com.mtwabpin.kolahal.data.ScriptRepository
 import com.mtwabpin.kolahal.data.Stores
 import com.mtwabpin.kolahal.script.ScriptAccess
 import com.mtwabpin.kolahal.script.ScriptMeta
@@ -184,6 +185,27 @@ class WidgetInstancesTest {
         // `widgets ls` tells them apart.
         val listed = host.listing(context).map { it.text.substringAfter(". ") }
         assertTrue(listed.toString(), listed.containsAll(listOf(s.name, "${s.name} 2")))
+    }
+
+    /**
+     * With only a further widget on the page, `allowed("widget")` is true in a run for that widget, and false in a timer's
+     * run, which would fill the first one: as `widget.show` answers in each.
+     */
+    @Test
+    fun allowedAnswersForTheWidgetOfTheRun() {
+        val s = t.place(
+            t.create("-w", "-- @widget stat 2x1\nlocal may = allowed('widget')\nstore.set((event and event.instance) or 'first', tostring(may) .. ' ' .. tostring(widget.show{ value = 1 }))")
+        )
+        val said = KvStore(context, ScriptRepository.scopeOf(s.id))
+        val second = t.placeAnother(s)
+        t.run(s)
+        assertEquals("true true", said.get("first"))
+        host.remove(t.entry(WidgetRef(s.name))!!.key)
+        host.settle()
+        t.run(s)
+        t.refresh(s, second)
+        assertEquals("false false", said.get("first"))
+        assertEquals("true true", said.get("2"))
     }
 
     /** A run that fails for one widget says so on that widget's card only, and its error is logged once for that widget. */
