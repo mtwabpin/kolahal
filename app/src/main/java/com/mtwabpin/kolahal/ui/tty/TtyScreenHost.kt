@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:40]
+// LAST_UPDATED: [2026-12-25 Fri 00:57]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.tty
 
@@ -184,7 +184,7 @@ fun TtyScreenHost(
         if (still != null) {
             if (!state.stillDrawn) {
                 screen.still(buffer)
-                hint(buffer, "$still · tap to close")
+                hint(buffer, still)
                 state.stillDrawn = true
                 frames++
             }
@@ -193,7 +193,7 @@ fun TtyScreenHost(
                 while (true) {
                     screen.still(buffer)
                     if (!buffer.dirty.isEmpty) {
-                        hint(buffer, "$still · tap to close")
+                        hint(buffer, still)
                         frames++
                     }
                     delay(screen.stillEveryMs)
@@ -363,11 +363,32 @@ internal fun whyStill(animations: Boolean, hot: Boolean): String? = when {
     else -> null
 }
 
-/** The bottom row says why nothing moves. */
-private fun hint(buffer: CellBuffer, text: String) {
-    val col = ((buffer.cols - CellWidth.total(text)) / 2).coerceAtLeast(0)
-    buffer.fill(0, buffer.rows - 1, buffer.cols, 1, CellBuffer.EMPTY, CellStyle.PLAIN)
-    buffer.put(col, buffer.rows - 1, text, CellStyle.of(Ink.DIM))
+/**
+ * The rows that say why nothing moves ([whyStill]) and that a tap closes the screen: one where it fits in [cols]. With
+ * large text the two are on rows of their own, and what is still too wide goes on below, broken between words.
+ */
+internal fun hintRows(why: String, cols: Int): List<String> {
+    val one = "$why · $TAP_TO_CLOSE"
+    if (CellWidth.total(one) <= cols) return listOf(one)
+    return listOf(why, TAP_TO_CLOSE).flatMap { text ->
+        text.split(' ').fold(emptyList<String>()) { rows, word ->
+            val longer = rows.lastOrNull()?.let { "$it $word" }
+            if (longer != null && CellWidth.total(longer) <= cols) rows.dropLast(1) + longer else rows + word
+        }
+    }
+}
+
+private const val TAP_TO_CLOSE = "tap to close"
+
+/** The bottom rows say [why] nothing moves. */
+private fun hint(buffer: CellBuffer, why: String) {
+    val texts = hintRows(why, buffer.cols).takeLast(buffer.rows)
+    val top = buffer.rows - texts.size
+    buffer.fill(0, top, buffer.cols, texts.size, CellBuffer.EMPTY, CellStyle.PLAIN)
+    texts.forEachIndexed { i, text ->
+        val col = ((buffer.cols - CellWidth.total(text)) / 2).coerceAtLeast(0)
+        buffer.put(col, top + i, text, CellStyle.of(Ink.DIM))
+    }
 }
 
 /**
