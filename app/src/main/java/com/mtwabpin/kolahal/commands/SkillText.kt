@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 13:40]
+// LAST_UPDATED: [2026-12-24 Thu 14:32]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -26,7 +26,7 @@ object SkillText {
     const val FOLDER = "skill"
 
     /** The most characters the whole guide and the shaders guide may have, so an assistant reads each in one go. */
-    const val MAX_CHARS = 44_500
+    const val MAX_CHARS = 44_000
 
     /** The most characters the widgets guide may have: it holds the whole script API, widgets in depth and forms. */
     const val MAX_CHARS_WIDGETS = 64_000
