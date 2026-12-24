@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 17:07]
+// LAST_UPDATED: [2026-12-24 Thu 20:35]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -109,6 +109,7 @@ import com.mtwabpin.kolahal.ui.settings.PEEK_FADE_MS
 import com.mtwabpin.kolahal.ui.settings.PeekButton
 import com.mtwabpin.kolahal.ui.settings.PeekHint
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
+import com.mtwabpin.kolahal.ui.theme.rememberWordsOn
 import com.mtwabpin.kolahal.ui.theme.segColors
 import com.mtwabpin.kolahal.ui.theme.segShapes
 import com.mtwabpin.kolahal.ui.tty.LocalShaderSources
@@ -504,6 +505,7 @@ private fun ShaderChoice(
 ) {
     val on = row.name == inUse
     val colors = MaterialTheme.colorScheme
+    val words = rememberWordsOn(colors.surfaceContainerHigh)
     SegmentedListItem(
         onClick = onDetails,
         shapes = segShapes(index, count),
@@ -517,22 +519,22 @@ private fun ShaderChoice(
         supportingContent = {
             Column {
                 row.meta.description?.let { Text(it) }
-                val words by ShaderWords.words.collectAsStateWithLifecycle()
+                val says by ShaderWords.words.collectAsStateWithLifecycle()
                 // One that follows the phone's use draws on its own values without usage access, and says that it needs it.
                 val follows by ShaderParams.follows.collectAsStateWithLifecycle()
                 val needs = rememberMissing(AccessNeeds.ofParams(row.meta.params, follows[row.name].orEmpty()))
                     .mapNotNull { word -> Accesses.find(word)?.let(AccessNeeds::line) }
-                val notes = (ShaderPage.notes(row, inUse, words[row.name].takeIf { row.meta.once != null }, wallpaper) + needs).joinToString(" · ")
+                val notes = (ShaderPage.notes(row, inUse, says[row.name].takeIf { row.meta.once != null }, wallpaper) + needs).joinToString(" · ")
                 if (notes.isNotEmpty()) Text(
                     notes,
                     style = MaterialTheme.typography.bodySmall,
                     color = when {
-                        row.turnedOff -> colors.error
-                        on || row.origin?.newer == true -> colors.primary
+                        row.turnedOff -> words.error
+                        on || row.origin?.newer == true -> words.accent
                         else -> colors.onSurfaceVariant
                     }
                 )
-                problem?.let { Text("Can't be used: $it", color = colors.error) }
+                problem?.let { Text("Can't be used: $it", color = words.error) }
             }
         },
         trailingContent = if (play == null) null else {

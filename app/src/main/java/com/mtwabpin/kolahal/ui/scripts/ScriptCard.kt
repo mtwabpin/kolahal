@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 20:20]
+// LAST_UPDATED: [2026-12-24 Thu 20:35]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -71,6 +71,8 @@ import com.mtwabpin.kolahal.ui.editor.EditorLogic
 import com.mtwabpin.kolahal.ui.home.scriptColor
 import com.mtwabpin.kolahal.ui.largeText
 import com.mtwabpin.kolahal.ui.relative
+import com.mtwabpin.kolahal.ui.theme.WordsOn
+import com.mtwabpin.kolahal.ui.theme.rememberWordsOn
 import com.mtwabpin.kolahal.ui.turned
 import com.mtwabpin.kolahal.ui.wordsAtEnd
 import com.mtwabpin.kolahal.ui.theme.EDGE_CONTRAST
@@ -139,6 +141,8 @@ internal fun ScriptCard(
     val failed = s.failed()
     // Whether the card looks like a script that is on.
     val live = s.enabled && !ttyOnly
+    val card = if (live) colors.primaryContainer else colors.surfaceContainerLow
+    val words = rememberWordsOn(card)
     val large = largeText()
     // Each part starts with a capital: "Command · Daily 00:05 · Never run".
     val summary = buildAnnotatedString {
@@ -157,11 +161,11 @@ internal fun ScriptCard(
         // Open, the card has a line for a failure and a missing key: say them only there.
         if (!(failed && expanded)) {
             part(s.lastRun?.let { (if (failed) "Failed " else "Ran ") + relative(it, short = true) }
-                ?: "Never run", if (failed) colors.error else null)
+                ?: "Never run", if (failed) words.error else null)
         }
         if (missingKeys.isNotEmpty() && !expanded) part(
             "Needs " + missingKeys.joinToString(", "),
-            colors.error
+            words.error
         )
     }
     // What needs doing, one tap away. A key comes first: without it, the script can't work.
@@ -185,20 +189,20 @@ internal fun ScriptCard(
     // Show on or off at a glance: an on script's card uses the theme color, an off script's card fades into the page.
     // The colors change over the theme's effects motion as the switch slides, and the details arrow turns.
     val effects = MaterialTheme.motionScheme.defaultEffectsSpec<Color>()
-    val card = if (live) colors.primaryContainer else colors.surfaceContainerLow
     // The card's color and the arrow are read in the surface and while drawing, so their frames don't run the card again.
     val container = animateColorAsState(card, effects, label = "card")
     val dot by animateColorAsState(
-        if (!live) colors.outlineVariant else if (failed) colors.error else colors.primary,
+        if (!live) colors.outlineVariant else legibleOn(card, if (failed) colors.error else colors.primary, EDGE_CONTRAST),
         effects,
         label = "dot",
     )
-    val titleColor by animateColorAsState(if (live) colors.onPrimaryContainer else colors.outline, effects, label = "title")
-    val fileColor by animateColorAsState(if (live) scriptColor(s.name) else colors.outline, effects, label = "file")
+    val titleColor by animateColorAsState(if (live) words.title else words.grey, effects, label = "title")
+    val fileColor by animateColorAsState(if (live) legibleOn(card, scriptColor(s.name), WORDS_CONTRAST) else words.grey, effects, label = "file")
     val controls = @Composable {
         if (info.isCommand && live) TextButton(
             shapes = ButtonDefaults.shapes(),
-            onClick = onRun
+            onClick = onRun,
+            colors = ButtonDefaults.textButtonColors(contentColor = words.accent),
         ) { Text("Run") }
         LabeledIconButton(
             R.drawable.ic_expand_more,
@@ -217,6 +221,7 @@ internal fun ScriptCard(
     CardSurface(
         onClick = onClick,
         color = container,
+        contentColor = words.title,
         modifier = Modifier
             .fillMaxWidth()
             .animateContentSize()
@@ -255,7 +260,7 @@ internal fun ScriptCard(
                         Text(
                             " · $from",
                             style = MaterialTheme.typography.labelSmall,
-                            color = colors.outline,
+                            color = words.grey,
                             maxLines = 1
                         )
                         // The internet together with private data, so such scripts are found without
@@ -267,7 +272,7 @@ internal fun ScriptCard(
                                 .padding(start = 6.dp)
                                 .size(LINE_ICON)
                                 .testTag("private-online-mark"),
-                            tint = Term.palette.warn,
+                            tint = legibleOn(card, Term.palette.warn, EDGE_CONTRAST),
                         )
                     }
                 }
@@ -280,7 +285,7 @@ internal fun ScriptCard(
                 Text(
                     summary,
                     style = MaterialTheme.typography.bodySmall,
-                    color = colors.onSurfaceVariant,
+                    color = words.grey,
                     maxLines = if (large) 6 else if (expanded) 3 else 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
@@ -303,7 +308,7 @@ internal fun ScriptCard(
             ) { controls() }
             if (expanded) ScriptDetails(
                 info,
-                card,
+                words,
                 line,
                 missingKeys,
                 planned,
@@ -322,8 +327,8 @@ internal fun ScriptCard(
 
 /** A card's surface in [color], read here: as the color changes, the surface takes it and the card's content isn't run again. */
 @Composable
-private fun CardSurface(onClick: () -> Unit, color: State<Color>, modifier: Modifier, content: @Composable () -> Unit) {
-    Surface(onClick = onClick, shape = MaterialTheme.shapes.large, color = color.value, modifier = modifier, content = content)
+private fun CardSurface(onClick: () -> Unit, color: State<Color>, contentColor: Color, modifier: Modifier, content: @Composable () -> Unit) {
+    Surface(onClick = onClick, shape = MaterialTheme.shapes.large, color = color.value, contentColor = contentColor, modifier = modifier, content = content)
 }
 
 /** What a card says of a script with a screen of its own while home is in the gui style. */
@@ -407,8 +412,8 @@ private fun CardPill(pill: Pill, card: Color) {
 @Composable
 private fun ScriptDetails(
     info: ScriptInfo,
-    /** The card's color, which its pills are drawn on. */
-    card: Color,
+    /** The colors of words on the card. */
+    words: WordsOn,
     line: String?,
     missingKeys: List<String>,
     planned: Long?,
@@ -425,7 +430,8 @@ private fun ScriptDetails(
     val colors = MaterialTheme.colorScheme
     val type = MaterialTheme.typography
     val grants = info.grants
-    val warn = Term.palette.warn
+    val card = words.ground
+    val warn = legibleOn(card, Term.palette.warn, EDGE_CONTRAST)
     Column(Modifier.padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         line?.let {
             Surface(
@@ -467,23 +473,24 @@ private fun ScriptDetails(
                     )
                 }
             }
-            ProblemLine(R.drawable.ic_error, colors.error, text, textColor = colors.error)
+            ProblemLine(R.drawable.ic_error, words.error, text, words, textColor = words.error)
         }
         for (key in missingKeys) {
             ProblemLine(
                 R.drawable.ic_key,
-                colors.error,
+                words.error,
                 AnnotatedString("$key is not set"),
-                textColor = colors.error
+                words,
+                textColor = words.error
             ) {
-                TextAction("Add key") { onAddKey(key) }
+                TextAction("Add key", words) { onAddKey(key) }
             }
         }
         // The folder of its files was deleted, or Kolahal may not open it any more.
         val folder = folders?.get(s.id)
         if (folder != null && folder.name == null && grants.allows(PluginFolders.USES)) {
-            ProblemLine(R.drawable.ic_folder, colors.error, AnnotatedString(FOLDER_LOST), textColor = colors.error) {
-                TextAction(PICK_FOLDER, onPickFolder)
+            ProblemLine(R.drawable.ic_folder, words.error, AnnotatedString(FOLDER_LOST), words, textColor = words.error) {
+                TextAction(PICK_FOLDER, words, onPickFolder)
             }
         }
         if (copy != null && copy.differs) {
@@ -491,15 +498,16 @@ private fun ScriptDetails(
                 ProblemLine(
                     R.drawable.ic_arrow_up, warn,
                     AnnotatedString("Newer shared version"),
+                    words,
                     hint = "Updating replaces your edits".takeIf { copy.edited },
                 ) {
-                    if (copy.edited) TextAction("Compare", onCompare)
-                    TextAction("Update", onRestore)
+                    if (copy.edited) TextAction("Compare", words, onCompare)
+                    TextAction("Update", words, onRestore)
                 }
             } else {
-                ProblemLine(R.drawable.ic_edit, warn, AnnotatedString("Edited by you")) {
-                    TextAction("Compare", onCompare)
-                    if (copy.canRestore) TextAction("Reset to shared version", onRestore)
+                ProblemLine(R.drawable.ic_edit, warn, AnnotatedString("Edited by you"), words) {
+                    TextAction("Compare", words, onCompare)
+                    if (copy.canRestore) TextAction("Reset to shared version", words, onRestore)
                 }
             }
         }
@@ -525,7 +533,7 @@ private fun ScriptDetails(
             ?: "Never run"
         val runs = (timed + listOfNotNull(next, last)).joinToString(" · ")
         if (events.isNotEmpty()) {
-            IconLine(R.drawable.ic_schedule, PILL_HEIGHT) {
+            IconLine(R.drawable.ic_schedule, PILL_HEIGHT, words.grey) {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Pills {
                         for (item in events) {
@@ -541,12 +549,12 @@ private fun ScriptDetails(
                     if (runs.isNotEmpty()) Text(
                         runs,
                         style = type.bodySmall,
-                        color = colors.onSurfaceVariant
+                        color = words.grey
                     )
                 }
             }
         } else if (runs.isNotEmpty()) {
-            IconLine(R.drawable.ic_schedule, type.bodyMedium.lineHeightDp()) {
+            IconLine(R.drawable.ic_schedule, type.bodyMedium.lineHeightDp(), words.grey) {
                 Text(runs, style = type.bodyMedium)
             }
         }
@@ -554,7 +562,7 @@ private fun ScriptDetails(
         // How to call a command. It breaks only after "|", so each choice stays whole.
         info.usage?.let { usage ->
             val mono = type.bodySmall.copy(fontFamily = FontFamily.Monospace, lineHeight = 18.sp)
-            IconLine(R.drawable.ic_terminal, mono.lineHeightDp()) {
+            IconLine(R.drawable.ic_terminal, mono.lineHeightDp(), words.grey) {
                 FlowRow {
                     val parts = usage.split("|")
                     parts.forEachIndexed { i, part ->
@@ -569,7 +577,7 @@ private fun ScriptDetails(
 
         // Everything the script may do, as in its sheet: what it declares with @uses, with the internet first,
         // and pinning and notifications when its code has them.
-        if (access.isNotEmpty() || info.notifies) IconLine(R.drawable.ic_shield, PILL_HEIGHT) {
+        if (access.isNotEmpty() || info.notifies) IconLine(R.drawable.ic_shield, PILL_HEIGHT, words.grey) {
             Pills {
                 // Notifications come after internet and pinning, as in the sheet.
                 val (base, declared) = access.partition { it == ScriptAccess.INTERNET || it == ScriptAccess.HEADER }
@@ -599,12 +607,12 @@ private fun ScriptDetails(
         // The hosts its requests go to, under the pill that switches the internet off.
         if (ScriptAccess.INTERNET in access) {
             val hosts = ScriptAccess.internetHosts(s.code)
-            Text(hosts, style = type.bodySmall, color = colors.onSurfaceVariant)
+            Text(hosts, style = type.bodySmall, color = words.grey)
         }
         // The internet together with private data, under the pills that switch either side off.
         ScriptAccess.warning(info.privateOnline)?.let { text ->
             Box(Modifier.testTag(PRIVATE_ONLINE_TAG)) {
-                ProblemLine(R.drawable.ic_privacy_tip, warn, AnnotatedString(text))
+                ProblemLine(R.drawable.ic_privacy_tip, warn, AnnotatedString(text), words)
             }
         }
     }
@@ -639,7 +647,7 @@ private val PILL_HEIGHT = 32.dp
 private fun IconLine(
     icon: Int,
     anchor: Dp,
-    tint: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+    tint: Color,
     content: @Composable () -> Unit
 ) {
     Row {
@@ -663,6 +671,7 @@ private fun ProblemLine(
     icon: Int,
     iconColor: Color,
     text: AnnotatedString,
+    on: WordsOn,
     textColor: Color = Color.Unspecified,
     hint: String? = null,
     buttons: @Composable () -> Unit = {},
@@ -679,7 +688,7 @@ private fun ProblemLine(
                     Text(
                         it,
                         style = type.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = on.grey
                     )
                 }
             }
@@ -696,12 +705,12 @@ private fun ProblemLine(
 }
 
 /**
- * An extra small text button, in the theme color. It takes the height of the line of text beside
+ * An extra small text button, in the theme color as it reads on the card ([on]). It takes the height of the line of text beside
  * it, so a problem's line is no taller than its text: its 32 dp and its 48 dp touch area spill over
  * the space around it. With large text it is under the text, and as tall as its words need.
  */
 @Composable
-private fun TextAction(label: String, onClick: () -> Unit) {
+private fun TextAction(label: String, on: WordsOn, onClick: () -> Unit) {
     val size = ButtonDefaults.ExtraSmallContainerHeight
     val line = MaterialTheme.typography.bodyMedium.lineHeightDp()
     val large = largeText()
@@ -713,6 +722,7 @@ private fun TextAction(label: String, onClick: () -> Unit) {
     TextButton(
         onClick = onClick,
         shapes = ButtonDefaults.shapesFor(size),
+        colors = ButtonDefaults.textButtonColors(contentColor = on.accent),
         contentPadding = ButtonDefaults.contentPaddingFor(size),
         modifier = besideText.heightIn(min = size),
     ) {

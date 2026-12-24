@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:41]
+// LAST_UPDATED: [2026-12-24 Thu 20:35]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.reminders
 
@@ -30,6 +30,7 @@ import com.mtwabpin.kolahal.ui.GuiSheet
 import com.mtwabpin.kolahal.ui.SheetTitle
 import com.mtwabpin.kolahal.ui.rememberSheetCloser
 import com.mtwabpin.kolahal.ui.shrinkToFit
+import com.mtwabpin.kolahal.ui.theme.rememberWordsOn
 
 /**
  * The sheet that changes a reminder ([r]), with the composer's parts: its words, the When and Repeat
@@ -124,7 +125,7 @@ private fun ReminderSheet(
                 if (onDelete != null) FilledTonalButton(
                     shapes = ButtonDefaults.shapes(),
                     onClick = { closer.close(onDelete) },
-                    colors = ButtonDefaults.filledTonalButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                    colors = ButtonDefaults.filledTonalButtonColors(contentColor = rememberWordsOn(MaterialTheme.colorScheme.secondaryContainer).error),
                     modifier = Modifier
                         .weight(1f)
                         .height(SHEET_BUTTON)

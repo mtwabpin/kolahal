@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 20:25]
+// LAST_UPDATED: [2026-12-24 Thu 20:35]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -78,6 +78,7 @@ import com.mtwabpin.kolahal.ui.SearchField
 import com.mtwabpin.kolahal.ui.SearchPageBack
 import com.mtwabpin.kolahal.ui.largeText
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
+import com.mtwabpin.kolahal.ui.theme.rememberWordsOn
 import com.mtwabpin.kolahal.widgets.PlacedIds
 import com.mtwabpin.kolahal.widgets.ProviderEntry
 import com.mtwabpin.kolahal.widgets.WidgetHost
@@ -640,7 +641,8 @@ private fun KolahalWidgetLine(title: String, what: String, size: WidgetSize, add
 /** A check mark with [words] right after it, on one line. In the accent while the row can add another, else ([full]) in the quieter text color. */
 @Composable
 private fun AddedMark(words: String, full: Boolean, modifier: Modifier) {
-    val color = if (full) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary
+    val on = rememberWordsOn(MaterialTheme.colorScheme.surfaceContainerHigh)
+    val color = if (full) on.grey else on.accent
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         Icon(painterResource(R.drawable.ic_check), null, Modifier.size(16.dp), tint = color)
         Spacer(Modifier.width(4.dp))
