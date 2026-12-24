@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 22:38]
+// LAST_UPDATED: [2026-12-24 Thu 16:19]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -97,7 +97,7 @@ class FolderAccessPageTest {
     @Test
     fun withNoneItSaysSo() {
         show(emptyList())
-        compose.onNodeWithText("Kolahal has access to no folders or files").assertIsDisplayed()
+        compose.onNodeWithText("No folders or files").assertIsDisplayed()
     }
 
     @Test

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:40]
+// LAST_UPDATED: [2026-12-24 Thu 16:19]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -32,6 +32,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import com.mtwabpin.kolahal.ui.EmptyPage
+import com.mtwabpin.kolahal.ui.EmptyPicture
 import com.mtwabpin.kolahal.ui.SheetTitle
 import com.mtwabpin.kolahal.ui.home.rememberScreenReader
 import kotlinx.coroutines.delay
@@ -50,7 +52,6 @@ import com.mtwabpin.kolahal.ui.Action
 import com.mtwabpin.kolahal.ui.ActionGroup
 import com.mtwabpin.kolahal.ui.animatedItem
 import com.mtwabpin.kolahal.ui.copyText
-import com.mtwabpin.kolahal.ui.EmptyNote
 import com.mtwabpin.kolahal.ui.GuiSheet
 import com.mtwabpin.kolahal.ui.IconLabel
 import com.mtwabpin.kolahal.ui.Labeled
@@ -343,7 +344,7 @@ internal fun LazyListScope.crashReportsPage(
     if (crashes == null) return
     if (crashes.isEmpty()) {
         animatedItem(key = "crashes:none") {
-            EmptyNote("No crash reports. If Kolahal stops unexpectedly, a report is kept here.")
+            EmptyPage(EmptyPicture.CALM, "No crash reports", "If Kolahal stops unexpectedly, a report is kept here")
         }
         return
     }

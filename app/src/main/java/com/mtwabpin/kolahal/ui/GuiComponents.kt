@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:41]
+// LAST_UPDATED: [2026-12-24 Thu 16:19]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -853,7 +853,7 @@ internal fun AddButton(add: String, onAdd: () -> Unit, modifier: Modifier = Modi
     )
 }
 
-/** The text a page shows when it has nothing to list. It is centered, with [top] and [bottom] space from the rows around it. */
+/** The line a part of a page shows when it has nothing to list: centered, with [top] and [bottom] space from the rows around it. A whole page uses [EmptyPage]. */
 @Composable
 internal fun EmptyNote(
     text: String,
@@ -875,7 +875,7 @@ internal fun EmptyNote(
 /**
  * The line a page's search or filters show when they keep nothing ([noMatchText]). It starts where the rows' text
  * starts, under the search field. With [onShowAll], a Show all button under it clears them. A page with
- * nothing to list uses [EmptyNote].
+ * nothing to list uses [EmptyPage].
  */
 @Composable
 internal fun NoMatchNote(text: String, onShowAll: (() -> Unit)? = null) {

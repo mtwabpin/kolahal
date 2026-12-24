@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:33]
+// LAST_UPDATED: [2026-12-24 Thu 16:19]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
@@ -40,7 +40,10 @@ class AgendaListTest {
         assertEquals(listOf("Today", "Tomorrow", "Tue 22 Dec"), days.map { it.label })
         assertEquals(listOf(listOf("Standup"), listOf("Dinner with Sam"), listOf("Dentist")), days.map { d -> d.rows.map { it.title } })
         assertTrue(AgendaList.days(emptyList(), zone, now, clock24 = true, locale = locale).isEmpty())
-        assertEquals("Nothing on your calendar in the next 14 days", AgendaList.EMPTY)
+        assertEquals("No events in the next 14 days", AgendaList.emptyLine(calendar = true, plans = false))
+        assertEquals("No events, reminders or todos in the next 14 days", AgendaList.emptyLine(calendar = true, plans = true))
+        // Without calendar access only these are looked at.
+        assertEquals("No reminders or todos in the next 14 days", AgendaList.emptyLine(calendar = false, plans = true))
         // A day in the next year has its year, as the Agenda card heads it.
         assertEquals("Sat 2 Jan 2027", AgendaList.label(LocalDate.of(2027, 1, 2), LocalDate.of(2026, 12, 30), locale))
     }

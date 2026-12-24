@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:19]
+// LAST_UPDATED: [2026-12-24 Thu 16:19]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.agenda
 
@@ -62,7 +62,8 @@ import com.mtwabpin.kolahal.terminal.GuiWindow
 import com.mtwabpin.kolahal.terminal.WidgetActions
 import com.mtwabpin.kolahal.ui.AccessNeeded
 import com.mtwabpin.kolahal.ui.CommandScreen
-import com.mtwabpin.kolahal.ui.EmptyNote
+import com.mtwabpin.kolahal.ui.EmptyPage
+import com.mtwabpin.kolahal.ui.EmptyPicture
 import com.mtwabpin.kolahal.ui.GroupHeader
 import com.mtwabpin.kolahal.ui.GuiWindows
 import com.mtwabpin.kolahal.ui.LabeledIconButton
@@ -200,7 +201,9 @@ internal fun AgendaScreen(
                     AccessNeeded(Accesses.CALENDAR, { onAllow() }, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
                 }
                 days == null -> Unit // the first read; the rows come within a frame or two
-                days.isEmpty() -> animatedItem(key = "empty") { EmptyNote(if (allowed) AgendaList.EMPTY else AgendaList.EMPTY_PLANS) }
+                days.isEmpty() -> animatedItem(key = "empty") {
+                    EmptyPage(EmptyPicture.AGENDA, AgendaList.EMPTY, AgendaList.emptyLine(allowed, plans))
+                }
                 else -> days.forEach { day ->
                     item(key = "day-${day.date}") { Box(Modifier.animateItem()) { GroupHeader(day.label) } }
                     // An all-day event of several days is under each of them: its key has the day.

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:41]
+// LAST_UPDATED: [2026-12-24 Thu 16:19]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.feeds
 
@@ -72,6 +72,7 @@ import com.mtwabpin.kolahal.feeds.Feed
 import com.mtwabpin.kolahal.feeds.FeedRepository
 import com.mtwabpin.kolahal.feeds.FeedScheduler
 import com.mtwabpin.kolahal.downloadedPicture
+import com.mtwabpin.kolahal.ui.EMPTY_PICTURE_TAG
 import com.mtwabpin.kolahal.waitFor
 import com.mtwabpin.kolahal.waitForNode
 import com.mtwabpin.kolahal.waitForText
@@ -505,7 +506,7 @@ class FeedReaderScreenTest {
         row("KR Alpha 1").assertExists()
         row("KR Alpha 2").assertExists()
         compose.mainClock.autoAdvance = true
-        compose.waitForText("Nothing saved. Swipe an item to the left to save it.")
+        compose.waitForText("Nothing saved")
         compose.waitFor("Unread's rows are gone") {
             compose.onAllNodes(hasText("KR Alpha 1")).fetchSemanticsNodes().isEmpty()
         }
@@ -516,7 +517,8 @@ class FeedReaderScreenTest {
     fun nothingUnreadSaysAllCaughtUp() {
         val f = feed("KR Alpha", read = 2)
         show(FeedPick(f.id))
-        compose.waitForText("All caught up · 2 read hidden")
+        compose.waitForText("All caught up")
+        compose.onNodeWithText("2 read hidden").assertExists()
         compose.onAllNodes(hasText("KR Alpha 1")).assertCountEquals(0)
     }
 
@@ -863,7 +865,7 @@ class FeedReaderScreenTest {
     fun anEmptyPageDoesNotComeDown() {
         val f = feed("KR Lima", fetched = false)
         show(FeedPick(f.id))
-        val note = "Not fetched yet. Pull down to refresh."
+        val note = "Not fetched yet"
         compose.waitForText(note)
         fun noteTop() = compose.onNodeWithText(note).fetchSemanticsNode().boundsInRoot.top
         val before = noteTop()
@@ -937,7 +939,7 @@ class FeedReaderScreenTest {
         row("KR Alpha 1").assertIsDisplayed()
         filter("All").performClick()
         filter("Saved").performClick()
-        compose.waitForText("Nothing saved. Swipe an item to the left to save it.")
+        compose.waitForText("Nothing saved")
         filter("All").performClick()
         compose.waitForText("KR Alpha 2")
         action("KR Alpha 2", "Save")
@@ -1725,7 +1727,7 @@ class FeedReaderScreenTest {
     fun aFeedNeverFetchedSaysToRefresh() {
         val f = feed("KR Alpha", fetched = false)
         show(FeedPick(f.id))
-        compose.waitForText("Not fetched yet. Pull down to refresh.")
+        compose.waitForText("Not fetched yet")
     }
 
     /** With no feeds, the page says so, and Add a feed opens the Feeds tab. */
@@ -1846,6 +1848,8 @@ class FeedReaderScreenTest {
         searchField().assertExists()
         filter("Unread").performClick()
         compose.waitForText("No item matches “zqpear”")
+        // A search that finds nothing is a line, not the page's picture.
+        compose.onNodeWithTag(EMPTY_PICTURE_TAG).assertDoesNotExist()
     }
 
     /**

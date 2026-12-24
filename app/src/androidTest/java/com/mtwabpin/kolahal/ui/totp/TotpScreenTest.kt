@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:48]
+// LAST_UPDATED: [2026-12-24 Thu 16:19]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.totp
 
@@ -359,7 +359,7 @@ class TotpScreenTest {
         ui.accounts = emptyList()
         compose.setContent { TotpScreen(ui, fake, clock) }
         compose.waitForText("No accounts yet")
-        compose.onNodeWithText("Add one with a link or the secret key from the site's 2FA setup.").assertExists()
+        compose.onNodeWithText("Use a link or the key from the site's 2FA setup").assertExists()
         compose.onNodeWithTag("totp-add").assertExists()
     }
 

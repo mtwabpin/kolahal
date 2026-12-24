@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:01]
+// LAST_UPDATED: [2026-12-24 Thu 16:19]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -1032,7 +1032,7 @@ class ShadersScreenTest {
         lists.listed()
         val vm = vms.terminal(app)
         compose.setContent { ShadersScreen(vm.shaderActions, vm.notice, vm::openScreen, vm::closeScreen) }
-        compose.waitForText("No shaders installed")
+        compose.waitForText("No shaders yet")
         compose.onNode(listUp).assertDoesNotExist()
         compose.onNodeWithContentDescription("Shader settings").assertExists()
         compose.onNodeWithText("Get shaders").assertDoesNotExist()

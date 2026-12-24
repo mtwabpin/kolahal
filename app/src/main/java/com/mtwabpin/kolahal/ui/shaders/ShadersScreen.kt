@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 13:35]
+// LAST_UPDATED: [2026-12-24 Thu 16:19]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -73,6 +73,8 @@ import com.mtwabpin.kolahal.terminal.ShaderSheetRequest
 import com.mtwabpin.kolahal.terminal.Notice
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.AddButton
+import com.mtwabpin.kolahal.ui.EmptyPage
+import com.mtwabpin.kolahal.ui.EmptyPicture
 import com.mtwabpin.kolahal.ui.MenuPopup
 import com.mtwabpin.kolahal.ui.SheetTitle
 import com.mtwabpin.kolahal.ui.launchPicker
@@ -84,7 +86,6 @@ import com.mtwabpin.kolahal.ui.animatedItem
 import com.mtwabpin.kolahal.ui.animatedItemsIndexed
 import com.mtwabpin.kolahal.ui.ConfirmDialog
 import com.mtwabpin.kolahal.ui.DialogBars
-import com.mtwabpin.kolahal.ui.EmptyNote
 import com.mtwabpin.kolahal.ui.GroupHeader
 import com.mtwabpin.kolahal.ui.GuiListPage
 import com.mtwabpin.kolahal.ui.LabeledIconButton
@@ -345,7 +346,7 @@ fun ShadersScreen(
             }
             if (all.isEmpty()) {
                 animatedItem(key = "empty") {
-                    EmptyNote("No shaders installed")
+                    EmptyPage(EmptyPicture.SHADERS, "No shaders yet", "Moving backgrounds for your home screen")
                     if (sets) StarterSetsRow { open(Screen.GET_SHADERS) }
                 }
                 return@GuiListPage

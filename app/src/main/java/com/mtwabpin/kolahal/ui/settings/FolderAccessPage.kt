@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 22:38]
+// LAST_UPDATED: [2026-12-24 Thu 16:19]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -13,7 +13,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.ui.ConfirmDialog
-import com.mtwabpin.kolahal.ui.EmptyNote
+import com.mtwabpin.kolahal.ui.EmptyPage
+import com.mtwabpin.kolahal.ui.EmptyPicture
 import com.mtwabpin.kolahal.ui.GroupHeader
 import com.mtwabpin.kolahal.ui.LabeledIconButton
 import com.mtwabpin.kolahal.ui.theme.segColors
@@ -31,7 +32,9 @@ internal const val FOLDERS_PAGE = "lab-folders"
 internal fun LazyListScope.folderAccessPage(grants: List<FolderAccess.Grant>?, onRemove: (FolderAccess.Grant) -> Unit) {
     if (grants == null) return
     if (grants.isEmpty()) {
-        item(key = "folders:none") { EmptyNote("Kolahal has access to no folders or files") }
+        item(key = "folders:none") {
+            EmptyPage(EmptyPicture.FOLDERS, "No folders or files", "The ones you let Kolahal open are listed here")
+        }
         return
     }
     item(key = "folders:about") {

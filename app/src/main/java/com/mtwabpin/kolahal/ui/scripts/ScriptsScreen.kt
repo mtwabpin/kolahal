@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 14:14]
+// LAST_UPDATED: [2026-12-24 Thu 16:19]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -48,13 +48,14 @@ import com.mtwabpin.kolahal.terminal.ScriptActions
 import com.mtwabpin.kolahal.terminal.ServiceAsks
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.AddButton
+import com.mtwabpin.kolahal.ui.EmptyPage
+import com.mtwabpin.kolahal.ui.EmptyPicture
 import com.mtwabpin.kolahal.ui.rememberReveal
 import com.mtwabpin.kolahal.ui.Action
 import com.mtwabpin.kolahal.ui.ActionGroup
 import com.mtwabpin.kolahal.ui.animatedItem
 import com.mtwabpin.kolahal.ui.animatedItems
 import com.mtwabpin.kolahal.ui.DialogBars
-import com.mtwabpin.kolahal.ui.EmptyNote
 import com.mtwabpin.kolahal.ui.FeatureTabs
 import com.mtwabpin.kolahal.ui.GuiListPage
 import com.mtwabpin.kolahal.ui.LabeledIconButton
@@ -486,7 +487,7 @@ fun ScriptsScreen(vm: TerminalViewModel) {
             }
             when {
                 scripts.isEmpty() -> animatedItem(key = "empty") {
-                    EmptyNote(NO_PLUGINS)
+                    EmptyPage(EmptyPicture.PLUGINS, "No plugins yet", "They add commands, widgets and updates")
                     if (leadsToSets) StarterSetsRow { vm.openScreen(Screen.GET_SCRIPTS) }
                 }
 
@@ -661,9 +662,6 @@ fun ScriptsScreen(vm: TerminalViewModel) {
         }
     }
 }
-
-/** What the Plugins tab says while there are none: what plugins are. */
-private const val NO_PLUGINS = "No plugins yet. Plugins add commands, widgets and updates, such as weather or news."
 
 /** The ways to add a plugin, in the Add plugin sheet. [close] closes the sheet, then runs the choice it is given. */
 private fun addActions(
