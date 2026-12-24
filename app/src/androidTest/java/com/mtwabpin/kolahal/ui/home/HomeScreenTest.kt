@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 00:06]
+// LAST_UPDATED: [2026-12-24 Thu 14:59]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -63,6 +63,7 @@ import com.mtwabpin.kolahal.apps.AppPrefs
 import com.mtwabpin.kolahal.sheetAction
 import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Keys
+import com.mtwabpin.kolahal.data.Lab
 import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogKind
 import com.mtwabpin.kolahal.data.LogRepository
@@ -79,6 +80,7 @@ import com.mtwabpin.kolahal.ui.theme.LocalBottomCorners
 import com.mtwabpin.kolahal.ui.theme.LocalHomePage
 import com.mtwabpin.kolahal.ui.theme.ScreenCorner
 import com.mtwabpin.kolahal.ui.theme.Term
+import com.mtwabpin.kolahal.withLab
 import kotlinx.coroutines.flow.onSubscription
 import kotlinx.coroutines.launch
 import org.junit.Assert.assertEquals
@@ -212,10 +214,10 @@ class HomeScreenTest {
 
     /**
      * A line that matches nothing offers to save it, in the GUI's rows and on the grid: the reminder's row says
-     * when it goes off, and a tap on the note's row saves the line at once and empties the prompt.
+     * when it goes off, and a tap on the note's row saves the line at once and empties the prompt. With Lab's Save a typed line.
      */
     @Test
-    fun aLineThatMatchesNothingIsSavedByATap() {
+    fun aLineThatMatchesNothingIsSavedByATap(): Unit = withLab(Lab.Feature.SAVE_LINE) {
         val notes = com.mtwabpin.kolahal.productivity.NoteStore.get(app)
         val word = "zqsave${System.nanoTime() % 100_000}"
         val typed = "$word tomorrow 10:30"
