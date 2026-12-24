@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 14:08]
+// LAST_UPDATED: [2026-12-24 Thu 14:23]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -57,8 +57,8 @@ object PluginPack {
      */
     private const val VERSION = "modules/.version"
 
-    /** How often [modules] reads again when the files changed under it, and how long it waits before. A swap of the folders takes less. */
-    private const val READS = 5
+    /** How often [modules] reads again when the files changed under it, and how long it waits before. A swap of the folders takes less, and one update rarely follows another. */
+    private const val READS = 60
     private const val READ_AGAIN_MS = 5L
 
     /** Held while a plugin's files change. */
@@ -152,6 +152,8 @@ object PluginPack {
             val sums = version?.sums.orEmpty()
             found = texts.filter { (name, text) -> sums[moduleFile(name, lang)] == sha256Hex(text.toByteArray()) }
             if (version != null && names.all { it in found || moduleFile(it, lang) !in sums }) return found
+            // Nothing changed meanwhile: a file is damaged, and reading it again wouldn't help.
+            if (version != null && folderFor(root, plugin, stored) == folder && versionOf(folder)?.id == version.id) return found
         }
         return found
     }
