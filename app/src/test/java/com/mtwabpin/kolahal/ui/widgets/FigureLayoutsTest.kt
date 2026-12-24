@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:52]
+// LAST_UPDATED: [2026-12-24 Thu 17:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -149,6 +149,14 @@ class FigureLayoutsTest {
         assertEquals("larger than the card", listOf(1), stackedParts(listOf(32, 90), 73, 6, must = 1))
         assertEquals(listOf(0, 1, 2), stackedParts(listOf(20, 30, 10), 72, 6, must = 0))
         assertEquals(emptyList<Int>(), stackedParts(emptyList(), 72, 6, must = 0))
+    }
+
+    /** A ring's value is as large as the room to the ring's edge lets it be, and is cut only where it would be tiny. */
+    @Test
+    fun aRingsValueGetsSmallerToBeWhole() {
+        assertEquals("24 dp text, 89 dp wide, in an 85 dp ring", 24f * 85f * 0.74f / 89f, ringValueDp(85f, 89f, 24f)!!, 0.01f)
+        assertEquals("it fits as it is", 18f, ringValueDp(101f, 70f, 18f)!!, 0f)
+        assertEquals("too long", null, ringValueDp(48f, 160f, 24f))
     }
 
     /** A scene fades to the words' first line: from 45% down a tall card, and from over the words where they reach higher. */

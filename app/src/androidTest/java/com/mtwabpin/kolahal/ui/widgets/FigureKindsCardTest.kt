@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:52]
+// LAST_UPDATED: [2026-12-24 Thu 17:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -201,9 +201,13 @@ class FigureKindsCardTest {
             val layouts = mutableListOf<TextLayoutResult>()
             compose.onNode(hasText("$914.10") and SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult), useUnmergedTree = true)
                 .fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
-            assertFalse("font $font: ${layouts.single().layoutInput.style.fontSize}", layouts.single().let { it.isLineEllipsized(0) || it.didOverflowWidth })
             val ring = bounds(hasTestTag(SHARE_RING_TAG))
             val value = bounds(hasText("$914.10"))
+            val drawn = layouts.single()
+            assertFalse(
+                "font $font: cut in the ring $ring, at $value, ${drawn.size} of ${drawn.multiParagraph.width} px",
+                drawn.isLineEllipsized(0) || drawn.didOverflowWidth
+            )
             assertTrue("font $font: $value touches the ring $ring", value.width <= ring.width * 0.8f)
         }
     }
