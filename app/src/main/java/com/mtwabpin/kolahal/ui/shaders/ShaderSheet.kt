@@ -1,9 +1,8 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:30]
+// LAST_UPDATED: [2026-12-25 Fri 04:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
 import android.content.Context
-import android.content.Intent
 import android.os.Build
 import android.view.WindowManager
 import androidx.activity.compose.BackHandler
@@ -100,6 +99,7 @@ import androidx.lifecycle.compose.currentStateAsState
 import com.mtwabpin.kolahal.BuildConfig
 import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.commands.Accesses
+import com.mtwabpin.kolahal.data.SharedText
 import com.mtwabpin.kolahal.shader.ShaderCatalog
 import com.mtwabpin.kolahal.shader.ShaderFit
 import com.mtwabpin.kolahal.shader.ShaderOverApps
@@ -153,7 +153,9 @@ import com.mtwabpin.kolahal.ui.wallpaper.PictureOver
 import com.mtwabpin.kolahal.ui.wallpaper.PicturePlace
 import com.mtwabpin.kolahal.ui.wallpaper.PictureTop
 import com.mtwabpin.kolahal.ui.widgets.fitLabel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** Where the picture of a shader's sheet shows it: over home, or as the phone's wallpaper. */
 internal enum class ShaderPlace(val label: String) { HOME("Home"), WALLPAPER("Wallpaper") }
@@ -618,7 +620,7 @@ private fun ShaderRest(row: ShaderRow, drawable: Boolean, actions: ShaderActions
         SheetActions(
             buildList {
                 add(SheetAction("Check", R.drawable.ic_rule) { scope.launch { check = actions.check(row.name) } })
-                add(SheetAction("Share", R.drawable.ic_share) { share(context, row) })
+                add(SheetAction("Share", R.drawable.ic_share) { scope.launch { share(context, row) } })
                 add(SheetAction("Save", R.drawable.ic_save, "Save to folder") { actions.copyToFolder(row.name) })
                 // Undo is on the list, which the shader is gone from.
                 if (row.yours) add(SheetAction("Remove", R.drawable.ic_delete, error = true) { onDismiss(); actions.remove(row.name) })
@@ -801,12 +803,10 @@ private fun SuitsRow(suits: Map<ShaderSurface, ShaderFit>, modifier: Modifier = 
     }
 }
 
-/** Offers the shader's code, as text, to another app. Without one that takes it, nothing happens. */
-private fun share(context: Context, row: ShaderRow) {
-    val send = Intent(Intent.ACTION_SEND).setType("text/plain")
-        .putExtra(Intent.EXTRA_SUBJECT, "${row.name}.${ShaderCatalog.EXT}")
-        .putExtra(Intent.EXTRA_TEXT, row.code)
-    runCatching { context.startActivity(Intent.createChooser(send, null)) }
+/** Offers the shader's code, as text, to another app ([SharedText]). Without one that takes it, nothing happens. */
+private suspend fun share(context: Context, row: ShaderRow) {
+    val name = "${row.name}.${ShaderCatalog.EXT}"
+    runCatching { context.startActivity(withContext(Dispatchers.IO) { SharedText.intent(context, row.code, name, subject = name) }) }
 }
 
 /** The surfaces a shader is rated for that its details show, in order: other apps only where [overApps]. */

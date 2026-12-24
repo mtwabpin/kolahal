@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-22 Sun 23:10]
+// LAST_UPDATED: [2026-12-25 Fri 04:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -83,7 +83,7 @@ class AboutTest {
     /** The share sheet with all of the report, to no one in particular. */
     @Test
     fun aCrashReportGoesToTheShareSheet() {
-        val chooser = CrashReports.shareIntent("the report")
+        val chooser = CrashReports.shareIntent(context, "the report")
         assertEquals(Intent.ACTION_CHOOSER, chooser.action)
         @Suppress("DEPRECATION") val send =
             chooser.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)!!

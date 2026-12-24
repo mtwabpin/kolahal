@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 22:38]
+// LAST_UPDATED: [2026-12-25 Fri 04:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.wallpaper
 
@@ -12,12 +12,13 @@ import android.net.Uri
 import android.os.Environment
 import android.provider.MediaStore
 import androidx.core.content.FileProvider
+import com.mtwabpin.kolahal.data.SharedText
 import java.io.File
 import java.io.OutputStream
 
 /**
- * Shares Lab's pictures with other apps ([PictureFiles.share]) and with Android's crop-and-set screen, from the
- * app's cache: only the picture made last is there. Kept apart from the provider of the full build's updates,
+ * Shares Lab's pictures with other apps ([PictureFiles.share]) and with Android's crop-and-set screen, and a text that
+ * is too long for a share ([SharedText]), from the app's cache: only the last of each is there. Kept apart from the provider of the full build's updates,
  * which the Play build doesn't have, so both builds have this one.
  */
 class PictureProvider : FileProvider()
@@ -35,8 +36,6 @@ object PictureFiles {
 
     /** The cache's folder that [PictureProvider] shares. */
     private const val CACHE = "pictures"
-
-    private fun authority(context: Context) = "${context.packageName}.pictures"
 
     /** Writes [bitmap] as a PNG to [out]. */
     private fun write(bitmap: Bitmap, out: OutputStream) {
@@ -77,7 +76,7 @@ object PictureFiles {
         dir.listFiles()?.forEach { it.delete() }
         val file = File(dir, name)
         file.outputStream().use { write(bitmap, it) }
-        return FileProvider.getUriForFile(context, authority(context), file)
+        return FileProvider.getUriForFile(context, SharedText.authority(context), file)
     }
 
     /** Offers the picture at [uri] to another app. */

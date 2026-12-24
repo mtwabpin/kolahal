@@ -477,7 +477,8 @@
             android:authorities="${applicationId}.backup"
             android:exported="false" />
 
-        <!-- Shares Lab's pictures with other apps and with Android's crop-and-set screen. In both builds. -->
+        <!-- Shares Lab's pictures with other apps and with Android's crop-and-set screen, and a long text as a
+             file (data/SharedText.kt). In both builds. -->
         <provider
             android:name=".ui.wallpaper.PictureProvider"
             android:authorities="${applicationId}.pictures"

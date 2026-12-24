@@ -1,7 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The picture Lab made last, shared from the cache (PictureFiles). -->
+<!-- The picture Lab made last and the long text shared last, from the cache (PictureFiles, SharedText). -->
 <paths xmlns:android="http://schemas.android.com/apk/res/android">
     <cache-path
         name="pictures"
         path="pictures/" />
+    <cache-path
+        name="text"
+        path="shared-text/" />
 </paths>

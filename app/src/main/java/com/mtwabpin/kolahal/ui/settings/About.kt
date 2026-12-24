@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:56]
+// LAST_UPDATED: [2026-12-25 Fri 04:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -270,7 +270,7 @@ internal fun CrashSheet(
         ) say("No app on this phone can send email")
     }
     val onShare = {
-        if (runCatching { context.startActivity(CrashReports.shareIntent(crash.report.text())) }.isFailure) say(
+        if (runCatching { context.startActivity(CrashReports.shareIntent(context, crash.report.text())) }.isFailure) say(
             "No app on this phone can share it"
         )
     }

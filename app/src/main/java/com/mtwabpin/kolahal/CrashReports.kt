@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:29]
+// LAST_UPDATED: [2026-12-25 Fri 04:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal
 
@@ -11,6 +11,7 @@ import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogKind
 import com.mtwabpin.kolahal.data.LogRepository
+import com.mtwabpin.kolahal.data.SharedText
 import com.mtwabpin.kolahal.data.Singleton
 import com.mtwabpin.kolahal.data.Stores
 import com.mtwabpin.kolahal.data.shortTime
@@ -32,14 +33,9 @@ import java.util.Locale
  * - Each new report gets one log line. A tap shares it. `crashes` lists all reports.
  */
 object CrashReports {
-    /** The share sheet with a crash report: email, a chat, or any app that accepts text. */
-    fun shareIntent(report: String): android.content.Intent =
-        android.content.Intent.createChooser(
-            android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
-                .putExtra(android.content.Intent.EXTRA_SUBJECT, "Kolahal crash report")
-                .putExtra(android.content.Intent.EXTRA_TEXT, report),
-            "Share the crash report",
-        )
+    /** The share sheet with a crash report: email, a chat, or any app that accepts text. A long one goes as a file ([SharedText]). */
+    fun shareIntent(context: Context, report: String): android.content.Intent =
+        SharedText.intent(context, report, "Kolahal crash report.txt", subject = "Kolahal crash report", title = "Share the crash report")
 
     private const val DIR = "crash"
     private const val KEEP = 10

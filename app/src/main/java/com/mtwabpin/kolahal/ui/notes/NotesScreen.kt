@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:56]
+// LAST_UPDATED: [2026-12-25 Fri 04:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.notes
 
@@ -66,6 +66,7 @@ import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.data.SearchWords
+import com.mtwabpin.kolahal.data.SharedText
 import com.mtwabpin.kolahal.productivity.Note
 import com.mtwabpin.kolahal.productivity.NoteLinks
 import com.mtwabpin.kolahal.productivity.NoteLists
@@ -97,7 +98,9 @@ import com.mtwabpin.kolahal.ui.theme.navigationBarScrim
 import com.mtwabpin.kolahal.ui.theme.segColors
 import com.mtwabpin.kolahal.ui.theme.segShapes
 import com.mtwabpin.kolahal.ui.widgets.rememberClock24
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Notes (`gui notes`), in its window of its own ([NotesActivity]): the list of notes, the pinned ones
@@ -425,7 +428,9 @@ private fun NoteEditor(draft: NoteActions.Draft, actions: NoteActions, snackbar:
                             onClick = {
                                 menu = false
                                 val (title, body) = draft.title.text.toString() to draft.body.text.toString()
-                                share(context, NoteText.join(title, body))
+                                scope.launch {
+                                    if (!share(context, NoteText.join(title, body))) snackbar.showSnackbar("Couldn't share the note")
+                                }
                             },
                         )
                         if (checked) DropdownMenuItem(
@@ -512,11 +517,10 @@ private val OneParagraph = InputTransformation {
     for (i in 0 until length) if (charAt(i) == '\n' || charAt(i) == '\r') replace(i, i + 1, " ")
 }
 
-/** Offers [text] to another app through Android's share sheet. Without one that takes it, nothing happens. */
-private fun share(context: Context, text: String) {
-    val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
-    runCatching { context.startActivity(Intent.createChooser(send, null)) }
-}
+/** Offers [text] to another app through Android's share sheet, a long one as a text file named after its title ([SharedText]). Whether that opened. */
+private suspend fun share(context: Context, text: String): Boolean = runCatching {
+    context.startActivity(withContext(Dispatchers.IO) { SharedText.intent(context, text, SharedText.fileName(text)) })
+}.isSuccess
 
 /** The link [field]'s cursor is in or just after ([NoteLinks.at]); none while text is selected. */
 private fun linkAtCursor(field: TextFieldState): NoteLinks.Link? {

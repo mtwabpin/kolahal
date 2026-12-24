@@ -197,7 +197,7 @@ can share the screen with home or another app in split screen.
   use the list again. **Undo** checks them again, unless the note has changed since.
 - The note stays plain text, so `note`, `notes`, backups and widgets show the lists as typed. In the
   list of notes, checklist items show as ☐ and ☑, checked ones struck through.
-- The menu (⋮) has **Share** and **Delete**. Delete shows **Undo** for a while. A note you empty is
+- The menu (⋮) has **Share** and **Delete**. A very long note is shared as a text file. Delete shows **Undo** for a while. A note you empty is
   deleted when you leave, with Undo too, and a new note left empty isn't kept.
 - Back goes from a note to the list, and from the list it closes the window.
 

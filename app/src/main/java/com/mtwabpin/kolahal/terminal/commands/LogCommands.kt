@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 01:03]
+// LAST_UPDATED: [2026-12-25 Fri 04:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -54,7 +54,7 @@ class LogCommands(context: Context, private val ui: TerminalUi) : CommandGroup(c
                 }
                     ?: return if (reports.isEmpty()) error("No crash reports")
                     else error("No crash report $which\n'crashes' lists them", LogContext.of(LogContext.COPY to "crashes"))
-                startActivity(com.mtwabpin.kolahal.CrashReports.shareIntent(r.text()))
+                startActivity(com.mtwabpin.kolahal.CrashReports.shareIntent(context, r.text()))
             }
 
             "clear" -> com.mtwabpin.kolahal.CrashReports.clear(context).let { n ->

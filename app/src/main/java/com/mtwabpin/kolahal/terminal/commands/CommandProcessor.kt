@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 03:52]
+// LAST_UPDATED: [2026-12-25 Fri 04:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -34,6 +34,7 @@ import com.mtwabpin.kolahal.data.LogRepository
 import com.mtwabpin.kolahal.data.Quietly
 import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.data.ScriptRepository
+import com.mtwabpin.kolahal.data.SharedText
 import com.mtwabpin.kolahal.data.TimeFormats
 import com.mtwabpin.kolahal.data.WorkWatch
 import com.mtwabpin.kolahal.script.ScriptMeta
@@ -284,9 +285,7 @@ class CommandProcessor(context: Context, private val ui: TerminalUi) : CommandGr
                 info(if (count == 1) "Copied" else "Copied $count lines", LogContext.of(LogContext.COPY to text))
             }
 
-            "share" -> startActivity(
-                Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), null)
-            )
+            "share" -> startActivity(SharedText.intent(context, text, SharedText.fileName("")))
 
             // A search takes words, not a page of them.
             "search" -> webCommands.search(text.replace('\n', ' ').take(SEARCH_MAX))
