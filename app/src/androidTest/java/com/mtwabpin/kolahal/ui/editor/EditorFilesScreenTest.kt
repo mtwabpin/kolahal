@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:03]
+// LAST_UPDATED: [2026-12-24 Thu 16:05]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.editor
 
@@ -28,6 +28,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.mtwabpin.kolahal.ConfigReset
 import com.mtwabpin.kolahal.LogLinesSince
+import com.mtwabpin.kolahal.TestViewModels
 import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.Lab
@@ -67,6 +68,9 @@ class EditorFilesScreenTest {
 
     @get:Rule
     val configReset = ConfigReset()
+
+    @get:Rule
+    val viewModels = TestViewModels()
 
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val context: Context = instrumentation.targetContext
@@ -404,6 +408,31 @@ class EditorFilesScreenTest {
         tap("Files")
         compose.onNodeWithTag("file icons.lua").assertExists()
         for (action in listOf("Add file", "Rename forecast.lua", "Delete forecast.lua")) compose.onNodeWithText(action).assertDoesNotExist()
+    }
+
+    /** A window that waits in Recents while the switch is turned off is the same when it comes back, with the unsaved text of all files. */
+    @Test
+    fun aWindowKeepsItsFilesWhenTheSwitchGoesOff() {
+        val s = plugin()
+        val window = open(s)
+        lab("off")
+        val state = android.os.Bundle()
+        instrumentation.runOnMainSync { instrumentation.callActivityOnSaveInstanceState(window, state) }
+        assertTrue(state.getBoolean(ScriptEditorActivity.STATE_FILES))
+        fun files(withFiles: Boolean?): Boolean {
+            var there = false
+            instrumentation.runOnMainSync {
+                val vm = viewModels.scriptEditor(context.applicationContext as android.app.Application)
+                vm.open(s.id, null, withFiles)
+                there = vm.files != null
+            }
+            return there
+        }
+        assertTrue("the process ended meanwhile", files(true))
+        assertFalse("a new window", files(null))
+        lab("on")
+        assertFalse("one that opened without them", files(false))
+        assertTrue(files(null))
     }
 
     /** With the switch off the editor has the main file only, also of a plugin with modules, and a save leaves them alone. */
