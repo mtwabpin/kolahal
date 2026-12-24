@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:20]
+// LAST_UPDATED: [2026-12-25 Fri 00:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
@@ -38,7 +38,16 @@ object ReminderChoice {
         /** Every week, on the day of its time ([Time]): the day moves with the time. */
         data object Weekly : Repeats
 
-        /** As [rule] says ([Repeat]): `day`, `weekdays`, `mon,thu`, `month:15`, `year:03-14`. */
+        /** Every month, on the day of its time: the day moves with the time, as with [Weekly]. */
+        data object Monthly : Repeats
+
+        /** Every year, on the date of its time, which moves with it too. */
+        data object Yearly : Repeats
+
+        /**
+         * As [rule] says ([Repeat]): `day`, `weekdays`, `mon,thu`. Also `month:15` and `year:03-14` for a time on
+         * another day: the next time of `month:31` can be 28 February.
+         */
         data class Rule(val rule: String) : Repeats
     }
 
@@ -117,13 +126,17 @@ object ReminderChoice {
     fun rule(repeats: Repeats, day: LocalDate): String? = when (repeats) {
         Repeats.Once -> null
         Repeats.Weekly -> dayWord(day.dayOfWeek)
+        Repeats.Monthly -> monthlyRule(day)
+        Repeats.Yearly -> yearlyRule(day)
         is Repeats.Rule -> repeats.rule
     }
 
-    /** How [rule] repeats for a time on [day]: a single day that is [day]'s is [Repeats.Weekly]. */
+    /** How [rule] repeats for a time on [day]: a single day that is [day]'s is [Repeats.Weekly], [Repeats.Monthly] or [Repeats.Yearly]. */
     fun repeatsOf(rule: String?, day: LocalDate): Repeats = when (rule) {
         null -> Repeats.Once
         dayWord(day.dayOfWeek) -> Repeats.Weekly
+        monthlyRule(day) -> Repeats.Monthly
+        yearlyRule(day) -> Repeats.Yearly
         else -> Repeats.Rule(rule)
     }
 

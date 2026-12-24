@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:20]
+// LAST_UPDATED: [2026-12-25 Fri 00:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
@@ -199,6 +199,24 @@ class ReminderChoiceTest {
             "Tomorrow 09:00 · every Tue",
             ReminderChoice.summary(tomorrow, due(tomorrow, Repeats.Weekly)!!, nowMs, zone, true, Locale.ENGLISH),
         )
+    }
+
+    /** Every month and every year go by the day of the time, also when another day is picked afterwards, as Every week does. */
+    @Test
+    fun aMonthlyOneFollowsItsDay() {
+        val day = LocalDate.of(2026, 12, 19)
+        val other = day.plusDays(9)
+        val monthly = ReminderChoice.repeatsOf("month:19", day)
+        assertEquals(Repeats.Monthly, monthly)
+        assertEquals("month:28", ReminderChoice.rule(monthly, other))
+        assertEquals("month:28", due(Time.At(other.atTime(8, 30)), monthly)!!.rule)
+        assertEquals(ms(other.atTime(8, 30)), due(Time.At(other.atTime(8, 30)), monthly)!!.at)
+        val yearly = ReminderChoice.repeatsOf("year:12-19", day)
+        assertEquals(Repeats.Yearly, yearly)
+        assertEquals("year:12-28", ReminderChoice.rule(yearly, other))
+        // A rule for another day than the time's own stays as it is.
+        val last = ReminderChoice.repeatsOf("month:31", LocalDate.of(2027, 2, 28))
+        assertEquals("month:31", ReminderChoice.rule(last, other))
     }
 
     @Test
