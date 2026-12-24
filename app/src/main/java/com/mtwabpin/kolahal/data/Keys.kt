@@ -1253,10 +1253,15 @@ object Keys {
      * Saved settings ([saved]: name to raw value) as today's version reads them.
      * - Settings that were removed ([REMOVED]) are left out.
      * - `widgets.start` on or off, from when it was a switch, is page 1 (`widgets`) or `off`.
+     * - `commands.off` keeps the commands there are ([com.mtwabpin.kolahal.commands.CommandsOff.known]).
      */
     fun migrate(saved: Map<String, String>): Map<String, String> =
         saved.filterKeys { it !in REMOVED }.mapValues { (name, value) ->
-            if (name == WIDGETS_START.key) OLD_START[value.lowercase()] ?: value else value
+            when (name) {
+                WIDGETS_START.key -> OLD_START[value.lowercase()] ?: value
+                COMMANDS_OFF.key -> com.mtwabpin.kolahal.commands.CommandsOff.known(value)
+                else -> value
+            }
         }
 }
 

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:03]
+// LAST_UPDATED: [2026-12-25 Fri 00:28]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -48,6 +48,16 @@ object CommandsOff {
             .filter { it.isNotEmpty() && it != "none" }.map(InstantRun::canonical)
         if (names.any { it !in CHOICES }) return null
         return CHOICES.filter { it in names }.joinToString(",")
+    }
+
+    /**
+     * [value], saved by another version or build, without the names that are no command here: a command that is gone, or one
+     * only the full build has (`calls`). [parse] refuses a value with such a name, and all the other commands in it
+     * would be on again. A value with no command of this build's stays as it is.
+     */
+    fun known(value: String): String {
+        val names = names(value)
+        return CHOICES.filter { it in names }.joinToString(",").ifEmpty { value }
     }
 
     /** The value to store in `commands.on` for [raw]: names of [UNTIL_ON], or `none`. Null when a name is another. */

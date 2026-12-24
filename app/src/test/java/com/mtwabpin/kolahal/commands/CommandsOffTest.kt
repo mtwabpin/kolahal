@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 19:04]
+// LAST_UPDATED: [2026-12-25 Fri 00:28]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -34,6 +34,17 @@ class CommandsOffTest {
         // The setting reads the same way.
         assertNull(Keys.COMMANDS_OFF.parse("help"))
         assertEquals("yt", Keys.COMMANDS_OFF.parse("youtube"))
+    }
+
+    /** A backup from a build with more commands, or a command that is gone: the others in the value stay off. */
+    @Test
+    fun aCommandThatIsGoneLeavesTheOthersOff() {
+        fun read(value: String) = Keys.migrate(mapOf(Keys.COMMANDS_OFF.key to value)).getValue(Keys.COMMANDS_OFF.key)
+        assertEquals(CommandsOff.parse("yt,maps"), read("yt,gone,maps"))
+        assertEquals(CommandsOff.parse("yt,maps"), Keys.COMMANDS_OFF.parse(read("gone,maps,yt")))
+        assertEquals("yt", read("yt"))
+        // Nothing left to keep: it stays, and an import says it left the setting out.
+        assertEquals("gone", read("gone"))
     }
 
     @Test
