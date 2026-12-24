@@ -210,6 +210,13 @@ processes, is [[file:codebase-guide.org::*The big picture][codebase-guide.org â†
   - The same event runs a script once in 30 seconds at most (=EventLimit=). =charger= and =unplug=, and
     =wifi= and =offline=, are two sides of one thing: one that comes too soon waits, and runs when the
     time is up if the script doesn't know by then. An alarm in the home process wakes the phone for it.
+    An event that tells a state (=power-saver=, =ringer=) is all its sides in one.
+  - The events of =EventTable= (=battery= to =reminder=) are one row each: the =@uses= item it needs, what to
+    register, what =event= holds. =EventWatch= registers one only while a script that is on names it, and tells
+    only a state that differs from the last. =todo= comes from =TodoStore.mark=, =reminder= from =ReminderReceiver=;
+    a todo that a run finishes in =:script= reaches the home process by =EventReceiver=.
+  - An event run carries the scripts whose event runs led to it (=EventCauses=), and what it does starts none of
+    them. Android doesn't say who set Do Not Disturb, so the run leaves a note in the database just before.
   - Event runs (=@on=) queue one after another per script (unique work), and an event queued before
     its switch went off doesn't run.
   - Two runs of one script never overlap, however each started (timer, daily time, event, the

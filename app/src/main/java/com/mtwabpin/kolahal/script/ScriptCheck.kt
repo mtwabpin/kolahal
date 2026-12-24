@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 13:03]
+// LAST_UPDATED: [2026-12-24 Thu 13:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -257,7 +257,7 @@ object ScriptCheck {
 
         lines.forEachIndexed { i, line ->
             val m = directive.find(line) ?: return@forEachIndexed
-            val (_, name, rest) = m.destructured
+            val (mark, name, rest) = m.destructured
             when (name) {
                 !in DIRECTIVES -> out += Issue(
                     i + 1,
@@ -279,8 +279,13 @@ object ScriptCheck {
                     ?.let { out += Issue(i + 1, "@at $it isn't a time: HH:mm, such as 07:30") }
 
                 // An unknown event, a package name that isn't one, or one after an event other than notification.
-                "on" -> ScriptMeta.readOn(rest).problems.firstOrNull()
-                    ?.let { out += Issue(i + 1, it.second) }
+                "on" -> {
+                    val read = ScriptMeta.readOn(rest)
+                    read.problems.firstOrNull()?.let { out += Issue(i + 1, it.second) }
+                    // An event of [EventTable] about your data runs nothing without its item.
+                    for ((event) in read.events) EventTable.row(event)?.uses?.takeIf { it !in ScriptMeta.uses(code) }
+                        ?.let { out += Issue(i + 1, "@on $event needs a `$mark @uses $it` line") }
+                }
                 // Read the names the same way a run does: a name in capitals, or after a tab, counts.
                 "uses" -> ScriptMeta.usesNames(rest).firstOrNull { it !in ScriptMeta.USES }
                     ?.let {

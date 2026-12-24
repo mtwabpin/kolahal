@@ -563,7 +563,7 @@ end are /steps/ ([[src:script/RunWidget.kt::internal class RunWidget][RunWidget]
 |----------------------------+-------------------------------------------------------------------------------------------------+-------------------------|
 | The script's timer         | =@every=. 15 minutes at the fastest.                                                            | ="every"=               |
 | A daily time               | =@at=.                                                                                          | ="at"=                  |
-| A device event             | =@on=. At most once in 30 seconds for each event (=vpn=: after 3 still seconds). A charger or a network that changes back sooner runs it when they are over (=EventLimit=). | the event               |
+| A device event             | =@on=. At most once in 30 seconds for each event (=vpn=: after 3 still seconds). A charger, a network or another state that changes back sooner runs it when they are over (=EventLimit=). A todo and a reminder count one by one. | the event               |
 | The widget was just placed | One run at once.                                                                                | ="widget"=              |
 | The card shows old content | While the card can be seen (the page in view, the card on screen), a card whose content (or last try) is older than its =staleAfter= asks for one run. It looks again every minute. | ="widget"=           |
 | =refresh= in the description | While the card can be seen (the page in view, the card on screen), run again that often.     | ="widget"=              |

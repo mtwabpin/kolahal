@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 13:03]
+// LAST_UPDATED: [2026-12-24 Thu 13:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -191,7 +191,7 @@ object ApiDocs {
     )
 
     private val EVENT_FIELDS = listOf(
-        f("name", "An @on event (${wordsOf(ScriptMeta.EVENTS)}), or one of the names in quotes below"),
+        f("name", "An @on event, such as charger or vpn (@on lists them), or one of the names in quotes below"),
         f("\"every\"", "The plugin's timer"),
         f("\"at\"", "One of its daily times"),
         f("\"schedule\"", "A run it set itself with schedule.at"),
@@ -203,23 +203,28 @@ object ApiDocs {
         f("\"widget\"", "The widgets page asks for new content"),
         f("time", "at: the daily time, such as 07:30. notification: when it came, in milliseconds"),
         f("times", "at: all its daily times, the earliest first"),
-        f("id", "schedule: the id of the run"),
-        f("at", "schedule: the time the run was set for, in seconds"),
+        f("id", "schedule: the id of the run. todo and reminder: its id, a number"),
+        f("at", "schedule: the time the run was set for, in seconds. alarm: the time of the next alarm, in seconds, or nothing when none is set. reminder: when it was due, in seconds"),
         f("label", "action, page and notification-action: the label of what was tapped, if it has one"),
         f("widget", "action: true for a tap on its widget"),
         f("values", "A form's values by field name: text, numbers, true or false. An empty optional field is left out, or gets its default"),
         f("instance", "The number of a further widget of this plugin, as text: \"2\", \"3\". The first has none"),
-        f("level", "charger and unplug: the battery, in percent"),
+        f("level", "charger, unplug and battery: the battery, in percent"),
         f("plug", "charger and unplug, while plugged in: ac, usb, wireless or other"),
         f("app", "notification: the app's name"),
         f("pkg", "notification: the app's package name"),
         f("kind", "share: text, link or image"),
         f("title", "notification: its title. share: the title the other app gave, if it gave one"),
-        f("text", "notification: its text, cut at 2,000 characters. share: the shared text, cut at ${"%,d".format(java.util.Locale.ROOT, PluginShare.MAX_TEXT)}"),
+        f("text", "notification: its text, cut at 2,000 characters. share: the shared text, cut at ${"%,d".format(java.util.Locale.ROOT, PluginShare.MAX_TEXT)}. todo and reminder: its text"),
         f("url", "share, for a link: the first web address in the text"),
         f("file", "share, for an image: the picture, for wallpaper.set or http.request's file. It is there for this run only"),
         f("network", "wifi: \"wifi\""),
-        f("on", "vpn: true when it went on, false when it went off"),
+        f("on", "vpn, do-not-disturb, power-saver and airplane: true when it went on, false when it went off"),
+        f("low", "battery: true when it got low, false when it is fine again"),
+        f("mode", "ringer: normal, vibrate or silent"),
+        f("dark", "theme: true for the dark theme, false for the light one"),
+        f("done, pinned, tags, description, due, allDay", "todo: the other fields todos.list gives"),
+        f("repeats", "reminder: how it repeats, in words, if it does"),
         f("type", "headset: its kind, such as wired"),
         f("device", "headset: its name"),
         f("mic", "headset: whether it has a microphone"),
@@ -1301,6 +1306,16 @@ object ApiDocs {
         "notification" -> "A notification comes. Package names after it limit it to those apps: @on notification com.example.chat org.example.mail, unlock"
         "boot" -> "The phone has restarted"
         "headset" -> "A headset connects"
+        "battery" -> "The battery gets low, or is fine again; event.low says which. Needs Kolahal ${EventTable.SINCE}"
+        "screen-off" -> "The screen goes off. Needs Kolahal ${EventTable.SINCE}"
+        EventTable.DND -> "Do Not Disturb goes on or off; event.on says which. Needs Kolahal ${EventTable.SINCE}"
+        EventTable.RINGER -> "The ringer changes; event.mode says to what. Needs Kolahal ${EventTable.SINCE}"
+        "power-saver" -> "Power saving goes on or off; event.on says which. Needs Kolahal ${EventTable.SINCE}"
+        "airplane" -> "Airplane mode goes on or off; event.on says which. Needs Kolahal ${EventTable.SINCE}"
+        "theme" -> "The phone's dark theme goes on or off; event.dark says which. Needs Kolahal ${EventTable.SINCE}"
+        "alarm" -> "The next alarm changes; event.at is its time. Needs Kolahal ${EventTable.SINCE}"
+        EventTable.TODO -> "A todo is done; event has its fields, as todos.list gives them. Needs @uses todos and Kolahal ${EventTable.SINCE}"
+        EventTable.REMINDER -> "A reminder is due; event has its fields, as reminders.list gives them. Needs @uses reminders and Kolahal ${EventTable.SINCE}"
         else -> ScriptAccess.help(event)
     }
 

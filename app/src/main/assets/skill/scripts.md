@@ -23,7 +23,7 @@ Header lines are comments at the top: `-- @name value` in Lua, `// @name value` 
 | `@desc <text>` | One line, shown in `help`, suggestions and Plugins. |
 | `@usage [<args>]` | Its arguments: `[<city>]`; its words are suggested as you type. Empty: it takes none. |
 | `@uses <what>, …` | See "What a plugin may use". A call without its item is an error. |
-| `@on <event>, …` | `unlock`, `charger`, `unplug`, `wifi`, `offline`, `vpn`, `notification`, `boot`, `headset`. `notification <package> …` runs only for those apps. |
+| `@on <event>, …` | The events under "Runs", down to `reminder`. `notification <package> …` runs only for those apps. |
 | `@share <kind>, …` | Takes what is shared with it from other apps: `text`, `link`, `image`. 1.14.0. |
 | `@every 1h` | Its timer: `15m` (the shortest), `2h`, `1d`, a number of minutes, or `off`; at most a week. Runs that go online wait for a network. |
 | `@at 07:30, 18:00` | Daily times, HH:mm. On the minute with `allow alarms`, else within the hour. |
@@ -56,10 +56,15 @@ Each run starts fresh: keep what lasts in `store`, many rows in `db`.
 | `charger`, `unplug` | `level` (battery %), `plug` (`ac`, `usb`, `wireless`, `other`) while plugged in |
 | `notification` | `app`, `pkg`, `title`, `text`, `time` (ms) |
 | `headset` | `type` (`wired`), `device`, `mic` |
-| `wifi` | `network` (`wifi`) |
-| `vpn` | `on`: true or false (1.15.0) |
 | `boot` | `uptime` (seconds) |
-| `unlock`, `offline`, `every` (its timer) | none |
+| `unlock`, `wifi`, `offline`, `screen-off`* | none |
+| `vpn` (1.15.0), `do-not-disturb`*, `power-saver`*, `airplane`* | `on`: true or false |
+| `battery`* | `low`: true or false, `level` |
+| `ringer`* | `mode`: `normal`, `vibrate`, `silent` |
+| `theme`* | `dark`: true or false |
+| `alarm`* | the next one changed: `at` (seconds), if any |
+| `todo`* (done), `reminder`* (due) | as `todos.list`, `reminders.list`, and the same `@uses` |
+| `every` | its timer |
 | `at` | `time`: the daily time (`"07:30"`) |
 | `schedule` | `id`, `at` (seconds): set with `schedule.at` |
 | `action` | a tap on a button under a line or on its widget: `label`; `widget` true for a widget tap; its words are in `args` |
@@ -68,7 +73,7 @@ Each run starts fresh: keep what lasts in `store`, many rows in `db`.
 | `widget` | its card wants content: when placed, when older than `staleAfter`, on `refresh`, on a tap on a card with no `tap` |
 | `refresh` | a pinned status line's `refresh` |
 
-`event.instance`: a further widget's number as text (`"2"`).
+*: 1.17.0. `event.instance`: a further widget's number as text (`"2"`).
 
 ### Plugin API
 
