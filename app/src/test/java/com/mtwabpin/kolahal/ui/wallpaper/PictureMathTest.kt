@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:25]
+// LAST_UPDATED: [2026-12-24 Thu 15:50]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.wallpaper
 
@@ -65,6 +65,46 @@ class PictureMathTest {
         // One picked before it was known that this phone can't draw it.
         assertEquals("screen", PictureMath.size(sizes, "4k")?.id)
         assertNull(PictureMath.size(emptyList(), "2k"))
+    }
+
+    @Test
+    fun thePictureFillsAWindowOfItsShape() {
+        val tall = 1080f / 2400
+        assertEquals(PicturePlace.FOOT, PictureMath.place(412f, 915f, tall))
+        assertEquals("sideways the picture is wide too", PicturePlace.END, PictureMath.place(915f, 412f, 1 / tall))
+        // 2K and 4K are rounded to whole pixels.
+        for (size in PictureMath.sizes(1080, 2340, null)) {
+            assertEquals(size.label, PicturePlace.FOOT, PictureMath.place(1080f, 2340f, size.width.toFloat() / size.height))
+        }
+    }
+
+    /** In split screen the whole picture shows, where the most of it does. */
+    @Test
+    fun inAWindowOfAnotherShapeThePictureIsBesideTheControls() {
+        val tall = 1080f / 2400
+        assertEquals(PicturePlace.BESIDE, PictureMath.place(412f, 450f, tall))
+        assertEquals(PicturePlace.BESIDE, PictureMath.place(412f, 850f, tall))
+        assertEquals(PicturePlace.UNDER, PictureMath.place(450f, 412f, 1 / tall))
+        assertFalse(PicturePlace.BESIDE.fills || PicturePlace.UNDER.fills)
+    }
+
+    @Test
+    fun aDraggedPictureHasAMillionPixelsAtMost() {
+        assertEquals("a small one is drawn whole", 1f, PictureMath.dragScale(500, 1000))
+        for ((w, h) in listOf(1080 to 2400, 1440 to 3200, 2400 to 1080)) {
+            val scale = PictureMath.dragScale(w, h)
+            assertEquals("$w × $h", 1_000_000f, w * scale * (h * scale), 1_000f)
+        }
+        assertEquals(1f, PictureMath.dragScale(0, 0))
+    }
+
+    @Test
+    fun theBarsIconsAreDarkOverALightPicture() {
+        fun light(vararg colors: Long) = PictureMath.light(IntArray(colors.size) { colors[it].toInt() })
+        assertFalse(light(0xFF191724, 0xFF5A4B5F))
+        assertTrue(light(0xFFFAF4ED, 0xFFD2C8C4))
+        assertTrue("a day's sky", light(0xFF78AADC))
+        assertFalse("nothing read", light())
     }
 
     @Test
