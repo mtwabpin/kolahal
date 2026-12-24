@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:18]
+// LAST_UPDATED: [2026-12-25 Fri 00:22]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -56,13 +56,6 @@ enum class WidgetLook(val id: String, val label: String) {
         private val forPictures = listOf(PLAIN, TONAL, SHAPE)
         private val withoutShape = entries - SHAPE
 
-        /** The kinds with one drawing, which a look only colors. */
-        private val ofTheirOwn = listOf(
-            WidgetKind.TILES, WidgetKind.COLUMNS, WidgetKind.TABLE, WidgetKind.CODE, WidgetKind.TERMINAL,
-            WidgetKind.CHOICE, WidgetKind.COUNTER, WidgetKind.SHARE, WidgetKind.TRIP, WidgetKind.DECK, WidgetKind.SHADER,
-            WidgetKind.WEB,
-        )
-
         /**
          * The looks that change how a card of [kind] looks, so the only ones offered for it. All of
          * them but [NOW] when the kind isn't known yet (a widget that has shown nothing).
@@ -80,8 +73,13 @@ enum class WidgetLook(val id: String, val label: String) {
             WidgetKind.IMAGE -> forPictures
             WidgetKind.BUTTONS, WidgetKind.TOGGLES, WidgetKind.MEDIA -> withoutBold
             WidgetKind.VERSUS -> withoutShape
-            in ofTheirOwn -> listOf(PLAIN, TONAL)
-            else -> entries
+            // One drawing each, which a look only colors.
+            WidgetKind.TILES, WidgetKind.COLUMNS, WidgetKind.TABLE, WidgetKind.CODE, WidgetKind.TERMINAL,
+            WidgetKind.CHOICE, WidgetKind.COUNTER, WidgetKind.SHARE, WidgetKind.TRIP, WidgetKind.DECK, WidgetKind.SHADER,
+            WidgetKind.WEB -> listOf(PLAIN, TONAL)
+            // No else: a new kind has to say here which looks draw it.
+            null, WidgetKind.STAT, WidgetKind.TEXT, WidgetKind.LIST, WidgetKind.PROGRESS, WidgetKind.CHART,
+            WidgetKind.COUNTDOWN, WidgetKind.CLOCK, WidgetKind.AGENDA, WidgetKind.SKY -> entries
         }.let { if (kind == null || kind in withPoster) it else it - POSTER }
             .let { ownLooks(it - ownOnly, builtin) }
             .let { if (kind == WidgetKind.AGENDA) it else it - NOW }

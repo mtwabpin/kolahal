@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:43]
+// LAST_UPDATED: [2026-12-25 Fri 00:22]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -180,10 +180,16 @@ internal val LocalPageKey = compositionLocalOf { PageKey(0, null) }
  * Whether a card of [spec] on a plugin's page is as tall as its content: a table, a text, an agenda or switches.
  * [WidgetCard] lays such a card out as a large one at any height, the layout its height was counted
  * for. A stat is not one: it keeps its wide layout while every value fits in it ([pageStatDp]).
+ * There is no else: a new kind has to say it here, and one that grows needs its height in [PluginPageScreen] too.
  */
-internal fun growsOnPage(spec: WidgetSpec?): Boolean =
-    spec is WidgetSpec.Table || spec is WidgetSpec.Text || spec is WidgetSpec.Agenda ||
-        spec is WidgetSpec.Toggles
+internal fun growsOnPage(spec: WidgetSpec?): Boolean = when (spec) {
+    is WidgetSpec.Table, is WidgetSpec.Text, is WidgetSpec.Agenda, is WidgetSpec.Toggles -> true
+    null, is WidgetSpec.Stat, is WidgetSpec.Rows, is WidgetSpec.Progress, is WidgetSpec.Chart, is WidgetSpec.Countdown,
+    is WidgetSpec.Buttons, is WidgetSpec.Clock, is WidgetSpec.Image, is WidgetSpec.Versus, is WidgetSpec.Sky,
+    is WidgetSpec.Tiles, is WidgetSpec.Columns, is WidgetSpec.Code, is WidgetSpec.Terminal, is WidgetSpec.Choice,
+    is WidgetSpec.Counter, is WidgetSpec.Share, is WidgetSpec.Trip, is WidgetSpec.Deck, is WidgetSpec.Shader,
+    is WidgetSpec.Web, is WidgetSpec.Media -> false
+}
 
 /** The least height [WidgetSizes.box] lays out as large, in dp: a card that [growsOnPage] is laid out at this height or more. */
 internal const val LARGE_LAYOUT_DP = 150
