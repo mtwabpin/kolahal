@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:33]
+// LAST_UPDATED: [2026-12-25 Fri 00:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -97,6 +97,8 @@ class StoresTest {
         Folder("ShaderImages.kt", "shader-images/", toCloud = false),
         Folder("Shaders.kt", "shaders/", toCloud = true),
         Folder("Themes.kt", "themes/", toCloud = true),
+        // Its count of the times the wallpaper stopped, in WallpaperState's folder.
+        Folder("WallpaperGuard.kt", "wallpaper/", toCloud = false, toNewPhone = false),
         Folder("WallpaperState.kt", "wallpaper/", toCloud = false, toNewPhone = false),
     )
 
