@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 01:30]
+// LAST_UPDATED: [2026-12-25 Fri 01:31]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -466,6 +466,22 @@ class ScriptEngineTest {
     fun nothingInARowIsAnEmptyCell() {
         assertEquals("true", lua("tostring(fmt.table({ { 'a', nil, 'c' } }) == fmt.table({ { 'a', '', 'c' } }))"))
         assertEquals("true", js("String(fmt.table([['a', null, 'c']]) === fmt.table([['a', '', 'c']]))"))
+    }
+
+    /** A pause with a fraction is one, in both languages, and so is one written as text. */
+    @Test
+    fun sleepTakesAnyNumber() {
+        for (run in listOf<() -> Unit>(
+            { lua("sleep(1200 / 3.5)", repl = false) },
+            { lua("sleep('343')", repl = false) },
+            { js("await sleep(1200 / 3.5)", repl = false) },
+            { js("await sleep('343')", repl = false) },
+        )) {
+            val started = System.nanoTime()
+            run()
+            val took = (System.nanoTime() - started) / 1_000_000
+            assertTrue("took $took ms", took >= 340)
+        }
     }
 
     /** End to end: snippet goes through WorkManager into the :script process and back via the DB. */

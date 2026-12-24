@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 15:09]
+// LAST_UPDATED: [2026-12-25 Fri 01:31]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -199,7 +199,7 @@ class JsEngine : ScriptEngine {
                     toJs(
                         host.httpCached(
                             args.req(),
-                            (args.getOrNull(1) as? Number)?.toInt() ?: 600
+                            HostApi.cachedSeconds(args.getOrNull(1))
                         )
                     )
                 }
@@ -354,7 +354,7 @@ class JsEngine : ScriptEngine {
         }
         js.asyncFunction("sleep") { args ->
             host.sleepAsync(
-                (args.getOrNull(0) as? Number)?.toLong() ?: 0L
+                HostApi.sleepMs(args.getOrNull(0))
             )
         }
         js.define("rss") {

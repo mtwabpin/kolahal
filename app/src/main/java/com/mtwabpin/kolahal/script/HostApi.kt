@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 01:10]
+// LAST_UPDATED: [2026-12-25 Fri 01:31]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -2457,6 +2457,26 @@ class HostApi(
 
         /** The longest status line (characters): the first line of its text, cut. */
         internal const val STATUS_MAX = 80
+
+        /**
+         * [v], a number given to `sleep` or `http.cached`, without its fraction, or null when it is none.
+         * A number written as text counts, as a run's arguments are texts. Both languages read it here:
+         * Lua's own reading as a whole number gives 0 for one with a fraction, such as 1000 / 3.
+         */
+        private fun whole(v: Any?): Long? = when (v) {
+            is Number -> v.toDouble()
+            is String -> v.trim().toDoubleOrNull()
+            else -> null
+        }?.toLong()
+
+        /** The milliseconds `sleep([v])` waits. Anything but a number is no wait. */
+        internal fun sleepMs(v: Any?): Long = whole(v) ?: 0L
+
+        /** For how many seconds `http.cached(url, [v])` keeps a response: [CACHED_S] without a number. */
+        internal fun cachedSeconds(v: Any?): Int =
+            whole(v)?.coerceIn(0L, Int.MAX_VALUE.toLong())?.toInt() ?: CACHED_S
+
+        private const val CACHED_S = 600
 
         /** The longest pause `sleep` takes (milliseconds). */
         const val SLEEP_MAX_MS = 5_000L

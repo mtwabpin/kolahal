@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-28 Sat 16:30]
+// LAST_UPDATED: [2026-12-25 Fri 01:31]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -9,6 +9,26 @@ import org.junit.Test
 
 /** A request's `timeout` ([HostApi.requestTimeoutMs]) and the room a run makes for it ([HostApi.stretchedEnd]). */
 class HttpTimeoutTest {
+    /** `sleep(1000 / 3)` waits 333 ms in both languages, and a number written as text counts. */
+    @Test
+    fun aPauseDropsItsFraction() {
+        assertEquals(333L, HostApi.sleepMs(1000.0 / 3))
+        assertEquals(1000L, HostApi.sleepMs(1000L))
+        assertEquals(500L, HostApi.sleepMs(" 500 "))
+        assertEquals(Long.MAX_VALUE, HostApi.sleepMs(Double.POSITIVE_INFINITY))
+        for (none in listOf(null, "soon", true, Double.NaN)) assertEquals(0L, HostApi.sleepMs(none))
+    }
+
+    /** `http.cached(url, seconds)`: 600 without a number, and one too large is the longest there is. */
+    @Test
+    fun aCachedResponseIsKeptForTheSecondsGiven() {
+        assertEquals(85, HostApi.cachedSeconds(600.0 / 7))
+        assertEquals(3600, HostApi.cachedSeconds("3600"))
+        assertEquals(0, HostApi.cachedSeconds(-5))
+        assertEquals(Int.MAX_VALUE, HostApi.cachedSeconds(1.0e10))
+        for (none in listOf(null, "soon", true)) assertEquals(600, HostApi.cachedSeconds(none))
+    }
+
     @Test
     fun missingKeepsTheUsualWait() {
         assertNull(HostApi.requestTimeoutMs(null))

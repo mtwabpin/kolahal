@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 01:30]
+// LAST_UPDATED: [2026-12-25 Fri 01:31]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -230,12 +230,12 @@ class LuaEngine : ScriptEngine {
         lua.table(
             "http",
             "get" to { l: Lua -> l.pushValue(host.httpGet(l.checkString(), l.mapArg(2))); 1 },
-            // No lifetime, or nil, means the documented 600 s. (Reading nil as a number would give 0: never cached.)
+            // Reading nil as a number would give 0: never cached.
             "cached" to { l: Lua ->
                 l.pushValue(
                     host.httpCached(
                         l.checkString(),
-                        if (l.isNumber(2)) l.toInteger(2).toInt() else 600
+                        HostApi.cachedSeconds(if (l.isNumber(2)) l.toNumber(2) else null)
                     )
                 ); 1
             },
@@ -391,7 +391,7 @@ class LuaEngine : ScriptEngine {
             },
         )
         lua.global("sleep") { l ->
-            host.sleep(l.toInteger(1))
+            host.sleep(HostApi.sleepMs(if (l.isNumber(1)) l.toNumber(1) else null))
             0
         }
         lua.table(
