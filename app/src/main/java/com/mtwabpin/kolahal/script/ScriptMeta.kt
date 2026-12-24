@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 13:03]
+// LAST_UPDATED: [2026-12-24 Thu 13:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -133,9 +133,9 @@ object ScriptMeta {
      * - `commands`: launcher.run (terminal commands and other scripts)
      * - `dnd`: device.dnd and device.setDnd (Do Not Disturb)
      * - `work`: device.work and device.setWork (the work profile)
-     * - `todos`: todos.list and todos.setDone (your to-do list: reading it, and marking a todo done or open)
+     * - `todos`: todos.list, todos.setDone and the `@on todo` trigger (your to-do list: reading it, and marking a todo done or open)
      * - `notes`: notes.list
-     * - `reminders`: reminders.list
+     * - `reminders`: reminders.list and the `@on reminder` trigger
      * - `calendar`: calendar.events (the phone's calendar; Kolahal also needs Android's calendar permission)
      * - `feeds`: feeds.unread (the unread items of the feeds you follow)
      * - `usage`: usage.* (your screen time, data use and unused apps)
@@ -201,9 +201,13 @@ object ScriptMeta {
     fun usesNames(rest: String): List<String> =
         rest.split(',', ' ', '\t').map { it.trim().lowercase() }.filter { it.isNotEmpty() }
 
-    /** Events a script can subscribe to with `@on`. */
+    /** Events a script can subscribe to with `@on`. Those of [EventTable] are listened for only while a script uses them. */
     val EVENTS =
-        listOf("unlock", "charger", "unplug", "wifi", "offline", "vpn", "notification", "boot", "headset")
+        listOf("unlock", "charger", "unplug", "wifi", "offline", "vpn", "notification", "boot", "headset") + EventTable.NAMES
+
+    /** The events that tell about your data, and the `@uses` item without which each runs nothing ([ScriptAccess.Grants.runsOn]). */
+    val EVENT_USES: Map<String, String> = mapOf("notification" to "notifications") +
+        EventTable.ROWS.mapNotNull { row -> row.uses?.let { row.name to it } }
 
     /** Whether it runs by its name: it says `@command`, or it has a screen of its own ([isScreen]). */
     fun isCommand(code: String) = command.containsMatchIn(code) || isScreen(code)
@@ -306,7 +310,7 @@ object ScriptMeta {
             "id" to PlannedRuns.DEFAULT_ID,
             "at" to System.currentTimeMillis() / 1000,
         )
-        else -> mapOf("name" to name)
+        else -> mapOf("name" to name) + EventTable.row(name)?.sample?.invoke().orEmpty()
     }
 
     private val onlineRef = Regex("""\b(http|rss)\s*\.\s*\w""")

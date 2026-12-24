@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:41]
+// LAST_UPDATED: [2026-12-24 Thu 13:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -785,7 +785,7 @@ private fun AccessPill(label: String, on: Boolean, icon: Int?, onToggle: () -> U
     )
 }
 
-/** An icon for every access and event pill, so the pills look alike. ScriptUsesTest checks that each `@uses` item has one. */
+/** An icon for every access and event pill, so the pills look alike. ScriptUsesTest checks that each `@uses` item has one, EventTableTest each event. */
 internal val PILL_ICONS = mapOf(
     ScriptAccess.INTERNET to R.drawable.ic_public,
     "clipboard" to R.drawable.ic_clipboard,
@@ -804,6 +804,16 @@ internal val PILL_ICONS = mapOf(
     "vpn" to R.drawable.ic_key,
     "notification" to R.drawable.ic_notifications,
     "boot" to R.drawable.ic_restart,
+    "battery" to R.drawable.ic_battery,
+    "screen-off" to R.drawable.ic_power,
+    "do-not-disturb" to R.drawable.ic_do_not_disturb,
+    "ringer" to R.drawable.ic_volume,
+    "power-saver" to R.drawable.ic_battery,
+    "airplane" to R.drawable.ic_cloud_off,
+    "theme" to R.drawable.ic_palette,
+    "alarm" to R.drawable.ic_alarm,
+    "todo" to R.drawable.ic_check,
+    "reminder" to R.drawable.ic_alarm,
     "todos" to R.drawable.ic_check,
     "notes" to R.drawable.ic_edit,
     "reminders" to R.drawable.ic_alarm,

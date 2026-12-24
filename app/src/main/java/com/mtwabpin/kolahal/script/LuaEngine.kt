@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 13:03]
+// LAST_UPDATED: [2026-12-24 Thu 13:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -352,7 +352,7 @@ class LuaEngine : ScriptEngine {
         lua.table("form", "error" to { l: Lua -> host.formError(l.str(1).orEmpty(), l.str(2)); 0 })
         lua.table("web", "open" to { l: Lua -> l.push(host.webOpen(l.checkString())); 1 })
         // Your own lists, each behind the `@uses` item of its name ([HostData]). One HostData for the run: it counts the todos the run changes.
-        val data = HostData(host.context, host::may, host::live, host::logError)
+        val data = HostData(host.context, host::may, host::live, host::logError, host.eventChain)
         lua.table(
             "todos",
             "list" to { l: Lua -> l.pushValue(data.todosList()); 1 },

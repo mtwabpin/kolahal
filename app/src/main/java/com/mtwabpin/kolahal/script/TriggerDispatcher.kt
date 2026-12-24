@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:28]
+// LAST_UPDATED: [2026-12-24 Thu 13:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -18,22 +18,31 @@ import android.os.SystemClock
 import android.provider.Settings
 import androidx.core.content.ContextCompat
 import androidx.core.content.edit
+import androidx.work.Operation
+import com.mtwabpin.kolahal.data.Script
 import com.mtwabpin.kolahal.data.ScriptRepository
 import com.mtwabpin.kolahal.data.Singleton
 import com.mtwabpin.kolahal.data.Stores
 import com.mtwabpin.kolahal.data.takeWhole
+import com.mtwabpin.kolahal.productivity.Reminder
+import com.mtwabpin.kolahal.productivity.TodoStore
 import com.mtwabpin.kolahal.status.DeviceStatus
 import com.mtwabpin.kolahal.status.NetworkKind
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
+import java.util.concurrent.TimeUnit
 
 /**
  * Runs scripts subscribed with `@on <event>` when the event happens. It lives in the UI process,
@@ -46,18 +55,38 @@ import kotlinx.coroutines.launch
  * notifications: once per app). So a flapping charger or a chatty app can't start a storm of runs. A charger or a network
  * that changes back within that time runs the script when it is over, so the script ends with what is true ([EventLimit]).
  * `vpn` has a settling time instead ([vpnChanges]).
+ *
+ * The events of [EventTable] are listened for only while a script that is on uses them ([EventWatch]): the plugins are
+ * looked at once a start has read them ([scriptsRead]) and after each change of them. `todo` and `reminder` come from
+ * the one place where a todo is done and a reminder is due. No event runs a script whose own event run led to it
+ * ([EventCauses]).
  */
 class TriggerDispatcher private constructor(private val context: Context) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
     private val main = Handler(Looper.getMainLooper())
 
     /** Enabled scripts with `@on`. Reloaded when [ScriptRepository.version] changes. */
+    @Volatile
     private var subscriptions: List<Subscription> = emptyList()
+
+    /** The version [subscriptions] are of. Used under [loading] only, as is the read of them. */
     private var loadedVersion = -1L
+    private val loading = Any()
 
     /** Which events run a script now, and which wait. Used on [scope] only. */
-    private val limit = EventLimit<Map<String, Any?>>(DEBOUNCE_MS)
+    private val limit = EventLimit<Told>(DEBOUNCE_MS)
 
+    /** What a run gets: its `event`, and the plugins whose event runs led to that event ([EventCauses]). */
+    private class Told(val event: Map<String, Any?>, val chain: Set<Long>)
+
+    /** Listens for the events of [EventTable] that a plugin uses. Used on [scope] only. */
+    private val watch = EventWatch(EventTable.sources(context), post = { scope.launch { it() } }) { event, state, payload ->
+        val chain = runCatching { EventCauses.of(context, event, state) }.getOrDefault(emptySet())
+        deliver(event, SystemClock.elapsedRealtime(), state = state, chain = chain) { payload }
+        setTimer()
+    }
+
+    @Volatile
     private var started = false
 
     /** The last default-network kind ("wifi", "other", "offline"), so events fire only on changes. */
@@ -71,6 +100,7 @@ class TriggerDispatcher private constructor(private val context: Context) {
         registerHeadset()
         registerNetwork()
         watchVpn()
+        followChanges()
         // This reads its prefs from disk, so it must not run on the main thread at start-up.
         Thread { runCatching { checkBoot() } }.start()
     }
@@ -79,23 +109,84 @@ class TriggerDispatcher private constructor(private val context: Context) {
     fun fire(event: String, payload: Map<String, Any?> = emptyMap()) {
         val now = SystemClock.elapsedRealtime()
         scope.launch {
-            runCatching {
-                refresh()
-                // A script whose `@on notification` names other apps is not started at all.
-                val targets = targets(subscriptions, event, payload["pkg"] as? String)
-                if (targets.isEmpty()) return@runCatching
-                val data = mapOf("name" to event) + payload.filterValues { it != null }
-                    .mapValues { (_, v) -> clip(v) }
-                val part = if (event == "notification") payload["pkg"].toString() else ""
-                for (id in targets) {
-                    // A VPN's off soon after its on must still run: without it the plugin would take the VPN to be on.
-                    if (event != "vpn" && !limit.happened(id, event, data, now, part)) continue
-                    // If one script's run can't be queued, the other scripts must still get the event.
-                    runCatching { ScriptScheduler.runForEvent(context, id, data) }
-                }
-                limit.trim(now)
-            }
+            val part = if (event == "notification") payload["pkg"].toString() else ""
+            deliver(event, now, pkg = payload["pkg"] as? String, part = part) { payload }
             setTimer()
+        }
+    }
+
+    /**
+     * Starts a run of every script that [event], which happened at [now], is for, and returns what was queued. On [scope] only.
+     * - [payload] is asked for only when there is such a script. Null: it is over already, and nothing runs.
+     * - [part] and [state] are [EventLimit.happened]'s; [pkg] is a notification's app.
+     * - The scripts of [chain] get none, as their own event runs led to it ([EventCauses]).
+     */
+    private fun deliver(
+        event: String,
+        now: Long,
+        pkg: String? = null,
+        part: String = "",
+        state: String? = null,
+        chain: Set<Long> = emptySet(),
+        payload: () -> Map<String, Any?>?,
+    ): List<Operation> {
+        val queued = ArrayList<Operation>()
+        runCatching {
+            refresh()
+            // A script whose `@on notification` names other apps is not started at all.
+            val targets = targets(subscriptions, event, pkg)
+            if (targets.isEmpty()) return@runCatching
+            val data = mapOf("name" to event) + (payload() ?: return@runCatching).filterValues { it != null }
+                .mapValues { (_, v) -> clip(v) }
+            if (state != null) for (id in targets) if (id in chain) limit.made(id, event, state)
+            for (id in EventCauses.others(targets, chain)) {
+                // A VPN's off soon after its on must still run: without it the plugin would take the VPN to be on.
+                if (event != "vpn" && !limit.happened(id, event, Told(data, chain), now, part, state)) continue
+                // If one script's run can't be queued, the other scripts must still get the event.
+                runCatching { ScriptScheduler.runForEvent(context, id, data, chain) }.getOrNull()?.let { queued += it }
+            }
+            limit.trim(now)
+        }
+        return queued
+    }
+
+    /** The todo [id] is done ([TodoStore.mark]). Safe to call from any thread, in the main process. */
+    fun todoDone(id: Long, chain: Set<Long> = emptySet()) {
+        todoRuns(id, chain)
+    }
+
+    /** [todoDone], for a receiver: returns once the runs are in the queue. Not on the main thread. */
+    fun todoDoneNow(id: Long, chain: Set<Long>) = untilQueued(todoRuns(id, chain))
+
+    private fun todoRuns(id: Long, chain: Set<Long>): Deferred<List<Operation>> {
+        val now = SystemClock.elapsedRealtime()
+        return scope.async {
+            deliver(EventTable.TODO, now, part = "$id", chain = chain) {
+                // Opened again or deleted since: it isn't done.
+                TodoStore.get(context).byId(id)?.takeIf { it.done }?.let { todoRow(it) }
+            }
+        }
+    }
+
+    /**
+     * The reminder [r] is due, whatever set it. [r] is as it was then: one that repeats has its next time by now. Returns
+     * once the runs are in the queue: Android may have started Kolahal for the reminder, and may stop it right after.
+     * Not on the main thread.
+     */
+    fun reminderDue(r: Reminder) {
+        val now = SystemClock.elapsedRealtime()
+        untilQueued(scope.async {
+            val chain = runCatching { EventCauses.ofReminder(context, r.id) }.getOrDefault(emptySet())
+            deliver(EventTable.REMINDER, now, part = "${r.id}", chain = chain) { reminderRow(r) }
+        })
+    }
+
+    /** Waits for [runs] to be stored by WorkManager, which starts them also when this process is stopped. For some seconds at most. */
+    private fun untilQueued(runs: Deferred<List<Operation>>) {
+        val end = SystemClock.elapsedRealtime() + QUEUE_MS
+        val queued = runBlocking { withTimeoutOrNull(QUEUE_MS) { runs.await() } }.orEmpty()
+        for (operation in queued) runCatching {
+            operation.result.get((end - SystemClock.elapsedRealtime()).coerceAtLeast(0), TimeUnit.MILLISECONDS)
         }
     }
 
@@ -129,7 +220,7 @@ class TriggerDispatcher private constructor(private val context: Context) {
             val due = limit.due(SystemClock.elapsedRealtime())
             if (due.isNotEmpty()) refresh()
             for (w in due) if (w.id in targets(subscriptions, w.event, null)) {
-                runCatching { ScriptScheduler.runForEvent(context, w.id, w.what) }
+                runCatching { ScriptScheduler.runForEvent(context, w.id, w.what.event, w.what.chain) }
             }
         }
         setTimer()
@@ -147,15 +238,48 @@ class TriggerDispatcher private constructor(private val context: Context) {
     @Volatile
     private var notificationReaders = false
 
-    private fun refresh() {
+    private fun refresh() = synchronized(loading) {
         val v = ScriptRepository.version.get()
-        if (v == loadedVersion) return
-        val enabled = ScriptRepository.get(context).all().filter { it.enabled }
+        if (v != loadedVersion) load(ScriptRepository.get(context).all(), v)
+    }
+
+    /**
+     * [all] the scripts, as they were at [version] or later. A start reads them for their timers anyway
+     * ([ScriptScheduler.syncAll]), so which events to listen for costs it no read of its own.
+     */
+    fun scriptsRead(all: List<Script>, version: Long) = synchronized(loading) {
+        if (version > loadedVersion) load(all, version)
+    }
+
+    /** Under [loading] only. */
+    private fun load(all: List<Script>, version: Long) {
+        val enabled = all.filter { it.enabled }
         subscriptions = enabled.map { Subscription.of(it.id, it.code, it.grants) }
             .filter { it.events.isNotEmpty() }
         notificationReaders = enabled.any { it.grants.allows("notifications") }
-        loadedVersion = v
+        loadedVersion = version
+        if (started) scope.launch { followWanted() }
     }
+
+    /** Listens for what the scripts that are on use now, and for nothing else of [EventTable]. On [scope] only. */
+    private fun followWanted() = watch.follow(subscriptions.flatMapTo(HashSet()) { it.events })
+
+    /**
+     * Follows the scripts: one that is added, changed, switched, deleted or allowed something may start or end the
+     * listening for an event. Changes that come together, as those of an install, are one look.
+     */
+    @OptIn(FlowPreview::class)
+    private fun followChanges() {
+        // Those a start has read by now.
+        scope.launch { followWanted() }
+        scope.launch {
+            // 0: nothing has changed since the start, whose own read is on its way.
+            ScriptRepository.changes.debounce(TOGETHER_MS).collect { if (it > 0) runCatching { refresh() } }
+        }
+    }
+
+    /** The events of [EventTable] it listens for now. */
+    internal val followed: Set<String> get() = watch.followed
 
     private fun registerPower() {
         val filter = IntentFilter().apply {
@@ -281,13 +405,13 @@ class TriggerDispatcher private constructor(private val context: Context) {
             /**
              * The script's subscription from its [code] and its [grants]. Events the user switched off
              * don't run the script. A notification's text only goes to scripts that declare
-             * `@uses notifications` and are allowed it.
+             * `@uses notifications` and are allowed it, and a todo and a reminder likewise ([ScriptMeta.EVENT_USES]).
              */
             fun of(id: Long, code: String, grants: ScriptAccess.Grants): Subscription {
                 val parsed = ScriptMeta.parse(code)
                 return Subscription(
                     id,
-                    parsed.events.filter { grants.allows(it) && (it != "notification" || grants.allows("notifications")) },
+                    parsed.events.filter(grants::runsOn),
                     parsed.notificationApps?.toSet(),
                 )
             }
@@ -299,6 +423,10 @@ class TriggerDispatcher private constructor(private val context: Context) {
         private const val OFFLINE_CONFIRM_MS = 3_000L
         private const val VPN_SETTLE_MS = 3_000L
         private const val MAX_TEXT = 2_000
+        private const val TOGETHER_MS = 300L
+
+        /** How long a receiver waits for its runs to be queued. Android gives it ten seconds. */
+        private const val QUEUE_MS = 4_000L
 
         /** The ids of the scripts that [event] runs. A notification from [pkg] runs only those for its app ([ScriptMeta.runsFor]). */
         internal fun targets(subscriptions: List<Subscription>, event: String, pkg: String?): List<Long> =

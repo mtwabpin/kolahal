@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 13:03]
+// LAST_UPDATED: [2026-12-24 Thu 13:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -32,6 +32,10 @@ import com.mtwabpin.kolahal.widgets.PlacedIds
 import com.mtwabpin.kolahal.widgets.WidgetHost
 import com.mtwabpin.kolahal.widgets.WidgetRef
 import com.mtwabpin.kolahal.widgets.WidgetStates
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import java.io.IOException
 
 enum class ScriptLang(val ext: String) {
@@ -836,7 +840,8 @@ class ScriptRepository private constructor(private val context: Context) {
 
     /** After every write: the caches reload, and the share menus of other apps have what the plugins take now. */
     private fun changed() {
-        version.incrementAndGet()
+        val now = version.incrementAndGet()
+        written.update { maxOf(it, now) }
         ShareTargets.sync(context)
     }
 
@@ -943,5 +948,10 @@ class ScriptRepository private constructor(private val context: Context) {
 
         /** Incremented on every write in this process. Caches compare it to know when to reload. */
         val version = java.util.concurrent.atomic.AtomicLong()
+
+        private val written = MutableStateFlow(0L)
+
+        /** [version], for who acts on a change by itself: 0 until the first write. */
+        val changes: StateFlow<Long> = written.asStateFlow()
     }
 }

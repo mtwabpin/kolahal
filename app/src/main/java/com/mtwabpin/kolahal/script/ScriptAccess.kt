@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 13:03]
+// LAST_UPDATED: [2026-12-24 Thu 13:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -131,7 +131,9 @@ object ScriptAccess {
         PluginWallpaper.USES -> "Sets a picture as the wallpaper of the home screen, the lock screen or both, which Android can't undo; when off, a run that asks for it stops"
         PluginItems.USES -> "Adds todos, notes and reminders, and can't read, change or delete those you have; when off, a run that adds one stops"
         "vpn" -> "Runs when a VPN goes on or off (@on vpn)"
-        else -> "Runs when this happens (@on $item)"
+        else -> EventTable.row(item)?.let { row ->
+            "Runs when ${row.happens}" + row.uses?.let { ", with ${label(it)} allowed" }.orEmpty() + " (@on $item)"
+        } ?: "Runs when this happens (@on $item)"
     }
 
     /**
@@ -236,6 +238,12 @@ object ScriptAccess {
             else -> values[item] != false
         }
 
+        /**
+         * Whether [event] runs the script: its switch is on, and so is the `@uses` item it needs, if it tells about your
+         * data ([ScriptMeta.EVENT_USES]).
+         */
+        fun runsOn(event: String): Boolean = allows(event) && ScriptMeta.EVENT_USES[event]?.let(::allows) != false
+
         /** Items that are declared but not yet allowed or switched off. Switching the script on asks for these. */
         val undecided: List<String> get() = declared.filter { it !in values }
     }
@@ -299,6 +307,16 @@ object ScriptAccess {
         "notification" to "Starts a run on a notification, and only with notifications allowed: that item is the private one",
         "boot" to "Starts a run after a restart; the event carries the uptime",
         "headset" to "Starts a run when a headset connects; the event carries its kind and name",
+        "battery" to "Starts a run when the battery gets low or is fine again; the event carries its level",
+        "screen-off" to "Starts a run when the screen goes off; the event carries nothing",
+        EventTable.DND to "Starts a run when Do Not Disturb goes on or off; the event carries which",
+        EventTable.RINGER to "Starts a run when the ringer changes; the event carries its mode",
+        "power-saver" to "Starts a run when power saving goes on or off; the event carries which",
+        "airplane" to "Starts a run when airplane mode goes on or off; the event carries which",
+        "theme" to "Starts a run when the phone's dark theme goes on or off; the event carries which",
+        "alarm" to "Starts a run when the next alarm changes; the event carries its time, and no name",
+        EventTable.TODO to "Starts a run when a todo is done, and only with todos allowed: that item is the private one",
+        EventTable.REMINDER to "Starts a run when a reminder is due, and only with reminders allowed: that item is the private one",
     )
 
     /**
