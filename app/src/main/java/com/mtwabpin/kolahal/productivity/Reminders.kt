@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 14:14]
+// LAST_UPDATED: [2026-12-25 Fri 00:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
@@ -8,6 +8,8 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import android.os.SystemClock
+import android.provider.Settings
 import androidx.core.content.edit
 import com.mtwabpin.kolahal.data.Lab
 import com.mtwabpin.kolahal.data.LogContext
@@ -95,12 +97,14 @@ object ReminderScheduler {
      * - Only the earliest [MAX_ALARMS] reminders get an alarm. Each fired alarm makes room for the next.
      * - If the time zone changed while Kolahal wasn't running, nothing saw the change. So this first
      *   moves the repeating reminders, and the todos' reminders, to the new zone.
+     * - The same for a clock that was set back meanwhile ([followClock]).
      */
     fun rescheduleAll(context: Context) {
         if (zoneChanged(context)) {
             moveToZone(context)
             todosToZone(context)
         }
+        moveAfterClockBack(context)
         ReminderStore.get(context).all().sortedBy { it.at }.take(MAX_ALARMS)
             .forEach { schedule(context, it) }
     }
@@ -118,6 +122,7 @@ object ReminderScheduler {
     fun passRestored(context: Context, now: Long = System.currentTimeMillis()) {
         TodoStore.get(context).forgetGoneReminders()
         EventCauses.forgetReminders(context)
+        forgetWentOff(context) { true }
         val store = ReminderStore.get(context)
         val zone = ZoneId.systemDefault()
         val after = LocalDateTime.ofInstant(Instant.ofEpochMilli(now), zone)
@@ -155,6 +160,60 @@ object ReminderScheduler {
         zoneChanged(context)
         todosToZone(context)
         if (moveToZone(context)) rescheduleAll(context)
+    }
+
+    /**
+     * Call when the clock was set. A repeating reminder that went off while the clock was ahead has its next time from
+     * there, maybe a year away: it goes back to the next of its times by the clock as it is now ([WentOff]). One that
+     * went off a moment ago, before the clock was set back a few minutes, doesn't go off again at once.
+     */
+    fun followClock(context: Context) {
+        if (moveAfterClockBack(context)) rescheduleAll(context)
+    }
+
+    /** Moves reminders like [followClock], but doesn't set the alarms. Returns true when one moved. */
+    private fun moveAfterClockBack(context: Context): Boolean {
+        val store = ReminderStore.get(context)
+        val prefs = Stores.REMINDERS.open(context)
+        val zone = ZoneId.systemDefault()
+        val now = clocks(context)
+        val all = store.all()
+        var moved = false
+        for (r in all) {
+            val went = WentOff.read(prefs.getString("$WENT${r.id}", null)) ?: continue
+            // An unreadable rule leaves the reminder as it is.
+            val back = runCatching { WentOff.afterClockBack(r, went, now, zone) }.getOrNull() ?: continue
+            if (back.at != r.at) {
+                store.setAt(r.id, back.at)
+                moved = true
+            }
+            if (back.went != went) prefs.edit { putString("$WENT${r.id}", back.went.write()) }
+        }
+        val ids = all.mapTo(HashSet()) { it.id }
+        forgetWentOff(context) { it !in ids }
+        return moved
+    }
+
+    /** Before a repeating reminder's id: when it last went off ([WentOff]). */
+    internal const val WENT = "went:"
+
+    /** What the phone says of the time now. */
+    internal fun clocks(context: Context): Clocks = Clocks(
+        System.currentTimeMillis(),
+        SystemClock.elapsedRealtime(),
+        runCatching { Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT) }.getOrNull(),
+    )
+
+    /** Notes that [r], which repeats, went off now for its time ([Reminder.at]). */
+    fun noteWentOff(context: Context, r: Reminder) {
+        Stores.REMINDERS.open(context).edit { putString("$WENT${r.id}", WentOff(r.at, clocks(context)).write()) }
+    }
+
+    /** Drops what [noteWentOff] kept of the reminders whose id is [gone]. */
+    private fun forgetWentOff(context: Context, gone: (Long) -> Boolean) {
+        val prefs = Stores.REMINDERS.open(context)
+        val keys = prefs.all.keys.filter { key -> key.startsWith(WENT) && key.removePrefix(WENT).toLongOrNull()?.let(gone) != false }
+        if (keys.isNotEmpty()) prefs.edit { keys.forEach { remove(it) } }
     }
 
     /** Moves the todos' reminders to the phone's zone. A failure must not stop the other reminders. */
@@ -275,6 +334,8 @@ class ReminderReceiver : BroadcastReceiver() {
                         // A reminder set before 0.4.12 keeps the time it fired at from now on, as if the user asked for it.
                         store.setAt(id, next, if (r.time == null) time.toString() else null)
                         ReminderScheduler.schedule(context, r.copy(at = next))
+                        // For a clock that turns out to be ahead ([ReminderScheduler.followClock]).
+                        ReminderScheduler.noteWentOff(context, r)
                     }
                     // If there are more reminders than alarms, the next waiting reminder gets its alarm now.
                     if (store.all().size >= ReminderScheduler.MAX_ALARMS) ReminderScheduler.rescheduleAll(

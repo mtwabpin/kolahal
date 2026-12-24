@@ -299,6 +299,8 @@ remind every year mar 14 Alice's birthday
 - A repeating reminder goes off at the same time on each of its days. If you give no time, it uses 9:00.
 - It stays in the `reminders` list with its schedule.
 - It keeps the same local time in another time zone and after the clocks change.
+- If the phone's clock was set ahead and is set back, it goes off on its next day again. If the clock
+  goes back a few minutes just after it went off, it doesn't go off again at once.
 - Sometimes a time is skipped when the clocks change, for example 2:30 when clocks go from 2:00 to 3:00.
   On that night only, the reminder goes off an hour later.
 - `every year feb 29` uses the 28th in other years.

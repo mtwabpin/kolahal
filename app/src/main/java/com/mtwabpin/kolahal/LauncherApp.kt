@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 21:08]
+// LAST_UPDATED: [2026-12-25 Fri 00:34]
 // REVIEWED: no
 package com.mtwabpin.kolahal
 
@@ -404,6 +404,9 @@ class LauncherApp : Application(), Configuration.Provider {
                             )
                         }
                     }
+                } else scope.launch {
+                    // Set back after it was ahead: reminders that went off meanwhile have their next time from there.
+                    runCatching { ReminderScheduler.followClock(this@LauncherApp) }
                 }
             }
         }, IntentFilter().apply {

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 13:44]
+// LAST_UPDATED: [2026-12-25 Fri 00:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
@@ -282,6 +282,66 @@ class ReminderFiringTest {
         ReminderScheduler.followZone(context)
         assertEquals(LocalTime.of(9, 0), localTime(store.byId(asked.id)!!.at))
         assertEquals(elsewhere, store.byId(older.id)!!.at)
+    }
+
+    private val prefs get() = com.mtwabpin.kolahal.data.Stores.REMINDERS.open(context)
+
+    private fun note(r: Reminder, went: WentOff) = prefs.edit().putString("${ReminderScheduler.WENT}${r.id}", went.write()).commit()
+
+    /**
+     * The clock was a year ahead when one went off, and is right again: its next time isn't a year away. One that
+     * starts later without having gone off stays. The phone's clock itself isn't changed: what the reminder kept of it is.
+     */
+    @Test
+    fun aClockSetBackBringsItBackToItsNextDay() {
+        val zone = ZoneId.systemDefault()
+        fun at(day: LocalDate) = day.atTime(9, 0).atZone(zone).toInstant().toEpochMilli()
+        val far = LocalDate.now().plusYears(1)
+        val ahead = store.add(at(far), "firing-clock", "day", "09:00")
+        val later = store.add(at(far), "firing-starts-later", "day", "09:00")
+        val now = ReminderScheduler.clocks(context)
+        // It went off for tomorrow's time, two hours ago: tomorrow it goes off all the same.
+        note(ahead, WentOff(at(LocalDate.now().plusDays(1)), now.copy(clock = now.clock + 300L * 86_400_000, up = now.up - 2 * 3_600_000)))
+        ReminderScheduler.followClock(context)
+        val next = store.byId(ahead.id)!!.at
+        assertTrue("next at $next", next > now.clock && next <= at(LocalDate.now().plusDays(1)))
+        assertEquals(LocalTime.of(9, 0), localTime(next))
+        assertEquals(at(far), store.byId(later.id)!!.at)
+        // The note goes with the reminder.
+        store.remove(ahead.id)
+        ReminderScheduler.followClock(context)
+        assertNull(prefs.getString("${ReminderScheduler.WENT}${ahead.id}", null))
+    }
+
+    /** The clock went back a few minutes just after one went off: not again at once, but after a restart it does. */
+    @Test
+    fun aClockAFewMinutesBackDoesNotSetItOffAgainAtOnce() {
+        val zone = ZoneId.systemDefault()
+        val soon = Instant.now().plusSeconds(20 * 60).atZone(zone).withSecond(0).withNano(0)
+        val at = soon.toInstant().toEpochMilli()
+        val tomorrow = soon.plusDays(1).toInstant().toEpochMilli()
+        val r = store.add(tomorrow, "firing-back", "day", soon.toLocalTime().toString())
+        val now = ReminderScheduler.clocks(context)
+        val went = WentOff(at, now.copy(clock = at))
+        note(r, went)
+        ReminderScheduler.followClock(context)
+        assertEquals(tomorrow, store.byId(r.id)!!.at)
+        note(r, went.copy(then = went.then.copy(boot = (now.boot ?: 1) - 1)))
+        ReminderScheduler.followClock(context)
+        assertEquals(at, store.byId(r.id)!!.at)
+    }
+
+    /** One that repeats notes the time it went off for, and what the phone's clock said. */
+    @Test
+    fun aRepeatingOneNotesTheTimeItWentOffFor() {
+        val before = ReminderScheduler.clocks(context)
+        val r = store.add(before.clock - 1_000, "firing-noted", "day")
+        fire(r.id)
+        waitUntil("noted") { prefs.getString("${ReminderScheduler.WENT}${r.id}", null) != null }
+        val went = WentOff.read(prefs.getString("${ReminderScheduler.WENT}${r.id}", null))!!
+        assertEquals(r.at, went.at)
+        assertEquals(before.boot, went.then.boot)
+        assertTrue("up ${went.then.up}", went.then.up >= before.up)
     }
 
     /**
