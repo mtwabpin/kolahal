@@ -1,8 +1,9 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:55]
+// LAST_UPDATED: [2026-12-24 Thu 13:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
 import com.mtwabpin.kolahal.commands.InstantRun
+import com.mtwabpin.kolahal.data.Lab
 
 /**
  * The lessons of `help learn` (Lab's Learn commands, [com.mtwabpin.kolahal.data.Lab.Feature.LEARN]): one command each, with
@@ -25,19 +26,22 @@ object Lessons {
         val used: Set<String> = setOf(command),
     )
 
-    val ALL = listOf(
+    /** The lessons, in order. Some have another text or line while Lab's Answers or the agenda's reminders and todos are on: each line works as it is. */
+    val ALL: List<Lesson> get() = all(answers = Lab.has(Lab.Feature.ANSWERS), plans = Lab.has(Lab.Feature.AGENDA))
+
+    private fun all(answers: Boolean, plans: Boolean) = listOf(
         Lesson("todo", "Adds an item to your todo list", "todo milk", "With a date" to "todo pay rent due fri"),
         Lesson("remind", "Reminds you at the time you type", "remind 10m tea", "On a day" to "remind fri 8am gym"),
         Lesson("note", "Saves a quick note", "note buy stamps", "To see your notes" to "notes", used = setOf("note", "notes")),
         Lesson("=", "Works out a sum", "= 15% of 80", "It also converts" to "= 5 km in mi"),
         Lesson("timer", "Starts a timer in the clock app", "timer 5m", "With a label" to "timer 5m tea"),
-        Lesson("alarm", "Sets an alarm in the clock app", "alarm 7am", "On some days" to "alarm weekdays 6:30 gym"),
-        Lesson("agenda", "Shows your events, reminders and todos", "agenda", "For a week" to "agenda week"),
-        Lesson("date", "Shows the time in another place", "date tokyo", "To count the days" to "date until 14 march"),
+        Lesson("alarm", "Sets an alarm in the clock app", "alarm 7am", if (answers) "On some days" to "alarm weekdays 6:30 gym" else "With a label" to "alarm 7am gym"),
+        Lesson("agenda", if (plans) "Shows your events, reminders and todos" else "Shows your calendar events", "agenda", "For a week" to if (answers) "agenda week" else "agenda 7"),
+        Lesson("date", "Shows the time in another place", "date tokyo", if (answers) "To count the days" to "date until 14 march" else "In two places" to "date tokyo london"),
         Lesson("cal", "Shows the month as a calendar", "cal", "Another month" to "cal dec"),
         Lesson("search", "Searches the web", "search weather tomorrow", "On Wikipedia" to "wiki moon", used = setOf("search", "wiki")),
         Lesson("apps", "Shows your apps as a grid", "apps", "One to a line" to "apps -l"),
-        Lesson("usage", "Shows your time in each app today", "usage", "The day before" to "usage yesterday"),
+        Lesson("usage", "Shows your time in each app today", "usage", if (answers) "The day before" to "usage yesterday" else "Over a week" to "usage 7"),
         Lesson("storage", "Shows free space and the largest apps", "storage", "About this phone" to "fetch"),
         Lesson("alias", "Makes a short name for a command", "alias m = open maps", "To see them all" to "alias"),
         Lesson("feed", "Shows the sites you follow", "feed", "To read the new posts" to "feed read", used = setOf("feed", "feeds")),
@@ -46,7 +50,7 @@ object Lessons {
         Lesson("font", "Lists the fonts", "font", "To use one" to "font fira-code"),
         Lesson("log", "Shows only some lines of the log", "log only commands", "Every line again" to "log all"),
         Lesson("history", "Lists the commands you typed", "history", "Only some of them" to "history | grep todo"),
-        Lesson("volume", "Sets the media volume", "volume 30", "A little louder" to "volume +10"),
+        Lesson("volume", "Sets the media volume", "volume 30", "A little louder" to if (answers) "volume +10" else "volume up"),
         Lesson("torch", "Turns the flashlight on or off", "torch", "To turn it off" to "torch off"),
         Lesson("tts", "Speaks a text aloud", "tts hello", "To stop it" to "tts stop"),
         Lesson("backup", "Backs up everything to a folder", "backup", "Every week by itself" to "backup every weekly"),
