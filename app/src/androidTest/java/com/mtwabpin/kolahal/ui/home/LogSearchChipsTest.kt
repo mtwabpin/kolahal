@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:14]
+// LAST_UPDATED: [2026-12-24 Thu 17:34]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -104,8 +104,10 @@ class LogSearchChipsTest {
 
     private fun exists(tag: String) = compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
     private fun chip(word: String) = compose.onNodeWithTag("search-chip-$word")
-    private fun summary() = compose.onNodeWithTag("log-search-summary")
-        .fetchSemanticsNode().config[SemanticsProperties.Text].joinToString("") { it.text }
+
+    /** What the search says of itself; nothing until it shows, a moment after the words were typed. */
+    private fun summary() = compose.onAllNodesWithTag("log-search-summary").fetchSemanticsNodes()
+        .firstOrNull()?.config?.get(SemanticsProperties.Text).orEmpty().joinToString("") { it.text }
 
     private fun chipsAndTypedWordsAreOne(style: String) {
         val before = add("older", 2)
@@ -162,7 +164,8 @@ class LogSearchChipsTest {
         val now = add("newer", 0)
         val vm = show(style)
         type(vm, "/$token")
-        compose.waitUntil(5_000) { exists("line-$now") }
+        // The line shows in the log too, before the search does: the summary says the search is there.
+        compose.waitUntil(5_000) { exists("log-search-summary") && exists("line-$now") }
         assertTrue(!exists("search-chips"))
         type(vm, "/$token late")
         compose.waitUntil(5_000) { summary() == "No line has “$token late” · Esc or back to close" }

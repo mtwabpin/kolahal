@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:47]
+// LAST_UPDATED: [2026-12-24 Thu 17:34]
 // REVIEWED: no
 package com.mtwabpin.kolahal
 
@@ -14,6 +14,7 @@ import android.graphics.Paint
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.view.View
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.semantics.SemanticsActions
@@ -258,6 +259,26 @@ fun ComposeTestRule.keyboardDown(view: View?, idleFirst: Boolean = true) {
         WindowCompat.getInsetsController(window, v).hide(ime)
     }
     waitUntil(5_000) { ViewCompat.getRootWindowInsets(v)?.isVisible(ime) != true }
+}
+
+/**
+ * After words were typed in a field of [view]'s window: waits until the keyboard is up and what [over] matches has
+ * stood still for 300 ms. A tap's place is worked out before the tap is sent, so one on something that is still moving
+ * up with the keyboard lands beside it. A phone that shows no keyboard goes on after 2 seconds.
+ */
+fun ComposeTestRule.keyboardUp(view: View?, over: SemanticsMatcher) {
+    waitForIdle()
+    eventually(2_000) { view != null && ViewCompat.getRootWindowInsets(view)?.isVisible(WindowInsetsCompat.Type.ime()) == true }
+    var at: Rect? = null
+    var since = 0L
+    waitFor("it still moves: ${over.description}") {
+        val now = onNode(over).fetchSemanticsNode().boundsInRoot
+        if (now != at) {
+            at = now
+            since = SystemClock.uptimeMillis()
+        }
+        SystemClock.uptimeMillis() - since >= 300
+    }
 }
 
 /**

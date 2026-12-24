@@ -16,13 +16,13 @@ All in dp from the edge of a phone's screen.
 | Words between rows           | 32 on both sides, where the words in a row are: a group's title, a hint, a page's first lines         |
 | In a row                     | the icon at 32, 24 wide; the words after it at 68; without an icon at 32                              |
 | A row's end                  | a switch, chevron, value or icon button ends 32 from the right: what shows of it, not its touch area  |
-| A row's height               | icon, checkbox, value and time are on the middle of the title's line, however tall the row            |
+| A row's height               | in a row up to 80 high (two lines of usual text) the icon, checkbox, value and time are on the row's middle; in a taller one, on the middle of the title's line |
 | Slider or bar in a row       | as wide as the row's words; its value is on the title's line, at the end                              |
 | Between rows                 | 2 in a group; 24 over a group's title and 8 under; 16 between groups without a title                  |
 | The first row                | 8 under the page's title (=LIST_TOP=)                                                                 |
 | A bar at the bottom          | 16 at the sides, 8 over and under; a floating button is 16 from the edges                             |
 | Sheets and dialogs           | everything at 24, rows too; 16 over a section's title; the sheet's own buttons have 12 over and 16 under |
-| Chips and buttons in a line  | 8 apart. When they wrap, their rows get no gap of their own: the 48 dp touch areas leave room already |
+| Chips and buttons in a line  | 8 apart. When they wrap, their rows get no gap of their own: the 48 dp touch areas leave room already, 16 to see between chips and 8 between buttons |
 
 Home isn't one of these pages: it has a margin of 12 for all its lines. Widget cards have rules of their own
 ([[file:widgets-design.org][widgets-design.org]]).
@@ -42,11 +42,14 @@ Each keeps one of the lines above. Don't write its padding again: a copy is what
 | An icon button at a row's end                   | =RowEndIconButton=                                         | =LabeledIconButtons=        |
 | Something small with a 48 dp touch area         | =Modifier.touchArea(24.dp)=                                | =LabeledIconButtons=        |
 | A text button that begins a line of a sheet, dialog or card | =Modifier.wordsAtStart()= (not on a page: there its words are at 32 already) | =GuiComponents= |
+| A text button that ends such a line             | =Modifier.wordsAtEnd()=                                    | =GuiComponents=             |
 | A label over chips, a field or a row            | =FieldLabel=, with =chips = true= over chips               | =GuiComponents=             |
 | Chips or buttons that wrap                      | =WrapRow=                                                  | =GuiComponents=             |
+| The 2 dp between rows, where the page's list has no gap of its own | =Modifier.rowGap()=                     | =GuiComponents=             |
 | A sheet, its title, its sections                | =GuiSheet=, =SheetTitle=, =SheetSection=                   | =GuiComponents=             |
 | Two buttons in one place of a dialog            | =DialogButtons=                                            | =GuiComponents=             |
 | What a bottom bar holds                         | =Modifier.bottomBarRoom()=                                 | =PageBar=                   |
+| A line under a composer's bar, where its words start | =COMPOSER_TEXT_START=                                 | =ComposerBar=               |
 
 If none fits, make a shared piece and add it here, then use it in every place built the same way.
 
@@ -56,7 +59,7 @@ If none fits, make a shared piece and add it here, then use it in every place bu
 |-----------------------------------------------------------+--------------------------------------------------------------------------------------+--------------------------------------------------------------------|
 | A delete icon ended 12 before the switches                | A button's box was put on the line. The icon in it is smaller by its touch area        | Put what shows on the line: =RowEndIconButton=                       |
 | "Delete" on a sheet stood 16 in from the text over it     | A text button has padding of its own                                                   | =wordsAtStart()=                                                     |
-| Icons 5 too high beside a title, mostly with large text   | Material puts them at the top of a row of three lines or more, and centers them in lower ones | =onFirstLine()=                                               |
+| Icons 5 too high beside a title, mostly with large text   | Material puts them at the top of a row over 80 high (three lines, or two of large text), and centers them in lower ones | =onFirstLine()=                                               |
 | The same again at 150%, after the fix                     | A height was worked out from the text size. Large sizes grow less than small ones      | =TextStyle.lineHeightDp()=; never multiply by the font scale         |
 | Each slider ended somewhere else                          | A value of another width stood beside it                                               | =TitleAndValue=: the value goes on the title's line                  |
 | Chips 8 apart, but 24 between their rows                  | A gap was added to touch areas that leave room already                                 | =WrapRow=                                                            |
