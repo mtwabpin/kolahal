@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-21 Sat 14:05]
+// LAST_UPDATED: [2026-12-25 Fri 00:19]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -141,6 +141,20 @@ class ContactPickerTest {
         assertEquals(0, dial.hits)
         val lines = out.filter { it.ctx.values[LogContext.PHONE] != null }.map { it.text }
         assertEquals(listOf(mum.name, sam.name), lines)
+    }
+
+    /** Several match the name of a message: a tap on one starts the message to it, with its words. */
+    @Test
+    fun severalMatchesForAMessageKeepIt() {
+        contacts.remember(listOf(mum))
+        contacts.remember(listOf(sam))
+        val out = run("sms \"kolahal test\" running late")
+        assertEquals(0, sms.hits)
+        val taps = out.mapNotNull { it.ctx.values[LogContext.RUN] }
+        assertEquals(listOf("sms +15550100 running late", "sms +15550111 running late"), taps)
+        assertTrue(out.any { it.text.contains("Tap one to message") })
+        assertTrue(run(taps[1]).any { it.text == "Message to +15550111" })
+        caught(sms, 1)
     }
 
     /** `contacts` picks one and logs it; `contacts <name>` finds it later; `--forget` drops it. */

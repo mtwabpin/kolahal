@@ -18,8 +18,8 @@ contacts sam              # search (alias: contact)
   Favorites (★) come first. The list gets shorter as you type a name or number.
 - A contact with several numbers gets one row per number. Choose a row to fill in that number.
   `sms` always completes to the number, so you can type the message right after it.
-- If a name matches several contacts, Kolahal lists them. Tap one to call. Long-press one to
-  send a message, open the contact or copy the number.
+- If a name matches several contacts, Kolahal lists them. Tap one to call, or after `sms`, to start the
+  message to it. Long-press one to send a message, open the contact or copy the number.
 - `call` opens the dialer with the number filled in. It never starts the call by itself.
 - `sms` opens your messaging app with the text filled in. You send it yourself.
 - You can still tap contact and number lines in the log later. A tap dials the number. A long-press lets you call,

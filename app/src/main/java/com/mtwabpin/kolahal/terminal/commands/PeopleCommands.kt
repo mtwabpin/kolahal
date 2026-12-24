@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-26 Thu 19:01]
+// LAST_UPDATED: [2026-12-25 Fri 00:19]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import com.mtwabpin.kolahal.calls.CallEvents
+import com.mtwabpin.kolahal.commands.CommandParsing
 import com.mtwabpin.kolahal.contacts.Contact
 import com.mtwabpin.kolahal.contacts.ContactsRepository
 import com.mtwabpin.kolahal.data.Config
@@ -49,9 +50,9 @@ class PeopleCommands(context: Context, private val ui: TerminalUi) : CommandGrou
 
     /**
      * Finds the contact for [query] and runs [then] with it. If several contacts match and the first
-     * is not an exact name match, it lists them instead.
+     * is not an exact name match, it lists them instead: a tap on one calls it, or runs the command [onTap] gives for it.
      */
-    private fun withContact(query: String, then: (Contact) -> Unit) {
+    private fun withContact(query: String, onTap: ((Contact) -> String)? = null, then: (Contact) -> Unit) {
         if (contacts.picker) {
             if (query.isBlank() || contacts.search(query).isEmpty()) return ui.pickContact(then)
         } else if (!contacts.hasPermission()) {
@@ -62,14 +63,16 @@ class PeopleCommands(context: Context, private val ui: TerminalUi) : CommandGrou
         val matches = contacts.search(query)
         if (matches.isEmpty()) return error("No contact matches '$query'")
         if (matches.size > 1 && !matches[0].name.equals(query, ignoreCase = true)) {
-            matches.take(8).forEach(::contactLine)
-            info("${matches.size} contacts match\nTap one to call, long-press for more")
+            matches.take(8).forEach { contactLine(it, onTap?.invoke(it)) }
+            info("${matches.size} contacts match\nTap one to ${if (onTap == null) "call" else "message"}, long-press for more")
             return
         }
         then(matches[0])
     }
 
-    private fun contactLine(c: Contact) = out(c.name + if (c.starred) " ★" else "", ctx(c))
+    /** The line of [c]. A tap dials the number, or runs [onTap]. */
+    private fun contactLine(c: Contact, onTap: String? = null) =
+        out(c.name + if (c.starred) " ★" else "", if (onTap == null) ctx(c) else ctx(c) + mapOf(LogContext.RUN to onTap))
 
     fun call(rest: String) {
         if (rest.isBlank() && !contacts.picker) return usage("call")
@@ -88,7 +91,7 @@ class PeopleCommands(context: Context, private val ui: TerminalUi) : CommandGrou
         if (who != null && ContactsRepository.looksLikeNumber(who)) message(
             who,
             body
-        ) else withContact(who.orEmpty()) { message(it.number, body) }
+        ) else withContact(who.orEmpty(), onTap = { smsLine(it.number, body) }) { message(it.number, body) }
     }
 
     private fun message(number: String, body: String) {
@@ -113,7 +116,7 @@ class PeopleCommands(context: Context, private val ui: TerminalUi) : CommandGrou
             20
         )
         if (list.isEmpty()) return info(if (query.isBlank()) "No contacts" else "No contact matches '$query'")
-        list.forEach(::contactLine)
+        list.forEach { contactLine(it) }
     }
 
     /** `contacts` in the Play build: picks a contact, finds one picked before, or forgets one (`--forget`). */
@@ -123,9 +126,9 @@ class PeopleCommands(context: Context, private val ui: TerminalUi) : CommandGrou
                 query.removePrefix("--forget").trim()
             )
 
-            query.isBlank() -> ui.pickContact(::contactLine)
-            else -> contacts.search(query, 20).ifEmpty { return ui.pickContact(::contactLine) }
-                .forEach(::contactLine)
+            query.isBlank() -> ui.pickContact { contactLine(it) }
+            else -> contacts.search(query, 20).ifEmpty { return ui.pickContact { contactLine(it) } }
+                .forEach { contactLine(it) }
         }
     }
 
@@ -146,6 +149,16 @@ class PeopleCommands(context: Context, private val ui: TerminalUi) : CommandGrou
     }
 
     companion object {
+        /**
+         * The line that starts a message with [body] to [number], for a tap. The number is one word in it, without the
+         * extension after a pause (`,` or `;`). A [body] that would be read as more than the message (`&&` in quotes) is
+         * left out: the messaging app opens without it.
+         */
+        internal fun smsLine(number: String, body: String): String {
+            val to = number.takeWhile { it !in ",;" }.filter { it.isDigit() || it in "+*#" }
+            return if (body.isNotEmpty() && CommandParsing.readsBack("sms", "$to $body")) "sms $to $body" else "sms $to"
+        }
+
         /**
          * The context of a contact line. A tap dials the number. A long-press offers: call, message,
          * open the contact, or copy the number.
