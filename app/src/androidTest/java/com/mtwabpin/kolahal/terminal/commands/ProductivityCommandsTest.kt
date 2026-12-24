@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 01:02]
+// LAST_UPDATED: [2026-12-25 Fri 03:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -23,6 +23,7 @@ import com.mtwabpin.kolahal.productivity.NoteStore
 import com.mtwabpin.kolahal.productivity.ReminderScheduler
 import com.mtwabpin.kolahal.productivity.ReminderStore
 import com.mtwabpin.kolahal.productivity.TodoStore
+import com.mtwabpin.kolahal.productivity.reminderAlarmSet
 import com.mtwabpin.kolahal.shell
 import com.mtwabpin.kolahal.withLab
 import org.junit.After
@@ -36,6 +37,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
@@ -252,6 +254,56 @@ class ProductivityCommandsTest {
         val two = texts.map { run("todo add $it"); todo(it) }
         run("todo pin ${two.joinToString(" ") { "#${it.id}" }}")
         assertEquals(listOf(true, true), texts.map { todo(it).pinned })
+    }
+
+    /** Undo of `notes rm` puts the notes back as they were: their ids, their times, and the pinned one on top. */
+    @Test
+    fun removedNotesComeBackAsTheyWere() {
+        notes.add("pctest older", at = 1_000, pinned = true)
+        notes.add("pctest newer", at = 2_000)
+        fun mine() = notes.all().filter { it.text.startsWith("pctest") }
+        val before = mine()
+        assertEquals(listOf("pctest older", "pctest newer"), before.map { it.text })
+        run("notes rm ${before.joinToString(" ") { "#${it.id}" }}")
+        assertTrue(mine().isEmpty())
+        assertEquals("Deleted 2 notes", offered.single().first)
+        offered.removeAt(0).second()
+        assertEquals(before, mine())
+
+        run("notes rm #${before[1].id}")
+        assertEquals("Deleted note", offered.removeAt(0).first)
+        // One that isn't there removes none, and offers nothing.
+        run("notes rm #${before[0].id} #999999")
+        assertTrue(offered.isEmpty())
+    }
+
+    /** Undo of `remind rm` sets the reminders again: their repeat, their alarm, and the todo one was the Remind me of. */
+    @Test
+    fun canceledRemindersComeBackAsTheyWere() {
+        run("remind every mon 19:00 pctest bins")
+        val bank = todos.add("pctest bank", dueDay = LocalDate.now().plusDays(3), dueTime = LocalTime.of(10, 0), remind = true)
+        fun mine() = reminders.all().filter { "pctest" in it.text }
+        val before = mine()
+        assertEquals(2, before.size)
+        assertTrue(before.all { reminderAlarmSet(context, it.id) })
+
+        val said = run("remind cancel ${before.joinToString(" ") { "#${it.id}" }}")
+        assertEquals(before.map { "Canceled reminder: ${it.text}" }, said)
+        assertTrue(mine().isEmpty())
+        assertTrue(before.none { reminderAlarmSet(context, it.id) })
+        assertFalse("its Remind me goes off", todos.byId(bank)!!.remind)
+        assertEquals("Canceled 2 reminders", offered.single().first)
+
+        offered.removeAt(0).second()
+        assertEquals(before, mine())
+        assertTrue(before.all { reminderAlarmSet(context, it.id) })
+        // It is the todo's again: ticking the todo cancels it.
+        assertTrue(todos.byId(bank)!!.remind)
+        todos.setDone(bank, true)
+        assertEquals(listOf("pctest bins"), mine().map { it.text })
+
+        run("remind rm #${mine().single().id}")
+        assertEquals("Canceled reminder", offered.removeAt(0).first)
     }
 
     /** `remind` alone lists the reminders as `reminders` does; a wrong number or rule says how it's used. */

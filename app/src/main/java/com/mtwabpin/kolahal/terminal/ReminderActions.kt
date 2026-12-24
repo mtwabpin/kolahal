@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 13:44]
+// LAST_UPDATED: [2026-12-25 Fri 03:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -9,6 +9,7 @@ import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.Saving
 import com.mtwabpin.kolahal.data.TimeFormats
 import com.mtwabpin.kolahal.notify.Notifier
+import com.mtwabpin.kolahal.productivity.CanceledReminder
 import com.mtwabpin.kolahal.productivity.PastReminder
 import com.mtwabpin.kolahal.productivity.Reminder
 import com.mtwabpin.kolahal.productivity.ReminderPhrase
@@ -35,7 +36,7 @@ import java.time.ZoneId
  *   ([clearPast]) take it out of the history, with Undo.
  * - A todo's reminder that is edited, snoozed or deleted here leaves the todo's care
  *   ([TodoStore.release]), so the todo's next change doesn't undo what was done here. Undo of a
- *   delete gives it back to the todo ([TodoStore.reclaim]).
+ *   delete gives it back to the todo ([CanceledReminder]).
  * - Writes run one at a time on their own thread, in the order they were asked for. The screen
  *   reads the list again on [ReminderStore.changes].
  * - A write that fails (the storage is full) says so ([Saving.orSay]).
@@ -132,22 +133,8 @@ class ReminderActions(context: Context, private val scope: CoroutineScope, priva
     /** Deletes [r] and its alarm, as `remind rm` does, with Undo. */
     fun cancel(r: Reminder) {
         scope.launch {
-            val gone = withContext(writes) {
-                saving(NOT_DELETED) {
-                    // The alarm goes after the row: a reminder that can't be deleted still goes off.
-                    val row = store.byId(r.id)?.also { store.remove(it.id) }
-                    ReminderScheduler.cancel(app, r.id)
-                    row?.let { it to todos.release(it.id) }
-                }
-            } ?: return@launch
-            val (was, todo) = gone
-            say("Deleted reminder: ${was.text}", was.opens, undo = {
-                write {
-                    store.restore(was)
-                    ReminderScheduler.schedule(app, was)
-                    todo?.let { todos.reclaim(it, was.id) }
-                }
-            })
+            val gone = withContext(writes) { saving(NOT_DELETED) { CanceledReminder.cancel(app, r.id) } } ?: return@launch
+            say("Deleted reminder: ${gone.reminder.text}", gone.reminder.opens, undo = { write { gone.putBack(app) } })
         }
     }
 

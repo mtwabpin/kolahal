@@ -161,8 +161,8 @@ notes grep gate           # search
 notes rm 2                # delete
 ```
 
-Tap a note in the list to copy it. Long-press it for **Delete**, under **Note**. Tap the
-**Note saved** line that `note` prints to open that note in the Notes window.
+Tap a note in the list to copy it. Long-press it for **Delete**, under **Note**. After a delete, **Undo** shows
+under the log for a few seconds. Tap the **Note saved** line that `note` prints to open that note in the Notes window.
 
 <Lab feature="answers" /> `notes` and a word searches too: `notes gate`. Use `notes grep` for a text that is one of its subcommands, such as "rm".
 
@@ -305,7 +305,7 @@ remind every year mar 14 Alice's birthday
 - Sometimes a time is skipped when the clocks change, for example 2:30 when clocks go from 2:00 to 3:00.
   On that night only, the reminder goes off an hour later.
 - `every year feb 29` uses the 28th in other years.
-- `remind rm` cancels a repeating reminder.
+- `remind rm` cancels a repeating reminder. **Undo** shows under the log for a few seconds, for any reminder you cancel.
 - `cancel` before words and a time is part of the text: `remind cancel the gym at 6pm`.
 
 More about reminders:

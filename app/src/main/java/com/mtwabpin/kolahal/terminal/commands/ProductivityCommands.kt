@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 01:03]
+// LAST_UPDATED: [2026-12-25 Fri 03:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -15,6 +15,7 @@ import com.mtwabpin.kolahal.notify.Notifier
 import com.mtwabpin.kolahal.productivity.Agenda
 import com.mtwabpin.kolahal.productivity.AgendaEvent
 import com.mtwabpin.kolahal.productivity.AgendaList
+import com.mtwabpin.kolahal.productivity.CanceledReminder
 import com.mtwabpin.kolahal.productivity.ClockWords
 import com.mtwabpin.kolahal.productivity.DayPlan
 import com.mtwabpin.kolahal.productivity.NoteStore
@@ -312,10 +313,12 @@ class ProductivityCommands(context: Context, private val ui: TerminalUi) : Comma
             }
 
             "rm", "remove", "delete" -> {
-                picked(w.drop(1), notes.all(), "notes rm <n> …", "No note", "notes") { it.id }?.forEach { n ->
+                val gone = picked(w.drop(1), notes.all(), "notes rm <n> …", "No note", "notes") { it.id } ?: return
+                gone.forEach { n ->
                     notes.remove(n.id)
                     info("Removed note: ${n.text}")
                 }
+                ui.offerUndo(if (gone.size == 1) "Deleted note" else "Deleted ${gone.size} notes") { gone.forEach(notes::restore) }
             }
 
             "add" -> addNote(rest.trim().substringAfter(' ', ""))
@@ -388,12 +391,13 @@ class ProductivityCommands(context: Context, private val ui: TerminalUi) : Comma
             sub == null || (w.size == 1 && (sub == "ls" || sub == "list")) -> return listReminders()
             // With words that are no number and a time, it is a reminder: `remind cancel the gym at 6pm`.
             sub in REMIND_CANCEL && !(isItemText(w) && hasTime(w)) -> {
-                picked(w.drop(1), reminders.all(), "remind rm <n> …", "No reminder", "reminders") { it.id }?.forEach { r ->
-                    ReminderScheduler.cancel(context, r.id)
-                    reminders.remove(r.id)
-                    // A todo's reminder leaves its care: the todo's next change must not make it again.
-                    todos.release(r.id)
-                    info("Canceled reminder: ${r.text}", LogContext(ReminderTarget.mark(r.opens)))
+                val named = picked(w.drop(1), reminders.all(), "remind rm <n> …", "No reminder", "reminders") { it.id } ?: return
+                val gone = named.mapNotNull { r ->
+                    CanceledReminder.cancel(context, r.id)
+                        ?.also { info("Canceled reminder: ${r.text}", LogContext(ReminderTarget.mark(r.opens))) }
+                }
+                if (gone.isNotEmpty()) ui.offerUndo(if (gone.size == 1) "Canceled reminder" else "Canceled ${gone.size} reminders") {
+                    gone.forEach { it.putBack(context) }
                 }
                 return
             }

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:46]
+// LAST_UPDATED: [2026-12-25 Fri 03:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
@@ -273,6 +273,36 @@ object ReminderScheduler {
         val here = LocalDateTime.ofInstant(Instant.ofEpochMilli(now), zone)
         val after = if (startsLater) maxOf(here, first.minusNanos(1)) else here
         return Repeat.next(rule, time, after).atZone(zone).toInstant().toEpochMilli()
+    }
+}
+
+/**
+ * A reminder that was canceled, for Undo: the [reminder] as it was, and the [todo] whose Remind me it was, or null.
+ * `remind rm` and the Reminders window both cancel with it.
+ */
+class CanceledReminder private constructor(val reminder: Reminder, private val todo: Long?) {
+    /**
+     * Sets the reminder again as it was, its id, its repeat and its alarm too, and gives it back to its todo
+     * ([TodoStore.reclaim]). One whose time passed meanwhile goes off at once.
+     */
+    fun putBack(context: Context) {
+        ReminderStore.get(context).restore(reminder)
+        ReminderScheduler.schedule(context, reminder)
+        todo?.let { TodoStore.get(context).reclaim(it, reminder.id) }
+    }
+
+    companion object {
+        /**
+         * Cancels reminder [id] and its alarm. A todo's leaves its care ([TodoStore.release]): the todo's next change
+         * must not make it again. Null when there is no such reminder: it went off, or was canceled.
+         */
+        fun cancel(context: Context, id: Long): CanceledReminder? {
+            val store = ReminderStore.get(context)
+            // The alarm goes after the row: a reminder that can't be deleted still goes off.
+            val was = store.byId(id)?.also { store.remove(id) }
+            ReminderScheduler.cancel(context, id)
+            return was?.let { CanceledReminder(it, TodoStore.get(context).release(id)) }
+        }
     }
 }
 
