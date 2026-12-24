@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 23:45]
+// LAST_UPDATED: [2026-12-25 Fri 04:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -13,6 +13,7 @@ import com.mtwabpin.kolahal.ConfigReset
 import com.mtwabpin.kolahal.LogLinesSince
 import com.mtwabpin.kolahal.apps.AppPrefs
 import com.mtwabpin.kolahal.data.AutoBackup
+import com.mtwabpin.kolahal.data.Backup
 import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.Script
@@ -89,6 +90,12 @@ class BackupActionsTest {
     private fun file(name: String, text: String? = null) =
         File(files.apply { mkdirs() }, name).apply { if (text != null) writeText(text) }
 
+    /** Picks the file at [uri] and answers Restore. */
+    private fun restore(uri: Uri) {
+        actions.importBackup(uri)
+        actions.answer(restore = true)
+    }
+
     /** A folder Kolahal was never given (or has lost): what a picked folder is without its grant. */
     private val ungranted =
         Uri.parse("content://com.android.externalstorage.documents/tree/primary%3AKolahalTestBackups")
@@ -127,7 +134,7 @@ class BackupActionsTest {
             add("databases/ba-bk.db", sound.readBytes())
             add("databases/ba-gone.db", sound.readBytes())
         }
-        actions.importBackup(Uri.fromFile(out))
+        restore(Uri.fromFile(out))
         assertEquals(
             RecordingHost.Notice(
                 "Backup imported\n0 settings, 0 aliases, 1 plugin, 1 plugin database\n1 new plugin is off: turn it on in Plugins" +
@@ -136,6 +143,42 @@ class BackupActionsTest {
             ),
             host.lastNotice(),
         )
+    }
+
+    /** Nothing changes until the question is answered with Restore; Cancel, or a second answer, does nothing. */
+    @Test
+    fun importAsksFirst() {
+        val backup = Uri.fromFile(file("settings.json", """{"kolahal":3,"aliases":{"ba-al":"echo a"}}"""))
+        actions.importBackup(backup)
+        assertEquals(
+            "The settings, aliases, plugins and shaders in it replace yours of the same name. This can't be undone.",
+            actions.picked.value?.text,
+        )
+        assertNull(prefs.alias("ba-al"))
+
+        actions.answer(restore = false)
+        assertNull(actions.picked.value)
+        actions.answer(restore = true)
+        assertNull(prefs.alias("ba-al"))
+        assertTrue(host.notices.isEmpty())
+
+        restore(backup)
+        assertNull(actions.picked.value)
+        assertEquals("echo a", prefs.alias("ba-al"))
+    }
+
+    /** What Export everything wrote says that it is from now, and that all of it replaces what is here. */
+    @Test
+    fun anExportSaysItsDayWhenItIsPicked() {
+        val out = Uri.fromFile(file("kolahal-backup.zip"))
+        actions.exportBackup(out)
+        val about = Backup(context).look(out)
+        assertTrue(about.full && !about.damaged)
+        assertTrue("made ${about.made}", System.currentTimeMillis() - about.made!! in -2_000..60_000)
+        actions.importBackup(out)
+        val text = actions.picked.value!!.text
+        assertTrue(text, text.startsWith("It is from ") && "todos, notes, reminders" in text)
+        actions.answer(restore = false)
     }
 
     /** Importing a settings file says how much came back, and that a new script is off until turned on. */
@@ -149,7 +192,7 @@ class BackupActionsTest {
             """{"kolahal":3,"config":{"theme.name":"amber"},"aliases":{"ba-al":"echo a","ba-al2":"echo b"},""" +
                     """"scripts":[{"name":"ba-bk","lang":"lua","code":"return 1","enabled":true}]}""",
         )
-        actions.importBackup(Uri.fromFile(backup))
+        restore(Uri.fromFile(backup))
         assertEquals(
             RecordingHost.Notice(
                 "Backup imported\n1 setting, 2 aliases, 1 plugin\n1 new plugin is off: turn it on in Plugins",
@@ -171,7 +214,7 @@ class BackupActionsTest {
     @Test
     fun aScriptListedTwiceStaysOff() {
         val entry = """{"name":"ba-bk","lang":"lua","code":"return 1","every":30,"enabled":true}"""
-        actions.importBackup(
+        restore(
             Uri.fromFile(
                 file(
                     "twice.json",
@@ -184,7 +227,7 @@ class BackupActionsTest {
         // And a script already here, whose code the file changes: off too, however often it's listed.
         repo.setEnabled(repo.byName("ba-bk")!!.id, true)
         val changed = """{"name":"ba-bk","lang":"lua","code":"return 2","enabled":true}"""
-        actions.importBackup(
+        restore(
             Uri.fromFile(
                 file(
                     "changed.json",
@@ -204,7 +247,7 @@ class BackupActionsTest {
                     """"scripts":[{"name":"ba-bk","lang":"lua","code":"return 1"},{"name":"ba-bk2","lang":"js","code":"log(1)"}]}""",
         )
         try {
-            actions.importBackup(Uri.fromFile(backup))
+            restore(Uri.fromFile(backup))
             // An alias that runs code is worth a look too: it may have an app's name.
             assertEquals(
                 RecordingHost.Notice(
@@ -229,7 +272,7 @@ class BackupActionsTest {
             "taps.json",
             """{"kolahal":3,"config":{"header.time.tap":"clear all","commands.on":"t"},"aliases":{"ba-al":"t uname -a"}}""",
         )
-        actions.importBackup(Uri.fromFile(backup))
+        restore(Uri.fromFile(backup))
         assertEquals(
             RecordingHost.Notice(
                 "Backup imported\n2 settings, 1 alias, 0 plugins" +
@@ -247,7 +290,7 @@ class BackupActionsTest {
             "newer.json",
             """{"kolahal":${com.mtwabpin.kolahal.data.Backup.VERSION + 1},"config":{"log.spacing":"20"},"later":{"x":1}}"""
         )
-        actions.importBackup(Uri.fromFile(backup))
+        restore(Uri.fromFile(backup))
         assertEquals(
             RecordingHost.Notice(
                 "Backup imported\n1 setting, 0 aliases, 0 plugins\nThis backup is from a newer Kolahal, so what this version doesn't know was skipped",
@@ -260,8 +303,8 @@ class BackupActionsTest {
     /** A file that isn't a Kolahal backup fails, saying so, and changes nothing: not even a config section it has. */
     @Test
     fun aFileThatIsntABackupSaysSo() {
-        actions.importBackup(Uri.fromFile(file("list.json", "[1, 2]")))
-        actions.importBackup(
+        restore(Uri.fromFile(file("list.json", "[1, 2]")))
+        restore(
             Uri.fromFile(
                 file(
                     "other.json",
@@ -276,6 +319,7 @@ class BackupActionsTest {
             ),
             host.failures.toList(),
         )
+        assertNull("nothing to ask", actions.picked.value)
         assertTrue(host.notices.isEmpty())
         assertTrue(config.isDefault(Keys.THEME))
         assertNull(prefs.alias("ba-al"))

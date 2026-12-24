@@ -55,6 +55,8 @@ databases are SQLite files, which many programs can open. Use **Import a backup*
 When you import a file:
 
 - Kolahal takes the zip, or a `.json` file from Kolahal 1.12 or older. The file's name doesn't matter.
+- Kolahal says from when the backup is and what it replaces, and asks before it restores it. A restore can't be undone, so
+  if you may want what is on the phone now, choose **Export everything** first.
 - In a zip, `kolahal.json` can be at the top or in a folder, with `databases` beside it. So a zip that GitHub made of a
   repository works as it is. Other files in the zip are ignored.
 - Kolahal reads and checks the whole file first. If it is damaged or incomplete, nothing on the phone changes.

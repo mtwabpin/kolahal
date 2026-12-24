@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 01:33]
+// LAST_UPDATED: [2026-12-25 Fri 04:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -253,6 +253,22 @@ class Backup(private val context: Context) {
     )
 
     /**
+     * What a backup file says of itself, for the question before it is restored ([look]).
+     * - [made]: when it was made, or null when the file doesn't tell.
+     * - [full]: it has the todos, notes and the rest, not only settings and plugins.
+     * - [damaged]: as in [Result].
+     */
+    data class About(val made: Long?, val full: Boolean, val damaged: Boolean)
+
+    /** Reads what the backup at [uri] is, and changes nothing. A file that isn't one fails here as it does in [import]. */
+    fun look(uri: Uri): About = BackupZip.work(context) { folder ->
+        val file = open(uri).use { BackupZip.read(it, folder, check = null) }
+        about(rootOf(file.text), file.made)
+    }
+
+    private fun open(uri: Uri) = context.contentResolver.openInputStream(uri) ?: throw IllegalStateException("can't open the file")
+
+    /**
      * Imports the file at [uri], a zip or an older JSON. All of it is read and checked, the databases too, before
      * anything here changes. Throws [StoppedPartway] when it fails after a full restore began.
      *
@@ -263,8 +279,7 @@ class Backup(private val context: Context) {
      * without the same ([Result.damaged]): the older backups and plugin databases are still the only ones with it.
      */
     fun import(uri: Uri, restarts: Boolean = false): Result = BackupZip.work(context) { folder ->
-        val stream = context.contentResolver.openInputStream(uri) ?: throw IllegalStateException("can't open the file")
-        val file = stream.use { BackupZip.read(it, folder, check = PluginDb::check) }
+        val file = open(uri).use { BackupZip.read(it, folder, check = PluginDb::check) }
         synchronized(lock) {
             try {
                 restoreFrom(file).also {
@@ -282,9 +297,7 @@ class Backup(private val context: Context) {
     }
 
     private fun restoreFrom(file: BackupZip.Read): Result {
-        val root =
-            Json.parse(file.text) as? Map<*, *> ?: throw IllegalStateException("not a Kolahal backup")
-        if (root["kolahal"] == null) throw IllegalStateException("not a Kolahal backup (missing \"kolahal\")")
+        val root = rootOf(file.text)
         // Asked before anything is replaced. The databases of the plugins are on the phone by now, and are only moved.
         if (root["data"] is Map<*, *>) roomFor(utf8Size(file.text)).let { needs ->
             if (context.filesDir.usableSpace < needs) throw java.io.IOException(
@@ -615,6 +628,24 @@ class Backup(private val context: Context) {
     companion object {
         /** The key of a backup that is without what was in a damaged database ([DamagedDb.held]). A complete one doesn't have it. */
         internal const val DAMAGED = "damaged"
+
+        /** The backup in [text]. Throws when it is none. */
+        internal fun rootOf(text: String): Map<*, *> {
+            val root = Json.parse(text) as? Map<*, *> ?: throw IllegalStateException("not a Kolahal backup")
+            if (root["kolahal"] == null) throw IllegalStateException("not a Kolahal backup (missing \"kolahal\")")
+            return root
+        }
+
+        /** What the backup [root] is. [made] is the time its zip gives. An older JSON has none: it is as old as its last log line. */
+        internal fun about(root: Map<*, *>, made: Long?): About {
+            val data = root["data"] as? Map<*, *>
+            val lines = (data?.get("tables") as? Map<*, *>)?.get("logs") as? List<*>
+            return About(
+                made ?: lines?.maxOfOrNull { ((it as? Map<*, *>)?.get("ts") as? Number)?.toLong() ?: 0L }?.takeIf { it > 0 },
+                full = data != null,
+                damaged = root[DAMAGED] == true,
+            )
+        }
 
         /** The key of the names of the shaders that are fetched again. A backup of 1.15.0 or older doesn't have it. */
         internal const val SHARED_SHADERS = "sharedShaders"

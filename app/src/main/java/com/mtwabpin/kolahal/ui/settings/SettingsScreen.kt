@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:36]
+// LAST_UPDATED: [2026-12-25 Fri 04:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -724,6 +724,15 @@ fun SettingsScreen(vm: TerminalViewModel) {
                         snackbar.showSnackbar("Removed access to ${grant.name}")
                     }
                 }
+            }
+            val backup by vm.backupActions.picked.collectAsStateWithLifecycle()
+            backup?.let { picked ->
+                ConfirmDialog(
+                    title = "Restore this backup?",
+                    text = picked.text,
+                    confirm = "Restore",
+                    onDismiss = { vm.backupActions.answer(false) },
+                ) { vm.backupActions.answer(true) }
             }
             if (askingDeleteAll) {
                 val count = crashList?.size ?: 0

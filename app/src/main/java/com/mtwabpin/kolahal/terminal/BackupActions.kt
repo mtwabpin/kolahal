@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:48]
+// LAST_UPDATED: [2026-12-25 Fri 04:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -12,6 +12,9 @@ import com.mtwabpin.kolahal.terminal.commands.reason
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.getAndUpdate
+import java.text.DateFormat
+import java.util.Date
 
 /** Handles backup files and the folder for automatic backups. The view model holds one as `backupActions`. */
 class BackupActions(
@@ -43,8 +46,30 @@ class BackupActions(
         }
     }
 
+    /** A backup that was picked and waits for an answer. [text]: from when it is, and what it replaces. */
+    class Picked(val uri: Uri, val text: String)
+
+    private val _picked = MutableStateFlow<Picked?>(null)
+
+    /** The backup that Settings asks about, or null. */
+    val picked: StateFlow<Picked?> = _picked.asStateFlow()
+
+    /**
+     * Reads the picked file and asks before it replaces anything ([picked]): there is no way back from a restore. A file that
+     * isn't a backup says so at once.
+     */
     fun importBackup(uri: Uri?) {
         if (uri == null) return
+        fileOp("import") { _picked.value = Picked(uri, question(Backup(context).look(uri), ::dayAndTime)) }
+    }
+
+    /** The answer to [picked]: Restore, or Cancel. A second tap finds nothing to restore. */
+    fun answer(restore: Boolean) {
+        val picked = _picked.getAndUpdate { null } ?: return
+        if (restore) restore(picked.uri)
+    }
+
+    private fun restore(uri: Uri) {
         fileOp("import") {
             val r = try {
                 Backup(context).import(uri, restarts = true)
@@ -108,10 +133,7 @@ class BackupActions(
         val name = com.mtwabpin.kolahal.data.AutoBackup.folderName(context)
             ?: return "Can't be written: tap to pick it again"
         val last = com.mtwabpin.kolahal.data.AutoBackup.last(context)?.let {
-            "last backup " + java.text.DateFormat.getDateTimeInstance(
-                java.text.DateFormat.MEDIUM,
-                java.text.DateFormat.SHORT
-            ).format(java.util.Date(it)) +
+            "last backup " + dayAndTime(it) +
                     if (com.mtwabpin.kolahal.data.AutoBackup.lastIncomplete(context)) ", incomplete" else ""
         }
         return listOfNotNull(name, last ?: "no backup yet").joinToString(" · ")
@@ -147,5 +169,21 @@ class BackupActions(
                 saved.missing,
             ).joinToString("\n")
         )
+    }
+
+    companion object {
+        private fun dayAndTime(ms: Long): String =
+            DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(ms))
+
+        /** What the question before a restore says of the backup [about]. [day] writes a time as the user reads it. */
+        internal fun question(about: Backup.About, day: (Long) -> String): String = listOfNotNull(
+            listOfNotNull(
+                about.made?.let { "It is from ${day(it)}." },
+                "${DamagedDb.WITHOUT}.".takeIf { about.damaged },
+            ).joinToString("\n").ifEmpty { null },
+            if (about.full) "The settings, todos, notes, reminders, feeds and log on this phone are replaced by the backup's. " +
+                    "So are the plugins, shaders and plugin databases that it has. This can't be undone."
+            else "The settings, aliases, plugins and shaders in it replace yours of the same name. This can't be undone.",
+        ).joinToString("\n\n")
     }
 }

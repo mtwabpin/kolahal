@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 23:45]
+// LAST_UPDATED: [2026-12-25 Fri 04:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -157,13 +157,16 @@ object BackupZip {
     /** A plugin's database from a zip, by the plugin's name: whole and sound, in a file of ours. */
     internal class Database(val name: String, val file: File)
 
-    /** A backup as read. [leftOut]: the databases that aren't sound, with why: `database of weight (damaged)`. */
-    internal class Read(val text: String, val databases: List<Database>, val leftOut: List<String>)
+    /**
+     * A backup as read. [leftOut]: the databases that aren't sound, with why: `database of weight (damaged)`. [made]: when
+     * the text was put into the zip. Null for an older JSON, and for a zip that doesn't say.
+     */
+    internal class Read(val text: String, val databases: List<Database>, val leftOut: List<String>, val made: Long? = null)
 
     /**
      * Reads a backup from [input]: a zip, or the JSON that Kolahal 1.12 and older wrote. The first bytes tell which, not
      * a name or a type. A zip is read to its end here, into [folder], and nothing outside [folder] changes. [check] says
-     * what is wrong with a database, or null ([PluginDb.check]).
+     * what is wrong with a database, or null ([PluginDb.check]). Without a [check], the databases aren't read.
      *
      * The zip comes from outside, so what it says of itself is not believed:
      * - Only [JSON] and the databases beside it are read, into files with names made here.
@@ -173,7 +176,7 @@ object BackupZip {
      * Throws when there is no backup in it, or its text can't be read whole. A damaged database is left out and named.
      * [all] is [MAX_ALL], but in tests.
      */
-    internal fun read(input: InputStream, folder: File, all: Long = MAX_ALL, check: (File) -> String?): Read {
+    internal fun read(input: InputStream, folder: File, all: Long = MAX_ALL, check: ((File) -> String?)?): Read {
         val start = BufferedInputStream(input)
         if (!isZip(start)) {
             val text = ByteArrayOutputStream()
@@ -213,7 +216,7 @@ object BackupZip {
             ((head[2].toInt() == 3 && head[3].toInt() == 4) || (head[2].toInt() == 5 && head[3].toInt() == 6))
     }
 
-    private fun read(zip: ZipFile, folder: File, all: Long, check: (File) -> String?): Read {
+    private fun read(zip: ZipFile, folder: File, all: Long, check: ((File) -> String?)?): Read {
         if (zip.size() > MAX_ENTRIES) throw IllegalStateException("the zip has too many files to be a backup")
         val entries = zip.entries().asSequence().toList()
         // Android 14 and newer don't open such a zip at all. No backup has such a name, so no Android reads one.
@@ -222,12 +225,16 @@ object BackupZip {
         val budget = Budget(all)
 
         val json = ByteArrayOutputStream()
+        val main = entries.first { it.name == top + JSON }
+        // A zip without a time gives one around 1980.
+        val made = main.time.takeIf { it > YEAR_2000 }
         try {
-            take(zip, entries.first { it.name == top + JSON }, json, Files.MAX_BACKUP_BYTES.toLong(), budget)
+            take(zip, main, json, Files.MAX_BACKUP_BYTES.toLong(), budget)
         } catch (e: Damaged) {
             throw IllegalStateException(if (e.large) "$JSON in the zip is larger than ${megabytes(Files.MAX_BACKUP_BYTES.toLong())}" else DAMAGED, e)
         }
 
+        if (check == null) return Read(json.toString(Charsets.UTF_8.name()), emptyList(), emptyList(), made)
         val databases = ArrayList<Database>()
         val leftOut = ArrayList<String>()
         entries.groupBy { nameOf(it.name, top) }.forEach { (name, same) ->
@@ -246,7 +253,7 @@ object BackupZip {
             }
         }
         missing(zip.comment).filter { name -> databases.none { it.name == name } }.mapTo(leftOut) { "database of $it (it couldn't be copied when the backup was made)" }
-        return Read(json.toString(Charsets.UTF_8.name()), databases, leftOut)
+        return Read(json.toString(Charsets.UTF_8.name()), databases, leftOut, made)
     }
 
     /** The plugins whose database a zip says it is without, from its [comment] ([zip]). Any other comment names none. */
@@ -257,6 +264,9 @@ object BackupZip {
     /** What the comment of a zip begins with that is without some plugins' databases. */
     private const val WITHOUT = "Without the databases of: "
     private const val MAX_NAMED = 1_000
+
+    /** 1 January 2000, UTC. */
+    private const val YEAR_2000 = 946_684_800_000L
 
     /**
      * The folder of the zip that holds the backup, with its `/`, or "" for the top. GitHub's Download ZIP puts everything

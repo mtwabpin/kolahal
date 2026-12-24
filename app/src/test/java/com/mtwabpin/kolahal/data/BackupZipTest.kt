@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 23:45]
+// LAST_UPDATED: [2026-12-25 Fri 04:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -106,6 +106,33 @@ class BackupZipTest {
         // Each in a file of ours, in the folder given.
         assertTrue(back.databases.all { it.file.parentFile == folder })
         assertFalse("the zip's own copy goes", File(folder, "read.zip").exists())
+    }
+
+    /** The zip tells when it was made, for the question before a restore. One that doesn't say, and an older JSON, tell nothing. */
+    @Test
+    fun aZipTellsWhenItWasMade() {
+        val out = ByteArrayOutputStream()
+        BackupZip.zip(listOf(BackupZip.Part("kolahal.json", temp.newFile("made").apply { writeText(json) })), out)
+        // A zip counts in steps of two seconds.
+        assertTrue(System.currentTimeMillis() - read(out.toByteArray()).made!! in -2_000..60_000)
+
+        val none = ByteArrayOutputStream()
+        ZipOutputStream(none).use { zip ->
+            zip.putNextEntry(ZipEntry("kolahal.json").apply { time = 315_619_200_000L })
+            zip.write(json.toByteArray())
+            zip.closeEntry()
+        }
+        assertNull(read(none.toByteArray()).made)
+        assertNull(read(json.toByteArray()).made)
+    }
+
+    /** Before the question only the text is read: no database is looked at. */
+    @Test
+    fun withoutACheckNoDatabaseIsRead() {
+        val back = BackupZip.read(ByteArrayInputStream(zipOf("kolahal.json" to json, "databases/weight.db" to "bad")), folder, check = null)
+        assertEquals(json, back.text)
+        assertTrue(back.databases.isEmpty() && back.leftOut.isEmpty())
+        assertEquals(emptyList<String>(), folder.list().orEmpty().toList())
     }
 
     /** Without a database it is a zip all the same. */

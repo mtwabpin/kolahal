@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:36]
+// LAST_UPDATED: [2026-12-25 Fri 04:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -599,6 +599,29 @@ class SettingsScreenTest {
             hasText(Keys.BACKUP_AUTO.key) and !hasSetTextAction(),
             useUnmergedTree = true
         ).assertExists()
+    }
+
+    /** A backup picked to import asks first: Cancel leaves everything as it is, Restore brings it in. */
+    @Test
+    fun aPickedBackupAsksBeforeItIsRestored() {
+        show(null)
+        val file = java.io.File(app.cacheDir, "settings-test-backup.json").apply { writeText("""{"kolahal":3,"config":{"log.spacing":"20"}}""") }
+        val before = config[Keys.LOG_SPACING]
+        try {
+            fun pick() {
+                vm.backupActions.importBackup(android.net.Uri.fromFile(file))
+                compose.waitForText("Restore this backup?")
+            }
+            pick()
+            compose.onNodeWithText("Cancel").performClick()
+            compose.waitUntil(5_000) { compose.onAllNodesWithText("Restore this backup?").fetchSemanticsNodes().isEmpty() }
+            assertEquals(before, config[Keys.LOG_SPACING])
+            pick()
+            compose.onNodeWithText("Restore").performClick()
+            compose.waitUntil(10_000) { config.display(Keys.LOG_SPACING) == "20" }
+        } finally {
+            file.delete()
+        }
     }
 
     /** About lists the crash reports kept on the phone; a tap offers email or delete, and delete takes that one. */
