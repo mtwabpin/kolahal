@@ -74,7 +74,9 @@ Notification access is in (since 0.4.6): notifications in the log, =notifs=, med
 Data policy wants an in-app disclosure with consent before the access, so =allow read-notifications= (from the
 prompt, Setup or the tour) shows what Kolahal reads, what for and that it stays on the phone, and
 opens Android's Notification access screen only on *Allow* (=NotificationAccessDialog=). The Data
-safety answer stays "no data collected": notifications never leave the phone. The Play-build APK on
+safety answer stays "no data collected": Kolahal sends no notification anywhere. (Lab's =reply= hands the text you type to the
+notification's own app, on the phone, when you press Enter; a reminder or todo made from a message is in the backup file the
+user saves.) The Play-build APK on
 GitHub has it too, so Play Protect can block it when sideloaded in India and some other countries,
 like the full build.
 
