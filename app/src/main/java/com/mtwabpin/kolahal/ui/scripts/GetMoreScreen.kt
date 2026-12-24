@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:48]
+// LAST_UPDATED: [2026-12-24 Thu 20:22]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -72,6 +72,7 @@ import com.mtwabpin.kolahal.shader.SharedShader
 import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.terminal.ServiceAsks
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
+import com.mtwabpin.kolahal.ui.LineWithPlace
 import com.mtwabpin.kolahal.ui.SheetTitle
 import com.mtwabpin.kolahal.ui.animatedItem
 import com.mtwabpin.kolahal.ui.animatedItemsIndexed
@@ -95,7 +96,6 @@ import com.mtwabpin.kolahal.ui.shaders.ShaderPage
 import com.mtwabpin.kolahal.ui.shaders.SharedShaderPage
 import com.mtwabpin.kolahal.ui.SheetCloser
 import com.mtwabpin.kolahal.ui.SheetPager
-import com.mtwabpin.kolahal.ui.SheetPlace
 import com.mtwabpin.kolahal.ui.WrapRow
 import com.mtwabpin.kolahal.ui.wordsAtStart
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
@@ -666,7 +666,7 @@ private fun SharedSheet(
     shown: String,
     onShow: (ScriptSources.Listed) -> Unit,
     onDismiss: () -> Unit,
-    page: @Composable (ScriptSources.Listed, place: String, closer: SheetCloser) -> Unit,
+    page: @Composable (ScriptSources.Listed, place: String?, closer: SheetCloser) -> Unit,
 ) {
     // The pager's count, its keys and its pages all read this one state, so they never disagree
     // for a frame while the list changes.
@@ -698,7 +698,7 @@ internal fun SharedPageFrame(
     title: String,
     file: String,
     about: String,
-    place: String,
+    place: String?,
     actions: @Composable () -> Unit,
     facts: @Composable ColumnScope.() -> Unit,
 ) {
@@ -714,18 +714,12 @@ internal fun SharedPageFrame(
                 .padding(horizontal = 24.dp)
         ) {
             SheetTitle(title)
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            LineWithPlace(place, MaterialTheme.typography.bodyMedium) { modifier ->
                 Text(
                     file,
                     style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.weight(1f),
-                )
-                // At the end of the grey line, as on a feed item's preview.
-                SheetPlace(
-                    place,
-                    Modifier.padding(start = 12.dp),
-                    style = MaterialTheme.typography.labelLarge.copy(lineHeight = MaterialTheme.typography.bodyMedium.lineHeight),
+                    modifier = modifier,
                 )
             }
             if (about.isNotBlank()) {
@@ -769,7 +763,7 @@ private fun SharedPage(
     vm: TerminalViewModel,
     e: ScriptCatalog.Entry,
     shared: SharedState?,
-    place: String,
+    place: String?,
     onUninstall: () -> Unit,
 ) {
     val state = shared?.state
