@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:47]
+// LAST_UPDATED: [2026-12-25 Fri 00:36]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -27,8 +27,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -39,6 +41,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
@@ -47,6 +50,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.mtwabpin.kolahal.Haptic
 import com.mtwabpin.kolahal.R
@@ -83,7 +87,7 @@ private val REPEATING =
 /**
  * On-screen keys that touch keyboards don't have: history, cursor movement and a few symbols.
  * - The keys share the width while each gets at least [SHARED_KEY_MIN]. With more keys, the row
- *   scrolls, and a fade shows that more keys are hidden.
+ *   scrolls, and a fade at its end shows while more keys are hidden there.
  * - Arrows and backspace repeat while held.
  * - Dragging sideways across a row that is not scrolling moves the cursor.
  */
@@ -227,26 +231,27 @@ private fun KeyRow(
             }
         } else {
             Box(bar) {
-                LazyRow(Modifier.fillMaxSize()) {
+                val row = rememberLazyListState()
+                LazyRow(Modifier.fillMaxSize(), state = row) {
                     itemsIndexed(keys) { _, (named, token) ->
                         Key(named, token, Modifier.widthIn(min = 48.dp))
                     }
                 }
-                // A fade on the right edge shows that more keys are available by scrolling.
-                Box(
-                    Modifier
-                        .align(Alignment.CenterEnd)
-                        .fillMaxHeight()
-                        .width(24.dp)
-                        .background(
-                            Brush.horizontalGradient(
-                                listOf(
-                                    Color.Transparent,
-                                    Term.surface
-                                )
-                            )
-                        )
-                )
+                // A fade at the row's end (the left in a right-to-left layout) shows that more keys are
+                // available by scrolling. With the last key in sight it goes, or it would cover half of it.
+                val more by remember(row) { derivedStateOf { row.canScrollForward } }
+                if (more) {
+                    val fade = listOf(Color.Transparent, Term.surface)
+                    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+                    Box(
+                        Modifier
+                            .align(Alignment.CenterEnd)
+                            .fillMaxHeight()
+                            .width(24.dp)
+                            .testTag("keybar-fade")
+                            .background(Brush.horizontalGradient(if (rtl) fade.reversed() else fade))
+                    )
+                }
             }
         }
     }

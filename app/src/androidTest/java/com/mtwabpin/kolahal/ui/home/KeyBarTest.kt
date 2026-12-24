@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:46]
+// LAST_UPDATED: [2026-12-25 Fri 00:36]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -18,6 +18,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -26,6 +27,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeRight
@@ -146,6 +148,22 @@ class KeyBarTest {
         compose.waitForIdle()
         compose.onAllNodesWithText("a", useUnmergedTree = true).onLast().assertIsDisplayed()
         compose.onAllNodesWithText("p", useUnmergedTree = true).assertCountEquals(0)
+    }
+
+    /** The fade over a long row's end says there are more keys: it goes once the last one shows, so it never covers that one. */
+    @Test
+    fun theFadeGoesAtTheLastKey() {
+        config.set(Keys.KEYBAR, "a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p")
+        compose.waitForIdle()
+        compose.onNodeWithTag("keybar-fade", useUnmergedTree = true).assertExists()
+        val row = compose.onNode(hasAnyAncestor(hasTestTag("keybar")) and hasScrollToIndexAction(), useUnmergedTree = true)
+        row.performScrollToIndex(15)
+        compose.waitForIdle()
+        compose.onAllNodesWithText("p", useUnmergedTree = true).onLast().assertIsDisplayed()
+        compose.onNodeWithTag("keybar-fade", useUnmergedTree = true).assertDoesNotExist()
+        row.performScrollToIndex(0)
+        compose.waitForIdle()
+        compose.onNodeWithTag("keybar-fade", useUnmergedTree = true).assertExists()
     }
 
     /** LEFT and RIGHT aren't in the default row any more; a row that has them moves the cursor. */
