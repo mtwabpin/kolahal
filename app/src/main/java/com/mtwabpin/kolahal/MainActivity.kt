@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:30]
+// LAST_UPDATED: [2026-12-25 Fri 03:21]
 // REVIEWED: no
 package com.mtwabpin.kolahal
 
@@ -99,6 +99,7 @@ class MainActivity : ComponentActivity(), HidesBars {
 
     override fun onStart() {
         super.onStart()
+        SharedTerminal.homes.start(this)
         (application as? LauncherApp)?.homeShown()
         WidgetHost.get(this).startListening()
         DeviceStatus.get(this).watchBattery(true)
@@ -117,9 +118,11 @@ class MainActivity : ComponentActivity(), HidesBars {
         hideIfScreenGoesOff()
         super.onStop()
         stoppedSinceResume = true
+        HomeClock.release(this)
+        // Another window of home shows already ([StartedWindows]): the log, the battery and the widgets go on for it.
+        if (!SharedTerminal.homes.stop(this)) return
         WidgetHost.get(this).stopListening()
         DeviceStatus.get(this).watchBattery(false)
-        HomeClock.release(this)
         vm.onStarted(false)
     }
 

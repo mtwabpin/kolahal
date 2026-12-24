@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 23:48]
+// LAST_UPDATED: [2026-12-25 Fri 03:21]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -25,6 +25,9 @@ import java.util.IdentityHashMap
  */
 object SharedTerminal {
     private val store = ViewModelStore()
+
+    /** Home's windows that are on screen ([StartedWindows]). */
+    internal val homes = StartedWindows()
 
     /** The windows that hold it now. */
     private val holders: MutableSet<Activity> = Collections.newSetFromMap(IdentityHashMap())
@@ -53,4 +56,22 @@ object SharedTerminal {
     }
 
     private const val KEY = "terminal"
+}
+
+/**
+ * Which of home's windows are started. Android can have two for a moment: one opened as an app, from the Play Store or
+ * another home screen, and the one the Home button opens once Kolahal is the home app. The first stops only after the
+ * second shows, so what runs while home shows (reading the log, the battery, other apps' widgets) ends with the last one.
+ *
+ * Main thread only.
+ */
+internal class StartedWindows {
+    private val started: MutableSet<Any> = Collections.newSetFromMap(IdentityHashMap())
+
+    fun start(window: Any) {
+        started += window
+    }
+
+    /** True when [window] was the last one started: home is no longer on screen. */
+    fun stop(window: Any): Boolean = started.remove(window) && started.isEmpty()
 }
