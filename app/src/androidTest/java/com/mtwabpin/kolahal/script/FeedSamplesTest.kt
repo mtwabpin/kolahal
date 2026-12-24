@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 14:11]
+// LAST_UPDATED: [2026-12-25 Fri 00:22]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -84,6 +84,19 @@ class FeedSamplesTest {
             "https://platform.theverge.com/wp-content/uploads/sites/2/2025/01/verge-rss-large_80b47e.png?w=150&h=150&crop=1",
             feed.icon,
         )
+    }
+
+    /** RSS without a <link>: a guid that is the item's address is what opens; one that says it isn't, or is only a name, isn't. */
+    @Test
+    fun aGuidThatIsTheAddress() {
+        fun link(item: String) = RssParser.parse(
+            "<rss version=\"2.0\"><channel><title>T</title><item><title>P</title>$item</item></channel></rss>"
+        ).items.single().link
+        assertEquals("https://example.com/1", link("<guid>https://example.com/1</guid>"))
+        assertEquals("https://example.com/1", link("<guid isPermaLink=\"true\">https://example.com/1</guid>"))
+        assertNull(link("<guid isPermaLink=\"false\">https://example.com/1</guid>"))
+        assertNull(link("<guid>post-1</guid>"))
+        assertEquals("https://example.com/a", link("<guid>https://example.com/1</guid><link>https://example.com/a</link>"))
     }
 
     /** YouTube: the thumbnail in a media group, not the video; the channel as the author. */

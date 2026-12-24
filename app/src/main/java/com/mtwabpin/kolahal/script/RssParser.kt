@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 14:11]
+// LAST_UPDATED: [2026-12-25 Fri 00:22]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -17,6 +17,9 @@ import java.io.StringReader
  */
 object RssParser {
     private val SPACES = Regex("\\s+")
+
+    /** The start of a web address. */
+    private val WEB = Regex("^https?://", RegexOption.IGNORE_CASE)
 
     data class Item(
         val title: String,
@@ -131,6 +134,9 @@ object RssParser {
         var title: String? = null
         var link: String? = null
         var id: String? = null
+
+        /** An RSS `<guid>` that is the item's address (`isPermaLink`, true unless it says false). */
+        var guidLink: String? = null
         var date: String? = null
         var summary: String? = null
         var htmlImage: FeedFields.Picture? = null
@@ -149,7 +155,7 @@ object RssParser {
         var hnComments: Int? = null
 
         fun item(): Item {
-            val l = plain(link)
+            val l = plain(link ?: guidLink)
             val s = plain(summary)
             val d = plain(date)
             val t = plain(title?.let(::stripHtml))?.trim().orEmpty()
@@ -229,7 +235,14 @@ object RssParser {
                         }
                     }
 
-                    cur != null && core && (name == "guid" || name == "id") -> cur.id = readText(parser).trim()
+                    cur != null && core && (name == "guid" || name == "id") -> {
+                        val permaLink = name == "guid" &&
+                                !parser.getAttributeValue(null, "isPermaLink")?.trim().equals("false", ignoreCase = true)
+                        val id = readText(parser).trim()
+                        cur.id = id
+                        // Some feeds have no <link> beside it. An Atom <id> is a name, also when it looks like an address.
+                        if (permaLink && WEB.containsMatchIn(id)) cur.guidLink = id
+                    }
                     cur != null && ((core && (name == "pubdate" || name == "published" || name == "updated")) || (ns == DC && name == "date")) ->
                         if (cur.date == null) cur.date = readText(parser).trim()
 
