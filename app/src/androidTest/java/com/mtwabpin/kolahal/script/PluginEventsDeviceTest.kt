@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 14:02]
+// LAST_UPDATED: [2026-12-25 Fri 02:18]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -86,7 +86,10 @@ class PluginEventsDeviceTest {
 
     private fun ran(s: Script): String = KvStore(context, ScriptRepository.scopeOf(s.id)).get("ran").orEmpty().trim()
 
-    private fun waitRan(s: Script, what: String) = waitUntil("${s.name} ran for '${ran(s)}', not '$what'", 30_000) { ran(s) == what }
+    private fun waitRan(s: Script, what: String) {
+        // The message says what it ran for at the end of the wait.
+        if (!runCatching { waitUntil("ran", 30_000) { ran(s) == what } }.isSuccess) assertEquals("what ${s.name} ran for", what, ran(s))
+    }
 
     private fun waitFollowed(vararg names: String) = waitUntil("listens for ${events.followed}") { events.followed == names.toSet() }
 

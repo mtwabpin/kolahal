@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:37]
+// LAST_UPDATED: [2026-12-25 Fri 02:18]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.reminders
 
@@ -534,7 +534,8 @@ class RemindersScreenTest {
         compose.onNodeWithText("$MARK standup at 18:30").performClick()
         compose.waitForText("Edit reminder")
         compose.onNodeWithTag("reminder-edit-text").assert(SemanticsMatcher.keyNotDefined(TimeWords))
-        compose.onNodeWithTag("reminder-edit-when-tomorrow").performClick()
+        // In the daytime the row has This evening too, and Tomorrow is past its end.
+        compose.onNodeWithTag("reminder-edit-when-tomorrow").performScrollTo().performClick()
         compose.onNodeWithTag("reminder-edit-save").performClick()
         val nine = clockMs(LocalDate.now().plusDays(1), 9)
         waitUntil("edited") { store.byId(r.id)?.at == nine }

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 01:54]
+// LAST_UPDATED: [2026-12-25 Fri 02:18]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -84,7 +84,7 @@ class UndoTest {
         assertEquals(listOf("Redone: theme.name = dracula\nType undo again to undo it"), undo())
         assertEquals("dracula", config[Keys.THEME])
         // The default is no value of its own.
-        commands.run("config reset theme")
+        commands.run("config reset theme.name")
         undo()
         assertEquals("dracula", config[Keys.THEME])
         undo()
