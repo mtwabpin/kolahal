@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 13:35]
+// LAST_UPDATED: [2026-12-24 Thu 13:44]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -25,6 +25,7 @@ import com.mtwabpin.kolahal.productivity.ReminderGroups
 import com.mtwabpin.kolahal.productivity.ReminderPhrase
 import com.mtwabpin.kolahal.productivity.ReminderScheduler
 import com.mtwabpin.kolahal.productivity.ReminderStore
+import com.mtwabpin.kolahal.productivity.ReminderTarget
 import com.mtwabpin.kolahal.productivity.Repeat
 import com.mtwabpin.kolahal.productivity.TimeSpec
 import com.mtwabpin.kolahal.productivity.Todo
@@ -360,7 +361,7 @@ class ProductivityCommands(context: Context, private val ui: TerminalUi) : Comma
                         LogContext.of(LogContext.COPY to "remind past")
                     )
                 reminders.removePast(p.id)
-                return info("Removed from history: ${p.text}")
+                return info("Removed from history: ${p.text}", LogContext(ReminderTarget.mark(p.opens)))
             }
         }
         when (w.firstOrNull()?.lowercase()) {
@@ -375,7 +376,7 @@ class ProductivityCommands(context: Context, private val ui: TerminalUi) : Comma
                 reminders.remove(r.id)
                 // A todo's reminder leaves its care: the todo's next change must not make it again.
                 todos.release(r.id)
-                return info("Canceled reminder: ${r.text}")
+                return info("Canceled reminder: ${r.text}", LogContext(ReminderTarget.mark(r.opens)))
             }
         }
         // `remind me to call mom at 6pm`, as people say it.
@@ -388,13 +389,16 @@ class ProductivityCommands(context: Context, private val ui: TerminalUi) : Comma
         if (read is ReminderPhrase.Bad) return error(read.message)
         val (due, text) = read as ReminderPhrase.Good
         // For a time in the small hours, ask first. A duration (like 10m) is clearly meant, so don't ask.
-        if (!confirmed && due.askFirst) return askAboutTheSmallHours(w, due, text, now)
+        val opens = madeFrom(text)
+        val personal = LogContext(ReminderTarget.mark(opens))
+        if (!personal.isEmpty) logs.markPersonal()
+        if (!confirmed && due.askFirst) return askAboutTheSmallHours(w, due, text, now, personal)
         val at = due.at
         // The user can tap the question twice, so don't add the same reminder again.
         if (confirmed && reminders.all()
                 .any { it.at == at && it.text == text && it.repeat == due.rule }
-        ) return info("Already set: $text")
-        val r = reminders.add(at, text, due.rule, due.time)
+        ) return info("Already set: $text", personal)
+        val r = reminders.add(at, text, due.rule, due.time, opens)
         ReminderScheduler.schedule(context, r)
         info(
             "Reminder set: $text\n${ReminderPhrase.said(due, System.currentTimeMillis(), zone, conf[Keys.CLOCK_24H])}",
@@ -422,24 +426,25 @@ class ProductivityCommands(context: Context, private val ui: TerminalUi) : Comma
         w: List<String>,
         due: ReminderPhrase.When,
         text: String,
-        now: LocalDateTime
+        now: LocalDateTime,
+        personal: LogContext,
     ) {
         fun label(at: LocalDateTime) =
             whenLabel(at.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli())
 
         val then = due.rule?.let { ", then ${Repeat.label(it)}" }.orEmpty()
-        info("Not set yet: $text\n${label(due.local).replaceFirstChar { it.uppercase() }} is before 6 AM")
+        info("Not set yet: $text\n${label(due.local).replaceFirstChar { it.uppercase() }} is before 6 AM", personal)
         val words =
             if (due.rule != null) w.joinToString(" ") else TimeSpec.exactWords(due.local, text)
         info(
             "Tap to set it for ${label(due.local)}$then",
-            LogContext.of(LogContext.RUN to "remind --yes $words")
+            personal + mapOf(LogContext.RUN to "remind --yes $words")
         )
         // Only for a time that comes first: the other reading moves its last word to the start of the text.
         if (due.from == 0) TimeSpec.otherReading(w, due.consumed, now)?.let {
             info(
                 "Or tap to set it for ${label(it.at)}: ${it.text}",
-                LogContext.of(
+                personal + mapOf(
                     LogContext.RUN to "remind --yes ${
                         TimeSpec.exactWords(
                             it.at,
@@ -493,7 +498,7 @@ class ProductivityCommands(context: Context, private val ui: TerminalUi) : Comma
                     LogContext.COMMAND to RemindPast.again(p),
                     LogContext.PAST_REMINDER to p.id.toString(),
                     LogContext.COPY to p.text,
-                ) + mapOf(
+                ) + ReminderTarget.mark(p.opens) + mapOf(
                     LogContext.DESC to ReminderGroups.pastLabel(p.at, nowMs, zone, clock24),
                 ) + LogContext.ALIGNED + LogContext.ITEM,
             )
@@ -508,7 +513,15 @@ class ProductivityCommands(context: Context, private val ui: TerminalUi) : Comma
     private fun reminderCtx(r: Reminder) = LogContext.of(
         LogContext.REMINDER to r.id.toString(),
         LogContext.COPY to r.text,
-    )
+    ) + ReminderTarget.mark(r.opens)
+
+    /**
+     * What a reminder with this [text] kept of the line it was made from, when that line was somebody's words: a tap on
+     * the line of one that went off puts it in the prompt again, and it is still theirs. Null for any other text.
+     */
+    private fun madeFrom(text: String): LogContext? =
+        (reminders.all().map { it.text to it.opens } + reminders.past().map { it.text to it.opens })
+            .firstOrNull { (t, opens) -> t == text && ReminderTarget.ofPeople(opens) }?.second
 
     /** A reminder's time as [TimeFormats.whenLabel] says it: "18:30", "tomorrow 09:00", "Fri 23 Oct 08:00". */
     private fun whenLabel(at: Long): String = TimeFormats.whenLabel(

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:03]
+// LAST_UPDATED: [2026-12-24 Thu 13:44]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -105,7 +105,7 @@ internal class LineLater(private val context: Context, private val host: LogLine
         val text = Later.text(entry)
         val store = ReminderStore.get(context)
         val r = saving("Couldn't save the reminder") {
-            store.add(due.at, text, due.rule, due.time, ReminderTarget.of(entry.ctx))
+            store.add(due.at, text, due.rule, due.time, ReminderTarget.of(entry.ctx, entry.source))
         } ?: return
         ReminderScheduler.schedule(context, r)
         val line = logs.add(
@@ -132,11 +132,11 @@ internal class LineLater(private val context: Context, private val host: LogLine
         }
     }
 
-    /** The context of what the log says about [entry]: a notification's words stay out of backups there too ([LogContext.PERSONAL]). */
+    /** The context of what the log says about [entry]: somebody's words stay out of backups there too ([LogContext.PERSONAL]). */
     private fun said(entry: LogEntry, about: Pair<String, String>, text: String) = LogContext.of(
         about,
         LogContext.COPY to text,
-        LogContext.PERSONAL to if (KolahalNotificationListener.CTX_KEY in entry.ctx.values) "1" else null,
+        LogContext.PERSONAL to if (entry.ctx.ofPeople(entry.source)) "1" else null,
     )
 
     private fun <T> saving(what: String, write: () -> T): T? = Saving.orSay(what, { logs.add(LogKind.ERROR, it) }, write)

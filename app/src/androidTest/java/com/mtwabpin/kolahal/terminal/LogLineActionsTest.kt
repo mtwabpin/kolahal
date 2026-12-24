@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:03]
+// LAST_UPDATED: [2026-12-24 Thu 13:44]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -761,6 +761,7 @@ class LogLineActionsTest {
             val picked = set().single()
             assertEquals(home.picks.atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli(), picked.at)
             assertEquals(SETTINGS, picked.opens?.pkg)
+            assertEquals("1", picked.opens?.values?.get(LogContext.PERSONAL))
             assertEquals(
                 "1", logs.recent(50, afterId = chat.id).first { it.text.startsWith("Reminder set: Llater Sam") }.ctx.values[LogContext.PERSONAL],
             )

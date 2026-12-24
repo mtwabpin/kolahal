@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:33]
+// LAST_UPDATED: [2026-12-24 Thu 13:44]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -24,7 +24,7 @@ class RemindersViewModel(app: Application) : AndroidViewModel(app) {
     // (an Add just before Back) would be lost. Each write ends by itself, as in Notes.
     private val writes = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
-    val actions = ReminderActions(app, writes) { text, undo -> notices.show(text, undo) }
+    val actions = ReminderActions(app, writes) { text, undo, ctx -> notices.show(text, undo, ctx = ctx) }
 
     private val _composing = MutableStateFlow(false)
 

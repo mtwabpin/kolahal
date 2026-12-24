@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:49]
+// LAST_UPDATED: [2026-12-24 Thu 13:44]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -66,11 +66,30 @@ class LaterTest {
         val link = LogContext.of(LogContext.URL to "https://example.com/a")
         assertEquals(link, ReminderTarget.of(LogContext.of(LogContext.URL to "https://example.com/a", app, LogContext.COPY to "x")))
         val chat = LogContext.of(app, LogContext.USER to "0")
-        assertEquals(chat, ReminderTarget.of(LogContext.of(app, LogContext.USER to "0", notif)))
+        assertEquals(chat, ReminderTarget.of(LogContext.of(app, LogContext.USER to "0")))
         assertNull(ReminderTarget.of(LogContext.of(LogContext.COPY to "x")))
         assertEquals(link, ReminderTarget.read(link.toJson()))
         assertNull(ReminderTarget.read(null))
         assertNull(ReminderTarget.read("not json"))
         assertNull(ReminderTarget.read("""{"url":"tel:5550100","command":"clear all"}"""))
+        assertFalse(ReminderTarget.ofPeople(link))
+        assertFalse(ReminderTarget.ofPeople(null))
+    }
+
+    /** A reminder of somebody's words says so whatever it opens, and still does once it was stored: the lines that repeat its text stay out of backups. */
+    @Test
+    fun aReminderOfSomebodysWordsKeepsThatMark() {
+        val url = LogContext.URL to "https://example.com/a"
+        for (mark in listOf(notif, LogContext.PERSONAL to "1", LogContext.PHONE to "5550100")) {
+            for (what in listOf(listOf(app), listOf(url), listOf(app, url), emptyList())) {
+                val kept = ReminderTarget.of(LogContext.of(*what.toTypedArray(), mark))
+                assertTrue("$mark $what", ReminderTarget.ofPeople(kept))
+                assertEquals("$mark $what", kept, ReminderTarget.read(kept!!.toJson()))
+                assertEquals("$mark $what", what.isNotEmpty(), ReminderTarget.opens(kept))
+                // Only the mark: not whose it was, nor the notification.
+                assertTrue(kept.values.keys.toString(), kept.values.keys.all { it in setOf("pkg", "url", LogContext.PERSONAL) })
+            }
+        }
+        assertTrue(ReminderTarget.ofPeople(ReminderTarget.of(LogContext.of(app), source = com.mtwabpin.kolahal.calls.CallEvents.SOURCE)))
     }
 }

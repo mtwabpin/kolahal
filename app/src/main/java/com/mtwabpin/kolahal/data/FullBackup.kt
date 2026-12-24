@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 13:35]
+// LAST_UPDATED: [2026-12-24 Thu 13:44]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -23,7 +23,6 @@ import com.mtwabpin.kolahal.data.FullBackup.TABLES
 import com.mtwabpin.kolahal.data.FullBackup.exportPrefs
 import com.mtwabpin.kolahal.data.FullBackup.importPrefs
 import com.mtwabpin.kolahal.feeds.FeedDb
-import com.mtwabpin.kolahal.notifications.KolahalNotificationListener
 import com.mtwabpin.kolahal.script.HostApi
 
 /**
@@ -332,14 +331,10 @@ object FullBackup {
      * or by the `[S]` after the app's name.
      */
     internal fun private(row: Map<String, Any?>, aliases: Map<String, String> = emptyMap(), isPrivate: (Long) -> Boolean): Boolean {
-        if (row["source"] == com.mtwabpin.kolahal.calls.CallEvents.SOURCE) return true
         val text = row["text"] as? String ?: ""
         if (row["kind"] == LogKind.COMMAND.key && toSomeone(text, aliases)) return true
         val ctx = LogContext.fromJson(row["ctx"] as? String)
-        if (ctx.values.containsKey(KolahalNotificationListener.CTX_KEY) || ctx.values.containsKey(
-                LogContext.PHONE
-            ) || ctx.values.containsKey(LogContext.PERSONAL)
-        ) return true
+        if (ctx.ofPeople(row["source"] as? String)) return true
         if (ctx.userSerial?.let(isPrivate) == true) return true
         // A grid of apps has only the app names in its text. The [S] is in what it copies.
         return PRIVATE_TAG.containsMatchIn(text) || PRIVATE_TAG.containsMatchIn(ctx.values[LogContext.COPY].orEmpty())

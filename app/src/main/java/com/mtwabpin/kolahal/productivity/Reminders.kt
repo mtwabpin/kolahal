@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:03]
+// LAST_UPDATED: [2026-12-24 Thu 13:44]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
@@ -242,7 +242,9 @@ class ReminderReceiver : BroadcastReceiver() {
                 }
                 val rule = r.repeat
                 // One made from a log line opens it while Lab has that, and Kolahal like any other after.
-                val opens = r.opens?.takeIf { Lab.has(Lab.Feature.REMIND_LINE) }
+                val opens = r.opens?.takeIf { Lab.has(Lab.Feature.REMIND_LINE) && ReminderTarget.opens(it) }
+                // Whether or not Lab has it: the line repeats somebody's words, so it stays out of backups as theirs does.
+                val personal = ReminderTarget.mark(r.opens)
                 val zone = ZoneId.systemDefault()
                 val fired = Instant.ofEpochMilli(r.at).atZone(zone).toLocalDateTime()
                 val time = ReminderScheduler.timeOf(r, fired)
@@ -255,13 +257,14 @@ class ReminderReceiver : BroadcastReceiver() {
                             .toInstant().toEpochMilli()
                     }.getOrNull()
                 }
-                Notifier.postReminder(context, id, r.text, opens)
+                Notifier.postReminder(context, id, r.text, opens, keeps = r.opens)
                 runCatching {
                     if (next == null) {
                         store.moveToPast(r)
                         if (rule != null) LogRepository.get(context).add(
                             LogKind.ERROR,
-                            "Reminder '${r.text}' won't repeat\nIts repeat rule is invalid"
+                            "Reminder '${r.text}' won't repeat\nIts repeat rule is invalid",
+                            ctx = LogContext(personal),
                         )
                     } else {
                         // A reminder set before 0.4.12 keeps the time it fired at from now on, as if the user asked for it.
@@ -282,7 +285,7 @@ class ReminderReceiver : BroadcastReceiver() {
                     LogContext.of(
                         LogContext.COMMAND to "remind 10m ${r.text}".takeIf { opens == null },
                         LogContext.COPY to r.text,
-                    ) + opens?.values.orEmpty(),
+                    ) + opens?.values.orEmpty() + personal,
                 )
             } finally {
                 result.finish()
@@ -320,7 +323,8 @@ class ReminderActionReceiver : BroadcastReceiver() {
                     if (id >= 0) store.markHandled(id)
                     return@Thread
                 }
-                val r = store.add(System.currentTimeMillis() + minutes * 60_000L, text, opens = ReminderTarget.read(intent.getStringExtra(EXTRA_OPENS)))
+                val opens = ReminderTarget.read(intent.getStringExtra(EXTRA_OPENS))
+                val r = store.add(System.currentTimeMillis() + minutes * 60_000L, text, opens = opens)
                 ReminderScheduler.schedule(context, r)
                 Notifier.cancelReminder(context, id)
                 if (id >= 0) runCatching { store.markHandled(id) }
@@ -328,7 +332,7 @@ class ReminderActionReceiver : BroadcastReceiver() {
                     LogKind.SCRIPT,
                     "Snoozed for ${TimeSpec.formatDuration(minutes * 60L)}: $text",
                     "remind",
-                    LogContext.of(LogContext.REMINDER to r.id.toString(), LogContext.COPY to text),
+                    LogContext.of(LogContext.REMINDER to r.id.toString(), LogContext.COPY to text) + ReminderTarget.mark(opens),
                 )
             } catch (e: Exception) {
                 // On this bare thread it would end home's process.
@@ -345,7 +349,7 @@ class ReminderActionReceiver : BroadcastReceiver() {
         const val EXTRA_TEXT = "text"
         const val EXTRA_MINUTES = "minutes"
 
-        /** What the reminder opens ([Reminder.opens]), as JSON: a snoozed one opens it too. */
+        /** What the reminder keeps of its line ([Reminder.opens]), as JSON: a snoozed one keeps it too. */
         const val EXTRA_OPENS = "opens"
     }
 }

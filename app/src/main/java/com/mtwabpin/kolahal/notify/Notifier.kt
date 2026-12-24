@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:49]
+// LAST_UPDATED: [2026-12-24 Thu 13:44]
 // REVIEWED: no
 package com.mtwabpin.kolahal.notify
 
@@ -65,9 +65,9 @@ object Notifier {
     /**
      * Posts a `remind` notification. There is one notification per reminder id.
      * - A tap opens what the reminder was made from ([opens], [ReminderTarget.intent]), or the launcher.
-     * - Its buttons snooze it for 10 minutes or 1 hour, or mark it done.
+     * - Its buttons snooze it for 10 minutes or 1 hour, or mark it done. A snoozed one has [keeps] as its own [com.mtwabpin.kolahal.productivity.Reminder.opens].
      */
-    fun postReminder(context: Context, id: Long, text: String, opens: LogContext? = null): Boolean {
+    fun postReminder(context: Context, id: Long, text: String, opens: LogContext? = null, keeps: LogContext? = opens): Boolean {
         if (!canPost(context, CHANNEL_REMINDERS)) return false
         val pi = PendingIntent.getActivity(
             context, ("reminder$id").hashCode(),
@@ -82,7 +82,7 @@ object Notifier {
                 .setAction(action)
                 .putExtra(com.mtwabpin.kolahal.productivity.ReminderScheduler.EXTRA_ID, id)
                 .putExtra(com.mtwabpin.kolahal.productivity.ReminderActionReceiver.EXTRA_TEXT, text)
-                .putExtra(com.mtwabpin.kolahal.productivity.ReminderActionReceiver.EXTRA_OPENS, opens?.toJson())
+                .putExtra(com.mtwabpin.kolahal.productivity.ReminderActionReceiver.EXTRA_OPENS, keeps?.toJson())
                 .putExtra(
                     com.mtwabpin.kolahal.productivity.ReminderActionReceiver.EXTRA_MINUTES,
                     minutes

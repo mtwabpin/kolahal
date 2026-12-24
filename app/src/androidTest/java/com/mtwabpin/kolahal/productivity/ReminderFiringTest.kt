@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:03]
+// LAST_UPDATED: [2026-12-24 Thu 13:44]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
@@ -137,6 +137,35 @@ class ReminderFiringTest {
         )
         waitUntil("snoozed") { store.all().any { it.text == "firing-link" } }
         assertEquals(link, store.all().single { it.text == "firing-link" }.opens)
+    }
+
+    /** One made from somebody's message: its lines stay out of backups, with Lab on or off, and so do those of the one a snooze sets. */
+    @Test
+    fun theLinesOfOneFromAMessageAreMarked() {
+        for (what in listOf(LogContext.of(LogContext.PKG to "com.example.chat"), LogContext.of(LogContext.URL to "https://example.com/m"), LogContext.EMPTY)) {
+            val keeps = what + mapOf(LogContext.PERSONAL to "1")
+            for (on in listOf(true, false)) {
+                val text = "firing-people-${what.values.size}-${what.url != null}-$on"
+                val r = store.add(System.currentTimeMillis() - 1_000, text, opens = keeps)
+                fun line(start: String) = logs.recent(50).firstOrNull { it.id > logLines.start && it.text.startsWith(start) && it.text.endsWith(text) }
+                if (on) withLab(Lab.Feature.REMIND_LINE) {
+                    fire(r.id)
+                    waitUntil("it reminded") { line("Reminder: ") != null }
+                } else {
+                    fire(r.id)
+                    waitUntil("it reminded") { line("Reminder: ") != null }
+                }
+                assertEquals(text, "1", line("Reminder: ")!!.ctx.values[LogContext.PERSONAL])
+                context.sendBroadcast(
+                    Intent(context, ReminderActionReceiver::class.java).setAction(ReminderActionReceiver.ACTION_SNOOZE)
+                        .putExtra(ReminderScheduler.EXTRA_ID, r.id).putExtra(ReminderActionReceiver.EXTRA_TEXT, text)
+                        .putExtra(ReminderActionReceiver.EXTRA_OPENS, keeps.toJson()).setPackage(context.packageName),
+                )
+                waitUntil("snoozed") { line("Snoozed for ") != null }
+                assertEquals(text, "1", line("Snoozed for ")!!.ctx.values[LogContext.PERSONAL])
+                assertEquals(keeps, store.all().single { it.text == text }.opens)
+            }
+        }
     }
 
     /** One that repeats stays set for its next time and isn't kept in the history. */

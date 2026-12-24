@@ -1,8 +1,9 @@
-// LAST_UPDATED: [2026-12-23 Wed 20:02]
+// LAST_UPDATED: [2026-12-24 Thu 13:44]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
 import android.content.Context
+import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogKind
 import com.mtwabpin.kolahal.data.LogRepository
 import com.mtwabpin.kolahal.data.Quietly
@@ -54,9 +55,9 @@ class Notices(context: Context) {
     /** The last message, for the page's snackbar. */
     val current: StateFlow<Notice?> = _current.asStateFlow()
 
-    /** Shows [text], with Undo when [undo] is given, and writes it in the log unless [log] is false. */
-    fun show(text: String, undo: (() -> Unit)? = null, log: Boolean = true) {
+    /** Shows [text], with Undo when [undo] is given, and writes it in the log, with [ctx], unless [log] is false. */
+    fun show(text: String, undo: (() -> Unit)? = null, log: Boolean = true, ctx: LogContext = LogContext.EMPTY) {
         _current.value = Notice(text, seq.incrementAndGet(), undo)
-        if (log) writes.launch { Quietly.storing(app, "Logging a message") { logs.add(LogKind.INFO, text) } }
+        if (log) writes.launch { Quietly.storing(app, "Logging a message") { logs.add(LogKind.INFO, text, ctx = ctx) } }
     }
 }

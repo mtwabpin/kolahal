@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:47]
+// LAST_UPDATED: [2026-12-24 Thu 13:44]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -61,6 +61,15 @@ data class LogContext(val values: Map<String, String> = emptyMap()) {
     val body: String? get() = values[BODY]
 
     val isEmpty: Boolean get() = values.isEmpty()
+
+    /**
+     * Whether a line with this, from [source], has other people's words, names or numbers in it: a notification's, a
+     * call's, one with a number, or one that repeats such a line ([PERSONAL]). It stays out of backups, and what is
+     * made of it must keep the mark.
+     */
+    fun ofPeople(source: String?): Boolean =
+        PERSONAL in values || PHONE in values || com.mtwabpin.kolahal.notifications.KolahalNotificationListener.CTX_KEY in values ||
+                source == com.mtwabpin.kolahal.calls.CallEvents.SOURCE
 
     operator fun plus(other: Map<String, String>) = LogContext(values + other)
 
@@ -201,8 +210,9 @@ data class LogContext(val values: Map<String, String> = emptyMap()) {
         const val PHOTO = "photo"
 
         /**
-         * The line names somebody the user wrote to (`reply`): it stays out of backups, as a notification's line
-         * does, and a copy of it is marked sensitive.
+         * The line names somebody the user wrote to (`reply`), or repeats the words of a line from somebody (a
+         * reminder of a message): it stays out of backups, as a notification's line does, and a copy of it is marked
+         * sensitive.
          */
         const val PERSONAL = "personal"
 

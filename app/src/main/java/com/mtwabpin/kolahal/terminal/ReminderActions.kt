@@ -1,10 +1,11 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:49]
+// LAST_UPDATED: [2026-12-24 Thu 13:44]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
 import android.content.Context
 import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Keys
+import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.Saving
 import com.mtwabpin.kolahal.data.TimeFormats
 import com.mtwabpin.kolahal.notify.Notifier
@@ -13,6 +14,7 @@ import com.mtwabpin.kolahal.productivity.Reminder
 import com.mtwabpin.kolahal.productivity.ReminderPhrase
 import com.mtwabpin.kolahal.productivity.ReminderScheduler
 import com.mtwabpin.kolahal.productivity.ReminderStore
+import com.mtwabpin.kolahal.productivity.ReminderTarget
 import com.mtwabpin.kolahal.productivity.Repeat
 import com.mtwabpin.kolahal.productivity.TodoStore
 import kotlinx.coroutines.CoroutineScope
@@ -41,9 +43,12 @@ import java.time.ZoneId
 class ReminderActions(context: Context, private val scope: CoroutineScope, private val host: Host) {
     /** What the screen needs from the view model. */
     fun interface Host {
-        /** Shows [text] on the window's page, with Undo when [undo] is given, and writes it in the log. */
-        fun notice(text: String, undo: (() -> Unit)?)
+        /** Shows [text] on the window's page, with Undo when [undo] is given, and writes it in the log with [ctx]. */
+        fun notice(text: String, undo: (() -> Unit)?, ctx: LogContext)
     }
+
+    /** Says [text], which repeats the words of a reminder with [opens] when that is given ([ReminderTarget.mark]). */
+    private fun say(text: String, opens: LogContext? = null, undo: (() -> Unit)? = null) = host.notice(text, undo, LogContext(ReminderTarget.mark(opens)))
 
     private val app = context.applicationContext
     private val store = ReminderStore.get(app)
@@ -57,7 +62,7 @@ class ReminderActions(context: Context, private val scope: CoroutineScope, priva
 
     /** Runs [block]. When it fails, the page says [what] and why, and this returns null. */
     private fun <T> saving(what: String, block: () -> T): T? =
-        Saving.orSay(what, { host.notice(it, undo = null) }, block)
+        Saving.orSay(what, { say(it) }, block)
 
     /**
      * Sets the reminder [read] says, as `remind` does. Without notifications, or exact alarms, it
@@ -70,7 +75,7 @@ class ReminderActions(context: Context, private val scope: CoroutineScope, priva
             val r = saving(NOT_SAVED) { store.add(read.due.at, read.text, read.due.rule, read.due.time) }
                 ?: return@launch withContext(Dispatchers.Main) { lost() }
             ReminderScheduler.schedule(app, r)
-            ReminderScheduler.offNotice(app)?.let { host.notice(it, undo = null) }
+            ReminderScheduler.offNotice(app)?.let { say(it) }
         }
     }
 
@@ -112,7 +117,7 @@ class ReminderActions(context: Context, private val scope: CoroutineScope, priva
                 }
         }
         val label = TimeFormats.whenLabel(at, now, ZoneId.systemDefault(), config[Keys.CLOCK_24H])
-        host.notice("Snoozed until $label: ${r.text}", undo = null)
+        say("Snoozed until $label: ${r.text}", r.opens)
     }
 
     /**
@@ -121,7 +126,7 @@ class ReminderActions(context: Context, private val scope: CoroutineScope, priva
      */
     private fun gone(r: Reminder) {
         val past = runCatching { store.past().any { it.reminder == r.id } }.getOrDefault(false)
-        host.notice(if (past) "Reminder already went off\nIt is under Past" else "Reminder was deleted", undo = null)
+        say(if (past) "Reminder already went off\nIt is under Past" else "Reminder was deleted")
     }
 
     /** Deletes [r] and its alarm, as `remind rm` does, with Undo. */
@@ -136,7 +141,7 @@ class ReminderActions(context: Context, private val scope: CoroutineScope, priva
                 }
             } ?: return@launch
             val (was, todo) = gone
-            host.notice("Deleted reminder: ${was.text}", undo = {
+            say("Deleted reminder: ${was.text}", was.opens, undo = {
                 write {
                     store.restore(was)
                     ReminderScheduler.schedule(app, was)
@@ -158,7 +163,7 @@ class ReminderActions(context: Context, private val scope: CoroutineScope, priva
         ReminderScheduler.schedule(app, r)
         handled(p)
         val label = TimeFormats.whenLabel(r.at, now, ZoneId.systemDefault(), config[Keys.CLOCK_24H])
-        host.notice("Reminder set for $label: ${p.text}", undo = null)
+        say("Reminder set for $label: ${p.text}", p.opens)
     }
 
     /**
@@ -171,7 +176,7 @@ class ReminderActions(context: Context, private val scope: CoroutineScope, priva
         write {
             ReminderScheduler.schedule(app, store.add(due.at, t, due.rule, due.time, p.opens))
             handled(p)
-            ReminderScheduler.offNotice(app)?.let { host.notice(it, undo = null) }
+            ReminderScheduler.offNotice(app)?.let { say(it) }
         }
     }
 
@@ -184,7 +189,7 @@ class ReminderActions(context: Context, private val scope: CoroutineScope, priva
     fun removePast(p: PastReminder) {
         scope.launch {
             val gone = withContext(writes) { saving(NOT_REMOVED) { store.removePast(p.id) } } ?: return@launch
-            host.notice("Removed from history: ${gone.text}", undo = { write { store.putBack(listOf(gone)) } })
+            say("Removed from history: ${gone.text}", gone.opens, undo = { write { store.putBack(listOf(gone)) } })
         }
     }
 
@@ -193,7 +198,7 @@ class ReminderActions(context: Context, private val scope: CoroutineScope, priva
         scope.launch {
             val gone = withContext(writes) { saving(NOT_REMOVED) { store.clearPast() } }
             if (gone.isNullOrEmpty()) return@launch
-            host.notice(
+            say(
                 "Cleared ${gone.size} past reminder${if (gone.size == 1) "" else "s"}",
                 undo = { write { store.putBack(gone) } },
             )

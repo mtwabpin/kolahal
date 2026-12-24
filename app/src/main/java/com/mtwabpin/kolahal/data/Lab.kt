@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:55]
+// LAST_UPDATED: [2026-12-24 Thu 13:44]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -92,7 +92,7 @@ object Lab {
             switch = Switch(
                 "remind-line",
                 "Remind me of this line",
-                "Tap and hold a notification, a feed item, a link or a result in the log to be reminded of it later, or to add it to your todos",
+                "Tap and hold a notification, a feed item, a link or a result in the log to be reminded of it later, or to add it to your todos.\nThe reminder or todo has the line's text, a message's too. Like your others, it is in backups, and plugins you allow to read reminders or todos see it",
             ),
         ),
 
