@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 13:40]
+// LAST_UPDATED: [2026-12-24 Thu 14:12]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -209,7 +209,10 @@ object ScriptScheduler {
         val version = ScriptRepository.version.get()
         val all = ScriptRepository.get(context).all()
         // The same read says which events to listen for: at a start this is where they are known.
-        TriggerDispatcher.get(context).scriptsRead(all, version)
+        // A header it can't read must not keep the scripts from their timers.
+        com.mtwabpin.kolahal.data.Quietly.run(context, "Reading the plugins' events") {
+            TriggerDispatcher.get(context).scriptsRead(all, version)
+        }
         all.forEach { s ->
             com.mtwabpin.kolahal.data.Quietly.run(context, "Scheduling ${s.name}") {
                 syncDaily(context, s)
