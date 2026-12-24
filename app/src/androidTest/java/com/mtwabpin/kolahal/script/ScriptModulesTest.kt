@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 14:18]
+// LAST_UPDATED: [2026-12-24 Thu 14:23]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -122,6 +122,19 @@ class ScriptModulesTest {
         assertEquals("a:2", place(ScriptLang.JS, names) { js("require('a')", "a" to "const x = 1;\nthrow new Error('no');") })
         assertEquals("a:3", place(ScriptLang.JS, names) { js("require('a').f()", "a" to "exports.f = () => {\n  let x;\n  x.y = 1;\n};") })
         assertEquals("a:2", place(ScriptLang.JS, names) { js("require('a')", "a" to "const x = 1;\nconst = 2;") })
+    }
+
+    /** Kolahal's own code is never named as the place: not for a module that is called as one of its files, and not after `return require(…)`. */
+    @Test
+    fun anErrorNamesNoFileOfKolahals() {
+        for (name in listOf("require", "guard", "screen", "transaction", "args"))
+            assertEquals("$name:2", place(ScriptLang.JS, setOf(name)) { js("require('$name')", name to "const x = 1;\nrequire(5);") })
+        val place = Regex("""\S+:\d+:""")
+        val inTail = said { lua("require('a')", "a" to "return require('x')") }
+        assertTrue(inTail, "no module named 'x'" in inTail && place !in inTail)
+        val inMain = said { lua("return require('x')", "a" to "return 1") }
+        assertTrue(inMain, "no module named 'x'" in inMain && place !in inMain)
+        assertEquals("a:2", place(ScriptLang.LUA, setOf("a")) { lua("require('a')", "a" to "local n\nlocal x = require('x')") })
     }
 
     /** A module that is broken, and isn't required, stops nothing. */

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 13:03]
+// LAST_UPDATED: [2026-12-24 Thu 14:23]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -800,18 +800,23 @@ class LuaEngine : ScriptEngine {
             __kolahal_modules = nil
             if modules then
               local done, opening, chain = {}, {}, {}
+              -- Raises [text] with the place of the require. `return require("x")` is a tail call, which leaves no place: the
+              -- next one is in this code, and says nothing.
+              local function fail(text)
+                error(text, getinfo(2, "t").istailcall and 0 or 3)
+              end
               require = function(module)
-                if type(module) ~= "string" then error('require expects the name of a module\nSuch as require("forecast")', 2) end
+                if type(module) ~= "string" then fail('require expects the name of a module\nSuch as require("forecast")') end
                 local kept = done[module]
                 if kept then
                   if kept.failed then error(kept.value, 0) end
                   return kept.value
                 end
                 local code = modules[module]
-                if code == nil then error("no module named '" .. module .. "'\nName it on the @modules line", 2) end
-                if code == false then error("the module '" .. module .. "' is missing\nIts file isn't with this plugin", 2) end
+                if code == nil then fail("no module named '" .. module .. "'\nName it on the @modules line") end
+                if code == false then fail("the module '" .. module .. "' is missing\nIts file isn't with this plugin") end
                 if opening[module] then
-                  error("modules require each other in a circle: " .. concat(chain, ", ") .. ", " .. module, 2)
+                  fail("modules require each other in a circle: " .. concat(chain, ", ") .. ", " .. module)
                 end
                 local depth = #chain
                 opening[module], chain[depth + 1] = true, module
