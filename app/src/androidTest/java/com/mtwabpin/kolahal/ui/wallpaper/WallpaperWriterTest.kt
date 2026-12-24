@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:01]
+// LAST_UPDATED: [2026-12-25 Fri 00:30]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.wallpaper
 
@@ -12,11 +12,13 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.mtwabpin.kolahal.InstalledShaders
 import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Keys
+import com.mtwabpin.kolahal.data.LogRepository
 import com.mtwabpin.kolahal.data.MaterialYou
 import com.mtwabpin.kolahal.shader.ShaderParams
 import com.mtwabpin.kolahal.shader.ShaderStill
 import com.mtwabpin.kolahal.shader.Shaders
 import com.mtwabpin.kolahal.shader.WallpaperChoice
+import com.mtwabpin.kolahal.shader.WallpaperGuard
 import com.mtwabpin.kolahal.ui.theme.MaterialYouPalettes
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
@@ -76,6 +78,39 @@ class WallpaperWriterTest {
         waitFor("not the default") { it.name == WallpaperChoice.DEFAULT }
         assertEquals(WallpaperChoice.DEFAULT, WallpaperState.read(context)?.name)
         assertFalse(WallpaperChoice.isWallpaper(context))
+    }
+
+    /** One the wallpaper gave up after several crashes is said once in the log; set again, it goes over to be tried anew. */
+    @Test
+    fun oneGivenUpIsSaidOnceAndTriedAgain() {
+        scope.launch { WallpaperWriter.run(context) }
+        WallpaperChoice.set(context, "dunes")
+        waitFor("not dunes") { it.name == "dunes" }
+        val state = WallpaperState.read(context)!!
+        val file = File(WallpaperState.dir(context), "trying")
+        val logs = LogRepository.get(context)
+        fun said() = logs.recent(50).count { it.text.startsWith("Shader dunes turned off as the wallpaper") }
+        val was = said()
+        try {
+            repeat(WallpaperGuard.MAX_TRIES) { WallpaperGuard(file).trying(state.code) }
+            WallpaperGuard(file).giveUp(state.code)
+            repeat(3) { WallpaperChoice.look(context) }
+            assertTrue(WallpaperChoice.turnedOff.value)
+            val end = System.currentTimeMillis() + 5_000
+            while (said() == was && System.currentTimeMillis() < end) Thread.sleep(50)
+            Thread.sleep(300)
+            assertEquals(was + 1, said())
+            WallpaperChoice.set(context, "dunes")
+            waitFor("it isn't tried again") { it.name == "dunes" && it.again == state.again + 1 }
+            assertFalse(WallpaperChoice.turnedOff.value)
+            assertTrue(WallpaperGuard(file).mayTry(state.code))
+            // One that wasn't given up is set again with nothing written, so the wallpaper isn't drawn again.
+            WallpaperChoice.set(context, "dunes")
+            Thread.sleep(500)
+            assertEquals(state.again + 1, WallpaperState.read(context)?.again)
+        } finally {
+            file.delete()
+        }
     }
 
     /** `screen.shader-touch` goes over at once, so the wallpaper's shader stops reacting to touch without a restart. */

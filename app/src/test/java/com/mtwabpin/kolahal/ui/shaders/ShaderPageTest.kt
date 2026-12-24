@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 22:02]
+// LAST_UPDATED: [2026-12-25 Fri 00:30]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -123,6 +123,10 @@ class ShaderPageTest {
         val wallpaper = ShaderPage.Wallpaper(installed.name, both!!)
         assertEquals(both, wallpaper.of(installed.name))
         assertNull(wallpaper.of(mine.name))
+        assertFalse(wallpaper.gaveUp(installed.name))
+        val off = wallpaper.copy(turnedOff = true)
+        assertTrue(off.gaveUp(installed.name))
+        assertFalse(off.gaveUp(mine.name))
     }
 
     /** One that was turned off isn't in use, even while it is the one set; the reason shows when it is known. */

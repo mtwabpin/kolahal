@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:20]
+// LAST_UPDATED: [2026-12-25 Fri 00:30]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.wallpaper
 
@@ -32,6 +32,9 @@ class WallpaperStateTest {
         assertEquals(state, WallpaperState.decode(state.encode()))
         val bare = state.copy(set = emptyMap(), follows = emptyMap(), formulas = emptyMap(), given = emptyMap(), alwaysDark = false)
         assertEquals(bare, WallpaperState.decode(bare.encode()))
+        val again = state.copy(again = 2)
+        assertEquals(again, WallpaperState.decode(again.encode()))
+        assertEquals("a file of 1.17", 0, WallpaperState.decode(state.encode().replace("\"again\"", "\"other\""))?.again)
     }
 
     /** Only what the shader's parameters follow goes over: another value a plugin gives leaves the wallpaper as it is. */

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:24]
+// LAST_UPDATED: [2026-12-25 Fri 00:30]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -53,6 +53,7 @@ internal fun WallpaperGroup(theme: String, say: (String) -> Unit, onShaders: () 
     }
     val home by produceState(WallpaperStatus.Kind.YOURS, looks) {
         value = withContext(Dispatchers.IO) {
+            WallpaperChoice.look(context)
             runCatching { WallpaperStatus.home(WallpaperChoice.shown(context).home, WallpaperMatch.isMatched(context)) }
                 .getOrDefault(WallpaperStatus.Kind.YOURS)
         }
@@ -61,7 +62,8 @@ internal fun WallpaperGroup(theme: String, say: (String) -> Unit, onShaders: () 
     val files by Shaders.version.collectAsStateWithLifecycle()
     // The shader the live wallpaper draws: the chosen one, or the one it falls back to.
     val shader = remember(chosen, files) { WallpaperChoice.drawn(chosen) }
-    val rows = WallpaperStatus.rows(home, shader)
+    val turnedOff by WallpaperChoice.turnedOff.collectAsStateWithLifecycle()
+    val rows = WallpaperStatus.rows(home, shader, turnedOff)
     ActionGroup(
         rows.map { row ->
             when (row.word) {

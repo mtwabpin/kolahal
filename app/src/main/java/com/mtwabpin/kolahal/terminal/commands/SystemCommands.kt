@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:39]
+// LAST_UPDATED: [2026-12-25 Fri 00:30]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -193,6 +193,7 @@ class SystemCommands(
         when (args.firstOrNull()?.lowercase()) {
             null -> {
                 val shown = com.mtwabpin.kolahal.shader.WallpaperChoice.shown(context)
+                com.mtwabpin.kolahal.shader.WallpaperChoice.look(context)
                 val home = WallpaperStatus.home(live = shown.home, matched = match.isMatched(context))
                 WallpaperStatus.lines(
                     home = home,
@@ -200,6 +201,7 @@ class SystemCommands(
                     shader = com.mtwabpin.kolahal.shader.WallpaperChoice.drawn(),
                     theme = theme,
                     themeFromWallpaper = match.themeFromWallpaper,
+                    turnedOff = com.mtwabpin.kolahal.shader.WallpaperChoice.turnedOff.value,
                 ).forEach { info(it) }
                 // What can become the wallpaper, each as a line to tap: its word, what it is, and a few words more.
                 val choices = WallpaperStatus.choices(home)

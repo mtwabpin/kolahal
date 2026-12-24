@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 22:57]
+// LAST_UPDATED: [2026-12-25 Fri 00:30]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -12,6 +12,7 @@ import com.mtwabpin.kolahal.shader.ShaderSuits
 import com.mtwabpin.kolahal.shader.ShaderSurface
 import com.mtwabpin.kolahal.shader.SharedShader
 import com.mtwabpin.kolahal.shader.WallpaperChoice
+import com.mtwabpin.kolahal.shader.WallpaperGuard
 import com.mtwabpin.kolahal.terminal.ShaderRow
 import com.mtwabpin.kolahal.ui.widgets.STILL
 
@@ -38,11 +39,17 @@ internal object ShaderPage {
         if (row.origin?.newer == true) update(row) else null,
     )
 
-    /** The shader Kolahal's live wallpaper draws, and the screens it is on. */
-    data class Wallpaper(val name: String, val where: WallpaperChoice.Where) {
+    /** The shader Kolahal's live wallpaper draws, and the screens it is on. [turnedOff]: it gave the shader up after several crashes. */
+    data class Wallpaper(val name: String, val where: WallpaperChoice.Where, val turnedOff: Boolean = false) {
+        /** Whether the wallpaper gave the shader [name] up: setting it again tries it anew. */
+        fun gaveUp(name: String): Boolean = turnedOff && name == this.name
+
         /** The screens the shader [name] is on as the wallpaper; null for any other. */
         fun of(name: String): WallpaperChoice.Where? = where.takeIf { name == this.name }
     }
+
+    /** What the sheet of a shader that the wallpaper gave up says, over its Set as wallpaper. */
+    const val WALLPAPER_OFF = "Turned off: ${WallpaperGuard.WHY}. Set as wallpaper tries it again."
 
     /**
      * What the wallpaper's button on a shader's sheet says. With it on one screen only ([where]), as after a picture

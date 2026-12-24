@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:19]
+// LAST_UPDATED: [2026-12-25 Fri 00:30]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.wallpaper
 
@@ -135,6 +135,7 @@ class WallpaperDrawsTest {
         assertFalse(WallpaperDraws.colorsChange(state, false, same, false))
         // What the user set a parameter to, or made it follow.
         assertTrue(WallpaperDraws.colorsChange(state, false, state.copy(set = state.set + ("wind" to "0.5")), false))
+        assertTrue("tried again", WallpaperDraws.colorsChange(state, false, state.copy(again = 1), false))
         assertTrue(WallpaperDraws.colorsChange(state, false, state.copy(follows = state.follows + ("wind" to "battery")), false))
         assertTrue(WallpaperDraws.colorsChange(state, false, state.copy(formulas = state.formulas + ("wind" to "battery / 20")), false))
         // A photo picked for it, or taken away.

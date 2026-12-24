@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 20:35]
+// LAST_UPDATED: [2026-12-25 Fri 00:30]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -204,9 +204,10 @@ fun ShadersScreen(
             }
         }
     }
+    val wallpaperOff by WallpaperChoice.turnedOff.collectAsStateWithLifecycle()
     // The one the wallpaper draws: Kolahal's when the chosen one is gone, or none was chosen.
-    val wallpaper = remember(where, chosen, files) {
-        where?.let { screens -> WallpaperChoice.drawn(chosen)?.let { ShaderPage.Wallpaper(it, screens) } }
+    val wallpaper = remember(where, chosen, files, wallpaperOff) {
+        where?.let { screens -> WallpaperChoice.drawn(chosen)?.let { ShaderPage.Wallpaper(it, screens, wallpaperOff) } }
     }
     val missed by Shaders.missed.collectAsStateWithLifecycle()
     // With nothing installed yet, the page leads to the starter sets, where their shader can be drawn.

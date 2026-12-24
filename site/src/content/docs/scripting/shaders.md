@@ -208,8 +208,9 @@ list of live wallpapers, for a phone whose wallpaper settings don't link to it.
   shader stands still. When what it shows changes (another shader, a parameter, the theme's colors, a value it follows), it
   is drawn once, also while you can't see it.
 - Shaders that change text (`crt`, `lcd`, `eink`, `foil`, `riso`) and [one-off shaders](#one-off-shaders) can't be one.
-- It runs apart from home, so a shader that crashes doesn't stop Kolahal. One that does so three times in a row isn't drawn until
-  its code changes.
+- It runs apart from home, so a shader that crashes doesn't stop Kolahal. One that does so three times in a row is
+  turned off: the wallpaper is then the theme's color. A line in the log says so, and so do the shader's details and `wallpaper`. Set
+  it as the wallpaper again to try it again.
 - To end it, pick another wallpaper in Android's settings.
 
 To see it behind the log, use [`log.wallpaper`](/reference/config/#log).

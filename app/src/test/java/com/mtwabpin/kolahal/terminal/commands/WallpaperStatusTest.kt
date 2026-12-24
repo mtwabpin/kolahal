@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:24]
+// LAST_UPDATED: [2026-12-25 Fri 00:30]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -53,6 +53,20 @@ class WallpaperStatusTest {
         assertEquals("Home screen wallpaper: Kolahal's live wallpaper\nIts shader isn't installed, so it shows the theme's color", line)
         assertEquals("In use, but its shader isn't installed · tap to pick one", WallpaperStatus.rows(Kind.SHADER, null)[1].note)
         assertEquals(WallpaperStatus.rows(Kind.YOURS, "pond").map { it.note }, WallpaperStatus.rows(Kind.YOURS, null).map { it.note })
+    }
+
+    /** After several crashes the wallpaper shows the theme's color: the line and the row in Settings say so, and how to try the shader again. */
+    @Test
+    fun theLiveWallpaperWhoseShaderWasTurnedOff() {
+        val line = WallpaperStatus.lines(Kind.SHADER, null, "dunes", "material-you", themeFromWallpaper = false, turnedOff = true).single()
+        assertEquals(
+            "Home screen wallpaper: shader dunes\nTurned off: the live wallpaper stopped 3 times in a row while it was on\n" +
+                "'wallpaper shader dunes' tries it again",
+            line,
+        )
+        assertTrue(WallpaperStatus.rows(Kind.SHADER, "dunes", turnedOff = true)[1].note.startsWith("In use, but dunes was turned off"))
+        val yours = WallpaperStatus.lines(Kind.YOURS, null, "dunes", "material-you", themeFromWallpaper = false, turnedOff = true)
+        assertEquals("another wallpaper is in use", lines(Kind.YOURS), yours)
     }
 
     /** A second line for the lock screen, only when it shows something of another kind. */

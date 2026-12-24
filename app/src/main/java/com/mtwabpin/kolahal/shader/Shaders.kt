@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:41]
+// LAST_UPDATED: [2026-12-25 Fri 00:30]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -453,6 +453,13 @@ object Shaders {
             "shader", copy = if (off) null else "shader on",
         )
     }
+
+    /** Logs that the live wallpaper gave shader [name] up ([WallpaperGuard]), and how to try it again. */
+    fun reportWallpaper(context: Context, name: String) = log(
+        context, LogKind.ERROR,
+        "Shader $name turned off as the wallpaper\n${WallpaperGuard.WHY.replaceFirstChar { it.uppercase() }}\n'wallpaper shader $name' tries it again",
+        "wallpaper", copy = "wallpaper shader $name",
+    )
 
     /** Two fingers held on home: no shader, whatever it did to the screen. One line says how to get it back. */
     fun offByHand(context: Context) {

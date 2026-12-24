@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:19]
+// LAST_UPDATED: [2026-12-25 Fri 00:30]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.wallpaper
 
@@ -44,9 +44,9 @@ import com.mtwabpin.kolahal.shader.ShaderStill
 import com.mtwabpin.kolahal.shader.ShaderTilt
 import com.mtwabpin.kolahal.shader.ShaderUniforms
 import com.mtwabpin.kolahal.shader.ShaderValues
+import com.mtwabpin.kolahal.shader.WallpaperGuard
 import com.mtwabpin.kolahal.ui.tty.OnGravity
 import com.mtwabpin.kolahal.ui.tty.PhoneGravity
-import java.io.File
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.temporal.ChronoUnit
@@ -75,7 +75,7 @@ import kotlin.math.exp
  *   lean reaches the shader then.
  * - With no shader installed for it ([WallpaperState.code]) the page shows alone.
  * - A shader that crashed it [WallpaperGuard.MAX_TRIES] times in a row isn't tried again until its code
- *   changes: then the page shows alone.
+ *   changes, or the user sets it again ([WallpaperState.again]): then the page shows alone, and home says so.
  */
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
 class ShaderWallpaper : WallpaperService() {
@@ -86,7 +86,7 @@ class ShaderWallpaper : WallpaperService() {
     private var watch: FileObserver? = null
 
     /** Shaders that crash the process, counted in a file of its own. */
-    private val guard by lazy { WallpaperGuard(File(WallpaperState.dir(this), "trying")) }
+    private val guard by lazy { WallpaperGuard.of(this) }
 
     override fun onCreate() {
         super.onCreate()
@@ -276,7 +276,9 @@ class ShaderWallpaper : WallpaperService() {
             pace = ShaderClock.Pace.DEFAULT
             elapsed = ShaderClock.Elapsed()
             frame.seconds = 0f
-            if (next.code.isEmpty() || !guard.mayTry(next.code) || ShaderMeta.problems(next.code).isNotEmpty()) return
+            if (next.code.isEmpty()) return
+            if (!guard.mayTry(next.code)) return guard.giveUp(next.code)
+            if (ShaderMeta.problems(next.code).isNotEmpty()) return
             guard.trying(next.code)
             runtime = try {
                 RuntimeShader(next.code)
@@ -730,43 +732,6 @@ class ShaderWallpaper : WallpaperService() {
 }
 
 /**
- * Counts in [file] how often a shader was started and not proven, so one that crashes the live wallpaper's
- * process is left alone after [MAX_TRIES]. One for each [ShaderWallpaper], which a process has one of.
- * - A process counts a shader once, however many engines Android makes for it within a moment (the preview,
- *   the picker's pictures, the wallpaper itself): only a crash ends the process, and starts the next try.
- * - A shader that ran long enough is [proven], and its count goes.
- */
-internal class WallpaperGuard(private val file: File) {
-    /** The code that this process counted a try of, by its hash; null when none since the last [proven]. */
-    private var counted: Int? = null
-
-    private fun tries(code: String): Int {
-        val words = runCatching { file.readText().split(' ') }.getOrNull() ?: return 0
-        return if (words.size == 2 && words[0] == code.hashCode().toString()) words[1].toIntOrNull() ?: 0 else 0
-    }
-
-    /** Whether [code] may be tried: this process tries it already, or it crashed fewer than [MAX_TRIES] times in a row. */
-    fun mayTry(code: String): Boolean = counted == code.hashCode() || tries(code) < MAX_TRIES
-
-    /** [code] is about to be compiled and drawn: one more try, unless this process counted it already. */
-    fun trying(code: String) {
-        val hash = code.hashCode()
-        if (counted == hash) return
-        counted = hash
-        runCatching { file.writeText("$hash ${tries(code) + 1}") }
-    }
-
-    fun proven() {
-        counted = null
-        file.delete()
-    }
-
-    companion object {
-        const val MAX_TRIES = 3
-    }
-}
-
-/**
  * Hands [shader] a page of one color, [page], to draw over: a step under opaque as on home ([ShaderMeta.PAGE_ALPHA]).
  * Nothing covers it, so a scene draws all of it. The live wallpaper and Lab's pictures ([PictureShader]) draw so.
  */
@@ -839,7 +804,8 @@ internal object WallpaperDraws {
 
     /**
      * Android takes its colors again when the picture's colors may be others: another shader's code, other
-     * colors of the theme in use, dark changed to light, what the user set a parameter to or made it follow, or another photo.
+     * colors of the theme in use, dark changed to light, what the user set a parameter to or made it follow, another photo,
+     * or a shader that is tried again.
      * Not for a value a script gave or the cell's size, which change on their own. Not the first time: Android
      * asks for the colors itself. Not for the phone's own colors in a Material You theme, either
      * ([WallpaperState.phoneTheme]): Android makes those from the wallpaper's, so each would change the other,
@@ -851,6 +817,7 @@ internal object WallpaperDraws {
         val phones = next.phoneTheme.isNotEmpty() && next.phoneTheme == before.phoneTheme
         return next.code != before.code || dark != wasDark ||
             (!phones && (if (dark) next.dark else next.light) != (if (wasDark) before.dark else before.light)) ||
-            next.set != before.set || next.follows != before.follows || next.formulas != before.formulas || next.photo != before.photo
+            next.set != before.set || next.follows != before.follows || next.formulas != before.formulas || next.photo != before.photo ||
+            next.again != before.again
     }
 }

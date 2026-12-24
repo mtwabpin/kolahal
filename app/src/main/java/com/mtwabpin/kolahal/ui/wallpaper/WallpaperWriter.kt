@@ -1,9 +1,11 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:20]
+// LAST_UPDATED: [2026-12-25 Fri 00:30]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.wallpaper
 
 import android.content.Context
 import android.util.TypedValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.MaterialYou
@@ -46,13 +48,18 @@ object WallpaperWriter {
         val config = Config.get(context)
         combine(
             WallpaperChoice.name,
-            merge(ShaderParams.values, ShaderParams.follows, ShaderParams.formulas, ShaderValues.given, ShaderStill.count, phoneColors()),
+            merge(ShaderParams.values, ShaderParams.follows, ShaderParams.formulas, ShaderValues.given, ShaderStill.count, phoneColors(), WallpaperChoice.again),
             Shaders.version, config.version, ShaderImages.version,
         ) { name, _, _, _, _ -> name }
             .debounce(TOGETHER_MS)
             .collect { name ->
                 withContext(Dispatchers.IO) { Quietly.run(context, "Writing the live wallpaper") { write(context, config, name) } }
             }
+    }
+
+    /** Each time home shows: whether the wallpaper gave its shader up meanwhile, which the log then says ([WallpaperChoice.look]). */
+    suspend fun look(context: Context, lifecycle: Lifecycle) = lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+        withContext(Dispatchers.IO) { WallpaperChoice.look(context) }
     }
 
     /**
@@ -93,6 +100,7 @@ object WallpaperWriter {
             redraw = if (still) ShaderStill.count.value else 0,
             // The wallpaper reads the photo's file itself: this tells it when it is another.
             photo = meta.image?.let { ShaderImages.stamp(context, name, it.name) } ?: 0L,
+            again = WallpaperChoice.again.value,
         )
         if (state == last) return
         // In a new process: the file may hold it already, and then it isn't written and synced again.

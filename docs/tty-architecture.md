@@ -909,7 +909,9 @@ first time. Not a one-off and not an `@text` shader; Android 13 and newer.
   (`log.wallpaper`, `widgets.wallpaper`): `CoverWallpaper` tells the engine with `sendWallpaperCommand`, and it stops
   until home says otherwise or is left (`WallpaperSight`, pure). The window's flag stays, as changing it lays home out again.
 - Its own guard (`WallpaperGuard`): a shader that was started and not proven (10 s) in three processes
-  in a row (`MAX_TRIES`) is not tried again until its code changes; the page shows alone. A process
+  in a row (`MAX_TRIES`) is not tried again until its code changes or the user sets it again
+  (`WallpaperChoice.set`, which `WallpaperState.again` tells the wallpaper); the page shows alone. The guard's file says
+  that it was given up, and home says so once in the log (`WallpaperChoice.look`, when home shows). A process
   counts a shader once, however many engines Android makes for it (the preview, the picker's pictures).
 - It reads `state.json` itself, not through `AtomicFile`, whose read deletes home's write in progress.
 - On Android 14 and newer it can be the lock screen's alone: `WallpaperChoice.isWallpaper` asks for

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:24]
+// LAST_UPDATED: [2026-12-25 Fri 00:30]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -35,15 +35,47 @@ object WallpaperChoice {
     /** The shader that was chosen, or null. */
     val name: StateFlow<String?> = _name.asStateFlow()
 
+    private const val AGAIN = "again"
+
+    private val _again = MutableStateFlow(0)
+
+    /** How often a shader was [set] that the wallpaper had given up: it is tried anew when this grows. */
+    val again: StateFlow<Int> = _again.asStateFlow()
+
+    private val _turnedOff = MutableStateFlow(false)
+
+    /** The wallpaper gave its shader up after several crashes ([WallpaperGuard]) and shows the theme's color, as [look] found last. */
+    val turnedOff: StateFlow<Boolean> = _turnedOff.asStateFlow()
+
     val supported: Boolean get() = Build.VERSION.SDK_INT >= Shaders.MIN_SDK
 
     fun load(context: Context) {
-        _name.value = Stores.WALLPAPER_SHADER.open(context).readOrNull { getString(KEY, null) }
+        val prefs = Stores.WALLPAPER_SHADER.open(context)
+        _again.value = prefs.readOrNull { getInt(AGAIN, 0) } ?: 0
+        _name.value = prefs.readOrNull { getString(KEY, null) }
     }
 
+    /** The user chose [name]. One that the wallpaper gave up is tried anew, also when it is the one it has. */
+    @Synchronized
     fun set(context: Context, name: String?) {
+        // Before the wallpaper hears of it, or Android's preview starts it.
+        val anew = WallpaperGuard.of(context).startOver()
+        if (anew) _again.value++
+        _turnedOff.value = false
         _name.value = name
-        Stores.WALLPAPER_SHADER.open(context).edit { if (name == null) remove(KEY) else putString(KEY, name) }
+        Stores.WALLPAPER_SHADER.open(context).edit {
+            if (name == null) remove(KEY) else putString(KEY, name)
+            if (anew) putInt(AGAIN, _again.value)
+        }
+    }
+
+    /** Reads whether the wallpaper gave its shader up ([turnedOff]); the log says so the first time. Reads a file: not on the main thread. */
+    @Synchronized
+    fun look(context: Context) {
+        val guard = WallpaperGuard.of(context)
+        val off = guard.gaveUp()
+        if (off && guard.tell()) drawn()?.let { Shaders.reportWallpaper(context, it) }
+        _turnedOff.value = off
     }
 
     /** Kolahal's live wallpaper, the only one it has: found in the manifest, as the service is the screen's. */

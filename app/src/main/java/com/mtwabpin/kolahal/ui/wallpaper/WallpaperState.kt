@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:20]
+// LAST_UPDATED: [2026-12-25 Fri 00:30]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.wallpaper
 
@@ -49,6 +49,11 @@ data class WallpaperState(
      * ([WallpaperDraws.colorsChange]).
      */
     val phoneTheme: String = "",
+    /**
+     * How often the user set a shader again that the wallpaper had given up ([com.mtwabpin.kolahal.shader.WallpaperGuard]):
+     * when it grows, the wallpaper reads its state and tries the shader anew.
+     */
+    val again: Int = 0,
 ) {
     fun encode(): String = Json.stringify(
         mapOf(
@@ -57,6 +62,7 @@ data class WallpaperState(
             "alwaysDark" to alwaysDark, "cellW" to cellW.toDouble(), "cellH" to cellH.toDouble(), "touch" to touch,
             "still" to still, "fps" to fps.toString(), "redraw" to redraw.toString(),
             "photo" to photo.toString(), "phoneTheme" to phoneTheme,
+            "again" to again.toString(),
         )
     )
 
@@ -77,6 +83,7 @@ data class WallpaperState(
                 redraw = all["redraw"]?.toString()?.toIntOrNull() ?: 0,
                 photo = all["photo"]?.toString()?.toLongOrNull() ?: 0L,
                 phoneTheme = all["phoneTheme"]?.toString().orEmpty(),
+                again = all["again"]?.toString()?.toIntOrNull() ?: 0,
             )
         }.getOrNull()
 

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:49]
+// LAST_UPDATED: [2026-12-25 Fri 00:30]
 // REVIEWED: no
 package com.mtwabpin.kolahal
 
@@ -196,8 +196,9 @@ class MainActivity : ComponentActivity(), HidesBars {
         lifecycleScope.launch { vm.config.version.collect { applyTheme() } }
         // What the live wallpaper draws with, for its own process.
         // Not in a plain start, which draws no shader: the live wallpaper keeps what it has ([PlainStart]).
-        if (WallpaperChoice.supported && !PlainStart.on) lifecycleScope.launch {
-            WallpaperWriter.run(applicationContext)
+        if (WallpaperChoice.supported && !PlainStart.on) {
+            lifecycleScope.launch { WallpaperWriter.run(applicationContext) }
+            lifecycleScope.launch { WallpaperWriter.look(applicationContext, lifecycle) }
         }
         // Unlocks, screen time and the open to-dos for the shaders that follow them, here and in the live wallpaper.
         if (Shaders.supported && !PlainStart.on) lifecycleScope.launch {

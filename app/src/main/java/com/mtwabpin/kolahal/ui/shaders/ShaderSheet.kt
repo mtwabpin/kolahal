@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 20:25]
+// LAST_UPDATED: [2026-12-25 Fri 00:30]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -214,6 +214,7 @@ internal fun ShaderSheet(
     var picked by rememberSaveable { mutableStateOf(ShaderPlace.HOME) }
     val switches = drawable && WallpaperChoice.problem(row.name, row.meta) == null
     val on = if (switches) picked else ShaderPlace.HOME
+    val gaveUp = wallpaper?.gaveUp(row.name) == true
     var hidden by rememberSaveable { mutableStateOf(false) }
     var pulledUp by rememberSaveable { mutableStateOf(false) }
     // The rows of parameters that are open, kept while the sheet is.
@@ -298,7 +299,8 @@ internal fun ShaderSheet(
             )
         }
         val foot: @Composable () -> Unit = {
-            ShaderFoot(row, on, inUse, wallpaper?.of(row.name), problem, screenReader, actions, onPlay, onEdit = { onDismiss(); onEdit(it) })
+            // One the wallpaper gave up can be set again, whichever screens it is on.
+            ShaderFoot(row, on, inUse, wallpaper?.of(row.name)?.takeUnless { gaveUp }, problem, screenReader, actions, onPlay, onEdit = { onDismiss(); onEdit(it) })
         }
         val pulls = place == PicturePlace.FOOT
         // Here, not on the panel: it comes back where it was after a tap hid it.
@@ -340,7 +342,7 @@ internal fun ShaderSheet(
                             // The ground of a slider that is alone goes a little over its row.
                             .padding(vertical = 4.dp),
                     ) {
-                        ShaderControls(row, problem, on, actions, opened, onAskNotifications)
+                        ShaderControls(row, problem, on, gaveUp, actions, opened, onAskNotifications)
                         if (pulls) OpenIn(pulledUp) { ShaderRest(row, drawable, actions, onDismiss, onPicture) }
                         else ShaderRest(row, drawable, actions, onDismiss, onPicture)
                     }
@@ -546,16 +548,18 @@ private enum class FootButton { PLAY, TURN_OFF, USE, WALLPAPER }
 /** Whether shader [row] can be drawn. [problem]: why it couldn't be used. */
 private fun canDraw(row: ShaderRow, problem: String?) = Shaders.supported && !row.turnedOff && problem == null
 
-/** What the panel has at rest: why the shader can't be used or drawn, and what one changes of it. */
+/** What the panel has at rest: why the shader can't be used or drawn, or the wallpaper [gaveUp] on it, and what one changes of it. */
 @Composable
 private fun ShaderControls(
-    row: ShaderRow, problem: String?, on: ShaderPlace, actions: ShaderActions, opened: MutableMap<String, Boolean>, onAskNotifications: () -> Unit,
+    row: ShaderRow, problem: String?, on: ShaderPlace, gaveUp: Boolean, actions: ShaderActions, opened: MutableMap<String, Boolean>,
+    onAskNotifications: () -> Unit,
 ) {
     val context = LocalContext.current
     val settings by actions.settings.collectAsStateWithLifecycle()
     if (row.turnedOff) Part { SheetError(ShaderPage.turnedOff(row)) }
     problem?.let { Part { SheetError("Can't be used: $it") } }
     if (!Shaders.supported) Part { SheetError(Shaders.NEEDS) }
+    if (on == ShaderPlace.WALLPAPER && gaveUp) Part { SheetError(ShaderPage.WALLPAPER_OFF) }
     if (on == ShaderPlace.HOME) remember(settings, row) { ShaderActions.wallpaperWarning(row.meta, row.name, actions.wallpaper()) }?.let { Part { SheetError(it) } }
     if (remember(settings) { actions.still() }) ShaderPage.needsTouch(row.meta)?.let {
         Part { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
