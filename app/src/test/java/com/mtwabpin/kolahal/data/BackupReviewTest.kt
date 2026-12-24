@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:03]
+// LAST_UPDATED: [2026-12-25 Fri 00:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -46,11 +46,22 @@ class BackupReviewTest {
     @Test
     fun whereShadersCameFromIsntReplaced() {
         assertFalse(FullBackup.replaces("shader_catalog"))
+        assertFalse("nor of the plugins", FullBackup.replaces("script_catalog"))
         assertTrue(FullBackup.replaces("shader_params"))
         assertFalse(FullBackup.replaces("nothing-of-ours"))
         val data = mapOf("prefs" to mapOf("shader_catalog" to mapOf("installed:rain" to mapOf("s" to "{}"), "n" to mapOf("i" to 3), "none" to mapOf("s" to null))))
         assertEquals(mapOf("installed:rain" to "{}"), FullBackup.texts(data, Stores.SHADER_CATALOG))
         assertTrue(FullBackup.texts(emptyMap<String, Any?>(), Stores.SHADER_CATALOG).isEmpty())
+    }
+
+    /** Whose option values a scope holds, so that a restore changes only those of the plugins in the file. */
+    @Test
+    fun optionScopesNameTheirPlugin() {
+        assertEquals("weather", FullBackup.optionsOf("option:weather"))
+        assertEquals("weather", FullBackup.optionsOf("option:weather#2"))
+        assertEquals("weather-2", FullBackup.optionsOf("option:weather-2"))
+        assertEquals(null, FullBackup.optionsOf("status"))
+        assertEquals(null, FullBackup.optionsOf("script:7"))
     }
 
     @Test

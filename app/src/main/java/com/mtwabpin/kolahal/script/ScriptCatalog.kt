@@ -1,10 +1,11 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:19]
+// LAST_UPDATED: [2026-12-25 Fri 00:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
 import android.content.Context
 import androidx.core.content.edit
 import com.mtwabpin.kolahal.BuildConfig
+import com.mtwabpin.kolahal.data.FullBackup
 import com.mtwabpin.kolahal.data.Saving
 import com.mtwabpin.kolahal.data.Script
 import com.mtwabpin.kolahal.data.ScriptLang
@@ -503,6 +504,15 @@ class ScriptCatalog(private val context: Context) {
             raw
         )
     }
+
+    /**
+     * What was [recorded] of each plugin on the phone that a backup is from, by name: [data] is its raw data. A restore takes
+     * those of the plugins it brings; what is recorded of the others here stays. Null when the backup says nothing of it, as
+     * one from before Get plugins.
+     */
+    fun recordsIn(data: Map<*, *>): Map<String, String>? =
+        if ((data["prefs"] as? Map<*, *>)?.get(Stores.SCRIPT_CATALOG.name) !is Map<*, *>) null
+        else FullBackup.texts(data, Stores.SCRIPT_CATALOG).filterKeys { it.startsWith("installed:") }.mapKeys { it.key.removePrefix("installed:") }
 
     /** Forgets that [name] was installed from here, because it was renamed or deleted. */
     fun forget(name: String) = records.edit { remove("installed:$name") }

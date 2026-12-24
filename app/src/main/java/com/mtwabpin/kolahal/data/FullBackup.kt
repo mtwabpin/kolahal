@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:28]
+// LAST_UPDATED: [2026-12-25 Fri 00:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -24,6 +24,8 @@ import com.mtwabpin.kolahal.data.FullBackup.exportPrefs
 import com.mtwabpin.kolahal.data.FullBackup.importPrefs
 import com.mtwabpin.kolahal.feeds.FeedDb
 import com.mtwabpin.kolahal.script.HostApi
+import com.mtwabpin.kolahal.script.ScriptOptions
+import com.mtwabpin.kolahal.widgets.WidgetRef
 
 /**
  * The raw half of a backup: the preference files and database tables that hold user data ([PREFS],
@@ -112,31 +114,28 @@ object FullBackup {
             // - secrets (only this phone's are kept),
             // - this phone's own scopes,
             // - script stores by id (another phone's ids name other scripts here; stores come by name, in scriptStores).
+            // Option values wait for their plugins ([importOptions]).
             val list = (tables?.get(t.name) as? List<*>)?.filterIsInstance<Map<*, *>>()
                 ?.filterNot {
                     t.name == "kv" && it["scope"]?.toString().orEmpty()
-                        .let { s -> s.startsWith(Stores.SECRET_PREFIX) || s.startsWith(Stores.SCRIPT_PREFIX) || s in Stores.THIS_PHONE }
+                        .let { s -> KEPT_SCOPES.any { kept -> s.startsWith(kept) } || s in Stores.THIS_PHONE }
                 } ?: continue
             val db = t.db(context)
             var refused = 0
             db.transaction {
                 if (t.name == "kv") {
-                    // Keep this device's script stores (attached again by name afterwards) and script secrets.
+                    // Keep this device's script stores and option values (those of the file are matched to its plugins
+                    // afterwards) and script secrets.
                     db.delete(
                         "kv",
-                        "scope NOT LIKE ? AND scope NOT LIKE ? AND scope NOT IN (${Stores.THIS_PHONE.joinToString { "?" }})",
-                        arrayOf(
-                            "${Stores.SCRIPT_PREFIX}%",
-                            "${Stores.SECRET_PREFIX}%"
-                        ) + Stores.THIS_PHONE,
+                        KEPT_SCOPES.joinToString("") { "scope NOT LIKE ? AND " } + "scope NOT IN (${Stores.THIS_PHONE.joinToString { "?" }})",
+                        (KEPT_SCOPES.map { "$it%" } + Stores.THIS_PHONE).toTypedArray(),
                     )
                 } else {
                     db.delete(t.name, null, null)
                 }
                 // Only this device's columns: an unknown key would make the insert fail halfway through a restore.
-                val columns = db.rawQuery("PRAGMA table_info(${t.name})", null).use { c ->
-                    buildSet { while (c.moveToNext()) add(c.getString(c.getColumnIndexOrThrow("name"))) }
-                }
+                val columns = columns(db, t.name)
                 for ((index, row) in list.withIndex()) {
                     // A backup from 0.4.1 or earlier has run headers, which are no longer written.
                     if (t.name == "logs" && LogContext.RUN_HEADER in LogContext.fromJson(row["ctx"] as? String).values) continue
@@ -181,6 +180,14 @@ object FullBackup {
         return rows
     }
 
+    /** The key-value scopes a restore of the tables leaves as they are, by what they start with: each belongs to one plugin. */
+    private val KEPT_SCOPES = listOf(Stores.SCRIPT_PREFIX, Stores.SECRET_PREFIX, Stores.OPTION_PREFIX)
+
+    private fun columns(db: SQLiteDatabase, table: String): Set<String> =
+        db.rawQuery("PRAGMA table_info($table)", null).use { c ->
+            buildSet { while (c.moveToNext()) add(c.getString(c.getColumnIndexOrThrow("name"))) }
+        }
+
     /**
      * Adds a row from a file. False for one that [table] refuses, which only an edited file has: without a value it
      * must have, or an item of a feed that isn't in the file. Any other failure (a full disk) is thrown on.
@@ -205,6 +212,35 @@ object FullBackup {
             else -> false
         }
     }
+
+    /**
+     * After the plugins are in: gives each that came from the file ([taken]) the option values it has there, in place of its
+     * own. Any other plugin here isn't in the file, or only shares the name of one that was skipped: it keeps what was set for
+     * it. Returns how many values came in, and [skipped] says how many the table refused.
+     */
+    fun importOptions(context: Context, data: Map<*, *>, taken: Set<String>, skipped: MutableList<String> = ArrayList()): Int {
+        val rows = ((data["tables"] as? Map<*, *>)?.get("kv") as? List<*>)?.filterIsInstance<Map<*, *>>() ?: return 0
+        val db = Db.get(context).writableDatabase
+        var set = 0
+        var refused = 0
+        db.transaction {
+            for (name in taken) {
+                val further = ScriptOptions.furtherScopes(name)
+                db.delete("kv", "scope = ? OR substr(scope, 1, ${further.length}) = ?", arrayOf(ScriptOptions.scope(name), further))
+            }
+            val columns = columns(db, "kv")
+            for (row in rows) {
+                if (optionsOf(row["scope"]?.toString().orEmpty()) !in taken || oversized("kv", row)) continue
+                if (insert(db, "kv", values(row, columns))) set++ else refused++
+            }
+        }
+        if (refused > 0) skipped += "$refused of the file's option values"
+        return set
+    }
+
+    /** The plugin whose option values the key-value [scope] holds, for itself or for one of its further widgets. Null for any other scope. */
+    internal fun optionsOf(scope: String): String? =
+        if (scope.startsWith(Stores.OPTION_PREFIX)) scope.removePrefix(Stores.OPTION_PREFIX).substringBefore(WidgetRef.SEPARATOR) else null
 
     /**
      * After the scripts exist (by name), puts each script's store back under its new id. Only for those that came from the
@@ -232,11 +268,12 @@ object FullBackup {
     // ---- preferences: values are tagged so that ints, longs and string sets survive JSON ---------
 
     /**
-     * Whether a restore puts the backup's preference file [file] in place of the one here. Not where the shaders came from:
-     * between this and the shaders themselves, those here would be without a record and count as the user's. [Backup] takes what
-     * it needs of it with each shader ([texts]).
+     * Whether a restore puts the backup's preference file [file] in place of the one here. Not where the shaders and the
+     * plugins came from: those here that the file doesn't have would be without a record, count as the user's own, and get no
+     * update again. [Backup] takes what it needs of it with each shader and plugin ([texts]).
      */
-    internal fun replaces(file: String): Boolean = file in PREFS && file != Stores.SHADER_CATALOG.name
+    internal fun replaces(file: String): Boolean =
+        file in PREFS && file != Stores.SHADER_CATALOG.name && file != Stores.SCRIPT_CATALOG.name
 
     /** The texts that the preference file [prefs] had, by key, as a backup's raw [data] has them. */
     internal fun texts(data: Map<*, *>, prefs: Stores.Prefs): Map<String, String> =

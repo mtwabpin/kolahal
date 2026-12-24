@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:28]
+// LAST_UPDATED: [2026-12-25 Fri 00:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -278,7 +278,7 @@ class Backup(private val context: Context) {
 
         // Raw data first, so the readable sections below (which people edit by hand) win.
         val data = root["data"] as? Map<*, *>
-        val restored = data?.let { FullBackup.importRaw(context, it, skipped) } ?: 0
+        var restored = data?.let { FullBackup.importRaw(context, it, skipped) } ?: 0
         // Where the file's shaders came from. Each one's is recorded with it below; the shaders here keep theirs.
         val store = ShaderStore(context)
         val records = data?.let(store::recordsIn)
@@ -391,6 +391,9 @@ class Backup(private val context: Context) {
         val importer = ScriptImport(context)
         // The file's plugins that came in. Any other plugin here isn't the file's, whatever its name, and keeps its own data and database.
         val taken = HashSet<String>()
+        // Where the file's plugins came from. Each one's is recorded with it; the other plugins here keep theirs.
+        val catalog = ScriptCatalog(context)
+        val origins = data?.let(catalog::recordsIn)
         (root["scripts"] as? List<*>)?.filterIsInstance<Map<*, *>>()?.forEach { m ->
             val name = m["name"]?.toString()?.lowercase()
             val lang = m["lang"]?.toString()?.let(ScriptLang::of)
@@ -409,8 +412,12 @@ class Backup(private val context: Context) {
             // Its modules are part of its code. A backup from before there were any has none.
             val savedModules = m["modules"] as? Map<*, *>
             val modules = savedModules?.let(PluginPack::readModules)
+            // Before the plugin comes in, which forgets it when its files aren't those.
+            val originHere = catalog.recorded(name)
+            if (origins != null) catalog.record(name, origins[name])
             when (val outcome = importer.add(name, lang, code, settings = m, accessOff = true, keepsInternet = KeptInternet.fromBackup(m, code), otherFiles = otherFiles, modules = modules, partial = true)) {
                 is ScriptImport.Outcome.Skipped -> {
+                    catalog.record(name, originHere)
                     skipped += when (val why = outcome.why) {
                         is ScriptImport.Why.NeedsNewer -> "plugin $name (needs Kolahal ${why.version})"
                         is ScriptImport.Why.OtherLanguage -> "plugin $name (language differs)"
@@ -432,6 +439,8 @@ class Backup(private val context: Context) {
                 }
             }
         }
+        // Now that they are in: their options, and only theirs.
+        if (data != null) restored += FullBackup.importOptions(context, data, taken, skipped)
         (root["font"] as? Map<*, *>)?.let { font ->
             val name = font["name"]?.toString()?.takeIf { it in FontFiles.CUSTOM_FILES }
             val data = (font["base64"] as? String)?.let {
@@ -447,7 +456,6 @@ class Backup(private val context: Context) {
             } else skipped += "font"
         }
         // Sources of Get plugins that aren't here yet are added after the ones here, and listed for a look.
-        val catalog = ScriptCatalog(context)
         val sourcesBefore = catalog.added().toSet()
         (root["scriptSources"] as? List<*>)?.let { catalog.restore(it, skipped) }
         val newSources =

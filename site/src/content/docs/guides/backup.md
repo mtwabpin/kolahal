@@ -64,7 +64,8 @@ When you import a file:
 - `kolahal.json` can be up to 64 MB, each database up to 64 MB, and all of them together up to 1 GB.
 - The `data` section **replaces** what is on the phone: todos, notes, reminders, feeds, the log and so on.
   After that, Kolahal applies the readable sections above. So if you edited those sections by hand, your edits win.
-- Plugin stores are matched to their plugin by name.
+- Plugin stores and options are matched to their plugin by name. A plugin on the phone that isn't in the file stays, with its
+  options and what it stored, and still gets updates.
 - Kolahal schedules reminders, feeds and timers again, and then restarts to load everything.
 - Older backups without a `data` section still import as before.
 - Kolahal 1.12 and older can't import the zip. To use a backup there, unpack it and import `kolahal.json`, which has everything but the databases.

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 21:13]
+// LAST_UPDATED: [2026-12-25 Fri 00:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -1573,6 +1573,79 @@ class BackupAndLibraryTest {
             assertEquals("kept", store.get("mine"))
         } finally {
             mirror.set(key, was)
+        }
+    }
+
+    /**
+     * A plugin that was added after the backup was made stays through a restore of it, and so does what belongs to it: its
+     * options, for its further widgets too, and the record that it came from Get plugins, without which it gets no updates.
+     * One in the file has the file's options, and none set since.
+     */
+    @Test
+    fun aPluginThatIsntInTheFileKeepsItsOptionsAndRecord() {
+        val options = com.mtwabpin.kolahal.script.ScriptOptions(context)
+        val catalog = ScriptCatalog(context)
+        val file = File(context.cacheDir, "kolahal-backup-options.json")
+        fun set(name: String, widget: String = "") =
+            KvStore(context, com.mtwabpin.kolahal.script.ScriptOptions.scope(name, widget)).all()
+        try {
+            scripts.create("bktest", ScriptLang.LUA, "log('in the file')")
+            options.set("bktest", "city", "Pune")
+            catalog.record("bktest", "of the file")
+            file.writeText(Backup(context).text())
+
+            options.set("bktest", "city", "Delhi")
+            options.set("bktest", "city", "Agra", widget = "2")
+            catalog.record("bktest", "since")
+            scripts.create("bknew", ScriptLang.LUA, "log('added since')")
+            options.set("bknew", "city", "Goa")
+            options.set("bknew", "city", "Leh", widget = "2")
+            catalog.record("bknew", "its own")
+
+            Backup(context).import(Uri.fromFile(file))
+            assertEquals(mapOf("city" to "Pune"), set("bktest"))
+            assertEquals(emptyMap<String, String>(), set("bktest", "2"))
+            assertEquals("of the file", catalog.recorded("bktest"))
+            assertNotNull(scripts.byName("bknew"))
+            assertEquals(mapOf("city" to "Goa"), set("bknew"))
+            assertEquals(mapOf("city" to "Leh"), set("bknew", "2"))
+            assertEquals("its own", catalog.recorded("bknew"))
+        } finally {
+            file.delete()
+            listOf("bktest", "bknew").forEach(catalog::forget)
+        }
+    }
+
+    /** The options of a skipped plugin stay out of the plugin here that only has its name, which keeps its own, and its record. */
+    @Test
+    fun aSkippedPluginsOptionsStayOutOfAnotherOfItsName() {
+        val options = com.mtwabpin.kolahal.script.ScriptOptions(context)
+        val catalog = ScriptCatalog(context)
+        val scope = com.mtwabpin.kolahal.script.ScriptOptions.scope("bktest")
+        val file = File(context.cacheDir, "kolahal-backup-skipped-options.json")
+        try {
+            scripts.create("bktest", ScriptLang.LUA, "log('mine')")
+            options.set("bktest", "city", "Pune")
+            catalog.record("bktest", "mine")
+            file.writeText(
+                Json.stringify(
+                    mapOf(
+                        "kolahal" to 3,
+                        // The other language: skipped.
+                        "scripts" to listOf(mapOf("name" to "bktest", "lang" to "js", "code" to "log('theirs')")),
+                        "data" to mapOf(
+                            "tables" to mapOf("kv" to listOf(mapOf("scope" to scope, "k" to "city", "v" to "Delhi"))),
+                            "prefs" to mapOf("script_catalog" to mapOf("installed:bktest" to mapOf("s" to "theirs"))),
+                        ),
+                    )
+                )
+            )
+            Backup(context).import(Uri.fromFile(file))
+            assertEquals(mapOf("city" to "Pune"), KvStore(context, scope).all())
+            assertEquals("mine", catalog.recorded("bktest"))
+        } finally {
+            file.delete()
+            catalog.forget("bktest")
         }
     }
 
