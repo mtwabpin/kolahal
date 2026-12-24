@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:53]
+// LAST_UPDATED: [2026-12-25 Fri 00:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -32,7 +32,6 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.sp
 import androidx.core.graphics.scale
 import androidx.core.net.toUri
 import com.mtwabpin.kolahal.ui.rememberLoaded
@@ -46,7 +45,8 @@ import com.mtwabpin.kolahal.ui.theme.Term
 @Composable
 internal fun Avatar(name: String, photo: String?, size: Dp, modifier: Modifier = Modifier) {
     val context = LocalContext.current
-    val px = with(LocalDensity.current) { size.roundToPx() }
+    val density = LocalDensity.current
+    val px = with(density) { size.roundToPx() }
     val image = rememberLoaded(photo, px, cached = { photo?.let(Photos::cached) }) {
         photo?.let { Photos.load(context, it, px) }
     }
@@ -75,7 +75,8 @@ internal fun Avatar(name: String, photo: String?, size: Dp, modifier: Modifier =
                 style = TextStyle(
                     fontFamily = FontFamily.Default,
                     fontWeight = FontWeight.SemiBold,
-                    fontSize = (size.value * if (letters.length > 1) 0.36f else 0.44f).sp,
+                    // A share of the circle, which stays as large with large text: the letters do too, or they'd be cut.
+                    fontSize = with(density) { (size * if (letters.length > 1) 0.36f else 0.44f).toSp() },
                     color = color
                 ),
                 maxLines = 1,

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:36]
+// LAST_UPDATED: [2026-12-25 Fri 00:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -7,6 +7,7 @@ import android.graphics.Bitmap
 import android.graphics.drawable.Icon
 import android.os.Process
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
@@ -22,6 +23,7 @@ import androidx.compose.ui.layout.AlignmentLine
 import androidx.compose.ui.layout.FirstBaseline
 import androidx.compose.ui.layout.LastBaseline
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsNodeInteraction
@@ -1037,6 +1039,27 @@ class LogLineTest {
         bars.assertCountEquals(1)
         bars[0].assert(hasContentDescription("Sat 23° 31°. Sun 22° 30°. 25 percent"))
         compose.onNode(hasText("below"), useUnmergedTree = true).assertExists()
+    }
+
+    /** With the largest text a person's letters are as large as before: their circle doesn't grow. */
+    @Test
+    fun aPersonsLettersStayInTheirCircle() {
+        show {
+            for (scale in listOf(1f, 2f)) androidx.compose.runtime.CompositionLocalProvider(
+                androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(3f, scale),
+            ) { Box(Modifier.testTag("person-$scale")) { Avatar("Mona Wolf", null, 36.dp) } }
+        }
+        val usual = compose.onNodeWithTag("person-1.0").captureToImage().toPixelMap()
+        val large = compose.onNodeWithTag("person-2.0").captureToImage().toPixelMap()
+        assertEquals(usual.width, large.width)
+        fun apart(x: Int, y: Int): Boolean {
+            val a = usual[x, y]
+            val b = large[x, y]
+            return maxOf(kotlin.math.abs(a.red - b.red), kotlin.math.abs(a.green - b.green), kotlin.math.abs(a.blue - b.blue)) > 0.1f
+        }
+        val all = usual.width * usual.height
+        val other = (0 until usual.height).sumOf { y -> (0 until usual.width).count { x -> apart(x, y) } }
+        assertTrue("$other of $all pixels differ", other < all / 50)
     }
 
     /** A built-in command's bar (unlocks) sits after the line's text, and lines up with the next line's. */
