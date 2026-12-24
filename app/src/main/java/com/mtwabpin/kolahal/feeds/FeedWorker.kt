@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:51]
+// LAST_UPDATED: [2026-12-24 Thu 11:58]
 // REVIEWED: no
 package com.mtwabpin.kolahal.feeds
 
@@ -18,7 +18,7 @@ import kotlinx.coroutines.sync.withPermit
 import kotlin.time.Duration.Companion.milliseconds
 
 /**
- * Fetches the feeds that are due, or the requested one when forced. Runs in the main process.
+ * Fetches the feeds that are due, or the requested ones when forced. Runs in the main process.
  * It reports new items to the terminal log. For feeds with notify on, it also posts one
  * notification per feed.
  */
@@ -29,6 +29,7 @@ class FeedWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
         val repo = FeedRepository.get(ctx)
         val force = inputData.getBoolean(KEY_FORCE, false)
         val feedId = inputData.getLong(KEY_FEED_ID, -1L)
+        val tag = inputData.getString(KEY_TAG)
 
         // feeds.wifi: scheduled runs wait for an unmetered network. A fetch the user asked for always runs.
         if (!force && Config.get(ctx)[Keys.FEEDS_WIFI] &&
@@ -38,7 +39,7 @@ class FeedWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
         val now = System.currentTimeMillis()
         val targets = when {
             feedId >= 0 -> listOfNotNull(repo.byId(feedId))
-            force -> repo.feeds().filter { it.enabled }
+            force -> repo.feeds().filter { it.enabled && (tag == null || tag in it.tags) }
             else -> repo.feeds().filter { FeedScheduler.isDue(it, now) }
         }
         if (targets.isEmpty()) return Result.success()
@@ -168,6 +169,9 @@ class FeedWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
     companion object {
         const val KEY_FEED_ID = "feed_id"
         const val KEY_FORCE = "force"
+
+        /** Of a forced fetch: only the feeds with this tag ([Feed.tags]). */
+        const val KEY_TAG = "tag"
 
         /** Fetching stops after this time, well before the system stops the worker. */
         private const val FETCH_DEADLINE_MS = 8 * 60_000L

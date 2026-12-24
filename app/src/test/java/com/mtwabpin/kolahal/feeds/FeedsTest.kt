@@ -1,7 +1,8 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:54]
+// LAST_UPDATED: [2026-12-24 Thu 11:58]
 // REVIEWED: no
 package com.mtwabpin.kolahal.feeds
 
+import com.mtwabpin.kolahal.productivity.TodoTags
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -26,7 +27,7 @@ class OpmlTest {
             listOf(
                 Opml.Entry("A > B", "https://a.example/feed"),
                 Opml.Entry("C -> D", "https://b.example/feed"),
-                Opml.Entry("E/>F", "https://c.example/feed?a>b"),
+                Opml.Entry("E/>F", "https://c.example/feed?a>b", listOf("folder-stuff")),
                 Opml.Entry("It said \"x > y\"", "https://d.example/feed"),
             ),
             Opml.parse(xml),
@@ -65,12 +66,63 @@ class OpmlTest {
         val entries = Opml.parse(xml)
         assertEquals(
             listOf(
-                Opml.Entry("Ars & Co", "https://example.com/feed?a=1&b=2"),
-                Opml.Entry("Single quoted", "http://b.example/rss.xml"),
+                Opml.Entry("Ars & Co", "https://example.com/feed?a=1&b=2", listOf("tech")),
+                Opml.Entry("Single quoted", "http://b.example/rss.xml", listOf("tech", "nested")),
                 Opml.Entry(null, "https://c.example/atom"),
             ),
             entries,
         )
+    }
+
+    /** A folder is a tag for the feeds in it, and no longer once it ends; a feed in two folders has both. */
+    @Test
+    fun foldersBecomeTags() {
+        val xml = """
+            <opml version="2.0"><body>
+              <outline text="Tech News"><outline xmlUrl="https://a.example/"/></outline>
+              <outline title="2024">
+                <outline text="Linux" ><outline xmlUrl="https://b.example/" text="B"></outline></outline >
+                <outline xmlUrl="https://c.example/"/>
+              </outline>
+              <outline text="Daily"><outline xmlUrl="https://a.example/"/><outline text="Empty"/></outline>
+              <outline xmlUrl="https://d.example/"/>
+            </body></opml>
+        """.trimIndent()
+        assertEquals(
+            listOf(
+                Opml.Entry(null, "https://a.example/", listOf("tech-news", "daily")),
+                Opml.Entry("B", "https://b.example/", listOf("linux")),
+                Opml.Entry(null, "https://c.example/"),
+                Opml.Entry(null, "https://d.example/"),
+            ),
+            Opml.parse(xml),
+        )
+    }
+
+    /** OPML's own `category`: a comma between categories, a slash for one in another; the folder's tag comes first. */
+    @Test
+    fun categoriesBecomeTags() {
+        fun tags(xml: String) = Opml.parse(xml).single().tags
+        assertEquals(listOf("tech", "news", "world"), tags("""<outline xmlUrl="https://a.example/" category="Tech, /News/World,tech, ,42"/>"""))
+        assertEquals(
+            listOf("daily", "rock-n-roll"),
+            tags("""<outline text="Daily"><outline xmlUrl="https://a.example/" category="Rock &amp; n &quot;Roll&quot;"/></outline>"""),
+        )
+        val many = (1..12).joinToString(",") { "t$it" }
+        assertEquals(TodoTags.MAX, tags("""<outline xmlUrl="https://a.example/" category="$many"/>""").size)
+    }
+
+    /** An export says the tags in `category`, which an import reads; a feed without any has no such attribute. */
+    @Test
+    fun tagsGoOutAndComeBack() {
+        val feeds = listOf(
+            Opml.Entry("A", "https://a.example/", listOf("tech", "linux-news")),
+            Opml.Entry("B", "https://b.example/"),
+        )
+        val xml = Opml.write(feeds)
+        assertTrue(xml, """xmlUrl="https://a.example/" category="tech,linux-news"/>""" in xml)
+        assertTrue(xml, """xmlUrl="https://b.example/"/>""" in xml)
+        assertEquals(feeds, Opml.parse(xml))
     }
 
     @Test

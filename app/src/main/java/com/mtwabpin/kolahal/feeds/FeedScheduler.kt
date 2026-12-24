@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:54]
+// LAST_UPDATED: [2026-12-24 Thu 11:58]
 // REVIEWED: no
 package com.mtwabpin.kolahal.feeds
 
@@ -62,17 +62,19 @@ object FeedScheduler {
     }
 
     /**
-     * Fetches [feedId], or every enabled feed, right away and ignores intervals. If a fetch is already
+     * Fetches [feedId], or every enabled feed, right away and ignores intervals; with [tag], every
+     * enabled feed that has it when the fetch starts ([Feed.tags]). If a fetch is already
      * running or waiting for a network, it keeps its place and this one runs after it. So a second
      * `feed fetch` or a changed address is fetched too. Unchanged feeds answer the second time with
      * "not modified". Returns the fetch's id in WorkManager, by which a page can tell when it is over.
      */
-    fun fetchNow(context: Context, feedId: Long? = null): UUID {
+    fun fetchNow(context: Context, feedId: Long? = null, tag: String? = null): UUID {
         val request = OneTimeWorkRequestBuilder<FeedWorker>()
             .setConstraints(network)
             .setInputData(
                 workDataOf(
                     FeedWorker.KEY_FEED_ID to (feedId ?: -1L), FeedWorker.KEY_FORCE to true,
+                    FeedWorker.KEY_TAG to tag,
                     // For `feed fetch`, the results are shown as the command's output.
                     FeedWorker.KEY_FROM to (com.mtwabpin.kolahal.data.LogRepository.get(context).currentCause
                         ?: -1L),
@@ -80,7 +82,11 @@ object FeedScheduler {
             )
             .addTag(UNIQUE_NAME)
             .build()
-        val name = if (feedId == null) NOW_NAME else "$NOW_NAME-$feedId"
+        val name = when {
+            feedId != null -> "$NOW_NAME-$feedId"
+            tag != null -> "$NOW_NAME-#$tag"
+            else -> NOW_NAME
+        }
         WorkManager.getInstance(context)
             .enqueueUniqueWork(name, ExistingWorkPolicy.APPEND_OR_REPLACE, request)
         // A command of a `&&` line that asked for the fetch waits for it.

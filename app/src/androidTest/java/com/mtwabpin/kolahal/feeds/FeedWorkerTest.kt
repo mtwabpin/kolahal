@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 14:06]
+// LAST_UPDATED: [2026-12-24 Thu 11:58]
 // REVIEWED: no
 package com.mtwabpin.kolahal.feeds
 
@@ -141,6 +141,33 @@ class FeedWorkerTest {
             "3 new — Post e",
             posted.extras.getCharSequence(Notification.EXTRA_TEXT).toString()
         )
+    }
+
+    /** A fetch of a tag fetches the feeds that are on and have it, and no other. */
+    @Test
+    fun aFetchOfATagFetchesItsFeedsAlone() {
+        config.set(Keys.FEEDS_BACKLOG_READ, "on")
+        body = rss("a")
+        val base = "http://127.0.0.1:${socket.localPort}"
+        val other = repo.add("$base/other-${System.nanoTime()}.xml")
+        val off = repo.add("$base/off-${System.nanoTime()}.xml")
+        val work = androidx.work.WorkManager.getInstance(context)
+        try {
+            repo.setEnabled(feed.id, true)
+            repo.setEnabled(off.id, false)
+            repo.changeTags(feed.id, add = listOf("fwtesttag"))
+            repo.changeTags(off.id, add = listOf("fwtesttag"))
+            val id = FeedScheduler.fetchNow(context, tag = "fwtesttag")
+            waitFor("the fetch done") { work.getWorkInfoById(id).get()?.state?.isFinished == true }
+            assertEquals("ok · 1 item", repo.byId(feed.id)!!.lastStatus)
+            assertEquals(null, repo.byId(other.id)!!.lastFetch)
+            assertEquals(null, repo.byId(off.id)!!.lastFetch)
+        } finally {
+            work.cancelUniqueWork("feeds-now-#fwtesttag").result.get()
+            repo.setEnabled(feed.id, false)
+            repo.remove(other.id)
+            repo.remove(off.id)
+        }
     }
 
     /**
