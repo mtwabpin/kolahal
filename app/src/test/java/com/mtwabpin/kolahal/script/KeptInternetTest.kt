@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:08]
+// LAST_UPDATED: [2026-12-24 Thu 14:27]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -116,6 +116,30 @@ class KeptInternetTest {
         val same = ScriptAccess.replaced(s, request, keepsInternet = false)
         assertTrue(same.keepsInternet)
         assertFalse(INTERNET in same.access)
+    }
+
+    /**
+     * Code with modules needs the line, on an empty phone as on one that has another version of it. What was allowed without
+     * the line doesn't stay to be used by a later version that has it.
+     */
+    @Test
+    fun codeWithModulesNeverKeepsIt() {
+        val code = "-- @modules feed\n$request"
+        assertFalse(carried(code).keepsInternet)
+        assertFalse(online(carried(code)))
+        assertFalse(KeptInternet.fromBackup(mapOf("name" to "news"), code))
+        assertFalse(KeptInternet.fromBackup(mapOf(KeptInternet.KEY to true), code))
+        // However it came to have it.
+        val has = carried(request).copy(code = code)
+        assertTrue(has.keepsInternet)
+        assertFalse(ScriptAccess.replaced(has, code, keepsInternet = true).keepsInternet)
+        for (byUser in listOf(true, false)) {
+            val after = has.saved(code, byUser)
+            assertFalse(after.keepsInternet)
+            assertFalse(INTERNET in after.access)
+        }
+        assertEquals(listOf(INTERNET), ScriptAccess.saved(has.saved(code, byUser = false), "-- @uses internet\n$code", byUser = false).asks)
+        assertTrue("declared, it is as for all", online(carried("-- @uses internet\n$code")))
     }
 
     /** A backup of 1.15.0 or older says nothing about it, so its plugins are looked at as at the update. */

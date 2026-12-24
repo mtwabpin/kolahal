@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 14:08]
+// LAST_UPDATED: [2026-12-24 Thu 14:27]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -179,7 +179,7 @@ class ScriptRepository private constructor(private val context: Context) {
             )
             put("changed_at", System.currentTimeMillis())
             serviceSeen?.let { put("service_seen", it) }
-            put(KeptInternet.COLUMN, if (keepsInternet) 1 else 0)
+            put(KeptInternet.COLUMN, if (keepsInternet && KeptInternet.mayKeep(code)) 1 else 0)
         }
         if (byName(name) == null) PluginPack.free(context, name)
         placing(name, files) { version ->
@@ -278,7 +278,7 @@ class ScriptRepository private constructor(private val context: Context) {
             put("code", code)
             put("access", ScriptAccess.encode(change.access + placed))
             put("changed_at", System.currentTimeMillis())
-            put(KeptInternet.COLUMN, if (change.keepsInternet && !modulesChanged) 1 else 0)
+            put(KeptInternet.COLUMN, if (change.keepsInternet) 1 else 0)
             // You gave it a screen of its own: its timers go. (An update's go later, as you may undo it: [dropScreenTimers].)
             if (byUser && ScriptMeta.isScreen(code)) {
                 put("interval_min", 0)
@@ -399,7 +399,6 @@ class ScriptRepository private constructor(private val context: Context) {
      */
     fun replaceCode(id: Long, code: String, keepsInternet: Boolean = false, files: Map<String, String>? = null) {
         val was = byId(id) ?: return
-        val modulesChanged = otherModules(was, code, files)
         val placed = placedAccess(was.name, code)
         val s = change(id, files) { now ->
             val change = ScriptAccess.replaced(now, code, keepsInternet)
@@ -407,7 +406,7 @@ class ScriptRepository private constructor(private val context: Context) {
             put("enabled", 0)
             put("access", ScriptAccess.encode(change.access + placed))
             put("changed_at", System.currentTimeMillis())
-            put(KeptInternet.COLUMN, if (change.keepsInternet && !modulesChanged) 1 else 0)
+            put(KeptInternet.COLUMN, if (change.keepsInternet) 1 else 0)
         } ?: return
         // Its timers follow a changed `@every` or `@at` line, as after an edit. A timer set in its sheet stays.
         setInterval(id, ScriptMeta.intervalAfter(s.code, code, s.intervalMin))

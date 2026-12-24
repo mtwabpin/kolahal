@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 13:03]
+// LAST_UPDATED: [2026-12-24 Thu 14:27]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -371,7 +371,7 @@ object ScriptAccess {
      * [com.mtwabpin.kolahal.data.ScriptRepository.saveCode]'s.
      */
     internal fun saved(s: Script, code: String, byUser: Boolean): Changed {
-        val keepsInternet = s.keepsInternet && code == s.code
+        val keepsInternet = s.keepsInternet && code == s.code && KeptInternet.mayKeep(code)
         val declared = items(code, keepsInternet).toSet()
         val kept = s.access.filter { (item, on) -> !on || item in declared || item == HEADER || item == WIDGET }
         val newUses = ScriptMeta.uses(code) - ScriptMeta.uses(s.code) - kept.keys
@@ -390,7 +390,7 @@ object ScriptAccess {
      */
     internal fun replaced(s: Script, code: String, keepsInternet: Boolean): Changed = Changed(
         s.access.filter { (item, on) -> !on || item == WIDGET },
-        keepsInternet || (s.keepsInternet && code == s.code),
+        (keepsInternet || (s.keepsInternet && code == s.code)) && KeptInternet.mayKeep(code),
     )
 
     /**
