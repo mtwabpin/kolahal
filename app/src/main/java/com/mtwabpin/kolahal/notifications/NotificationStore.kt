@@ -1,8 +1,9 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:49]
+// LAST_UPDATED: [2026-12-24 Thu 12:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.notifications
 
 import android.app.PendingIntent
+import com.mtwabpin.kolahal.data.Lab
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -40,6 +41,7 @@ object NotificationStore {
 
     /** Sets what notification [key] offers, null for nothing, and keeps the name of the chat that this ends. */
     private fun offer(key: String, own: NotifActions?) {
+        if (!Lab.has(Lab.Feature.REPLY)) return dropActions()
         val before = (if (own != null) actions.put(key, own) else actions.remove(key))?.reply?.name
         val now = own?.reply?.name
         if (before == now) return
@@ -51,6 +53,15 @@ object NotificationStore {
             }
             if (now != null) goneNames.remove(now)
         }
+    }
+
+    /** Holds the boxes and buttons in [own], by key, and lets go of the others: [replaceAll]'s, without its notifications. */
+    fun offerAll(own: Map<String, NotifActions>) = (actions.keys + own.keys).forEach { offer(it, own[it]) }
+
+    /** Drops every reply box and button, and the names of the chats that went: Lab's `reply` was turned off. */
+    fun dropActions() {
+        actions.clear()
+        synchronized(goneNames) { goneNames.clear() }
     }
 
     /** Lets go of every reply box and button, as access to notifications ends: none can be used, or shown to be there still. */
@@ -74,7 +85,7 @@ object NotificationStore {
      */
     fun replaceAll(active: List<Pair<Notif, PendingIntent?>>, own: Map<String, NotifActions> = emptyMap()) {
         intents.clear()
-        (actions.keys + own.keys).forEach { offer(it, own[it]) }
+        offerAll(own)
         active.forEach { (n, pi) -> if (pi != null) intents[n.key] = pi }
         val keys = active.mapTo(HashSet()) { it.first.key }
         _items.update { list ->
@@ -120,8 +131,7 @@ object NotificationStore {
 
     fun clear() {
         intents.clear()
-        actions.clear()
-        synchronized(goneNames) { goneNames.clear() }
+        dropActions()
         _items.value = emptyList()
     }
 

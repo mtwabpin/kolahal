@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:49]
+// LAST_UPDATED: [2026-12-24 Thu 12:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -31,6 +31,7 @@ class ReplyCommands(context: Context, private val ui: TerminalUi) : CommandGroup
     /** Runs `reply [rest]`. [chat]: the notification of the chat the prompt named when the user pressed Enter, or null. */
     fun run(rest: String, chat: String?) {
         if (ScriptScheduler.runningSentCommand) return error("A plugin can't send a reply")
+        if (rest.isNotBlank()) logs.markPersonal()
         if (!NotificationActions.isEnabled(context)) {
             keep(rest)
             return fix("Notification access is off\nTap to allow it", "allow read-notifications")

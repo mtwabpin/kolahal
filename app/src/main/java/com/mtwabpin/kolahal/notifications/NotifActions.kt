@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:49]
+// LAST_UPDATED: [2026-12-24 Thu 12:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.notifications
 
@@ -13,11 +13,14 @@ import androidx.core.app.NotificationCompat
 import com.mtwabpin.kolahal.apps.AppRepository
 import com.mtwabpin.kolahal.apps.ProfileKind
 import com.mtwabpin.kolahal.commands.CommandParsing
+import com.mtwabpin.kolahal.commands.LabCommands
+import com.mtwabpin.kolahal.data.Lab
 import com.mtwabpin.kolahal.data.StyledText
 
 /**
  * What a notification lets you do from the shade besides opening it: its [reply] box, and its other [buttons]
- * (Mark as read). Kept in memory while the notification is there ([NotificationStore.actions]).
+ * (Mark as read). Kept in memory while the notification is there ([NotificationStore.actions]), and only while Lab's
+ * [Lab.Feature.REPLY] is on: without it none is read.
  */
 class NotifActions(val reply: Reply?, val buttons: List<Button>) {
     /** A button of the app's: its words, and what it sends. */
@@ -47,7 +50,7 @@ class NotifActions(val reply: Reply?, val buttons: List<Button>) {
         private const val MAX_BUTTONS = 3
 
         /** What [n] offers, or null when it has neither a reply box nor a button. Another app made it: nothing in it may throw. */
-        fun of(n: Notification): NotifActions? = runCatching {
+        fun of(n: Notification): NotifActions? = if (!Lab.has(Lab.Feature.REPLY)) null else runCatching {
             val all = n.actions?.filterNotNull().orEmpty()
             val message = isMessage(n)
             val reply = all.firstNotNullOfOrNull { a -> box(a, message)?.let { replyOf(n, a, it) } }
@@ -114,6 +117,7 @@ object Replies {
      * are elsewhere: a hidden app's, and those of a work profile that is paused or a private space that is locked.
      */
     fun targets(context: Context): List<ReplyTarget> {
+        if (!Lab.has(Lab.Feature.REPLY)) return emptyList()
         val showing = NotificationStore.active().filter { NotificationStore.actions(it.key)?.reply != null }
         if (showing.isEmpty()) return emptyList()
         val apps = AppRepository.get(context)
@@ -144,7 +148,7 @@ object Replies {
     /** The chat that [line], in the prompt, names ([ReplyTo.meant]), or null: also for a line that isn't a `reply`. */
     fun meant(context: Context, line: String, before: ReplyTo.Meant?): ReplyTo.Meant? {
         val typed = CommandParsing.spaces(line).trim()
-        if (!typed.startsWith("reply ", ignoreCase = true)) return null
+        if (!LabCommands.isReply(typed.substringBefore(' ', ""))) return null
         return ReplyTo.meant(CommandParsing.words(typed).rest, targets(context), NotificationStore.gone(), before)
     }
 }

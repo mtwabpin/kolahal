@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 02:06]
+// LAST_UPDATED: [2026-12-24 Thu 12:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.tty
 
@@ -67,6 +67,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
+import com.mtwabpin.kolahal.data.Lab
 import com.mtwabpin.kolahal.terminal.Ink
 import com.mtwabpin.kolahal.terminal.KeyBarKey
 import com.mtwabpin.kolahal.terminal.tty.HeaderCells
@@ -358,7 +359,9 @@ private fun PromptField(
                             e.key == Key.DirectionDown -> keys.onHistoryDown()
                             e.key == Key.Tab -> keys.onComplete()
                             e.key == Key.Escape -> keys.onEscape()
-                            e.key == Key.Enter || e.key == Key.NumPadEnter -> keys.onSubmit()
+                            // As in the gui style's prompt: held down, or on Settings' preview, it is no Enter that may send a `reply` (Lab).
+                            e.key == Key.Enter || e.key == Key.NumPadEnter ->
+                                if (!Lab.has(Lab.Feature.REPLY) || e.nativeKeyEvent.repeatCount == 0 && !readOnly) keys.onSubmit()
                             e.isCtrlPressed && e.key == Key.L -> keys.onClearScreen()
                             e.isCtrlPressed && e.key == Key.U -> keys.onEscape()
                             e.isCtrlPressed && e.key == Key.A -> keys.onKeyBar(KeyBarKey.HOME)

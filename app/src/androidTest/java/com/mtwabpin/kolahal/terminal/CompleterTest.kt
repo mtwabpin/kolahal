@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:47]
+// LAST_UPDATED: [2026-12-24 Thu 12:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -12,6 +12,7 @@ import com.mtwabpin.kolahal.commands.CommandCatalog
 import com.mtwabpin.kolahal.commands.InstantRun
 import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Keys
+import com.mtwabpin.kolahal.data.Lab
 import com.mtwabpin.kolahal.data.Script
 import com.mtwabpin.kolahal.eventually
 import com.mtwabpin.kolahal.notifications.Notif
@@ -19,6 +20,7 @@ import com.mtwabpin.kolahal.notifications.NotifActions
 import com.mtwabpin.kolahal.notifications.NotificationStore
 import com.mtwabpin.kolahal.productivity.Todo
 import com.mtwabpin.kolahal.waitUntil
+import com.mtwabpin.kolahal.withLab
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -66,9 +68,19 @@ class CompleterTest {
         return n
     }
 
+    /** Without Lab's `reply` the word is no command: nothing offers it, and it is a line like any other. */
+    @Test
+    fun withoutLabReplyIsNoCommand() {
+        fun rows(text: String) = completer.suggestions(text).filterIsInstance<Suggestion.Completion>().map { it.replacement.trim() }
+        assertFalse("reply" in rows("rep"))
+        assertFalse("reply" in rows("reply"))
+        withLab(Lab.Feature.REPLY) { assertTrue("reply" in rows("rep")) }
+        assertFalse("reply" in rows("rep"))
+    }
+
     /** `reply ` offers who can be answered, the newest first, and the row that is left says who gets the text. */
     @Test
-    fun replyOffersWhoCanBeAnswered() {
+    fun replyOffersWhoCanBeAnswered(): Unit = withLab(Lab.Feature.REPLY) {
         apps.refresh()
         waitUntil("the app list") { apps.apps.value.isNotEmpty() }
         val before = NotificationStore.items.value

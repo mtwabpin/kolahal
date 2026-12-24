@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:54]
+// LAST_UPDATED: [2026-12-24 Thu 12:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -70,6 +70,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.offset
 import androidx.compose.ui.unit.sp
 import com.mtwabpin.kolahal.R
+import com.mtwabpin.kolahal.data.Lab
 import com.mtwabpin.kolahal.terminal.KeyBarKey
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.noAutofill
@@ -270,6 +271,8 @@ internal fun Prompt(
     /** `gesture.prompt-double-tap` on the empty text field, or null when none is set. */
     onDoubleTap: (() -> Unit)?,
 ) {
+    // An Enter that may send a `reply` (Lab) is the press itself, not the key held down ([repeated]), on a line that no preview covers.
+    fun reads(repeated: Boolean) = !Lab.has(Lab.Feature.REPLY) || !repeated && previewText == null
     val promptStyle = Term.promptText.copy(fontSize = (Term.fontSize + 2).sp)
     // Use drawn icons, like the header does. As text, ✕ and ⌨ come from a fallback symbol font
     // and look hand-drawn.
@@ -363,7 +366,7 @@ internal fun Prompt(
                 keyboardType = if (imeSuggestions) KeyboardType.Text else KeyboardType.Password,
                 imeAction = ImeAction.Go,
             ),
-            keyboardActions = KeyboardActions(onGo = { if (previewText == null) vm.submit() }),
+            keyboardActions = KeyboardActions(onGo = { if (reads(repeated = false)) vm.submit() }),
             modifier = Modifier.noAutofill()
                 .weight(1f)
                 // Where the field is on the line, for the double tap. Kept without state: nothing is drawn from it.
@@ -394,8 +397,7 @@ internal fun Prompt(
                         }
 
                         e.key == Key.Enter || e.key == Key.NumPadEnter -> {
-                            // Held down, the key repeats: only the press itself is an Enter. Nor is it one on a line that a preview covers.
-                            if (e.nativeKeyEvent.repeatCount == 0 && previewText == null) vm.submit()
+                            if (reads(repeated = e.nativeKeyEvent.repeatCount > 0)) vm.submit()
                             true
                         }
 

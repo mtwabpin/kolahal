@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:49]
+// LAST_UPDATED: [2026-12-24 Thu 12:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -19,6 +19,7 @@ import com.mtwabpin.kolahal.commands.CommandParsing
 import com.mtwabpin.kolahal.commands.CommandSearch
 import com.mtwabpin.kolahal.commands.CommandsOff
 import com.mtwabpin.kolahal.commands.InstantRun
+import com.mtwabpin.kolahal.commands.LabCommands
 import com.mtwabpin.kolahal.commands.LogFilter
 import com.mtwabpin.kolahal.commands.Pipes
 import com.mtwabpin.kolahal.commands.SkillText
@@ -30,7 +31,6 @@ import com.mtwabpin.kolahal.data.FontFiles
 import com.mtwabpin.kolahal.data.HomeStyles
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.Lab
-import com.mtwabpin.kolahal.commands.LabCommands
 import com.mtwabpin.kolahal.data.Script
 import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.data.SettingTitles
@@ -180,6 +180,7 @@ class Completer(private val context: Context, private val data: Data) {
     private class FirstWords(
         val off: String,
         val tty: Boolean,
+        val offered: Set<String>,
         val commandNames: List<String>,
         val screenScripts: Set<String>,
         val aliases: Map<String, String>,
@@ -202,15 +203,17 @@ class Completer(private val context: Context, private val data: Data) {
         val tty = tty()
         val commandNames = data.commandNames
         val screenScripts = data.screenScripts
+        // Another set while a Lab feature with a command of its own is on.
+        val offered = TtyCommands.offeredNames(tty)
         val aliases = appPrefs.aliases()
         firstWords?.let {
-            if (it.off == off && it.tty == tty && it.commandNames === commandNames &&
+            if (it.off == off && it.tty == tty && it.offered === offered && it.commandNames === commandNames &&
                 it.screenScripts === screenScripts && it.aliases === aliases
             ) return it
         }
-        val names = (TtyCommands.offeredNames(tty) - TtyCommands.off(CommandsOff.off(config), tty) +
+        val names = (offered - TtyCommands.off(CommandsOff.off(config), tty) +
                 TtyCommands.offeredScripts(commandNames, screenScripts, tty) + aliases.keys).distinct()
-        return FirstWords(off, tty, commandNames, screenScripts, aliases, names).also { firstWords = it }
+        return FirstWords(off, tty, offered, commandNames, screenScripts, aliases, names).also { firstWords = it }
     }
 
     /** Whether home is in the tty style now ([HomeStyles.ttyNow]): it decides which commands are offered ([TtyCommands]). */
@@ -410,7 +413,7 @@ class Completer(private val context: Context, private val data: Data) {
     }
 
     fun suggestions(text: String): List<Suggestion> {
-        answering = InstantRun.canonical(text.trimStart().substringBefore(' ')) == REPLY
+        answering = InstantRun.canonical(text.trimStart().substringBefore(' ')).let(LabCommands::isReply)
         // After `&&` comes a new command: its suggestions are those of a fresh line, the commands before it kept in front.
         Chains.lastStart(text)?.let { at ->
             val before = text.substring(0, at).trimEnd() + " "
@@ -472,7 +475,7 @@ class Completer(private val context: Context, private val data: Data) {
                     )
                 )
             } else emptyList()
-            val options = if (cmd == REPLY && cmd in names) replyRows(head, "", inFull = true) else if (cmd in names) usageOptions(
+            val options = if (LabCommands.isReply(cmd) && cmd in names) replyRows(head, "", inFull = true) else if (cmd in names) usageOptions(
                 cmd,
                 listOf(head, "")
             ).map { it.copy(label = "$head ${it.label}") } else emptyList()
@@ -496,7 +499,7 @@ class Completer(private val context: Context, private val data: Data) {
         // those offered to nobody (`skill.md`; in the gui style `tty` and the screen scripts) get no suggestions.
         if (unoffered(cmd, tty, off)) return emptyList()
         // Only who can be answered now: an earlier line would offer somebody whose message is gone.
-        if (cmd == REPLY) return replyRows(head, text.trimStart().substringAfter(' '))
+        if (LabCommands.isReply(cmd)) return replyRows(head, text.trimStart().substringAfter(' '))
         val specific = argSuggestions(cmd, head, parts, scriptList)
         // Commands without their own completer still get the options that their usage line lists.
         val options = if (specific.isEmpty()) usageOptions(cmd, parts) else emptyList()
@@ -1987,9 +1990,6 @@ class Completer(private val context: Context, private val data: Data) {
     companion object {
         /** The most app shortcuts among the suggestions: the apps matter more. */
         private const val SHORTCUT_ROWS = 3
-
-        /** The command that answers a message ([replyRows]). */
-        private const val REPLY = "reply"
 
         /** Profile flags typed after an app name (`-w`, `-p`). They are removed before searching. */
         private val FLAGS = Regex("\\s-\\w+")

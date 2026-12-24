@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:47]
+// LAST_UPDATED: [2026-12-24 Thu 12:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -82,7 +82,7 @@ object Pipes {
     fun offers(line: String): Pair<String, List<Pair<String, String>>>? {
         val (before, typed) = AT_A_PIPE.matchEntire(line)?.destructured ?: return null
         val command = InstantRun.canonical(line.trimStart().substringBefore(' ').substringBefore('|'))
-        if (command in OWN_TEXT || command in WHOLE_LINE || line.trimStart().startsWith("=")) return null
+        if (command in OWN_TEXT || wholeLine(command) || line.trimStart().startsWith("=")) return null
         val names = (SHOWN_HELP + TAKERS).filter { it.key.startsWith(typed) && it.key != typed }.toList()
         return if (names.isEmpty()) null else before to names
     }
@@ -104,10 +104,12 @@ object Pipes {
     }
 
     /** Commands whose whole line is theirs: `t` hands it to Termux's shell, its own `|` included, and `reply` to somebody. */
-    private val WHOLE_LINE = setOf("t", "reply")
+    private val WHOLE_LINE = setOf("t")
+
+    private fun wholeLine(command: String) = command in WHOLE_LINE || LabCommands.isReply(command)
 
     fun split(line: String): List<String> {
-        if (InstantRun.canonical(line.trimStart().substringBefore(' ')) in WHOLE_LINE) return listOf(line.trim()).filter { it.isNotEmpty() }
+        if (wholeLine(InstantRun.canonical(line.trimStart().substringBefore(' ')))) return listOf(line.trim()).filter { it.isNotEmpty() }
         val stages = ArrayList<String>()
         var start = 0
         for (pipe in SPLIT.findAll(line)) {

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:56]
+// LAST_UPDATED: [2026-12-24 Thu 12:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal
 
@@ -53,6 +53,19 @@ class LabOn(private vararg val features: Lab.Feature) : ExternalResource() {
     }
 
     override fun after() = before.forEach { (key, on) -> Config.get(target).set(key, if (on) "on" else "off") }
+}
+
+/** Runs [block] with Lab and the switches of these [features] on, and puts them back. */
+fun <T> withLab(vararg features: Lab.Feature, block: () -> T): T {
+    val config = Config.get(target)
+    val keys = listOf(Keys.LAB_ON) + features.mapNotNull { it.switch?.key }
+    val before = keys.associateWith { config[it] }
+    keys.forEach { config.set(it, "on") }
+    try {
+        return block()
+    } finally {
+        before.forEach { (key, on) -> config.set(key, if (on) "on" else "off") }
+    }
 }
 
 /**

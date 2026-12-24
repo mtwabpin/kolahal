@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:49]
+// LAST_UPDATED: [2026-12-24 Thu 12:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -17,10 +17,12 @@ import androidx.core.content.ContextCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.mtwabpin.kolahal.CommandRunner
+import com.mtwabpin.kolahal.LabOn
 import com.mtwabpin.kolahal.LogLinesSince
 import com.mtwabpin.kolahal.NotificationAccess
 import com.mtwabpin.kolahal.TerminalUiStub
 import com.mtwabpin.kolahal.apps.AppRepository
+import com.mtwabpin.kolahal.data.Lab
 import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogEntry
 import com.mtwabpin.kolahal.data.LogKind
@@ -58,6 +60,9 @@ class ReplyCommandsTest {
     private val manager = context.getSystemService(NotificationManager::class.java)
     private val before = NotificationStore.items.value
     private val action = "${context.packageName}.TEST_REPLY"
+
+    @get:Rule
+    val lab = LabOn(Lab.Feature.REPLY)
 
     @get:Rule
     val logLines = LogLinesSince()

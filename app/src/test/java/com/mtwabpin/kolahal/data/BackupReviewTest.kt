@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:47]
+// LAST_UPDATED: [2026-12-24 Thu 12:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -6,6 +6,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import com.mtwabpin.kolahal.withLab
 
 /** Which settings and aliases from a backup the import lists to check, and which typed lines never go into one. */
 class BackupReviewTest {
@@ -56,7 +57,8 @@ class BackupReviewTest {
     fun linesThatCallOrTextSomeoneAreFound() {
         assertTrue(FullBackup.toSomeone("sms Mom running late"))
         assertTrue(FullBackup.toSomeone("clear && sms Mom running late"))
-        assertTrue(FullBackup.toSomeone("reply Mom running late"))
+        assertFalse(FullBackup.toSomeone("reply Mom running late"))
+        withLab(Lab.Feature.REPLY) { assertTrue(FullBackup.toSomeone("reply Mom running late")) }
         assertTrue(FullBackup.toSomeone("echo ok&&text Mom running late"))
         assertTrue(FullBackup.toSomeone(" call Mom && clear"))
         assertFalse(FullBackup.toSomeone("todo call Mom && clear"))

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:49]
+// LAST_UPDATED: [2026-12-24 Thu 12:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.notifications
 
@@ -12,6 +12,7 @@ import com.mtwabpin.kolahal.apps.PrivateSpace
 import com.mtwabpin.kolahal.apps.ProfileKind
 import com.mtwabpin.kolahal.apps.ProfileMemory
 import com.mtwabpin.kolahal.control.MediaRepository
+import com.mtwabpin.kolahal.data.Lab
 import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogKind
 import com.mtwabpin.kolahal.data.LogRepository
@@ -65,6 +66,12 @@ class KolahalNotificationListener : NotificationListenerService() {
         mirror()
         // If access was turned off and on again, now playing listens to media sessions again.
         MediaRepository.get(this).reconnect()
+    }
+
+    /** Reads what the notifications showing offer: their reply boxes and buttons. */
+    private fun readOffers() {
+        val active = runCatching { activeNotifications }.getOrNull() ?: return
+        NotificationStore.offerAll(active.filter(::accept).mapNotNull { sbn -> NotifActions.of(sbn.notification)?.let { sbn.key to it } }.toMap())
     }
 
     private var mirrorJob: kotlinx.coroutines.Job? = null
@@ -361,6 +368,11 @@ class KolahalNotificationListener : NotificationListenerService() {
 
         @Volatile
         private var instance: WeakReference<KolahalNotificationListener>? = null
+
+        /** Lab's `reply` was turned on or off: what the notifications showing offer is read, or all of it dropped. */
+        fun followReply() {
+            if (Lab.has(Lab.Feature.REPLY)) connected?.readOffers() else NotificationStore.dropActions()
+        }
 
         /** The connected listener, if the user granted access and the system bound it. */
         internal val connected: KolahalNotificationListener? get() = instance?.get()

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 19:04]
+// LAST_UPDATED: [2026-12-24 Thu 12:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -32,8 +32,11 @@ object CommandsOff {
     /** The commands that are off until `commands.on` turns them on. */
     val UNTIL_ON = setOf("t")
 
-    /** The commands that can be turned off, in the catalog's order. The calculator (`=`) isn't a word, so it stays on. */
-    val CHOICES: List<String> by lazy { CommandCatalog.OFFERED_NAMES.filter { it !in ALWAYS_ON && it != "=" } }
+    /**
+     * The commands that can be turned off, in the catalog's order. The calculator (`=`) isn't a word, so it stays on.
+     * A command of Lab's isn't one: its switch on the Lab page is the way, and a stored value stays right without it.
+     */
+    val CHOICES: List<String> by lazy { CommandCatalog.PLAIN_OFFERED.filter { it !in ALWAYS_ON && it != "=" } }
 
     /**
      * The value to store for [raw]: command names separated by commas or spaces, or `none`.

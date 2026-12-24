@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:49]
+// LAST_UPDATED: [2026-12-24 Thu 12:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
@@ -9,6 +9,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import androidx.core.content.edit
+import com.mtwabpin.kolahal.data.Lab
 import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogKind
 import com.mtwabpin.kolahal.data.LogRepository
@@ -240,6 +241,8 @@ class ReminderReceiver : BroadcastReceiver() {
                     return@Thread
                 }
                 val rule = r.repeat
+                // One made from a log line opens it while Lab has that, and Kolahal like any other after.
+                val opens = r.opens?.takeIf { Lab.has(Lab.Feature.REMIND_LINE) }
                 val zone = ZoneId.systemDefault()
                 val fired = Instant.ofEpochMilli(r.at).atZone(zone).toLocalDateTime()
                 val time = ReminderScheduler.timeOf(r, fired)
@@ -252,7 +255,7 @@ class ReminderReceiver : BroadcastReceiver() {
                             .toInstant().toEpochMilli()
                     }.getOrNull()
                 }
-                Notifier.postReminder(context, id, r.text, r.opens)
+                Notifier.postReminder(context, id, r.text, opens)
                 runCatching {
                     if (next == null) {
                         store.moveToPast(r)
@@ -276,8 +279,10 @@ class ReminderReceiver : BroadcastReceiver() {
                 LogRepository.get(context).add(
                     LogKind.SCRIPT, "Reminder: ${r.text}", "remind",
                     // A tap opens what the reminder was made from ([ReminderTarget]), else puts a 10-minute snooze command in the prompt.
-                    LogContext.of(LogContext.COPY to r.text) +
-                            (r.opens?.values ?: mapOf(LogContext.COMMAND to "remind 10m ${r.text}")),
+                    LogContext.of(
+                        LogContext.COMMAND to "remind 10m ${r.text}".takeIf { opens == null },
+                        LogContext.COPY to r.text,
+                    ) + opens?.values.orEmpty(),
                 )
             } finally {
                 result.finish()

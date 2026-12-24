@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:49]
+// LAST_UPDATED: [2026-12-24 Thu 12:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -261,13 +261,20 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
     @Volatile
     private var scriptDescriptions: Map<String, String> = emptyMap()
 
-    /** [scriptUsages] plus the built-in commands' usage lines. Instant launch checks a line against these on every key. */
-    @Volatile
-    private var commandUsages: Map<String, String> = scriptUsages + CommandCatalog.COMMAND_USAGES
+    /**
+     * The usage lines of [scripts] with those of the [builtIn] commands. Instant launch checks a line against these on every key.
+     * [gui]: as the gui style offers them, without the tty commands and the [screens] scripts ([TtyCommands]).
+     */
+    private class CommandUsages(val builtIn: Map<String, String>, val scripts: Map<String, String>, val screens: Set<String>) {
+        val all: Map<String, String> = scripts + builtIn
+        val gui: Map<String, String> = (scripts - screens) + (builtIn - TtyCommands.ONLY)
+    }
 
-    /** [commandUsages] as the gui style offers them: without the tty commands and the screen scripts ([TtyCommands]). Set together with [commandNames]. */
+    /** Set together with [commandNames], and made again when the catalog changes (a Lab feature's switch). */
     @Volatile
-    private var guiUsages: Map<String, String> = scriptUsages + (CommandCatalog.COMMAND_USAGES - TtyCommands.ONLY)
+    private var commandUsages = CommandUsages(CommandCatalog.COMMAND_USAGES, emptyMap(), emptySet())
+        get() = field.takeIf { it.builtIn === CommandCatalog.COMMAND_USAGES }
+            ?: CommandUsages(CommandCatalog.COMMAND_USAGES, field.scripts, field.screens).also { field = it }
 
     private val _screenScripts = MutableStateFlow<Set<String>>(emptySet())
 
@@ -278,13 +285,13 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
     val screenScripts: StateFlow<Set<String>> = _screenScripts.asStateFlow()
 
     /**
-     * [commandUsages] as the home style offers them ([guiUsages] in the gui style), without the
+     * [commandUsages] as the home style offers them, without the
      * built-in commands turned off (commands.off): their names are plain words.
      */
     private fun usages(): Map<String, String> {
         val tty = HomeStyles.ttyNow(config)
         val off = commandsOff(tty)
-        val all = if (tty) commandUsages else guiUsages
+        val all = commandUsages.let { if (tty) it.all else it.gui }
         return if (off.isEmpty()) all else all - off
     }
 
@@ -321,8 +328,7 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
             commands.mapNotNull { (s, meta) -> meta.description?.let { s.name to it } }.toMap()
         val screens = commands.filter { (_, meta) -> meta.isScreen }.mapTo(HashSet()) { (s, _) -> s.name }
         scriptUsages = usages
-        commandUsages = usages + CommandCatalog.COMMAND_USAGES
-        guiUsages = (usages - screens) + (CommandCatalog.COMMAND_USAGES - TtyCommands.ONLY)
+        commandUsages = CommandUsages(CommandCatalog.COMMAND_USAGES, usages, screens)
         scriptDescriptions = descriptions
         _screenScripts.value = screens
         _commandNames.value = commands.map { (s, _) -> s.name }

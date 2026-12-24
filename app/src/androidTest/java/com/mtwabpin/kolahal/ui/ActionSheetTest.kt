@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:49]
+// LAST_UPDATED: [2026-12-24 Thu 12:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -41,7 +41,6 @@ import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.data.ScriptRepository
 import com.mtwabpin.kolahal.sheetAction
 import com.mtwabpin.kolahal.terminal.ActionPlace
-import com.mtwabpin.kolahal.terminal.Later
 import com.mtwabpin.kolahal.terminal.LogAction
 import com.mtwabpin.kolahal.terminal.MenuLayout
 import com.mtwabpin.kolahal.terminal.LogLineActions
@@ -215,8 +214,7 @@ class ActionSheetTest {
             LogContext.CLS to s.component.className, LogContext.USER to s.profile.serial.toString(), source = SCRIPT,
         )
         home.lines = listOf(e)
-        // Later's group, under both, is another test's: with it the first group may be scrolled out of view.
-        show(e.text, actions.actionsFor(e).filterNot { (it.place as? ActionPlace.Group)?.key == Later.GROUP })
+        show(e.text, actions.actionsFor(e))
         val app = heading(s.label)
         val named = heading(SCRIPT)
         assertTrue(app.bottom <= bounds("Launch ${s.label} [P]").top)

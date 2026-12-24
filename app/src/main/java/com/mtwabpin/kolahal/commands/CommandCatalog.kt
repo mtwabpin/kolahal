@@ -1,6 +1,8 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:47]
+// LAST_UPDATED: [2026-12-24 Thu 12:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
+
+import com.mtwabpin.kolahal.data.Lab
 
 /**
  * Every built-in command, with:
@@ -14,7 +16,8 @@ package com.mtwabpin.kolahal.commands
  * Each list has one entry per line, so that two new commands added at once don't conflict.
  */
 object CommandCatalog {
-    val COMMANDS = listOf(
+    /** The commands without what Lab's features add or change: [COMMANDS] has it while they are on. */
+    private val SPECS: List<CommandSpec> = listOf(
         CommandSpec(
             "help",
             "help [<command>|<words>]",
@@ -428,18 +431,6 @@ object CommandCatalog {
             args = "[<name|number> [<text>]]",
             aka = listOf("text"),
             sensitive = true
-        ),
-        CommandSpec(
-            "reply",
-            "reply [<who> <text>]",
-            "Answer a message through its notification, without opening its app",
-            short = "Answer a message",
-            args = "<who> <text>",
-            uses = listOf(
-                "reply" to "who can be answered: messages whose notification is still there",
-                "reply <who> <text>" to "send the text through the notification's app, once you press Enter",
-            ),
-            sensitive = true,
         ),
         if (com.mtwabpin.kolahal.BuildConfig.CONTACTS) CommandSpec(
             "contacts",
@@ -1050,18 +1041,51 @@ object CommandCatalog {
         ),
     )
 
+    /** What follows from a list of commands ([specs]). */
+    private class Table(val specs: List<CommandSpec>, val sections: Map<String, List<String>>) {
+        val names: Set<String> = specs.map { it.name }.toSet()
+        val synonyms: Map<String, String> = specs.flatMap { spec -> spec.aka.map { it to spec.name } }.toMap()
+        val sensitive: Set<String> = specs.filter { it.sensitive }.mapTo(HashSet()) { it.name }
+        val reserved: Set<String> = names + synonyms.keys
+        val offered: List<CommandSpec> = specs.filter { it.name !in UNAVAILABLE && it.name !in HIDDEN }
+        val offeredNames: Set<String> = offered.mapTo(LinkedHashSet()) { it.name }
+        val usages: Map<String, String> = specs.associate { it.name to it.usage }
+    }
+
+    /** The catalog while no Lab feature changes it. */
+    private val plain: Table by lazy { Table(SPECS, SECTIONS) }
+
+    /** The catalog last made with Lab's features, and those that were on. */
+    @Volatile
+    private var withLab: Pair<Set<Lab.Feature>, Table>? = null
+
+    /** The catalog now: the features of Lab that are on add their commands to it and change its words ([LabCommands.catalog]). */
+    private val table: Table
+        get() {
+            val on = Lab.now.filterTo(HashSet()) { it in LabCommands.CHANGING }
+            if (on.isEmpty()) return plain
+            withLab?.let { (features, made) -> if (features == on) return made }
+            return Table(LabCommands.catalog(SPECS, on), LabCommands.sections(SECTIONS, on)).also { withLab = on to it }
+        }
+
+    /** Every built-in command. As the lists below, it follows Lab's switches: read it at each use, and keep nothing made from it. */
+    val COMMANDS: List<CommandSpec> get() = table.specs
+
     /** Every built-in command name. Used to check aliases, script names and typos. */
-    val COMMAND_NAMES: Set<String> = COMMANDS.map { it.name }.toSet()
+    val COMMAND_NAMES: Set<String> get() = table.names
 
     /** Each other name ([CommandSpec.aka]) and the command it stands for. */
-    val SYNONYMS: Map<String, String> =
-        COMMANDS.flatMap { spec -> spec.aka.map { it to spec.name } }.toMap()
+    val SYNONYMS: Map<String, String> get() = table.synonyms
 
     /** The commands that never run without Enter, and that scripts can't send ([CommandSpec.sensitive]). */
-    val SENSITIVE: Set<String> = COMMANDS.filter { it.sensitive }.mapTo(HashSet()) { it.name }
+    val SENSITIVE: Set<String> get() = table.sensitive
 
     /** Names that a script or an alias can't use: the command names and their synonyms. */
-    val RESERVED_NAMES: Set<String> = COMMAND_NAMES + SYNONYMS.keys
+    val RESERVED_NAMES: Set<String> get() = table.reserved
+
+    /** [RESERVED_NAMES] and [OFFERED_NAMES] without the commands Lab adds: what is kept or read back must not depend on a switch. */
+    val PLAIN_RESERVED: Set<String> get() = plain.reserved
+    val PLAIN_OFFERED: Set<String> get() = plain.offeredNames
 
     /**
      * Synonyms that are a command's name from before: typed in full they still run, but no list shows them.
@@ -1113,11 +1137,11 @@ object CommandCatalog {
     )
 
     /** The commands this build offers in the tty home style. Help lists them and completion suggests them; [TtyCommands.offered] gives a style's. */
-    val OFFERED: List<CommandSpec> = COMMANDS.filter { it.name !in UNAVAILABLE && it.name !in HIDDEN }
-    val OFFERED_NAMES: Set<String> = OFFERED.mapTo(LinkedHashSet()) { it.name }
+    val OFFERED: List<CommandSpec> get() = table.offered
+    val OFFERED_NAMES: Set<String> get() = table.offeredNames
 
     /** The usage line for each command name, for option completion and instant runs. */
-    val COMMAND_USAGES: Map<String, String> = COMMANDS.associate { it.name to it.usage }
+    val COMMAND_USAGES: Map<String, String> get() = table.usages
 
     /** Commands handled by `ProductivityCommands` (in terminal). */
     val PRODUCTIVITY = setOf(
@@ -1134,7 +1158,9 @@ object CommandCatalog {
     )
 
     /** The groups in `help`. Every offered command is in one (a test checks this). Any that is not shows after the groups. */
-    val HELP_SECTIONS = linkedMapOf(
+    val HELP_SECTIONS: Map<String, List<String>> get() = table.sections
+
+    private val SECTIONS: Map<String, List<String>> = linkedMapOf(
         "apps" to listOf(
             "open",
             "shortcuts",
@@ -1155,7 +1181,6 @@ object CommandCatalog {
         "people" to listOf(
             "call",
             "sms",
-            "reply",
             "contacts",
             "calls",
         ),

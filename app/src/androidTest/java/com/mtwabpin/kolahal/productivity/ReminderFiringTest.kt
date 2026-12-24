@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:49]
+// LAST_UPDATED: [2026-12-24 Thu 12:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
@@ -6,11 +6,13 @@ import android.content.Intent
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.mtwabpin.kolahal.LogLinesSince
+import com.mtwabpin.kolahal.data.Lab
 import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogKind
 import com.mtwabpin.kolahal.data.LogRepository
 import com.mtwabpin.kolahal.stays
 import com.mtwabpin.kolahal.waitUntil
+import com.mtwabpin.kolahal.withLab
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -114,9 +116,17 @@ class ReminderFiringTest {
     fun itsLineOpensWhatItWasMadeFrom() {
         val link = LogContext.of(LogContext.URL to "https://example.com/firing")
         val r = store.add(System.currentTimeMillis() - 1_000, "firing-link", opens = link)
-        fire(r.id)
-        fun line() = logs.recent(50).firstOrNull { it.id > logLines.start && it.text == "Reminder: firing-link" }
-        waitUntil("it reminded") { line() != null }
+        // With Lab's switch off it is a reminder like any other.
+        val plain = store.add(System.currentTimeMillis() - 1_000, "firing-plain", opens = link)
+        fire(plain.id)
+        fun line(text: String = "firing-link") = logs.recent(50).firstOrNull { it.id > logLines.start && it.text == "Reminder: $text" }
+        waitUntil("it reminded") { line("firing-plain") != null }
+        assertNull(line("firing-plain")!!.ctx.url)
+        assertEquals("remind 10m firing-plain", line("firing-plain")!!.ctx.command)
+        withLab(Lab.Feature.REMIND_LINE) {
+            fire(r.id)
+            waitUntil("it reminded") { line() != null }
+        }
         assertEquals("https://example.com/firing", line()!!.ctx.url)
         assertNull("a tap doesn't fill the prompt", line()!!.ctx.command)
         assertEquals(link, store.past().single { it.reminder == r.id }.opens)

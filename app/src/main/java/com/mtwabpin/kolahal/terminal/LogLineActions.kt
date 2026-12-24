@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:49]
+// LAST_UPDATED: [2026-12-24 Thu 12:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -14,6 +14,7 @@ import com.mtwabpin.kolahal.apps.AppPrefs
 import com.mtwabpin.kolahal.apps.AppRepository
 import com.mtwabpin.kolahal.apps.ProfileKind
 import com.mtwabpin.kolahal.apps.ProfileWords
+import com.mtwabpin.kolahal.commands.LabCommands
 import com.mtwabpin.kolahal.commands.LogFilter
 import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Keys
@@ -592,7 +593,7 @@ class LogLineActions(
         }
 
     /** Whether [line] is a `reply` ([com.mtwabpin.kolahal.terminal.commands.ReplyCommands]). */
-    private fun isReply(line: String) = line.trimStart().substringBefore(' ').equals("reply", ignoreCase = true)
+    private fun isReply(line: String) = LabCommands.isReply(line.trimStart().substringBefore(' '))
 
     /** An action's icon, in the header's style. */
     private fun icon(id: Int) = ActionIcon.Drawable(id)

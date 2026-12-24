@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:33]
+// LAST_UPDATED: [2026-12-24 Thu 12:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -578,17 +578,25 @@ class LogRepository private constructor(private val context: Context) {
      * on a thread with no typed line.
      */
     fun markCause(serial: Long) {
-        val id = cause.get() ?: return
+        if (cause.get() == null) return
         causeUser.set(serial.toString())
+        markTyped(LogContext.USER, serial.toString())
+    }
+
+    /** Marks the typed line being run on this thread as one that says something to somebody ([LogContext.PERSONAL]). */
+    fun markPersonal() = markTyped(LogContext.PERSONAL, "1")
+
+    /** Sets [key] to [value] in the context of the typed line being run on this thread, if there is one. */
+    private fun markTyped(key: String, value: String) {
+        val id = cause.get() ?: return
         val w = db.writableDatabase
         val raw = w.rawQuery(
             "SELECT ctx FROM logs WHERE id = ? AND kind = ?",
             arrayOf(id.toString(), LogKind.COMMAND.key),
         ).use { c -> if (c.moveToFirst()) c.getString(0) else return }
         val ctx = LogContext.fromJson(raw)
-        val user = serial.toString()
-        if (ctx.values[LogContext.USER] == user) return
-        val values = ContentValues().apply { put("ctx", clip(ctx + mapOf(LogContext.USER to user)).toJson()) }
+        if (ctx.values[key] == value) return
+        val values = ContentValues().apply { put("ctx", clip(ctx + mapOf(key to value)).toJson()) }
         if (w.update("logs", values, "id = ?", arrayOf(id.toString())) > 0) noteUpdated(listOf(id))
     }
 

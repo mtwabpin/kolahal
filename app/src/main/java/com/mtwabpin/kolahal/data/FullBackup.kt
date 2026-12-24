@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:49]
+// LAST_UPDATED: [2026-12-24 Thu 12:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -15,6 +15,7 @@ import com.mtwabpin.kolahal.apps.AppPrefs
 import com.mtwabpin.kolahal.apps.ProfileMemory
 import com.mtwabpin.kolahal.commands.Chains
 import com.mtwabpin.kolahal.commands.InstantRun
+import com.mtwabpin.kolahal.commands.LabCommands
 import com.mtwabpin.kolahal.commands.TtyCommands
 import com.mtwabpin.kolahal.data.FullBackup.APP_PREFS
 import com.mtwabpin.kolahal.data.FullBackup.PREFS
@@ -325,7 +326,8 @@ object FullBackup {
 
     /**
      * Lines with other people's messages and numbers stay on the device: notifications, calls,
-     * anything that carries a number, and the `call`, `sms` and `reply` lines you type ([toSomeone]). Lines from a private
+     * anything that carries a number, and the `call` and `sms` lines you type ([toSomeone]), `reply` lines too
+     * ([LogContext.PERSONAL] marks them, for after Lab's switch is off). Lines from a private
      * space also stay. They are found by the profile's serial ([isPrivate], [ProfileMemory.privateCheck]),
      * or by the `[S]` after the app's name.
      */
@@ -350,13 +352,13 @@ object FullBackup {
     internal fun toSomeone(line: String, aliases: Map<String, String> = emptyMap(), depth: Int = 0): Boolean =
         Chains.split(line).any { command ->
             val head = command.substringBefore(' ')
-            InstantRun.canonical(head) in TYPED_TO_SOMEONE ||
+            InstantRun.canonical(head).let { it in TYPED_TO_SOMEONE || LabCommands.isReply(it) } ||
                 depth < MAX_ALIASES && (aliases[head] ?: aliases[head.lowercase()])?.let { toSomeone(it, aliases, depth + 1) } == true
         }
 
     private const val MAX_ALIASES = 6
 
-    private val TYPED_TO_SOMEONE = setOf("call", "sms", "reply")
+    private val TYPED_TO_SOMEONE = setOf("call", "sms")
 
     private val PRIVATE_TAG = Regex(
         " \\[${com.mtwabpin.kolahal.apps.ProfileKind.PRIVATE.tag}](?= \\S*$|$)",

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:49]
+// LAST_UPDATED: [2026-12-24 Thu 12:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -26,6 +26,7 @@ import com.mtwabpin.kolahal.apps.AppPrefs
 import com.mtwabpin.kolahal.apps.AppRepository
 import com.mtwabpin.kolahal.apps.ProfileKind
 import com.mtwabpin.kolahal.commands.LogFilter
+import com.mtwabpin.kolahal.data.Lab
 import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogEntry
 import com.mtwabpin.kolahal.data.LogKind
@@ -47,6 +48,7 @@ import com.mtwabpin.kolahal.settingsApp
 import com.mtwabpin.kolahal.shell
 import com.mtwabpin.kolahal.terminal.commands.CommandProcessor
 import com.mtwabpin.kolahal.waitUntil
+import com.mtwabpin.kolahal.withLab
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -209,8 +211,7 @@ class LogLineActionsTest {
         return logs.recent(400, afterId = id - 1).single { it.id == id }
     }
 
-    /** The line's actions but Later's, whose words hold the time of day: [aLineCanComeBackLater] has those. */
-    private fun labels(e: LogEntry) = actions.actionsFor(e).filterNot(::isLater).map { it.label }
+    private fun labels(e: LogEntry) = actions.actionsFor(e).map { it.label }
 
     private fun isLater(a: LogAction) = (a.place as? ActionPlace.Group)?.key == Later.GROUP
 
@@ -669,7 +670,7 @@ class LogLineActionsTest {
 
     /** While the notification can be answered, its line offers Reply, which only fills the prompt, and the app's own buttons. */
     @Test
-    fun aMessagesLongPressOffersReplyAndTheAppsButtons() {
+    fun aMessagesLongPressOffersReplyAndTheAppsButtons(): Unit = withLab(Lab.Feature.REPLY) {
         val s = settingsApp()
         val pi = PendingIntent.getBroadcast(
             context, 0, Intent("llat.none").setPackage(context.packageName), PendingIntent.FLAG_IMMUTABLE,
@@ -699,9 +700,38 @@ class LogLineActionsTest {
         assertTrue(labels(message).none { it.startsWith("Reply") || it.startsWith("Mark as read") })
     }
 
+    /** With Lab's `reply` off nothing of a notification's box or buttons is held, and its line has the actions it had. */
+    @Test
+    fun withoutLabAMessagesLinesOfferNoReply() {
+        val s = settingsApp()
+        val pi = PendingIntent.getBroadcast(context, 0, Intent("llat.none").setPackage(context.packageName), PendingIntent.FLAG_IMMUTABLE)
+        val own = NotifActions(
+            NotifActions.Reply(pi, "Llat Sam", false, "Llat Sam", arrayOf(android.app.RemoteInput.Builder("text").build()), "text"),
+            listOf(NotifActions.Button("Mark as read", pi)),
+        )
+        val n = Notif("0|llat|off", SETTINGS, s.profile.serial, "Settings", "Llat Sam", "Friday?", System.currentTimeMillis())
+        NotificationStore.put(n, null, own)
+        assertNull(NotificationStore.actions(n.key))
+        withLab(Lab.Feature.REPLY) { NotificationStore.put(n, null, own) }
+        // Turning it off drops what was held.
+        waitUntil("the box is dropped") { NotificationStore.actions(n.key) == null }
+        assertEquals(emptyList<String>(), NotificationStore.gone())
+        val message = line(LogKind.SCRIPT, "Llat Sam — Friday?", *appCtx(s), KolahalNotificationListener.CTX_KEY to n.key, source = "Settings")
+        assertTrue(labels(message).none { it.startsWith("Reply") || it.startsWith("Mark as read") })
+        val typed = line(LogKind.COMMAND, "reply Llat Sam Yes", LogContext.COMMAND to "reply Llat Sam Yes")
+        assertTrue("Run again" in labels(typed))
+    }
+
+    /** With Lab's Remind me of this line off, no line has the group. */
+    @Test
+    fun withoutLabNoLineHasLater() {
+        val story = line(LogKind.SCRIPT, "Llater story", LogContext.URL to "${BASE}story", source = "Llat Feed")
+        assertTrue(actions.actionsFor(story).none(::isLater))
+    }
+
     /** Later: a reminder of the line at a time, which keeps its link or app, or a todo. The log says so, and Undo takes it back. */
     @Test
-    fun aLineCanComeBackLater() {
+    fun aLineCanComeBackLater(): Unit = withLab(Lab.Feature.REMIND_LINE) {
         val reminders = com.mtwabpin.kolahal.productivity.ReminderStore.get(context)
         val todos = com.mtwabpin.kolahal.productivity.TodoStore.get(context)
         val s = settingsApp()
@@ -1079,12 +1109,12 @@ class LogLineActionsTest {
         }
         assertEquals(emptyList<String>(), headings["plain"])
         assertEquals(listOf("Command"), headings["command"])
-        assertEquals(listOf("Command · echo llat sheet", "Later"), headings["output"])
+        assertEquals(listOf("Command · echo llat sheet"), headings["output"])
         assertEquals(listOf("Settings"), headings["app"])
-        assertEquals(listOf("Settings", "Notification", "Later"), headings["notification"])
+        assertEquals(listOf("Settings", "Notification"), headings["notification"])
         assertEquals(listOf("Alex"), headings["person"])
         assertEquals(
-            listOf("Settings", "Link · a.example/1", "Image", "Link · b.example/2", SCRIPT, "Later"),
+            listOf("Settings", "Link · a.example/1", "Image", "Link · b.example/2", SCRIPT),
             headings["link"],
         )
         assertEquals(listOf("Todo"), headings["todo"])

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:56]
+// LAST_UPDATED: [2026-12-24 Thu 12:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -75,6 +75,24 @@ object Lab {
                 "quick-menu",
                 "Quick menu",
                 "A button in a bottom corner of home that opens a ring of screens, commands, aliases and plugins.\nTap it, or press it and slide to one",
+            ),
+        ),
+
+        /** `reply`, and Reply and the notification's own buttons in the sheet of a notification's line (`ReplyCommands`, in terminal). */
+        REPLY(
+            switch = Switch(
+                "reply",
+                "Reply to messages",
+                "Answer a message from the prompt with reply, through its notification.\nTap and hold a notification's line for Reply and the notification's own buttons",
+            ),
+        ),
+
+        /** The Later group in the sheet of a log line: a reminder or a todo of the line (`LineLater`, in terminal). */
+        REMIND_LINE(
+            switch = Switch(
+                "remind-line",
+                "Remind me of this line",
+                "Tap and hold a notification, a feed item, a link or a result in the log to be reminded of it later, or to add it to your todos",
             ),
         ),
     }

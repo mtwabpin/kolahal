@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:49]
+// LAST_UPDATED: [2026-12-24 Thu 12:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -7,6 +7,7 @@ import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.apps.ProfileMemory
 import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Keys
+import com.mtwabpin.kolahal.data.Lab
 import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogEntry
 import com.mtwabpin.kolahal.data.LogKind
@@ -73,7 +74,7 @@ internal class LineLater(private val context: Context, private val host: LogLine
      * its text would show on the Reminders page while the space is locked.
      */
     fun actions(entry: LogEntry): List<LogAction> {
-        if (!Later.offered(entry)) return emptyList()
+        if (!Lab.has(Lab.Feature.REMIND_LINE) || !Later.offered(entry)) return emptyList()
         entry.ctx.userSerial?.let { if (ProfileMemory.privateCheck(context)(it)) return emptyList() }
         val place = ActionPlace.Group(Later.GROUP, "Later")
         val clock24 = config[Keys.CLOCK_24H]

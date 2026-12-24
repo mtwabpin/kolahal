@@ -1,17 +1,54 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:42]
+// LAST_UPDATED: [2026-12-24 Thu 12:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
 import com.mtwabpin.kolahal.data.Lab
 
 /**
- * What the Lab features ([Lab.Feature]) add to the built-in commands while they are on: a word after a command,
- * its place in `help` and in `help <command>`, and its completion. While Lab is off, none of it shows, and the
+ * What the Lab features ([Lab.Feature]) add to the built-in commands while they are on: a command of their own
+ * ([catalog]), or a word after a command, its place in `help` and in `help <command>`, and its completion ([spec], [words]). While Lab is off, none of it shows, and the
  * commands are exactly as [CommandCatalog] has them. The command itself answers a word only while its feature is on.
  */
 object LabCommands {
     /** `wallpaper picture <name>`: the composer for a still picture of a scene ([Lab.Feature.PICTURE]). */
     const val PICTURE = "picture"
+
+    /** A command that [feature] adds to the catalog, after the command [after] there and in `help`. */
+    private class New(val feature: Lab.Feature, val after: String, val spec: CommandSpec)
+
+    private val NEW: List<New> = listOf(
+        New(
+            Lab.Feature.REPLY, "sms",
+            CommandSpec(
+                "reply",
+                "reply [<who> <text>]",
+                "Answer a message through its notification, without opening its app",
+                short = "Answer a message",
+                args = "<who> <text>",
+                uses = listOf(
+                    "reply" to "who can be answered: messages whose notification is still there",
+                    "reply <who> <text>" to "send the text through the notification's app, once you press Enter",
+                ),
+                sensitive = true,
+            ),
+        ),
+    )
+
+    /** Whether [command] is `reply`, while Lab has it: the whole line after it is a message, no part of it a command or a filter. */
+    fun isReply(command: String): Boolean = command.equals("reply", ignoreCase = true) && Lab.has(Lab.Feature.REPLY)
+
+    /** The features that change the catalog itself ([catalog]). */
+    val CHANGING: Set<Lab.Feature> = NEW.mapTo(HashSet()) { it.feature }
+
+    /** The catalog's commands ([specs]) with those of the features [on] among them. */
+    fun catalog(specs: List<CommandSpec>, on: Set<Lab.Feature>): List<CommandSpec> =
+        specs.flatMap { spec -> listOf(spec) + added(spec.name, on) }
+
+    /** The sections of `help` ([sections]) with the commands of the features [on] in them. */
+    fun sections(sections: Map<String, List<String>>, on: Set<Lab.Feature>): Map<String, List<String>> =
+        sections.mapValues { (_, names) -> names.flatMap { name -> listOf(name) + added(name, on).map { it.name } } }
+
+    private fun added(after: String, on: Set<Lab.Feature>) = NEW.filter { it.after == after && it.feature in on }.map { it.spec }
 
     /** What a feature adds to [command]: the [word] after it, its [args] in `help`'s list, and its [use] in `help <command>`. */
     private class Adds(val command: String, val word: String, val args: String, val use: Pair<String, String>)

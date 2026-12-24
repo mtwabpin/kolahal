@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:47]
+// LAST_UPDATED: [2026-12-24 Thu 12:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -19,10 +19,10 @@ object Chains {
     const val AND = "&&"
 
     /** Commands whose words run to the end of the line, `&&` included. */
-    private val TAKE_THE_REST = setOf("alias", "js", "t", "reply")
+    private val TAKE_THE_REST = setOf("alias", "js", "t")
 
     private fun takesTheRest(part: String) =
-        InstantRun.canonical(part.trimStart().substringBefore(' ')) in TAKE_THE_REST
+        InstantRun.canonical(part.trimStart().substringBefore(' ')).let { it in TAKE_THE_REST || LabCommands.isReply(it) }
 
     /** Where each `&&` that separates two commands starts in [line]. */
     fun separators(line: String): List<Int> {
