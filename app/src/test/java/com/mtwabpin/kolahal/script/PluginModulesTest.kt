@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 14:15]
+// LAST_UPDATED: [2026-12-24 Thu 14:23]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -450,6 +450,8 @@ class PluginModulesTest {
         assertEquals("it has too many files", refused("weather.lua" to main, *(1..200).map { "f$it.txt" to "" }.toTypedArray()))
         // Packed small, and large once read: what is read counts, also for a file that isn't taken.
         assertEquals("it is too large", refused("weather.lua" to main, "notes.txt" to "x".repeat(3 * 1024 * 1024)))
+        assertEquals("a folder's entry", "it is too large", refused("weather.lua" to main, "notes/" to "x".repeat(3 * 1024 * 1024)))
+        assertEquals("weather", read("notes/" to "", "weather.lua" to plain).name)
         assertEquals("its files are too large", refused("weather.lua" to main, "modules/forecast.lua" to "x".repeat(65 * 1024)))
         // What the main file doesn't name isn't taken.
         assertEquals(setOf("modules/icons.lua"), read("weather.lua" to main, "modules/icons.lua" to "i", "modules/extra.lua" to "e", "shaders/s.agsl" to "s").files.keys)
@@ -470,7 +472,11 @@ class PluginModulesTest {
         assertNull(lua("bad value"))
         assertNull("no file of the plugin's", lua("other:12: bad value"))
         assertEquals(ErrorPlace("forecast", 12), js("bad value", "    at today (forecast.js:13:5)\n    at <eval> (weather.js:4:1)\n"))
-        assertEquals(ErrorPlace(null, 3), js("bad value", "    at guard (guard.js:9:1)\n    at <eval> (weather.js:4:1)\n"))
+        assertEquals(ErrorPlace(null, 3), js("bad value", "    at guard (kolahal/guard.js:9:1)\n    at <eval> (weather.js:4:1)\n"))
+        assertEquals(
+            "Kolahal's own file isn't the module of that name", ErrorPlace("guard", 3),
+            errorPlace("bad value", "    at guard (kolahal/guard.js:9:1)\n    at f (guard.js:4:1)\n", ScriptLang.JS, "weather", listOf("guard")),
+        )
         assertEquals(ErrorPlace("forecast", 2), js("SyntaxError: forecast:2: unexpected token"))
     }
 

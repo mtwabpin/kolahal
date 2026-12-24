@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 13:03]
+// LAST_UPDATED: [2026-12-24 Thu 14:23]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -60,11 +60,12 @@ internal object PluginFile {
             while (true) {
                 val entry = zip.nextEntry ?: break
                 require(++count <= MAX_FILES) { "it has too many files" }
-                if (entry.isDirectory) continue
-                // A file that isn't taken is read too: its size as written can be wrong, and the limit is for what is read.
+                // What isn't taken is read too, a folder's entry included, which can have packed data as well: the next entry
+                // reads over it, however large it gets. The size as written can be wrong, so the limit is for what is read.
                 val out = ByteArrayOutputStream()
                 require(Files.copyLimited(zip, out, left)) { "it is too large" }
                 left -= out.size()
+                if (entry.isDirectory) continue
                 val name = entry.name
                 // What a computer adds by itself.
                 if (name.startsWith("__MACOSX/") || name.substringAfterLast('/').startsWith(".")) continue
