@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 03:43]
+// LAST_UPDATED: [2026-12-25 Fri 03:53]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -861,9 +861,9 @@ class ScriptRepository private constructor(private val context: Context) {
 
     /**
      * Deletes the script [id] as [delete] does, and returns what brings it back ([undelete]). Null when nothing can: it was
-     * gone already, or a run keeps its database open for long, and then it is deleted all the same.
+     * gone already, or a run keeps its database open for long ([inUse]), and then it is deleted all the same.
      */
-    fun deleteForUndo(id: Long): Deleted? {
+    fun deleteForUndo(id: Long, inUse: () -> Unit = {}): Deleted? {
         val s = byId(id) ?: return null
         val row = rows("scripts", "id = ?", listOf(id.toString())).firstOrNull() ?: return null
         val named = named(s.name).flatMap { (where, args) -> rows("kv", where, args) }
@@ -874,6 +874,7 @@ class ScriptRepository private constructor(private val context: Context) {
             PluginData.clear(context, s)
         } catch (_: IOException) {
             delete(id)
+            inUse()
             return null
         }
         val deleted = Deleted(s, row, named, runs, PluginPack.all(context, s.name), ScriptCatalog(context).recorded(s.name), data, EditorTexts.take(context, id), runCatching { widgetsPage?.exportGiven()?.get(s.name) }.getOrNull())

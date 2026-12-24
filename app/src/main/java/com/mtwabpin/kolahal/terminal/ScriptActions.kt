@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 01:03]
+// LAST_UPDATED: [2026-12-25 Fri 03:53]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -270,12 +270,13 @@ class ScriptActions(
 
     /**
      * Deletes [s]: Delete on its sheet, and Uninstall in Get more, each after its question. The message, which begins with
-     * [said], offers Undo: it brings the plugin back with everything it had ([ScriptRepository.undelete]).
+     * [said], offers Undo: it brings the plugin back with everything it had ([ScriptRepository.undelete]). When nothing can,
+     * the message says so ([ScriptChanges.delete]).
      */
     fun deleteScript(s: Script, said: String = "Deleted") = io {
-        val deleted = scripts.deleteForUndo(s.id)
+        val (text, deleted) = changes.delete(s, said)
         listReads.read()
-        notice("$said ${s.name}", undo = deleted?.let { { undelete(it) } })
+        notice(text, undo = deleted?.let { { undelete(it) } })
     }
 
     private fun undelete(deleted: ScriptRepository.Deleted) = io {

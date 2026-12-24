@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 01:03]
+// LAST_UPDATED: [2026-12-25 Fri 03:53]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -87,6 +87,16 @@ internal class ScriptChanges(private val context: Context) {
         scripts.rename(s.id, to)
         logs.onStatusChanged()
         return null
+    }
+
+    /**
+     * Deletes [s] with everything it has. What to tell the user, which begins with [said], and what brings it back ([undelete]):
+     * null when nothing can, as when a run of it has its database open for long. The words say so then, as no Undo shows.
+     */
+    fun delete(s: Script, said: String = "Deleted"): Pair<String, ScriptRepository.Deleted?> {
+        var inUse = false
+        val deleted = scripts.deleteForUndo(s.id) { inUse = true }
+        return "$said ${s.name}" + (if (inUse) "\nIt can't come back: its database was in use" else "") to deleted
     }
 
     /**

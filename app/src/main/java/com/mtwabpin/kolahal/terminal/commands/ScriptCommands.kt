@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 01:03]
+// LAST_UPDATED: [2026-12-25 Fri 03:53]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -337,7 +337,11 @@ class ScriptCommands(
 
     /** `plugin rm <name> …`: deletes [gone], with one Undo for all, as Delete on a plugin's page has. */
     private fun delete(gone: List<Script>) {
-        val back = gone.mapNotNull { s -> scripts.deleteForUndo(s.id).also { info("Deleted ${s.name}") } }
+        val back = gone.mapNotNull { s ->
+            val (said, deleted) = changes.delete(s)
+            info(said)
+            deleted
+        }
         logs.onStatusChanged()
         if (back.isEmpty()) return
         ui.offerUndo(if (back.size == 1) "Deleted ${back[0].script.name}" else "Deleted ${back.size} plugins") {

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 01:03]
+// LAST_UPDATED: [2026-12-25 Fri 03:53]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -14,6 +14,8 @@ import com.mtwabpin.kolahal.data.Script
 import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.data.ScriptRepository
 import com.mtwabpin.kolahal.data.Stores
+import com.mtwabpin.kolahal.script.DbGate
+import com.mtwabpin.kolahal.script.PluginDb
 import com.mtwabpin.kolahal.script.ScriptAccess
 import com.mtwabpin.kolahal.script.ScriptCatalog
 import com.mtwabpin.kolahal.script.ScriptNames
@@ -153,6 +155,27 @@ class ScriptCommandsTest {
         val from = logs.maxId()
         offered.last().second()
         assertTrue(logs.recent(20, afterId = from).any { it.text == "${a.name}.lua can't come back\nAnother plugin has its name" })
+    }
+
+    /** A run that has the plugin's database open for long: the plugin is deleted all the same, and the line says that it can't come back. */
+    @Test
+    fun rmSaysWhenThereIsNoUndo() {
+        val (a, b) = listOf("busya", "busyb").map { create(it, "return 1") }
+        val file = PluginDb.file(context, a.id)
+        PluginDb.open(file).use { it.execSQL("CREATE TABLE weight (day TEXT)") }
+        assertTrue(DbGate.enter(context, a.id, 5_000))
+        try {
+            assertEquals(
+                listOf("Deleted ${a.name}\nIt can't come back: its database was in use", "Deleted ${b.name}"),
+                run("plugin rm ${a.name} ${b.name}"),
+            )
+            assertNull(scripts.byId(a.id))
+            assertEquals("Deleted ${b.name}", offered.single().first)
+        } finally {
+            DbGate.leave(a.id)
+        }
+        // It goes once the run has closed it.
+        waitUntil("its database gone") { !file.exists() }
     }
 
     /** `plugin allow <name> files` without a folder sets the rest, and a tap on its line opens the plugin's sheet. */
