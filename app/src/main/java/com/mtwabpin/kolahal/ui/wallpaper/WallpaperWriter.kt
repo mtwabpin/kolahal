@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:01]
+// LAST_UPDATED: [2026-12-25 Fri 00:20]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.wallpaper
 
@@ -68,6 +68,7 @@ object WallpaperWriter {
         val code = before?.code?.takeIf { before.name == name && ShaderMeta.sameDrawing(it, now) } ?: now
         val theme = config[Keys.THEME]
         val follows = ShaderParams.follows.value[name].orEmpty()
+        val meta = ShaderMeta.parse(code)
         val metrics = context.resources.displayMetrics
         // Both are sizes of text, as home's grid takes them.
         fun px(size: Int) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, size.toFloat(), metrics)
@@ -79,7 +80,7 @@ object WallpaperWriter {
             set = ShaderParams.values.value[name].orEmpty(),
             follows = follows,
             formulas = ShaderParams.formulas.value[name].orEmpty(),
-            given = ShaderValues.given.value,
+            given = WallpaperState.followed(meta.params, follows, ShaderValues.given.value),
             dark = colors(Palettes.named(theme, dark = true)),
             light = colors(Palettes.named(theme, dark = false)),
             phoneTheme = if (MaterialYou.isOne(theme)) theme else "",
@@ -91,7 +92,7 @@ object WallpaperWriter {
             fps = ShaderClock.most(config[Keys.SHADER_FPS]),
             redraw = if (still) ShaderStill.count.value else 0,
             // The wallpaper reads the photo's file itself: this tells it when it is another.
-            photo = ShaderMeta.parse(code).image?.let { ShaderImages.stamp(context, name, it.name) } ?: 0L,
+            photo = meta.image?.let { ShaderImages.stamp(context, name, it.name) } ?: 0L,
         )
         if (state == last) return
         // In a new process: the file may hold it already, and then it isn't written and synced again.

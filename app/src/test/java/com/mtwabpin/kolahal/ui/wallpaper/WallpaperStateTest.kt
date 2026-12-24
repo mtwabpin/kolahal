@@ -1,10 +1,11 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:01]
+// LAST_UPDATED: [2026-12-25 Fri 00:20]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.wallpaper
 
 import com.mtwabpin.kolahal.shader.ShaderBox
 import com.mtwabpin.kolahal.shader.ShaderClock
 import com.mtwabpin.kolahal.shader.ShaderMeta
+import com.mtwabpin.kolahal.shader.ShaderParam
 import com.mtwabpin.kolahal.shader.Shaders
 import com.mtwabpin.kolahal.shader.WallpaperChoice
 import com.mtwabpin.kolahal.shaderFile
@@ -31,6 +32,19 @@ class WallpaperStateTest {
         assertEquals(state, WallpaperState.decode(state.encode()))
         val bare = state.copy(set = emptyMap(), follows = emptyMap(), formulas = emptyMap(), given = emptyMap(), alwaysDark = false)
         assertEquals(bare, WallpaperState.decode(bare.encode()))
+    }
+
+    /** Only what the shader's parameters follow goes over: another value a plugin gives leaves the wallpaper as it is. */
+    @Test
+    fun onlyWhatItFollowsGoesOver() {
+        val boats = ShaderParam.read("boats 0..7 = 3 Open to-dos @follow todos")!!
+        val rain = ShaderParam.read("rain 0..1 = 0 Rain")!!
+        val given = mapOf("todos" to "4", "weather.rain" to "0.25", "steps.today" to "812")
+        assertEquals(mapOf("todos" to "4"), WallpaperState.followed(listOf(boats, rain), emptyMap(), given))
+        assertEquals(mapOf("todos" to "4", "weather.rain" to "0.25"), WallpaperState.followed(listOf(boats, rain), mapOf("rain" to "weather.rain"), given))
+        // Turned off for that parameter.
+        assertEquals(emptyMap<String, String>(), WallpaperState.followed(listOf(boats, rain), mapOf("boats" to ""), given))
+        assertEquals(emptyMap<String, String>(), WallpaperState.followed(emptyList(), emptyMap(), given))
     }
 
     /**

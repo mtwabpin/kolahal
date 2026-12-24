@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 14:39]
+// LAST_UPDATED: [2026-12-25 Fri 00:20]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -131,14 +131,28 @@ class TodosValueTest {
         waitFor("restored", before + 1)
     }
 
-    /** The live wallpaper's process gets it with the rest of its state. */
+    /** The live wallpaper's process gets it with the rest of its state while its shader follows it, and not for another shader. */
     @Test
     fun itReachesTheLiveWallpaper() {
-        scope.launch { WallpaperWriter.run(context) }
-        val before = todos.openCount()
-        follow()
-        add("todos value for the wallpaper")
-        waitUntil("not in the wallpaper's state") { WallpaperState.read(context)?.given?.get(ShaderValues.TODOS) == "${before + 1}" }
+        val chosen = WallpaperChoice.name.value
+        try {
+            Shaders.save(context, WALLPAPER, "// @param stones 0..7 = 5 Stones @follow todos\nuniform shader content;\nuniform float stones;\nhalf4 main(float2 p) { return half4(stones / 7.0); }")
+            WallpaperChoice.set(context, WALLPAPER)
+            scope.launch { WallpaperWriter.run(context) }
+            val before = todos.openCount()
+            follow()
+            add("todos value for the wallpaper")
+            waitUntil("not in the wallpaper's state") {
+                WallpaperState.read(context)?.let { it.name == WALLPAPER && it.given[ShaderValues.TODOS] == "${before + 1}" } == true
+            }
+            val stones = Shaders.params(context, WALLPAPER).first { it.name == "stones" }
+            ShaderParams.setFollow(context, WALLPAPER, stones, null, null)
+            waitUntil("still in the wallpaper's state") { WallpaperState.read(context)?.given?.isEmpty() == true }
+        } finally {
+            WallpaperChoice.set(context, chosen)
+            ShaderParams.reset(context, WALLPAPER)
+            Shaders.remove(context, WALLPAPER)
+        }
     }
 
     /** Nothing follows it: it has no value here, and the lists that show the values count it themselves. */
@@ -166,5 +180,6 @@ class TodosValueTest {
 
     private companion object {
         const val SCRIPT = "todosvaluetest"
+        const val WALLPAPER = "todos-wallpaper-test"
     }
 }

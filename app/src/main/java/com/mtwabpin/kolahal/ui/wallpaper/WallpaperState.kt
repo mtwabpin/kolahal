@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:01]
+// LAST_UPDATED: [2026-12-25 Fri 00:20]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.wallpaper
 
@@ -6,6 +6,8 @@ import android.content.Context
 import androidx.core.util.AtomicFile
 import com.mtwabpin.kolahal.script.Json
 import com.mtwabpin.kolahal.shader.ShaderClock
+import com.mtwabpin.kolahal.shader.ShaderParam
+import com.mtwabpin.kolahal.shader.ShaderParams
 import java.io.File
 
 /**
@@ -20,6 +22,7 @@ data class WallpaperState(
     val set: Map<String, String>,
     val follows: Map<String, String>,
     val formulas: Map<String, String>,
+    /** What plugins and the phone's use gave of the values that its parameters follow, and no others ([followed]). */
     val given: Map<String, String>,
     /** The theme's colors by role, for dark and for light. */
     val dark: Map<String, Int>,
@@ -76,6 +79,15 @@ data class WallpaperState(
                 phoneTheme = all["phoneTheme"]?.toString().orEmpty(),
             )
         }.getOrNull()
+
+        /**
+         * The values of [given] that a shader's [params] follow, where what was picked for them is [follows]. Only these go
+         * over: a value that the wallpaper doesn't show would have it read its state and draw again each time a plugin gives it.
+         */
+        fun followed(params: List<ShaderParam>, follows: Map<String, String>, given: Map<String, String>): Map<String, String> {
+            val ids = params.mapNotNullTo(HashSet()) { ShaderParams.follow(follows, it) }
+            return given.filterKeys { it in ids }
+        }
 
         /** A character's width as a part of the text's size, in the terminal's fonts. */
         private const val WIDE = 0.6f
