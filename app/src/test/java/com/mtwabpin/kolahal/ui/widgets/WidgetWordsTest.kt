@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 15:07]
+// LAST_UPDATED: [2026-12-24 Thu 16:13]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -2130,6 +2130,9 @@ class WidgetWordsTest {
         // Never under the least height, as for a tap row in too little room.
         assertEquals(44f, WidgetWords.rowHeight(1, 1, 30f, 44), 0f)
         assertEquals(32f, WidgetWords.rowHeight(0, 0, 138f, 32), 0f)
+        // Under a list's lead they grow to their usual height at most: two rows in 78 dp share it, three in 200 dp leave room.
+        assertEquals(39f, WidgetWords.rowHeight(6, 2, 78f, 34, maxDp = 44), 0f)
+        assertEquals(44f, WidgetWords.rowHeight(3, 3, 200f, 34, maxDp = 44), 0f)
     }
 
     /** A large card with no icon has the first letter of its title as its badge. */

@@ -1,7 +1,7 @@
 {
 	"repo": "mtwabpin/kolahal-scripts",
-	"branch": "plugin-events",
-	"commit": "b9b53eaa05e1437b031eb4d08e8eeead315912aa",
+	"branch": "card-faults",
+	"commit": "fc00560286f16454c77d74b8b441f07cdd059bba",
 	"file": "tools/rules.mjs",
-	"sha256": "f44c96c26169d35d75101f0ca4a09a614490778940e594517c240fabf1cecd7e"
+	"sha256": "0ac4b6234be5c3c097a44d56ef749a4667dbadb20db9edb4de0b18814db62eed"
 }

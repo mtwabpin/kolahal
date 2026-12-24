@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 17:58]
+// LAST_UPDATED: [2026-12-24 Thu 16:13]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -253,7 +253,7 @@ internal fun CardButton(slot: CardButtonSlot, modifier: Modifier = Modifier) {
  * ([DoneMark.DOT]) the line's end has Undo for a few seconds after a tick ([LocalListUndo]), in the
  * name's line height, so the rows under it stay where they are. With [more] rows left out of a
  * list under it, "+3 more" is at the line's end, before the button ([NamedRows]); a tap there opens
- * the whole list ([opensList]).
+ * the whole list ([opensList]). The button has 8 dp before it, so no words touch it.
  */
 @Composable
 internal fun NameLine(badge: String?, role: Color, modifier: Modifier = Modifier, more: Int = 0) {
@@ -282,6 +282,6 @@ internal fun NameLine(badge: String?, role: Color, modifier: Modifier = Modifier
                 .opensList()
                 .padding(start = 8.dp)
         )
-        if (button != null) CardButton(button)
+        if (button != null) CardButton(button, Modifier.padding(start = 8.dp))
     }
 }

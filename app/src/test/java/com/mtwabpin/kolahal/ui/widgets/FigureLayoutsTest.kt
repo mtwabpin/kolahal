@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 12:40]
+// LAST_UPDATED: [2026-12-24 Thu 16:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -59,9 +59,9 @@ class FigureLayoutsTest {
         val natural = listOf(20f, 100f, 30f, 40f)
         val right = listOf(true, false, true, true)
         assertEquals(
-            "the room left over goes to the words",
-            listOf(0 to 20f, 1 to 140f, 2 to 30f, 3 to 40f),
-            cardTableColumns(natural, right, null, 230f)
+            "the room left over is shared by their widths",
+            listOf(0 to 40f, 1 to 200f, 2 to 60f, 3 to 80f),
+            cardTableColumns(natural, right, null, 380f)
         )
         assertEquals(
             "the words get narrower first",
@@ -136,5 +136,15 @@ class FigureLayoutsTest {
         assertEquals("larger than the card", listOf(1), stackedParts(listOf(32, 90), 73, 6, must = 1))
         assertEquals(listOf(0, 1, 2), stackedParts(listOf(20, 30, 10), 72, 6, must = 0))
         assertEquals(emptyList<Int>(), stackedParts(emptyList(), 72, 6, must = 0))
+    }
+
+    /** The labels of a row are in one size, the smallest one needs, each on the lines it had. */
+    @Test
+    fun aRowsLabelsAreInOneSize() {
+        val style = TextStyle(fontSize = 14.sp)
+        val fits = evenFits(listOf(FittedLabel(style, 2), FittedLabel(style.sized(11f), 2), FittedLabel(style.sized(10f), 1)))
+        assertEquals(listOf(10f, 10f, 10f), fits.map { it.style.fontSize.value })
+        assertEquals(listOf(2, 2, 1), fits.map { it.lines })
+        assertEquals(emptyList<FittedLabel>(), evenFits(emptyList()))
     }
 }
