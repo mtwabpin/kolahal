@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:41]
+// LAST_UPDATED: [2026-12-24 Thu 13:57]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.tty
 
@@ -489,19 +489,20 @@ private val stillShaders = ShaderCache<LoadedShader>(max = 4)
  * shared. A card's shader is drawn beside home's and the pages', and has no mark of its own in
  * [ShaderSafety], so a user's own shader on a card could be neither marked nor turned off after a crash.
  * - It is compiled once for every card: home's own is used when it is the same code, else one kept for cards
- *   ([stillShaders]). Nothing is marked or logged.
+ *   ([stillShaders]). Nothing is marked. The log says once that a shader is no scene, and one that isn't installed is
+ *   noted as asked for by [plugin], the plugin whose card names it ([Shaders.miss]).
  * - No touches, and no lean or clock of its own. [minute]: a count that changes each minute (the cards' clock
  *   tick); a scene that declares `date` is drawn again when it changes, so it follows the hour as on home.
  */
 @Composable
-internal fun rememberShaderStill(name: String, grid: TtyGrid, minute: Long): Modifier? {
+internal fun rememberShaderStill(name: String, grid: TtyGrid, minute: Long, plugin: String? = null): Modifier? {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return null
-    return stillLayer(name, grid, minute)
+    return stillLayer(name, grid, minute, plugin)
 }
 
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
 @Composable
-private fun stillLayer(name: String, grid: TtyGrid, minute: Long): Modifier? {
+private fun stillLayer(name: String, grid: TtyGrid, minute: Long, plugin: String?): Modifier? {
     if (rememberScreenReader()) return null
     val context = LocalContext.current.applicationContext
     val safety = remember { ShaderSafety.get(context) }
@@ -509,7 +510,7 @@ private fun stillLayer(name: String, grid: TtyGrid, minute: Long): Modifier? {
     val files by Shaders.version.collectAsStateWithLifecycle()
     val trips by safety.version.collectAsStateWithLifecycle()
     val loaded by produceState<LoadedShader?>(null, name, files, trips) {
-        value = withContext(Dispatchers.IO) { LoadedShader.still(context, name, files, trips) }
+        value = withContext(Dispatchers.IO) { LoadedShader.still(context, name, files, trips, plugin) }
     }
     val shader = loaded ?: return null
     val touch = remember(shader) { ShaderTouch() }
@@ -1205,11 +1206,15 @@ private class LoadedShader(
         /**
          * The shader [name] for a card ([rememberShaderStill]), at the
          * versions [files] and [trips]: home's when it is loaded with the same code, else one compiled once and
-         * kept ([stillShaders]). Nothing is marked. Null when it isn't installed as kolahal-scripts shares it, is no
+         * kept ([stillShaders]). Nothing is marked. Null when it isn't installed as kolahal-scripts shares it (one
+         * that isn't here at all is noted as asked for by [plugin], the one whose card names it: [Shaders.miss]), is no
          * scene (that goes in the log, once), can't be drawn or was turned off. Not on the main thread.
          */
-        fun still(context: Context, name: String, files: Int, trips: Int): LoadedShader? {
-            val code = ShaderStore(context).cardCode(name) ?: return null
+        fun still(context: Context, name: String, files: Int, trips: Int, plugin: String? = null): LoadedShader? {
+            val code = ShaderStore(context).cardCode(name) ?: run {
+                if (plugin != null && !Shaders.exists(name)) Shaders.miss(name, plugin)
+                return null
+            }
             val id = ShaderSafety.id(name, code)
             if (ShaderSafety.get(context).isTripped(id)) return null
             val kept = loadedShaders.get(name, files, trips)?.takeIf { it.id == id }

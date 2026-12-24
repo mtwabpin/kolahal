@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:24]
+// LAST_UPDATED: [2026-12-24 Thu 13:57]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -19,6 +19,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.mtwabpin.kolahal.InstalledShaders
+import com.mtwabpin.kolahal.shader.Shaders
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
 import com.mtwabpin.kolahal.ui.theme.KolahalTheme
 import com.mtwabpin.kolahal.ui.theme.Palettes
@@ -67,6 +68,31 @@ class StatSceneCardTest {
     /** The same stat with and without a scene: no label and no title, so no words stand at the card's end. */
     private val plain = WidgetSpec.Stat(WidgetBase(), value = "14°")
     private val pond = plain.copy(scene = "pond")
+
+    /** A scene that isn't installed is asked for by the plugin whose stat names it, on its page too; one chosen in the settings by none. */
+    @Test
+    fun aMissingSceneIsAskedForByItsPlugin() {
+        assumeTrue(android.os.Build.VERSION.SDK_INT >= 33)
+        val missing = plain.copy(scene = "zq-no-scene")
+        val description = WidgetWords.description(null, missing, 0, ZoneId.of("UTC"))
+        compose.setContent {
+            KolahalTheme {
+                GuiTheme {
+                    Column {
+                        CompositionLocalProvider(LocalWidgetLook provides WidgetLook.PLAIN, LocalPictureScript provides "zq-chooser", LocalChosenScene provides "zq-chosen") {
+                            WidgetCard(title = "", height = height, spec = missing, note = null, description = description)
+                        }
+                        CompositionLocalProvider(LocalWidgetLook provides WidgetLook.PLAIN, LocalPictureScript provides "zq-plugin") {
+                            WidgetCard(title = "", height = height, spec = missing, note = null, description = description)
+                        }
+                    }
+                }
+            }
+        }
+        compose.waitUntil(10_000) { Shaders.missed.value["zq-no-scene"] == setOf("zq-plugin") }
+        compose.waitForIdle()
+        assertTrue("zq-chosen" !in Shaders.missed.value)
+    }
 
     private fun show() {
         compose.setContent {

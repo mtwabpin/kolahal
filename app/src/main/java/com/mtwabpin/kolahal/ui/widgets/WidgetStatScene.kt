@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:40]
+// LAST_UPDATED: [2026-12-24 Thu 13:57]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -51,14 +51,16 @@ val LocalChosenScene = staticCompositionLocalOf<String?> { null }
  * - A stat ([kind]) has the stat's scrim ([sceneScrim]): its figures stand at the start. Every other
  *   kind has words and marks all over the card: a scrim of [SCRIM_FULL] all over ([CardScenes.full]).
  *   Tiles, rows and pills keep their own fill over it.
+ * - [plugin]: the plugin whose stat names the scene, null for one chosen in the settings. A scene that isn't installed is
+ *   then among those that plugins asked for ([com.mtwabpin.kolahal.shader.Shaders.miss]), and the Shaders tab offers it.
  */
 @Composable
-internal fun CardScene(name: String, look: WidgetLook, kind: WidgetKind?, card: Color) {
+internal fun CardScene(name: String, look: WidgetLook, kind: WidgetKind?, card: Color, plugin: String? = null) {
     if (!CardScenes.drawnIn(look)) return
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
     // The cards' minute tick: a scene that follows the hour goes from day to dusk without a run.
     val (now, _) = rememberNow()
-    val ground = rememberShaderStill(name, rememberTtyGrid(), now.time / 60_000) ?: return
+    val ground = rememberShaderStill(name, rememberTtyGrid(), now.time / 60_000, plugin) ?: return
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val full = CardScenes.full(kind)
     val scrim = remember(card, rtl, full) {

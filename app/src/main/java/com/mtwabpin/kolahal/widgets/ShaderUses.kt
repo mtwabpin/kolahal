@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:41]
+// LAST_UPDATED: [2026-12-24 Thu 13:57]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -72,7 +72,7 @@ object ShaderUses {
     /**
      * The shaders that would be drawn now if they were installed, by name: home's, the live wallpaper's while it is the
      * phone's, those of the pages and the cards while widgets are on, and what the plugins that are here asked for since
-     * Kolahal started. A card whose plugin was deleted draws nothing, so it wants none, and words that play a shader
+     * Kolahal started: a shader of a `shader` widget, or a stat's `scene`, on a page of theirs too ([Shaders.missed]). A card whose plugin was deleted draws nothing, so it wants none, and words that play a shader
      * ([ShaderWords]) are kept for when it is installed again, not a wish for it. Asks Android: not on the main thread.
      */
     fun missing(context: Context): List<String> {

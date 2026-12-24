@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:23]
+// LAST_UPDATED: [2026-12-24 Thu 13:57]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -485,7 +485,8 @@ internal fun WidgetCard(
             note == null && UpdatedLine.footer(shown, look, widthDp, heightDp) == UpdatedLine.Place.CARD
         }
         // The scene chosen on its settings page, else a stat's own ([CardScenes.shown]).
-        val scene = CardScenes.shown(LocalChosenScene.current, (shown as? WidgetSpec.Stat)?.scene)
+        val chosenScene = LocalChosenScene.current
+        val scene = CardScenes.shown(chosenScene, (shown as? WidgetSpec.Stat)?.scene)
         // On Now playing the cover wins while there is one: album art and a scene are one choice ([CardScenes.overArt]).
         val art = shown is WidgetSpec.Media && MediaArt.ground(LocalAlbumArt.current, shown.cover != null, look, box)
         // The card's color moves to a new look's, as a note gives way to content in Bold or Tonal.
@@ -518,7 +519,10 @@ internal fun WidgetCard(
                         }) {
                     // A scene is the card's ground, under its body ([CardScene]).
                     if (scene != null && shown != null && note == null && polygon == null && CardScenes.overArt(art)) {
-                        CardScene(scene, look, WidgetJson.kindOf(shown), colors.card)
+                        CardScene(
+                            scene, look, WidgetJson.kindOf(shown), colors.card,
+                            plugin = LocalPictureScript.current.takeIf { chosenScene == null },
+                        )
                     }
                     // With album art as Background, the track's cover is the Now playing card's ground ([MediaArtGround]).
                     if (shown is WidgetSpec.Media && note == null && polygon == null) MediaArtGround(shown, look, box, colors.card)
