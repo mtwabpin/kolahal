@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 09:56]
+// LAST_UPDATED: [2026-12-25 Fri 03:21]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.tty
 
@@ -688,6 +688,27 @@ class TtyHomeTest {
         settle()
         assertEquals(1, count())
         compose.runOnIdle { assertEquals("ab", vm.input.text) }
+    }
+
+    /** With a hardware keyboard the prompt has the focus from the start, and keeps it when `home.style` changes, either way. */
+    @Test
+    fun aSwitchOfStyleKeepsAHardwareKeyboardInThePrompt() {
+        val vm = vms.terminal(app)
+        config.set(Keys.HOME_STYLE, "gui")
+        compose.setContent {
+            val keys = android.content.res.Configuration(androidx.compose.ui.platform.LocalConfiguration.current)
+                .apply { keyboard = android.content.res.Configuration.KEYBOARD_QWERTY }
+            androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalConfiguration provides keys) {
+                KolahalTheme { Box(Modifier.size(360.dp, 700.dp)) { TerminalScreen(vm) } }
+            }
+        }
+        fun focused() = compose.onAllNodes(hasTestTag("prompt") and androidx.compose.ui.test.isFocused()).fetchSemanticsNodes().isNotEmpty()
+        compose.waitUntil(5_000) { focused() }
+        for (style in listOf("tty", "gui")) {
+            compose.runOnIdle { config.set(Keys.HOME_STYLE, style) }
+            compose.waitUntil(5_000) { hasTag("tty-home") == (style == "tty") }
+            compose.waitUntil(5_000) { focused() }
+        }
     }
 
     /**

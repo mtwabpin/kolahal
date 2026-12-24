@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:54]
+// LAST_UPDATED: [2026-12-25 Fri 03:21]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -397,6 +397,14 @@ fun TerminalScreen(vm: TerminalViewModel, preview: TerminalViewModel.Peek? = nul
     // keeps where the log is scrolled, which lines are open, what is typed and the open menu.
     val style = remember(configVersion) { HomeStyle.of(config[Keys.HOME_STYLE]) }
     val tty = style == HomeStyle.TTY
+    // Each style has a prompt of its own, so the one that had the focus goes with a switch. With a hardware
+    // keyboard the new one takes it, quietly: what is typed next would go nowhere.
+    val drawnTty = remember { booleanArrayOf(tty) }
+    if (preview == null) LaunchedEffect(tty) {
+        if (drawnTty[0] == tty) return@LaunchedEffect
+        drawnTty[0] = tty
+        if (currentHasHardwareKeyboard && terminalShown && vm.ttyScreen.value == null) focusPromptQuietly()
+    }
     // tty.*: the parts drawn on the grid, in either style. The others are the GUI's own, in their place.
     val parts = remember(configVersion) { TtyParts.of { config[it] } }
     // While home is scrambled a sheet is too, but for the quick actions, which show the phone's state.
