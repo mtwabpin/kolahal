@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:10]
+// LAST_UPDATED: [2026-12-24 Thu 16:26]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.forms
 
@@ -673,8 +673,7 @@ private fun AppPicker(apps: List<AppEntry>, clearable: Boolean, onDismiss: () ->
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .heightIn(min = 56.dp)
-                                .clickable(role = Role.Button) { onPick(app) }
-                                .padding(horizontal = 4.dp),
+                                .clickable(role = Role.Button) { onPick(app) },
                         ) {
                             AppIcon(app, 40.dp)
                             Spacer(Modifier.width(16.dp))
