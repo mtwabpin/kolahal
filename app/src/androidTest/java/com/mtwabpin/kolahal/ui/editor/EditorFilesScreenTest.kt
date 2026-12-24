@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:05]
+// LAST_UPDATED: [2026-12-24 Thu 17:32]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.editor
 
@@ -135,6 +135,12 @@ class EditorFilesScreenTest {
     private fun tap(button: String) = compose.onNodeWithContentDescription(button).performClick()
     private fun shown(button: String) = compose.onAllNodesWithContentDescription(button).fetchSemanticsNodes().isNotEmpty()
 
+    /**
+     * [window] closes, once the save on the way out is done. The compose rule waits, as the screen's coroutines go on only
+     * while it does: with the plain [waitUntil] the save is written, and the screen never takes its answer.
+     */
+    private fun closed(window: ScriptEditorActivity) = compose.waitFor("closed", 10_000) { window.isFinishing }
+
     /** Opens [file] from the menu. */
     private fun switch(file: String) {
         tap("Files")
@@ -194,7 +200,7 @@ class EditorFilesScreenTest {
         type("return 'y'")
         switch("$name.lua")
         tap("Close")
-        waitUntil("closed") { window.isFinishing }
+        closed(window)
         waitUntil("saved on the way out") { now(s).modules["icons"] == "return 'y'" }
     }
 
@@ -213,7 +219,7 @@ class EditorFilesScreenTest {
         assertEquals("return 'sun'", now(s).modules["forecast"])
         assertEquals("forecast.lua *", title())
         tap("Close")
-        waitUntil("closed") { window.isFinishing }
+        closed(window)
         waitUntil("the window is gone") { window.isDestroyed }
 
         open(s)
