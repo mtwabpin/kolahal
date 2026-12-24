@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:14]
+// LAST_UPDATED: [2026-12-24 Thu 16:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -42,7 +42,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -352,9 +351,7 @@ internal fun ShaderSheet(
                 )
                 PictureOver(place, maxWidth, maxHeight, shown = !alone, aside, top, panel, says, part = most)
             } else Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
-                CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
-                    PictureBeside(place, aspect, picture = { picture(it.clip(MaterialTheme.shapes.extraLarge)) }, top, panel, says, buttons = foot)
-                }
+                PictureBeside(place, aspect, picture = { picture(it.clip(MaterialTheme.shapes.extraLarge)) }, top, panel, says, buttons = foot)
             }
         }
     }
