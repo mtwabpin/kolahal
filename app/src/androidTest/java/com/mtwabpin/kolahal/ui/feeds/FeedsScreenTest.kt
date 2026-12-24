@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 13:55]
+// LAST_UPDATED: [2026-12-24 Thu 14:34]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.feeds
 
@@ -255,8 +255,16 @@ class FeedsScreenTest {
         show()
         openSheet("KT Alpha")
         compose.onNodeWithTag("$FEED_TAGS_ID-new-tag").performScrollTo().performTextInput("KtTestLeft")
-        androidx.test.espresso.Espresso.closeSoftKeyboard()
-        androidx.test.espresso.Espresso.pressBack()
+        // The first Back may only put the keyboard away. A second waits, so it never reaches the page behind a closing sheet.
+        var next = 0L
+        compose.waitFor("the sheet closed", ms = 10_000) {
+            val open = compose.onAllNodesWithText("Remove feed").fetchSemanticsNodes().isNotEmpty()
+            if (open && android.os.SystemClock.uptimeMillis() >= next) {
+                InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+                next = android.os.SystemClock.uptimeMillis() + 2_000
+            }
+            !open
+        }
         compose.waitFor("added") { repo.byId(a.id)!!.tags == listOf("kttestleft") }
     }
 
