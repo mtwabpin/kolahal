@@ -1,10 +1,11 @@
-// LAST_UPDATED: [2026-12-24 Thu 20:35]
+// LAST_UPDATED: [2026-12-24 Thu 21:20]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.colorspace.ColorSpaces
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.luminance
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.ui.reminders.timeColors
 import com.mtwabpin.kolahal.ui.theme.EDGE_CONTRAST
@@ -48,6 +49,30 @@ class CardPillColorsTest {
             // By its ground or by its edge, whichever it has.
             assertContrast("$what, pill $on, on the card", if (pill.edge == Color.Transparent) ground else pill.edge, card, EDGE_CONTRAST)
         }
+    }
+
+    /** A filled pill has the words of the theme's other filled buttons: its ground moves, so light words never turn dark. */
+    @Test
+    fun aFilledPillKeepsItsWords() = cards { what, s, card ->
+        val pill = accessPillColors(s, card, on = true)
+        assertEquals(what, s.onPrimary, pill.words)
+        assertEquals(what, s.onPrimary.luminance() > s.primary.luminance(), pill.words.luminance() > pill.ground.luminance())
+    }
+
+    /** Words on a tint stay on the side of it they were made for: what is darker than its ground doesn't turn light, nor the other way. */
+    @Test
+    fun noWordChangesSides() {
+        val turned = mutableListOf<String>()
+        grounds { what, s, ground ->
+            val on = wordsOn(s, ground)
+            for ((word, from, to) in listOf(
+                Triple("grey", s.onSurfaceVariant, on.grey), Triple("accent", s.primary, on.accent), Triple("error", s.error, on.error),
+            )) {
+                val far = contrastRatio(from, ground) >= 1.5f
+                if (far && (from.luminance() > ground.luminance()) != (to.luminance() > ground.luminance())) turned += "$what, $word"
+            }
+        }
+        assertEquals("", turned.joinToString("\n"))
     }
 
     /** A color that reads is left as it is; one that doesn't changes, also where only the other way is far enough. */

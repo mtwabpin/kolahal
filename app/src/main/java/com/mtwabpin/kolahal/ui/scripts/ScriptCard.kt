@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 20:35]
+// LAST_UPDATED: [2026-12-24 Thu 21:20]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -349,14 +349,18 @@ internal data class PillColors(val ground: Color, val words: Color, val edge: Co
 /**
  * The colors of an access pill on a card of the color [card], so that both states read on both cards in every theme
  * ([legibleOn]): the words on their ground, and the pill on the card by its ground or its edge.
- * - [on]: filled with the accent. It has an edge only where the accent is too near the card's color.
+ * - [on]: filled with the accent, which moves away from its words where they are too near: the words stay light on dark or
+ *   dark on light, as on the theme's other filled buttons. It has an edge only where the ground is too near the card's color.
  * - Off: outlined and muted.
  */
-internal fun accessPillColors(colors: ColorScheme, card: Color, on: Boolean): PillColors = if (on) PillColors(
-    ground = colors.primary,
-    words = legibleOn(colors.primary, colors.onPrimary, WORDS_CONTRAST),
-    edge = if (contrastRatio(colors.primary, card) >= EDGE_CONTRAST) Color.Transparent else legibleOn(card, colors.primary, EDGE_CONTRAST),
-) else PillColors(
+internal fun accessPillColors(colors: ColorScheme, card: Color, on: Boolean): PillColors = if (on) {
+    val ground = legibleOn(colors.onPrimary, colors.primary, WORDS_CONTRAST)
+    PillColors(
+        ground = ground,
+        words = colors.onPrimary,
+        edge = if (contrastRatio(ground, card) >= EDGE_CONTRAST) Color.Transparent else legibleOn(card, ground, EDGE_CONTRAST),
+    )
+} else PillColors(
     ground = Color.Transparent,
     words = legibleOn(card, colors.outline, WORDS_CONTRAST),
     edge = legibleOn(card, colors.outline, EDGE_CONTRAST),
