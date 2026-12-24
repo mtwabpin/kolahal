@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 01:01]
+// LAST_UPDATED: [2026-12-25 Fri 03:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -389,6 +389,26 @@ class BuiltInCommandsTest {
             LogKind.ERROR,
             printed(from, "the unknown currency") { it == "convert: unknown currency XYZ" }.kind
         )
+    }
+
+    /**
+     * Rates kept for longer are asked for again. When none come, the old ones answer and say their day. The code is
+     * no currency's, so no new ones come with internet either.
+     */
+    @Test
+    fun oldRatesAnswerWithTheirDay() {
+        val days = 3L
+        try {
+            fx.set("QQX", Json.stringify(mapOf("at" to System.currentTimeMillis() - days * 86_400_000L, "rates" to mapOf("EUR" to 0.5))))
+            val from = logs.maxId()
+            run("= 10 qqx in eur")
+            val line = printed(from, "the conversion", ms = 40_000) { "5 EUR" in com.mtwabpin.kolahal.data.StyledText.plain(it) }
+            assertEquals(LogKind.OUTPUT, line.kind)
+            assertEquals("5", line.ctx.values[LogContext.COPY])
+            assertTrue(line.text, "Rates from " in com.mtwabpin.kolahal.data.StyledText.plain(line.text))
+        } finally {
+            fx.set("QQX", null)
+        }
     }
 
     /** `lua` and `js` without code say how they're used, and code too long for a snippet is refused; `=` with something that isn't arithmetic goes to Lua. */

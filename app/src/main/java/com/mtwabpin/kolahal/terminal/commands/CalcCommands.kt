@@ -1,10 +1,11 @@
-// LAST_UPDATED: [2026-12-25 Fri 01:10]
+// LAST_UPDATED: [2026-12-25 Fri 03:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
 import android.content.Context
 import com.mtwabpin.kolahal.commands.CalcLine
 import com.mtwabpin.kolahal.commands.CommandParsing
+import com.mtwabpin.kolahal.commands.ExchangeRates
 import com.mtwabpin.kolahal.commands.Money
 import com.mtwabpin.kolahal.commands.Units
 import com.mtwabpin.kolahal.data.KvStore
@@ -15,6 +16,8 @@ import com.mtwabpin.kolahal.data.StyledText
 import com.mtwabpin.kolahal.script.Json
 import com.mtwabpin.kolahal.script.Net
 import com.mtwabpin.kolahal.script.ScriptScheduler
+import java.time.LocalDate
+import java.time.ZoneId
 
 /** The `=` calculator, with unit and currency conversion, and the `lua` and `js` commands, which run a snippet. */
 class CalcCommands(
@@ -33,7 +36,7 @@ class CalcCommands(
 
     // ---- calculator & conversions --------------------------------------------------------
 
-    /** `= 2^10`, `= 5 km in mi`, `= 72 f to c`, `= 100 usd in inr`. Currency uses live rates, cached for 6h. */
+    /** `= 2^10`, `= 5 km in mi`, `= 72 f to c`, `= 100 usd in inr`. Currency uses live rates, kept for 6h, or the last ones without internet. */
     fun calc(expr: String) {
         // Arithmetic and units are answered here at once. Anything else (Lua code) goes to Lua.
         val answer = try {
@@ -60,44 +63,41 @@ class CalcCommands(
 
     /**
      * A calculator's [result], large, with [of] (what it answers) under it. Copy gives [copy].
-     * A result too long for big type stays a line of text, [fallback], so it doesn't wrap.
+     * A result too long for big type stays a line of text, [fallback], so it doesn't wrap. [note] is
+     * what to know about it, on a line of its own.
      */
-    private fun answer(result: String, of: String, fallback: String, copy: String = result) {
-        val ctx = LogContext.of(LogContext.COPY to copy)
-        if (result.length > ANSWER_MAX) out(
-            fallback,
-            ctx
-        ) else out(StyledText.stats(listOf(result to of)), ctx)
+    private fun answer(result: String, of: String, fallback: String, copy: String = result, note: String? = null) {
+        val answer = if (result.length > ANSWER_MAX) fallback else StyledText.stats(listOf(result to of))
+        val under = note?.let { "\n" + StyledText.color(StyledText.ColorRole.MUTED, it) }.orEmpty()
+        out(answer + under, LogContext.of(LogContext.COPY to copy))
     }
 
     private fun currency(amount: Double, from: String, to: String) {
         val cache = KvStore(context, Stores.FX)
-        val cached =
-            cache.get(from)?.let { runCatching { Json.parse(it) as? Map<*, *> }.getOrNull() }
-        val fresh = (cached?.get("at") as? Number)?.toLong()
-            ?.let { KvStore.isFresh(it, System.currentTimeMillis(), 6 * 3_600_000L) } == true
-        val rates = if (fresh) {
-            cached["rates"] as? Map<*, *>
-        } else {
-            val body = Json.parse(Net.get("https://open.er-api.com/v6/latest/$from")) as? Map<*, *>
-                ?: throw IllegalStateException("invalid response")
-            if (body["result"] != "success") throw IllegalStateException("unknown currency $from")
-            (body["rates"] as? Map<*, *>)?.also {
-                cache.set(
-                    from,
-                    Json.stringify(mapOf("at" to System.currentTimeMillis(), "rates" to it))
-                )
+        val rates = ExchangeRates.latest(ExchangeRates.read(cache.get(from)), System.currentTimeMillis()) {
+            fetchRates(from).also { new ->
+                // A full phone can't keep them. They still answer this once.
+                runCatching { cache.set(from, new.text()) }
             }
         }
-        val rate = (rates?.get(to) as? Number)?.toDouble()
-            ?: throw IllegalStateException("unknown currency $to")
+        val rate = rates.rate(to) ?: throw IllegalStateException("unknown currency $to")
         val result = "${Units.format(amount * rate)} $to"
         answer(
             result,
             "${Units.format(amount)} $from",
             fallback = "${Units.format(amount)} $from = $result",
-            copy = Units.format(amount * rate)
+            copy = Units.format(amount * rate),
+            note = if (rates.isFresh(System.currentTimeMillis())) null else rates.from(LocalDate.now(), ZoneId.systemDefault()),
         )
+    }
+
+    /** What one [from] is in every other currency, asked for now. */
+    private fun fetchRates(from: String): ExchangeRates {
+        val body = Json.parse(Net.get("https://open.er-api.com/v6/latest/$from")) as? Map<*, *>
+            ?: throw IllegalStateException("invalid response")
+        if (body["result"] != "success") throw IllegalStateException("unknown currency $from")
+        val rates = body["rates"] as? Map<*, *> ?: throw IllegalStateException("invalid response")
+        return ExchangeRates(System.currentTimeMillis(), rates)
     }
 }
 

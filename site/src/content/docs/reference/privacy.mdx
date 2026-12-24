@@ -46,7 +46,7 @@ Kolahal itself makes network requests in exactly seven cases:
      https, from the addresses in the feed, and only while they are on the screen. Feed lines in the log and the background check
      for new items download no pictures.
 3. **Currency conversion** with `= 100 usd in eur`: a request to open.er-api.com for the base
-   currency. The result is cached for six hours. With [answers](#features-in-lab) on, an amount typed without the `=` does the
+   currency. The rates are kept on the phone and asked for again after six hours. With [answers](#features-in-lab) on, an amount typed without the `=` does the
    same, once you press Enter.
 4. **Getting plugins and shaders**: Kolahal gets them from GitHub Pages (mtwabpin.github.io), and from the
    [sources you added](/scripting/overview/#your-own-plugins-repository), if any.

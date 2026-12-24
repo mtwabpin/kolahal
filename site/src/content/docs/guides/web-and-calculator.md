@@ -165,8 +165,8 @@ Three-letter codes that aren't units are read as currencies:
 = 2500 inr to gbp
 ```
 
-Rates come from [open.er-api.com](https://open.er-api.com). Kolahal caches them on the device for six
-hours per base currency. This is the only network request the calculator makes. For a
+Rates come from [open.er-api.com](https://open.er-api.com). Kolahal keeps them on the device and asks
+for new ones after six hours, per base currency. Without internet, it converts with the last ones and says which day they are from. This is the only network request the calculator makes. For a
 more complete converter, see the [`exchange` plugin](/scripting/library/#exchange).
 
 ### Currency signs and names <Lab feature="answers" />
