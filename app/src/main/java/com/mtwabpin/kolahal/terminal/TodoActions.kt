@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:31]
+// LAST_UPDATED: [2026-12-25 Fri 00:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -224,7 +224,7 @@ class TodoActions(context: Context, private val scope: CoroutineScope, private v
         /** What Delete finished is called: it deletes the finished todos the list shows, all of them, a [tag]'s or a search's ([found]). */
         fun deleteFinishedLabel(tag: String?, found: Boolean): String = when {
             found -> "Delete finished results"
-            tag != null -> "Delete finished tagged #$tag"
+            tag != null -> "Delete finished #$tag"
             else -> "Delete finished"
         }
 

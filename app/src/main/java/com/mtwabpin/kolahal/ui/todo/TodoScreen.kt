@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:31]
+// LAST_UPDATED: [2026-12-25 Fri 00:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.todo
 
@@ -404,7 +404,8 @@ private fun TodoList(vm: TodoViewModel, snackbar: SnackbarHostState, onClose: ()
                             val found = searching && query.isNotBlank()
                             val ofTag = tag.takeIf { !searching }
                             DropdownMenuItem(
-                                text = { Text(TodoActions.deleteFinishedLabel(ofTag, found)) },
+                                // One line: a long tag is cut.
+                                text = { Text(TodoActions.deleteFinishedLabel(ofTag, found), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                                 leadingIcon = { Icon(painterResource(R.drawable.ic_clear_all), null) },
                                 shape = MenuDefaults.itemShape(count - 1, count).shape,
                                 onClick = {

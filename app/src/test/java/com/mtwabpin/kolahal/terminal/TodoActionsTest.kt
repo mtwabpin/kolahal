@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:31]
+// LAST_UPDATED: [2026-12-25 Fri 00:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -30,7 +30,7 @@ class TodoActionsTest {
     @Test
     fun deleteFinishedSaysWhichTodos() {
         assertEquals("Delete finished", TodoActions.deleteFinishedLabel(null, found = false))
-        assertEquals("Delete finished tagged #home", TodoActions.deleteFinishedLabel("home", found = false))
+        assertEquals("Delete finished #home", TodoActions.deleteFinishedLabel("home", found = false))
         assertEquals("Delete finished results", TodoActions.deleteFinishedLabel(null, found = true))
         assertEquals("Deleted 1 finished todo tagged #home", TodoActions.deletedFinished(1, "home"))
         assertEquals("No finished todos to delete", TodoActions.noneFinished())

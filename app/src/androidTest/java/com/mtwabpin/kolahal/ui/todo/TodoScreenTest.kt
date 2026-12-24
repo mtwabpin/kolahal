@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:33]
+// LAST_UPDATED: [2026-12-25 Fri 00:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.todo
 
@@ -36,9 +36,11 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -976,6 +978,26 @@ class TodoScreenTest {
         compose.waitFor("the picked tag in view") {
             runCatching { compose.onNodeWithTag("todo-tag-menu-$last").assertIsDisplayed() }.isSuccess
         }
+    }
+
+    /** With a tag picked, Delete finished names it on one line, the longest too: its end is cut, and a screen reader has all of it. */
+    @Test
+    fun deleteFinishedWithALongTagIsOneLine() {
+        // The longest there is (TodoTags.MAX_LENGTH).
+        val tag = "tdtestlongnamewithwwwwww"
+        store.add("$MARK tagged", tags = listOf(tag))
+        show()
+        compose.waitFor("the tag picker") { compose.onAllNodes(hasTestTag("todo-tag-picker")).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("todo-tag-picker").performClick()
+        compose.waitFor("the menu") { compose.onAllNodes(hasTestTag("todo-tag-menu-$tag")).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("todo-tag-menu-$tag").performScrollTo().performClick()
+        waitUntil("picked") { store.tag() == tag }
+        compose.onNodeWithContentDescription("More options").performClick()
+        compose.waitForText("Delete finished #$tag")
+        val layouts = mutableListOf<TextLayoutResult>()
+        compose.onNodeWithText("Delete finished #$tag", useUnmergedTree = true)
+            .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        assertEquals(1, layouts.single().lineCount)
     }
 
     // ---- a todo's page ----------------------------------------------------------------------
