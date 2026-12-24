@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:48]
+// LAST_UPDATED: [2026-12-24 Thu 17:20]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -583,9 +583,15 @@ private fun runTime(at: Long): String =
         short = true
     )
 
-/** The line height of a text style, in dp. It follows the phone's font size. */
+/**
+ * The line height of a text style, in dp, as a text draws it at the phone's font size: it keeps its share of the letters'
+ * size. Android makes large sizes grow less than small ones, so the height by itself, larger than the letters, came out
+ * shorter than the line.
+ */
 @Composable
-internal fun TextStyle.lineHeightDp(): Dp = with(LocalDensity.current) { lineHeight.toDp() }
+internal fun TextStyle.lineHeightDp(): Dp = with(LocalDensity.current) {
+    if (fontSize.isSp && lineHeight.isSp) fontSize.toDp() * (lineHeight.value / fontSize.value) else lineHeight.toDp()
+}
 
 /** How tall a pill looks at the usual text size. Its touch area is taller (48 dp) and spills over the space around it. */
 private val PILL_HEIGHT = 32.dp
