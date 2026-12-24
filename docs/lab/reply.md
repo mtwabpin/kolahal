@@ -1,6 +1,6 @@
 # Reply to messages
 
-In Lab, behind `lab.reply`. The website says nothing of it until it leaves Lab: this is the text to put back then, by page and section.
+In Lab, behind `lab.reply`. Apart from the privacy page, the website says nothing of it until it leaves Lab: this is the text to put back then, by page and section.
 
 ## getting-started/basics.mdx
 
@@ -116,23 +116,5 @@ this:
 
 ## reference/privacy.mdx
 
-### Special access you can grant
-
-In place of:
-
-````md
-| Notification access | notifications in the log, `notifs`, `notifications.recent()`, `media` and the header's now-playing line (reading media sessions), and the words that play a [one-off shader](/scripting/shaders/#one-off-shaders) | none of these |
-````
-
-this:
-
-````md
-| Notification access | notifications in the log, `notifs`, `reply`, `notifications.recent()`, `media` and the header's now-playing line (reading media sessions), and the words that play a [one-off shader](/scripting/shaders/#one-off-shaders) | none of these |
-````
-
-Add:
-
-````md
-- [`reply`](/guides/notifications/#replying-to-a-message) hands the text you type to the app that posted the notification,
-  when you press Enter. That app sends it. No plugin can use `reply`.
-````
+The page already says what `reply` does, under Features in Lab. When it leaves Lab, move that text to Notification access, and
+point the link of `reply` in Special access you can grant to [Replying to a message](/guides/notifications/#replying-to-a-message).

@@ -1,6 +1,6 @@
 # Plugins with several files
 
-In Lab, behind `lab.plugin-files`. The website says nothing of it until it leaves Lab: this is the text to put back then, by page and section.
+In Lab, behind `lab.plugin-files`. Apart from the privacy page, the website says nothing of it until it leaves Lab: this is the text to put back then, by page and section.
 
 Plugins with modules run, install, update and are backed up without the switch, so *Several code files* in `scripting/overview.md` is on the website already. Only the editor's part waits here.
 

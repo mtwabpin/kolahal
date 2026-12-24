@@ -1,6 +1,6 @@
 # Starter sets
 
-In Lab, behind `lab.starter-sets`. The website says nothing of it until it leaves Lab: this is the text to put back then, by page and section.
+In Lab, behind `lab.starter-sets`. Apart from the privacy page, the website says nothing of it until it leaves Lab: this is the text to put back then, by page and section.
 
 ## scripting/overview.md
 

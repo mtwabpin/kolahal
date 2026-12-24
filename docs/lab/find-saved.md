@@ -1,6 +1,6 @@
 # Find what you saved
 
-In Lab, behind `lab.find-saved`. The website says nothing of it until it leaves Lab: this is the text to put back then, by page and section.
+In Lab, behind `lab.find-saved`. Apart from the privacy page, the website says nothing of it until it leaves Lab: this is the text to put back then, by page and section.
 
 ## getting-started/basics.mdx
 

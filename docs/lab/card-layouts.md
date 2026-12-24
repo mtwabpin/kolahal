@@ -1,6 +1,6 @@
 # Card layouts
 
-In Lab, behind `lab.card-layouts`. The website says nothing of it until it leaves Lab: this is the text to put back then, by page and section.
+In Lab, behind `lab.card-layouts`. Apart from the privacy page, the website says nothing of it until it leaves Lab: this is the text to put back then, by page and section.
 
 ## app/src/main/assets/skill/widgets-more.md
 
