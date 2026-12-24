@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:05]
+// LAST_UPDATED: [2026-12-24 Thu 21:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.editor
 
@@ -62,8 +62,7 @@ class ScriptEditorActivity : WindowActivity() {
         // Opened again from Recents, or built again after Android closed it: the line asked for when the
         // window first opened has been gone to already.
         val fromHistory = (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0
-        val withFiles = savedInstanceState?.takeIf { STATE_FILES in it.keySet() }?.getBoolean(STATE_FILES)
-        vm.open(id, placeOf(intent).takeIf { savedInstanceState == null && !fromHistory }, withFiles)
+        vm.open(id, placeOf(intent).takeIf { savedInstanceState == null && !fromHistory }, unsavedOfOneFile(savedInstanceState))
         lifecycleScope.launch {
             vm.script.filterNotNull().map { "${it.name}.${it.lang.ext}" }.distinctUntilChanged().collect(::nameWindow)
         }
@@ -81,11 +80,6 @@ class ScriptEditorActivity : WindowActivity() {
         placeOf(intent)?.let(vm::jump)
     }
 
-    override fun onSaveInstanceState(outState: Bundle) {
-        super.onSaveInstanceState(outState)
-        outState.putBoolean(STATE_FILES, vm.files != null)
-    }
-
     override fun onStart() {
         super.onStart()
         vm.onShown()
@@ -99,9 +93,6 @@ class ScriptEditorActivity : WindowActivity() {
     companion object {
         private const val EXTRA_LINE = "com.mtwabpin.kolahal.extra.LINE"
         private const val EXTRA_MODULE = "com.mtwabpin.kolahal.extra.MODULE"
-
-        /** In the window's saved state: whether its editor has the plugin's modules too ([ScriptEditorViewModel.files]). */
-        internal const val STATE_FILES = "files"
 
         /** Script [id]'s window's address: one window for each. */
         fun address(id: Long): Uri = Uri.parse("kolahal://script/$id")
@@ -139,13 +130,11 @@ private fun ScriptEditorWindow(vm: ScriptEditorViewModel, onClose: () -> Unit, o
         val s = script ?: return@Box
         // A plugin that draws a screen of its own draws it over home.
         val edits = remember(vm) {
-            vm.files?.let { edits ->
-                object : PluginFilesEdits by edits {
-                    override suspend fun run(files: FilesToSave, args: List<String>, event: Map<String, Any?>?) =
-                        edits.run(files, args, event).also {
-                            if (it.result is CodeSave.Done && it.held.isEmpty() && ScriptMeta.isScreen(vm.script.value?.code.orEmpty())) onScreen()
-                        }
-                }
+            object : PluginFilesEdits by vm.files {
+                override suspend fun run(files: FilesToSave, args: List<String>, event: Map<String, Any?>?) =
+                    vm.files.run(files, args, event).also {
+                        if (it.result is CodeSave.Done && it.held.isEmpty() && ScriptMeta.isScreen(vm.script.value?.code.orEmpty())) onScreen()
+                    }
             }
         }
         ScriptEditor(
@@ -154,12 +143,7 @@ private fun ScriptEditorWindow(vm: ScriptEditorViewModel, onClose: () -> Unit, o
             jumpToModule = vm.start?.module,
             lastRun = s.lastRun,
             lastStatus = s.lastStatus,
-            onSave = vm::save,
-            onRun = { request, args, event ->
-                vm.run(request, args, event).also {
-                    if (it is CodeSave.Done && ScriptMeta.isScreen(request.text)) onScreen()
-                }
-            },
+            edits = edits,
             runLines = vm::runLines,
             onClose = { saved ->
                 vm.script.value?.let { EditorDrafts.of(context, it.id).clear() }
@@ -168,7 +152,6 @@ private fun ScriptEditorWindow(vm: ScriptEditorViewModel, onClose: () -> Unit, o
             },
             gone = gone,
             jumps = vm.jumps,
-            edits = edits,
             unsaved = vm.unsaved,
             onKept = vm::kept,
         )

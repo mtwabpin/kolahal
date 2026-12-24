@@ -717,6 +717,9 @@ Going home closes nothing; another script opens another window, and Notes opens 
   folder. Home hears of a save through [[src:terminal/CodeEdits.kt::object EditorSaves][EditorSaves]]: it reads its scripts again, and forgets
   what it found wrong with a shader. The shader over home and the live wallpaper follow
   =Shaders.version= by themselves.
+- *A plugin's files.* The editor holds all of them ([[src:ui/editor/EditorFiles.kt::internal class EditorFiles][EditorFiles]]), also when there is only the main one, and
+  saves those with unsaved text in one step (=ScriptEdits.saveFiles=). A text that can't be saved is kept for the next
+  time the editor opens ([[src:terminal/UnsavedTexts.kt::internal class UnsavedTexts][UnsavedTexts]]).
 - *Changed elsewhere.* Each save carries the stored code the text is based on (=SaveRequest.base=,
   the editor's saved text). When the stored code is something else now, nothing is written
   (=CodeSave.Changed=) and the editor asks: Overwrite or Reload. The windows read their file again

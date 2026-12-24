@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:03]
+// LAST_UPDATED: [2026-12-24 Thu 21:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.editor
 
@@ -26,7 +26,6 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -61,7 +60,6 @@ import com.mtwabpin.kolahal.terminal.FilesToSave
 import com.mtwabpin.kolahal.terminal.ModuleEdit
 import com.mtwabpin.kolahal.terminal.ModuleUndo
 import com.mtwabpin.kolahal.terminal.PluginFilesEdits
-import com.mtwabpin.kolahal.terminal.SaveRequest
 import com.mtwabpin.kolahal.ui.LabeledIconButton
 import com.mtwabpin.kolahal.ui.copyText
 import com.mtwabpin.kolahal.ui.fadeSwap
@@ -99,16 +97,15 @@ import kotlin.time.Duration.Companion.milliseconds
  *   script can change elsewhere while it is open: [script] is the stored copy as it is now.
  *   - Changed, with nothing unsaved here: the editor shows it as it is now (Undo brings back what was there).
  *   - Changed, with unsaved text here: the message line says so, and saving asks first: Overwrite,
- *     or Reload, which shows the stored copy (Undo brings the text back). [onSave] never writes over
- *     a change it didn't see ([SaveRequest.base], [CodeSave.Changed]).
+ *     or Reload, which shows the stored copy (Undo brings the text back). [edits] never write over
+ *     a change they didn't see ([com.mtwabpin.kolahal.terminal.SaveRequest.base], [CodeSave.Changed]).
  *   - Deleted ([gone]): the text stays until the window closes. Closing with unsaved text asks first,
  *     and offers to copy it.
  * - [onClose] closes the window: with what was saved on the way out (Close, Back and Esc save
  *   unsaved changes first), or null when there was nothing to save. A save that fails keeps it open.
  *
- * With [edits], the editor has the plugin's modules too ([EditorFiles]). Null, while Lab's plugin files are off: the main file only,
- * and nothing of this.
- * - The button at the end of the symbol bar opens, adds, renames and deletes them ([EditorFilesButton]).
+ * It has all the plugin's files ([EditorFiles]): the main one, and its modules if it has any. [edits] save, run and change them.
+ * - The button at the end of the symbol bar opens, adds, renames and deletes modules ([EditorFilesButton]).
  * - Save, Run and closing save every file with unsaved text in one step ([ScriptEdits.saveFiles]). When one changed
  *   elsewhere, none is written, that file opens and the question is about it.
  * - A module that is too large stays open as unsaved text while the others are saved, and the message line says why. It
@@ -129,27 +126,16 @@ fun ScriptEditor(
     jumpToLine: Int?,
     lastRun: Long?,
     lastStatus: String?,
-    onSave: suspend (SaveRequest) -> CodeSave,
-    onRun: suspend (SaveRequest, List<String>, Map<String, Any?>?) -> CodeSave,
+    edits: PluginFilesEdits,
     runLines: suspend (since: Long) -> List<com.mtwabpin.kolahal.data.LogEntry>,
     onClose: (saved: CodeSave.Done?) -> Unit,
     gone: Boolean = false,
     jumps: Flow<CodePlace> = emptyFlow(),
-    edits: PluginFilesEdits? = null,
     jumpToModule: String? = null,
     unsaved: FilesToSave? = null,
     onKept: (what: String) -> Unit = {},
 ) {
-    val files = if (edits == null) {
-        val main = rememberSaveable(script.id, saver = EditorState.saver(script.code, jumpToLine)) {
-            EditorState(
-                script.code,
-                TextFieldValue(script.code, selectionAtLine(script.code, jumpToLine)),
-                flashLine = jumpToLine
-            )
-        }
-        remember(main) { EditorFiles(script.name, script.lang.ext, main) }
-    } else rememberEditorFiles(script, jumpToLine?.let { CodePlace(jumpToModule, it) }, unsaved)
+    val files = rememberEditorFiles(script, jumpToLine?.let { CodePlace(jumpToModule, it) }, unsaved)
     val state = files.current
     val keyboard = LocalSoftwareKeyboardController.current
     val scope = rememberCoroutineScope()
@@ -204,9 +190,10 @@ fun ScriptEditor(
             "${lines.size} line${if (lines.size == 1) "" else "s"} below"
         )
         val text = if (runWithHint) "$ran · ${EditorLogic.RUN_WITH_HINT}" else ran
-        val failure = if (edits == null) null else EditorLogic.failure(lastStatus)?.takeIf { files[it.at.module] != null }
+        val failure = EditorLogic.failure(lastStatus)?.takeIf { files[it.at.module] != null }
         if (failure != null) {
-            state.message = files.message(EditorPlace(failure.at, failure.said, hint = " · tap to go there"), EditorMessage.Kind.ERROR)
+            val hint = " · tap to go there" + if (runWithHint) " · ${EditorLogic.RUN_WITH_HINT}" else ""
+            state.message = files.message(EditorPlace(failure.at, failure.said, hint = hint), EditorMessage.Kind.ERROR)
             return@LaunchedEffect
         }
         state.message = EditorMessage(
@@ -216,9 +203,9 @@ fun ScriptEditor(
         )
     }
     // The stored copy changed elsewhere (a command, the script folder, an update).
-    LaunchedEffect(script.code, if (edits == null) null else script.modules) {
+    LaunchedEffect(script.code, script.modules) {
         files.plugin = script.name
-        if (edits == null) state.storedChanged(script.code, file) else files.stored(script.code, script.modules)
+        files.stored(script.code, script.modules)
     }
     LaunchedEffect(script.name) { files.plugin = script.name }
     LaunchedEffect(gone) {
@@ -231,40 +218,34 @@ fun ScriptEditor(
 
     /**
      * "Saved", what saving changed, and the first issue [com.mtwabpin.kolahal.script.ScriptCheck] finds (a tap goes to its
-     * line). One in a module says which. A tap goes nowhere then while the editor has the main file only.
+     * line). One in a module says which.
      */
     fun savedMessage(text: String, changed: String?): EditorMessage {
         val head = listOfNotNull("Saved", changed).joinToString(" · ")
         val issues = com.mtwabpin.kolahal.script.PluginModules.issues(context, script, text)
         val first = issues.firstOrNull() ?: return EditorMessage(head, EditorMessage.Kind.OK)
         val more = if (issues.size > 1) " (and ${issues.size - 1} more)" else ""
-        if (edits != null) return files.message(EditorPlace(CodePlace(first.file, first.line), first.text + more, "$head · "), EditorMessage.Kind.ERROR)
-        return EditorMessage(
-            "$head · ${first.place}: ${first.text}$more",
-            EditorMessage.Kind.ERROR,
-            first.line.takeIf { first.file == null }
-        )
+        return files.message(EditorPlace(CodePlace(first.file, first.line), first.text + more, "$head · "), EditorMessage.Kind.ERROR)
     }
 
     /**
-     * What a save that wrote nothing does: asks before writing over a change made elsewhere ([retry]
-     * is Overwrite), or says why. With [quiet] (leaving the app) it asks nothing: the text stays, and
-     * the message line says that saving asks.
+     * Says why a save wrote nothing. A change made elsewhere is [changedElsewhere]'s.
      */
-    fun notSaved(result: CodeSave, quiet: Boolean, retry: () -> Unit) {
+    fun notSaved(result: CodeSave) {
         when (result) {
-            is CodeSave.Changed -> if (quiet) state.message =
-                EditorMessage(CHANGED_NOTE.format(file), EditorMessage.Kind.NOTE) else conflict = retry
-
             CodeSave.Gone -> state.message = EditorMessage(GONE_NOTE.format(file), EditorMessage.Kind.ERROR)
             is CodeSave.Failed -> state.message =
                 EditorMessage("Couldn't save: ${result.why}", EditorMessage.Kind.ERROR)
 
-            is CodeSave.Done -> Unit
+            is CodeSave.Changed, is CodeSave.Done -> Unit
         }
     }
 
-    /** The same for a plugin's files, of which [changed] changed elsewhere: the first one shows, and the question is about it. [retry] gets the file to overwrite. */
+    /**
+     * The files [changed] changed elsewhere, so the save wrote nothing: the first one shows, and the question is about it.
+     * [retry] is Overwrite, and gets that file. With [quiet] (leaving the app) it asks nothing: the text stays, and the
+     * message line says that saving asks.
+     */
     fun changedElsewhere(changed: List<String?>, quiet: Boolean, retry: (String?) -> Unit) {
         val first = changed.first()
         if (quiet) {
@@ -277,13 +258,13 @@ fun ScriptEditor(
     }
 
     /**
-     * [save] for all files with unsaved text, in one step ([PluginFilesEdits.save]). [overwrite]: those that are written also
-     * when they changed elsewhere. [then] also runs when some were held back ([FilesSave.held]). [locks]: nothing can be typed
+     * Saves all files with unsaved text, in one step ([PluginFilesEdits.save]). With [quiet], without a message (used when
+     * leaving the app). [overwrite]: those that are written also when they changed elsewhere. [then] runs after a save, in
+     * place of the message, also when some files were held back ([FilesSave.held]). [locks]: nothing can be typed
      * from here until [then] is done and unlocks the files, or the save wrote nothing.
      */
-    fun saveAll(
-        edits: PluginFilesEdits,
-        quiet: Boolean,
+    fun save(
+        quiet: Boolean = false,
         overwrite: Set<String?> = emptySet(),
         locks: Boolean = false,
         then: ((FilesSave) -> Unit)? = null,
@@ -297,14 +278,16 @@ fun ScriptEditor(
             else scope.launch(start = CoroutineStart.UNDISPATCHED) { edits.save(sent) }
             return
         }
+        // Undispatched: the save starts within this call. When Android closes a window that is still on
+        // screen, it stops and destroys it in one go, and a queued coroutine would never start.
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
             val saved = files.saving(sent, edits::save)
             val result = saved.result
             if (result !is CodeSave.Done) {
                 if (locks) files.locked = false
                 if (result == CodeSave.Gone && then != null) closingGone = true
-                else if (result is CodeSave.Changed) changedElsewhere(saved.changed, quiet) { saveAll(edits, false, overwrite + it, locks, then) }
-                else notSaved(result, quiet) {}
+                else if (result is CodeSave.Changed) changedElsewhere(saved.changed, quiet) { save(false, overwrite + it, locks, then) }
+                else notSaved(result)
                 if (quiet && !saved.kept) state.message = EditorMessage(NOT_KEPT, EditorMessage.Kind.ERROR)
                 return@launch
             }
@@ -314,6 +297,9 @@ fun ScriptEditor(
                 state.message = EditorMessage(if (quiet && !saved.kept) NOT_KEPT else it, EditorMessage.Kind.ERROR)
                 return@launch
             }
+            // The check reads the whole plugin, so it runs off the main thread. Only the latest
+            // save's result shows. It does not replace a message that came in the meantime; it is
+            // fine if that message has since gone (timed out or tapped).
             if (!quiet) {
                 val before = state.message
                 val save = ++saves
@@ -324,42 +310,8 @@ fun ScriptEditor(
         }
     }
 
-    /**
-     * With [quiet], it saves without a message (used when leaving the app). [overwrite]: also when the
-     * script changed elsewhere. [then] runs after a save that wrote the text, in place of the message.
-     */
-    fun save(quiet: Boolean = false, overwrite: Boolean = false, then: ((CodeSave.Done) -> Unit)? = null) {
-        if (edits != null) return saveAll(edits, quiet)
-        if (!state.dirty && !overwrite) {
-            if (!quiet) state.message = EditorMessage("No changes to save", EditorMessage.Kind.INFO)
-            return
-        }
-        val text = state.value.text
-        // Undispatched: the save starts within this call. When Android closes a window that is still on
-        // screen, it stops and destroys it in one go, and a queued coroutine would never start.
-        scope.launch(start = CoroutineStart.UNDISPATCHED) {
-            val result = onSave(SaveRequest(text, state.saved, overwrite))
-            if (result !is CodeSave.Done) {
-                if (result == CodeSave.Gone && then != null) closingGone = true
-                else notSaved(result, quiet) { save(overwrite = true, then = then) }
-                return@launch
-            }
-            state.saved = text
-            if (then != null) return@launch then(result)
-            // The check reads the whole script, so it runs off the main thread. Only the latest
-            // save's result shows. It does not replace a message that came in the meantime; it is
-            // fine if that message has since gone (timed out or tapped).
-            if (!quiet) {
-                val before = state.message
-                val save = ++saves
-                val saidSaved = withContext(Dispatchers.Default) { savedMessage(text, result.changed) }
-                if (save == saves && (state.message === before || state.message == null)) state.message = saidSaved
-            }
-        }
-    }
-
-    /** [run] for a plugin's files: all with unsaved text are saved in one step, and the run has them all. */
-    fun runAll(edits: PluginFilesEdits, args: List<String>, event: Map<String, Any?>?, overwrite: Set<String?> = emptySet()) {
+    /** Runs the plugin. All files with unsaved text are saved first, in one step. They count as saved only once that succeeds, so a failed save keeps the edits. */
+    fun run(args: List<String> = emptyList(), event: Map<String, Any?>? = null, overwrite: Set<String?> = emptySet()) {
         val sent = files.toSave(overwrite)
         runSince = System.currentTimeMillis()
         runWithHint = args.isEmpty() && event == null && EditorLogic.offersRunWith(files.main.value.text)
@@ -379,35 +331,11 @@ fun ScriptEditor(
                     EditorMessage.Kind.BUSY
                 )
             } else {
-                runSince = null
-                if (state.message === saving) state.message = null
-                if (result is CodeSave.Changed) changedElsewhere(saved.changed, quiet = false) { runAll(edits, args, event, overwrite + it) }
-                else notSaved(result, quiet = false) {}
-            }
-        }
-    }
-
-    fun run(args: List<String> = emptyList(), event: Map<String, Any?>? = null, overwrite: Boolean = false) {
-        if (edits != null) return runAll(edits, args, event)
-        // Running saves the text first. It counts as saved only after the save succeeds, so a failed save keeps the edits.
-        val text = state.value.text
-        runSince = System.currentTimeMillis()
-        runWithHint = args.isEmpty() && event == null && EditorLogic.offersRunWith(text)
-        val saving = EditorMessage("Saving…", EditorMessage.Kind.BUSY)
-        state.message = saving
-        scope.launch {
-            val result = onRun(SaveRequest(text, state.saved, overwrite), args, event)
-            if (result is CodeSave.Done) {
-                state.saved = text
-                state.message = EditorMessage(
-                    listOfNotNull("Saved", result.changed, "running…").joinToString(" · "),
-                    EditorMessage.Kind.BUSY
-                )
-            } else {
                 // It didn't run. A later run (for example, by its timer) is not the result of this one.
                 runSince = null
                 if (state.message === saving) state.message = null
-                notSaved(result, quiet = false) { run(args, event, overwrite = true) }
+                if (result is CodeSave.Changed) changedElsewhere(saved.changed, quiet = false) { run(args, event, overwrite + it) }
+                else notSaved(result)
             }
         }
     }
@@ -417,12 +345,11 @@ fun ScriptEditor(
         when {
             files.unsaved.isEmpty() -> onClose(null)
             gone -> closingGone = true
-            edits == null -> save(then = { onClose(it) })
-            else -> saveAll(edits, quiet = false) { saved ->
+            else -> save { saved ->
                 val held = files.held(saved.held, saved = false)
                 if (held != null && !saved.kept) {
                     state.message = EditorMessage(NOT_KEPT, EditorMessage.Kind.ERROR)
-                    return@saveAll
+                    return@save
                 }
                 held?.let(onKept)
                 onClose((saved.result as CodeSave.Done).takeIf { held == null || saved.main != null })
@@ -439,9 +366,9 @@ fun ScriptEditor(
      * One change to the plugin's modules ([call]): it writes the main file too, so all is saved first, and read again after.
      * Nothing can be typed meanwhile. [then] runs once it is made.
      */
-    fun change(edits: PluginFilesEdits, call: suspend () -> ModuleEdit, then: (ModuleUndo) -> Unit) {
+    fun change(call: suspend () -> ModuleEdit, then: (ModuleUndo) -> Unit) {
         if (files.locked) return
-        saveAll(edits, quiet = false, locks = true, then = {
+        save(locks = true, then = {
             scope.launch {
                 files.changing = true
                 try {
@@ -451,7 +378,7 @@ fun ScriptEditor(
                             then(made.undo)
                         }
 
-                        ModuleEdit.Gone -> notSaved(CodeSave.Gone, quiet = false) {}
+                        ModuleEdit.Gone -> notSaved(CodeSave.Gone)
                         is ModuleEdit.Failed -> state.message = EditorMessage(made.why, EditorMessage.Kind.ERROR)
                     }
                 } finally {
@@ -464,16 +391,16 @@ fun ScriptEditor(
         })
     }
 
-    fun addFile(edits: PluginFilesEdits, name: String) = change(edits, { edits.add(name) }) {
+    fun addFile(name: String) = change({ edits.add(name) }) {
         files.open(name, focus = true)
         // A file that was kept when its name was taken out of the line by hand.
         state.message = if (files.current.value.text.isEmpty()) null
         else EditorMessage("${files.label(name)} was still there: this is its text", EditorMessage.Kind.NOTE)
     }
 
-    fun renameFile(edits: PluginFilesEdits, name: String, to: String) {
+    fun renameFile(name: String, to: String) {
         val was = files.label(name)
-        change(edits, { files.renaming = name to to; edits.rename(name, to) }) { made ->
+        change({ files.renaming = name to to; edits.rename(name, to) }) { made ->
             state.message = EditorMessage("Renamed $was to ${files.label(to)}", EditorMessage.Kind.OK)
             val before = state.message
             scope.launch {
@@ -489,19 +416,19 @@ fun ScriptEditor(
     }
 
     /** Brings back a file that was deleted here. */
-    fun restoreFile(edits: PluginFilesEdits, file: DeletedFile) = change(edits, { edits.undo(file.undo) }) {
+    fun restoreFile(file: DeletedFile) = change({ edits.undo(file.undo) }) {
         files.restored(file)
         files.open(file.name)
         state.message = EditorMessage("${files.label(file.name)} is back", EditorMessage.Kind.OK)
     }
 
-    fun deleteFile(edits: PluginFilesEdits, name: String) {
+    fun deleteFile(name: String) {
         val was = files.label(name)
         val had = files[name]
-        change(edits, { files.deleting = name; edits.delete(name) }) { made ->
+        change({ files.deleting = name; edits.delete(name) }) { made ->
             val file = DeletedFile(name, made, had)
             files.deleted(file)
-            state.message = EditorMessage("Deleted $was · tap to undo", EditorMessage.Kind.NOTE, action = { restoreFile(edits, file) })
+            state.message = EditorMessage("Deleted $was · tap to undo", EditorMessage.Kind.NOTE, action = { restoreFile(file) })
         }
     }
 
@@ -554,7 +481,7 @@ fun ScriptEditor(
         Box(if (referenceOpen) Modifier.clearAndSetSemantics { } else Modifier) {
             CodeEditor(
                 state = state,
-                title = if (edits == null) "${script.name}.${script.lang.ext}" else files.label(files.open),
+                title = files.label(files.open),
                 lang = Syntax.of(script.lang),
                 startLine = jumpToLine.takeIf { !files.switched && files.open == jumpToModule },
                 onKey = { e ->
@@ -627,14 +554,14 @@ fun ScriptEditor(
                     }
                 },
                 atSymbolsEnd = {
-                    if (edits != null) EditorFilesButton(
+                    EditorFilesButton(
                         files,
                         gone,
                         onOpen = { files.open(it) },
                         onAdd = { adding = true },
                         onRename = { renaming = it },
-                        onDelete = { deleteFile(edits, it) },
-                        onRestore = { restoreFile(edits, it) },
+                        onDelete = ::deleteFile,
+                        onRestore = ::restoreFile,
                     )
                 },
                 aboveSymbols = {
@@ -757,20 +684,18 @@ fun ScriptEditor(
             onCancel = done,
         )
     }
-    if (edits != null) {
-        fun taken(name: String) = if (name in files.names) "$name.${script.lang.ext} is already there" else null
-        if (adding) FileNameDialog("Add file", "Add", script.lang.ext, FILE_NAME_RULE, ::taken, onDismiss = { adding = false }) {
-            adding = false
-            addFile(edits, it)
-        }
-        renaming?.let { name ->
-            FileNameDialog(
-                "Rename ${files.label(name)}", "Rename", script.lang.ext, "Code that has require(\"$name\") needs the new name", ::taken,
-                onDismiss = { renaming = null }, name = name,
-            ) {
-                renaming = null
-                renameFile(edits, name, it)
-            }
+    fun taken(name: String) = if (name in files.names) "$name.${script.lang.ext} is already there" else null
+    if (adding) FileNameDialog("Add file", "Add", script.lang.ext, FILE_NAME_RULE, ::taken, onDismiss = { adding = false }) {
+        adding = false
+        addFile(it)
+    }
+    renaming?.let { name ->
+        FileNameDialog(
+            "Rename ${files.label(name)}", "Rename", script.lang.ext, "Code that has require(\"$name\") needs the new name", ::taken,
+            onDismiss = { renaming = null }, name = name,
+        ) {
+            renaming = null
+            renameFile(name, it)
         }
     }
     if (closingGone) {

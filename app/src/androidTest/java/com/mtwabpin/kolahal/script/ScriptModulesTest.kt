@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 17:32]
+// LAST_UPDATED: [2026-12-24 Thu 21:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -16,6 +16,7 @@ import com.mtwabpin.kolahal.terminal.FilesToSave
 import com.mtwabpin.kolahal.terminal.ModuleEdit
 import com.mtwabpin.kolahal.terminal.SaveRequest
 import com.mtwabpin.kolahal.terminal.ScriptEdits
+import com.mtwabpin.kolahal.terminal.save
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -201,7 +202,7 @@ class ScriptModulesTest {
         assertEquals(CodeSave.Done(), edits.saveModule(s.id, "a", SaveRequest("local x\nerror('smtest no')", base = "return 'hello'")))
         start(s)
         val line = logs.recent(20).first { "smtest no" in it.text }
-        assertEquals("smtest: smtest no\nAt a:2", line.text)
+        assertEquals("smtest: smtest no\nTap to edit a.lua, line 2", line.text)
         assertEquals("a:2", line.ctx.values[LogContext.MODULE])
     }
 

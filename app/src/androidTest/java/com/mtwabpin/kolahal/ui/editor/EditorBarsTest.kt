@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 21:53]
+// LAST_UPDATED: [2026-12-24 Thu 21:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.editor
 
@@ -68,8 +68,7 @@ class EditorBarsTest {
                     jumpToLine = null,
                     lastRun = null,
                     lastStatus = null,
-                    onSave = { com.mtwabpin.kolahal.terminal.CodeSave.Done() },
-                    onRun = { _, _, _ -> com.mtwabpin.kolahal.terminal.CodeSave.Done() },
+                    edits = com.mtwabpin.kolahal.terminal.OneFileEdits(),
                     runLines = { emptyList() },
                     onClose = {},
                 )

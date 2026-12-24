@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:08]
+// LAST_UPDATED: [2026-12-24 Thu 21:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -11,6 +11,8 @@ import com.mtwabpin.kolahal.data.KvStore
 import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.data.ScriptRepository
 import com.mtwabpin.kolahal.data.SharedSettings
+import com.mtwabpin.kolahal.terminal.FilesToSave
+import com.mtwabpin.kolahal.terminal.save
 import com.mtwabpin.kolahal.waitUntil
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -164,7 +166,7 @@ class ScriptFixesTest {
         val start = logs.maxId()
         fun close(code: String) {
             val saved = kotlinx.coroutines.runBlocking {
-                editor.save(com.mtwabpin.kolahal.terminal.SaveRequest(code, base = scripts.byId(s.id)!!.code))
+                editor.files.save(FilesToSave(com.mtwabpin.kolahal.terminal.SaveRequest(code, base = scripts.byId(s.id)!!.code))).result
             }
             instrumentation.runOnMainSync { editor.closed(saved as com.mtwabpin.kolahal.terminal.CodeSave.Done) }
         }

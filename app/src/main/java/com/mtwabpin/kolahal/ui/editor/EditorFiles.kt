@@ -1,8 +1,9 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:07]
+// LAST_UPDATED: [2026-12-24 Thu 21:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.editor
 
 import android.content.Context
+import android.os.Bundle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.Stable
@@ -36,8 +37,6 @@ internal class DeletedFile(val name: String, val undo: ModuleUndo, val state: Ed
 /**
  * The files of one plugin in its editor: the [main] file and its modules, each with a text, a cursor, undo steps and a stored
  * copy of its own ([EditorState]). One of them shows ([current]). They share the message line.
- *
- * With the main file alone, as while Lab's plugin files are off, this is that file's state and nothing else.
  *
  * A module is called by its name, `forecast`; null is the main file.
  */
@@ -273,8 +272,8 @@ internal class EditorFiles(
         private const val CHANGED = "\u0000"
 
         /**
-         * The most text of all files together that goes into the window's saved state, in characters: as much as the
-         * main file takes there by itself ([KEPT_TEXT_MAX], twice).
+         * The most text of all files together that goes into the window's saved state, in characters: as much as
+         * [EditorState.saver] puts there ([KEPT_TEXT_MAX], twice).
          */
         internal const val KEPT_MAX = 2 * KEPT_TEXT_MAX
 
@@ -422,6 +421,32 @@ internal class EditorDrafts(private val dir: File) {
         /** Those of the editor of plugin [id]. */
         fun of(context: Context, id: Long) = EditorDrafts(File(context.noBackupFilesDir, "editor-drafts/$id"))
     }
+}
+
+/**
+ * The unsaved text in [kept], the saved state of a window of Kolahal 1.17.0 or older whose editor had the main file only. Null for
+ * none, and in the state of today's editor, which brings its text back by itself ([EditorFiles.saver]).
+ *
+ * Android keeps that state over an update of the app, but the editor that comes back then keeps its own in another place and form.
+ * Mostly the text was saved as the window went to the background. This is for text that couldn't be, as the plugin had changed elsewhere.
+ * What is looked for is the list that [EditorState.saver] makes.
+ */
+internal fun unsavedOfOneFile(kept: Any?): SaveRequest? = when (kept) {
+    is Bundle -> runCatching {
+        kept.classLoader = EditorFiles::class.java.classLoader
+        @Suppress("DEPRECATION")
+        kept.keySet().firstNotNullOfOrNull { unsavedOfOneFile(kept.get(it)) }
+    }.getOrNull()
+
+    is List<*> -> {
+        val text = (kept.firstOrNull() as? List<*>)?.takeIf { it.size == 3 && it[1] is Int && it[2] is Int }
+        if (kept.size == 7 && text != null && kept[2] is Boolean && kept[3] is Boolean && kept[6] is Boolean) {
+            val (typed, saved) = text[0] as? String to kept[1] as? String
+            if (typed != null && saved != null && typed != saved) SaveRequest(typed, saved) else null
+        } else kept.firstNotNullOfOrNull(::unsavedOfOneFile)
+    }
+
+    else -> null
 }
 
 /** The files of [script] in its editor, kept over a rotation and the end of the process. It opens as [EditorFiles.opened] says. */

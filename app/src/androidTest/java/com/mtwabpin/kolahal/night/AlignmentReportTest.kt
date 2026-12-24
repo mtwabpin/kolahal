@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 20:49]
+// LAST_UPDATED: [2026-12-24 Thu 21:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.night
 
@@ -52,7 +52,7 @@ import com.mtwabpin.kolahal.script.FormRequest
 import com.mtwabpin.kolahal.script.ScriptMeta
 import com.mtwabpin.kolahal.shader.Shaders
 import com.mtwabpin.kolahal.shell
-import com.mtwabpin.kolahal.terminal.CodeSave
+import com.mtwabpin.kolahal.terminal.OneFileEdits
 import com.mtwabpin.kolahal.terminal.PictureRequest
 import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
@@ -291,8 +291,7 @@ class AlignmentReportTest {
             Stop("Editor") {
                 val script = Script(1, "weather", ScriptLang.LUA, "-- @title Weather\nlocal t = http.get('https://api.example.com')\nlog(t.body)", 0, true, false, null, null)
                 ScriptEditor(
-                    script, jumpToLine = null, lastRun = null, lastStatus = "ok in 12ms", onSave = { CodeSave.Done(null) },
-                    onRun = { _, _, _ -> CodeSave.Done() }, runLines = { emptyList() }, onClose = {},
+                    script, jumpToLine = null, lastRun = null, lastStatus = "ok in 12ms", edits = OneFileEdits(), runLines = { emptyList() }, onClose = {},
                 )
             },
         ) + homes

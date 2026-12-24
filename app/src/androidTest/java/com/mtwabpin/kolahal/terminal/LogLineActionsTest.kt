@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 15:23]
+// LAST_UPDATED: [2026-12-24 Thu 21:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -876,21 +876,16 @@ class LogLineActionsTest {
         assertTrue(labels(same).none { it == "Open image" })
     }
 
-    /** An error in a plugin's module opens that file, while the editor has them all. */
+    /** An error in a plugin's module opens that file. */
     @Test
     fun anErrorInAModuleOpensItsFile() {
         val s = scripts.create(SCRIPT, ScriptLang.LUA, "log('llat ran')")
         home.scriptList = listOf(s)
-        val error = line(LogKind.ERROR, "$SCRIPT: boom\nAt days:4", LogContext.SCRIPT to SCRIPT, LogContext.MODULE to "days:4", source = SCRIPT)
+        val error = line(LogKind.ERROR, "$SCRIPT: boom\nTap to edit days.lua, line 4", LogContext.SCRIPT to SCRIPT, LogContext.MODULE to "days:4", source = SCRIPT)
         val edit = "Edit days.lua at line 4"
         actions.onTap(error)
-        assertTrue(home.modules.isEmpty())
-        assertFalse(edit in actions.actionsFor(error).map { it.label })
-        withLab(Lab.Feature.PLUGIN_FILES) {
-            actions.onTap(error)
-            actions.actionsFor(error).single { it.label == edit }.run()
-            assertEquals(List(2) { Triple(SCRIPT, "days", 4) }, home.modules)
-        }
+        actions.actionsFor(error).single { it.label == edit }.run()
+        assertEquals(List(2) { Triple(SCRIPT, "days", 4) }, home.modules)
     }
 
     /** A script's line opens the editor at its error when tapped; long-pressed, it runs, edits and switches the script. */

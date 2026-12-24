@@ -826,7 +826,20 @@ log("Tokyo", forecast.today("Tokyo"));
 exports.today = (city) => `Clear in ${city}`;
 ```
 
+### Starting one on the phone
+
+1. Open a plugin in the [editor](/scripting/editor/), or make one with **Plugins → Add plugin → New plugin**.
+2. Tap **Add file**, the button at the end of the symbol bar. Type a name, such as `forecast`, and tap **Add**. The empty module opens,
+   and the main file's `@modules` line has its name.
+3. Write the module's code.
+4. Tap the same button, now **Files**, and tap the main file. Take the module in there with `require("forecast")`.
+5. Tap **Run**. It saves all the files, then runs the plugin.
+
+This needs Kolahal 1.17.1. More in [Several files](/scripting/editor/#several-files).
+
 ### Adding it to Kolahal
+
+If you have the files already, or write them on a computer:
 
 1. Make a folder for the plugin, on a computer or on the phone, with the modules in a `modules` folder inside it. The main file's
    name becomes the plugin's name:
@@ -851,9 +864,10 @@ If a module is missing, nothing is added, and a message names its file.
 
 ### Changing it
 
-The [plugin editor](/scripting/editor/) opens the main file. To change a module:
+The [plugin editor](/scripting/editor/#several-files) opens, adds, renames and deletes modules, from Kolahal 1.17.1. You can also change
+them elsewhere:
 
-1. Change its file on the computer or in a text editor. If you no longer have the files, open the plugin's sheet and tap
+1. Change the file on the computer or in a text editor. If you no longer have the files, open the plugin's sheet and tap
    **Export**: it saves them all as a zip, laid out as above.
 2. Zip the folder and pick the zip again, as when you added it. The same name updates the plugin.
 3. Turn the plugin on again: new code always arrives switched off.
@@ -876,7 +890,7 @@ modules/weather/icons.lua
 - Only the main file has a header. What the plugin may use comes from its `@uses` lines, for the modules too. A module with a
   header of its own can't be picked together with the main file.
 - A module can require another module of the plugin, but two can't require each other.
-- An error in a module names its file and line, such as `forecast:12`.
+- An error in a module names its file and line. Tap it to open the file there.
 - Modules are installed, updated, renamed and deleted with the plugin, and a backup has them.
 - To share one in a [repository](https://github.com/mtwabpin/kolahal-scripts/blob/main/CONTRIBUTING.md#a-plugin-with-several-code-files),
   use the same folder: `scripts/weather/weather.lua` and `scripts/weather/modules/forecast.lua`.

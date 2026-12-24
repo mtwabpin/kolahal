@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 15:07]
+// LAST_UPDATED: [2026-12-24 Thu 21:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -49,9 +49,8 @@ internal data class RunOutcome(
  *   line in [error]. A REPL run has no line to edit.
  * - A Lua error starts with where it happened (`hn:12: bad value`). That start is left out: the
  *   line says the name once, and the line number under it (`hn: bad value`, then `Tap to edit line 12`).
- * - [place] finds the module it happened in, for a script with [modules] ([errorPlace]). With [opensModules], the plugin
- *   editor opens that one: `Tap to edit forecast.lua, line 12`. Otherwise it opens the main file, where that line is another
- *   one, and the log line says `At forecast:12`. [ext] is the files' ending.
+ * - [place] finds the module it happened in, for a script with [modules] ([errorPlace]). The plugin
+ *   editor opens that one: `Tap to edit forecast.lua, line 12`. [ext] is the files' ending.
  * - The lines under the message's first line follow it, up to [MORE_LINES] of them: an API error
  *   gives the reason and the fix there. Lua's and JavaScript's stack traces are left out.
  */
@@ -65,7 +64,6 @@ internal fun runOutcome(
     timeoutS: Long = ScriptWorker.TIMEOUT_MS / 1000,
     modules: Collection<String> = emptyList(),
     place: (Throwable) -> ErrorPlace? = { null },
-    opensModules: () -> Boolean = { false },
     ext: String = ScriptLang.LUA.ext,
 ): RunOutcome {
     if (stop == RunStop.Timeout) return RunOutcome("$name: timed out after ${timeoutS}s", "timeout")
@@ -103,7 +101,7 @@ internal fun runOutcome(
     val at = if (modules.isEmpty()) null else place(error)
     if (at?.module != null) return RunOutcome(
         "$name: $msg" + more.joinToString("") { "\n$it" } +
-                if (opensModules()) "\nTap to edit ${at.module.removePrefix(PluginPack.MODULES)}.$ext, line ${at.line}" else "\nAt $at",
+                "\nTap to edit ${at.module.removePrefix(PluginPack.MODULES)}.$ext, line ${at.line}",
         "error: $msg ($at)",
         mapOf(LogContext.COPY to (message ?: msg), LogContext.MODULE to at.toString()),
     )
