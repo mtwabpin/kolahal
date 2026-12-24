@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 13:49]
+// LAST_UPDATED: [2026-12-24 Thu 14:14]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -319,10 +319,10 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
      * together, and [commandsFrom] is set last, so a failed read is tried again with the next list.
      */
     private fun setCommandScripts(list: List<Script>) {
-        val from = list.map { Triple(it.name, it.enabled, it.code) }
+        val from = list.map { Triple(it.name, it.enabled, it.allCode) }
         if (from == commandsFrom) return
         val commands = list.filter { it.enabled }
-            .mapNotNull { s -> ScriptMeta.parse(s.code).takeIf { it.isCommand }?.let { s to it } }
+            .mapNotNull { s -> s.parsed.takeIf { it.isCommand }?.let { s to it } }
         val usages =
             commands.mapNotNull { (s, meta) -> meta.usage(s.name)?.let { s.name to it } }.toMap()
         val descriptions =

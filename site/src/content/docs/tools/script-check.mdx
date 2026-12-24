@@ -9,6 +9,9 @@ import ScriptCheck from '../../../components/ScriptCheck.astro';
 Drop or paste a Lua or JavaScript plugin, or a shader, to see what Kolahal will say about it. It is
 checked in your browser: nothing runs and nothing is uploaded.
 
+A plugin with [several code files](/scripting/overview/#several-code-files) is checked as one: choose or drop its files
+together, or its folder, or tap **Add module** and paste one in.
+
 <ScriptCheck />
 
 ## What it checks
@@ -30,5 +33,6 @@ pinning and notifications show by what the code calls, and this page reads it by
 comment or in a text such as `"post a status"` counts for nothing.
 See [Switching access off](/scripting/overview/#switching-access-off).
 
-Each line says what Kolahal would say, with **Go to line** to mark its line in the code. A shader
+Each line says what Kolahal would say, with **Go to line** to mark its line in the code. One in a module names the file, as
+`forecast:12`. A shader
 isn't compiled here: the phone compiles it.

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:24]
+// LAST_UPDATED: [2026-12-24 Thu 13:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -9,7 +9,10 @@ import com.mtwabpin.kolahal.data.LogEntry
 import com.mtwabpin.kolahal.data.LogKind
 import com.mtwabpin.kolahal.data.LogRepository
 import com.mtwabpin.kolahal.data.Script
+import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.data.ScriptRepository
+import com.mtwabpin.kolahal.script.PluginModules
+import com.mtwabpin.kolahal.script.PluginPack
 import com.mtwabpin.kolahal.script.ScriptAccess
 import com.mtwabpin.kolahal.script.ScriptFolder
 import com.mtwabpin.kolahal.script.ScriptMeta
@@ -43,6 +46,31 @@ sealed interface CodeSave {
 
     /** Nothing written, because of [why]. */
     data class Failed(val why: String) : CodeSave
+}
+
+/** What adding, renaming or deleting a module came to ([ScriptEdits.addModule]). */
+sealed interface ModuleEdit {
+    /** Done. [ScriptEdits.undo] with [undo] takes it back. */
+    data class Done(val undo: ModuleUndo) : ModuleEdit
+
+    /** Nothing changed: the plugin was deleted. */
+    data object Gone : ModuleEdit
+
+    /** Nothing changed, because of [why], which is said as it is. */
+    data class Failed(val why: String) : ModuleEdit
+}
+
+/**
+ * A plugin before and after one change to its modules, for Undo. Its code is all of it that the change touches: the
+ * `@modules` line of the main file, and the files.
+ */
+class ModuleUndo internal constructor(
+    internal val id: Long,
+    internal val before: Code,
+    internal val after: Code,
+) {
+    /** The main file, and the modules' files by their names in [PluginPack], also one that the line doesn't name. */
+    internal data class Code(val main: String, val modules: Map<String, String>)
 }
 
 /**
@@ -112,6 +140,101 @@ class ScriptEdits(context: Context) {
         return saved
     }
 
+    /**
+     * Saves the editor's text as the module [module] (`forecast`) of the plugin [id], as [save] does for its main file:
+     * [SaveRequest.base] is the module's text as the editor read it. The main file and the timers stay as they are.
+     * [CodeSave.Gone] when the plugin was deleted, or no longer has the module.
+     */
+    fun saveModule(id: Long, module: String, request: SaveRequest): CodeSave {
+        val before = scripts.byId(id) ?: return CodeSave.Gone
+        val stored = before.modules[module] ?: return CodeSave.Gone
+        if (!request.overwrite && stored != request.base && stored != request.text) return CodeSave.Changed(stored)
+        if (stored == request.text) return CodeSave.Done()
+        val files = fitting(before.code, before.lang, PluginPack.modulesOf(app, before.name) + (PluginPack.moduleFile(module, before.lang) to request.text))
+        tooLarge(files)?.let { return CodeSave.Failed(it) }
+        return try {
+            CodeSave.Done(saveCode(before, before.code, files)).also { EditorSaves.tell(EditorSaves.Saved.Script(id)) }
+        } catch (e: Exception) {
+            CodeSave.Failed(e.message ?: e.javaClass.simpleName)
+        }
+    }
+
+    /**
+     * Adds the module [module] with [text] to the plugin [id]: its file, and its name at the end of the `@modules` line,
+     * which is made when there is none. A name the line has already, with its file missing, gets the file.
+     * The main file is written, so its text is to be saved first ([save]).
+     */
+    fun addModule(id: Long, module: String, text: String = ""): ModuleEdit = editModules(id) { s, files ->
+        val names = s.parsed.modules
+        when {
+            !PluginPack.isModuleName(module) -> throw Refused(BAD_NAME)
+            module in s.modules -> throw Refused("${s.name} already has $module.${s.lang.ext}")
+            module !in names && names.size >= PluginPack.MAX_MODULES -> throw Refused(TOO_MANY)
+        }
+        ScriptMeta.withModules(s.code, s.lang, (names + module).distinct()) to files + (PluginPack.moduleFile(module, s.lang) to text)
+    }
+
+    /**
+     * Calls the module [module] of the plugin [id] [to]: its file, and its name in the `@modules` line, where it is. A
+     * `require` of the old name is code, and stays: [com.mtwabpin.kolahal.script.ScriptCheck] points it out.
+     */
+    fun renameModule(id: Long, module: String, to: String): ModuleEdit = editModules(id) { s, files ->
+        val text = s.modules[module] ?: throw Refused("${s.name} has no $module.${s.lang.ext}")
+        when {
+            !PluginPack.isModuleName(to) -> throw Refused(BAD_NAME)
+            to in s.parsed.modules -> throw Refused("${s.name} already has $to.${s.lang.ext}")
+        }
+        ScriptMeta.withModules(s.code, s.lang, s.parsed.modules.map { if (it == module) to else it }) to
+                files - PluginPack.moduleFile(module, s.lang) + (PluginPack.moduleFile(to, s.lang) to text)
+    }
+
+    /** Deletes the module [module] of the plugin [id]: its file, and its name in the `@modules` line. With no name left, the line goes. */
+    fun deleteModule(id: Long, module: String): ModuleEdit = editModules(id) { s, files ->
+        if (module !in s.parsed.modules) throw Refused("${s.name} has no $module.${s.lang.ext}")
+        ScriptMeta.withModules(s.code, s.lang, s.parsed.modules - module) to files - PluginPack.moduleFile(module, s.lang)
+    }
+
+    /** Takes back one change to the modules. Refused when the plugin's code changed again since: it would undo that too. */
+    fun undo(change: ModuleUndo): ModuleEdit = editModules(change.id) { s, files ->
+        if (ModuleUndo.Code(s.code, files) != change.after) throw Refused("${s.name} changed since")
+        change.before.main to change.before.modules
+    }
+
+    /** Why a change to the modules isn't made: [message] is what is said. */
+    private class Refused(override val message: String) : Exception(message)
+
+    /** Makes one change to the modules of the plugin [id]: [change] gives its main file and its modules' files then. Both are written, or neither. */
+    private fun editModules(id: Long, change: (Script, Map<String, String>) -> Pair<String, Map<String, String>>): ModuleEdit {
+        val s = scripts.byId(id) ?: return ModuleEdit.Gone
+        return try {
+            val files = PluginPack.modulesOf(app, s.name)
+            val (main, changed) = change(s, files)
+            val after = fitting(main, s.lang, changed)
+            tooLarge(after)?.let { throw Refused(it) }
+            saveCode(s, main, after)
+            EditorSaves.tell(EditorSaves.Saved.Script(id))
+            ModuleEdit.Done(ModuleUndo(id, ModuleUndo.Code(s.code, files), ModuleUndo.Code(main, after)))
+        } catch (e: Exception) {
+            ModuleEdit.Failed(e.message ?: e.javaClass.simpleName)
+        }
+    }
+
+    /** [files], a plugin's modules, without those that its main file [code] doesn't name when they are too much together: a run never reads them. */
+    private fun fitting(code: String, lang: ScriptLang, files: Map<String, String>): Map<String, String> =
+        if (tooLarge(files) == null) files else files.filterKeys { it in PluginModules.named(code, lang) }
+
+    /** What is said of [files], a plugin's modules, when they are more or larger than a plugin can have. Null when they fit. */
+    private fun tooLarge(files: Map<String, String>): String? {
+        val sizes = files.mapValues { it.value.toByteArray().size.toLong() }
+        val large = sizes.entries.firstOrNull { it.value > PluginPack.MAX_MODULE }
+        return when {
+            PluginPack.fits(sizes) -> null
+            large != null -> "${large.key.removePrefix(PluginPack.MODULES)} is over ${PluginPack.MAX_MODULE / 1024} KB"
+            files.size > PluginPack.MAX_MODULES -> TOO_MANY
+            else -> "Its modules are over ${PluginPack.MAX_MODULE_BYTES / 1024} KB together"
+        }
+    }
+
     /** What script [name] logged from [since] on, oldest first: a run's output, for the editor. */
     fun runLines(name: String, since: Long): List<LogEntry> =
         logs.recent(limit = 200).filter { it.source == name && it.ts >= since }
@@ -122,10 +245,19 @@ class ScriptEdits(context: Context) {
      * - A removed line undoes what it had set. A timer set in the sheet stays.
      * - The timers are synced in every case, because whether the script waits for a network depends on the code.
      *
+     * [modules]: its modules' files, when they change with it ([PluginPack.put]: all of it is written, or nothing). Null
+     * leaves them alone.
+     *
      * Returns what changed, such as "runs every 1h", or null.
      */
-    private fun saveCode(before: Script, code: String): String? {
-        scripts.saveCode(before.id, code, byUser = true)
+    private fun saveCode(before: Script, code: String, modules: Map<String, String>? = null): String? {
+        if (modules == null) scripts.saveCode(before.id, code, byUser = true)
+        else {
+            val others = PluginPack.all(app, before.name).filterKeys { !PluginPack.isModule(it) }
+            PluginPack.put(app, before.name, others + modules, code) {
+                scripts.saveCode(before.id, code, byUser = true, modulesChanged = true)
+            }
+        }
         val notes = ArrayList<String>()
         val minutes = ScriptMeta.intervalAfter(before.code, code, before.intervalMin)
         if (minutes != before.intervalMin) {
@@ -153,6 +285,9 @@ class ScriptEdits(context: Context) {
     companion object {
         /** Between the parts of what a save changed ([saveCode]): the editor's message line shows them on one line. */
         private const val PARTS = " · "
+
+        private const val BAD_NAME = "A module's name has small letters, digits and -, at most 40"
+        private const val TOO_MANY = "A plugin can have ${PluginPack.MAX_MODULES} modules"
 
         /**
          * What the log says when the editor closed with changes it saved: "Saved clock.lua", then each

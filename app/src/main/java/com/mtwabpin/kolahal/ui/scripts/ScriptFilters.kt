@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:24]
+// LAST_UPDATED: [2026-12-24 Thu 13:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -251,12 +251,12 @@ internal object ScriptPage {
         kept: MutableMap<Pair<String, String>, ScriptCode>,
         before: List<ScriptInfo> = emptyList()
     ): List<ScriptInfo> {
-        kept.keys.retainAll(scripts.mapTo(HashSet()) { it.name to it.code })
+        kept.keys.retainAll(scripts.mapTo(HashSet()) { it.name to it.allCode })
         val same = before.associateBy { it.script }
         return scripts.map { s ->
             same[s] ?: ScriptInfo(
                 s,
-                kept.getOrPut(s.name to s.code) { ScriptCode(s.code, s.name) })
+                kept.getOrPut(s.name to s.allCode) { ScriptCode(s.code, s.name, s.modules) })
         }
     }
 

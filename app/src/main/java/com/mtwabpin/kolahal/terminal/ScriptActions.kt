@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:33]
+// LAST_UPDATED: [2026-12-24 Thu 14:14]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -21,6 +21,7 @@ import com.mtwabpin.kolahal.script.PluginData
 import com.mtwabpin.kolahal.script.PluginDb
 import com.mtwabpin.kolahal.script.PluginFolders
 import com.mtwabpin.kolahal.script.PluginParts
+import com.mtwabpin.kolahal.script.PluginFile
 import com.mtwabpin.kolahal.script.PluginPack
 import com.mtwabpin.kolahal.script.PluginTemplates
 import com.mtwabpin.kolahal.script.ScriptAccess
@@ -365,7 +366,7 @@ class ScriptActions(
         fileOp("export") {
             val s = scripts.byId(id) ?: throw IllegalStateException("plugin was deleted")
             ScriptFiles(context).export(s, uri)
-            notice("Exported ${s.name}.${s.lang.ext}")
+            notice("Exported ${PluginFile.nameFor(s)}")
         }
     }
 
@@ -432,7 +433,7 @@ class ScriptActions(
     private suspend fun putBack(done: List<Before>) {
         for (b in done) {
             scripts.byId(b.script.id) ?: continue
-            PluginPack.put(context, b.script.name, b.files) { scripts.putBack(b.script) }
+            PluginPack.put(context, b.script.name, b.files, b.script.code) { scripts.putBack(b.script) }
             scriptCatalog.record(b.script.name, b.sharedOrigin)
             secretStore.putBack(b.script.name, b.secrets)
             scripts.byId(b.script.id)?.let { ScriptScheduler.sync(context, it) }
@@ -743,6 +744,11 @@ class ScriptActions(
         scriptCatalog.sourceCode(name, latest) { e -> sharedCode.getOrPut(e.sha256) { scriptCatalog.download(e) } }
     }
 
+    /** The modules that go with [sourceCode] ([ScriptCatalog.sourceModules]), downloaded once too. */
+    suspend fun sourceModules(name: String, latest: ScriptCatalog.Entry?): Map<String, String> = withContext(Dispatchers.IO) {
+        scriptCatalog.sourceModules(name, latest) { e, f -> sharedCode.getOrPut(f.sha256) { scriptCatalog.download(e, f) } }
+    }
+
     /** The text of each file that [e] brings, by its name: downloaded once too. */
     suspend fun sharedScriptFiles(e: ScriptCatalog.Entry): Map<String, String> = withContext(Dispatchers.IO) {
         e.files.associate { f -> f.name to sharedCode.getOrPut(f.sha256) { scriptCatalog.download(e, f) } }
@@ -834,7 +840,7 @@ class ScriptActions(
 
     /** Undo of an install: deletes [s], unless its place was taken or its code changed since. */
     private fun takeBack(s: Script) = io {
-        if (scripts.byId(s.id)?.let { it.name == s.name && it.code == s.code } == true) {
+        if (scripts.byId(s.id)?.let { it.name == s.name && it.code == s.code && it.modules == s.modules } == true) {
             scripts.delete(s.id)
             listReads.read()
             notice("Deleted ${s.name}")

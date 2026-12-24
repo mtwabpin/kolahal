@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 13:44]
+// LAST_UPDATED: [2026-12-24 Thu 14:14]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
@@ -17,6 +17,8 @@ import com.mtwabpin.kolahal.data.Quietly
 import com.mtwabpin.kolahal.data.RunOnce
 import com.mtwabpin.kolahal.data.Stores
 import com.mtwabpin.kolahal.notify.Notifier
+import com.mtwabpin.kolahal.script.EventCauses
+import com.mtwabpin.kolahal.script.TriggerDispatcher
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDateTime
@@ -115,6 +117,7 @@ object ReminderScheduler {
      */
     fun passRestored(context: Context, now: Long = System.currentTimeMillis()) {
         TodoStore.get(context).forgetGoneReminders()
+        EventCauses.forgetReminders(context)
         val store = ReminderStore.get(context)
         val zone = ZoneId.systemDefault()
         val after = LocalDateTime.ofInstant(Instant.ofEpochMilli(now), zone)
@@ -258,6 +261,8 @@ class ReminderReceiver : BroadcastReceiver() {
                     }.getOrNull()
                 }
                 Notifier.postReminder(context, id, r.text, opens, keeps = r.opens)
+                // Before it leaves the reminders: the note about it may go then.
+                val chain = runCatching { EventCauses.ofReminder(context, id) }.getOrDefault(emptySet())
                 runCatching {
                     if (next == null) {
                         store.moveToPast(r)
@@ -287,6 +292,8 @@ class ReminderReceiver : BroadcastReceiver() {
                         LogContext.COPY to r.text,
                     ) + opens?.values.orEmpty() + personal,
                 )
+                // For `@on reminder`. Last, as it waits until the runs are queued, if a plugin has any.
+                runCatching { TriggerDispatcher.get(context).reminderDue(r, chain) }
             } finally {
                 result.finish()
             }

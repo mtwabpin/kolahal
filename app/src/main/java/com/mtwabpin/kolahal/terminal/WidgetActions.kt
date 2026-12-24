@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:33]
+// LAST_UPDATED: [2026-12-24 Thu 14:14]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -54,7 +54,7 @@ internal class WidgetScriptReader {
 
     /** [scripts] by name. A script that did not change keeps the object it had, so an equal list gives the same map's objects. */
     fun read(scripts: List<Script>): Map<String, WidgetScript> = scripts.associate { s ->
-        val p = ScriptMeta.parse(s.code)
+        val p = s.parsed
         val fresh =
             WidgetScript(
                 s.name, p.title, s.enabled, p.widget, hasOptions = p.options.isNotEmpty(),

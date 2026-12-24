@@ -7,11 +7,12 @@
   "scripts": {
     "dev": "astro dev",
     "start": "astro dev",
-    "build": "astro build && node scripts/check-links.mjs && node scripts/check-feed.mjs && node scripts/check-shaders.mjs && node scripts/check-rules.mjs",
+    "build": "astro build && node scripts/check-links.mjs && node scripts/check-feed.mjs && node scripts/check-shaders.mjs && node scripts/check-rules.mjs && node scripts/check-plugin-files.mjs",
     "check-links": "node scripts/check-links.mjs",
     "check-feed": "node scripts/check-feed.mjs",
     "check-shaders": "node scripts/check-shaders.mjs",
     "check-rules": "node scripts/check-rules.mjs",
+    "check-plugin-files": "node scripts/check-plugin-files.mjs",
     "preview": "astro preview",
     "astro": "astro"
   },

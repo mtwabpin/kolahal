@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:28]
+// LAST_UPDATED: [2026-12-24 Thu 14:12]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -115,6 +115,102 @@ class EventLimitTest {
         assertTrue(limit.happened(1, "notification", "", 0, "com.example.chat"))
         assertTrue(limit.happened(1, "notification", "", 1, "com.example.mail"))
         assertTrue(!limit.happened(1, "notification", "", 2, "com.example.chat"))
+        assertEquals(null, limit.next())
+    }
+
+    // ---- events that say how a thing is --------------------------------------------------------
+
+    /** The runs of one plugin on [event], for its states such as "on 0, off 1", up to ten minutes later. "=off 2": the plugin did it itself. */
+    private fun states(event: String, happens: String): String {
+        val limit = EventLimit<String>(30_000)
+        val runs = mutableListOf<String>()
+        fun until(ms: Long) {
+            while (true) {
+                val at = limit.next()?.takeIf { it <= ms } ?: return
+                limit.due(at).forEach { runs += "${it.what} ${at / 1000}" }
+            }
+        }
+        for (h in happens.split(", ")) {
+            val (state, second) = h.split(" ")
+            val ms = second.toInt() * 1000L
+            until(ms - 1)
+            if (state.startsWith("=")) limit.made(1, listOf(1), event, state.drop(1))
+            else if (limit.happened(1, event, state, ms, state = state)) runs += "$state $second"
+        }
+        until(600_000)
+        return runs.joinToString(", ")
+    }
+
+    /** On and off are sides of one thing, as the charger in and out are. */
+    @Test
+    fun aStateEndsWithWhatIsTrue() {
+        val table = listOf(
+            "on 0, off 1" to "on 0, off 1",
+            "on 0, off 1, on 2" to "on 0, off 1, on 30",
+            "on 0, off 1, on 2, off 3" to "on 0, off 1",
+            "on 0, off 1, on 2, off 3, on 4, off 5, on 6" to "on 0, off 1, on 30",
+            "on 0, off 1, on 40" to "on 0, off 1, on 40",
+            "normal 0, vibrate 1, silent 2, vibrate 3" to "normal 0, vibrate 1, silent 2, vibrate 31",
+        )
+        for ((happens, runs) in table) assertEquals(happens, runs, states("power-saver", happens))
+    }
+
+    /** Alarms at ever other times: one run, then the last of them. */
+    @Test
+    fun theNextAlarmHasOneLimit() {
+        assertEquals("700 0, 730 30", states("alarm", "700 0, 710 1, 720 2, 730 3"))
+        assertEquals("700 0", states("alarm", "700 0, 710 1, 700 2"))
+    }
+
+    /** What the plugin did itself runs nothing, also not later; what you do after it does. */
+    @Test
+    fun itsOwnChangeIsKnownToIt() {
+        assertEquals("on 0", states("do-not-disturb", "on 0, =off 1"))
+        assertEquals("on 0, on 30", states("do-not-disturb", "on 0, =off 1, on 2"))
+        assertEquals("on 0, off 1", states("do-not-disturb", "on 0, off 1, on 2, =off 3"))
+    }
+
+    /**
+     * Plugin 2 set Do Not Disturb on, and 1, which that ran, set it off again: neither gets a run for the off. 1 knows. 2
+     * doesn't, so when it goes on and off once more, it is told.
+     */
+    @Test
+    fun onlyTheOneThatMadeTheChangeKnows() {
+        val limit = EventLimit<String>(30_000)
+        fun happens(id: Long, state: String, s: Int) = limit.happened(id, "do-not-disturb", state, s * 1000L, state = state)
+        assertTrue(happens(2, "on", 0))
+        assertTrue(happens(2, "off", 1))
+        assertTrue(happens(1, "off", 1))
+        limit.made(2, listOf(1, 2), "do-not-disturb", "on")
+        assertTrue(happens(1, "on", 2))
+        limit.made(1, listOf(1, 2), "do-not-disturb", "off")
+        assertEquals(null, limit.next())
+        // You switch it on, and off. 2 takes it to be on since its own run, so the off waits for it; 1 has known off all along.
+        assertEquals(false, happens(1, "on", 5))
+        assertEquals(false, happens(2, "on", 5))
+        assertEquals(false, happens(1, "off", 6))
+        assertEquals(false, happens(2, "off", 6))
+        assertEquals(listOf(2L), limit.due(31_000).map { it.id })
+    }
+
+    /** What waits for a plugin that gets no run for the change isn't true any more, so it doesn't run later either. */
+    @Test
+    fun whatWaitsIsDroppedWhenItIsNoLongerTrue() {
+        val limit = EventLimit<String>(30_000)
+        for ((s, state) in listOf("on", "off", "on").withIndex()) limit.happened(2, "do-not-disturb", state, s * 1000L, state = state)
+        assertEquals(30_000L, limit.next())
+        limit.made(1, listOf(1, 2), "do-not-disturb", "off")
+        assertEquals(null, limit.next())
+    }
+
+    /** Each todo has its own limit: ten done in a row are ten runs. */
+    @Test
+    fun eachTodoHasItsOwnLimit() {
+        val limit = EventLimit<String>(30_000)
+        val ran = (1..10).filter { limit.happened(1, "todo", "$it", it * 100L, part = "$it") }
+        assertEquals((1..10).toList(), ran)
+        // Ticked, opened and ticked again.
+        assertEquals(false, limit.happened(1, "todo", "3", 2_000, part = "3"))
         assertEquals(null, limit.next())
     }
 }

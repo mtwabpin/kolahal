@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:33]
+// LAST_UPDATED: [2026-12-24 Thu 14:14]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -12,6 +12,7 @@ import androidx.lifecycle.lifecycleScope
 import com.mtwabpin.kolahal.contacts.ContactPicker
 import com.mtwabpin.kolahal.data.BackupZip
 import com.mtwabpin.kolahal.data.Script
+import com.mtwabpin.kolahal.script.PluginFile
 import com.mtwabpin.kolahal.terminal.Navigation
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.terminal.UiEvent
@@ -115,7 +116,7 @@ class WindowAsks(
     /** Asks where to save [s], then saves it there ([com.mtwabpin.kolahal.terminal.ScriptActions.finishExportScript]). */
     private fun exportScriptFile(s: Script) {
         vm().scriptActions.beginExportScript(s)
-        val opened = launchPicker(activity) { exportScript.launch("${s.name}.${s.lang.ext}") }
+        val opened = launchPicker(activity) { exportScript.launch(PluginFile.nameFor(s)) }
         // No picker: nothing waits for its answer.
         if (!opened) vm().scriptActions.pendingExport = null
     }

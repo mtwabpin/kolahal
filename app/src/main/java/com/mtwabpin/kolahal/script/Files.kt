@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 23:45]
+// LAST_UPDATED: [2026-12-24 Thu 13:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -57,6 +57,9 @@ object Files {
 
     fun writeText(context: Context, uri: Uri, text: String) =
         openToWrite(context, uri).use { it.write(text.toByteArray()) }
+
+    /** Writes what [block] puts out to [uri], and closes it. */
+    fun write(context: Context, uri: Uri, block: (java.io.OutputStream) -> Unit) = openToWrite(context, uri).use(block)
 
     /** Writes [file] to [uri], a part at a time. When this returns, all of it is written and [uri] is closed. */
     fun writeFile(context: Context, uri: Uri, file: java.io.File) = openToWrite(context, uri).use { out ->

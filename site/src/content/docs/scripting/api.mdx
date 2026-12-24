@@ -156,6 +156,7 @@ each function. A tap on an example copies it, or puts it in the plugin you are e
 | [`backup.zip()`](#backupzip) | `{ file, size, left }`: your whole backup as a zip |
 | [`backup.files()`](#backupfiles) | `{ files = [{ name, file, size }], left }`: the files of that zip |
 | [`sleep(ms)`](#sleepms) | nothing |
+| [`require(name)`](#requirename) | what one of the plugin's modules gives |
 | [`args`, `argline`](#args-and-argline) | arguments of a command run |
 | [`event`](#event) | what started an event run |
 | [`options`](#options) | its `@option` settings |
@@ -10934,6 +10935,51 @@ line.set("Started");
 </TabItem>
 </Tabs>
 
+### require(name)
+
+Runs one of the plugin's own [modules](/scripting/overview/#several-code-files), named on its `@modules` line, and returns what
+it gives: what a Lua module returns, or a JavaScript module's `module.exports`.
+
+- A module runs once in a run. The second `require` gives the same value.
+- A module can require another one. Two that require each other stop the run with an error.
+- `name` is the name on the `@modules` line, without an ending. A path, a link or another plugin's file doesn't work.
+- A module has the same API as the main file, and what the main file's `@uses` lines allow.
+- `require` isn't async in JavaScript, so a module can't use `await` outside its `async` functions.
+- It needs Kolahal 1.17.0 or newer. A plugin that calls it has `@requires 1.17.0`.
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+-- @modules forecast
+-- @requires 1.17.0
+local forecast = require("forecast")
+log(forecast.today("Tokyo"))
+```
+
+`forecast.lua`:
+
+```lua
+return {
+  today = function(city) return "Clear in " .. city end,
+}
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+// @modules forecast
+// @requires 1.17.0
+const forecast = require("forecast");
+log(forecast.today("Tokyo"));
+```
+
+`forecast.js`:
+
+```js
+exports.today = (city) => `Clear in ${city}`;
+```
+</TabItem>
+</Tabs>
+
 ### args and argline
 
 When a plugin runs as a command:
@@ -11004,8 +11050,7 @@ log(options.city, `${days} days`);
 ### event
 
 In a run started by an [`@on` trigger](/scripting/overview/#event-triggers), `event` describes what
-happened. `event.name` is the event: `unlock`, `charger`, `unplug`, `wifi`, `offline`,
-`vpn`, `notification`, `boot` or `headset`. Some events add more fields:
+happened. `event.name` is the event, as the `@on` line names it. Most events add more fields:
 
 | Event | Other fields |
 | --- | --- |
@@ -11015,8 +11060,15 @@ happened. `event.name` is the event: `unlock`, `charger`, `unplug`, `wifi`, `off
 | `wifi` | `network` (`wifi`) |
 | `vpn` | `on`: `true` when a VPN went on, `false` when it went off ([more](/scripting/overview/#a-vpn)). Needs Kolahal 1.15.0 |
 | `boot` | `uptime` (seconds) |
+| `battery` | `low`: `true` when the battery got low, `false` when it is fine again, and `level` (battery %). Needs Kolahal 1.17.0 |
+| `do-not-disturb`, `power-saver`, `airplane` | `on`: `true` when it went on, `false` when it went off. Needs Kolahal 1.17.0 |
+| `ringer` | `mode`: `normal`, `vibrate` or `silent`. Needs Kolahal 1.17.0 |
+| `theme` | `dark`: `true` for the dark theme, `false` for the light one. Needs Kolahal 1.17.0 |
+| `alarm` | `at`: the time of the next alarm, in seconds. Not there when no alarm is set. Needs Kolahal 1.17.0 |
+| `todo` | `id`, `text`, `done` and the other fields that [`todos.list`](#todoslist) gives for a todo. Needs `@uses todos` and Kolahal 1.17.0 |
+| `reminder` | `id`, `text`, `at` (when it was due, in seconds) and `repeats`, as [`reminders.list`](#reminderslist) gives them. Needs `@uses reminders` and Kolahal 1.17.0 |
 
-`unlock` and `offline` have only `name`. Text over 2,000 characters is cut short.
+`unlock`, `offline` and `screen-off` (Kolahal 1.17.0) have only `name`. Text over 2,000 characters is cut short.
 
 Other runs:
 

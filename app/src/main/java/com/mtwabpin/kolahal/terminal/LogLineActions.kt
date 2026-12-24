@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:03]
+// LAST_UPDATED: [2026-12-24 Thu 14:14]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -33,7 +33,6 @@ import com.mtwabpin.kolahal.notifications.Replies
 import com.mtwabpin.kolahal.notifications.ReplyTo
 import com.mtwabpin.kolahal.script.Json
 import com.mtwabpin.kolahal.script.ScriptAccess
-import com.mtwabpin.kolahal.script.ScriptMeta
 import com.mtwabpin.kolahal.script.ScriptScheduler
 import com.mtwabpin.kolahal.terminal.commands.ActivityCommands
 import com.mtwabpin.kolahal.terminal.commands.CommandProcessor
@@ -342,7 +341,7 @@ class LogLineActions(
                     }
                 }
                 // For a script with a status line: pin it to the top of home, or unpin it.
-                if (ScriptMeta.setsStatus(s.code)) {
+                if (s.parsed.setsStatus) {
                     val pinned = s.grants.allows(ScriptAccess.HEADER)
                     actions += LogAction(
                         if (pinned) "Unpin $name" else "Pin $name to the top",

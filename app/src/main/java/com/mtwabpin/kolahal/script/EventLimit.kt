@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:28]
+// LAST_UPDATED: [2026-12-24 Thu 14:11]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -21,14 +21,17 @@ package com.mtwabpin.kolahal.script
  * | charger 0, unplug 1, charger 2, charger 40     | one charger, at the timer or at 40, not two      |
  * | wifi 0, offline 1, wifi 2, mobile data 3       | wifi 0, offline 1: Wi-Fi is no longer true       |
  *
+ * An event whose payload says how the thing is (`power-saver`, on or off) is all its sides in one: each state counts
+ * as `charger` and `unplug` do above. `alarm` has no two sides but any time, so there all of them share the limit.
+ *
  * A plugin on one side only gets that one at most once in [gapMs], as with any other event.
  *
  * There is no Android and no clock here: the caller passes the time, sets the timer for [next], and
  * calls [due] when it goes off. One thread at a time.
  */
 internal class EventLimit<T>(private val gapMs: Long) {
-    /** An event of the plugin [id] that waits until [at]. [what] is the caller's: what the run gets. */
-    class Waiting<T>(val id: Long, val event: String, val at: Long, val what: T)
+    /** An event of the plugin [id] that waits until [at]. [says] is what the plugin knows by it; [what] is the caller's: what the run gets. */
+    class Waiting<T>(val id: Long, val event: String, val says: String, val at: Long, val what: T)
 
     /** When each event ran each plugin last, by [key]. */
     private val ran = HashMap<String, Long>()
@@ -37,25 +40,42 @@ internal class EventLimit<T>(private val gapMs: Long) {
     private val knows = HashMap<Pair<Long, String>, String>()
     private val waiting = HashMap<Pair<Long, String>, Waiting<T>>()
 
-    private fun key(id: Long, event: String, part: String) = "$id:$event:$part"
+    /** What has a limit of its own: the event, or each state of its thing. */
+    private fun key(id: Long, event: String, says: String, part: String) = "$id:${if (event in ONE_LIMIT) event else says}:$part"
+
+    /** What the plugin knows by [event], when its thing is [state] then. */
+    private fun says(event: String, state: String?) = if (state == null) event else "$event=$state"
 
     /**
      * [event] happened at [now]. Whether it runs the plugin [id] at once, with [what]. [part] tells
-     * apart what has a limit of its own: a notification's app.
+     * apart what has a limit of its own: a notification's app, a todo. [state] is how the event's thing is now, for an
+     * event that tells it.
      */
-    fun happened(id: Long, event: String, what: T, now: Long, part: String = ""): Boolean {
-        val side = SIDES[event]?.let { id to it }
+    fun happened(id: Long, event: String, what: T, now: Long, part: String = "", state: String? = null): Boolean {
+        val says = says(event, state)
+        val side = (SIDES[event] ?: event.takeIf { state != null })?.let { id to it }
         // Whatever waits is out of date: this event is what is true now.
         if (side != null) waiting -= side
-        val key = key(id, event, part)
+        val key = key(id, event, says, part)
         val last = ran[key]
         if (last == null || now - last >= gapMs) {
             ran[key] = now
-            if (side != null) knows[side] = event
+            if (side != null) knows[side] = says
             return true
         }
-        if (side != null && knows[side] != event) waiting[side] = Waiting(id, event, last + gapMs, what)
+        if (side != null && knows[side] != says) waiting[side] = Waiting(id, event, says, last + gapMs, what)
         return false
+    }
+
+    /**
+     * The plugin [maker] made [event]'s thing [state] in its own run, so it knows, and gets no run for it. Another of
+     * [targets] that gets none either isn't taken to know: the next event tells it. What waits for any of them about the
+     * thing is no longer true, and goes.
+     */
+    fun made(maker: Long, targets: List<Long>, event: String, state: String) {
+        for (id in targets) waiting -= id to event
+        waiting -= maker to event
+        knows[maker to event] = says(event, state)
     }
 
     /** What [thing] was no longer holds, and no event says so: what waits about it goes. */
@@ -71,8 +91,8 @@ internal class EventLimit<T>(private val gapMs: Long) {
         val up = waiting.filterValues { it.at <= now }
         for ((side, w) in up) {
             waiting -= side
-            knows[side] = w.event
-            ran[key(w.id, w.event, "")] = now
+            knows[side] = w.says
+            ran[key(w.id, w.event, w.says, "")] = now
         }
         return up.values.sortedBy { it.at }
     }
@@ -88,6 +108,9 @@ internal class EventLimit<T>(private val gapMs: Long) {
 
         /** The events that say how one thing is, and the thing. */
         private val SIDES = mapOf("charger" to "power", "unplug" to "power", "wifi" to NETWORK, "offline" to NETWORK)
+
+        /** The events whose states are too many for a limit each. */
+        private val ONE_LIMIT = setOf("alarm")
 
         private const val KEPT = 500
     }

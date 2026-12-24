@@ -1,8 +1,9 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:08]
+// LAST_UPDATED: [2026-12-24 Thu 13:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
 import com.dokar.quickjs.QuickJs
+import com.dokar.quickjs.QuickJsException
 import com.dokar.quickjs.QuickJsInterruptedException
 import com.dokar.quickjs.binding.JsObject
 import com.dokar.quickjs.binding.asyncFunction
@@ -31,10 +32,12 @@ class JsEngine : ScriptEngine {
         repl: Boolean,
         args: List<String>,
         event: Map<*, *>?,
+        modules: Map<String, String?>,
     ): String? {
         val js = synchronized(lifecycle) { QuickJs.create(Dispatchers.IO) }
         host.lang = ScriptLang.JS
         host.startClock(timeoutMs)
+        val began = RunClock.now()
         // QuickJS stops a run at its timeout only at points where the bytecode checks. Some built-ins
         // never check (Array.prototype.includes over 2^53 slots). Promise jobs that queue one another
         // stop at the timeout. The watchdog has the last word.
@@ -64,6 +67,11 @@ class JsEngine : ScriptEngine {
             js.evaluate<Any?>(GUARD, filename = "guard.js")
             js.evaluate<Any?>(TRANSACTION, filename = "transaction.js")
             js.evaluate<Any?>(SCREEN, filename = "screen.js")
+            if (modules.isNotEmpty()) {
+                addModules(js, modules, chunkName)
+                // Each evaluation has a timeout of its own. The modules' reading counts for the run's.
+                js.evaluationTimeoutMillis = (host.stretchedTo.coerceAtLeast(began + timeoutMs) - RunClock.now()).coerceAtLeast(1)
+            }
             // A REPL line that ends with log(…) has its line's handle as its value, which reads as {}: it prints nothing.
             if (repl) {
                 val value = js.evaluate<Any?>(code, filename = "$chunkName.js")
@@ -86,6 +94,30 @@ class JsEngine : ScriptEngine {
             // watchdog, still running, stops it.
             watchdog.use { synchronized(lifecycle) { js.close() } }
         }
+    }
+
+    /**
+     * Gives the script its `require` ([REQUIRE]). Each of [modules] is read here as a function that `require` calls the first
+     * time, so nothing of a module runs before that. Its file name is its own, for the line of an error, one line down as
+     * the script's is. A module that can't be read throws at its `require`, as in Lua, and says its line itself.
+     */
+    private suspend fun addModules(js: QuickJs, modules: Map<String, String?>, script: String) {
+        js.evaluate<Any?>("($REQUIRE)(${Json.stringify(modules.mapValues { it.value != null })});", filename = "require.js")
+        for ((name, code) in modules) {
+            if (code == null) continue
+            val label = ScriptEngine.moduleLabel(name, script)
+            try {
+                js.evaluate<Any?>("__kolahal_module(\"$name\", function (module, exports) {\n$code\n});", filename = "$label.js")
+            } catch (e: QuickJsInterruptedException) {
+                throw e
+            } catch (e: QuickJsException) {
+                val line = e.lineNumber?.minus(1)?.takeIf { it > 0 }
+                val why = e.message.orEmpty().lineSequence().first().removePrefix("SyntaxError: ")
+                val text = if (line == null) "$label: $why" else "$label:$line: $why"
+                js.evaluate<Any?>("__kolahal_module(\"$name\", null, ${Json.stringify(text)});", filename = "require.js")
+            }
+        }
+        js.evaluate<Any?>("delete globalThis.__kolahal_module;", filename = "require.js")
     }
 
     /** What the script's screen function that ran last returned, for [runScreen]. */
@@ -277,7 +309,7 @@ class JsEngine : ScriptEngine {
         // Your own lists, each behind the `@uses` item of its name ([HostData]). They read what is on the
         // phone and wait for nothing, so they are plain functions: no await. One HostData for the run: it
         // counts the todos the run changes. Each namespace must also be in guard.js `spaces`, below.
-        val data = HostData(host.context, host::may, host::live, host::logError)
+        val data = HostData(host.context, host::may, host::live, host::logError, host.eventChain)
         js.define("todos") {
             function("list") { toJs(data.todosList()) }
             function("setDone") { args -> data.todosSetDone(args.getOrNull(0), args.getOrNull(1)) }
@@ -684,6 +716,64 @@ class JsEngine : ScriptEngine {
                 },
               });
             })();
+        """.trimIndent()
+
+        /**
+         * Runs after [GUARD], for a script with an `@modules` line ([addModules]), with each module's name and whether its
+         * file is there. It makes `require(name)`, which runs the module once and gives its `module.exports` each time, and
+         * `__kolahal_module`, which takes the modules' functions in and is gone before the script's code runs. `require`
+         * only looks a name up: there is no path and no file behind it. What is used here is taken now.
+         */
+        val REQUIRE = """
+            (listed) => {
+              "use strict";
+              const g = globalThis, define = Object.defineProperty, create = Object.create, apply = Reflect.apply;
+              const Err = Error, TypeErr = TypeError, SyntaxErr = SyntaxError;
+              // Without a prototype: a name such as constructor finds nothing.
+              const files = create(null), done = create(null), opening = create(null), chain = create(null);
+              let depth = 0;
+              for (const name of Object.keys(listed)) files[name] = { there: listed[name], run: null, broken: "" };
+              define(g, "__kolahal_module", {
+                value: (name, run, broken) => { files[name].run = run; files[name].broken = broken; },
+                configurable: true,
+              });
+              define(g, "require", {
+                value: (name) => {
+                  if (typeof name !== "string") throw new TypeErr('require expects the name of a module\nSuch as require("forecast")');
+                  const kept = done[name];
+                  if (kept !== undefined) {
+                    if (kept.failed) throw kept.value;
+                    return kept.value;
+                  }
+                  const file = files[name];
+                  if (file === undefined) throw new Err("no module named '" + name + "'\nName it on the @modules line");
+                  if (!file.there) throw new Err("the module '" + name + "' is missing\nIts file isn't with this plugin");
+                  if (file.run === null) throw new SyntaxErr(file.broken);
+                  if (opening[name]) {
+                    let circle = "";
+                    for (let i = 0; i < depth; i++) circle += chain[i] + ", ";
+                    throw new Err("modules require each other in a circle: " + circle + name);
+                  }
+                  opening[name] = true;
+                  chain[depth++] = name;
+                  const module = { exports: {} };
+                  let failed = true, value;
+                  try {
+                    apply(file.run, module.exports, [module, module.exports]);
+                    value = module.exports;
+                    failed = false;
+                  } catch (e) {
+                    value = e;
+                  }
+                  opening[name] = false;
+                  depth--;
+                  done[name] = { failed, value };
+                  if (failed) throw value;
+                  return value;
+                },
+                writable: true, configurable: true,
+              });
+            }
         """.trimIndent()
     }
 }

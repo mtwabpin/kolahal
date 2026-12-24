@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 00:30]
+// LAST_UPDATED: [2026-12-24 Thu 13:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -67,15 +67,16 @@ class ApiDocsTest {
     fun luaApiIsDocumented() {
         val bound = luaBindings()
         assertTrue("parser found too few bindings: $bound", bound.size > 20)
-        // print is defined by the Lua prelude, not a Kotlin binding.
-        assertEquals(bound, documented(ScriptLang.LUA, setOf("print")))
+        // print and require are defined by the Lua prelude, not a Kotlin binding.
+        assertEquals(bound, documented(ScriptLang.LUA, setOf("print", "require")))
     }
 
     @Test
     fun jsApiIsDocumented() {
         val bound = jsBindings()
         assertTrue("parser found too few bindings: $bound", bound.size > 20)
-        assertEquals(bound, documented(ScriptLang.JS))
+        // require is defined by require.js, for a plugin with modules.
+        assertEquals(bound, documented(ScriptLang.JS, setOf("require")))
     }
 
     @Test

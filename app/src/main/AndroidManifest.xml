@@ -390,6 +390,11 @@
             android:name=".productivity.ReminderActionReceiver"
             android:exported="false" />
 
+        <!-- A plugin finished a todo, in :script: tells the main process, which runs the plugins on `@on todo`. -->
+        <receiver
+            android:name=".script.EventReceiver"
+            android:exported="false" />
+
         <!-- The buttons on a plugin's notification (notify's actions). -->
         <receiver
             android:name=".notify.NotificationActionReceiver"

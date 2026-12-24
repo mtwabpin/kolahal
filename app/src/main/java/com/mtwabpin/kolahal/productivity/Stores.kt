@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:49]
+// LAST_UPDATED: [2026-12-24 Thu 14:14]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
@@ -18,6 +18,8 @@ import com.mtwabpin.kolahal.data.Singleton
 import com.mtwabpin.kolahal.data.Stores
 import com.mtwabpin.kolahal.data.number
 import com.mtwabpin.kolahal.notify.Notifier
+import com.mtwabpin.kolahal.script.EventReceiver
+import com.mtwabpin.kolahal.script.TriggerDispatcher
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -364,7 +366,9 @@ class TodoStore private constructor(context: Context) {
         written.after(Unit)
     }
 
+    /** Marks todo [id] done, or open again. One that is done already gets a new time, and so goes to the top of the done ones. */
     fun setDone(id: Long, done: Boolean) {
+        if (mark(id, done)) return
         db.writableDatabase.update("todos", ContentValues().apply {
             put("done", if (done) 1 else 0)
             if (done) put("done_at", System.currentTimeMillis()) else putNull("done_at")
@@ -381,8 +385,11 @@ class TodoStore private constructor(context: Context) {
      * - A todo that is done already keeps the time it was done at. [setDone] would write a new
      *   time, which moves the todo to the top of the done ones.
      * - A call that changes nothing is not counted as a write.
+     * - This is the one place where a todo becomes done, whatever did it, so `@on todo` starts here. Undo ([restore])
+     *   and a restored backup only put back what was. [chain]: the scripts whose event runs led to it
+     *   ([com.mtwabpin.kolahal.script.EventCauses]).
      */
-    fun mark(id: Long, done: Boolean): Boolean {
+    fun mark(id: Long, done: Boolean, chain: Set<Long> = emptySet()): Boolean {
         val rows = db.writableDatabase.update("todos", ContentValues().apply {
             put("done", if (done) 1 else 0)
             if (done) put("done_at", System.currentTimeMillis()) else putNull("done_at")
@@ -390,6 +397,9 @@ class TodoStore private constructor(context: Context) {
         if (rows > 0) {
             syncReminder(id)
             written.after(Unit)
+            if (done) runCatching {
+                if (Singleton.inMainProcess) TriggerDispatcher.get(app).todoDone(id, chain) else EventReceiver.todoDone(app, id, chain)
+            }
         }
         return rows > 0
     }

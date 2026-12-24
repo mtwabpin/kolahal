@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:08]
+// LAST_UPDATED: [2026-12-24 Thu 13:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -15,16 +15,21 @@ import com.mtwabpin.kolahal.widgets.WidgetSize
  * - a call that needs a `@uses` line the script lacks, and a file it names outside `files` ([namedFiles]),
  * - `@` lines Kolahal doesn't know or can't read (`@evrey 1h`, `@at 25:00`, `@on unlok`,
  *   `@on notification com.example/chat`, `@widget graph`, `@icon sunn`, `@connects https://x.com/`).
+ * - `@modules` and `require` that don't agree ([modulesIssues]).
+ * A plugin's modules are read as its main file is, but for the header, which only the main file has.
  * These are hints, not errors. The script is saved either way.
  */
 object ScriptCheck {
-    /** Something to check on [line] (1-based). */
-    data class Issue(val line: Int, val text: String)
+    /** Something to check on [line] (1-based) of the main file, or of the module [file] (`forecast`). */
+    data class Issue(val line: Int, val text: String, val file: String? = null) {
+        /** Where it is, as the editor says it: `line 12`, or `forecast:12`. */
+        val place: String get() = if (file == null) "line $line" else "$file:$line"
+    }
 
     /** Every `@` line the header may have ([ScriptMeta]). */
     internal val DIRECTIVES = setOf(
         "command", "desc", "usage", "on", "uses", "secret", "option",
-        "title", "author", "version", "tags", "every", "at", "notify", "requires", "widget", "page", "shaders", "web", "share", "gives", "icon",
+        "title", "author", "version", "tags", "every", "at", "notify", "requires", "widget", "page", "shaders", "web", "modules", "share", "gives", "icon",
         "connects", "service", "terms", "content",
     )
 
@@ -184,7 +189,67 @@ object ScriptCheck {
 
     private val directive = Regex("""^\s*(--|//)\s*@(\w+)\b[ \t]*(.*)$""")
 
-    fun check(code: String, lang: ScriptLang): List<Issue> {
+    /** `require` where it is called or named, but not a field or a method of that name. */
+    private val requireRef = Regex("""(?<![.\w:$])require\b(?!\s*(?::|=(?!=)))""")
+    private val ownRequire = Regex("""\b(?:local|let|const|var|function)\s+require\b""")
+    private val requiredName = Regex("""\s*\(?\s*(["'`])([^"'`\\\n]*)\1""")
+
+    /** How many `require` calls of one file are read: enough for any plugin, and odd text ends soon. */
+    private const val REQUIRES_MAX = 500
+
+    /** Each `require` in [code]: where it is, and the name it is given, or null when that isn't a text. [body] is [CodeText.codeOnly]'s. */
+    private fun requires(code: String, body: String): List<Pair<Int, String?>> =
+        if (ownRequire.containsMatchIn(body)) emptyList()
+        else requireRef.findAll(body).take(REQUIRES_MAX).map { m ->
+            m.range.first to requiredName.matchAt(code, m.range.last + 1)?.groupValues?.get(2)
+        }.toList()
+
+    private fun lineAt(text: String, offset: Int) = text.substring(0, offset).count { it == '\n' } + 1
+
+    /**
+     * Where the `@modules` line of [code], the `require` calls and the files don't agree. [modules]: the text of each module
+     * by its name, null for one whose file is missing. Null when the files aren't known, and then only [code] is read.
+     * kolahal-scripts' tools/rules.mjs says the same.
+     */
+    private fun modulesIssues(code: String, lang: ScriptLang, modules: Map<String, String?>?): List<Issue> {
+        val out = ArrayList<Issue>()
+        val named = LinkedHashMap<String, Int>()
+        var hasLine = false
+        code.lines().forEachIndexed { i, line ->
+            val m = directive.find(line)?.takeIf { it.groupValues[2] == "modules" } ?: return@forEachIndexed
+            hasLine = true
+            ScriptMeta.usesNames(m.groupValues[3]).filter(PluginPack::isModuleName).forEach { named.putIfAbsent(it, i + 1) }
+        }
+        val called = requires(code, CodeText.codeOnly(code, lang)).map { (at, name) -> Triple(null as String?, lineAt(code, at), name) } +
+            modules.orEmpty().flatMap { (file, text) ->
+                if (text == null) emptyList()
+                else requires(text, CodeText.codeOnly(text, lang)).map { (at, name) -> Triple(file, lineAt(text, at), name) }
+            }
+        if (named.isEmpty()) {
+            // A line that names none has an issue of its own.
+            if (!hasLine) called.firstOrNull()?.let { (_, line, _) ->
+                out += Issue(line, "require needs a `${if (lang == ScriptLang.LUA) "--" else "//"} @modules` line")
+            }
+            return out
+        }
+        if (named.size > PluginPack.MAX_MODULES) out += Issue(
+            named.values.first(), "@modules names ${named.size} modules: at most ${PluginPack.MAX_MODULES}"
+        )
+        for ((file, line, name) in called) if (name != null && name !in named) out += Issue(line, "require: '$name' isn't on the @modules line", file)
+        if (modules != null) for ((name, line) in named) {
+            // One over the most is left out of what a run gets, and has been said.
+            if (name !in modules) continue
+            if (modules[name] == null) out += Issue(line, "@modules $name: its file $name.${lang.ext} is missing")
+            else if (called.none { it.third == name || it.third == null }) out += Issue(line, "@modules $name isn't used: nothing requires it")
+        }
+        return out
+    }
+
+    /**
+     * What the editor says of the plugin with the main file [code] and its [modules]: the text of each by its name, null for
+     * one whose file is missing. Null when its files aren't known. The main file's issues come first.
+     */
+    fun check(code: String, lang: ScriptLang, modules: Map<String, String?>? = null): List<Issue> {
         val lines = code.lines()
         val out = ArrayList<Issue>()
         // The lines of which only the first counts, as they come.
@@ -192,7 +257,7 @@ object ScriptCheck {
 
         lines.forEachIndexed { i, line ->
             val m = directive.find(line) ?: return@forEachIndexed
-            val (_, name, rest) = m.destructured
+            val (mark, name, rest) = m.destructured
             when (name) {
                 !in DIRECTIVES -> out += Issue(
                     i + 1,
@@ -214,8 +279,13 @@ object ScriptCheck {
                     ?.let { out += Issue(i + 1, "@at $it isn't a time: HH:mm, such as 07:30") }
 
                 // An unknown event, a package name that isn't one, or one after an event other than notification.
-                "on" -> ScriptMeta.readOn(rest).problems.firstOrNull()
-                    ?.let { out += Issue(i + 1, it.second) }
+                "on" -> {
+                    val read = ScriptMeta.readOn(rest)
+                    read.problems.firstOrNull()?.let { out += Issue(i + 1, it.second) }
+                    // An event of [EventTable] about your data runs nothing without its item.
+                    for ((event) in read.events) EventTable.row(event)?.uses?.takeIf { it !in ScriptMeta.uses(code) }
+                        ?.let { out += Issue(i + 1, "@on $event needs a `$mark @uses $it` line") }
+                }
                 // Read the names the same way a run does: a name in capitals, or after a tab, counts.
                 "uses" -> ScriptMeta.usesNames(rest).firstOrNull { it !in ScriptMeta.USES }
                     ?.let {
@@ -253,6 +323,13 @@ object ScriptCheck {
                         ?.let { out += Issue(i + 1, "@web $it isn't a web file's name: small letters, digits and -, at most 40, then .html, .css, .js or .svg") }
                 }
 
+                "modules" -> {
+                    val names = ScriptMeta.usesNames(rest)
+                    if (names.isEmpty()) out += Issue(i + 1, "@modules needs the names of its other code files, such as forecast, icons")
+                    names.firstOrNull { !PluginPack.isModuleName(it) }
+                        ?.let { out += Issue(i + 1, "@modules $it isn't a module's name: small letters, digits and -, at most 40, without its ending") }
+                }
+
                 "gives" -> ScriptMeta.usesNames(rest).firstOrNull { !ShaderValues.NAME.matches(it) }
                     ?.let { out += Issue(i + 1, "@gives $it isn't a name: small letters, digits, - and _, at most 20") }
 
@@ -287,22 +364,41 @@ object ScriptCheck {
             )
         }
 
+        out += modulesIssues(code, lang, modules)
+        val uses = ScriptMeta.uses(code)
+        out += codeIssues(code, lang, uses, file = null)
+        val inModules = modules.orEmpty().flatMap { (file, text) ->
+            if (text == null) emptyList()
+            else (headerIssues(file, text) + codeIssues(text, lang, uses, file) + out.filter { it.file == file }).distinct().sortedBy { it.line }
+        }
+        return out.filter { it.file == null }.distinct().sortedBy { it.line } + inModules
+    }
+
+    /** The header lines of the module [file], whose text is [code]: they do nothing there. */
+    private fun headerIssues(file: String, code: String): List<Issue> = code.lines().mapIndexedNotNull { i, line ->
+        directive.find(line)?.groupValues?.get(2)?.takeIf { it in DIRECTIVES }
+            ?.let { Issue(i + 1, "@$it counts for nothing in a module: only the main file has a header", file) }
+    }
+
+    /** What [code] calls that the API doesn't have, or that needs a `@uses` line the plugin lacks: it has [uses]. [file]: as [Issue.file]. */
+    private fun codeIssues(code: String, lang: ScriptLang, uses: Set<String>, file: String?): List<Issue> {
+        val out = ArrayList<Issue>()
         // The code without its comments and the text of its strings ([CodeText.codeOnly]): a note about `http.get`
         // is not a call, and neither is "kolahal-backup.json" or "notes.txt".
         val body = CodeText.codeOnly(code, lang)
-        fun lineOf(offset: Int) = body.substring(0, offset).count { it == '\n' } + 1
-        val uses = ScriptMeta.uses(code)
+        fun lineOf(offset: Int) = lineAt(body, offset)
         for ((use, call) in NEEDS) {
             if (use in uses) continue
             val hit = call.find(body) ?: continue
             out += Issue(
                 lineOf(hit.range.first),
-                "${hit.value.replace(Regex("\\s"), "")} needs a `${usesLine(lang, use)}` line"
+                "${hit.value.replace(Regex("\\s"), "")} needs a `${usesLine(lang, use)}` line",
+                file,
             )
         }
 
         if (PluginFolders.USES !in uses) for ((offset, what) in namedFiles(code, body)) {
-            out += Issue(lineOf(offset), "$what needs a `${usesLine(lang, PluginFolders.USES)}` line")
+            out += Issue(lineOf(offset), "$what needs a `${usesLine(lang, PluginFolders.USES)}` line", file)
         }
 
         val docs = ApiDocs.all.filter { lang in it.langs }
@@ -323,9 +419,11 @@ object ScriptCheck {
                                 .minByOrNull { CommandParsing.editDistance(it, "$ns.$member") }
                                 ?.takeIf { CommandParsing.editDistance(it, "$ns.$member") <= 2 }
                                 ?.let { ": $it?" } ?: ""
-                            ))
+                            ),
+                    file,
+                )
             }
         }
-        return out.distinct().sortedBy { it.line }
+        return out
     }
 }

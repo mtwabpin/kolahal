@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:33]
+// LAST_UPDATED: [2026-12-24 Thu 13:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -15,7 +15,8 @@ import party.iroiro.luajava.lua54.Lua54
 
 /**
  * Native Lua 5.4 through LuaJava. Each run gets a fresh, sandboxed state with no `java` bridge,
- * `io`, `package`/`require`, `debug`, or process-level `os` functions.
+ * `io`, `package`, `debug`, or process-level `os` functions. Lua's own `require` is gone too: a script with an
+ * `@modules` line gets one that knows its modules and nothing else.
  * An instruction-count hook enforces the timeout and coroutine cancellation.
  */
 class LuaEngine : ScriptEngine {
@@ -28,6 +29,7 @@ class LuaEngine : ScriptEngine {
         repl: Boolean,
         args: List<String>,
         event: Map<*, *>?,
+        modules: Map<String, String?>,
     ): String? = withContext(Dispatchers.IO) {
         val ctx = coroutineContext
         // When the script is stopped. A screen of its own moves it on, for each call of the script's.
@@ -68,6 +70,11 @@ class LuaEngine : ScriptEngine {
             lua.setGlobal("event")
             lua.pushValue(host.options)
             lua.setGlobal("options")
+            if (modules.isNotEmpty()) {
+                // A missing file is false: nil would leave its name out, and `require` tells the two apart.
+                lua.pushValue(modules.mapValues { it.value ?: false })
+                lua.setGlobal("__kolahal_modules")
+            }
             lua.run(PRELUDE)
 
             lua.getGlobal("__kolahal_main")
@@ -345,7 +352,7 @@ class LuaEngine : ScriptEngine {
         lua.table("form", "error" to { l: Lua -> host.formError(l.str(1).orEmpty(), l.str(2)); 0 })
         lua.table("web", "open" to { l: Lua -> l.push(host.webOpen(l.checkString())); 1 })
         // Your own lists, each behind the `@uses` item of its name ([HostData]). One HostData for the run: it counts the todos the run changes.
-        val data = HostData(host.context, host::may, host::live, host::logError)
+        val data = HostData(host.context, host::may, host::live, host::logError, host.eventChain)
         lua.table(
             "todos",
             "list" to { l: Lua -> l.pushValue(data.todosList()); 1 },
@@ -785,6 +792,37 @@ class LuaEngine : ScriptEngine {
 
             local src, name = __kolahal_src, __kolahal_name
             __kolahal_check, __kolahal_src, __kolahal_name = nil, nil, nil
+
+            -- require("forecast"), for a script with an `@modules` line: runs the module's code in this same sandbox, once,
+            -- and returns its value each time. It only looks its name up in the texts the run was given: there is no path,
+            -- no file and nothing of Lua's own package library behind it.
+            local modules = __kolahal_modules
+            __kolahal_modules = nil
+            if modules then
+              local done, opening, chain = {}, {}, {}
+              require = function(module)
+                if type(module) ~= "string" then error('require expects the name of a module\nSuch as require("forecast")', 2) end
+                local kept = done[module]
+                if kept then
+                  if kept.failed then error(kept.value, 0) end
+                  return kept.value
+                end
+                local code = modules[module]
+                if code == nil then error("no module named '" .. module .. "'\nName it on the @modules line", 2) end
+                if code == false then error("the module '" .. module .. "' is missing\nIts file isn't with this plugin", 2) end
+                if opening[module] then
+                  error("modules require each other in a circle: " .. concat(chain, ", ") .. ", " .. module, 2)
+                end
+                local depth = #chain
+                opening[module], chain[depth + 1] = true, module
+                local fn, err = realload(code, "=" .. (module == name and "modules/" .. module or module), "t")
+                local res = fn and pack(rawpcall(fn)) or { false, err }
+                opening[module], chain[depth + 1] = nil, nil
+                done[module] = { failed = not res[1], value = res[2] }
+                if not res[1] then error(res[2], 0) end
+                return res[2]
+              end
+            end
 
             local function render(v)
               if type(v) == "table" then

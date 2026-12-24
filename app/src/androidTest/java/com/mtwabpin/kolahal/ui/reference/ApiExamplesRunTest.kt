@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 10:48]
+// LAST_UPDATED: [2026-12-24 Thu 13:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.reference
 
@@ -141,6 +141,8 @@ class ApiExamplesRunTest {
 
     private companion object {
         val NOT_RUN = setOf(
+            // A second file, which an example alone doesn't have.
+            "require",
             // The network, or a site that isn't there.
             "http.get", "http.cached", "http.request", "rss.fetch", "rss.fresh", "rss.parse",
             "secrets.get", "backup.text", "backup.zip", "backup.files", "http.base64",

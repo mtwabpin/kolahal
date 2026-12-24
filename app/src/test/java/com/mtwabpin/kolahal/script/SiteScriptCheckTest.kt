@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:24]
+// LAST_UPDATED: [2026-12-24 Thu 13:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -24,7 +24,7 @@ import java.io.File
  * - site/src/lib/rules.mjs, kolahal-scripts' rules, copied by site/scripts/copy-rules.mjs. Its lists must be the
  *   app's. When they aren't, change tools/rules.mjs in kolahal-scripts (on the branch of this version), then
  *   copy it again.
- * - site/scripts/plugin-cases.json, plugins and what each is read to use. The app reads them here, and rules.mjs in
+ * - site/scripts/plugin-cases.json, plugins, some with modules, and what each is read to use. The app reads them here, and rules.mjs in
  *   site/scripts/check-rules.mjs, so that the page says what a run may do.
  */
 class SiteScriptCheckTest {
@@ -121,17 +121,21 @@ class SiteScriptCheckTest {
             val about = "${case.getString("about")} (${case.getString("lang")})\n$code\n"
             val reads = case.words("reads")
             val uses = case.words("uses")
-            assertEquals(about, reads, listOfNotNull(
+            if (!case.has("modules")) assertEquals(about, reads, listOfNotNull(
                 "status".takeIf { ScriptMeta.setsStatus(code) },
                 "notify".takeIf { ScriptMeta.postsNotifications(code) },
             ))
-            // One read of the code for both of them.
-            val parsed = ScriptMeta.Parsed(code)
+            // One read of the code for both of them. A case's `modules` are the plugin's other code files, by name.
+            val texts = case.optJSONObject("modules")
+            val modules = texts?.let { t -> ScriptMeta.modules(code).filter(t::has).associateWith { t.getString(it) } }.orEmpty()
+            val parsed = ScriptMeta.Parsed(code, modules.values)
             assertEquals(about, listOf("status", "notify").map { it in reads }, listOf(parsed.setsStatus, parsed.postsNotifications))
             val (internet, others) = uses.partition { it == ScriptAccess.INTERNET }
-            assertEquals(about, internet + listOfNotNull(ScriptAccess.HEADER.takeIf { "status" in reads }) + others, ScriptAccess.switchable(code))
+            assertEquals(about, internet + listOfNotNull(ScriptAccess.HEADER.takeIf { "status" in reads }) + others, ScriptAccess.switchable(code, modules = modules))
             val lang = ScriptLang.entries.first { it.ext == case.getString("lang") }
-            val said = ScriptCheck.check(code, lang).map { it.text }
+            val issues = ScriptCheck.check(code, lang, if (texts == null) null else ScriptMeta.modules(code).associateWith { modules[it] })
+            val said = issues.map { it.text }
+            if (case.has("says")) assertEquals(about, case.words("says"), issues.map { "${it.file?.plus(":").orEmpty()}${it.line}: ${it.text}" })
             assertEquals(about, case.words("needs"), ScriptMeta.USES.filter { use -> said.any { it.endsWith("@uses $use` line") } })
             assertEquals(about, case.optString("warning").ifEmpty { null },
                 ScriptAccess.warning(ScriptAccess.privateWithInternet(ScriptAccess.asksFor(code))))

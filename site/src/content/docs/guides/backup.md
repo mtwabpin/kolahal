@@ -20,7 +20,7 @@ the system file picker. The zip contains:
 - the font you imported with `font import`
 - aliases
 - hidden apps, custom labels and pinned favorites
-- every plugin with its code, the shaders and web files it brought, timers, notification flag and on/off state
+- every plugin with its code and its [modules](/scripting/overview/#several-code-files), the shaders and web files it brought, timers, notification flag and on/off state
 - your own [shaders](/scripting/shaders/), those you edited and those in use, with their code. The other installed ones from
   kolahal-scripts are in it by name, and Kolahal downloads them again after an import
 - the photos you chose for shaders ([A photo](/scripting/shaders/#a-photo))
@@ -200,10 +200,14 @@ To import plugins from files:
 2. Tap **Add plugin → Import a file**.
 3. Pick one or more files in the file manager.
 
+For a plugin with [several code files](/scripting/overview/#several-code-files), pick its main file and its modules together, or
+the zip that **Export** saved.
+
 The file name becomes the plugin name. If you import a file with the same name again, it updates the plugin.
 Imported plugins are switched off. Review the plugin, then turn it on with its switch or with `plugin on <name>`.
 
-To save a plugin as a file, tap the plugin and use **Export** in its sheet.
+To save a plugin as a file, tap the plugin and use **Export** in its sheet. A plugin with modules is saved as a zip with all its
+code files.
 
 ## Folder sync
 
@@ -218,6 +222,7 @@ If a plugin changed but `kolahal.json` doesn't list it, the plugin keeps your ti
 
 Folder sync is useful if you keep plugins in a synced folder or in a git repository on your computer.
 
+- The modules of a plugin are in `modules/<plugin name>/` in the folder.
 - An export deletes only the files of plugins you deleted on this phone since its last export.
   It never deletes files that another phone put there.
 - Plugins from a backup or from the folder are imported switched off, like plugins from any file.

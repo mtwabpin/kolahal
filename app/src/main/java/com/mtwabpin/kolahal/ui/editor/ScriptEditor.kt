@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:41]
+// LAST_UPDATED: [2026-12-24 Thu 13:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.editor
 
@@ -186,16 +186,21 @@ fun ScriptEditor(
     // The same script opened again from an error's line.
     LaunchedEffect(jumps) { jumps.collect { state.goTo = it } }
 
-    /** "Saved", what saving changed, and the first issue [com.mtwabpin.kolahal.script.ScriptCheck] finds (a tap goes to its line). */
+    val context = androidx.compose.ui.platform.LocalContext.current
+
+    /**
+     * "Saved", what saving changed, and the first issue [com.mtwabpin.kolahal.script.ScriptCheck] finds (a tap goes to its
+     * line). One in a module says which, and a tap goes nowhere: this is the main file.
+     */
     fun savedMessage(text: String, changed: String?): EditorMessage {
         val head = listOfNotNull("Saved", changed).joinToString(" · ")
-        val issues = com.mtwabpin.kolahal.script.ScriptCheck.check(text, script.lang)
+        val issues = com.mtwabpin.kolahal.script.PluginModules.issues(context, script, text)
         val first = issues.firstOrNull() ?: return EditorMessage(head, EditorMessage.Kind.OK)
         val more = if (issues.size > 1) " (and ${issues.size - 1} more)" else ""
         return EditorMessage(
-            "$head · line ${first.line}: ${first.text}$more",
+            "$head · ${first.place}: ${first.text}$more",
             EditorMessage.Kind.ERROR,
-            first.line
+            first.line.takeIf { first.file == null }
         )
     }
 
@@ -520,7 +525,6 @@ fun ScriptEditor(
         ChangedElsewhere(file, state, script.code, overwrite) { conflict = null }
     }
     if (closingGone) {
-        val context = androidx.compose.ui.platform.LocalContext.current
         EditorQuestion(
             title = "$file was deleted",
             text = "Your changes can't be saved to it. Copy them before closing?",

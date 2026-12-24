@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 00:30]
+// LAST_UPDATED: [2026-12-24 Thu 13:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -46,7 +46,7 @@ import kotlin.math.floor
  * - Only text, numbers and true or false, and a todo's `tags`, a list of texts, so a row reaches Lua
  *   and JavaScript as a plain table or object, and its tags as a plain table or array.
  *
- * The engines make one for each run: `HostData(host.context, host::may, host::live, host::logError)`.
+ * The engines make one for each run: `HostData(host.context, host::may, host::live, host::logError, host.eventChain)`.
  * The argument checks and the rows are functions outside the class, below. They need no Android,
  * so JVM tests call them (HostDataTest).
  */
@@ -58,6 +58,8 @@ internal class HostData(
     private val live: () -> Unit,
     /** [HostApi.logError]: an error line in the run's log. */
     private val logError: (String) -> Unit = {},
+    /** [HostApi.eventChain]: the scripts that get no run for a todo this one finishes. */
+    private val eventChain: Set<Long> = emptySet(),
 ) {
     /** `todos.list()`: the todos in the list's order, the open ones (pinned first) then the done ones, as the `todo` command lists them. */
     fun todosList(): List<Map<String, Any?>> {
@@ -89,7 +91,7 @@ internal class HostData(
             if (todoChanges == MAX_TODO_CHANGES + 1) logError("todos.setDone: more than $MAX_TODO_CHANGES calls in one run\nThe rest change nothing")
             return false
         }
-        val changed = TodoStore.get(context).mark(todo, to)
+        val changed = TodoStore.get(context).mark(todo, to, eventChain)
         if (changed) tellHome(context, TodoStore.ACTION_CHANGED)
         return changed
     }

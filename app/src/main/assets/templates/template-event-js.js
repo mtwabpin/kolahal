@@ -9,9 +9,9 @@
 // The JavaScript version of template-event. It tells you how much a charge added, and how long it
 // took. Nothing leaves the phone.
 //
-// The @on line lists the events it runs on: unlock, charger, unplug, wifi, offline, boot, headset,
-// and notification (which also needs `@uses notifications`). A run gets `event`; event.name says
-// which one it was.
+// The @on line lists the events it runs on. Some are unlock, charger, unplug, wifi, offline, battery
+// and screen-off; the plugin guide has them all. notification, todo and reminder also need an @uses
+// line. A run gets `event`; event.name says which one it was.
 
 if (!event) {
   // Run by hand (`plugin run template-event-js`): no event, so say what it does.

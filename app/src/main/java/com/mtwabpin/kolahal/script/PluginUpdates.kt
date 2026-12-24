@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:31]
+// LAST_UPDATED: [2026-12-24 Thu 13:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -87,7 +87,7 @@ object PluginUpdates {
             val e = official[s.name] ?: return@mapNotNull null
             val origin = originOf(s.name) ?: return@mapNotNull null
             val updates = origin.source == ScriptCatalog.SOURCE &&
-                    s.code == origin.code &&
+                    !origin.edited(s) &&
                     e.stamp != origin.sha256 &&
                     e.lang == s.lang &&
                     (e.requires == null || !ScriptMeta.isNewer(e.requires, kolahal))

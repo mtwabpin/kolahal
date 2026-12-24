@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:41]
+// LAST_UPDATED: [2026-12-24 Thu 14:12]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -123,6 +123,8 @@ class HostApi(
     private val widgetIssue: String? = null,
     /** When the code this run has was last changed, 0 for never ([ScriptRepository.changedAtOf]). Null: not known, and it counts as current. */
     private val codeChangedAt: Long? = null,
+    /** In a run that an event started: the ids of its script, and of those whose event runs led to the event ([EventCauses]). Empty in any other run. */
+    internal val eventChain: Set<Long> = emptySet(),
 ) {
     class Secrets(val declared: List<ScriptMeta.Secret>, val values: Map<String, String>)
 
@@ -1136,7 +1138,11 @@ class HostApi(
 
     /** `reminders.add(text, time, opts?)`: sets a reminder ([PluginItems.reminder]) and returns its id. */
     fun remindersAdd(text: Any?, time: Any?, opts: Any?): Long =
-        adding("reminders.add") { PluginItems.addReminder(context, text, time, opts, ::redact) }
+        adding("reminders.add") {
+            PluginItems.addReminder(context, text, time, opts, ::redact).also { id ->
+                runCatching { EventCauses.addedReminder(context, id, eventChain) }
+            }
+        }
 
     /**
      * Runs [add] for [call], when `@uses add` is allowed and the run has added fewer than [PluginItems.MAX]. With its
@@ -1789,10 +1795,12 @@ class HostApi(
         val filter = com.mtwabpin.kolahal.control.Dnd.filterOf(mode)
             ?: throw IllegalArgumentException("device.setDnd: mode must be off, on, priority, alarms or none")
         live()
-        return may("dnd", "device.setDnd") && com.mtwabpin.kolahal.control.Dnd.set(
-            context,
-            filter
-        ) == com.mtwabpin.kolahal.control.Dnd.Result.DONE
+        if (!may("dnd", "device.setDnd")) return false
+        // Before the change: Android's word of it may come at once.
+        val noted = runCatching { EventCauses.settingDnd(context, filter, eventChain) }.getOrDefault(emptyList())
+        val done = com.mtwabpin.kolahal.control.Dnd.set(context, filter) == com.mtwabpin.kolahal.control.Dnd.Result.DONE
+        if (!done) runCatching { EventCauses.dndNotSet(context, noted) }
+        return done
     }
 
     /** The work profile: `on` or `paused`. Nil when there is none, or when it's switched off for the script. */

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:30]
+// LAST_UPDATED: [2026-12-24 Thu 13:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -97,6 +97,9 @@ class ScriptWorker(context: Context, params: WorkerParameters) :
         /** A JSON object for the script's `event` global (only for event, timer and daily-time runs). */
         const val KEY_EVENT = "event"
 
+        /** For an event's run: the scripts whose event runs led to the event ([EventCauses]). Not in `event`, as it is not the script's business. */
+        const val KEY_CHAIN = "chain"
+
         /** The line of the typed command that started this run ([LogContext.FROM]). */
         const val KEY_FROM = "from"
 
@@ -191,7 +194,7 @@ internal object ScriptRun {
         val logs = LogRepository.get(ctx)
         val scripts = ScriptRepository.get(ctx)
 
-        val script = if (scriptId >= 0) scripts.byId(scriptId) ?: return true else null
+        val script = if (scriptId >= 0) scripts.forRun(scriptId) ?: return true else null
         val share = inputData.getString(ScriptWorker.KEY_SHARE)
         // Switched off between your tap and now.
         if (script != null && !script.enabled && inputData.getBoolean(ScriptWorker.KEY_IF_ON, false)) {
@@ -211,6 +214,7 @@ internal object ScriptRun {
         val code = script?.code ?: inputData.getString(ScriptWorker.KEY_CODE) ?: return false
         val name = script?.name ?: inputData.getString(ScriptWorker.KEY_NAME) ?: lang.ext
         val repl = script == null
+        val modules = script?.required.orEmpty()
         val args =
             inputData.getNullableStringArray(ScriptWorker.KEY_ARGS)?.filterNotNull().orEmpty()
         val event = inputData.getString(ScriptWorker.KEY_EVENT)
@@ -218,14 +222,18 @@ internal object ScriptRun {
         val from = inputData.getLong(ScriptWorker.KEY_FROM, -1L).takeIf { it >= 0 }
         // You started the run, not a timer or an event.
         val interactive = inputData.getBoolean(ScriptWorker.KEY_INTERACTIVE, false)
-        // The run may have been queued before a switch went off or the code changed. So the event (or, for
-        // a notification, reading notifications and the apps its `@on` line names) is checked again when the run starts.
+        // The run may have been queued before a switch went off or the code changed. So the event, the item it needs
+        // ([ScriptMeta.EVENT_USES]) and the apps its `@on notification` line names are checked again when the run starts.
         val on = event?.get("name") as? String
         // A sample event run from the editor was asked for, so it always runs.
         if (script != null && on != null && on in ScriptMeta.EVENTS && !interactive &&
-            (!script.grants.allows(on) || (on == "notification" && (!script.grants.allows("notifications") ||
-                    !ScriptMeta.runsFor(ScriptMeta.parse(script.code).notificationApps, event?.get("pkg") as? String))))
+            (!script.grants.runsOn(on) || (on == "notification" &&
+                    !ScriptMeta.runsFor(ScriptMeta.parse(script.code).notificationApps, event?.get("pkg") as? String)))
         ) return true
+        // What an event's run changes runs neither this script nor those that led to the event. A sample's run is yours.
+        val chain = EventCauses.chainOf(
+            script?.id, on, interactive, inputData.getLongArray(ScriptWorker.KEY_CHAIN)?.toSet().orEmpty()
+        )
         // The same for a run the script set for itself: it may have waited in the queue for a network.
         if (script != null && on == PlannedRuns.USES && !interactive && !PlannedRuns.may(script)) return true
         // A pinned status line's refresh runs every few seconds while home shows it, and a widget's run
@@ -313,6 +321,7 @@ internal object ScriptRun {
             gives = script?.let { ScriptMeta.gives(it.code) }.orEmpty(),
             widgetIssue = script?.let { ScriptCheck.widgetKindIssue(it.code) },
             codeChangedAt = script?.let { it.changedAt ?: 0L },
+            eventChain = chain,
         )
         host.job = currentCoroutineContext()[Job]
         host.handover = handover
@@ -340,10 +349,10 @@ internal object ScriptRun {
             val until = { host.stretchedTo + 2_000 }
             val given = if (shared != null) host.shared(shared) else host.withSample(event)
             val result = if (handover == null) ScreenRuns.limited(most, null, until) {
-                engine.run(code, name, host, ScriptWorker.TIMEOUT_MS, repl, args, given)
+                engine.run(code, name, host, ScriptWorker.TIMEOUT_MS, repl, args, given, modules)
             } else ScreenRuns.limited(most, handover, until) {
                 // Only its code has the limit of a run. Its screen goes on for as long as it shows.
-                engine.run(code, name, host, ScriptWorker.TIMEOUT_MS, repl, args, given)
+                engine.run(code, name, host, ScriptWorker.TIMEOUT_MS, repl, args, given, modules)
             }
             // Stopped just as its code ended: its result and what it kept for its end belong to the run that comes again.
             currentCoroutineContext().ensureActive()
@@ -399,7 +408,11 @@ internal object ScriptRun {
                 repl,
                 host::redact,
                 errorLine = { errorLine(it, lang, name) },
-                timeoutS = limitSeconds(started, host.stretchedTo))
+                timeoutS = limitSeconds(started, host.stretchedTo),
+                modules = modules.keys,
+                place = {
+                    errorPlace(it.message.orEmpty(), (it as? com.dokar.quickjs.QuickJsException)?.stack, lang, name, modules.keys)
+                })
             // An item not decided yet stopped it: the offer to allow it, below, is the only line.
             if (outcome.switchOff && askedInstead(stop, host.undecided, asks = script != null && interactive)) failed = outcome.line
             else fail(outcome.line, if (outcome.extra.isEmpty()) errorCtx else errorCtx + outcome.extra)

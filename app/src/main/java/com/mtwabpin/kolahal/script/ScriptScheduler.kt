@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:18]
+// LAST_UPDATED: [2026-12-24 Thu 14:12]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -10,6 +10,7 @@ import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequest
 import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.Operation
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.multiprocess.RemoteListenableWorker
@@ -57,7 +58,7 @@ object ScriptScheduler {
         val minutes = script.intervalMin.coerceAtLeast(MIN_INTERVAL_MIN).toLong()
         val request = PeriodicWorkRequestBuilder<ScriptWorker>(minutes, TimeUnit.MINUTES)
             // Only a script that goes online waits for a network. A battery log runs offline too.
-            .apply { if (ScriptMeta.parse(script.code).goesOnline) setConstraints(online()) }
+            .apply { if (script.parsed.goesOnline) setConstraints(online()) }
             .setInputData(remoteData(context) {
                 putLong(ScriptWorker.KEY_SCRIPT_ID, script.id)
                 putBoolean(ScriptWorker.KEY_SCHEDULED, true)
@@ -148,7 +149,7 @@ object ScriptScheduler {
     fun runScheduled(context: Context, script: Script, event: String, args: List<String> = emptyList(), queue: String? = null) {
         val request = OneTimeWorkRequestBuilder<ScriptWorker>()
             .apply {
-                if (ScriptMeta.parse(script.code).goesOnline) setConstraints(online())
+                if (script.parsed.goesOnline) setConstraints(online())
             }
             .setInputData(remoteData(context) {
                 putLong(ScriptWorker.KEY_SCRIPT_ID, script.id)
@@ -199,10 +200,20 @@ object ScriptScheduler {
         com.mtwabpin.kolahal.data.Quietly.run(context, "Removing timers of plugins with a screen") {
             ScriptRepository.get(context).dropScreenTimers()
         }
+        com.mtwabpin.kolahal.data.Quietly.run(context, "Checking the plugins' files") {
+            ScriptRepository.get(context).settleModules()
+        }
         Stores.DAILY_SCHEDULE.open(context)
             .edit { putLong(KEY_SYNCED_AT, System.currentTimeMillis()) }
         val wm = WorkManager.getInstance(context)
-        ScriptRepository.get(context).all().forEach { s ->
+        val version = ScriptRepository.version.get()
+        val all = ScriptRepository.get(context).all()
+        // The same read says which events to listen for: at a start this is where they are known.
+        // A header it can't read must not keep the scripts from their timers.
+        com.mtwabpin.kolahal.data.Quietly.run(context, "Reading the plugins' events") {
+            TriggerDispatcher.get(context).scriptsRead(all, version)
+        }
+        all.forEach { s ->
             com.mtwabpin.kolahal.data.Quietly.run(context, "Scheduling ${s.name}") {
                 syncDaily(context, s)
                 syncInterval(context, wm, s)
@@ -450,7 +461,7 @@ object ScriptScheduler {
         val wm = WorkManager.getInstance(context)
         val queue = refreshQueue(script.id)
         val request = OneTimeWorkRequestBuilder<ScriptWorker>()
-            .apply { if (ScriptMeta.parse(script.code).goesOnline) setConstraints(online()) }
+            .apply { if (script.parsed.goesOnline) setConstraints(online()) }
             .setInputData(remoteData(context) {
                 putLong(ScriptWorker.KEY_SCRIPT_ID, script.id)
                 putBoolean(ScriptWorker.KEY_SCHEDULED, true)
@@ -481,8 +492,10 @@ object ScriptScheduler {
     /**
      * One non-interactive run started by a device event (`@on`). [payload] becomes the script's
      * `event` global. The worker skips the run if the script was disabled in the meantime.
+     * [chain]: the scripts whose event runs led to the event ([EventCauses]). Returns WorkManager's word that the run is stored,
+     * or null when there is none, as the payload is too big.
      */
-    fun runForEvent(context: Context, scriptId: Long, payload: Map<String, Any?>) {
+    fun runForEvent(context: Context, scriptId: Long, payload: Map<String, Any?>, chain: Set<Long> = emptySet()): Operation? {
         // If the payload is too big for WorkManager's data (a long notification in a script with many bytes
         // per character), its texts are cut shorter until it fits. The run is not dropped.
         var trimmed = payload
@@ -494,10 +507,10 @@ object ScriptScheduler {
                 trimmed.mapValues { (_, v) -> if (v is String && v.length > cap) v.take(cap) + "…" else v }
             json = Json.stringify(trimmed)
         }
-        if (storedSize(json) > MAX_INLINE_CODE) return
+        if (storedSize(json) > MAX_INLINE_CODE) return null
         // One script's event runs happen one after another, never side by side with itself (its store,
         // rss.fresh's seen items). A burst of events queues instead of piling up runs.
-        WorkManager.getInstance(context).enqueueUniqueWork(
+        return WorkManager.getInstance(context).enqueueUniqueWork(
             "script-$scriptId-events",
             androidx.work.ExistingWorkPolicy.APPEND_OR_REPLACE,
             OneTimeWorkRequestBuilder<ScriptWorker>()
@@ -505,6 +518,7 @@ object ScriptScheduler {
                     putLong(ScriptWorker.KEY_SCRIPT_ID, scriptId)
                     putBoolean(ScriptWorker.KEY_SCHEDULED, true)
                     putString(ScriptWorker.KEY_EVENT, json)
+                    if (chain.isNotEmpty()) putLongArray(ScriptWorker.KEY_CHAIN, chain.toLongArray())
                 })
                 .addTag("script")
                 .build(),

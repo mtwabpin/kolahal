@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:25]
+// LAST_UPDATED: [2026-12-24 Thu 13:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -23,6 +23,7 @@ import com.mtwabpin.kolahal.script.LineDiff
 import com.mtwabpin.kolahal.script.PlannedRuns
 import com.mtwabpin.kolahal.script.PluginData
 import com.mtwabpin.kolahal.script.PluginFolders
+import com.mtwabpin.kolahal.script.PluginModules
 import com.mtwabpin.kolahal.script.PluginParts
 import com.mtwabpin.kolahal.script.PluginTemplates
 import com.mtwabpin.kolahal.script.ScriptAccess
@@ -243,7 +244,7 @@ class ScriptCommands(
                     else -> return error("Usage: plugin $sub <name> on|off")
                 }
                 if (sub == "widget" && !PluginParts.hasWidget(s.code)) return error("${s.name} has no widget\nIts code has no @widget line")
-                if (sub == "page" && !PluginParts.hasPage(s.code)) return error("${s.name} has no page\nIts code has no @page line and never calls page.show")
+                if (sub == "page" && !s.parsed.hasPage) return error("${s.name} has no page\nIts code has no @page line and never calls page.show")
                 scripts.setPart(s.id, PluginParts.key(sub) ?: return, on)
                 // Its widgets, on again, run once to fill their cards.
                 if (on && sub == "widget") ScriptActions.accessAllowed(context, s.name)
@@ -278,7 +279,7 @@ class ScriptCommands(
             "pin", "unpin" -> withScript(target) { s ->
                 // A pin that its code no longer has a line for can still go.
                 val pinned = sub == "unpin" && s.grants.allows(ScriptAccess.HEADER)
-                if (!pinned && !ScriptMeta.setsStatus(s.code)) return error("${s.name} has no status line to pin\nIt never calls status()")
+                if (!pinned && !s.parsed.setsStatus) return error("${s.name} has no status line to pin\nIt never calls status()")
                 // A script that is off never runs, so its pinned line would show nothing. Unpinning still works.
                 if (sub == "pin" && !s.enabled) return error(
                     "${s.name} is off\n'plugin on ${s.name}' turns it on, then pin it",
@@ -782,7 +783,7 @@ class ScriptCommands(
     private fun listAccess(s: Script) {
         val grants = s.grants
         val items = ScriptAccess.switchable(s)
-        if (items.isEmpty() && !ScriptMeta.postsNotifications(s.code)) {
+        if (items.isEmpty() && !s.parsed.postsNotifications) {
             return info(
                 "${s.name}.${s.lang.ext} has no access switches\nNo status line to pin, notifications, @uses or @on",
                 scriptCtx(s)
@@ -815,7 +816,7 @@ class ScriptCommands(
                 "not allowed yet"
             ) else StyledText.tag(StyledText.ColorRole.MUTED, "off")
             out(
-                "${item.padEnd(14)}$state",
+                "${item.padEnd(ACCESS_WIDTH)}$state",
                 LogContext.of(
                     LogContext.DESC to ScriptAccess.label(item) + from,
                     LogContext.COMMAND to "plugin ${if (on) "deny" else "allow"} ${s.name} $item",
@@ -827,8 +828,8 @@ class ScriptCommands(
         val (events, access) = items.partition { it in ScriptMeta.EVENTS }
         val (base, declared) = access.partition { it == ScriptAccess.INTERNET || it == ScriptAccess.HEADER }
         base.forEach(::row)
-        if (ScriptMeta.postsNotifications(s.code)) out(
-            "notify".padEnd(14) + if (s.notify) StyledText.tag(
+        if (s.parsed.postsNotifications) out(
+            "notify".padEnd(ACCESS_WIDTH) + if (s.notify) StyledText.tag(
                 StyledText.ColorRole.GOOD,
                 "on"
             ) else StyledText.tag(StyledText.ColorRole.MUTED, "off"),
@@ -858,7 +859,7 @@ class ScriptCommands(
             return error("${s.name}'s widget is on while it is placed\nAdd or remove it on the widgets page")
         }
         items.firstOrNull { it != "notify" && it !in all }?.let { item ->
-            val has = all + listOfNotNull("notify".takeIf { ScriptMeta.postsNotifications(s.code) })
+            val has = all + listOfNotNull("notify".takeIf { s.parsed.postsNotifications })
             return error(
                 if (item in ScriptMeta.USES) "${s.name} doesn't declare @uses $item"
                 else "No '$item' for ${s.name}\n" + if (has.isEmpty()) "It has no access switches" else "It has: ${
@@ -922,7 +923,7 @@ class ScriptCommands(
                 if (ScriptMeta.isCommand(s.code)) add("command")
                 ScriptMeta.events(s.code).takeIf { it.isNotEmpty() }
                     ?.let { add("on " + it.joinToString(",")) }
-                if (s.notify && ScriptMeta.postsNotifications(s.code)) add("notify")
+                if (s.notify && s.parsed.postsNotifications) add("notify")
                 add(last)
             }
             // A script that is switched off says so in a tag after its name. An item each: the details beside it wrap.
@@ -1007,7 +1008,7 @@ class ScriptCommands(
         val source = catalog.installedFrom(s.name)
         val entry = catalog.cached().orEmpty().firstOrNull { it.name == s.name && it.source == source }
         val shared = try {
-            catalog.sourceCode(s.name, entry)
+            catalog.sourceCode(s.name, entry)?.let { it to catalog.sourceModules(s.name, entry) }
         } catch (e: java.io.IOException) {
             if (!ScriptCatalog.unreachable(e)) throw e
             return error(ScriptCatalog.OFFLINE)
@@ -1015,7 +1016,10 @@ class ScriptCommands(
                 "$file isn't from Get plugins\nThere is nothing to compare it with",
                 scriptCtx(s)
             )
-        val hunks = LineDiff.hunks(LineDiff.lines(shared, s.code))
+        val files = PluginModules.compare(s, shared.first, shared.second)
+        // Which file a change is in is said for a plugin with several.
+        val named = s.modules.isNotEmpty() || shared.second.isNotEmpty()
+        val hunks = files.flatMap { it.hunks }
         if (hunks.isEmpty()) return info("$file matches the shared version", scriptCtx(s))
         val changed = hunks.flatMap { it.lines }
         fun lines(n: Int) = if (n == 1) "1 line" else "$n lines"
@@ -1027,10 +1031,12 @@ class ScriptCommands(
             LineDiff.Kind.SAME to " "
         )
         val plain = buildString {
-            append("--- shared/$file\n+++ $file\n")
-            hunks.forEach { h ->
-                h.lines.forEach {
-                    append(sign.getValue(it.kind)).append(' ').append(it.text).append('\n')
+            files.forEach { f ->
+                append("--- shared/${f.file}\n+++ ${f.file}\n")
+                f.hunks.forEach { h ->
+                    h.lines.forEach {
+                        append(sign.getValue(it.kind)).append(' ').append(it.text).append('\n')
+                    }
                 }
             }
         }
@@ -1047,22 +1053,25 @@ class ScriptCommands(
                     "\n" + StyledText.color(StyledText.ColorRole.ACCENT, "+ $added only in yours"),
             LogContext.of(LogContext.COPY to plain) + scriptCtx(s).values,
         )
-        for ((skipped, hunkLines) in hunks) {
-            if (skipped > 0) add(
-                StyledText.color(
-                    StyledText.ColorRole.MUTED,
-                    "⋯ ${lines(skipped)} unchanged"
+        for (f in files) {
+            if (named) add(StyledText.color(StyledText.ColorRole.MUTED, f.file))
+            for ((skipped, hunkLines) in f.hunks) {
+                if (skipped > 0) add(
+                    StyledText.color(
+                        StyledText.ColorRole.MUTED,
+                        "⋯ ${lines(skipped)} unchanged"
+                    )
                 )
-            )
-            for ((kind, line) in hunkLines) {
-                val text = "${sign.getValue(kind)} ${StyledText.shown(line).replace("\t", "    ")}"
-                add(
-                    when (kind) {
-                        LineDiff.Kind.REMOVED -> StyledText.color(StyledText.ColorRole.BAD, text)
-                        LineDiff.Kind.ADDED -> StyledText.color(StyledText.ColorRole.ACCENT, text)
-                        LineDiff.Kind.SAME -> StyledText.color(StyledText.ColorRole.MUTED, text)
-                    }
-                )
+                for ((kind, line) in hunkLines) {
+                    val text = "${sign.getValue(kind)} ${StyledText.shown(line).replace("\t", "    ")}"
+                    add(
+                        when (kind) {
+                            LineDiff.Kind.REMOVED -> StyledText.color(StyledText.ColorRole.BAD, text)
+                            LineDiff.Kind.ADDED -> StyledText.color(StyledText.ColorRole.ACCENT, text)
+                            LineDiff.Kind.SAME -> StyledText.color(StyledText.ColorRole.MUTED, text)
+                        }
+                    )
+                }
             }
         }
         logs.addAll(out)
@@ -1090,6 +1099,9 @@ class ScriptCommands(
     }
 
     companion object {
+        /** The width of the names in `plugin access`: the longest, `do-not-disturb`, and a space or two. */
+        private const val ACCESS_WIDTH = 16
+
         /** How many of the runs a plugin set `plugin list` names before it counts the rest. */
         private const val PLANNED_SHOWN = 3
 
