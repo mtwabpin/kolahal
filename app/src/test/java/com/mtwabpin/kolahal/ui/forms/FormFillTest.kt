@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 17:01]
+// LAST_UPDATED: [2026-12-25 Fri 00:18]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.forms
 
@@ -44,10 +44,9 @@ class FormFillTest {
     @Test
     fun alreadyInTheListShowsAtOnce() {
         val typed = fill().copy(raw = mapOf("what" to "  haircut ", "days" to null))
-        assertTrue(FormFill.soon(what, "  haircut "))
-        assertTrue(FormFill.soon(what, "watered   THE plants"))
-        assertFalse(FormFill.soon(what, "Hair"))
-        assertTrue(typed.message(what)!!.startsWith("Already in the list"))
+        assertEquals("Already in the list", typed.message(what))
+        assertEquals("Already in the list", fill().set("what", "watered   THE plants").message(what))
+        assertNull(fill().set("what", "Hair").message(what))
         assertFalse(typed.canSave)
     }
 
@@ -55,10 +54,25 @@ class FormFillTest {
     @Test
     fun tooLongShowsAtOnce() {
         val short = FormField.Text("t", max = 5)
-        assertTrue(FormFill.soon(short, "abcdef"))
-        assertFalse(FormFill.soon(short, " abcde "))
-        assertFalse(FormFill.soon(short, null))
-        assertFalse(FormFill.soon(days, "123456789"))
+        fun message(raw: String?) = FormFill(WidgetForm(fields = listOf(short)), today, mapOf("t" to raw)).message(short)
+        assertEquals("At most 5 characters", message("abcdef"))
+        assertNull(message(" abcde "))
+        assertNull(message(null))
+    }
+
+    /**
+     * A card shown yesterday starts its form with a day that is too early by now: Save is off, and the
+     * field says why before it is touched.
+     */
+    @Test
+    fun aStartingValueThatIsWrongSaysSo() {
+        val day = FormField.Date("day", value = "2026-12-04", min = "today")
+        val start = FormFill.start(WidgetForm(fields = listOf(day)), today)
+        assertFalse(start.canSave)
+        assertEquals("Not before today", start.message(day))
+        val picked = start.set("day", "2026-12-06")
+        assertNull(picked.message(day))
+        assertTrue(picked.canSave)
     }
 
     /** Right values turn Save on; a run waiting turns it off. */

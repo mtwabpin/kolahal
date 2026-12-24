@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 17:01]
+// LAST_UPDATED: [2026-12-25 Fri 00:18]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.forms
 
@@ -20,8 +20,8 @@ import java.util.Locale
  * check it. Each change gives a new one.
  * - [raw]: each field's raw value by name ([FormChecks]), as typed or picked.
  * - [touched]: the fields that were changed. A field's message ([FormChecks.error]) shows once it
- *   was changed, or once Save was asked for ([tried]). A text that is too long, or already in the
- *   list, says so at once ([soon]): there is no reason to wait.
+ *   was changed, or once Save was asked for ([tried]). A value the field starts with that is wrong
+ *   says so at once: Save is off, and nothing else would tell why.
  * - [said]: what the script's run said under a field ([FormRuns.Outcome.Refused]), by name. It goes
  *   when that field changes.
  * - [top]: what shows under the title: the run's message for no field, "Failed: …", or why
@@ -46,7 +46,7 @@ internal data class FormFill(
     fun message(field: FormField): String? {
         val value = raw[field.name]
         val check = FormChecks.error(field, value, today)
-        if (check != null && (field.name in touched || tried || soon(field, value))) return check
+        if (check != null && (field.name in touched || tried || !value.isNullOrBlank())) return check
         return said[field.name]
     }
 
@@ -96,20 +96,6 @@ internal data class FormFill(
 
         /** The word on the sheet's button: the form's, else "Save". */
         fun button(form: WidgetForm): String = form.button?.takeIf { it.isNotBlank() } ?: SAVE
-
-        /**
-         * Whether [field]'s message shows as soon as [raw] is typed: a text over its length, or one
-         * that matches an entry of `notIn` without capitals and extra spaces ("Already in the list").
-         */
-        fun soon(field: FormField, raw: String?): Boolean {
-            if (field !is FormField.Text || raw.isNullOrBlank()) return false
-            return raw.trim().length > field.max || field.notIn.any { same(it, raw) }
-        }
-
-        /** Whether [a] and [b] are the same words, without capitals and extra spaces. */
-        fun same(a: String, b: String): Boolean = plain(a) == plain(b)
-
-        private fun plain(s: String) = s.trim().replace(Regex("\\s+"), " ").lowercase(Locale.ROOT)
 
         /** The fields that take the keyboard: text and number. The first gets the focus, and Enter on the last saves. */
         fun typed(form: WidgetForm): List<FormField> =
