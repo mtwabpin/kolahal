@@ -6,6 +6,10 @@ description: The features of Kolahal that are still being tested, what each one 
 Lab has the features of Kolahal that are still being tested. They may change in a later version, or go away. Each one is
 off until you turn it on in **Settings → Lab**.
 
+:::note[Lab access]
+Settings doesn't show Lab at first. To get access, [join Kolahal's Discord](https://discord.gg/3D25w6gXR5).
+:::
+
 On this website, a flask and the word "Lab" mark what belongs to such a feature: a section, an item of a list or a row of a
 table. The mark links to the feature's line below. A feature that is finished leaves Lab, and its mark goes with it.
 

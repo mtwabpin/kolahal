@@ -72,6 +72,7 @@ A feature that is in the app's Lab (`Lab.kt`) is documented when it is added, in
 on each heading, list item and table row that is about it: `### Quick menu <Lab feature="quick-menu" />`. The tag's name is the
 feature's in `Lab.kt`, in lower case with `-` for `_`. The tag changes neither the heading's text nor its anchor. The feature also has
 a line on the Lab page (`reference/lab.md`), which its tags link to, and one on the privacy page, under Features in Lab.
+How to open Lab is told on Discord only: the Lab page sends readers there, and no page says how.
 
 When the feature leaves Lab, delete its tags (`grep -rn 'feature="quick-menu"' src/content/docs`) and its line on the Lab page. The
 text stays: write it so that it is right without the tag. `SiteLabTest`, among the app's unit tests, fails for a feature without a tag
