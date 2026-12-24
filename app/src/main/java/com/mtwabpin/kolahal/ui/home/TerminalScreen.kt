@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:14]
+// LAST_UPDATED: [2026-12-24 Thu 12:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -614,7 +614,13 @@ fun TerminalScreen(vm: TerminalViewModel, preview: TerminalViewModel.Peek? = nul
         )
         // [/selector]
     }
-    val searchChips: @Composable () -> Unit = { if (preview == null && Lab.has(Lab.Feature.LOG_SEARCH)) SearchChips(vm, tty) }
+    val searchChips: @Composable () -> Unit = {
+        if (preview == null) {
+            if (Lab.has(Lab.Feature.LOG_SEARCH)) SearchChips(vm, tty)
+            // Lab: which apps wrote while you were away. Never with a search's chips: it goes while something is typed.
+            NewLinesChips(vm, tty, configVersion)
+        }
+    }
     val selector: @Composable () -> Unit = {
         // [selector] selector.rail: fluid full-list app selector on an edge of the log, keyboard down only.
         HomeAppSelector(

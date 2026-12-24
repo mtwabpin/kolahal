@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:39]
+// LAST_UPDATED: [2026-12-24 Thu 12:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -169,6 +169,15 @@ object Lab {
                 "feeds-page",
                 "Feeds settings page",
                 "The settings for all feeds are on Settings → Feeds.\nA gear on the Feeds tab opens it, and the tab has only the feeds",
+            ),
+        ),
+
+        /** New lines by app: chips over the prompt that say which sources wrote to the log while you were away (`NewSources`, in terminal). */
+        NEW_LINES(
+            switch = Switch(
+                "new-lines",
+                "New lines by app",
+                "Chips over the prompt when you come back to new lines from two or more sources.\nTap one to show only its lines, and again to show them all.\nThey go with your next command",
             ),
         ),
     }

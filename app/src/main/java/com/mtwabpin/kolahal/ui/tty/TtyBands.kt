@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:33]
+// LAST_UPDATED: [2026-12-24 Thu 12:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.tty
 
@@ -108,16 +108,35 @@ internal fun TtySearchSummary(search: TerminalViewModel.LogSearch) {
  * a touch 48 dp tall. Tags `search-chips` and `search-chip-<word>`, as the GUI's ([LogSearchChips][com.mtwabpin.kolahal.ui.home.LogSearchChips]).
  */
 @Composable
-internal fun TtySearchChips(chips: List<Pair<LogQuery.Chip, Boolean>>, onTap: (LogQuery.Chip) -> Unit) {
+internal fun TtySearchChips(chips: List<Pair<LogQuery.Chip, Boolean>>, onTap: (LogQuery.Chip) -> Unit) = TtyChipRow(
+    chips.map { (chip, on) -> chip.label to on },
+    tag = "search-chips",
+    chipTag = { "search-chip-${chips[it].first.word}" },
+    spoken = { chips[it].first.label },
+    onTap = { onTap(chips[it].first) },
+)
+
+/**
+ * A row of [chips] on the grid, each its label and whether it is on. [tag] is the row's, and [chipTag] and [spoken] (what a
+ * screen reader says) are a chip's, by its place.
+ */
+@Composable
+internal fun TtyChipRow(
+    chips: List<Pair<String, Boolean>>,
+    tag: String,
+    chipTag: (Int) -> String,
+    spoken: (Int) -> String,
+    onTap: (Int) -> Unit,
+) {
     val frame = LocalTtyFrame.current ?: return
     val m = frame.grid.metrics
-    val cells = remember(chips) { BandCells.chips(chips.map { (chip, on) -> chip.label to on }) }
+    val cells = remember(chips) { BandCells.chips(chips) }
     val height = maxOf(with(LocalDensity.current) { 48.dp.roundToPx() }, m.cellH)
     val top = (height - m.cellH) / 2
     Box(
         Modifier
             .fillMaxWidth()
-            .testTag("search-chips")
+            .testTag(tag)
             .horizontalScroll(rememberScrollState()),
     ) {
         Box(
@@ -126,10 +145,10 @@ internal fun TtySearchChips(chips: List<Pair<LogQuery.Chip, Boolean>>, onTap: (L
                 .drawBehind { paintCells(frame.grid, (if (layoutDirection == LayoutDirection.Rtl) cells.mirrored else cells).grid, frame.originX.toFloat(), top.toFloat()) },
         ) {
             for (spot in cells.spots) key(spot.id) {
-                val (chip, on) = chips[spot.id]
+                val i = spot.id
                 SpotNode(
                     // Heard as Material's filter chips are: a checkbox, on or off.
-                    SpotAction(onClick = { onTap(chip) }, tag = "search-chip-${chip.word}", text = chip.label, role = Role.Checkbox, selected = on),
+                    SpotAction(onClick = { onTap(i) }, tag = chipTag(i), text = spoken(i), role = Role.Checkbox, selected = chips[i].second),
                     frame.originX + spot.rect.col * m.cellW, 0, spot.rect.cols * m.cellW, height,
                 ) {}
             }

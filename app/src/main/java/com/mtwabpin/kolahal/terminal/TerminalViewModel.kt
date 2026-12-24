@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:14]
+// LAST_UPDATED: [2026-12-24 Thu 12:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -525,6 +525,9 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
     val rows: StateFlow<List<LogRow>> get() = pager.rows
     /** False until a reload has set [rows] ([LogPager.rowsLoaded]), so an empty list then means an empty log, not "not read yet". */
     val rowsLoaded: StateFlow<Boolean> get() = pager.rowsLoaded
+
+    /** The marks the [rows] were built with ([LogPager.rowsMarks]): the lines between them arrived while you were away. */
+    val rowsMarks: Pair<Long, Long>? get() = pager.rowsMarks
 
     val apps: StateFlow<List<AppEntry>> = appsRepo.apps
     val profiles: StateFlow<List<Profile>> = appsRepo.profiles
