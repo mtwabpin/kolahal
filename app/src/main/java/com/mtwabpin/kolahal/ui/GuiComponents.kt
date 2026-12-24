@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:33]
+// LAST_UPDATED: [2026-12-24 Thu 16:39]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -332,6 +332,11 @@ internal fun largeText(): Boolean = LocalDensity.current.fontScale > 1.3f
 /** This width for a card of a set width with a name in it: up to half wider as the text grows, so the name still fits. */
 @Composable
 internal fun Dp.withText(): Dp = this * LocalDensity.current.fontScale.coerceIn(1f, 1.5f)
+
+/** Two buttons in one place of a dialog, as Clear beside Cancel: 8 dp apart, as the dialog's own two are. */
+@Composable
+internal fun DialogButtons(content: @Composable RowScope.() -> Unit) =
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), content = content)
 
 /** The title over a group of rows on a sheet, a heading for a screen reader. A page uses [GroupHeader]. */
 @Composable

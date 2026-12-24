@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:26]
+// LAST_UPDATED: [2026-12-24 Thu 16:39]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.forms
 
@@ -73,6 +73,7 @@ import com.mtwabpin.kolahal.script.FormRuns
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.DayPickDialog
 import com.mtwabpin.kolahal.ui.DialogBars
+import com.mtwabpin.kolahal.ui.DialogButtons
 import com.mtwabpin.kolahal.ui.FieldLabel
 import com.mtwabpin.kolahal.ui.GuiSheet
 import com.mtwabpin.kolahal.ui.PlainSwitchRow
@@ -684,7 +685,7 @@ private fun AppPicker(apps: List<AppEntry>, clearable: Boolean, onDismiss: () ->
             }
         },
         confirmButton = {
-            Row {
+            DialogButtons {
                 if (clearable) TextButton(shapes = ButtonDefaults.shapes(), onClick = { onPick(null) }) { Text("Clear") }
                 TextButton(shapes = ButtonDefaults.shapes(), onClick = onDismiss) { Text("Cancel") }
             }

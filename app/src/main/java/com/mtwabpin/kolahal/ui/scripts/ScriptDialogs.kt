@@ -1,11 +1,10 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:40]
+// LAST_UPDATED: [2026-12-24 Thu 16:39]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -66,6 +65,7 @@ import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.ConnectedChoices
 import com.mtwabpin.kolahal.ui.ConfirmDialog
 import com.mtwabpin.kolahal.ui.DialogBars
+import com.mtwabpin.kolahal.ui.DialogButtons
 import com.mtwabpin.kolahal.ui.ErrorTextButton
 import com.mtwabpin.kolahal.ui.IconLabel
 import com.mtwabpin.kolahal.ui.LabeledIconButton
@@ -74,6 +74,7 @@ import com.mtwabpin.kolahal.ui.fieldColors
 import com.mtwabpin.kolahal.ui.noAutofill
 import com.mtwabpin.kolahal.ui.produceIo
 import com.mtwabpin.kolahal.ui.saysChoice
+import com.mtwabpin.kolahal.ui.wordsAtStart
 import com.mtwabpin.kolahal.ui.widgets.IconPicks
 import com.mtwabpin.kolahal.widgets.WidgetIcons
 
@@ -164,11 +165,13 @@ private fun RestoreDialog(
                 Spacer(Modifier.height(4.dp))
                 TextButton(
                     shapes = ButtonDefaults.shapes(),
-                    onClick = { comparing = true }
+                    onClick = { comparing = true },
+                    modifier = Modifier.wordsAtStart(),
                 ) { IconLabel(R.drawable.ic_visibility, "Compare first") }
                 TextButton(
                     shapes = ButtonDefaults.shapes(),
-                    onClick = onExport
+                    onClick = onExport,
+                    modifier = Modifier.wordsAtStart(),
                 ) { IconLabel(R.drawable.ic_download, "Export your copy first") }
             }
         },
@@ -402,7 +405,7 @@ internal fun SecretDialog(
             ) { Text("Save") }
         },
         dismissButton = {
-            Row {
+            DialogButtons {
                 if (isSet) TextButton(
                     shapes = ButtonDefaults.shapes(),
                     onClick = { onSave(null) }) { Text("Clear") }
@@ -484,7 +487,7 @@ internal fun OptionDialog(
                 onClick = { onSave(value.text.trim()) }) { Text("Save") }
         },
         dismissButton = {
-            Row {
+            DialogButtons {
                 if (changed) TextButton(
                     shapes = ButtonDefaults.shapes(),
                     onClick = { onSave(null) }) { Text("Reset") }

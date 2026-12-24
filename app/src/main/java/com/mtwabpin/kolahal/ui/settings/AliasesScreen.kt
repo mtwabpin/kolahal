@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:18]
+// LAST_UPDATED: [2026-12-24 Thu 16:39]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -54,6 +54,7 @@ import com.mtwabpin.kolahal.terminal.commands.Aliases
 import com.mtwabpin.kolahal.ui.animatedItem
 import com.mtwabpin.kolahal.ui.animatedItemsIndexed
 import com.mtwabpin.kolahal.ui.DialogBars
+import com.mtwabpin.kolahal.ui.DialogButtons
 import com.mtwabpin.kolahal.ui.EmptyNote
 import com.mtwabpin.kolahal.ui.GuiListPage
 import com.mtwabpin.kolahal.ui.PageBack
@@ -305,7 +306,7 @@ private fun AliasDialog(
             ) { Text("Save") }
         },
         dismissButton = {
-            Row {
+            DialogButtons {
                 // Editing one: Remove, in red, beside Cancel. Undo brings it back.
                 if (onRemove != null) TextButton(
                     shapes = ButtonDefaults.shapes(),
