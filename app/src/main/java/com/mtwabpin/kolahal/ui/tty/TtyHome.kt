@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:33]
+// LAST_UPDATED: [2026-12-24 Thu 15:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.tty
 
@@ -112,6 +112,8 @@ internal fun TtyHome(
     previewTyping: Boolean,
     /** The shader a preview shows home with, if any. */
     previewShader: String?,
+    /** Whether a one-off that plays now plays over a preview too. */
+    previewPlays: Boolean,
     hasInput: Boolean,
     status: Status,
     unlocks: Int,
@@ -166,7 +168,8 @@ internal fun TtyHome(
         shaderName, grid, frame.cols, frame.originX, on = !preview, over = over,
     )
 
-    val played = rememberPlayedOnHome(frame.cols, frame.originX, on = !preview && !PlainStart.on)
+    val played = if (preview) rememberPlayedShader(frame.cols, frame.originX, on = previewPlays)
+    else rememberPlayedOnHome(frame.cols, frame.originX, on = !PlainStart.on)
     val shaderMeta = rememberShaderMeta(if (preview) previewShader else shaderName)
     val share = WallpaperChoice.homeShare(
         remember(configVersion) { config[Keys.LOG_WALLPAPER] }, shaderMeta.takeIf { shader != Modifier }
@@ -190,7 +193,8 @@ internal fun TtyHome(
                 .windowInsetsPadding(
                     WindowInsets.navigationBars
                         .add(WindowInsets(bottom = remember(configVersion) { config[Keys.PROMPT_BOTTOM_PADDING].dp }))
-                        .union(WindowInsets.ime),
+                        // A keyboard over a preview is the page's: home under it stays as it is.
+                        .let { if (preview) it else it.union(WindowInsets.ime) },
                 )
                 .onSizeChanged { widthPx = it.width }
                 .testTag("tty-home"),

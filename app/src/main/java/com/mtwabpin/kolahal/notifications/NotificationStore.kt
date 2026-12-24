@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:03]
+// LAST_UPDATED: [2026-12-24 Thu 15:55]
 // REVIEWED: no
 package com.mtwabpin.kolahal.notifications
 
@@ -39,29 +39,30 @@ object NotificationStore {
     /** The names of the chats that could be answered a while ago, the latest last. */
     fun gone(): List<String> = synchronized(goneNames) { goneNames.toList() }
 
-    /** Sets what notification [key] offers, null for nothing, and keeps the name of the chat that this ends. */
-    private fun offer(key: String, own: NotifActions?) {
+    /**
+     * Sets what notification [key] offers, null for nothing, and keeps the name of the chat that this ends. One step with
+     * the look at the switch: a box that comes as it is turned off is put before [dropActions], or not at all.
+     */
+    private fun offer(key: String, own: NotifActions?): Unit = synchronized(goneNames) {
         if (!Lab.has(Lab.Feature.REPLY)) return dropActions()
         val before = (if (own != null) actions.put(key, own) else actions.remove(key))?.reply?.name
         val now = own?.reply?.name
         if (before == now) return
-        synchronized(goneNames) {
-            if (before != null) {
-                goneNames.remove(before)
-                goneNames.add(before)
-                if (goneNames.size > MAX_GONE) goneNames.remove(goneNames.first())
-            }
-            if (now != null) goneNames.remove(now)
+        if (before != null) {
+            goneNames.remove(before)
+            goneNames.add(before)
+            if (goneNames.size > MAX_GONE) goneNames.remove(goneNames.first())
         }
+        if (now != null) goneNames.remove(now)
     }
 
     /** Holds the boxes and buttons in [own], by key, and lets go of the others: [replaceAll]'s, without its notifications. */
     fun offerAll(own: Map<String, NotifActions>) = (actions.keys + own.keys).forEach { offer(it, own[it]) }
 
     /** Drops every reply box and button, and the names of the chats that went: Lab's `reply` was turned off. */
-    fun dropActions() {
+    fun dropActions() = synchronized(goneNames) {
         actions.clear()
-        synchronized(goneNames) { goneNames.clear() }
+        goneNames.clear()
     }
 
     /** Lets go of every reply box and button, as access to notifications ends: none can be used, or shown to be there still. */

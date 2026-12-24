@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 13:40]
+// LAST_UPDATED: [2026-12-24 Thu 15:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -622,31 +622,46 @@ object ScriptMeta {
 
     private val modulesLine = Regex("""^\s*(--|//)\s*@modules\b(.*)$""", RegexOption.MULTILINE)
 
-    /** The names of its modules, from its `@modules` lines, as [shaders]: `forecast`, for `modules/forecast.lua`. At most [PluginPack.MAX_MODULES]. */
-    fun modules(code: String): List<String> =
-        modulesLine.findAll(code).flatMap { usesNames(it.groupValues[2]) }.filter(PluginPack::isModuleName).distinct()
-            .take(PluginPack.MAX_MODULES).toList()
+    /**
+     * How many of [lines], a plugin's from its first one on, are its header: comments and empty lines, up to the code. The
+     * `@modules` line counts only there, as the editor writes it: below, the same words can be the text of a string.
+     */
+    internal fun headerSize(lines: List<String>): Int =
+        lines.indexOfFirst { line -> line.isNotBlank() && line.trimStart().let { !it.startsWith("--") && !it.startsWith("//") } }
+            .let { if (it < 0) lines.size else it }
+
+    /** The words on the `@modules` lines of [code]'s header. */
+    private fun modulesWords(code: String): List<String> {
+        if ("@modules" !in code) return emptyList()
+        val lines = code.split("\n")
+        return lines.take(headerSize(lines)).mapNotNull { modulesLine.find(it.removeSuffix("\r")) }.flatMap { usesNames(it.groupValues[2]) }.distinct()
+    }
+
+    /** The names of its modules, from its header's `@modules` lines: `forecast`, for `modules/forecast.lua`. At most [PluginPack.MAX_MODULES]. */
+    fun modules(code: String): List<String> = modulesWords(code).filter(PluginPack::isModuleName).take(PluginPack.MAX_MODULES)
 
     /**
      * [code] with its `@modules` lines naming [names], and nothing else changed. The first line is written anew where it
-     * is, and the others go. Without one, the line comes after the header's last one. No [names]: no line.
+     * is, and the others go. Without one, the line comes after the header's last one. No [names]: no line. A word there that
+     * [modules] doesn't take, such as a ninth name, stays at the end.
      */
     fun withModules(code: String, lang: ScriptLang, names: List<String>): String {
         val mark = if (lang == ScriptLang.LUA) "--" else "//"
-        val line = if (names.isEmpty()) null else "$mark @modules ${names.joinToString(", ")}"
+        val words = names + (modulesWords(code) - modules(code).toSet() - names.toSet())
+        val line = if (words.isEmpty()) null else "$mark @modules ${words.joinToString(", ")}"
         val lines = code.split("\n")
+        val size = headerSize(lines)
         // A file with Windows line endings keeps them.
         val end = if (lines.first().endsWith("\r")) "\r" else ""
-        val at = lines.indexOfFirst { modulesLine.containsMatchIn(it.removeSuffix("\r")) }
+        val at = lines.take(size).indexOfFirst { modulesLine.containsMatchIn(it.removeSuffix("\r")) }
         if (at < 0) {
             if (line == null) return code
-            val header = lines.takeWhile { it.isBlank() || it.trimStart().startsWith(mark) }
-            val last = header.indexOfLast { headerLine.containsMatchIn(it) }
+            val last = lines.take(size).indexOfLast { headerLine.containsMatchIn(it) }
             return (lines.take(last + 1) + (line + end) + lines.drop(last + 1)).joinToString("\n")
         }
         return lines.mapIndexedNotNull { i, text ->
             when {
-                !modulesLine.containsMatchIn(text.removeSuffix("\r")) -> text
+                i >= size || !modulesLine.containsMatchIn(text.removeSuffix("\r")) -> text
                 i == at && line != null -> line + if (text.endsWith("\r")) "\r" else ""
                 else -> null
             }

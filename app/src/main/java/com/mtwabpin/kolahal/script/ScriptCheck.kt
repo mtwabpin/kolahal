@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 15:09]
+// LAST_UPDATED: [2026-12-24 Thu 15:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -215,7 +215,8 @@ object ScriptCheck {
         val out = ArrayList<Issue>()
         val named = LinkedHashMap<String, Int>()
         var hasLine = false
-        code.lines().forEachIndexed { i, line ->
+        val lines = code.lines()
+        lines.take(ScriptMeta.headerSize(lines)).forEachIndexed { i, line ->
             val m = directive.find(line)?.takeIf { it.groupValues[2] == "modules" } ?: return@forEachIndexed
             hasLine = true
             ScriptMeta.usesNames(m.groupValues[3]).filter(PluginPack::isModuleName).forEach { named.putIfAbsent(it, i + 1) }
@@ -325,8 +326,9 @@ object ScriptCheck {
 
                 "modules" -> {
                     val names = ScriptMeta.usesNames(rest)
-                    if (names.isEmpty()) out += Issue(i + 1, "@modules needs the names of its other code files, such as forecast, icons")
-                    names.firstOrNull { !PluginPack.isModuleName(it) }
+                    if (i >= ScriptMeta.headerSize(lines)) out += Issue(i + 1, "@modules counts only at the top, above the code")
+                    else if (names.isEmpty()) out += Issue(i + 1, "@modules needs the names of its other code files, such as forecast, icons")
+                    else names.firstOrNull { !PluginPack.isModuleName(it) }
                         ?.let { out += Issue(i + 1, "@modules $it isn't a module's name: small letters, digits and -, at most 40, without its ending") }
                 }
 
