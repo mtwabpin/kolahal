@@ -70,6 +70,7 @@ import com.mtwabpin.kolahal.ui.home.scriptColor
 import com.mtwabpin.kolahal.ui.largeText
 import com.mtwabpin.kolahal.ui.relative
 import com.mtwabpin.kolahal.ui.turned
+import com.mtwabpin.kolahal.ui.wordsAtEnd
 import com.mtwabpin.kolahal.ui.theme.Term
 import java.time.ZoneId
 
@@ -627,6 +628,8 @@ private fun ProblemLine(
 ) {
     val type = MaterialTheme.typography
     val large = largeText()
+    // The last button's words end where the card's switches do.
+    val end = Modifier.wordsAtEnd(ButtonDefaults.ExtraSmallContainerHeight)
     IconLine(icon, type.bodyMedium.lineHeightDp(), tint = iconColor) {
         val words = @Composable { modifier: Modifier ->
             Column(modifier) {
@@ -642,11 +645,11 @@ private fun ProblemLine(
         }
         if (large) Column {
             words(Modifier)
-            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { buttons() }
+            FlowRow(Modifier.fillMaxWidth().then(end), horizontalArrangement = Arrangement.End) { buttons() }
         } else Row {
             words(Modifier.weight(1f))
             // Each button has its own padding: that is the room between them.
-            Row(Modifier.padding(start = 4.dp)) { buttons() }
+            Row(Modifier.padding(start = 4.dp).then(end)) { buttons() }
         }
     }
 }

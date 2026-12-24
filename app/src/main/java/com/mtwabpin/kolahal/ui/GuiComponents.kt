@@ -922,10 +922,10 @@ internal fun ErrorTextButton(
     )
 }
 
-/** [wordsAtStart] for a text button that ends a line: its words end where the text above and under them does. */
+/** [wordsAtStart] for a text button that ends a line: its words end where the text above and under them does. [size]: its height. */
 @Composable
-internal fun Modifier.wordsAtEnd(): Modifier =
-    offset(x = ButtonDefaults.contentPaddingFor(ButtonDefaults.MinHeight).calculateEndPadding(LocalLayoutDirection.current))
+internal fun Modifier.wordsAtEnd(size: Dp = ButtonDefaults.MinHeight): Modifier =
+    offset(x = ButtonDefaults.contentPaddingFor(size).calculateEndPadding(LocalLayoutDirection.current))
 
 /**
  * For a text button that begins a line of a sheet, a dialog or a card, or a row of them: its words, or its icon,
