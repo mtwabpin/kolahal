@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:03]
+// LAST_UPDATED: [2026-12-24 Thu 16:21]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -26,6 +26,19 @@ class FigureLayoutsTest {
         assertEquals("five fit", TileGrid(1, 5, 5), tileGrid(8, 363f, 68f))
         assertEquals("a box too small for one still has one", TileGrid(1, 1, 1), tileGrid(8, 30f, 30f))
         assertEquals("large text", TileGrid(1, 2, 2), tileGrid(6, 363f, 68f, scale = 2f))
+    }
+
+    /** Tiles left out are said: on the name line, else under the tiles or after them, where no tile goes for it. */
+    @Test
+    fun tilesLeftOutAreSaid() {
+        fun plan(count: Int, width: Float, height: Float, scale: Float = 1f, named: Boolean = false) =
+            tilePlan(count, width, height, scale, named, moreWidthDp = 42f * scale, moreHeightDp = 16f * scale)
+        assertEquals("all fit", TilePlan(TileGrid(2, 2, 3), TilesMore.NONE), plan(3, 161f, 143f, named = true))
+        assertEquals("a 2x2 with a name, large text", TilePlan(TileGrid(1, 1, 1), TilesMore.NAME), plan(3, 161f, 105f, 1.5f, named = true))
+        assertEquals("without a name, a line under them", TilePlan(TileGrid(1, 2, 2), TilesMore.UNDER), plan(4, 363f, 140f, 2.2f))
+        assertEquals("a strip, after them", TilePlan(TileGrid(1, 3, 3), TilesMore.END), plan(6, 363f, 80f, 1.5f))
+        assertEquals("a strip whose tiles take it all", TilePlan(TileGrid(1, 5, 5), TilesMore.NONE), plan(8, 363f, 68f))
+        assertEquals("one cell", TilePlan(TileGrid(1, 1, 1), TilesMore.NONE), plan(6, 68f, 68f))
     }
 
     @Test

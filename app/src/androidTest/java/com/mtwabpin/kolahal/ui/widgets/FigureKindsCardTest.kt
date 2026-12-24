@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 21:48]
+// LAST_UPDATED: [2026-12-24 Thu 16:21]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -11,11 +11,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -28,6 +32,7 @@ import com.mtwabpin.kolahal.widgets.WidgetLook
 import com.mtwabpin.kolahal.widgets.WidgetSpec
 import com.mtwabpin.kolahal.widgets.WidgetTap
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -45,7 +50,7 @@ class FigureKindsCardTest {
     val compose = createAndroidComposeRule<ComponentActivity>()
 
     /** What is drawn: [spec]'s card, [width] by [height], in [look]. */
-    private data class Card(val spec: WidgetSpec, val width: Dp, val height: Dp, val look: WidgetLook = WidgetLook.PLAIN)
+    private data class Card(val spec: WidgetSpec, val width: Dp, val height: Dp, val look: WidgetLook = WidgetLook.PLAIN, val font: Float = 1f)
 
     /** The sizes on a phone 411 dp wide: one cell, two and four. */
     private val cell = 92.dp
@@ -115,7 +120,10 @@ class FigureKindsCardTest {
             KolahalTheme {
                 GuiTheme {
                     val c = card
-                    CompositionLocalProvider(LocalWidgetLook provides c.look) {
+                    CompositionLocalProvider(
+                        LocalWidgetLook provides c.look,
+                        LocalDensity provides Density(LocalDensity.current.density, c.font),
+                    ) {
                         Box(Modifier.width(c.width)) {
                             WidgetCard(
                                 title = c.spec.base.title.orEmpty(),
@@ -166,6 +174,38 @@ class FigureKindsCardTest {
         show(Card(home, cell, cell))
         assertEquals(1, count("Living room"))
         assertEquals(0, count("Bedroom"))
+    }
+
+    /** With large text fewer tiles fit, and "+2 more" says so: on the name line, or after the tiles of a strip without one. */
+    @Test
+    fun tilesLeftOutAtLargeTextAreSaid() {
+        val number = home.copy(items = home.items.take(3))
+        show(Card(number, two, two))
+        assertEquals("all three at the usual size", 0, count(hasText(" more", substring = true)))
+        show(Card(number, two, two, font = 2f))
+        assertEquals("the first alone", listOf(1, 0, 0), number.items.map { count(it.label) })
+        assertEquals(1, count("+2 more"))
+        assertEquals("on the name's line", bounds(hasText("Home")).center.y, bounds(hasText("+2 more")).center.y, 4f)
+        show(Card(home, four, cell, font = 1.5f))
+        val shown = home.items.count { count("${it.value}\u00A0${it.unit}") == 1 }
+        assertTrue("$shown tiles", shown in 2..5)
+        assertEquals("$shown tiles", 1, count("+${home.items.size - shown} more"))
+    }
+
+    /** The value in a share's ring is whole at large text too. */
+    @Test
+    fun aSharesValueIsWholeInItsRing() {
+        val spent = budget.copy(value = "$914.10", unit = null)
+        for (font in listOf(1f, 1.3f, 1.5f, 2f)) {
+            show(Card(spent, two, two, font = font))
+            val layouts = mutableListOf<TextLayoutResult>()
+            compose.onNode(hasText("$914.10") and SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult), useUnmergedTree = true)
+                .fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
+            assertFalse("font $font: ${layouts.single().layoutInput.style.fontSize}", layouts.single().let { it.isLineEllipsized(0) || it.didOverflowWidth })
+            val ring = bounds(hasTestTag(SHARE_RING_TAG))
+            val value = bounds(hasText("$914.10"))
+            assertTrue("font $font: $value touches the ring $ring", value.width <= ring.width * 0.8f)
+        }
     }
 
     /** A tap on a tile with an action runs that one; on any other tile it is the card's. */
