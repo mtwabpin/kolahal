@@ -440,7 +440,8 @@ and then **Use** and **Uninstall**: installing doesn't turn it on. The file must
 
 Shaders from kolahal-scripts that you never edited update by themselves, in the
 [same daily check as plugins](/scripting/overview/#automatic-updates). One line in the log names them. A version that needs a
-newer Kolahal, or doesn't compile on your phone, isn't taken, with **Update** neither: the one you have stays. With
+newer Kolahal, or doesn't compile on your phone, isn't taken, with **Update** neither: the one you have stays. One that
+doesn't compile isn't downloaded again until there is another version or Android was updated. With
 [battery optimization mode](#battery-optimization-mode) on, a new version of a shader in use shows when its picture is next
 drawn again. One you edited is replaced only when you ask. **Undo** puts your copy back, and that version isn't installed
 by itself again: the daily check takes the next one.

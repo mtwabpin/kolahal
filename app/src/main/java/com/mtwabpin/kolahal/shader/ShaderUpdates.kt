@@ -20,7 +20,8 @@ import java.util.concurrent.atomic.AtomicBoolean
  * Installed shaders update by themselves, as plugins do and with them: `PluginUpdates` reads kolahal-scripts' list once a day
  * when home shows, for both, under the one setting (`plugins.auto-update`), and [update] is its part for shaders.
  * - Only those installed from kolahal-scripts that nobody edited, to the list's newer version ([toUpdate]). One that needs a
- *   newer Kolahal, or that this phone can't compile, isn't taken: the version at hand stays ([ShaderStore.update]).
+ *   newer Kolahal, or that this phone can't compile, isn't taken: the version at hand stays ([ShaderStore.update]). The latter isn't
+ *   downloaded again until the list has another one or Android was updated ([ShaderStore.refused]).
  * - One log line names what was updated ([line]).
  * - A shader that is kept still where it is in use ([ShaderStill]) keeps its picture: the new version waits until that is
  *   drawn again.
@@ -77,7 +78,8 @@ object ShaderUpdates {
      * The shaders that update, each with its entry in [list]: installed from kolahal-scripts ([originOf]: what was recorded
      * at install), with the code that came ([codeOf]), whose entry has another file and doesn't need a Kolahal newer than
      * [kolahal]. Not to a version that the user undid ([com.mtwabpin.kolahal.script.UndoneUpdate]). [waiting]: the SHA-256
-     * of a version that is here already and waits; that one isn't fetched again.
+     * of a version that is here already and waits; that one isn't fetched again. [refused]: that of one this
+     * phone couldn't draw, which isn't either.
      */
     internal fun toUpdate(
         installed: List<String>,
@@ -86,6 +88,7 @@ object ShaderUpdates {
         list: List<SharedShader>,
         kolahal: String,
         waiting: (String) -> String? = { null },
+        refused: (String) -> String? = { null },
     ): List<SharedShader> {
         val official = list.filter { it.source == ScriptCatalog.SOURCE }.associateBy { it.name }
         return installed.mapNotNull { name ->
@@ -93,7 +96,7 @@ object ShaderUpdates {
             val origin = originOf(name)?.takeIf { it.source == ScriptCatalog.SOURCE } ?: return@mapNotNull null
             e.takeIf {
                 SharedShaders.state(e, codeOf(name), origin, kolahal) == ScriptCatalog.State.UPDATE_AVAILABLE && e.sha256 != origin.undone &&
-                    waiting(name) != e.sha256
+                    waiting(name) != e.sha256 && refused(name) != e.sha256
             }
         }
     }
@@ -210,6 +213,7 @@ object ShaderUpdates {
         store.takeHeld(ShaderStill.count.value, still)
         val due = toUpdate(
             Shaders.names, { Shaders.source(context, it) }, store::origin, listing.shaders, BuildConfig.VERSION_NAME, store::waiting,
+            store::refused,
         )
         val (updated, _, whole) = each(store, due) { e, code -> store.update(e, code, ShaderStill.count.value.takeIf { still(e.name) }) }
         line(updated)?.let { say(context, it) }

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:19]
+// LAST_UPDATED: [2026-12-25 Fri 00:34]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -25,6 +25,7 @@ import com.mtwabpin.kolahal.shader.ShaderUpdates
 import com.mtwabpin.kolahal.shader.Shaders
 import com.mtwabpin.kolahal.waitUntil
 import java.io.File
+import java.util.concurrent.atomic.AtomicInteger
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -233,6 +234,31 @@ class ShaderGetTest {
         assertThrows(IllegalStateException::class.java) { lists.store.install(e, broken.code, replace = true) }
         assertEquals(code, Shaders.source(context, "sg-glow"))
         assertEquals(ScriptCatalog.State.UPDATE_AVAILABLE, lists.store.state(e))
+    }
+
+    /** The daily check downloads a version that this phone can't draw once; the next one it takes. */
+    @Test
+    fun aVersionThePhoneCantDrawIsDownloadedOnce() {
+        lists.installed(glow)
+        // Another file each time the test runs: the phone keeps which one it couldn't draw.
+        val broken = glow.copy(version = "2.0", code = "$code\nhalf4 more() { return nothing; } // ${System.nanoTime()}")
+        val reads = AtomicInteger()
+        val reader = ScriptCatalog.reader!!
+        ScriptCatalog.reader = { url ->
+            if (url.endsWith("sg-glow.agsl")) reads.incrementAndGet()
+            reader(url)
+        }
+        fun check() = ShaderUpdates.update(context, lists.catalog, lists.catalog.listing(ScriptSources.DEFAULT))
+        lists.listed(broken)
+        repeat(2) { assertTrue(check()) }
+        assertEquals(1, reads.get())
+        assertEquals(code, Shaders.source(context, "sg-glow"))
+        assertEquals(broken.sha, lists.store.refused("sg-glow"))
+        val next = glow.copy(version = "2.1", code = "$code\n// 2.1")
+        lists.listed(next)
+        assertTrue(check())
+        assertEquals(2, reads.get())
+        assertEquals(next.code, Shaders.source(context, "sg-glow"))
     }
 
     /** An edited copy stays until it may be replaced, and one of another source always. */

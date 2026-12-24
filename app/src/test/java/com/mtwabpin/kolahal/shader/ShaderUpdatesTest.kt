@@ -22,7 +22,8 @@ class ShaderUpdatesTest {
 
     private fun updated(
         code: String? = old, origin: Origin? = Origin.shared(old), list: List<SharedShader> = listOf(entry()), waiting: String? = null,
-    ) = ShaderUpdates.toUpdate(listOf("rain"), { code }, { origin }, list, "1.16.0", { waiting }).map { it.name }
+        refused: String? = null,
+    ) = ShaderUpdates.toUpdate(listOf("rain"), { code }, { origin }, list, "1.16.0", { waiting }, { refused }).map { it.name }
 
     /** One from kolahal-scripts that nobody edited, whose list has another file: also one that came with Kolahal 1.15. */
     @Test
@@ -58,6 +59,17 @@ class ShaderUpdatesTest {
     fun aVersionThatWaitsIsntFetchedAgain() {
         assertTrue(updated(waiting = entry().sha256).isEmpty())
         assertEquals(listOf("rain"), updated(waiting = Origin.shared("another").sha256))
+    }
+
+    /** A version this phone couldn't draw isn't downloaded again each day; the next one is, and that one once Android was updated. */
+    @Test
+    fun aVersionThePhoneCouldntDrawIsntFetchedAgain() {
+        assertTrue(updated(refused = entry().sha256).isEmpty())
+        assertEquals(listOf("rain"), updated(refused = Origin.shared("another").sha256))
+        val kept = ShaderStore.refusal(entry().sha256, "phone/16/A1 b")
+        assertEquals(entry().sha256, ShaderStore.refusedOn(kept, "phone/16/A1 b"))
+        assertNull("Android was updated", ShaderStore.refusedOn(kept, "phone/17/B1 b"))
+        assertNull(ShaderStore.refusedOn(null, "phone/16/A1 b"))
     }
 
     /** The version that Undo took away isn't installed again by itself; the next one is. Its record comes back from a backup with that. */

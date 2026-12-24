@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:18]
+// LAST_UPDATED: [2026-12-25 Fri 00:34]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -8,6 +8,7 @@ import android.os.Build
 import androidx.core.content.edit
 import com.mtwabpin.kolahal.BuildConfig
 import com.mtwabpin.kolahal.data.FullBackup
+import com.mtwabpin.kolahal.data.KvStore
 import com.mtwabpin.kolahal.data.Stores
 import com.mtwabpin.kolahal.script.ScriptCatalog
 import com.mtwabpin.kolahal.script.ScriptMeta
@@ -27,6 +28,9 @@ class ShaderStore(
     private val catalog: ScriptCatalog = ScriptCatalog(context)
 ) {
     private val prefs by lazy { Stores.SHADER_CATALOG.open(context) }
+
+    /** What is about this phone, and in no backup. */
+    private val phone by lazy { KvStore(context, Stores.WORKER) }
 
     /** Every source's shaders from the last download, in source order. Nothing is downloaded. */
     fun cached(): List<SharedShader> = catalog.cachedShaders()
@@ -121,11 +125,15 @@ class ShaderStore(
      * Updates to [e] with [code], by itself ([ShaderUpdates]). As [install], and only over a copy that nobody edited; and
      * the phone must be able to draw the new version, or the one at hand stays. With [redraw] it isn't used yet: it waits
      * until the still picture that shows the old one is drawn again ([takeHeld]), which has been so [redraw] times.
-     * False when it wasn't taken.
+     * False when it wasn't taken. One the phone can't draw is remembered ([refused]), so it isn't downloaded again each day.
      */
     fun update(e: SharedShader, code: String, redraw: Int? = null): Boolean {
         check(e, code)
-        if (compileError(code) != null) return false
+        if (compileError(code) != null) {
+            // On a full phone it isn't kept, and is only downloaded once more.
+            runCatching { phone.set(REFUSED + e.name, refusal(e.sha256, Build.FINGERPRINT)) }
+            return false
+        }
         // Asked last: it may have been edited or uninstalled while its file came.
         if (state(e) != ScriptCatalog.State.UPDATE_AVAILABLE) return false
         val origin = SharedShaders.Origin.of(e, code)
@@ -136,6 +144,9 @@ class ShaderStore(
         }
         return true
     }
+
+    /** The SHA-256 of the version of [name] that this phone couldn't draw ([update]), with the Android it has now; null for none. */
+    fun refused(name: String): String? = refusedOn(runCatching { phone.get(REFUSED + name) }.getOrNull(), Build.FINGERPRINT)
 
     /** The SHA-256 of the version of [name] that waits ([update]); null when none does. */
     fun waiting(name: String): String? = SharedShaders.Origin.read(recorded(NEXT + name))?.sha256
@@ -290,12 +301,22 @@ class ShaderStore(
 
     private fun key(name: String) = PREFIX + name
 
-    private companion object {
-        const val PREFIX = "installed:"
+    companion object {
+        /** What is kept of a version, by its [sha256], that can't be drawn with [android], Android's own name of its build. */
+        internal fun refusal(sha256: String, android: String): String = "$sha256 $android"
+
+        /** The version in what was kept ([refusal]); null for none, and once Android was updated: a newer one may draw it. */
+        internal fun refusedOn(kept: String?, android: String): String? =
+            kept?.substringBefore(' ')?.takeIf { kept == refusal(it, android) }
+
+        private const val PREFIX = "installed:"
+
+        /** Before a name in [phone]: the version that it couldn't draw. */
+        private const val REFUSED = "shader-refused:"
 
         /** Before a name: the record of the version that waits. No shader's name has a colon. */
-        const val NEXT = "next:"
-        const val WANTED = "wanted"
-        const val ABSENT = "absent"
+        private const val NEXT = "next:"
+        private const val WANTED = "wanted"
+        private const val ABSENT = "absent"
     }
 }
