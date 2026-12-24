@@ -5,7 +5,7 @@
  *
  * - The code: Open file, Paste, a file dropped on the editor, an example (some of Kolahal's shaders, from the
  *   copies in app/src/shared/shaders, and the app's templates, both read when the site is built), Reset. It compiles as it is typed;
- *   while the text doesn't, the last version that did stays on the screen.
+ *   while the text doesn't, the last version that did stays on the screen. What draws and compiles is src/tools/shader-engine.js.
  * - What it says: the lines of `shader check`, in the app's words (src/tools/shader-meta.js), or "Shader <name>
  *   can't be used" and the problem, with the compiler's line as a link that selects it.
  * - The screen: home drawn on a 2D canvas in the site's terminal font, the page a step under opaque and the text
@@ -796,6 +796,7 @@ const json = JSON.stringify(payload).replace(/</g, '\\u003c');
 
 <script>
 	import * as M from '../tools/shader-meta.js';
+	import * as E from '../tools/shader-engine.js';
 
 	type Palette = Record<string, string>;
 	type Param = ReturnType<typeof M.readParam> & {};
@@ -980,7 +981,7 @@ const json = JSON.stringify(payload).replace(/</g, '\\u003c');
 		// ---- Compiling ---------------------------------------------------------------------------
 		let ck: any = null;
 		/** The last version that compiled: what the screen shows. */
-		let good: { effect: any; meta: Meta; name: string; slots: Map<string, { slot: number; n: number }> } | null = null;
+		let good: { made: any; meta: Meta; name: string } | null = null;
 		/** The text as it is now: its meta, and its problem if it has one. */
 		let current: { meta: Meta; problem: { line: number | null; text: string } | null } | null = null;
 
@@ -991,18 +992,12 @@ const json = JSON.stringify(payload).replace(/</g, '\\u003c');
 			const first = M.problems(source)[0];
 			if (first) problem = { line: null, text: first };
 			else if (ck) {
-				let message = '';
-				const effect = ck.RuntimeEffect.Make(source, (m: string) => (message = m));
-				if (!effect) problem = M.compileError(message || "it doesn't compile");
+				const made = E.compile(ck, source);
+				if (made.problem) problem = made.problem;
 				else {
-					good?.effect.delete();
-					const slots = new Map<string, { slot: number; n: number }>();
-					for (let i = 0; i < effect.getUniformCount(); i++) {
-						const u = effect.getUniform(i);
-						slots.set(effect.getUniformName(i), { slot: u.slot, n: u.columns * u.rows });
-					}
+					good?.made.effect.delete();
 					const before = good?.meta.params ?? [];
-					good = { effect, meta, name: state.name, slots };
+					good = { made, meta, name: state.name };
 					if (forceParams || !sameParams(before, meta.params)) drawParams(meta.params);
 					forceParams = false;
 					controlsFor(meta);
@@ -1239,9 +1234,8 @@ const json = JSON.stringify(payload).replace(/</g, '\\u003c');
 			if (!state.now) t.setHours(Math.floor(state.hour), Math.round((state.hour % 1) * 60), 0, 0);
 			return t;
 		}
-		const hhmm = (t: Date) => `${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`;
 		function showHour() {
-			const t = hhmm(phoneTime());
+			const t = E.hhmm(phoneTime());
 			$('[data-hour-text]').textContent = state.now ? `now, ${t}` : t;
 			hour.setAttribute('aria-valuetext', t);
 			$('[data-clock]').textContent = t;
@@ -1250,16 +1244,6 @@ const json = JSON.stringify(payload).replace(/</g, '\\u003c');
 
 		// ---- The theme -----------------------------------------------------------------------------
 		const palette = () => data.themes[state.theme][state.mode as 'dark' | 'light'];
-		const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
-		const lum = (hex: string) => {
-			const [r, g, b] = rgb(hex).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
-			return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-		};
-		/** The shader's names for the theme's roles (WallpaperWriter.colors). */
-		const ROLE: Record<string, string> = {
-			bg: 'background', surface: 'surface', fg: 'text', dim: 'muted', accent: 'accent',
-			error: 'error', warn: 'warn', good: 'good', info: 'info', link: 'link',
-		};
 		function themed() {
 			const p = palette();
 			for (const [k, v] of Object.entries({ bg: p.background, fg: p.text, dim: p.muted, accent: p.accent, info: p.info, error: p.error }))
@@ -1271,8 +1255,6 @@ const json = JSON.stringify(payload).replace(/</g, '\\u003c');
 		// ---- Home, drawn as the shader's input -------------------------------------------------
 		/** CSS px for one dp: the screen is a phone about 360 dp wide, drawn smaller. */
 		const DP = 0.82;
-		const FONT_DP = 14;
-		const LINE_DP = 22;
 		const page = document.createElement('canvas');
 		let fontsReady = false;
 		Promise.all(['400', '600'].map((w) => document.fonts.load(`${w} 12px "JetBrains Mono"`)))
@@ -1284,83 +1266,22 @@ const json = JSON.stringify(payload).replace(/</g, '\\u003c');
 
 		/** The size of the screen, in px of the canvas, and its pixel ratio. */
 		const size = { w: 1, h: 1, ratio: 1 };
-		const cellOf = () => {
-			const px = FONT_DP * DP * size.ratio;
-			return { w: px * 0.6, h: Math.max(LINE_DP * DP * size.ratio, px * 1.2), px };
-		};
-		/** The grid as the app works it out when the columns aren't known: what fits, in the middle. */
-		function gridOf() {
-			const c = cellOf();
-			const cols = Math.floor(size.w / c.w);
-			return { cols, rows: Math.floor(size.h / c.h), left: (size.w - cols * c.w) / 2 };
-		}
 		/** The share of the phone's wallpaper behind the page (WallpaperChoice.homeShare): none for a shader that brings its ground. */
 		const share = () => (state.behind && good && M.wallpaperProblem(good.name, good.meta) ? 0.5 : 0);
 
 		function drawPage() {
 			page.width = size.w;
 			page.height = size.h;
-			const g = page.getContext('2d')!;
-			const p = palette();
-			const [r, gr, b] = rgb(p.background).map((v) => Math.round(v * 255));
-			g.clearRect(0, 0, size.w, size.h);
-			g.fillStyle = `rgba(${r},${gr},${b},${(1 - share()) * M.PAGE_ALPHA})`;
-			g.fillRect(0, 0, size.w, size.h);
 			screen.classList.toggle('paper', share() > 0);
-			if (state.on === 'wallpaper') return;
-			const c = cellOf();
-			const { cols, rows, left } = gridOf();
-			const t = phoneTime();
-			const ago = (min: number) => hhmm(new Date(t.getTime() - min * 60_000));
-			// The world clock as it was when `clock` was typed, six minutes ago.
-			const zone = (offset: number) => hhmm(new Date(t.getTime() + (offset * 60 + t.getTimezoneOffset() - 6) * 60_000));
-			const name = good?.name ?? state.name;
-			type Row = { text: string; color: string; time?: string; bold?: boolean; bar?: string };
-			const cmd = (text: string, time: string): Row => ({ text, color: p.text, time, bold: true, bar: p.accent });
-			const out = (text: string, color = p.text, bar = p.accent): Row => ({ text, color, bar });
-			const entries: Row[][] = [
-				[cmd('clock', ago(6)), out(`Tokyo     ${zone(9)}`), out(`Lisbon    ${zone(0)}`), out(`London    ${zone(0)}`), out(`New York  ${zone(-5)}`)],
-				[cmd('weather', ago(4)), out('Lisbon 14°, clear'), out('Tomorrow 19°, sunny', p.muted)],
-				[cmd('open mps', ago(3)), out("No app matches 'mps'", p.error, p.error)],
-				[cmd(`shader ${name}`, ago(0)), out(`Shader: ${name}`, p.info), out("'shader off' turns it off", p.muted)],
-			];
-			// From the bottom up, as the log is: the prompt last, a line over the bottom edge.
-			const lines: (Row | null)[] = [];
-			for (const e of entries) lines.push(null, ...e);
-			lines.push(null, { text: '', color: p.text });
-			const top = rows - 1 - lines.length;
-			const font = (bold?: boolean) => `${bold ? 600 : 400} ${c.px}px "JetBrains Mono", monospace`;
-			g.textBaseline = 'middle';
-			lines.forEach((row, i) => {
-				const at = top + i;
-				if (!row || at < 2) return;
-				const y = at * c.h;
-				if (row.bar) {
-					g.globalAlpha = 0.45;
-					g.fillStyle = row.bar;
-					g.fillRect(left, y, Math.max(1, 2 * DP * size.ratio), c.h);
-					g.globalAlpha = 1;
-				}
-				const x = left + c.w;
-				if (row.bold || row === lines[lines.length - 1]) {
-					g.font = font(true);
-					g.fillStyle = p.accent;
-					g.fillText('$', x, y + c.h / 2);
-				}
-				g.font = font(row.bold);
-				g.fillStyle = row.color;
-				const room = cols - 3 - (row.time ? 6 : 0);
-				const words = row.text.length > room ? row.text.slice(0, Math.max(0, room - 1)) + '…' : row.text;
-				g.fillText(words, x + (row.bold ? 2 * c.w : 0), y + c.h / 2);
-				if (row.time) {
-					g.font = font(false);
-					g.fillStyle = p.muted;
-					g.fillText(row.time, left + (cols - 6) * c.w, y + c.h / 2);
-				}
-				if (row === lines[lines.length - 1]) {
-					g.fillStyle = p.accent;
-					g.fillRect(x + 2 * c.w, y + (c.h - c.px * 1.2) / 2, c.w, c.px * 1.2);
-				}
+			E.drawHome(page.getContext('2d')!, {
+				w: size.w,
+				h: size.h,
+				scale: DP * size.ratio,
+				palette: palette(),
+				time: phoneTime(),
+				name: good?.name ?? state.name,
+				lines: state.on !== 'wallpaper',
+				share: share(),
 			});
 		}
 
@@ -1382,53 +1303,28 @@ const json = JSON.stringify(payload).replace(/</g, '\\u003c');
 		}
 		new ResizeObserver(resize).observe(screen);
 
-		const usesClock = (m: Meta) => m.animated && (m.uses('time') || m.uses('touchAge') || m.uses('progress'));
-
-		/** Sets the uniforms a shader declares, as ShaderUniforms.set does. */
-		function uniforms(meta: Meta, slots: Map<string, { slot: number; n: number }>, count: number) {
-			const u = new Float32Array(count);
-			const put = (name: string, ...v: number[]) => {
-				const d = meta.declared(name);
-				const s = slots.get(name);
-				if (!d || !s || d.floats !== v.length || s.n !== v.length) return;
-				u.set(v, s.slot);
-			};
-			const c = cellOf();
-			const { cols, left } = gridOf();
-			const p = palette();
-			const seconds = usesClock(meta) ? state.seconds : 0;
-			const touched = (meta.uses('touch') || meta.uses('touchAge')) && touch !== null;
-			put('time', seconds);
-			if (meta.once !== null) put('progress', Math.min((seconds % (meta.once + 1)) / meta.once, 1));
-			put('resolution', size.w, size.h);
-			put('cell', c.w, c.h);
-			put('grid', cols, Math.floor(size.h / c.h));
-			put('origin', left, 0);
-			put('dark', lum(p.background) < lum(p.text) ? 1 : 0);
-			put('wallpaper', state.on === 'wallpaper' ? 1 : 0);
-			put('touch', touched ? touch!.x : -1, touched ? touch!.y : -1);
-			put('touchAge', !touched ? M.NEVER : meta.animated ? Math.max(0, seconds - touch!.at) : 0);
-			put('pressed', pressed ? 1 : 0);
-			put('battery', state.battery);
-			put('charging', state.charging ? 1 : 0);
+		/** What the frame is drawn with (uniformsOf): the controls, the touch and where the corners and the camera are. */
+		function frameNow() {
 			const sr = screen.getBoundingClientRect();
-			put('corner', parseFloat(getComputedStyle(screen).borderTopLeftRadius) * size.ratio || 0);
 			const cut = $('[data-cut]').getBoundingClientRect();
 			const k = size.w / Math.max(1, sr.width);
-			if (!meta.declared('cutout')?.color) put('cutout', (cut.left - sr.left) * k, 0, (cut.right - sr.left) * k, (cut.bottom - sr.top) * k);
-			put('tilt', state.tilt[0], state.tilt[1]);
-			put('seed', 0);
-			if (meta.declared('date')?.floats === 4) {
-				const t = phoneTime();
-				const secs = t.getHours() * 3600 + t.getMinutes() * 60 + t.getSeconds() + (state.now ? t.getMilliseconds() / 1000 : 0);
-				put('date', t.getFullYear(), t.getMonth() + 1, t.getDate(), secs);
-			}
-			for (const prm of meta.params) put(prm.name, values.get(prm.name) ?? prm.default);
-			for (const [name, role] of Object.entries(ROLE)) {
-				const d = meta.declared(name);
-				if (d && (d.color || d.floats === 4)) put(name, ...rgb(p[role]), 1);
-			}
-			return u;
+			return {
+				w: size.w,
+				h: size.h,
+				scale: DP * size.ratio,
+				palette: palette(),
+				seconds: state.seconds,
+				touch,
+				pressed,
+				tilt: state.tilt,
+				wallpaper: state.on === 'wallpaper',
+				battery: state.battery,
+				charging: state.charging,
+				corner: parseFloat(getComputedStyle(screen).borderTopLeftRadius) * size.ratio || 0,
+				cutout: [(cut.left - sr.left) * k, 0, (cut.right - sr.left) * k, (cut.bottom - sr.top) * k],
+				date: E.dateOf(phoneTime()),
+				values,
+			};
 		}
 
 		function draw(now: number) {
@@ -1436,7 +1332,7 @@ const json = JSON.stringify(payload).replace(/</g, '\\u003c');
 			if (!surface || !fontsReady) return;
 			const meta = good?.meta;
 			let frame: number | null = null;
-			const moving = !!meta && state.playing && usesClock(meta);
+			const moving = !!meta && state.playing && E.usesClock(meta);
 			if (moving) {
 				frame = M.frameMs(meta!.pace, touch ? now - touch.atMs : null);
 				if (frame !== null && M.due(now - lastDraw, frame)) dirty = true;
@@ -1457,7 +1353,7 @@ const json = JSON.stringify(payload).replace(/</g, '\\u003c');
 			}
 			lastDraw = now;
 			$('[data-time]').textContent =
-				`${state.seconds.toFixed(1)} s` + (meta?.once != null ? `, progress ${Math.min((state.seconds % (meta.once + 1)) / meta.once, 1).toFixed(2)}` : '');
+				`${state.seconds.toFixed(1)} s` + (meta?.once != null ? `, progress ${E.progress(state.seconds, meta.once).toFixed(2)}` : '');
 			if (contentDirty) {
 				contentDirty = false;
 				drawPage();
@@ -1473,18 +1369,12 @@ const json = JSON.stringify(payload).replace(/</g, '\\u003c');
 				surface.flush();
 				return;
 			}
-			let shader: any = null;
 			try {
-				noPhoto ??= ck.Shader.MakeColor(ck.TRANSPARENT, ck.ColorSpace.SRGB);
-				// Each child in the order the shader declares them: the page, and a clear one for a photo.
-				const children = good.meta.uniforms.filter((u: any) => u.type === 'shader').map((u: any) => (u.name === 'content' ? content : noPhoto));
-				shader = good.effect.makeShaderWithChildren(uniforms(good.meta, good.slots, good.effect.getUniformFloatCount()), children);
-				paint.p.setShader(shader);
-				sk.drawRect(ck.LTRBRect(0, 0, size.w, size.h), paint.p);
+				noPhoto ??= E.clearShader(ck);
+				const uniforms = E.uniformsOf(good.meta, good.made, frameNow());
+				E.drawShader(ck, sk, paint.p, { made: good.made, meta: good.meta, uniforms, content, photo: null, clear: noPhoto, w: size.w, h: size.h });
 			} catch {
 				sk.drawImage(image, 0, 0, null);
-			} finally {
-				shader?.delete();
 			}
 			surface.flush();
 		}
@@ -1538,32 +1428,22 @@ const json = JSON.stringify(payload).replace(/</g, '\\u003c');
 			cannot("This browser has no WebAssembly, which the preview needs to compile a shader. The code can still be edited here.");
 			return;
 		}
-		const s = document.createElement('script');
-		s.src = `${data.canvaskit}canvaskit.js`;
-		s.onerror = () => cannot("The compiler couldn't be loaded. Reload the page to try again.");
-		s.onload = async () => {
-			try {
-				ck = await (window as any).CanvasKitInit({ locateFile: (f: string) => data.canvaskit + f });
-			} catch {
-				return cannot("The compiler couldn't be started in this browser.");
-			}
-			try {
-				const handle = ck.GetWebGLContext(canvas, { antialias: 0, depth: 0, stencil: 0, alpha: 1, premultipliedAlpha: 1 });
-				gl = handle ? ck.MakeWebGLContext(handle) : null;
-			} catch {
-				gl = null;
-			}
-			if (!gl) {
-				software = true;
-				msg.textContent = 'This browser has no WebGL, so the picture is drawn without the graphics chip: slowly, and at a lower resolution.';
-				msg.hidden = false;
-			}
-			paint.p = new ck.Paint();
-			size.w = 0;
-			resize();
-			check();
-			requestAnimationFrame(draw);
-		};
-		document.head.append(s);
+		E.loadCanvasKit(data.canvaskit).then(
+			(kit) => {
+				ck = kit;
+				gl = E.webgl(ck, canvas);
+				if (!gl) {
+					software = true;
+					msg.textContent = 'This browser has no WebGL, so the picture is drawn without the graphics chip: slowly, and at a lower resolution.';
+					msg.hidden = false;
+				}
+				paint.p = new ck.Paint();
+				size.w = 0;
+				resize();
+				check();
+				requestAnimationFrame(draw);
+			},
+			(e) => cannot(e.where === 'script' ? "The compiler couldn't be loaded. Reload the page to try again." : "The compiler couldn't be started in this browser.")
+		);
 	}
 </script>
