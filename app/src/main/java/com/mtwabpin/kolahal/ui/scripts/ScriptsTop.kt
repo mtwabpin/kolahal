@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:26]
+// LAST_UPDATED: [2026-12-24 Thu 16:39]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -19,14 +18,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
-import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenuGroup
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -34,7 +31,6 @@ import androidx.compose.material3.InputChip
 import androidx.compose.material3.InputChipDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SelectableDropdownMenuItem
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -48,18 +44,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.ui.CountChip
-import com.mtwabpin.kolahal.ui.DialogBars
+import com.mtwabpin.kolahal.ui.GuiSheet
 import com.mtwabpin.kolahal.ui.Labeled
 import com.mtwabpin.kolahal.ui.LabeledIconButton
 import com.mtwabpin.kolahal.ui.MenuPopup
+import com.mtwabpin.kolahal.ui.SectionTitle
 import com.mtwabpin.kolahal.ui.SheetTitle
 import com.mtwabpin.kolahal.ui.inViewAtOpen
-import com.mtwabpin.kolahal.ui.rememberSheetCloser
+import com.mtwabpin.kolahal.ui.wordsAtEnd
 
 /*
  * The controls of the Scripts tab: Filters and Sort (in the title row; the search is behind its
@@ -279,41 +274,31 @@ internal fun FilterSheet(
     onDismiss: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
-    val closer = rememberSheetCloser(onDismiss)
-    ModalBottomSheet(
-        onDismissRequest = closer::dismissRequest,
-        sheetState = closer.state,
-        containerColor = colors.surfaceContainerLow,
-        dragHandle = { Box(closer.top) { BottomSheetDefaults.DragHandle() } },
+    GuiSheet(
+        onDismiss,
+        foot = { closer ->
+            Button(
+                shapes = ButtonDefaults.shapes(),
+                onClick = { closer.close() },
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text(if (shown == 1) "Show 1 plugin" else "Show $shown plugins") }
+        },
     ) {
-        DialogBars()
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(start = 24.dp, end = 12.dp)
-        ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
             SheetTitle("Filters", Modifier.weight(1f))
             TextButton(
                 shapes = ButtonDefaults.shapes(),
                 onClick = onClear,
-                enabled = chosen.isNotEmpty()
+                enabled = chosen.isNotEmpty(),
+                modifier = Modifier.wordsAtEnd(),
             ) { Text("Clear all") }
         }
         Text(
             "In a group: any of the chips. Across groups: all of them.",
             style = MaterialTheme.typography.bodySmall,
             color = colors.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 24.dp),
         )
         FilterGroups(groups, counts, chosen, onToggle)
-        HorizontalDivider(Modifier.padding(horizontal = 24.dp))
-        Button(
-            shapes = ButtonDefaults.shapes(),
-            onClick = { closer.close() },
-            modifier = Modifier
-                .navigationBarsPadding()
-                .padding(start = 24.dp, end = 24.dp, top = 12.dp, bottom = 16.dp)
-                .fillMaxWidth(),
-        ) { Text(if (shown == 1) "Show 1 plugin" else "Show $shown plugins") }
     }
 }
 
@@ -325,23 +310,15 @@ private fun ColumnScope.FilterGroups(
     chosen: Set<String>,
     onToggle: (String) -> Unit
 ) {
-    val colors = MaterialTheme.colorScheme
     Column(
         Modifier
             .weight(1f, fill = false)
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 24.dp, vertical = 8.dp),
+            .padding(vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         for ((group, chips) in groups) {
-            Text(
-                group.title,
-                style = MaterialTheme.typography.labelLarge,
-                color = colors.primary,
-                modifier = Modifier
-                    .padding(top = 8.dp)
-                    .semantics { heading() }
-            )
+            SectionTitle(group.title, Modifier.padding(top = 8.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (chip in chips) {
                     // A chip at 0 is grayed, as nothing more would show. It still works: in a group it may add nothing yet keep the others.

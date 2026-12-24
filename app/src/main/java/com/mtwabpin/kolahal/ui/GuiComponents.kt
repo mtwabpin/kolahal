@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -349,12 +350,12 @@ internal fun SheetSection(title: String) {
 
 /** The title over a group of rows on a sheet, a heading for a screen reader. A page uses [GroupHeader]. */
 @Composable
-internal fun SectionTitle(title: String) {
+internal fun SectionTitle(title: String, modifier: Modifier = Modifier) {
     Text(
         title,
         style = MaterialTheme.typography.labelLarge,
         color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.semantics { heading() },
+        modifier = modifier.semantics { heading() },
     )
 }
 
@@ -878,6 +879,11 @@ internal fun ErrorTextButton(
         content = content,
     )
 }
+
+/** [wordsAtStart] for a text button that ends a line: its words end where the text above and under them does. */
+@Composable
+internal fun Modifier.wordsAtEnd(): Modifier =
+    offset(x = ButtonDefaults.contentPaddingFor(ButtonDefaults.MinHeight).calculateEndPadding(LocalLayoutDirection.current))
 
 /**
  * For a text button that begins a line of a sheet, a dialog or a card, or a row of them: its words, or its icon,
