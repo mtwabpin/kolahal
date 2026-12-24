@@ -6,9 +6,8 @@ description: Every built-in Kolahal command with its usage, aliases and subcomma
 This page lists every built-in command, in about the same sections as `help`.
 
 If what you type isn't a command, an [alias](/guides/apps/#aliases) or a
-[plugin command](/scripting/overview/#command-plugins), Kolahal matches it against app names. When no
-app matches either, the suggestions offer to [save the line](/getting-started/basics/#the-prompt) as a reminder, a todo
-or a note, or to search the web for it. You can [turn off](#turning-commands-off) the commands you don't use.
+[plugin command](/scripting/overview/#command-plugins), Kolahal matches it against app names. You can
+[turn off](#turning-commands-off) the commands you don't use.
 
 How to read the usage:
 
@@ -35,8 +34,8 @@ To filter a command's output or run several commands in a row, see [Pipes](/gett
 | `unpin <app>` | `unfav` | remove a favorite |
 | `pins` | `favs` | show a grid of pinned apps |
 | `rename <app> = <name>` | | give an app your own label; `rename <app> =` restores the original |
-| `usage [<days> \| yesterday \| <app>]` | `screentime` | screen time for each app, named as Android names it (1–30 days, or yesterday), or one app in detail: today by hour and its last 7 days (needs Usage Access) |
-| `usage [summary \| week \| month \| year \| full] [<app>]` | `screentime` | screen time over Android's weeks, months and years: `summary`, a line for each with its time a day; `full` shows all; with an app before or after `week`, `month` or `year` (`usage youtube month`), that app alone. A word is the word only on its own or before an app: `usage weekly` is the app Weekly (needs Usage Access) |
+| `usage [<days> \| <app>]` | `screentime` | screen time for each app, named as Android names it (1–30 days), or one app in detail: today by hour and its last 7 days (needs Usage Access) |
+| `usage [summary \| week \| month \| year \| full] [<app>]` | `screentime` | screen time over Android's weeks, months and years: `summary`, a line for each with its time a day; `full` shows all; with an app after `week`, `month` or `year`, that app alone. A word is the word only on its own or before an app: `usage weekly` is the app Weekly (needs Usage Access) |
 | `gui usage` | | open the [Usage screen](/guides/apps/#usage-screen): a chart of Android's own usage buckets for days, weeks, months and years, as Android keeps them, in UTC; tap a bar for its apps, tap an app for its page (needs Usage Access) |
 | `storage` | | free space, the largest apps with their cache, and apps not opened for 30 days (needs Usage Access) |
 | `installs [<n>]` | `updates` | recent app installs, updates and uninstalls |
@@ -47,7 +46,6 @@ To filter a command's output or run several commands in a row, see [Pipes](/gett
 | --- | --- | --- |
 | `call <name\|number>` | `dial` | call a contact or number (in the Play build, without a name it opens the contact picker) |
 | `sms <name\|number> [<text>]` | `text` | start a text message (in the Play build, without a name it opens the contact picker) |
-| `reply [<who> <text>]` | | answer a message through its notification, without opening its app; alone, lists who can be answered ([Replying to a message](/guides/notifications/#replying-to-a-message)) |
 | `contacts [<query>]` | `contact` | find contacts (without a query, shows favorites). In the Play build, pick a contact, or use `--forget <name>` |
 | `calls [<n>]` | | recent incoming, outgoing and missed calls (20 by default; `allow calls` asks for call log access) |
 
@@ -109,16 +107,16 @@ See [Media and device controls](/guides/media-and-controls/).
 | `next` | | next track |
 | `prev` | | previous track |
 | `torch [on\|off]` | | flashlight (with no argument, it toggles) |
-| `volume [0-100\|up\|down\|mute\|unmute]` | `vol` | media volume, in percent; `+10` and `-10` change it by that much |
+| `volume [0-100\|up\|down\|mute\|unmute]` | `vol` | media volume |
 | `ring [normal\|vibrate\|silent]` | | ringer mode (`silent` needs Do Not Disturb access) |
 | `dnd [on\|off\|alarms\|none\|status]` | | Do Not Disturb (with no argument, it toggles; needs Do Not Disturb access: `allow dnd`) |
-| `brightness [0-100\|up\|down\|auto]` | | screen brightness, in percent; `+10` and `-10` change it by that much (needs Modify system settings: `allow settings`) |
+| `brightness [0-100\|up\|down\|auto]` | | screen brightness (needs Modify system settings: `allow settings`) |
 | `rotate [on\|off\|status]` | | auto-rotate (with no argument, it toggles; needs Modify system settings) |
 | `screen-timeout [15s\|30s\|1m\|…]` | | screen timeout (needs Modify system settings) |
 | `wifi` | | Wi-Fi panel |
 | `bt` | `bluetooth` | Bluetooth settings |
 | `nfc` | | NFC panel |
-| `data [today \| yesterday \| week \| month]` | | Internet / mobile data panel; with one of the words, the data each app used (`week` is the last 7 days) |
+| `data [today \| month]` | | Internet / mobile data panel; with `today` or `month`, the data each app used |
 | `toggles` | | the state of every toggle; tap a line to change it |
 
 ## Productivity
@@ -127,7 +125,7 @@ See [Productivity](/guides/productivity/), and [Text editor](/guides/text-editor
 
 | Usage | Aliases | Description |
 | --- | --- | --- |
-| `todo [<text>\|add <text>] [#<tag>] [due <when>]` | | list open todos, or add one (`todo buy milk`, `todo buy milk #errands`, `todo pay rent due fri`, `todo call mom tomorrow`); tap an item to tick it |
+| `todo [<text>\|add <text>] [#<tag>] [due <when>]` | | list open todos, or add one (`todo buy milk`, `todo buy milk #errands`, `todo pay rent due fri`); tap an item to tick it |
 | `todo #<tag>` | | list the open todos with that [tag](/guides/productivity/#tags) |
 | `todo done\|undo\|rm <n>` | | tick, untick or delete an item |
 | `todo edit <n> <text>` | | change an item's text |
@@ -138,20 +136,20 @@ See [Productivity](/guides/productivity/), and [Text editor](/guides/text-editor
 | `gui todo` | | open the [Todo screen](/guides/productivity/#todo-screen): add, tick, edit, date, pin, tag, reorder and delete items |
 | `gui totp` | `gui 2fa` | open the [2FA codes](/guides/two-factor-codes/) behind the phone's unlock: copy a code, add, import from Aegis and export |
 | `note <text>` | | save a quick note |
-| `notes [<text>\|rm <n>]` | | show notes, or those with a text, pinned first, then newest (tap one to copy it) |
+| `notes [grep <text>\|rm <n>]` | | show notes, pinned first, then newest (tap one to copy it) |
 | `edit` | | pick any file with Android's file picker, and open it in the text editor: a window of its own, which stays open when you go home |
 | `edit new [<name>]` | | make a new file (the picker asks where), and open it |
 | `edit recent` | | list the files opened lately, and those with unsaved text; tap one to open it |
 | `edit <file>` | | open one of those by its name, or by the start of its name |
-| `remind <when> <text>` | | set a reminder: `10m`, `in 20 min`, `in 2 weeks`, `1h30m`, `18:30`, `6pm`, `tonight`, `tomorrow 9:00`, `tomorrow evening`, `fri 8am`, `next fri`, `the 1st`, `dec 3 10:00`. Repeating: `every day 8:00`, `every morning`, `every weekday`, `every mon,thu 19:00`, `every month 1st`, `every year mar 14`. The time may also come after the text when it starts with a word such as `in`, `at`, `on`, `next` or `every`, is `today`, `tomorrow` or `tonight`, or has a clock time (`remind call mom in 20 min`, `remind gym fri 8am`). `remind me to …` works too ([how times are read](/guides/productivity/#reminders)). A time before 6 AM asks you to confirm; `remind --yes <when> <text>` doesn't ask |
+| `remind <when> <text>` | | set a reminder: `10m`, `in 20 min`, `2h`, `1h30m`, `18:30`, `6pm`, `tomorrow 9:00`, `fri 8am`, `dec 3 10:00`. Repeating: `every day 8:00`, `every weekday`, `every mon,thu 19:00`, `every month 1st`, `every year mar 14`. The time may also come after the text when it starts with `in`, `at`, `on` or `every`, is `today`, `tomorrow` or `tonight`, or has a clock time (`remind call mom in 20 min`, `remind gym fri 8am`). A time before 6 AM asks you to confirm; `remind --yes <when> <text>` doesn't ask |
 | `reminders` / `remind rm <n>` | | list pending reminders / cancel one |
 | `remind past [clear\|rm <n>]` | | list the [reminders that went off](/guides/productivity/#past-reminders), the last one first (tap one to put `remind 10m <text>` in the prompt) / remove them all / remove one |
 | `gui reminders` | | open the [Reminders screen](/guides/productivity/#reminders-screen): add, edit, snooze and cancel reminders, and set again the ones that went off |
-| `timer <5m\|1h30m\|25> [<label>]` | | start a timer in the clock app (with no arguments, show timers). `timer 10 min tea` and `timer tea 10m` work too |
-| `alarm [<days>] <HH:MM\|7am> [<label>]` | | set an alarm in the clock app (with no arguments, show alarms): `alarm in 8h`, or on days that repeat, `alarm weekdays 6:30 gym` |
+| `timer <5m\|1h30m\|25> [<label>]` | | start a timer in the clock app (with no arguments, show timers) |
+| `alarm <HH:MM\|7am> [<label>]` | | set an alarm in the clock app (with no arguments, show alarms) |
 | `alarms` / `stopwatch` | | open the clock app |
-| `agenda [<days>\|<day>]` | | upcoming calendar events, reminders and todos with a due day (3 days by default, up to 31), or those of a day: `agenda tomorrow`, `agenda fri`, `agenda next week`; tap an event to open it, a todo to mark it done. `allow calendar` asks for calendar access |
-| `gui agenda` | | open the [Agenda screen](/guides/productivity/#agenda-screen): your events, reminders and todos of the next 14 days, by day; tap one to open it |
+| `agenda [<days>]` | | upcoming calendar events (3 days by default, up to 31); tap one to open it. `allow calendar` asks for calendar access |
+| `gui agenda` | | open the [Agenda screen](/guides/productivity/#agenda-screen): your calendar's next 14 days, by day; tap an event to open it |
 
 ## Plugins
 
@@ -163,7 +161,7 @@ See [Productivity](/guides/productivity/), and [Text editor](/guides/text-editor
 | `lua <code>` | run Lua 5.4 code |
 | `js <code>` | run JavaScript code (QuickJS) |
 | `api [lua\|js]` | open the [plugin reference](/scripting/editor/#reference) the editor shows, for Lua or, with `js`, JavaScript; a tap copies an entry |
-| `= <expr>` | [calculator](/guides/web-and-calculator/#calculator): `= 5 km in mi`, `= 72 f to c`, `= 5 ft 10 in in cm`, `= 100 usd in eur`, `= 20% off 80`, `= 9:30 + 1h45m`, `= 255 in hex`. Without the `=` too, unless an app has that name |
+| `= <expr>` | calculator: `= 5 km in mi`, `= 72 f to c`, `= 100 usd in eur` |
 | `status [clear <name\|all>]` | show plugins' status lines, with the pinned ones marked; `clear` removes them |
 | `skill.md [shaders\|widgets]` | copy a [guide for an AI assistant](/scripting/overview/#writing-one-with-an-assistant) on writing plugins and shaders; with `shaders` or `widgets`, a shorter guide for just that. It isn't suggested or listed: type it in full |
 
@@ -208,12 +206,11 @@ The old forms `script` and `gui scripts` still work when typed in full.
 
 | Usage | Aliases | Description |
 | --- | --- | --- |
-| `help [<command>\|<words>]` | `?` | show every command in its section: its name, what it does, and its arguments in a muted line under that. Each section heading says how many commands it has. With a command, show that command in full: what it does, each way to use it, its other names, and a link here. Other words find the commands by what they do: `help flashlight`, `help screen brightness` |
+| `help [<command>]` | `?` | show every command in its section: its name, what it does, and its arguments in a muted line under that. Each section heading says how many commands it has. With a command, show that command in full: what it does, each way to use it, its other names, and a link here |
 | `history` | | recent commands (tap one to use it again) |
 | `clear [history\|all]` | `cls` | clear the screen, the ↑ history, or both |
 | `backup [now\|every daily\|weekly\|off\|dir]` | | write the [backup file](/guides/backup/#automatic-backups), a zip, to your backup folder now, set automatic backups, or pick the folder |
-| `log only <name\|kind>` / `log all` | | show only the lines of one plugin, feed or app, or of one kind (`commands`, `plugins`, `feeds`, `notifications`, `apps`, `calls`, `reminders`, `links`, `starred`). This lasts until `log all`, ✕, Back or another command |
-| `/<words>` | | [search the log](/getting-started/basics/#searching-the-log). `@` and a name, a kind or a day narrows it: `/parcel @yesterday`, `/@links @fri`, `/@xkcd @12dec` |
+| `log only <name\|kind>` / `log all` | | show only the lines of one plugin, feed or app, or of one kind (`commands`, `plugins`, `feeds`, `notifications`, `apps`, `calls`, `reminders`, `starred`). This lasts until `log all`, ✕, Back or another command |
 | `fresh` | | show a clean screen now, like `log.fresh`. Nothing is deleted: "▴ N earlier lines" brings it back. Not added to the log |
 | `scramble [on\|off]` | | scramble home for a [screen recording](/reference/privacy/#screen-recordings): every line keeps its shape and colors but none of its text, and pictures show as plain blocks, until `scramble off`. Nothing stored changes |
 | `restart [plugins]` | `reboot` | restart the launcher, or stop running plugins. After home [stopped several times in a row](/reference/privacy/#crash-reports), it brings back what that start left out |
@@ -229,7 +226,6 @@ The old forms `script` and `gui scripts` still work when typed in full.
 | `tts speed <0.5-2>` | | how fast it speaks: `0.5` `0.75` `1` `1.25` `1.5` `1.75` `2` |
 | `tts settings` | | open Android's text to speech settings, where you choose the engine and add voices |
 | `date [<place>...]` | `time` | current date and time. With places, shows the time in each place and how far ahead or behind it is. A place can be a city (`tokyo`, `new york`), a zone (`Asia/Tokyo`), `utc`, or an offset like `+5:30` |
-| `date <day>` | | the weekday of a day and how far away it is: `date 14 march`, `date next fri`, `date in 3 weeks`, `date 90 days ago`. `date until 14 march` and `date since 3 dec` count the days, and `date 3 dec to 14 march` those between. Tap a day still to come to set a reminder on it |
 | `cal [<month>] [<year>]` | | show the month as a calendar, with today in bold: `cal`, `cal dec`, `cal dec 2027`, `cal 2027-12` |
 | `t <command>` | | run a command line in [Termux](/guides/termux/) in the background: what it prints comes back to the log, stderr in the error color, and a non-zero exit code on a line under it. The whole line is Termux's, its `\|` and `&&` too. Off until you [turn it on](#turning-commands-off). Never runs without Enter, and plugins can't send it |
 | `t open <command>` | | run the line in a new Termux session, and open Termux on it |
@@ -280,7 +276,7 @@ See [Widgets](/guides/widgets/).
 | `setup [text]` | | setup checklist page (`text`: print it in the log) |
 | `tour` | | a page-by-page tour of how Kolahal works, with a few first settings |
 | `source` | | Kolahal's source code on GitHub |
-| `unlocks [<days> \| yesterday \| week \| month]` | | unlock counts (1–30 days, or yesterday); `week` and `month` as a chart; `month` also with the trend and a line per week |
+| `unlocks [<days> \| week \| month]` | | unlock counts (1–30 days); `week` and `month` as a chart; `month` also with the trend and a line per week |
 | `fetch` | `neofetch`, `fastfetch` | a summary of this phone and Kolahal, in fastfetch style, under `name@device` (`user.name`). It shows Kolahal's icon next to the Android version, device, kernel, uptime, Kolahal's version, apps, plugins, feeds, theme, font, display, CPU, memory, storage, battery, network and today's unlocks, then the theme's colors |
 | `allow [<what>]` | | the Android permissions Kolahal can use, each with whether it is allowed; tap one to allow it. `allow <what>` asks for one, or opens its page in Android's settings ([below](#allow)) |
 | `crashes [share\|clear] [<n>]` | | crash reports kept on this phone, newest first (tap one to share it). `share` opens the share sheet with report `n` (by default, the newest). `clear` deletes all reports. See [Privacy](/reference/privacy/#crash-reports) |
@@ -300,7 +296,7 @@ instead. The [setup checklist](/getting-started/setup/) has the same list.
 | --- | --- | --- |
 | `allow usage` | Usage access | screen time, data use and accurate unlock counts |
 | `allow send-notifications` | Notifications | Kolahal sends you notifications: reminders, plugins, feeds |
-| `allow read-notifications` | Notification access | Kolahal reads your notifications: `notifs`, `reply`, `media`, plugins with `@uses notifications` |
+| `allow read-notifications` | Notification access | Kolahal reads your notifications: `notifs`, `media`, plugins with `@uses notifications` |
 | `allow lock` | Accessibility (Kolahal screen lock) | `lock` and double-tap to lock. Kolahal first says what the service does and asks |
 | `allow dnd` | Do Not Disturb access | `dnd`, `ring silent` and plugins with `@uses dnd` |
 | `allow settings` | Modify system settings | `brightness`, `rotate` and `screen-timeout` |

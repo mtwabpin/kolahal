@@ -385,7 +385,6 @@ An installed shader that you changed says **Edited**. It no longer updates by it
 **Shaders → Add shader → Get shaders** opens **Get more**, the list of what people share in
 [kolahal-scripts](https://github.com/mtwabpin/kolahal-scripts) on GitHub, with its **Shaders** filter on. Its
 [plugins](/scripting/overview/#getting-plugins-from-others) are in the same list. Each shader is reviewed before it is added.
-The [starter sets](/scripting/overview/#starter-sets) at the top each install a shader and a few plugins that go with it.
 
 Each shader's row has one button, which acts at once: **Install**, **Update**, or **Uninstall** for one that is installed and up to date.
 **Undo** in the message puts an uninstalled one back. A row without a button says why: **Edited** for a copy you changed,

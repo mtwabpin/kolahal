@@ -12,8 +12,7 @@ Enter. This is true even when [instant launch](/guides/apps/) is set to `all`.
 
 ```sh
 todo buy milk             # add (same as: todo add buy milk)
-todo pay rent due fri     # add one due on Friday (by fri works too)
-todo call mom tomorrow    # a day at the end is its due date
+todo pay rent due fri     # add one due on Friday
 todo buy milk #errands    # add one tagged errands
 todo #errands             # the open items tagged errands
 todo                      # open items, numbered
@@ -31,11 +30,9 @@ todo clear                # delete all finished items
   **Delete**, under **Todo**.
 - `<n>` is the number that `todo` shows, in the list's order: pinned todos first. After you type
   `todo done `, the suggestion strip lists the open items. So you rarely need to remember numbers.
-- A due date is a day, with a time if you like: `today`, `tomorrow`, `fri`, `next week`, `19 dec`, `2027-01-05`,
-  `in 2 weeks`, `fri 18:30`, `tomorrow at 9`. A weekday is the next one, today included. A date without a year is
-  the next one to come. `due` and `by` count only at the end of the text: `todo pay the dues` is just a todo.
-- Without `due`, the last words are the due date when they are `today`, `tomorrow` or `tonight`, start with a word such as
-  `on`, `in` or `next`, or have a clock time. A day's name alone stays text: `todo pack for sat`.
+- A due date is a day, with a time if you like: `today`, `tomorrow`, `fri`, `19 dec`, `2027-01-05`,
+  `fri 18:30`, `tomorrow at 9`. A weekday is the next one, today included. A date without a year is
+  the next one to come. `due` counts only at the end of the text: `todo pay the dues` is just a todo.
 - An item with a date shows it after its text: `[ ] pay rent · Tomorrow`.
 - If your todo starts with a subcommand word (`all`, `done`, `clear`, `due`, `pin`, …), use `todo add …`.
 - The header can have a `todo` module. By default it is on the header's right side (`header.right`).
@@ -144,7 +141,7 @@ back to the list if the todo is deleted.
 ```sh
 note gate code 4821       # save a note
 notes                     # pinned first, then newest first
-notes gate                # search (notes grep gate for a text such as "rm")
+notes grep gate           # search
 notes rm 2                # delete
 ```
 
@@ -206,13 +203,12 @@ its own notes.
 
 ```sh
 remind 10m tea            # in ten minutes
-remind in 20 min call mom # also: in 2 hours, in half an hour, in 2 weeks
+remind in 20 min call mom # also: in 2 hours, in 3 days
 remind call mom in 20 min # the time may also come last (below)
 remind 1h30m stretch
 remind 18:30 gym          # today, or tomorrow if 18:30 has passed
-remind 6pm call home      # or 6 pm, noon, tonight
+remind 6pm call home
 remind tomorrow 9:00 call the bank
-remind tomorrow evening water the plants
 remind fri 8am standup notes  # today, if it's Friday and 8am is still ahead
 remind dec 3 10:30 dentist    # or 3 dec, december 3rd, 2027-12-03; 9:00 without a time
 remind on dec 3 2027 at 10 renew passport
@@ -221,20 +217,13 @@ remind rm 1               # cancel
 remind past               # the ones that went off, the last one first
 ```
 
-A time can also come after the text, when it starts with in, at, on, every, this, next or the (`call mom in 20 min`,
-`gym on fri`, `bins every mon 19:00`, `dentist next week`), is today, tomorrow or tonight, or holds a clock time
-(`gym fri 8am`) or a part of the day (`party fri evening`). A day's name alone at the end stays part of the text, so
-`dry clothes in the sun` is no reminder for Sunday.
+A time can also come after the text, when it starts with in, at, on or every (`call mom in 20 min`, `gym on fri`,
+`bins every mon 19:00`), is today, tomorrow or tonight, or holds a clock time (`gym fri 8am`). A day's name alone at
+the end stays part of the text, so `dry clothes in the sun` is no reminder for Sunday.
 
 How Kolahal reads dates and times:
 
-- After `in`, a number and its unit can be two words: `in 20 min`, `in 1 hour 30 min`, `in 3 days`, `in 2 months`.
-- `morning` is 9:00, `afternoon` 15:00, `evening` 18:00 and `tonight` 20:00: `tomorrow morning`, `in the evening`. With a
-  time, the part of the day says which half you mean: `fri evening at 7`, `tonight 9`.
-- `fri` and `this fri` are the coming Friday, `next fri` is the one in next week. `next week` is its Monday, `next month`
-  its first day, `the 1st` the next one to come, and `this weekend` Saturday.
-- `14/3` is in the order your phone's language writes a date.
-- `remind me to call mom at 6pm` works too: `me` and `to` aren't part of the text.
+- After `in`, a number and its unit can be two words: `in 20 min`, `in 2 hours`, `in 3 days`.
 - The time comes first, or last, after the text: `remind gym fri 8am`, `remind bins every mon 19:00`.
   Only the last words that are a time and nothing else count, so `remind buy 2 tickets` has no time.
 - If a date has no year and has already passed this year, it means next year.
@@ -245,28 +234,13 @@ How Kolahal reads dates and times:
 - `remind --yes tomorrow 5:30 flight` skips the question. This is useful in an alias.
 - A duration, such as `remind 2h pills`, needs no confirmation.
 
-### From a line in the log
-
-Long-press a notification, a feed's line, a link or a command's result to be reminded of it. Under **Later**, the sheet has:
-
-- **In 1 h**, **This evening 19:00** (until then) and **Tomorrow 09:00**
-- **Pick…** for another day and time, and to repeat it, as on the [Reminders screen](#reminders-screen)
-- **Add to todos**, which makes a [todo](#todos) of the line, with its link in the description
-
-The reminder has the line's text. When it goes off, a tap on its notification or on its line in the log opens the line's
-link, or its app. For an app in another profile, the notification opens Kolahal, and the reminder's line opens the app.
-The log says what was set, and **Undo** takes it back.
-
-Lines of a private space don't have **Later**, as their text would show in your reminders while the space is locked.
-
 ### Repeating reminders
 
 ```sh
 remind every day 8:00 pills
 remind every weekday 9:30 standup     # Monday to Friday
 remind every weekend 10:00 long run
-remind every mon,thu 19:00 bins       # or mon and thu
-remind every morning vitamins         # every day at 9:00
+remind every mon,thu 19:00 bins       # days with commas, no spaces
 remind every month 1st rent           # the last day in shorter months for the 29th to 31st
 remind every year mar 14 Alice's birthday
 ```
@@ -285,8 +259,7 @@ More about reminders:
 - The notification has three buttons:
   - **Snooze 10 min** and **Snooze 1 hour** remind you one more time. A repeating reminder also keeps its schedule.
   - **Done** dismisses it.
-- Tap the log line to put a 10-minute snooze command in the prompt. A reminder [made from a line](#from-a-line-in-the-log)
-  opens that line's link or app instead.
+- Tap the log line to put a 10-minute snooze command in the prompt.
 - A reminder that goes off once is kept under **Past** until you delete it, so one you didn't act on
   isn't lost. [Past reminders](#past-reminders) has more.
 - Reminders stay set after restarts and reboots.
@@ -385,73 +358,47 @@ Timers and alarms use your clock app. The clock app makes the sound:
 
 ```sh
 timer 25m focus           # starts at once (timer 25 also means 25 minutes)
-timer 1 hour 30 min       # or 1h30m; the label may come first: timer tea 5m
 timer                     # show running timers
 alarm 7:30 gym            # opens the clock app with the alarm filled in
-alarm 6am                 # or 6 am, 0600, in 8h
-alarm weekdays 6:30 gym   # on days that repeat: every day, mon,wed, weekends
+alarm 6am
 alarms                    # show your alarms
 stopwatch                 # open the clock app (Android has no stopwatch shortcut)
 ```
-
-Android's clock apps can't be given one day further on, such as `alarm fri 7:00` on a Monday. Then a tap on the
-answer sets a [reminder](#reminders) for that time.
 
 ## Agenda
 
 ```sh
 agenda                    # today and the next two days
 agenda 7                  # a week (up to 31 days)
-agenda tomorrow           # one day: also fri, 14 march
-agenda next week          # Monday to Sunday (also week, month, weekend)
 ```
 
 ```
 Today · Sat 17 Oct
-Overdue      [ ] Post the letter · Yesterday
 All day      Diwali
 09:30–10:00  Standup
-11:00        Reminder: Call the bank
-Any time     [ ] Pay the rent #home
 Tomorrow · Sun 18 Oct
-08:00        Reminder: Water the plants
 19:00–21:00  Dinner with Sam
 ```
 
-The agenda has your calendar's events, your [reminders](#reminders) and your [todos](#todos) with a
-due day, in the order of the day.
-
-- Overdue todos come first, under today only. Then come all-day events, what has a time, and last
-  the todos with a day but no time, as "Any time".
-- A repeating reminder is on each day it falls on, once a day. A snoozed one is at its new time.
-- Events that ended, reminders that went off and done todos are not shown.
-- Tap an event to open it in your calendar app. A tap on a todo marks it done, as in `todo`, and one
-  on a reminder types the command that cancels it, as in `reminders`.
-- To list only the calendar's events, use `config agenda.todos off`, or the menu of the
-  [Agenda screen](#agenda-screen).
-- Events need the **Calendar** permission. Without it, `agenda` lists your reminders and todos, and a
-  line that asks for it: tap the line to grant it. You can also grant it in the
-  [setup checklist](/getting-started/setup/) (**Calendar (agenda)**).
+- All-day events come first. Events that already ended today are not shown.
+- Tap an event to open it in your calendar app.
+- The first time, `agenda` prints a line. Tap it to grant the **Calendar** permission. You can
+  also grant it in the [setup checklist](/getting-started/setup/) (**Calendar (agenda)**).
 - Declined events and hidden calendars are skipped.
 
 ### Agenda screen
 
-`gui agenda` opens your events, reminders and todos of the next 14 days in a window of its own, with
-its own card in Recents. A tap on the **Agenda** widget opens it too. Typed alone, `agenda` still
-lists them in the log.
+`gui agenda` opens your calendar for the next 14 days in a window of its own, with its own card in
+Recents. A tap on the **Agenda** widget opens it too. Typed alone, `agenda` still lists the events
+in the log.
 
-- They are listed under **Today**, **Tomorrow** and the date, such as "Mon 22 Dec", with the year
+- Events are listed under **Today**, **Tomorrow** and the date, such as "Mon 22 Dec", with the year
   for a day in the next year. Days with nothing on them are left out.
 - Each event shows its time, such as "10:00–11:00" or "All day", its title, and under it its place.
   An event that is on now says "Now" before its time.
-- A reminder has a bell and its time. A todo has a checkbox and its time, "Any time" or "Overdue".
-- Tap an event to open it in your calendar app, a reminder to edit it, and a todo to open
-  [its page](#a-todos-page). Tap a todo's checkbox to mark it done; **Undo** in the message that
-  follows brings it back.
-- **More options** → **Hide reminders and todos** shows the calendar's events only. **Show reminders
-  and todos** brings them back. It applies to the `agenda` command too.
+- Tap an event to open it in your calendar app.
 - With nothing in the next 14 days, it says so.
-- Without the **Calendar** permission, your reminders and todos show under a row that asks for it.
+- Without the **Calendar** permission, it says so, with **Allow calendar**.
 
-The list follows changes to your calendar, reminders and todos, and an event leaves it when it ends. Back closes the
+The list follows changes to your calendar, and an event leaves it when it ends. Back closes the
 window.

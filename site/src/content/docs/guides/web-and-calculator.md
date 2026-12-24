@@ -37,8 +37,6 @@ Type a calculation after `=`. Kolahal calculates it on the phone right away, and
 
 - Tap the answer to put it in the prompt and keep calculating from it.
 - Press Enter to add it to the log.
-- The `=` can be left out: `5+3`, `5 km in mi` and `$100 in eur` are answered too, unless an app has that name.
-  So are questions about a day, such as `days until 14 march` and `what day is next fri`.
 
 ```sh
 = 2^10            # 1024
@@ -47,12 +45,6 @@ Type a calculation after `=`. Kolahal calculates it on the phone right away, and
 = 80 + 15%        # 92: a percent adds a share of what comes before it
 = sqrt(2)         # 1.41421356237
 = 10 mod 3        # 1 (10 % 3 too)
-= 20% off 80      # 64
-= 20 as % of 80   # 25
-= 18:00 - 9:30    # 8h 30m (or 9:30 to 18:00)
-= 9:30 + 1h45m    # 11:15
-= now + 90 min    # the time in an hour and a half
-= 255 in hex      # 0xFF (also binary, octal, and 0xff in decimal)
 ```
 
 The calculator supports:
@@ -62,11 +54,6 @@ The calculator supports:
 - functions: `sqrt`, `cbrt`, `abs`, `round`, `floor`, `ceil`, `ln`, `log` (base 10), `log2`, `exp`, `min` and `max`
 - `sin`, `cos`, `tan` and their inverses (`a…`). These use radians. `sin 30°` uses degrees.
 - multiplication without a sign: `2pi` and `3(4+5)`
-
-**Times:**
-
-- A time is written `9:30`, `21:30`, `9:30 am`, `6pm` or `now`, a span `1h45m`, `90 min` or `2 hours`.
-- From a later time to an earlier one goes over midnight: `22:15 to 6:40` is 8h 25m.
 
 **The `%` sign:**
 
@@ -99,32 +86,20 @@ If the text after `=` is anything else, Kolahal evaluates it as a **Lua expressi
 = 3 cups in ml
 = 1.5 gib to mb
 = 90 kmh in mph
-= 5 ft 10 in in cm    # or 5'10" in cm
-= 12*3 km in mi       # the amount can be a calculation
-= 5 km                # alone: the answer is in miles
 ```
 
 | Kind | Units |
 | --- | --- |
-| length | `nm` `um` `mm` `cm` `m` `km` `in` `ft` `yd` `mi` `nmi` `ly` |
-| mass | `ug` `mg` `g` `kg` `t` `oz` `lb` `st` `tola` |
-| volume | `ml` `cl` `dl` `l` `cm3` (`cc`) `m3` `in3` `ft3` `tsp` `tbsp` `cup` `floz` `pt` `qt` `gal`, and the imperial `uk pt` and `uk gal` |
-| speed | `m/s` `km/h` (`kmh`, `kph`) `mph` `kn` `ft/s` |
-| data | `bit` `b` (bytes) `kb` `mb` `gb` `tb` `kib` `mib` `gib` `tib` |
-| data rate | `kbps` `mbps` `gbps` `kb/s` `mb/s` `gb/s` `mib/s` |
-| time | `ms` `s` `min` `h` `d` `wk` `month` `yr` |
-| area | `cm2` `m2` `km2` `in2` `ft2` `yd2` `mi2` `acre` `ha` |
-| pressure | `pa` `hpa` (`mbar`) `kpa` `bar` `atm` `psi` `mmhg` `inhg` |
-| energy | `j` `kj` `mj` `cal` `kcal` `wh` `kwh` `btu` |
-| power | `w` `kw` `mw` (megawatt) `hp` `ps` |
-| fuel use | `mpg` `uk mpg` `km/l` `l/100km` |
-| angle | `deg` `rad` |
+| length | `mm` `cm` `m` `km` `in` `ft` `yd` `mi` `nmi` |
+| mass | `mg` `g` `kg` `t` `oz` `lb` `st` |
+| volume | `ml` `l` `tsp` `tbsp` `cup` `floz` `pt` `gal` |
+| speed | `m/s` `km/h` (`kmh`, `kph`) `mph` `kn` |
+| data | `b` `kb` `mb` `gb` `tb` `kib` `mib` `gib` |
+| time | `ms` `s` `min` `h` `d` `wk` `yr` |
+| area | `m2` `km2` `ft2` `acre` `ha` |
 | temperature | `c` `f` `k` |
 
-- Long names and plurals work too (`kilometers`, `pounds`, `celsius`, …), and so do names of two words: `sq ft`,
-  `cubic meters`, `fl oz`, `miles per hour`.
-- `calories` are the ones on a food label, which are `kcal`.
-- `= how many cm in a foot` works too.
+- Long names and plurals work too (`kilometers`, `pounds`, `celsius`, …).
 - `in` is both a unit (inches) and a connecting word: `= 5 in to cm`, `= 12 cm in in`.
 - Long-press a result to copy the number.
 
@@ -134,17 +109,12 @@ Answers smaller than 0.0001, or bigger than 15 digits, are written like `1.000e+
 
 ## Currency
 
-Currencies are read by their code, their sign or their name:
+Three-letter codes that aren't units are read as currencies:
 
 ```sh
 = 100 usd in eur
 = 2500 inr to gbp
-= $100 in euros
-= $5k                # alone: in the currency of your phone's region
-= usd to inr         # the rate of one
 ```
-
-`$` is the US dollar and `¥` the yen. `= 100 pounds` alone is a weight, and `= 100 pounds in dollars` is money.
 
 Rates come from [open.er-api.com](https://open.er-api.com). Kolahal caches them on the device for six
 hours per base currency. This is the only network request the calculator makes. For a

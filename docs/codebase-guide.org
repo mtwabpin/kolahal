@@ -1093,7 +1093,8 @@ Features that aren't finished are in Lab, hidden until it is turned on. A Lab fe
 value of =Lab.Feature= (=data/Lab.kt=), asked with =Lab.has(feature)=. Give it a =Switch= (a name, a title, a line
 that says what it does) and it has a switch of its own on the Lab page, off by default: its setting is
 =lab.<name>=. What it adds to a command's help goes through =LabCommands=, and a setting that belongs to it
-is named in its =settings=, so that nothing of it shows while Lab or its switch is off.
+is named in its =settings=, so that nothing of it shows while Lab or its switch is off. The website, the README and the release
+notes don't mention it either: its text for the website waits in =docs/lab/=, by page, until the feature leaves Lab.
 
 Folder access (=ui/settings/FolderAccess.kt=) lists the folders and files Android lets Kolahal use, from
 =ContentResolver.persistedUriPermissions=, and what uses each. Whatever keeps a picked folder or file must
