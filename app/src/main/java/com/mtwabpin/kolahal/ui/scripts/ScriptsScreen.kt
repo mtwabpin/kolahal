@@ -1,20 +1,10 @@
-// LAST_UPDATED: [2026-12-24 Thu 14:14]
+// LAST_UPDATED: [2026-12-24 Thu 16:26]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
@@ -53,10 +43,10 @@ import com.mtwabpin.kolahal.ui.Action
 import com.mtwabpin.kolahal.ui.ActionGroup
 import com.mtwabpin.kolahal.ui.animatedItem
 import com.mtwabpin.kolahal.ui.animatedItems
-import com.mtwabpin.kolahal.ui.DialogBars
 import com.mtwabpin.kolahal.ui.EmptyNote
 import com.mtwabpin.kolahal.ui.FeatureTabs
 import com.mtwabpin.kolahal.ui.GuiListPage
+import com.mtwabpin.kolahal.ui.GuiSheet
 import com.mtwabpin.kolahal.ui.LabeledIconButton
 import com.mtwabpin.kolahal.ui.NoMatchNote
 import com.mtwabpin.kolahal.ui.PageBack
@@ -67,7 +57,6 @@ import com.mtwabpin.kolahal.ui.TabTitle
 import com.mtwabpin.kolahal.ui.noMatchText
 import com.mtwabpin.kolahal.ui.produceIo
 import com.mtwabpin.kolahal.ui.rememberNoticeSnackbar
-import com.mtwabpin.kolahal.ui.rememberSheetCloser
 import com.mtwabpin.kolahal.ui.turned
 import com.mtwabpin.kolahal.ui.settings.PLUGINS_CATEGORY
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
@@ -576,28 +565,14 @@ fun ScriptsScreen(vm: TerminalViewModel) {
 
         if (adding) {
             // A choice slides the sheet down before it runs: New plugin's dialog opens after it has gone.
-            val closer = rememberSheetCloser({ adding = false }, rememberModalBottomSheetState())
-            ModalBottomSheet(
-                onDismissRequest = closer::dismissRequest,
-                sheetState = closer.state,
-                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                dragHandle = { Box(closer.top) { BottomSheetDefaults.DragHandle() } },
-            ) {
-                DialogBars()
-                Column(
-                    Modifier
-                        .verticalScroll(rememberScrollState())
-                        .navigationBarsPadding()
-                        .padding(start = 16.dp, end = 16.dp, bottom = 16.dp)
-                ) {
-                    ActionGroup(
-                        addActions(
-                            vm,
-                            onNew = { creating = true },
-                            onImportFiles = { vm.requestScriptImport() },
-                            close = closer::close)
-                    )
-                }
+            GuiSheet(onDismiss = { adding = false }, scroll = true) { closer ->
+                ActionGroup(
+                    addActions(
+                        vm,
+                        onNew = { creating = true },
+                        onImportFiles = { vm.requestScriptImport() },
+                        close = closer::close)
+                )
             }
         }
 
