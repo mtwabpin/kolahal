@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:39]
+// LAST_UPDATED: [2026-12-24 Thu 13:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
@@ -309,19 +309,46 @@ object TimeSpec {
      * The time of day at word [i], after a day: a clock time ([clockAt]), with `at` before it if you like, a
      * part of the day (`morning`), or both (`evening at 7`). A bare hour counts after `at`, or when [bareHour]
      * is true. An hour that doesn't say which half of the day it is belongs to the part of the day before it, and
-     * to the evening when [night] is true (`tonight 9`). Gives the time and the word after it, or null and [i].
+     * to the evening when [night] is true (`tonight 9`). A night's 12, midnight and 1 to 4 are the hours after midnight
+     * ([After.nextDay]). Gives the time and the word after it, or null and [i].
      */
-    internal fun timeAfter(tokens: List<String>, i: Int, bareHour: Boolean, night: Boolean = false): Pair<LocalTime?, Int> {
-        fun clock(from: Int, bare: Boolean, late: Boolean): Pair<LocalTime, Int>? {
+    internal fun timeAfter(tokens: List<String>, i: Int, bareHour: Boolean, night: Boolean = false): After {
+        fun clock(from: Int, bare: Boolean, late: Boolean, night: Boolean): After? {
             val at = tokens.getOrNull(from)?.lowercase() == "at"
             val j = if (at) from + 1 else from
             val c = clockAt(tokens, j, bareHour = at || bare) ?: return null
-            return (if (late && !c.exact && c.time.hour in 1..11) c.time.plusHours(12) else c.time) to j + c.used
+            val time = if (night && !c.exact && c.time.hour == 12) c.time.minusHours(12) else c.time
+            return when {
+                night && time.hour <= NIGHT_END -> After(time, j + c.used, nextDay = true)
+                late && !c.exact && time.hour in 1..11 -> After(time.plusHours(12), j + c.used)
+                else -> After(time, j + c.used)
+            }
         }
-        clock(i, bareHour, night)?.let { return it }
+        clock(i, bareHour, night, night)?.let { return it }
         val word = tokens.getOrNull(i)?.lowercase()?.trimEnd(',')
-        val period = PERIODS[word] ?: return null to i
-        return clock(i + 1, bare = false, late = word != "morning") ?: (period to i + 1)
+        val period = PERIODS[word] ?: return After(null, i)
+        return clock(i + 1, bare = false, late = word != "morning", night = word == "night") ?: After(period, i + 1)
+    }
+
+    /**
+     * What [timeAfter] read: a [time], or null, and the word after it ([end]). [nextDay]: it is one of a night's hours
+     * after midnight, which are on the day after the one the night is named by.
+     */
+    internal data class After(val time: LocalTime?, val end: Int, val nextDay: Boolean = false)
+
+    /** The last hour that is the night's rather than the evening's: `tonight 4` is 4:00, `tonight 5` 17:00. */
+    private const val NIGHT_END = 4
+
+    /** A [Repeat] rule of nights, as the days on which their hours after midnight are. Null for one by the date (`month:1`). */
+    internal fun nextDays(rule: String): String? {
+        val days = when {
+            rule == "day" -> return rule
+            rule == "weekdays" -> DayOfWeek.entries.take(5)
+            rule == "weekend" -> DayOfWeek.entries.drop(5)
+            ':' in rule -> return null
+            else -> rule.split(',').map { weekday(it) ?: return null }
+        }
+        return days.map { it.plus(1) }.sorted().joinToString(",") { it.name.lowercase().take(3) }
     }
 
     /**
@@ -356,7 +383,7 @@ object TimeSpec {
             // `this evening`: today, and the time is read after it.
             "this" -> {
                 val next = word(i + 1) ?: return null
-                if (next in PERIODS) return Named(today, 1)
+                if (next in PERIODS) return Named(today, 1, night = next == "night")
                 if (next == "weekend") return coming(DayOfWeek.SATURDAY, 2)
                 return weekday(next)?.let { coming(it, 2) }
             }
@@ -415,8 +442,9 @@ object TimeSpec {
 
         parseDate(tokens, i, today)?.let { day ->
             // Accept a bare hour only after `at`: `dec 3 2 tickets` is about two tickets.
-            val (time, end) = timeAfter(tokens, i + day.used, bareHour = false)
-            var whenAt = day.date.atTime(time ?: DEFAULT_TIME)
+            val (time, end, nextDay) = timeAfter(tokens, i + day.used, bareHour = false)
+            val after = if (nextDay) 1L else 0L
+            var whenAt = day.date.plusDays(after).atTime(time ?: DEFAULT_TIME)
             // If the date has passed this year, use the next year that has the day (29 February
             // returns after four years).
             if (!day.yearGiven && !whenAt.isAfter(now)) {
@@ -424,18 +452,21 @@ object TimeSpec {
                     day.date.year + 1,
                     day.date.month,
                     day.date.dayOfMonth
-                )?.atTime(whenAt.toLocalTime()) ?: return null
+                )?.plusDays(after)?.atTime(whenAt.toLocalTime()) ?: return null
             }
             if (!whenAt.isAfter(now)) return null
             return Parsed(whenAt, end)
         }
 
         namedDay(tokens, i, today, bareOrdinal = first == "on")?.let { named ->
-            val (time, end) = timeAfter(tokens, i + named.used, bareHour = true, night = named.night)
+            val (time, end, nextDay) = timeAfter(tokens, i + named.used, bareHour = true, night = named.night)
+            // `tonight 1`: the next 1:00 there is, also when it is past midnight already.
+            if (nextDay && named.night && time != null) return Parsed(coming(time), end)
+            val after = if (nextDay) 1L else 0L
             val clock = time ?: if (named.night) TONIGHT.firstOrNull { today.atTime(it).isAfter(now) } ?: return null else DEFAULT_TIME
-            var at = named.day.atTime(clock)
+            var at = named.day.plusDays(after).atTime(clock)
             // Today's weekday name means today, if its time is still ahead.
-            if (!at.isAfter(now)) at = named.later(named.day)?.atTime(clock) ?: return null
+            if (!at.isAfter(now)) at = named.later(named.day)?.plusDays(after)?.atTime(clock) ?: return null
             // "today 9:00" typed at 10:00 is in the past. Refuse it instead of firing at once.
             if (!at.isAfter(now)) return null
             return Parsed(at, end)
@@ -484,12 +515,13 @@ object TimeSpec {
         parseDate(tokens, i, today)?.let { day ->
             var date = day.date
             if (!day.yearGiven && date.isBefore(today)) date = nextWith(date.year + 1, date.month, date.dayOfMonth) ?: return null
-            val (time, end) = timeAfter(tokens, i + day.used, bareHour = false)
-            return Due(date, time, end)
+            val (time, end, nextDay) = timeAfter(tokens, i + day.used, bareHour = false)
+            return Due(if (nextDay) date.plusDays(1) else date, time, end)
         }
 
         namedDay(tokens, i, today, bareOrdinal = true)?.let { named ->
-            val (time, end) = timeAfter(tokens, i + named.used, bareHour = true, night = named.night)
+            val (time, end, nextDay) = timeAfter(tokens, i + named.used, bareHour = true, night = named.night)
+            if (nextDay && time != null) return Due(if (named.night) coming(time) else named.day.plusDays(1), time, end)
             return Due(named.day, time ?: TONIGHT.first().takeIf { named.night }, end)
         }
 
@@ -509,9 +541,10 @@ object TimeSpec {
     fun parseRepeat(tokens: List<String>, now: LocalDateTime): Repeating? {
         if (!Lab.has(Lab.Feature.ANSWERS)) return PlainTimes.parseRepeat(tokens, now)
         val (rule, j) = repeatRule(tokens, now.toLocalDate()) ?: return null
-        val (time, end) = timeAfter(tokens, j, bareHour = false)
+        val (time, end, nextDay) = timeAfter(tokens, j, bareHour = false)
         if (time == null && tokens.getOrNull(j)?.lowercase() == "at") return null
-        return Repeating(rule, Repeat.next(rule, time ?: DEFAULT_TIME, now), end)
+        val days = if (nextDay) nextDays(rule) ?: return null else rule
+        return Repeating(days, Repeat.next(days, time ?: DEFAULT_TIME, now), end)
     }
 
     /** The [Repeat] rule that [tokens] start with (`every weekday`), without its time, and the word after it. Null when they don't. */

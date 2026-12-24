@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:39]
+// LAST_UPDATED: [2026-12-24 Thu 13:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
@@ -90,8 +90,9 @@ object ClockWords {
             return once(now.plusSeconds(span.seconds).withSecond(0).withNano(0), label(1 + span.used), now)
         }
         days(w, 0, now.toLocalDate())?.let { (rule, end) ->
-            val (time, after) = clock(w, end)
-            return time?.let { Alarm.At(it, rule, label(after)) }
+            val (time, after, nextDay) = clock(w, end)
+            val days = if (nextDay) TimeSpec.nextDays(rule) ?: return null else rule
+            return time?.let { Alarm.At(it, days, label(after)) }
         }
         val (time, end) = clock(w, 0)
         if (time != null) {
@@ -113,11 +114,11 @@ object ClockWords {
     private fun once(at: LocalDateTime, label: String, now: LocalDateTime): Alarm =
         if (at.isAfter(now.plusDays(1))) Alarm.OtherDay(at, label) else Alarm.At(at.toLocalTime(), null, label)
 
-    private fun clock(w: List<String>, i: Int): Pair<LocalTime?, Int> {
+    private fun clock(w: List<String>, i: Int): TimeSpec.After {
         val at = if (w.getOrNull(i)?.lowercase() == "at") i + 1 else i
         val half = w.getOrNull(at + 1)?.lowercase()?.replace(".", "")
         JOINED.matchEntire(w.getOrNull(at).orEmpty())?.takeIf { it.value.length >= 3 && half != "am" && half != "pm" }?.let { m ->
-            return LocalTime.of(m.groupValues[1].toInt(), m.groupValues[2].toInt()) to at + 1
+            return TimeSpec.After(LocalTime.of(m.groupValues[1].toInt(), m.groupValues[2].toInt()), at + 1)
         }
         return TimeSpec.timeAfter(w, i, bareHour = true)
     }

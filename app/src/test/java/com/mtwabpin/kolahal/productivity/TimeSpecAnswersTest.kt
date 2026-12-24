@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:39]
+// LAST_UPDATED: [2026-12-24 Thu 13:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
@@ -96,6 +96,63 @@ class TimeSpecAnswersTest {
         assertEquals(TimeSpec.Parsed(LocalDateTime.of(2026, 10, 18, 12, 0), 1), parse("noon lunch"))
         assertEquals(TimeSpec.Parsed(LocalDateTime.of(2026, 10, 18, 12, 0), 2), parse("tomorrow noon lunch"))
         assertEquals(TimeSpec.Parsed(LocalDateTime.of(2026, 10, 18, 0, 0), 1), parse("midnight x"))
+    }
+
+    /** After `tonight` or `night`, 12, midnight and 1 to 4 are the hours after midnight: of the night that comes, or the one it is. */
+    @Test
+    fun theSmallHoursOfTheNight() {
+        fun oct(d: Int, h: Int, m: Int = 0) = LocalDateTime.of(2026, 10, d, h, m)
+        // Typed on Saturday the 17th at 14:20, and in the evening.
+        for (typed in listOf(now, oct(17, 23, 10))) {
+            fun at(s: String) = TimeSpec.parseWhen(s.split(" "), typed)
+            assertEquals(TimeSpec.Parsed(oct(18, 0), 2), at("tonight 12 bins"))
+            assertEquals(TimeSpec.Parsed(oct(18, 0), 3), at("tonight at 12 bins"))
+            assertEquals(TimeSpec.Parsed(oct(18, 0, 30), 2), at("tonight 12:30 bins"))
+            assertEquals(TimeSpec.Parsed(oct(18, 0), 3), at("tonight at midnight x"))
+            assertEquals(TimeSpec.Parsed(oct(18, 1), 2), at("tonight 1 x"))
+            assertEquals(TimeSpec.Parsed(oct(18, 4), 3), at("tonight at 4 x"))
+            assertEquals(TimeSpec.Parsed(oct(18, 2), 2), at("tonight 2am x"))
+            assertEquals(TimeSpec.Parsed(oct(18, 1, 30), 4), at("this night at 1:30 x"))
+            assertEquals(TimeSpec.Parsed(oct(19, 1), 4), at("tomorrow night at 1 x"))
+            assertEquals(TimeSpec.Parsed(oct(24, 0), 4), at("fri night at midnight x"))
+        }
+        // After midnight the night is the one it is, until its hour has passed.
+        fun late(s: String) = TimeSpec.parseWhen(s.split(" "), oct(18, 0, 30))
+        assertEquals(oct(18, 1), late("tonight 1 x")?.at)
+        assertEquals(oct(18, 4), late("this night at 4 x")?.at)
+        assertEquals(oct(19, 0), late("tonight at midnight x")?.at)
+        assertEquals(oct(19, 0, 15), late("tonight 12:15 x")?.at)
+        assertEquals(oct(18, 21), late("tonight 9 x")?.at)
+        // The other hours are the evening's, and noon stays noon.
+        assertEquals(oct(17, 17), parse("tonight 5 x")?.at)
+        assertEquals(oct(17, 23), parse("tonight 11 x")?.at)
+        assertNull("noon has passed", parse("tonight 12pm x"))
+    }
+
+    /** A day's own midnight and small hours are at its start, as ever: only `night` moves them. */
+    @Test
+    fun midnightOfADayIsItsStart() {
+        fun both(s: String) = parse(s)
+        assertNull("it has passed", both("today at midnight x"))
+        assertNull("it has passed", both("today 1 x"))
+        assertEquals(LocalDateTime.of(2026, 10, 18, 0, 0), both("tomorrow at midnight x")?.at)
+        assertEquals(LocalDateTime.of(2026, 10, 18, 1, 0), both("tomorrow at 1 x")?.at)
+        assertEquals(LocalDateTime.of(2026, 10, 23, 0, 0), both("fri at midnight x")?.at)
+        assertEquals(LocalDateTime.of(2026, 10, 18, 0, 0), both("midnight x")?.at)
+        assertEquals(LocalDateTime.of(2026, 10, 23, 13, 0), both("fri afternoon at 1 x")?.at)
+    }
+
+    /** `every fri night at 1` rings on Saturday mornings, `every weekday night at 1` on Tuesday to Saturday. */
+    @Test
+    fun theSmallHoursOfNightsThatRepeat() {
+        fun rule(s: String) = TimeSpec.parseRepeat(s.split(" "), now)
+        assertEquals(TimeSpec.Repeating("sat", LocalDateTime.of(2026, 10, 24, 1, 0), 5), rule("every fri night at 1 x"))
+        assertEquals(TimeSpec.Repeating("day", LocalDateTime.of(2026, 10, 18, 1, 0), 4), rule("every night at 1 x"))
+        assertEquals("mon,sat", rule("every fri,sun night at midnight x")?.rule)
+        assertEquals("tue,wed,thu,fri,sat", rule("every weekday night at 1 x")?.rule)
+        assertEquals("mon,sun", rule("every weekend night at 1 x")?.rule)
+        assertEquals("fri", rule("every fri night at 9 x")?.rule)
+        assertEquals("fri", rule("every fri at 1 x")?.rule)
     }
 
     /** `next fri` is Friday of next week, `this fri` the coming one. */
@@ -234,6 +291,10 @@ class TimeSpecAnswersTest {
         assertEquals(TimeSpec.Due(day(11, 1), null, 2), due("the 1st"))
         assertEquals(TimeSpec.Due(day(11, 1), null, 1), due("1st"))
         assertEquals(TimeSpec.Due(day(10, 17), LocalTime.of(20, 0), 1), due("tonight"))
+        assertEquals(TimeSpec.Due(day(10, 18), LocalTime.of(1, 0), 2), due("tonight 1"))
+        assertEquals(TimeSpec.Due(day(10, 18), LocalTime.of(0, 0), 3), due("tonight at midnight"))
+        assertEquals(TimeSpec.Due(day(10, 24), LocalTime.of(2, 0), 4), due("fri night at 2"))
+        assertEquals(TimeSpec.Due(day(10, 17), LocalTime.of(0, 0), 3), due("today at midnight"))
         assertEquals(TimeSpec.Due(day(10, 18), LocalTime.of(18, 0), 2), due("tomorrow evening"))
         assertEquals(TimeSpec.Due(day(10, 18), LocalTime.of(19, 0), 3), due("tomorrow 7 pm"))
         // Words that are no day.

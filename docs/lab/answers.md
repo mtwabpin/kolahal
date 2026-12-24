@@ -190,7 +190,8 @@ this:
 ````md
 - After `in`, a number and its unit can be two words: `in 20 min`, `in 1 hour 30 min`, `in 3 days`, `in 2 months`.
 - `morning` is 9:00, `afternoon` 15:00, `evening` 18:00 and `tonight` 20:00: `tomorrow morning`, `in the evening`. With a
-  time, the part of the day says which half you mean: `fri evening at 7`, `tonight 9`.
+  time, the part of the day says which half you mean: `fri evening at 7`, `tonight 9`. After `tonight`, or a day and `night`, 12, midnight and 1 to 4
+  are the hours after midnight: `tonight 1`.
 - `fri` and `this fri` are the coming Friday, `next fri` is the one in next week. `next week` is its Monday, `next month`
   its first day, `the 1st` the next one to come, and `this weekend` Saturday.
 - `14/3` is in the order your phone's language writes a date.
