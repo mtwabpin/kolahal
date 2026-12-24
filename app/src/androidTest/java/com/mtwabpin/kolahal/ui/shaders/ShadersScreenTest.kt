@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 20:23]
+// LAST_UPDATED: [2026-12-25 Fri 00:22]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -78,6 +78,7 @@ import com.mtwabpin.kolahal.shader.ShaderSafety
 import com.mtwabpin.kolahal.shader.ShaderStore
 import com.mtwabpin.kolahal.shader.ShaderWords
 import com.mtwabpin.kolahal.shader.Shaders
+import com.mtwabpin.kolahal.shader.WallpaperChoice
 import com.mtwabpin.kolahal.shell
 import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
@@ -848,6 +849,21 @@ class ShadersScreenTest {
             hasTestTag("shader zz-broken") and hasText("Can't be used: line 2", substring = true)
         )
         assertEquals("lcd", config[Keys.SCREEN_SHADER])
+    }
+
+    /** Nor is it the wallpaper, which would be empty: the one chosen before stays, and the panel says why. */
+    @Test
+    fun oneThatDoesntCompileIsNoWallpaper() {
+        needsAndroid13()
+        Shaders.save(app, "zz-broken", broken)
+        val before = WallpaperChoice.name.value
+        show()
+        openSheet("zz-broken", pulledUp = false)
+        compose.onNodeWithTag("shader-place WALLPAPER").performClick()
+        compose.waitForNode(hasTestTag("set-wallpaper"))
+        compose.onNodeWithTag("set-wallpaper").performClick()
+        compose.waitForText("Can't be used: line 2", substring = true)
+        assertEquals(before, WallpaperChoice.name.value)
     }
 
     /** One that was turned off by itself says why, and Use in its sheet turns it on again. */

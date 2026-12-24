@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:25]
+// LAST_UPDATED: [2026-12-25 Fri 00:22]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -168,9 +168,16 @@ class ShaderActions(
     /**
      * [name] is the live wallpaper's shader, shown in Android's own preview, where people set it: always,
      * also when Kolahal's wallpaper is the phone's already, as `wallpaper shader <name>` does. There the
-     * person sees it and says where it goes, the home screen, the lock screen or both.
+     * person sees it and says where it goes, the home screen, the lock screen or both. One that this phone can't draw
+     * isn't, as the wallpaper would be empty: the one it has stays, and the screen says why.
      */
     fun setWallpaper(name: String) = host.io {
+        Shaders.problem(context, name)?.let { why ->
+            _problems.update { it + (name to why) }
+            host.notice(Shaders.problemLine(name, why), error = true)
+            return@io
+        }
+        forgetProblems(listOf(name))
         WallpaperChoice.set(context, name)
         if (runCatching { context.startActivity(WallpaperChoice.preview(context)) }.isFailure) {
             host.notice("This phone has no preview for live wallpapers", error = true)
