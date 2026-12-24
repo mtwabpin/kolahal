@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:22]
+// LAST_UPDATED: [2026-12-25 Fri 00:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -97,6 +97,27 @@ class FeedSamplesTest {
         assertNull(link("<guid isPermaLink=\"false\">https://example.com/1</guid>"))
         assertNull(link("<guid>post-1</guid>"))
         assertEquals("https://example.com/a", link("<guid>https://example.com/1</guid><link>https://example.com/a</link>"))
+    }
+
+    /** A podcast's episode without a page opens its file; its page comes first, and a picture is no file. */
+    @Test
+    fun anEpisodeWithOnlyItsFile() {
+        fun item(item: String) = RssParser.parse(
+            "<rss version=\"2.0\"><channel><title>T</title><item>$item</item></channel></rss>"
+        ).items.single()
+        val file = "<enclosure url=\"https://example.com/1.mp3\" type=\"audio/mpeg\" length=\"9\"/>"
+        val episode = item("<title>P</title><guid isPermaLink=\"false\">e1</guid>$file")
+        assertEquals("https://example.com/1.mp3", episode.link)
+        assertEquals("e1", episode.id)
+        // Without a guid it stays known by its title.
+        assertEquals("P", item("<title>P</title>$file").id)
+        assertEquals("https://example.com/1", item("<title>P</title>$file<link>https://example.com/1</link>").link)
+        assertNull(item("<title>P</title><enclosure url=\"https://example.com/1.jpg\" type=\"image/jpeg\"/>").link)
+        val entry = RssParser.parse(
+            "<feed xmlns=\"http://www.w3.org/2005/Atom\"><title>T</title><entry><title>P</title><id>e1</id>" +
+                    "<link rel=\"enclosure\" type=\"audio/mpeg\" href=\"https://example.com/1.mp3\"/></entry></feed>"
+        ).items.single()
+        assertEquals("https://example.com/1.mp3", entry.link)
     }
 
     /** Atom: when an entry was published, whichever of the two dates comes first; when it changed, without the other. */

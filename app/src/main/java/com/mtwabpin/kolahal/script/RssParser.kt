@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:22]
+// LAST_UPDATED: [2026-12-25 Fri 00:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -146,6 +146,15 @@ object RssParser {
         val thumbnails = ArrayList<FeedFields.Picture>()
         val contents = ArrayList<FeedFields.Picture>()
         val enclosures = ArrayList<String>()
+
+        /** The first attached file that is no picture, by its web address: a podcast's episode. */
+        var file: String? = null
+
+        /** Notes the attached file at [url]: a picture for [enclosures], anything else for [file]. */
+        fun attached(url: String, type: String?) {
+            if (isPictureType(type)) enclosures += url
+            else if (file == null && WEB.containsMatchIn(url.trim())) file = url.trim()
+        }
         var itunesImage: String? = null
         var dcCreator: String? = null
         var atomAuthor: String? = null
@@ -158,7 +167,9 @@ object RssParser {
         var hnComments: Int? = null
 
         fun item(): Item {
-            val l = plain(link ?: guidLink)
+            val page = plain(link ?: guidLink)
+            // Some podcasts have no page for an episode: its file is what opens then.
+            val l = page ?: plain(file)
             val s = plain(summary)
             val d = plain(date ?: updated)
             val t = plain(title?.let(::stripHtml))?.trim().orEmpty()
@@ -166,7 +177,8 @@ object RssParser {
                 // Without a title (a Mastodon post): its text's start, else its link.
                 title = t.ifEmpty { FeedFields.titleFrom(s) ?: l ?: "(untitled)" },
                 link = l,
-                id = plain(id)?.takeIf { it.isNotBlank() } ?: l ?: t,
+                // Not the file's address before the title: a podcast may give the same episode a new one each time.
+                id = plain(id)?.takeIf { it.isNotBlank() } ?: page ?: t.ifEmpty { l.orEmpty() },
                 date = d,
                 summary = s,
                 image = FeedFields.picture(thumbnails, contents, enclosures, itunesImage, htmlImage),
@@ -230,7 +242,7 @@ object RssParser {
                         val type = parser.getAttributeValue(null, "type")
                         val value = href ?: readText(parser)
                         val usable = rel == null || rel == "alternate"
-                        if (cur != null && rel == "enclosure" && isPictureType(type)) cur.enclosures += value
+                        if (cur != null && rel == "enclosure") cur.attached(value, type)
                         if (usable && value.isNotBlank()) {
                             if (cur != null) {
                                 if (cur.link == null) cur.link = value.trim()
@@ -286,8 +298,8 @@ object RssParser {
                     }
 
                     cur != null && core && name == "enclosure" ->
-                        if (isPictureType(parser.getAttributeValue(null, "type"))) {
-                            parser.getAttributeValue(null, "url")?.let { url -> cur.enclosures += url }
+                        parser.getAttributeValue(null, "url")?.let { url ->
+                            cur.attached(url, parser.getAttributeValue(null, "type"))
                         }
 
                     cur != null && ns == SLASH && name == "comments" -> cur.slashComments = readText(parser)
