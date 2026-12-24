@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 13:03]
+// LAST_UPDATED: [2026-12-25 Fri 00:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -106,6 +106,32 @@ class ApiDocsTest {
         assertTrue("parser found too few namespaces: $defined", defined.size > 10)
         assertEquals(defined.toSet(), guarded.toSet())
         assertEquals("a namespace is listed twice", guarded.size, guarded.toSet().size)
+    }
+
+    /**
+     * guard.js is told apart from the bindings which functions wait (`install(o, k, …)`), as only those count towards the
+     * calls that may wait at once and give a promise. One that waits and isn't told so could be started without a limit,
+     * and one that doesn't would give a promise in place of its value.
+     */
+    @Test
+    fun theGuardKnowsWhichJsFunctionsWait() {
+        val lines = source("JsEngine.kt")
+        val waiting = mutableSetOf<String>()
+        var ns: String? = null
+        for (line in lines) {
+            Regex("js\\.define\\(\"(\\w+)\"\\)").find(line)?.let { ns = it.groupValues[1] }
+            Regex("(js\\.)?asyncFunction\\(\"(\\w+)\"\\)").findAll(line)
+                .forEach { waiting += if (it.groupValues[1].isEmpty()) "$ns.${it.groupValues[2]}" else it.groupValues[2] }
+        }
+        assertTrue("parser found too few functions that wait: $waiting", waiting.size > 5)
+        // The condition says a namespace whose functions all wait, but for the one it names: ns === "http" && ks[i] !== "base64".
+        val told = lines.single { "install(o, ks[i], " in it }.substringAfter("install(o, ks[i], ")
+        val bound = jsBindings()
+        val guarded = Regex("ns === \"(\\w+)\"(?: && ks\\[i] !== \"(\\w+)\")?").findAll(told).flatMap { m ->
+            val (space, but) = m.destructured
+            bound.filter { it.startsWith("$space.") && it != "$space.$but" }
+        }.toSet() + lines.mapNotNull { Regex("install\\(g, \"(\\w+)\", true\\)").find(it)?.groupValues?.get(1) }
+        assertEquals(waiting, guarded)
     }
 
     /** Your own lists are bound in both languages, with the same names. */
