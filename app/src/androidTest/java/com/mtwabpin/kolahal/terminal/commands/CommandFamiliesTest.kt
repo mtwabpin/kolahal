@@ -121,9 +121,9 @@ class CommandFamiliesTest {
         // A row is found by its description and its arguments too.
         assertTrue(run("help | grep vibrate").contains("ring"))
         assertEquals(2, run("help | grep -v zzz | head 2").size)
-        // Last in the line, copy takes the output with Lab's Answers: it isn't printed.
+        // Last in the line, copy takes the output with Lab's Answers: it isn't printed. The first line, a heading, stays out.
         withLab(Lab.Feature.ANSWERS) {
-            assertEquals(listOf("Copied 2 lines"), run("help | grep -v zzz | head 2 | copy"))
+            assertEquals(listOf("Copied 2 lines"), run("help | grep -v zzz | head 3 | copy"))
             assertEquals(listOf("Copied"), run("= 6*7 | copy"))
             assertTrue(run("help | grep zzzzz | copy").single().startsWith("Nothing to copy"))
         }
