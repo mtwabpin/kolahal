@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:06]
+// LAST_UPDATED: [2026-12-24 Thu 17:34]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -71,6 +71,7 @@ import com.mtwabpin.kolahal.ui.theme.KolahalTheme
 import com.mtwabpin.kolahal.ui.theme.Palettes
 import com.mtwabpin.kolahal.openSearch
 import com.mtwabpin.kolahal.pressBack
+import com.mtwabpin.kolahal.ui.LIST_TOP
 import com.mtwabpin.kolahal.withAnimations
 import com.mtwabpin.kolahal.withLab
 import com.mtwabpin.kolahal.withUsageAccess
@@ -1073,10 +1074,9 @@ class SettingsScreenTest {
         val title = compose.onNodeWithContentDescription("Back").fetchSemanticsNode().boundsInRoot
         val rest = topOf("Look & feel")
         assertTrue("the first row at $rest, under the title at ${title.bottom}", rest >= title.bottom && rest < title.bottom + px(48.dp))
-        // The main list starts with 12 dp of room above the categories, under the bar.
-        val room = px(12.dp)
-        val bar = rest - room - list.top
-        val middle = list.top + bar + (list.height - bar) / 2 + room
+        // The bar's height: the first row is LIST_TOP under it. The row itself comes to the middle of what is left.
+        val bar = rest - px(LIST_TOP) - list.top
+        val middle = list.top + bar + (list.height - bar) / 2
         // Past the middle: the first row stops there.
         dragList(middle - rest + px(60.dp), fromY = rest - list.top + px(20.dp))
         assertEquals("at the middle", middle, topOf("Look & feel"), 2f)
