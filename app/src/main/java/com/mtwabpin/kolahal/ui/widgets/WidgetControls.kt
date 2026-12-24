@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:20]
+// LAST_UPDATED: [2026-12-24 Thu 12:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -98,7 +98,7 @@ import kotlin.math.roundToInt
 /** A button or a switch grows with its cell up to this height. A taller cell leaves room around it. */
 private val MAX_CONTROL = 64.dp
 
-/** The widest a button or a switch gets beside others, and one alone: it fills a 4×1 card on a phone, but not a tablet's. */
+/** The widest a button or a switch gets beside others, and one alone with [cardLayouts]: it fills a 4×1 card on a phone, but not a tablet's. */
 private val MAX_CONTROL_WIDTH = 200.dp
 private val MAX_LONE_WIDTH = 400.dp
 
@@ -172,8 +172,8 @@ private fun Modifier.tapLabel(label: String?): Modifier =
 /**
  * Lays [count] buttons or switches out as a grid ([WidgetWords.grid]): fewer of them in a small
  * box, never smaller ones, and as many rows as a tall box holds. [cell] draws item `index` to fill a cell `width` by `height`.
- * - The grid sits in the middle of the box. A cell is at most [MAX_CONTROL_WIDTH] wide; one item alone fills
- *   its row, as in Split, up to [MAX_LONE_WIDTH].
+ * - The grid sits in the middle of the box. A cell is at most [MAX_CONTROL_WIDTH] wide; with
+ *   [cardLayouts] one item alone fills its row, as in Split, up to [MAX_LONE_WIDTH].
  * - A box lower than one row (a large font makes the card's title line taller) does not press the
  *   row under 48 dp. The row keeps its height and reaches down into the card's padding.
  * - With nothing to lay out it says "Nothing to show": a built-in card can have no buttons yet.
@@ -195,7 +195,7 @@ private fun ControlGrid(
             WidgetWords.grid(count, maxWidth.value.toInt(), maxHeight.value.toInt(), maxColumns)
         val gap = WidgetWords.CONTROL_GAP_DP.dp
         val width =
-            ((maxWidth - gap * (grid.columns - 1)) / grid.columns).coerceAtMost(if (count == 1) MAX_LONE_WIDTH else MAX_CONTROL_WIDTH)
+            ((maxWidth - gap * (grid.columns - 1)) / grid.columns).coerceAtMost(if (count == 1 && cardLayouts) MAX_LONE_WIDTH else MAX_CONTROL_WIDTH)
         val rowWidth = width * grid.columns + gap * (grid.columns - 1)
         val height = ((maxHeight - gap * (grid.rows - 1)) / grid.rows).coerceIn(
             WidgetWords.CONTROL_DP.dp,
@@ -1235,7 +1235,7 @@ private val SPLIT_TOGGLE_TALL = 76.dp
 /**
  * One switch of the Shape look: a 48 dp shape with the icon, its label and "On" or "Off" beside it
  * where the cell is wide enough, or its label under it where the cell is tall enough, with "On" or "Off" under that where
- * the shape keeps [SHAPE_STATED].
+ * the shape keeps [SHAPE_STATED] ([cardLayouts]).
  * - On, the shape is a cookie in the card's [cardRole] color; off, a circle a little lighter than the
  *   card. A change of state morphs one into the other and settles ([settleSpec]). Only the drawing
  *   runs again while it does.
@@ -1272,7 +1272,7 @@ private fun ShapeToggle(
     val stateStyle = MaterialTheme.typography.labelSmall
     // Under the shape, the label with "On" or "Off" under it: the shape gets a little smaller for the two lines.
     val shapeRoom = height - linesDp(label, stateStyle).dp
-    val stated = !beside && shapeRoom >= SHAPE_STATED
+    val stated = cardLayouts && !beside && shapeRoom >= SHAPE_STATED
     val under = stated || !beside && height >= CONTROL_MIN + LABEL_UNDER
     val side = if (stated) minOf(CONTROL_MIN, shapeRoom) else CONTROL_MIN
     val stateLine: @Composable () -> Unit = {

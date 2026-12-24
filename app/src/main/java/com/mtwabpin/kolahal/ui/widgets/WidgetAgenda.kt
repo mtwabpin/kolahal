@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:33]
+// LAST_UPDATED: [2026-12-24 Thu 12:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -121,8 +121,8 @@ private val AGENDA_PLACES = 200.dp
  *   heading and the event's line need, whichever is more: 44 dp. So a 4x2 card has two events
  *   of today and one of tomorrow, as the mockup has them, and every event keeps a 44 dp tap. A
  *   tap on the heading is a tap on that event.
- * - "+3 more" is the line under the events, or ends the first day's heading where that line would
- *   cost an event or has no room, as on a 4x1 card ([AgendaMore]).
+ * - "+3 more" is the line under the events, or with [cardLayouts] ends the first day's heading where that
+ *   line would cost an event or has no room, as on a 4x1 card ([AgendaMore]).
  * - With nothing to show it says the description's `empty` text, under the card's icon ([EmptyCard]).
  * - The Now look draws what is on now, the free time and what is next ([NowAgenda]), for [box].
  * - The card's badge ([cardBadge]) is at the end of the first day's heading; in the dated looks
@@ -206,7 +206,7 @@ private fun DrawnAgenda(
         val under = wheres && (titleLines == 2 || fits(placed))
         val (rowDp, headedDp, headDp) = if (titleLines == 2) roomy else if (under) placed else agendaRows(days, narrow)
         // Room for the first heading and "+3 more" on one line, 8 dp apart.
-        val headingDp = widestText(listOf(days.first().label.uppercase()), dayHeadingStyle()) +
+        val headingDp = if (!cardLayouts) 0.dp else widestText(listOf(days.first().label.uppercase()), dayHeadingStyle()) +
             widestText(listOf("+$total more"), MaterialTheme.typography.labelMedium) + 8.dp
         // On a plugin's page, every event: the card is as tall as they need ([pageAgendaDp]).
         val (shown, inHeading) = if (LocalOnPage.current) AgendaMore.Shown(total, false) else AgendaMore.shown(
@@ -215,7 +215,7 @@ private fun DrawnAgenda(
             headedDp - rowDp,
             rowDp,
             moreDp,
-            headingFits = headingDp <= maxWidth
+            headingFits = cardLayouts && headingDp <= maxWidth
         )
         // The time column is as wide as the longest time in this form, so the titles line up.
         val timeWidth = if (saysPlace(days)) 68.dp.withText() else if (clock24) 48.dp else 68.dp
@@ -381,7 +381,10 @@ private fun DayHeading(label: String, color: Color, heightDp: Int) {
 /** The type of a day's heading ([DayHeading]). */
 @Composable
 private fun dayHeadingStyle(): TextStyle =
-    MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold, letterSpacing = 0.08.em)
+    MaterialTheme.typography.labelMedium.copy(
+        fontWeight = FontWeight.Bold,
+        letterSpacing = 0.08.em
+    )
 
 /** Whether a todo of [days] says "any time" or "overdue" where the others have their time: wider than a 24-hour time. */
 internal fun saysPlace(days: List<WidgetWords.AgendaDay>): Boolean = days.any { day -> day.lines.any { saysPlace(it.event) } }
@@ -570,6 +573,7 @@ internal val DATED_SIDE = 240.dp
  *   line would cut it (Split: "Tomorrow" at its end, or under its title in a narrow box).
  * - As many events as fit are shown, never under 42 dp, and "+3 more" under them, or at the end of
  *   the last one ([AgendaMore.place]). Split has it in the date's tile at the start. Each keeps its tap.
+ * - Without [cardLayouts] the day is always after the title, and "+3 more" is left out.
  * - A [badge] is at the end of the date's row on top of a narrow box. Beside the date it is at the
  *   top end of the events, or of Split's date tile, where the room over them holds it ([TopEndBadge]).
  * - One cell wide ([NarrowCard]): the date's parts are under each other, and an event is a row of a narrow
@@ -885,7 +889,7 @@ private fun DatedRows(
     val shown = minOf(count, lines.size)
     val more = lines.size - shown
     val moreDp = linesDp(type.labelMedium) + 2
-    val place = AgendaMore.place(more, roomDp - shown * rowDp, moreDp, wide)
+    val place = AgendaMore.place(if (cardLayouts) more else 0, roomDp - shown * rowDp, moreDp, wide)
     val stacks = linesDp(titleStyle, type.labelMedium) <= rowDp
     Column(modifier, verticalArrangement = Arrangement.Center) {
         val keys = rowKeys(lines.take(count).map { it.line.event.title to it.line.event.starts })
@@ -948,7 +952,7 @@ private fun TitleAndDay(title: String, day: String?, style: TextStyle, color: Co
     BoxWithConstraints(modifier) {
         val joined = if (day == null) title else "$title${DotJoin.DOT}$day"
         val room = constraints.maxWidth
-        val apart = day != null && stacks && remember(joined, style, room, lines, measurer) {
+        val apart = cardLayouts && day != null && stacks && remember(joined, style, room, lines, measurer) {
             measurer.measure(joined, style, TextOverflow.Ellipsis, maxLines = lines, constraints = Constraints(maxWidth = room)).hasVisualOverflow
         }
         if (day == null || !apart) Text(joined, style = style, color = color, maxLines = lines, overflow = TextOverflow.Ellipsis)
@@ -1031,7 +1035,7 @@ private fun SplitAgenda(
         val more = lines.size - count
         // The weekday and the day, the month from 120 dp, and a line for "+3 more" where the tile has the height.
         val dateDp = linesDp(dim, type.headlineLarge) + (if (heightDp >= 120) linesDp(dim) else 0)
-        val sayMore = more > 0 && dateDp + linesDp(type.labelMedium) + 8 <= heightDp
+        val sayMore = cardLayouts && more > 0 && dateDp + linesDp(type.labelMedium) + 8 <= heightDp
         Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(gap)) {
             val dateTile = Modifier
                 .width(84.dp)
@@ -1110,7 +1114,7 @@ private fun SplitAgenda(
             val keys = rowKeys((0 until count).map { i -> lines.getOrNull(i)?.let { it.line.event.title to it.line.event.starts } })
             val tileDp = (heightDp - 44) / count - gap.value
             val titleLines = if (tall && tileDp >= linesDp(type.bodyMedium, type.bodyMedium) + 4) 2 else 1
-            val dayUnder = titleLines == 1 && tileDp >= linesDp(type.bodyMedium, type.labelSmall) + 2
+            val dayUnder = cardLayouts && titleLines == 1 && tileDp >= linesDp(type.bodyMedium, type.labelSmall) + 2
             for (i in 0 until count) key(keys[i]) {
                 val shape = SplitCorners.tile(
                     topStart = false,

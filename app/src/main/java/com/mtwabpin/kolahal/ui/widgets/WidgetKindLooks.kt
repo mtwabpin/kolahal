@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:24]
+// LAST_UPDATED: [2026-12-24 Thu 12:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.graphics.shapes.RoundedPolygon
+import com.mtwabpin.kolahal.data.Lab
 import com.mtwabpin.kolahal.widgets.WidgetSizes
 
 /*
@@ -75,6 +76,12 @@ internal fun SmallTitle(
         modifier = modifier
     )
 }
+
+/**
+ * Whether the cards draw with Lab's Card layouts ([Lab.Feature.CARD_LAYOUTS]). Without it each is drawn as it was before them:
+ * where a drawing asks this, the other branch is the old one. A card that is on the screen is drawn again when it changes.
+ */
+internal val cardLayouts: Boolean get() = Lab.has(Lab.Feature.CARD_LAYOUTS)
 
 /** The type of a card's title in the looks without a title line ([SmallTitle], [WrappedTitle]). */
 @Composable
@@ -491,13 +498,13 @@ internal fun BoldValue(
 
 /**
  * A row of a title in [color] and the card's [icon] in its [role] color at the end: the top of a Split tile.
- * The icon gives way where the title would be cut beside it and is whole without it. The card's [badge]
+ * With [cardLayouts] the icon gives way where the title would be cut beside it and is whole without it. The card's [badge]
  * is at the end of the title's room, before the icon, where the title leaves it room ([BadgedLine]).
  */
 @Composable
 internal fun TitleAndIcon(title: String?, icon: String?, color: Color, role: Color, badge: String? = null) {
     val style = MaterialTheme.typography.labelMediumEmphasized
-    val wide = if (title == null || icon == null) 0.dp else widestText(listOf(title), style)
+    val wide = if (!cardLayouts || title == null || icon == null) 0.dp else widestText(listOf(title), style)
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val shown = icon.takeUnless { wide > maxWidth - TITLE_ICON - TITLE_ICON_GAP && wide <= maxWidth }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -531,7 +538,7 @@ private val TITLE_ICON = 18.dp
 private val TITLE_ICON_GAP = 6.dp
 
 /**
- * A text that fills its room: as large as [largest], and smaller until all of it fits, down to 11 sp. Its lines get closer
+ * A text that fills its room: as large as [largest], and smaller until all of it fits, down to 11 sp. With [cardLayouts] its lines get closer
  * with its size ([fittedLineHeight]), so a smaller size has room for more of them: a note at 2x1 has a third line.
  */
 @Composable
@@ -549,7 +556,8 @@ internal fun FittedText(
             stepSize = 1.sp
         )
     }
-    val scaled = remember(style, largest) { style.copy(lineHeight = fittedLineHeight(style.lineHeight, largest)) }
+    val closer = cardLayouts
+    val scaled = remember(style, largest, closer) { if (closer) style.copy(lineHeight = fittedLineHeight(style.lineHeight, largest)) else style }
     Text(
         text,
         style = scaled,

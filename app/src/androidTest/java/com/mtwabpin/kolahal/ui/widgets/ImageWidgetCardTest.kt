@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:23]
+// LAST_UPDATED: [2026-12-24 Thu 12:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.mtwabpin.kolahal.data.Lab
 import com.mtwabpin.kolahal.ui.home.LogImages
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
 import com.mtwabpin.kolahal.ui.theme.KolahalTheme
@@ -28,6 +29,7 @@ import com.mtwabpin.kolahal.waitFor
 import com.mtwabpin.kolahal.widgets.WidgetBase
 import com.mtwabpin.kolahal.widgets.WidgetLook
 import com.mtwabpin.kolahal.widgets.WidgetSpec
+import com.mtwabpin.kolahal.withLab
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -204,12 +206,22 @@ class ImageWidgetCardTest {
 
     /** In the Shape look a picture that fits is whole over its shape: as wide for its height as the file, not cut to a square. */
     @Test
-    fun aFittedPictureIsWholeInShape() {
+    fun aFittedPictureIsWholeInShape(): Unit = withLab(Lab.Feature.CARD_LAYOUTS) {
         downloaded(800, 400)
         show(picture.copy(fit = "fit"), shown = true, width = 200.dp, look = WidgetLook.SHAPE)
         compose.waitFor("the picture isn't drawn; the card draws ${texts()}") { hasPicture() }
         val drawn = compose.onNodeWithTag("widget-picture", useUnmergedTree = true).fetchSemanticsNode().size
         assertEquals("$drawn", 2f, drawn.width.toFloat() / drawn.height, 0.05f)
+    }
+
+    /** Without Lab's Card layouts it is cut to the shape, as any picture. */
+    @Test
+    fun aFittedPictureIsCutToItsShapeWithoutTheCardLayouts() {
+        downloaded(800, 400)
+        show(picture.copy(fit = "fit"), shown = true, width = 200.dp, look = WidgetLook.SHAPE)
+        compose.waitFor("the picture isn't drawn; the card draws ${texts()}") { hasPicture() }
+        val drawn = compose.onNodeWithTag("widget-picture", useUnmergedTree = true).fetchSemanticsNode().size
+        assertEquals("$drawn", 1f, drawn.width.toFloat() / drawn.height, 0.05f)
     }
 
     /** A picture that fits keeps the card's frame: room around the picture. */

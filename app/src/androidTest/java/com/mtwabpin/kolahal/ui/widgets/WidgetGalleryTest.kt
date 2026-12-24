@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:33]
+// LAST_UPDATED: [2026-12-24 Thu 12:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -43,6 +43,7 @@ import com.mtwabpin.kolahal.comic
 import com.mtwabpin.kolahal.control.NowPlaying
 import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Keys
+import com.mtwabpin.kolahal.data.Lab
 import com.mtwabpin.kolahal.data.StyledText
 import com.mtwabpin.kolahal.data.StyledText.ColorRole
 import com.mtwabpin.kolahal.downloadedPicture
@@ -76,6 +77,7 @@ import com.mtwabpin.kolahal.widgets.WidgetSizes
 import com.mtwabpin.kolahal.widgets.WidgetSource
 import com.mtwabpin.kolahal.widgets.WidgetSpec
 import com.mtwabpin.kolahal.widgets.WidgetTap
+import com.mtwabpin.kolahal.withLab
 import java.io.File
 import java.time.LocalDate
 import java.time.ZoneId
@@ -205,11 +207,16 @@ class WidgetGalleryTest {
      * such as `tonal,shape`; all looks without it) and `names` (a comma list of card names, as in the
      * file names; all cards without it). With `light` set to `true` the cards are in the theme's
      * light version, and with `theme` (a theme's name) in that theme instead of Gruvbox Material.
+     * With `layouts` set to `true` they are drawn with Lab's Card layouts.
      *
      *     adb pull /sdcard/Android/data/com.mtwabpin.kolahal.debug/files/gallery-looks
      */
     @Test
     fun everyLookIsDrawnAndSaved() {
+        if (arguments.getString("layouts") == "true") withLab(Lab.Feature.CARD_LAYOUTS) { drawEveryLook() } else drawEveryLook()
+    }
+
+    private fun drawEveryLook() {
         val args = InstrumentationRegistry.getArguments()
         if (args.getString("light") == "true") Term.palette = Palettes.gruvboxMaterialLight
         args.getString("theme")?.let { Term.palette = Palettes.named(it, args.getString("light") != "true") }
@@ -989,7 +996,7 @@ class WidgetGalleryTest {
                 ),
             ),
         ),
-        // One switch on a wide card: it fills the row, as Split's tile does.
+        // One switch on a wide card: it sits in the middle, no wider than a switch gets, or fills the row with Lab's Card layouts.
         Shot(
             "kind-toggle-one", WidgetSize.S4X1, "Home",
             WidgetSpec.Toggles(
@@ -1025,7 +1032,7 @@ class WidgetGalleryTest {
                 ),
             ),
         ),
-        // More events than fit on a low card and beside a date: "+3 more" is said, and tomorrow's day is never cut.
+        // More events than fit on a low card and beside a date: with Lab's Card layouts "+3 more" is said, and tomorrow's day is never cut.
         *listOf(WidgetSize.S4X1, WidgetSize.S4X2, WidgetSize.S2X2).map { size ->
             Shot(
                 "kind-agenda-more", size, "Calendar",
@@ -1306,7 +1313,7 @@ class WidgetGalleryTest {
         return listOf(
             Shot("weather", WidgetSize.S2X1, "Tokyo", weather),
             Shot("weather", WidgetSize.S1X1, "Tokyo", weather),
-            // A long word at the end of a wide card, whole.
+            // A long word at the end of a wide card, whole with Lab's Card layouts.
             Shot("weather-long", WidgetSize.S2X1, "Reykjavik", weather.copy(label = "Thunderstorm")),
             Shot("aqi", WidgetSize.S2X2, "Tokyo", aqi),
             Shot("aqi", WidgetSize.S1X1, "Tokyo", aqi),

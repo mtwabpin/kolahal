@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:27]
+// LAST_UPDATED: [2026-12-24 Thu 12:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -590,7 +590,7 @@ private fun boldDetailsFit(lines: List<WidgetSpec.Row>, bars: RangeBars?, width:
  * What starts a row of Split or Shape: its checkbox, or its icon, or else its rank. The rank is on
  * [shape], [side] across: the first in the role's color, a row with a color in that color, the
  * others in the role's container ([roleContainer]). With [inShape], an icon sits on that shape too.
- * Rows under a list's lead have no rank ([ranked] false), as the lead is the first of them (the next reminder): a dot in
+ * With [cardLayouts], rows under a list's lead have no rank ([ranked] false), as the lead is the first of them (the next reminder): a dot in
  * its place, in the row's color or the role's.
  */
 @Composable
@@ -874,12 +874,14 @@ private fun LeadWords(
 /**
  * What a lead has in Shape's cookie, [side] across: its value, with the unit under it ("42" over "min") where the cookie
  * holds the unit, or after it where it is a sign ("62%"). A longer unit is [beside] the cookie, null when it is inside.
+ * Without [cardLayouts] the unit is always beside it.
  */
 private class LeadInShape(val value: String, val under: String?, val beside: String?)
 
 @Composable
 private fun leadInShape(lead: WidgetSpec.Lead, side: Dp): LeadInShape {
     val unit = lead.unit ?: return LeadInShape(lead.value, null, null)
+    if (!cardLayouts) return LeadInShape(lead.value, null, unit)
     val whole = WidgetWords.joined(lead.value, unit)
     if (whole == lead.value + unit) return LeadInShape(whole, null, null)
     // The cookie is about two thirds of its width across where the unit sits.
@@ -1025,7 +1027,7 @@ private fun SplitRows(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((Widg
                 val firstRow = count - fit - (if (moreTile) 1 else 0)
                 // What the lead and the rows share: the card less the title's tile, the "+3 more" tile and the gaps.
                 val sharedDp = maxHeight - (if (headed) 40.dp + gap else 0.dp) - (if (moreTile) SPLIT_MORE_TILE else 0.dp) - gap * fit
-                val leadTile = if (tall != null) leadHeight else splitLeadDp(sharedDp.value, fit, rowDp.value, leadHeight.value).dp
+                val leadTile = if (tall != null || !cardLayouts) leadHeight else splitLeadDp(sharedDp.value, fit, rowDp.value, leadHeight.value).dp
                 val picture = if (items.take(fit).any { it.hasPicture }) RowPictures.SPLIT_DP.dp else 0.dp
                 // A row's words start 10 dp in, after its mark: a check at 6 dp, or a rank at 10 dp. Its end has 16 dp.
                 val bars = lookBars(
@@ -1130,7 +1132,7 @@ private fun SplitRows(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((Widg
                                         CircleShape,
                                         24.dp,
                                         inShape = false,
-                                        ranked = lead == null
+                                        ranked = lead == null || !cardLayouts
                                     )
                                     RowWords(
                                         row,
@@ -1575,7 +1577,7 @@ private fun ShapeRows(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((Widg
                                 rankPolygon(i).toShape(),
                                 mark,
                                 inShape = true,
-                                ranked = lead == null
+                                ranked = lead == null || !cardLayouts
                             )
                             RowWords(
                                 row,

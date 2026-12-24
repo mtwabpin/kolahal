@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:19]
+// LAST_UPDATED: [2026-12-24 Thu 12:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -139,6 +139,15 @@ object Lab {
                 "starter-sets",
                 "Starter sets",
                 "A shader and a few plugins that go together, installed in one tap.\nThey are at the top of Get more",
+            ),
+        ),
+
+        /** Cards that use their room better: nothing cut that has room, no half-empty card (`cardLayouts`, in ui.widgets). */
+        CARD_LAYOUTS(
+            switch = Switch(
+                "card-layouts",
+                "Card layouts",
+                "Widgets cut fewer words and use the empty room on a card: larger numbers, a second line, how many events are left out.\nThe widgets themselves stay the same",
             ),
         ),
 

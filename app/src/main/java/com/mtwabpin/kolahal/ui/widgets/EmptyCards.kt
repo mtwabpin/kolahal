@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:27]
+// LAST_UPDATED: [2026-12-24 Thu 12:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -109,7 +109,7 @@ internal fun EmptyCard(words: String, detail: String?, icon: String?, box: Widge
                         .weight(1f)
                 ) {
                     InTile {
-                        EmptyLarge(words, detail, icon, role, Modifier.padding(horizontal = 16.dp, vertical = 12.dp))
+                        EmptyLarge(words, detail, icon, role, Modifier.padding(horizontal = if (cardLayouts) 16.dp else 12.dp, vertical = 12.dp))
                     }
                 }
             }
@@ -120,7 +120,7 @@ internal fun EmptyCard(words: String, detail: String?, icon: String?, box: Widge
 
         WidgetSizes.Box.WIDE -> UndoCorner(role) {
             SplitWhole { BoxWithConstraints(Modifier.fillMaxSize()) {
-                // The name keeps its own width, at the card's end: the words have all the rest.
+                // With the card layouts the name keeps its own width, at the card's end: the words have all the rest.
                 val most = maxWidth * 0.36f
                 Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
                     if (icon != null) {
@@ -137,7 +137,7 @@ internal fun EmptyCard(words: String, detail: String?, icon: String?, box: Widge
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier
                                 .padding(start = 12.dp)
-                                .widthIn(max = most)
+                                .then(if (cardLayouts) Modifier.widthIn(max = most) else Modifier.weight(0.6f, fill = false))
                         )
                     }
                 }
@@ -223,7 +223,7 @@ private fun EmptyWords(words: String, detail: String?, centered: Boolean, lines:
     if (detail != null) DotText(detail, if (small) type.labelSmall else type.bodySmall, c.muted, lines, Modifier.padding(top = 2.dp), align)
 }
 
-/** [text] on up to [lines] lines, broken between its parts where it has some joined with " · " ([DotLines]). */
+/** [text] on up to [lines] lines, broken between its parts where it has some joined with " · " ([DotLines]) and the [cardLayouts] are on. */
 @Composable
 internal fun DotText(
     text: String,
@@ -233,6 +233,7 @@ internal fun DotText(
     modifier: Modifier = Modifier,
     textAlign: TextAlign = TextAlign.Unspecified
 ) {
+    if (!cardLayouts) return Text(text, style = style, color = color, textAlign = textAlign, maxLines = lines, overflow = TextOverflow.Ellipsis, modifier = modifier)
     val measurer = rememberTextMeasurer()
     BoxWithConstraints(modifier) {
         val room = constraints.maxWidth

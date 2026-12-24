@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:18]
+// LAST_UPDATED: [2026-12-24 Thu 12:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -54,7 +54,7 @@ import java.time.ZoneId
  *   work. A wave that moves is drawn again on every frame, for days; a still one costs nothing.
  * - The bar moves in steps ([WidgetWords.barStep]), so a clock that ticks does not draw it again
  *   every second.
- * - A large card with no bar has the number a step larger, where its height has room for it.
+ * - With [cardLayouts], a large card with no bar has the number a step larger, where its height has room for it.
  * - A badge ([cardBadge]) is at the end of the number's line; where a wide card's label shares that
  *   line, right after the number. It goes when the line can't hold it ([BadgedLine]). A small card
  *   leaves it out.
@@ -143,7 +143,7 @@ private fun PlainCountdown(
         return
     }
     val type = MaterialTheme.typography
-    if (box != WidgetSizes.Box.LARGE || bar != null || LocalOnPage.current) return PlainCountdownLines(spec, box, count, bar, ends, type.displayMedium)
+    if (!cardLayouts || box != WidgetSizes.Box.LARGE || bar != null || LocalOnPage.current) return PlainCountdownLines(spec, box, count, bar, ends, type.displayMedium)
     // Nothing is under the label: a step larger, so the lower half isn't empty, where the name and the label still fit.
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val fits = maxHeight >= (linesDp(type.labelMedium, type.displayLarge, type.bodyMedium) + 4).dp

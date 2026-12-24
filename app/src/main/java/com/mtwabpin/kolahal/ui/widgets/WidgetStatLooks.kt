@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:17]
+// LAST_UPDATED: [2026-12-24 Thu 12:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -257,7 +257,15 @@ private fun BoldStat(spec: WidgetSpec.Stat, box: WidgetSizes.Box) {
                     // Smaller before a word is broken ("Thunderstorm") or a line is cut. Under a badge, one line: the column
                     // keeps to the card's height.
                     targetAndLabel(target, spec.label)?.let {
-                        if (badge != null) FittedLines(it, type.labelLargeEmphasized, c.content, maxLines = 1, textAlign = TextAlign.End)
+                        if (!cardLayouts) Text(
+                            it,
+                            style = type.labelLargeEmphasized,
+                            color = c.content,
+                            maxLines = if (badge != null) 1 else 2,
+                            overflow = TextOverflow.Ellipsis,
+                            textAlign = TextAlign.End
+                        )
+                        else if (badge != null) FittedLines(it, type.labelLargeEmphasized, c.content, maxLines = 1, textAlign = TextAlign.End)
                         else NarrowText(it, type.labelLargeEmphasized, c.content, lines = 2, textAlign = TextAlign.End)
                     }
                     end()
@@ -376,7 +384,9 @@ private fun SplitStat(spec: WidgetSpec.Stat, box: WidgetSizes.Box) {
                         value(type.displaySmall.copy(fontSize = 44.sp))
                         // A long label takes a second line, as the other looks give it.
                         targetAndLabel(target, spec.label)?.let {
-                            FittedLines(it, type.bodySmall, c.muted, Modifier.padding(top = 4.dp), maxLines = if (spark) 1 else 2)
+                            val under = Modifier.padding(top = 4.dp)
+                            if (cardLayouts) FittedLines(it, type.bodySmall, c.muted, under, maxLines = if (spark) 1 else 2)
+                            else Text(it, style = type.bodySmall, color = c.muted, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = under)
                         }
                         spec.progress?.let {
                             StatBar(
@@ -579,10 +589,12 @@ private fun labelAndTarget(label: String?, target: String? = null): AnnotatedStr
 /**
  * A stat's smaller values on one line, joined with " · ": as many as fit whole, from the first ([SmallsFit]).
  * None is cut ("62% · 9…"); only the first is, where even it alone is too long. Bold's end column, and Shape beside its shape.
+ * Without [cardLayouts], the whole line, cut at its end.
  */
 @Composable
 private fun SmallsLine(parts: List<String>, style: TextStyle, color: Color, modifier: Modifier = Modifier) {
     if (parts.isEmpty()) return
+    if (!cardLayouts) return Text(parts.joinToString(DotJoin.DOT), style = style, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = modifier)
     val measurer = rememberTextMeasurer()
     BoxWithConstraints(modifier) {
         val room = constraints.maxWidth
@@ -621,7 +633,7 @@ internal object DotJoin {
  * Shape's line of a [detail] and a [name] (a stat's label and the card's name, a countdown's label
  * and its moment): joined with " · " where both fit on one line, else the detail over the name
  * ([DotJoin]). It takes [maxLines] at the most, and two where it stacks: the name keeps one line,
- * the detail the rest. With [fitted] they get smaller to fit their lines ([FittedLines]). The
+ * the detail the rest. With [fitted] they get smaller to fit their lines ([FittedLines]), the name with [cardLayouts] only. The
  * Shape look's stat, wide and in a cookie, and its wide countdown.
  */
 @Composable
@@ -663,7 +675,7 @@ internal fun DetailAndName(
             if (lines.size == 1) part(lines[0], 1, false)
             else {
                 part(lines[0], (maxLines - 1).coerceAtLeast(1), fitted)
-                part(lines[1], 1, fitted)
+                part(lines[1], 1, fitted && cardLayouts)
             }
         }
     }
@@ -727,7 +739,7 @@ private fun ShapeBesideStat(spec: WidgetSpec.Stat, box: WidgetSizes.Box) {
         )
     }) {
         val lines: @Composable () -> Unit = {
-            // A long line gets smaller to fit. A large card's wraps too.
+            // A long line gets smaller to fit, on a wide card with the card layouts. A large card's wraps too.
             DetailAndName(
                 detail,
                 name,
@@ -738,7 +750,7 @@ private fun ShapeBesideStat(spec: WidgetSpec.Stat, box: WidgetSizes.Box) {
                     more.isEmpty() -> 2
                     else -> 1
                 },
-                fitted = true
+                fitted = large || cardLayouts
             )
             if (large && more.isNotEmpty()) Text(
                 more.joinToString(" · "),

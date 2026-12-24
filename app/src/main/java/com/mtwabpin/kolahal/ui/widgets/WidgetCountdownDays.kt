@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:16]
+// LAST_UPDATED: [2026-12-24 Thu 12:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -666,13 +666,10 @@ private fun PageWords(page: CountdownDays.Page, title: String?, c: LookColors, b
         }
     }
     BadgedLine(badge.takeIf { title == null }, c.accent, Modifier.fillMaxWidth()) {
+        val style = (if (large) type.headlineSmall else type.titleMedium).copy(fontWeight = FontWeight.Bold)
         // Smaller before it is cut: "In 26 days" beside a page in a tile.
-        FittedLines(
-            AnnotatedString(page.left),
-            (if (large) type.headlineSmall else type.titleMedium).copy(fontWeight = FontWeight.Bold),
-            c.accent,
-            maxLines = 1
-        )
+        if (cardLayouts) FittedLines(AnnotatedString(page.left), style, c.accent, maxLines = 1)
+        else Text(page.left, style = style, color = c.accent, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
     Text(page.weekday, style = type.bodySmall, color = c.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
     bar?.let { LevelBar(it, moving = false, c.accent, Modifier.padding(top = 6.dp), wavy = true) }

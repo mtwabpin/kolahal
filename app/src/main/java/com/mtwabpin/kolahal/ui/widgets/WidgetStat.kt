@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:18]
+// LAST_UPDATED: [2026-12-24 Thu 12:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -67,8 +67,8 @@ import com.mtwabpin.kolahal.widgets.cardBadge
  *   given the large layout's height ([pageStatDp]).
  * - Large: the value and its label at the top. The smaller values and the bar are at the bottom.
  *   Without `points`, a long label takes the lines of the room between them, smaller to fit
- *   ([FittedLines]). With nothing at the bottom, the value is larger, as large as the card has
- *   room for ([grownValueStyle]), so the card isn't half empty.
+ *   ([FittedLines]). With nothing at the bottom and [cardLayouts], the value is larger, as large as the
+ *   card has room for ([grownValueStyle]), so the card isn't half empty.
  * - With no label, the card's name ([LocalUntitled]) is its label: there is no title line. With a
  *   label of its own, a large card has its name small over the value ([NameOverLabel]).
  * - With `points`, a wide or large card has them as a soft line under the value, from edge to edge
@@ -281,7 +281,7 @@ internal fun StatBody(spec: WidgetSpec.Stat, box: WidgetSizes.Box) {
             // Only a card with a target measures its line, to know whether the target fits after the value.
             val after = if (target == null) false else targetFitsAfter(spec, target, valueStyle(box), maxWidth)
             val named = namedOverLabel(spec.label) && statNameFits(spec, after, look, maxWidth, maxHeight)
-            val bare = !onPage && !spark && spec.more.isEmpty() && spec.progress == null
+            val bare = cardLayouts && !onPage && !spark && spec.more.isEmpty() && spec.progress == null
             val style = if (bare) grownValueStyle(spec, label, after, named, maxWidth, maxHeight) else valueStyle(box)
             largeBody(after, named, style)
         }
