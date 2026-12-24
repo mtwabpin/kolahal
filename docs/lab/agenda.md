@@ -1,6 +1,6 @@
 # Reminders and todos in the agenda
 
-In Lab, behind `lab.agenda`. The website says nothing of it until it leaves Lab: this is the text to put back then, by page and section.
+In Lab, behind `lab.agenda`. Apart from the privacy page, the website says nothing of it until it leaves Lab: this is the text to put back then, by page and section.
 
 ## guides/productivity.md
 

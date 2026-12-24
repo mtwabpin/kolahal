@@ -1,6 +1,6 @@
 # App shortcuts as you type
 
-In Lab, behind `lab.app-shortcuts`. The website says nothing of it until it leaves Lab: this is the text to put back then, by page and section.
+In Lab, behind `lab.app-shortcuts`. Apart from the privacy page, the website says nothing of it until it leaves Lab: this is the text to put back then, by page and section.
 
 ## getting-started/basics.mdx
 

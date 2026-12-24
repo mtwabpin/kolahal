@@ -1,6 +1,6 @@
 # Quick menu
 
-In Lab, behind `lab.quick-menu`. The website says nothing of it until it leaves Lab: this is the text to put back then, by page and section.
+In Lab, behind `lab.quick-menu`. Apart from the privacy page, the website says nothing of it until it leaves Lab: this is the text to put back then, by page and section.
 
 ## getting-started/basics.mdx
 

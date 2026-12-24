@@ -1,6 +1,6 @@
 # Save a typed line
 
-In Lab, behind `lab.save-line`. The website says nothing of it until it leaves Lab: this is the text to put back then, by page and section.
+In Lab, behind `lab.save-line`. Apart from the privacy page, the website says nothing of it until it leaves Lab: this is the text to put back then, by page and section.
 
 ## getting-started/basics.mdx
 

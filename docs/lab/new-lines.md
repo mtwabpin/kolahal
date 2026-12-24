@@ -1,6 +1,6 @@
 # New lines by app
 
-In Lab, behind `lab.new-lines`. The website says nothing of it until it leaves Lab: this is the text to put back then, by page and section.
+In Lab, behind `lab.new-lines`. Apart from the privacy page, the website says nothing of it until it leaves Lab: this is the text to put back then, by page and section.
 
 ## getting-started/basics.mdx
 

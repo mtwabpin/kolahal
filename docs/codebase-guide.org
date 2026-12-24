@@ -1103,6 +1103,8 @@ that says what it does) and it has a switch of its own on the Lab page, off by d
 =lab.<name>=. What it adds to a command's help goes through =LabCommands=, and a setting that belongs to it
 is named in its =settings=, so that nothing of it shows while Lab or its switch is off. The website, the README and the release
 notes don't mention it either: its text for the website waits in =docs/lab/=, by page, until the feature leaves Lab.
+The privacy page is the exception: it says what every feature reads, stores and sends, those in Lab too (its section
+Features in Lab). So a new Lab feature, or a change to what one does with data, changes that page as well.
 
 Folder access (=ui/settings/FolderAccess.kt=) lists the folders and files Android lets Kolahal use, from
 =ContentResolver.persistedUriPermissions=, and what uses each. Whatever keeps a picked folder or file must

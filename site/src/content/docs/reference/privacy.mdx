@@ -45,7 +45,8 @@ Kolahal itself makes network requests in exactly seven cases:
      https, from the addresses in the feed, and only while they are on the screen. Feed lines in the log and the background check
      for new items download no pictures.
 3. **Currency conversion** with `= 100 usd in eur`: a request to open.er-api.com for the base
-   currency. The result is cached for six hours.
+   currency. The result is cached for six hours. With [answers](#features-in-lab) on, an amount typed without the `=` does the
+   same, once you press Enter.
 4. **Getting plugins and shaders**: Kolahal gets them from GitHub Pages (mtwabpin.github.io), and from the
    [sources you added](/scripting/overview/#your-own-plugins-repository), if any.
    - When you open Get plugins or Get shaders, refresh it, or run `plugin get` or `shader get`, it downloads the list of
@@ -53,6 +54,8 @@ Kolahal itself makes network requests in exactly seven cases:
      first, and for the general list when there is none.
    - It downloads the file of a plugin or shader when you look at it, install it or update it, and when you compare your
      copy with a newer version.
+   - With [starter sets](#features-in-lab) on, the list's sets show at the top of Get more. Kolahal downloads a set's shader
+     for its picture, and the files of its plugins when you open the set.
 5. **Updates of plugins and shaders**: at most once a day, when the home screen shows, Kolahal downloads the list of
    kolahal-scripts from GitHub Pages, and the file of each plugin and shader it
    [updates](/scripting/overview/#automatic-updates). It does this also when you installed none,
@@ -65,7 +68,8 @@ Kolahal itself makes network requests in exactly seven cases:
    the service you chose, with your own API key ([the Assistant](#the-assistant)).
 
 Commands like `search`, `yt`, `wiki`, `maps`, `play` and `url` don't make requests themselves. They
-pass a link to your browser or the matching app.
+pass a link to your browser or the matching app. So does **Search the web**, one of the suggestions
+of [save a typed line](#features-in-lab): your search engine gets the line only when you tap it.
 
 Plain `http://` is allowed, because many feeds are still served without TLS.
 
@@ -219,7 +223,7 @@ Permissions declared in the manifest:
 | --- | --- |
 | `INTERNET` | plugins, feeds and currency rates (see above) |
 | `ACCESS_NETWORK_STATE` | the network item in the header, `device.network()` and `device.vpn()` |
-| `READ_CONTACTS` | `call`, `sms` and `contacts` find people by name. Kolahal asks the first time you use them. Optional. Not in the Play build |
+| `READ_CONTACTS` | `call`, `sms` and `contacts` find people by name, and so do the suggestions with [find what you saved](#features-in-lab) on. Kolahal asks the first time you use them. Optional. Not in the Play build |
 | `READ_CALL_LOG` | calls in the log, and `calls`. Kolahal asks the first time you use them. Optional. Not in the Play build |
 | `REQUEST_INSTALL_PACKAGES` | `update install` passes the new version to Android's installer. Android asks you to allow it the first time, and the installer asks before it installs. Optional. Not in the Play build |
 | `READ_CALENDAR` | `agenda` lists upcoming events, and the Agenda widget shows them. A plugin with `@uses calendar` that you allow can read the events of the next days. Kolahal asks the first time you use `agenda`, or when you tap the widget. A plugin can't ask. Optional. Kolahal itself sends nothing of it anywhere |
@@ -230,7 +234,7 @@ Permissions declared in the manifest:
 | `POST_NOTIFICATIONS` | notifications from plugins and feeds. Android 13 and newer asks for this when the app runs |
 | `REQUEST_DELETE_PACKAGES` | `uninstall` and the Uninstall action open Android's uninstall dialog |
 | `EXPAND_STATUS_BAR` | swiping down on the header or the prompt (or `shade`) pulls down the notification shade |
-| `SET_WALLPAPER` | `wallpaper theme` sets the home screen's wallpaper when you ask for it. It sets it again when the theme changes, if the wallpaper is still Kolahal's. A picture you make from a shader becomes the wallpaper only when you set it. A plugin with `@uses wallpaper` that you allow can [set a picture](/scripting/api/#wallpapersetfile-opts) |
+| `SET_WALLPAPER` | `wallpaper theme` sets the home screen's wallpaper when you ask for it. It sets it again when the theme changes, if the wallpaper is still Kolahal's. A picture you make from a shader becomes the wallpaper only when you set it ([Lab](#features-in-lab)). A plugin with `@uses wallpaper` that you allow can [set a picture](/scripting/api/#wallpapersetfile-opts) |
 | `PACKAGE_USAGE_STATS` | Usage Access, which you grant in Settings: accurate unlock counts, `usage` screen time, the screen time that [shaders can follow](/scripting/shaders/#values-to-follow) and `tty top` |
 | `ACCESS_NOTIFICATION_POLICY` | lists Kolahal on the Do Not Disturb access page, for `dnd`, `ring silent` and plugins with `@uses dnd`. You still have to grant it |
 | `WRITE_SETTINGS` | "Modify system settings", which you grant in Settings: `brightness`, `rotate`, `screen-timeout` |
@@ -278,9 +282,9 @@ These are off until you turn them on, usually from the [setup checklist](/gettin
 
 | Access | Why | Without it |
 | --- | --- | --- |
-| Default home app | opens when you press Home; app shortcuts, pausing and resuming profiles, private space | works as a normal app |
+| Default home app | opens when you press Home; app shortcuts (also [as you type](#features-in-lab)), pausing and resuming profiles, private space | works as a normal app |
 | Usage access | accurate unlock counts, `usage`, the screen time that shaders follow, `tty top` | unlocks are counted only while the launcher runs; no `usage`, and a shader that follows screen time stays at its own setting |
-| Notification access | notifications in the log, `notifs`, `notifications.recent()`, `media` and the header's now-playing line (reading media sessions), and the words that play a [one-off shader](/scripting/shaders/#one-off-shaders) | none of these |
+| Notification access | notifications in the log, `notifs`, [`reply`](#features-in-lab), `notifications.recent()`, `media` and the header's now-playing line (reading media sessions), and the words that play a [one-off shader](/scripting/shaders/#one-off-shaders) | none of these |
 | Do Not Disturb access | `dnd`, `ring silent`, plugins with `@uses dnd` | those commands print a line you can tap to grant it; plugins can't change Do Not Disturb |
 | Modify system settings | `brightness`, `rotate`, `screen-timeout` | those commands print a line you can tap to grant it |
 | Display over other apps (Android 13+) | a [one-off shader](/scripting/shaders/#over-other-apps) plays over the app in front when a notification has one of its words | the shader waits for home |
@@ -296,6 +300,8 @@ Notification text that Kolahal reads stays on the device:
 - It goes into the log and into a list in memory.
 - Kolahal keeps a copy of the 50 most recent notifications, so plugins can call `notifications.recent()`.
 - Only plugins that ask for it with `@uses notifications`, and that you allow, can read them. They never get the private space's notifications.
+- A reminder or a todo that you make from a notification has its text, and is stored and shared as your other reminders and
+  todos are ([Lab](#features-in-lab)).
 
 A plugin could send what it reads somewhere else. So install only plugins you trust, and read the code of plugins you get from
 other people. For this reason, plugins imported from a file or a backup start switched off. Each plugin's access switches can
@@ -312,6 +318,59 @@ doesn't read the screen, what you type or other apps, or collect or send anythin
 allow it. Each list has a switch of its own, and each is off until you allow it. The same care applies: a plugin that also
 has internet access could send what it reads.
 
+**Events.** A plugin can run when something happens on the phone ([when something happens](/scripting/overview/#event-triggers)).
+Its `@on` lines name the events, its sheet lists them, and you can switch each one off.
+
+- With a notification, a todo that is done or a reminder that is due, the plugin gets its text. So these need `@uses notifications`,
+  `@uses todos` or `@uses reminders`, and your approval.
+- The others need no `@uses` line. They tell the plugin that it happened, and little more: the battery's level; whether Do
+  Not Disturb, power saving, airplane mode, the dark theme or a VPN is on; the ringer's mode; a headset's kind, name and
+  microphone; how long the phone has been on after a restart; or the time of the next alarm, without its name. A plugin that also
+  has internet access could send these, and when they happened, such as when the screen went off.
+
 **Secrets.** API keys you set for plugins ([secrets](/scripting/overview/#api-keys-and-other-secrets)) are
 encrypted with a key kept in Android's Keystore. They leave the phone only in requests to the sites that their `@secret` line
 names, over https. The plugin itself holds only a placeholder. Secrets are not in backups, exported plugins or the log.
+
+## Features in Lab
+
+These are off until you turn them on in **Settings → Lab**. They need no permission beyond those above.
+
+- **Reply to messages.** `reply` hands the text you typed to the app that posted the notification, through the notification's
+  own reply box. That app sends it, under its own terms. It happens only when you press Enter on the line in the prompt. No plugin can send
+  a reply. For this, Kolahal reads from the notifications who can be answered, and their buttons, such as **Mark as read**,
+  which you can press from the log. It keeps those in memory only. The line you typed and the lines that say who you answered stay in the log on the phone, and are left out of
+  the [backup file](/guides/backup/).
+- **Remind me of this line.** A reminder or a todo that you make from a line of the log keeps the line's text. When the line
+  is a notification, that is what somebody wrote to you. It is stored with your other reminders and todos: it is in
+  the backup file, and plugins that you allow to read your reminders, your todos or your full backup can read it. A
+  reminder also shows it in a notification when it is due. Lines from the private space can't be used.
+- **Find what you saved.** From three letters, the suggestions show your todos, notes and contacts with what you
+  type. The search runs on the phone and stores nothing. Anyone who sees the screen as you type can read them. Contacts are
+  among them only if Kolahal may read your contacts already, and in the Play build only the people you picked.
+- **App shortcuts as you type.** Kolahal reads the shortcuts of your apps, as **New tab** of a browser. Android gives them only to the
+  default home app. Some apps put people or chats there, so their names can show in the suggestions. Kolahal keeps the list in memory only.
+- **Save a typed line.** A line that is no command and no app can become a reminder, a todo or a note, stored as your
+  others are, or a web search in your browser.
+- **Answers.** Sums, units and dates are worked out on the phone. Only an amount of money needs the network: the request
+  to open.er-api.com has the currency you typed, not the amount, and nothing is sent before you press Enter. An amount alone is
+  given in the currency of your phone's region, which isn't sent.
+- **Starter sets.** A set is a shader and a few plugins from the same lists and hosts as the rest of Get more. Its sheet
+  says what each plugin may do before you install it.
+- **Learn commands.** Kolahal looks at the commands you typed before, in the log, to skip those you know, and keeps the names of the ones
+  you learned.
+- **Quick menu.** Its ring shows your aliases and the lines you type most, counted from the log on the phone. Anyone who sees
+  the screen while it is open can read them.
+- The others read nothing more than the screens and commands they are part of, and send nothing: search the log by day and kind, new lines by app,
+  reminders and todos in the agenda, card layouts, the feeds settings page, and plugins with several files.
+
+Lab also has four tools without a switch of their own. Each does something only when you use it:
+
+- **Make a picture from a shader** saves the picture in your gallery, in `Pictures/Kolahal`, where apps that may see your photos can see it.
+  It needs no permission for that. When you share a picture or set it as the wallpaper, Kolahal hands it to the app you pick or to
+  Android's wallpaper screen.
+- **Haptics test** plays vibrations. **Copy report** puts your answers on the clipboard, with the phone's model, its Android version
+  and Kolahal's version. Nothing is sent.
+- **Folder access** lists the folders and files you let Kolahal open, what uses each one, and takes the access away.
+- **Tables** shows what Kolahal and your plugins keep in their databases, the log and your lists among it. It only
+  reads, and sends nothing. Values that look like keys, tokens or passwords are hidden. **Copy** puts a row on the clipboard.

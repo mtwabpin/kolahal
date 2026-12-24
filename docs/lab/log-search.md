@@ -1,6 +1,6 @@
 # Search the log by day and kind
 
-In Lab, behind `lab.log-search`. The website says nothing of it until it leaves Lab: this is the text to put back then, by page and section.
+In Lab, behind `lab.log-search`. Apart from the privacy page, the website says nothing of it until it leaves Lab: this is the text to put back then, by page and section.
 
 ## getting-started/basics.mdx
 
