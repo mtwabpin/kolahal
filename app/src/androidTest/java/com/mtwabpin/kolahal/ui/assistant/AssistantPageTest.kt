@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:57]
+// LAST_UPDATED: [2026-12-25 Fri 01:30]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.assistant
 
@@ -445,6 +445,25 @@ class AssistantPageTest {
         compose.waitFor("the key field stays", ms = 10_000) { compose.onAllNodesWithTag("assistant-key").fetchSemanticsNodes().isEmpty() }
         assertTrue(keys.has(Anthropic))
         assertEquals(listOf(Anthropic.host), keys.saved(Anthropic)?.hosts)
+        compose.waitFor("Ask waits still") { runCatching { compose.onNodeWithTag("assistant-send").assertIsEnabled() }.isSuccess }
+    }
+
+    /**
+     * A key saved or removed in Settings, a window of its own over home, where the page stays: the page asks
+     * for a key, or lets Ask go, without being opened again.
+     */
+    @Test
+    fun aKeyWrittenInSettingsIsNoticed() {
+        fun keyCards() = compose.onAllNodesWithTag("assistant-key").fetchSemanticsNodes().size
+        show(FakeAsker())
+        compose.onNodeWithTag("assistant-ask").performTextInput("Hello")
+        compose.waitFor("Ask waits with a key saved") { runCatching { compose.onNodeWithTag("assistant-send").assertIsEnabled() }.isSuccess }
+        // As the bin in Settings' API keys removes it, and its dialog saves it.
+        kotlinx.coroutines.runBlocking { keys.write(Anthropic, null) }
+        compose.waitFor("no key asked for", ms = 10_000) { keyCards() == 1 }
+        compose.onNodeWithTag("assistant-send").assertIsNotEnabled()
+        kotlinx.coroutines.runBlocking { keys.write(Anthropic, "test-key-another") }
+        compose.waitFor("the key field stays", ms = 10_000) { keyCards() == 0 }
         compose.waitFor("Ask waits still") { runCatching { compose.onNodeWithTag("assistant-send").assertIsEnabled() }.isSuccess }
     }
 

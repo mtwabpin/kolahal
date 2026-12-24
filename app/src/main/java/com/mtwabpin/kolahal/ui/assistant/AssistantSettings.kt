@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 01:13]
+// LAST_UPDATED: [2026-12-25 Fri 01:30]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.assistant
 
@@ -99,20 +99,24 @@ internal fun LazyListScope.assistantSettings(
 }
 
 /**
- * Bumped when a key is saved or removed on this page: the Service row's line and the API keys rows
- * both read the keys again, so neither shows a key as it was.
+ * Bumped when a key is saved or removed ([write]), here or on the Assistant's page: this page's Service
+ * row and API keys rows and the Assistant's page, which stays on home while Settings is open, all read
+ * the keys again, so none shows a key as it was.
  */
-private object KeyWrites {
+internal object KeyWrites {
     val count = mutableIntStateOf(0)
 }
 
 /**
  * Saves [key] for [service] off the main thread; null removes it. Null when it worked, else what went
- * wrong ([keyNotWritten]): a Keystore that throws mustn't close home.
+ * wrong ([keyNotWritten]): a Keystore that throws mustn't close home. What shows a key reads it again
+ * ([KeyWrites]).
  */
-internal suspend fun AssistantKeys.write(service: Service, key: String?): String? =
-    withContext(Dispatchers.IO) { runCatching { set(service, key) } }.exceptionOrNull()
-        ?.let { keyNotWritten(service, removing = key == null, it) }
+internal suspend fun AssistantKeys.write(service: Service, key: String?): String? {
+    val failed = withContext(Dispatchers.IO) { runCatching { set(service, key) } }.exceptionOrNull()
+    KeyWrites.count.intValue++
+    return failed?.let { keyNotWritten(service, removing = key == null, it) }
+}
 
 /** Why [service]'s key wasn't saved or removed ([removing]): the first line says which, the reason under it. */
 internal fun keyNotWritten(service: Service, removing: Boolean, e: Throwable): String =
@@ -176,7 +180,6 @@ private fun ServiceRows(vm: TerminalViewModel, version: State<Int>, say: (String
         adding = false
         scope.launch {
             keys.write(service, key)?.let(say)
-            KeyWrites.count.intValue++
         }
     }
 }
@@ -234,7 +237,6 @@ private fun KeyRows(say: (String) -> Unit) {
                         RowEndIconButton(R.drawable.ic_delete, "Remove the ${service.company} key", {
                             scope.launch {
                                 val failed = keys.write(service, null)
-                                KeyWrites.count.intValue++
                                 say(failed ?: "Removed the ${service.company} API key")
                             }
                         }, modifier = Modifier.testTag("remove-key ${service.id}"))
@@ -249,7 +251,6 @@ private fun KeyRows(say: (String) -> Unit) {
             editing = null
             scope.launch {
                 val failed = keys.write(service, key)
-                KeyWrites.count.intValue++
                 say(failed ?: "Saved the ${service.company} API key")
             }
         }

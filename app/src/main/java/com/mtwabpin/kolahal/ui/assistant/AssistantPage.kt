@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:57]
+// LAST_UPDATED: [2026-12-25 Fri 01:30]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.assistant
 
@@ -190,9 +190,8 @@ fun AssistantPage(config: Config, onSettings: () -> Unit, asker: Asker? = null, 
         return AskWith(s, s.modelFor(config[Keys.ASSISTANT_MODEL]), config[Keys.ASSISTANT_RICH], config[Keys.ASSISTANT_INSTRUCTIONS], config[Keys.ASSISTANT_HISTORY])
     }
 
-    // Whether this service has a key, read again after one is saved.
-    var keyReads by remember { mutableIntStateOf(0) }
-    val hasKey by produceIo<Boolean?>(null, service, keyReads, what = "Reading the API key") { keys.has(service) }
+    // Whether this service has a key, read again after one is saved or removed, here or in Settings.
+    val hasKey by produceIo<Boolean?>(null, service, KeyWrites.count.intValue, what = "Reading the API key") { keys.has(service) }
     var enterKey by remember { mutableStateOf(false) }
     var history by remember { mutableStateOf(false) }
     // The place in the thread of the answer being reported.
@@ -321,7 +320,6 @@ fun AssistantPage(config: Config, onSettings: () -> Unit, asker: Asker? = null, 
                                 scope.launch {
                                     keys.write(service, key)?.let { session.items += Item.Failed(it, null, null) }
                                     enterKey = false
-                                    keyReads++
                                 }
                             }
                         }
