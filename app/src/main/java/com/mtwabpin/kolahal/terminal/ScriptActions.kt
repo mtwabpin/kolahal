@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:34]
+// LAST_UPDATED: [2026-12-25 Fri 01:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -279,22 +279,9 @@ class ScriptActions(
     }
 
     private fun undelete(deleted: ScriptRepository.Deleted) = io {
-        val s = deleted.script
-        val file = "${s.name}.${s.lang.ext}"
-        val lost = try {
-            if (!scripts.undelete(deleted)) return@io notice("$file can't come back\nAnother plugin has its name", error = true)
-            null
-        } catch (e: IOException) {
-            e.message
-        }
-        val back = scripts.byId(s.id) ?: return@io notice("$file can't come back\n$lost", error = true)
-        ScriptScheduler.sync(context, back)
-        logs.onStatusChanged()
+        val (said, failed) = changes.undelete(deleted)
         listReads.read()
-        // Its cards show what they showed. Those that said it was removed meanwhile are filled again.
-        accessAllowed(context, s.name)
-        val folder = "Pick its folder again to turn its files on".takeIf { s.access[PluginFolders.USES] == true }
-        notice(listOfNotNull(if (lost == null) "$file is as it was" else "$file is back", folder, lost).joinToString("\n"), error = lost != null)
+        notice(said, error = failed)
     }
 
     /**

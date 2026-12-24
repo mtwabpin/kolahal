@@ -218,7 +218,7 @@ See [Productivity](/guides/productivity/), and [Text editor](/guides/text-editor
 | `plugin set <name> [<option> [<value>\|--reset]]` | list the plugin's [options](/scripting/overview/#options) and their values. With an option and a value, set it (`""` sets an empty text, `--reset` restores the default). A number, a day (`2026-12-25`), a time (`07:30`) or an app (its name) is checked first |
 | `plugin data <name> [clear]` | list what the plugin [keeps](/scripting/overview/#stored-data), one key and value to a line, sorted by key, and how much its database takes. With `clear`, clear it: the log offers **Undo** for a few seconds. Its code and settings stay |
 | `plugin mv <name> <new-name>` | [rename the plugin](/scripting/overview/#renaming-a-plugin) (alias `rename`) |
-| `plugin rm <name> …` | delete the plugin with its timers, data and status line (aliases `remove`, `delete`) |
+| `plugin rm <name> …` | delete the plugin with its timers, data and status line; **Undo** under the log brings it back for a few seconds (aliases `remove`, `delete`) |
 | `plugin dir` | pick a sync folder |
 | `plugin export` | write every plugin and `kolahal.json` to the folder |
 | `plugin import` | read plugins back from the folder |

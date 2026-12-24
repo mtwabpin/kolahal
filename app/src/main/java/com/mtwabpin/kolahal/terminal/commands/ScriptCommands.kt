@@ -274,11 +274,7 @@ class ScriptCommands(
                 setAccess(s, items, sub == "allow")
             }
 
-            in CommandParsing.REMOVE -> named(args.drop(1))?.forEach { s ->
-                scripts.delete(s.id)
-                logs.onStatusChanged()
-                info("Deleted ${s.name}")
-            }
+            in CommandParsing.REMOVE -> delete(named(args.drop(1)) ?: return)
 
             "mv", "rename" -> withScript(target) { s ->
                 val to = args.getOrNull(2)?.lowercase()?.removeSuffix(".${s.lang.ext}")
@@ -335,6 +331,19 @@ class ScriptCommands(
             background("plugin on") {
                 seen?.let { scripts.setServiceSeen(s.id, it) }
                 scripts.byId(s.id)?.let { switch(it, true) }
+            }
+        }
+    }
+
+    /** `plugin rm <name> …`: deletes [gone], with one Undo for all, as Delete on a plugin's page has. */
+    private fun delete(gone: List<Script>) {
+        val back = gone.mapNotNull { s -> scripts.deleteForUndo(s.id).also { info("Deleted ${s.name}") } }
+        logs.onStatusChanged()
+        if (back.isEmpty()) return
+        ui.offerUndo(if (back.size == 1) "Deleted ${back[0].script.name}" else "Deleted ${back.size} plugins") {
+            back.forEach { deleted ->
+                val (said, failed) = changes.undelete(deleted)
+                if (failed) error(said) else info(said)
             }
         }
     }

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:24]
+// LAST_UPDATED: [2026-12-25 Fri 01:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -87,6 +87,28 @@ internal class ScriptChanges(private val context: Context) {
         scripts.rename(s.id, to)
         logs.onStatusChanged()
         return null
+    }
+
+    /**
+     * Undo of a delete: brings [deleted] back with everything it had ([ScriptRepository.undelete]), its timers set and its
+     * cards filled. What to tell the user, and whether that is an error: it isn't back, or what it stored isn't.
+     */
+    fun undelete(deleted: ScriptRepository.Deleted): Pair<String, Boolean> {
+        val s = deleted.script
+        val file = "${s.name}.${s.lang.ext}"
+        val lost = try {
+            if (!scripts.undelete(deleted)) return "$file can't come back\nAnother plugin has its name" to true
+            null
+        } catch (e: java.io.IOException) {
+            e.message
+        }
+        val back = scripts.byId(s.id) ?: return "$file can't come back\n$lost" to true
+        sync(back)
+        logs.onStatusChanged()
+        // Its cards show what they showed. Those that said it was removed meanwhile are filled again.
+        ScriptActions.accessAllowed(context, s.name)
+        val folder = "Pick its folder again to turn its files on".takeIf { s.access[PluginFolders.USES] == true }
+        return listOfNotNull(if (lost == null) "$file is as it was" else "$file is back", folder, lost).joinToString("\n") to (lost != null)
     }
 
     /** The code of a new plugin [name] in [lang]: that of the [template], a word of [PluginTemplates.KINDS], or without one [ScriptTemplates]'. */

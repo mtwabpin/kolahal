@@ -43,7 +43,14 @@ class ScriptCommandsTest {
     private val asked = mutableListOf<Pair<String, String>>()
     private val opened = mutableListOf<String>()
 
+    /** The Undo offers, each with its text, the newest last. */
+    private val offered = mutableListOf<Pair<String, () -> Unit>>()
+
     private val commands = CommandRunner(context, object : TerminalUiStub() {
+        override fun offerUndo(text: String, undo: () -> Unit) {
+            offered += text to undo
+        }
+
         override fun openEditor(script: Script) {
             opened += script.name
         }
@@ -132,6 +139,20 @@ class ScriptCommandsTest {
         assertEquals(listOf("${a.name}: already off"), run("plugin off ${a.name}"))
         assertEquals(listOf("Deleted ${a.name}", "Deleted ${b.name}"), run("plugin rm ${a.name} ${b.name}"))
         assertTrue(scripts.all().none { it.id == a.id || it.id == b.id })
+        // One Undo brings both back as they were.
+        val (text, undo) = offered.single()
+        assertEquals("Deleted 2 plugins", text)
+        undo()
+        assertEquals(a.code, scripts.byId(a.id)!!.code)
+        assertFalse(scripts.byId(a.id)!!.enabled)
+        assertTrue(scripts.byId(b.id)!!.enabled && scripts.byId(b.id)!!.grants.allows(ScriptAccess.HEADER))
+        // With its name taken since, one can't come back, and the line says so.
+        run("plugin rm ${a.name}")
+        assertEquals("Deleted ${a.name}", offered.last().first)
+        create("sva", "return 1")
+        val from = logs.maxId()
+        offered.last().second()
+        assertTrue(logs.recent(20, afterId = from).any { it.text == "${a.name}.lua can't come back\nAnother plugin has its name" })
     }
 
     /** `plugin allow <name> files` without a folder sets the rest, and a tap on its line opens the plugin's sheet. */
