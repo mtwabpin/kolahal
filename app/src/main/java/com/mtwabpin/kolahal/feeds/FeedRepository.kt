@@ -657,8 +657,8 @@ class FeedRepository private constructor(private val context: Context) {
         var filled = 0
         val w = db.writableDatabase
         w.transaction {
-            // A feed removed while it was fetched ([remove]) stores nothing.
-            if (w.number("SELECT COUNT(*) FROM feeds WHERE id = ? AND removed = 1", feedId.toString()) > 0L) return@transaction
+            // A feed removed while it was fetched ([remove]) stores nothing, whether its row is still there or not.
+            if (w.number("SELECT COUNT(*) FROM feeds WHERE id = ? AND removed = 0", feedId.toString()) == 0L) return@transaction
             // History off ([setHistory]): a new item is only logged, so it is stored read and log_only.
             val logOnly = w.number("SELECT COUNT(*) FROM feeds WHERE id = ? AND history = 0", feedId.toString()) > 0L
             val fill = w.compileStatement(FILL)

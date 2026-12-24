@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:21]
+// LAST_UPDATED: [2026-12-25 Fri 03:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.feeds
 
@@ -91,8 +91,8 @@ class FeedWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
         val lines = ArrayList<LogRepository.Pending>()
         val ts = System.currentTimeMillis()
         for ((fetched, newItems, error, first) in results) {
-            // Read the feed again, so we use a title learned during this fetch.
-            val feed = repo.byId(fetched.id) ?: fetched
+            // Read the feed again, so we use a title learned during this fetch. One removed meanwhile has nothing to say.
+            val feed = repo.byId(fetched.id) ?: continue
             val source = feed.shortName
             val feedCtx =
                 mapOf(CTX_FEED to feed.id.toString()) + (from?.let { mapOf(LogContext.FROM to it.toString()) }

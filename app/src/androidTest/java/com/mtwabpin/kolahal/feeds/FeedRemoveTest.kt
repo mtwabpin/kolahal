@@ -88,6 +88,15 @@ class FeedRemoveTest {
         assertNull(repo.all(withRemoved = true).single { it.id == f.id }.lastStatus)
     }
 
+    /** A fetch that was under way when its feed was removed whole stores nothing, and doesn't fail for it. */
+    @Test
+    fun aFetchOfAFeedThatIsGoneStoresNothing() {
+        val f = feed("under-way")
+        repo.remove(f.id)
+        assertTrue(repo.insertItems(f.id, listOf(FeedRepository.NewItem("g1", "Item 1", null, null, null))).isEmpty())
+        assertEquals(0, repo.itemCount(f.id))
+    }
+
     /** Unsaving a removed feed's item deletes it; the last one takes the feed with it. */
     @Test
     fun unsavingARemovedFeedsItemDeletesIt() {
