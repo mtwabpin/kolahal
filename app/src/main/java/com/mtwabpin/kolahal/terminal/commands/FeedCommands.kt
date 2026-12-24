@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 03:51]
+// LAST_UPDATED: [2026-12-25 Fri 03:52]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -423,6 +423,21 @@ class FeedCommands(
 
         /** Whether [command] is a `feed read`, which marks the items it shows as read. */
         fun readsItems(command: String): Boolean = CommandParsing.words(command).let { it.name in setOf("feed", "feeds") && it.args.firstOrNull() == "read" }
+
+        /**
+         * True for `feed add https://me:secret@example.com/feed`, and for `feed url` and `rss` with such an address: a line
+         * with a feed's name and password. It is never logged, as one with a plugin's secret isn't
+         * ([ScriptCommands.carriesSecret]): what it prints names the address without them.
+         */
+        fun carriesLogin(command: String): Boolean {
+            val words = CommandParsing.words(command.trim())
+            val addresses = when (words.name) {
+                "feed", "feeds" -> if (words.args.firstOrNull()?.lowercase() in setOf("add", "url")) words.args.drop(1) else return false
+                "rss" -> words.args
+                else -> return false
+            }
+            return addresses.any { FeedUrl.shown(it) != it }
+        }
 
         /** The subcommands that act on every feed when no id or tag follows. */
         internal val TAKE_ALL = setOf("read", "all", "open", "fetch", "refresh")

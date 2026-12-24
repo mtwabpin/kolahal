@@ -1,9 +1,10 @@
-// LAST_UPDATED: [2026-12-21 Mon 16:11]
+// LAST_UPDATED: [2026-12-25 Fri 03:52]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
 import com.mtwabpin.kolahal.commands.CommandCatalog
 import com.mtwabpin.kolahal.script.ScriptNames
+import com.mtwabpin.kolahal.terminal.commands.FeedCommands
 import com.mtwabpin.kolahal.terminal.commands.ScriptCommands
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -25,6 +26,19 @@ class PromptLinesTest {
         assertTrue(ScriptCommands.carriesSecret("plugin secret weather OWM_KEY abc123"))
         assertTrue(ScriptCommands.carriesSecret("Plugins secrets weather OWM_KEY abc123"))
         assertFalse(ScriptCommands.carriesSecret("plugin secret weather OWM_KEY --clear"))
+    }
+
+    /** A feed's address with a name and password: the line stays out of the log, whichever command takes it. */
+    @Test
+    fun aLineWithAFeedsLoginIsNotLogged() {
+        assertTrue(FeedCommands.carriesLogin("feed add https://me:secret@example.com/feed"))
+        assertTrue(FeedCommands.carriesLogin(" Feeds  Add me@mail.com:secret@example.com/feed 2h | grep x"))
+        assertTrue(FeedCommands.carriesLogin("feed url 3 \"https://me:secret@example.com/feed\""))
+        assertTrue(FeedCommands.carriesLogin("rss https://me:secret@example.com/feed"))
+        for (logged in listOf(
+            "feed add https://example.com/feed", "feed add https://example.com/@me", "feed", "feeds", "feed add", "rss",
+            "feed read 3", "feed tag 3 me@home", "echo feed add https://me:secret@example.com/feed", "",
+        )) assertFalse(logged, FeedCommands.carriesLogin(logged))
     }
 
     @Test

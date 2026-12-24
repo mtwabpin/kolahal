@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 03:51]
+// LAST_UPDATED: [2026-12-25 Fri 03:52]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -629,6 +629,8 @@ class FeedCommandsTest {
             assertEquals("Already subscribed as feed #${feed.id}\n${BASE}feed", commands.run("feed add $address").first())
             assertEquals("Not an http(s) URL: ftp://x", commands.run("feed url ${feed.id} ftp://me:secret@x").single())
             assertEquals(address, feeds.byId(feed.id)!!.url)
+            // Nor does the line as typed, or ↑, which gives it again: it isn't logged.
+            assertTrue(logs.recent(200, afterId = before).none { "secret" in it.text })
         } finally {
             feeds.remove(feed.id)
         }

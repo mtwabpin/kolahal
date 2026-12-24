@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 03:43]
+// LAST_UPDATED: [2026-12-25 Fri 03:52]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -121,10 +121,10 @@ class CommandProcessor(context: Context, private val ui: TerminalUi) : CommandGr
         // Which command lines are logged:
         // - The same command again with nothing printed in between (settings, settings…) stays one line.
         // - `fresh` is not logged at all, because it would put a line straight back on the clean screen.
-        // - A line that contains a script secret's value is not logged. So the log, and the history
-        //   built from it, never see the value.
+        // - A line that contains a script secret's value, or a feed's name and password, is not logged. So the
+        //   log, and the history built from it, never see the value.
         // - One that the full phone has no room for isn't logged. It still runs: apps open.
-        val secret = carriesSecret(typed) || commands?.any(ScriptCommands::carriesSecret) == true
+        val secret = carriesSecret(typed) || commands?.any(::holdsSecret) == true
         var logged: Long? = null
         Quietly.storing(context, "Logging a command") {
             val last = logs.last()
@@ -174,8 +174,11 @@ class CommandProcessor(context: Context, private val ui: TerminalUi) : CommandGr
         }
     }
 
-    /** Whether one of [line]'s commands holds a script secret's value ([ScriptCommands.carriesSecret]). */
-    private fun carriesSecret(line: String) = Chains.split(line).any(ScriptCommands::carriesSecret)
+    /** Whether one of [line]'s commands holds what is never logged ([holdsSecret]). */
+    private fun carriesSecret(line: String) = Chains.split(line).any(::holdsSecret)
+
+    /** Whether [command] holds a script secret's value ([ScriptCommands.carriesSecret]) or a feed's login ([FeedCommands.carriesLogin]). */
+    private fun holdsSecret(command: String) = ScriptCommands.carriesSecret(command) || FeedCommands.carriesLogin(command)
 
     /**
      * The commands of [line] ([Chains]), with each one's aliases expanded when [expand] is true
