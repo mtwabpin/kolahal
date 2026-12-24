@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 20:23]
+// LAST_UPDATED: [2026-12-25 Fri 02:18]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -662,8 +662,8 @@ private fun ParamSlider(shader: String, param: ShaderParam, value: Float, action
  * it follows may have nothing yet: then what is set counts. With [onFormula], the menu also offers a formula
  * for the value it follows ([FormulaField]).
  *
- * The button says what it follows in the fewest words beside its link icon ([ShaderSeries.followsOne]), on two
- * lines where one is too short for them, and a screen reader hears "Follows" and the value's whole name. With [icon] it is the
+ * The button says what it follows in the fewest words beside its link icon ([ShaderSeries.followsOne]), on as many
+ * lines as they need, and a screen reader hears "Follows" and the value's whole name. With [icon] it is the
  * link icon alone, which says the whole name on a long-press, as the app's other icon buttons do ([Labeled]).
  */
 @Composable
@@ -707,8 +707,6 @@ private fun FollowButton(
             Text(
                 short,
                 style = ButtonDefaults.textStyleFor(ButtonDefaults.ExtraSmallContainerHeight),
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
             )
         }
         MenuPopup(expanded = open && sources.isNotEmpty(), onDismissRequest = { open = false }) {
