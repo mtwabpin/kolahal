@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:19]
+// LAST_UPDATED: [2026-12-24 Thu 16:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -73,6 +73,7 @@ import com.mtwabpin.kolahal.ui.ConnectedChoices
 import com.mtwabpin.kolahal.ui.HOLD_TO_TYPE
 import com.mtwabpin.kolahal.ui.LabeledIconButton
 import com.mtwabpin.kolahal.ui.PopIn
+import com.mtwabpin.kolahal.ui.TitleAndValue
 import com.mtwabpin.kolahal.ui.noAutofill
 import com.mtwabpin.kolahal.ui.popInSlot
 import com.mtwabpin.kolahal.ui.TypeValueDialog
@@ -283,14 +284,6 @@ internal fun SettingItem(
                     colors = segColors(),
                     shapes = shapes,
                     modifier = Modifier.typeValueAction { typing = true },
-                    trailingContent = {
-                        Text(
-                            ChoiceLabels.of(key, current.roundToInt()),
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = hold,
-                        )
-                    },
                     supportingContent = {
                         Column {
                             supporting()
@@ -327,12 +320,24 @@ internal fun SettingItem(
                         }
                     },
                 ) {
-                    // The whole width beside the value, so the hold is easy to find.
-                    Text(
-                        title,
-                        Modifier
-                            .fillMaxWidth()
-                            .then(hold),
+                    TitleAndValue(
+                        // The whole width beside the value, so the hold is easy to find.
+                        title = {
+                            Text(
+                                title,
+                                Modifier
+                                    .fillMaxWidth()
+                                    .then(hold),
+                            )
+                        },
+                        value = {
+                            Text(
+                                ChoiceLabels.of(key, current.roundToInt()),
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = hold,
+                            )
+                        },
                     )
                 }
             }

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:33]
+// LAST_UPDATED: [2026-12-24 Thu 16:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.usage
 
@@ -52,6 +52,7 @@ import com.mtwabpin.kolahal.ui.GroupHeader
 import com.mtwabpin.kolahal.ui.LIST_TOP
 import com.mtwabpin.kolahal.ui.PageHint
 import com.mtwabpin.kolahal.ui.PageIntro
+import com.mtwabpin.kolahal.ui.TitleAndValue
 import com.mtwabpin.kolahal.ui.openUsageAccess
 import com.mtwabpin.kolahal.ui.pageSides
 import com.mtwabpin.kolahal.ui.produceIo
@@ -418,11 +419,21 @@ private fun LazyListScope.apps(
                     ShareBar(AndroidBuckets.share(app, b), Modifier.padding(top = 6.dp))
                 }
             },
-            trailingContent = { Text(words.span(app.inFront), style = MaterialTheme.typography.bodyMedium) },
             modifier = Modifier
                 .fillMaxWidth()
                 .testTag("usage-app-${app.pkg}"),
-        ) { Text(app.name, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        ) {
+            TitleAndValue(
+                title = { Text(app.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                value = {
+                    Text(
+                        words.span(app.inFront),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                },
+            )
+        }
     }
     if (more) animatedItem(key = "all") {
         SegmentedListItem(

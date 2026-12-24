@@ -331,6 +331,18 @@ fun GroupHeader(title: String, first: Boolean = false) {
     )
 }
 
+/**
+ * A list row's title with its [value] at the end of the same line, both on one baseline. For a row whose slider or bar
+ * is as wide as the row: beside a trailing value it ended where that began, so each row's had another length.
+ */
+@Composable
+internal fun TitleAndValue(title: @Composable () -> Unit, value: @Composable () -> Unit) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Box(Modifier.weight(1f).alignByBaseline()) { title() }
+        Box(Modifier.alignByBaseline()) { value() }
+    }
+}
+
 /** The title of a sheet, or of a page's part as large as one: a heading for a screen reader, which can jump to it. */
 @Composable
 internal fun SheetTitle(title: String, modifier: Modifier = Modifier, maxLines: Int = Int.MAX_VALUE) {
