@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 15:46]
+// LAST_UPDATED: [2026-12-24 Thu 15:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -213,8 +213,8 @@ class ScriptEdits(context: Context) {
         val names = ScriptMeta.modules(main)
         val again = files.modules.keys.filter { PluginPack.moduleFile(it, before.lang) !in stored && it !in names }
         val code = if (again.isEmpty()) main else ScriptMeta.withModules(main, before.lang, names + again)
-        val after = if (modules.isEmpty()) null else fitting(code, before.lang, stored + modules.mapValues { it.value.text })
-        after?.let(::tooLarge)?.let { return FilesSave(CodeSave.Failed(it)) }
+        val after = if (modules.isEmpty()) null else stored + modules.mapValues { it.value.text }
+        after?.let { tooLarge(before.name, code, before.lang, it) }?.let { return FilesSave(CodeSave.Failed(it)) }
         return FilesSave(
             try {
                 CodeSave.Done(saveCode(before, code, after)).also { EditorSaves.tell(EditorSaves.Saved.Script(id)) }
@@ -243,8 +243,8 @@ class ScriptEdits(context: Context) {
         val stored = before.modules[module] ?: return@holding CodeSave.Gone
         if (!request.overwrite && stored != request.base && stored != request.text) return@holding CodeSave.Changed(stored)
         if (stored == request.text) return@holding CodeSave.Done()
-        val files = fitting(before.code, before.lang, PluginPack.modulesOf(app, before.name) + (PluginPack.moduleFile(module, before.lang) to request.text))
-        tooLarge(files)?.let { return@holding CodeSave.Failed(it) }
+        val files = PluginPack.modulesOf(app, before.name) + (PluginPack.moduleFile(module, before.lang) to request.text)
+        tooLarge(before.name, before.code, before.lang, files)?.let { return@holding CodeSave.Failed(it) }
         try {
             CodeSave.Done(saveCode(before, before.code, files)).also { EditorSaves.tell(EditorSaves.Saved.Script(id)) }
         } catch (_: ScriptRepository.CodeChanged) {
@@ -317,9 +317,8 @@ class ScriptEdits(context: Context) {
         val s = scripts.byId(id) ?: return@holding ModuleEdit.Gone
         try {
             val files = PluginPack.modulesOf(app, s.name)
-            val (main, changed) = change(s, files)
-            val after = fitting(main, s.lang, changed)
-            tooLarge(after)?.let { throw Refused(it) }
+            val (main, after) = change(s, files)
+            tooLarge(s.name, main, s.lang, after)?.let { throw Refused(it) }
             saveCode(s, main, after)
             EditorSaves.tell(EditorSaves.Saved.Script(id))
             ModuleEdit.Done(ModuleUndo(id, ModuleUndo.Code(s.code, files), ModuleUndo.Code(main, after)))
@@ -330,17 +329,23 @@ class ScriptEdits(context: Context) {
         }
     }
 
-    /** [files], a plugin's modules, without those that its main file [code] doesn't name when they are too much together: a run never reads them. */
-    private fun fitting(code: String, lang: ScriptLang, files: Map<String, String>): Map<String, String> =
-        if (tooLarge(files) == null) files else files.filterKeys { it in PluginModules.named(code, lang) }
-
-    /** What is said of [files], a plugin's modules, when they are more or larger than a plugin can have. Null when they fit. */
-    private fun tooLarge(files: Map<String, String>): String? {
+    /**
+     * What is said of [files], the modules that [plugin] would have with the main file [code], when they are more or larger than
+     * a plugin can have. Null when they fit. A file that was kept when its name was taken out of the line by hand counts too.
+     * It is nobody's to delete unasked, so when they would fit without such files, the words name them.
+     */
+    private fun tooLarge(plugin: String, code: String, lang: ScriptLang, files: Map<String, String>): String? {
         val sizes = files.mapValues { it.value.toByteArray().size.toLong() }
+        if (PluginPack.fits(sizes)) return null
         val large = sizes.entries.firstOrNull { it.value > PluginPack.MAX_MODULE }
+        val named = PluginModules.named(code, lang)
+        val kept = sizes.keys.filter { it !in named }.map { it.removePrefix(PluginPack.MODULES) }
         return when {
-            PluginPack.fits(sizes) -> null
             large != null -> "${large.key.removePrefix(PluginPack.MODULES)} is over ${PluginPack.MAX_MODULE / 1024} KB"
+            kept.isNotEmpty() && PluginPack.fits(sizes.filterKeys { it in named }) -> {
+                val them = if (kept.size == 1) "it" else "them"
+                "$plugin still has ${kept.joinToString(" and ")}, which ${if (kept.size == 1) "takes" else "take"} up the room. To delete $them, add ${kept.joinToString(" and ") { it.substringBeforeLast('.') }} to its @modules line"
+            }
             files.size > PluginPack.MAX_MODULES -> TOO_MANY
             else -> "Its modules are over ${PluginPack.MAX_MODULE_BYTES / 1024} KB together"
         }

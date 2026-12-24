@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 15:46]
+// LAST_UPDATED: [2026-12-24 Thu 15:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -232,6 +232,36 @@ class ScriptModulesTest {
         assertEquals("return 1", PluginPack.modulesOf(context, s.name)["modules/forecast.lua"])
         assertTrue(edits.addModule(s.id, "forecast") is ModuleEdit.Done)
         assertEquals(mapOf("icons" to "return 2", "forecast" to "return 1"), repo.byId(s.id)!!.modules)
+    }
+
+    /** With no room for one more, a file that was kept isn't dropped for it: the words name it, and nothing changes. */
+    @Test
+    fun aKeptFileIsNotDroppedForRoom() {
+        val names = (1..8).map { "m$it" }
+        val s = plugin("-- @modules ${names.joinToString()}", *names.map { it to "return '$it'" }.toTypedArray())
+        val line = "-- @modules ${names.drop(1).joinToString()}"
+        assertTrue(edits.save(s.id, SaveRequest(line, s.code)) is CodeSave.Done)
+        val refused = edits.addModule(s.id, "more") as ModuleEdit.Failed
+        assertEquals("smtest still has m1.lua, which takes up the room. To delete it, add m1 to its @modules line", refused.why)
+        assertEquals(line, repo.byId(s.id)!!.code)
+        assertEquals("return 'm1'", PluginPack.modulesOf(context, s.name)["modules/m1.lua"])
+        // As it says: with its name back it can be deleted, and there is room.
+        assertTrue(edits.addModule(s.id, "m1") is ModuleEdit.Done)
+        assertTrue(edits.deleteModule(s.id, "m1") is ModuleEdit.Done)
+        assertTrue(edits.addModule(s.id, "more") is ModuleEdit.Done)
+    }
+
+    /** The same for the bytes of all together, in the editor's save. */
+    @Test
+    fun aKeptFileIsNotDroppedForASave() {
+        val large = "x".repeat(60 * 1024)
+        val names = listOf("a", "b", "c", "d")
+        val s = plugin("-- @modules a, b, c, d, e", *names.map { it to large }.toTypedArray(), "e" to "")
+        val line = "-- @modules b, c, d, e"
+        assertTrue(edits.save(s.id, SaveRequest(line, s.code)) is CodeSave.Done)
+        val saved = edits.saveFiles(s.id, FilesToSave(null, mapOf("e" to SaveRequest(large, ""))))
+        assertTrue("${saved.result}", "still has a.lua" in (saved.result as CodeSave.Failed).why)
+        assertEquals(large, PluginPack.modulesOf(context, s.name)["modules/a.lua"])
     }
 
     /** What the editor calls: add, save, rename and delete, each with its Undo. */
