@@ -31,6 +31,7 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -1275,8 +1276,8 @@ class ShadersScreenTest {
     }
 
     /**
-     * A parameter's value can be typed, with a comma for the decimal point: the row's screen reader action opens
-     * the same box as a hold on its title. A value outside its range is not kept.
+     * A parameter's value can be typed, with a comma for the decimal point: a hold on its title opens the box, and so does
+     * the screen reader action of its slider, which says the title. A value outside its range is not kept.
      */
     @Test
     fun aParameterCanBeTyped() {
@@ -1285,10 +1286,7 @@ class ShadersScreenTest {
         try {
             show()
             openSheet("snowfall")
-            compose.onNodeWithTag("param amount", useUnmergedTree = true).performScrollTo()
-            val row = compose.onNode(hasText(param.title) and SemanticsMatcher.keyIsDefined(SemanticsActions.CustomActions))
-            val type = row.fetchSemanticsNode().config[SemanticsActions.CustomActions].single { it.label == "Type a value" }
-            compose.runOnUiThread { type.action() }
+            compose.onNodeWithText(param.title, useUnmergedTree = true).performScrollTo().performTouchInput { longClick() }
             val box = compose.onNodeWithTag("type-value")
             compose.onNodeWithText("0.0 to 2.0").assertExists()
 
@@ -1301,6 +1299,11 @@ class ShadersScreenTest {
             box.performImeAction()
             compose.waitFor("not set") { ShaderParams.of("snowfall", param) == 1.5f }
             box.assertDoesNotExist()
+
+            val slider = compose.onNodeWithTag("param amount", useUnmergedTree = true).assert(hasContentDescription(param.title))
+            val type = slider.fetchSemanticsNode().config[SemanticsActions.CustomActions].single { it.label == "Type a value" }
+            compose.runOnUiThread { type.action() }
+            box.assertExists()
         } finally {
             ShaderParams.reset(app, "snowfall")
         }
