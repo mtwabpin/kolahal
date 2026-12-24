@@ -249,8 +249,8 @@ class LogLineActions(
             val shown = NotificationStore.find(key)?.takeIf { DismissOnDelete.about(entry.ts, it.postTime) }
             if (shown != null) NotificationStore.actions(key)?.buttons?.forEachIndexed { i, button ->
                 actions += LogAction("${button.title} in ${shown.app}", short = button.title, icon = icon(R.drawable.ic_touch), place = notification) {
-                    if (!NotificationActions.press(context, key, i, button.title)) host.io {
-                        logs.add(LogKind.ERROR, "The notification is gone\nOpen the app to do it there")
+                    if (!NotificationActions.press(context, key, i, button.title, shown.postTime)) host.io {
+                        logs.add(LogKind.ERROR, "The notification is gone or has changed\nOpen the app to do it there")
                     }
                 }
             }

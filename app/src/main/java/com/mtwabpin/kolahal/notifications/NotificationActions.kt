@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:47]
+// LAST_UPDATED: [2026-12-24 Thu 11:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.notifications
 
@@ -102,8 +102,12 @@ object NotificationActions {
         return if (send(context, box.intent, box.answer(text))) Sent.HANDED else Sent.REFUSED
     }
 
-    /** Presses button [index] of notification [key], called [title]: false when it is gone, or isn't that button now. */
-    fun press(context: Context, key: String, index: Int, title: String): Boolean {
+    /**
+     * Presses button [index] of notification [key], called [title]. False when it is gone, isn't that button now, or
+     * was posted again since [postTime]: Delete would then delete a message that the line isn't about.
+     */
+    fun press(context: Context, key: String, index: Int, title: String, postTime: Long): Boolean {
+        if (NotificationStore.find(key)?.postTime != postTime) return false
         val button = NotificationStore.actions(key)?.buttons?.getOrNull(index)?.takeIf { it.title == title } ?: return false
         return send(context, button.intent)
     }
