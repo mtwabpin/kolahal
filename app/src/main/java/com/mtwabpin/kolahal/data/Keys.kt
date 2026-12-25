@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 12:52]
+// LAST_UPDATED: [2026-12-25 Fri 13:51]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -1197,6 +1197,8 @@ object Keys {
      * Settings → Widgets → Page order; the shader: the Shaders tab).
      */
     val CONFIG_ONLY: Set<ConfigKey<*>> = setOf(
+        TTS_VOICE,
+        TTS_SPEED,
         LOG_KEEP_LINES,
         LOG_LINE_HEIGHT,
         NOTIFS_DISMISS_ON_DELETE,

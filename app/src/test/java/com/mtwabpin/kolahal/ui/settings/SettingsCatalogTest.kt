@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 12:52]
+// LAST_UPDATED: [2026-12-25 Fri 13:51]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -114,6 +114,13 @@ class SettingsCatalogTest {
         assertFalse(Keys.SUGGESTIONS_SAVE_LINE.default)
         assertTrue(Lab.shows(Keys.SUGGESTIONS_SAVE_LINE, on = false) { false })
         assertEquals("Save a typed line", SettingTitles[Keys.SUGGESTIONS_SAVE_LINE.key])
+    }
+
+    /** The voice and speed of `tts` have no page of Settings: `tts voice`, `tts speed` and `config` set them. */
+    @Test
+    fun textToSpeechIsConfigOnly() {
+        for (key in listOf(Keys.TTS_VOICE, Keys.TTS_SPEED)) assertTrue(key.key, key in Keys.ALL && key in Keys.CONFIG_ONLY)
+        assertFalse(shownCategories(labOn = true).any { it.id == "tts" })
     }
 
     /** Reminders and todos in the agenda: on by default, and set on the Agenda screen's menu, so no page of Settings has it. */
