@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:46]
+// LAST_UPDATED: [2026-12-25 Fri 10:09]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -310,7 +310,10 @@ class InstantRunTest {
         assertEquals(listOf(personal), InstantRun.pickCopy(listOf(locked, personal)) { it.on })
     }
 
-    /** `help` takes a command (`help todo`): it waits for Enter, and so does `help t` on the way to `help todo`. */
+    /**
+     * `help` takes a command (`help todo`): it waits for Enter, and so does `help t` on the way to `help todo`, and
+     * `help learn` on the way to `help learn list`.
+     */
     @Test
     fun helpWaitsForItsWord() {
         assertFalse(
@@ -322,6 +325,7 @@ class InstantRunTest {
             )
         )
         assertFalse(InstantRun.wholeLine("help t", CommandCatalog.COMMAND_USAGES, emptyMap()))
+        assertFalse(InstantRun.wholeLine("help learn", CommandCatalog.COMMAND_USAGES, emptyMap()))
     }
 
     @Test

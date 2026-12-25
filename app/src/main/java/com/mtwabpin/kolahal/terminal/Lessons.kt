@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 13:48]
+// LAST_UPDATED: [2026-12-25 Fri 10:09]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -6,11 +6,13 @@ import com.mtwabpin.kolahal.commands.InstantRun
 import com.mtwabpin.kolahal.data.Lab
 
 /**
- * The lessons of `help learn` (Lab's Learn commands, [com.mtwabpin.kolahal.data.Lab.Feature.LEARN]): one command each, with
- * a line to try. The next one comes when you have tried it. Pure: what is learned is kept by
+ * The lessons of `help learn`: one command each, with a line to try. The next one comes when you have tried it. Pure: what is learned is kept by
  * [com.mtwabpin.kolahal.terminal.commands.LearnCommands].
  */
 object Lessons {
+    /** The word after `help` that shows them. */
+    const val WORD = "learn"
+
     /**
      * - [command]: its name, and the lesson's.
      * - [does]: what it does, in a few words.

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 21:13]
+// LAST_UPDATED: [2026-12-25 Fri 10:09]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -116,7 +116,7 @@ class LabTest {
         assertSame(wallpaper, LabCommands.spec(wallpaper, Lab.features(on = false, sdk = 36)))
         assertEquals(emptyList<String>(), LabCommands.words("wallpaper", Lab.features(on = false, sdk = 36)))
         // Other commands never change.
-        for (spec in CommandCatalog.COMMANDS.filter { it.name != "wallpaper" && it.name != "help" }) {
+        for (spec in CommandCatalog.COMMANDS.filter { it.name != "wallpaper" }) {
             assertSame(spec.name, spec, LabCommands.spec(spec, Lab.Feature.entries))
         }
     }
@@ -144,6 +144,21 @@ class LabTest {
         assertEquals(mapOf("lab.on" to "on"), Keys.migrate(mapOf("lab.on" to "on", "lab.plugin-files" to "on")))
     }
 
+    /** Learning the commands is a use of `help` for everyone: `help learn` is in the catalog, and a value saved for `lab.learn` is dropped. */
+    @Test
+    fun learningIsOutOfLab() {
+        val help = CommandCatalog.COMMANDS.single { it.name == "help" }
+        assertEquals("one command at a time, with a line to try", help.uses.toMap()["help learn [next|list|<command>]"])
+        assertTrue("learn" in help.args.split(" · "))
+        // Lab's Answers adds a use of its own, and leaves this one.
+        val answers = LabCommands.catalog(listOf(help), setOf(Lab.Feature.ANSWERS)).single()
+        assertEquals(help.uses, answers.uses - ("help flashlight" to "the commands about something"))
+        assertEquals(help.uses.size + 1, answers.uses.size)
+        assertTrue("learn" in answers.args.split(" · "))
+        assertNull(Keys.byName("lab.learn"))
+        assertEquals(mapOf("lab.on" to "on"), Keys.migrate(mapOf("lab.on" to "on", "lab.learn" to "on")))
+    }
+
     /** Two settings changed at once, on two threads: what was read first never stands over what was read after it. */
     @Test
     fun theLastChangeStands() {
@@ -160,31 +175,13 @@ class LabTest {
                 }
             }
             read.await()
-            setting.set(setOf(Lab.Feature.LEARN))
+            setting.set(setOf(Lab.Feature.FIND_SAVED))
             Lab.follow { setting.get() }
             slow.join()
-            assertEquals(setOf(Lab.Feature.LEARN), Lab.now)
+            assertEquals(setOf(Lab.Feature.FIND_SAVED), Lab.now)
         } finally {
             Lab.now = before
         }
-    }
-
-    /** Learn commands: a word of `help`, there only with it on. */
-    @Test
-    fun withLearnOnHelpHasLearn() {
-        val help = CommandCatalog.COMMANDS.single { it.name == "help" }
-        val spec = LabCommands.spec(help, listOf(Lab.Feature.LEARN))
-        assertEquals("${help.args} · learn", spec.args)
-        assertEquals(listOf(help.usage to help.short), spec.uses.dropLast(1))
-        // With Lab's Answers on, `help` has uses of its own: `learn` comes after them.
-        val answers = LabCommands.catalog(listOf(help), setOf(Lab.Feature.ANSWERS)).single()
-        assertTrue(answers.uses.size > 1)
-        val both = LabCommands.spec(answers, listOf(Lab.Feature.ANSWERS, Lab.Feature.LEARN))
-        assertEquals(answers.uses, both.uses.dropLast(1))
-        assertEquals(spec.uses.last(), both.uses.last())
-        assertEquals(listOf("learn"), LabCommands.words("help", listOf(Lab.Feature.LEARN)))
-        assertSame(help, LabCommands.spec(help, Lab.Feature.entries - Lab.Feature.LEARN))
-        assertEquals(emptyList<String>(), LabCommands.words("help", Lab.Feature.entries - Lab.Feature.LEARN))
     }
 
     @Test

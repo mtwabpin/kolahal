@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:41]
+// LAST_UPDATED: [2026-12-25 Fri 10:09]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -1244,6 +1244,8 @@ object Keys {
         "lab.plugin-pages" to "plugin pages are always on: switch one plugin's page off with plugin page <name> off, or Page on its sheet",
         // 1.17.1: the plugin editor has all of a plugin's files.
         "lab.plugin-files" to "plugins can always have several files: the button at the end of the plugin editor's symbol bar is for them",
+        // 1.19.0: `help learn` is a use of `help`.
+        "lab.learn" to "help learn is always there: it shows one command at a time, with a line to try",
     )
 
     /** `widgets.start` was a switch until 0.5.34: on opened home on page 1, off on the log. */

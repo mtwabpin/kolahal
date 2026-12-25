@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 14:59]
+// LAST_UPDATED: [2026-12-25 Fri 10:09]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -12,7 +12,6 @@ import com.mtwabpin.kolahal.LogLinesSince
 import com.mtwabpin.kolahal.TestViewModels
 import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Keys
-import com.mtwabpin.kolahal.data.Lab
 import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogEntry
 import com.mtwabpin.kolahal.data.LogKind
@@ -32,7 +31,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** Lab's Learn commands: what `help learn` prints, when a lesson is learned, and `help` as before while it is off. */
+/** What `help learn` prints, when a lesson is learned, and where `help` names it. */
 @RunWith(AndroidJUnit4::class)
 class LearnTest {
     @get:Rule
@@ -72,17 +71,11 @@ class LearnTest {
         remove(LearnCommands.LEARNED)
     }
 
-    private fun turnOn() {
-        config.set(Keys.LAB_ON, "on")
-        config.set(Lab.Feature.LEARN.switch!!.key, "on")
-    }
-
     private fun plain(lines: List<LogEntry>) = lines.map { StyledText.plain(it.text) }
     private fun List<LogEntry>.withText(part: String) = single { part in StyledText.plain(it.text) }
 
     @Test
     fun aLessonIsLearnedByRunningItsCommand() {
-        turnOn()
         val lesson = commands.lines("help learn cal")
         assertTrue(plain(lesson).toString(), plain(lesson).first().startsWith("cal · "))
         assertTrue("Shows the month as a calendar" in plain(lesson))
@@ -104,7 +97,6 @@ class LearnTest {
 
     @Test
     fun aCommandThatFailsTeachesNothing() {
-        turnOn()
         commands.lines("help learn theme")
         val failed = commands.lines("theme zqnone")
         assertTrue(failed.any { it.kind == LogKind.ERROR })
@@ -114,7 +106,6 @@ class LearnTest {
 
     @Test
     fun theListIsWhatIsLeft() {
-        turnOn()
         config.set(Keys.COMMANDS_OFF, "tts")
         commands.lines("cal")
         val list = commands.lines("help learn list")
@@ -131,7 +122,6 @@ class LearnTest {
 
     @Test
     fun helpAndCompletionHaveTheWord() {
-        turnOn()
         assertTrue(plain(commands.lines("help help")).any { it.startsWith("help learn") })
         assertTrue("help learn" in completions("help le"))
         assertEquals(setOf("help learn next", "help learn list"), completions("help learn ").toSet())
@@ -141,22 +131,11 @@ class LearnTest {
         vms.terminal(app).suggestions(text).filterIsInstance<Suggestion.Completion>().map { it.replacement.trim() }
             .filter { it.startsWith("help learn") }
 
-    /** Off, `help learn` looks for commands about the word, as before, no command says more, and nothing is kept. */
+    /** Until the first lesson is shown, a command teaches nothing and nothing is kept. */
     @Test
-    fun withTheSwitchOffHelpIsAsBefore() {
-        // The switch alone does nothing: Lab is off.
-        config.set(Lab.Feature.LEARN.switch!!.key, "on")
-        // Before it is typed below: an earlier line is offered again, whatever it says.
-        assertEquals(emptyList<String>(), completions("help le"))
-        val search = plain(commands.lines("help learn"))
-        assertTrue(search.toString(), search.none { "Try it" in it })
-        assertTrue(search.first().let { it.startsWith("No command called 'learn'") || it.startsWith("Commands about 'learn'") })
-        assertTrue(plain(commands.lines("help help")).none { it.startsWith("help learn") })
-        assertNull(prefs.getString(LearnCommands.CURRENT, null))
-
-        // A lesson left waiting from when it was on isn't learned either.
-        prefs.edit(commit = true) { putString(LearnCommands.CURRENT, "cal") }
+    fun beforeTheFirstLessonNothingIsKept() {
         assertTrue(plain(commands.lines("cal")).none { "learned" in it })
+        assertNull(prefs.getString(LearnCommands.CURRENT, null))
         assertFalse(prefs.contains(LearnCommands.LEARNED))
     }
 }

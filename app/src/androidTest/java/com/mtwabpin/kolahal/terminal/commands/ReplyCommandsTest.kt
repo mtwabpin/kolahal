@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:55]
+// LAST_UPDATED: [2026-12-25 Fri 10:09]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -167,7 +167,7 @@ class ReplyCommandsTest {
 
     /** While a lesson of `help learn` waits: your own Enter still sends, and nothing else does. */
     @Test
-    fun aLessonNeitherSendsNorStopsAReply(): Unit = withLab(Lab.Feature.REPLY, Lab.Feature.LEARN) {
+    fun aLessonNeitherSendsNorStopsAReply(): Unit = withLab(Lab.Feature.REPLY) {
         val tips = Stores.TIPS.open(context)
         val learned = tips.getStringSet(LearnCommands.LEARNED, null)?.toSet()
         try {

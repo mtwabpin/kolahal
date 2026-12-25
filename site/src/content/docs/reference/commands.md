@@ -232,7 +232,7 @@ The old forms `script` and `gui scripts` still work when typed in full.
 | --- | --- | --- |
 | `help [<command>]` | `?` | show every command in its section: its name, what it does, and its arguments in a muted line under that. Each section heading says how many commands it has. With a command, show that command in full: what it does, each way to use it, its other names, and a link here |
 | `help <words>` |  | <Lab feature="answers" /> find the commands by what they do: `help flashlight`, `help screen brightness` |
-| `help learn [next\|list\|<command>]` |  | <Lab feature="learn" /> one command at a time, with a line to try. `next` goes on without trying it, `list` shows the ones that are left, and a command's name shows its lesson |
+| `help learn [next\|list\|<command>]` |  | learn the commands one at a time, each with a line to try. `next` goes on without trying it, `list` shows the ones that are left, and a command's name shows its lesson |
 | `history` | | recent commands (tap one to use it again) |
 | `clear [history\|all]` | `cls` | clear the screen, the ↑ history, or both |
 | `backup [now\|every <daily\|weekly\|off>\|dir]` | | write the [backup file](/guides/backup/#automatic-backups), a zip, to your backup folder now, set automatic backups, or pick the folder |

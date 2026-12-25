@@ -36,7 +36,6 @@ Each of these has a switch in **Settings → Lab**.
 - <Lab feature="feeds-page" />[Feeds settings page](/guides/feeds/#feeds-tab): the settings for all feeds on a page of Settings.
 - <Lab feature="new-lines" />[New lines by app](/getting-started/basics/#new-lines-by-app): chips that name what wrote to the log while you were away.
 - <Lab feature="find-saved" />[Find what you saved](/getting-started/basics/#finding-what-you-saved): the suggestions show your todos, notes and contacts.
-- <Lab feature="learn" />[Learn commands](/getting-started/basics/#learning-the-commands): `help learn` shows one command at a time, with a line to try.
 - <Lab feature="safety-copy" />[Safety copy](/guides/backup/#a-safety-copy-on-the-phone): a weekly copy of Kolahal's database on the phone, for when the database is damaged.
 
 ## Tools

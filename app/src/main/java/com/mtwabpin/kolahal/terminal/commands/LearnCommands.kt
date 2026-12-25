@@ -1,24 +1,22 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:55]
+// LAST_UPDATED: [2026-12-25 Fri 10:09]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
 import android.content.Context
 import androidx.core.content.edit
-import com.mtwabpin.kolahal.commands.LabCommands
 import com.mtwabpin.kolahal.commands.TtyCommands
 import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.HomeStyles
-import com.mtwabpin.kolahal.data.Lab
 import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.Stores
 import com.mtwabpin.kolahal.data.StyledText
 import com.mtwabpin.kolahal.terminal.Lessons
 
 /**
- * `help learn` (Lab's Learn commands, [Lab.Feature.LEARN]): one command at a time, with a line to try. Once you ran the
+ * `help learn`: one command at a time, with a line to try. Once you ran the
  * command by yourself, the log says so, shows one more thing it does and names the next. What you typed before counts as
- * known. The lesson you are at and the ones learned are kept with the tips' marks, on this phone only. While the
- * feature is off, nothing is read or kept, and `help learn` looks for commands about "learn", as before.
+ * known. The lesson you are at and the ones learned are kept with the tips' marks, on this phone only.
+ * Until `help learn` is typed for the first time, nothing is read or kept.
  */
 class LearnCommands(
     context: Context,
@@ -28,10 +26,8 @@ class LearnCommands(
     private val conf = Config.get(context)
     private val prefs by lazy { Stores.TIPS.open(context) }
 
-    private val on: Boolean get() = Lab.has(conf, Lab.Feature.LEARN)
-
-    /** Whether `help` with [args] is for here: `help learn …`, while the feature is on. */
-    fun answers(args: List<String>): Boolean = args.firstOrNull()?.lowercase() == LabCommands.LEARN && on
+    /** Whether `help` with [args] is for here: `help learn …`. */
+    fun answers(args: List<String>): Boolean = args.firstOrNull()?.lowercase() == Lessons.WORD
 
     /** The lessons there are: not those whose command is turned off, or not in this build or home style. */
     private fun lessons(): List<Lessons.Lesson> {
@@ -78,7 +74,7 @@ class LearnCommands(
         for (lesson in left) out(
             lesson.command,
             LogContext.of(
-                LogContext.RUN to "help ${LabCommands.LEARN} ${lesson.command}",
+                LogContext.RUN to "help ${Lessons.WORD} ${lesson.command}",
                 LogContext.DESC to muted(lesson.does),
                 LogContext.NAME_COL to column,
             ),
@@ -90,7 +86,6 @@ class LearnCommands(
 
     /** The lesson that waits for [command], a line typed alone with its aliases expanded, or null. */
     fun awaited(command: String): Lessons.Lesson? {
-        if (!on) return null
         val now = prefs.getString(CURRENT, null) ?: return null
         return Lessons.ALL.firstOrNull { it.command == now && Lessons.nameOf(command) in it.used }
     }
@@ -106,7 +101,7 @@ class LearnCommands(
         info(muted("$what: ") + key(example), LogContext.of(LogContext.COMMAND to "$example "))
         val lessons = lessons()
         val next = Lessons.next(lessons, known(lessons), after = lesson) ?: return allLearned()
-        info(muted("Next: ") + key(next.command), LogContext.of(LogContext.RUN to "help ${LabCommands.LEARN}"))
+        info(muted("Next: ") + key(next.command), LogContext.of(LogContext.RUN to "help ${Lessons.WORD}"))
     }
 
     private fun muted(text: String) = StyledText.color(StyledText.ColorRole.MUTED, text)

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 13:48]
+// LAST_UPDATED: [2026-12-25 Fri 10:09]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -44,7 +44,7 @@ class LessonsTest {
             assertFalse("${lesson.command}: a place to fill in", lesson.example.any { it in "<[" } || lesson.also.second.any { it in "<[" })
             assertTrue(lesson.also.second, Lessons.nameOf(lesson.also.second) in names)
             // `next` and `list` are words of `help learn` itself.
-            assertFalse(lesson.command in setOf("next", "list", "ls", LabCommands.LEARN))
+            assertFalse(lesson.command in setOf("next", "list", "ls", Lessons.WORD))
         }
     }
 
@@ -55,7 +55,7 @@ class LessonsTest {
     @Test
     fun everyLineIsReadAsItsLessonSays() {
         for (on in listOf(emptyList(), listOf(Lab.Feature.ANSWERS), listOf(Lab.Feature.AGENDA), listOf(Lab.Feature.ANSWERS, Lab.Feature.AGENDA))) {
-            withLab(Lab.Feature.LEARN, *on.toTypedArray()) {
+            withLab(*on.toTypedArray()) {
                 for (lesson in all) for (line in listOf(lesson.example, lesson.also.second)) assertTrue("$on: $line", reads(line))
                 assertEquals("$on", Lab.Feature.AGENDA in on, "todos" in lesson("agenda").does)
             }

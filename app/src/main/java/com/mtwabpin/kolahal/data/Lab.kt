@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:54]
+// LAST_UPDATED: [2026-12-25 Fri 10:09]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -232,15 +232,6 @@ object Lab {
                 "find-saved",
                 "Find what you saved",
                 "Suggestions also show your todos, notes and contacts with the word you type, from three letters.\nThey can be read by anyone who sees the screen as you type",
-            ),
-        ),
-
-        /** Learn commands: `help learn`, one command at a time with a line to try (`Lessons`, in terminal). */
-        LEARN(
-            switch = Switch(
-                "learn",
-                "Learn commands",
-                "help learn shows one command and a line to try.\nOnce you have run it, the next one follows.\nThe commands you typed before are skipped",
             ),
         ),
 

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 01:03]
+// LAST_UPDATED: [2026-12-25 Fri 10:09]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -20,10 +20,16 @@ object CommandCatalog {
     private val SPECS: List<CommandSpec> = listOf(
         CommandSpec(
             "help",
+            // Not `learn`, which more words follow: a line that ends a usage runs as you type it.
             "help [<command>]",
             "Show this list, or just one command",
             short = "This list",
-            args = "<command>",
+            args = "<command> · learn",
+            uses = listOf(
+                "help" to "every command",
+                "help <command>" to "one command in full",
+                "help learn [next|list|<command>]" to "one command at a time, with a line to try",
+            ),
             aka = listOf("?"),
             sensitive = false
         ),
