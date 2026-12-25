@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 03:21]
+// LAST_UPDATED: [2026-12-25 Fri 13:36]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -16,6 +16,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.material3.MaterialTheme
@@ -164,9 +165,10 @@ class HomeReturn {
  * How the prompt starts its input ([InterceptPlatformTextInput]). A text field that takes the focus
  * starts its input and brings up the on-screen keyboard (with a hardware keyboard, its bar), and
  * putting the keyboard away later only hides it again once it showed. With [quiet], the next start
- * puts it away in the same moment, so it never comes up; the field gets its input as always.
+ * puts it away in the same moment, so it never comes up; the field gets its input as always. After a
+ * tap that may be the first of a double tap, the start waits ([wait]), and is quiet if it was one.
  */
-private class PromptInput(private val keyboard: () -> SoftwareKeyboardController?) : PlatformTextInputInterceptor {
+private class PromptInput(private val wait: KeyboardWait, private val keyboard: () -> SoftwareKeyboardController?) : PlatformTextInputInterceptor {
     /** The next start of the prompt's input keeps the on-screen keyboard down. Used once. */
     var quiet = false
 
@@ -174,6 +176,7 @@ private class PromptInput(private val keyboard: () -> SoftwareKeyboardController
         request: PlatformTextInputMethodRequest,
         nextHandler: PlatformTextInputSession,
     ): Nothing {
+        if (!wait.comesUp()) quiet = true
         // startInputMethod never returns: it suspends until the input is canceled.
         if (!quiet) return nextHandler.startInputMethod(request)
         quiet = false
@@ -276,14 +279,18 @@ fun TerminalScreen(vm: TerminalViewModel, preview: TerminalViewModel.Peek? = nul
     // read once. Null for a home built for the first time.
     val returning = remember { back?.keyboard }
     // How the prompt starts its input: as always, or once without bringing up the keyboard.
-    val promptInput = remember { PromptInput { currentKeyboard } }
+    // The keyboard waits after a tap on the empty prompt that may be the first of two.
+    val waitScope = rememberCoroutineScope()
+    val keyboardWait = remember { KeyboardWait(waitScope) { currentKeyboard } }
+    val promptInput = remember { PromptInput(keyboardWait) { currentKeyboard } }
+    val keyboardUp = remember { { imeInsets.getBottom(density) > 0 } }
 
     // Puts the focus in the prompt and brings up the on-screen keyboard. It reads the keyboard
     // through the updated state above: the effect below starts once and must call the current one.
     // With [show] false, only the focus moves. Home passes that when a hardware keyboard is attached.
     fun focusPrompt(show: Boolean = true) {
         runCatching { state.focus.requestFocus() }
-        if (show) currentKeyboard?.show()
+        if (show) keyboardWait.show()
     }
     if (preview == null) LaunchedEffect(Unit) {
         // Home was pressed on another page: scroll and focus now that the terminal is shown.
@@ -308,7 +315,7 @@ fun TerminalScreen(vm: TerminalViewModel, preview: TerminalViewModel.Peek? = nul
 
                 UiEvent.ShowQuick -> Unit // opened by the collector below, where the menu lives
                 UiEvent.FocusPrompt -> focusPrompt(show = !currentHasHardwareKeyboard)
-                UiEvent.HideKeyboard -> currentKeyboard?.hide()
+                UiEvent.HideKeyboard -> keyboardWait.hide()
             }
         }
     }
@@ -349,6 +356,7 @@ fun TerminalScreen(vm: TerminalViewModel, preview: TerminalViewModel.Peek? = nul
     val pageTypes = LocalPageTypes.current
     val imeUp = WindowInsets.isImeVisible
     if (preview == null) LaunchedEffect(terminalShown, pageTypes, imeUp) {
+        if (!terminalShown) keyboardWait.end(show = false)
         if (!terminalShown && !pageTypes && imeUp) currentKeyboard?.hide()
     }
     // Home left a page with fields of its own (Ask, the Apps page's search) for one without. A field tapped
@@ -415,7 +423,10 @@ fun TerminalScreen(vm: TerminalViewModel, preview: TerminalViewModel.Peek? = nul
     // A Home press closes the open sheet, and a sheet that is still waiting for the keyboard never
     // opens. Nor does one asked for just before home is left for another app.
     if (preview == null) LaunchedEffect(Unit) { vm.sheetCloses.drop(1).collect { state.closeSheets() } }
-    if (preview == null) LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { state.cancelOpening() }
+    if (preview == null) LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) {
+        state.cancelOpening()
+        keyboardWait.end(show = false)
+    }
     shownMenu?.let {
         if (preview == null) SheetShown(vm)
         val onGrid = if (it.quick) parts.quickActions else parts.menu
@@ -564,7 +575,8 @@ fun TerminalScreen(vm: TerminalViewModel, preview: TerminalViewModel.Peek? = nul
             else { { vm.onGesture(Keys.GESTURE_PROMPT_DOUBLE_TAP) } }
         }
         // The prompt starts its input through [promptInput], which can keep the on-screen keyboard down.
-        InterceptPlatformTextInput(promptInput) {
+        // Its field asks for the keyboard through [keyboardWait].
+        InterceptPlatformTextInput(promptInput) { CompositionLocalProvider(LocalSoftwareKeyboardController provides keyboardWait) {
             if (tty) {
                 val keys = remember(vm) {
                     PromptKeys(
@@ -593,6 +605,8 @@ fun TerminalScreen(vm: TerminalViewModel, preview: TerminalViewModel.Peek? = nul
                     onSwipeUp = swipeUp,
                     onSwipeDown = swipeDown,
                     onDoubleTap = promptDoubleTap,
+                    wait = keyboardWait,
+                    keyboardUp = keyboardUp,
                 )
             } else Prompt(
                 vm = vm,
@@ -608,8 +622,10 @@ fun TerminalScreen(vm: TerminalViewModel, preview: TerminalViewModel.Peek? = nul
                 onSwipeUp = swipeUp,
                 onSwipeDown = swipeDown,
                 onDoubleTap = promptDoubleTap,
+                wait = keyboardWait,
+                keyboardUp = keyboardUp,
             )
-        }
+        } }
     }
     val suggestions: @Composable (Boolean) -> Unit = { always ->
         // [selector] suggestions.style: list (default, bottom-anchored above the prompt) or chips.

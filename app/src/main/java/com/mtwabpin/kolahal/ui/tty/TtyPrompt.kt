@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:03]
+// LAST_UPDATED: [2026-12-25 Fri 13:36]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.tty
 
@@ -73,6 +73,7 @@ import com.mtwabpin.kolahal.terminal.KeyBarKey
 import com.mtwabpin.kolahal.terminal.tty.HeaderCells
 import com.mtwabpin.kolahal.terminal.tty.HomeCells
 import com.mtwabpin.kolahal.terminal.tty.PromptCells
+import com.mtwabpin.kolahal.ui.home.KeyboardWait
 import com.mtwabpin.kolahal.ui.home.promptDoubleTap
 import com.mtwabpin.kolahal.ui.home.promptSwipes
 import com.mtwabpin.kolahal.ui.noAutofill
@@ -121,7 +122,7 @@ internal class PromptKeys(
  * - [onSwipeUp], [onSwipeDown]: `gesture.swipe-up` and `gesture.swipe-down` on the row, or null
  *   when none is set ([promptSwipes]).
  * - [onDoubleTap]: `gesture.prompt-double-tap` on the empty text field, or null when none is set
- *   ([promptDoubleTap]). Not while [readOnly].
+ *   ([promptDoubleTap]). Not while [readOnly]. The keyboard waits for the second tap ([wait]) unless it is up ([keyboardUp]).
  * Where the screen's rounded bottom corners cut the row (the keyboard down, the row at the screen's
  * bottom), the cells they would cut at its ends stay empty, 4 dp clear included, as the header's do
  * at the top ([LocalBottomCorners], [PromptCells.ends]): the `$` and the buttons move in by whole
@@ -145,6 +146,8 @@ internal fun TtyPrompt(
     onSwipeUp: (() -> Unit)?,
     onSwipeDown: (() -> Unit)?,
     onDoubleTap: (() -> Unit)?,
+    wait: KeyboardWait,
+    keyboardUp: () -> Boolean,
 ) {
     val frame = LocalTtyFrame.current ?: return
     val grid = frame.grid
@@ -268,6 +271,8 @@ internal fun TtyPrompt(
             height = rowH,
             first = first,
             doubleTap = if (readOnly) null else onDoubleTap,
+            wait = wait,
+            keyboardUp = keyboardUp,
             armed = { currentText.isEmpty() },
         )
         for (s in on.spots) {
@@ -309,6 +314,8 @@ private fun PromptField(
     mask: Boolean = false,
     tag: String = "prompt",
     doubleTap: (() -> Unit)? = null,
+    wait: KeyboardWait? = null,
+    keyboardUp: () -> Boolean = { false },
     armed: () -> Boolean = { false },
 ) {
     val m = frame.grid.metrics
@@ -343,8 +350,8 @@ private fun PromptField(
                 keyboardActions = KeyboardActions(onGo = { keys.onSubmit() }),
                 modifier = Modifier.noAutofill()
                     // A double tap on the empty prompt runs gesture.prompt-double-tap ([promptDoubleTap]).
-                    // It only watches the touches, so the field takes its taps as before.
-                    .promptDoubleTap(armed = armed, onDoubleTap = doubleTap)
+                    // The field takes its own taps as before; the keyboard comes up a moment later.
+                    .promptDoubleTap(armed = armed, wait = wait, keyboardUp = keyboardUp, onDoubleTap = doubleTap)
                     .layout { measurable, constraints ->
                         val p = measurable.measure(Constraints(minWidth = fieldW, maxWidth = fieldW, maxHeight = height))
                         layout(constraints.maxWidth, height) { p.place(-first * m.cellW, (height - p.height) / 2) }

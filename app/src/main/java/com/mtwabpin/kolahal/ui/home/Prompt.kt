@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:03]
+// LAST_UPDATED: [2026-12-25 Fri 13:36]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -176,14 +176,19 @@ private val DOUBLE_TAP_SLOP = 100.dp
  * [armed] and [within] it is given, so they must read what they need as it is then, not a copy
  * taken when they were made.
  *
- * It only watches the touches. It reads them on the Initial pass, before the text field, and
- * consumes none of them, so the field gets every touch as before: the first tap focuses it and
- * brings up the keyboard at once, and a long press, a drag or a selection work as they did. The
- * action runs when the second tap is let go.
+ * It reads the touches on the Initial pass, before the text field, and consumes none but the second
+ * tap on a prompt that is [armed]: the field would open its Paste bar on it. So the first tap
+ * focuses the field, and a long press, a drag or a selection work as they did. The action runs when
+ * the second tap is let go.
+ *
+ * The keyboard is the exception: after the first tap it waits ([wait]) until no second one can come,
+ * or that one would go to its keys. Not with the keyboard up already ([keyboardUp]).
  */
 internal fun Modifier.promptDoubleTap(
     armed: () -> Boolean,
     within: (Offset) -> Boolean = { true },
+    wait: KeyboardWait? = null,
+    keyboardUp: () -> Boolean = { false },
     onDoubleTap: (() -> Unit)?,
 ): Modifier =
     if (onDoubleTap == null) this else pointerInput(onDoubleTap) {
@@ -195,6 +200,13 @@ internal fun Modifier.promptDoubleTap(
         var lastY = 0f
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            wait?.pressed(config.longPressTimeoutMillis)
+            val follows = lastUpMs >= 0 && within(down.position) && PromptTaps.isSecondTap(
+                lastUpMs, lastX, lastY,
+                down.uptimeMillis, down.position.x, down.position.y,
+                config.doubleTapMinTimeMillis, config.doubleTapTimeoutMillis, doubleTapSlop,
+            )
+            if (follows && armed()) down.consume()
             // How far the finger itself moved, added up event by event. Each event's two positions are
             // worked out from where the line is at that event, so a line sliding up with the keyboard
             // under a still finger adds nothing, as in Compose's own drag detectors.
@@ -215,20 +227,25 @@ internal fun Modifier.promptDoubleTap(
             }
             val tap = upMs >= 0 && oneFinger && within(down.position) &&
                 PromptTaps.isTap(down.uptimeMillis, upMs, farthest, config.longPressTimeoutMillis, config.touchSlop)
-            val second = tap && lastUpMs >= 0 && PromptTaps.isSecondTap(
-                lastUpMs, lastX, lastY,
-                down.uptimeMillis, down.position.x, down.position.y,
-                config.doubleTapMinTimeMillis, config.doubleTapTimeoutMillis, doubleTapSlop,
-            )
-            if (second) {
+            if (tap && follows) {
                 // A third tap starts again: it is the first of the next double tap.
                 lastUpMs = -1L
-                if (armed()) onDoubleTap()
+                val runs = armed()
+                if (runs) {
+                    wait?.doubleTap()
+                    onDoubleTap()
+                } else wait?.end(show = true)
             } else if (tap) {
                 lastUpMs = upMs
                 lastX = down.position.x
                 lastY = down.position.y
-            } else lastUpMs = -1L
+                // A second tap too far from the first: the keyboard waited long enough.
+                if (wait?.isWaiting == true) wait.end(show = true)
+                else if (armed() && !keyboardUp()) wait?.firstTap(config.doubleTapTimeoutMillis)
+            } else {
+                lastUpMs = -1L
+                wait?.end(show = true)
+            }
         }
     }
 
@@ -270,6 +287,9 @@ internal fun Prompt(
     onSwipeDown: (() -> Unit)?,
     /** `gesture.prompt-double-tap` on the empty text field, or null when none is set. */
     onDoubleTap: (() -> Unit)?,
+    /** The keyboard, which waits for a second tap ([promptDoubleTap]). */
+    wait: KeyboardWait,
+    keyboardUp: () -> Boolean,
 ) {
     // An Enter that may send a `reply` (Lab) is the press itself, not the key held down ([repeated]), on a line that no preview covers.
     fun reads(repeated: Boolean) = !Lab.has(Lab.Feature.REPLY) || !repeated && previewText == null
@@ -324,11 +344,14 @@ internal fun Prompt(
             .promptSwipes(onSwipeUp, onSwipeDown)
             // A double tap on the empty prompt runs gesture.prompt-double-tap: anywhere on the line's
             // height, between the text field's sides, so a tap just over or under the text counts and
-            // the `$` and the buttons at the end keep their own taps. It only watches the touches, so
-            // the line's and the field's own taps work as before. Not while Settings previews home.
+            // the `$` and the buttons at the end keep their own taps. The line's and the field's own
+            // taps work as before, but the keyboard comes up a moment later. Not while Settings
+            // previews home.
             .promptDoubleTap(
                 armed = { vm.input.text.isEmpty() },
                 within = { at -> at.x >= fieldSides[0] && at.x < fieldSides[1] },
+                wait = wait,
+                keyboardUp = keyboardUp,
                 onDoubleTap = if (previewText == null) onDoubleTap else null,
             )
             .clickable(onClick = onTapPrompt)

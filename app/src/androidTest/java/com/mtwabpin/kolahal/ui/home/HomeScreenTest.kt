@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 10:51]
+// LAST_UPDATED: [2026-12-25 Fri 13:36]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -62,6 +62,7 @@ import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.mtwabpin.kolahal.ConfigReset
+import com.mtwabpin.kolahal.keyboardDown
 import com.mtwabpin.kolahal.apps.AppPrefs
 import com.mtwabpin.kolahal.sheetAction
 import com.mtwabpin.kolahal.data.Config
@@ -989,6 +990,82 @@ class HomeScreenTest {
         assertEquals(2, count())
         compose.runOnIdle { assertEquals("ab", vm.input.text) }
     }
+
+    /** What asks for the on-screen keyboard, and what puts it away. */
+    private class Keyboard : androidx.compose.ui.platform.SoftwareKeyboardController {
+        var shows = 0
+        var hides = 0
+        override fun show() { shows++ }
+        override fun hide() { hides++ }
+    }
+
+    /**
+     * The keyboard is up about 0.1 s after a tap, over the place of the finger, and the second tap went to its keys. So
+     * with an action set it waits until no second tap can come. After a double tap it stays down.
+     */
+    private fun theKeyboardWaitsForASecondTap(style: String) {
+        val logs = LogRepository.get(app)
+        val mark = "prompt double-tapped ${System.nanoTime()}"
+        fun count() = logs.recent(50).count { it.text == mark }
+        config.set(Keys.HOME_STYLE, style)
+        val vm = vms.terminal(app)
+        val keyboard = Keyboard()
+        var window: android.view.View? = null
+        compose.setContent {
+            window = androidx.compose.ui.platform.LocalView.current
+            androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalSoftwareKeyboardController provides keyboard) {
+                KolahalTheme {
+                    Box(Modifier.size(360.dp, 700.dp).consumeWindowInsets(WindowInsets.safeDrawing)) { TerminalScreen(vm) }
+                }
+            }
+        }
+        val prompt = compose.onNodeWithTag("prompt")
+        // It has the focus, as after Back: a tap then asks for the keyboard and nothing else.
+        prompt.performTouchInput { click() }
+        compose.waitForIdle()
+        prompt.assertIsFocused()
+        fun shows(taps: androidx.compose.ui.test.TouchInjectionScope.() -> Unit, after: Long): Int {
+            // The phone's own keyboard may be up for the field: with it up, nothing waits.
+            compose.keyboardDown(window)
+            compose.mainClock.autoAdvance = false
+            try {
+                val before = keyboard.shows
+                // Long after the last tap: soon after it, this one would be the second of two.
+                prompt.performTouchInput { advanceEventTime(1_000); taps() }
+                compose.mainClock.advanceTimeBy(after)
+                return compose.runOnUiThread { keyboard.shows - before }
+            } finally {
+                compose.mainClock.autoAdvance = true
+                compose.waitForIdle()
+            }
+        }
+        // No action: at once, as ever.
+        assertEquals(1, shows({ click() }, 32))
+
+        compose.runOnIdle { config.set(Keys.GESTURE_PROMPT_DOUBLE_TAP, "echo $mark") }
+        compose.waitForIdle()
+        val shown = keyboard.shows
+        assertEquals("the keyboard came up while a second tap could still come", 0, shows({ click() }, 200))
+        compose.mainClock.advanceTimeBy(200)
+        compose.waitForIdle()
+        assertEquals("the keyboard didn't come up after one tap", 1, keyboard.shows - shown)
+        assertEquals(0, count())
+
+        // A double tap runs the action and leaves the keyboard down.
+        assertEquals(0, shows({ doubleClick() }, 1_000))
+        compose.waitUntil(5_000) { count() == 1 }
+
+        // With text typed there is no double tap to wait for.
+        compose.runOnIdle { vm.onInputChange(androidx.compose.ui.text.input.TextFieldValue("ab")) }
+        compose.waitForIdle()
+        assertEquals(1, shows({ click() }, 32))
+    }
+
+    @Test
+    fun theKeyboardWaitsForASecondTapInTheGui() = theKeyboardWaitsForASecondTap("gui")
+
+    @Test
+    fun theKeyboardWaitsForASecondTapOnTheGrid() = theKeyboardWaitsForASecondTap("tty")
 
     /**
      * A double tap counts how far the finger moved, not where it is on the line. With the keyboard
