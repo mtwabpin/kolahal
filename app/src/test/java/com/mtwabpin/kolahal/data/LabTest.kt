@@ -1,10 +1,11 @@
-// LAST_UPDATED: [2026-12-25 Fri 12:51]
+// LAST_UPDATED: [2026-12-25 Fri 12:52]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
 import com.mtwabpin.kolahal.commands.CommandCatalog
 import com.mtwabpin.kolahal.commands.InstantRun
 import com.mtwabpin.kolahal.commands.LabCommands
+import com.mtwabpin.kolahal.ui.settings.FEEDS_CATEGORY
 import com.mtwabpin.kolahal.ui.settings.LAB_CATEGORY
 import com.mtwabpin.kolahal.withLab
 import com.mtwabpin.kolahal.ui.settings.allCategories
@@ -175,6 +176,14 @@ class LabTest {
         assertTrue("notifs mute <app> 1h" in CommandCatalog.COMMANDS.single { it.name == "notifs" }.uses.toMap())
         assertNull(Keys.byName("lab.mute-for"))
         assertEquals(mapOf("lab.on" to "on"), Keys.migrate(mapOf("lab.on" to "on", "lab.mute-for" to "on")))
+    }
+
+    /** The feeds settings are on their page for everyone. A value saved for `lab.feeds-page` is dropped. */
+    @Test
+    fun theFeedsPageIsOutOfLab() {
+        assertTrue(shownCategories(labOn = false).any { it.id == FEEDS_CATEGORY })
+        assertNull(Keys.byName("lab.feeds-page"))
+        assertEquals(mapOf("lab.on" to "on"), Keys.migrate(mapOf("lab.on" to "on", "lab.feeds-page" to "on")))
     }
 
     /** `undo` was tried in Lab and is gone: no command, and a value saved for `lab.undo` is dropped. */

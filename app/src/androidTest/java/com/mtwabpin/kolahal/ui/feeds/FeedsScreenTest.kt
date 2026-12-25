@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:36]
+// LAST_UPDATED: [2026-12-25 Fri 12:52]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.feeds
 
@@ -30,7 +30,6 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
-import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
@@ -44,7 +43,6 @@ import androidx.work.WorkManager
 import com.mtwabpin.kolahal.commands.CommandParsing
 import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Keys
-import com.mtwabpin.kolahal.data.Lab
 import com.mtwabpin.kolahal.data.LogRepository
 import com.mtwabpin.kolahal.feeds.Feed
 import com.mtwabpin.kolahal.feeds.FeedRepository
@@ -60,10 +58,8 @@ import com.mtwabpin.kolahal.downloadedPicture
 import com.mtwabpin.kolahal.stays
 import com.mtwabpin.kolahal.waitFor
 import com.mtwabpin.kolahal.waitForText
-import com.mtwabpin.kolahal.withLab
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
@@ -601,20 +597,9 @@ class FeedsScreenTest {
         }
     }
 
-    /** Scrolls the list to the row titled [title], and on until the row is above the navigation bar. */
-    private fun scrollAboveTheBar(title: String) {
-        val list = compose.onNode(hasScrollToNodeAction())
-        list.performScrollToNode(hasText(title))
-        // The list runs on under the navigation bar, where a tap lands on the bar: on until the row is above it.
-        val barTop = compose.onNode(hasTestTag("feature-tabs")).fetchSemanticsNode().boundsInRoot.top
-        val over = compose.onNodeWithText(title).fetchSemanticsNode().boundsInRoot.bottom - barTop
-        if (over > 0f) list.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, over + 1f) }
-        compose.waitForIdle()
-    }
-
-    /** With Lab's Feeds page the tab has the feeds alone: the settings for all of them are behind the gear. */
+    /** The tab has the feeds alone: the settings for all of them are behind the gear. */
     @Test
-    fun withLabTheFeedsTabHasNoSettings(): Unit = withLab(Lab.Feature.FEEDS_PAGE) {
+    fun theFeedsTabHasNoSettings() {
         feed("KT Alpha")
         show()
         compose.waitForText("KT Alpha")
@@ -625,34 +610,23 @@ class FeedsScreenTest {
         compose.onNodeWithContentDescription("Feed settings").assertExists()
     }
 
-    /** The feeds settings sit under the subscriptions, and a switch there changes the setting. */
-    @Test
-    fun theFeedsSettingsAreInTheTab() {
-        show()
-        val title = "Mark existing posts read when subscribing"
-        scrollAboveTheBar(title)
-        assertFalse(config[Keys.FEEDS_BACKLOG_READ])
-        compose.onNodeWithText(title).performClick()
-        compose.waitFor("feeds.backlog-read on") { config[Keys.FEEDS_BACKLOG_READ] }
-    }
-
     /**
-     * A switch row slid a little sideways, as a thumb often moves a switch, changes when the finger
+     * A feed's switch slid a little sideways, as a thumb often moves a switch, changes when the finger
      * lifts, and the tab stays: a slide shorter than a swipe is a press.
      */
     @Test
     fun aSwitchSlidALittleSidewaysStillChanges() {
+        val f = feed("KT Alpha")
         showTabs()
-        val title = "Mark existing posts read when subscribing"
-        scrollAboveTheBar(title)
-        assertFalse(config[Keys.FEEDS_BACKLOG_READ])
-        compose.onNodeWithText(title).performTouchInput {
+        compose.waitForText("KT Alpha")
+        assertTrue(repo.all().single { it.id == f.id }.enabled)
+        compose.onNode(hasContentDescription("KT Alpha") and isToggleable()).performTouchInput {
             down(center)
             // 24 dp toward the end, past the touch slop: a swipe that way would go to Shaders.
             repeat(6) { moveBy(Offset(4.dp.toPx(), 0f)) }
             up()
         }
-        compose.waitFor("feeds.backlog-read on") { config[Keys.FEEDS_BACKLOG_READ] }
+        compose.waitFor("the feed is off") { !repo.all().single { it.id == f.id }.enabled }
         assertEquals(Screen.FEEDS, vm.screen.value)
     }
 

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:36]
+// LAST_UPDATED: [2026-12-25 Fri 12:52]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -51,7 +51,6 @@ import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.mtwabpin.kolahal.InstalledShaders
-import com.mtwabpin.kolahal.data.Lab
 import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.data.ScriptRepository
 import com.mtwabpin.kolahal.feeds.FeedRepository
@@ -69,7 +68,6 @@ import com.mtwabpin.kolahal.ui.settings.SHADERS_CATEGORY
 import com.mtwabpin.kolahal.ui.theme.KolahalTheme
 import com.mtwabpin.kolahal.waitFor
 import com.mtwabpin.kolahal.waitForNode
-import com.mtwabpin.kolahal.withLab
 import kotlin.math.abs
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -254,9 +252,9 @@ class FeatureTabsTest {
         assertEquals(before + 1, imports())
     }
 
-    /** With Lab's Feeds page the Feeds tab has a gear too, at the end of its title row, and Back from the page returns to the tab. */
+    /** The Feeds tab has a gear too, at the end of its title row, and Back from the page returns to the tab. */
     @Test
-    fun withLabTheFeedsGearOpensItsPage(): Unit = withLab(Lab.Feature.FEEDS_PAGE) {
+    fun theFeedsGearOpensItsPage() {
         show(Screen.SETTINGS)
         open("Feeds", Screen.FEEDS)
         val gear = hasContentDescription("Feed settings") and hasClickAction()

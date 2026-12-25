@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 10:09]
+// LAST_UPDATED: [2026-12-25 Fri 12:52]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -10,7 +10,6 @@ import com.mtwabpin.kolahal.data.SettingTitles
 import com.mtwabpin.kolahal.terminal.LineSwipes
 import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.ui.FEATURE_TABS
-import com.mtwabpin.kolahal.withLab
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -207,19 +206,9 @@ class SettingsCatalogTest {
         assertTrue(matches(Keys.PLUGINS_AUTO_UPDATE, "automatic"))
     }
 
-    /** Without Lab's Feeds page the settings for feeds are in the Feeds tab: no row in the main list. The search finds them. */
+    /** What is for every feed is on the Feeds page of the main list, after Plugins, and search finds each setting. */
     @Test
-    fun theFeedSettingsAreInTheirTab() {
-        assertTrue(shownCategories(labOn = true).none { it.id == FEEDS_CATEGORY })
-        val category = allCategories().single { it.id == FEEDS_CATEGORY }
-        assertEquals("Refresh, log, read / unread, notifications", category.subtitle)
-        assertEquals(Keys.ALL.filter { it.key.startsWith("feeds.") }.toSet(), category.keys.toSet())
-        for (key in category.keys) assertTrue(key.key, matches(key, key.key))
-    }
-
-    /** With it, what is for every feed is on the Feeds page of the main list, after Plugins, and search finds each setting. */
-    @Test
-    fun theFeedSettingsHaveAPage() = withLab(Lab.Feature.FEEDS_PAGE) {
+    fun theFeedSettingsHaveAPage() {
         val pages = shownCategories(labOn = false)
         val page = pages.single { it.id == FEEDS_CATEGORY }
         assertEquals("Feeds", page.title)
@@ -279,10 +268,10 @@ class SettingsCatalogTest {
         assertEquals(listOf(Keys.LOG_TABLES to "plain"), choiceWrites(Keys.LOG_TABLES, "plain", traded))
     }
 
-    /** Plugins and Shaders are at the end of the main list, with only Lab after them while it is on. */
+    /** Plugins, Feeds and Shaders are at the end of the main list, with only Lab after them while it is on. */
     @Test
-    fun pluginsAndShadersAreLast() {
-        assertEquals(listOf(PLUGINS_CATEGORY, SHADERS_CATEGORY), shownCategories(labOn = false).takeLast(2).map { it.id })
-        assertEquals(listOf(PLUGINS_CATEGORY, SHADERS_CATEGORY, LAB_CATEGORY), shownCategories(labOn = true).takeLast(3).map { it.id })
+    fun pluginsFeedsAndShadersAreLast() {
+        assertEquals(listOf(PLUGINS_CATEGORY, FEEDS_CATEGORY, SHADERS_CATEGORY), shownCategories(labOn = false).takeLast(3).map { it.id })
+        assertEquals(listOf(PLUGINS_CATEGORY, FEEDS_CATEGORY, SHADERS_CATEGORY, LAB_CATEGORY), shownCategories(labOn = true).takeLast(4).map { it.id })
     }
 }

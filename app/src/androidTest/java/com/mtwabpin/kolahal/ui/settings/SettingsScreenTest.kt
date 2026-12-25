@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 04:01]
+// LAST_UPDATED: [2026-12-25 Fri 12:52]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -61,7 +61,6 @@ import com.mtwabpin.kolahal.data.ConfigKey
 import com.mtwabpin.kolahal.data.CustomThemes
 import com.mtwabpin.kolahal.data.FontFiles
 import com.mtwabpin.kolahal.data.Keys
-import com.mtwabpin.kolahal.data.Lab
 import com.mtwabpin.kolahal.data.SettingTitles
 import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
@@ -71,7 +70,6 @@ import com.mtwabpin.kolahal.openSearch
 import com.mtwabpin.kolahal.pressBack
 import com.mtwabpin.kolahal.ui.LIST_TOP
 import com.mtwabpin.kolahal.withAnimations
-import com.mtwabpin.kolahal.withLab
 import com.mtwabpin.kolahal.withUsageAccess
 import com.mtwabpin.kolahal.waitForText
 import org.junit.After
@@ -533,9 +531,9 @@ class SettingsScreenTest {
         compose.waitUntil(5_000) { vm.screen.value == Screen.SHADERS }
     }
 
-    /** With Lab's Feeds page, Settings → Feeds has the settings for all feeds, and a switch there changes its setting. The search finds one once. */
+    /** Settings → Feeds has the settings for all feeds, and a switch there changes its setting. The search finds one once. */
     @Test
-    fun theFeedsPageHasTheFeedSettings(): Unit = withLab(Lab.Feature.FEEDS_PAGE) {
+    fun theFeedsPageHasTheFeedSettings() {
         show(null)
         val key = Keys.FEEDS_BACKLOG_READ
         compose.openSearch("Search settings").performTextInput(key.key)

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 12:51]
+// LAST_UPDATED: [2026-12-25 Fri 12:52]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -178,15 +178,6 @@ object Lab {
                 "card-layouts",
                 "Card layouts",
                 "Widgets cut fewer words and use the empty room on a card: larger numbers, a second line, how many events are left out.\nThe widgets themselves stay the same",
-            ),
-        ),
-
-        /** The settings for all feeds on a page of Settings, in place of the end of the Feeds tab. */
-        FEEDS_PAGE(
-            switch = Switch(
-                "feeds-page",
-                "Feeds settings page",
-                "The settings for all feeds are on Settings → Feeds.\nA gear on the Feeds tab opens it, and the tab has only the feeds",
             ),
         ),
 

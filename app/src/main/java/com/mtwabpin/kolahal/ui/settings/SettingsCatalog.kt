@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:01]
+// LAST_UPDATED: [2026-12-25 Fri 12:52]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -310,7 +310,7 @@ private val CATEGORIES = listOf(
         ),
     ),
     Category(
-        FEEDS_CATEGORY, "Feeds", "Refresh, log, read / unread, notifications", R.drawable.ic_rss,
+        FEEDS_CATEGORY, "Feeds", "New items in the log, read and unread, Wi-Fi", R.drawable.ic_rss,
         listOf(
             "In the log" to listOf(
                 Keys.FEEDS_LOG,
@@ -490,13 +490,7 @@ private val BACKUP = Category(
     listOf(null to listOf(Keys.BACKUP_AUTO))
 )
 
-/** [CATEGORIES] with Lab's Feeds page ([Lab.Feature.FEEDS_PAGE]): Feeds stands after Plugins, and says what is on it. */
-private val withFeedsPage: List<Category> = CATEGORIES.single { it.id == FEEDS_CATEGORY }.let { feeds ->
-    val page = Category(feeds.id, feeds.title, "New items in the log, read and unread, Wi-Fi", feeds.icon, feeds.groups)
-    (CATEGORIES - feeds).flatMap { if (it.id == PLUGINS_CATEGORY) listOf(it, page) else listOf(it) }
-}
-
-/** The feeds category. It shows in the Feeds tab ([categorySettings]), not in the Settings list; with Lab's Feeds page ([Lab.Feature.FEEDS_PAGE]) only in the list. */
+/** The Feeds page. The gear on the Feeds tab opens it too. */
 internal const val FEEDS_CATEGORY = "feeds"
 
 /** The Plugins page. The gear on the Plugins tab opens it too. */
@@ -541,19 +535,18 @@ private val LAB = Category(
  * A build without the Assistant (BuildConfig.ASSISTANT) has no page for it.
  */
 internal fun allCategories(): List<Category> {
-    // Plugins and Shaders come after the settings of the app itself.
-    val feeds = Lab.has(Lab.Feature.FEEDS_PAGE)
-    val last = if (feeds) listOf(PLUGINS_CATEGORY, FEEDS_CATEGORY, SHADERS_CATEGORY) else listOf(PLUGINS_CATEGORY, SHADERS_CATEGORY)
-    val (addOns, own) = (if (feeds) withFeedsPage else CATEGORIES).partition { it.id in last }
+    // Plugins, Feeds and Shaders come after the settings of the app itself.
+    val last = listOf(PLUGINS_CATEGORY, FEEDS_CATEGORY, SHADERS_CATEGORY)
+    val (addOns, own) = CATEGORIES.partition { it.id in last }
     return own + (if (BuildConfig.ASSISTANT) listOf(assistantCategory()) else emptyList()) + addOns.sortedBy { last.indexOf(it.id) } + BACKUP + LAB
 }
 
 /**
- * The pages the main list of Settings has a row for, in order: every page but Feeds (in its tab, unless Lab's Feeds page
- * is on) and Backup (under the list). Plugins and Shaders are the last, before Lab, which shows only while it is on ([labOn]).
+ * The pages the main list of Settings has a row for, in order: every page but Backup (under the list). Plugins, Feeds
+ * and Shaders are the last, before Lab, which shows only while it is on ([labOn]).
  */
 internal fun shownCategories(labOn: Boolean): List<Category> =
-    allCategories().filter { (it.id != FEEDS_CATEGORY || Lab.has(Lab.Feature.FEEDS_PAGE)) && it.id != BACKUP_CATEGORY && (it.id != LAB_CATEGORY || labOn) }
+    allCategories().filter { it.id != BACKUP_CATEGORY && (it.id != LAB_CATEGORY || labOn) }
 
 /**
  * Whether Settings search for [q] finds [key]: each word of [q], in any order, is in the setting's

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 12:51]
+// LAST_UPDATED: [2026-12-25 Fri 12:52]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -1258,6 +1258,8 @@ object Keys {
         "lab.save-line" to "suggestions.save-line on turns it on",
         // 1.19.0: `mute` and `unmute` are commands.
         "lab.mute-for" to "mute and unmute are always there: mute whatsapp 1h",
+        // 1.19.0: the settings for all feeds are on a page of Settings, not under the subscriptions.
+        "lab.feeds-page" to "the feeds settings are always on Settings → Feeds, which the gear on the Feeds tab opens too",
         // 1.19.0: `undo` was tried in Lab and taken out.
         "lab.undo" to "the undo command is gone. config reset <key> puts a setting back to its default",
     )
