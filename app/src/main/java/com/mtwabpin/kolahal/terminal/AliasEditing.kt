@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:54]
+// LAST_UPDATED: [2026-12-25 Fri 12:50]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -16,7 +16,6 @@ import com.mtwabpin.kolahal.terminal.commands.Aliases
 class AliasEditing(context: Context) {
     private val prefs = AppPrefs.get(context)
     private val conf = Config.get(context)
-    private val lastChange = LastChange.get(context)
 
     /** One alias: its [name], what it stands for, as written, and whether it is [eager]. */
     data class Row(val name: String, val expansion: String, val eager: Boolean)
@@ -53,15 +52,15 @@ class AliasEditing(context: Context) {
     fun exists(name: String): Boolean = prefs.alias(name.trim().lowercase()) != null
 
     /** Saves [define]. An alias renamed from [old] leaves its old name. */
-    fun save(define: Aliases.Request.Define, old: String?) = lastChange.settings {
+    fun save(define: Aliases.Request.Define, old: String?) {
         if (old != null && old != define.name) prefs.setAlias(old, null)
         prefs.setAlias(define.name, define.expansion, define.eager)
     }
 
-    fun setEager(row: Row, on: Boolean) = lastChange.settings { prefs.setAlias(row.name, row.expansion, on) }
+    fun setEager(row: Row, on: Boolean) = prefs.setAlias(row.name, row.expansion, on)
 
-    fun remove(row: Row) = lastChange.settings { prefs.setAlias(row.name, null) }
+    fun remove(row: Row) = prefs.setAlias(row.name, null)
 
     /** Puts [row] back as it was, for Undo. */
-    fun restore(row: Row) = lastChange.settings { prefs.setAlias(row.name, row.expansion, row.eager) }
+    fun restore(row: Row) = prefs.setAlias(row.name, row.expansion, row.eager)
 }

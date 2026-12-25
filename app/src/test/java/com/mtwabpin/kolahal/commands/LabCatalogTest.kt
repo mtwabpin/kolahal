@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:54]
+// LAST_UPDATED: [2026-12-25 Fri 12:50]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -31,16 +31,6 @@ class LabCatalogTest {
         lists().forEach { assertFalse("reply" in it) }
         assertEquals(names, CommandCatalog.COMMAND_NAMES)
         assertSame("made once", CommandCatalog.COMMANDS, CommandCatalog.COMMANDS)
-    }
-
-    /** `undo` is a command only with its switch, and no script may send it. */
-    @Test
-    fun undoIsACommandOnlyWithItsSwitch() {
-        assertTrue("undo" !in CommandCatalog.RESERVED_NAMES)
-        withLab(Lab.Feature.UNDO) {
-            assertTrue("undo" in CommandCatalog.RESERVED_NAMES)
-            assertTrue(InstantRun.isSensitive("undo"))
-        }
     }
 
     /** `open -` is in the help of `open` only with its switch. */

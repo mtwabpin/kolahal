@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 03:57]
+// LAST_UPDATED: [2026-12-25 Fri 12:50]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -574,7 +574,7 @@ class LogLineActions(
             place = at(ActionPlace.HIDE),
         ) {
             host.io {
-                LastChange.get(context).settings { appPrefs.setHidden(app.key, !app.hidden) }
+                appPrefs.setHidden(app.key, !app.hidden)
                 appsRepo.refresh()
             }
         })

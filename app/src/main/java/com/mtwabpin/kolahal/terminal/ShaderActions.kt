@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 01:01]
+// LAST_UPDATED: [2026-12-25 Fri 12:50]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -134,7 +134,7 @@ class ShaderActions(
 
     /** Turns [name] on, if it compiles. Otherwise the one that is on stays, and the screen says why. */
     fun use(name: String) = host.io {
-        val why = LastChange.get(context).settings { Shaders.use(context, name) }
+        val why = Shaders.use(context, name)
         if (why == null) {
             forgetProblems(listOf(name))
             wallpaperWarning(context, name)?.let { host.notice(it) }
@@ -192,7 +192,7 @@ class ShaderActions(
     fun wallpaper(): Int = config[Keys.LOG_WALLPAPER]
 
     /** No shader. `shader on` turns the last one on again. */
-    fun off() = host.io { LastChange.get(context).settings { Shaders.off(context) } }
+    fun off() = host.io { Shaders.off(context) }
 
     // What its parameters are, as home uses them ([ParamTarget]).
     override val values: StateFlow<Map<String, Map<String, String>>> get() = ShaderParams.values

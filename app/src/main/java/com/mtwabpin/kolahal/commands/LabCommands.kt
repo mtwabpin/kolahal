@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 10:06]
+// LAST_UPDATED: [2026-12-25 Fri 12:50]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -29,16 +29,6 @@ object LabCommands {
                     "reply" to "who can be answered: messages whose notification is still there",
                     "reply <who> <text>" to "send the text through the notification's app, once you press Enter",
                 ),
-                sensitive = true,
-            ),
-        ),
-        New(
-            Lab.Feature.UNDO, "unalias",
-            CommandSpec(
-                "undo",
-                "undo",
-                "Take back the last change to a setting, a hidden or renamed app, or an alias. Again, it puts the change back",
-                short = "Take back a change",
                 sensitive = true,
             ),
         ),

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 10:09]
+// LAST_UPDATED: [2026-12-25 Fri 12:50]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -164,6 +164,14 @@ class LabTest {
     fun savingALineIsOutOfLab() {
         assertNull(Keys.byName("lab.save-line"))
         assertEquals(mapOf("lab.on" to "on"), Keys.migrate(mapOf("lab.on" to "on", "lab.save-line" to "on")))
+    }
+
+    /** `undo` was tried in Lab and is gone: no command, and a value saved for `lab.undo` is dropped. */
+    @Test
+    fun undoIsGone() {
+        withLab(*Lab.Feature.entries.toTypedArray()) { assertFalse("undo" in CommandCatalog.RESERVED_NAMES) }
+        assertNull(Keys.byName("lab.undo"))
+        assertEquals(mapOf("lab.on" to "on"), Keys.migrate(mapOf("lab.on" to "on", "lab.undo" to "on")))
     }
 
     /** Two settings changed at once, on two threads: what was read first never stands over what was read after it. */

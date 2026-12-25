@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 10:09]
+// LAST_UPDATED: [2026-12-25 Fri 12:50]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -102,15 +102,6 @@ object Lab {
                 "log-days",
                 "Go to a day in the log",
                 "Tap the line that names a day in the log, such as Yesterday, to pick another day.\nThe log goes to its first line",
-            ),
-        ),
-
-        /** `undo`: the last change made by a command or in Settings is taken back ([Changes], and `LastChange`, in terminal). */
-        UNDO(
-            switch = Switch(
-                "undo",
-                "Undo a change",
-                "Type undo to take back the last change to a setting, a hidden or renamed app, or an alias, and undo again to put it back.\nIt says what it took back. Kolahal remembers one change, until it restarts",
             ),
         ),
 

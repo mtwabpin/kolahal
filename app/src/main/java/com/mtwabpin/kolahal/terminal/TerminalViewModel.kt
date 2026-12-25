@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 03:29]
+// LAST_UPDATED: [2026-12-25 Fri 12:50]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -1845,7 +1845,7 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
     }
 
     fun saveFontSize(size: Int) {
-        lastChange.settings { config.set(Keys.FONT_SIZE, size.toString()) }
+        config.set(Keys.FONT_SIZE, size.toString())
     }
 
     fun runScriptNamed(name: String) {
@@ -2162,9 +2162,7 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
 
     override fun askBackupFolder(thenBackUp: Boolean) = backupActions.askBackupFolder(thenBackUp)
 
-    private val lastChange get() = LastChange.get(context)
-
-    fun setConfig(key: ConfigKey<*>, raw: String): Boolean = lastChange.settings { config.set(key, raw) }.also { set ->
+    fun setConfig(key: ConfigKey<*>, raw: String): Boolean = config.set(key, raw).also { set ->
         // Automatic backups need a folder, so ask for one.
         if (set && key == Keys.BACKUP_AUTO && raw != "off" && com.mtwabpin.kolahal.data.AutoBackup.folder(
                 context
@@ -2172,7 +2170,7 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
         ) askBackupFolder(false)
     }
 
-    fun resetConfig(key: ConfigKey<*>) = lastChange.settings { config.reset(key) }
+    fun resetConfig(key: ConfigKey<*>) = config.reset(key)
 
     // ---- TerminalUi -----------------------------------------------------------------------
 

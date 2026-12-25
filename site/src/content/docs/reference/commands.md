@@ -245,7 +245,6 @@ The old forms `script` and `gui scripts` still work when typed in full.
 | `update [install]` | | checks whether a newer release is out. `install` downloads it, checks it's signed with Kolahal's key and opens Android's installer. In the Google Play build, `update` opens Kolahal's page on Google Play, where Play shows Update if one is due, and `update install` says so |
 | `alias [name = command] [--eager]` | | list or define [aliases](/guides/apps/#aliases). With `--eager` the alias expands as soon as its name is typed, and `RET` at the end of the expansion presses Enter too. Quotes keep spaces: `alias gg = 'gui '`. `gui alias` opens them on a screen, to add and edit |
 | `unalias <name> …` | | remove an alias |
-| `undo` | | <Lab feature="undo" /> take back the last change to a setting, a hidden or renamed app, or an alias; again, put it back ([Undoing a change](/guides/themes-and-settings/#undoing-a-change)) |
 | `config [ls\|set\|get\|reset] <key> <v>` | `set` | settings (with no arguments, opens the settings screen) |
 | `echo <text>` | | print text |
 | `tts <text>` | | speak a text aloud with the phone's text to speech engine. A new text or a call stops it, and then the commands after its `&&` don't run. Music gets quieter while it speaks. In quotes, a text is always spoken: `tts "stop"` |
