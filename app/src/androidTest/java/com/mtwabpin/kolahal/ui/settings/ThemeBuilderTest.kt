@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:43]
+// LAST_UPDATED: [2026-12-25 Fri 06:52]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -14,13 +14,16 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasScrollToKeyAction
+import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasStateDescription
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -29,7 +32,9 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToKey
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -73,8 +78,8 @@ class ThemeBuilderTest {
         shared.delete()
     }
 
-    /** The builder for [name] (null: a new theme), on a phone-sized frame, as Settings opens it. */
-    private fun open(name: String?) {
+    /** The builder for [name] (null: a new theme), on a phone-sized frame ([size]), as Settings opens it. */
+    private fun open(name: String?, size: DpSize = DpSize(360.dp, 760.dp)) {
         compose.runOnUiThread {
             vm = vms.terminal(app)
             vm.openThemeBuilder(name)
@@ -83,7 +88,7 @@ class ThemeBuilderTest {
             KolahalTheme {
                 Box(
                     Modifier
-                        .size(360.dp, 760.dp)
+                        .size(size)
                         .consumeWindowInsets(WindowInsets.safeDrawing)
                 ) { ThemeBuilderScreen(vm) }
             }
@@ -108,6 +113,15 @@ class ThemeBuilderTest {
         assertEquals(Palettes.themeColors("dracula"), CustomThemes.colors("tb-test"))
         assertEquals("tb-test", config[Keys.THEME])
         assertTrue(File(app.filesDir, "themes/tb-test.json").exists())
+    }
+
+    /** With no room for the preview over the list, it scrolls with it: every color is in reach, and the preview still there. */
+    @Test
+    fun everyColorIsInReachOnAPhoneTurnedSideways() {
+        open(null, DpSize(640.dp, 360.dp))
+        compose.onNodeWithTag("theme-preview").assertIsDisplayed()
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasTestTag("role ${CustomThemes.ROLES.last()}"))
+        compose.onNodeWithTag("role ${CustomThemes.ROLES.last()}").assertIsDisplayed()
     }
 
     @Test

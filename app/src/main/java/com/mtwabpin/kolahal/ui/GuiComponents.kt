@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 03:54]
+// LAST_UPDATED: [2026-12-25 Fri 06:52]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -204,6 +204,14 @@ internal fun shrinkToFit(style: TextStyle = LocalTextStyle.current, smallest: Te
         maxFontSize = style.fontSize,
         stepSize = 1.sp,
     )
+
+/**
+ * How tall a line of [style] is drawn. Its line height alone doesn't say it: with large text Android scales small sizes
+ * more than bigger ones, and a line keeps its proportion to its letters.
+ */
+@Composable
+internal fun lineRoom(style: TextStyle): Dp =
+    with(LocalDensity.current) { style.fontSize.toDp() } * (style.lineHeight.value / style.fontSize.value)
 
 /**
  * A tab page's title, on one line beside its actions. At a large font size a full bar (Plugins has four buttons)

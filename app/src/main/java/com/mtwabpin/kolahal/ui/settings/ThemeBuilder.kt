@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:49]
+// LAST_UPDATED: [2026-12-25 Fri 06:52]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -14,6 +14,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -63,10 +64,12 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.graphics.ColorUtils
@@ -87,6 +90,7 @@ import com.mtwabpin.kolahal.ui.bottomBarRoom
 import com.mtwabpin.kolahal.ui.fieldColors
 import com.mtwabpin.kolahal.ui.launchPicker
 import com.mtwabpin.kolahal.ui.home.BatteryGlyph
+import com.mtwabpin.kolahal.ui.lineRoom
 import com.mtwabpin.kolahal.ui.noAutofill
 import com.mtwabpin.kolahal.ui.onFirstLine
 import com.mtwabpin.kolahal.ui.rememberNoticeSnackbar
@@ -238,108 +242,123 @@ fun ThemeBuilderScreen(vm: TerminalViewModel) {
                 }
             },
         ) { padding ->
-            Column(
-                Modifier
-                    .fillMaxSize()
-                    .padding(padding)
-            ) {
+            val preview = @Composable {
                 DraftPreview(
                     draft,
                     light,
                     jumps,
                     Modifier
-                        .padding(horizontal = 16.dp, vertical = 8.dp)
+                        .padding(vertical = 8.dp)
                         .fillMaxWidth()
                 )
-                // Every theme has a dark and a light version. The phone's dark mode setting picks which one shows.
-                Box(Modifier.padding(horizontal = 16.dp)) {
-                    ConnectedChoices(
-                        listOf("Dark", "Light"),
-                        if (light) "Light" else "Dark",
-                        tagPrefix = "version "
-                    ) {
-                        if (light != (it == "Light")) jumps++
-                        light = it == "Light"
-                    }
-                }
-                LazyColumn(
-                    Modifier.weight(1f),
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp)
+            }
+            // Every theme has a dark and a light version. The phone's dark mode setting picks which one shows.
+            val version = @Composable {
+                ConnectedChoices(
+                    listOf("Dark", "Light"),
+                    if (light) "Light" else "Dark",
+                    tagPrefix = "version "
                 ) {
-                    item(key = "name") {
-                        TextField(
-                            shape = TextFieldDefaults.roundedShape,
-                            colors = fieldColors(),
-                            value = name,
-                            onValueChange = { name = it.lowercase().replace(' ', '-') },
-                            label = { Text("Name") },
-                            singleLine = true,
-                            isError = nameError != null,
-                            supportingText = { Text(nameError ?: "Command: theme $name") },
-                            textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Monospace),
-                            keyboardOptions = KeyboardOptions(
-                                capitalization = KeyboardCapitalization.None,
-                                autoCorrectEnabled = false,
-                                imeAction = ImeAction.Done
-                            ),
-                            modifier = Modifier.noAutofill()
-                                .fillMaxWidth()
-                                .padding(top = 8.dp)
-                                .testTag("theme-name"),
-                        )
+                    if (light != (it == "Light")) jumps++
+                    light = it == "Light"
+                }
+            }
+            BoxWithConstraints(
+                Modifier
+                    .fillMaxSize()
+                    .padding(padding)
+            ) {
+                // The preview stays over the list while that leaves the list enough room. On a phone turned sideways, with
+                // the largest text or over the keyboard it doesn't: then it scrolls with the list.
+                val fixed = maxHeight - previewRoom() >= LIST_ROOM
+                Column(Modifier.fillMaxSize()) {
+                    if (fixed) {
+                        Box(Modifier.padding(horizontal = 16.dp)) { preview() }
+                        Box(Modifier.padding(horizontal = 16.dp)) { version() }
                     }
-                    item(key = "start") {
-                        GroupHeader("Start from")
-                        Row(
-                            Modifier.horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            (Keys.BUILT_IN_THEMES + CustomThemes.names.filter { it != editing }).forEach { other ->
-                                val p = Palettes.named(other, dark = !light)
-                                // Copies both versions, because a theme's dark and light colors belong together.
-                                FilledTonalButton(
-                                    shapes = ButtonDefaults.shapes(),
-                                    onClick = {
-                                        jumps++
-                                        draft.putAll(Palettes.themeColors(other))
-                                    },
-                                ) {
-                                    Box(
-                                        Modifier
-                                            .size(16.dp)
-                                            .background(p.prompt, CircleShape)
-                                            .border(3.dp, p.bg, CircleShape)
-                                    )
-                                    Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-                                    Text(ChoiceLabels.theme(other))
+                    LazyColumn(
+                        Modifier.weight(1f),
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp)
+                    ) {
+                        if (!fixed) {
+                            item(key = "preview") { preview() }
+                            item(key = "version") { version() }
+                        }
+                        item(key = "name") {
+                            TextField(
+                                shape = TextFieldDefaults.roundedShape,
+                                colors = fieldColors(),
+                                value = name,
+                                onValueChange = { name = it.lowercase().replace(' ', '-') },
+                                label = { Text("Name") },
+                                singleLine = true,
+                                isError = nameError != null,
+                                supportingText = { Text(nameError ?: "Command: theme $name") },
+                                textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Monospace),
+                                keyboardOptions = KeyboardOptions(
+                                    capitalization = KeyboardCapitalization.None,
+                                    autoCorrectEnabled = false,
+                                    imeAction = ImeAction.Done
+                                ),
+                                modifier = Modifier.noAutofill()
+                                    .fillMaxWidth()
+                                    .padding(top = 8.dp)
+                                    .testTag("theme-name"),
+                            )
+                        }
+                        item(key = "start") {
+                            GroupHeader("Start from")
+                            Row(
+                                Modifier.horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                (Keys.BUILT_IN_THEMES + CustomThemes.names.filter { it != editing }).forEach { other ->
+                                    val p = Palettes.named(other, dark = !light)
+                                    // Copies both versions, because a theme's dark and light colors belong together.
+                                    FilledTonalButton(
+                                        shapes = ButtonDefaults.shapes(),
+                                        onClick = {
+                                            jumps++
+                                            draft.putAll(Palettes.themeColors(other))
+                                        },
+                                    ) {
+                                        Box(
+                                            Modifier
+                                                .size(16.dp)
+                                                .background(p.prompt, CircleShape)
+                                                .border(3.dp, p.bg, CircleShape)
+                                        )
+                                        Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+                                        Text(ChoiceLabels.theme(other))
+                                    }
                                 }
                             }
                         }
-                    }
-                    item(key = "h:colors") { GroupHeader("Colors") }
-                    items(CustomThemes.ROLES, key = { it }) { role ->
-                        val (title, help) = ROLE_TEXT.getValue(role)
-                        val color = draft.getValue(keyOf(role))
-                        val index = CustomThemes.ROLES.indexOf(role)
-                        Box(Modifier.rowGap()) {
-                            SegmentedListItem(
-                                onClick = { picking = role },
-                                colors = segColors(),
-                                shapes = segShapes(index, CustomThemes.ROLES.size),
-                                leadingContent = { Swatch(Color(color), 36.dp, follow = picking == null) },
-                                supportingContent = { Text(help) },
-                                trailingContent = {
-                                    Text(
-                                        CustomThemes.hex(color),
-                                        style = MaterialTheme.typography.labelLarge.copy(fontFamily = FontFamily.Monospace),
-                                        modifier = Modifier.onFirstLine(),
-                                    )
-                                },
-                                modifier = Modifier.testTag("role $role"),
-                            ) { Text(title) }
+                        item(key = "h:colors") { GroupHeader("Colors") }
+                        items(CustomThemes.ROLES, key = { it }) { role ->
+                            val (title, help) = ROLE_TEXT.getValue(role)
+                            val color = draft.getValue(keyOf(role))
+                            val index = CustomThemes.ROLES.indexOf(role)
+                            Box(Modifier.rowGap()) {
+                                SegmentedListItem(
+                                    onClick = { picking = role },
+                                    colors = segColors(),
+                                    shapes = segShapes(index, CustomThemes.ROLES.size),
+                                    leadingContent = { Swatch(Color(color), 36.dp, follow = picking == null) },
+                                    supportingContent = { Text(help) },
+                                    trailingContent = {
+                                        Text(
+                                            CustomThemes.hex(color),
+                                            style = MaterialTheme.typography.labelLarge.copy(fontFamily = FontFamily.Monospace),
+                                            modifier = Modifier.onFirstLine(),
+                                        )
+                                    },
+                                    modifier = Modifier.testTag("role $role"),
+                                ) { Text(title) }
+                            }
                         }
+                        item(key = "end") { Spacer(Modifier.height(16.dp)) }
                     }
-                    item(key = "end") { Spacer(Modifier.height(16.dp)) }
                 }
             }
         }
@@ -401,6 +420,16 @@ fun ThemeBuilderScreen(vm: TerminalViewModel) {
     }
 }
 
+/** The least room the list of colors needs under the preview: the name's field and two rows. */
+private val LIST_ROOM = 160.dp
+
+/** About how tall the preview is with the Dark and Light buttons: ten lines of its text, its gaps and the buttons. */
+@Composable
+private fun previewRoom(): Dp = lineRoom(PREVIEW_LINE) * 10 + 142.dp
+
+/** A line of the preview, but for its font. */
+private val PREVIEW_LINE = TextStyle(fontSize = 12.sp, lineHeight = 17.sp)
+
 /**
  * A [ThemePreview] of the dark or [light] version of [draft]. It reads the draft in its own scope,
  * so each step of a color slider redraws only the preview, not the whole page.
@@ -450,8 +479,7 @@ private fun Swatch(color: Color, size: androidx.compose.ui.unit.Dp, follow: Bool
 @Composable
 fun ThemePreview(p: Palette, modifier: Modifier = Modifier) {
     val mono = Term.fontFamily
-    val line =
-        androidx.compose.ui.text.TextStyle(fontFamily = mono, fontSize = 12.sp, lineHeight = 17.sp)
+    val line = PREVIEW_LINE.copy(fontFamily = mono)
     Column(
         modifier
             .clip(RoundedCornerShape(16.dp))
