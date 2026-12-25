@@ -426,6 +426,12 @@ object Keys {
         false,
         "Show a command's or setting's whole description in the suggestion list, over more lines.\nOff: one line, cut short"
     )
+    /** What a typed line that matches nothing can become (`SaveLine`, in terminal). Only `config` has it: instant launch leaves few such lines. */
+    val SUGGESTIONS_SAVE_LINE = ConfigKey.Bool(
+        "suggestions.save-line",
+        false,
+        "Offer to save a line that is no command and no app: as a reminder, a todo or a note, or as a web search"
+    )
     val SUGGEST_IDLE =
         ConfigKey.Bool("suggestions.idle", false, "Show most-used apps when the prompt is empty")
     val SUGGESTIONS_AUTO = ConfigKey.Bool(
@@ -1088,6 +1094,7 @@ object Keys {
         SUGGEST_IDLE,
         SUGGEST_ICONS,
         SUGGESTIONS_WRAP,
+        SUGGESTIONS_SAVE_LINE,
         SUGGESTIONS_AUTO,
         SUGGESTION_ROWS,
         SUGGESTIONS_STYLE,
@@ -1217,6 +1224,7 @@ object Keys {
         // Each header module's own options are on its page: Arrange the header, a tap on the module.
         *HEADER_MODULE_KEYS.values.flatten().toTypedArray(),
         *HEADER_TAPS.values.toTypedArray(),
+        SUGGESTIONS_SAVE_LINE,
         COMMANDS_OFF,
         COMMANDS_ON,
         HOME_STYLE,
@@ -1246,6 +1254,8 @@ object Keys {
         "lab.plugin-files" to "plugins can always have several files: the button at the end of the plugin editor's symbol bar is for them",
         // 1.19.0: `help learn` is a use of `help`.
         "lab.learn" to "help learn is always there: it shows one command at a time, with a line to try",
+        // 1.19.0: a setting of its own, off by default.
+        "lab.save-line" to "suggestions.save-line on turns it on",
     )
 
     /** `widgets.start` was a switch until 0.5.34: on opened home on page 1, off on the log. */

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:01]
+// LAST_UPDATED: [2026-12-25 Fri 10:09]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -111,6 +111,7 @@ object SettingTitles {
         "suggestions.style" to "Style while typing",
         "suggestions.icons" to "Show app icons",
         "suggestions.wrap" to "Wrap descriptions",
+        "suggestions.save-line" to "Save a typed line",
         "selector.rail" to "Show the app selector",
         "selector.browse" to "Slide through",
         "selector.filter" to "Only that letter's apps",

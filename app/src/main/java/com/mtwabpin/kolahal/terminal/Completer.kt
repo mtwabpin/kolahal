@@ -82,7 +82,7 @@ import java.time.LocalDate
  * The first row is highlighted when Enter does what it says: an app Enter opens, a command typed in full,
  * or the one value of a fixed list that fits the argument typed ([enterLine]: `gui fe` runs `gui feeds`).
  *
- * With Lab's Save a typed line, one that is no command and no app gets rows to save it: a reminder when it has a time, a
+ * With `suggestions.save-line`, one that is no command and no app gets rows to save it: a reminder when it has a time, a
  * todo, a note, or a web search ([SaveLine]).
  *
  * A synonym (`ls`, `cls`, `launch`) completes like the command it stands for, but keeps its own spelling.
@@ -265,8 +265,8 @@ class Completer(private val context: Context, private val data: Data) {
                 (config[Keys.LAUNCH_TOP] && top.second <= 2)
     }
 
-    /** Whether a line that is no command's ([isFree]) has rows and an Enter of its own. Without the Lab features that give it them, it has earlier lines alone. */
-    private fun takesFree(): Boolean = Lab.has(Lab.Feature.SAVE_LINE) || Lab.has(Lab.Feature.APP_SHORTCUTS) || Lab.has(Lab.Feature.FIND_SAVED)
+    /** Whether a line that is no command's ([isFree]) has rows and an Enter of its own. Without `suggestions.save-line` and the Lab features that give it them, it has earlier lines alone. */
+    private fun takesFree(): Boolean = config[Keys.SUGGESTIONS_SAVE_LINE] || Lab.has(Lab.Feature.APP_SHORTCUTS) || Lab.has(Lab.Feature.FIND_SAVED)
 
     /**
      * The rows of a line of several words that is no command's ([isFree]): the apps it names (`google ma`)
@@ -439,7 +439,7 @@ class Completer(private val context: Context, private val data: Data) {
     }
 
     private fun saveOffers(typed: String): List<SaveLine.Offer> {
-        if (!Lab.has(Lab.Feature.SAVE_LINE) || appsRepo.apps.value.isEmpty()) return emptyList()
+        if (!config[Keys.SUGGESTIONS_SAVE_LINE] || appsRepo.apps.value.isEmpty()) return emptyList()
         val now = SaveLine.Moment(System.currentTimeMillis(), java.time.ZoneId.systemDefault(), config[Keys.CLOCK_24H])
         return SaveLine.offers(typed, TtyCommands.off(CommandsOff.off(config), tty()), now)
     }

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 20:25]
+// LAST_UPDATED: [2026-12-25 Fri 10:09]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -217,10 +217,11 @@ class HomeScreenTest {
 
     /**
      * A line that matches nothing offers to save it, in the GUI's rows and on the grid: the reminder's row says
-     * when it goes off, and a tap on the note's row saves the line at once and empties the prompt. With Lab's Save a typed line.
+     * when it goes off, and a tap on the note's row saves the line at once and empties the prompt. With `suggestions.save-line`.
      */
     @Test
-    fun aLineThatMatchesNothingIsSavedByATap(): Unit = withLab(Lab.Feature.SAVE_LINE) {
+    fun aLineThatMatchesNothingIsSavedByATap() {
+        config.set(Keys.SUGGESTIONS_SAVE_LINE, "on")
         val notes = com.mtwabpin.kolahal.productivity.NoteStore.get(app)
         val word = "zqsave${System.nanoTime() % 100_000}"
         val typed = "$word tomorrow 10:30"

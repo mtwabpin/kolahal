@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 01:12]
+// LAST_UPDATED: [2026-12-25 Fri 10:09]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -1127,7 +1127,8 @@ class CompleterReviewTest {
      * a time, else the line as typed, which is told it isn't a command.
      */
     @Test
-    fun aLineThatMatchesNothingCanBeSaved(): Unit = withLab(Lab.Feature.SAVE_LINE) {
+    fun aLineThatMatchesNothingCanBeSaved() {
+        Config.get(context).set(Keys.SUGGESTIONS_SAVE_LINE, "on")
         val word = "zqdentist"
         assertTrue(apps.search(word).isEmpty())
         val timed = "$word tomorrow 10:30"
@@ -1236,7 +1237,8 @@ class CompleterReviewTest {
 
     /** Commands, their slips, an app's name and a command turned off keep what Enter does with them. */
     @Test
-    fun aLineThatMatchesIsNotSaved(): Unit = withLab(Lab.Feature.SAVE_LINE) {
+    fun aLineThatMatchesIsNotSaved() {
+        Config.get(context).set(Keys.SUGGESTIONS_SAVE_LINE, "on")
         fun saves(text: String) = completer.suggestions(text).any { it is Suggestion.Completion && it.runs }
         for (line in listOf("torch", "torc", "todo zq tomorrow 10:30", "echo zq", "= 1", "flash")) assertFalse(line, saves(line))
         // A slip of `remind` keeps its "Did you mean": the rows are there to tap, and Enter runs the line as typed.

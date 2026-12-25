@@ -157,6 +157,7 @@ you. Both are in **Settings → Header → Daily limits**.
 | `suggestions.idle` | bool | `off` | show most-used apps when the prompt is empty |
 | `suggestions.icons` | bool | `on` | show app icons next to app suggestions, in the list and on chips, and on the apps the log lists |
 | `suggestions.wrap` | bool | `off` | show the whole description of a command or setting in the suggestion list, over several lines. When off, it is one line, cut short |
+| `suggestions.save-line` | bool | `off` | offer to [save a line](/getting-started/basics/#saving-a-typed-line) that is no command and no app, as a reminder, a todo or a note, or as a web search |
 | `suggestions.auto` | bool | `on` | show suggestions only while you type (keyboard open or text in the prompt) |
 | `suggestions.style` | choice: `list` `chips` | `list` | how suggestions look while you type. `list`: a list above the prompt, with the best match at the bottom, nearest your thumb, and command descriptions. `chips`: a strip of chips |
 | `suggestions.rows` | number 1–2 | `2` | rows of suggestion chips while you type (with `suggestions.style chips`) |

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 13:52]
+// LAST_UPDATED: [2026-12-25 Fri 10:18]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -81,7 +81,7 @@ class FindSavedTest {
         config.set(Keys.LAB_ON, "on")
         config.set(Lab.Feature.FIND_SAVED.switch!!.key, "on")
         // Its rows that save the word stand under what is found.
-        config.set(Lab.Feature.SAVE_LINE.switch!!.key, "on")
+        config.set(Keys.SUGGESTIONS_SAVE_LINE, "on")
     }
 
     /** The rows of [text] once its notes have been searched, which is done off this thread. */
@@ -180,9 +180,10 @@ class FindSavedTest {
         assertEquals("Enter runs the line as typed", null, completer.enterLine("$word likes"))
     }
 
-    /** With every switch on the order is the same, and only the first row is ever the one that Enter runs. */
+    /** With every switch and Save a typed line on the order is the same, and only the first row is ever the one that Enter runs. */
     @Test
     fun withEveryFeatureOn(): Unit = withLab(*Lab.Feature.entries.toTypedArray()) {
+        config.set(Keys.SUGGESTIONS_SAVE_LINE, "on")
         assertEquals(found + listOf("todo add $word", "note $word", "search $word"), lines(word))
         for (typed in listOf(word, "$word likes", "$word tomorrow 10:30", "to", "torch", "set", "not")) {
             val all = completer.suggestions(typed)
@@ -200,7 +201,7 @@ class FindSavedTest {
         config.set(Lab.Feature.FIND_SAVED.switch!!.key, "off")
         config.set(Keys.LAB_ON, "on")
         assertEquals(emptyList<String>(), lines(word))
-        config.set(Lab.Feature.SAVE_LINE.switch!!.key, "on")
+        config.set(Keys.SUGGESTIONS_SAVE_LINE, "on")
         assertEquals(listOf("todo add $word", "note $word", "search $word"), lines(word))
     }
 }

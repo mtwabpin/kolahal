@@ -160,15 +160,6 @@ object Lab {
             settings = setOf("agenda.todos"),
         ),
 
-        /** A typed line that matches nothing can become a reminder, a todo, a note or a search (`SaveLine`, in terminal). */
-        SAVE_LINE(
-            switch = Switch(
-                "save-line",
-                "Save a typed line",
-                "A line that is no command and no app can be saved as a reminder, a todo or a note, or searched for on the web",
-            ),
-        ),
-
         /** An app's own shortcuts among the suggestions ([com.mtwabpin.kolahal.apps.ShortcutSearch]). */
         APP_SHORTCUTS(
             switch = Switch(

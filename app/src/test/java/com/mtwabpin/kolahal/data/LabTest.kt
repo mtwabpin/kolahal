@@ -159,6 +159,13 @@ class LabTest {
         assertEquals(mapOf("lab.on" to "on"), Keys.migrate(mapOf("lab.on" to "on", "lab.learn" to "on")))
     }
 
+    /** Saving a typed line is a setting of its own, `suggestions.save-line`, off by default: a value saved for `lab.save-line` is dropped. */
+    @Test
+    fun savingALineIsOutOfLab() {
+        assertNull(Keys.byName("lab.save-line"))
+        assertEquals(mapOf("lab.on" to "on"), Keys.migrate(mapOf("lab.on" to "on", "lab.save-line" to "on")))
+    }
+
     /** Two settings changed at once, on two threads: what was read first never stands over what was read after it. */
     @Test
     fun theLastChangeStands() {
