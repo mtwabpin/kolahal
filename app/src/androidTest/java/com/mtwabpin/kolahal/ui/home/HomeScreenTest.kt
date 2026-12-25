@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 10:09]
+// LAST_UPDATED: [2026-12-25 Fri 10:51]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -1004,6 +1004,10 @@ class HomeScreenTest {
         val vm = vms.terminal(app)
         var lift by mutableIntStateOf(0)
         compose.setContent {
+            // The test's own window moves up for a keyboard that is quick to come, and the test's finger with it. Home's
+            // window stays, and a real finger does too.
+            androidx.activity.compose.LocalActivity.current?.window
+                ?.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING)
             KolahalTheme {
                 Box(Modifier.size(360.dp, 700.dp).consumeWindowInsets(WindowInsets.safeDrawing)) {
                     Box(Modifier.fillMaxSize().offset { IntOffset(0, -lift) }) {
