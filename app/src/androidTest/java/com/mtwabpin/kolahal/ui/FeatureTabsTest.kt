@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 12:52]
+// LAST_UPDATED: [2026-12-25 Fri 17:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -398,6 +398,8 @@ class FeatureTabsTest {
     @Test
     fun theEyeHoldsWhileTheThumbDrifts() {
         show(Screen.SHADERS)
+        // The chips: there once the shaders are read. Before, the page still changes under the finger.
+        compose.waitForNode(hasTestTag("shader-filter DARK"))
         val label = "Hold to see the home screen"
         compose.waitForNode(hasContentDescription(label))
         val eye = compose.onNodeWithContentDescription(label)
