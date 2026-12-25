@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 12:51]
+// LAST_UPDATED: [2026-12-25 Fri 12:52]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -265,9 +265,6 @@ class Completer(private val context: Context, private val data: Data) {
                 (config[Keys.LAUNCH_TOP] && top.second <= 2)
     }
 
-    /** Whether a line that is no command's ([isFree]) has rows and an Enter of its own. Without `suggestions.save-line` and the Lab features that give it them, it has earlier lines alone. */
-    private fun takesFree(): Boolean = config[Keys.SUGGESTIONS_SAVE_LINE] || Lab.has(Lab.Feature.APP_SHORTCUTS) || Lab.has(Lab.Feature.FIND_SAVED)
-
     /**
      * The rows of a line of several words that is no command's ([isFree]): the apps it names (`google ma`)
      * and the apps' shortcuts (`camera se`), or else what it can be saved as, and then earlier lines ([SuggestionOrder]).
@@ -333,7 +330,6 @@ class Completer(private val context: Context, private val data: Data) {
      * launch.top the best one. None with `open` turned off, the command that starts them.
      */
     private fun shortcutRows(typed: String, enter: Boolean): List<Suggestion.Completion> {
-        if (!Lab.has(Lab.Feature.APP_SHORTCUTS)) return emptyList()
         // Asked at the first letter too, so they are there at the second.
         val all = namedShortcuts()
         if (all.isEmpty() || typed.length < ShortcutSearch.SHORTEST || CommandsOff.isOff("open", CommandsOff.off(config))) return emptyList()
@@ -560,7 +556,7 @@ class Completer(private val context: Context, private val data: Data) {
         }
         // `skill.md` typed in full offers its words (`shaders`, `widgets`), though nothing offers its name.
         if (cmd == SkillText.NAME && parts.size == 2) return withEnterRow(usageOptions(cmd, parts), argumentLine(cmd, parts))
-        if (takesFree() && isFree(head, cmd, tty)) return freeRows(text)
+        if (isFree(head, cmd, tty)) return freeRows(text)
         // Commands that this build leaves out (Play build: the call log, `update`) and
         // those offered to nobody (`skill.md`; in the gui style `tty` and the screen scripts) get no suggestions.
         if (unoffered(cmd, tty, off)) return emptyList()
@@ -639,8 +635,8 @@ class Completer(private val context: Context, private val data: Data) {
         val head = parts.first().lowercase()
         val cmd = InstantRun.canonical(head)
         // One word that starts a command's name runs as typed: that command is the first row.
-        if (parts.size < 2) return if (takesFree() && isFree(head, cmd, tty()) && firstWords().names.none { it.startsWith(head) }) freeLine(head) else null
-        if (takesFree() && isFree(head, cmd, tty())) return freeLine(text.trim())
+        if (parts.size < 2) return if (isFree(head, cmd, tty()) && firstWords().names.none { it.startsWith(head) }) freeLine(head) else null
+        if (isFree(head, cmd, tty())) return freeLine(text.trim())
         if (cmd != SkillText.NAME) {
             val tty = tty()
             if (unoffered(cmd, tty, TtyCommands.off(CommandsOff.off(config), tty))) return null

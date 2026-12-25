@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 10:09]
+// LAST_UPDATED: [2026-12-25 Fri 12:52]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -1172,7 +1172,7 @@ class CompleterReviewTest {
      * the first when no app and no command matches. None for one letter, nor with `open` turned off.
      */
     @Test
-    fun appShortcutsAreFoundByTheirNames(): Unit = withLab(Lab.Feature.APP_SHORTCUTS) {
+    fun appShortcutsAreFoundByTheirNames() {
         // One word that no command takes, alone in its name: the line that starts a shortcut names the app by it.
         val app = apps.apps.value.first { a ->
             !a.hidden && a.profile.kind == ProfileKind.PERSONAL && a.label.all(Char::isLetter) &&
@@ -1204,12 +1204,8 @@ class CompleterReviewTest {
             config.set(Keys.COMMANDS_OFF, "open")
             entersAs("zqnew", null)
             assertTrue(completer.suggestions("zqnew").none { it is Suggestion.Completion && it.app != null })
-            // With Lab off none shows, though they were read.
             config.set(Keys.COMMANDS_OFF, "")
             assertTrue(completer.suggestions("zqnew").isNotEmpty())
-            config.set(Keys.LAB_ON, "off")
-            assertEquals(emptyList<Suggestion>(), completer.suggestions("zqnew"))
-            entersAs("zqnew", null)
         } finally {
             apps.standInShortcutsForTests(null)
         }
@@ -1217,7 +1213,7 @@ class CompleterReviewTest {
 
     /** An app comes before every shortcut, and Enter opens the app. */
     @Test
-    fun appsComeBeforeShortcuts(): Unit = withLab(Lab.Feature.APP_SHORTCUTS) {
+    fun appsComeBeforeShortcuts() {
         val app = apps.apps.value.first { a ->
             !a.hidden && a.profile.kind == ProfileKind.PERSONAL && a.label.length >= 4 && a.label.all(Char::isLetter) &&
                     a.label.lowercase() !in CommandCatalog.RESERVED_NAMES

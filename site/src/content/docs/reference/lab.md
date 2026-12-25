@@ -25,7 +25,6 @@ Each of these has a switch in **Settings → Lab**.
 - <Lab feature="remind-line" />[Remind me of this line](/guides/productivity/#from-a-line-in-the-log): a reminder or a todo from a line in the log.
 - <Lab feature="log-search" />[Search the log by day and kind](/getting-started/basics/#searching-by-day-and-kind): `/@yesterday`, `/@links`, and chips to tap.
 - <Lab feature="agenda" />[Reminders and todos in the agenda](/guides/productivity/#reminders-and-todos-in-the-agenda): they are listed among your calendar's events.
-- <Lab feature="app-shortcuts" />[App shortcuts as you type](/guides/apps/#app-shortcuts-as-you-type): the suggestions show the shortcuts of your apps.
 - <Lab feature="starter-sets" />[Starter sets](/scripting/overview/#starter-sets): a shader and a few plugins that go together, installed at once.
 - <Lab feature="answers" />[Answers, and more ways to type](/guides/web-and-calculator/#answers-without-the-equals-sign): sums, units and dates without a command, and more ways to write
   [times](/guides/productivity/#more-ways-to-write-a-time), [calculations](/guides/web-and-calculator/#more-calculations) and [pipes](/getting-started/basics/#more-filters).

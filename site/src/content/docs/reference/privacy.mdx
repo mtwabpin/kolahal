@@ -287,7 +287,7 @@ These are off until you turn them on, usually from the [setup checklist](/gettin
 
 | Access | Why | Without it |
 | --- | --- | --- |
-| Default home app | opens when you press Home; app shortcuts (also [as you type](#features-in-lab)), pausing and resuming profiles, private space | works as a normal app |
+| Default home app | opens when you press Home; app shortcuts (also [as you type](/guides/apps/#app-shortcuts-as-you-type)), pausing and resuming profiles, private space | works as a normal app |
 | Usage access | accurate unlock counts, `usage`, the screen time that shaders follow, `tty top` | unlocks are counted only while the launcher runs; no `usage`, and a shader that follows screen time stays at its own setting |
 | Notification access | notifications in the log, `notifs`, [`reply`](#features-in-lab), `notifications.recent()`, `media` and the header's now-playing line (reading media sessions), and the words that play a [one-off shader](/scripting/shaders/#one-off-shaders) | none of these |
 | Do Not Disturb access | `dnd`, `ring silent`, plugins with `@uses dnd` | those commands print a line you can tap to grant it; plugins can't change Do Not Disturb |
@@ -296,6 +296,9 @@ These are off until you turn them on, usually from the [setup checklist](/gettin
 | Accessibility service **Kolahal screen lock** | double-tap and `lock` lock the screen. It can't read window content, receives no events, and collects and sends nothing | no lock gesture |
 | Alarms & reminders (Android 12+) | `remind`, plugins' daily times and the runs they set themselves are on the minute | up to an hour late; a plugin can't pause the work profile at night |
 | Unrestricted battery | timers and feeds run on time | Android may delay them |
+
+**App shortcuts.** As the default home app, Kolahal reads the shortcuts of your apps, as **New tab** of a browser, and shows them in the
+suggestions as you type. Some apps put people or chats there, so their names can show too. Kolahal keeps the list in memory only.
 
 **Notification access.** Before Android's Notification access screen opens (from `allow read-notifications` or Setup), Kolahal explains
 what it reads and why. It opens the screen only if you tap **Allow**.
@@ -355,8 +358,6 @@ lists them all and links to what each one does.
 - **Find what you saved.** From three letters, the suggestions show your todos, notes and contacts with what you
   type. The search runs on the phone and stores nothing. Anyone who sees the screen as you type can read them. Contacts are
   among them only if Kolahal may read your contacts already, and in the Play build only the people you picked.
-- **App shortcuts as you type.** Kolahal reads the shortcuts of your apps, as **New tab** of a browser. Android gives them only to the
-  default home app. Some apps put people or chats there, so their names can show in the suggestions. Kolahal keeps the list in memory only.
 - **Answers.** Sums, units and dates are worked out on the phone. Only an amount of money needs the network: the request
   to open.er-api.com has the currency you typed, not the amount, and nothing is sent before you press Enter. An amount alone is
   given in the currency of your phone's region, which isn't sent.

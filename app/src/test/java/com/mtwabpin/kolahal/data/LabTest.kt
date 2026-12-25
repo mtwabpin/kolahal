@@ -186,6 +186,13 @@ class LabTest {
         assertEquals(mapOf("lab.on" to "on"), Keys.migrate(mapOf("lab.on" to "on", "lab.feeds-page" to "on")))
     }
 
+    /** The suggestions have apps' shortcuts for everyone. A value saved for `lab.app-shortcuts` is dropped. */
+    @Test
+    fun appShortcutsAreOutOfLab() {
+        assertNull(Keys.byName("lab.app-shortcuts"))
+        assertEquals(mapOf("lab.on" to "on"), Keys.migrate(mapOf("lab.on" to "on", "lab.app-shortcuts" to "on")))
+    }
+
     /** `undo` was tried in Lab and is gone: no command, and a value saved for `lab.undo` is dropped. */
     @Test
     fun undoIsGone() {

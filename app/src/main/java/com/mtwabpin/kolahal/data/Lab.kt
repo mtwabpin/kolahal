@@ -142,15 +142,6 @@ object Lab {
             settings = setOf("agenda.todos"),
         ),
 
-        /** An app's own shortcuts among the suggestions ([com.mtwabpin.kolahal.apps.ShortcutSearch]). */
-        APP_SHORTCUTS(
-            switch = Switch(
-                "app-shortcuts",
-                "App shortcuts as you type",
-                "The suggestions have apps' own shortcuts, as New tab of a browser.\nA tap starts one. Kolahal must be the default launcher",
-            ),
-        ),
-
         /** A shader and a few plugins that go together, installed at once ([com.mtwabpin.kolahal.script.StarterSet]). */
         STARTER_SETS(
             switch = Switch(
