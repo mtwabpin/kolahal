@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 04:04]
+// LAST_UPDATED: [2026-12-25 Fri 10:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -337,8 +337,10 @@ class ProductivityCommands(context: Context, private val ui: TerminalUi) : Comma
         )
         val zone = ZoneId.systemDefault()
         var shown = 0
+        // Every word, in any order: the row of a line you type, `milk bread`, finds the note "milk, eggs and bread" and runs this.
+        val sought = query?.let(::words).orEmpty()
         all.forEachIndexed { i, n ->
-            if (query != null && !n.text.contains(query, ignoreCase = true)) return@forEachIndexed
+            if (!sought.all { n.text.contains(it, ignoreCase = true) }) return@forEachIndexed
             shown++
             out(
                 "${(i + 1).toString().padStart(2)}. ${n.text}",

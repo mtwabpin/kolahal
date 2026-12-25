@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 10:06]
+// LAST_UPDATED: [2026-12-25 Fri 10:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -971,7 +971,7 @@ object CommandCatalog {
             short = "Your notes", args = "grep <text> · rm <n>",
             uses = listOf(
                 "notes" to "your notes, pinned first, then newest; tap one to copy it",
-                "notes grep <text>" to "only the notes with this text",
+                "notes grep <text>" to "only the notes with these words",
                 "notes rm <n> …" to "remove one or more",
             ),
             sensitive = true,

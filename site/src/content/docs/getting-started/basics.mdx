@@ -142,8 +142,12 @@ In both styles, each app's icon appears before its name. Commands show a termina
 ### Finding what you saved <Lab feature="find-saved" />
 
 From three letters, the suggestions also show your open todos, your notes and your contacts with a word that starts with
-what you type. `mil` finds the todo *Buy milk*.
+what you type. `mil` finds the todo *Buy milk*. Of several words, each must be there, in any order: `milk bread` finds
+*Milk, eggs and bread*.
 
+- The rows show below the commands and the first three apps. Enter does the same as without them.
+- A word that is also a command finds them too: under `call` is the todo *Call the bank*. Once you type more after a
+  command, its own suggestions show instead.
 - Up to two todos show. A tap opens the todo.
 - The notes share one row, with the first note's line and how many there are. A tap lists them.
 - Up to two contacts show, once Kolahal can see your contacts. A tap puts `call` and the name in the prompt, and nothing is

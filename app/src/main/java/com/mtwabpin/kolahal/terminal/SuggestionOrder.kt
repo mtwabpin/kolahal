@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:50]
+// LAST_UPDATED: [2026-12-25 Fri 10:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -13,11 +13,14 @@ internal object SuggestionOrder {
     /** The most commands among an app's rows for the start of a word. */
     private const val COMMANDS = 3
 
+    /** The apps that stay nearest the prompt when something is saved with the word. The list shows about eight rows, and a few letters can match a dozen apps. */
+    private const val NEAR = 3
+
     /**
      * One word. [whole] is the row of a command typed in full, with its [options]; [commands] start with the word, [apps] match
      * it, and [about] are commands and settings whose description does. With [launches], Enter opens the first app, which
-     * then leads. Below the apps are their [shortcuts] and what is saved with the word ([found]). When nothing but [found]
-     * is there, [save] has the rows that save the word.
+     * then leads. After the apps come their [shortcuts] and what is saved with the word ([found]), which more than [NEAR]
+     * apps don't push away ([withFound]). When nothing but [found] is there, [save] has the rows that save the word.
      */
     fun word(
         whole: List<Suggestion>,
@@ -31,8 +34,10 @@ internal object SuggestionOrder {
         save: () -> List<Suggestion.Completion>,
     ): List<Suggestion> {
         val some = commands.take(COMMANDS)
-        val top = if (launches) apps.take(1) + some + apps.drop(1) else whole + options + some + apps
-        val rows = (top + shortcuts + found + about).distinctBy { it.key }
+        val rows = (
+            if (launches) apps.take(1) + some + withFound(apps.drop(1), NEAR - 1, shortcuts, found)
+            else whole + options + some + withFound(apps, NEAR, shortcuts, found)
+        ).plus(about).distinctBy { it.key }
         return if (rows.size == found.size) withSave(save(), found) else rows
     }
 
@@ -44,9 +49,13 @@ internal object SuggestionOrder {
         earlier: List<Suggestion>,
         save: () -> List<Suggestion.Completion>,
     ): List<Suggestion> {
-        val shown = if (apps.isEmpty() && shortcuts.isEmpty()) withSave(save(), found) else apps + shortcuts + found
+        val shown = if (apps.isEmpty() && shortcuts.isEmpty()) withSave(save(), found) else withFound(apps, NEAR, shortcuts, found)
         return (shown + earlier).distinctBy { it.key }
     }
+
+    /** The [apps], their [shortcuts] and what is saved ([found]), which stands after the first [near] apps when there are more. */
+    private fun withFound(apps: List<Suggestion>, near: Int, shortcuts: List<Suggestion>, found: List<Suggestion>): List<Suggestion> =
+        if (found.isEmpty() || apps.size <= near) apps + shortcuts + found else apps.take(near) + found + apps.drop(near) + shortcuts
 
     /** The rows that [save] a line and those [found]. The one that Enter runs stays first; else what is saved already comes before saving more. */
     private fun withSave(save: List<Suggestion.Completion>, found: List<Suggestion>): List<Suggestion> =

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 10:09]
+// LAST_UPDATED: [2026-12-25 Fri 10:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -392,8 +392,8 @@ class Completer(private val context: Context, private val data: Data) {
     }
 
     /**
-     * Lab's Find what you saved ([Lab.Feature.FIND_SAVED]): the open todos, notes and contacts that hold [typed], a word that
-     * is no command's ([SavedSearch]). A tap on a todo opens its page, and on a note lists the notes with the word. A contact
+     * Lab's Find what you saved ([Lab.Feature.FIND_SAVED]): the open todos, notes and contacts that hold [typed], one word
+     * or a line that is no command's ([SavedSearch]). A tap on a todo opens its page, and on a note lists the notes with the word. A contact
      * puts `call` in the prompt: nothing is dialed by a tap on a row that only a name led to. A kind whose command is turned
      * off has no rows, and neither have contacts without access. None while the feature is off. The notes' row comes when they
      * have been searched ([NoteSearch]), and [loaded] goes up.
@@ -547,8 +547,8 @@ class Completer(private val context: Context, private val data: Data) {
             // Below the apps, their shortcuts. Enter starts one only when no app and no command matches.
             val free = isFree(head, cmd, tty)
             val shortcuts = shortcutRows(head, enter = apps.isEmpty() && cmds.isEmpty() && free)
-            // Then what is saved with the word in it.
-            val found = if (free) foundRows(text.trim()) else emptyList()
+            // Then what is saved with the word in it, a command's name too: `call` runs on Enter, and "call the bank" is a todo.
+            val found = foundRows(text.trim())
             return SuggestionOrder.word(
                 whole, options, cmds,
                 apps = if (enterLaunches) listOf(apps.first().copy(enter = true)) + apps.drop(1) else apps,

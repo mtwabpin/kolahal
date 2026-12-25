@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 10:18]
+// LAST_UPDATED: [2026-12-25 Fri 10:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -137,10 +137,28 @@ class FindSavedTest {
         assertEquals(listOf("gui todo #7"), lines(word).filter { it in found })
         config.set(Keys.COMMANDS_OFF, "todo")
         assertEquals(found.drop(1), lines(word).filter { it in found })
-        // A command's own name finds nothing: it is that command.
+    }
+
+    /** A word that is a command's name too: Enter runs the command, and what is saved shows below it. */
+    @Test
+    fun aCommandsNameFindsWhatHoldsIt() {
+        turnOn()
         todos = listOf(Todo(7, "feed the cat", false))
-        config.set(Keys.COMMANDS_OFF, "")
-        assertTrue(lines("feed").none { it.startsWith("gui todo #") })
+        notes = listOf(Note(3, "what to feed it", 0))
+        val rows = rows("feed")
+        assertTrue(rows.toString(), rows.first().enter && rows.first().replacement == "feed ")
+        assertTrue(rows.toString(), rows.map { it.replacement }.containsAll(listOf("gui todo #7", "notes grep feed")))
+        assertEquals(1, rows.count { it.enter })
+        // Its arguments are its own.
+        assertTrue(lines("feed the").none { it.startsWith("gui todo #") })
+    }
+
+    @Test
+    fun wordsApartFindIt() {
+        turnOn()
+        todos = listOf(Todo(7, "$word, eggs and bread", false))
+        notes = listOf(Note(3, "bread\nand $word", 0))
+        assertEquals(listOf("gui todo #7", "notes grep $word bre"), lines("$word bre").take(2))
     }
 
     /** The rows' lines do what they say: one opens the todo's page, the other lists the notes with the word. */
@@ -155,9 +173,9 @@ class FindSavedTest {
             }
         })
         runner.lines("todo add $word water")
-        runner.lines("note $word shade")
+        runner.lines("note $word likes shade")
         val todo = todoStore.all().first { it.text == "$word water" }
-        val note = noteStore.all().first { it.text == "$word shade" }
+        val note = noteStore.all().first { it.text == "$word likes shade" }
         try {
             turnOn()
             todos = listOf(todo)
@@ -165,7 +183,8 @@ class FindSavedTest {
             val (open, list) = lines(word)
             runner.lines(open)
             assertEquals(todo.id, opened)
-            assertTrue(runner.lines(list).any { "$word shade" in it.text })
+            assertTrue(runner.lines(list).any { "$word likes shade" in it.text })
+            assertTrue(runner.lines("notes grep shade $word").any { "$word likes shade" in it.text })
         } finally {
             todoStore.remove(todo.id)
             noteStore.remove(note.id)

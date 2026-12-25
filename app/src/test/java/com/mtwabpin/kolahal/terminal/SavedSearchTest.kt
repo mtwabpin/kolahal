@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:47]
+// LAST_UPDATED: [2026-12-25 Fri 10:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -32,6 +32,15 @@ class SavedSearchTest {
         assertEquals(listOf("buttermilk or milk"), todos("milk", "buttermilk or milk"))
         assertEquals(listOf("call the bank (milk)"), notes("milk", "call the bank (milk)", "eggs", ""))
         assertEquals(listOf("oat milk, eggs"), notes("milk, eggs", "oat milk, eggs", "milk and eggs"))
+    }
+
+    @Test
+    fun severalWordsInAnyOrder() {
+        assertEquals(listOf("milk, eggs and bread"), notes("milk bread", "milk, eggs and bread", "milk", "bread"))
+        assertEquals(listOf("milk, eggs and bread"), todos("bre  mil", "milk, eggs and bread", "buttermilk bread"))
+        // The line with the words together, or else the one with the first of them.
+        assertEquals("oat milk", SavedSearch.lineWith("milk\noat milk\nbread", "oat milk"))
+        assertEquals("fresh bread", SavedSearch.lineWith("milk\nfresh bread", "bread milk"))
     }
 
     @Test

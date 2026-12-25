@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:50]
+// LAST_UPDATED: [2026-12-25 Fri 10:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -45,22 +45,30 @@ class SuggestionOrderTest {
         assertEquals(rows("earlier", 3), SuggestionOrder.words(none, none, none, rows("earlier", 3)) { emptyList() })
     }
 
-    /** Everything at once: the apps and commands keep their places, then the shortcuts, what is saved, and what else the word is about. */
+    /** Everything at once: the commands and the first three apps keep their places, then what is saved, the other apps, the shortcuts, and what else the word is about. */
     @Test
     fun withEverythingFromLab() {
         val shown = SuggestionOrder.word(none, none, rows("command", 5), enters(rows("app", 4)), true, shortcuts, found, rows("about", 9)) { save }
         assertEquals(
-            listOf("app 1", "command 1", "command 2", "command 3", "app 2", "app 3", "app 4") + lines(shortcuts) + lines(found) + lines(rows("about", 9)),
+            listOf("app 1", "command 1", "command 2", "command 3", "app 2", "app 3") + lines(found) + "app 4" + lines(shortcuts) + lines(rows("about", 9)),
             lines(shown),
         )
         // Lab adds eight rows at the most, so with the usual `suggestions.max` of 30 none of the others is pushed out here.
         assertEquals(24, shown.size)
-        // A smaller one cuts from the end: Lab's rows never take the place of an app or a command.
-        assertTrue(shown.take(7).none { it in shortcuts || it in found })
+        // A smaller one cuts from the end: Lab's rows never take the place of a command or of the first three apps.
+        assertTrue(shown.take(6).none { it in shortcuts || it in found })
+        // With as many apps as that or fewer, all of them come first, then their shortcuts.
+        assertEquals(
+            lines(rows("app", 3) + shortcuts + found),
+            lines(SuggestionOrder.word(none, none, none, rows("app", 3), false, shortcuts, found, none) { save }),
+        )
         // With 12 apps, the most there are, and every group full.
         val most = SuggestionOrder.word(none, none, rows("command", 5), rows("app", 12), false, shortcuts, found, none) { save }
         assertEquals(3 + 12 + 3 + 5, most.size)
         assertTrue(most.size <= 30)
+        // What is saved is among the eight rows that show, however many apps match.
+        assertEquals(lines(found), lines(most).subList(6, 11))
+        assertEquals(lines(rows("app", 3) + found), lines(SuggestionOrder.words(rows("app", 12), shortcuts, found, none) { save }).take(8))
     }
 
     /** Only the first row is one that Enter acts on, and what saves the line shows only when nothing but what is saved matches. */
