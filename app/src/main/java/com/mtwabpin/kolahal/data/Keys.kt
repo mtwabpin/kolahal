@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 12:50]
+// LAST_UPDATED: [2026-12-25 Fri 12:51]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -1256,6 +1256,8 @@ object Keys {
         "lab.learn" to "help learn is always there: it shows one command at a time, with a line to try",
         // 1.19.0: a setting of its own, off by default.
         "lab.save-line" to "suggestions.save-line on turns it on",
+        // 1.19.0: `mute` and `unmute` are commands.
+        "lab.mute-for" to "mute and unmute are always there: mute whatsapp 1h",
         // 1.19.0: `undo` was tried in Lab and taken out.
         "lab.undo" to "the undo command is gone. config reset <key> puts a setting back to its default",
     )

@@ -1,10 +1,9 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:53]
+// LAST_UPDATED: [2026-12-25 Fri 12:51]
 // REVIEWED: no
 package com.mtwabpin.kolahal.notifications
 
 import android.content.Context
 import androidx.core.content.edit
-import com.mtwabpin.kolahal.data.Lab
 import com.mtwabpin.kolahal.data.Singleton
 import com.mtwabpin.kolahal.data.Stores
 import com.mtwabpin.kolahal.data.readOrNull
@@ -36,9 +35,9 @@ class NotifPrefs private constructor(context: Context) {
 
     fun isMuted(pkg: String): Boolean = pkg in _muted.value || pkg in mutedUntil()
 
-    /** The apps muted for a while at [now], and when each mute ends. None without Lab's switch ([Lab.Feature.MUTE_FOR]). */
+    /** The apps muted for a while at [now], and when each mute ends. */
     fun mutedUntil(now: Long = System.currentTimeMillis()): Map<String, Long> =
-        if (Lab.has(Lab.Feature.MUTE_FOR)) until.filterValues { it > now } else emptyMap()
+        until.filterValues { it > now }
 
     fun mute(pkg: String) {
         setMuted(_muted.value + pkg)

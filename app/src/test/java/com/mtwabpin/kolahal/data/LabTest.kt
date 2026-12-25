@@ -1,8 +1,9 @@
-// LAST_UPDATED: [2026-12-25 Fri 12:50]
+// LAST_UPDATED: [2026-12-25 Fri 12:51]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
 import com.mtwabpin.kolahal.commands.CommandCatalog
+import com.mtwabpin.kolahal.commands.InstantRun
 import com.mtwabpin.kolahal.commands.LabCommands
 import com.mtwabpin.kolahal.ui.settings.LAB_CATEGORY
 import com.mtwabpin.kolahal.withLab
@@ -164,6 +165,16 @@ class LabTest {
     fun savingALineIsOutOfLab() {
         assertNull(Keys.byName("lab.save-line"))
         assertEquals(mapOf("lab.on" to "on"), Keys.migrate(mapOf("lab.on" to "on", "lab.save-line" to "on")))
+    }
+
+    /** `mute` and `unmute` are commands for everyone, after `notifs`, and no script may send them. A value saved for `lab.mute-for` is dropped. */
+    @Test
+    fun mutingIsOutOfLab() {
+        assertEquals(listOf("notifs", "mute", "unmute"), CommandCatalog.HELP_SECTIONS.getValue("feeds").takeLast(3))
+        assertTrue(InstantRun.isSensitive("mute maps 1h") && InstantRun.isSensitive("unmute maps"))
+        assertTrue("notifs mute <app> 1h" in CommandCatalog.COMMANDS.single { it.name == "notifs" }.uses.toMap())
+        assertNull(Keys.byName("lab.mute-for"))
+        assertEquals(mapOf("lab.on" to "on"), Keys.migrate(mapOf("lab.on" to "on", "lab.mute-for" to "on")))
     }
 
     /** `undo` was tried in Lab and is gone: no command, and a value saved for `lab.undo` is dropped. */

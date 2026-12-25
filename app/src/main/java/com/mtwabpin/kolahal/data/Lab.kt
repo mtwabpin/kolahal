@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 12:50]
+// LAST_UPDATED: [2026-12-25 Fri 12:51]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -111,15 +111,6 @@ object Lab {
                 "open-last",
                 "Go back to the last app",
                 "Type open - to return to the app you opened before the last one, and again to switch between the two.\nOnly apps you open from Kolahal count",
-            ),
-        ),
-
-        /** `mute <app> <time>` and `unmute`: an app's notifications stay out of the log for a while ([com.mtwabpin.kolahal.notifications.MuteTime]). */
-        MUTE_FOR(
-            switch = Switch(
-                "mute-for",
-                "Mute an app for a while",
-                "Type mute, an app and a time, as mute whatsapp 1h or mute whatsapp tomorrow, to keep its notifications out of the log until then.\nIt ends by itself, and unmute ends it sooner. The notifications still show in Android",
             ),
         ),
 

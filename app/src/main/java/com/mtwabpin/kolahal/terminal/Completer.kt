@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 10:37]
+// LAST_UPDATED: [2026-12-25 Fri 12:51]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -1279,8 +1279,8 @@ class Completer(private val context: Context, private val data: Data) {
                 else -> emptyList()
             }
 
-            "mute" if Lab.has(Lab.Feature.MUTE_FOR) -> muteRows(head, parts)
-            "unmute" if Lab.has(Lab.Feature.MUTE_FOR) -> NotifPrefs.get(context).let { prefs ->
+            "mute" -> muteRows(head, parts)
+            "unmute" -> NotifPrefs.get(context).let { prefs ->
                 // Before a name is typed, the muted apps.
                 if (noName(arg)) appRows(head, appsRepo.apps.value.filter { prefs.isMuted(it.pkg) }.sortedBy { it.lower }.take(cap))
                 else appCompletions(head, arg) { prefs.isMuted(it.pkg) }

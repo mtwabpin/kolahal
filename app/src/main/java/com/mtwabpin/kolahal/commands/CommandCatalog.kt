@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 10:37]
+// LAST_UPDATED: [2026-12-25 Fri 12:51]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -312,12 +312,34 @@ object CommandCatalog {
                 "notifs" to "the notifications showing now",
                 "notifs all" to "dismissed ones too",
                 "notifs mute <app>" to "keep an app's notifications out of the log",
+                "notifs mute <app> 1h" to "for a while: 1h, tomorrow, fri 18:00",
                 "notifs unmute <app>" to "let them in again",
                 "notifs muted" to "the muted apps",
                 "notifs log on|off" to "notifications in the log, or not",
                 "notifs clear" to "dismiss them all",
             ),
             aka = listOf("notifications"),
+            sensitive = true,
+        ),
+        CommandSpec(
+            "mute",
+            "mute [<app> [<time>]]",
+            "Keep an app's notifications out of the log, for a while or until you unmute it. Alone, the muted apps",
+            short = "Mute an app in the log",
+            args = "<app> · <app> <time>",
+            uses = listOf(
+                "mute <app> 1h" to "for an hour; also tomorrow, fri 18:00 or any time that remind takes",
+                "mute <app>" to "until you unmute it",
+                "mute" to "the muted apps, and until when",
+            ),
+            sensitive = true,
+        ),
+        CommandSpec(
+            "unmute",
+            "unmute <app>",
+            "Let a muted app's notifications into the log again",
+            short = "End an app's mute",
+            args = "<app>",
             sensitive = true,
         ),
         CommandSpec(
@@ -1203,6 +1225,8 @@ object CommandCatalog {
             "feed",
             "rss",
             "notifs",
+            "mute",
+            "unmute",
         ),
         "control" to ControlSpecs.SPECS.map { it.name },
         "profiles" to listOf(

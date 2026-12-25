@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 12:50]
+// LAST_UPDATED: [2026-12-25 Fri 12:51]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -357,9 +357,8 @@ class CommandProcessor(context: Context, private val ui: TerminalUi) : CommandGr
                 "feed" -> feedCommands.feeds(args)
                 "widgets", "widget" -> systemCommands.widgets(name, args)
                 "notifs", "notifications" -> feedCommands.notifs(args)
-                // Commands only while Lab has them. Alone, each lists the muted apps.
-                "mute" if Lab.has(Lab.Feature.MUTE_FOR) -> feedCommands.notifs(if (args.isEmpty()) listOf("muted") else listOf(name) + args)
-                "unmute" if Lab.has(Lab.Feature.MUTE_FOR) -> feedCommands.notifs(if (args.isEmpty()) listOf("muted") else listOf(name) + args)
+                // Alone, each lists the muted apps.
+                "mute", "unmute" -> feedCommands.notifs(if (args.isEmpty()) listOf("muted") else listOf(name) + args)
                 "url", "web" -> webCommands.openUrl(rest)
                 "source" -> webCommands.openUrl(com.mtwabpin.kolahal.Links.SOURCE)
                 "wallpaper" -> systemCommands.wallpaper(args)

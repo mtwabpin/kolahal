@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:53]
+// LAST_UPDATED: [2026-12-25 Fri 12:51]
 // REVIEWED: no
 package com.mtwabpin.kolahal.notifications
 
@@ -8,7 +8,7 @@ import java.time.LocalDateTime
 import java.time.ZoneId
 
 /**
- * What `mute <app> [<time>]` says ([com.mtwabpin.kolahal.data.Lab.Feature.MUTE_FOR]): `whatsapp 1h`, `google maps until fri`,
+ * What `mute <app> [<time>]` says: `whatsapp 1h`, `google maps until fri`,
  * `signal tomorrow 9:00`. The time is written as `remind` takes it ([TimeSpec.parseWhen]), so a day alone is its 9:00. Pure.
  */
 object MuteTime {

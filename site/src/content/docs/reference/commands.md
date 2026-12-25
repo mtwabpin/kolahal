@@ -78,8 +78,8 @@ To filter a command's output or run several commands in a row, see [Pipes](/gett
 | `gui feeds` | | open the [Feeds window](/guides/feeds/#feeds-window): every feed's items together, newest first, with a chip for each feed at the bottom |
 | `rss <url>` | | fetch a feed into the log once |
 | `notifs [all\|mute <app>\|unmute <app>\|muted\|log [on\|off]\|clear]` | `notifications` | your notifications in the terminal (needs notification access: `allow read-notifications`) |
-| `mute [<app> [<time>]]` | | <Lab feature="mute-for" /> keep an app's notifications out of the log until then: `mute whatsapp 1h` ([Muting an app for a while](/guides/notifications/#muting-an-app-for-a-while)); alone, the muted apps |
-| `unmute <app>` | | <Lab feature="mute-for" /> let them into the log again |
+| `mute [<app> [<time>]]` | | keep an app's notifications out of the log until then: `mute whatsapp 1h` ([Muting an app for a while](/guides/notifications/#muting-an-app-for-a-while)); alone, the muted apps |
+| `unmute <app>` | | let them into the log again |
 
 `feed` subcommands:
 

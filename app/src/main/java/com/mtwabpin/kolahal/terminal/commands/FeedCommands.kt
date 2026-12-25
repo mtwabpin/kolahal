@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 03:52]
+// LAST_UPDATED: [2026-12-25 Fri 12:51]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -10,7 +10,6 @@ import com.mtwabpin.kolahal.apps.ProfileKind
 import com.mtwabpin.kolahal.commands.CommandParsing
 import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Keys
-import com.mtwabpin.kolahal.data.Lab
 import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogKind
 import com.mtwabpin.kolahal.data.LogRepository
@@ -402,12 +401,11 @@ class FeedCommands(
     }
 
     /**
-     * The app that `mute` names in [args], and until when ([MuteTime]). Without Lab's switch there is no time, and with an app
-     * whose whole name they are (one called Big Monday), they are its name.
+     * The app that `mute` names in [args], and until when ([MuteTime]). With an app whose whole name they are
+     * (one called Big Monday), they are its name.
      */
     private fun muteTime(args: List<String>): MuteTime.Read {
         val forGood = MuteTime.Read(args, null)
-        if (!Lab.has(Lab.Feature.MUTE_FOR)) return forGood
         val name = CommandParsing.withoutFlags(args)
         if (apps.search(name, ProfileKind.fromFlags(args)).firstOrNull()?.label.equals(name, ignoreCase = true)) return forGood
         return MuteTime.read(args, System.currentTimeMillis(), ZoneId.systemDefault())

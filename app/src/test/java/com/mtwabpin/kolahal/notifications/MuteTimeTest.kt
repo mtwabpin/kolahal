@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:53]
+// LAST_UPDATED: [2026-12-25 Fri 12:51]
 // REVIEWED: no
 package com.mtwabpin.kolahal.notifications
 
@@ -28,8 +28,8 @@ class MuteTimeTest {
 
     /** With and without Lab's Answers, which reads more ways to write a time. */
     private fun either(block: () -> Unit) {
-        withLab(Lab.Feature.MUTE_FOR, block = block)
-        withLab(Lab.Feature.MUTE_FOR, Lab.Feature.ANSWERS, block = block)
+        block()
+        withLab(Lab.Feature.ANSWERS, block = block)
     }
 
     @Test

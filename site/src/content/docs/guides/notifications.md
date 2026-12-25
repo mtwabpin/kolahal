@@ -65,7 +65,7 @@ While Kolahal has access, plugins can read recent notifications with
 notification arrives, with `@on notification`: for every app, or
 [only for the apps it names](/scripting/overview/#notifications-from-some-apps).
 
-### Muting an app for a while <Lab feature="mute-for" />
+### Muting an app for a while
 
 `mute` keeps an app's notifications out of the log until the time you give. They still show in the notification shade.
 
