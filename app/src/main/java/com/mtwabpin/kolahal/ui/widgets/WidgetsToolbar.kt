@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:40]
+// LAST_UPDATED: [2026-12-25 Fri 06:52]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -9,6 +9,7 @@ import androidx.compose.foundation.indication
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.BottomAppBarDefaults
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.background
@@ -53,6 +54,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mtwabpin.kolahal.R
@@ -60,6 +62,8 @@ import com.mtwabpin.kolahal.data.StyledText.ColorRole
 import com.mtwabpin.kolahal.ui.MenuPopup
 import com.mtwabpin.kolahal.ui.home.colorOf
 import com.mtwabpin.kolahal.ui.saysChoice
+import com.mtwabpin.kolahal.ui.lineRoom
+import com.mtwabpin.kolahal.ui.shrinkToFit
 import com.mtwabpin.kolahal.widgets.PlacedWidget
 import com.mtwabpin.kolahal.widgets.WidgetKind
 import com.mtwabpin.kolahal.widgets.WidgetLayout
@@ -157,9 +161,18 @@ internal fun RowScope.ArrangeAction(
             textAlign = TextAlign.Center,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
+            autoSize = shrinkToFit(MaterialTheme.typography.labelMedium, smallest = 10.sp),
         )
     }
 }
+
+/**
+ * How tall the bar with [ArrangeAction]s is: as an app bar, and taller where large text needs it: the pill, a line of the
+ * label and the gaps.
+ */
+@Composable
+internal fun arrangeBarHeight(): Dp =
+    maxOf(BottomAppBarDefaults.FlexibleBottomAppBarHeight, lineRoom(MaterialTheme.typography.labelMedium) + 44.dp)
 
 /**
  * The controls for the chosen widget, under the frame of Arrange widgets: its name, a line under it,

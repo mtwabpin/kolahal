@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:19]
+// LAST_UPDATED: [2026-12-25 Fri 06:52]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -1055,6 +1055,7 @@ fun WidgetsScreen(
                                 FlexibleBottomAppBar(
                                     horizontalArrangement = BottomAppBarDefaults.FlexibleFixedHorizontalArrangement,
                                     modifier = Modifier.testTag("arrange-bar"),
+                                    expandedHeight = arrangeBarHeight(),
                                 ) {
                                     if (!onAddCard) ArrangeAction(R.drawable.ic_add, "Add widget") {
                                         vm.openScreen(Screen.WIDGET_PICKER)
@@ -1270,6 +1271,7 @@ private fun RemoveTarget(over: Boolean, onPlaced: (Rect) -> Unit) {
         modifier = Modifier
             .testTag("remove-target")
             .onGloballyPositioned { onPlaced(it.boundsInWindow()) },
+        expandedHeight = arrangeBarHeight(),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
