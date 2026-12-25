@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:39]
+// LAST_UPDATED: [2026-12-25 Fri 13:36]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -75,7 +75,7 @@ object CommandSearch {
     /** What people type for a command, and the line that does it: `flashlight on` is `torch on`. */
     private val INSTEAD: Map<String, String> = mapOf(
         "flashlight" to "torch", "flash" to "torch", "light" to "torch", "lamp" to "torch",
-        "mute" to "volume mute", "unmute" to "volume unmute", "louder" to "volume up", "quieter" to "volume down",
+        "louder" to "volume up", "quieter" to "volume down",
         "silent" to "ring silent", "silence" to "ring silent", "vibrate" to "ring vibrate",
         "dim" to "brightness down", "brighter" to "brightness up", "wireless" to "wifi", "timeout" to "screen-timeout",
         "music" to "media", "pause" to "media pause", "resume" to "media play", "skip" to "next", "previous" to "prev",

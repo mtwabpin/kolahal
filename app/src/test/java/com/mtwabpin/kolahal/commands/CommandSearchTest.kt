@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:39]
+// LAST_UPDATED: [2026-12-25 Fri 13:36]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -44,7 +44,7 @@ class CommandSearchTest {
     @Test
     fun anotherWordForACommand() {
         assertEquals("torch on", instead("flashlight on"))
-        assertEquals("volume mute", instead("mute"))
+        assertEquals("volume up", instead("louder"))
         assertEquals("ring silent", instead("Silent mode"))
         assertEquals("= 5 km to mi", instead("convert 5 km to mi"))
         assertEquals("help todo", instead("man todo"))
