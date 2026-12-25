@@ -1,0 +1,301 @@
+// @name Young fern
+// @description A young fern still rolled up, every leaflet along its stem a small coil of its own, with the light behind it
+// @author Kolahal
+// @version 1.0
+// @license MIT
+// @requires 1.12.0
+// @tags nature, biology, fern
+// @suits dark good, light good, wallpaper poor
+// @param fade 0.0..1.0 = 1.0 Fade toward the newest lines
+//
+// A fiddlehead. The leaf was made last year, small and complete, and only has to fill with water: it unrolls from the
+// stem outward. The stem winds three times into itself, and under it sit the side leaves, rolled up in the same way.
+// Brown scales and fine hairs cover it, and catch the sun.
+//
+// The spiral is worked out backwards: from a pixel's distance to the middle and its direction follows on which turn
+// it lies and how far along the stem. Below the coil the stem goes on as a curve that leaves the last turn without a
+// step, in place, width and light.
+//
+// It stands still: it has no `time`, so it is drawn again once a minute, for the date. The sun behind it wanders from
+// the left in the morning to the right in the evening. Over the log it is calmer and sinks into the page toward the
+// newest lines, as much as `fade` says.
+//
+// What it costs: no marching. Two turns of the coil are tried for a pixel, with three leaflets each.
+
+uniform shader content;
+uniform float2 resolution;
+uniform float4 date;
+uniform float dark;
+uniform float wallpaper;
+uniform float fade;
+layout(color) uniform half4 bg;
+
+const float TAU = 6.2831853;
+
+float sat(float x) {
+    return clamp(x, 0.0, 1.0);
+}
+
+float square(float x) {
+    return x * x;
+}
+
+float hash1(float n) {
+    n = fract(n * 0.1031);
+    n *= n + 33.33;
+    n *= n + n;
+    return fract(n);
+}
+
+// A number from 0 to 1 that looks random for each p (Dave Hoskins' hash without sine).
+float hash2(float2 p) {
+    float3 q = fract(float3(p.xyx) * 0.1031);
+    q += dot(q, q.yzx + 33.33);
+    return fract((q.x + q.y) * q.z);
+}
+
+float noise(float2 p) {
+    float2 i = floor(p);
+    float2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash2(i), hash2(i + float2(1.0, 0.0)), f.x),
+               mix(hash2(i + float2(0.0, 1.0)), hash2(i + float2(1.0, 1.0)), f.x), f.y);
+}
+
+// How much of a line `w` wide to each side covers a pixel e wide, t from its middle. One thinner than a pixel and
+// a half is drawn that wide and fainter instead, so that it doesn't flicker as it moves.
+float strand(float t, float w, float e) {
+    return clamp((max(w, 0.75 * e) - t) / e + 0.5, 0.0, 1.0) * min(1.0, w / (0.75 * e));
+}
+
+float2 slant(float2 p) {
+    float3 q = fract(float3(p.xyx) * float3(0.1031, 0.1030, 0.0973));
+    q += dot(q, q.yzx + 33.33);
+    return fract((q.xx + q.yz) * q.zy) * 2.0 - 1.0;
+}
+
+// Smooth noise around 0.5 made of slopes, its grid turned: wide and dim, it shows no squares.
+float billow(float2 p) {
+    p = float2(0.7986 * p.x - 0.6018 * p.y, 0.6018 * p.x + 0.7986 * p.y);
+    float2 i = floor(p);
+    float2 f = p - i;
+    float2 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+    float a = dot(slant(i), f);
+    float b = dot(slant(i + float2(1.0, 0.0)), f - float2(1.0, 0.0));
+    float c = dot(slant(i + float2(0.0, 1.0)), f - float2(0.0, 1.0));
+    float d = dot(slant(i + float2(1.0, 1.0)), f - float2(1.0, 1.0));
+    return 0.5 + 1.2 * mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+}
+
+// Dust in the light at two depths.
+float dust(float2 p, float px) {
+    float sum = 0.0;
+    for (int i = 0; i < 2; i++) {
+        float k = float(i);
+        float sc = 13.0 - 7.0 * k;
+        float2 g = p * sc;
+        float2 id = floor(g);
+        float h = hash2(id + 60.0 + k * 9.0);
+        if (h < 0.70) continue;
+        float2 off = fract(g) - 0.25 - 0.5 * float2(hash2(id + 5.0), hash2(id + 17.0));
+        float rad = (0.018 - 0.005 * k) * (0.5 + 3.0 * (h - 0.70));
+        sum = max(sum, strand(length(off), rad, sc * px * 1.2));
+    }
+    return sum;
+}
+
+// The coil: three turns, this wide at the last. The stem takes the outer part of the room between two turns.
+const float TURNS = 3.0;
+const float WIDE = 0.300;
+const float STEM = 0.36;
+// How long the stem in the coil is, and the room between its last turn and the one before.
+const float LONG = 2.547;
+const float ROOM = 0.117;
+
+// The coil's outer edge after n turns.
+float edge(float n) {
+    return WIDE * pow(max(n, 0.0) / TURNS, 1.22);
+}
+
+// The stem's skin: v is -1 at its outer side and 1 at its inner one, along is how far down the stem.
+float3 skin(float v, float along, float through, float3 deep, float3 green, float3 lime, float3 brown, float3 sun) {
+    float z = sqrt(max(1.0 - v * v, 0.0));
+    float groove = 1.0 - smoothstep(0.0, 0.35, abs(v - 0.25));
+    float fibre = noise(float2(along * 60.0, v * 5.0));
+    float lit = sat(0.25 + 0.55 * z - 0.35 * v + 0.30 * through - 0.20 * groove);
+    float3 c = mix(deep, mix(green, lime, 0.35 + 0.5 * lit), sat(lit * (0.75 + 0.4 * fibre)));
+    c = mix(c, brown, 0.62 * smoothstep(0.60, 0.76, noise(float2(along * 130.0 + v * 4.0, v * 2.5))));
+    return mix(c, sun, 0.75 * smoothstep(0.55, 1.0, -v) * (0.25 + 0.75 * through));
+}
+
+// The leaflets under the stem, each a small coil. s goes from 0 at the stem's outer side to 1 at the next turn in.
+// They grow smaller down the free stem. Color, and how much of the pixel they cover.
+float4 leaflets(float s, float along, float room, float through, float px, float3 deep, float3 green, float3 lime, float3 sun) {
+    float4 o = float4(0.0);
+    float pace = 0.62;
+    float c = along / (room * pace);
+    float id = floor(c);
+    for (int i = 0; i < 3; i++) {
+        float k = id + (i == 0 ? -1.0 : i == 1 ? 1.0 : 0.0);
+        float g = hash1(mod(k, 97.0) + 11.0);
+        float grow = 1.0 - 0.94 * smoothstep(0.0, 0.30, (k + 0.5) * pace * room - LONG);
+        float2 u = float2((c - k - 0.5) * pace, s - 0.30 - 0.36 * grow - 0.05 * (g - 0.5) * grow) / ((0.375 + 0.03 * g) * grow);
+        float d = length(u);
+        if (d > 1.05) continue;
+        float a = atan(u.y, u.x);
+        float turn = fract(d * 2.6 + a / TAU + g);
+        // Wound too tight for the pixels, the coil gives way to its average.
+        float crisp = smoothstep(2.0, 5.0, room * grow * 0.146 / px);
+        float rib = mix(0.70, smoothstep(0.0, 0.25, turn) * (1.0 - smoothstep(0.70, 1.0, turn)), crisp);
+        float bump = 0.5 + 0.5 * cos(a * 13.0 + d * 9.0);
+        float lit = sat(0.30 + 0.55 * rib * (0.6 + 0.4 * bump) - 0.30 * u.y - 0.18 * u.x + 0.25 * through);
+        float3 col = mix(deep, mix(green, lime, sat(lit * 1.3 - 0.35)), lit);
+        col = mix(col, deep * 0.7, (1.0 - rib) * 0.60);
+        col = mix(col, sun, 0.42 * through * smoothstep(0.55, 1.0, d) * rib);
+        float cover = sat((1.0 - d) * 0.38 * grow * room / px + 0.5);
+        o = float4(mix(o.rgb, col, cover), max(o.a, cover));
+    }
+    return o;
+}
+
+// The hairs that stand out from the stem, d outside it.
+float hairs(float d, float along, float len, float px) {
+    if (d < 0.0 || d > len * 1.3) return 0.0;
+    float o = 0.0;
+    for (int i = 0; i < 2; i++) {
+        float k = float(i);
+        float each = 150.0 - 63.0 * k;
+        // They lean this way and that in tufts, more toward their ends.
+        float comb = 0.32 * sin(along * (31.0 + 22.0 * k) + 2.0 * k) + 0.22 * sin(along * (83.0 - 20.0 * k));
+        float c = (along + (0.45 - 0.75 * k + comb) * d + (5.0 - 11.0 * k) * d * d) * each;
+        float g = hash1(mod(floor(c), 531.0) + 17.0 * k);
+        float l = len * (0.35 + 0.95 * g * g);
+        float t = d / l;
+        o = max(o, strand(abs(fract(c) - 0.5 - 0.4 * (g - 0.5)) / each, 0.0013 * (1.0 - 0.7 * t), px) * (1.0 - smoothstep(0.5, 1.0, t)));
+    }
+    return o;
+}
+
+// The picture at p, in widths of a phone from the middle of the screen, y up. px is a pixel.
+float3 paint(float2 p, float px) {
+    float3 back = float3(bg.rgb);
+    float3 abyss = mix(mix(float3(0.880, 0.890, 0.850), back, 0.30), mix(float3(0.008, 0.013, 0.012), back * 0.26, 0.35), dark);
+    float3 wood = mix(float3(0.690, 0.810, 0.660), float3(0.026, 0.066, 0.046), dark);
+    float3 green = mix(float3(0.370, 0.610, 0.220), float3(0.230, 0.520, 0.100), dark);
+    float3 lime = mix(float3(0.740, 0.870, 0.400), float3(0.740, 0.880, 0.260), dark);
+    float3 deep = mix(float3(0.170, 0.350, 0.170), float3(0.018, 0.075, 0.036), dark);
+    float3 brown = mix(float3(0.580, 0.350, 0.170), float3(0.400, 0.170, 0.050), dark);
+    float3 sun = mix(float3(1.000, 0.950, 0.720), float3(1.000, 0.850, 0.480), dark);
+    // Against a light wood the hairs are dark, against a dark one they glow.
+    float3 fuzz = mix(float3(0.600, 0.400, 0.220), mix(brown, sun, 0.55), dark);
+
+    float lean = -0.62 * cos((date.w / 3600.0 - 6.0) / 24.0 * TAU);
+    float2 toSun = normalize(float2(lean, 0.80));
+    float2 at = float2(-0.075, 0.370);
+    float2 glow = p - float2(lean * 0.55, 0.76);
+    float3 color = mix(abyss, wood, exp(-dot(p - at, p - at) * 1.9) * (0.80 + 0.40 * billow(p * 2.3 + 5.0)));
+    color = mix(color, mix(float3(0.985, 0.985, 0.840), float3(0.170, 0.230, 0.075), dark), 0.75 * exp(-dot(glow, glow) * 5.0));
+
+    // Two more far behind, out of focus.
+    for (int i = 0; i < 2; i++) {
+        float k = float(i);
+        float2 u = p - mix(float2(0.345, 0.655), float2(-0.425, 0.080), k);
+        float size = 0.085 - 0.030 * k;
+        float d = abs(length(u) - size * 0.62) - size * 0.28;
+        float x = abs(u.x - size * 0.80 + 0.12 * u.y * u.y) - size * 0.17;
+        // One soft shape of the two, without a corner where they meet.
+        float post = max(x, u.y);
+        float h = max(0.03 - abs(d - post), 0.0) / 0.03;
+        d = min(d, post) - h * h * 0.0075;
+        color = mix(color, mix(wood, green, 0.42), (1.0 - smoothstep(-0.018, 0.024, d)) * 0.60 * smoothstep(-0.5, 0.2, p.y));
+    }
+
+    float2 q = p - at;
+    float r = length(q);
+    float an = fract(-atan(q.y, q.x) / TAU);     // clockwise from the right, where the stem leaves
+    float through = sat(0.45 + 0.75 * dot(q / WIDE, toSun));
+
+    // The free stem, straight on from the last turn.
+    if (q.y < 0.0) {
+        float y = -q.y;
+        float w = ROOM * STEM * (1.0 + 0.25 * y);
+        float d = q.x - (WIDE + 0.065 * y - 0.22 * y * y);
+        d /= sqrt(1.0 + square(0.065 - 0.44 * y));
+        float gone = 1.0 - smoothstep(0.25, 0.95, y);
+        float along = LONG + y;
+        float hr = max(hairs(d, along, 0.036, px), hairs(-d - w, along + 0.7, 0.036, px) * smoothstep(0.10, 0.22, y));
+        color = mix(color, fuzz, hr * mix(0.45 + 0.45 * through, 0.70, smoothstep(0.0, 0.2, y)) * gone);
+        if (y < 0.36 && d < 0.0 && d > -ROOM * 1.15) {
+            // The dark between the coil and the stem ends softly.
+            color = mix(color, deep, 0.92 * (1.0 - smoothstep(0.0, 0.11, y)) * (1.0 - smoothstep(0.6, 1.1, -d / ROOM)));
+            float4 c = leaflets(-d / ROOM, along, ROOM, through, px, deep, green, lime, sun);
+            color = mix(color, c.rgb * mix(1.0, 0.70, smoothstep(0.0, 0.3, y)), c.a);
+        }
+        float v = -d / w * 2.0 - 1.0;
+        float3 c = skin(clamp(v, -1.0, 1.0), along, through, deep, green, lime, brown, sun);
+        c *= mix(1.0, 0.50 + 0.50 * exp(-y * 2.6), mix(0.55, 1.0, dark));
+        color = mix(color, c, sat((1.0 - abs(v)) * w * 0.5 / px + 0.5) * gone);
+    }
+    if (r < WIDE + 0.06) {
+        float n = floor(TURNS * pow(r / WIDE, 1.0 / 1.22) - an);
+        color = mix(color, deep, (1.0 - smoothstep(0.90, 0.97, r / edge(TURNS - 1.0 + an))) * 0.92);
+        for (int j = 0; j < 2; j++) {
+            float turns = n + float(j) + an;
+            if (turns < 0.02 || turns > TURNS) continue;
+            float R = edge(turns);
+            float room = max(R - edge(turns - 1.0), R * 0.30 + 0.004);
+            float along = LONG * pow(turns / TURNS, 2.22);
+            float s = (R - r) / room;
+            if (turns > TURNS - 1.0 && s < 0.0) {
+                float hr = hairs(-s * room, along, 0.036, px);
+                color = mix(color, fuzz, hr * (0.45 + 0.45 * through) * smoothstep(0.02, 0.12, an));
+            }
+            if (s < -0.1 || s > 1.15) continue;
+            // The next turn out throws its shadow on this one.
+            float shade = turns < TURNS - 1.0 ? mix(0.45, 1.0, smoothstep(-0.02, 0.22, s))
+                : mix(mix(0.45, 1.0, smoothstep(-0.02, 0.22, s)), 1.0, smoothstep(0.0, 0.10, an));
+            float4 c = leaflets(s, along, room, through, px, deep, green, lime, sun);
+            color = mix(color, c.rgb * shade, c.a);
+            float v = s / STEM * 2.0 - 1.0;
+            float on = sat((1.0 - abs(v)) * STEM * 0.5 * room / px + 0.5);
+            if (on > 0.0) color = mix(color, skin(clamp(v, -1.0, 1.0), along, through, deep, green, lime, brown, sun) * shade, on);
+        }
+    }
+    color += dark * float3(0.032, 0.040, 0.010) * exp(-r * r * 9.0);
+    color = mix(color, sun, 0.30 * dust(p, px) * smoothstep(-0.4, 0.5, p.y));
+    return mix(color, abyss, (1.0 - smoothstep(-0.75, -0.10, p.y)) * 0.7);
+}
+
+// How much of the page is the theme's own toward the newest lines, over the log, with fade counted in.
+float ground(float y) {
+    return clamp(fade, 0.0, 1.0) * smoothstep(0.32, 0.80, y);
+}
+
+half4 main(float2 xy) {
+    float4 under = float4(content.eval(xy));
+    float y = xy.y / resolution.y;
+    if (y > 0.80 && wallpaper < 0.5 && fade >= 1.0) return half4(under);
+    // Text and pictures are opaque, and Kolahal draws the page a step under opaque. The color test keeps
+    // the soft edges of letters. Nothing is drawn over either.
+    float3 back = float3(bg.rgb);
+    float amount = (1.0 - clamp(length(under.rgb - back * under.a) * 5.0, 0.0, 1.0)) * (1.0 - step(0.999, under.a));
+    if (amount <= 0.0) return half4(under);
+
+    // A wide screen shows more to both sides, and a low one a little less at the top.
+    float px = 1.0 / min(resolution.x, resolution.y * 0.62);
+    float2 p = float2(xy.x - 0.5 * resolution.x, 0.5 * resolution.y - xy.y) * px;
+    p.y += 0.55 * max(1.0 - 0.5 * resolution.y * px, 0.0);
+    float3 color = paint(p, px);
+    if (wallpaper < 0.5) {
+        // Behind text it keeps its shapes but not its contrast: never bright under light text or dark under
+        // dark text. And it sinks into the page lower down.
+        float3 over = color - back;
+        float l = abs(dot(over, float3(0.30, 0.59, 0.11)));
+        color = back + over * mix(0.60, 0.80, dark) / (1.0 + 1.7 * l);
+        amount *= 1.0 - ground(y);
+    }
+    // Dither, last of all, so the long gradients have no steps: noise of one level of the screen to either side.
+    color = mix(under.rgb, clamp(color, 0.0, 1.0), amount) + (hash2(xy) + hash2(xy + 41.0) - 1.0) / 255.0;
+    float alpha = mix(under.a, 1.0, amount);
+    return half4(float4(clamp(color, 0.0, alpha), alpha));
+}

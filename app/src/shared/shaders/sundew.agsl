@@ -1,0 +1,244 @@
+// @name Sundew
+// @description One round leaf of a sundew against the low sun, every red hair on it with a bead of clear glue that holds the light
+// @author Kolahal
+// @version 1.0
+// @license MIT
+// @requires 1.12.0
+// @tags nature, biology, plant
+// @suits dark good, light good, wallpaper poor
+// @param fade 0.0..1.0 = 1.0 Fade toward the newest lines
+// @animated
+// @fps 8
+//
+// Drosera rotundifolia grows on bogs, where the ground feeds nothing, and catches its food: what looks like dew is
+// glue. A leaf is the size of a fingernail. The hairs in its middle are short and stand toward the eye, those at the
+// rim are long, and when a gnat is caught they bend over it within minutes. Here they only lean a little, in and out.
+//
+// The ninety hairs sit in the pattern of a sunflower's seeds. They are drawn from the rim to the middle, each a bowed
+// line and a bead: the red gland in it, the light gathered at the side away from the sun, and a small bright spot.
+//
+// Every motion makes whole turns in the 6283 seconds after which Kolahal's clock begins again, so it never jumps.
+// Over the log it is calmer and sinks into the page toward the newest lines, as much as `fade` says.
+//
+// What it costs: no marching. A pixel near the leaf asks all ninety hairs, and most answer after a few steps.
+
+uniform shader content;
+uniform float2 resolution;
+uniform float time;
+uniform float dark;
+uniform float wallpaper;
+uniform float fade;
+layout(color) uniform half4 bg;
+
+const float TAU = 6.2831853;
+// Times a whole number, this is a motion that ends where it began when the clock begins again.
+const float WHOLE = 0.001000029;
+
+float sat(float x) {
+    return clamp(x, 0.0, 1.0);
+}
+
+float hash1(float n) {
+    n = fract(n * 0.1031);
+    n *= n + 33.33;
+    n *= n + n;
+    return fract(n);
+}
+
+// A number from 0 to 1 that looks random for each p (Dave Hoskins' hash without sine).
+float hash2(float2 p) {
+    float3 q = fract(float3(p.xyx) * 0.1031);
+    q += dot(q, q.yzx + 33.33);
+    return fract((q.x + q.y) * q.z);
+}
+
+// How much of a line `w` wide to each side covers a pixel e wide, t from its middle. One thinner than a pixel and
+// a half is drawn that wide and fainter instead, so that it doesn't flicker as it moves.
+float strand(float t, float w, float e) {
+    return clamp((max(w, 0.75 * e) - t) / e + 0.5, 0.0, 1.0) * min(1.0, w / (0.75 * e));
+}
+
+// The distance to the line from a to b, and how far along it the nearest point is, 0 to 1.
+float2 segment(float2 p, float2 a, float2 b) {
+    float2 d = b - a;
+    float m = clamp(dot(p - a, d) / dot(d, d), 0.0, 1.0);
+    return float2(length(p - a - d * m), m);
+}
+
+float noise(float2 p) {
+    float2 i = floor(p);
+    float2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash2(i), hash2(i + float2(1.0, 0.0)), f.x),
+               mix(hash2(i + float2(0.0, 1.0)), hash2(i + float2(1.0, 1.0)), f.x), f.y);
+}
+
+// Three octaves, the grid turned at each, so that no squares show.
+float cloudy(float2 p) {
+    float sum = 0.0;
+    float part = 0.5;
+    for (int i = 0; i < 3; i++) {
+        sum += part * noise(p);
+        p = float2(1.6 * p.x - 1.2 * p.y, 1.2 * p.x + 1.6 * p.y) + 7.3;
+        part *= 0.5;
+    }
+    return sum / 0.875;
+}
+
+const float2 LEAF = float2(0.015, 0.355);
+const float RAD = 0.185;
+
+// v turned a little: good enough for the small angles by which the hairs lean.
+float2 leant(float2 v, float a) {
+    return v * (1.0 - 0.5 * a * a) + float2(v.y, -v.x) * a;
+}
+
+// The picture at p, in widths of a phone from the middle of the screen, y up. px is a pixel.
+float3 paint(float2 p, float px) {
+    float3 back = float3(bg.rgb);
+    float beat = time * WHOLE;
+    float3 abyss = mix(mix(float3(0.900, 0.885, 0.840), back, 0.30), mix(float3(0.012, 0.014, 0.010), back * 0.26, 0.35), dark);
+    float3 moss = mix(float3(0.720, 0.800, 0.590), float3(0.052, 0.075, 0.026), dark);
+    float3 sun = mix(float3(1.000, 0.910, 0.660), float3(0.560, 0.300, 0.090), dark);
+    float3 leaf = mix(float3(0.480, 0.680, 0.220), float3(0.340, 0.520, 0.090), dark);
+    float3 lime = mix(float3(0.800, 0.890, 0.420), float3(0.900, 0.880, 0.300), dark);
+    float3 red = mix(float3(0.840, 0.130, 0.170), float3(0.950, 0.090, 0.110), dark);
+    float3 wine = mix(float3(0.500, 0.040, 0.110), float3(0.260, 0.012, 0.035), dark);
+    float3 pearl = mix(float3(1.0), float3(1.000, 0.930, 0.820), dark);
+
+    float2 up = p - float2(0.0, 0.45);
+    float2 low = p - float2(-0.20, 0.66);
+    float3 color = mix(abyss, moss, exp(-dot(up, up) * 2.0));
+    color = mix(color, sun, 0.62 * exp(-dot(low, low) * 7.0));
+    // Lights out of focus behind.
+    for (int i = 0; i < 9; i++) {
+        float k = float(i);
+        float size = 0.030 + 0.050 * hash1(k + 91.0);
+        float d = length(p - float2((hash1(k + 2.0) - 0.5) * 1.1, 0.02 + 0.98 * hash1(k + 55.0))) / size;
+        if (d > 1.05) continue;
+        float3 c = mix(mix(moss, lime, 0.4), mix(red, sun, 0.4), step(0.6, hash1(k + 7.0)));
+        color = mix(color, c, (1.0 - smoothstep(0.80, 1.05, d)) * (0.10 + 0.10 * smoothstep(0.4, 0.95, d)));
+    }
+
+    // The leaf's stalk, down into the dark, with fine hairs.
+    {
+        float y = LEAF.y - p.y;
+        float w = 0.0165 - 0.004 * y;
+        float x = p.x - (LEAF.x - 0.02 + 0.16 * y * y - 0.10 * y);
+        float gone = (1.0 - smoothstep(0.30, 0.95, y)) * step(0.05, y);
+        float v = x / w;
+        float av = abs(v);
+        if (av < 3.4 && gone > 0.0) {
+            float c = p.y * 74.0 + 1.1 * av + (v > 0.0 ? 0.5 : 0.0);
+            float g = hash1(floor(c) + (v > 0.0 ? 400.0 : 0.0));
+            float reach = 1.6 + 1.6 * g;
+            float hr = strand(abs(fract(c) - 0.5 - 0.4 * (g - 0.5)) / 74.0, 0.0010, px) * step(0.9, av) * (1.0 - smoothstep(reach * 0.6, reach, av));
+            color = mix(color, mix(leaf, red, 0.4), hr * 0.55 * gone);
+            float3 c1 = mix(mix(wine, leaf, 0.35) * 0.8, mix(lime, red, 0.35), sat(0.45 - 0.55 * v) * (0.4 + 0.6 * exp(-y * 3.0)));
+            color = mix(color, c1, gone * sat((1.0 - av) * w / px + 0.5));
+        }
+    }
+
+    float2 q = p - LEAF;
+    float r = length(q * float2(1.0, 1.06));
+    color += dark * float3(0.070, 0.022, 0.014) * exp(-r * r * 16.0);
+    if (r > 0.50) return mix(color, abyss, (1.0 - smoothstep(-0.70, -0.02, p.y)) * 0.75);
+
+    // The hairs at the rim first, then the leaf, then those in the middle, which stand toward the eye.
+    for (int i = 0; i < 90; i++) {
+        float k = 89.0 - float(i);
+        if (i == 52 && r < RAD * 1.05) {
+            // The leaf itself, lit through.
+            float an = atan(q.y, q.x);
+            float d = RAD * (1.0 + 0.025 * sin(an * 7.0)) - r;
+            float rough = cloudy(q * 34.0);
+            float vein = pow(0.5 + 0.5 * cos(an * 9.0 + 2.0 * rough), 14.0) * smoothstep(0.02, 0.08, r);
+            float through = sat(0.62 + dot(q, float2(-1.484, 2.226)) - 0.45 * (rough - 0.4));
+            float3 c = mix(leaf * mix(0.70, 0.32, dark), lime, through);
+            c = mix(c, mix(red, lime, 0.25), 0.55 * smoothstep(0.55, 1.0, r / RAD) + 0.25 * vein);
+            c = mix(c, pearl, 0.30 * (1.0 - smoothstep(0.0, 0.012, d)) * through);
+            color = mix(color, c, sat(d / px + 0.5) * 0.97);
+        }
+        float x = pow((k + 0.6) / 90.0, 0.44);
+        // On a ring too far away: nothing more to work out.
+        if (abs(r - RAD * x) > 0.110 + 0.217 * x * x * x * x) continue;
+        float g = hash1(k + 5.0);
+        float a = k * 2.399963 + 0.25 * (g - 0.5);
+        float2 dir = float2(cos(a), sin(a));
+        float2 u = q - dir * RAD * x * float2(1.0, 0.94);
+        float L = 0.022 + 0.185 * x * x * x * x * (0.62 + 0.55 * g);
+        // Too far away, before anything dear is worked out.
+        float reach = L + 0.075;
+        if (dot(u, u) > reach * reach) continue;
+        float g2 = hash1(k + 301.0);
+        float lean = 0.12 * sin(beat * (90.0 + floor(50.0 * g)) + g2 * 6.0);
+        float2 knee = leant(dir, lean + 0.12 * (g2 - 0.5)) * L * 0.55 + float2(0.0, 0.004);
+        float2 tip = leant(dir, lean * 1.6 + 0.30 * (g2 - 0.5)) * L + float2(0.0, 0.016 + 0.05 * L);
+        float along = clamp(dot(u, tip) / dot(tip, tip), 0.0, 1.0);
+        // It bows to the side by as much as the knee stands off the straight line.
+        float2 aside = float2(tip.y, -tip.x) / dot(tip, tip);
+        float d = length(u - tip * along - aside * dot(knee, float2(tip.y, -tip.x)) * 4.0 * along * (1.0 - along));
+        float w = mix(0.0058, 0.0026, along);
+        if (d < w * 3.0) {
+            if (k < 38.0) color = mix(color, wine, 0.35 * (1.0 - smoothstep(w, w * 3.0, d)));
+            float3 hc = mix(mix(leaf, red, 0.35 + 0.65 * along), mix(red, sun, 0.55), sat(0.55 - d / w * 0.6 - 0.17 * dir.x));
+            color = mix(color, hc, strand(d, w, px));
+        }
+        // The bead: clear, with the gland in it.
+        float size = (0.0145 + 0.0100 * g) * (0.72 + 0.50 * x);
+        float2 v = (u - tip) / size;
+        v.y *= 0.94;
+        float b = length(v);
+        if (b > 3.0) continue;
+        float shine = sat((3.0 - b) * 0.5);
+        color += dark * red * 0.13 * shine * shine * step(1.0, b);
+        float cover = sat((1.0 - b) * size / px + 0.5);
+        if (cover <= 0.0) continue;
+        float z = sqrt(max(1.0 - b * b, 0.0));
+        // The gland is the end of the hair itself, a little swollen, and reaches to the bead's middle.
+        float2 gland = segment(v, -dir, -dir * 0.04);
+        float core = 1.0 - smoothstep(0.10, 0.36, gland.x - 0.10 * gland.y);
+        float gather = pow(sat(dot(v, float2(0.490, -0.872))), 1.6) * smoothstep(0.25, 0.85, b);
+        float3 bc = mix(mix(color, red, 0.38), mix(red, pearl, 0.48), 0.30 + 0.3 * z);
+        bc = mix(bc, mix(wine, red, sat(0.45 - v.x * 0.4 + v.y * 0.6)), core * 0.92);
+        bc = mix(bc, mix(red, pearl, 0.72), sat(gather * 1.15));
+        bc = mix(bc, wine * mix(1.0, 0.7, dark), 0.45 * smoothstep(0.76, 1.0, b) * (1.0 - gather));
+        bc = mix(bc, pearl, 1.0 - smoothstep(0.14, 0.27, length(v - float2(-0.34, 0.42))));
+        color = mix(color, bc, cover);
+    }
+    return mix(color, abyss, (1.0 - smoothstep(-0.70, -0.02, p.y)) * 0.75);
+}
+
+// How much of the page is the theme's own toward the newest lines, over the log, with fade counted in.
+float ground(float y) {
+    return clamp(fade, 0.0, 1.0) * smoothstep(0.32, 0.80, y);
+}
+
+half4 main(float2 xy) {
+    float4 under = float4(content.eval(xy));
+    float y = xy.y / resolution.y;
+    if (y > 0.80 && wallpaper < 0.5 && fade >= 1.0) return half4(under);
+    // Text and pictures are opaque, and Kolahal draws the page a step under opaque. The color test keeps
+    // the soft edges of letters. Nothing is drawn over either.
+    float3 back = float3(bg.rgb);
+    float amount = (1.0 - clamp(length(under.rgb - back * under.a) * 5.0, 0.0, 1.0)) * (1.0 - step(0.999, under.a));
+    if (amount <= 0.0) return half4(under);
+
+    // A wide screen shows more to both sides, and a low one a little less at the top.
+    float px = 1.0 / min(resolution.x, resolution.y * 0.62);
+    float2 p = float2(xy.x - 0.5 * resolution.x, 0.5 * resolution.y - xy.y) * px;
+    p.y += 0.55 * max(1.0 - 0.5 * resolution.y * px, 0.0);
+    float3 color = paint(p, px);
+    if (wallpaper < 0.5) {
+        // Behind text it keeps its shapes but not its contrast: never bright under light text or dark under
+        // dark text. And it sinks into the page lower down.
+        float3 over = color - back;
+        float l = abs(dot(over, float3(0.30, 0.59, 0.11)));
+        color = back + over * mix(0.60, 0.80, dark) / (1.0 + 1.7 * l);
+        amount *= 1.0 - ground(y);
+    }
+    // Dither, last of all, so the long gradients have no steps: noise of one level of the screen to either side.
+    color = mix(under.rgb, clamp(color, 0.0, 1.0), amount) + (hash2(xy) + hash2(xy + 41.0) - 1.0) / 255.0;
+    float alpha = mix(under.a, 1.0, amount);
+    return half4(float4(clamp(color, 0.0, alpha), alpha));
+}

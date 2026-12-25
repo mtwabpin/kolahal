@@ -3,13 +3,13 @@
 -- @icon apps
 -- @desc The apps you haven't opened for a month, to tidy up: a widget. Its page lists every one
 -- @author Kolahal
--- @version 1.5
+-- @version 1.6
 -- @widget list 4x2
 -- @page list
 -- @uses usage
--- @option days 30 How long an app is not opened to count, in days (7 to 365)
+-- @option days 30 [number 7..365 days] How long an app is not opened to count
 -- @tags apps, usage, storage, list
--- @requires 0.5.38
+-- @requires 1.18.0
 --
 -- Usage:
 --   gui unused-apps     its page: every app not opened for 30 days or more

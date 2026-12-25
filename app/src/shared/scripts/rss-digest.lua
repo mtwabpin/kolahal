@@ -2,13 +2,13 @@
 -- @icon feed
 -- @desc New items from several feeds in one run, each line named after its feed
 -- @author Kolahal
--- @version 1.9
--- @requires 0.4.7
+-- @version 1.10
+-- @requires 1.18.0
 -- @every 1h
 -- @notify
 -- @tags feeds, rss, news
 -- @option feeds "https://lobste.rs/rss https://lwn.net/headlines/rss https://feeds.arstechnica.com/arstechnica/index" Feed addresses, separated by spaces
--- @option per_feed 5 The most new items it logs from one feed
+-- @option per_feed 5 [number 1.. items] The most new items it logs from one feed
 -- @uses internet
 -- @connects *
 --

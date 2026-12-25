@@ -5,15 +5,15 @@
 // @title Flashcards
 // @icon style
 // @author Kolahal
-// @version 1.0
+// @version 1.1
 // @widget deck 4x2
 // @page
 // @web review.html
 // @share text
 // @uses clipboard
-// @option new 10 New cards a day, at most
+// @option new 10 [number 0..1000 cards] New cards a day, at most
 // @tags flashcards, cards, learning, vocabulary, language, memory, spaced repetition, Leitner, study
-// @requires 1.16.0
+// @requires 1.18.0
 //
 // Usage:
 //   cards                             how many cards are due, and your decks

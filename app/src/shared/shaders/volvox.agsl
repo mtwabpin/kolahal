@@ -1,0 +1,296 @@
+// @name Volvox
+// @description A hollow ball of some two thousand green cells rolls slowly through pond water, with its daughters inside it
+// @author Kolahal
+// @version 1.0
+// @license MIT
+// @requires 1.12.0
+// @tags nature, biology, microscope, calm
+// @suits dark good, light good, wallpaper poor
+// @param fade 0.0..1.0 = 1.0 Fade toward the newest lines
+// @animated
+// @fps 20
+//
+// A colony about a millimeter wide. Each cell sits in its own room of clear jelly and beats two whips, and together
+// they roll the ball. New colonies grow inside and stay there until the old one bursts.
+//
+// The ball is seen from both sides: the far wall first, then the daughters, then the near wall. A pixel finds its row
+// of cells and its place in the row and asks the nine cells around it; the two nearest say where the wall between two
+// rooms runs. The daughters turn with the ball, and a pixel draws the nearest three it meets, the farthest first.
+//
+// Every motion makes whole turns in the 6283 seconds after which Kolahal's clock begins again, so it never jumps.
+// Over the log it is calmer and sinks into the page toward the newest lines, as much as `fade` says.
+//
+// What it costs: no marching. Two walls of nine cells for a pixel on the ball, one more wall for each daughter there.
+
+uniform shader content;
+uniform float2 resolution;
+uniform float time;
+uniform float dark;
+uniform float wallpaper;
+uniform float fade;
+layout(color) uniform half4 bg;
+
+const float TAU = 6.2831853;
+// Times a whole number, this is a motion that ends where it began when the clock begins again.
+const float WHOLE = 0.001000029;
+
+float square(float x) {
+    return x * x;
+}
+
+float hash1(float n) {
+    n = fract(n * 0.1031);
+    n *= n + 33.33;
+    n *= n + n;
+    return fract(n);
+}
+
+// A number from 0 to 1 that looks random for each p (Dave Hoskins' hash without sine).
+float hash2(float2 p) {
+    float3 q = fract(float3(p.xyx) * 0.1031);
+    q += dot(q, q.yzx + 33.33);
+    return fract((q.x + q.y) * q.z);
+}
+
+float2 turned(float2 p, float a) {
+    float c = cos(a);
+    float s = sin(a);
+    return float2(c * p.x + s * p.y, c * p.y - s * p.x);
+}
+
+// How much of a pixel e wide lies inside an edge that is d away, d above 0 being inside.
+float cover(float d, float e) {
+    return clamp(d / e + 0.5, 0.0, 1.0);
+}
+
+// How much of a line `w` wide to each side covers a pixel e wide, t from its middle. One thinner than a pixel and
+// a half is drawn that wide and fainter instead, so that it doesn't flicker as it moves.
+float strand(float t, float w, float e) {
+    return clamp((max(w, 0.75 * e) - t) / e + 0.5, 0.0, 1.0) * min(1.0, w / (0.75 * e));
+}
+
+// Specks at two depths, sinking slowly.
+float3 specks(float3 color, float2 p, float px, float3 tint) {
+    for (int i = 0; i < 2; i++) {
+        float k = float(i);
+        float sc = 13.0 - 7.0 * k;
+        float rows = 624.0 - 172.0 * k;
+        float2 g = p * sc + float2(0.35 * sin(time * WHOLE * 40.0 + k), time * rows / 6283.0);
+        float2 id = float2(floor(g.x), mod(floor(g.y), rows));
+        float h = hash2(id + 60.0 + k * 9.0);
+        if (h > 0.70) {
+            float2 off = fract(g) - 0.25 - 0.5 * float2(hash2(id + 5.0), hash2(id + 17.0));
+            float r = (0.018 - 0.005 * k) * (0.5 + 3.0 * (h - 0.70));
+            float soft = 1.0 - smoothstep(r, r + sc * px * 1.3, length(off));
+            color = mix(color, tint, soft * 0.45 * smoothstep(-1.1, 0.4, p.y));
+        }
+    }
+    return color;
+}
+
+// The wall of a ball at P, with so many rows of cells: x the cells, y the walls between rooms, z loose light.
+float3 wall(float3 P, float rows, float e) {
+    float la = acos(clamp(P.y, -1.0, 1.0)) / (TAU * 0.5) * rows;
+    float lo = atan(P.z, P.x) / TAU + 0.5;
+    float a = 9.0;
+    float b = 9.0;
+    float key = 0.0;
+    for (int j = 0; j < 3; j++) {
+        float row = floor(la) + float(j) - 1.0;
+        if (row < 0.0 || row > rows - 1.0) continue;
+        float th = (row + 0.5) / rows * TAU * 0.5;
+        float n = max(floor(sin(th) * rows * 2.0 + 0.5), 3.0);
+        float base = floor(lo * n);
+        for (int i = 0; i < 3; i++) {
+            float id = base + float(i) - 1.0;
+            float k = mod(id, n) + row * 97.0;
+            float az = (id + 0.5 + 0.45 * (hash1(k + 3.0) - 0.5)) / n * TAU - TAU * 0.5;
+            float tt = th + 0.45 * (hash1(k + 71.0) - 0.5) / rows * TAU * 0.5;
+            float d = length(P - float3(sin(tt) * cos(az), cos(tt), sin(tt) * sin(az)));
+            if (d < a) {
+                b = a;
+                a = d;
+                key = k;
+            } else {
+                b = min(b, d);
+            }
+        }
+    }
+    float s = TAU * 0.5 / rows;
+    a /= s;
+    b /= s;
+    e /= s;
+    float r = 0.17 + 0.06 * hash1(key + 9.0);
+    // Where the rooms are nearly as small as a pixel, their walls go over into an even veil.
+    float seam = mix(1.0 - smoothstep(0.03, 0.08 + e, b - a), 0.25, smoothstep(0.35, 0.8, e));
+    return float3(cover(r - a, max(e, 0.02)), seam, exp(-a * a * 6.0));
+}
+
+// From the eye's axes to the ball's own, and back.
+float3 toBall(float3 v) {
+    v.xz = turned(v.xz, time * WHOLE * 60.0);
+    v.yz = turned(v.yz, 0.55);
+    return v;
+}
+
+float3 fromBall(float3 v) {
+    v.yz = turned(v.yz, -0.55);
+    v.xz = turned(v.xz, -time * WHOLE * 60.0);
+    return v;
+}
+
+// One daughter over the color: q the place on the ball, w its middle and how big it is.
+float3 daughter(float3 color, float2 q, float4 w, float k, float e, float3 leaf, float3 bright) {
+    float R = w.w;
+    float2 u = (q - w.xy) / R;
+    float d = length(u);
+    float close = clamp(0.5 + 0.5 * w.z / 0.6, 0.0, 1.0);
+    float cv = cover(1.0 - d, e / R);
+    if (cv <= 0.0) return color;
+    float2 c = d > 0.99 ? u * 0.99 / d : u;
+    float z = sqrt(max(1.0 - dot(c, c), 0.0));
+    float l = clamp(0.42 + 0.62 * dot(float3(c, z), float3(-0.517, 0.775, 0.362)), 0.0, 1.0);
+    float3 s = mix(leaf * mix(0.62, 0.30, dark), mix(leaf, bright, 0.45), l * l);
+    float3 V = float3(c, z);
+    V.xz = turned(V.xz, k + time * WHOLE * 90.0);
+    V.yz = turned(V.yz, k * 1.7);
+    float3 g = wall(V, 13.0, e / R / max(z, 0.3));
+    s = mix(s, mix(leaf, bright, 0.35 + 0.65 * l), clamp(g.x * 0.85 + g.z * 0.25, 0.0, 1.0));
+    s = mix(s, bright, 0.5 * square(1.0 - z) * l);
+    return mix(color, s, cv * mix(0.55, 0.96, close));
+}
+
+// The colony at q, its radius being 1.
+float3 colony(float3 color, float2 q, float e, float3 leaf, float3 bright, float3 glass) {
+    float r = length(q);
+    float t = time * WHOLE;
+    // The whips, beating in waves that run round the ball.
+    if (r > 0.97 && r < 1.16) {
+        float a = atan(q.y, q.x);
+        float c = a / TAU * 210.0 + (r - 1.0) * 9.0 * sin(a * 9.0 - t * 2600.0);
+        float gap = TAU / 210.0;
+        float whip = strand(abs(fract(c) - 0.5) * gap, 0.0044, e);
+        whip *= 1.0 - smoothstep(1.02, 1.09 + 0.05 * hash1(floor(c) + 300.0), r);
+        color = mix(color, mix(mix(leaf, glass, 0.30), glass, dark), whip * mix(0.60, 0.48, dark));
+    }
+    if (r > 1.0 + e) return color;
+    float2 c = r > 0.996 ? q * 0.996 / r : q;
+    float z = sqrt(max(1.0 - dot(c, c), 0.0));
+    float on = cover(1.0 - r, e);
+    float lit = 0.55 + 0.45 * dot(c, float2(-0.530, 0.848));
+    float slant = e * 0.8 / max(z, 0.25);
+    float3 s = mix(color, leaf, mix(0.20, 0.16, dark) * (0.6 + lit));
+    float3 w = wall(toBall(float3(c, -z)), 34.0, slant);
+    s = mix(s, mix(leaf, bright, 0.25), clamp(w.x * 0.50 + w.z * 0.14 + w.y * 0.05, 0.0, 1.0));
+
+    // The three daughters nearest to the eye at this pixel, and green light around each. They never touch, so their
+    // order never jumps.
+    float4 first = float4(0.0, 0.0, -9.0, 1.0);
+    float4 second = first;
+    float4 third = first;
+    float k1 = 0.0;
+    float k2 = 0.0;
+    float k3 = 0.0;
+    for (int i = 0; i < 7; i++) {
+        float k = float(i);
+        float g = hash1(k + 4.0);
+        float a = k * 2.4 + 0.5;
+        float3 o = fromBall(float3(0.515 * sin(a) * (0.7 + 0.4 * g), 0.92 * (-0.34 + 0.15 * k - 0.05 * g), 0.515 * cos(a)));
+        float R = 0.17 + 0.09 * g;
+        float2 off = q - o.xy;
+        float d = length(off) / R;
+        if (d > 1.5) continue;
+        s = mix(s, leaf, exp(-max(d - 1.0, 0.0) * 6.0) * (1.0 - smoothstep(1.2, 1.5, d)) * 0.26);
+        if (d > 1.0 + e / R) continue;
+        if (o.z > first.z) {
+            third = second;
+            k3 = k2;
+            second = first;
+            k2 = k1;
+            first = float4(o, R);
+            k1 = k;
+        } else if (o.z > second.z) {
+            third = second;
+            k3 = k2;
+            second = float4(o, R);
+            k2 = k;
+        } else if (o.z > third.z) {
+            third = float4(o, R);
+            k3 = k;
+        }
+    }
+    if (third.z > -8.0) s = daughter(s, q, third, k3, e, leaf, bright);
+    if (second.z > -8.0) s = daughter(s, q, second, k2, e, leaf, bright);
+    if (first.z > -8.0) s = daughter(s, q, first, k1, e, leaf, bright);
+
+    w = wall(toBall(float3(c, z)), 34.0, slant);
+    s = mix(s, glass, w.y * (0.07 + 0.20 * square(1.0 - z)));
+    s = mix(s, mix(leaf, bright, clamp(0.35 + 0.65 * lit, 0.0, 1.0)), clamp(w.x * 0.95 + w.z * 0.20, 0.0, 1.0));
+    // The jelly's edge, and a window's light on it.
+    float rim = pow(max(1.0 - z, 0.0), 2.2);
+    s = mix(s, mix(mix(leaf, glass, 0.45), mix(glass, bright, 0.25), dark), rim * (0.22 + 0.50 * lit));
+    float2 h = turned(q - float2(-0.42, 0.60), -0.60) * float2(4.0, 13.0);
+    s = mix(s, glass, 0.22 * exp(-dot(h, h)));
+    return mix(color, s, on);
+}
+
+// The picture at p, in widths of a phone from the middle of the screen, y up. px is a pixel.
+float3 paint(float2 p, float px) {
+    float3 back = float3(bg.rgb);
+    float t = time * WHOLE;
+    float3 abyss = mix(mix(float3(0.885, 0.915, 0.885), back, 0.30), mix(float3(0.006, 0.016, 0.016), back * 0.26, 0.30), dark);
+    float3 pond = mix(float3(0.770, 0.890, 0.810), float3(0.026, 0.088, 0.070), dark);
+    float3 leaf = mix(float3(0.270, 0.590, 0.215), float3(0.160, 0.560, 0.150), dark);
+    float3 bright = mix(float3(0.540, 0.800, 0.230), float3(0.800, 1.000, 0.420), dark);
+    float3 glass = mix(float3(1.0), float3(0.720, 0.950, 0.880), dark);
+
+    float2 at = float2(-0.030 + 0.012 * sin(t * 90.0), 0.315 + 0.012 * sin(t * 130.0));
+    float2 o = p - at;
+    float2 lamp = o - float2(-0.10, 0.20);
+    float3 color = mix(abyss, pond, exp(-dot(lamp, lamp) * 2.2));
+    // Two more far off, out of focus.
+    for (int i = 0; i < 2; i++) {
+        float k = float(i);
+        float2 m = mix(float2(0.36, 0.86), float2(-0.40, -0.16), k) + 0.01 * sin(t * 80.0 + k);
+        float d = length(p - m) / (0.105 - 0.045 * k);
+        color = mix(color, mix(pond, leaf, 0.75), (1.0 - smoothstep(0.75, 1.15, d)) * (0.30 + 0.35 * smoothstep(0.3, 0.95, d)));
+    }
+    color = colony(color, o / 0.375, px / 0.375, leaf, bright, glass);
+    color += dark * float3(0.020, 0.060, 0.022) * exp(-length(o) * 3.0);
+    color = specks(color, p, px, mix(float3(0.60, 0.72, 0.62), float3(0.35, 0.55, 0.45), dark));
+    return mix(color, abyss, (1.0 - smoothstep(-0.80, -0.08, p.y)) * 0.6);
+}
+
+// How much of the page is the theme's own toward the newest lines, over the log, with fade counted in.
+float ground(float y) {
+    return clamp(fade, 0.0, 1.0) * smoothstep(0.32, 0.80, y);
+}
+
+half4 main(float2 xy) {
+    float4 under = float4(content.eval(xy));
+    float y = xy.y / resolution.y;
+    if (y > 0.80 && wallpaper < 0.5 && fade >= 1.0) return half4(under);
+    // Text and pictures are opaque, and Kolahal draws the page a step under opaque. The color test keeps
+    // the soft edges of letters. Nothing is drawn over either.
+    float3 back = float3(bg.rgb);
+    float amount = (1.0 - clamp(length(under.rgb - back * under.a) * 5.0, 0.0, 1.0)) * (1.0 - step(0.999, under.a));
+    if (amount <= 0.0) return half4(under);
+
+    // A wide screen shows more to both sides, and a low one a little less at the top.
+    float px = 1.0 / min(resolution.x, resolution.y * 0.62);
+    float2 p = float2(xy.x - 0.5 * resolution.x, 0.5 * resolution.y - xy.y) * px;
+    p.y += 0.55 * max(1.0 - 0.5 * resolution.y * px, 0.0);
+    float3 color = paint(p, px);
+    if (wallpaper < 0.5) {
+        // Behind text it keeps its shapes but not its contrast: never bright under light text or dark under
+        // dark text. And it sinks into the page lower down.
+        float3 over = color - back;
+        float l = abs(dot(over, float3(0.30, 0.59, 0.11)));
+        color = back + over * mix(0.60, 0.64, dark) / (1.0 + 1.7 * l);
+        amount *= 1.0 - ground(y);
+    }
+    // Dither, last of all, so the long gradients have no steps: noise of one level of the screen to either side.
+    color = mix(under.rgb, clamp(color, 0.0, 1.0), amount) + (hash2(xy) + hash2(xy + 41.0) - 1.0) / 255.0;
+    float alpha = mix(under.a, 1.0, amount);
+    return half4(float4(clamp(color, 0.0, alpha), alpha));
+}

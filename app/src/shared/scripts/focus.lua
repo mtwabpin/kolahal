@@ -5,17 +5,17 @@
 -- @title Focus
 -- @icon timer
 -- @author Kolahal
--- @version 1.0
+-- @version 1.1
 -- @widget countdown 2x2
 -- @page page
 -- @uses schedule
 -- @notify
--- @option work 25 Minutes of work in a round, 5 to 180
--- @option break 5 Minutes of a break, 5 to 60
--- @option long 15 Minutes of the long break, 5 to 120
--- @option every 4 A long break after this many rounds; 0 for none
+-- @option work 25 [number 5..180 minutes] Work in a round
+-- @option break 5 [number 5..60 minutes] A break
+-- @option long 15 [number 5..120 minutes] The long break
+-- @option every 4 [number 0..20 rounds] A long break after this many rounds; 0 for none
 -- @tags focus, timer, work, break, rounds
--- @requires 1.16.0
+-- @requires 1.18.0
 --
 -- Usage:
 --   focus               what is on, and the rounds

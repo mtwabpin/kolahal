@@ -1,0 +1,240 @@
+// @name Star alga
+// @description A single green cell cut into a star of lobes, two halves that mirror each other, turning in still water
+// @author Kolahal
+// @version 1.0
+// @license MIT
+// @requires 1.12.0
+// @tags nature, biology, microscope, calm
+// @suits dark good, light good, wallpaper poor
+// @param fade 0.0..1.0 = 1.0 Fade toward the newest lines
+// @animated
+// @fps 12
+//
+// Micrasterias, one cell a fifth of a millimeter wide that lives in bog pools. Its two halves are mirror images, cut
+// again and again into smaller lobes. Each holds one thick green leaf with round stores of starch in it, the nucleus
+// sits in the narrow middle, and fine grains stream along the clear edge.
+//
+// The shape is a disk with slits cut into it. A quarter is worked out and mirrored twice, and of the slits that repeat
+// at even steps only the nearest is measured. The distance to the edge gives the light, the ridges and the clear rim.
+//
+// Every motion makes whole turns in the 6283 seconds after which Kolahal's clock begins again, so it never jumps.
+// Over the log it is calmer and sinks into the page toward the newest lines, as much as `fade` says.
+//
+// What it costs: no marching. Nine distances to a slit, three times over, for a pixel on the cell.
+
+uniform shader content;
+uniform float2 resolution;
+uniform float time;
+uniform float dark;
+uniform float wallpaper;
+uniform float fade;
+layout(color) uniform half4 bg;
+
+const float TAU = 6.2831853;
+// Times a whole number, this is a motion that ends where it began when the clock begins again.
+const float WHOLE = 0.001000029;
+
+float square(float x) {
+    return x * x;
+}
+
+float hash1(float n) {
+    n = fract(n * 0.1031);
+    n *= n + 33.33;
+    n *= n + n;
+    return fract(n);
+}
+
+// A number from 0 to 1 that looks random for each p (Dave Hoskins' hash without sine).
+float hash2(float2 p) {
+    float3 q = fract(float3(p.xyx) * 0.1031);
+    q += dot(q, q.yzx + 33.33);
+    return fract((q.x + q.y) * q.z);
+}
+
+float noise(float2 p) {
+    float2 i = floor(p);
+    float2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash2(i), hash2(i + float2(1.0, 0.0)), f.x),
+               mix(hash2(i + float2(0.0, 1.0)), hash2(i + float2(1.0, 1.0)), f.x), f.y);
+}
+
+float2 turned(float2 p, float a) {
+    float c = cos(a);
+    float s = sin(a);
+    return float2(c * p.x + s * p.y, c * p.y - s * p.x);
+}
+
+// How much of a pixel e wide lies inside an edge that is d away, d above 0 being inside.
+float cover(float d, float e) {
+    return clamp(d / e + 0.5, 0.0, 1.0);
+}
+
+// Specks at two depths, sinking slowly.
+float3 specks(float3 color, float2 p, float px, float3 tint) {
+    for (int i = 0; i < 2; i++) {
+        float k = float(i);
+        float sc = 13.0 - 7.0 * k;
+        float rows = 624.0 - 172.0 * k;
+        float2 g = p * sc + float2(0.35 * sin(time * WHOLE * 40.0 + k), time * rows / 6283.0);
+        float2 id = float2(floor(g.x), mod(floor(g.y), rows));
+        float h = hash2(id + 60.0 + k * 9.0);
+        if (h > 0.70) {
+            float2 off = fract(g) - 0.25 - 0.5 * float2(hash2(id + 5.0), hash2(id + 17.0));
+            float r = (0.018 - 0.005 * k) * (0.5 + 3.0 * (h - 0.70));
+            float soft = 1.0 - smoothstep(r, r + sc * px * 1.3, length(off));
+            color = mix(color, tint, soft * 0.45 * smoothstep(-1.1, 0.4, p.y));
+        }
+    }
+    return color;
+}
+
+// How far u is from a slit that begins r0 out along x and opens toward the edge.
+float slit(float2 u, float r0, float open) {
+    float x = u.x - r0;
+    return x > 0.0 ? abs(u.y) - 0.005 - open * 0.30 * x - open * 1.6 * x * x * x : length(float2(x, u.y)) - 0.005;
+}
+
+float2 along(float2 q, float2 way) {
+    return float2(dot(q, way), way.x * q.y - way.y * q.x);
+}
+
+// Above 0 inside the cell, its radius being 1.
+float inside(float2 q) {
+    q = abs(q);
+    float r = length(q);
+    float a = atan(q.y, q.x);
+    float d = 1.0 - r + 0.030 * cos(a * 4.0);
+    // The cut between the halves, and the four deep ones of a quarter.
+    d = min(d, slit(q, 0.15, 0.040));
+    d = min(d, slit(along(q, float2(0.3624, 0.9320)), 0.27, 0.130));
+    d = min(d, slit(along(q, float2(0.8309, 0.5564)), 0.40, 0.055));
+    d = min(d, slit(along(q, float2(0.9553, 0.2955)), 0.60, 0.070));
+    d = min(d, slit(along(q, float2(0.6372, 0.7707)), 0.58, 0.070));
+    if (r > 0.70) {
+        // The small ones come at even steps: only the nearest counts.
+        float b = a - 0.157 - 0.290 * clamp(floor((a - 0.157) / 0.290 + 0.5), 0.0, 3.0);
+        d = min(d, slit(r * float2(cos(b), sin(b)), 0.79, 0.110));
+        b = a - 0.080 - 0.1455 * clamp(floor((a - 0.080) / 0.1455 + 0.5), 0.0, 7.0);
+        d = min(d, slit(r * float2(cos(b), sin(b)), 0.915, 0.900));
+        d = min(d, slit(q.yx, 0.860, 1.200));
+        d = min(d, slit(along(q, float2(0.1994, 0.9799)), 0.910, 0.900));
+    }
+    return d;
+}
+
+// The picture at p, in widths of a phone from the middle of the screen, y up. px is a pixel.
+float3 paint(float2 p, float px) {
+    float3 back = float3(bg.rgb);
+    float t = time * WHOLE;
+    float3 abyss = mix(mix(float3(0.905, 0.910, 0.875), back, 0.30), mix(float3(0.010, 0.014, 0.020), back * 0.26, 0.30), dark);
+    float3 pond = mix(float3(0.820, 0.890, 0.830), float3(0.030, 0.072, 0.078), dark);
+    float3 deep = mix(float3(0.150, 0.430, 0.170), float3(0.020, 0.170, 0.060), dark);
+    float3 leaf = mix(float3(0.370, 0.690, 0.220), float3(0.150, 0.620, 0.130), dark);
+    float3 lime = mix(float3(0.740, 0.900, 0.380), float3(0.830, 1.000, 0.380), dark);
+    float3 glass = mix(float3(1.0), float3(0.740, 0.940, 0.960), dark);
+
+    float2 at = float2(0.0, 0.330 + 0.008 * sin(t * 110.0));
+    float2 o = p - at;
+    float3 color = mix(abyss, pond, exp(-dot(o, o) * 2.3));
+    // Crescent cells behind, out of focus.
+    for (int i = 0; i < 3; i++) {
+        float k = float(i);
+        float2 m = i == 0 ? float2(0.33, 0.88) : (i == 1 ? float2(-0.36, -0.13) : float2(0.38, -0.22));
+        float2 u = turned(p - m - 0.01 * sin(t * 70.0 + k), 0.7 + k * 1.9 + 0.1 * sin(t * 50.0));
+        u.y += 2.2 * u.x * u.x;
+        float w = 0.026 * (1.0 - square(clamp(abs(u.x) / 0.15, 0.0, 1.0))) * (1.0 - 0.25 * k);
+        float cv = (1.0 - smoothstep(w * 0.4, w + 0.014, abs(u.y))) * (1.0 - smoothstep(0.12, 0.16, abs(u.x)));
+        color = mix(color, mix(pond, leaf, 0.55), cv * 0.55);
+    }
+
+    float R = 0.400;
+    float e = px / R;
+    float lean = 0.32 + 0.10 * sin(t * 40.0);
+    float2 q = turned(o, lean) / R;
+    float r = length(q);
+    if (r < 1.25) {
+        float d = inside(q);
+        float on = cover(d, e);
+        if (on > 0.0) {
+            // Which way the edge falls off, so that the light from the upper left rounds each lobe.
+            float base = min(d, 0.09);
+            float2 g = float2(min(inside(q + float2(0.014, 0.0)), 0.09) - base, min(inside(q + float2(0.0, 0.014)), 0.09) - base) / 0.014;
+            float l = clamp(0.5 - 0.55 * dot(g, turned(float2(-0.530, 0.848), lean)), 0.0, 1.0);
+            float3 s = mix(color, mix(pond, glass, 0.35), 0.45);
+            // The green leaf: one in each half, thick and ridged.
+            float2 n = turned(q, 0.6);
+            float grain = noise(n * 34.0) * 0.6 + noise(n.yx * 80.0 + 9.0) * 0.4;
+            float leafy = smoothstep(0.009, 0.022, d + 0.008 * (grain - 0.5)) * smoothstep(0.022, 0.040, abs(q.y));
+            float ridge = 0.5 + 0.5 * cos(d * 118.0 + 2.0 * grain);
+            float thick = 1.0 - smoothstep(0.15, 0.95, r);
+            float3 c = mix(deep, leaf, clamp(0.12 + 0.62 * l + 0.28 * ridge * (0.5 + l), 0.0, 1.0));
+            c = mix(c, lime, clamp(0.42 * l * l * ridge + 0.24 * thick * grain, 0.0, 1.0));
+            c = mix(c, deep, 0.55 * smoothstep(0.60, 0.80, grain) * (0.6 + 0.4 * thick));
+            // Round stores of starch, each a small ball with light from the upper left.
+            float2 cg = q * 8.5;
+            float2 ci = floor(cg);
+            float2 pv = fract(cg) - 0.5 - 0.42 * (float2(hash2(ci + 50.0), hash2(ci + 90.0)) - 0.5);
+            float pd = length(pv);
+            float pr = 0.17 + 0.08 * hash2(ci + 57.0);
+            float room = smoothstep(0.05, 0.08, d) * step(0.25, hash2(ci + 140.0));
+            float store = (1.0 - smoothstep(pr - 0.02 - 8.5 * e, pr + 0.02, pd)) * room;
+            float shine = clamp(0.55 + 0.45 * dot(pv / pr, turned(float2(-0.530, 0.848), lean)), 0.0, 1.0);
+            c = mix(c, deep, (1.0 - smoothstep(pr, pr * 1.5, pd)) * 0.45 * room);
+            c = mix(c, mix(leaf, lime, 0.35 + 0.65 * shine), store * (0.75 + 0.25 * l));
+            s = mix(s, c, leafy * 0.97);
+            // The nucleus in the narrow middle.
+            float nd = length(q * float2(1.0, 1.15));
+            s = mix(s, mix(pond, glass, 0.55), (1.0 - smoothstep(0.070, 0.082, nd)) * 0.8);
+            s = mix(s, mix(leaf, glass, 0.5), (1.0 - smoothstep(0.022, 0.030, nd)) * 0.8);
+            // Grains in the clear edge, streaming one way or the other.
+            float way = hash1(floor(r * 26.0)) > 0.5 ? 1.0 : -1.0;
+            float gx = (atan(q.y, q.x) / TAU + 0.5) * 251.0 + time * 3765.0 / 6283.0 * way;
+            float2 gf = float2(fract(gx), fract(r * 70.0)) - 0.5;
+            float gr = step(0.62, hash2(float2(mod(floor(gx), 251.0), floor(r * 70.0)))) * (1.0 - smoothstep(0.15, 0.45, length(gf)))
+                * smoothstep(0.11, 0.18, r);
+            s = mix(s, mix(leaf, glass, dark), gr * (1.0 - leafy) * 0.7);
+            float rim = 1.0 - smoothstep(0.0, 0.013 + e * 0.6, d);
+            s = mix(s, glass, rim * (0.45 + 0.55 * l));
+            color = mix(color, s, on);
+        }
+        color += dark * float3(0.030, 0.080, 0.022) * exp(-r * 2.2) * (1.0 - smoothstep(0.8, 1.24, r));
+    }
+    color = specks(color, p, px, mix(float3(0.60, 0.70, 0.60), float3(0.35, 0.55, 0.50), dark));
+    return mix(color, abyss, (1.0 - smoothstep(-0.80, -0.08, p.y)) * 0.6);
+}
+
+// How much of the page is the theme's own toward the newest lines, over the log, with fade counted in.
+float ground(float y) {
+    return clamp(fade, 0.0, 1.0) * smoothstep(0.32, 0.80, y);
+}
+
+half4 main(float2 xy) {
+    float4 under = float4(content.eval(xy));
+    float y = xy.y / resolution.y;
+    if (y > 0.80 && wallpaper < 0.5 && fade >= 1.0) return half4(under);
+    // Text and pictures are opaque, and Kolahal draws the page a step under opaque. The color test keeps
+    // the soft edges of letters. Nothing is drawn over either.
+    float3 back = float3(bg.rgb);
+    float amount = (1.0 - clamp(length(under.rgb - back * under.a) * 5.0, 0.0, 1.0)) * (1.0 - step(0.999, under.a));
+    if (amount <= 0.0) return half4(under);
+
+    // A wide screen shows more to both sides, and a low one a little less at the top.
+    float px = 1.0 / min(resolution.x, resolution.y * 0.62);
+    float2 p = float2(xy.x - 0.5 * resolution.x, 0.5 * resolution.y - xy.y) * px;
+    p.y += 0.55 * max(1.0 - 0.5 * resolution.y * px, 0.0);
+    float3 color = paint(p, px);
+    if (wallpaper < 0.5) {
+        // Behind text it keeps its shapes but not its contrast: never bright under light text or dark under
+        // dark text. And it sinks into the page lower down.
+        float3 over = color - back;
+        float l = abs(dot(over, float3(0.30, 0.59, 0.11)));
+        color = back + over * mix(0.60, 0.56, dark) / (1.0 + 1.7 * l);
+        amount *= 1.0 - ground(y);
+    }
+    // Dither, last of all, so the long gradients have no steps: noise of one level of the screen to either side.
+    color = mix(under.rgb, clamp(color, 0.0, 1.0), amount) + (hash2(xy) + hash2(xy + 41.0) - 1.0) / 255.0;
+    float alpha = mix(under.a, 1.0, amount);
+    return half4(float4(clamp(color, 0.0, alpha), alpha));
+}

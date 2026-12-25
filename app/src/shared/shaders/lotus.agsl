@@ -1,0 +1,311 @@
+// @name Lotus
+// @description A lotus open on still water before sunrise, lit as if from inside, and the whole flower again upside down in the water
+// @author Kolahal
+// @version 1.0
+// @license MIT
+// @requires 1.12.0
+// @tags nature, biology, flower, water, calm
+// @suits dark good, light good, wallpaper poor
+// @param fade 0.0..1.0 = 1.0 Fade toward the newest lines
+// @animated
+// @fps 10
+//
+// Nelumbo nucifera. The petals are thin, so the light round the golden middle comes through them low down, and only
+// their tips take the color of the sky. The flat head in the middle carries the seeds, each in its own hole. A lotus
+// warms itself to more than thirty degrees while it is open, which keeps the beetles inside it awake.
+//
+// Each petal is a flat shape along its own axis, bent to one side and rounded by its shade, laid from the back to the
+// front. The water is the same picture turned over at the line, with small rings that go out from the stem and move it.
+//
+// Every motion makes whole turns in the 6283 seconds after which Kolahal's clock begins again, so it never jumps.
+// Over the log it is calmer and sinks into the page toward the newest lines, as much as `fade` says.
+//
+// What it costs: no marching. Twenty-one petals and 26 stamens, worked out once for a pixel, above or under the line.
+
+uniform shader content;
+uniform float2 resolution;
+uniform float time;
+uniform float dark;
+uniform float wallpaper;
+uniform float fade;
+layout(color) uniform half4 bg;
+
+const float TAU = 6.2831853;
+// Times a whole number, this is a motion that ends where it began when the clock begins again.
+const float WHOLE = 0.001000029;
+
+float sat(float x) {
+    return clamp(x, 0.0, 1.0);
+}
+
+float hash1(float n) {
+    n = fract(n * 0.1031);
+    n *= n + 33.33;
+    n *= n + n;
+    return fract(n);
+}
+
+// A number from 0 to 1 that looks random for each p (Dave Hoskins' hash without sine).
+float hash2(float2 p) {
+    float3 q = fract(float3(p.xyx) * 0.1031);
+    q += dot(q, q.yzx + 33.33);
+    return fract((q.x + q.y) * q.z);
+}
+
+// How much of a line `w` wide to each side covers a pixel e wide, t from its middle. One thinner than a pixel and
+// a half is drawn that wide and fainter instead, so that it doesn't flicker as it moves.
+float strand(float t, float w, float e) {
+    return clamp((max(w, 0.75 * e) - t) / e + 0.5, 0.0, 1.0) * min(1.0, w / (0.75 * e));
+}
+
+float2 turned(float2 p, float a) {
+    float c = cos(a);
+    float s = sin(a);
+    return float2(c * p.x + s * p.y, c * p.y - s * p.x);
+}
+
+// The distance to the line from a to b, and how far along it the nearest point is, 0 to 1.
+float2 segment(float2 p, float2 a, float2 b) {
+    float2 d = b - a;
+    float m = clamp(dot(p - a, d) / dot(d, d), 0.0, 1.0);
+    return float2(length(p - a - d * m), m);
+}
+
+// About the distance to an oval with the half widths r.
+float oval(float2 p, float2 r) {
+    float k = length(p / r);
+    return (k - 1.0) * k / max(length(p / (r * r)), 0.001);
+}
+
+float noise(float2 p) {
+    float2 i = floor(p);
+    float2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash2(i), hash2(i + float2(1.0, 0.0)), f.x),
+               mix(hash2(i + float2(0.0, 1.0)), hash2(i + float2(1.0, 1.0)), f.x), f.y);
+}
+
+float2 slant(float2 p) {
+    float3 q = fract(float3(p.xyx) * float3(0.1031, 0.1030, 0.0973));
+    q += dot(q, q.yzx + 33.33);
+    return fract((q.xx + q.yz) * q.zy) * 2.0 - 1.0;
+}
+
+// Smooth noise around 0.5 made of slopes, its grid turned: wide and dim, it shows no squares.
+float billow(float2 p) {
+    p = float2(0.7986 * p.x - 0.6018 * p.y, 0.6018 * p.x + 0.7986 * p.y);
+    float2 i = floor(p);
+    float2 f = p - i;
+    float2 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+    float a = dot(slant(i), f);
+    float b = dot(slant(i + float2(1.0, 0.0)), f - float2(1.0, 0.0));
+    float c = dot(slant(i + float2(0.0, 1.0)), f - float2(0.0, 1.0));
+    float d = dot(slant(i + float2(1.0, 1.0)), f - float2(1.0, 1.0));
+    return 0.5 + 1.2 * mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+}
+
+// Where the water starts.
+const float LINE = 0.045;
+
+float3 pink() { return mix(float3(0.970, 0.720, 0.790), float3(0.930, 0.500, 0.620), dark); }
+float3 rose() { return mix(float3(0.850, 0.350, 0.520), float3(0.840, 0.170, 0.380), dark); }
+float3 cream() { return mix(float3(1.000, 0.970, 0.900), float3(1.000, 0.890, 0.780), dark); }
+float3 gold() { return mix(float3(0.980, 0.740, 0.260), float3(1.000, 0.650, 0.200), dark); }
+float3 dusky() { return mix(float3(0.660, 0.420, 0.590), float3(0.180, 0.050, 0.150), dark); }
+
+// One petal over what is there: from o in the direction a, `len` long and `wide` to each side, bent by cup; rear is 1
+// for those behind. The last number of `on` says how much of the pixel is flower already, for the shade on it.
+float4 petal(float4 on, float2 q, float2 o, float a, float len, float wide, float cup, float rear, float key, float px) {
+    float2 u = q - o;
+    if (dot(u, u) > len * len * 1.1) return on;
+    u = turned(u, a);
+    float y = u.y / len;
+    if (y < 0.0 || y > 1.0 + 0.024 / len) return on;
+    u.x -= cup * u.y * y;
+    if (abs(u.x) > wide * 1.3) return on;
+    float left = max(1.0 - y, 0.0001);
+    float w = wide * pow(max(sin(pow(min(y, 1.0), 0.80) * 3.0945 + 0.015), 0.0), 0.72) * (1.0 - 0.10 * y);
+    float point = wide * 1.28 * pow(left, 0.60);
+    // Near the tip the edge runs across the petal, and what is left to it is shorter than the way to the side.
+    float slope = 0.60 * point / (left * len) * (1.0 - smoothstep(1.0, 1.4, point / max(w, 0.0001)));
+    w = min(w, point);
+    float d = w - abs(u.x);
+    // Outside it (the shade) by no more than so much, and on round the tip in the same measure.
+    if (d < 0.0) slope = min(slope, 1.2);
+    d = y < 1.0 ? d / sqrt(1.0 + slope * slope) : -length(float2(u.x / 1.562, u.y - len));
+    if (d < -0.024) return on;
+    on.rgb = mix(on.rgb, on.rgb * 0.45, 0.55 * smoothstep(-0.024, 0.0, d) * smoothstep(0.0, 0.1, y) * on.a);
+    float cover = sat(d / px * 0.85 + 0.5);
+    if (cover <= 0.0) return on;
+    float v = clamp(u.x / max(w, 0.0001), -1.0, 1.0);
+    float vein = 0.5 + 0.5 * cos((v * 15.0 * (0.75 + 0.25 * y) + 1.2 * (noise(float2(v * 3.0 + 9.0, y * 4.0 + key)) - 0.5)) * 1.9);
+    vein = vein * vein * vein * vein * smoothstep(0.02, 0.2, y) * (1.0 - 0.6 * abs(v));
+    // Light from the middle comes through low down; the tip is lit by the sky.
+    float2 m = q - float2(0.0, 0.135);
+    float heart = exp(-dot(m, m) * mix(26.0, 17.0, rear));
+    float curve = 0.55 - 0.32 * v * (a > 0.0 ? 1.0 : -1.0) * (rear > 0.5 ? 1.0 : -1.0) + 0.16 * v * v;
+    float lit = sat(curve * (0.42 + 0.58 * y) + 0.10 * sin(y * 5.0 + key));
+    float3 c = mix(cream(), pink(), smoothstep(0.10, 0.62, y));
+    c = mix(c, rose(), smoothstep(0.50, 1.0, y + 0.10 * abs(v)) * 0.85);
+    c = mix(dusky(), c, lit * mix(0.90, 0.78, rear));
+    c = mix(c, mix(gold(), cream(), 0.45), sat(heart * mix(0.75, 1.10, rear)));
+    c = mix(c, mix(rose(), dusky(), 0.35), vein * 0.30);
+    // The rim, thin and turned up.
+    c = mix(c, mix(cream(), pink(), 0.35), 0.62 * (1.0 - smoothstep(0.0, 0.0075, d)) * (0.35 + 0.65 * lit));
+    return float4(mix(on.rgb, c, cover), max(on.a, cover));
+}
+
+// The flower at q, measured from where its stem comes out of the water.
+float3 flower(float3 color, float2 q, float px) {
+    if (abs(q.x) > 0.50 || q.y > 0.52) return color;
+    float beat = time * WHOLE;
+    float b = 0.012 * sin(beat * 120.0);
+    float4 on = float4(color, 0.0);
+    // The rows behind.
+    for (int i = 0; i < 5; i++) {
+        float k = float(i) - 2.0;
+        on = petal(on, q, float2(k * 0.018, 0.045), k * (0.400 + b) + 0.10, 0.450 - 0.014 * k * k, 0.092, k * 0.05, 1.0, k + 3.0, px);
+    }
+    for (int i = 0; i < 6; i++) {
+        float j = float(i);
+        float s = mod(j, 2.0) < 0.5 ? -1.0 : 1.0;
+        float k = 2.5 - floor(j * 0.5);
+        on = petal(on, q, float2(s * k * 0.020, 0.035), s * k * (0.480 + b), 0.415 - 0.002 * k * k, 0.092, s * 0.06 * k, 0.85, j + 9.0, px);
+    }
+    // The middle: the stamens, and the flat head with the seeds.
+    float2 m = q - float2(0.0, 0.150);
+    on.rgb += dark * gold() * 0.35 * exp(-dot(m, m) * 90.0);
+    if (abs(m.x) < 0.20 && abs(m.y) < 0.11) {
+        for (int i = 0; i < 26; i++) {
+            float k = float(i);
+            float a = (k - 12.5) / 12.5;
+            float2 u = turned(q - float2(a * 0.030, 0.090), a * 1.25 + 0.06 * sin(beat * 200.0 + k));
+            u.x += 1.8 * a * u.y * u.y;
+            if (abs(u.x) > 0.010 || u.y < -0.01 || u.y > 0.13) continue;
+            float2 l = segment(u, float2(0.0), float2(0.0, 0.092 + 0.030 * hash1(k + 3.0)));
+            float w = mix(0.0020, 0.0046, smoothstep(0.62, 0.70, l.y));
+            float3 c = mix(mix(gold(), dusky(), 0.35), mix(gold(), cream(), 0.55), l.y * sat(0.7 - u.x / w * 0.4));
+            on.rgb = mix(on.rgb, c, strand(l.x, w, px));
+        }
+        float2 h = q - float2(0.0, 0.128);
+        float side = max(abs(h.x) - 0.036 - 0.36 * clamp(h.y, -0.05, 0.032), abs(h.y) - 0.034);
+        on.rgb = mix(on.rgb, mix(gold() * 0.60, mix(gold(), cream(), 0.30), sat(0.55 - h.x * 11.0 + h.y * 5.0)), sat(-side / px + 0.5));
+        h.y -= 0.034;
+        float2 g = h / float2(0.0475, 0.0135);
+        float2 hole = g * 2.3;
+        hole.x += 0.5 * mod(floor(hole.y), 2.0);
+        float3 c = mix(gold(), cream(), 0.45);
+        c = mix(c, gold() * 0.45, (1.0 - smoothstep(0.18, 0.30, length(fract(hole) - 0.5))) * step(length(g), 0.88));
+        on.rgb = mix(on.rgb, c, sat(-oval(h, float2(0.0475, 0.0135)) / px + 0.5));
+    }
+    // The rows in front, short to the eye since they lean toward it.
+    for (int i = 0; i < 6; i++) {
+        float j = float(i);
+        float s = mod(j, 2.0) < 0.5 ? -1.0 : 1.0;
+        float k = 2.5 - floor(j * 0.5);
+        on = petal(on, q, float2(s * k * 0.018, 0.016), s * (0.62 + (k - 0.5) * (0.370 + b)), 0.190 + 0.070 * k, 0.078, s * 0.11 * k, 0.35, j + 20.0, px);
+    }
+    for (int i = 0; i < 4; i++) {
+        float j = float(i);
+        float s = mod(j, 2.0) < 0.5 ? -1.0 : 1.0;
+        float k = 1.5 - floor(j * 0.5);
+        on = petal(on, q, float2(s * k * 0.020, 0.004), s * (0.02 + k * (0.800 + b)), 0.098 + 0.080 * k, 0.062, s * 0.12 * k, 0.0, j + 30.0, px);
+    }
+    return on.rgb;
+}
+
+// The picture at p, in widths of a phone from the middle of the screen, y up. px is a pixel.
+float3 paint(float2 p, float px) {
+    float3 back = float3(bg.rgb);
+    float beat = time * WHOLE;
+    float3 abyss = mix(mix(float3(0.810, 0.835, 0.885), back, 0.30), mix(float3(0.008, 0.011, 0.022), back * 0.26, 0.35), dark);
+    float3 mist = mix(float3(0.945, 0.820, 0.830), float3(0.078, 0.058, 0.110), dark);
+    float3 high = mix(float3(0.660, 0.755, 0.850), float3(0.026, 0.040, 0.072), dark);
+
+    float2 at = float2(-0.01, LINE + 0.004 + 0.003 * sin(beat * 170.0));
+    float depth = max(LINE - p.y, 0.0);
+    float2 q = p;
+    float ring = 0.0;
+    if (depth > 0.0) {
+        // Rings that go out from the stem, seen from low above the water.
+        float r = length(float2(p.x - at.x, depth * 3.6));
+        float wave = sin(r * 46.0 - beat * 1300.0);
+        float rip = wave * exp(-r * 1.3) + 0.6 * sin(p.y * 160.0 + 3.0 * sin(p.x * 7.0 + beat * 200.0));
+        q.y = LINE + depth * 1.06 + 0.0055 * rip * min(0.3 + depth * 3.0, depth * 60.0);
+        q.x += 0.0060 * rip * min(0.3 + depth * 5.0, depth * 60.0);
+        float crest = 0.5 + 0.5 * wave;
+        crest *= crest * crest;
+        ring = crest * crest * exp(-r * 3.2) * smoothstep(0.05, 0.12, r);
+    }
+    float h = q.y - LINE;
+    float3 color = mix(mist, high, smoothstep(0.0, 0.62, h));
+    color = mix(color, abyss, smoothstep(0.45, 1.10, h));
+    // Mist over the far bank.
+    float bank = 0.65 * billow(float2(q.x * 1.6 + 0.4 * sin(beat * 10.0), h * 7.0)) + 0.35 * billow(float2(q.x * 3.7 + 7.0, h * 16.0));
+    color = mix(color, mist * mix(1.06, 1.6, dark), mix(0.75, 0.55, dark) * smoothstep(0.42, 0.72, bank) * exp(-h * 4.0));
+    float2 halo = q - at - float2(0.0, 0.17);
+    color += dark * float3(0.110, 0.046, 0.052) * exp(-dot(halo, halo) * 11.0);
+    color = flower(color, q - at, px);
+    if (depth > 0.0) {
+        color = mix(color * mix(0.93, 0.62, dark), abyss, smoothstep(0.0, 0.46, depth) * 0.96);
+        color = mix(color, mix(pink(), cream(), 0.4), mix(0.40, 0.26, dark) * ring);
+        // Where the water touches the flower and the far bank.
+        color = mix(color, mix(mist, cream(), 0.3), mix(0.5, 0.16, dark) * exp(-depth * 260.0));
+    }
+    // Leaves that lie on the water.
+    if (depth > 0.0 && depth < 0.20) for (int i = 0; i < 3; i++) {
+        float k = float(i);
+        float2 o = i == 0 ? float2(-0.400, LINE - 0.062) : i == 1 ? float2(0.390, LINE - 0.030) : float2(0.300, LINE - 0.135);
+        float2 s = i == 0 ? float2(0.230, 0.036) : i == 1 ? float2(0.150, 0.018) : float2(0.180, 0.033);
+        float2 u = (p - o) / s;
+        float far = length(u);
+        if (far > 1.4) continue;
+        float a = atan(u.y, u.x);
+        float d = 1.0 + 0.03 * sin(a * 5.0 + k) - far;
+        // Its dark reflection right under the rim.
+        color = mix(color, abyss * mix(0.80, 0.4, dark), 0.45 * smoothstep(-0.30, 0.0, d) * (1.0 - smoothstep(-0.6, 0.2, u.y)));
+        float rib = 0.5 + 0.5 * cos(a * 9.0);
+        rib *= rib; rib *= rib; rib *= rib;
+        rib *= rib * smoothstep(0.1, 0.4, far);
+        float3 c = mix(float3(0.330, 0.520, 0.420), float3(0.022, 0.070, 0.056), dark);
+        float glow = exp(-length(p - at) * 1.4);
+        c = mix(c, mix(float3(0.620, 0.750, 0.590), float3(0.170, 0.190, 0.130), dark), sat(0.30 + 0.35 * u.y + 0.30 * rib) * glow);
+        c = mix(c, mix(pink(), c, 0.45), (1.0 - smoothstep(0.0, 0.10, d)) * smoothstep(-0.2, 0.7, u.y) * 0.6);
+        color = mix(color, mix(c, abyss, 0.18 + 0.1 * k), sat(d * s.y / px + 0.5));
+    }
+    return mix(color, abyss, (1.0 - smoothstep(-0.70, -0.20, p.y)) * 0.8);
+}
+
+// How much of the page is the theme's own toward the newest lines, over the log, with fade counted in.
+float ground(float y) {
+    return clamp(fade, 0.0, 1.0) * smoothstep(0.32, 0.80, y);
+}
+
+half4 main(float2 xy) {
+    float4 under = float4(content.eval(xy));
+    float y = xy.y / resolution.y;
+    if (y > 0.80 && wallpaper < 0.5 && fade >= 1.0) return half4(under);
+    // Text and pictures are opaque, and Kolahal draws the page a step under opaque. The color test keeps
+    // the soft edges of letters. Nothing is drawn over either.
+    float3 back = float3(bg.rgb);
+    float amount = (1.0 - clamp(length(under.rgb - back * under.a) * 5.0, 0.0, 1.0)) * (1.0 - step(0.999, under.a));
+    if (amount <= 0.0) return half4(under);
+
+    // A wide screen shows more to both sides, and a low one a little less at the top.
+    float px = 1.0 / min(resolution.x, resolution.y * 0.62);
+    float2 p = float2(xy.x - 0.5 * resolution.x, 0.5 * resolution.y - xy.y) * px;
+    p.y += 0.55 * max(1.0 - 0.5 * resolution.y * px, 0.0);
+    float3 color = paint(p, px);
+    if (wallpaper < 0.5) {
+        // Behind text it keeps its shapes but not its contrast: never bright under light text or dark under
+        // dark text. And it sinks into the page lower down.
+        float3 over = color - back;
+        float l = abs(dot(over, float3(0.30, 0.59, 0.11)));
+        color = back + over * mix(0.60, 0.80, dark) / (1.0 + 1.7 * l);
+        amount *= 1.0 - ground(y);
+    }
+    // Dither, last of all, so the long gradients have no steps: noise of one level of the screen to either side.
+    color = mix(under.rgb, clamp(color, 0.0, 1.0), amount) + (hash2(xy) + hash2(xy + 41.0) - 1.0) / 255.0;
+    float alpha = mix(under.a, 1.0, amount);
+    return half4(float4(clamp(color, 0.0, alpha), alpha));
+}

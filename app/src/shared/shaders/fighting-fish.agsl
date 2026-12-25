@@ -1,0 +1,299 @@
+// @name Fighting fish
+// @description A small dark blue fish hangs in still water, its red fins like silk many times its size, folding and opening
+// @author Kolahal
+// @version 1.0
+// @license MIT
+// @requires 1.12.0
+// @tags nature, fish, animal, calm
+// @suits dark good, light good, wallpaper poor
+// @param fade 0.0..1.0 = 1.0 Fade toward the newest lines
+// @animated
+// @fps 20
+//
+// Betta splendens, the fighting fish of still, warm ponds, in the long finned form people have bred for centuries.
+//
+// A fin is a fan of rays about one point. Waves run out along it and across it and push it aside more the farther out,
+// so it hangs and swings like cloth. The same waves say where the cloth leans toward the light and where it lies in a
+// fold: the rays draw together there and less light comes through. Thin silk is bright red, folded silk the dark of wine.
+//
+// Every motion makes whole turns in the 6283 seconds after which Kolahal's clock begins again, so it never jumps.
+// Over the log it is calmer and sinks into the page toward the newest lines, as much as `fade` says.
+//
+// What it costs: no marching. Four large fins and three small ones, each worked out only inside its own fan.
+
+uniform shader content;
+uniform float2 resolution;
+uniform float time;
+uniform float dark;
+uniform float wallpaper;
+uniform float fade;
+layout(color) uniform half4 bg;
+
+const float TAU = 6.2831853;
+// Times a whole number, this is a motion that ends where it began when the clock begins again.
+const float WHOLE = 0.001000029;
+
+float square(float x) {
+    return x * x;
+}
+
+float hash1(float n) {
+    n = fract(n * 0.1031);
+    n *= n + 33.33;
+    n *= n + n;
+    return fract(n);
+}
+
+// A number from 0 to 1 that looks random for each p (Dave Hoskins' hash without sine).
+float hash2(float2 p) {
+    float3 q = fract(float3(p.xyx) * 0.1031);
+    q += dot(q, q.yzx + 33.33);
+    return fract((q.x + q.y) * q.z);
+}
+
+float noise(float2 p) {
+    float2 i = floor(p);
+    float2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash2(i), hash2(i + float2(1.0, 0.0)), f.x),
+               mix(hash2(i + float2(0.0, 1.0)), hash2(i + float2(1.0, 1.0)), f.x), f.y);
+}
+
+float2 turned(float2 p, float a) {
+    float c = cos(a);
+    float s = sin(a);
+    return float2(c * p.x + s * p.y, c * p.y - s * p.x);
+}
+
+// How much of a pixel e wide lies inside an edge that is d away, d above 0 being inside.
+float cover(float d, float e) {
+    return clamp(d / e + 0.5, 0.0, 1.0);
+}
+
+// How much of a line `w` wide to each side covers a pixel e wide, t from its middle. One thinner than a pixel and
+// a half is drawn that wide and fainter instead, so that it doesn't flicker as it moves.
+float strand(float t, float w, float e) {
+    return clamp((max(w, 0.75 * e) - t) / e + 0.5, 0.0, 1.0) * min(1.0, w / (0.75 * e));
+}
+
+// Specks at two depths, sinking slowly.
+float3 specks(float3 color, float2 p, float px, float3 tint) {
+    for (int i = 0; i < 2; i++) {
+        float k = float(i);
+        float sc = 13.0 - 7.0 * k;
+        float rows = 624.0 - 172.0 * k;
+        float2 g = p * sc + float2(0.35 * sin(time * WHOLE * 40.0 + k), time * rows / 6283.0);
+        float2 id = float2(floor(g.x), mod(floor(g.y), rows));
+        float h = hash2(id + 60.0 + k * 9.0);
+        if (h > 0.70) {
+            float2 off = fract(g) - 0.25 - 0.5 * float2(hash2(id + 5.0), hash2(id + 17.0));
+            float r = (0.018 - 0.005 * k) * (0.5 + 3.0 * (h - 0.70));
+            float soft = 1.0 - smoothstep(r, r + sc * px * 1.3, length(off));
+            color = mix(color, tint, soft * 0.45 * smoothstep(-1.1, 0.4, p.y));
+        }
+    }
+    return color;
+}
+
+float3 red() {
+    return mix(float3(0.900, 0.190, 0.200), float3(0.960, 0.095, 0.080), dark);
+}
+
+float3 wine() {
+    return mix(float3(0.560, 0.060, 0.190), float3(0.215, 0.008, 0.045), dark);
+}
+
+float3 violet() {
+    return mix(float3(0.270, 0.210, 0.640), float3(0.100, 0.070, 0.420), dark);
+}
+
+float3 pearl() {
+    return mix(float3(1.000, 0.790, 0.720), float3(1.000, 0.560, 0.400), dark);
+}
+
+// A fin at u, its root at 0: rays from the angle a0 to a1 (0 straight up, growing toward the tail), as long as L0 at the
+// first and L1 at the last. bend curves all of them, loose is how far the cloth swings.
+float4 fin(float2 u, float a0, float a1, float L0, float L1, float bend, float rays, float seed, float loose, float e) {
+    float t = time * WHOLE;
+    float r = length(u);
+    if (r > 1.12 * max(L0, L1)) return float4(0.0);
+    float a = atan(u.x, u.y);
+    float mid = 0.5 * (a0 + a1);
+    a = mod(a - bend * r * r - mid + TAU * 0.5, TAU) - TAU * 0.5 + mid;
+    // Two waves that run outward, the second one slantwise.
+    float w1 = r * 10.0 - t * 900.0 + seed;
+    float w2 = r * 17.0 + a * 3.0 - t * 1300.0 + seed * 2.0;
+    a += r * loose * (0.34 * sin(w1) + 0.15 * sin(w2));
+    float span = a1 - a0;
+    float f = (a - a0) / span;
+    if (f < -0.02 || f > 1.02) return float4(0.0);
+    float g = clamp(f, 0.0, 1.0);
+    // Longest in the middle, with round corners.
+    float L = mix(L0, L1, smoothstep(0.0, 1.0, g)) * (0.74 + 0.30 * pow(max(sin(g * TAU * 0.5), 0.0), 0.45));
+    float x = r / L;
+    if (x > 1.1) return float4(0.0);
+
+    // Folds, deeper toward the hem. phase says where in a fold we are; the rays crowd together with it.
+    float slow = noise(float2(g * 4.0 + seed * 3.0, x * 2.0 + seed));
+    float phase = g * span * 9.0 + 1.5 * sin(x * 3.2 - t * 700.0 + seed) + 3.4 * slow;
+    float fold = 0.5 + 0.5 * sin(phase);
+    float deep = smoothstep(0.10, 0.80, x);
+    float c = (g + 0.055 / span * cos(phase) * deep * 0.9) * rays;
+    float ray = abs(fract(c) - 0.5);
+    float id = floor(c);
+
+    // The hem hangs unevenly: long slow tongues, and each piece between two rays a little arc.
+    float hem = 1.0 - 0.085 * (1.0 - fold) * deep - 0.09 * (noise(float2(g * span * 5.0 + seed * 7.0, 3.0)) - 0.3)
+        - 0.040 * square(2.0 * ray) - 0.034 * hash1(id + seed * 13.0 + 40.0) * (1.0 - square(2.0 * ray));
+    float side = span * r;
+    float on = cover((hem - x) * L, e * 2.0) * cover(f * side, e) * cover((1.0 - f) * side, e);
+    if (on <= 0.0) return float4(0.0);
+
+    // Rays, each parting in two halfway out. Where they stand closer than a few pixels they go over into an even tone.
+    float gap = side / rays;
+    float part = 0.21 * smoothstep(0.30, 0.80, x);
+    float r1 = abs(fract(c + part) - 0.5);
+    float r2 = abs(fract(c - part) - 0.5);
+    float lines = max(strand((0.5 - r1) * gap, 0.0013, e), strand((0.5 - r2) * gap, 0.0013, e));
+    lines = mix(0.35, lines, smoothstep(2.5 * e, 5.0 * e, gap));
+    // Fine creases between them.
+    float crease = 0.5 + 0.5 * sin(c * TAU * 2.0 + 5.0 * noise(float2(g * 9.0 + seed, x * 3.0 + 7.0)));
+
+    // How much light comes through: less in a fold and near the root, more where the cloth is one layer thin.
+    float slope = 0.5 + 0.5 * cos(w2 + 0.6);
+    float thin = clamp(0.10 + 0.60 * fold * (0.70 + 0.30 * slope) + 0.10 * crease + 0.26 * x * x, 0.0, 1.0);
+    float3 s = mix(wine(), red(), smoothstep(0.05, 0.85, thin));
+    s = mix(s, violet(), (1.0 - smoothstep(0.02, 0.50, x)) * 0.75);
+    s = mix(s, wine(), lines * mix(0.55, 0.28, x));
+    // A sheen where a fold turns to the light.
+    float sheen = pow(fold, 7.0) * (0.35 + 0.65 * slope) * smoothstep(0.15, 0.65, x);
+    s = mix(s, pearl(), 0.42 * sheen);
+    float edge = 1.0 - smoothstep(0.006, 0.045, hem - x);
+    s = mix(s, mix(red(), pearl(), 0.45), 0.55 * edge * (0.4 + 0.6 * fold));
+    float solid = mix(0.95, 0.60 + 0.32 * (1.0 - thin), smoothstep(0.10, 0.85, x));
+    return float4(s, on * solid * (1.0 - 0.25 * edge));
+}
+
+float3 lay(float3 color, float4 f) {
+    return mix(color, f.rgb, f.a);
+}
+
+// Above 0 inside the body; the head is to the left.
+float bodyAt(float2 q) {
+    float x = q.x;
+    float up = 0.062 * pow(sin(clamp((x + 0.225) / 0.15, 0.0, 1.0) * TAU * 0.25), 0.74) * (1.0 - 0.42 * smoothstep(-0.03, 0.20, x));
+    float low = 0.068 * pow(sin(clamp((x + 0.225) / 0.19, 0.0, 1.0) * TAU * 0.25), 0.80) * (1.0 - 0.52 * smoothstep(0.0, 0.20, x));
+    float d = q.y > 0.0 ? up - q.y : low + q.y;
+    return min(d * 0.9, min(x + 0.228, 0.215 - x - 9.0 * q.y * q.y));
+}
+
+// The picture at p, in widths of a phone from the middle of the screen, y up. px is a pixel.
+float3 paint(float2 p, float px) {
+    float3 back = float3(bg.rgb);
+    float t = time * WHOLE;
+    float3 abyss = mix(mix(float3(0.905, 0.895, 0.905), back, 0.30), mix(float3(0.012, 0.010, 0.022), back * 0.26, 0.30), dark);
+    float3 water = mix(float3(0.810, 0.845, 0.905), float3(0.046, 0.044, 0.104), dark);
+    float3 teal = mix(float3(0.230, 0.600, 0.830), float3(0.150, 0.620, 0.900), dark);
+
+    float2 o = p - float2(0.05, 0.40);
+    float3 color = mix(abyss, water, exp(-dot(o, o) * 2.0));
+    color += dark * float3(0.075, 0.014, 0.022) * exp(-length(p - float2(0.10, 0.32)) * 3.4);
+
+    float S = 0.94;
+    float2 at = float2(-0.195 + 0.008 * sin(t * 120.0), 0.405 + 0.010 * sin(t * 170.0));
+    float2 q = turned(p - at, 0.20 + 0.03 * sin(t * 120.0 + 1.0)) / S;
+    float e = px / S;
+    if (dot(q - float2(0.16, -0.05), q - float2(0.16, -0.05)) < 0.36) {
+        q.y += 0.02 * sin(q.x * 7.0 - t * 700.0) * smoothstep(-0.05, 0.3, q.x);
+        // Tail, back fin, long belly fin.
+        color = lay(color, fin(q - float2(0.165, 0.004), 0.10, 2.98, 0.350, 0.500, 0.9, 30.0, 1.0, 1.0, e));
+        color = lay(color, fin(q - float2(0.030, 0.012), -0.12, 1.18, 0.235, 0.275, 0.9, 15.0, 4.0, 0.9, e));
+        color = lay(color, fin(q - float2(-0.010, -0.010), 2.02, 3.34, 0.430, 0.310, -0.8, 22.0, 7.0, 1.0, e));
+
+        // Two thin fins under the throat.
+        for (int i = 0; i < 2; i++) {
+            float k = float(i);
+            float2 u = turned(q - float2(-0.105 + 0.012 * k, -0.045), 2.95 - 0.16 * k + 0.05 * sin(t * 260.0 + k));
+            float y = u.y / (0.270 - 0.03 * k);
+            if (y < 0.0 || y > 1.0) continue;
+            u.x += 0.05 * y * y + 0.014 * y * sin(y * 5.0 - t * 900.0 + k);
+            float w = 0.0125 * sin(clamp(y * 0.93 + 0.07, 0.0, 1.0) * TAU * 0.5);
+            float3 s = mix(mix(wine(), red(), clamp(0.5 + u.x / 0.02, 0.0, 1.0)), pearl(), 0.6 * smoothstep(0.75, 1.0, y));
+            color = mix(color, s, cover(w - abs(u.x), e) * 0.92);
+        }
+
+        float d = bodyAt(q);
+        float on = cover(d, e) * (1.0 - smoothstep(0.165, 0.212, q.x));
+        if (on > 0.0) {
+            float h = 0.064 * (1.0 - 0.45 * smoothstep(0.0, 0.2, q.x));
+            float v = clamp((q.y - 0.003) / h, -1.0, 1.0);
+            float lit = clamp(0.30 + 0.55 * v + 0.45 * sqrt(1.0 - v * v), 0.0, 1.0) * smoothstep(-0.004, 0.022, d + 0.012);
+            float3 s = mix(violet() * mix(0.55, 0.30, dark), violet(), lit);
+            // Scales in rows, each with a bright rim.
+            float2 g = float2(q.x * 60.0, asin(v) * 4.4);
+            float row = floor(g.y);
+            g.x += 0.5 * mod(row, 2.0);
+            float2 f = fract(g) - 0.5;
+            float sc = length(float2(f.x + 0.25, f.y * 0.95));
+            float gill = smoothstep(-0.135, -0.115, q.x + 0.021 * v * v);
+            float shine = (1.0 - smoothstep(0.34, 0.62, sc)) * (0.70 + 0.30 * hash2(float2(floor(g.x) + 90.0, row + 90.0)));
+            s = mix(s, teal, gill * shine * lit * lit * 0.95);
+            s = mix(s, mix(teal, float3(1.0), 0.55), gill * (1.0 - smoothstep(0.0, 0.10, abs(sc - 0.42))) * lit * lit * 0.55);
+            s = mix(s, wine(), 0.65 * smoothstep(0.10, 0.19, q.x));
+            // The head: smooth, with the gill cover's edge, a flush of red and the mouth.
+            s = mix(s, mix(s, teal, 0.35 * lit), 1.0 - gill);
+            float lid = abs(length((q - float2(-0.150, -0.008)) * float2(1.0, 0.80)) - 0.038);
+            s = mix(s, wine() * 0.6, (1.0 - smoothstep(0.0, 0.005, lid)) * smoothstep(-0.155, -0.140, q.x) * 0.8);
+            s = mix(s, mix(violet(), red(), 0.6), 0.30 * (1.0 - smoothstep(0.0, 0.02, abs(q.y + 0.025 + 0.02 * q.x))) * (1.0 - gill));
+            s = mix(s, s * 0.35, strand(abs(q.y + 0.004 + 0.25 * (q.x + 0.228)), 0.0014, e) * step(q.x, -0.205));
+            color = mix(color, s, on);
+            color = mix(color, mix(teal, float3(1.0), 0.3), on * (1.0 - smoothstep(0.0, 0.004, d)) * 0.45 * step(0.0, q.y));
+            // The eye.
+            float2 m = q - float2(-0.182, 0.012);
+            float r = length(m);
+            color = mix(color, mix(teal, pearl(), 0.55), cover(0.0135 - r, e * 1.5));
+            color = mix(color, float3(0.012, 0.008, 0.020), cover(0.0088 - r, e * 1.5));
+            color = mix(color, float3(1.0), (1.0 - smoothstep(0.0020, 0.0042, length(m - float2(-0.003, 0.004)))) * 0.95);
+        }
+        // The small fin at the side, quick.
+        float2 u = turned(q - float2(-0.090, -0.012), 1.75 + 0.30 * sin(t * 3000.0));
+        float4 small = fin(u, -0.45, 0.45, 0.090, 0.090, 0.0, 9.0, 9.0, 0.6, e);
+        color = mix(color, small.rgb, small.a * 0.62);
+    }
+    color = specks(color, p, px, mix(float3(0.70, 0.70, 0.78), float3(0.42, 0.42, 0.58), dark));
+    return mix(color, abyss, (1.0 - smoothstep(-0.80, -0.15, p.y)) * 0.6);
+}
+
+// How much of the page is the theme's own toward the newest lines, over the log, with fade counted in.
+float ground(float y) {
+    return clamp(fade, 0.0, 1.0) * smoothstep(0.32, 0.80, y);
+}
+
+half4 main(float2 xy) {
+    float4 under = float4(content.eval(xy));
+    float y = xy.y / resolution.y;
+    if (y > 0.80 && wallpaper < 0.5 && fade >= 1.0) return half4(under);
+    // Text and pictures are opaque, and Kolahal draws the page a step under opaque. The color test keeps
+    // the soft edges of letters. Nothing is drawn over either.
+    float3 back = float3(bg.rgb);
+    float amount = (1.0 - clamp(length(under.rgb - back * under.a) * 5.0, 0.0, 1.0)) * (1.0 - step(0.999, under.a));
+    if (amount <= 0.0) return half4(under);
+
+    // A wide screen shows more to both sides, and a low one a little less at the top.
+    float px = 1.0 / min(resolution.x, resolution.y * 0.62);
+    float2 p = float2(xy.x - 0.5 * resolution.x, 0.5 * resolution.y - xy.y) * px;
+    p.y += 0.55 * max(1.0 - 0.5 * resolution.y * px, 0.0);
+    float3 color = paint(p, px);
+    if (wallpaper < 0.5) {
+        // Behind text it keeps its shapes but not its contrast: never bright under light text or dark under
+        // dark text. And it sinks into the page lower down.
+        float3 over = color - back;
+        float l = abs(dot(over, float3(0.30, 0.59, 0.11)));
+        color = back + over * mix(0.60, 0.66, dark) / (1.0 + 1.7 * l);
+        amount *= 1.0 - ground(y);
+    }
+    // Dither, last of all, so the long gradients have no steps: noise of one level of the screen to either side.
+    color = mix(under.rgb, clamp(color, 0.0, 1.0), amount) + (hash2(xy) + hash2(xy + 41.0) - 1.0) / 255.0;
+    float alpha = mix(under.a, 1.0, amount);
+    return half4(float4(clamp(color, 0.0, alpha), alpha));
+}

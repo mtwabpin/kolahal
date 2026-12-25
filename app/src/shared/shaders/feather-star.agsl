@@ -1,0 +1,296 @@
+// @name Feather star
+// @description A feather star holds on to a ledge with small claws and combs the current with twenty red and gold arms
+// @author Kolahal
+// @version 1.0
+// @license MIT
+// @requires 1.12.0
+// @tags ocean, biology, feather star
+// @suits dark good, light good, wallpaper poor
+// @param fade 0.0..1.0 = 1.0 Fade toward the newest lines
+// @animated
+// @fps 15
+//
+// A crinoid, a relative of the starfish that was already in the sea before the dinosaurs. Each arm is a feather: two
+// rows of side branches catch what drifts by and pass it down a groove to the mouth in the middle. It can let go of the
+// ledge and swim, but mostly it sits like this, and its arms wave one after another.
+//
+// An arm is a curve told as an angle for each distance from the middle, so a pixel, which knows its own distance, finds
+// how far it is beside the arm without a search. The side branches are stripes across that. Where they come closer
+// together than the pixels can show, they melt into their average.
+//
+// Every motion makes whole turns in the 6283 seconds after which Kolahal's clock begins again, so it never jumps.
+// Over the log it is calmer and sinks into the page toward the newest lines, as much as `fade` says.
+//
+// What it costs: no marching. Twenty arms, only inside their circle, and fourteen claws, only below the cup.
+
+uniform shader content;
+uniform float2 resolution;
+uniform float time;
+uniform float dark;
+uniform float wallpaper;
+uniform float fade;
+layout(color) uniform half4 bg;
+
+const float TAU = 6.2831853;
+// Times a whole number, this is a motion that ends where it began when the clock begins again.
+const float WHOLE = 0.001000029;
+
+float sat(float x) {
+    return clamp(x, 0.0, 1.0);
+}
+
+float square(float x) {
+    return x * x;
+}
+
+float hash1(float n) {
+    n = fract(n * 0.1031);
+    n *= n + 33.33;
+    n *= n + n;
+    return fract(n);
+}
+
+// A number from 0 to 1 that looks random for each p (Dave Hoskins' hash without sine).
+float hash2(float2 p) {
+    float3 q = fract(float3(p.xyx) * 0.1031);
+    q += dot(q, q.yzx + 33.33);
+    return fract((q.x + q.y) * q.z);
+}
+
+// How much of a line `w` wide to each side covers a pixel e wide, t from its middle. One thinner than a pixel and
+// a half is drawn that wide and fainter instead, so that it doesn't flicker as it moves.
+float strand(float t, float w, float e) {
+    return clamp((max(w, 0.75 * e) - t) / e + 0.5, 0.0, 1.0) * min(1.0, w / (0.75 * e));
+}
+
+float2 turned(float2 p, float a) {
+    float c = cos(a);
+    float s = sin(a);
+    return float2(c * p.x + s * p.y, c * p.y - s * p.x);
+}
+
+// About the distance to an oval with the half widths r.
+float oval(float2 p, float2 r) {
+    float k = length(p / r);
+    return (k - 1.0) * k / max(length(p / (r * r)), 0.001);
+}
+
+float noise(float2 p) {
+    float2 i = floor(p);
+    float2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash2(i), hash2(i + float2(1.0, 0.0)), f.x),
+               mix(hash2(i + float2(0.0, 1.0)), hash2(i + float2(1.0, 1.0)), f.x), f.y);
+}
+
+// Three octaves, the grid turned at each, so that no squares show.
+float cloudy(float2 p) {
+    float sum = 0.0;
+    float part = 0.5;
+    for (int i = 0; i < 3; i++) {
+        sum += part * noise(p);
+        p = float2(1.6 * p.x - 1.2 * p.y, 1.2 * p.x + 1.6 * p.y) + 7.3;
+        part *= 0.5;
+    }
+    return sum / 0.875;
+}
+
+float2 slant(float2 p) {
+    float3 q = fract(float3(p.xyx) * float3(0.1031, 0.1030, 0.0973));
+    q += dot(q, q.yzx + 33.33);
+    return fract((q.xx + q.yz) * q.zy) * 2.0 - 1.0;
+}
+
+// Smooth noise around 0.5 made of slopes, its grid turned: wide and dim, it shows no squares.
+float billow(float2 p) {
+    p = float2(0.7986 * p.x - 0.6018 * p.y, 0.6018 * p.x + 0.7986 * p.y);
+    float2 i = floor(p);
+    float2 f = p - i;
+    float2 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+    float a = dot(slant(i), f);
+    float b = dot(slant(i + float2(1.0, 0.0)), f - float2(1.0, 0.0));
+    float c = dot(slant(i + float2(0.0, 1.0)), f - float2(0.0, 1.0));
+    float d = dot(slant(i + float2(1.0, 1.0)), f - float2(1.0, 1.0));
+    return 0.5 + 1.2 * mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+}
+
+// Specks that sink at two depths.
+float specks(float2 p, float px) {
+    float sum = 0.0;
+    for (int i = 0; i < 2; i++) {
+        float k = float(i);
+        float sc = 13.0 - 7.0 * k;
+        float2 g = p * sc + float2(0.35 * sin(time * WHOLE * 40.0 + k), 0.0);
+        float rows = 624.0 - 172.0 * k;
+        g.y += time * WHOLE / TAU * rows;
+        float2 id = float2(floor(g.x), mod(floor(g.y), rows));
+        float h = hash2(id + 60.0 + k * 9.0);
+        if (h < 0.70) continue;
+        float2 off = fract(g) - 0.25 - 0.5 * float2(hash2(id + 5.0), hash2(id + 17.0));
+        float rad = (0.018 - 0.005 * k) * (0.5 + 3.0 * (h - 0.70));
+        sum = max(sum, strand(length(off), rad, sc * px * 1.2));
+    }
+    return sum;
+}
+
+const float2 CUP = float2(0.02, 0.085);
+
+// The picture at p, in widths of a phone from the middle of the screen, y up. px is a pixel.
+float3 paint(float2 p, float px) {
+    float3 back = float3(bg.rgb);
+    float beat = time * WHOLE;
+    float3 abyss = mix(mix(float3(0.860, 0.885, 0.910), back, 0.30), mix(float3(0.008, 0.012, 0.030), back * 0.26, 0.35), dark);
+    float3 sea = mix(float3(0.660, 0.800, 0.885), float3(0.020, 0.072, 0.130), dark);
+    float3 wine = mix(float3(0.560, 0.100, 0.200), float3(0.260, 0.020, 0.060), dark);
+    float3 red = mix(float3(0.860, 0.220, 0.220), float3(0.930, 0.150, 0.130), dark);
+    float3 gold = mix(float3(0.980, 0.680, 0.300), float3(1.000, 0.680, 0.280), dark);
+    float3 pale = mix(float3(1.000, 0.930, 0.820), float3(1.000, 0.900, 0.740), dark);
+    float3 rock = mix(float3(0.520, 0.580, 0.660), float3(0.022, 0.034, 0.056), dark);
+
+    float2 lamp = p - float2(0.05, 0.65);
+    float3 color = mix(abyss, sea, exp(-dot(lamp, lamp) * 1.7) * (0.85 + 0.30 * billow(p * 2.0 + float2(3.0, 0.4 * sin(beat * 8.0)))));
+    float2 q = p - CUP;
+    float2 halo = q - float2(0.0, 0.20);
+    color += dark * float3(0.060, 0.016, 0.020) * exp(-dot(halo, halo) * 9.0);
+    float r = length(q);
+    float an = atan(q.x, q.y);
+
+    // The ledge: lumps in its outline, and crusts of the same red on it.
+    float lie = -0.045 - 0.55 * p.x * p.x - 0.16 * p.x;
+    float top = lie + 0.050 * (cloudy(float2(p.x * 9.0, 2.0)) - 0.5) + 0.020 * (noise(float2(p.x * 45.0, 1.0)) - 0.5);
+    float under = top - p.y;
+    if (under > -0.02) {
+        float rough = cloudy(p * 19.0);
+        float fine = cloudy(p * 60.0 + 5.0);
+        float deep = max(lie + 0.02 - p.y, 0.0);
+        float l = exp(-deep * 13.0);
+        float rim = exp(-max(under, 0.0) * 70.0);
+        float3 c = mix(rock * 0.75, mix(rock * 1.55, sea, 0.35), clamp(l * (0.95 * rough + 0.45 * fine - 0.10) + 0.35 * rim, 0.0, 1.0));
+        c = mix(c, mix(wine, red, 0.25), 0.55 * smoothstep(0.50, 0.66, billow(p * 17.0 + 9.0)) * l * (0.4 + 0.8 * fine));
+        c = mix(c, abyss, smoothstep(0.02, 0.36, deep));
+        // Its shadow, under the claws.
+        c *= 1.0 - 0.45 * exp(-square(q.x * 9.0)) * exp(-max(under, 0.0) * 28.0);
+        color = mix(color, c, sat(under / px + 0.5));
+    }
+
+    // The claws, jointed.
+    if (r < 0.18 && q.y < 0.03) for (int i = 0; i < 14; i++) {
+        float k = float(i);
+        float g = hash1(k + 3.0);
+        float a = (k - 6.5) / 6.5;
+        float2 u = turned(q + float2(0.0, 0.010), TAU * 0.5 + a * 1.15);
+        float y = u.y / (0.115 + 0.040 * g);
+        if (y < 0.0 || y > 1.02) continue;
+        float y3 = y * y * y;
+        u.x += (a > 0.0 ? 1.0 : -1.0) * (0.050 * y * y - 0.075 * y3 * y3);
+        float joint = cos(y * 75.0);
+        float w = 0.0068 * (1.0 - 0.55 * y) * (0.86 + 0.14 * joint);
+        float3 c = mix(wine * 0.8, mix(red, gold, 0.4), sat(0.55 - 0.5 * u.x / w) * (0.75 + 0.25 * joint));
+        color = mix(color, c, strand(abs(u.x), w, px));
+    }
+
+    // The arms, the far ones first.
+    if (r < 0.66) for (int i = 0; i < 20; i++) {
+        float k = float(i);
+        float g = hash1(k + 40.0);
+        float far = k < 10.0 ? 1.0 : 0.0;
+        float a0 = (mod(k * 3.0, 10.0) - 4.5) / 4.5 * mix(1.62, 1.42, far) + 0.24 * (g - 0.5) + 0.10 * far;
+        if (abs(an - a0) > 1.35) continue;
+        float x = r / ((0.600 - 0.115 * abs(a0)) * (0.80 + 0.24 * g) * mix(1.0, 0.86, far));
+        if (x > 1.02) continue;
+        // It leaves the cup outward, bends up, and rolls in at the tip.
+        float hand = a0 > 0.0 ? 1.0 : -1.0;
+        float x3 = x * x * x;
+        float roll = hand * (0.15 + 0.25 * g);
+        float th = a0 * (1.20 - 0.26 * smoothstep(0.0, 0.75, x)) + (0.09 * sin(beat * 260.0 - x * 3.0 + a0 * 2.2 + g * 2.0)
+            + 0.03 * sin(beat * 410.0 - x * 7.0 + g * 6.0)) * x - roll * x3 * x;
+        float da = an - th;
+        if (abs(da) > 1.2) continue;
+        float bend = clamp(x / 0.75, 0.0, 1.0);
+        float lean = (-a0 * 2.08 * bend * (1.0 - bend) - roll * 4.0 * x3) * x;
+        float s = r * sin(da) / sqrt(1.0 + lean * lean);
+        float as = abs(s);
+        if (as > 0.060) continue;
+        float w = 0.0072 * (1.0 - 0.72 * x);
+        float env = 0.047 * smoothstep(0.02, 0.22, x) * (1.0 - 0.60 * smoothstep(0.50, 1.0, x)) + 0.004;
+        env *= sqrt(clamp((1.0 - x) * 5.0, 0.0, 1.0));
+        float dim = mix(1.0, 0.42, far);
+        float band = smoothstep(0.35, 0.65, 0.5 + 0.5 * sin(x * 30.0 + g * 6.0));
+        float3 arm = mix(red, gold, 0.75 * band);
+        float3 haze = sea * 0.8 + wine * 0.35;
+
+        // The side branches slant forward, each row on its side.
+        float c = (r - 0.85 * as - 43.0 * s * s) * 105.0 + (s > 0.0 ? 0.0 : 0.5) + g * 7.0;
+        float id = floor(c);
+        float f = as / (env * (0.82 + 0.18 * hash1(id + k * 31.0)));
+        if (f < 1.0) {
+            float stripe = fract(c) - 0.5;
+            float e = px * 105.0 * (1.0 + 28.0 * as);
+            float wide = 0.185 * (1.0 - 0.45 * f);
+            float ends = 1.0 - smoothstep(0.88, 1.0, f);
+            // Too fine for the pixels, the stripes give way to how much of the space they fill.
+            float fine = smoothstep(0.22, 0.50, e);
+            float hair = mix(sat((max(wide, 0.6 * e) - abs(stripe)) / e + 0.5), 2.0 * wide, fine) * ends;
+            float lit = sat(0.45 + 0.45 * x - 0.25 * stripe * (1.0 - fine) - 0.125 * hand * sign(s));
+            float3 fc = mix(mix(wine, arm, 0.45 + 0.4 * lit), mix(arm, pale, 0.55), smoothstep(0.45, 1.0, f) * (0.55 + 0.45 * lit));
+            fc = mix(fc, haze, 1.0 - dim);
+            // Between the branches the shade of the feather itself, so that the arms behind don't make a weave with it.
+            float3 shade = mix(mix(wine, arm, 0.22) * mix(0.85, 0.62, dark), haze, (1.0 - dim) * 0.75);
+            color = mix(color, shade, (1.0 - smoothstep(0.55, 1.0, f)) * 0.78);
+            color = mix(color, fc, hair * 0.94);
+        }
+        // The arm itself, jointed.
+        if (as < w + px) {
+            float v = s / w;
+            float z = sqrt(max(1.0 - v * v, 0.0));
+            float joint = 0.80 + 0.20 * cos(r * 420.0);
+            float3 ac = mix(wine, mix(arm, pale, 0.30 + 0.35 * band), sat(z * joint * (0.55 + 0.4 * x) - 0.18 * v));
+            ac = mix(ac, haze, (1.0 - dim) * 0.8);
+            color = mix(color, ac, strand(as, w, px) * step(x, 1.0));
+        }
+    }
+
+    // The cup.
+    float cd = oval(q + float2(0.0, 0.004), float2(0.036, 0.026));
+    if (cd < px) {
+        float3 c = mix(wine, mix(red, gold, 0.5), sat(0.35 + q.y * 14.0 + 0.3 * noise(q * 150.0)));
+        color = mix(color, c, sat(-cd / px + 0.5));
+    }
+    float3 drift = mix(float3(0.460, 0.580, 0.700), float3(0.340, 0.500, 0.620), dark);
+    color = mix(color, drift, 0.5 * specks(p, px) * smoothstep(-0.6, 0.4, p.y));
+    return mix(color, abyss, (1.0 - smoothstep(-0.65, -0.15, p.y)) * 0.7);
+}
+
+// How much of the page is the theme's own toward the newest lines, over the log, with fade counted in.
+float ground(float y) {
+    return clamp(fade, 0.0, 1.0) * smoothstep(0.32, 0.80, y);
+}
+
+half4 main(float2 xy) {
+    float4 under = float4(content.eval(xy));
+    float y = xy.y / resolution.y;
+    if (y > 0.80 && wallpaper < 0.5 && fade >= 1.0) return half4(under);
+    // Text and pictures are opaque, and Kolahal draws the page a step under opaque. The color test keeps
+    // the soft edges of letters. Nothing is drawn over either.
+    float3 back = float3(bg.rgb);
+    float amount = (1.0 - clamp(length(under.rgb - back * under.a) * 5.0, 0.0, 1.0)) * (1.0 - step(0.999, under.a));
+    if (amount <= 0.0) return half4(under);
+
+    // A wide screen shows more to both sides, and a low one a little less at the top.
+    float px = 1.0 / min(resolution.x, resolution.y * 0.62);
+    float2 p = float2(xy.x - 0.5 * resolution.x, 0.5 * resolution.y - xy.y) * px;
+    p.y += 0.55 * max(1.0 - 0.5 * resolution.y * px, 0.0);
+    float3 color = paint(p, px);
+    if (wallpaper < 0.5) {
+        // Behind text it keeps its shapes but not its contrast: never bright under light text or dark under
+        // dark text. And it sinks into the page lower down.
+        float3 over = color - back;
+        float l = abs(dot(over, float3(0.30, 0.59, 0.11)));
+        color = back + over * mix(0.60, 0.80, dark) / (1.0 + 1.7 * l);
+        amount *= 1.0 - ground(y);
+    }
+    // Dither, last of all, so the long gradients have no steps: noise of one level of the screen to either side.
+    color = mix(under.rgb, clamp(color, 0.0, 1.0), amount) + (hash2(xy) + hash2(xy + 41.0) - 1.0) / 255.0;
+    float alpha = mix(under.a, 1.0, amount);
+    return half4(float4(clamp(color, 0.0, alpha), alpha));
+}

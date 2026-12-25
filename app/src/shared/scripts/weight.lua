@@ -5,13 +5,13 @@
 -- @title Weight trend
 -- @icon monitor_weight
 -- @author Kolahal
--- @version 1.8
+-- @version 1.9
 -- @widget chart 2x2
 -- @page weeks
 -- @option unit kg|lb The unit you weigh in
--- @option goal "" The weight you aim for, in that unit; empty for none
+-- @option goal "" [number 0.00..] The weight you aim for, in that unit; empty for none
 -- @tags weight, health, chart
--- @requires 0.5.38
+-- @requires 1.18.0
 --
 -- Usage:
 --   weight                      the last entries, newest first

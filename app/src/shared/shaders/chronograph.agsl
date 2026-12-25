@@ -1,0 +1,917 @@
+// @name Chronograph
+// @description A chronograph from its works side: the sweep hand runs ten seconds a round, a star counts the rounds, and each minute the hammer sends both hands home
+// @author Kolahal
+// @version 1.0
+// @license MIT
+// @requires 1.12.0
+// @tags watch, gears, time, seconds, battery
+// @suits dark good, light good, wallpaper poor
+// @param spring 0..100 = 70 Mainspring @follow battery
+// @param sheen 0.0..2.0 = 1.0 Sheen of the plate
+// @param fade 0.0..1.0 = 1.0 Fade toward the newest lines
+// @animated
+// @fps 20
+//
+// The train: a barrel of 96 teeth turns the center pinion of 12 once an hour, and from there it goes 80 to 10, 75 to
+// 10 and 80 to 10 up to the escape wheel, which the balance lets go by one step four times a second. The small dial
+// at the right hangs on the center wheel and tells the time.
+//
+// The chronograph starts itself. At the top of each minute the pusher turns the pillar wheel by a tooth: the arm of the
+// clutch drops between two pillars, and its wheel goes into the large runner. The sweep hand is the second of the
+// minute, ten to a round. At the end of a round a finger under it turns a small star of six, and this one the counter's
+// wheel, so the counter goes the same way round as the sweep: it shows the tens. At 54 seconds the clutch
+// is lifted out and the brake falls on the runner, and at 56 the hammer falls on the two hearts, whose shape
+// turns both hands back to zero wherever they are.
+//
+// All angles come from the clock (`date`), so they are right also after a pause, and none jumps at midnight. `spring`
+// shows twice: as the hand of the small sector, and as the coil in the open barrel, tight when it is full.
+//
+// What it costs: there is no marching. A pixel asks the parts from the top down how far away they are, only those whose
+// circle it lies in, and paints from the first that covers it. Near an edge it asks for a shape three times more.
+// That makes 11 shapes for a pixel on average, and 38 at most.
+
+uniform shader content;
+uniform float2 resolution;
+uniform float time;
+uniform float4 date;
+uniform float dark;
+uniform float wallpaper;
+uniform float corner;
+uniform float spring;
+uniform float sheen;
+uniform float fade;
+layout(color) uniform half4 bg;
+layout(color) uniform half4 fg;
+layout(color) uniform half4 accent;
+layout(color) uniform half4 link;
+layout(color) uniform half4 good;
+layout(color) uniform half4 warn;
+layout(color) uniform half4 error;
+
+const float TAU = 6.2831853;
+const float2 L = float2(-0.6, -0.8);              // toward the light; y is down
+
+// The arbors, in widths of the movement from its middle. Two wheels that mesh are as far apart as their two
+// radii together.
+const float2 RUNNER = float2(0.120, -0.300);       // 96, 0.192: one turn in 10 seconds
+const float2 CLUTCH = float2(0.0215, -0.0294);     // 48, 0.096, when it is in
+const float2 ESCAPE = float2(-0.2148, 0.0123);     // the escape wheel, 15; 72, 0.144; pinion 10, 0.020: 7.5 seconds
+const float2 FOURTH = float2(-0.0517, 0.0884);     // 80, 0.16; pinion 10, 0.025
+const float2 THIRD = float2(0.0702, 0.2625);       // 75, 0.1875; pinion 10, 0.025
+const float2 CENTER = float2(0.2148, 0.4349);      // 80, 0.2; pinion 12, 0.033; minute wheel 54, 0.135
+const float2 DIAL = float2(0.2709, 0.1708);        // 54, 0.135
+const float2 BARREL = float2(0.0754, 0.6971);      // 96, 0.264
+const float2 BALANCE = float2(-0.2050, 0.2980);
+const float2 COUNTER = float2(0.0627, -0.6250);    // 48, 0.096, under a star of 12
+const float2 SETTER = float2(-0.0080, -0.4995);    // 24, 0.048, under a star of 6
+const float2 PILLARS = float2(-0.300, -0.820);     // 6 pillars on a ratchet of 18
+const float2 HAMMER = float2(0.360, -0.470);
+const float2 BRAKE = float2(-0.190, -0.170);
+const float2 SECTOR = float2(-0.310, 0.860);
+const float LIFT = 0.116;                          // how far a pillar lifts the hammer
+const float WALL = 0.226;                          // the inside of the barrel
+const int PARTS = 29;
+
+// A number from 0 to 1 that looks random for each p (Dave Hoskins' hash without sine).
+float hash2(float2 p) {
+    float3 q = fract(float3(p.xyx) * 0.1031);
+    q += dot(q, q.yzx + 33.33);
+    return fract((q.x + q.y) * q.z);
+}
+
+// Smooth noise, 0 to 1.
+float noise(float2 p) {
+    float2 i = floor(p);
+    float2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash2(i), hash2(i + float2(1.0, 0.0)), f.x),
+        mix(hash2(i + float2(0.0, 1.0)), hash2(i + float2(1.0, 1.0)), f.x), f.y);
+}
+
+float2 turned(float2 v, float a) {
+    float s = sin(a);
+    float c = cos(a);
+    return float2(c * v.x + s * v.y, c * v.y - s * v.x);
+}
+
+float angle(float2 v) {
+    return atan(v.y, abs(v.x) + abs(v.y) < 0.000001 ? 0.000001 : v.x);
+}
+
+float2 toward(float a) {
+    return float2(cos(a), sin(a));
+}
+
+float softMin(float a, float b, float k) {
+    float h = max(k - abs(a - b), 0.0) / k;
+    return min(a, b) - h * h * k * 0.25;
+}
+
+float softMax(float a, float b, float k) {
+    return -softMin(-a, -b, k);
+}
+
+float bar(float2 p, float2 a, float2 b) {
+    float2 d = b - a;
+    return length(p - a - d * clamp(dot(p - a, d) / dot(d, d), 0.0, 1.0));
+}
+
+// A bar from a to b that is wa thick at a and wb at b, to each side.
+float taper(float2 p, float2 a, float2 b, float wa, float wb) {
+    float2 d = b - a;
+    float x = clamp(dot(p - a, d) / dot(d, d), 0.0, 1.0);
+    return length(p - a - d * x) - mix(wa, wb, x);
+}
+
+// The same along a curve from a to c that bends toward b. The nearest place on it is a root of a cubic.
+float bow(float2 p, float2 a, float2 b, float2 c, float wa, float wc) {
+    float2 lo = min(a, min(b, c));
+    float2 hi = max(a, max(b, c));
+    float2 o = max(max(lo - 0.11 - p, p - hi - 0.11), 0.0);
+    if (o.x + o.y > 0.0) return length(o) + 0.07;
+    float2 e = b - a;
+    float2 f = a - 2.0 * b + c;
+    float2 g = a - p;
+    float k = 1.0 / dot(f, f);
+    float u = dot(e, f) * k;
+    float v = (2.0 * dot(e, e) + dot(g, f)) * k / 3.0;
+    float m = v - u * u;
+    float n = u * u * u - 1.5 * u * v + 0.5 * dot(g, e) * k;
+    float h = n * n + m * m * m;
+    float2 x = float2(-u);
+    if (h >= 0.0) {
+        float r = pow(abs(n) + sqrt(h), 0.33333333) * (n > 0.0 ? -1.0 : 1.0);
+        x += r - m / (abs(r) < 0.000001 ? 0.000001 : r);
+    } else {
+        float r = sqrt(-m);
+        float third = acos(clamp(-n / (r * r * r), -1.0, 1.0)) / 3.0;
+        x += 2.0 * r * cos(third + float2(0.0, TAU / 3.0));
+    }
+    x = clamp(x, 0.0, 1.0);
+    float2 one = g + x.x * (2.0 * e + x.x * f);
+    float2 two = g + x.y * (2.0 * e + x.y * f);
+    float d1 = dot(one, one);
+    float d2 = dot(two, two);
+    return sqrt(min(d1, d2)) - mix(wa, wc, d1 < d2 ? x.x : x.y);
+}
+
+// How far v is, along the circle, from the nearest of n marks around it; the first one is at angle 0.
+float marks(float2 v, float n) {
+    return abs(fract(angle(v) * n / TAU + 0.5) - 0.5) * TAU / n * length(v);
+}
+
+// The angle of the wheel at b, with nb teeth, that the wheel at a drives, with na teeth and turned to `at`.
+float mesh(float2 a, float2 b, float at, float na, float nb) {
+    float f = angle(b - a);
+    return f + TAU * 0.5 + TAU * 0.5 / nb - (at - f) * na / nb;
+}
+
+// How far an arbor has turned after `n` steps, when `per` of them, a whole number, make one turn.
+float turn(float n, float per) {
+    return TAU * mod(n, per) / per;
+}
+
+// How far v is outside a gear's outline, below 0 on its metal. `arms` spokes, curved by `bend`; 0 for none.
+float gear(float2 v, float radius, float n, float at, float arms, float bend) {
+    float r = length(v);
+    float m = 2.0 * radius / n;
+    float d = r - (radius - 1.25 * m);
+    if (r > radius + 3.0 * m) return r - radius - m;
+    if (arms < 0.5 && r < radius - 3.0 * m) return d;
+    float a = angle(v) - at;
+    if (r > radius - 3.0 * m) {
+        float across = abs(fract(a * n / TAU + 0.5) - 0.5) * TAU / n * r;
+        d = min(d, softMax((across - (0.66 * m - (r - radius) * 0.42)) * 0.92, r - (radius + 0.88 * m), 0.4 * m));
+    }
+    if (arms < 0.5) return d;
+    float share = TAU / arms;
+    float b = (fract((a - bend * r / radius) / share + 0.5) - 0.5) * share;
+    float spoke = abs(sin(b)) * r - radius * 0.040 - 0.018 * r;
+    float hole = softMax(softMax(r - 0.90 * radius + 1.25 * m, 0.20 * radius - r, 0.02 * radius), -spoke, 0.09 * radius);
+    return max(d, -hole);
+}
+
+// A balance: a rim and three arms. Its timing screws are drawn with the hairspring.
+float balance(float2 v, float radius, float at) {
+    v = turned(v, at);
+    float r = length(v);
+    float b = (fract(angle(v) * 3.0 / TAU + 0.5) - 0.5) * TAU / 3.0;
+    float d = min(abs(r - radius) - 0.0090, max(abs(sin(b)) * r - 0.0046 - 0.020 * r * r / radius, r - radius));
+    return min(d, r - 0.020);
+}
+
+// An escape wheel: 15 hooked teeth, which lean one `way` or the other, and four arms.
+float escape(float2 v, float radius, float at, float way) {
+    float r = length(v);
+    float a = angle(v) - at;
+    float hook = fract(way * a / TAU * 15.0);
+    float d = r - radius * (0.76 + 0.24 * hook * hook * hook);
+    float b = (fract(a * 4.0 / TAU + 0.5) - 0.5) * TAU / 4.0;
+    return max(d, -max(max(r - radius * 0.62, radius * 0.24 - r), 0.065 * radius - abs(sin(b)) * r));
+}
+
+// The lever from the escape wheel at `from` to the balance at `to`: two pallets astride the wheel, a fork at the roller.
+float pallets(float2 q, float2 from, float2 to, float radius, float a) {
+    float2 n = normalize(to - from);
+    float2 v = q - from - n * 1.42 * radius;
+    v = turned(float2(dot(v, n), dot(v, float2(-n.y, n.x))), a);
+    float reach = length(to - from) - 1.42 * radius - 0.022;
+    float d = bar(v, float2(0.0), float2(reach, 0.0)) - 0.0038;
+    d = min(d, max(abs(length(v + float2(1.42 * radius, 0.0)) - 1.17 * radius) - 0.0058, max(-0.85 * radius - v.x, abs(v.y) - 0.92 * radius)));
+    d = softMin(d, bar(v, float2(0.0), float2(-0.3 * radius, 0.0)) - 0.006, 0.01);
+    d = min(d, max(abs(abs(v.y) - 0.0085) - 0.0028, abs(v.x - reach - 0.004) - 0.010));
+    return softMin(d, length(v) - 0.012, 0.01);
+}
+
+// Light on brushing that runs around v = 0: a fan toward the light and a weaker one away from it.
+float fan(float2 v, float p) {
+    float d = dot(v / max(length(v), 0.0001), L);
+    return pow(abs(d), p) * (d > 0.0 ? 1.0 : 0.7);
+}
+
+float brushed(float2 v, float lo, float hi, float px) {
+    float r = length(v);
+    float2 g = v / max(r, 0.0001);
+    float groove = 0.0;
+    if (px < 0.005) groove = (noise(float2(r * 420.0, g.x * 3.0 + g.y * 2.0 + 20.0)) - 0.5) * (1.0 - smoothstep(0.002, 0.005, px));
+    return lo + hi * fan(v, 9.0) + 0.22 * lo * groove + 0.35 * hi * fan(turned(v, 1.1), 26.0);
+}
+
+// Geneva stripes, each a shallow arc of cuts.
+float stripes(float2 q, float px) {
+    const float WIDE = 0.052;
+    float s = dot(q, float2(0.42, 0.907)) / WIDE;
+    float f = fract(s);
+    float along = dot(q, float2(0.907, -0.42));
+    float cut = 0.0;
+    if (px < 0.004) cut = (noise(float2((along + 0.45 * WIDE * f * f) * 380.0, floor(s) * 3.0)) - 0.5) * (1.0 - smoothstep(0.0014, 0.004, px));
+    float e = clamp(px / WIDE, 0.0, 0.4);
+    return 0.13 + 0.20 * f * (1.0 - smoothstep(1.0 - 2.0 * e, 1.0, f)) + 0.06 * cut;
+}
+
+// Steel that was drawn along a stone: straight, fine lines, and a slow change of tone.
+float grained(float2 q, float lo, float px) {
+    float cut = 0.0;
+    if (px < 0.004) cut = (noise(float2(dot(q, float2(0.6, 0.8)) * 30.0, dot(q, float2(-0.8, 0.6)) * 420.0)) - 0.5) * (1.0 - smoothstep(0.0014, 0.004, px));
+    float slow = 0.5 + 0.5 * sin(dot(q, float2(3.0, 5.0)) + 1.0);
+    return lo + 0.10 * slow * slow * slow + 0.05 * cut;
+}
+
+// The plate, ground into fish scales: a turning peg is set down spot by spot, from the left and row by row, and
+// each spot cuts into the ones before it, so of most only a crescent is left. The peg's circles gather the light
+// in a bow that points at the lamp. A spot has a burr around it, bright toward the lamp, and lies a little deeper
+// than the ones it cuts, so it throws a thin shadow on them.
+float scales(float2 q, float2 lamp, float sheen, float px) {
+    const float STEP = 0.040;
+    const float SPOT = 0.80;
+    const float ROW = 0.62;
+    float2 g = q / STEP;
+    float row = floor(g.y / ROW + 0.5);
+    float soft = px / STEP;
+    float fine = 1.0 - smoothstep(0.0008, 0.0021, px);
+    float t = 0.05;
+    float left = 1.0;
+    // The last spot ground here lies on top: from it back to the first that may still show.
+    for (int k = 0; k < 9; k++) {
+        float y = row + 1.0 - floor(float(k) / 3.0);
+        float odd = 0.5 * mod(y, 2.0);
+        float2 c = float2(floor(g.x - odd + 0.5) + 1.0 - mod(float(k), 3.0) + odd, y * ROW);
+        float2 v = g - c;
+        float r = length(v);
+        if (r > SPOT + 0.16) continue;
+        float on = clamp((SPOT - r) / soft + 0.5, 0.0, 1.0);
+        if (on < 1.0) t *= 1.0 - 0.30 * left * (1.0 - on) * (1.0 - smoothstep(SPOT, SPOT + 0.16, r));
+        if (on <= 0.0) continue;
+        float2 to = normalize(lamp - c * STEP);
+        float2 n = v / max(r, 0.001);
+        float bow = dot(n, to);
+        float side = bow;
+        bow *= bow;
+        bow *= bow * bow;
+        float h = hash2(c + 40.0);
+        float ring = sin(r * 46.0 + 6.0 * h) * fine;
+        float tone = 0.058 + 0.018 * (h - 0.5) + 0.012 * ring;
+        tone += (side > 0.0 ? 0.118 : 0.074) * bow * smoothstep(0.02, 0.30, r) * (1.0 + 0.30 * ring);
+        tone += smoothstep(SPOT - 0.13, SPOT - 0.03, r) * (0.050 * side + 0.008);
+        t += tone * sheen * left * on;
+        left *= 1.0 - on;
+        if (left < 0.02) break;
+    }
+    return t;
+}
+
+float line(float d, float wide, float px) {
+    return clamp((wide - abs(d)) / px + 0.5, 0.0, 1.0) * min(1.0, 2.0 * wide / px);
+}
+
+// Lays a color of a tone on the picture so far, which is a color and, in w, its tone.
+float4 put(float4 s, float3 hue, float tone, float d, float px) {
+    return mix(s, float4(hue, tone), clamp(0.5 - d / px, 0.0, 1.0));
+}
+
+float4 screw(float4 s, float2 v, float r, float a, float3 blue, float px) {
+    float d = length(v);
+    if (d > 2.2 * r) return s;
+    float lit = dot(v, L) / r;
+    s.w *= 1.0 - 0.6 * (1.0 - smoothstep(0.9 * r, 1.5 * r, length(v + L * 0.25 * r)));
+    s = put(s, float3(fg.rgb), 0.10 + 0.55 * max(-lit, 0.0), d - 1.22 * r, px);
+    s = put(s, blue, 0.32 + 0.50 * fan(v, 6.0) + 0.6 * smoothstep(0.75, 1.0, d / r) * max(lit, 0.0), d - r, px);
+    float across = dot(v, float2(-sin(a), cos(a)));
+    float deep = 0.02 + 0.5 * step(0.0, across) * smoothstep(0.08 * r, 0.15 * r, abs(across));
+    return put(s, blue, deep, max(abs(across) - 0.15 * r, d - 0.97 * r), px);
+}
+
+float4 jewel(float4 s, float2 v, float r, float3 gold, float px) {
+    float d = length(v);
+    if (d > 2.4 * r) return s;
+    float lit = dot(v, L) / max(d, 0.0001);
+    s = put(s, gold, 0.30 + 0.45 * fan(v, 4.0) + 0.3 * lit * smoothstep(1.45, 1.7, d / r), d - 1.7 * r, px);
+    s = put(s, gold, 0.08, d - 1.12 * r, px);
+    s = put(s, float3(error.rgb), mix(0.17, 0.34, dark) - mix(0.10, 0.25, dark) * lit * d / r + 0.5 * (1.0 - smoothstep(0.1 * r, 0.45 * r, length(v + L * 0.55 * r))), d - r, px);
+    s = put(s, float3(fg.rgb), 0.03, d - 0.36 * r, px);
+    s = put(s, float3(fg.rgb), 0.55 + 0.4 * lit, d - 0.24 * r, px);
+    s.w += 0.8 * (1.0 - smoothstep(0.0, 0.26 * r, length(v - L * 0.62 * r)));
+    return s;
+}
+
+// A hand from its arbor at v = 0, turned to a, with a tail: how far v is outside it.
+float hand(float2 v, float a, float reach, float wide, float tail) {
+    float2 h = float2(dot(v, float2(cos(a), sin(a))), dot(v, float2(sin(a), -cos(a))));
+    float x = clamp(h.y / reach, 0.0, 1.0);
+    float w = wide * (x < 0.7 ? 0.45 + 0.79 * x : (1.0 - x) / 0.3);
+    return min(max(abs(h.x) - w, max(-h.y - tail, h.y - reach)), length(v) - 0.011);
+}
+
+// The same with its shadow, and a ridge along its middle.
+float4 layHand(float4 s, float2 v, float a, float reach, float wide, float tail, float3 hue, float px) {
+    s.w *= 1.0 - 0.7 * (1.0 - smoothstep(-0.003, 0.004, hand(v + L * 0.007, a, reach, wide, tail)));
+    float facet = dot(v, float2(cos(a), sin(a))) > 0.0 ? 0.76 : 1.05;
+    return put(s, hue, facet, hand(v, a, reach, wide, tail), px);
+}
+
+// The open barrel's inside: the wound turns lie around the arbor, the slack ones along the wall, and a loose
+// coil joins them. The strip's length stays the same, however it is wound.
+float4 coil(float2 v, float at, float wall, float wound, float3 gold, float3 hue, float px) {
+    float k = wall / 0.212;
+    float arbor = 0.036 * k;
+    float strip = 0.0084 * k;
+    float area = 0.0205 * k * k;
+    const float LOOSE = 2.2;
+    float r = length(v);
+    float a = sqrt(arbor * arbor + wound * area);
+    float b = sqrt(wall * wall - (1.0 - wound) * area);
+    float gap = (b - a) / LOOSE;
+    float n = r < a ? (r - a) / strip : (r < b ? (r - a) / gap : LOOSE + (r - b) / strip);
+    float th = (angle(v) - at) / TAU;
+    float c = floor(n - th) + 0.5 + th;
+    float middle = c < 0.0 ? a + c * strip : (c < LOOSE ? a + c * gap : b + (c - LOOSE) * strip);
+    float off = abs(r - middle) - 0.34 * strip;
+    float4 s = float4(gold, brushed(v, 0.05, 0.12, px) * (0.6 + 0.4 * smoothstep(0.0, 0.012, off)));
+    s = put(s, hue, 0.16 + 0.62 * fan(v, 7.0), r > arbor ? off : 1.0, px);
+    s.w *= 1.0 - 0.6 * (1.0 - smoothstep(0.0, 0.022, wall - r)) * step(0.0, dot(v, L));
+    return put(s, float3(fg.rgb), 0.25 + 0.5 * fan(v, 3.0), r - arbor, px);
+}
+
+// The hairspring, which winds and unwinds with the balance, and the timing screws outside of its rim, a soft band
+// while they are fast. v is the balance's own place, `at` its angle and `still` 1 where it turns back.
+float4 hairspring(float4 s, float2 v, float reach, float rim, float at, float still, float3 blue, float3 gold, float px) {
+    float r = length(v);
+    float x = (r - 0.022) / (reach - 0.022);
+    if (x > 0.0 && x < 1.0) {
+        float gap = (reach - 0.022) / 9.0;
+        float k = abs(fract(9.0 * x + (at * (1.0 - x) - angle(v)) / TAU + 0.5) - 0.5) * gap;
+        s.w *= 1.0 - 0.35 * (1.0 - smoothstep(0.0, 0.004, k));
+        s = put(s, mix(float3(fg.rgb), blue, 0.55), 0.30 + 0.65 * fan(v, 5.0), k - max(0.0012, 0.45 * px), px);
+    }
+    float out1 = abs(r - rim - 0.0145);
+    if (out1 < 0.0065 + px) {
+        float stud = clamp(0.5 - (marks(turned(v, at + 0.1745), 18.0) - 0.0062) / px, 0.0, 1.0);
+        float cover = mix(0.17, stud, smoothstep(0.20, 0.65, still)) * clamp(0.5 - (out1 - 0.0065) / px, 0.0, 1.0);
+        s = mix(s, float4(gold, 0.30 + 0.4 * fan(v, 3.0)), cover);
+    }
+    return s;
+}
+
+// The small sector that shows how far the mainspring is wound, and what is engraved on it.
+float sector(float2 v) {
+    float r = length(v);
+    return softMin(max(abs(r - 0.128) - 0.028, (abs(angle(float2(-v.y, v.x))) - 1.02) * r), r - 0.026, 0.02);
+}
+
+float4 reserve(float2 v, float full, float px) {
+    float r = length(v);
+    float x = (angle(float2(-v.y, v.x)) + 0.90) / 1.8;
+    float within = step(-0.02, x) * step(x, 1.02);
+    float t = mix(0.07 + 0.04 * fan(v, 5.0), 0.85, within * line(abs(fract(x * 10.0 + 0.5) - 0.5) * 0.18 * r, 0.0008, px) * step(abs(r - 0.141), 0.007));
+    float arc = line(r - 0.120, 0.0045, px) * step(0.0, x) * step(x, 1.0);
+    float on = arc * step(x, full);
+    return float4(mix(float3(fg.rgb), float3(accent.rgb), on), mix(t + 0.10 * arc, 0.85, on));
+}
+
+// A beveled edge, polished: bright toward the light, dark away from it. n points out of the part, d is how far out.
+float edge(float t, float2 n, float d, float px) {
+    float f = dot(n, L);
+    t = mix(t, f > 0.0 ? 0.30 + 0.60 * f * f : 0.16 * (1.0 + f) + 0.03, 0.9);
+    return t * mix(1.0, mix(0.35, 1.0, dark), smoothstep(-1.4 * px, -0.4 * px, d));
+}
+
+// The plate's outer edge, a polished step as wide as `wide`, and the dark beyond it. sides holds half its width and height, turn1 its corners' radius.
+float outside(float2 q, float2 sides, float turn1) {
+    float2 e = abs(q) - sides + turn1;
+    return length(max(e, 0.0)) + min(max(e.x, e.y), 0.0) - turn1;
+}
+
+float4 rim(float4 s, float2 q, float2 sides, float turn1, float wide, float px) {
+    float ed = outside(q, sides, turn1);
+    if (ed < -wide - 0.002) return s;
+    float2 e = abs(q) - sides + turn1;
+    float2 n = float2(e.x > e.y ? 1.0 : 0.0, e.x > e.y ? 0.0 : 1.0);
+    if (min(e.x, e.y) > 0.0) n = normalize(e);
+    n *= float2(q.x < 0.0 ? -1.0 : 1.0, q.y < 0.0 ? -1.0 : 1.0);
+    float4 w = float4(float3(fg.rgb), mix(0.13, 0.10 + 0.60 * max(dot(n, L), 0.0), clamp((ed + 0.4 * wide) / px + 0.5, 0.0, 1.0)));
+    s = mix(s, w, clamp((ed + wide) / px, 0.0, 1.0));
+    return mix(s, float4(float3(fg.rgb), 0.015), clamp(ed / px + 0.5, 0.0, 1.0));
+}
+
+// How much of the page is the theme's own toward the newest lines, over the log, with fade counted in.
+float ground(float y) {
+    return clamp(fade, 0.0, 1.0) * smoothstep(0.32, 0.80, y);
+}
+
+// The color of a tone under one lamp, whose pool is 1 at its brightest place. A light theme has the same metal, paler:
+// its shade is a tint of its own hue on the page.
+float3 develop(float4 s, float pool) {
+    float t = max(s.w, 0.0);
+    float3 back = float3(bg.rgb);
+    float3 color = back;
+    if (dark > 0.5) {
+        float lum = t * (0.45 + 0.85 * pool);
+        color = back * (0.20 + 0.30 * pool) + s.rgb * lum + max(lum - 0.75, 0.0) * 0.5;
+    } else {
+        float shade = 1.0 - pow(clamp(t * (1.30 + 0.35 * pool), 0.0, 1.0), 0.42);
+        color = mix(back, mix(s.rgb, float3(0.0), 0.22), shade * (0.98 - 0.24 * shade));
+    }
+    if (wallpaper < 0.5) {
+        // Behind text the metal keeps its shapes but not its contrast: never bright under light text or dark
+        // under dark text.
+        if (dark > 0.5) {
+            float3 over = max(color - back * 0.35, 0.0) * 0.42;
+            color = back * 0.94 + over / (1.0 + 1.6 * dot(over, float3(0.30, 0.59, 0.11)));
+        } else {
+            color = mix(back, color, 0.36);
+        }
+    }
+    return color;
+}
+
+float wrapped(float a) {
+    return (fract(a / TAU + 0.5) - 0.5) * TAU;
+}
+
+// How far a beak at the angle `at` is lifted: 0 between two pillars, 1 on one.
+float lifted(float at, float pillars) {
+    return smoothstep(5.0, 12.0, abs(fract((at - pillars) * 6.0 / TAU) - 0.5) * 60.0);
+}
+
+// A heart's outline. Pressed anywhere, it turns until the hammer lies in its hollow.
+float heart(float a) {
+    return 0.018 + 0.032 * abs(wrapped(a)) / (0.5 * TAU);
+}
+
+// Where a point stood before the lever on `pivot` turned by a.
+float2 before(float2 p, float2 pivot, float a) {
+    return pivot + turned(p - pivot, a);
+}
+
+// The parts from the plate up: xy the middle, z how far it reaches, w how high it stands over what is below.
+float4 place(int i, float clutch) {
+    if (i == 0) return float4(FOURTH, 0.166, 0.010);
+    if (i == 1) return float4(THIRD, 0.194, 0.010);
+    if (i == 2) return float4(CENTER, 0.206, 0.012);
+    if (i == 3) return float4(BARREL, 0.271, 0.020);
+    if (i == 4) return float4(CENTER, 0.141, 0.010);
+    if (i == 5) return float4(DIAL, 0.141, 0.010);
+    if (i == 6) return float4(ESCAPE, 0.149, 0.012);
+    if (i == 7) return float4(before(CLUTCH, ESCAPE, -clutch), 0.101, 0.010);
+    if (i == 8) return float4(RUNNER, 0.197, 0.012);
+    if (i == 9) return float4(0.040, -0.590, 0.165, 0.008);
+    if (i == 10) return float4(RUNNER, 0.232, 0.006);
+    if (i == 11) return float4(SETTER, 0.046, 0.006);
+    if (i == 12) return float4(COUNTER, 0.123, 0.012);
+    if (i == 13) return float4(RUNNER, 0.263, 0.010);
+    if (i == 14) return float4(COUNTER, 0.164, 0.010);
+    if (i == 15) return float4(DIAL, 0.173, 0.010);
+    if (i == 16) return float4(ESCAPE, 0.070, 0.010);
+    if (i == 17) return float4(mix(ESCAPE, BALANCE, 0.6), 0.19, 0.008);
+    if (i == 18) return float4(PILLARS, 0.130, 0.012);
+    if (i == 19) return float4(0.0, -0.45, 0.65, 0.010);
+    if (i == 20) return float4(-0.25, -0.52, 0.40, 0.014);
+    if (i == 21) return float4(PILLARS, 0.098, 0.016);
+    if (i == 22) return float4(-0.16, -0.39, 0.46, 0.018);
+    if (i == 23) return float4(0.09, -0.46, 0.24, 0.010);
+    if (i == 24) return float4(0.12, -0.72, 0.44, 0.020);
+    if (i == 25) return float4(-0.40, -0.945, 9.0, 0.012);
+    if (i == 26) return float4(BALANCE, 0.234, 0.018);
+    if (i == 27) return float4(0.0, 0.62, 9.0, 0.020);
+    return float4(SECTOR, 0.17, 0.010);
+}
+
+// The outline of part i at q. `slow` holds the angles of the fourth, the third and the center wheel and the barrel, `fast`
+// of the escape wheel, the clutch wheel, the runner and the dial's wheel, `count` of the sweep hand, the counter and
+// the pillar wheel, and how far the pusher is in; `lever` of the clutch, the brake and the hammer, and how far the counter's
+// jumper is lifted; `beat` of the balance, the lever, and the setter with its star.
+float shape(int i, float2 q, float4 slow, float4 fast, float4 count, float4 lever, float4 beat, float2 sides) {
+    if (i == 0) return gear(q - FOURTH, 0.16, 80.0, slow.x, 5.0, 0.5);
+    if (i == 1) return gear(q - THIRD, 0.1875, 75.0, slow.y, 5.0, 0.0);
+    if (i == 2) return gear(q - CENTER, 0.2, 80.0, slow.z, 5.0, 0.5);
+    if (i == 3) return gear(q - BARREL, 0.264, 96.0, slow.w, 0.0, 0.0);
+    if (i == 4) return gear(q - CENTER, 0.135, 54.0, slow.z, 4.0, 0.0);
+    if (i == 5) return gear(q - DIAL, 0.135, 54.0, fast.w, 4.0, 0.0);
+    if (i == 6) return gear(q - ESCAPE, 0.144, 72.0, fast.x, 4.0, 0.6);
+    if (i == 7) return gear(q - before(CLUTCH, ESCAPE, -lever.x), 0.096, 48.0, fast.y, 4.0, -0.6);
+    if (i == 8) return gear(q - RUNNER, 0.192, 96.0, fast.z, 5.0, 0.0);
+    if (i == 9) return min(gear(q - COUNTER, 0.096, 48.0, count.y, 0.0, 0.0), gear(q - SETTER, 0.048, 24.0, beat.z, 0.0, 0.0));
+    if (i == 10) {
+        // The finger under the sweep hand: at the end of a round it finds the setter's star.
+        float2 v = turned(q - RUNNER, count.x - 1.985);
+        return min(taper(v, float2(0.0), float2(0.218, 0.0), 0.012, 0.0036), length(v) - 0.030);
+    }
+    if (i == 11) {
+        float2 v = q - SETTER;
+        float x = abs(fract((angle(v) - beat.w) * 6.0 / TAU + 0.5) - 0.5) * 2.0;
+        return (length(v) - mix(0.043, 0.0215, pow(x, 0.7))) * 0.72;
+    }
+    if (i == 12) {
+        // The counter's star, cut open around its arbor.
+        float2 v = q - COUNTER;
+        float r = length(v);
+        float a = angle(v) - count.y;
+        float x = abs(fract(a * 12.0 / TAU + 0.5) - 0.5) * 2.0;
+        float b = (fract(a * 4.0 / TAU) - 0.5) * TAU / 4.0;
+        return max((r - mix(0.121, 0.088, x)) * 0.80, -softMax(softMax(r - 0.074, 0.056 - r, 0.004), 0.007 - abs(sin(b)) * r, 0.01));
+    }
+    if (i == 13) {
+        float d = softMax(abs(length(q - RUNNER) - 0.237) - 0.025, 0.118 - length(q - CLUTCH), 0.006);
+        return softMax(softMax(d, 0.138 - length(q - COUNTER), 0.006), 0.060 - length(q - SETTER), 0.006);
+    }
+    if (i == 14) return softMax(softMax(abs(length(q - COUNTER) - 0.147) - 0.016, 0.268 - length(q - RUNNER), 0.006), 0.060 - length(q - SETTER), 0.006);
+    if (i == 15) return abs(length(q - DIAL) - 0.146) - 0.026;
+    if (i == 16) return escape(q - ESCAPE, 0.068, fast.x, 1.0);
+    if (i == 17) return pallets(q, ESCAPE, BALANCE, 0.068, beat.y);
+    if (i == 18) {
+        // The ratchet under the pillars: 18 teeth, cut to be pushed one way.
+        float2 v = q - PILLARS;
+        return (length(v) - mix(0.128, 0.109, fract((count.z - angle(v)) * 18.0 / TAU + 0.3))) * 0.9;
+    }
+    if (i == 19) {
+        // Long blades: the ratchet's detent, the counter's jumper, the springs of the clutch and the hammer.
+        float2 t = PILLARS + (0.112 + 0.007 * sin(clamp(count.w, 0.0, 1.0) * TAU * 0.5)) * toward(1.80);
+        float2 k = t + float2(-0.012, 0.030);
+        float d = min(taper(q, float2(-0.425, -0.555), k, 0.0050, 0.0026), taper(q, k, t, 0.0045, 0.0025));
+        t = COUNTER + (0.090 + 0.030 * lever.w) * toward(3.491);
+        k = t + float2(-0.028, -0.004);
+        d = min(d, min(taper(q, float2(-0.112, -0.835), k, 0.0060, 0.0030), taper(q, k, t, 0.0060, 0.0030)));
+        d = min(d, min(length(q - float2(-0.112, -0.835)), length(q - float2(-0.425, -0.555))) - 0.017);
+        d = min(d, bow(q, float2(-0.435, 0.060), float2(-0.445, -0.170), ESCAPE + turned(float2(-0.101, -0.300), -lever.x), 0.0062, 0.0026));
+        d = min(d, bow(q, float2(0.440, -0.250), float2(0.462, -0.540), HAMMER + turned(float2(0.019, -0.215), -lever.z), 0.0065, 0.0026));
+        return min(d, min(length(q - float2(-0.435, 0.060)), length(q - float2(0.440, -0.250))) - 0.018);
+    }
+    if (i == 20) {
+        // The brake: from the pillars down the left side to a shoe at the runner's rim.
+        float2 v = before(q, BRAKE, lever.y);
+        float d = bow(v, BRAKE, float2(-0.435, -0.400), float2(-0.438, -0.775), 0.018, 0.0090);
+        d = softMin(d, taper(v, float2(-0.438, -0.775), before(PILLARS + 0.097 * toward(2.967), BRAKE, -0.050), 0.0095, 0.0035), 0.020);
+        d = softMin(d, bow(v, BRAKE, float2(-0.120, -0.205), RUNNER + 0.199 * toward(3.19) + float2(-0.006, 0.0), 0.018, 0.008), 0.03);
+        float2 u = v - RUNNER;
+        d = min(d, max(abs(length(u) - 0.202) - 0.0052, abs(wrapped(angle(u) - 3.19)) * 0.2 - 0.030));
+        return softMin(d, length(v - BRAKE) - 0.024, 0.02);
+    }
+    if (i == 21) {
+        // Six pillars, seen from above: wedges with hollow flanks.
+        float2 v = q - PILLARS;
+        float r = length(v);
+        float b = (fract((angle(v) - count.z) * 6.0 / TAU + 0.5) - 0.5) * TAU / 6.0;
+        float d = max(max(r - 0.095, abs(sin(b)) * r - 0.31 * r + 0.004 * cos(r * 60.0)), 0.030 - r);
+        return softMin(d, r - 0.034, 0.012);
+    }
+    if (i == 22) {
+        // The clutch turns about the driving wheel's own arbor, so its small wheel never leaves that one.
+        float2 v = before(q, ESCAPE, lever.x);
+        float d = length(v - ESCAPE) - 0.027;
+        d = softMin(d, bow(v, ESCAPE, float2(-0.400, -0.360), float2(-0.182, -0.690), 0.018, 0.0095), 0.03);
+        d = softMin(d, taper(v, float2(-0.182, -0.690), before(PILLARS + 0.097 * toward(0.524), ESCAPE, 0.050), 0.0095, 0.0035), 0.025);
+        d = softMin(d, taper(v, ESCAPE, CLUTCH, 0.013, 0.009), 0.04);
+        return softMin(d, length(v - CLUTCH) - 0.022, 0.02);
+    }
+    if (i == 23) {
+        float2 v = q - RUNNER;
+        float2 u = q - COUNTER;
+        return min(length(v) - heart(angle(v) - count.x - 4.096), length(u) - heart(angle(u) - count.y - 3.535)) * 0.93;
+    }
+    if (i == 24) {
+        // The hammer: one lever, a face for each heart, and a tail along the top to the pillars.
+        float2 v = before(q, HAMMER, lever.z);
+        float d = length(v - HAMMER) - 0.031;
+        d = softMin(d, bow(v, HAMMER, float2(0.420, -1.040), float2(-0.110, -0.985), 0.024, 0.0095), 0.03);
+        d = softMin(d, taper(v, float2(-0.110, -0.985), before(PILLARS + 0.097 * toward(-0.873), HAMMER, LIFT), 0.0095, 0.0035), 0.030);
+        for (int k = 0; k < 2; k++) {
+            float2 c = k == 0 ? RUNNER : COUNTER;
+            float2 n = normalize(float2(HAMMER.y - c.y, c.x - HAMMER.x));
+            float2 w = v - c - n * 0.031;
+            d = softMin(d, bow(v, HAMMER, k == 0 ? float2(0.235, -0.500) : float2(0.250, -0.690), c + n * 0.036, 0.024, 0.0105), 0.03);
+            d = min(d, max(abs(dot(w, float2(-n.y, n.x))) - 0.026, abs(dot(w, n)) - 0.013));
+        }
+        return d;
+    }
+    if (i == 25) {
+        // The pusher and its pawl.
+        float2 v = q - float2(0.044 * count.w, 0.0);
+        float d = max(abs(v.y + 0.950) - 0.0095, max(v.x + 0.385, -q.x - sides.x - 0.05));
+        d = min(d, max(abs(v.y + 0.950) - 0.020, abs(v.x + 0.452) - 0.016));
+        d = softMin(d, length(v - float2(-0.390, -0.950)) - 0.015, 0.01);
+        return softMin(d, taper(v, float2(-0.390, -0.950), float2(-0.343, -0.940), 0.009, 0.003), 0.01);
+    }
+    if (i == 26) return balance(q - BALANCE, 0.212, beat.x);
+    if (i == 27) {
+        // The bridges, over the barrel and the center wheel, and the balance's cock.
+        float d = 1.005 - q.y - 0.035 * cos(clamp(q.x, -0.7, 0.7) * 6.0 + 0.5);
+        d = softMin(d, taper(q, BARREL, float2(0.16, 1.05), 0.034, 0.055), 0.10);
+        d = softMin(d, length(q - BARREL) - 0.050, 0.03);
+        float c = softMin(length(q - CENTER) - 0.040, taper(q, CENTER, float2(0.50, 0.560), 0.024, 0.045), 0.05);
+        c = softMin(c, taper(q, CENTER, THIRD, 0.020, 0.018), 0.04);
+        c = softMin(c, length(q - THIRD) - 0.034, 0.03);
+        c = softMin(c, taper(q, float2(0.46, 0.55), float2(0.47, 1.0), 0.030, 0.045), 0.06);
+        d = softMin(d, c, 0.05);
+        float k = softMin(length(q - BALANCE) - 0.036, taper(q, BALANCE, float2(-0.40, 0.58), 0.018, 0.034), 0.05);
+        k = softMin(k, taper(q, float2(-0.40, 0.58), float2(-0.52, 0.66), 0.040, 0.070), 0.05);
+        return softMax(min(d, k), outside(q, sides - 0.022, 0.045), 0.01);
+    }
+    return sector(q - SECTOR);
+}
+
+half4 main(float2 xy) {
+    float4 under = float4(content.eval(xy));
+    float y = xy.y / resolution.y;
+    if (y > 0.80 && wallpaper < 0.5 && fade >= 1.0) return half4(under);
+    // Text and pictures are opaque, and Kolahal draws the page a step under opaque. The color test keeps
+    // the soft edges of letters. Nothing is drawn over either.
+    float3 page = float3(bg.rgb) * under.a;
+    float amount = (1.0 - clamp(length(under.rgb - page) * 5.0, 0.0, 1.0)) * (1.0 - step(0.999, under.a));
+    if (amount <= 0.0) return half4(under);
+
+    // The movement is as wide as a phone. A wide screen shows more of its plate to both sides.
+    float px = 1.0 / min(resolution.x, resolution.y * 0.47);
+    float2 q = (xy - 0.5 * resolution) * px;
+    float turn1 = max(0.055, corner * px - 0.014);
+    float2 sides = 0.5 * resolution * px - 0.014;
+
+    // Four beats a second, counted from midnight. The train steps with the escapement.
+    float beats = date.w * 4.0;
+    float part = fract(beats);
+    float tick = floor(beats) - 1.0 + smoothstep(0.0, 0.55, part);
+    float minute = floor(date.w / 60.0);
+    float second = date.w - 60.0 * minute;
+    float4 fast = float4(turn(tick, 30.0), 0.0, 0.0, 0.0);
+    float4 slow = float4(0.0);
+    slow.x = mesh(ESCAPE, FOURTH, 0.0, 10.0, 80.0) - turn(tick, 240.0);
+    slow.y = mesh(FOURTH, THIRD, 0.0, 10.0, 75.0) + turn(tick, 1800.0);
+    slow.z = -turn(tick, 14400.0);
+    slow.w = mesh(CENTER, BARREL, 0.0, 12.0, 96.0) + turn(tick, 115200.0);
+    fast.w = mesh(CENTER, DIAL, slow.z, 54.0, 54.0);
+    float swing = TAU * fract(beats * 0.5);
+    float tip = 0.085 * (smoothstep(0.0, 0.25, part) * 2.0 - 1.0) * (swing < 0.5 * TAU ? 1.0 : -1.0);
+
+    // Three pushes a minute turn the pillar wheel, 20 degrees each. The levers only follow the pillars.
+    float3 since = second - float3(0.0, 54.0, 56.0);
+    float3 pushed = smoothstep(0.0, 0.20, since);
+    float3 held = pushed * (1.0 - smoothstep(0.35, 0.75, since));
+    float pillars = TAU / 6.0 * (mod(minute, 6.0) + dot(pushed, float3(1.0)) / 3.0) - TAU / 18.0;
+    float hammered = lifted(-0.873, pillars);
+    float4 lever = float4(0.050 * lifted(0.524, pillars), -0.050 * lifted(2.967, pillars), 0.0, 0.0);
+
+    // The runner goes from the start to the stop, and then home, where it trembles for a moment.
+    float rounds = (clamp(tick - 240.0 * minute, 0.0, 216.0)) / 40.0;
+    float home = smoothstep(56.09, 56.27, second);
+    float late = second - 56.27;
+    float shake = late > 0.0 ? exp(-late * 14.0) * sin(late * 70.0) * 0.05 : 0.0;
+    float g = fract(rounds + 0.0097);
+    float counted = floor(rounds + 0.0097) - 1.0 + (g < 0.0077 ? 0.5 * g / 0.0077 : 0.5 + 0.5 * smoothstep(0.0077, 0.0097, g));
+    counted = max(counted, 0.0) * (1.0 - home) + 0.4 * shake;
+    lever.w = 1.0 - abs(2.0 * fract(counted) - 1.0);
+    float sweep = mix(TAU * fract(rounds), 0.0, home) + shake;
+    float4 count = float4(sweep, 1.396 + TAU / 24.0 + TAU / 12.0 * counted, pillars, max(held.x, max(held.y, held.z)));
+    lever.z = mix((max(heart(sweep), heart(TAU / 12.0 * counted)) - 0.018) / 0.31, LIFT, hammered);
+    float2 clutch = before(CLUTCH, ESCAPE, -lever.x);
+    fast.y = mesh(ESCAPE, clutch, fast.x, 72.0, 48.0);
+    fast.z = mesh(CLUTCH, RUNNER, mesh(ESCAPE, CLUTCH, 0.0, 72.0, 48.0), 48.0, 96.0) + sweep;
+    float4 beat = float4(2.0 * sin(swing), tip, mesh(COUNTER, SETTER, count.y, 48.0, 24.0), angle(RUNNER - SETTER) + TAU / 12.0 - TAU / 6.0 * counted);
+
+    float3 steel = float3(fg.rgb);
+    float3 gold = mix(float3(accent.rgb), float3(warn.rgb), 0.35);
+    float3 blue = mix(float3(good.rgb), float3(link.rgb), 0.45);
+    float full = clamp(spring / 100.0, 0.0, 1.0);
+    float swayed = mod(time, 120.0) / 120.0 * TAU;
+    float2 lamp = float2(-0.62 + 0.10 * sin(swayed), -1.25 + 0.06 * cos(2.0 * swayed));
+
+    float4 s = float4(steel, 0.015);
+    float ed = outside(q, sides, turn1);
+    if (ed < px) {
+        // The topmost part that covers the pixel: nothing below it is painted.
+        int top = -1;
+        for (int j = 0; j < PARTS; j++) {
+            int i = PARTS - 1 - j;
+            float4 w = place(i, lever.x);
+            float2 v = q - w.xy;
+            if (dot(v, v) > w.z * w.z) continue;
+            if (shape(i, q, slow, fast, count, lever, beat, sides) < -px) {
+                top = i;
+                break;
+            }
+        }
+
+        if (top < 0) {
+            // The main plate, and the pockets that are milled into it for the wheels.
+            float pocket = min(min(length(q - BARREL) - 0.280, length(q - ESCAPE) - 0.160), min(length(q - RUNNER) - 0.275, length(q - DIAL) - 0.185));
+            pocket = min(pocket, min(min(length(q - CENTER) - 0.215, length(q - BALANCE) - 0.250), min(length(q - COUNTER) - 0.175, length(q - PILLARS) - 0.142)));
+            if (pocket > -0.004 - px) {
+                s = float4(steel, scales(q, lamp, sheen, px));
+                if (pocket < 0.006) s.w += pocket > -0.003 ? 0.16 : -0.03;
+            }
+            float cut = 0.5 + 0.5 * sin((q.y * 60.0 + q.x * 20.0) * TAU) * (1.0 - smoothstep(0.0015, 0.004, px));
+            s = put(s, steel, 0.028 + 0.012 * cut, pocket + 0.004, px);
+        }
+
+        for (int i = 0; i < PARTS; i++) {
+            if (i < top) continue;
+            float4 w = place(i, lever.x);
+            float2 v = q - w.xy;
+            if (dot(v, v) > (w.z + 0.04) * (w.z + 0.04)) continue;
+            // The parts that stand in the light: how it is worked, how wide its bevel, and how far in it is rounded.
+            float r = length(v);
+            float t = 0.40;
+            float3 hue = steel;
+            float bevel = 0.0028;
+            float round1 = 0.0;
+            float d = 9.0;
+            float2 n = float2(0.0);
+            // First how far away the part is, then the same toward the lamp, for its shadow, and near its edge twice
+            // more for the way the edge faces.
+            for (int k = 0; k < 4; k++) {
+                float2 at = q;
+                if (k == 1) at += L * w.w * 1.3;
+                if (k == 2) at.x += 0.0010;
+                if (k == 3) at.y += 0.0010;
+                float e = shape(i, at, slow, fast, count, lever, beat, sides);
+                if (k == 0) {
+                    d = e;
+                    if (d > 0.09) break;
+                } else if (k == 1) {
+                    if (d > -px) s.w *= 1.0 - max(0.80 * (1.0 - smoothstep(-0.008, 0.010, e)), 0.45 * (1.0 - smoothstep(0.0, 0.016, d)));
+                    if (d > px || d < -0.022) break;
+                } else if (k == 2) {
+                    n.x = e - d;
+                } else {
+                    n.y = e - d;
+                }
+            }
+            if (i == 26) s = hairspring(s, v, 0.128, 0.212, beat.x, abs(cos(swing)), blue, gold, px);
+            if (d > px) continue;
+            n /= max(length(n), 0.000001);
+
+            if (i < 4) {
+                hue = gold;
+                t = brushed(v, 0.16, 0.38, px);
+            } else if (i < 6) {
+                t = brushed(v, 0.13, 0.36, px);
+            } else if (i < 8) {
+                t = brushed(v, 0.20, 0.46, px);
+            } else if (i == 8) {
+                hue = gold;
+                t = brushed(v, 0.20, 0.50, px);
+            } else if (i == 9) {
+                hue = gold;
+                t = brushed(length(q - SETTER) < 0.050 ? q - SETTER : q - COUNTER, 0.16, 0.36, px);
+                bevel = 0.0016;
+            } else if (i == 10) {
+                t = 0.36;
+            } else if (i == 11) {
+                t = 0.40 + 0.40 * fan(v, 4.0);
+                bevel = 0.0022;
+            } else if (i == 12) {
+                t = brushed(v, 0.20, 0.45, px);
+            } else if (i < 16) {
+                // The three scales: ten seconds in fifths, tens of seconds, hours. 0 is at the top.
+                float many = i == 13 ? 10.0 : 12.0;
+                float few = i == 13 ? 50.0 : (i == 14 ? 12.0 : 60.0);
+                float o = i == 13 ? 0.262 : (i == 14 ? 0.163 : 0.172);
+                float2 u = float2(-v.y, v.x);
+                t = 0.055 + 0.05 * fan(v, 5.0);
+                float m = line(marks(u, many), 0.0019, px) * step(abs(r - o + 0.017), 0.009);
+                m = max(m, 0.7 * line(marks(u, few), 0.0006, px) * step(abs(r - o + 0.0085), 0.0035));
+                t = mix(mix(t, 0.92, m), 0.45, line(r - o + 0.0045, 0.0005, px));
+                if (i != 15 && abs(angle(u)) < 0.05) hue = mix(hue, float3(accent.rgb), m);
+            } else if (i == 16) {
+                t = brushed(v, 0.30, 0.45, px);
+                bevel = 0.0018;
+            } else if (i == 17) {
+                bevel = 0.0020;
+            } else if (i == 18) {
+                t = brushed(turned(v, r * 12.0), 0.15, 0.42, px);
+            } else if (i == 19) {
+                bevel = 0.0022;
+            } else if (i == 21) {
+                t = 0.50 + 0.30 * fan(v, 3.0);
+                bevel = 0.0055;
+            } else if (i == 23) {
+                hue = gold;
+                t = 0.52;
+                bevel = 0.0035;
+            } else if (i == 26) {
+                hue = gold;
+                t = brushed(v, 0.26, 0.48, px);
+                bevel = 0.0030;
+            } else if (i == 27) {
+                // One fine line runs along inside the edge.
+                t = stripes(q, px) - 0.07 * line(d + 0.0135, 0.0008, px);
+                bevel = 0.0075;
+            } else if (i == 28) {
+                float4 e = reserve(v, full, px);
+                hue = e.rgb;
+                t = e.w;
+            } else {
+                // The long levers: grained on top, their flanks rounded.
+                t = grained(q, 0.25, px);
+                bevel = 0.0042;
+                round1 = 0.019;
+            }
+            if (round1 > 0.0 && d > -round1) {
+                float f = dot(n, L);
+                float k = 1.0 + d / round1;
+                t += k * k * (f > 0.0 ? 0.42 * f * f : 0.17 * f);
+            }
+            bevel = max(bevel, 1.3 * px);
+            if (d > -bevel) t = edge(t, n, d, px);
+            s = put(s, hue, t, d, px);
+            if (i == 3 && r < WALL + px) s = mix(s, coil(v, slow.w, WALL, full, gold, mix(steel, blue, 0.35), px), clamp(0.5 - (r - WALL) / px, 0.0, 1.0));
+        }
+
+        // Rubies in their settings and blued screws.
+        if (q.y > -0.10) {
+            s = jewel(s, q - CENTER, 0.0155, gold, px);
+            s = jewel(s, q - THIRD, 0.0140, gold, px);
+            s = jewel(s, q - BARREL, 0.0175, gold, px);
+            s = jewel(s, q - BALANCE, 0.0145, gold, px);
+            s = jewel(s, q - ESCAPE, 0.0105, gold, px);
+            s = jewel(s, q - clutch, 0.0095, gold, px);
+            s = screw(s, q - float2(-0.435, 0.060), 0.0105, 2.2, blue, px);
+            s = screw(s, q - float2(-0.415, 0.605), 0.0150, 1.9, blue, px);
+            s = screw(s, q - float2(0.440, 0.580), 0.0150, 0.7, blue, px);
+            s = screw(s, q - float2(0.165, 1.010), 0.0165, 2.5, blue, px);
+        } else {
+            s = screw(s, q - PILLARS, 0.0200, pillars + 0.6, blue, px);
+            s = screw(s, q - HAMMER, 0.0170, 0.9 + lever.z, blue, px);
+            s = screw(s, q - BRAKE, 0.0120, 2.0 + lever.y, blue, px);
+            s = screw(s, q - float2(-0.425, -0.555), 0.0100, 0.4, blue, px);
+            s = screw(s, q - float2(-0.112, -0.835), 0.0100, 1.3, blue, px);
+            s = screw(s, q - float2(0.440, -0.250), 0.0105, 0.2, blue, px);
+            s = jewel(s, q - SETTER, 0.0062, gold, px);
+        }
+        // A screw in each corner of the plate.
+        float2 c = (sides - 0.048 - 0.3 * (turn1 - 0.055)) * float2(q.x < 0.0 ? -1.0 : 1.0, q.y < 0.0 ? -1.0 : 1.0);
+        s = screw(s, q - c, 0.0140, 0.4 + 3.0 * c.x + 1.3 * c.y, blue, px);
+
+        // The hands: hours and minutes, the counter, the sweep hand, and the power that is left.
+        float3 bright = mix(float3(accent.rgb), steel, 0.25);
+        float2 v = q - DIAL;
+        if (dot(v, v) < 0.03) {
+            s = layHand(s, v, turn(tick, 172800.0), 0.092, 0.0085, 0.028, bright, px);
+            s = layHand(s, v, turn(tick, 14400.0), 0.142, 0.0055, 0.032, bright, px);
+            s = put(s, steel, 0.2 + 0.6 * fan(v, 3.0), length(v) - 0.0045, px);
+        }
+        v = q - COUNTER;
+        if (dot(v, v) < 0.03) {
+            s = layHand(s, v, TAU / 12.0 * counted, 0.130, 0.0048, 0.032, bright, px);
+            s = put(s, steel, 0.2 + 0.6 * fan(v, 3.0), length(v) - 0.0045, px);
+        }
+        v = q - RUNNER;
+        if (dot(v, v) < 0.07) {
+            s = layHand(s, v, sweep, 0.244, 0.0052, 0.060, float3(accent.rgb), px);
+            s = put(s, steel, 0.2 + 0.6 * fan(v, 3.0), length(v) - 0.0050, px);
+        }
+        v = q - SECTOR;
+        if (dot(v, v) < 0.03) {
+            s = layHand(s, v, mix(-0.90, 0.90, full), 0.132, 0.0038, 0.030, steel, px);
+            s = put(s, steel, 0.2 + 0.6 * fan(v, 3.0), length(v) - 0.0045, px);
+        }
+        if (q.x > 0.0 || abs(q.y + 0.950) > 0.013) s = rim(s, q, sides, turn1, 0.018, px);
+    }
+
+    // One lamp, at the upper left, whose pool lies on the two counters.
+    float2 p = (q - float2(-0.02 + 0.03 * sin(swayed), -0.34)) * float2(0.8, 0.9);
+    float3 color = develop(s, exp(-dot(p, p) * 1.3));
+    if (wallpaper < 0.5) amount *= 1.0 - ground(y);
+    // Dither, last of all, so the long gradients have no steps: noise of one level of the screen to either side.
+    color = mix(under.rgb, clamp(color, 0.0, 1.0), amount) + (hash2(xy) + hash2(xy + 41.0) - 1.0) / 255.0;
+    float alpha = mix(under.a, 1.0, amount);
+    return half4(float4(clamp(color, 0.0, alpha), alpha));
+}

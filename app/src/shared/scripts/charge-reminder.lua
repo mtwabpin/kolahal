@@ -4,10 +4,10 @@
 -- @title Charge reminder
 -- @icon battery_charging_full
 -- @author Kolahal
--- @version 1.2
--- @requires 0.5.0
+-- @version 1.3
+-- @requires 1.18.0
 -- @notify
--- @option low 30 Warn when unplugged below this battery %
+-- @option low 30 [number 0..100 %] Warn when unplugged below this battery level
 --
 -- `event` is the trigger payload: event.name ("charger" / "unplug"), event.level (battery %),
 -- event.plug ("ac", "usb", "wireless"). Run by hand (event is nil) it shows the last session.

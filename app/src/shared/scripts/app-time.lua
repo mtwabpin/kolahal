@@ -3,14 +3,14 @@
 -- @icon timer
 -- @desc Today's time in one app, beside its daily average this week, over a line of the week: a widget. Its page shows an app over Android's weeks and months
 -- @author Kolahal
--- @version 1.10
+-- @version 1.11
 -- @widget stat 2x1
 -- @page app
 -- @every 1h
 -- @uses usage
--- @option app "" The app: its name as the phone shows it, such as YouTube, or its package name
+-- @option app "" [app] The app its card shows, such as YouTube
 -- @tags screen time, usage, app
--- @requires 0.5.38
+-- @requires 1.18.0
 --
 -- Usage:
 --   plugin set app-time app YouTube     the app the first card follows
@@ -165,7 +165,7 @@ if today == nil then
 end
 
 -- The app named `wanted` (a name or a package): from today's apps, the apps followed before, or the
--- week's top apps, and with `wide` (for the page's name of an app) the months' too. Its package and
+-- week's top apps, and with `wide` (for an app picked from the list) the months' too. Its package and
 -- its name, or nil and the name when no app by that name has been used.
 local function find(wanted, wide)
   local lower = wanted:lower()
@@ -340,7 +340,7 @@ local function fillCard()
     return nil
   end
 
-  local pkg, name = find(wanted)
+  local pkg, name = find(wanted, true)
 
   if not pkg then
     if widget then
