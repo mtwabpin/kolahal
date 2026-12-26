@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:21]
+// LAST_UPDATED: [2026-12-26 Sat 10:50]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -319,14 +319,22 @@ class ShaderSafety(private val store: Store, private val alsoOn: () -> Unit = {}
 
         fun get(context: Context): ShaderSafety = holder.get(context)
 
-        /** A shader turned on lets plugins' pictures be drawn again too ([pictures]). */
-        private fun create(context: Context) = ShaderSafety(PrefsStore(Stores.CRASH.open(context))) { pictures(context).turnedOn() }
+        /** A shader turned on lets plugins' pictures be drawn again too ([pictures], [drawn]). In `:pictures` it is [drawn]: home's file isn't read there. */
+        private fun create(context: Context): ShaderSafety =
+            if (Singleton.inPicturesProcess) drawn(context)
+            else ShaderSafety(PrefsStore(Stores.CRASH.open(context))) {
+                pictures(context).turnedOn()
+                drawn(context).turnedOn()
+            }
 
         /**
          * The marks of the shaders that `shader.picture` draws, in the `:script` process ([Mark.PAGE]). They are in the
          * database, as only the main process may read home's file. Nothing is kept in memory, so each process has them as they are.
          */
-        fun pictures(context: Context) = ShaderSafety(PictureMarks(context))
+        fun pictures(context: Context) = ShaderSafety(PictureMarks(context, "picture:"))
+
+        /** The marks of the shaders on the cards that the `:pictures` process draws, kept as those of [pictures] are, but apart from them. */
+        fun drawn(context: Context) = ShaderSafety(PictureMarks(context, "drawn:"))
 
         /** What a crash's report names when a shader may have done it: Android's shader classes, or the end of the memory, which any code may meet. */
         private val SHADER_TRACE = Regex("""\bandroid\.graphics\.\w*(Shader|RenderEffect)\b|\bOutOfMemoryError\b""")
@@ -370,10 +378,10 @@ class ShaderSafety(private val store: Store, private val alsoOn: () -> Unit = {}
     }
 
     /** Each is written when [set] returns. */
-    private class PictureMarks(context: Context) : Store {
+    private class PictureMarks(context: Context, private val prefix: String) : Store {
         private val store = KvStore(context, Stores.WORKER)
-        override fun get(key: String): String? = store.get("picture:$key")
-        override fun set(key: String, value: String?, now: Boolean) = store.set("picture:$key", value)
+        override fun get(key: String): String? = store.get(prefix + key)
+        override fun set(key: String, value: String?, now: Boolean) = store.set(prefix + key, value)
     }
 
     private class PrefsStore(private val prefs: SharedPreferences) : Store {

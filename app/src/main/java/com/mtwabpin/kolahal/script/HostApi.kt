@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-26 Sat 10:30]
+// LAST_UPDATED: [2026-12-26 Sat 10:50]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -125,6 +125,8 @@ class HostApi(
     private val codeChangedAt: Long? = null,
     /** In a run that an event started: the ids of its script, and of those whose event runs led to the event ([EventCauses]). Empty in any other run. */
     internal val eventChain: Set<Long> = emptySet(),
+    /** Times are written on the 24-hour clock whatever `clock.24h` says: a run whose page or widget is pictured ([ScriptScheduler.runForPictures]). */
+    private val always24: Boolean = false,
 ) {
     class Secrets(val declared: List<ScriptMeta.Secret>, val values: Map<String, String>)
 
@@ -519,7 +521,7 @@ class HostApi(
 
     /** The 24-hour setting (`clock.24h`), read once a run, when a time is first written. */
     private val clock24: Boolean by lazy {
-        com.mtwabpin.kolahal.data.SharedSettings.get(
+        always24 || com.mtwabpin.kolahal.data.SharedSettings.get(
             context,
             com.mtwabpin.kolahal.data.Keys.CLOCK_24H
         )

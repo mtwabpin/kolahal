@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 14:23]
+// LAST_UPDATED: [2026-12-26 Sat 10:50]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -27,8 +27,8 @@ internal object PluginFile {
     private const val SHADERS = "shaders/"
     private const val WEB = "web/"
 
-    /** What is read of a zip: the main file's name without its ending ([name]) as it is written there, and the plugin's [files] as [PluginPack] has them. */
-    class Read(val name: String, val lang: ScriptLang, val code: String, val files: Map<String, String>)
+    /** What is read of a zip: the main file's name without its ending ([name]) as it is written there, and the plugin's [files] as [PluginPack] has them. [beside]: the text of the files that were asked for beside them, by their path in its folder. */
+    class Read(val name: String, val lang: ScriptLang, val code: String, val files: Map<String, String>, val beside: Map<String, String> = emptyMap())
 
     /** What [s] is called as one file: `clock.lua`, or `weather.zip`. */
     fun nameFor(s: Script): String = "${s.name}." + if (isZip(s)) EXT else s.lang.ext
@@ -51,8 +51,11 @@ internal object PluginFile {
         else -> "$SHADERS$name.${ShaderCatalog.EXT}"
     }
 
-    /** Reads a plugin's zip. Throws an [IllegalArgumentException] that says why it can't be one. */
-    fun read(input: InputStream): Read {
+    /**
+     * Reads a plugin's zip. Throws an [IllegalArgumentException] that says why it can't be one. [beside]: files of its folder to
+     * hand over as well, though the plugin has no use for them ([Read.beside]).
+     */
+    fun read(input: InputStream, beside: Set<String> = emptySet()): Read {
         val texts = LinkedHashMap<String, String>()
         var left = Files.MAX_BYTES.toLong()
         var count = 0
@@ -86,6 +89,6 @@ internal object PluginFile {
         val named = parsed.shaders + parsed.web + PluginModules.named(code, lang)
         val files = named.mapNotNull { name -> all[pathOf(name)]?.let { name to it } }.toMap()
         require(PluginPack.fits(PluginPack.sizes(files))) { "its files are too large" }
-        return Read(main.substringBeforeLast('.'), lang, code, files)
+        return Read(main.substringBeforeLast('.'), lang, code, files, all.filterKeys { it in beside })
     }
 }

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 04:04]
+// LAST_UPDATED: [2026-12-26 Sat 10:50]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -30,7 +30,7 @@ object SharedText {
     private val NOT_IN_NAMES = Regex("""[\\/:*?"<>|\p{Cntrl}]+""")
 
     /** The provider that shares Kolahal's pictures and texts from the cache, in every build. */
-    fun authority(context: Context): String = "${context.packageName}.pictures"
+    fun authority(context: Context): String = "${context.packageName}.shared"
 
     /** [title]'s first line as a text file's name: "Trip plan.txt", or "Kolahal.txt" when it has nothing for one. */
     fun fileName(title: String): String =

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:43]
+// LAST_UPDATED: [2026-12-26 Sat 10:50]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -248,25 +248,57 @@ internal fun PluginPageScreen(vm: TerminalViewModel) {
         state?.under?.forEachIndexed { i, under -> drawn[i] = under }
         if (state != null) drawn[depth] = state
         val surface = MaterialTheme.colorScheme.surface
+        val does = remember(vm) { WindowPageDoes(vm) }
         PageStack(key = depth.toString(), depth = depth, under = { drawRect(surface) }) { key ->
             val at = key.toInt()
-            PluginPageBody(vm, if (at == depth) state else drawn[at], snackbar)
+            val one = if (at == depth) state else drawn[at]
+            val scripts by vm.widgetScripts.collectAsStateWithLifecycle()
+            PluginPageBody(does, one, one?.let { PluginOwner.title(it.script, scripts) }.orEmpty(), snackbar)
         }
         FormHost(vm)
     }
 }
 
 /**
+ * The first screen of the page of [state] for a picture of it (`plugin pictures`), as [PluginPageScreen] draws it but without a
+ * window's view model: nothing takes a tap. [title] is the plugin's.
+ */
+@Composable
+internal fun PluginPageStill(state: PluginPageState, title: String) = GuiTheme {
+    PluginPageBody(NoPageDoes, state, title, remember { SnackbarHostState() })
+}
+
+/** What a tap on a plugin's page does, for [PluginPageBody]: the pages' window's runs, or nothing for a picture. */
+private interface PageDoes {
+    fun tap(state: PluginPageState, tap: WidgetTap)
+    fun webTap(state: PluginPageState, tap: WidgetTap)
+    fun again(state: PluginPageState)
+    fun leave(state: PluginPageState?)
+}
+
+private class WindowPageDoes(private val vm: TerminalViewModel) : PageDoes {
+    override fun tap(state: PluginPageState, tap: WidgetTap) = vm.pluginPageTap(state, tap)
+    override fun webTap(state: PluginPageState, tap: WidgetTap) = vm.pluginPageWebTap(state, tap)
+    override fun again(state: PluginPageState) = vm.pluginPageAgain(state)
+    override fun leave(state: PluginPageState?) = vm.leavePluginPage(state)
+}
+
+private object NoPageDoes : PageDoes {
+    override fun tap(state: PluginPageState, tap: WidgetTap) = Unit
+    override fun webTap(state: PluginPageState, tap: WidgetTap) = Unit
+    override fun again(state: PluginPageState) = Unit
+    override fun leave(state: PluginPageState?) = Unit
+}
+
+/**
  * One of a plugin's pages, [state], as [PluginPageScreen] draws it: its bars, its cards, its buttons
  * and the menu a long-press opens. Its taps are its own ([TerminalViewModel.pluginPageTap]): those on
- * a page going out do nothing. [snackbar] is the pages' window's notices.
+ * a page going out do nothing. [plugin] is the plugin's title, [does] what its taps do, and [snackbar] the pages' window's notices.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun PluginPageBody(vm: TerminalViewModel, state: PluginPageState?, snackbar: SnackbarHostState) {
+private fun PluginPageBody(does: PageDoes, state: PluginPageState?, plugin: String, snackbar: SnackbarHostState) {
     val page = state?.page
-    val scripts by vm.widgetScripts.collectAsStateWithLifecycle()
-    val plugin = state?.let { PluginOwner.title(it.script, scripts) }.orEmpty()
     val busy = state?.busy == true
     // The tap of the button whose run is on: that button shows the run in its icon's place
     // ([PageButtonRow.answering]), where the thumb is. Any other tap (a card, a row, Refresh, a view, a
@@ -288,18 +320,18 @@ private fun PluginPageBody(vm: TerminalViewModel, state: PluginPageState?, snack
     val onTap: (WidgetTap) -> Unit = { t ->
         pressed = null
         asked = t.args != null && !t.toPage
-        if (state != null) vm.pluginPageTap(state, t)
+        if (state != null) does.tap(state, t)
     }
     // What a web card's page asks for after a tap in it.
     val onWebTap: (WidgetTap) -> Unit = { t ->
         pressed = null
         asked = t.args != null
-        if (state != null) vm.pluginPageWebTap(state, t)
+        if (state != null) does.webTap(state, t)
     }
     val onButton: (WidgetTap) -> Unit = { t ->
         pressed = PageButtonRow.pressed(t)
         asked = t.args != null && !t.toPage
-        if (state != null) vm.pluginPageTap(state, t)
+        if (state != null) does.tap(state, t)
     }
     // The menu a long-press opened, shown in the sheet the widgets page uses. Its entries are taps on the page.
     var menu by remember { mutableStateOf<CardMenu?>(null) }
@@ -372,7 +404,7 @@ private fun PluginPageBody(vm: TerminalViewModel, state: PluginPageState?, snack
                     subtitle = if (state != null && page != null && (owned != null || aged)) {
                         { PageSubtitleLine(state, page, plugin) }
                     } else null,
-                    navigationIcon = { BackButton { vm.leavePluginPage(state) } },
+                    navigationIcon = { BackButton { does.leave(state) } },
                     actions = {
                         PopIn(refresh != null) {
                             LabeledIconButton(
@@ -401,7 +433,7 @@ private fun PluginPageBody(vm: TerminalViewModel, state: PluginPageState?, snack
                 // Try again sits where the page's buttons go, within reach of a thumb.
                 failure != null && state != null -> PageButtons(listOf(TRY_AGAIN)) {
                     asked = true
-                    vm.pluginPageAgain(state)
+                    does.again(state)
                 }
                 else -> Unit
             }

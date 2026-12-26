@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:30]
+// LAST_UPDATED: [2026-12-26 Sat 10:50]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -11,6 +11,7 @@ import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogKind
 import com.mtwabpin.kolahal.data.LogRepository
+import com.mtwabpin.kolahal.data.Singleton
 import com.mtwabpin.kolahal.data.Stores
 import com.mtwabpin.kolahal.script.PluginPack
 import kotlinx.coroutines.CoroutineScope
@@ -511,7 +512,9 @@ object Shaders {
         synchronized(this) {
             if (recovered) return
             try {
-                recoverFrom(context, ShaderSafety.lastExit(context))
+                // The marks are those of this process: home's, or those of the pictures of plugins ([ShaderSafety.drawn]).
+                val process = context.packageName + if (Singleton.inPicturesProcess) ":pictures" else ""
+                recoverFrom(context, ShaderSafety.lastExit(context, process))
             } finally {
                 recovered = true
             }

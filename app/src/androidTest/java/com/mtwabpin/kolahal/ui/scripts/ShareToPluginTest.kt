@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 03:49]
+// LAST_UPDATED: [2026-12-26 Sat 10:50]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -117,7 +117,7 @@ class ShareToPluginTest {
         assertNotNull(PluginShare.file(context, given(picture(other), other)))
         for (own in listOf(
             "content://${context.packageName}.fileprovider/x",
-            "content://0@${context.packageName}.pictures/x",
+            "content://0@${context.packageName}.shared/x",
             "file://${context.filesDir}/x",
             "android.resource://${context.packageName}/1",
         )) Uri.parse(own).let { assertNull(own, PluginShare.file(context, given(picture(it), it))) }

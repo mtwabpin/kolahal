@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 01:36]
+// LAST_UPDATED: [2026-12-26 Sat 10:50]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -301,6 +301,36 @@ object ScriptScheduler {
         return ask(context, script) { nowRequest(context, script, args, event, ifOn = true, share = share) }
     }
 
+    /**
+     * A run of [script] whose page, widget or lines become the plugin's pictures (`plugin pictures`): as [runNow], or with [form] as
+     * [runForm], but with its times on the 24-hour clock, as every picture has them. [pageRun]: it may open its page, known by that.
+     */
+    internal fun runForPictures(
+        context: Context,
+        script: Script,
+        args: List<String>,
+        event: Map<String, Any?>? = null,
+        form: Boolean = false,
+        pageRun: String? = null,
+    ): UUID {
+        return ask(context, script) { nowRequest(context, script, args, event, form, page = pageRun != null, pageRun = pageRun, pictures = true) }
+    }
+
+    /** As [runForPictures], for a run that fills the widget: the one that the widgets page asks for ([refreshWidget]). */
+    internal fun fillForPictures(context: Context, script: Script): UUID {
+        val request = OneTimeWorkRequestBuilder<ScriptWorker>()
+            .setInputData(remoteData(context) {
+                putLong(ScriptWorker.KEY_SCRIPT_ID, script.id)
+                putBoolean(ScriptWorker.KEY_SCHEDULED, true)
+                putBoolean(ScriptWorker.KEY_PICTURES, true)
+                putString(ScriptWorker.KEY_EVENT, Json.stringify(refreshEvent(WIDGET)))
+            })
+            .addTag("script")
+            .build()
+        WorkManager.getInstance(context).enqueue(request)
+        return request.id
+    }
+
     /** Held while a run you started gets its place and is queued, so that both happen in one order. */
     private val askLock = Any()
 
@@ -333,6 +363,7 @@ object ScriptScheduler {
         ifOn: Boolean = false,
         share: String? = null,
         pageRun: String? = null,
+        pictures: Boolean = false,
     ): OneTimeWorkRequest.Builder =
         OneTimeWorkRequestBuilder<ScriptWorker>()
             .setInputData(remoteData(context) {
@@ -349,6 +380,7 @@ object ScriptScheduler {
                 pageRun?.let { putString(ScriptWorker.KEY_PAGE_RUN, it) }
                 if (ifOn) putBoolean(ScriptWorker.KEY_IF_ON, true)
                 share?.let { putString(ScriptWorker.KEY_SHARE, it) }
+                if (pictures) putBoolean(ScriptWorker.KEY_PICTURES, true)
                 putLong(ScriptWorker.KEY_TICKET, lastTicket)
                 lastAsked[script.id]?.let { putString(ScriptWorker.KEY_BEFORE, it) }
                 fromCommand(context)

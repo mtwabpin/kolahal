@@ -120,6 +120,9 @@ Model. Things to know:
 - The script editor and the shader editor are windows of their own as well: their activities are in
   =ui/editor/= (=ScriptEditorActivity=, =ShaderEditorActivity=), their ViewModels and the save and
   run actions in =terminal/= (=ScriptEditorViewModel=, =ShaderEditorViewModel=, =CodeEdits.kt=).
+- The pictures of a plugin (=plugin pictures=): what is read, kept and handed over is in the Model (=pictures/=: =SampleEntries=,
+  =PicturePlan=, =MadePictures=), the plugin's runs for them are in =terminal/pictures/= (=PictureParts=, =SampleRun=), and
+  =ui/pictures/= draws them (=PictureMaker= asks =PictureDrawService=, whose =PictureStage= is a screen nobody sees).
 - Running a line in Termux is in the Model (=termux/=): =Termux= builds the RUN_COMMAND intent's extras and
   reads Termux's answer as plain Kotlin, =TermuxRunner= sends it and waits, in any process. The =t= command
   (=terminal/commands/TermuxCommands=) and plugins' =termux.run= (=HostApi=) both use it.
@@ -352,10 +355,11 @@ class LogRepository private constructor(private val context: Context) {
 the /application/ context (never an Activity, so nothing leaks), and returns the same one after
 that. Any class anywhere can call it. This is Kolahal's replacement for a dependency-injection
 framework. Two things to know:
-- The instance is per /process/ (see [[*Four processes][Four processes]]).
+- The instance is per /process/ (see [[*Five processes][Five processes]]).
 - =Singleton(…, mainOnly = true)= marks a class that caches a preferences file only the main
   process writes (=Config=, =AppPrefs=, =NotifPrefs=, =ShaderSafety=, the editor's drafts and
-  recent files). In a debug build, asking for one in another process throws.
+  recent files). In a debug build, asking for one in another process throws. =:pictures= is the
+  exception: =Config= has no file there, so everything is at its default.
 
 *** Two ways the Model announces change
 
@@ -962,7 +966,7 @@ The screens: the Shaders tab (=ShadersScreen=, =ShaderPage=, =ShaderSheet=, a pi
 over the whole window (=ShaderPicture=) with a panel over its foot, laid out as Lab's pictures are
 (=PictureOver=, =StepAside=)), and Get more, which it shares with the plugins; =ShaderActions= is their helper and
 =ShaderCommands= the =shader= command. The live wallpaper is [[src:ui/wallpaper/ShaderWallpaper.kt::class ShaderWallpaper][ShaderWallpaper]], in a process of its
-own (see [[*Four processes][Four processes]]); =WallpaperChoice= is the shader it draws.
+own (see [[*Five processes][Five processes]]); =WallpaperChoice= is the shader it draws.
 
 ** Widgets
 
@@ -1173,9 +1177,9 @@ turns it into a short menu with the services in a row at its top.
   A new kind of page is one more case of =HomeEntry=.
 - A full-screen screen isn't a =Screen= either: it runs over the log page (=vm.ttyScreen=).
 
-** Four processes
+** Five processes
 
-Kolahal runs in up to four Linux processes:
+Kolahal runs in up to five Linux processes:
 
 | Process                          | Runs                                                                                                                  | Why                                                              |
 |----------------------------------+-----------------------------------------------------------------------------------------------------------------------+------------------------------------------------------------------|
@@ -1183,6 +1187,7 @@ Kolahal runs in up to four Linux processes:
 | =com.mtwabpin.kolahal:script=    | user scripts: =ScriptWorker=, =ScriptRunService= at a daily time, =ScriptScreenService= while a script's screen shows | a crash in native script engines can't take down the home screen |
 | =com.mtwabpin.kolahal:wallpaper= | the live wallpaper, [[src:ui/wallpaper/ShaderWallpaper.kt::class ShaderWallpaper][ShaderWallpaper]]                                                                                   | a shader that crashes the wallpaper doesn't take home along      |
 | =com.mtwabpin.kolahal:web=       | the web cards of plugins' pages, a WebView                                                                            | a stranger's page has no internet there, and a crash or its memory stays out of home |
+| =com.mtwabpin.kolahal:pictures=  | the pictures of a plugin (=plugin pictures=), [[src:ui/pictures/PictureDrawService.kt::class PictureDrawService][PictureDrawService]]                                              | drawn with every setting at its default, and home's look stays as it is |
 
 How they cooperate:
 

@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The picture Lab made last and the long text shared last, from the cache (PictureFiles, SharedText). -->
+<!-- The picture Lab made last and the long text shared last, and the zip of a plugin's
+     pictures (MadePictures), from the cache (PictureFiles, SharedText). -->
 <paths xmlns:android="http://schemas.android.com/apk/res/android">
     <cache-path
         name="pictures"
@@ -7,4 +8,7 @@
     <cache-path
         name="text"
         path="shared-text/" />
+    <cache-path
+        name="plugin-pictures"
+        path="plugin-pictures-share/" />
 </paths>

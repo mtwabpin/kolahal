@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-26 Sat 09:46]
+// LAST_UPDATED: [2026-12-26 Sat 10:50]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -960,7 +960,7 @@ class LogRepository private constructor(private val context: Context) {
         if (!inPlace) _linesVersion.value++
         // The other process (scripts) tells home, which reads the message with [onExternal]. Home's own
         // writes already incremented the version above.
-        if (Singleton.inScriptProcess) {
+        if (Singleton.inScriptProcess || Singleton.inPicturesProcess) {
             context.sendBroadcast(
                 Intent(ACTION_LOGS_CHANGED).setPackage(context.packageName)
                     .putExtra(EXTRA_RESTRUCTURE, restructure)

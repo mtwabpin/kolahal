@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 01:02]
+// LAST_UPDATED: [2026-12-26 Sat 10:50]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -111,6 +111,9 @@ class ScriptWorker(context: Context, params: WorkerParameters) :
 
         /** What the plugin's page that started this run knows it by: the run's end says it ([PluginPages.ended]). */
         const val KEY_PAGE_RUN = "page_run"
+
+        /** Set for a run whose page, widget or lines are pictured ([ScriptScheduler.runForPictures]): its times are on the 24-hour clock. */
+        const val KEY_PICTURES = "pictures"
 
         /** Set for a run you started that needs the plugin to be on ([ScriptScheduler.runIfOn]). */
         const val KEY_IF_ON = "if_on"
@@ -322,6 +325,7 @@ internal object ScriptRun {
             widgetIssue = script?.let { ScriptCheck.widgetKindIssue(it.code) },
             codeChangedAt = script?.let { it.changedAt ?: 0L },
             eventChain = chain,
+            always24 = inputData.getBoolean(ScriptWorker.KEY_PICTURES, false),
         )
         host.job = currentCoroutineContext()[Job]
         host.handover = handover

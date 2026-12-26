@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-26 Sat 09:46]
+// LAST_UPDATED: [2026-12-26 Sat 10:50]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -601,6 +601,8 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
     private val runCommandReceiver = object : android.content.BroadcastReceiver() {
         override fun onReceive(c: Context, intent: Intent) {
             if (intent.action == HostApi.ACTION_PAGE) {
+                // A page that is only pictured opens nowhere (terminal/pictures/PictureRuns).
+                if (intent.getStringExtra(PluginPages.EXTRA_RUN)?.startsWith(PluginPages.FOR_PICTURES) == true) return
                 val script = intent.getStringExtra(HostApi.EXTRA_SCRIPT) ?: return
                 pluginPages.ended(
                     script,

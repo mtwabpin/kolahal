@@ -95,6 +95,7 @@
             <process android:process=":web">
                 <deny-permission android:name="android.permission.INTERNET" />
             </process>
+            <process android:process=":pictures" />
         </processes>
 
         <!-- WebView sends nothing to its maker: no usage statistics, no addresses to Safe Browsing. -->
@@ -449,6 +450,13 @@
             android:exported="false"
             android:process=":web" />
 
+        <!-- Draws the pictures of a plugin (plugin pictures) on a screen nobody sees, in a process of its own: every setting is at
+             its default there, so home's look doesn't change, and a shader that crashes takes nothing else along. Only this app can bind it. -->
+        <service
+            android:name=".ui.pictures.PictureDrawService"
+            android:exported="false"
+            android:process=":pictures" />
+
         <!-- WorkManager is initialised manually via Configuration.Provider (multi-process setup). -->
         <provider
             android:name="androidx.startup.InitializationProvider"
@@ -481,7 +489,7 @@
              file (data/SharedText.kt). In both builds. -->
         <provider
             android:name=".ui.wallpaper.PictureProvider"
-            android:authorities="${applicationId}.pictures"
+            android:authorities="${applicationId}.shared"
             android:exported="false"
             android:grantUriPermissions="true">
             <meta-data

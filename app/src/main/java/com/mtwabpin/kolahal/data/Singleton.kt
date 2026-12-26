@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 13:37]
+// LAST_UPDATED: [2026-12-26 Sat 10:50]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -13,7 +13,8 @@ import com.mtwabpin.kolahal.BuildConfig
  * [mainOnly]: [T] caches a prefs file that only the main process writes. The :script process would
  * read it once and never see a change, and its own writes would be lost. In the debug and fast builds, asking
  * for it there throws, so a test finds the mistake. Settings that :script needs go through
- * [SharedSettings] or a [KvStore].
+ * [SharedSettings] or a [KvStore]. In `:pictures` ([inPicturesProcess]) such a [T] is made without its file, as the
+ * pictures there show the defaults: [create] sees to that.
  */
 open class Singleton<T : Any>(
     private val create: (Context) -> T,
@@ -24,7 +25,7 @@ open class Singleton<T : Any>(
 
     fun get(context: Context): T = instance ?: synchronized(this) {
         instance ?: run {
-            if (mainOnly && BuildConfig.DEV_BUILD && !inMainProcess) {
+            if (mainOnly && BuildConfig.DEV_BUILD && !inMainProcess && !inPicturesProcess) {
                 error("${this::class.java.name} is for the main process only: another process can't see its file change")
             }
             create(context.applicationContext).also { instance = it }
@@ -32,7 +33,7 @@ open class Singleton<T : Any>(
     }
 
     companion object {
-        /** True in the process of home; false in `:script`, where scripts run, `:wallpaper`, the live wallpaper's, and `:web`, the web cards'. */
+        /** True in the process of home; false in `:script`, where scripts run, `:wallpaper`, the live wallpaper's, `:web`, the web cards', and `:pictures`, where plugins' pictures are drawn. */
         val inMainProcess: Boolean by lazy {
             runCatching {
                 android.app.Application.getProcessName()?.contains(':') != true
@@ -43,6 +44,13 @@ open class Singleton<T : Any>(
         val inWebProcess: Boolean by lazy {
             runCatching {
                 android.app.Application.getProcessName()?.endsWith(":web") == true
+            }.getOrDefault(false)
+        }
+
+        /** True in the `:pictures` process, where the pictures of plugins are drawn with every setting at its default ([com.mtwabpin.kolahal.pictures.PicturePlan]). */
+        val inPicturesProcess: Boolean by lazy {
+            runCatching {
+                android.app.Application.getProcessName()?.endsWith(":pictures") == true
             }.getOrDefault(false)
         }
 

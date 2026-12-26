@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:17]
+// LAST_UPDATED: [2026-12-26 Sat 10:50]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -21,6 +21,9 @@ object PluginPages {
 
     /** The extra of [ended]'s message: what the page that started the run knows it by ([ScriptWorker.KEY_PAGE_RUN]). None for a run started elsewhere. */
     const val EXTRA_RUN = "run"
+
+    /** How [EXTRA_RUN] starts for a run whose page is only pictured (`plugin pictures`): no window shows it. */
+    const val FOR_PICTURES = "pictures-"
 
     /** How many of a run's lines a page that it left without one shows ([said]). */
     const val SAID_LINES = 5

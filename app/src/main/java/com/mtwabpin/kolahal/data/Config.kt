@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 13:49]
+// LAST_UPDATED: [2026-12-26 Sat 10:50]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -109,7 +109,8 @@ class Config private constructor(private val prefs: SharedPreferences) {
 
     fun <T> display(key: ConfigKey<T>): String = key.format(get(key))
 
-    companion object : Singleton<Config>({ Config(Stores.CONFIG.open(it)) }, mainOnly = true)
+    /** In the `:pictures` process its file isn't read: every setting is at its default there, and what is set stays in memory ([MemoryPrefs]). */
+    companion object : Singleton<Config>({ Config(if (Singleton.inPicturesProcess) MemoryPrefs() else Stores.CONFIG.open(it)) }, mainOnly = true)
 }
 
 /** "22:40" or "10:40 PM", based on [Keys.CLOCK_24H], for log lines written outside the UI (workers). */

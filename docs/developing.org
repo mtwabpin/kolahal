@@ -527,7 +527,7 @@ this phone.
   of =scripts= is in the backup or in =BackupPluginRowTest='s list of those left out, with why.
 - New process :: a component with =android:process= in the manifest, and the process in its =<processes>= list: without
   it Android refuses to install the app (=WebPageTest= compares them). =LauncherApp.onCreate= runs in it too, up to the check for the
-  main process, and a class marked =mainOnly= throws there. Add it to the table in [[file:codebase-guide.org::*Four processes][Four processes]].
+  main process, and a class marked =mainOnly= throws there. Add it to the table in [[file:codebase-guide.org::*Five processes][Five processes]].
 - New feature in Lab :: a feature that isn't finished, off until it is turned on:
   1. A value of =Lab.Feature= (=data/Lab.kt=) with a =Switch=: a name, a title and a line that says what it does. Its
      setting is =lab.<name>=, and Settings' Lab page shows it by itself. The code asks =Lab.has(feature)=.
