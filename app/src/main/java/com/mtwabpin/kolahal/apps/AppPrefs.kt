@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:54]
+// LAST_UPDATED: [2026-12-26 Sat 09:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.apps
 
@@ -118,9 +118,6 @@ class AppPrefs private constructor(context: Context) {
         }
         _version.update { it + 1 } // refreshes the "most used" suggestions
     }
-
-    /** When the app was last opened from Kolahal, in milliseconds. 0 if it never was. */
-    fun openedAt(key: String): Long = launchStats(key).second
 
     private fun launchStats(key: String): Pair<Double, Long> =
         (launches ?: readLaunches().also { launches = it })[key] ?: (0.0 to 0L)

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 03:47]
+// LAST_UPDATED: [2026-12-26 Sat 09:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.apps
 
@@ -466,12 +466,6 @@ class AppRepository private constructor(private val context: Context) {
     fun find(pkg: String, cls: String?, serial: Long?): AppEntry? = _all.value.firstOrNull {
         it.pkg == pkg && (cls == null || it.component.className == cls) &&
                 (serial == null || it.profile.serial == serial)
-    }
-
-    /** The app opened from Kolahal before the last one ([PreviousApp]). None that is hidden, or in a locked private space. */
-    fun previous(): AppEntry? {
-        val shown = _apps.value.mapNotNullTo(HashSet()) { app -> app.key.takeUnless(prefs::isHidden) }
-        return PreviousApp.of(_all.value, { prefs.openedAt(it.key) }, { it.key in shown })
     }
 
     /**

@@ -96,15 +96,6 @@ object Lab {
             ),
         ),
 
-        /** `open -`: the app opened before the last one, as `cd -` ([com.mtwabpin.kolahal.apps.PreviousApp]). */
-        OPEN_LAST(
-            switch = Switch(
-                "open-last",
-                "Go back to the last app",
-                "Type open - to return to the app you opened before the last one, and again to switch between the two.\nOnly apps you open from Kolahal count",
-            ),
-        ),
-
         /** Reminders and todos among the calendar's events: `agenda`, the Agenda screen and the Agenda card ([com.mtwabpin.kolahal.productivity.DayPlan]). */
         AGENDA(
             switch = Switch(

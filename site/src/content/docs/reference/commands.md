@@ -28,7 +28,6 @@ To filter a command's output or run several commands in a row, see [Pipes](/gett
 | Usage | Aliases | Description |
 | --- | --- | --- |
 | `open <app>[:shortcut] [-w\|-p\|-s]` | `launch` | open an app, or one of its shortcuts (`open maps:home`) |
-| `open -` | | <Lab feature="open-last" /> open the app you opened before the last one ([Going back to the last app](/guides/apps/#going-back-to-the-last-app)) |
 | `shortcuts <app>` | | list an app's launcher shortcuts; tap one to start it |
 | `activity <app> [<name>]` | | list the screens of an app that other apps may open; tap one to open it. With a name, open the one that matches it, or list them if several do (`activity settings wifi`). Personal profile apps only |
 | `apps [work\|personal\|private\|hidden] [-l\|-a]` | `ls` | show the app grid: each profile's pinned and most-used apps, then **+N more** to show the rest (`-l`: every app, one per line; `-a`: include hidden apps). A locked private space shows one line in place of its apps |

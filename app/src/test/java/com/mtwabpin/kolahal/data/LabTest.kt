@@ -201,6 +201,14 @@ class LabTest {
         assertEquals(mapOf("lab.on" to "on"), Keys.migrate(mapOf("lab.on" to "on", "lab.undo" to "on")))
     }
 
+    /** `open -` was tried in Lab and is gone: `open` has no uses of its own in the help, and a value saved for `lab.open-last` is dropped. */
+    @Test
+    fun goingBackToTheLastAppIsGone() {
+        withLab(*Lab.Feature.entries.toTypedArray()) { assertTrue(CommandCatalog.COMMANDS.single { it.name == "open" }.uses.isEmpty()) }
+        assertNull(Keys.byName("lab.open-last"))
+        assertEquals(mapOf("lab.on" to "on"), Keys.migrate(mapOf("lab.on" to "on", "lab.open-last" to "on")))
+    }
+
     /** What these tried in Lab is there for everyone, without a setting. A value saved for one, here or in a backup, is dropped. */
     @Test
     fun theseAreAlwaysThere() {

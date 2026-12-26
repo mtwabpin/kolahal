@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-26 Sat 09:43]
+// LAST_UPDATED: [2026-12-26 Sat 09:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -106,15 +106,6 @@ object LabCommands {
                 usage = "agenda [<days>|<day>]",
                 help = "$help · tomorrow · fri · 14 march · week · next week",
                 args = "<days> · tomorrow · fri · week · next week",
-            )
-        },
-        Edit(Lab.Feature.OPEN_LAST, "open") {
-            copy(
-                uses = listOf(
-                    "open <app>" to "open an app; the start of its name is enough",
-                    "open <app>:<shortcut>" to "one of its shortcuts",
-                    "open -" to "the app you opened before the last one",
-                ),
             )
         },
         Edit(Lab.Feature.AGENDA, "gui") { says("gui agenda", "events, reminders and todos of the next 14 days") },

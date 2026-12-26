@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 03:47]
+// LAST_UPDATED: [2026-12-26 Sat 09:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -13,7 +13,6 @@ import com.mtwabpin.kolahal.apps.ProfileKind
 import com.mtwabpin.kolahal.apps.ProfileWords
 import com.mtwabpin.kolahal.commands.CommandParsing
 import com.mtwabpin.kolahal.commands.InstantRun
-import com.mtwabpin.kolahal.data.Lab
 import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogKind
 import com.mtwabpin.kolahal.data.StyledText
@@ -60,7 +59,7 @@ class AppCommands(
     /** Runs one of [NAMES]. */
     fun run(name: String, args: List<String>) {
         val command = InstantRun.canonical(name)
-        if (namesNoApp(command, args, openLast = Lab.has(Lab.Feature.OPEN_LAST))) return usage(command)
+        if (namesNoApp(command, args)) return usage(command)
         when (name) {
             // Which app each takes is [NamedApp]'s to say. One it can't change is said to be so. The suggestions mark
             // the same app ([com.mtwabpin.kolahal.terminal.Completer]).
@@ -303,7 +302,6 @@ class AppCommands(
     }
 
     private fun open(args: List<String>) {
-        if (args == listOf("-") && Lab.has(Lab.Feature.OPEN_LAST)) return openPrevious()
         // `open maps:navigate` starts the shortcut whose label best matches "navigate".
         val joined = CommandParsing.withoutFlags(args)
         // But "Duolingo: Language Lessons" is an app's name, not a Duolingo shortcut.
@@ -353,11 +351,6 @@ class AppCommands(
         }
         val app = matches.first()
         if ("--resume" in args && app.profile.quiet) resumeAndLaunch(app) else launch(app)
-    }
-
-    /** `open -`: the app before the last one opened, as `cd -` ([AppRepository.previous]). */
-    private fun openPrevious() {
-        launch(apps.previous() ?: return info("No app to go back to\n'open -' returns to the app you opened before the last one"))
     }
 
     fun launch(app: AppEntry) {
@@ -526,14 +519,10 @@ class AppCommands(
 
         /**
          * Whether [command] acts on an app and [args] name none, or are only a flag: it says what it needs. `pin` alone lists
-         * the pinned apps, and with [openLast] `open -` goes back to the last app.
+         * the pinned apps.
          */
-        internal fun namesNoApp(command: String, args: List<String>, openLast: Boolean): Boolean = when {
-            command !in NEEDS_APP || CommandParsing.withoutFlags(args).isNotBlank() -> false
-            command == "pin" -> args.isNotEmpty()
-            command == "open" -> !openLast || args != listOf("-")
-            else -> true
-        }
+        internal fun namesNoApp(command: String, args: List<String>): Boolean =
+            command in NEEDS_APP && CommandParsing.withoutFlags(args).isBlank() && (command != "pin" || args.isNotEmpty())
 
         /** Commands handled by [run]. */
         val NAMES = setOf(
