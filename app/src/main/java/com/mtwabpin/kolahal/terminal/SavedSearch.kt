@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 10:37]
+// LAST_UPDATED: [2026-12-26 Sat 09:42]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -6,8 +6,7 @@ import com.mtwabpin.kolahal.productivity.Note
 import com.mtwabpin.kolahal.productivity.Todo
 
 /**
- * The todos and notes that hold a word you type, for the suggestions (Lab's Find what you saved,
- * [com.mtwabpin.kolahal.data.Lab.Feature.FIND_SAVED]). What is typed must start a word of theirs: `milk` and `mil` find
+ * The todos and notes that hold a word you type, for the suggestions. What is typed must start a word of theirs: `milk` and `mil` find
  * "Buy milk", `ilk` doesn't. Of several words each must, in any order: `eggs mil` finds "milk and eggs". It runs on each key, so it makes no copy of a text; the notes, whose texts are long, are searched
  * off the main thread ([NoteSearch]). Pure.
  */

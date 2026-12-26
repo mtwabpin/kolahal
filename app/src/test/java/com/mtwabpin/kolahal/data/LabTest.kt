@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-26 Sat 09:41]
+// LAST_UPDATED: [2026-12-26 Sat 09:42]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -204,7 +204,7 @@ class LabTest {
     /** What these tried in Lab is there for everyone, without a setting. A value saved for one, here or in a backup, is dropped. */
     @Test
     fun theseAreAlwaysThere() {
-        for (key in listOf("lab.pick-lines", "lab.new-lines")) {
+        for (key in listOf("lab.pick-lines", "lab.new-lines", "lab.find-saved")) {
             assertNull(key, Keys.byName(key))
             assertTrue(key, key in Keys.REMOVED)
             assertEquals(key, mapOf("lab.on" to "on"), Keys.migrate(mapOf("lab.on" to "on", key to "on")))
@@ -227,10 +227,10 @@ class LabTest {
                 }
             }
             read.await()
-            setting.set(setOf(Lab.Feature.FIND_SAVED))
+            setting.set(setOf(Lab.Feature.QUICK_MENU))
             Lab.follow { setting.get() }
             slow.join()
-            assertEquals(setOf(Lab.Feature.FIND_SAVED), Lab.now)
+            assertEquals(setOf(Lab.Feature.QUICK_MENU), Lab.now)
         } finally {
             Lab.now = before
         }

@@ -228,7 +228,7 @@ Permissions declared in the manifest:
 | --- | --- |
 | `INTERNET` | plugins, feeds and currency rates (see above) |
 | `ACCESS_NETWORK_STATE` | the network item in the header, `device.network()` and `device.vpn()` |
-| `READ_CONTACTS` | `call`, `sms` and `contacts` find people by name, and so do the suggestions with [find what you saved](#features-in-lab) on. Kolahal asks the first time you use them. Optional. Not in the Play build |
+| `READ_CONTACTS` | `call`, `sms` and `contacts` find people by name, and so do the [suggestions](/getting-started/basics/#finding-what-you-saved). Kolahal asks the first time you use them. Optional. Not in the Play build |
 | `READ_CALL_LOG` | calls in the log, and `calls`. Kolahal asks the first time you use them. Optional. Not in the Play build |
 | `REQUEST_INSTALL_PACKAGES` | `update install` passes the new version to Android's installer. Android asks you to allow it the first time, and the installer asks before it installs. Optional. Not in the Play build |
 | `READ_CALENDAR` | `agenda` lists upcoming events, and the Agenda widget shows them. A plugin with `@uses calendar` that you allow can read the events of the next days. Kolahal asks the first time you use `agenda`, or when you tap the widget. A plugin can't ask. Optional. Kolahal itself sends nothing of it anywhere |
@@ -355,9 +355,6 @@ lists them all and links to what each one does.
   is a notification, that is what somebody wrote to you. It is stored with your other reminders and todos: it is in
   the backup file, and plugins that you allow to read your reminders, your todos or your full backup can read it. A
   reminder also shows it in a notification when it is due. Lines from the private space can't be used.
-- **Find what you saved.** From three letters, the suggestions show your todos, notes and contacts with what you
-  type. The search runs on the phone and stores nothing. Anyone who sees the screen as you type can read them. Contacts are
-  among them only if Kolahal may read your contacts already, and in the Play build only the people you picked.
 - **Answers.** Sums, units and dates are worked out on the phone. Only an amount of money needs the network: the request
   to open.er-api.com has the currency you typed, not the amount, and nothing is sent before you press Enter. An amount alone is
   given in the currency of your phone's region, which isn't sent.

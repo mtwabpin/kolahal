@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 12:52]
+// LAST_UPDATED: [2026-12-26 Sat 09:42]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -388,14 +388,14 @@ class Completer(private val context: Context, private val data: Data) {
     }
 
     /**
-     * Lab's Find what you saved ([Lab.Feature.FIND_SAVED]): the open todos, notes and contacts that hold [typed], one word
+     * What you saved: the open todos, notes and contacts that hold [typed], one word
      * or a line that is no command's ([SavedSearch]). A tap on a todo opens its page, and on a note lists the notes with the word. A contact
      * puts `call` in the prompt: nothing is dialed by a tap on a row that only a name led to. A kind whose command is turned
-     * off has no rows, and neither have contacts without access. None while the feature is off. The notes' row comes when they
+     * off has no rows, and neither have contacts without access. The notes' row comes when they
      * have been searched ([NoteSearch]), and [loaded] goes up.
      */
     private fun foundRows(typed: String): List<Suggestion.Completion> {
-        if (!Lab.has(config, Lab.Feature.FIND_SAVED) || !SavedSearch.looksFor(typed)) return emptyList()
+        if (!SavedSearch.looksFor(typed)) return emptyList()
         val off = TtyCommands.off(CommandsOff.off(config), tty())
         val rows = ArrayList<Suggestion.Completion>()
         if ("gui" !in off && "todo" !in off) SavedSearch.todos(data.todos, typed).mapTo(rows) {

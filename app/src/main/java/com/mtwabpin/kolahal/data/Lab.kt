@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-26 Sat 09:41]
+// LAST_UPDATED: [2026-12-26 Sat 09:42]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -160,15 +160,6 @@ object Lab {
                 "card-layouts",
                 "Card layouts",
                 "Widgets cut fewer words and use the empty room on a card: larger numbers, a second line, how many events are left out.\nThe widgets themselves stay the same",
-            ),
-        ),
-
-        /** Find what you saved: the suggestions show the todos, notes and contacts that hold the word being typed (`SavedSearch`, in terminal). */
-        FIND_SAVED(
-            switch = Switch(
-                "find-saved",
-                "Find what you saved",
-                "Suggestions also show your todos, notes and contacts with the word you type, from three letters.\nThey can be read by anyone who sees the screen as you type",
             ),
         ),
 

@@ -28,7 +28,6 @@ Each of these has a switch in **Settings → Lab**.
 - <Lab feature="answers" />[Answers, and more ways to type](/guides/web-and-calculator/#answers-without-the-equals-sign): sums, units and dates without a command, and more ways to write
   [times](/guides/productivity/#more-ways-to-write-a-time), [calculations](/guides/web-and-calculator/#more-calculations) and [pipes](/getting-started/basics/#more-filters).
 - <Lab feature="card-layouts" />[Card layouts](/guides/widgets/#card-layouts): widgets cut fewer words and use the empty room on a card.
-- <Lab feature="find-saved" />[Find what you saved](/getting-started/basics/#finding-what-you-saved): the suggestions show your todos, notes and contacts.
 - <Lab feature="safety-copy" />[Safety copy](/guides/backup/#a-safety-copy-on-the-phone): a weekly copy of Kolahal's database on the phone, for when the database is damaged.
 
 ## Tools
