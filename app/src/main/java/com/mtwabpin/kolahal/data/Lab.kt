@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 12:52]
+// LAST_UPDATED: [2026-12-26 Sat 09:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -84,15 +84,6 @@ object Lab {
                 "reply",
                 "Reply to messages",
                 "Answer a message from the prompt with reply, through its notification.\nTap and hold a notification's line for Reply and the notification's own buttons",
-            ),
-        ),
-
-        /** Select lines in the sheet of a log line, then taps pick more, to copy, star or delete together (`PickedLines`, in terminal). */
-        PICK_LINES(
-            switch = Switch(
-                "pick-lines",
-                "Select several lines",
-                "Tap and hold a line in the log, then Select lines, and tap more lines.\nCopy, star or delete them together",
             ),
         ),
 

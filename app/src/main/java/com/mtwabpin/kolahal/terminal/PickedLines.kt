@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:54]
+// LAST_UPDATED: [2026-12-26 Sat 09:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -10,8 +10,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 
 /**
- * The log lines picked to copy, star or delete together ([com.mtwabpin.kolahal.data.Lab.Feature.PICK_LINES]): Select lines in a line's
- * sheet picks the first, then a tap on a line picks it or lets it go. Each thing done with them, and letting the last one go, ends it.
+ * The log lines picked to copy, star or delete together: Select lines in a line's sheet picks the first, then a tap on a line
+ * picks it or lets it go. Each thing done with them, and letting the last one go, ends it.
  */
 class PickedLines(private val logs: LogRepository, private val host: Host) {
     interface Host {

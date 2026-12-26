@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 12:52]
+// LAST_UPDATED: [2026-12-26 Sat 09:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -199,6 +199,16 @@ class LabTest {
         withLab(*Lab.Feature.entries.toTypedArray()) { assertFalse("undo" in CommandCatalog.RESERVED_NAMES) }
         assertNull(Keys.byName("lab.undo"))
         assertEquals(mapOf("lab.on" to "on"), Keys.migrate(mapOf("lab.on" to "on", "lab.undo" to "on")))
+    }
+
+    /** What these tried in Lab is there for everyone, without a setting. A value saved for one, here or in a backup, is dropped. */
+    @Test
+    fun theseAreAlwaysThere() {
+        for (key in listOf("lab.pick-lines")) {
+            assertNull(key, Keys.byName(key))
+            assertTrue(key, key in Keys.REMOVED)
+            assertEquals(key, mapOf("lab.on" to "on"), Keys.migrate(mapOf("lab.on" to "on", key to "on")))
+        }
     }
 
     /** Two settings changed at once, on two threads: what was read first never stands over what was read after it. */

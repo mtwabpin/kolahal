@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 13:51]
+// LAST_UPDATED: [2026-12-26 Sat 09:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -1266,6 +1266,8 @@ object Keys {
         "lab.app-shortcuts" to "the suggestions always have apps' shortcuts, when Kolahal is the default launcher",
         // 1.19.0: `undo` was tried in Lab and taken out.
         "lab.undo" to "the undo command is gone. config reset <key> puts a setting back to its default",
+        // 1.19.0: Select lines is in every line's sheet.
+        "lab.pick-lines" to "several lines can always be selected: tap and hold a line, then Select lines",
     )
 
     /** `widgets.start` was a switch until 0.5.34: on opened home on page 1, off on the log. */

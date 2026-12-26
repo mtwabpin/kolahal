@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 12:50]
+// LAST_UPDATED: [2026-12-26 Sat 09:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -1281,7 +1281,7 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
         override fun openNote(id: Long) = this@TerminalViewModel.openNote(id)
 
         // Not over a search's results, nor while something is typed: typing ends it.
-        override val picksLines get() = Lab.has(Lab.Feature.PICK_LINES) && input.text.isBlank()
+        override val picksLines get() = input.text.isBlank()
         override fun pickLines(entry: LogEntry) = picked.start(entry)
         override fun offerUndo(text: String, undo: () -> Unit) = this@TerminalViewModel.offerUndo(text, undo)
         override fun pickTime(then: (LocalDateTime, ReminderChoice.Repeats) -> Unit) {

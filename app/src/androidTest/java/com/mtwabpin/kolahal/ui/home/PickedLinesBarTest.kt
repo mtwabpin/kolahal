@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:54]
+// LAST_UPDATED: [2026-12-26 Sat 09:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -25,7 +25,6 @@ import com.mtwabpin.kolahal.LogLinesSince
 import com.mtwabpin.kolahal.TestViewModels
 import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Keys
-import com.mtwabpin.kolahal.data.Lab
 import com.mtwabpin.kolahal.data.LogEntry
 import com.mtwabpin.kolahal.data.LogKind
 import com.mtwabpin.kolahal.data.LogRepository
@@ -70,13 +69,9 @@ class PickedLinesBarTest {
 
     private fun TerminalViewModel.line(n: Int): LogEntry? = entries.value.firstOrNull { it.text == "$token $n" }
 
-    /** Home in [style] with four lines, the switch on or off. */
-    private fun home(style: String, on: Boolean = true): TerminalViewModel {
+    /** Home in [style] with four lines. */
+    private fun home(style: String): TerminalViewModel {
         config.set(Keys.HOME_STYLE, style)
-        if (on) {
-            config.set(Keys.LAB_ON, "on")
-            config.set(Lab.Feature.PICK_LINES.switch!!.key, "on")
-        }
         repeat(4) { logs.add(LogKind.OUTPUT, "$token $it") }
         val vm = vms.terminal(app)
         compose.setContent {
@@ -156,9 +151,11 @@ class PickedLinesBarTest {
         assertTrue(listOf(0, 1, 2, 3).all { vm.line(it) != null })
     }
 
+    /** While something is typed there is nothing to select: typing ends a selection. */
     @Test
-    fun withTheSwitchOffTheSheetHasNoSelect() {
-        val vm = home("gui", on = false)
+    fun whileTypingTheSheetHasNoSelect() {
+        val vm = home("gui")
+        compose.onNodeWithTag("prompt").performTextInput("he")
         compose.runOnIdle { assertTrue(vm.actionsFor(vm.line(0)!!).none { it.label == "Select lines" }) }
     }
 }
