@@ -1,0 +1,114 @@
+// LAST_UPDATED: [2026-12-26 Sat 11:00]
+// REVIEWED: no
+package com.mtwabpin.kolahal.ui.pictures
+
+import android.content.Intent
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.dp
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.mtwabpin.kolahal.LogLinesSince
+import com.mtwabpin.kolahal.data.ScriptLang
+import com.mtwabpin.kolahal.data.ScriptRepository
+import com.mtwabpin.kolahal.pictures.MadePictures
+import com.mtwabpin.kolahal.pictures.PicturesStatus
+import com.mtwabpin.kolahal.terminal.PictureAsks
+import com.mtwabpin.kolahal.waitForNode
+import com.mtwabpin.kolahal.waitForText
+import com.mtwabpin.kolahal.waitUntil
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/** Make pictures on the phone ([MakePicturesHost]), and the question a computer's request opens ([PluginPicturesActivity]). */
+@RunWith(AndroidJUnit4::class)
+class MakePicturesSheetTest {
+    @get:Rule
+    val compose = createAndroidComposeRule<ComponentActivity>()
+
+    @get:Rule
+    val logLines = LogLinesSince()
+
+    private val context = InstrumentationRegistry.getInstrumentation().targetContext
+    private val scripts = ScriptRepository.get(context)
+
+    @Before
+    fun setUp() {
+        removeIt()
+        scripts.create(NAME, ScriptLang.LUA, TALLY).let { scripts.setEnabled(it.id, true) }
+    }
+
+    @After
+    fun removeIt() {
+        PictureAsks.clear()
+        scripts.byName(NAME)?.let { scripts.delete(it.id) }
+    }
+
+    @Test
+    fun thePageIsThereAndWhatIsMissingIsSaid() {
+        compose.setContent { MakePicturesHost() }
+        compose.runOnUiThread { PictureAsks.show(NAME) }
+        compose.waitForNode(hasTestTag(PICTURES_SHEET_TAG))
+        compose.waitForNode(hasTestTag(pictureTag("page-1.webp")), ms = 60_000)
+        compose.onNodeWithText("$NAME.lua · v1.2").assertIsDisplayed()
+        // It never ran as a command, and is on no page.
+        compose.onNodeWithText("Run $NAME once to have a picture of what it prints.").assertExists()
+        compose.onNodeWithText("Put its widget on a widgets page to have a picture of it.").assertExists()
+        for (button in listOf(PICTURES_SHARE_TAG, PICTURES_SAVE_TAG)) compose.onNodeWithTag(button).assertIsDisplayed().assertHeightIsAtLeast(48.dp)
+        // A tap opens it whole, and a tap there closes it.
+        compose.onNodeWithTag(pictureTag("page-1.webp")).performClick()
+        compose.onNodeWithContentDescription("The picture").assertExists().performClick()
+        compose.onNodeWithContentDescription("The picture").assertDoesNotExist()
+        // Taken out, there is nothing to share.
+        compose.onNodeWithContentDescription("Remove page-1").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag(pictureTag("page-1.webp")).fetchSemanticsNodes().isEmpty() }
+        compose.onNodeWithTag(PICTURES_SAVE_TAG).assertDoesNotExist()
+    }
+
+    /** As it is on this phone (`--as-is`): it asks, and Cancel is an answer that the computer reads. */
+    @Test
+    fun aComputersRequestAsksAndCanBeCancelled() {
+        val files = MadePictures(context)
+        val intent = Intent(context, PluginPicturesActivity::class.java).putExtra("plugin", NAME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        ActivityScenario.launch<PluginPicturesActivity>(intent).use {
+            compose.waitForText("Make pictures of Tally?")
+            assertEquals(PicturesStatus.State.ASKING, files.status(NAME).state)
+            compose.onNodeWithTag(PICTURES_AGREE_TAG).assertIsDisplayed()
+            compose.onNodeWithTag(PICTURES_CANCEL_TAG).performClick()
+            waitUntil("it is cancelled") { files.status(NAME).state == PicturesStatus.State.CANCELLED }
+        }
+    }
+
+    @Test
+    fun aComputerGetsThePicturesAfterTheTap() {
+        val files = MadePictures(context)
+        val intent = Intent(context, PluginPicturesActivity::class.java).putExtra("plugin", NAME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        ActivityScenario.launch<PluginPicturesActivity>(intent).use {
+            compose.waitForText("Make pictures of Tally?")
+            Thread.sleep(500)
+            compose.onNodeWithTag(PICTURES_AGREE_TAG).performClick()
+            waitUntil("the pictures are made: ${files.status(NAME)}", ms = 90_000) { files.status(NAME).state == PicturesStatus.State.DONE }
+        }
+        assertEquals(listOf("page-1.webp"), files.status(NAME).pictures)
+        assertTrue(files.ready(NAME).length() > 0)
+        files.ready(NAME).delete()
+    }
+
+    private companion object {
+        const val NAME = "makepicturestest"
+    }
+}

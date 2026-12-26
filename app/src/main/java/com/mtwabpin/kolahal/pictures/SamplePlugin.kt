@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-26 Sat 10:50]
+// LAST_UPDATED: [2026-12-26 Sat 11:00]
 // REVIEWED: no
 package com.mtwabpin.kolahal.pictures
 
@@ -50,7 +50,7 @@ internal class SamplePlugin(
             return SamplePlugin(name, read.lang, read.code, read.files, sample)
         }
 
-        /** What is said of a plugin that takes the whole screen (`@uses tty.screen`). */
+        /** What is said of a plugin that takes the whole screen (`@uses tty`). */
         const val SCREEN = "It fills the whole screen by itself, and pictures are of a page, a widget or a command."
 
         /** What is said when a plugin of that name is there already: a sample run never touches it. */

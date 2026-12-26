@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-26 Sat 10:50]
+// LAST_UPDATED: [2026-12-26 Sat 11:00]
 // REVIEWED: no
 package com.mtwabpin.kolahal.pictures
 
@@ -56,7 +56,7 @@ internal class SampleEntries(
                 options = words(map, "options"),
                 store = words(map, "store"),
                 db = texts(map, "db").orEmpty(),
-                forms = list(map, "forms").orEmpty().mapIndexed { i, form -> form(i + 1, form) },
+                forms = list(map, "forms").orEmpty().mapIndexed { i, one -> form(i + 1, one) },
                 commands = texts(map, "commands").orEmpty(),
                 pages = texts(map, "pages")?.also { atMost("pages", it.size, PluginPictures.Kind.PAGE.most) },
                 command = lines(map["command"]),

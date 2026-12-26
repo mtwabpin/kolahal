@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-26 Sat 09:49]
+// LAST_UPDATED: [2026-12-26 Sat 11:00]
 // REVIEWED: no
 package com.mtwabpin.kolahal.night
 
@@ -56,6 +56,7 @@ import com.mtwabpin.kolahal.script.ScriptMeta
 import com.mtwabpin.kolahal.shader.Shaders
 import com.mtwabpin.kolahal.shell
 import com.mtwabpin.kolahal.terminal.OneFileEdits
+import com.mtwabpin.kolahal.terminal.PictureAsks
 import com.mtwabpin.kolahal.terminal.PictureRequest
 import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
@@ -74,6 +75,7 @@ import com.mtwabpin.kolahal.ui.home.NotificationAccessDialog
 import com.mtwabpin.kolahal.ui.home.OverlayAccessDialog
 import com.mtwabpin.kolahal.ui.home.TerminalScreen
 import com.mtwabpin.kolahal.ui.notes.NotesScreen
+import com.mtwabpin.kolahal.ui.pictures.MakePicturesHost
 import com.mtwabpin.kolahal.ui.reminders.EditReminderSheet
 import com.mtwabpin.kolahal.ui.reminders.Moment
 import com.mtwabpin.kolahal.ui.reminders.MoreSheet
@@ -360,6 +362,8 @@ class AlignmentReportTest {
                 PageOptionsSheet(listOf(WidgetPage(WidgetLocation.PANEL, "Main"), WidgetPage(WidgetLocation.PANEL + ":2", "More")), 1, 3, {}, {}, {}, {})
             },
             sheet("Sheet form") { FormSheet(FormRequest("trips", "", "Add a trip", form), { error("not run here") }, {}, plugin = "Trips") },
+            // Its pictures are drawn in a process of their own.
+            Stop("Sheet make pictures", wait = 20_000, before = { PictureAsks.show(PREFIX + "card") }) { MakePicturesHost() },
         )
     }
 
