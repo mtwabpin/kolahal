@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-26 Sat 09:54]
+// LAST_UPDATED: [2026-12-26 Sat 10:53]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -39,6 +39,7 @@ import com.mtwabpin.kolahal.data.StyledText
 import com.mtwabpin.kolahal.feeds.FeedTags
 import com.mtwabpin.kolahal.feeds.FeedUrl
 import com.mtwabpin.kolahal.notifications.NotifPrefs
+import com.mtwabpin.kolahal.pictures.canBePictured
 import com.mtwabpin.kolahal.productivity.DayPhrase
 import com.mtwabpin.kolahal.script.PluginTemplates
 import com.mtwabpin.kolahal.script.ScriptAccess
@@ -861,6 +862,7 @@ class Completer(private val context: Context, private val data: Data) {
                 // A new name, a list that can be stale, a script to delete, or access to grant.
                 "new", "get", "install", "allow", in CommandParsing.REMOVE, in SCRIPT_NO_NAME -> null
                 "diff" -> FixedList(names, offered = names.filter(data::isCopy), isWhole = named)
+                "pictures" -> FixedList(names, offered = pins(scripts).pictured, isWhole = named)
                 "on" -> FixedList(names, offered = scripts.filter { !it.enabled }.map { it.name }, isWhole = named)
                 "off" -> FixedList(names, offered = scripts.filter { it.enabled }.map { it.name }, isWhole = named)
                 "pin" -> FixedList(names, offered = pins(scripts).pinnable, isWhole = named)
@@ -1053,7 +1055,7 @@ class Completer(private val context: Context, private val data: Data) {
 
     /**
      * The scripts `script pin` and `script unpin` take: on, with a status line and not pinned; and pinned,
-     * on or off, so one that is off can still be unpinned. And those `script every` and `script at` take ([timed]).
+     * on or off, so one that is off can still be unpinned. And those `script every` and `script at` take ([timed]), and `script pictures` ([pictured]).
      */
     private class Pins(val list: List<Script>) {
         val pinnable by lazy {
@@ -1065,6 +1067,9 @@ class Completer(private val context: Context, private val data: Data) {
 
         /** The scripts `script every` and `script at` take: a script with a screen of its own has no timers. */
         val timed by lazy { list.filterNot { ScriptMeta.parse(it.code).isScreen }.map { it.name } }
+
+        /** The scripts `script pictures` takes: with a page, a widget or a command. */
+        val pictured by lazy { list.filter { canBePictured(it.code) }.map { it.name } }
     }
 
     /** Worked out once for each list of scripts, not at each key: it reads every script's code. */
@@ -1397,6 +1402,8 @@ class Completer(private val context: Context, private val data: Data) {
                             "get", "install" -> data.sharedNames
                             // Only a copy from Get plugins has a shared version to compare with.
                             "diff" -> scriptList.map { it.name }.filter(data::isCopy)
+                            // Only a plugin with a page, a widget or a command.
+                            "pictures" -> pins(scriptList).pictured
                             "on" -> scriptList.filter { !it.enabled }.map { it.name }
                             "off" -> scriptList.filter { it.enabled }.map { it.name }
                             // Only what the command can act on: a script that is on, with a status line

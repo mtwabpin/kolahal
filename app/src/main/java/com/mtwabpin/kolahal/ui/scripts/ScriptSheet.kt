@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:28]
+// LAST_UPDATED: [2026-12-26 Sat 10:53]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -57,6 +57,7 @@ import com.mtwabpin.kolahal.apps.ProfileKind
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.Script
 import com.mtwabpin.kolahal.data.ScriptLang
+import com.mtwabpin.kolahal.pictures.canBePictured
 import com.mtwabpin.kolahal.productivity.TodoDue
 import com.mtwabpin.kolahal.script.PlannedRun
 import com.mtwabpin.kolahal.script.PlannedRuns
@@ -66,12 +67,14 @@ import com.mtwabpin.kolahal.script.PluginParts
 import com.mtwabpin.kolahal.script.PluginPack
 import com.mtwabpin.kolahal.script.ScriptAccess
 import com.mtwabpin.kolahal.script.ScriptMeta
+import com.mtwabpin.kolahal.terminal.PictureAsks
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.ErrorTextButton
 import com.mtwabpin.kolahal.ui.GuiSheet
 import com.mtwabpin.kolahal.ui.LineWithPlace
 import com.mtwabpin.kolahal.ui.SheetCloser
 import com.mtwabpin.kolahal.ui.noAutofill
+import com.mtwabpin.kolahal.ui.pictures.MAKE_PICTURES
 import com.mtwabpin.kolahal.ui.rememberSheetCloser
 import com.mtwabpin.kolahal.ui.IconLabel
 import com.mtwabpin.kolahal.ui.IntervalSelector
@@ -545,6 +548,18 @@ private fun ScriptSheetPage(
                 MaterialTheme.colorScheme.onSurfaceVariant,
                 code = false,
             ) { closer.close { vm.openPluginData(s.id) } }
+        }
+
+        // For a plugin you wrote or changed: one that is as Get plugins has it has its author's pictures there.
+        if ((copy == null || copy.edited) && canBePictured(s.code)) {
+            Spacer(Modifier.height(16.dp))
+            ValueRow(
+                MAKE_PICTURES,
+                "Of what it shows, to share with it",
+                "",
+                MaterialTheme.colorScheme.onSurfaceVariant,
+                code = false,
+            ) { closer.close { PictureAsks.show(s.name) } }
         }
 
         // A script with a screen of its own runs only when you start it, so it is offered no timer.

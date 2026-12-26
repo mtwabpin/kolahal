@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:31]
+// LAST_UPDATED: [2026-12-26 Sat 10:53]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -6,6 +6,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
+import com.mtwabpin.kolahal.ui.pictures.MakePicturesHost
 import com.mtwabpin.kolahal.ui.scripts.InstallAskHost
 import com.mtwabpin.kolahal.ui.scripts.ServiceNoticeHost
 
@@ -39,4 +40,6 @@ fun WindowQuestions(vm: TerminalViewModel, overHome: Boolean) {
     ServiceNoticeHost(vm, overHome = overHome)
     // What a shared plugin asks for, before Install on its row or `plugin get` installs it.
     InstallAskHost()
+    // Make pictures, from a plugin's sheet or `plugin pictures`.
+    MakePicturesHost()
 }

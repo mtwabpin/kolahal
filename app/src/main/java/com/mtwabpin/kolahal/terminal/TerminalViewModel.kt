@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-26 Sat 10:50]
+// LAST_UPDATED: [2026-12-26 Sat 10:53]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -691,6 +691,7 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
         scriptScreens.stop()
         // The process may live on, and home come back in it: agreeing then would run in this view model, and do nothing.
         InstallAsks.clear()
+        PictureAsks.clear()
         ServiceAsks.clear()
     }
 

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 03:53]
+// LAST_UPDATED: [2026-12-26 Sat 10:53]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -19,6 +19,7 @@ import com.mtwabpin.kolahal.data.StyledText
 import com.mtwabpin.kolahal.data.TimeFormats
 import com.mtwabpin.kolahal.data.shortTime
 import com.mtwabpin.kolahal.notify.Notifier
+import com.mtwabpin.kolahal.pictures.canBePictured
 import com.mtwabpin.kolahal.script.InstallConsent
 import com.mtwabpin.kolahal.script.LineDiff
 import com.mtwabpin.kolahal.script.OptionField
@@ -39,6 +40,7 @@ import com.mtwabpin.kolahal.script.ScriptSources
 import com.mtwabpin.kolahal.script.SecretStore
 import com.mtwabpin.kolahal.script.ServiceNotice
 import com.mtwabpin.kolahal.terminal.InstallAsks
+import com.mtwabpin.kolahal.terminal.PictureAsks
 import com.mtwabpin.kolahal.terminal.ScriptActions
 import com.mtwabpin.kolahal.terminal.ScriptChanges
 import com.mtwabpin.kolahal.terminal.ServiceAsks
@@ -312,6 +314,10 @@ class ScriptCommands(
 
             // It may download the shared version, so it runs outside the serial command queue.
             "diff" -> if (!takesOne("plugin diff", args.drop(1))) withScript(target) { s -> background("plugin diff") { diff(s) } }
+            "pictures" -> if (!takesOne("plugin pictures", args.drop(1))) withScript(target) { s ->
+                if (canBePictured(s.code)) PictureAsks.show(s.name)
+                else error("${s.name} has nothing to make a picture of\nPictures are of a page, a widget or what a command prints")
+            }
             else -> unknownSubcommand()
         }
     }
@@ -1209,6 +1215,7 @@ class ScriptCommands(
             "rm",
             "cat",
             "diff",
+            "pictures",
             "dir",
             "export",
             "import"
