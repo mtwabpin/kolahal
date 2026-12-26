@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:49]
+// LAST_UPDATED: [2026-12-26 Sat 09:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -14,7 +14,7 @@ import com.mtwabpin.kolahal.ui.widgets.rememberClock24
 import java.time.LocalDateTime
 
 /**
- * Pick… of a log line's Later: the Reminders page's own sheet over home, from tomorrow at 9:00 on, as there. In the
+ * Pick a day and time… of a log line's Remind me…: the Reminders page's own sheet over home, from tomorrow at 9:00 on, as there. In the
  * terminal style too, as a plugin's form is.
  */
 @Composable

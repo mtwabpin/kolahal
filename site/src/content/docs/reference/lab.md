@@ -21,7 +21,6 @@ Each of these has a switch in **Settings → Lab**.
 - <Lab feature="reply" />[Reply to messages](/guides/notifications/#replying-to-a-message): `reply` answers a message through its notification.
 - <Lab feature="log-days" />[Go to a day in the log](/getting-started/basics/#going-to-a-day): a tap on the line that names a day opens a calendar.
 - <Lab feature="open-last" />[Go back to the last app](/guides/apps/#going-back-to-the-last-app): `open -` returns to the app you opened before the last one.
-- <Lab feature="remind-line" />[Remind me of this line](/guides/productivity/#from-a-line-in-the-log): a reminder or a todo from a line in the log.
 - <Lab feature="agenda" />[Reminders and todos in the agenda](/guides/productivity/#reminders-and-todos-in-the-agenda): they are listed among your calendar's events.
 - <Lab feature="starter-sets" />[Starter sets](/scripting/overview/#starter-sets): a shader and a few plugins that go together, installed at once.
 - <Lab feature="answers" />[Answers, and more ways to type](/guides/web-and-calculator/#answers-without-the-equals-sign): sums, units and dates without a command, and more ways to write

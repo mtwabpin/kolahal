@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-26 Sat 09:43]
+// LAST_UPDATED: [2026-12-26 Sat 09:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -313,7 +313,7 @@ fun TerminalScreen(vm: TerminalViewModel, preview: TerminalViewModel.Peek? = nul
                 UiEvent.PickTextFile, is UiEvent.NewTextFile, is UiEvent.OpenTextFile, is UiEvent.OpenWindow,
                 is UiEvent.OpenScriptEditor, is UiEvent.OpenShaderEditor -> Unit
 
-                UiEvent.ShowQuick -> Unit // opened by the collector below, where the menu lives
+                UiEvent.ShowQuick, is UiEvent.RemindOfLine -> Unit // opened by the collector below, where the menu lives
                 UiEvent.FocusPrompt -> focusPrompt(show = !currentHasHardwareKeyboard)
                 UiEvent.HideKeyboard -> keyboardWait.hide()
             }
@@ -396,8 +396,10 @@ fun TerminalScreen(vm: TerminalViewModel, preview: TerminalViewModel.Peek? = nul
     val livePreview by remember(configVersion) { derivedStateOf { vm.livePreview } }
     if (preview == null) LaunchedEffect(Unit) {
         vm.events.collect {
-            if (it == UiEvent.ShowQuick) state.open {
-                ActionMenu("Quick actions", vm.quickActions(), null, systemFont = true, quick = true)
+            when (it) {
+                UiEvent.ShowQuick -> state.open { ActionMenu("Quick actions", vm.quickActions(), null, systemFont = true, quick = true) }
+                is UiEvent.RemindOfLine -> state.open { ActionMenu("Remind me", it.choices, null, systemFont = true, detail = it.text, ownWords = false) }
+                else -> Unit
             }
         }
     }

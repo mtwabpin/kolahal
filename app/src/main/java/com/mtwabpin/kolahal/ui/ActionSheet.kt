@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 08:44]
+// LAST_UPDATED: [2026-12-26 Sat 09:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -77,13 +77,15 @@ data class ActionMenu(
     val entryId: Long?,
     val systemFont: Boolean = false,
     val url: String? = null,
-    /** Where the line came from and when, to the second ([com.mtwabpin.kolahal.terminal.lineDetail]). */
+    /** Where the line came from and when, to the second ([com.mtwabpin.kolahal.terminal.lineDetail]). Under Remind me, the line itself. */
     val detail: String? = null,
     /**
      * The quick actions (`$`), not a long-press menu: `tty.quick-actions` chooses how it is drawn,
      * and `tty.menu` chooses for the others.
      */
     val quick: Boolean = false,
+    /** Whether the title and the actions can hold the user's words, which `scramble` hides. In Remind me only [detail] does. */
+    val ownWords: Boolean = true,
 )
 
 /**

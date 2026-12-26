@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-26 Sat 09:43]
+// LAST_UPDATED: [2026-12-26 Sat 09:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -102,15 +102,6 @@ object Lab {
                 "open-last",
                 "Go back to the last app",
                 "Type open - to return to the app you opened before the last one, and again to switch between the two.\nOnly apps you open from Kolahal count",
-            ),
-        ),
-
-        /** The Later group in the sheet of a log line: a reminder or a todo of the line (`LineLater`, in terminal). */
-        REMIND_LINE(
-            switch = Switch(
-                "remind-line",
-                "Remind me of this line",
-                "Tap and hold a notification, a feed item, a link or a result in the log to be reminded of it later, or to add it to your todos.\nThe reminder or todo has the line's text, a message's too. Like your others, it is in backups, and plugins you allow to read reminders or todos see it",
             ),
         ),
 

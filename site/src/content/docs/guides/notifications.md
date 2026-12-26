@@ -26,7 +26,7 @@ What you can do with a line:
   the message the notification shows now can dismiss it.
 - <Lab feature="reply" /> **Reply** in the long-press sheet [answers the message](#replying-to-a-message). The notification's own buttons,
   such as **Mark as read**, are there too while it is showing.
-- <Lab feature="remind-line" /> **Later** in the long-press sheet [reminds you of it](/guides/productivity/#from-a-line-in-the-log).
+- **Remind me…** in the long-press sheet [reminds you of it](/guides/productivity/#from-a-line-in-the-log).
 - **Delete** it, with the [swipe](/guides/gestures/) that deletes a line or **Delete** in the long-press
   sheet. The notification is dismissed too, so it also goes from the notification shade. See
   [Deleting a line dismisses its notification](#deleting-a-line-dismisses-its-notification).

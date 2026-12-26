@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:46]
+// LAST_UPDATED: [2026-12-26 Sat 09:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -28,7 +28,6 @@ import com.mtwabpin.kolahal.data.Lab
 import com.mtwabpin.kolahal.data.StatusLine
 import com.mtwabpin.kolahal.terminal.ActionIcon
 import com.mtwabpin.kolahal.terminal.ActionPlace
-import com.mtwabpin.kolahal.terminal.Later
 import com.mtwabpin.kolahal.terminal.LogAction
 import com.mtwabpin.kolahal.terminal.QuickMenu
 import com.mtwabpin.kolahal.terminal.Scramble
@@ -70,9 +69,11 @@ internal fun scrambledMedia(np: NowPlaying, s: Scramble): NowPlaying = np.copy(
  * its actions scrambled. An action that names nothing of the user's keeps its label
  * ([PLAIN_LABELS]) and its short words ([PLAIN_SHORTS]), so the sheet can still be used; the
  * actions themselves are the line's own. A group's heading that holds the user's words (a script,
- * an app, an address: [ActionPlace.Group.own]) is scrambled too, the same for each of its actions.
+ * an app, an address: [ActionPlace.Group.own]) is scrambled too, the same for each of its actions. Of a menu
+ * without any of the user's words but its detail ([ActionMenu.ownWords]), only that is.
  */
 internal fun scrambledMenu(menu: ActionMenu, s: Scramble): ActionMenu {
+    if (!menu.ownWords) return menu.copy(detail = menu.detail?.let { s.text(it, MENU) })
     val keys = menu.actions.mapNotNull { (it.place as? ActionPlace.Group)?.key }.distinct()
     return menu.copy(
         title = s.text(menu.title, MENU),
@@ -82,9 +83,8 @@ internal fun scrambledMenu(menu: ActionMenu, s: Scramble): ActionMenu {
             val place = (a.place as? ActionPlace.Group)?.takeIf { it.own }
                 ?.let { it.copy(heading = s.text(it.heading, MENU + 1_000 + keys.indexOf(it.key))) } ?: a.place
             a.copy(
-                // Later's words hold a time, but nothing of the user's.
-                label = if (a.label in PLAIN_LABELS || isLater(a)) a.label else s.text(a.label, MENU + 10 + i),
-                short = if (a.short in PLAIN_SHORTS || isLater(a) || isReply(a)) a.short else s.text(a.short, MENU + 500 + i),
+                label = if (a.label in PLAIN_LABELS) a.label else s.text(a.label, MENU + 10 + i),
+                short = if (a.short in PLAIN_SHORTS || isReply(a)) a.short else s.text(a.short, MENU + 500 + i),
                 place = place,
                 // A shortcut's own picture can be a person's photo: the plain icon shows, and nothing loads.
                 icon = if (a.icon is ActionIcon.Shortcut) ActionIcon.Drawable(ActionIcon.Shortcut.NEUTRAL) else a.icon,
@@ -92,8 +92,6 @@ internal fun scrambledMenu(menu: ActionMenu, s: Scramble): ActionMenu {
         },
     )
 }
-
-private fun isLater(a: LogAction) = (a.place as? ActionPlace.Group)?.key == Later.GROUP
 
 /** Lab's Reply in a message's sheet. */
 private fun isReply(a: LogAction) = a.short == "Reply" && Lab.has(Lab.Feature.REPLY)
@@ -107,7 +105,7 @@ private val PLAIN_LABELS = setOf(
     "Mark done", "Mark not done", "Delete todo", "Delete note", "Cancel reminder", "Open event",
     "App info", "Copy package name", "Pin to favorites", "Unpin from favorites", "Hide from lists",
     "Unhide", "Uninstall", "Mute notifications", "Notify on new items", "Next track",
-    "Previous track", "Clear this line", "Fresh from here",
+    "Previous track", "Clear this line", "Fresh from here", "Remind me…", "Select lines",
 )
 
 /** The words on the chips and under the icons that hold nothing of the user's. */

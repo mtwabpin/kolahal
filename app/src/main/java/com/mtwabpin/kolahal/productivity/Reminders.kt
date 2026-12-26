@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 03:40]
+// LAST_UPDATED: [2026-12-26 Sat 09:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
@@ -11,7 +11,6 @@ import android.os.Build
 import android.os.SystemClock
 import android.provider.Settings
 import androidx.core.content.edit
-import com.mtwabpin.kolahal.data.Lab
 import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogKind
 import com.mtwabpin.kolahal.data.LogRepository
@@ -333,9 +332,9 @@ class ReminderReceiver : BroadcastReceiver() {
                     return@Thread
                 }
                 val rule = r.repeat
-                // One made from a log line opens it while Lab has that, and Kolahal like any other after.
-                val opens = r.opens?.takeIf { Lab.has(Lab.Feature.REMIND_LINE) && ReminderTarget.opens(it) }
-                // Whether or not Lab has it: the line repeats somebody's words, so it stays out of backups as theirs does.
+                // One made from a log line opens what the line opened.
+                val opens = r.opens?.takeIf(ReminderTarget::opens)
+                // The line repeats somebody's words, so it stays out of backups as theirs does.
                 val personal = ReminderTarget.mark(r.opens)
                 val zone = ZoneId.systemDefault()
                 val fired = Instant.ofEpochMilli(r.at).atZone(zone).toLocalDateTime()

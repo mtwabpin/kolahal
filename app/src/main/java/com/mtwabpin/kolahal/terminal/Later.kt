@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 13:44]
+// LAST_UPDATED: [2026-12-26 Sat 09:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -7,7 +7,6 @@ import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.apps.ProfileMemory
 import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Keys
-import com.mtwabpin.kolahal.data.Lab
 import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogEntry
 import com.mtwabpin.kolahal.data.LogKind
@@ -27,12 +26,9 @@ import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
 
-/** Which lines the sheet's Later group is for, and what it takes from one. Pure, so it is tested on the JVM (LaterTest). */
+/** Which lines Remind me… is for, and what it takes from one. Pure, so it is tested on the JVM (LaterTest). */
 object Later {
-    /** The group's key on the sheet ([ActionPlace.Group]). */
-    const val GROUP = "later"
-
-    /** What a line is about when it has actions of its own, or a time of its own already: Later isn't for those. */
+    /** What a line is about when it has actions of its own, or a time of its own already: Remind me… isn't for those. */
     private val OTHERS = setOf(
         LogContext.APPS, LogContext.TODO, LogContext.REMINDER, LogContext.PAST_REMINDER, LogContext.NOTE, LogContext.OPEN_NOTE,
         LogContext.EVENT, LogContext.PHONE, LogContext.ACTIVITY, LogContext.SHORTCUT, LogContext.RUN,
@@ -55,38 +51,40 @@ object Later {
 
     /** The times offered at [now], of those the Reminders page has: This evening only while it is ahead. */
     fun chips(now: LocalDateTime): List<TimeChip> = ReminderChoice.chips(now) - TimeChip.IN_15_MIN
-
-    /** A chip's words where they stand alone, in the TTY style's list: "Remind me this evening 19:00". */
-    fun inFull(short: String): String = "Remind me ${short.replaceFirstChar { it.lowercaseChar() }}"
 }
 
 /**
- * The Later group of a line's long-press sheet: a reminder of the line in an hour, this evening, tomorrow or at a time you
- * pick, or a todo of it. The reminder keeps the line's text and what a tap on the line opens ([ReminderTarget]).
- * What was set is in the log, and Undo takes both away.
+ * Remind me… in a line's long-press sheet. It opens a sheet of its own ([UiEvent.RemindOfLine]) to choose when: in an hour,
+ * this evening, tomorrow or at a time you pick; or a todo of the line instead. The reminder keeps the line's text and what a
+ * tap on the line opens ([ReminderTarget]). What was set is in the log, and Undo takes both away.
  */
 internal class LineLater(private val context: Context, private val host: LogLineActions.Host) {
     private val logs = LogRepository.get(context)
     private val config = Config.get(context)
 
     /**
-     * The actions for [entry], none when Later isn't for it ([Later.offered]). A private space's line has none either:
-     * its text would show on the Reminders page while the space is locked.
+     * Remind me… for [entry], none when it isn't for it ([Later.offered]). A private space's line has none either: its text
+     * would show on the Reminders page while the space is locked.
      */
     fun actions(entry: LogEntry): List<LogAction> {
-        if (!Lab.has(Lab.Feature.REMIND_LINE) || !Later.offered(entry)) return emptyList()
+        if (!Later.offered(entry)) return emptyList()
         entry.ctx.userSerial?.let { if (ProfileMemory.privateCheck(context)(it)) return emptyList() }
-        val place = ActionPlace.Group(Later.GROUP, "Later")
+        return listOf(LogAction("Remind me…", icon = ActionIcon.Drawable(R.drawable.ic_schedule), place = LogLineActions.LINE) {
+            host.emit(UiEvent.RemindOfLine(Later.text(entry), choices(entry)))
+        })
+    }
+
+    /** The rows of its sheet: the times, one you pick, and Add to todos last. */
+    private fun choices(entry: LogEntry): List<LogAction> {
         val clock24 = config[Keys.CLOCK_24H]
         return Later.chips(LocalDateTime.now()).map { chip ->
-            val label = ReminderChoice.label(chip, clock24)
-            LogAction(Later.inFull(label), short = label, icon = ActionIcon.Drawable(R.drawable.ic_schedule), place = place) {
+            LogAction(ReminderChoice.label(chip, clock24), icon = ActionIcon.Drawable(R.drawable.ic_schedule)) {
                 // From the tap on: the sheet may have been open for a while.
                 remind(entry, ReminderChoice.time(chip, LocalDateTime.now()), ReminderChoice.Repeats.Once)
             }
-        } + LogAction("Remind me at another time…", short = "Pick…", icon = ActionIcon.Drawable(R.drawable.ic_calendar), place = place) {
+        } + LogAction("Pick a day and time…", icon = ActionIcon.Drawable(R.drawable.ic_calendar)) {
             host.pickTime { at, repeats -> remind(entry, ReminderChoice.Time.At(at), repeats) }
-        } + LogAction("Add to todos", icon = ActionIcon.Drawable(R.drawable.ic_checklist), place = place) { todo(entry) }
+        } + LogAction("Add to todos", icon = ActionIcon.Drawable(R.drawable.ic_checklist)) { todo(entry) }
     }
 
     private fun remind(entry: LogEntry, time: ReminderChoice.Time?, repeats: ReminderChoice.Repeats) = host.io {

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 12:50]
+// LAST_UPDATED: [2026-12-26 Sat 09:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -71,7 +71,7 @@ class LogLineActions(
         fun openModuleAt(script: Script, module: String, line: Int) = openEditorAt(script, null)
         fun startActivity(intent: Intent)
 
-        /** Offers Undo for what Later did ([LineLater]): [text] says what, [undo] takes it back. */
+        /** Offers Undo for what Remind me… did ([LineLater]): [text] says what, [undo] takes it back. */
         fun offerUndo(text: String, undo: () -> Unit) {}
 
         /** Shows the Reminders page's Pick a time sheet, and hands [then] what was picked. */
@@ -448,7 +448,7 @@ class LogLineActions(
         // The last group: next to the row of icons, where the thumb is.
         actions += later.actions(entry)
         if (entry.id < 0) return actions + danger // synthetic entry (e.g. an app chip): nothing to copy or delete
-        if (host.picksLines) actions += LogAction("Select lines", icon = icon(R.drawable.ic_checklist), place = ActionPlace.Group("lines", "Several lines")) { host.pickLines(entry) }
+        if (host.picksLines) actions += LogAction("Select lines", icon = icon(R.drawable.ic_checklist), place = LINE) { host.pickLines(entry) }
         val block = if (entry.kind == LogKind.COMMAND) blockOf(entry) else emptyList()
         if (block.size > 1) {
             actions += LogAction("Copy output", icon = icon(R.drawable.ic_clipboard), place = commandGroup) {
@@ -734,6 +734,9 @@ class LogLineActions(
     }
 
     companion object {
+        /** What can be done with the line itself, whatever it is about: Remind me… and Select lines. */
+        internal val LINE = ActionPlace.Group("line", "This line")
+
         /** The key of a command's group: its Run again and its Delete with output go together. */
         private const val COMMAND_GROUP = "command"
 

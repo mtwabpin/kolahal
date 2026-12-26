@@ -274,19 +274,19 @@ remind every mon and thu 19:00 bins
 - `14/3` is in the order your phone's language writes a date.
 - After the text, a time can also start with `this`, `next` or `the`, or have a part of the day.
 
-### From a line in the log <Lab feature="remind-line" />
+### From a line in the log
 
-Long-press a notification, a feed's line, a link or a command's result to be reminded of it. Under **Later**, the sheet has:
+Long-press a notification, a feed's line, a link or a command's result, and tap **Remind me…** to be reminded of it. A sheet asks when:
 
 - **In 1 h**, **This evening 19:00** (until then) and **Tomorrow 09:00**
-- **Pick…** for another day and time, and to repeat it, as on the [Reminders screen](#reminders-screen)
+- **Pick a day and time…** for another time, and to repeat it, as on the [Reminders screen](#reminders-screen)
 - **Add to todos**, which makes a [todo](#todos) of the line, with its link in the description
 
 The reminder has the line's text. When it goes off, a tap on its notification or on its line in the log opens the line's
 link, or its app. The log says what was set, and **Undo** takes it back.
 
 For an app in another profile, the notification opens Kolahal, and the reminder's line opens the app. Lines of a private
-space don't have **Later**, as their text would show in your reminders while the space is locked.
+space don't have **Remind me…**, as their text would show in your reminders while the space is locked.
 
 ### Repeating reminders
 

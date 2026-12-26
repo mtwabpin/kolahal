@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 01:11]
+// LAST_UPDATED: [2026-12-26 Sat 09:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -219,7 +219,11 @@ class LogLineActionsTest {
 
     private fun labels(e: LogEntry) = actions.actionsFor(e).map { it.label }
 
-    private fun isLater(a: LogAction) = (a.place as? ActionPlace.Group)?.key == Later.GROUP
+    /** The rows of the sheet that Remind me… of [e] opens. */
+    private fun times(e: LogEntry): List<LogAction> {
+        action(e, "Remind me…").run()
+        return (home.events.last() as UiEvent.RemindOfLine).also { assertEquals(Later.text(e), it.text) }.choices
+    }
 
     private fun action(e: LogEntry, label: String) =
         actions.actionsFor(e).single { it.label == label }
@@ -560,6 +564,7 @@ class LogLineActionsTest {
             listOf(
                 "Run 'echo llat x' again",
                 "Edit 'echo llat x' in prompt",
+                "Remind me…",
                 "Show only commands",
                 "Star line",
                 "Copy text",
@@ -653,6 +658,7 @@ class LogLineActionsTest {
                 "Hide from lists",
                 "Open notification",
                 "Mute this app's notifications",
+                "Remind me…",
                 "Show only Settings",
                 "Star line",
                 "Copy text",
@@ -728,26 +734,18 @@ class LogLineActionsTest {
         assertTrue("Run again" in labels(typed))
     }
 
-    /** With Lab's Remind me of this line off, no line has the group. */
+    /** Remind me…: a reminder of the line at a time, which keeps its link or app, or a todo. The log says so, and Undo takes it back. */
     @Test
-    fun withoutLabNoLineHasLater() {
-        val story = line(LogKind.SCRIPT, "Llater story", LogContext.URL to "${BASE}story", source = "Llat Feed")
-        assertTrue(actions.actionsFor(story).none(::isLater))
-    }
-
-    /** Later: a reminder of the line at a time, which keeps its link or app, or a todo. The log says so, and Undo takes it back. */
-    @Test
-    fun aLineCanComeBackLater(): Unit = withLab(Lab.Feature.REMIND_LINE) {
+    fun aLineCanComeBackLater() {
         val reminders = com.mtwabpin.kolahal.productivity.ReminderStore.get(context)
         val todos = com.mtwabpin.kolahal.productivity.TodoStore.get(context)
         val s = settingsApp()
         fun set() = reminders.all().filter { it.text.startsWith("Llater") }
         try {
             val story = line(LogKind.SCRIPT, "Llater story", LogContext.URL to "${BASE}story", source = "Llat Feed")
-            val offered = actions.actionsFor(story).filter(::isLater)
-            assertEquals("Add to todos", offered.last().label)
-            assertEquals("Pick…", offered[offered.size - 2].short)
-            assertTrue(offered.first().label, offered.first().label.startsWith("Remind me in 1"))
+            val offered = times(story)
+            assertEquals(listOf("Pick a day and time…", "Add to todos"), offered.takeLast(2).map { it.label })
+            assertEquals("In 1 h", offered.first().label)
             val before = System.currentTimeMillis()
             offered.first().run()
             val r = set().single()
@@ -763,7 +761,7 @@ class LogLineActionsTest {
             val chat = line(
                 LogKind.SCRIPT, "Llater Sam: Friday?", *appCtx(s), KolahalNotificationListener.CTX_KEY to "0|llat|later", source = "Settings",
             )
-            action(chat, "Remind me at another time…").run()
+            times(chat).single { it.label == "Pick a day and time…" }.run()
             val picked = set().single()
             assertEquals(home.picks.atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli(), picked.at)
             assertEquals(SETTINGS, picked.opens?.pkg)
@@ -772,7 +770,7 @@ class LogLineActionsTest {
                 "1", logs.recent(50, afterId = chat.id).first { it.text.startsWith("Reminder set: Llater Sam") }.ctx.values[LogContext.PERSONAL],
             )
 
-            action(story, "Add to todos").run()
+            times(story).last().run()
             val todo = todos.all().single { it.text == "Llater story" }
             assertEquals("${BASE}story", todo.description)
             home.undos.last().second()
@@ -842,6 +840,7 @@ class LogLineActionsTest {
                 "Share link",
                 "Copy link",
                 "Open image",
+                "Remind me…",
                 "Show only Llat Feed",
                 "Star line",
                 "Copy text",
@@ -1128,12 +1127,12 @@ class LogLineActionsTest {
         }
         assertEquals(emptyList<String>(), headings["plain"])
         assertEquals(listOf("Command"), headings["command"])
-        assertEquals(listOf("Command · echo llat sheet"), headings["output"])
+        assertEquals(listOf("Command · echo llat sheet", "This line"), headings["output"])
         assertEquals(listOf("Settings"), headings["app"])
-        assertEquals(listOf("Settings", "Notification"), headings["notification"])
+        assertEquals(listOf("Settings", "Notification", "This line"), headings["notification"])
         assertEquals(listOf("Alex"), headings["person"])
         assertEquals(
-            listOf("Settings", "Link · a.example/1", "Image", "Link · b.example/2", SCRIPT),
+            listOf("Settings", "Link · a.example/1", "Image", "Link · b.example/2", SCRIPT, "This line"),
             headings["link"],
         )
         assertEquals(listOf("Todo"), headings["todo"])

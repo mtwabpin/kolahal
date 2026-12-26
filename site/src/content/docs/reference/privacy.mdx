@@ -16,6 +16,11 @@ storage permission. The editor keeps your unsaved text, and the names of the fil
 private storage. The [plugin editor](/scripting/editor/) keeps there the text it couldn't save, for the next time you open it.
 Deleting the plugin deletes that text too. Android's cloud backup leaves all of this out.
 
+**Reminders of a line in the log.** A reminder or a todo that you [make from a line](/guides/productivity/#from-a-line-in-the-log)
+keeps the line's text. When the line is a notification, that is what somebody wrote to you. It is stored with your other
+reminders and todos: it is in the backup file, and plugins that you allow to read your reminders, your todos or your full backup
+can read it. A reminder also shows it in a notification when it is due. Lines from the private space can't be used.
+
 **Safety copy.** Once a week, Kolahal copies its database into its private storage on the phone, for when the
 [database is damaged](/guides/backup/#a-safety-copy-on-the-phone), and keeps the last two copies. A copy has your notes, todos,
 reminders and unlock history, and your plugins with their options, what they stored and their secrets, which stay encrypted. It
@@ -358,10 +363,6 @@ lists them all and links to what each one does.
   a reply. For this, Kolahal reads from the notifications who can be answered, and their buttons, such as **Mark as read**,
   which you can press from the log. It keeps those in memory only. The line you typed and the lines that say who you answered stay in the log on the phone, and are left out of
   the [backup file](/guides/backup/).
-- **Remind me of this line.** A reminder or a todo that you make from a line of the log keeps the line's text. When the line
-  is a notification, that is what somebody wrote to you. It is stored with your other reminders and todos: it is in
-  the backup file, and plugins that you allow to read your reminders, your todos or your full backup can read it. A
-  reminder also shows it in a notification when it is due. Lines from the private space can't be used.
 - **Answers.** Sums, units and dates are worked out on the phone. Only an amount of money needs the network: the request
   to open.er-api.com has the currency you typed, not the amount, and nothing is sent before you press Enter. An amount alone is
   given in the currency of your phone's region, which isn't sent.

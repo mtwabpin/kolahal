@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 13:44]
+// LAST_UPDATED: [2026-12-26 Sat 09:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -16,7 +16,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDateTime
 
-/** Which lines the sheet's Later is for, the times it offers, and what a reminder of a line keeps. */
+/** Which lines Remind me… is for, the times it offers, and what a reminder of a line keeps. */
 class LaterTest {
     private fun entry(kind: LogKind, text: String, vararg ctx: Pair<String, String?>, id: Long = 1) =
         LogEntry(id, 0, kind, null, text, LogContext.of(*ctx))
@@ -57,7 +57,6 @@ class LaterTest {
         val day = LocalDateTime.of(2026, 12, 24, 10, 0)
         assertEquals(listOf(TimeChip.IN_1_HOUR, TimeChip.THIS_EVENING, TimeChip.TOMORROW), Later.chips(day))
         assertEquals(listOf(TimeChip.IN_1_HOUR, TimeChip.TOMORROW), Later.chips(day.withHour(19)))
-        assertEquals("Remind me this evening 19:00", Later.inFull("This evening 19:00"))
     }
 
     /** The web link before the app, and nothing else of the line: no command, number or other kind of link. */

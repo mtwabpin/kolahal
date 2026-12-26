@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:46]
+// LAST_UPDATED: [2026-12-26 Sat 09:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
@@ -6,13 +6,11 @@ import android.content.Intent
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.mtwabpin.kolahal.LogLinesSince
-import com.mtwabpin.kolahal.data.Lab
 import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogKind
 import com.mtwabpin.kolahal.data.LogRepository
 import com.mtwabpin.kolahal.stays
 import com.mtwabpin.kolahal.waitUntil
-import com.mtwabpin.kolahal.withLab
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -116,17 +114,14 @@ class ReminderFiringTest {
     fun itsLineOpensWhatItWasMadeFrom() {
         val link = LogContext.of(LogContext.URL to "https://example.com/firing")
         val r = store.add(System.currentTimeMillis() - 1_000, "firing-link", opens = link)
-        // With Lab's switch off it is a reminder like any other.
-        val plain = store.add(System.currentTimeMillis() - 1_000, "firing-plain", opens = link)
+        val plain = store.add(System.currentTimeMillis() - 1_000, "firing-plain")
         fire(plain.id)
         fun line(text: String = "firing-link") = logs.recent(50).firstOrNull { it.id > logLines.start && it.text == "Reminder: $text" }
         waitUntil("it reminded") { line("firing-plain") != null }
         assertNull(line("firing-plain")!!.ctx.url)
         assertEquals("remind 10m firing-plain", line("firing-plain")!!.ctx.command)
-        withLab(Lab.Feature.REMIND_LINE) {
-            fire(r.id)
-            waitUntil("it reminded") { line() != null }
-        }
+        fire(r.id)
+        waitUntil("it reminded") { line() != null }
         assertEquals("https://example.com/firing", line()!!.ctx.url)
         assertNull("a tap doesn't fill the prompt", line()!!.ctx.command)
         assertEquals(link, store.past().single { it.reminder == r.id }.opens)
@@ -139,32 +134,25 @@ class ReminderFiringTest {
         assertEquals(link, store.all().single { it.text == "firing-link" }.opens)
     }
 
-    /** One made from somebody's message: its lines stay out of backups, with Lab on or off, and so do those of the one a snooze sets. */
+    /** One made from somebody's message: its lines stay out of backups, and so do those of the one a snooze sets. */
     @Test
     fun theLinesOfOneFromAMessageAreMarked() {
         for (what in listOf(LogContext.of(LogContext.PKG to "com.example.chat"), LogContext.of(LogContext.URL to "https://example.com/m"), LogContext.EMPTY)) {
             val keeps = what + mapOf(LogContext.PERSONAL to "1")
-            for (on in listOf(true, false)) {
-                val text = "firing-people-${what.values.size}-${what.url != null}-$on"
-                val r = store.add(System.currentTimeMillis() - 1_000, text, opens = keeps)
-                fun line(start: String) = logs.recent(50).firstOrNull { it.id > logLines.start && it.text.startsWith(start) && it.text.endsWith(text) }
-                if (on) withLab(Lab.Feature.REMIND_LINE) {
-                    fire(r.id)
-                    waitUntil("it reminded") { line("Reminder: ") != null }
-                } else {
-                    fire(r.id)
-                    waitUntil("it reminded") { line("Reminder: ") != null }
-                }
-                assertEquals(text, "1", line("Reminder: ")!!.ctx.values[LogContext.PERSONAL])
-                context.sendBroadcast(
-                    Intent(context, ReminderActionReceiver::class.java).setAction(ReminderActionReceiver.ACTION_SNOOZE)
-                        .putExtra(ReminderScheduler.EXTRA_ID, r.id).putExtra(ReminderActionReceiver.EXTRA_TEXT, text)
-                        .putExtra(ReminderActionReceiver.EXTRA_OPENS, keeps.toJson()).setPackage(context.packageName),
-                )
-                waitUntil("snoozed") { line("Snoozed for ") != null }
-                assertEquals(text, "1", line("Snoozed for ")!!.ctx.values[LogContext.PERSONAL])
-                assertEquals(keeps, store.all().single { it.text == text }.opens)
-            }
+            val text = "firing-people-${what.values.size}-${what.url != null}"
+            val r = store.add(System.currentTimeMillis() - 1_000, text, opens = keeps)
+            fun line(start: String) = logs.recent(50).firstOrNull { it.id > logLines.start && it.text.startsWith(start) && it.text.endsWith(text) }
+            fire(r.id)
+            waitUntil("it reminded") { line("Reminder: ") != null }
+            assertEquals(text, "1", line("Reminder: ")!!.ctx.values[LogContext.PERSONAL])
+            context.sendBroadcast(
+                Intent(context, ReminderActionReceiver::class.java).setAction(ReminderActionReceiver.ACTION_SNOOZE)
+                    .putExtra(ReminderScheduler.EXTRA_ID, r.id).putExtra(ReminderActionReceiver.EXTRA_TEXT, text)
+                    .putExtra(ReminderActionReceiver.EXTRA_OPENS, keeps.toJson()).setPackage(context.packageName),
+            )
+            waitUntil("snoozed") { line("Snoozed for ") != null }
+            assertEquals(text, "1", line("Snoozed for ")!!.ctx.values[LogContext.PERSONAL])
+            assertEquals(keeps, store.all().single { it.text == text }.opens)
         }
     }
 

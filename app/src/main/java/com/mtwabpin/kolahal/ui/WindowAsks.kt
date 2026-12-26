@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 15:09]
+// LAST_UPDATED: [2026-12-26 Sat 09:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -186,7 +186,7 @@ class WindowAsks(
             is UiEvent.OpenScriptEditor -> ScriptEditorActivity.open(activity, event.id, event.line, event.module)
             is UiEvent.OpenShaderEditor -> ShaderEditorActivity.open(activity, event.name)
             // The terminal screen handles these: they are about its log, prompt and menu.
-            UiEvent.ScrollToBottom, UiEvent.FocusPrompt, UiEvent.HideKeyboard, UiEvent.ShowQuick -> Unit
+            UiEvent.ScrollToBottom, UiEvent.FocusPrompt, UiEvent.HideKeyboard, UiEvent.ShowQuick, is UiEvent.RemindOfLine -> Unit
         }
     }
 

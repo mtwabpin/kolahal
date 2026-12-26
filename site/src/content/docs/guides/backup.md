@@ -135,7 +135,7 @@ Some things always stay on the phone:
 
 The file can still contain private things, such as notes and the rest of the log. Keep it somewhere safe.
 
-<Lab feature="remind-line" /> A reminder or a todo you [made from a notification](/guides/productivity/#from-a-line-in-the-log) is in the file too, with the
+A reminder or a todo you [made from a notification](/guides/productivity/#from-a-line-in-the-log) is in the file too, with the
 notification's text.
 
 ## Automatic backups

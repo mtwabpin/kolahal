@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-27 Fri 15:14]
+// LAST_UPDATED: [2026-12-26 Sat 09:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -42,5 +42,15 @@ class ScrambledMenuTest {
         assertEquals(null, shown[0].icon)
         assertEquals("Star line", shown[4].label)
         assertNotEquals("Run weather now", shown[0].label)
+    }
+
+    /** Remind me: the times stay to choose from, and the line it is about is scrambled. */
+    @Test
+    fun remindMeHidesOnlyTheLine() {
+        val menu = ActionMenu("Remind me", listOf(LogAction("Tomorrow 09:00") {}), null, detail = "Sam: Friday?", ownWords = false)
+        val shown = scrambledMenu(menu, Scramble(7L))
+        assertEquals("Remind me", shown.title)
+        assertEquals(listOf("Tomorrow 09:00"), shown.actions.map { it.label })
+        assertNotEquals("Sam: Friday?", shown.detail)
     }
 }

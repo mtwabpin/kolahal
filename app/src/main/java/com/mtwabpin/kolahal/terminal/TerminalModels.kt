@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 15:09]
+// LAST_UPDATED: [2026-12-26 Sat 09:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -28,6 +28,9 @@ sealed interface UiEvent {
     /** The switch of a plugin's folder, or Change folder: asks for the folder of the plugin [id] ([com.mtwabpin.kolahal.script.PluginFolders]). */
     data class PickPluginFolder(val id: Long) : UiEvent
     data object ShowQuick : UiEvent
+
+    /** Remind me… in a log line's sheet: opens the sheet that asks when to be reminded of [text], with a row for each of [choices]. */
+    data class RemindOfLine(val text: String, val choices: List<LogAction>) : UiEvent
 
     /** Settings → Backup → Export everything: asks where to save the backup file. */
     data object ExportBackup : UiEvent
