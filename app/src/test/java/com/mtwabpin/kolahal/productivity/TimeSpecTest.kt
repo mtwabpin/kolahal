@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:31]
+// LAST_UPDATED: [2026-12-26 Sat 10:28]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
@@ -83,7 +83,7 @@ class TimeSpecTest {
         assertEquals(7_200L, TimeSpec.relativeSeconds("in 2 hours".split(" ")))
         // No unit, an unknown one, zero, or no `in`: no time.
         assertNull(parse("in 20 call mom"))
-        assertNull(parse("in 20 weeks x"))
+        assertNull(parse("in 20 fortnights x"))
         assertNull(parse("in 0 min x"))
         assertNull(parse("in 99999999999999 days x"))
         assertNull(parse("2 days off"))

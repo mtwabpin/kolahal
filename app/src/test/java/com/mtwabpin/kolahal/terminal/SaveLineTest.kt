@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-26 Sat 09:54]
+// LAST_UPDATED: [2026-12-26 Sat 10:28]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -31,7 +31,7 @@ class SaveLineTest {
         val rows = offers("dentist mon 10:30")
         assertEquals(listOf(Kind.REMIND, Kind.TODO, Kind.NOTE, Kind.SEARCH), rows.map { it.kind })
         assertEquals(
-            listOf("remind dentist mon 10:30", "todo add dentist due mon 10:30", "note dentist mon 10:30", "search dentist mon 10:30"),
+            listOf("remind dentist mon 10:30", "todo add dentist mon 10:30", "note dentist mon 10:30", "search dentist mon 10:30"),
             rows.map { it.line },
         )
         assertEquals(

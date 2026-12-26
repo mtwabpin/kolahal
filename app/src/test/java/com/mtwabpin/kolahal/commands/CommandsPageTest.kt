@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 01:03]
+// LAST_UPDATED: [2026-12-26 Sat 10:28]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -26,7 +26,8 @@ class CommandsPageTest {
     @Test
     fun everyCommandIsOnThePageAndNoOther() {
         assertEquals(emptyList<String>(), CommandCatalog.COMMANDS.map { it.name }.filter { rowsOf(it).isEmpty() })
-        val named = rows.flatMap { quoted(it[0]) }.map { it.substringBefore(' ') }.toSet()
+        // `/<words>` searches the log: it has a row, and is no command.
+        val named = rows.flatMap { quoted(it[0]) }.map { it.substringBefore(' ') }.filterNot { it.startsWith('/') }.toSet()
         assertEquals(emptySet<String>(), named - CommandCatalog.COMMAND_NAMES)
     }
 

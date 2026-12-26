@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 01:01]
+// LAST_UPDATED: [2026-12-26 Sat 10:28]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -44,7 +44,7 @@ class CommandParsingTest {
         val own = CommandCatalog.COMMANDS.filter { spec ->
             UsageLine.tokens(spec.usage).drop(1).firstOrNull()?.let { place -> UsageLine.choices(place).any { it.word != null } } == true
         }.map { it.name }.toSet()
-        val readThemselves = setOf("alias", "edit", "notes", "skill.md", "t", "todo", "tts", "usage")
+        val readThemselves = setOf("alias", "date", "edit", "notes", "skill.md", "t", "todo", "tts", "usage")
         assertEquals(emptySet<String>(), own - CommandParsing.OWN_WORD - readThemselves)
         // Their names, and no other spelling, which would never be asked for.
         assertEquals(emptySet<String>(), CommandParsing.OWN_WORD.filter { InstantRun.canonical(it) != it }.toSet())

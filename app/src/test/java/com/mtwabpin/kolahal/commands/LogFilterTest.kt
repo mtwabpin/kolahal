@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-26 Sat 09:43]
+// LAST_UPDATED: [2026-12-26 Sat 10:28]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -155,6 +155,6 @@ class LogFilterTest {
             LogFilter.suggestions("@re", names).map { it.word })
         assertEquals(listOf("hackernews"), LogFilter.suggestions("hack", names).map { it.word })
         val all = LogFilter.suggestions("", names).map { it.word }
-        assertEquals((Kind.entries - Kind.LINKS).map { it.word } + listOf("releases", "hackernews", "xkcd"), all)
+        assertEquals(Kind.entries.map { it.word } + listOf("releases", "hackernews", "xkcd"), all)
     }
 }

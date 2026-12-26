@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:39]
+// LAST_UPDATED: [2026-12-26 Sat 10:28]
 // REVIEWED: no
 package com.mtwabpin.kolahal.control
 
@@ -21,7 +21,7 @@ class ControlArgsTest {
         assertEquals(Level.Unmute, ControlArgs.volume("unmute"))
         assertNull(ControlArgs.volume(null))
         assertNull(ControlArgs.volume("101"))
-        assertNull(ControlArgs.volume("-5"))
+        assertEquals(Level.By(-5), ControlArgs.volume("-5"))
         assertNull(ControlArgs.volume("loud"))
     }
 
