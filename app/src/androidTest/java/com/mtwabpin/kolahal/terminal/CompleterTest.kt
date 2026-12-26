@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-26 Sat 11:10]
+// LAST_UPDATED: [2026-12-26 Sat 13:12]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -1072,7 +1072,7 @@ class CompleterReviewTest {
         val rows = completer.suggestions(timed).filterIsInstance<Suggestion.Completion>()
         assertEquals(listOf("Remind me", "Add a todo", "Save as a note", "Search the web"), rows.map { it.label })
         assertEquals(
-            listOf("remind $timed", "todo add $word due tomorrow 10:30", "note $timed", "search $timed"),
+            listOf("remind $timed", "todo add $timed", "note $timed", "search $timed"),
             rows.map { it.replacement },
         )
         assertTrue(rows.toString(), rows.all { it.runs && it.help!!.startsWith(word) && it.icon != null })
@@ -1089,7 +1089,7 @@ class CompleterReviewTest {
         assertEquals("echo a && remind $timed", completer.enterLine("echo a && $timed"))
     }
 
-    /** With `suggestions.save-line` off such a line has no rows but earlier lines, no app's either, and Enter runs it as typed. */
+    /** With `suggestions.save-line` off such a line has no rows but earlier lines, and Enter runs it as typed. One that names an app has the app's row. */
     @Test
     fun aLineThatMatchesNothingHasNoRows() {
         for (line in listOf("zqdentist", "zqdentist tomorrow 10:30", "zqdentist x")) {
@@ -1100,7 +1100,7 @@ class CompleterReviewTest {
         val app = apps.apps.value.first {
             !it.hidden && it.profile.kind == ProfileKind.PERSONAL && it.label.substringBefore(' ').lowercase() !in CommandCatalog.RESERVED_NAMES
         }
-        assertTrue(completer.suggestions("${app.label} ").none { it is Suggestion.App })
+        assertTrue(app.label, completer.suggestions("${app.label} ").any { it is Suggestion.App && it.app.label == app.label })
     }
 
     /**

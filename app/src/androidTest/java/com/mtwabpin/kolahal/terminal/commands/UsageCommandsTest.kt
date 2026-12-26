@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:39]
+// LAST_UPDATED: [2026-12-26 Sat 13:12]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -114,6 +114,6 @@ class UsageCommandsTest {
     /** `data` with something else says how to use it; `data` alone still opens the panel (not run here). */
     @Test
     fun dataWithAnUnknownWord() = withUsageAccess("allow") {
-        assertEquals(listOf("Usage: data [today | month]"), lines("data week").map { it.text })
+        assertEquals(listOf("Usage: data [today | yesterday | week | month]"), lines("data lately").map { it.text })
     }
 }
