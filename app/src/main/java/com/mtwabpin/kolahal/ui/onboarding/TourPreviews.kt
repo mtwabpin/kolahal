@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 20:35]
+// LAST_UPDATED: [2026-12-26 Sat 10:36]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.onboarding
 
@@ -125,7 +125,7 @@ private val KeepSideways = object : NestedScrollConnection {
     override suspend fun onPostFling(consumed: Velocity, available: Velocity) = Velocity(available.x, 0f)
 }
 
-/** A sideways scroll inside this keeps to it, and never turns the tour's page ([KeepSideways]). */
+/** A sideways scroll inside this keeps to it, and never turns the page around it: the tour's, or a plugin's in Get plugins ([KeepSideways]). */
 internal fun Modifier.keepsSideways() = nestedScroll(KeepSideways)
 
 /**

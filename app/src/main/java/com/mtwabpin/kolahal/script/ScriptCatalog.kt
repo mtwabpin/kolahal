@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-26 Sat 09:46]
+// LAST_UPDATED: [2026-12-26 Sat 10:36]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -64,6 +64,8 @@ class ScriptCatalog(private val context: Context) {
         val web: List<PackFile> = emptyList(),
         /** Its modules, as its `@modules` line names them. */
         val modules: List<PackFile> = emptyList(),
+        /** Its pictures, in their order. They are no part of [files] nor of [stamp]: another picture is no update. */
+        val pictures: List<CatalogPicture> = emptyList(),
     ) : ScriptSources.Listed {
         /** Every file it brings. */
         val files: List<PackFile> get() = shaders + web + modules
@@ -336,6 +338,7 @@ class ScriptCatalog(private val context: Context) {
                     shaders = shaders,
                     web = web,
                     modules = modules,
+                    pictures = CatalogPicture.read(name, m["pictures"]),
                 )
             }.distinctBy { it.name }
         return Index(scripts, SharedShaders.parse(root["shaders"], source.name, folder), by)
@@ -346,6 +349,13 @@ class ScriptCatalog(private val context: Context) {
 
     /** Downloads the file [f] that [e] brings, as [download] does [e]'s own file. */
     fun download(e: Entry, f: PackFile): String = download(e, f.path, f.sha256, f.size, "plugin")
+
+    /** The bytes of [p], a picture of [e]: kept in the cache directory ([KeptPictures]), or downloaded and checked against the list. */
+    fun picture(e: Entry, p: CatalogPicture): ByteArray = KeptPictures(File(context.cacheDir, KeptPictures.DIR)).bytes(p) {
+        val bytes = get(address(e, p.path), p.size, httpsHops)
+        if (bytes.size.toLong() != p.size || sha256Hex(bytes) != p.sha256) throw IOException("a picture of ${e.name} doesn't match the plugin list")
+        bytes
+    }
 
     /** Downloads every file that [e] brings: the text of each, by name. */
     fun downloadFiles(e: Entry): Map<String, String> = e.files.associate { it.name to download(e, it) }
@@ -562,11 +572,15 @@ class ScriptCatalog(private val context: Context) {
         return PluginModules.texts(latest.modules.associate { it.name to fetch(latest, it) }, latest.lang)
     }
 
-    /** Downloads [url], at most [max] bytes. An address that doesn't exist throws [ScriptSources.Missing]. */
-    private fun get(url: String, max: Long): ByteArray {
+    /**
+     * Downloads [url], at most [max] bytes. An address that doesn't exist throws [ScriptSources.Missing]. [hops] is asked
+     * before each hop, redirects included.
+     */
+    private fun get(url: String, max: Long, hops: Net.HopCheck? = null): ByteArray {
         reader?.let { return it(url) }
         val request =
             Request.Builder().url(url).header("User-Agent", "Kolahal/${BuildConfig.VERSION_NAME}")
+                .apply { hops?.let { tag(Net.HopCheck::class.java, it) } }
                 .build()
         Net.client.newCall(request).execute().use { resp ->
             if (!resp.isSuccessful) {
@@ -624,7 +638,10 @@ class ScriptCatalog(private val context: Context) {
 
         /** The repository's check allows 64 KB per script (rules.mjs's MAX_BYTES). */
         internal const val MAX_SCRIPT = 64L * 1024
-        private val SHA = Regex("^[0-9a-f]{64}$")
+        internal val SHA = Regex("^[0-9a-f]{64}$")
+
+        /** Ends a picture's download at a hop that isn't https. */
+        private val httpsHops = Net.HopCheck { hop -> if (!hop.url.isHttps) throw IOException("a plugin's picture is only fetched over https") }
 
         /**
          * The files of the script [plugin]'s entry in a list, from its [kind], `shaders`, `web` or `modules` ([list]): none without

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-26 Sat 09:46]
+// LAST_UPDATED: [2026-12-26 Sat 10:36]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -34,6 +34,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.key
@@ -255,11 +256,11 @@ internal fun GetMoreScreen(vm: TerminalViewModel, kind: SharedKind) {
         // The sheet goes through the list as it shows; a swipe makes the one it rests on
         // the one open, so the sheet stays on it when the list changes.
         open?.takeIf { key -> shown.any { it.key == key } }?.let { key ->
-            SharedSheet(shown, key, onShow = { open = it.key }, onDismiss = { open = null }) { e, place, closer ->
+            SharedSheet(shown, key, onShow = { open = it.key }, onDismiss = { open = null }) { e, place, rests, closer ->
                 // The sheet goes first: the question, and the message with Undo, are the page's.
                 val onUninstall = { closer.close { uninstall(e) } }
                 when (e) {
-                    is ScriptCatalog.Entry -> SharedPage(vm, e, states[e.key], place, onUninstall)
+                    is ScriptCatalog.Entry -> SharedPage(vm, e, states[e.key], place, rests, onUninstall)
                     is SharedShader -> SharedShaderPage(vm.shaderActions, e, states[e.key], place, onUninstall)
                 }
             }
@@ -650,7 +651,8 @@ internal fun sharedPageTag(key: String) = "shared-page-$key"
  *   layout, as on a shader's sheet ([SheetPager]). [onShow] gets the one each swipe comes to
  *   rest on. The one shown stays by its key when [entries] change.
  * - Each [page] is the whole sheet of one, with its own download, buttons and dialogs: installing on
- *   one page leaves the others as they were. It gets where it is in the list ("3 of 40"), and what closes the sheet.
+ *   one page leaves the others as they were. It gets where it is in the list ("3 of 40"), whether the sheet has come to
+ *   rest on it, and what closes the sheet.
  * - The sheet is always as tall as it can be, so its height doesn't change under the finger.
  */
 @Composable
@@ -659,7 +661,7 @@ private fun SharedSheet(
     shown: String,
     onShow: (ScriptSources.Listed) -> Unit,
     onDismiss: () -> Unit,
-    page: @Composable (ScriptSources.Listed, place: String?, closer: SheetCloser) -> Unit,
+    page: @Composable (ScriptSources.Listed, place: String?, rests: Boolean, closer: SheetCloser) -> Unit,
 ) {
     // The pager's count, its keys and its pages all read this one state, so they never disagree
     // for a frame while the list changes.
@@ -675,15 +677,16 @@ private fun SharedSheet(
                 .fillMaxHeight()
                 .testTag(SHARED_PAGER_TAG),
         ) { index ->
-            current.getOrNull(index)?.let { e -> page(e, placeOf(index, current.size), closer) }
+            val rests by remember(index) { derivedStateOf { pager.settledPage == index } }
+            current.getOrNull(index)?.let { e -> page(e, placeOf(index, current.size), rests, closer) }
         }
     }
 }
 
 /**
  * What a page of the sheet has for a script and for a shader alike: the [title], the [file] line with the [place] in the
- * list at its end, what it is ([about]), then [facts], the code and whatever else, which scroll. [actions], Install or
- * Update, stay at its foot, in thumb reach.
+ * list at its end, what it is ([about]), its [pictures], which go to the sheet's edges, then [facts], the code and whatever
+ * else, which scroll. [actions], Install or Update, stay at its foot, in thumb reach.
  */
 @Composable
 internal fun SharedPageFrame(
@@ -693,8 +696,10 @@ internal fun SharedPageFrame(
     about: String,
     place: String?,
     actions: @Composable () -> Unit,
+    pictures: @Composable () -> Unit = {},
     facts: @Composable ColumnScope.() -> Unit,
 ) {
+    val sides = Modifier.padding(horizontal = 24.dp)
     Column(
         Modifier
             .testTag(sharedPageTag(e.key))
@@ -704,23 +709,25 @@ internal fun SharedPageFrame(
             Modifier
                 .weight(1f)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp)
         ) {
-            SheetTitle(title)
-            LineWithPlace(place, MaterialTheme.typography.bodyMedium) { modifier ->
-                Text(
-                    file,
-                    style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = modifier,
-                )
+            Column(sides) {
+                SheetTitle(title)
+                LineWithPlace(place, MaterialTheme.typography.bodyMedium) { modifier ->
+                    Text(
+                        file,
+                        style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = modifier,
+                    )
+                }
+                if (about.isNotBlank()) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(about, style = MaterialTheme.typography.bodyLarge)
+                }
+                Spacer(Modifier.height(12.dp))
             }
-            if (about.isNotBlank()) {
-                Spacer(Modifier.height(8.dp))
-                Text(about, style = MaterialTheme.typography.bodyLarge)
-            }
-            Spacer(Modifier.height(12.dp))
-            facts()
+            pictures()
+            Column(sides) { facts() }
             Spacer(Modifier.height(16.dp))
         }
         Box(
@@ -748,8 +755,9 @@ internal fun bringsWords(names: Collection<String>): String? {
 }
 
 /**
- * One shared script's page of the sheet: what it is, how it runs, what it uses, its code, and
+ * One shared script's page of the sheet: what it is, its pictures, how it runs, what it uses, its code, and
  * Install, Update or Uninstall ([onUninstall]). [place] is where it is in the list ("3 of 40"). It scrolls on its own.
+ * Its pictures load once the sheet [rests] on it.
  */
 @Composable
 private fun SharedPage(
@@ -757,6 +765,7 @@ private fun SharedPage(
     e: ScriptCatalog.Entry,
     shared: SharedState?,
     place: String?,
+    rests: Boolean,
     onUninstall: () -> Unit,
 ) {
     val state = shared?.state
@@ -809,6 +818,7 @@ private fun SharedPage(
                 onUninstall = onUninstall,
             )
         },
+        pictures = { SharedPictures(vm.scriptActions.scriptCatalog, e, enabled = rests, tries) },
     ) {
         if (needsDownload(state)) files?.exceptionOrNull()?.let { failed -> DownloadFailed(failed) { tries++ } }
         Fact(
