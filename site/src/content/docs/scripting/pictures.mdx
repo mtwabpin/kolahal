@@ -43,7 +43,11 @@ A line under the pictures says what has none, and why:
 ## On a computer
 
 A computer can send the plugin to a phone or an emulator, fill it with [sample entries](#sample-entries) and get its
-pictures back. So you can make them again after each change, and they never show your own entries.
+pictures back. So you can make them again after each change, and they show the sample entries instead of what you keep in the
+plugin.
+
+A plugin that reads the phone, such as your todos, calendar, notifications or app usage, reads what is there. **What it reads
+can be in the pictures.** The question on the phone says so. Use an emulator for such a plugin.
 
 You need:
 
@@ -67,7 +71,7 @@ node tools/pictures.mjs spent
 
 While it is there for its pictures, the plugin gets what it asks for with `@uses`, but not what would stay when it is gone: your
 files, the clipboard, the wallpaper, Do Not Disturb, Termux, commands, the work profile, adding notes or reminders, and screen effects. It
-has no timers and no events. The phone's question says which of these it asked for.
+has no timers and no events, and can't tick your todos or open web pages. The phone's question says which of these it asked for.
 
 A plugin of that name on the phone is never touched: the tool stops and says so. Use an emulator, or `--as-is`.
 

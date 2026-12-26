@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-26 Sat 11:00]
+// LAST_UPDATED: [2026-12-26 Sat 11:18]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.pictures
 
@@ -11,6 +11,7 @@ import com.mtwabpin.kolahal.ConfigReset
 import com.mtwabpin.kolahal.LogLinesSince
 import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Keys
+import com.mtwabpin.kolahal.data.LogKind
 import com.mtwabpin.kolahal.data.LogRepository
 import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.data.ScriptRepository
@@ -90,18 +91,44 @@ class PictureMakerTest {
 
     @Test
     fun aSampleRunLeavesNothing() {
-        val todo = TodoStore.get(context).add("$NAME stays open")
+        val newest = LogRepository.get(context).maxId()
+        val made = make("""{"commands": ["add"], "store": {"n": "4"}}""")
+        assertTrue(made.missing.toString(), made.pictures.isNotEmpty())
+        assertNull(scripts.byName(NAME))
+        assertFalse(Left.file(context).exists())
+        assertNull(WidgetStates.read(context, NAME).spec)
+        assertTrue(WidgetStates.placedIds(context, NAME).isNullOrEmpty())
+        assertEquals(emptyList<String>(), lines(newest))
+    }
+
+    private fun lines(after: Long) = LogRepository.get(context).recent(400, afterId = after).filter { it.source == NAME }.map { it.text }
+
+    /** It reads the todos and can't tick them, and no event starts it. */
+    @Test
+    fun aSampleRunChangesNoTodoAndHearsNoEvent() {
+        val todos = TodoStore.get(context)
+        val mine = todos.add("$NAME stays open")
+        val code = """
+            -- @command
+            -- @uses todos
+            -- @on unlock, todo
+            for _, t in ipairs(todos.list()) do
+              if t.id == $mine then log('ticked ' .. tostring(todos.setDone(t.id, true))) end
+            end
+        """.trimIndent()
+        val newest = LogRepository.get(context).maxId()
         try {
-            val newest = LogRepository.get(context).maxId()
-            val made = make("""{"commands": ["add"], "store": {"n": "4"}}""")
-            assertTrue(made.missing.toString(), made.pictures.isNotEmpty())
-            assertNull(scripts.byName(NAME))
-            assertFalse(Left.file(context).exists())
-            assertNull(WidgetStates.read(context, NAME).spec)
-            assertTrue(WidgetStates.placedIds(context, NAME).isNullOrEmpty())
-            assertEquals(emptyList<String>(), LogRepository.get(context).recent(400, afterId = newest).filter { it.source == NAME }.map { it.text })
+            runBlocking {
+                SampleRun.with(context, SamplePlugin(NAME, ScriptLang.LUA, code, emptyMap(), SampleEntries())) {
+                    val grants = scripts.byName(NAME)!!.grants
+                    assertTrue(grants.allows("todos"))
+                    for (event in listOf("unlock", "todo")) assertFalse(event, grants.runsOn(event))
+                    assertEquals(setOf("ticked false"), lines(newest).toSet())
+                }
+            }
+            assertEquals(false, todos.all().single { it.id == mine }.done)
         } finally {
-            TodoStore.get(context).remove(todo)
+            todos.remove(mine)
         }
     }
 
@@ -119,16 +146,45 @@ class PictureMakerTest {
     @Test
     fun whatACrashLeftGoesAtTheNextStart() {
         val script = scripts.create(NAME, ScriptLang.LUA, TALLY)
-        Left(NAME, script.id, emptySet(), logLines.start, emptyMap()).write(context)
+        LogRepository.get(context).add(LogKind.SCRIPT, "of the run", source = NAME)
+        left(script.id).write(context)
+        SampleEnd.clean(context)
+        assertNull(scripts.byName(NAME))
+        assertEquals(emptyList<String>(), lines(logLines.start))
+        assertFalse(Left.file(context).exists())
+    }
+
+    /** The process died after the plugin was put in place, and before its id was noted: its code tells. */
+    @Test
+    fun aCrashBeforeTheIdIsFoundByTheCode() {
+        scripts.create(NAME, ScriptLang.LUA, TALLY)
+        left(null).write(context)
         SampleEnd.clean(context)
         assertNull(scripts.byName(NAME))
         assertFalse(Left.file(context).exists())
-        // Of a run that stopped before its plugin was there, one of that name made later isn't its.
-        val mine = scripts.create(NAME, ScriptLang.LUA, TALLY)
-        Left(NAME, mine.id + 1_000, emptySet(), logLines.start, emptyMap()).write(context)
-        SampleEnd.clean(context)
-        assertEquals(mine.id, scripts.byName(NAME)?.id)
     }
+
+    /** A plugin of the user's own that has the name now stays, with its widget and its lines, whether the run noted an id or not. */
+    @Test
+    fun aPluginOfYourOwnStaysWithAllItHas() {
+        val mine = scripts.create(NAME, ScriptLang.LUA, "-- @command\n-- @widget stat 2x1\nlog('mine')")
+        scripts.setWidgetPlaced(NAME, setOf(""))
+        LogRepository.get(context).add(LogKind.SCRIPT, "mine", source = NAME)
+        try {
+            for (id in listOf(null, mine.id + 1_000)) {
+                left(id).write(context)
+                SampleEnd.clean(context)
+                assertEquals("$id", mine.id, scripts.byName(NAME)?.id)
+                assertEquals("$id", setOf(""), WidgetStates.placedIds(context, NAME))
+                assertEquals("$id", listOf("mine"), lines(logLines.start))
+                assertFalse("$id", Left.file(context).exists())
+            }
+        } finally {
+            scripts.setWidgetPlaced(NAME, emptySet())
+        }
+    }
+
+    private fun left(id: Long?) = Left(NAME, Left.hashOf(TALLY), id, emptySet(), logLines.start)
 
     private fun assertNear(expected: Int, was: Int) {
         val off = listOf<(Int) -> Int>(Color::red, Color::green, Color::blue).maxOf { kotlin.math.abs(it(expected) - it(was)) }

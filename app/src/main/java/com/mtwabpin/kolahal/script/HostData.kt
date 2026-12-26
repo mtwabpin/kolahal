@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 01:33]
+// LAST_UPDATED: [2026-12-26 Sat 11:18]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -46,7 +46,7 @@ import kotlin.math.floor
  * - Only text, numbers and true or false, and a todo's `tags`, a list of texts, so a row reaches Lua
  *   and JavaScript as a plain table or object, and its tags as a plain table or array.
  *
- * The engines make one for each run: `HostData(host.context, host::may, host::live, host::logError, host.eventChain)`.
+ * The engines make one for each run: `HostData(host.context, host::may, host::live, host::logError, host.eventChain, host.sample)`.
  * The argument checks and the rows are functions outside the class, below. They need no Android,
  * so JVM tests call them (HostDataTest).
  */
@@ -60,6 +60,8 @@ internal class HostData(
     private val logError: (String) -> Unit = {},
     /** [HostApi.eventChain]: the scripts that get no run for a todo this one finishes. */
     private val eventChain: Set<Long> = emptySet(),
+    /** [HostApi.sample]: the run is for pictures only, and changes no todo. */
+    private val sample: Boolean = false,
 ) {
     /** `todos.list()`: the todos in the list's order, the open ones (pinned first) then the done ones, as the `todo` command lists them. */
     fun todosList(): List<Map<String, Any?>> {
@@ -76,6 +78,7 @@ internal class HostData(
      * - It needs `@uses todos`, the same item as reading: who may read the list may tick it.
      * - It works in any run: a timer, an event, a tap on a widget.
      * - A run may call it [MAX_TODO_CHANGES] times. Later calls change nothing, and the first of them says so.
+     * - In a run for the pictures of a plugin that a computer sent it changes nothing: the todos are yours, and the plugin goes after it.
      * - It never adds, edits or deletes a todo. `todos.add` adds one, with an item of its own ([PluginItems]).
      *
      * A script runs in the `:script` process, and home counts the todo store's writes in its own.
@@ -87,6 +90,7 @@ internal class HostData(
         if (!may(TODOS, "todos.setDone")) return false
         val todo = todoId(id)
         val to = todoDone(done)
+        if (sample) return false
         if (++todoChanges > MAX_TODO_CHANGES) {
             if (todoChanges == MAX_TODO_CHANGES + 1) logError("todos.setDone: more than $MAX_TODO_CHANGES calls in one run\nThe rest change nothing")
             return false

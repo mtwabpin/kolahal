@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-26 Sat 10:55]
+// LAST_UPDATED: [2026-12-26 Sat 11:18]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.pictures
 
@@ -193,6 +193,7 @@ class PluginPicturesActivity : ComponentActivity() {
                 val uses = ScriptAccess.asksFor(what.code)
                 val withheld = if (what.isSample) uses.filter { it in SampleRun.WITHHELD } else emptyList()
                 PluginRequests(what.code, uses - withheld.toSet(), ServiceNotice.of(what.name, what.code))
+                if (what.isSample && SampleRun.readsPhone(uses)) Text("What it reads on this phone can be in the pictures.", style = type.bodyMedium)
                 if (withheld.isNotEmpty()) Text("Not allowed while it is here for pictures: ${withheld.joinToString { ScriptAccess.label(it) }}.", style = type.bodyMedium)
             }
         }

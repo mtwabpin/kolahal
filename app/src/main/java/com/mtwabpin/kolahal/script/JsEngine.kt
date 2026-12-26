@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 01:31]
+// LAST_UPDATED: [2026-12-26 Sat 11:18]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -311,7 +311,7 @@ class JsEngine : ScriptEngine {
         // Your own lists, each behind the `@uses` item of its name ([HostData]). They read what is on the
         // phone and wait for nothing, so they are plain functions: no await. One HostData for the run: it
         // counts the todos the run changes. Each namespace must also be in guard.js `spaces`, below.
-        val data = HostData(host.context, host::may, host::live, host::logError, host.eventChain)
+        val data = HostData(host.context, host::may, host::live, host::logError, host.eventChain, host.sample)
         js.define("todos") {
             function("list") { toJs(data.todosList()) }
             function("setDone") { args -> data.todosSetDone(args.getOrNull(0), args.getOrNull(1)) }

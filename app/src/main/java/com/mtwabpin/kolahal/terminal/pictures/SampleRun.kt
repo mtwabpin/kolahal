@@ -1,8 +1,9 @@
-// LAST_UPDATED: [2026-12-26 Sat 10:55]
+// LAST_UPDATED: [2026-12-26 Sat 11:18]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.pictures
 
 import android.content.Context
+import android.database.sqlite.SQLiteConstraintException
 import com.mtwabpin.kolahal.data.KvStore
 import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogEntry
@@ -15,7 +16,6 @@ import com.mtwabpin.kolahal.pictures.PicturePlan
 import com.mtwabpin.kolahal.pictures.SampleEnd
 import com.mtwabpin.kolahal.pictures.SampleEntries
 import com.mtwabpin.kolahal.pictures.SamplePlugin
-import com.mtwabpin.kolahal.productivity.TodoStore
 import com.mtwabpin.kolahal.script.FormRuns
 import com.mtwabpin.kolahal.script.HostApi
 import com.mtwabpin.kolahal.script.PluginFolders
@@ -24,6 +24,7 @@ import com.mtwabpin.kolahal.script.PluginPages
 import com.mtwabpin.kolahal.script.PluginPictures
 import com.mtwabpin.kolahal.script.PluginWallpaper
 import com.mtwabpin.kolahal.script.RunDb
+import com.mtwabpin.kolahal.script.ScriptAccess
 import com.mtwabpin.kolahal.script.ScriptMeta
 import com.mtwabpin.kolahal.script.ScriptOptions
 import com.mtwabpin.kolahal.terminal.WidgetActions
@@ -38,13 +39,17 @@ import kotlinx.coroutines.withContext
  * away again with all that is its own.
  * - It never touches a plugin that is there: one of the same name stops it ([SamplePlugin.taken]).
  * - It has no timers and no events, isn't on a widgets page, and counts as nobody's copy.
- * - It gets what it asks for but for [WITHHELD], what taking the plugin away wouldn't undo.
+ * - It gets what it asks for but for [WITHHELD], what taking the plugin away wouldn't undo. So what it reads on the phone is real, and
+ *   can be in the pictures ([readsPhone]): the question says so. Its runs change nothing of what they may read ([HostApi.sample]).
  * - A note of it is on the disk before it is put in place ([Left]), so that one whose process died is taken away at the
  *   next start ([SampleEnd]).
  */
 internal object SampleRun {
     /** What a sample run is never allowed: it would reach past the plugin, and stay when the plugin has gone. */
     val WITHHELD = setOf(PluginWallpaper.USES, PluginFolders.USES, PluginItems.USES, HostApi.TERMUX, "commands", "clipboard", "dnd", "work", "effects")
+
+    /** Whether a plugin that asks for [uses] can read what is yours in a sample run, such as your todos or your calendar. */
+    fun readsPhone(uses: Collection<String>): Boolean = uses.any { it in ScriptAccess.PRIVATE && it !in WITHHELD }
 
     /**
      * Puts [plugin] in place, gives it its sample entries, runs it and hands its [PictureParts] to [draw], which needs its files. Then the
@@ -66,16 +71,23 @@ internal object SampleRun {
     private fun install(context: Context, plugin: SamplePlugin): Script {
         val scripts = ScriptRepository.get(context)
         val left = Left(
-            plugin.name, null, WidgetStates.placedIds(context, plugin.name).orEmpty(), LogRepository.get(context).maxId(),
-            if ("todos" in ScriptMeta.uses(plugin.code)) TodoStore.get(context).all().associate { it.id to it.done } else emptyMap(),
+            plugin.name, Left.hashOf(plugin.code), null, WidgetStates.placedIds(context, plugin.name).orEmpty(), LogRepository.get(context).maxId(),
         )
         left.write(context)
-        val script = scripts.create(
-            plugin.name, plugin.lang, plugin.code,
-            enabled = false, serviceSeen = ScriptMeta.service(plugin.code).fingerprint, files = plugin.files,
-        )
+        // Again, as writing took a moment: making a plugin clears what is kept under its name.
+        check(scripts.byName(plugin.name) == null) { SamplePlugin.taken(plugin.name) }
+        val script = try {
+            scripts.create(
+                plugin.name, plugin.lang, plugin.code,
+                enabled = false, serviceSeen = ScriptMeta.service(plugin.code).fingerprint, files = plugin.files,
+            )
+        } catch (e: SQLiteConstraintException) {
+            throw IllegalStateException(SamplePlugin.taken(plugin.name), e)
+        }
         left.copy(id = script.id).write(context)
         for (item in ScriptMeta.uses(plugin.code)) scripts.setAccess(script.id, item, item !in WITHHELD)
+        // An event runs a plugin unless it is switched off ([ScriptAccess.Grants]).
+        for (event in ScriptMeta.events(plugin.code)) scripts.setAccess(script.id, event, false)
         scripts.setEnabled(script.id, true)
         // As if its widget were on a page: only then is what it shows stored.
         if (ScriptMeta.widget(plugin.code) != null) scripts.setWidgetPlaced(plugin.name, setOf(""))

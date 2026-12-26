@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-26 Sat 11:00]
+// LAST_UPDATED: [2026-12-26 Sat 11:18]
 // REVIEWED: no
 package com.mtwabpin.kolahal.pictures
 
@@ -6,7 +6,9 @@ import com.mtwabpin.kolahal.pictures.PicturesProvider.Path
 import com.mtwabpin.kolahal.pictures.PicturesStatus.State
 import com.mtwabpin.kolahal.script.Json
 import com.mtwabpin.kolahal.sourceFile
+import com.mtwabpin.kolahal.terminal.pictures.SampleRun
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -41,11 +43,37 @@ class ComputerSideTest {
     /** The note a sample run leaves for the next start, if its process dies. */
     @Test
     fun theNoteOfASampleRunIsReadBack() {
-        val left = Left("spent", 12, setOf("", "a1"), 400, mapOf(1L to true, 2L to false))
+        val left = Left("spent", Left.hashOf(CODE), 12, setOf("", "a1"), 400)
         assertEquals(left, Left.decode(left.encode()))
-        val early = Left("spent", null, emptySet(), 0, emptyMap())
+        val early = left.copy(id = null, placed = emptySet())
         assertEquals(early, Left.decode(early.encode()))
         assertNull(Left.decode("{"))
+    }
+
+    /** Only the run's own plugin is taken away: by its id, and by its code when the process died before the id was noted. */
+    @Test
+    fun aSampleRunKnowsItsOwnPlugin() {
+        val left = Left("spent", Left.hashOf(CODE), 12, emptySet(), 0)
+        assertTrue(left.isIts(12, CODE))
+        // Edited while it was there.
+        assertTrue(left.isIts(12, "log('mine')"))
+        assertFalse(left.isIts(13, CODE))
+        val early = left.copy(id = null)
+        assertTrue(early.isIts(13, CODE))
+        assertFalse(early.isIts(13, "log('mine')"))
+    }
+
+    /** The question says that what the plugin reads can be in the pictures, when it can read any of yours. */
+    @Test
+    fun whatReadsThePhoneIsSaid() {
+        for (item in listOf("todos", "calendar", "notifications", "usage", "notes", "reminders", "feeds", "apps", "backup")) assertTrue(item, SampleRun.readsPhone(listOf("internet", item)))
+        assertFalse(SampleRun.readsPhone(emptyList()))
+        // The last three are private, but a sample run doesn't get them.
+        assertFalse(SampleRun.readsPhone(listOf("internet", "schedule", "clipboard", "files", "termux")))
+    }
+
+    private companion object {
+        const val CODE = "-- @command\nlog('hello')"
     }
 
     /** No app can reach the window or the provider: only adb's shell has the permission. */

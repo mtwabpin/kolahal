@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-26 Sat 10:50]
+// LAST_UPDATED: [2026-12-26 Sat 11:18]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -326,6 +326,7 @@ internal object ScriptRun {
             codeChangedAt = script?.let { it.changedAt ?: 0L },
             eventChain = chain,
             always24 = inputData.getBoolean(ScriptWorker.KEY_PICTURES, false),
+            sample = script != null && com.mtwabpin.kolahal.pictures.Left.isSample(ctx, script.id),
         )
         host.job = currentCoroutineContext()[Job]
         host.handover = handover

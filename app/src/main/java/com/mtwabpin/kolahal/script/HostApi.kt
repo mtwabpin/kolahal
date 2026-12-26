@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-26 Sat 10:50]
+// LAST_UPDATED: [2026-12-26 Sat 11:18]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -127,6 +127,11 @@ class HostApi(
     internal val eventChain: Set<Long> = emptySet(),
     /** Times are written on the 24-hour clock whatever `clock.24h` says: a run whose page or widget is pictured ([ScriptScheduler.runForPictures]). */
     private val always24: Boolean = false,
+    /**
+     * A run of a plugin that is here only for its pictures ([com.mtwabpin.kolahal.pictures.Left.isSample]). It may read what it was allowed,
+     * and changes nothing that stays when it is gone: `todos.setDone`, `web.open` and `shader.redraw` do nothing.
+     */
+    internal val sample: Boolean = false,
 ) {
     class Secrets(val declared: List<ScriptMeta.Secret>, val values: Map<String, String>)
 
@@ -1358,7 +1363,7 @@ class HostApi(
             log("shader.redraw() only works in saved plugins")
             return
         }
-        if (redrawn) return
+        if (redrawn || sample) return
         redrawn = true
         ShaderStill.request(context, interactive)
     }
@@ -2130,6 +2135,7 @@ class HostApi(
         live()
         val link = WebOpen.address(url, ::redact)
         needInternet("web.open")
+        if (sample) return false
         when (val turn = webOpens.next(holdsSecret = redact(link) != link)) {
             is WebOpen.Turn.Refused -> {
                 turn.line?.let(::logError)

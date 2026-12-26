@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-26 Sat 10:55]
+// LAST_UPDATED: [2026-12-26 Sat 11:18]
 // REVIEWED: no
 package com.mtwabpin.kolahal.pictures
 
@@ -6,7 +6,6 @@ import android.content.Context
 import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogRepository
 import com.mtwabpin.kolahal.data.ScriptRepository
-import com.mtwabpin.kolahal.productivity.TodoStore
 import com.mtwabpin.kolahal.widgets.WidgetStates
 import kotlinx.coroutines.sync.Mutex
 
@@ -31,20 +30,17 @@ internal object SampleEnd {
     /**
      * Takes away the plugin of the last sample run, if any is left, and all it left behind. Does what it can: what fails is tried
      * again at the next start. Only with [one] held.
+     * - A plugin of that name that isn't the run's ([Left.isIts]) is somebody's own. It stays, and so does all that goes by its name:
+     *   its widgets, what they show and its lines in the log.
      */
     fun takeAway(context: Context) {
         val left = Left.read(context) ?: return
         val scripts = ScriptRepository.get(context)
         val done = runCatching {
-            val script = scripts.byName(left.name)
-            // Another one of that name isn't ours: the run stopped before its own was there.
-            if (script != null && (left.id == null || left.id == script.id)) scripts.delete(script.id)
+            scripts.byName(left.name)?.takeIf { left.isIts(it.id, it.code) }?.let { scripts.delete(it.id) }
+            if (scripts.byName(left.name) != null) return@runCatching
             scripts.setWidgetPlaced(left.name, left.placed)
             WidgetStates.forgetScript(context, left.name)
-            if (left.todos.isNotEmpty()) {
-                val todos = TodoStore.get(context)
-                todos.all().forEach { todo -> left.todos[todo.id]?.takeIf { it != todo.done }?.let { was -> todos.setDone(todo.id, was) } }
-            }
             val logs = LogRepository.get(context)
             logs.recent(MOST_LINES, afterId = left.log)
                 .filter { it.source == left.name || it.ctx.values[LogContext.SCRIPT] == left.name }
