@@ -1,0 +1,476 @@
+// @name Night pine
+// @description A tall fir on a snowy ridge, small warm lights in its branches and snow falling slowly around it
+// @author Kolahal
+// @version 1.0
+// @license MIT
+// @requires 0.5.17
+// @tags christmas, winter, snow, nature, calm
+// @suits dark good, light good, wallpaper poor
+// @param fade 0.0..1.0 = 1.0 Fade toward the newest lines
+// @animated
+// @fps 15
+//
+// A fir grows a ring of boughs a year. This one is seventeen rings tall, seven boughs to a ring, and each bough carries
+// the snow that its slope can hold: most on its back, none at the tip. The small lights are what lights it, so the snow
+// beside a lamp is warm and the snow away from one is as blue as the night. By day it is the same tree in pale morning light.
+//
+// The light at the top breathes once in 2.4 seconds, the pace of a terminal's cursor.
+//
+// The boughs are looked at from the nearest to the farthest, and only the rings that can reach a pixel's height. The first
+// ones that hide the rest end the search. Only the snow in the air and the light at the top move, and every motion makes
+// whole turns in the 6283 seconds after which Kolahal's clock begins again, so it never jumps.
+// Over the log it is calmer and sinks into the page toward the newest lines, as much as `fade` says.
+//
+// What it costs: no marching. Outside the tree, a few smooth noises for the ridges and drifts and three layers of flakes.
+// In it, the lamps near its height and about four boughs.
+
+uniform shader content;
+uniform float2 resolution;
+uniform float time;
+uniform float dark;
+uniform float wallpaper;
+uniform float fade;
+layout(color) uniform half4 bg;
+
+const float TAU = 6.2831853;
+// Times a whole number, this is a motion that ends where it began when the clock begins again.
+const float WHOLE = 0.001000029;
+
+// Lengths are in widths of a phone, y down from the top of its screen.
+const float TOP = 0.40;     // the tree's top
+const float TALL = 0.86;    // its height
+const float CX = 0.53;      // its trunk
+const float GAP = 0.0506;   // from ring to ring: TALL / 17
+
+float sat(float x) {
+    return clamp(x, 0.0, 1.0);
+}
+
+float hash1(float n) {
+    n = fract(n * 0.1031);
+    n *= n + 33.33;
+    n *= n + n;
+    return fract(n);
+}
+
+// A number from 0 to 1 that looks random for each p (Dave Hoskins' hash without sine).
+float hash2(float2 p) {
+    float3 q = fract(float3(p.xyx) * 0.1031);
+    q += dot(q, q.yzx + 33.33);
+    return fract((q.x + q.y) * q.z);
+}
+
+float2 slant(float2 p) {
+    float a = hash2(p) * TAU;
+    return float2(cos(a), sin(a));
+}
+
+// Smooth noise around 0, made of slopes.
+float billow(float2 p) {
+    float2 i = floor(p);
+    float2 f = p - i;
+    float2 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+    float a = dot(slant(i), f);
+    float b = dot(slant(i + float2(1.0, 0.0)), f - float2(1.0, 0.0));
+    float c = dot(slant(i + float2(0.0, 1.0)), f - float2(0.0, 1.0));
+    float d = dot(slant(i + float2(1.0, 1.0)), f - float2(1.0, 1.0));
+    return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+}
+
+// The same noise with its slope: float3(value, slope along x, slope along y).
+float3 billows(float2 p) {
+    float2 i = floor(p);
+    float2 f = p - i;
+    float2 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+    float2 du = 30.0 * f * f * (f * (f - 2.0) + 1.0);
+    float2 ga = slant(i);
+    float2 gb = slant(i + float2(1.0, 0.0));
+    float2 gc = slant(i + float2(0.0, 1.0));
+    float2 gd = slant(i + float2(1.0, 1.0));
+    float a = dot(ga, f);
+    float b = dot(gb, f - float2(1.0, 0.0));
+    float c = dot(gc, f - float2(0.0, 1.0));
+    float d = dot(gd, f - float2(1.0, 1.0));
+    float2 g = mix(mix(ga, gb, u.x), mix(gc, gd, u.x), u.y);
+    return float3(mix(mix(a, b, u.x), mix(c, d, u.x), u.y), g + du * float2(mix(b - a, d - c, u.y), mix(c - a, d - b, u.x)));
+}
+
+// Smooth noise along a line, 0 to 1, and its slope.
+float2 lumps(float x) {
+    float i = floor(x);
+    float f = x - i;
+    float a = hash1(i);
+    float b = hash1(i + 1.0) - a;
+    return float2(a + b * f * f * (3.0 - 2.0 * f), 6.0 * b * f * (1.0 - f));
+}
+
+float3 gold() { return float3(0.965, 0.757, 0.467); }
+
+// How long the boughs are and how far they hang, t of the way down the tree.
+float reach(float t) { t = max(t, 0.0); return 0.0235 + t * (0.306 - 0.049 * t); }
+float droop(float t) { return mix(-0.35, 0.40, smoothstep(0.0, 0.55, t)); }
+
+// How high the small firs of a far wood stand over their ridge at x.
+float wood(float x, float n, float seed) {
+    float r = 0.0;
+    for (int k = 0; k < 2; k++) {
+        float o = float(k) * 0.5;
+        float c = floor(x * n + o);
+        float h = hash2(float2(c, seed + o));
+        float f = fract(x * n + o) - 0.5 + (hash2(float2(c, seed + 7.0)) - 0.5) * 0.3;
+        r = max(r, (0.35 + h) * max(1.0 - abs(f) * (3.4 + 0.8 * h), 0.0));
+    }
+    return r / n;
+}
+
+// Where the snow of the near ridge begins.
+float ridge(float x) {
+    float d = x - CX;
+    return 1.262 + 0.10 * d * d / (1.0 + 0.5 * d * d) + 0.035 * d - 0.018 * exp(-d * d * 28.0) + 0.006 * sin(x * 9.0 + 1.0);
+}
+
+// The light of the lamps at p, and in `bulbs` the lamps themselves.
+float3 lamps(float2 p, float e, out float3 bulbs) {
+    float3 sum = float3(0.0);
+    bulbs = float3(0.0);
+    // They hang in order of height, t about as far down as they are on the screen, so only those near p's height count.
+    float y = (p.y - TOP - 0.170 - 0.09) / 0.75;
+    float first = max(ceil(34.0 * pow(max(y, 0.0), 1.515) - 0.5), 0.0);
+    for (int i = 0; i < 34; i++) {
+        float k = first + float(i);
+        if (k > 33.0) break;
+        float part = (k + 0.5) / 34.0;
+        float t = 0.09 + 0.27 * part + 0.48 * sqrt(part);
+        if (t > p.y - TOP + 0.155) break;
+        float u = (fract(k * 0.618 + 0.2) * 2.0 - 1.0) * 0.86;
+        float len = reach(t);
+        float2 d = p - float2(CX + u * len, TOP + t * TALL + len * 0.84 * (droop(t) * 0.8 + 0.42 * sqrt(1.0 - u * u)) - 0.012);
+        float r2 = dot(d, d);
+        if (r2 > 0.0156) continue;
+        float a = hash1(k + 3.7);
+        float3 c = a > 0.78 ? float3(0.95, 0.42, 0.36) : (a > 0.6 ? float3(0.96, 0.66, 0.50) : float3(1.0, 0.64, 0.25));
+        float on = 0.60 + 0.35 * hash1(k + 11.0);
+        sum += c * on * (1.0 - smoothstep(0.006, 0.0156, r2)) * (2.3 / (1.0 + r2 * 2400.0) + 0.20 / (1.0 + r2 * 160.0));
+        if (r2 > 0.0014) continue;
+        float w = 0.0040 + 0.0014 * a;
+        bulbs += on * (mix(c, float3(1.0, 0.90, 0.68), 0.62) * 1.2 * (1.0 - smoothstep(w - e, w + e, sqrt(r2)))
+            + c * 0.50 * exp(-r2 * 5200.0) * (1.0 - smoothstep(0.0009, 0.0014, r2)));
+    }
+    return sum;
+}
+
+// One bough with its snow: its color times how much of the pixel it covers, and that.
+// x along it, d above its middle line, s how far along, side 1 for one seen from its side and 0 for one that comes
+// to the viewer, wide its half width.
+float4 bough(float x, float d, float s, float side, float wide, float len, float face, float seed, float own2, float e, float3 lit, float3 sky) {
+    float shape = wide * smoothstep(-0.05, 0.35, s) * sqrt(max(1.06 - s, 0.0));
+
+    // Twigs leave the bough at a slant, each of its own length.
+    const float PITCH = 0.0125;
+    float under = d > 0.0 ? 0.0 : 1.0;
+    float a = (x - abs(d) * 0.95) / PITCH + 0.47 * under;
+    float n = floor(a);
+    float f = abs(a - n - 0.5) * 2.0;
+    float own = hash2(float2(n + 40.0, seed * 17.0 + under));
+
+    // The snow: a row of pillows on the bough's back, gone at its tip.
+    float2 lump = lumps(x * mix(44.0, 62.0, side) + seed * 31.0);
+    float small = 0.5 + 0.5 * sin(x * 560.0 + seed * 57.0);
+    float luck = fract(own2 * 37.0);
+    float tall = wide * mix(0.44, 0.50, side) * (mix(0.42, 0.16, side) + mix(0.78, 0.98, side) * lump.x + 0.10 * small) * sqrt(smoothstep(0.06, 0.28, s)
+        * (1.0 - smoothstep(0.66, 0.92, s + 0.12 * fract(own2 * 11.0)))) * smoothstep(0.05, 0.35, luck + 0.25 * lump.x);
+    float ms = 0.0;
+    float shade = 0.0;
+    float3 snow = float3(0.0);
+    if (tall > 0.0004) {
+        float o = d - wide * (mix(0.05, 0.30, side) + (1.0 - side) * 0.34 * 0.40 * smoothstep(0.1, 0.5, s) * sin(x * 48.0 + seed * 13.0));
+        float low = o < 0.0 ? 1.0 : 1.0 - side;     // its lower edge, or either edge of one seen from its tip
+        float g = tall - abs(o) * (o > 0.0 ? 1.0 : 1.0 + 0.3 * small);
+        // It sinks a little between the twigs that hold it.
+        float outer = smoothstep(0.25, 1.0, abs(o) / tall);
+        g -= outer * PITCH * (f * f * mix(0.34, 0.50, side) + (own - 0.35) * mix(0.42, 0.45, side));
+        ms = smoothstep(-e * (1.0 + 0.8 * low), e, g);
+        shade = smoothstep(-0.011, 0.0, g) * low;
+        if (ms > 0.0) {
+            float k = clamp(o / tall, -1.0, 1.0);
+            float dome = sqrt(max(1.0 - k * k, 0.0));
+            // Lit from above: the upper face of each pillow is bright, and it turns away toward its lower edge.
+            float turn = mix(0.34 + 0.52 * dome + 0.20 * lump.y, 0.44 + 0.38 * k + 0.30 * dome, side);
+            float rim = 1.0 - smoothstep(0.0, 0.0065, g);
+            turn *= (1.0 - 0.42 * rim * low) * (0.84 + 0.24 * smoothstep(0.1, 0.7, s));
+            turn = 1.16 * turn / (1.0 + 0.30 * turn * turn);
+            float3 glow = 1.75 * lit * float3(1.0, 0.92, 0.72) / (1.0 + 0.95 * lit) * (1.05 - 0.25 * k * side - 0.25 * rim * low);
+            snow = mix(float3(0.62, 0.68, 0.90), float3(0.90, 0.90, 0.97), sat(turn * 1.1)) * turn * mix(0.55, 1.0, face) * (sky * 1.05 + glow);
+        }
+    }
+    if (ms > 0.995) return float4(snow, 1.0);
+
+    float along = abs(d) / max(shape * (0.62 + 0.55 * own), 0.0005);
+    // Needles, no two alike: where they get finer than the screen they are an even green.
+    float fine = 1.0 - smoothstep(0.0005, 0.0013, e);
+    float c = abs(d) / 0.0034 - f * 2.3 + own * 9.0;
+    float row = floor(c);
+    c = abs(c - row - 0.5) * 2.0;
+    c = 1.0 - c * c;
+    float needle = mix(0.5, c * (0.45 + 0.75 * hash2(float2(row + 60.0 * under, n + seed * 7.0))), fine);
+    float edge = min((1.0 - along) * shape, (1.10 - f - 0.65 * along * along + 0.60 * fine * (c - 0.6)) * PITCH * 0.42);
+    edge = max(edge, 0.0022 * (1.0 - s) + 0.0012 - abs(d) - max(s - 1.0, 0.0) * len);
+    float m = smoothstep(-1.4 * e, 1.4 * e, edge);
+    if (m <= 0.0) return float4(snow * ms, ms);
+    float body = (0.60 + 0.34 * (1.0 - f)) * (0.52 + 0.80 * needle) * (0.78 + 0.44 * own) * (0.25 + 0.75 * smoothstep(0.05, 0.75, s));
+    body *= mix(0.62, 1.12, smoothstep(-1.0, 1.0, d / max(shape, 0.001))) * face * (1.0 - 0.55 * shade);
+    float3 green = mix(float3(0.115, 0.235, 0.205), float3(0.20, 0.33, 0.25), own * 0.6 + 0.4 * s);
+    green *= body * (sky + lit * float3(1.45, 1.40, 1.0));
+    return float4(mix(green * m, snow, ms), mix(m, 1.0, ms));
+}
+
+// The fir: its color times how much of the pixel it covers, and that.
+float4 fir(float2 p, float under, float e, float3 lit) {
+    float2 h = p - float2(CX, TOP);
+    float t = h.y / TALL;
+    if (h.y < -0.03 || p.y > 1.36 || abs(h.x) > reach(t) + 0.05) return float4(0.0);
+    // The snow of the ridge lies over the lowest twigs.
+    float sunk = 0.0;
+    if (under > 0.012) {
+        sunk = smoothstep(0.022, 0.034, under - 0.010 * billow(float2(p.x * 40.0, 1.5)));
+        if (sunk >= 1.0) return float4(0.0);
+    }
+
+    float3 sky = mix(float3(0.93, 0.95, 1.04), float3(0.235, 0.225, 0.365), dark);
+    float3 warm = lit * mix(0.16, 0.95, dark);
+    float4 on = float4(0.0);
+    // The longest bough here, and how far up one can come from its root.
+    float most = 1.14 * reach(t);
+    float above = h.y + 0.012 + most * mix(0.46, 0.13, smoothstep(0.15, 0.45, t));
+    // Beside the trunk only every other ring has a bough on this side.
+    bool beside = abs(h.x) > 0.055;
+    float hop = 1.0;
+    float j = 7.0;
+    float w = 99.0;
+    for (int n = 0; n < 14; n++) {
+        // The next bough that touches this pixel: from the nearest of the seven to the farthest, in each from the top down.
+        bool found = false;
+        float near1 = 0.0;      // 0 behind the trunk, 1 to the viewer
+        float x = 0.0;
+        float d = 0.0;
+        float s = 0.0;
+        float side = 0.0;
+        float wide = 0.0;
+        float len = 0.0;
+        float seed = 0.0;
+        float r = 0.0;
+        for (int i = 0; i < 40; i++) {
+            w += hop;
+            if (w > 16.0 || (w + 0.25) * GAP > above) {
+                j -= 1.0;
+                if (j < 0.0) break;
+                // How far one of these can hang: all the way at its tip, less nearer to the trunk.
+                float2 hang = j > 4.5 ? float2(0.0, 1.02) : (j > 3.5 ? float2(1.8, 0.50) : (j > 2.5 ? float2(1.35, 0.38) : float2(0.45, 0.30)));
+                float down = min(most * (j > 2.5 ? 1.02 : 0.52), abs(h.x) * hang.x + most * hang.y) + 0.012;
+                w = max(floor((h.y - down) / GAP - 0.75), 0.0);
+                hop = 1.0;
+                if (beside && j < 4.5) {
+                    hop = 2.0;
+                    if ((mod(j + w, 2.0) * 2.0 - 1.0) * h.x < 0.0) w += 1.0;
+                }
+            }
+            near1 = j / 6.0;
+            float way = mod(j + w, 2.0) * 2.0 - 1.0;
+            seed = w * 7.0 + j;
+            float r2 = hash1(seed + 40.7);
+            float ox = clamp((j > 5.5 ? 0.42 : 1.0) * way * (0.98 - 0.72 * near1 * near1 + 0.30 * (r2 - 0.5)), -1.0, 1.0);
+            float tt = (w + 0.25 + 0.5 * r2) / 17.0;
+            r = hash1(seed + 1.3);
+            float full = reach(tt) * (0.84 + 0.30 * r);
+            float2 tip = full * float2(ox, droop(tt) * (0.8 + 0.4 * r) + (j > 2.5 ? 0.46 : -0.23) * sqrt(1.0 - ox * ox) + 0.03);
+            len = length(tip);
+            float2 ax = tip / len;
+            float2 q = float2(h.x, h.y - tt * TALL);
+            x = dot(q, ax);
+            s = x / len;
+            if (s < -0.05 || s > 1.12) continue;
+            side = abs(ax.x);
+            d = (ax.x > 0.0 ? 1.0 : -1.0) * (q.x * ax.y - q.y * ax.x) - len * side * s * (0.34 * (1.0 - s) + 0.10 * s * s);
+            wide = full * mix(0.34, 0.15, side) + 0.006;
+            // It is narrow at its root, widest in the middle and comes to a point.
+            float tail = max(1.05 - 2.4 * (s - 0.7), 1.2 * sqrt(max(1.07 - s, 0.0)));
+            if (abs(d) < wide * min(min(1.15, 0.45 + 3.5 * max(s, 0.0)), tail) + 0.003) {
+                found = true;
+                break;
+            }
+        }
+        if (!found) break;
+        on += (1.0 - on.a) * bough(x, d, s, side, wide, len, 0.34 + 0.66 * near1, seed, r, e, warm * (0.35 + 0.65 * near1), sky);
+        if (on.a > 0.985) break;
+    }
+    if (on.a < 0.985) {
+        // The dark inside, and the trunk where it shows.
+        float inner = smoothstep(-0.006, 0.010, reach(t - 0.03) * (0.50 + 0.16 * billow(p * 30.0)) - abs(h.x));
+        inner *= smoothstep(0.32, 0.44, t) * (1.0 - smoothstep(0.96, 1.02, t));
+        float trunk = t > 0.0 && t < 1.0 ? smoothstep(-e, e, 0.0016 + 0.012 * t - abs(h.x)) : 0.0;
+        float3 deep = mix(float3(0.13, 0.17, 0.18), float3(0.018, 0.024, 0.034), dark) + warm * float3(0.05, 0.045, 0.03);
+        on += (1.0 - on.a) * max(inner, trunk) * float4(deep, 1.0);
+    }
+    return on * (1.0 - sunk);
+}
+
+// Falling snow, n columns to a phone's width. The rows repeat after 64, and a whole number of 64s falls in one turn
+// of the clock.
+float flakes(float2 p, float n, float fall, float size, float seed, float soft, float px) {
+    float y = p.y * n - time * WHOLE / TAU * fall * 64.0;
+    float c = floor(p.x * n) + 100.0;
+    float row = floor(y);
+    float id = mod(row, 64.0) + seed;
+    if (hash2(float2(c + 17.0, id)) > 0.62) return 0.0;
+    float2 h = float2(hash2(float2(c, id)), hash2(float2(c + 91.0, id)));
+    float2 at = 0.28 + 0.44 * h;
+    at.x += 0.12 * sin(time * WHOLE * (300.0 + floor(h.y * 260.0)) + h.x * TAU);
+    float r = size * (0.6 + 0.6 * h.x);
+    return (1.0 - smoothstep(r * (1.0 - soft), r + 0.6 * px, length(float2(fract(p.x * n), y - row) - at) / n)) * (0.45 + 0.55 * h.y);
+}
+
+// The snow of the near ridge, u under its edge.
+float3 drifts(float2 p, float u, float3 lit, float px) {
+    float x = p.x - CX;
+    float2 q = float2(x / (0.55 + u * 1.1), 1.9 * log(1.0 + u * 7.0));
+    float2 w = float2(q.x * 1.7 + q.y * 0.5, q.y * 2.1 + 0.5 * q.x);
+    float2 slope = billows(w).yz;
+    // The small waves only near the ridge; farther down it is calm.
+    if (u < 0.5) slope += 0.594 * (1.0 - smoothstep(0.2, 0.5, u)) * billows(w * 2.7 + 4.0).yz;
+    slope *= (0.25 + 0.75 * exp(-u * 3.2));
+    float face = clamp(0.68 - 0.40 * dot(slope, normalize(float2(-q.x, -q.y - 0.12))), 0.0, 1.6);
+    float2 pd = float2(x, (u - 0.03) * 2.1);
+    float pool = 1.0 / (1.0 + dot(pd, pd) * 17.0);
+    pool *= pool * (1.0 - smoothstep(0.5, 1.1, length(pd)));
+    float cold = clamp(0.65 + 0.24 * slope.x - 0.20 * slope.y, 0.0, 1.4);
+    // The shade right under the tree.
+    float wide = x * x / 0.0289;
+    float foot = 0.62 * exp(-wide * wide - u * u / 0.0009);
+
+    float3 night = float3(0.190, 0.176, 0.310) * cold * (0.12 + 0.88 * exp(-u * 4.2)) + float3(0.040, 0.037, 0.062);
+    night += gold() * float3(1.0, 0.86, 0.72) * pool * face * 0.92 + lit * 0.30 * face;
+    // Here and there a crystal turns its face to the light.
+    float2 cell = p * 260.0;
+    float spark = hash2(floor(cell));
+    if (spark > 0.986) {
+        float d = length(fract(cell) - 0.5) / 260.0;
+        night += (1.0 - smoothstep(0.0004, 0.0008 + px, d)) * hash2(floor(cell) + 9.0) * (gold() * pool * 1.5 + 0.05 * exp(-u * 5.0));
+    }
+    float3 day = mix(float3(0.80, 0.82, 0.91), float3(0.985, 0.965, 0.955), sat(cold * 0.95));
+    day = mix(day, float3(0.955, 0.94, 0.945), smoothstep(0.1, 0.7, u) * 0.6) + (gold() - 0.75) * pool * 0.35;
+    return mix(day * (1.0 - 0.32 * foot), night * (1.0 - foot), dark) + exp(-u * 90.0) * mix(float3(0.03), float3(0.045, 0.042, 0.065), dark);
+}
+
+// The sky and the far ridges.
+float3 beyond(float2 p, float e) {
+    float v = sat(p.y / 1.2);
+    float3 color = mix(mix(float3(0.80, 0.83, 0.90), float3(0.965, 0.885, 0.865), smoothstep(0.1, 1.0, v)),
+        mix(float3(0.050, 0.047, 0.083), float3(0.165, 0.142, 0.262), v * v), dark);
+    if (dark > 0.0 && p.y < 1.0) {
+        float2 g = p * 34.0;
+        float2 i = floor(g) + 100.0;
+        float h = hash2(i + 5.0);
+        if (h > 0.86) {
+            float r = length(fract(g) - 0.25 - 0.5 * float2(hash2(i + 31.0), hash2(i + 47.0))) / 34.0;
+            color += dark * float3(0.80, 0.80, 0.95) * (h - 0.85) * 5.0 * (1.0 - smoothstep(0.0007, 0.0007 + 1.6 * e, r)) * (1.0 - smoothstep(0.45, 1.0, p.y));
+        }
+    }
+
+    // Far ridges, each nearer and darker than the one before it, with haze at their feet.
+    if (p.y > 0.78) {
+        float3 haze = mix(float3(0.93, 0.88, 0.89), float3(0.200, 0.172, 0.300), dark);
+        for (int i = 0; i < 3; i++) {
+            float k = float(i);
+            // None of them reaches higher than this.
+            if (p.y < 0.83 + 0.085 * k) break;
+            float y = 0.955 + 0.085 * k - (0.170 - 0.04 * k) * billow(float2(p.x * (1.9 + 0.5 * k) + k * 7.3 + 2.0, 0.5 + k))
+                - 0.012 * billow(float2(p.x * 11.0 + k * 3.0, 3.5));
+            float top = y - (i == 0 ? 0.0 : wood(p.x, i == 1 ? 78.0 : 42.0, 3.0 + k));
+            if (p.y < top - e) continue;
+            float3 rock = mix(mix(float3(0.76, 0.78, 0.86), float3(0.50, 0.55, 0.64), k * 0.5),
+                mix(float3(0.150, 0.133, 0.235), float3(0.076, 0.072, 0.122), k * 0.5), dark);
+            if (i == 0) rock += mix(0.10, 0.030, dark) * smoothstep(-0.1, 0.35, billow(float2(p.x * 16.0 + p.y * 9.0, p.y * 22.0 - p.x * 7.0)));
+            float fog = smoothstep(0.0, 0.15 - 0.02 * k, p.y - y) * 0.85;
+            color = mix(color, mix(rock, haze, fog), smoothstep(-e, e, p.y - top));
+        }
+    }
+    return color;
+}
+
+// The picture at p; px is a pixel.
+float3 paint(float2 p, float px) {
+    float e = 0.75 * px;
+    float under = p.y - ridge(p.x);
+    float3 bulbs = float3(0.0);
+    float3 lit = float3(0.0);
+    float beside = abs(p.x - CX) - reach((p.y - TOP) / TALL);
+    if (p.y > TOP - 0.1 && p.y < 1.42 && (beside < 0.05 || (under > -e && beside < 0.16))) lit = lamps(p, e, bulbs);
+
+    // The tree comes first: where it hides what is behind it, that needn't be drawn.
+    float4 tree = fir(p, under, e, lit);
+    // The air round the tree takes some of its light.
+    float2 mid = (p - float2(CX, TOP + 0.56 * TALL)) * float2(1.35, 0.9);
+    float air = exp(-dot(mid, mid) * 9.0);
+    float3 color = float3(0.0);
+    if (tree.a < 0.985) {
+        if (under < e) color = beyond(p, e) + dark * gold() * float3(1.0, 0.72, 0.62) * 0.115 * air;
+        if (under > -e) color = mix(color, drifts(p, max(under, 0.0), lit, px), smoothstep(-e, e, under));
+    }
+    color = tree.rgb + (1.0 - tree.a) * color;
+    color = color * (1.0 - 0.75 * sat(bulbs.r)) + bulbs * mix(0.90, 1.0, dark);
+
+    // The light at the top.
+    float2 d = p - float2(CX, TOP - 0.012);
+    float r = length(d);
+    if (r < 0.42) {
+        float breath = 0.775 - 0.225 * cos(time * WHOLE * 2618.0);
+        float halo = (0.60 * exp(-r * r * 1500.0) + 0.26 * exp(-r * 17.0)) * (1.0 - smoothstep(0.25, 0.42, r));
+        color += gold() * float3(1.0, 0.88, 0.70) * halo * breath * mix(0.35, 1.0, dark);
+        if (r < 0.03) {
+            float star = pow(abs(d.x), 0.62) + pow(abs(d.y) * 0.82, 0.62);
+            float3 c = mix(float3(1.0, 0.78, 0.42), float3(1.0, 0.95, 0.83), breath * (1.0 - smoothstep(0.0, 0.013, r)));
+            color = mix(color, c, 1.0 - smoothstep(0.066 - 7.0 * e, 0.066 + 7.0 * e, star));
+        }
+    }
+
+    // Snow in the air, from the farthest to the nearest.
+    float s = 0.36 * flakes(p, 30.0, 58.0, 0.0011, 3.0, 0.4, px) + 0.60 * flakes(p + 0.37, 15.0, 42.0, 0.0021, 19.0, 0.6, px)
+        + 0.26 * flakes(p + 0.71, 6.0, 20.0, 0.0052, 43.0, 1.0, px);
+    float3 white = mix(float3(1.0), float3(0.52, 0.51, 0.66) + gold() * 0.65 * air, dark);
+    color = mix(color, white, sat(s * (1.0 - 0.65 * smoothstep(1.3, 1.8, p.y))));
+    return mix(color, 1.0 - exp(-color * 1.25), 0.35 * dark);
+}
+
+// How much of the page is the theme's own toward the newest lines, over the log, with fade counted in.
+float ground(float y) {
+    return clamp(fade, 0.0, 1.0) * smoothstep(0.38, 0.80, y);
+}
+
+half4 main(float2 xy) {
+    float4 under = float4(content.eval(xy));
+    float y = xy.y / resolution.y;
+    if (y > 0.80 && wallpaper < 0.5 && fade >= 1.0) return half4(under);
+    // Text and pictures are opaque, and Kolahal draws the page a step under opaque. The color test keeps
+    // the soft edges of letters. Nothing is drawn over either.
+    float3 back = float3(bg.rgb);
+    float amount = (1.0 - clamp(length(under.rgb - back * under.a) * 5.0, 0.0, 1.0)) * (1.0 - step(0.999, under.a));
+    if (amount <= 0.0) return half4(under);
+
+    // A wide screen shows more to both sides, and a low one less of the sky and of the snow in front.
+    float px = 1.0 / min(resolution.x, resolution.y * 0.62);
+    float2 p = float2((xy.x - 0.5 * resolution.x) * px + 0.5, xy.y * px);
+    p.y += 0.36 * max(2.1667 - resolution.y * px, 0.0);
+    float3 color = paint(p, px);
+    if (wallpaper < 0.5) {
+        // Behind text it keeps its shapes but not its contrast: never bright under light text or dark under
+        // dark text. And it sinks into the page lower down.
+        float3 over = color - back;
+        float l = abs(dot(over, float3(0.30, 0.59, 0.11)));
+        color = back + over * mix(0.60, 0.80, dark) / (1.0 + 1.7 * l);
+        amount *= 1.0 - ground(y);
+    }
+    // Dither, last of all, so the long gradients have no steps: noise of one level of the screen to either side.
+    color = mix(under.rgb, clamp(color, 0.0, 1.0), amount) + (hash2(xy) + hash2(xy + 41.0) - 1.0) / 255.0;
+    float alpha = mix(under.a, 1.0, amount);
+    return half4(float4(clamp(color, 0.0, alpha), alpha));
+}

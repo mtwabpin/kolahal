@@ -1,0 +1,800 @@
+// @name Snowed in
+// @description A small village deep in snow under a mountain, with warm windows, a thread of smoke and light lying on the snow
+// @author Kolahal
+// @version 1.0
+// @license MIT
+// @requires 0.5.17
+// @tags christmas, winter, snow, night, village
+// @suits dark good, light good, wallpaper poor
+// @param fade 0.0..1.0 = 1.0 Fade toward the newest lines
+// @animated
+// @fps 15
+//
+// The later the evening (`date`), the more windows are lit, and after midnight they go out again. The light of each
+// house lies on the snow in front of it in long and short bars, one under the other, like the lines of a log.
+//
+// The camera never moves, so nothing is searched for. Each house is met exactly: its walls are a solid cut by planes, the
+// snow on each slope of its roof is a thick round bar, and a pixel only asks the houses whose place on the screen
+// holds it. The ground is a gentle height, found in three steps. A shadow is the way of the light through the same solids,
+// softer where that way is short. The firs are flat, in rows, looked at from the front to the back until one covers.
+//
+// Only the falling snow and the smoke move, slowly enough for seven frames a second. Every motion makes whole turns in
+// the 6283 seconds after which Kolahal's clock begins again, so it never jumps.
+//
+// Over the log it is calmer and sinks into the page toward the newest lines, as much as `fade` says. A light theme shows
+// the same village on a winter morning.
+
+uniform shader content;
+uniform float2 resolution;
+uniform float time;
+uniform float4 date;
+uniform float dark;
+uniform float wallpaper;
+uniform float fade;
+layout(color) uniform half4 bg;
+
+// Times a whole number, this is a motion that ends where it began when the clock begins again.
+const float WHOLE = 0.001000029;
+// Where the camera stands, and where the sun or the moon does.
+const float3 EYE = float3(0.0, 10.6, -20.0);
+const float3 SUN = float3(-0.7678, 0.5545, 0.3199);
+// The end of the valley.
+const float END = 62.0;
+
+float sat(float x) {
+    return clamp(x, 0.0, 1.0);
+}
+
+float hash1(float n) {
+    n = fract(n * 0.1031);
+    n *= n + 33.33;
+    n *= n + n;
+    return fract(n);
+}
+
+// A number from 0 to 1 that looks random for each p (Dave Hoskins' hash without sine).
+float hash2(float2 p) {
+    float3 q = fract(float3(p.xyx) * 0.1031);
+    q += dot(q, q.yzx + 33.33);
+    return fract((q.x + q.y) * q.z);
+}
+
+// Smooth noise from 0 to 1, and its slope to the right and up.
+float3 rolling(float2 p) {
+    float2 i = floor(p);
+    float2 f = p - i;
+    float2 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+    float2 v = 30.0 * f * f * (f - 1.0) * (f - 1.0);
+    float a = hash2(i);
+    float b = hash2(i + float2(1.0, 0.0));
+    float c = hash2(i + float2(0.0, 1.0));
+    float d = hash2(i + float2(1.0, 1.0));
+    float k = a - b - c + d;
+    return float3(a + (b - a) * u.x + (c - a) * u.y + k * u.x * u.y, v * (float2(b - a, c - a) + k * u.yx));
+}
+
+float noise(float2 p) {
+    float2 i = floor(p);
+    float2 f = p - i;
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash2(i), hash2(i + float2(1.0, 0.0)), f.x),
+               mix(hash2(i + float2(0.0, 1.0)), hash2(i + float2(1.0, 1.0)), f.x), f.y);
+}
+
+float2 turn(float2 p) {
+    return float2(1.6 * p.x - 1.2 * p.y, 1.2 * p.x + 1.6 * p.y) + 7.3;
+}
+
+float fbm(float2 p) {
+    float s = 0.5 * noise(p);
+    p = turn(p);
+    s += 0.25 * noise(p);
+    p = turn(p);
+    return s + 0.16 * noise(p);
+}
+
+// Sharp edges and hollows, for rock: how steeply they rise in the direction d.
+float crag(float2 p, float2 d) {
+    float s = 0.0;
+    float a = 0.5;
+    for (int i = 0; i < 4; i++) {
+        float3 n = rolling(p);
+        float m = 2.0 * n.x - 1.0;
+        s -= a * 2.0 * m / sqrt(m * m + 0.012) * dot(n.yz, d);
+        p = float2(1.5 * p.x - 1.1 * p.y, 1.1 * p.x + 1.5 * p.y) + 3.1;
+        d = float2(1.5 * d.x - 1.1 * d.y, 1.1 * d.x + 1.5 * d.y);
+        a *= 0.46;
+    }
+    return s;
+}
+
+float3 gold() { return float3(0.965, 0.757, 0.467); }
+float3 haze() { return mix(float3(0.800, 0.835, 0.885), float3(0.135, 0.136, 0.232), dark); }
+float3 air() { return mix(float3(0.600, 0.700, 0.870), float3(0.108, 0.130, 0.232), dark); }
+float3 beam() { return mix(float3(0.400, 0.275, 0.170), float3(0.185, 0.225, 0.300), dark); }
+
+// The sides of the valley, and its end.
+float side(float x, float back) {
+    float s = x * x;
+    return 0.012 * s / (1.0 + s * 0.0025) * (1.0 + back);
+}
+
+// The height of the snow: soft drifts, the sides and the end of the valley rising.
+float ground(float2 p) {
+    float back = smoothstep(11.0, 46.0, p.y);
+    return 0.20 * sin(p.x * 0.55 + p.y * 0.33 + 0.6) + 0.16 * sin(p.y * 0.71 - p.x * 0.42)
+        + 0.07 * sin(p.x * 1.7 + 1.3 * sin(p.y * 0.9)) + side(p.x, back) + back * 7.0 - 0.35;
+}
+
+// How far from the eye the ray d meets the snow, or a big number for the sky.
+float meet(float3 d) {
+    float3 q = EYE + d * END;
+    // Low on the screen there is snow for sure, and a rough height does to begin with.
+    float under = q.y - (d.y < -0.35 ? 4.0 : ground(q.xz));
+    if (under >= 0.0) return 1000.0;
+    float low = 5.0;
+    float high = END;
+    float over = EYE.y + d.y * low + 0.3;
+    float last = 0.0;
+    float t = d.y < -0.001 ? clamp(-10.9 / d.y, 6.0, 40.0) : 40.0;
+    for (int i = 0; i < 3; i++) {
+        q = EYE + d * t;
+        float f = q.y - ground(q.xz);
+        if (f < 0.0) {
+            high = t;
+            under = f;
+            if (last < -0.5) over *= 0.5;
+            last = -1.0;
+        } else {
+            low = t;
+            over = f;
+            if (last > 0.5) under *= 0.5;
+            last = 1.0;
+        }
+        t = low + (high - low) * over / (over - under);
+    }
+    return t;
+}
+
+// How far into the evening: few windows in the day, all of them late, few after one at night.
+float evening() {
+    float h = date.w / 3600.0;
+    h = h < 4.0 ? h + 24.0 : h;
+    return 0.16 + 0.84 * smoothstep(15.5, 22.0, h) * (1.0 - 0.8 * smoothstep(24.5, 27.5, h));
+}
+
+float lit(float id, float late) {
+    return smoothstep(-0.05, 0.05, late - hash1(id + 3.7) * 0.90);
+}
+
+// The nine houses, the nearest first: the place, the turn as cosine and sine, half width, half depth and height of the
+// walls, 1 if the gable is in front, and where it is on the screen (left, bottom, right, top). Number 6 is the church.
+struct House {
+    float3 place;
+    float2 cs;
+    float3 b;
+    float gable;
+    float4 view;
+};
+
+House house(float id) {
+    if (id < 0.5) return House(float3(-2.1, -0.565, -1.6), float2(0.9801, 0.1987), float3(1.65, 1.40, 1.55), 1.0, float4(-0.241, -0.714, 0.026, -0.372));
+    if (id < 1.5) return House(float3(3.2, -0.379, 0.6), float2(0.9553, -0.2955), float3(1.75, 1.15, 1.68), 0.0, float4(0.025, -0.616, 0.274, -0.357));
+    if (id < 2.5) return House(float3(-5.3, -0.515, 3.6), float2(0.9287, 0.3709), float3(1.60, 1.10, 1.66), 0.0, float4(-0.325, -0.537, -0.118, -0.316));
+    if (id < 3.5) return House(float3(0.6, -0.323, 4.6), float2(0.9928, -0.1197), float3(1.25, 1.30, 1.35), 1.0, float4(-0.061, -0.498, 0.099, -0.299));
+    if (id < 4.5) return House(float3(5.6, -0.032, 6.0), float2(0.9287, -0.3709), float3(1.35, 1.40, 1.40), 1.0, float4(0.125, -0.465, 0.298, -0.268));
+    if (id < 5.5) return House(float3(-2.7, -0.057, 8.6), float2(0.9928, 0.1197), float3(1.70, 1.10, 1.66), 0.0, float4(-0.177, -0.410, -0.010, -0.248));
+    if (id < 6.5) return House(float3(2.7, -0.398, 11.4), float2(0.9872, -0.1593), float3(1.40, 2.00, 1.90), 1.0, float4(0.013, -0.395, 0.150, -0.092));
+    if (id < 7.5) return House(float3(-7.0, -0.017, 11.6), float2(0.9428, 0.3335), float3(1.40, 1.50, 1.40), 1.0, float4(-0.290, -0.376, -0.148, -0.221));
+    return House(float3(7.6, 0.196, 13.0), float2(0.9553, -0.2955), float3(1.60, 1.20, 1.66), 0.0, float4(0.157, -0.349, 0.299, -0.206));
+}
+
+// What a pixel meets: how far away, how much of the pixel it covers, 0 the ground, 1 a wall, 2 snow on a roof, which house,
+// the way it faces as the house stands.
+struct Hit {
+    float t;
+    float cover;
+    float kind;
+    float id;
+    float3 n;
+};
+
+// The two nearest are kept: the second shows through the soft edge of the first.
+void keep(inout Hit a, inout Hit b, Hit c) {
+    if (c.t < a.t) {
+        b = a;
+        a = c;
+    } else if (c.t < b.t) {
+        b = c;
+    }
+}
+
+// Leaves of the way s along a ray only what lies on the inner side of a plane: a + b * t is below 0 there.
+void cut(inout float2 s, inout float3 n, float a, float b, float3 m) {
+    float t = -a / b;
+    if (b < 0.0) {
+        if (t > s.x) {
+            s.x = t;
+            n = m;
+        }
+    } else {
+        s.y = min(s.y, t);
+    }
+}
+
+void trim(inout float2 s, float a, float b) {
+    float t = -a / b;
+    if (b < 0.0) s.x = max(s.x, t);
+    else s.y = min(s.y, t);
+}
+
+// A box with the half widths h around c.
+void box(inout float2 s, inout float3 n, float3 p, float3 d, float3 c, float3 h) {
+    p -= c;
+    float3 w = d.x > 0.0 ? float3(-1.0, 0.0, 0.0) : float3(1.0, 0.0, 0.0);
+    float3 u = d.z > 0.0 ? float3(0.0, 0.0, -1.0) : float3(0.0, 0.0, 1.0);
+    float3 r = 1.0 / d;
+    float3 a = -p * r - abs(r) * h;
+    float3 b = -p * r + abs(r) * h;
+    s = float2(max(a.x, max(a.y, a.z)), min(b.x, min(b.y, b.z)));
+    n = a.x > max(a.y, a.z) ? w : a.y > a.z ? float3(0.0, 1.0, 0.0) : u;
+}
+
+// The way of a flat ray through a round bar from a to c, r thick: where it goes in and out.
+float2 bar(float2 p, float2 d, float2 a, float2 c, float r) {
+    float2 u = c - a;
+    float l = length(u);
+    u /= l;
+    float2 q = p - a;
+    float dd = dot(d, d);
+    float2 s = float2(1000.0, -1000.0);
+    // The round ends.
+    float b = dot(q, d);
+    float k = b * b - dd * (dot(q, q) - r * r);
+    if (k > 0.0) s = float2(-b - sqrt(k), -b + sqrt(k)) / dd;
+    q = p - c;
+    b = dot(q, d);
+    k = b * b - dd * (dot(q, q) - r * r);
+    if (k > 0.0) s = float2(min(s.x, (-b - sqrt(k)) / dd), max(s.y, (-b + sqrt(k)) / dd));
+    // And what is between them.
+    q = p - a;
+    float2 e = float2(dot(q, u), dot(d, u));
+    float2 f = float2(q.y * u.x - q.x * u.y, d.y * u.x - d.x * u.y);
+    float2 g = float2(-r - f.x, r - f.x) / f.y;
+    float2 h = float2(-e.x, l - e.x) / e.y;
+    float2 m = float2(max(min(g.x, g.y), min(h.x, h.y)), min(max(g.x, g.y), max(h.x, h.y)));
+    if (m.x < m.y) s = float2(min(s.x, m.x), max(s.y, m.y));
+    return s;
+}
+
+// The snow on one slope, from the ridge a down past the eaves to c, and `z` long to each side.
+void slope(inout Hit one, inout Hit two, float3 p, float3 d, float2 a, float2 c, float z, float gable, float id, float px) {
+    // It lies in soft heaps, thicker toward the eaves. Which heap is asked where the ray crosses the middle of the snow,
+    // and a ray that runs along the slope finds it flat.
+    float2 along = normalize(c - a);
+    float fall = d.y * along.x - d.x * along.y;
+    float3 q = p - d * ((p.y - a.y) * along.x - (p.x - a.x) * along.y) / fall;
+    float r = 0.135 + 0.040 * sat((a.y - q.y) / (a.y - c.y))
+        + (0.034 * sin(q.z * 3.1 + id * 9.0) * sin(q.x * 2.7 + id * 5.0) + 0.012 * sin(q.z * 7.3 + q.x * 4.0)) * smoothstep(0.10, 0.45, abs(fall));
+    float2 s = bar(p.xy, d.xy, a, c, r);
+    if (s.x > s.y) return;
+    float whole = s.y - s.x;
+    float3 k = 1.0 / d;
+    s = float2(max(s.x, -p.z * k.z - abs(k.z) * z), min(s.y, -p.z * k.z + abs(k.z) * z));
+    if (s.x > s.y || s.x > two.t) return;
+    q = p + d * s.x;
+    float2 u = c - a;
+    float2 m = q.xy - a - u * sat(dot(q.xy - a, u) / dot(u, u));
+    m /= max(r, length(m));
+    float e = sat((abs(q.z) - z + 0.15) / 0.15);
+    float3 n = normalize(float3(m * (0.25 + 0.75 * dot(m, m)), (q.z > 0.0 ? 1.0 : -1.0) * e * e * e + 0.0001));
+    float cover = min(whole * whole / (1.3 * s.x * px), (s.y - s.x) / (2.0 * s.x * px));
+    if (gable < 0.5) n = n.zyx;
+    keep(one, two, Hit(s.x, sat(cover), 2.0, id, n));
+}
+
+// A solid with flat sides that the ray d met on the way s.
+void solid(inout Hit one, inout Hit two, float2 s, float3 n, float kind, float gable, float id, float px) {
+    if (s.x >= s.y) return;
+    if (gable < 0.5) n = n.zyx;
+    keep(one, two, Hit(s.x, sat((s.y - s.x) / (2.0 * s.x * px)), kind, id, n));
+}
+
+// Meets house `id` with the ray.
+void visit(inout Hit one, inout Hit two, float3 ray, float2 uv, float id, float px) {
+    House h = house(id);
+    if (uv.x < h.view.x || uv.y < h.view.y || uv.x > h.view.z || uv.y > h.view.w) return;
+    float3 b = h.b;
+    float2 cs = h.cs;
+    float gable = h.gable;
+    float3 p = EYE - h.place;
+    // Behind a nearer one.
+    if (one.cover > 0.99 && one.t < -dot(p, ray) - 5.0) return;
+    p = float3(cs.x * p.x + cs.y * p.z, p.y, cs.x * p.z - cs.y * p.x);
+    float3 d = float3(cs.x * ray.x + cs.y * ray.z, ray.y, cs.x * ray.z - cs.y * ray.x);
+    bool church = id > 5.5 && id < 6.5;
+    float2 s = float2(0.0);
+    float3 n = float3(0.0);
+    if (church) {
+        // The tower, the flared foot of its spire, and the spire.
+        box(s, n, p, d, float3(0.0, 2.2, -2.25), float3(0.72, 2.5, 0.72));
+        solid(one, two, s, n, 1.0, 1.0, id, px);
+        float3 q = p - float3(0.0, 0.0, -2.25);
+        for (int i = 0; i < 2; i++) {
+            float3 k = i == 0 ? float3(4.56, 5.30, 0.62) : float3(5.24, 8.10, 0.245);
+            float w = i == 0 ? 1.04 : 0.70;
+            s = float2(0.0, 1000.0);
+            cut(s, n, k.x - q.y, -d.y, float3(0.0, -1.0, 0.0));
+            cut(s, n, q.y - k.y, d.y, float3(0.0, 1.0, 0.0));
+            float c = -w - k.z * k.x;
+            cut(s, n, q.x + k.z * q.y + c, d.x + k.z * d.y, float3(1.0, k.z, 0.0));
+            cut(s, n, -q.x + k.z * q.y + c, -d.x + k.z * d.y, float3(-1.0, k.z, 0.0));
+            cut(s, n, q.z + k.z * q.y + c, d.z + k.z * d.y, float3(0.0, k.z, 1.0));
+            cut(s, n, -q.z + k.z * q.y + c, -d.z + k.z * d.y, float3(0.0, k.z, -1.0));
+            solid(one, two, s, normalize(n), 2.0, 1.0, id, px);
+        }
+    }
+    float2 e = b.xy;
+    if (gable < 0.5) {
+        p = p.zyx;
+        d = d.zyx;
+        e = b.yx;
+    }
+    float rise = e.x * (church ? 1.35 : 0.98);
+    // The walls, up to the gables.
+    box(s, n, p, d, float3(0.0, 0.5 * (b.z + rise), 0.0), float3(e.x, 0.5 * (b.z + rise), e.y));
+    float c = -e.x * (b.z + rise);
+    cut(s, n, rise * p.x + e.x * p.y + c, rise * d.x + e.x * d.y, float3(0.7, 0.7, 0.0));
+    cut(s, n, -rise * p.x + e.x * p.y + c, -rise * d.x + e.x * d.y, float3(-0.7, 0.7, 0.0));
+    solid(one, two, s, n, 1.0, gable, id, px);
+    // The snow on both slopes.
+    float2 top = float2(0.0, b.z + rise + 0.17);
+    float2 low = float2(e.x + 0.30, b.z - 0.30 * rise / e.x + 0.13);
+    slope(one, two, p, d, top, low, e.y + 0.24, gable, id, px);
+    slope(one, two, p, d, top, float2(-low.x, low.y), e.y + 0.24, gable, id, px);
+    if (!church) {
+        float3 o = float3(e.x * 0.42, b.z + rise * 0.85, e.y * 0.35);
+        box(s, n, p, d, o, float3(0.17, 0.55, 0.17));
+        solid(one, two, s, n, 1.0, gable, id, px);
+        o.y += 0.63;
+        box(s, n, p, d, o, float3(0.225, 0.115, 0.225));
+        if (s.x < s.y) {
+            // Its corners are round to the light.
+            float3 m = (p + d * s.x - o) / float3(0.225, 0.115, 0.225);
+            solid(one, two, s, normalize(m * m * m + 0.4 * n), 2.0, gable, id, px);
+        }
+    }
+}
+
+// What the houses do to a place: warm light, bars of it on the snow, the share of the sun, the share of the sky.
+struct Light {
+    float3 warm;
+    float bars;
+    float sun;
+    float sky;
+};
+
+// What one house adds to the light at q. `self` is the house q is on, or -1; `late` how far the evening is.
+void shine(inout Light s, float3 q, float self, float late, float id) {
+    House h = house(id);
+    float3 place = h.place;
+    float2 cs = h.cs;
+    float3 b = h.b;
+    float gable = h.gable;
+    float2 o = q.xz - place.xz;
+    float dd = dot(o, o);
+    bool church = id > 5.5 && id < 6.5;
+    if (dd > (church ? 150.0 : 70.0)) return;
+    o = float2(cs.x * o.x + cs.y * o.y, cs.x * o.y - cs.y * o.x);
+    float y = q.y - place.y;
+    bool own = abs(self - id) < 0.5;
+    if (!own && o.x > -b.x - 0.4) {
+        // The way to the sun through this house.
+        float3 p = float3(o.x, y, o.y);
+        float3 d = float3(cs.x * SUN.x + cs.y * SUN.z, SUN.y, cs.x * SUN.z - cs.y * SUN.x);
+        float way = 0.0;
+        float2 w = float2(0.0, 1000.0);
+        if (church) {
+            float3 t = p - float3(0.0, 8.1, -2.25);
+            // The tower and its spire as one slim point.
+            trim(w, t.x + 0.21 * t.y, d.x + 0.21 * d.y);
+            trim(w, -t.x + 0.21 * t.y, -d.x + 0.21 * d.y);
+            trim(w, t.z + 0.21 * t.y, d.z + 0.21 * d.y);
+            trim(w, -t.z + 0.21 * t.y, -d.z + 0.21 * d.y);
+            trim(w, t.x - 0.85, d.x);
+            trim(w, -t.x - 0.85, -d.x);
+            way = max(w.y - w.x, 0.0);
+            w = float2(0.0, 1000.0);
+        }
+        float2 e = b.xy;
+        if (gable < 0.5) {
+            p = p.zyx;
+            d = d.zyx;
+            e = b.yx;
+        }
+        float rise = church ? 1.35 : 0.98;
+        trim(w, p.x - e.x - 0.25, d.x);
+        trim(w, -p.x - e.x - 0.25, -d.x);
+        trim(w, p.z - e.y - 0.25, d.z);
+        trim(w, -p.z - e.y - 0.25, -d.z);
+        float c = -b.z - rise * e.x - 0.35;
+        trim(w, rise * p.x + p.y + c, rise * d.x + d.y);
+        trim(w, -rise * p.x + p.y + c, -rise * d.x + d.y);
+        way = max(way, w.y - w.x);
+        s.sun *= 1.0 - smoothstep(0.0, 0.50 + 0.22 * w.x, way);
+    }
+    if (dd > 70.0) return;
+    if (self < 0.0) s.sky *= 1.0 - 0.42 * exp(-1.5 * length(max(abs(o) - b.xy, 0.0)));
+    // Lit together with its first window in front.
+    float on = id < 0.5 ? 1.0 : lit(id * 13.0, late);
+    if (on <= 0.0) return;
+    float z = -o.y - b.y;
+    float3 c = float3(o.x * 0.62, y - 0.7, z - 0.7);
+    float m = dot(c, c);
+    s.warm += on * (1.0 - smoothstep(35.0, 70.0, dd)) * (own ? 0.35 : 1.0) * 0.60 / (1.0 + m * 0.62)
+        * mix(gold(), float3(0.92, 0.44, 0.36), clamp(m * 0.07, 0.0, 0.75));
+    if (self > -0.5 || z < 0.1) return;
+    // The bars: long and short, one under the other.
+    bool first = id < 0.5;
+    float k = z / (first ? 0.92 : 0.66) - 0.25;
+    float row = floor(k);
+    if (row < 0.0 || row > (first ? 5.5 : 2.5)) return;
+    float f = k - row;
+    float len = 2.0 * b.x * (1.0 + 0.05 * z) * (0.34 + 0.66 * hash1(row * 2.3 + id * 7.1 + 0.4));
+    float x = o.x + b.x * (0.98 + 0.03 * z);
+    float soft = 0.05 + 0.030 * z;
+    float bars = smoothstep(-soft, soft, x) * (1.0 - smoothstep(len - soft, len + soft, x))
+        * smoothstep(0.20 - soft, 0.20 + soft, f) * (1.0 - smoothstep(0.66 - soft, 0.66 + soft, f));
+    if (first) on = smoothstep(0.0, 0.10, late - row * 0.10);
+    s.bars += bars * on * exp(-z * (first ? 0.26 : 0.42));
+}
+
+// A wall with its windows, lit.
+float3 timber(Hit h, float3 l, float3 b, float gable, float late, float3 light, float3 warm, float px) {
+    bool front = abs(h.n.z) > abs(h.n.x);
+    bool church = h.id > 5.5 && h.id < 6.5;
+    float along = front ? l.x : l.z;
+    float wide = front ? b.x : b.y;
+    bool tower = church && l.z < -1.45;
+    if (tower && !front) along = l.z + 2.25;
+    float e = 0.75 * h.t * px;
+    float3 base = mix(float3(0.330, 0.255, 0.235), float3(0.360, 0.270, 0.290), dark);
+    base *= 0.72 + 0.28 * smoothstep(0.0, 0.25, abs(fract(l.y * 5.5) - 0.5)) + 0.18 * (noise(float2(along * 3.0 + h.id * 7.0, l.y * 22.0)) - 0.5);
+    // Darker up under the eaves.
+    if (!tower) base *= 1.0 - 0.45 * smoothstep(b.z - 0.45, b.z + 0.05, l.y) * (front == (gable > 0.5) ? 0.0 : 1.0);
+    float3 c = base * (light * 0.85 + warm * mix(0.05, 0.90, dark));
+    float cols = max(floor(wide * 2.0 / 0.78), 1.0);
+    float cw = 2.0 * wide / cols;
+    float col = floor((along + wide) / cw);
+    float2 at = float2((fract((along + wide) / cw) - 0.5) * cw, l.y - 0.805);
+    bool there = l.y > 0.28 && l.y < 1.33;
+    if (l.y > b.z - 0.05) {
+        at = float2(along, l.y - b.z - 0.42);
+        col = 40.0;
+        there = front == (gable > 0.5) && l.y < b.z + 1.0;
+    }
+    if (church) {
+        bool high = l.y > 3.0;
+        at = float2(along, l.y - (high ? 3.75 : 1.35));
+        col = high ? 60.0 : 50.0;
+        there = tower;
+    }
+    if (there) {
+        float2 half1 = church ? float2(0.20, 0.42) : float2(0.215, 0.290);
+        float2 v = abs(at) - half1;
+        float rim = max(v.x, v.y);
+        if (church && at.y > 0.2) rim = length(float2(at.x, at.y - 0.22)) - 0.20;
+        float glass = 1.0 - smoothstep(-e, e, rim);
+        float frame = 1.0 - smoothstep(-e, e, rim - 0.055);
+        float cross = smoothstep(0.012, 0.012 + 2.0 * e, abs(at.x)) * smoothstep(0.012, 0.012 + 2.0 * e, abs(at.y - 0.05));
+        float on = lit(h.id * 13.0 + col * 3.0 + (front ? 0.0 : 31.0), late);
+        if (h.id < 0.5 && front && col < 1.5) on = 1.0;
+        if (church) on = max(on, 0.9 * smoothstep(0.2, 0.5, late));
+        c = mix(c, base * light * 1.5 + warm * 0.12, frame);
+        // Snow on the sill.
+        c = mix(c, light * 0.9 + warm * 0.3 * dark, smoothstep(-e, e, 0.035 - abs(at.y + half1.y + 0.075)) * smoothstep(-e, e, half1.x + 0.07 - abs(at.x)));
+        float deep = 0.70 + 0.30 * smoothstep(-0.30, 0.25, at.y) - 0.22 * smoothstep(0.08, 0.22, abs(at.x));
+        float3 flame = mix(float3(0.93, 0.50, 0.27), float3(1.0, 0.83, 0.56), deep) * deep * mix(0.96, 1.08, dark);
+        c = mix(c, mix(air() * 0.28 + float3(0.030, 0.040, 0.042), flame, on) * (0.45 + 0.55 * cross), glass);
+    }
+    return c;
+}
+
+// The light and color of what was met. q is its place and n the way it faces, both in the valley, and l its place as the
+// house stands.
+float3 surface(Hit h, float3 q, float3 l, float3 n, float3 b, float gable, float late, float px) {
+    float self = h.kind < 0.5 ? -1.0 : h.id;
+    if (h.kind != 1.0) {
+        // The wind's work in the snow.
+        float2 w = float2(0.92 * q.x + 0.39 * q.z, 2.12 * q.z - 0.90 * q.x);
+        float3 a = rolling(w);
+        float3 c = rolling(turn(w));
+        float2 g = 0.5 * a.yz + 0.5 * float2(0.8 * c.y + 0.6 * c.z, 0.8 * c.z - 0.6 * c.y) * 0.9;
+        n = normalize(n - float3(g.x, 0.0, g.y) * mix(0.10, 0.17, dark) * exp(-h.t * 0.035));
+    }
+    Light s = Light(float3(0.0), 0.0, 1.0, 1.0);
+    // Beyond this the village throws neither light nor shadow.
+    if (q.z > -11.5 && q.z < 23.0 && abs(q.x - 1.5) < 18.0) for (int i = 0; i < 9; i++) shine(s, q, self, late, float(i));
+    float3 light = air() * (0.62 + 0.38 * n.y) * s.sky + beam() * max(dot(n, SUN), 0.0) * s.sun * 1.5;
+    float3 snow = mix(float3(0.93, 0.95, 0.98), float3(0.86, 0.90, 1.00), dark);
+    float3 c = snow * (light + s.warm * mix(0.06, 1.06, dark) * (0.6 + 0.4 * n.y));
+    if (h.kind == 1.0) {
+        float3 w = timber(h, l, b, gable, late, light, s.warm, px);
+        // The snow lies a little up the walls.
+        float e = h.t * px;
+        float drift = l.y - 0.16 - 0.10 * noise(float2((l.x + l.z) * 2.3 + h.id * 5.0, 1.0));
+        return mix(c, w, smoothstep(-e - 0.03, e + 0.03, drift));
+    }
+    if (h.kind > 1.5) {
+        // The spire stands high and clear in the moon.
+        if (h.id > 5.5 && h.id < 6.5 && l.y > 4.5) {
+            float x = l.x / max(0.24 * (8.3 - l.y), 0.05);
+            c *= 1.0 - 0.18 * x;
+            c += dark * float3(0.115, 0.130, 0.180) * (1.0 - 0.55 * x) * (l.z < -2.3 ? 1.0 : 0.5);
+        }
+        return c;
+    }
+    float bars = s.bars * (0.75 + 0.5 * noise(q.xz * float2(5.0, 9.0)));
+    c += gold() * bars * 0.95 * dark * (0.5 + 0.5 * s.sky);
+    // By day the light only warms the snow.
+    c *= mix(float3(1.0), float3(1.07, 0.96, 0.80), sat(bars * 1.1) * (1.0 - dark));
+    float spark = step(0.9965, hash2(floor(q.xz * 38.0) + 300.0)) * (1.0 - smoothstep(12.0, 27.0, h.t));
+    return c + spark * (beam() * 0.5 + s.warm * 0.4 * dark) * s.sun;
+}
+
+float3 shaded(Hit h, float3 ray, float late, float px) {
+    float3 q = EYE + ray * h.t;
+    if (h.kind < 0.5) {
+        // The slope of ground(), its rise at the end of the valley roughly.
+        float a = 0.20 * cos(q.x * 0.55 + q.z * 0.33 + 0.6);
+        float b = 0.16 * cos(q.z * 0.71 - q.x * 0.42);
+        float c = 0.07 * cos(q.x * 1.7 + 1.3 * sin(q.z * 0.9));
+        float back = sat((q.z - 11.0) / 35.0);
+        float e = 1.0 + q.x * q.x * 0.0025;
+        float3 n = normalize(float3(b * 0.42 - a * 0.55 - c * 1.7 - 0.024 * q.x / (e * e) * (1.0 + back), 1.0,
+            -a * 0.33 - b * 0.71 - c * 1.17 * cos(q.z * 0.9) - 1.2 * back * (1.0 - back)));
+        return surface(h, q, q, n, float3(1.0), 0.0, late, px);
+    }
+    House w = house(h.id);
+    float2 cs = w.cs;
+    float3 o = q - w.place;
+    float3 l = float3(cs.x * o.x + cs.y * o.z, o.y, cs.x * o.z - cs.y * o.x);
+    float3 n = float3(cs.x * h.n.x - cs.y * h.n.z, h.n.y, cs.y * h.n.x + cs.x * h.n.z);
+    return surface(h, q, l, n, w.b, w.gable, late, px);
+}
+
+// A fir with snow on its branches, 1 high, its foot at 0: the snow, the light in the needles, and its cover. It is no
+// wider to each side than `room`, and has `more` branches than a near one.
+float3 fir(float2 q, float seed, float room, float more, float px) {
+    float a = hash1(seed + 1.0);
+    float b = hash1(seed + 2.0);
+    // No two alike: slim or broad, straight or a little bent, with more or fewer branches.
+    q.x += (b - 0.5) * 0.10 * q.y * q.y;
+    float y = sat(q.y);
+    float side = q.x < 0.0 ? 0.0 : 17.0;
+    float x = abs(q.x);
+    float grain = noise(float2(q.x * 46.0 + seed * 7.0, y * 34.0));
+    float soft = noise(float2(q.x * 10.0 + seed * 3.0, y * 9.0));
+    float k = pow(1.0 - y, 0.75 + 0.3 * b) * (6.0 + 6.0 * a + more) + 1.5 * (soft - 0.5) + 0.35 * sin(q.x * 13.0 + seed * 4.0) - x * (1.5 + 3.5 * b);
+    float id = floor(k);
+    float f = k - id;
+    float w = min(0.21 + 0.11 * hash1(seed + 5.0), room) * (0.72 + 0.28 * smoothstep(0.0, 0.10, y)) * pow(1.0 - y, 0.75 + 0.35 * a) * (0.58 + 0.42 * f) + 0.17 * min(room, 0.26) * (grain - 0.55) * (1.2 - y) + 0.004;
+    w *= 0.80 + 0.36 * hash1(id * 3.1 + seed * 3.0 + side);
+    float cover = (1.0 - smoothstep(w - px, w + px, x)) * smoothstep(0.015, 0.05, y);
+    cover = max(cover, (1.0 - smoothstep(0.012, 0.012 + 2.0 * px, x)) * step(0.0, q.y) * step(q.y, 0.12));
+    float load = smoothstep(0.18, 0.42, f) * (1.0 - smoothstep(0.62, 0.92, f + 0.35 * (grain - 0.5)));
+    load *= 0.25 + 0.75 * smoothstep(0.22, 0.62, 0.6 * (0.5 + 0.5 * sin(soft * 11.0 + id * 2.3 + seed)) + 0.4 * grain);
+    float lee = 0.55 - 0.45 * clamp(q.x / max(w, 0.01), -1.0, 1.0);
+    return float3(load, lee * (0.4 + 0.6 * f), cover);
+}
+
+// One row of firs on the plane z, laid under what is there already. on.a says how much of the pixel is still free.
+void row(inout float4 on, float3 ray, float z, float key, float cell, float t, float late, float px) {
+    float way = (z - EYE.z) / ray.z;
+    if (on.a < 0.01 || way > t + 0.6) return;
+    float3 q = EYE + ray * way;
+    bool wood = z > 16.0;
+    if (!wood && abs(q.x) < 5.0) return;
+    float back = smoothstep(11.0, 46.0, z);
+    float edge = side(q.x, back);
+    float g = edge + back * 7.0 - 0.35;
+    if (q.y < g - 0.9 || q.y > g + 7.0) return;
+    g = ground(q.xz);
+    for (int j = 0; j < 2; j++) {
+        float off = float(j) * 0.5;
+        float id = floor(q.x / cell + off);
+        float seed = id * 1.37 + key * 11.3 + float(j) * 5.1 + 60.0;
+        float r = hash1(seed);
+        float x = (id + 0.5 - off + 0.30 * (r - 0.5)) * cell;
+        float h = hash1(seed + 3.0);
+        float tall = 3.0 + 2.0 * h;
+        if (wood) {
+            // They stand in groups, with old ones among the young.
+            float group = 0.5 + 0.5 * sin(x * 0.55 + key * 2.4);
+            if (0.75 * group + 0.55 * hash1(seed + 4.0) < 0.30) continue;
+            tall = 1.8 + 3.2 * h * h + 1.5 * group;
+        } else if (abs(x) + 1.2 * hash1(seed + 4.0) < (key > 8.5 ? 9.0 : key < 6.5 ? 8.0 : 7.0)) {
+            continue;
+        }
+        float2 u = float2(q.x - x, q.y - g + edge - side(x, back) + 0.12) / tall;
+        if (abs(u.x) > 0.36 || u.y < 0.0 || u.y > 1.03) continue;
+        // The room is what is left of its cell. Most of the box around a fir is air.
+        float room = 0.80 * (0.5 - 0.30 * abs(r - 0.5)) * cell / tall;
+        if (abs(u.x) > 1.16 * min(room, 0.32) * min(1.0, 1.37 - 1.25 * u.y) + 0.05) continue;
+        float3 f = fir(u, seed, room, wood ? 5.0 : 0.0, way * px / tall);
+        if (f.z <= 0.0) continue;
+        float3 needles = mix(float3(0.150, 0.210, 0.220), float3(0.072, 0.094, 0.127), dark) * (0.35 + 0.9 * f.y) * (0.8 + 0.5 * r);
+        float3 c = mix(needles, (air() * 0.80 + beam() * 1.1 * f.y) * (0.72 + 0.4 * f.y), f.x * (0.70 + 0.25 * h));
+        float2 m = float2(q.x * 0.16, (z - 5.0) * 0.13);
+        c += gold() * float3(1.0, 0.75, 0.6) * exp(-dot(m, m)) * late * mix(0.03, 0.13, dark) * exp(-0.45 * max(q.y - g, 0.0)) * (0.35 + f.x);
+        c = mix(c, haze(), smoothstep(20.0, 64.0, way) * 0.92);
+        on.rgb += c * f.z * on.a;
+        on.a *= 1.0 - f.z;
+    }
+}
+
+// The sky with its stars, and the mountain.
+float3 beyond(float u, float v, float px) {
+    float4 on = float4(0.0, 0.0, 0.0, 1.0);
+    for (int i = 1; i >= 0; i--) {
+        float k = float(i);
+        float top = i == 0 ? 0.165 - 0.36 * sqrt((u - 0.075) * (u - 0.075) + 0.0002) + 0.022 * sin(u * 13.0 + 1.0)
+            : 0.015 + 0.13 * sqrt((u + 0.06) * (u + 0.06) + 0.0001);
+        // A wide screen sees more of the range.
+        if (i == 0) top = max(top, 0.055 + 0.050 * sin(u * 5.0 + 2.0));
+        else top = min(top, 0.10 + 0.02 * sin(u * 9.0));
+        if (v > top + 0.07) continue;
+        float m = u * (5.2 - k * 0.6) + 3.1 + k * 8.7;
+        float ridge = top + (0.06 - 0.02 * k) * (fbm(float2(m * 1.4, 0.4)) * 1.03 - 0.5) + 0.020 * (noise(float2(u * 62.0 + 90.0, k)) - 0.5)
+            + 0.008 * (noise(float2(u * 170.0 + 300.0, k)) - 0.5);
+        float cover = smoothstep(-px, px, ridge - v);
+        if (cover <= 0.0) continue;
+        float d = ridge - v;
+        float fog = sat(mix(0.22, 0.50, k) + 0.70 * smoothstep(0.02, 0.20 - 0.06 * k, d));
+        float3 c = haze();
+        if (fog < 0.99) {
+            // Spurs run down from the ridge.
+            float2 s = float2((u - 0.075) * (13.0 - 22.0 * d) + 0.5 * fbm(float2(u * 14.0 + 20.0, v * 22.0 + k)) + 14.0, d * 7.0 + k * 5.0);
+            float relief = sat(0.5 + 3.6 * crag(s, float2(0.045, 0.02)));
+            float rock = smoothstep(0.42, 0.66, noise(float2(u * 75.0 + 200.0, d * 38.0)) * 0.6 + 0.4 * noise(float2(u * 170.0 + 200.0, d * 90.0))) * (1.0 - 0.6 * relief);
+            float3 snow = mix(air() * 0.62, air() * 0.95 + beam() * 1.1, relief);
+            c = mix(mix(snow, air() * 0.42, rock * 0.60), haze(), fog);
+        }
+        on.rgb += c * cover * on.a;
+        on.a *= 1.0 - cover;
+        if (on.a < 0.01) return on.rgb;
+    }
+    float3 c = mix(haze(), mix(float3(0.660, 0.755, 0.865), float3(0.052, 0.050, 0.098), dark), smoothstep(0.02, 0.42, v));
+    float w = (v - 0.10) * 7.0;
+    c += mix(float3(0.10, 0.05, 0.02), float3(0.035, 0.029, 0.041), dark) * exp(-w * w);
+    if (dark > 0.5) {
+        float2 g = float2(u, v) * 95.0 + 400.0;
+        float2 i = floor(g);
+        float r = hash2(i + 3.0);
+        if (r > 0.90) {
+            float2 o = g - i - 0.25 - 0.5 * float2(hash2(i + 9.0), hash2(i + 21.0));
+            c += float3(0.80, 0.84, 0.95) * (r - 0.86) * 5.0 * (1.0 - smoothstep(0.02, 0.13, length(o))) * smoothstep(0.08, 0.30, v);
+        }
+    }
+    return on.rgb + c * on.a;
+}
+
+// The picture at p, in heights of the screen from its middle, y up. px is a pixel.
+float3 paint(float2 p, float px) {
+    px *= 1.36;
+    // The eye looks a little down.
+    float3 ray = normalize(float3(1.36 * p.x, -0.35695 + 1.27039 * p.y, 0.93412 + 0.48545 * p.y));
+    float2 uv = ray.xy / ray.z;
+    float late = evening();
+    float t = meet(ray);
+    Hit one = Hit(t, 1.0, 0.0, -1.0, float3(0.0));
+    Hit two = one;
+    if (abs(uv.x) < 0.33 && uv.y < -0.09 && uv.y > -0.72) {
+        for (int i = 0; i < 9; i++) visit(one, two, ray, uv, float(i), px);
+    }
+
+    // From the front to the back. What is still free of the pixel is in on.a, and in rear.a of what lies behind the village.
+    float4 on = float4(0.0, 0.0, 0.0, 1.0);
+    row(on, ray, -4.2, 9.0, 3.1, one.t, late, px);
+    row(on, ray, 2.2, 8.0, 3.1, one.t, late, px);
+    row(on, ray, 8.6, 7.0, 3.1, one.t, late, px);
+    row(on, ray, 15.0, 6.0, 3.1, one.t, late, px);
+    float4 rear = float4(0.0, 0.0, 0.0, 1.0);
+    if (t > 37.0 && on.a > 0.01 && (one.kind < 0.5 || one.cover < 0.99)) {
+        for (int i = 0; i < 5; i++) row(rear, ray, 18.0 + 4.0 * float(i) + 0.25 * float(i * i), float(5 - i), 2.0, t, late, px);
+        if (t > END && rear.a > 0.01) {
+            rear.rgb += beyond(uv.x, uv.y, px) * rear.a;
+            rear.a = 0.0;
+        }
+    }
+    for (int i = 0; i < 3; i++) {
+        Hit h = i == 0 ? one : two;
+        if (i == 2) h = Hit(t, 1.0, 0.0, -1.0, float3(0.0));
+        else if (h.kind < 0.5) continue;
+        if (on.a < 0.01) continue;
+        float3 c = float3(0.0);
+        if (i < 2 || rear.a > 0.01) c = mix(shaded(h, ray, late, px), haze(), smoothstep(20.0, 64.0, h.t) * 0.88);
+        if (i == 2) {
+            c = rear.rgb + c * rear.a;
+            // Mist on the floor of the valley behind the village.
+            float w = (uv.y + 0.13) * 11.0;
+            w = exp(-w * w) * smoothstep(33.0, 46.0, t);
+            if (w > 0.004) c = mix(c, haze() * mix(1.12, 1.55, dark), 0.50 * w * (0.35 + 0.65 * noise(uv * float2(5.0, 16.0) + 30.0)));
+        }
+        on.rgb += c * h.cover * on.a;
+        on.a *= 1.0 - h.cover;
+    }
+    float3 color = on.rgb;
+
+    // Smoke from two of the chimneys.
+    float beat = time * WHOLE;
+    for (int i = 0; i < 2; i++) {
+        float3 o = i == 0 ? float3(-1.52, 3.12, -0.98) : float3(1.18, 2.92, 5.0);
+        float way = (o.z - EYE.z) / ray.z;
+        float3 q = EYE + ray * way - o;
+        if (q.y < 0.0 || q.y > 9.0 || abs(q.x) > 6.0 || way > one.t + 1.0) continue;
+        float y = q.y;
+        float a = float(i) * 2.0;
+        float bend = 0.10 * y + 0.030 * y * y + 0.13 * min(y, 2.0) * sin(y * 1.15 - beat * 400.0 + a) + 0.05 * y * sin(y * 2.3 - beat * 620.0 + a * 2.0);
+        float d = (q.x - bend) / (0.07 + 0.075 * y);
+        float s = exp(-d * d) * (0.55 + 0.45 * sin(d * 2.6 + 2.0 * sin(y * 1.7 - beat * 500.0))) * smoothstep(0.0, 0.25, y) * (1.0 - smoothstep(2.0, 9.0, y)) * exp(-y * 0.16);
+        float3 c = mix(float3(0.93, 0.93, 0.95), float3(0.46, 0.45, 0.56) + 0.25 * gold() * exp(-y * 0.9), dark);
+        color = mix(color, c, s * (i == 0 ? 0.62 : 0.42));
+    }
+
+    // Snow falling, at three depths.
+    for (int i = 0; i < 3; i++) {
+        float k = float(i);
+        float size = 34.0 - k * 11.0;
+        float turns = 2100.0 - k * 450.0;
+        float2 q = p * size + 100.0;
+        q.y += beat * turns * 0.15915494;
+        q.x += 0.35 * sin(beat * 110.0 + k * 2.0) + k * 3.7;
+        float2 id = floor(q);
+        float2 f = q - id;
+        id.y = mod(id.y, turns);
+        float r = hash2(id + k * 37.0);
+        if (r < 0.60) continue;
+        f -= 0.5 + 0.28 * float2(sin(beat * 300.0 + r * 90.0), cos(r * 70.0));
+        float w = 0.035 + 0.045 * hash2(id + 5.0);
+        float a = 1.0 - smoothstep(w * 0.3, w + size * px * 0.75, length(f));
+        color = mix(color, mix(float3(1.0), float3(0.70, 0.74, 0.86), dark), a * (0.28 + 0.14 * k));
+    }
+
+    // The lower part goes quiet.
+    float3 calm = mix(float3(0.835, 0.865, 0.915), mix(float3(0.055, 0.052, 0.088), float3(bg.rgb) * 0.6, 0.4), dark);
+    color = mix(color, calm, smoothstep(0.06, 0.46, -p.y) * mix(0.60, 0.88, dark));
+    return color * (1.0 - 0.30 * dark * smoothstep(0.12, 0.30, abs(p.x)));
+}
+
+// How much of the page is the theme's own toward the newest lines, over the log, with fade counted in.
+float page(float y) {
+    return clamp(fade, 0.0, 1.0) * smoothstep(0.32, 0.80, y);
+}
+
+half4 main(float2 xy) {
+    float4 under = float4(content.eval(xy));
+    float y = xy.y / resolution.y;
+    if (y > 0.80 && wallpaper < 0.5 && fade >= 1.0) return half4(under);
+    // Text and pictures are opaque, and Kolahal draws the page a step under opaque. The color test keeps
+    // the soft edges of letters. Nothing is drawn over either.
+    float3 back = float3(bg.rgb);
+    float amount = (1.0 - clamp(length(under.rgb - back * under.a) * 5.0, 0.0, 1.0)) * (1.0 - step(0.999, under.a));
+    if (amount <= 0.0) return half4(under);
+
+    float px = 1.0 / resolution.y;
+    float2 p = float2(xy.x - 0.5 * resolution.x, 0.5 * resolution.y - xy.y) * px;
+    float3 color = paint(p, px);
+    if (wallpaper < 0.5) {
+        // Behind text it keeps its shapes but not its contrast: never bright under light text or dark under
+        // dark text. And it sinks into the page lower down.
+        float3 over = color - back;
+        float l = abs(dot(over, float3(0.30, 0.59, 0.11)));
+        color = back + over * mix(0.60, 0.80, dark) / (1.0 + 1.7 * l);
+        amount *= 1.0 - page(y);
+    }
+    // Dither, last of all, so the long gradients have no steps: noise of one level of the screen to either side.
+    color = mix(under.rgb, clamp(color, 0.0, 1.0), amount) + (hash2(xy) + hash2(xy + 41.0) - 1.0) / 255.0;
+    float alpha = mix(under.a, 1.0, amount);
+    return half4(float4(clamp(color, 0.0, alpha), alpha));
+}

@@ -1,7 +1,7 @@
 {
 	"repo": "mtwabpin/kolahal-scripts",
-	"branch": "1.18.0",
-	"commit": "d791534f14100cf2bd7361af699d75a625daa7f1",
+	"branch": "1.19.0",
+	"commit": "602baa762d83eb7a6a86348ce591e665dc28e436",
 	"files": {
 		"scripts/2048.lua": "374a76c1bcabd63f96a02b95119b68d26509905c2e57499e842c76cfa3dd42f1",
 		"scripts/app-time.lua": "d1d7b42d499289e1ddb428e2257f0eb00fd6d7d5b1d1efc9ad452373f96b49e2",
@@ -229,6 +229,7 @@
 		"shaders/mycelium.agsl": "f74360a1c9255eedec0ef4fcc3ff520fcf3fb7444010a67b2e30ab613be728d6",
 		"shaders/nautilus.agsl": "e0c6023276edf9982fbee7877961157a8c6a559bbc73f94ae3061948adf6c363",
 		"shaders/neurons.agsl": "c5908ab88b6c9d00c5d51b8307c278ecf41e9e5e034c4aa503fec6e58723a29d",
+		"shaders/night-pine.agsl": "ad74eee83b9e9fabebae7a6902e7f9562d249d57d00980e9bfc1c59e3ca81b71",
 		"shaders/night.agsl": "fde4e2b6a52fe071f00ff613d864743316cfcc3c2c9a3dc0f6dacc16ce964f73",
 		"shaders/northern-lights.agsl": "8d9fd918582c5eba041244e54f6ad9c573cbd44419d191df1347cc5dfd7ccc5b",
 		"shaders/openwork.agsl": "6a6eac2399c87bcea0e1e0494be07fc8fdcc0c362589e0a529544377a139e025",
@@ -259,6 +260,7 @@
 		"shaders/shoal.agsl": "3a614d5d8fed7ac37242e4426aa401f0505f2a2d0942439b1cd433584aa396fe",
 		"shaders/siphonophore.agsl": "b793e45531fe267aa4df456088c46708d360537a6c6ffa6300140cd0db907cc7",
 		"shaders/slime-mold.agsl": "e7cdfa774f5f853634909eb00a46640d34ff010503afe7b40fea2c15784e69bd",
+		"shaders/snowed-in.agsl": "a1c8319c595dca23fba4462bd9c1d82cc0d6947ba0e3cfafea89a1fe4aa5aa3b",
 		"shaders/snowfall.agsl": "e88e18c4e2e693059b4008b2cdd6ca4fd3229dbf640f752e436bd0b00084d519",
 		"shaders/spill.agsl": "b98b82ab2db016e69bdcb2441385c4bd5700a8b130051dd5d97ff311bebc6933",
 		"shaders/stained-glass.agsl": "2b32322bfcec233f4c324e671d6e9309faaadf6d98bd1f1e4b8f69a10664c8d8",
