@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 03:57]
+// LAST_UPDATED: [2026-12-26 Sat 09:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.notifications
 
@@ -12,7 +12,6 @@ import com.mtwabpin.kolahal.apps.PrivateSpace
 import com.mtwabpin.kolahal.apps.ProfileKind
 import com.mtwabpin.kolahal.apps.ProfileMemory
 import com.mtwabpin.kolahal.control.MediaRepository
-import com.mtwabpin.kolahal.data.Lab
 import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogKind
 import com.mtwabpin.kolahal.data.LogRepository
@@ -54,10 +53,7 @@ class KolahalNotificationListener : NotificationListenerService() {
         instance = WeakReference(this)
         val active = runCatching { activeNotifications }.getOrNull().orEmpty()
         val accepted = active.filter(::accept).map { it to toNotif(it) }
-        NotificationStore.replaceAll(
-            accepted.map { (sbn, n) -> n to sbn.notification.contentIntent },
-            accepted.mapNotNull { (sbn, n) -> NotifActions.of(sbn.notification)?.let { n.key to it } }.toMap(),
-        )
+        NotificationStore.replaceAll(accepted.map { (sbn, n) -> n to sbn.notification.contentIntent })
         // The notifications still showing were logged when they arrived, before access was removed or
         // the process ended. So an unchanged re-post of one of them isn't a new line.
         accepted.forEach { (sbn, n) ->
@@ -71,12 +67,6 @@ class KolahalNotificationListener : NotificationListenerService() {
         followReaders()
         // If access was turned off and on again, now playing listens to media sessions again.
         MediaRepository.get(this).reconnect()
-    }
-
-    /** Reads what the notifications showing offer: their reply boxes and buttons. */
-    private fun readOffers() {
-        val active = runCatching { activeNotifications }.getOrNull() ?: return
-        NotificationStore.offerAll(active.filter(::accept).mapNotNull { sbn -> NotifActions.of(sbn.notification)?.let { sbn.key to it } }.toMap())
     }
 
     private var mirrorJob: kotlinx.coroutines.Job? = null
@@ -161,7 +151,6 @@ class KolahalNotificationListener : NotificationListenerService() {
 
     override fun onListenerDisconnected() {
         if (instance?.get() === this) instance = null
-        NotificationStore.forgetActions()
         // Access was removed or the listener was unbound. Don't leave a copy of other apps'
         // notifications on disk.
         readersJob?.cancel()
@@ -187,7 +176,7 @@ class KolahalNotificationListener : NotificationListenerService() {
         // Android may not list the private space for Kolahal (it isn't the home app): the space's lines hide by this.
         if (private) ProfileMemory.get(this).remember(mapOf(n.userSerial to ProfileKind.PRIVATE))
         val shown = NotificationStore.find(n.key)?.takeIf { !it.removed }
-        NotificationStore.put(n, sbn.notification.contentIntent, NotifActions.of(sbn.notification))
+        NotificationStore.put(n, sbn.notification.contentIntent)
         val extras = sbn.notification.extras
         // Download/upload progress and "alert once" updates re-post the same key many times a
         // second. Keep the store up to date, but don't flood the log or fire scripts for each update.
@@ -402,11 +391,6 @@ class KolahalNotificationListener : NotificationListenerService() {
 
         @Volatile
         private var instance: WeakReference<KolahalNotificationListener>? = null
-
-        /** Lab's `reply` was turned on or off: what the notifications showing offer is read, or all of it dropped. */
-        fun followReply() {
-            if (Lab.has(Lab.Feature.REPLY)) connected?.readOffers() else NotificationStore.dropActions()
-        }
 
         /** The connected listener, if the user granted access and the system bound it. */
         internal val connected: KolahalNotificationListener? get() = instance?.get()

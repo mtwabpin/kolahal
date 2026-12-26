@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 14:52]
+// LAST_UPDATED: [2026-12-26 Sat 09:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -40,7 +40,7 @@ class DispatchNamesTest {
     /** The string labels of the `when (name)` in `execute`, read from the source. */
     private val dispatched: Set<String> by lazy { labels("""(?:\s+if\s.*)?""").toSet() }
 
-    /** Those with no condition of their own (`"reply" if …`): these are commands whatever the Lab switches say. */
+    /** Those with no condition of their own (`"data" if …`): these are commands whatever the Lab switches say. */
     private val always: Set<String> by lazy { labels("").toSet() }
 
     /** The labels whose line goes on with [condition] before its arrow. */

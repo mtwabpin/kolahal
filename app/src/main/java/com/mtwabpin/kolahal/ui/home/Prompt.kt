@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 13:36]
+// LAST_UPDATED: [2026-12-26 Sat 09:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -70,7 +70,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.offset
 import androidx.compose.ui.unit.sp
 import com.mtwabpin.kolahal.R
-import com.mtwabpin.kolahal.data.Lab
 import com.mtwabpin.kolahal.terminal.KeyBarKey
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.noAutofill
@@ -291,8 +290,6 @@ internal fun Prompt(
     wait: KeyboardWait,
     keyboardUp: () -> Boolean,
 ) {
-    // An Enter that may send a `reply` (Lab) is the press itself, not the key held down ([repeated]), on a line that no preview covers.
-    fun reads(repeated: Boolean) = !Lab.has(Lab.Feature.REPLY) || !repeated && previewText == null
     val promptStyle = Term.promptText.copy(fontSize = (Term.fontSize + 2).sp)
     // Use drawn icons, like the header does. As text, ✕ and ⌨ come from a fallback symbol font
     // and look hand-drawn.
@@ -389,7 +386,7 @@ internal fun Prompt(
                 keyboardType = if (imeSuggestions) KeyboardType.Text else KeyboardType.Password,
                 imeAction = ImeAction.Go,
             ),
-            keyboardActions = KeyboardActions(onGo = { if (reads(repeated = false)) vm.submit() }),
+            keyboardActions = KeyboardActions(onGo = { vm.submit() }),
             modifier = Modifier.noAutofill()
                 .weight(1f)
                 // Where the field is on the line, for the double tap. Kept without state: nothing is drawn from it.
@@ -420,8 +417,7 @@ internal fun Prompt(
                         }
 
                         e.key == Key.Enter || e.key == Key.NumPadEnter -> {
-                            if (reads(repeated = e.nativeKeyEvent.repeatCount > 0)) vm.submit()
-                            true
+                            vm.submit(); true
                         }
 
                         e.isCtrlPressed && e.key == Key.L -> {

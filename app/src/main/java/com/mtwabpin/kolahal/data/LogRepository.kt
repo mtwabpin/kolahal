@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-26 Sat 09:42]
+// LAST_UPDATED: [2026-12-26 Sat 09:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -603,7 +603,7 @@ class LogRepository private constructor(private val context: Context) {
         markTyped(LogContext.USER, serial.toString())
     }
 
-    /** Marks the typed line being run on this thread as one that says something to somebody ([LogContext.PERSONAL]). */
+    /** Marks the typed line being run on this thread as one that repeats somebody's words ([LogContext.PERSONAL]). */
     fun markPersonal() = markTyped(LogContext.PERSONAL, "1")
 
     /** Sets [key] to [value] in the context of the typed line being run on this thread, if there is one. */

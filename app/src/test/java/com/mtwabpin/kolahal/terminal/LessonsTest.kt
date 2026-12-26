@@ -1,11 +1,9 @@
-// LAST_UPDATED: [2026-12-25 Fri 09:48]
+// LAST_UPDATED: [2026-12-26 Sat 09:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
-import com.mtwabpin.kolahal.commands.Chains
 import com.mtwabpin.kolahal.commands.CalcLine
 import com.mtwabpin.kolahal.commands.CommandCatalog
-import com.mtwabpin.kolahal.commands.LabCommands
 import com.mtwabpin.kolahal.commands.LogFilter
 import com.mtwabpin.kolahal.control.ControlArgs
 import com.mtwabpin.kolahal.data.Keys
@@ -89,17 +87,6 @@ class LessonsTest {
             "note", "search", "wiki", "alias", "tts", "cal", "apps", "history", "font" -> true
             else -> CommandCatalog.COMMANDS.single { it.name == name }.let { spec -> w.all { it in spec.usage || it in spec.args } }
         }
-    }
-
-    /** Lab's `reply` sends a message to somebody: no lesson has you try it, and none is learned by it. */
-    @Test
-    fun noLessonSendsAReply() = withLab(*Lab.Feature.entries.toTypedArray()) {
-        assertTrue(LabCommands.isReply("reply"))
-        for (lesson in all) for (line in listOf(lesson.example, lesson.also.second) + lesson.used) {
-            assertFalse(line, Chains.split(line).any { LabCommands.isReply(it.substringBefore(' ')) })
-        }
-        assertNull(Lessons.named(all, "reply"))
-        assertEquals(emptyList<String>(), known("reply Sam todo milk", "reply 1 cal"))
     }
 
     /** Short enough for one line of a narrow phone, and no sentence after a sentence. */

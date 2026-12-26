@@ -46,8 +46,6 @@ import com.mtwabpin.kolahal.data.ScriptRepository
 import com.mtwabpin.kolahal.data.StatusLine
 import com.mtwabpin.kolahal.data.StatusLines
 import com.mtwabpin.kolahal.data.Stores
-import com.mtwabpin.kolahal.notifications.Replies
-import com.mtwabpin.kolahal.notifications.ReplyTo
 import com.mtwabpin.kolahal.productivity.NoteStore
 import com.mtwabpin.kolahal.script.FormRequest
 import com.mtwabpin.kolahal.script.FormRuns
@@ -1129,12 +1127,6 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
         override suspend fun run(line: String) {
             processor.run(line)
         }
-
-        override suspend fun runReply(line: String, chat: String) {
-            processor.run(line, chat = chat)
-        }
-
-        override fun meant(line: String, before: ReplyTo.Meant?) = Replies.meant(context, line, before)
 
         override suspend fun launch(app: AppEntry) {
             processor.launch(app)
@@ -2291,13 +2283,6 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
     override fun offerUndo(text: String, undo: () -> Unit) {
         viewModelScope.launch(Dispatchers.Main) {
             offerUndo(UndoOffer(text) { viewModelScope.launch(deleteIo) { runCatching(undo) } })
-        }
-    }
-
-    override fun fillPrompt(line: String) {
-        viewModelScope.launch(Dispatchers.Main) {
-            if (input.text.isBlank()) prompt.fill(line)
-            _events.tryEmit(UiEvent.FocusPrompt)
         }
     }
 

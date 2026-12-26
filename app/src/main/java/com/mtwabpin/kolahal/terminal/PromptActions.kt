@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:49]
+// LAST_UPDATED: [2026-12-26 Sat 09:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -9,7 +9,6 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import com.mtwabpin.kolahal.apps.AppEntry
 import com.mtwabpin.kolahal.commands.InstantRun
-import com.mtwabpin.kolahal.notifications.ReplyTo
 import com.mtwabpin.kolahal.terminal.commands.Aliases
 import com.mtwabpin.kolahal.terminal.tty.CellWidth
 
@@ -18,7 +17,7 @@ import com.mtwabpin.kolahal.terminal.tty.CellWidth
  * launch and Enter. The view model holds one as `prompt`, and gives access to the command queue
  * and the settings through [Host].
  */
-class PromptActions(private val host: Host, private val clockMs: () -> Long = { System.nanoTime() / 1_000_000 }) {
+class PromptActions(private val host: Host) {
     /** What the prompt needs from the view model. */
     interface Host {
         /** Runs [block] on the serial command queue. */
@@ -58,33 +57,13 @@ class PromptActions(private val host: Host, private val clockMs: () -> Long = { 
         /** Runs [line] as a typed command. It is called on the command queue. */
         suspend fun run(line: String)
 
-        /**
-         * Runs [line], a `reply` that the user pressed Enter on while the prompt named the chat with the notification
-         * [chat]: only such a line may send words to somebody, and only to that chat.
-         */
-        suspend fun runReply(line: String, chat: String) = run(line)
-
-        /** The chat that [line] names, for a `reply` ([ReplyTo.meant]), or null. [before]: what it was a letter ago. */
-        fun meant(line: String, before: ReplyTo.Meant?): ReplyTo.Meant? = null
-
         /** Opens [app]. It is called in [opening]. */
         suspend fun launch(app: AppEntry)
     }
 
     /** The line in the prompt, with its cursor. */
-    var input: TextFieldValue
-        get() = shown
-        private set(value) {
-            if (value.text != shown.text) meant = host.meant(value.text, meant)
-            shown = value
-        }
-    private var shown by mutableStateOf(TextFieldValue(""))
-
-    /** The chat the line in the prompt names, for a `reply`: the one that Enter sends it to, or nobody. */
-    private var meant: ReplyTo.Meant? = null
-
-    /** A line that came into the prompt by itself, and until when an Enter isn't yet one on that line ([cameByItself]). */
-    private var arrived: Pair<String, Long>? = null
+    var input by mutableStateOf(TextFieldValue(""))
+        private set
 
     /**
      * The preview of a line that was just entered. It stays until the command has run; otherwise
@@ -134,13 +113,12 @@ class PromptActions(private val host: Host, private val clockMs: () -> Long = { 
     /**
      * When [text] is an eager alias's name ([Host.eager]), puts what it stands for in the
      * prompt, the cursor at the end, and true. What follows is what typing that line does; with
-     * [Aliases.RET] at its end, Enter is pressed too ([submit]), but not by the user: such a line sends nothing to anybody.
+     * [Aliases.RET] at its end, Enter is pressed too ([submit]).
      */
     private fun eager(text: String): Boolean {
         val (line, enter) = Aliases.typed(host.eager(text) ?: return false)
         input = TextFieldValue(line, TextRange(line.length))
-        cameByItself(line)
-        if (enter) submit(byUser = false) else afterTyping(line, forward = true, typed = true)
+        if (enter) submit() else afterTyping(line, forward = true, typed = true)
         return true
     }
 
@@ -173,10 +151,8 @@ class PromptActions(private val host: Host, private val clockMs: () -> Long = { 
      * The line runs as it is ([asTyped]) when it ran once already: Run again in the log, or a line recalled
      * with ↑ or ↓ and not edited, so an old `script run he` doesn't reach another script now. Once it is
      * edited, Enter goes by the highlight again. A failure in working it out runs the line as typed.
-     *
-     * [byUser]: the user pressed Enter on the line, rather than Run again or an eager alias: a `reply` is sent on nothing else ([Host.runReply]).
      */
-    fun submit(asTyped: Boolean = false, byUser: Boolean = !asTyped) {
+    fun submit(asTyped: Boolean = false) {
         val line = input.text
         // Enter in a log search hides the keyboard to make room for the results. Results are tapped, not run.
         if (searchWords(line) != null) {
@@ -185,9 +161,6 @@ class PromptActions(private val host: Host, private val clockMs: () -> Long = { 
         }
         // Any edit of a recalled line sets the index back to -1 (onInputChange, insert, deleteBackward, setText).
         val recalled = historyIndex != -1
-        // An Enter pressed as the line came is about the line before it: held down, or tapped twice.
-        val seen = arrived?.let { (text, until) -> text != line || clockMs() >= until } ?: true
-        val chat = meant?.key?.takeIf { byUser && seen }
         val run = if (asTyped || recalled || line.isBlank()) line
         else runCatching { host.enterLine(line) }.getOrNull() ?: line
         entered = host.livePreview(run, asTyped = true)
@@ -196,7 +169,7 @@ class PromptActions(private val host: Host, private val clockMs: () -> Long = { 
         if (line.isBlank()) return
         host.io {
             try {
-                if (chat != null) host.runReply(run, chat) else host.run(run)
+                host.run(run)
             } finally {
                 entered = null
             }
@@ -351,19 +324,7 @@ class PromptActions(private val host: Host, private val clockMs: () -> Long = { 
     /** Sets a new line in the prompt. ↑ and ↓ start again from it. */
     fun setText(text: String) {
         historyIndex = -1
-        // Another line, though it may begin with the same name.
-        meant = null
         recall(text)
-    }
-
-    /** Puts [line] in the prompt by itself, for the user to read and enter: not for a tap, which shows what it does. */
-    fun fill(line: String) {
-        setText(line)
-        cameByItself(line)
-    }
-
-    private fun cameByItself(line: String) {
-        arrived = line to clockMs() + READ_MS
     }
 
     private fun recall(text: String) {
@@ -375,8 +336,5 @@ class PromptActions(private val host: Host, private val clockMs: () -> Long = { 
         const val EMOJI_STYLE = '\uFE0F'
 
         const val LINE_BREAKS = "\n\r\u0085\u2028\u2029"
-
-        /** How long after a line came by itself an Enter isn't taken for one on that line. */
-        const val READ_MS = 700L
     }
 }

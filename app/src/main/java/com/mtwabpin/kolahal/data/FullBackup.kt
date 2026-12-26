@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:33]
+// LAST_UPDATED: [2026-12-26 Sat 09:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -15,7 +15,6 @@ import com.mtwabpin.kolahal.apps.AppPrefs
 import com.mtwabpin.kolahal.apps.ProfileMemory
 import com.mtwabpin.kolahal.commands.Chains
 import com.mtwabpin.kolahal.commands.InstantRun
-import com.mtwabpin.kolahal.commands.LabCommands
 import com.mtwabpin.kolahal.commands.TtyCommands
 import com.mtwabpin.kolahal.data.FullBackup.APP_PREFS
 import com.mtwabpin.kolahal.data.FullBackup.PREFS
@@ -385,10 +384,9 @@ object FullBackup {
 
     /**
      * Lines with other people's messages and numbers stay on the device: notifications, calls,
-     * anything that carries a number, and the `call` and `sms` lines you type ([toSomeone]), `reply` lines too
-     * ([LogContext.PERSONAL] marks them, for after Lab's switch is off). Lines from a private
-     * space also stay. They are found by the profile's serial ([isPrivate], [ProfileMemory.privateCheck]),
-     * or by the `[S]` after the app's name.
+     * anything that carries a number, lines that repeat somebody's words ([LogContext.PERSONAL]), and the `call`
+     * and `sms` lines you type ([toSomeone]). Lines from a private space also stay. They are found by the profile's
+     * serial ([isPrivate], [ProfileMemory.privateCheck]), or by the `[S]` after the app's name.
      */
     internal fun private(row: Map<String, Any?>, aliases: Map<String, String> = emptyMap(), isPrivate: (Long) -> Boolean): Boolean {
         val text = row["text"] as? String ?: ""
@@ -401,13 +399,13 @@ object FullBackup {
     }
 
     /**
-     * Whether a typed [line] calls, texts or answers someone, in any command of a `&&` chain: it holds their name, and
-     * what an `sms` or a `reply` says. A first word of [aliases] counts as what it stands for (`m = sms Mom`), a few aliases deep.
+     * Whether a typed [line] calls or texts someone, in any command of a `&&` chain: it holds their name, and what an
+     * `sms` says. A first word of [aliases] counts as what it stands for (`m = sms Mom`), a few aliases deep.
      */
     internal fun toSomeone(line: String, aliases: Map<String, String> = emptyMap(), depth: Int = 0): Boolean =
         Chains.split(line).any { command ->
             val head = command.substringBefore(' ')
-            InstantRun.canonical(head).let { it in TYPED_TO_SOMEONE || LabCommands.isReply(it) } ||
+            InstantRun.canonical(head) in TYPED_TO_SOMEONE ||
                 depth < MAX_ALIASES && (aliases[head] ?: aliases[head.lowercase()])?.let { toSomeone(it, aliases, depth + 1) } == true
         }
 

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:49]
+// LAST_UPDATED: [2026-12-26 Sat 09:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -6,7 +6,6 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import com.mtwabpin.kolahal.apps.AppEntry
 import com.mtwabpin.kolahal.commands.InstantRun
-import com.mtwabpin.kolahal.notifications.ReplyTo
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -20,12 +19,6 @@ class PromptActionsTest {
         val queued = mutableListOf<suspend () -> Unit>()
         val events = mutableListOf<UiEvent>()
         val ran = mutableListOf<String>()
-
-        /** The replies that may be sent, with their chat. They are in [ran] too. */
-        val replies = mutableListOf<Pair<String, String>>()
-
-        /** The notification of the chat that a `reply` names now, or null for nobody. */
-        var chat: String? = "key"
 
         /** The lines instant launch was asked about. */
         val asked = mutableListOf<String>()
@@ -86,14 +79,6 @@ class PromptActionsTest {
             ran += line
         }
 
-        override suspend fun runReply(line: String, chat: String) {
-            replies += line to chat
-            run(line)
-        }
-
-        override fun meant(line: String, before: ReplyTo.Meant?) =
-            chat?.takeIf { line.startsWith("reply sam") }?.let { before ?: ReplyTo.Meant("sam", it) }
-
         override suspend fun launch(app: AppEntry) {}
 
         /** Runs what is on the queue, in order. */
@@ -103,8 +88,7 @@ class PromptActionsTest {
     }
 
     private val host = FakeHost()
-    private var now = 10_000L
-    private val prompt = PromptActions(host) { now }
+    private val prompt = PromptActions(host)
 
     /** Types [text] one character at a time, at the end of the line. */
     private fun type(text: String) = text.forEach { c ->
@@ -469,76 +453,12 @@ class PromptActionsTest {
         assertEquals("hh", prompt.input.text)
     }
 
-    /** Only the user's own Enter sends a `reply`: not Run again, nor an eager alias's RET. */
-    @Test
-    fun onlyTheUsersEnterCountsAsEntered() {
-        type("reply sam hi")
-        prompt.submit()
-        host.drain()
-        assertEquals(listOf("reply sam hi" to "key"), host.replies)
-        prompt.setText("reply sam hi")
-        prompt.submit(asTyped = true)
-        host.eagerAliases = mapOf("brb" to "reply sam back soon RET")
-        type("brb")
-        host.drain()
-        assertEquals(listOf("reply sam hi", "reply sam hi", "reply sam back soon"), host.ran)
-        assertEquals(listOf("reply sam hi" to "key"), host.replies)
-    }
-
-    /** A line that came by itself is sent only by an Enter pressed once it could be read, not by one held down or tapped twice. */
-    @Test
-    fun anEnterAsALineComesDoesNotSendIt() {
-        prompt.fill("reply sam hi")
-        now += 300
-        prompt.submit()
-        host.drain()
-        assertEquals(listOf("reply sam hi"), host.ran)
-        assertEquals(emptyList<Any>(), host.replies)
-        prompt.fill("reply sam hi")
-        now += 1_000
-        prompt.submit()
-        host.drain()
-        assertEquals(listOf("reply sam hi" to "key"), host.replies)
-        // An eager alias's words come by themselves too.
-        host.eagerAliases = mapOf("brb" to "reply sam back soon")
-        type("brb")
-        prompt.submit()
-        host.drain()
-        assertEquals(1, host.replies.size)
-        // Typed on, the line is the user's.
-        type("brb")
-        type(" ok")
-        prompt.submit()
-        host.drain()
-        assertEquals("reply sam back soon ok" to "key", host.replies.last())
-    }
-
-    /** The chat is the one the line named as it was typed, not one of the same name that came since. Another line starts afresh. */
-    @Test
-    fun aReplyGoesToTheChatTheLineNamed() {
-        type("reply sam")
-        host.chat = "other"
-        type(" hi")
-        prompt.submit()
-        host.drain()
-        assertEquals(listOf("reply sam hi" to "key"), host.replies)
-        prompt.setText("reply sam hi")
-        prompt.submit()
-        host.drain()
-        assertEquals("reply sam hi" to "other", host.replies.last())
-        host.chat = null
-        type("reply sam hi")
-        prompt.submit()
-        host.drain()
-        assertEquals("nobody was named", 2, host.replies.size)
-    }
-
     /** Line breaks in pasted text become spaces: the one line shows all of it. */
     @Test
     fun pastedLinesBecomeOne() {
-        val text = "reply sam hi\nthere\r\nyou"
+        val text = "note sam hi\nthere\r\nyou"
         prompt.onInputChange(TextFieldValue(text, TextRange(text.length)))
-        assertEquals("reply sam hi there  you", prompt.input.text)
+        assertEquals("note sam hi there  you", prompt.input.text)
         assertEquals(TextRange(text.length), prompt.input.selection)
     }
 

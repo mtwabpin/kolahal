@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-26 Sat 09:42]
+// LAST_UPDATED: [2026-12-26 Sat 09:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal
 
@@ -31,7 +31,6 @@ import com.mtwabpin.kolahal.data.SharedSettings
 import com.mtwabpin.kolahal.data.Singleton
 import com.mtwabpin.kolahal.data.Stores
 import com.mtwabpin.kolahal.feeds.FeedScheduler
-import com.mtwabpin.kolahal.notifications.KolahalNotificationListener
 import com.mtwabpin.kolahal.notifications.NotifIcons
 import com.mtwabpin.kolahal.notify.Notifier
 import com.mtwabpin.kolahal.productivity.NoteStore
@@ -376,16 +375,6 @@ class LauncherApp : Application(), Configuration.Provider {
         scope.launch {
             config.version.map { config[Keys.SHADER_FADE] }.distinctUntilChanged()
                 .collect { runCatching { ShaderParams.readFade(this@LauncherApp) } }
-        }
-        // What notifications let you answer is held only while Lab's `reply` is on. While it is off every change drops it: on
-        // and off again within a moment come here as one change, from off to off.
-        scope.launch {
-            var on = false
-            config.version.collect {
-                val was = on
-                on = Lab.has(config, Lab.Feature.REPLY)
-                if (!on || !was) runCatching { KolahalNotificationListener.followReply() }
-            }
         }
         // The log is trimmed now, and whenever `log.keep-lines` changes.
         scope.launch {

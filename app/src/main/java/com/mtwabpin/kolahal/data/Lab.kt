@@ -78,15 +78,6 @@ object Lab {
             ),
         ),
 
-        /** `reply`, and Reply and the notification's own buttons in the sheet of a notification's line (`ReplyCommands`, in terminal). */
-        REPLY(
-            switch = Switch(
-                "reply",
-                "Reply to messages",
-                "Answer a message from the prompt with reply, through its notification.\nTap and hold a notification's line for Reply and the notification's own buttons",
-            ),
-        ),
-
         /** A tap on the line that names a day in the log opens a calendar of the days with lines, and the log goes to one (`LogDays`, in terminal). */
         LOG_DAYS(
             switch = Switch(

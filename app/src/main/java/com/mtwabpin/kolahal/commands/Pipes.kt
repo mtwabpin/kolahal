@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 14:59]
+// LAST_UPDATED: [2026-12-26 Sat 09:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -25,7 +25,7 @@ import java.util.concurrent.atomic.AtomicInteger
  *   ([keepsItsWords]). So `grep head|tail` is one pattern.
  * - Error lines always pass through.
  * - Output that a command prints later (network replies, scripts) is not captured.
- * - `t` keeps its whole line, `|` included: Termux's shell runs it. So does `reply`: it is a message.
+ * - `t` keeps its whole line, `|` included: Termux's shell runs it.
  * - At the end of the line, a [TAKERS] name takes what is left: `help | grep feed | copy`.
  * - The [TAKERS], `tac` and most options of the filters are Lab's Answers ([Lab.Feature.ANSWERS]). Without it they are text.
  */
@@ -92,7 +92,7 @@ object Pipes {
         if (!Lab.has(Lab.Feature.ANSWERS)) return null
         val (before, typed) = AT_A_PIPE.matchEntire(line)?.destructured ?: return null
         val command = InstantRun.canonical(line.trimStart().substringBefore(' ').substringBefore('|'))
-        if (wholeLine(command) || line.trimStart().startsWith("=")) return null
+        if (command in WHOLE_LINE || line.trimStart().startsWith("=")) return null
         if (inOwnText(command, split(before.trimEnd().removeSuffix("|")))) return null
         val names = (SHOWN_HELP + TAKERS).filter { it.key.startsWith(typed) && it.key != typed }.toList()
         return if (names.isEmpty()) null else before to names
@@ -114,13 +114,11 @@ object Pipes {
         return t.startsWith("=") || InstantRun.canonical(t.substringBefore(' ')) in KEEP_WORDS || t.count { it == '"' } % 2 == 1 || t.count { it == '\'' } % 2 == 1
     }
 
-    /** Commands whose whole line is theirs: `t` hands it to Termux's shell, its own `|` included, and `reply` to somebody. */
+    /** Commands whose whole line is theirs: `t` hands it to Termux's shell, its own `|` included. */
     private val WHOLE_LINE = setOf("t")
 
-    private fun wholeLine(command: String) = command in WHOLE_LINE || LabCommands.isReply(command)
-
     fun split(line: String): List<String> {
-        if (wholeLine(InstantRun.canonical(line.trimStart().substringBefore(' ')))) return listOf(line.trim()).filter { it.isNotEmpty() }
+        if (InstantRun.canonical(line.trimStart().substringBefore(' ')) in WHOLE_LINE) return listOf(line.trim()).filter { it.isNotEmpty() }
         val stages = ArrayList<String>()
         var start = 0
         val more = Lab.has(Lab.Feature.ANSWERS)

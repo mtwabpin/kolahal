@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 21:03]
+// LAST_UPDATED: [2026-12-26 Sat 09:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -213,9 +213,8 @@ data class LogContext(val values: Map<String, String> = emptyMap()) {
         const val PHOTO = "photo"
 
         /**
-         * The line names somebody the user wrote to (`reply`), or repeats the words of a line from somebody (a
-         * reminder of a message): it stays out of backups, as a notification's line does, and a copy of it is marked
-         * sensitive.
+         * The line repeats the words of a line from somebody (a reminder of a message): it stays out of backups, as a
+         * notification's line does, and a copy of it is marked sensitive.
          */
         const val PERSONAL = "personal"
 

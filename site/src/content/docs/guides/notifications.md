@@ -24,8 +24,6 @@ What you can do with a line:
 - **Tap** it to open the notification. If the notification is gone, the app opens.
 - **Long-press** it to dismiss it while it still shows, mute the app, or copy the text. In a chat, only the line of
   the message the notification shows now can dismiss it.
-- <Lab feature="reply" /> **Reply** in the long-press sheet [answers the message](#replying-to-a-message). The notification's own buttons,
-  such as **Mark as read**, are there too while it is showing.
 - **Remind me…** in the long-press sheet [reminds you of it](/guides/productivity/#from-a-line-in-the-log).
 - **Delete** it, with the [swipe](/guides/gestures/) that deletes a line or **Delete** in the long-press
   sheet. The notification is dismissed too, so it also goes from the notification shade. See
@@ -81,32 +79,6 @@ unmute whatsapp
   a few.
 - The mute ends by itself, also after a restart of the phone.
 - Without a time, the app stays muted until you unmute it. `notifs mute` takes a time too.
-
-### Replying to a message <Lab feature="reply" />
-
-`reply` answers a message through its notification, as the reply box in the notification shade does. The app doesn't open.
-
-```sh
-reply                         # who can be answered, newest first
-reply sam Yes, Friday works   # answer Sam
-```
-
-- After `reply` and a space, the suggestions show who can be answered, with the app and how the message begins.
-  Tap one to put the name in the prompt, then type your answer.
-- **Reply** in the long-press sheet of a message's line puts the name in the prompt too.
-- The answer is sent when you press Enter, and only then. Aliases, gestures, buttons and **Run again** put the line in the
-  prompt, where it waits for you. Plugins can't send a reply.
-- The log then says who it went to and through which app: `Sent to Sam · Messages`. Kolahal hands the text to the app, and
-  can't see whether it arrived.
-- Kolahal doesn't guess. If you typed only the start of a name, it puts the whole name in the prompt, and the next Enter
-  sends. If several people or chats fit, it lists them, and you tap one.
-- Two chats with the same name get a number, for example `reply Sam#4170 Yes`. The suggestions fill it in.
-- A group chat is marked as a group, and needs its whole name. Everyone in it gets your answer.
-- It works while the notification is there. Once it is gone, Kolahal says so and puts your text back in the prompt.
-- Notifications without a reply box aren't offered. Those of hidden apps, a paused work profile and a locked private space
-  aren't either.
-- The line you type stays in the log, as every command does. It is left out of [backups](/guides/backup/#backup-file), and so
-  are the lines that say who you answered.
 
 ### Deleting a line dismisses its notification
 

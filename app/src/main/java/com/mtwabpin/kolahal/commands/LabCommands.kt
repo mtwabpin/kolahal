@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-26 Sat 09:45]
+// LAST_UPDATED: [2026-12-26 Sat 09:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -16,26 +16,7 @@ object LabCommands {
     /** A command that [feature] adds to the catalog, after the command [after] there and in `help`. */
     private class New(val feature: Lab.Feature, val after: String, val spec: CommandSpec)
 
-    private val NEW: List<New> = listOf(
-        New(
-            Lab.Feature.REPLY, "sms",
-            CommandSpec(
-                "reply",
-                "reply [<who> <text>]",
-                "Answer a message through its notification, without opening its app",
-                short = "Answer a message",
-                args = "<who> <text>",
-                uses = listOf(
-                    "reply" to "who can be answered: messages whose notification is still there",
-                    "reply <who> <text>" to "send the text through the notification's app, once you press Enter",
-                ),
-                sensitive = true,
-            ),
-        ),
-    )
-
-    /** Whether [command] is `reply`, while Lab has it: the whole line after it is a message, no part of it a command or a filter. */
-    fun isReply(command: String): Boolean = command.equals("reply", ignoreCase = true) && Lab.has(Lab.Feature.REPLY)
+    private val NEW: List<New> = emptyList()
 
     /** What a feature changes in the words of [command] ([to]), as the features before it left them. */
     private class Edit(val feature: Lab.Feature, val command: String, val to: CommandSpec.() -> CommandSpec)

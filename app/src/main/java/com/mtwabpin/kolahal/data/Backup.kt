@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 04:01]
+// LAST_UPDATED: [2026-12-26 Sat 09:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -9,7 +9,6 @@ import com.mtwabpin.kolahal.apps.ProfileMemory
 import com.mtwabpin.kolahal.commands.Chains
 import com.mtwabpin.kolahal.commands.CommandCatalog
 import com.mtwabpin.kolahal.commands.InstantRun
-import com.mtwabpin.kolahal.commands.LabCommands
 import com.mtwabpin.kolahal.commands.TtyCommands
 import com.mtwabpin.kolahal.data.Backup.Companion.REVIEW
 import com.mtwabpin.kolahal.script.Files
@@ -741,7 +740,7 @@ class Backup(private val context: Context) {
         internal fun toReview(body: String): Boolean =
             Chains.split(body).flatMap { it.split('|') }.any { part ->
                 val line = part.trim()
-                line.startsWith("=") || InstantRun.canonical(line.substringBefore(' ').lowercase()).let { it in REVIEW || LabCommands.isReply(it) }
+                line.startsWith("=") || InstantRun.canonical(line.substringBefore(' ').lowercase()) in REVIEW
             }
 
         /**

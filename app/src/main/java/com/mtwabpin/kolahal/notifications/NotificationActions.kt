@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 03:57]
+// LAST_UPDATED: [2026-12-26 Sat 09:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.notifications
 
@@ -71,50 +71,6 @@ object NotificationActions {
         return sent
     }
 
-    /** How sending an answer ended ([reply]). */
-    enum class Sent {
-        /** The app has the text. Whether it reached anyone only the app knows. */
-        HANDED,
-
-        /** The notification isn't there any more, or it is another chat's now. */
-        GONE,
-
-        /** The app took its reply box back: the notification has none now, or Android says the action is canceled. */
-        REFUSED,
-
-        /** Kolahal can't see the notifications now, so it can't tell whether this one is there. */
-        UNKNOWN,
-    }
-
-    /**
-     * Hands [text] to the app of [target]'s notification, through the notification's own reply box, as the shade
-     * does. The notification is asked for again first: it must still be there and still be this chat's, as an app
-     * may show another chat under the same key. Only `reply` calls this, for a line the user pressed Enter on.
-     */
-    fun reply(context: Context, target: ReplyTarget, text: String): Sent {
-        val now = KolahalNotificationListener.connected?.let { l ->
-            runCatching { l.getActiveNotifications(arrayOf(target.key)) }.getOrNull()
-        } ?: return Sent.UNKNOWN
-        val sbn = now.firstOrNull { it?.key == target.key }
-        if (sbn == null) {
-            NotificationStore.markRemoved(target.key)
-            return Sent.GONE
-        }
-        val box = NotifActions.of(sbn.notification)?.reply ?: return Sent.REFUSED
-        if (box.name != target.name || box.group != target.group) return Sent.GONE
-        return if (send(context, box.intent, box.answer(text))) Sent.HANDED else Sent.REFUSED
-    }
-
-    /**
-     * Presses button [index] of notification [key], called [title]. False when it is gone, isn't that button now, or
-     * was posted again since [postTime]: Delete would then delete a message that the line isn't about.
-     */
-    fun press(context: Context, key: String, index: Int, title: String, postTime: Long): Boolean {
-        if (NotificationStore.find(key)?.postTime != postTime) return false
-        val button = NotificationStore.actions(key)?.buttons?.getOrNull(index)?.takeIf { it.title == title } ?: return false
-        return send(context, button.intent)
-    }
-
     /**
      * Whether [dismiss] can do anything for a line about [key]: its notification still shows, Kolahal may see it, and
      * it is the one the line is [about].
@@ -153,8 +109,8 @@ object NotificationActions {
         return runCatching { listener.cancelAllNotifications() }.isSuccess
     }
 
-    /** Sends [pi], with [fill] put into its intent if the app allows that. False when it was canceled. */
-    private fun send(context: Context, pi: PendingIntent, fill: Intent? = null): Boolean = runCatching {
+    /** Sends [pi]. False when it was canceled. */
+    private fun send(context: Context, pi: PendingIntent): Boolean = runCatching {
         // On Android 14+, the target can start an activity only if we lend it our foreground privilege.
         val options = if (Build.VERSION.SDK_INT >= 34) {
             ActivityOptions.makeBasic().setPendingIntentBackgroundActivityStartMode(
@@ -162,6 +118,6 @@ object NotificationActions {
                 else @Suppress("DEPRECATION") ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED,
             ).toBundle()
         } else null
-        pi.send(context, 0, fill, null, null, null, options)
+        pi.send(context, 0, null, null, null, null, options)
     }.isSuccess
 }

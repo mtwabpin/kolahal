@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 13:36]
+// LAST_UPDATED: [2026-12-26 Sat 09:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -42,7 +42,6 @@ object CommandSearch {
         "allow" to "permission access grant usage notifications accessibility battery exact",
         "toggles" to "quick",
         "tts" to "say read voice",
-        "reply" to "respond message chat notification",
     )
 
     /** More of them, with Lab's Answers ([Lab.Feature.ANSWERS]). */

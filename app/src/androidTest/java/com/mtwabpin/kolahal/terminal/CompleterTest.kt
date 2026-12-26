@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 12:52]
+// LAST_UPDATED: [2026-12-26 Sat 09:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -15,11 +15,7 @@ import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.Lab
 import com.mtwabpin.kolahal.data.Script
 import com.mtwabpin.kolahal.eventually
-import com.mtwabpin.kolahal.notifications.Notif
-import com.mtwabpin.kolahal.notifications.NotifActions
-import com.mtwabpin.kolahal.notifications.NotificationStore
 import com.mtwabpin.kolahal.productivity.Todo
-import com.mtwabpin.kolahal.waitUntil
 import com.mtwabpin.kolahal.withLab
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -55,58 +51,6 @@ class CompleterTest {
         override val reminders = emptyList<com.mtwabpin.kolahal.productivity.Reminder>()
         override val logSources get() = this@CompleterTest.sources
     })
-
-    /** A notification of the Settings app with a reply box, which answers [name]. */
-    private fun canBeAnswered(name: String, text: String): Notif {
-        val pi = android.app.PendingIntent.getBroadcast(
-            context, 0, android.content.Intent("llreply.none").setPackage(context.packageName), android.app.PendingIntent.FLAG_IMMUTABLE,
-        )
-        val serial = context.getSystemService(android.os.UserManager::class.java).getSerialNumberForUser(android.os.Process.myUserHandle())
-        val n = Notif("0|llreply|$name", "com.android.settings", serial, "Settings", name, text, System.currentTimeMillis())
-        val box = android.app.RemoteInput.Builder("text").build()
-        NotificationStore.put(n, null, NotifActions(NotifActions.Reply(pi, name, false, name, arrayOf(box), "text"), emptyList()))
-        return n
-    }
-
-    /** Without Lab's `reply` the word is no command: nothing offers it, and it is a line like any other. */
-    @Test
-    fun withoutLabReplyIsNoCommand() {
-        fun rows(text: String) = completer.suggestions(text).filterIsInstance<Suggestion.Completion>().map { it.replacement.trim() }
-        assertFalse("reply" in rows("rep"))
-        assertFalse("reply" in rows("reply"))
-        withLab(Lab.Feature.REPLY) { assertTrue("reply" in rows("rep")) }
-        assertFalse("reply" in rows("rep"))
-    }
-
-    /** `reply ` offers who can be answered, the newest first, and the row that is left says who gets the text. */
-    @Test
-    fun replyOffersWhoCanBeAnswered(): Unit = withLab(Lab.Feature.REPLY) {
-        apps.refresh()
-        waitUntil("the app list") { apps.apps.value.isNotEmpty() }
-        val before = NotificationStore.items.value
-        fun rows(text: String) = completer.suggestions(text).filterIsInstance<Suggestion.Completion>()
-        try {
-            NotificationStore.clear()
-            assertEquals(emptyList<Suggestion>(), completer.suggestions("reply "))
-            val sam = canBeAnswered("Llsam Smith", "Friday?")
-            canBeAnswered("Llalex", "Near the window")
-            val all = rows("reply ")
-            assertEquals(listOf("Llalex", "Llsam Smith"), all.map { it.label })
-            assertEquals("Settings: Near the window", all.first().help)
-            assertEquals(listOf("reply Llalex ", "reply Llsam Smith "), all.map { it.replacement })
-            assertTrue("a row holds somebody's name and words", all.all { it.ownFrom == 0 && !it.enter })
-            // The start of the name: the row fills in the whole of it, and Enter doesn't send yet.
-            val start = rows("reply llsam Yes").single()
-            assertEquals("reply Llsam Smith Yes", start.replacement)
-            assertFalse(start.enter)
-            assertTrue(rows("reply Llsam Smith Yes").single().enter)
-            NotificationStore.markRemoved(sam.key)
-            assertEquals(emptyList<Suggestion>(), completer.suggestions("reply llsam"))
-        } finally {
-            NotificationStore.clear()
-            before.asReversed().forEach { NotificationStore.put(it, null) }
-        }
-    }
 
     /**
      * The rows that hold the user's own words say where they start, for `scramble`: an earlier line

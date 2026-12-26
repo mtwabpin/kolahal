@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-26 Sat 09:45]
+// LAST_UPDATED: [2026-12-26 Sat 09:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -40,7 +40,6 @@ import com.mtwabpin.kolahal.feeds.FeedWorker
 import com.mtwabpin.kolahal.notifications.KolahalNotificationListener
 import com.mtwabpin.kolahal.notifications.Notif
 import com.mtwabpin.kolahal.notifications.NotifPrefs
-import com.mtwabpin.kolahal.notifications.NotifActions
 import com.mtwabpin.kolahal.notifications.NotificationStore
 import com.mtwabpin.kolahal.productivity.Agenda
 import com.mtwabpin.kolahal.script.Json
@@ -678,60 +677,6 @@ class LogLineActionsTest {
             assertEquals("Llat title — Llat body", clipText())
             assertTrue(clipSensitive())
         }
-    }
-
-    /** While the notification can be answered, its line offers Reply, which only fills the prompt, and the app's own buttons. */
-    @Test
-    fun aMessagesLongPressOffersReplyAndTheAppsButtons(): Unit = withLab(Lab.Feature.REPLY) {
-        val s = settingsApp()
-        val pi = PendingIntent.getBroadcast(
-            context, 0, Intent("llat.none").setPackage(context.packageName), PendingIntent.FLAG_IMMUTABLE,
-        )
-        val box = android.app.RemoteInput.Builder("text").build()
-        val own = NotifActions(
-            NotifActions.Reply(pi, "Llat Sam", false, "Llat Sam", arrayOf(box), "text"), listOf(NotifActions.Button("Mark as read", pi)),
-        )
-        NotificationStore.put(
-            Notif("0|llat|chat", SETTINGS, s.profile.serial, "Settings", "Llat Sam", "Friday?", System.currentTimeMillis()), null, own,
-        )
-        fun said(text: String) = line(
-            LogKind.SCRIPT, text, *appCtx(s), KolahalNotificationListener.CTX_KEY to "0|llat|chat", source = "Settings",
-        )
-        val message = said("Llat Sam — Friday?")
-        assertTrue("Mark as read in Settings" in labels(message))
-        action(message, "Reply to Llat Sam").run()
-        assertEquals("reply Llat Sam ", home.prompt)
-        assertEquals(listOf(UiEvent.FocusPrompt), home.events)
-        assertEquals("nothing is entered", 0, home.submits)
-        // The same key, with another chat's line: this notification doesn't answer it.
-        assertTrue(labels(said("Llat Alex — Near the window")).none { it.startsWith("Reply") })
-        // A reply already typed isn't sent again by a tap.
-        val typed = line(LogKind.COMMAND, "reply Llat Sam Yes", LogContext.COMMAND to "reply Llat Sam Yes")
-        assertTrue("Run again" !in labels(typed) && "Edit in prompt" in labels(typed))
-        NotificationStore.markRemoved("0|llat|chat")
-        assertTrue(labels(message).none { it.startsWith("Reply") || it.startsWith("Mark as read") })
-    }
-
-    /** With Lab's `reply` off nothing of a notification's box or buttons is held, and its line has the actions it had. */
-    @Test
-    fun withoutLabAMessagesLinesOfferNoReply() {
-        val s = settingsApp()
-        val pi = PendingIntent.getBroadcast(context, 0, Intent("llat.none").setPackage(context.packageName), PendingIntent.FLAG_IMMUTABLE)
-        val own = NotifActions(
-            NotifActions.Reply(pi, "Llat Sam", false, "Llat Sam", arrayOf(android.app.RemoteInput.Builder("text").build()), "text"),
-            listOf(NotifActions.Button("Mark as read", pi)),
-        )
-        val n = Notif("0|llat|off", SETTINGS, s.profile.serial, "Settings", "Llat Sam", "Friday?", System.currentTimeMillis())
-        NotificationStore.put(n, null, own)
-        assertNull(NotificationStore.actions(n.key))
-        withLab(Lab.Feature.REPLY) { NotificationStore.put(n, null, own) }
-        // Turning it off drops what was held.
-        waitUntil("the box is dropped") { NotificationStore.actions(n.key) == null }
-        assertEquals(emptyList<String>(), NotificationStore.gone())
-        val message = line(LogKind.SCRIPT, "Llat Sam — Friday?", *appCtx(s), KolahalNotificationListener.CTX_KEY to n.key, source = "Settings")
-        assertTrue(labels(message).none { it.startsWith("Reply") || it.startsWith("Mark as read") })
-        val typed = line(LogKind.COMMAND, "reply Llat Sam Yes", LogContext.COMMAND to "reply Llat Sam Yes")
-        assertTrue("Run again" in labels(typed))
     }
 
     /** Remind me…: a reminder of the line at a time, which keeps its link or app, or a todo. The log says so, and Undo takes it back. */

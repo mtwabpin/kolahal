@@ -18,7 +18,6 @@ table. The mark links to the feature's line below. A feature that is finished le
 Each of these has a switch in **Settings → Lab**.
 
 - <Lab feature="quick-menu" />[Quick menu](/getting-started/basics/#quick-menu): a button on home that opens a ring of plugins, commands, aliases and screens.
-- <Lab feature="reply" />[Reply to messages](/guides/notifications/#replying-to-a-message): `reply` answers a message through its notification.
 - <Lab feature="log-days" />[Go to a day in the log](/getting-started/basics/#going-to-a-day): a tap on the line that names a day opens a calendar.
 - <Lab feature="agenda" />[Reminders and todos in the agenda](/guides/productivity/#reminders-and-todos-in-the-agenda): they are listed among your calendar's events.
 - <Lab feature="answers" />[Answers, and more ways to type](/guides/web-and-calculator/#answers-without-the-equals-sign): sums, units and dates without a command, and more ways to write

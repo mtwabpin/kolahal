@@ -1270,6 +1270,8 @@ object Keys {
         "lab.open-last" to "the open - command is gone. open <app> opens an app by its name",
         // 1.19.0: starter sets were tried in Lab and taken out.
         "lab.starter-sets" to "starter sets are gone. plugin get <name> installs a plugin, shader get <name> a shader",
+        // 1.19.0: `reply` was tried in Lab and taken out.
+        "lab.reply" to "the reply command is gone. Tap a notification's line in the log to open it and answer there",
         // 1.19.0: these are always on.
         "lab.remind-line" to "Remind me… is always there: tap and hold a notification, a feed item, a link or a result in the log",
         "lab.log-search" to "a search of the log always takes a day or a kind: /parcel @yesterday, or a tap on a chip over the prompt",

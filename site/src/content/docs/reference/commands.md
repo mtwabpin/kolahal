@@ -55,7 +55,6 @@ To filter a command's output or run several commands in a row, see [Pipes](/gett
 | `sms <name\|number> [<text>]` | `text` | start a text message (in the Play build, without a name it opens the contact picker) |
 | `contacts [<query>]` | `contact` | find contacts (without a query, shows favorites). In the Play build, pick a contact, or use `--forget <name>` |
 | `calls [<n>]` | | recent incoming, outgoing and missed calls (20 by default; `allow calls` asks for call log access) |
-| `reply [<who> <text>]` |  | <Lab feature="reply" /> answer a message through its notification, without opening its app; alone, lists who can be answered ([Replying to a message](/guides/notifications/#replying-to-a-message)) |
 
 ## Web
 

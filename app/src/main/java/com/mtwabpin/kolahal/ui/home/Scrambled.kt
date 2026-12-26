@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-26 Sat 09:45]
+// LAST_UPDATED: [2026-12-26 Sat 09:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -24,7 +24,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.control.NowPlaying
-import com.mtwabpin.kolahal.data.Lab
 import com.mtwabpin.kolahal.data.StatusLine
 import com.mtwabpin.kolahal.terminal.ActionIcon
 import com.mtwabpin.kolahal.terminal.ActionPlace
@@ -84,7 +83,7 @@ internal fun scrambledMenu(menu: ActionMenu, s: Scramble): ActionMenu {
                 ?.let { it.copy(heading = s.text(it.heading, MENU + 1_000 + keys.indexOf(it.key))) } ?: a.place
             a.copy(
                 label = if (a.label in PLAIN_LABELS) a.label else s.text(a.label, MENU + 10 + i),
-                short = if (a.short in PLAIN_SHORTS || isReply(a)) a.short else s.text(a.short, MENU + 500 + i),
+                short = if (a.short in PLAIN_SHORTS) a.short else s.text(a.short, MENU + 500 + i),
                 place = place,
                 // A shortcut's own picture can be a person's photo: the plain icon shows, and nothing loads.
                 icon = if (a.icon is ActionIcon.Shortcut) ActionIcon.Drawable(ActionIcon.Shortcut.NEUTRAL) else a.icon,
@@ -92,9 +91,6 @@ internal fun scrambledMenu(menu: ActionMenu, s: Scramble): ActionMenu {
         },
     )
 }
-
-/** Lab's Reply in a message's sheet. */
-private fun isReply(a: LogAction) = a.short == "Reply" && Lab.has(Lab.Feature.REPLY)
 
 /** The sheets' labels that hold nothing of the user's: the same words on every line. */
 private val PLAIN_LABELS = setOf(

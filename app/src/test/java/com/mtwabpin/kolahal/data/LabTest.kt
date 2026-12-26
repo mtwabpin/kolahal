@@ -216,6 +216,14 @@ class LabTest {
         assertEquals(mapOf("lab.on" to "on"), Keys.migrate(mapOf("lab.on" to "on", "lab.starter-sets" to "on")))
     }
 
+    /** `reply` was tried in Lab and is gone: no command, and a value saved for `lab.reply` is dropped. */
+    @Test
+    fun replyIsGone() {
+        withLab(*Lab.Feature.entries.toTypedArray()) { assertFalse("reply" in CommandCatalog.RESERVED_NAMES) }
+        assertNull(Keys.byName("lab.reply"))
+        assertEquals(mapOf("lab.on" to "on"), Keys.migrate(mapOf("lab.on" to "on", "lab.reply" to "on")))
+    }
+
     /** What these tried in Lab is there for everyone, without a setting. A value saved for one, here or in a backup, is dropped. */
     @Test
     fun theseAreAlwaysThere() {
