@@ -1,0 +1,143 @@
+---
+title: Pictures of your plugin
+description: "Make the pictures that Get plugins shows of a plugin: on the phone, or on a computer with sample entries."
+---
+
+Get plugins shows pictures of a plugin before it is installed, so people see what they get. Kolahal makes them for you,
+on the phone or from a computer. A plugin without pictures can be shared as well.
+
+A plugin has up to eight, always in this order:
+
+1. up to three of its [pages](/scripting/api/#pages),
+2. up to three of its [widget](/scripting/api/#widgets),
+3. up to two of what its command prints.
+
+You don't choose the order: a picture's name says what it shows. A plugin that fills the whole screen by itself
+(`@uses tty.screen`) has no pictures.
+
+They look the same whoever makes them. Kolahal draws them in its default theme, in English, with the 24-hour clock and the
+usual font size, not in the theme and font you have set. Your settings don't change. A shader that moves is drawn at a
+still moment.
+
+Making pictures needs Kolahal 1.19.0 or newer.
+
+## On the phone
+
+The pictures show what the plugin shows now. Anyone can see them once you share the plugin, so fill it with sample entries
+first.
+
+1. Open **Plugins**, tap the plugin and tap **Make pictures**. The row is there for a plugin you wrote or edited. Or run
+   `plugin pictures <name>`, for any plugin with a page, a widget or a command.
+2. Wait a moment. The sheet shows the first screen of its page, its widget in one or two sizes, and what its command
+   printed, each with its name under it.
+3. Tap a picture to see it whole. The cross in its corner takes it out of the set.
+4. **Save** asks for a folder and writes a `pictures` folder there. Pick the plugin's own folder. Pictures from before are
+   replaced, and a `sample.json` stays. **Share** sends a zip with that folder.
+
+A line under the pictures says what has none, and why:
+
+- The command's picture is made from its last run in the log. Run the plugin once by its name first.
+- The widget's picture shows what the widget has now. Put it on a widgets page first.
+- A page needs the plugin to be on.
+
+## On a computer
+
+A computer can send the plugin to a phone or an emulator, fill it with [sample entries](#sample-entries) and get its
+pictures back. So you can make them again after each change, and they never show your own entries.
+
+You need:
+
+- [Node](https://nodejs.org) 20 or newer;
+- `adb`, from Android's [SDK Platform Tools](https://developer.android.com/tools/releases/platform-tools);
+- a phone with USB debugging turned on, or an emulator, with Kolahal 1.19.0 or newer;
+- a copy of the [kolahal-scripts](https://github.com/mtwabpin/kolahal-scripts) repository, with your plugin in
+  `scripts/<plugin>`.
+
+Then run this in the repository's folder:
+
+```sh
+node tools/pictures.mjs spent
+```
+
+1. The phone shows what the plugin uses and asks. Tap **Make pictures** there. Nothing of the plugin runs before that, and it
+   asks each time.
+2. Kolahal installs the plugin, fills it, and draws the pictures.
+3. It takes the plugin off the phone again, with its data and its lines in the log.
+4. The files are in `scripts/spent/pictures`. The ones from before are replaced.
+
+While it is there for its pictures, the plugin gets what it asks for with `@uses`, but not what would stay when it is gone: your
+files, the clipboard, the wallpaper, Do Not Disturb, Termux, commands, the work profile, adding notes or reminders, and screen effects. It
+has no timers and no events. The phone's question says which of these it asked for.
+
+A plugin of that name on the phone is never touched: the tool stops and says so. Use an emulator, or `--as-is`.
+
+| Option | What it does |
+|---|---|
+| `--as-is` | makes pictures of the plugin that is on the phone, as it is, with the entries it has there |
+| `--serial <id>` | the phone to use when several are attached; `adb devices` lists them |
+
+A plugin's folder elsewhere works too: `node tools/pictures.mjs ../mine/spent`.
+
+## Sample entries
+
+An empty plugin makes empty pictures. `pictures/sample.json`, beside the plugin, says what to fill it with. This is one for
+[spent](/scripting/library/), which notes what you spend:
+
+```json
+{
+  "options": { "currency": "€" },
+  "commands": [
+    "650 rent",
+    "38.20 groceries at the market",
+    "12 bus yesterday",
+    "24 cinema #fun",
+    "4.50 coffee"
+  ],
+  "pages": [""],
+  "command": "list",
+  "widgets": ["4x2"]
+}
+```
+
+Every key is optional. They are used in this order:
+
+| Key | Value | What Kolahal does |
+|---|---|---|
+| `options` | `{"goal": "8"}` | sets its [options](/scripting/overview/#options): text, a number, `true` or `false` |
+| `store` | `{"key": "text"}` | keeps values as [`store.set`](/scripting/api/#storage) does |
+| `db` | `["INSERT …"]` | runs statements as [`db.exec`](/scripting/api/#database) does |
+| `forms` | `[{"args": "new", "form": {"name": "Goa"}}]` | saves [forms](/scripting/forms/): the action's `args`, and the values |
+| `commands` | `["add Floss"]` | types lines, one after another: what comes after the plugin's name |
+| `widgets` | `["4x2", "2x2"]` | the sizes its widget is pictured at, up to two. Without it: the size of its `@widget` line, then 2x2 or 4x2 |
+| `pages` | `["", "stats"]` | the words each page is opened with, up to three. `""` is a tap on its widget, or its `@page` line. Without it: one picture, of `""` |
+| `command` | `"today"` or `["today", "week"]` | the lines whose output is pictured, up to two. Without it: the last of `commands` that printed something |
+
+- The plugin runs once by its name after `options`, so its tables are there for `db`.
+- For dates that stay recent, let SQLite count: `date('now', '-3 days')`.
+- When a statement, a form or a line fails, the tool says which one.
+- Leave out real names, addresses and numbers. The file is shared with the plugin.
+
+## Files made another way
+
+You can make a picture with another program. It has to keep to these rules:
+
+- It is in the plugin's `pictures` folder, with one of these names: `page-1.webp` to `page-3.webp`, `widget-1.webp` to
+  `widget-3.webp`, `command-1.webp` and `command-2.webp`. The numbers start at 1 and leave none out.
+- It is a WebP file of up to 150 KB, and up to 1080 x 2400 pixels.
+- All of a plugin's pictures are up to 600 KB together.
+- It shows the plugin as Kolahal shows it, and nothing else: no frame, no added text.
+- Nothing else is in the folder but `sample.json`.
+
+The repository's check tells you when one doesn't fit. A plugin's folder then looks like this:
+
+```
+scripts/spent/
+  spent.lua
+  pictures/
+    page-1.webp
+    widget-1.webp
+    command-1.webp
+    sample.json
+```
+
+A change of the pictures alone needs no other `@version`.

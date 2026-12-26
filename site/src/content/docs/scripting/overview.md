@@ -1427,7 +1427,8 @@ In the terminal:
 - `--replace` replaces a copy you edited.
 
 To share one of your plugins, see the repository's
-[contributing guide](https://github.com/mtwabpin/kolahal-scripts/blob/main/CONTRIBUTING.md).
+[contributing guide](https://github.com/mtwabpin/kolahal-scripts/blob/main/CONTRIBUTING.md). Get plugins can show
+[pictures of it](/scripting/pictures/), which Kolahal makes for you.
 
 To write your own, start from a [template](/scripting/library/#templates): **Add plugin → New plugin**, or
 `plugin new <name> <template>`. Templates come with Kolahal, so they aren't in Get plugins.
