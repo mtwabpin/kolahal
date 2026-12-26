@@ -1,34 +1,43 @@
-// LAST_UPDATED: [2026-12-23 Wed 10:58]
+// LAST_UPDATED: [2026-12-26 Sat 10:28]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
-import android.content.Context
-import android.graphics.Bitmap
-import com.mtwabpin.kolahal.widgets.ShaderPicture
-
 /**
- * What `shader.picture` needs of the screen's code, which draws it
- * ([com.mtwabpin.kolahal.ui.wallpaper.PluginPicture]).
+ * The pictures of a shared plugin: what they are called, their order and how large they may be. They are in its `pictures`
+ * folder (`scripts/<name>/pictures/`), and Get plugins shows them on its sheet. The plugins repository's check
+ * (tools/check.mjs) has the same rules. Pure.
+ *
+ * A picture's name says what it shows, and the order is always that of [Kind]: its pages, its widgets, then what its command
+ * prints. So an author has nothing to set up.
  */
-internal object PluginPictures {
-    /** What a run gets instead of a picture on Android 12 and older, where there are no shaders. */
-    const val NEEDS = "shader.picture needs Android 13"
+object PluginPictures {
+    /** The folder beside the plugin. */
+    const val FOLDER = "pictures"
 
-    /** What drawing one came to: a picture, or in words why there is none. */
-    sealed class Result {
-        class Drawn(val bitmap: Bitmap) : Result()
-        class Refused(val why: String) : Result()
+    /** What a picture shows. [word] starts its name, and [most] is how many a plugin may have. */
+    enum class Kind(val word: String, val most: Int) { PAGE("page", 3), WIDGET("widget", 3), COMMAND("command", 2) }
+
+    /** One picture by its name: `page-2.webp` is the second one of a page. */
+    data class Name(val kind: Kind, val number: Int) : Comparable<Name> {
+        val file: String get() = "${kind.word}-$number.webp"
+
+        override fun compareTo(other: Name): Int = compareValuesBy(this, other, { it.kind }, { it.number })
     }
 
-    /** Draws what a plugin asked for with the shader's code, on Android 13 and newer. It asks `cancelled` while it waits for the frame. */
-    fun interface Drawer {
-        fun draw(context: Context, plugin: String, asked: ShaderPicture, code: String, cancelled: () -> Boolean): Result
-    }
+    /** The most bytes of one picture, and of all of a plugin's. */
+    const val MAX_BYTES = 150L * 1024
+    const val MAX_ALL = 600L * 1024
 
-    /**
-     * Set as the :script process starts, by
-     * [com.mtwabpin.kolahal.ui.wallpaper.PluginPictureProvider].
-     */
-    @Volatile
-    var drawer: Drawer? = null
+    /** The most pixels of one picture's sides. */
+    const val MAX_WIDTH = 1080
+    const val MAX_HEIGHT = 2400
+
+    private val NAME = Regex("^(page|widget|command)-([1-9])\\.webp$")
+
+    /** The picture called [file], or null when that is no picture's name. */
+    fun name(file: String): Name? {
+        val (word, number) = NAME.matchEntire(file)?.destructured ?: return null
+        val kind = Kind.entries.first { it.word == word }
+        return Name(kind, number.toInt()).takeIf { it.number <= kind.most }
+    }
 }
