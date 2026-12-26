@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-26 Sat 09:46]
+// LAST_UPDATED: [2026-12-26 Sat 10:55]
 // REVIEWED: no
 package com.mtwabpin.kolahal
 
@@ -33,6 +33,7 @@ import com.mtwabpin.kolahal.data.Stores
 import com.mtwabpin.kolahal.feeds.FeedScheduler
 import com.mtwabpin.kolahal.notifications.NotifIcons
 import com.mtwabpin.kolahal.notify.Notifier
+import com.mtwabpin.kolahal.pictures.SampleEnd
 import com.mtwabpin.kolahal.productivity.NoteStore
 import com.mtwabpin.kolahal.productivity.ReminderScheduler
 import com.mtwabpin.kolahal.productivity.ReminderStore
@@ -265,6 +266,8 @@ class LauncherApp : Application(), Configuration.Provider {
             // Reminders and the scripts' timers. At boot and after an update, ReminderBootReceiver
             // asks for them too, in this process: they are set once, and it waits for that.
             StartScheduling.once(this)
+            // A plugin that was here for its pictures only, when the process stopped before it was taken away again.
+            runCatching { SampleEnd.clean(this) }
             // The placed widgets decide which scripts may store a widget: a restore or an older version may have left the two apart.
             runCatching { WidgetHost.get(this).syncAccess() }
             quietly.run(this, "Scheduling feeds") {

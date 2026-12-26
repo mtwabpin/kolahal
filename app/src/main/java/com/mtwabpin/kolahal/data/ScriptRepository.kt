@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 03:53]
+// LAST_UPDATED: [2026-12-26 Sat 10:55]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -569,7 +569,7 @@ class ScriptRepository private constructor(private val context: Context) {
      * - the `widget` access of the script with that name: on when any of its widgets is placed.
      *
      * Both are written in one step, so a run never reads one without the other.
-     * - Only [WidgetHost] calls it, from the list. The copies never go the other way.
+     * - Only [WidgetHost] calls it, from the list, and a sample run for pictures, for a plugin that no page has. The copies never go the other way.
      * - The row is written whether or not a script has the name: a widget can wait on the page for
      *   its script, and the script that takes the name must find which widget it is.
      * - The access is written only when it differs, and every other item is kept ([ScriptAccess.following]).

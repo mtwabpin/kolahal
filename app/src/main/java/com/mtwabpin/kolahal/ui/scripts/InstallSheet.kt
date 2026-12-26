@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-26 Sat 09:46]
+// LAST_UPDATED: [2026-12-26 Sat 10:55]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -119,25 +119,37 @@ private fun InstallSheet(consent: InstallConsent, onCancel: () -> Unit, onAgree:
             consent.source?.let {
                 Text("From $it, a source you added. Kolahal doesn't check plugins from it.", style = type.bodyMedium)
             }
-            if (consent.uses.isEmpty()) Text("It uses nothing private.", style = type.bodyMedium)
-            else {
-                Text("It requests:", style = type.titleSmall, modifier = Modifier.semantics { heading() })
-                for (item in consent.uses) Column(Modifier.semantics(mergeDescendants = true) {}) {
-                    Text(ScriptAccess.label(item), style = type.bodyLarge)
-                    Text(accessHelp(item, ScriptAccess.internetHelp(consent.code)), style = type.bodyMedium, color = quiet)
-                }
-            }
-            if (ScriptMeta.shares(consent.code).isNotEmpty()) Text(ScriptAccess.SHARE_HELP, style = type.bodyMedium)
-            keysWords(consent.code)?.let { Text("Keys: $it", style = type.bodyMedium) }
-            PrivateOnlineWarning(ScriptAccess.privateWithInternet(consent.uses))
-            consent.notice?.let { notice ->
-                Column(Modifier.padding(top = 4.dp)) {
-                    Text(ServiceNotice.TITLE, style = type.titleMedium, modifier = Modifier.semantics { heading() })
-                    Text(notice.subtitle, style = type.bodyMedium, color = quiet)
-                }
-                ServiceNoticeText(notice)
-            }
+            PluginRequests(consent.code, consent.uses, consent.notice)
         }
+    }
+}
+
+/**
+ * What a plugin with [code] asks for, in a column with room between its parts: each of [uses] in the words of its access switch,
+ * the keys it needs, the warning about the internet together with private data, and its [notice] whole. For the
+ * question before it is installed, and before it runs for its pictures ([com.mtwabpin.kolahal.ui.pictures.PluginPicturesActivity]).
+ */
+@Composable
+internal fun PluginRequests(code: String, uses: List<String>, notice: ServiceNotice?) {
+    val type = MaterialTheme.typography
+    val quiet = MaterialTheme.colorScheme.onSurfaceVariant
+    if (uses.isEmpty()) Text("It uses nothing private.", style = type.bodyMedium)
+    else {
+        Text("It requests:", style = type.titleSmall, modifier = Modifier.semantics { heading() })
+        for (item in uses) Column(Modifier.semantics(mergeDescendants = true) {}) {
+            Text(ScriptAccess.label(item), style = type.bodyLarge)
+            Text(accessHelp(item, ScriptAccess.internetHelp(code)), style = type.bodyMedium, color = quiet)
+        }
+    }
+    if (ScriptMeta.shares(code).isNotEmpty()) Text(ScriptAccess.SHARE_HELP, style = type.bodyMedium)
+    keysWords(code)?.let { Text("Keys: $it", style = type.bodyMedium) }
+    PrivateOnlineWarning(ScriptAccess.privateWithInternet(uses))
+    notice?.let {
+        Column(Modifier.padding(top = 4.dp)) {
+            Text(ServiceNotice.TITLE, style = type.titleMedium, modifier = Modifier.semantics { heading() })
+            Text(it.subtitle, style = type.bodyMedium, color = quiet)
+        }
+        ServiceNoticeText(it)
     }
 }
 

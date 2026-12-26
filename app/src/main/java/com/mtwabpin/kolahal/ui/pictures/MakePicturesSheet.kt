@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-26 Sat 10:53]
+// LAST_UPDATED: [2026-12-26 Sat 10:55]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.pictures
 
@@ -173,15 +173,17 @@ private fun MakePicturesSheet(ask: PictureAsks.Ask, onDismiss: () -> Unit) {
         sides = 0.dp,
         foot = if (pictures.isEmpty()) null else {
             { _ ->
-                Buttons(
-                    onShare = {
+                TwoButtons(
+                    "Share", PICTURES_SHARE_TAG,
+                    onQuiet = {
                         scope.launch {
                             val send = withContext(Dispatchers.IO) { runCatching { zipToSend(context, ask.plugin, pictures) }.getOrNull() }
                             if (send == null || runCatching { context.startActivity(send) }.isFailure)
                                 Toast.makeText(context.applicationContext, "The pictures couldn't be shared", Toast.LENGTH_LONG).show()
                         }
                     },
-                    onSave = { launchPicker(context) { folder.launch(null) } },
+                    "Save", PICTURES_SAVE_TAG,
+                    onMain = { launchPicker(context) { folder.launch(null) } },
                 )
             }
         },
@@ -218,7 +220,7 @@ private fun MakePicturesSheet(ask: PictureAsks.Ask, onDismiss: () -> Unit) {
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun Working() = Column(
+internal fun Working() = Column(
     Modifier.fillMaxWidth().height(PICTURE_HEIGHT),
     verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
     horizontalAlignment = Alignment.CenterHorizontally,
@@ -239,7 +241,7 @@ private fun Note(text: String) = Text(
 /** The [pictures] side by side, each with its name under it. */
 @Composable
 private fun Strip(pictures: List<Made>, onTake: (Made) -> Unit) {
-    var open by remember { mutableStateOf<ImageBitmap?>(null) }
+    var whole by remember { mutableStateOf<ImageBitmap?>(null) }
     Row(
         Modifier.fillMaxWidth().padding(top = 16.dp).horizontalScroll(rememberScrollState()).padding(horizontal = 24.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -257,7 +259,7 @@ private fun Strip(pictures: List<Made>, onTake: (Made) -> Unit) {
                         .width(if (page) PICTURE_HEIGHT * PicturePlan.WIDTH_DP / PicturePlan.HEIGHT_DP else TILE_WIDTH)
                         .clip(PICTURE_SHAPE)
                         .background(PAGE_COLOR)
-                        .clickable(onClickLabel = "Open") { open = image }
+                        .clickable(onClickLabel = "Open") { whole = image }
                         .testTag(pictureTag(made.name.file)),
                 ) {
                     image?.let {
@@ -279,7 +281,7 @@ private fun Strip(pictures: List<Made>, onTake: (Made) -> Unit) {
             }
         }
     }
-    open?.let { WholePicture(it) { open = null } }
+    whole?.let { WholePicture(it) { whole = null } }
 }
 
 /** Takes a picture out of the set: the cross in its corner, as an attachment has it. */
@@ -301,27 +303,27 @@ private fun WholePicture(image: ImageBitmap, onClose: () -> Unit) = Dialog(onClo
     ) { Image(image, contentDescription = "The picture", contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize()) }
 }
 
-/** Share and Save, side by side, and one over the other with a larger font. */
+/** A sheet's two buttons at its foot: [quiet], then [main]. Side by side, and with a larger font one over the other, [main] first. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun Buttons(onShare: () -> Unit, onSave: () -> Unit) {
+internal fun TwoButtons(quiet: String, quietTag: String, onQuiet: () -> Unit, main: String, mainTag: String, onMain: () -> Unit) {
     val inside = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
-    val share: @Composable (Modifier) -> Unit = { m ->
-        FilledTonalButton(onShare, shapes = ButtonDefaults.shapes(), contentPadding = inside, modifier = m.heightIn(min = 48.dp).testTag(PICTURES_SHARE_TAG)) {
-            Text("Share", textAlign = TextAlign.Center)
+    val first: @Composable (Modifier) -> Unit = { m ->
+        FilledTonalButton(onQuiet, shapes = ButtonDefaults.shapes(), contentPadding = inside, modifier = m.heightIn(min = 48.dp).testTag(quietTag)) {
+            Text(quiet, textAlign = TextAlign.Center)
         }
     }
-    val save: @Composable (Modifier) -> Unit = { m ->
-        Button(onSave, shapes = ButtonDefaults.shapes(), contentPadding = inside, modifier = m.heightIn(min = 48.dp).testTag(PICTURES_SAVE_TAG)) {
-            Text("Save", textAlign = TextAlign.Center)
+    val second: @Composable (Modifier) -> Unit = { m ->
+        Button(onMain, shapes = ButtonDefaults.shapes(), contentPadding = inside, modifier = m.heightIn(min = 48.dp).testTag(mainTag)) {
+            Text(main, textAlign = TextAlign.Center)
         }
     }
     if (LocalDensity.current.fontScale <= 1f) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        share(Modifier.weight(1f))
-        save(Modifier.weight(1f))
+        first(Modifier.weight(1f))
+        second(Modifier.weight(1f))
     } else {
-        save(Modifier.fillMaxWidth())
-        share(Modifier.fillMaxWidth().padding(top = 8.dp))
+        second(Modifier.fillMaxWidth())
+        first(Modifier.fillMaxWidth().padding(top = 8.dp))
     }
 }
 

@@ -294,6 +294,20 @@
             </intent-filter>
         </activity-alias>
 
+        <!-- Pictures of a plugin for a computer over adb (ui/pictures/PluginPicturesActivity.kt): the question whether to make them.
+             - DUMP: adb's shell has this permission and no app can ask for it, so only a computer the phone trusts opens this.
+             - singleTask: one window; another request takes the place of the one before. -->
+        <activity
+            android:name=".ui.pictures.PluginPicturesActivity"
+            android:exported="true"
+            android:permission="android.permission.DUMP"
+            android:theme="@style/Theme.Kolahal.Share"
+            android:taskAffinity=""
+            android:launchMode="singleTask"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|smallestScreenSize|uiMode|density|assetsPaths" />
+
         <!-- The pages' window: Settings, Plugins, Shaders, Feeds, `gui config`, the tour, Setup and the other
              pages that aren't home's (ui/PagesActivity.kt). Home keeps the log, the widgets pages, the
              Assistant and Arrange widgets.
@@ -496,6 +510,14 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/picture_paths" />
         </provider>
+
+        <!-- Where a computer puts a plugin for its pictures, reads how far they are, and gets them, over adb
+             (pictures/PicturesProvider.kt). Behind DUMP, as the window above that asks: no app can reach it. -->
+        <provider
+            android:name=".pictures.PicturesProvider"
+            android:authorities="${applicationId}.pictures"
+            android:exported="true"
+            android:permission="android.permission.DUMP" />
 
         <!-- Gives the plugins' process what draws shader.picture. It has no data. -->
         <provider

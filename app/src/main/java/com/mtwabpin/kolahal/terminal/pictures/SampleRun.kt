@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-26 Sat 10:50]
+// LAST_UPDATED: [2026-12-26 Sat 10:55]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.pictures
 
@@ -12,6 +12,7 @@ import com.mtwabpin.kolahal.data.Script
 import com.mtwabpin.kolahal.data.ScriptRepository
 import com.mtwabpin.kolahal.pictures.Left
 import com.mtwabpin.kolahal.pictures.PicturePlan
+import com.mtwabpin.kolahal.pictures.SampleEnd
 import com.mtwabpin.kolahal.pictures.SampleEntries
 import com.mtwabpin.kolahal.pictures.SamplePlugin
 import com.mtwabpin.kolahal.productivity.TodoStore
@@ -29,7 +30,6 @@ import com.mtwabpin.kolahal.terminal.WidgetActions
 import com.mtwabpin.kolahal.widgets.WidgetStates
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
@@ -40,39 +40,26 @@ import kotlinx.coroutines.withContext
  * - It has no timers and no events, isn't on a widgets page, and counts as nobody's copy.
  * - It gets what it asks for but for [WITHHELD], what taking the plugin away wouldn't undo.
  * - A note of it is on the disk before it is put in place ([Left]), so that one whose process died is taken away at the
- *   next start ([clean]).
+ *   next start ([SampleEnd]).
  */
 internal object SampleRun {
     /** What a sample run is never allowed: it would reach past the plugin, and stay when the plugin has gone. */
     val WITHHELD = setOf(PluginWallpaper.USES, PluginFolders.USES, PluginItems.USES, HostApi.TERMUX, "commands", "clipboard", "dnd", "work", "effects")
 
-    /** One at a time, and [clean] never during one. */
-    private val one = Mutex()
-
     /**
      * Puts [plugin] in place, gives it its sample entries, runs it and hands its [PictureParts] to [draw], which needs its files. Then the
      * plugin goes, whatever happened. Throws an [IllegalStateException] with a sentence when it can't be put in place.
      */
-    suspend fun <T> with(context: Context, plugin: SamplePlugin, draw: suspend (PictureParts) -> T): T = one.withLock {
+    suspend fun <T> with(context: Context, plugin: SamplePlugin, draw: suspend (PictureParts) -> T): T = SampleEnd.one.withLock {
         val app = context.applicationContext
-        withContext(Dispatchers.IO) { takeAway(app) }
+        withContext(Dispatchers.IO) { SampleEnd.takeAway(app) }
         val scripts = ScriptRepository.get(app)
         check(withContext(Dispatchers.IO) { scripts.byName(plugin.name) } == null) { SamplePlugin.taken(plugin.name) }
         try {
             val script = withContext(Dispatchers.IO) { install(app, plugin) }
             draw(PictureRuns(app, plugin.name).use { runs -> parts(app, runs, script, plugin.sample) })
         } finally {
-            withContext(NonCancellable + Dispatchers.IO) { takeAway(app) }
-        }
-    }
-
-    /** At the start of home's process: takes away the plugin of a sample run that the process before didn't end. Not on the main thread. */
-    fun clean(context: Context) {
-        if (!Left.file(context).exists() || !one.tryLock()) return
-        try {
-            takeAway(context)
-        } finally {
-            one.unlock()
+            withContext(NonCancellable + Dispatchers.IO) { SampleEnd.takeAway(app) }
         }
     }
 
@@ -154,28 +141,4 @@ internal object SampleRun {
         }
         return wrong
     }
-
-    /** Takes away the plugin of the last sample run, if any is left, and all it left behind. Does what it can: what fails is tried again at the next start. */
-    private fun takeAway(context: Context) {
-        val left = Left.read(context) ?: return
-        val scripts = ScriptRepository.get(context)
-        val done = runCatching {
-            val script = scripts.byName(left.name)
-            // Another one of that name isn't ours: the run stopped before its own was there.
-            if (script != null && (left.id == null || left.id == script.id)) scripts.delete(script.id)
-            scripts.setWidgetPlaced(left.name, left.placed)
-            WidgetStates.forgetScript(context, left.name)
-            if (left.todos.isNotEmpty()) {
-                val todos = TodoStore.get(context)
-                todos.all().forEach { todo -> left.todos[todo.id]?.takeIf { it != todo.done }?.let { was -> todos.setDone(todo.id, was) } }
-            }
-            val logs = LogRepository.get(context)
-            logs.recent(MOST_LINES, afterId = left.log)
-                .filter { it.source == left.name || it.ctx.values[LogContext.SCRIPT] == left.name }
-                .forEach { logs.delete(it.id) }
-        }.isSuccess
-        if (done) Left.file(context).delete()
-    }
-
-    private const val MOST_LINES = 5_000
 }
