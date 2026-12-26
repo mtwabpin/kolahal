@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-26 Sat 10:55]
+// LAST_UPDATED: [2026-12-26 Sat 11:20]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.pictures
 
@@ -340,7 +340,7 @@ private fun zipToSend(context: Context, plugin: String, pictures: List<Made>): I
 
 /**
  * Writes [pictures] to a `pictures` folder in the folder [tree], or to that folder when it is one itself. The pictures there from before go: a
- * set is whole. Everything else there stays, a sample.json too. Returns what to say.
+ * set is whole ([replacePictures]). Everything else there stays, a sample.json too. Returns what to say.
  */
 internal fun save(context: Context, tree: Uri, pictures: List<Made>): String = runCatching {
     val picked = checkNotNull(DocumentFile.fromTreeUri(context, tree))
@@ -348,11 +348,39 @@ internal fun save(context: Context, tree: Uri, pictures: List<Made>): String = r
         picked.name == PluginPictures.FOLDER -> picked
         else -> picked.findFile(PluginPictures.FOLDER)?.takeIf { it.isDirectory } ?: checkNotNull(picked.createDirectory(PluginPictures.FOLDER))
     }
-    folder.listFiles().filter { it.isFile && PluginPictures.name(it.name.orEmpty()) != null }.forEach { it.delete() }
-    for (one in pictures) {
-        val file = checkNotNull(folder.createFile("image/webp", one.name.file))
-        checkNotNull(context.contentResolver.openOutputStream(file.uri)).use { it.write(one.webp) }
-    }
+    replacePictures(folder, pictures) { file, webp -> checkNotNull(context.contentResolver.openOutputStream(file.uri)).use { it.write(webp) } }
     val where = if (folder === picked) PluginPictures.FOLDER else listOfNotNull(picked.name, PluginPictures.FOLDER).joinToString("/")
     "Saved ${if (pictures.size == 1) "1 picture" else "${pictures.size} pictures"} in $where"
 }.getOrElse { "The pictures couldn't be saved there" }
+
+/** What the name of a picture goes on with until all of the set are written. */
+private const val PART = ".part"
+
+/**
+ * Puts [pictures] in [folder] in place of those there, with [write] for a file's bytes. They are written beside the old ones first, so
+ * that a full phone, or a folder that takes no more files, leaves those as they were. Throws then.
+ */
+internal fun replacePictures(folder: DocumentFile, pictures: List<Made>, write: (DocumentFile, ByteArray) -> Unit) {
+    val there = folder.listFiles().filter { it.isFile }
+    // Of a save that was cut short. Android may have added an ending of its own.
+    there.filter { file -> file.name.orEmpty().let { PART in it && PluginPictures.name(it.substringBefore(PART)) != null } }.forEach { it.delete() }
+    val parts = ArrayList<DocumentFile>()
+    try {
+        for (one in pictures) {
+            // As plain bytes: for a picture, Android would add .webp to the name.
+            val part = checkNotNull(folder.createFile("application/octet-stream", one.name.file + PART))
+            parts += part
+            write(part, one.webp)
+        }
+    } catch (e: Exception) {
+        parts.forEach { runCatching { it.delete() } }
+        throw e
+    }
+    there.filter { PluginPictures.name(it.name.orEmpty()) != null }.forEach { it.delete() }
+    for ((one, part) in pictures.zip(parts)) {
+        if (runCatching { part.renameTo(one.name.file) }.getOrDefault(false)) continue
+        // Not every app that keeps files can rename one.
+        write(checkNotNull(folder.createFile("image/webp", one.name.file)), one.webp)
+        part.delete()
+    }
+}
