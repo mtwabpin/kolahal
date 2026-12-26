@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-26 Sat 09:41]
+// LAST_UPDATED: [2026-12-26 Sat 09:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -39,7 +39,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** Lab's Select several lines: taps pick lines, and the bar over the prompt copies, stars or deletes them together, in both home styles. */
+/** Select lines: taps pick lines, and the bar over the prompt copies, stars or deletes them together, in both home styles. */
 @RunWith(AndroidJUnit4::class)
 class PickedLinesBarTest {
     @get:Rule

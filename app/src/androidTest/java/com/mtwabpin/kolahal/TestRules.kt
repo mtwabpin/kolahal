@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:03]
+// LAST_UPDATED: [2026-12-26 Sat 09:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal
 
@@ -11,7 +11,6 @@ import android.util.Log
 import androidx.core.content.edit
 import androidx.test.platform.app.InstrumentationRegistry
 import com.mtwabpin.kolahal.data.Config
-import com.mtwabpin.kolahal.data.ConfigKey
 import com.mtwabpin.kolahal.data.Db
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.Lab
@@ -39,20 +38,6 @@ class ConfigReset : ExternalResource() {
         val config = Config.get(target)
         Keys.ALL.forEach(config::reset)
     }
-}
-
-/** Lab and the switches of these [features] on for each test, and back as they were after it. */
-class LabOn(private vararg val features: Lab.Feature) : ExternalResource() {
-    private val keys = listOf(Keys.LAB_ON) + features.mapNotNull { it.switch?.key }
-    private var before = emptyMap<ConfigKey.Bool, Boolean>()
-
-    override fun before() {
-        val config = Config.get(target)
-        before = keys.associateWith { config[it] }
-        keys.forEach { config.set(it, "on") }
-    }
-
-    override fun after() = before.forEach { (key, on) -> Config.get(target).set(key, if (on) "on" else "off") }
 }
 
 /** Runs [block] with Lab and the switches of these [features] on, and puts them back. */
