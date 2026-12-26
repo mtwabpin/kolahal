@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-26 Sat 11:51]
+// LAST_UPDATED: [2026-12-26 Sat 12:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.pictures
 
@@ -111,7 +111,7 @@ class PictureMakerTest {
         val script = scripts.create(NAME, ScriptLang.LUA, TALLY, enabled = true)
         val parts = runBlocking { PictureParts.now(context, script) }
         assertEquals(
-            listOf(PluginPictures.Kind.PAGE, PluginPictures.Kind.WIDGET, PluginPictures.Kind.WIDGET), parts.plan.shots.map { it.kind },
+            listOf(PluginPictures.Kind.PAGE, PluginPictures.Kind.WIDGET, PluginPictures.Kind.WIDGET), parts.plan.shots.map { it?.kind },
         )
         WidgetHost.get(context).settle()
         assertNull(WidgetStates.read(context, NAME).spec)
