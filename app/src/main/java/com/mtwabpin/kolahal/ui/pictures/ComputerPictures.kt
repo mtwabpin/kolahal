@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-26 Sat 11:21]
+// LAST_UPDATED: [2026-12-26 Sat 11:38]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.pictures
 
@@ -36,20 +36,24 @@ internal class ComputerPictures private constructor(val name: String, val code: 
 
     /** The work of [make], while it goes on. */
     private var work: Job? = null
+
+    /** How [make] ends, or null before it. */
+    var end: Deferred<PicturesStatus>? = null
+        private set
     private var cancelled = false
 
     /**
-     * Makes them and leaves them for the computer. It goes on when its window closes, until [cancel] or for [LIMIT_MS] at most. Returns
-     * how it ended, with a sample's plugin taken away again. On the main thread, and not while [isWorking] for this name.
+     * Makes them and leaves them for the computer. It goes on when its window closes, until [cancel] or for [LIMIT_MS] at most. [end] is
+     * how it ended, with a sample's plugin taken away again. On the main thread, and not while one is [working] for this name.
      */
-    fun make(context: Context): Deferred<PicturesStatus> {
+    fun make(context: Context) {
         val app = context.applicationContext
         val files = MadePictures(app)
         files.setStatus(name, PicturesStatus(State.WORKING, "Making the pictures"))
         val making = scope.async { withTimeoutOrNull(LIMIT_MS) { pictures(app, files) } ?: PicturesStatus(State.FAILED, tooLong()) }
         work = making
-        working += name
-        return scope.async {
+        working[name] = this
+        end = scope.async {
             // It waits for the clean-up too, when the work was cancelled or ran out of time.
             val end = try {
                 making.await()
@@ -101,11 +105,11 @@ internal class ComputerPictures private constructor(val name: String, val code: 
          */
         const val LIMIT_MS = 9 * 60_000L
 
-        /** The plugins whose pictures are being made, by name. Only used on the main thread. */
-        private val working = HashSet<String>()
+        /** Those that are being made, by the plugin's name. Only used on the main thread. */
+        private val working = HashMap<String, ComputerPictures>()
 
-        /** Whether the pictures of the plugin [name] are being made for a computer now. On the main thread. */
-        fun isWorking(name: String): Boolean = name in working
+        /** The pictures of the plugin [name] that are being made for a computer now, or null. On the main thread. */
+        fun working(name: String): ComputerPictures? = working[name]
 
         /**
          * Reads what the computer asks for: the plugin [name] it sent, or with [sample] false the one on this phone. The zip it sent

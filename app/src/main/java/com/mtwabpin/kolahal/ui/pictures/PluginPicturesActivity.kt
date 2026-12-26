@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-26 Sat 11:21]
+// LAST_UPDATED: [2026-12-26 Sat 11:38]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.pictures
 
@@ -66,7 +66,7 @@ internal const val PICTURES_CANCEL_TAG = "pictures-ask-cancel"
  *
  * The manifest keeps it behind `android.permission.DUMP`, which adb's shell has and no app can ask for. One window: another request while one is asked
  * cancels that. Closing it before the tap is Cancel; after it, the pictures are made all the same, until Cancel in the window. A request
- * for a plugin whose pictures are being made is refused ([MadePictures.refuse]).
+ * for a plugin whose pictures are being made is refused ([MadePictures.refuse]), and shows that run if no window does.
  */
 class PluginPicturesActivity : ComponentActivity() {
     private var asked by mutableStateOf<ComputerPictures?>(null)
@@ -107,11 +107,12 @@ class PluginPicturesActivity : ComponentActivity() {
         // The name becomes a file's.
         if (!ScriptNames.NAME.matches(name)) return finish()
         val files = MadePictures(applicationContext)
-        if (ComputerPictures.isWorking(name)) {
+        ComputerPictures.working(name)?.let { on ->
             files.refuse(name)
-            // What this window shows goes on: that run, or a question about another plugin.
-            if (asked == null && waiting == null) return close(MadePictures.busy(name))
-            return Toast.makeText(applicationContext, MadePictures.busy(name), Toast.LENGTH_LONG).show()
+            Toast.makeText(applicationContext, MadePictures.busy(name), Toast.LENGTH_LONG).show()
+            // What this window shows goes on: that run, or a question about another plugin. A new one shows the run, so that it can be cancelled.
+            if (asked == null && waiting == null) follow(on)
+            return
         }
         if (waiting != name) cancelOpen()
         reading?.cancel()
@@ -144,10 +145,17 @@ class PluginPicturesActivity : ComponentActivity() {
 
     private fun make(what: ComputerPictures) {
         if (making) return
+        waiting = null
+        what.make(applicationContext)
+        follow(what)
+    }
+
+    /** Shows that the pictures of [what] are being made, with Cancel, until they are. */
+    private fun follow(what: ComputerPictures) {
+        val end = what.end ?: return
+        asked = what
         making = true
         shownAt = SystemClock.uptimeMillis()
-        waiting = null
-        val end = what.make(applicationContext)
         lifecycleScope.launch {
             val done = end.await()
             // Another request came meanwhile: the window is its.

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-26 Sat 11:21]
+// LAST_UPDATED: [2026-12-26 Sat 11:38]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.pictures
 
@@ -132,6 +132,9 @@ class MakePicturesSheetTest {
             context.startActivity(intent)
             waitUntil("the second request is refused") { files.status(SLOW) == PicturesStatus(PicturesStatus.State.FAILED, MadePictures.busy(SLOW)) }
             waitUntil("the first one goes on", ms = 15_000) { files.status(SLOW).state == PicturesStatus.State.WORKING }
+            // The second request took the first one's window with it, and shows that run.
+            compose.waitForNode(hasTestTag(PICTURES_CANCEL_TAG))
+            Thread.sleep(500)
             compose.onNodeWithTag(PICTURES_CANCEL_TAG).assertHeightIsAtLeast(48.dp).performClick()
             waitUntil("it is cancelled") { files.status(SLOW).state == PicturesStatus.State.CANCELLED }
         }
