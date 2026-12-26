@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-26 Sat 11:20]
+// LAST_UPDATED: [2026-12-26 Sat 11:29]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.pictures
 
@@ -60,6 +60,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -259,7 +260,7 @@ private fun Strip(pictures: List<Made>, onTake: (Made) -> Unit) {
                         .width(if (page) PICTURE_HEIGHT * PicturePlan.WIDTH_DP / PicturePlan.HEIGHT_DP else TILE_WIDTH)
                         .clip(PICTURE_SHAPE)
                         .background(PAGE_COLOR)
-                        .clickable(onClickLabel = "Open") { whole = image }
+                        .clickable(onClickLabel = "Open", role = Role.Button) { whole = image }
                         .testTag(pictureTag(made.name.file)),
                 ) {
                     image?.let {
@@ -298,7 +299,7 @@ private fun RemoveButton(label: String, modifier: Modifier, onClick: () -> Unit)
 private fun WholePicture(image: ImageBitmap, onClose: () -> Unit) = Dialog(onClose, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
     DialogBars()
     Box(
-        Modifier.fillMaxSize().background(Color.Black).clickable(onClickLabel = "Close", onClick = onClose).safeDrawingPadding(),
+        Modifier.fillMaxSize().background(Color.Black).clickable(onClickLabel = "Close", role = Role.Button, onClick = onClose).safeDrawingPadding(),
         contentAlignment = Alignment.Center,
     ) { Image(image, contentDescription = "The picture", contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize()) }
 }
