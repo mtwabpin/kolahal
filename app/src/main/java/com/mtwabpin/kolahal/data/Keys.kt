@@ -1266,7 +1266,8 @@ object Keys {
         "lab.app-shortcuts" to "the suggestions always have apps' shortcuts, when Kolahal is the default launcher",
         // 1.19.0: `undo` was tried in Lab and taken out.
         "lab.undo" to "the undo command is gone. config reset <key> puts a setting back to its default",
-        // 1.19.0: Select lines is in every line's sheet.
+        // 1.19.0: these are always on.
+        "lab.new-lines" to "the chips for new lines are always there when you come back to lines from two or more sources",
         "lab.pick-lines" to "several lines can always be selected: tap and hold a line, then Select lines",
     )
 

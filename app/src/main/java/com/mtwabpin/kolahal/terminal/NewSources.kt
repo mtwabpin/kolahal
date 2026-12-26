@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:47]
+// LAST_UPDATED: [2026-12-26 Sat 09:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -15,8 +15,8 @@ data class NewSource(val filter: LogFilter, val count: Int) {
 }
 
 /**
- * Which sources wrote to the log while you were away, for the chips over the prompt (Lab's New lines by app,
- * [com.mtwabpin.kolahal.data.Lab.Feature.NEW_LINES]). Worked out from the rows home shows; nothing is stored. Pure.
+ * Which sources wrote to the log while you were away, for the chips over the prompt. Worked out from the rows home shows;
+ * nothing is stored. Pure.
  */
 object NewSources {
     /**

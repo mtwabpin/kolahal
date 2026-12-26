@@ -163,15 +163,6 @@ object Lab {
             ),
         ),
 
-        /** New lines by app: chips over the prompt that say which sources wrote to the log while you were away (`NewSources`, in terminal). */
-        NEW_LINES(
-            switch = Switch(
-                "new-lines",
-                "New lines by app",
-                "Chips over the prompt when you come back to new lines from two or more sources.\nTap one to show only its lines, and again to show them all.\nThey go with your next command",
-            ),
-        ),
-
         /** Find what you saved: the suggestions show the todos, notes and contacts that hold the word being typed (`SavedSearch`, in terminal). */
         FIND_SAVED(
             switch = Switch(

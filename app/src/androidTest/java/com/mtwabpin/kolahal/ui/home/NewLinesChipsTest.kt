@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 14:59]
+// LAST_UPDATED: [2026-12-26 Sat 09:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -28,7 +28,6 @@ import com.mtwabpin.kolahal.LogLinesSince
 import com.mtwabpin.kolahal.TestViewModels
 import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Keys
-import com.mtwabpin.kolahal.data.Lab
 import com.mtwabpin.kolahal.data.LogKind
 import com.mtwabpin.kolahal.data.LogRepository
 import com.mtwabpin.kolahal.terminal.LogRow
@@ -38,13 +37,12 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** Lab's New lines by app: the chips over the prompt after time away, in both home styles, and home without them while it is off. */
+/** New lines by app: the chips over the prompt after time away, in both home styles. */
 @RunWith(AndroidJUnit4::class)
 class NewLinesChipsTest {
     @get:Rule
@@ -81,12 +79,8 @@ class NewLinesChipsTest {
     }
 
     /** Home in [style], left and come back to after two lines of Alpha and one of Beta. */
-    private fun comeBack(style: String, on: Boolean): TerminalViewModel {
+    private fun comeBack(style: String): TerminalViewModel {
         config.set(Keys.HOME_STYLE, style)
-        if (on) {
-            config.set(Keys.LAB_ON, "on")
-            config.set(Lab.Feature.NEW_LINES.switch!!.key, "on")
-        }
         val vm = vms.terminal(app)
         compose.setContent {
             KolahalTheme {
@@ -132,7 +126,7 @@ class NewLinesChipsTest {
         compose.runOnIdle { vm.onInputChange(TextFieldValue(text, TextRange(text.length))) }
 
     private fun aChipShowsItsLines(style: String) {
-        val vm = comeBack(style, on = true)
+        val vm = comeBack(style)
         compose.waitUntil(5_000) { exists("$NEW_LINES_TAG-1") }
         // The one with the newest line first.
         assertEquals("Alpha, 2 new", spoken(0))
@@ -170,23 +164,4 @@ class NewLinesChipsTest {
 
     @Test
     fun aChipShowsItsLinesInTheTtyStyle() = aChipShowsItsLines("tty")
-
-    /** The new lines are there and marked as before, and nothing is over the prompt. */
-    private fun withTheSwitchOffNothingShows(style: String) {
-        val vm = comeBack(style, on = false)
-        compose.waitForIdle()
-        assertFalse(exists(NEW_LINES_TAG))
-        assertTrue(vm.rows.value.any { it is LogRow.Unread })
-        // The switch alone does nothing either: Lab is off.
-        compose.runOnIdle { config.set(Lab.Feature.NEW_LINES.switch!!.key, "on") }
-        compose.waitForIdle()
-        assertFalse(exists(NEW_LINES_TAG))
-        assertNull(vm.filter.value)
-    }
-
-    @Test
-    fun withTheSwitchOffNothingShowsInTheGuiStyle() = withTheSwitchOffNothingShows("gui")
-
-    @Test
-    fun withTheSwitchOffNothingShowsInTheTtyStyle() = withTheSwitchOffNothingShows("tty")
 }

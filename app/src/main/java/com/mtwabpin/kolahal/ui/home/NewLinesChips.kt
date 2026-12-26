@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:47]
+// LAST_UPDATED: [2026-12-26 Sat 09:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -34,7 +34,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.mtwabpin.kolahal.data.Lab
 import com.mtwabpin.kolahal.terminal.NewSources
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.lastShown
@@ -50,14 +49,12 @@ internal data class NewLinesChip(val name: String, val count: Int, val on: Boole
 }
 
 /**
- * Lab's New lines by app ([Lab.Feature.NEW_LINES]): when you come back and lines from two or more sources are new, a chip
- * for each, right over the prompt ([NewSources]). A tap shows only that source's lines, as Filter in a line's sheet
- * does, and another tap shows every line. The row goes while something is typed, and for good with the next command.
- * While the feature is off, nothing is composed or read.
+ * New lines by app: when you come back and lines from two or more sources are new, a chip for each, right over the prompt
+ * ([NewSources]). A tap shows only that source's lines, as Filter in a line's sheet does, and another tap shows every
+ * line. The row goes while something is typed, and for good with the next command.
  */
 @Composable
-internal fun NewLinesChips(vm: TerminalViewModel, tty: Boolean, configVersion: Int) {
-    if (!remember(configVersion) { Lab.has(vm.config, Lab.Feature.NEW_LINES) }) return
+internal fun NewLinesChips(vm: TerminalViewModel, tty: Boolean) {
     val rows by vm.rows.collectAsStateWithLifecycle()
     val filter by vm.filter.collectAsStateWithLifecycle()
     val shown = remember { NewSources.Shown() }

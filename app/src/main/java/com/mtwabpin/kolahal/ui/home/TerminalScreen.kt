@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 13:36]
+// LAST_UPDATED: [2026-12-26 Sat 09:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -644,8 +644,8 @@ fun TerminalScreen(vm: TerminalViewModel, preview: TerminalViewModel.Peek? = nul
         if (preview == null) {
             PickedLinesBar(vm, state, tty)
             if (Lab.has(Lab.Feature.LOG_SEARCH)) SearchChips(vm, tty)
-            // Lab: which apps wrote while you were away. Never with a search's chips: it goes while something is typed.
-            if (LocalPicked.current == null) NewLinesChips(vm, tty, configVersion)
+            // Which apps wrote while you were away. Never with a search's chips: it goes while something is typed.
+            if (LocalPicked.current == null) NewLinesChips(vm, tty)
         }
     }
     val selector: @Composable () -> Unit = {
