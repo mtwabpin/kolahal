@@ -58,8 +58,9 @@ Kolahal itself makes network requests in exactly seven cases:
      https, from the addresses in the feed, and only while they are on the screen. Feed lines in the log and the background check
      for new items download no pictures.
 3. **Currency conversion** with `= 100 usd in eur`: a request to open.er-api.com for the base
-   currency. The rates are kept on the phone and asked for again after six hours. With [answers](#features-in-lab) on, an amount typed without the `=` does the
-   same, once you press Enter.
+   currency. The rates are kept on the phone and asked for again after six hours. An amount typed without the `=` does the
+   same, once you press Enter. The request has the currency you typed, not the amount. An amount alone is given in the currency
+   of your phone's region, which isn't sent.
 4. **Getting plugins and shaders**: Kolahal gets them from GitHub Pages (mtwabpin.github.io), and from the
    [sources you added](/scripting/overview/#your-own-plugins-repository), if any.
    - When you open Get plugins or Get shaders, refresh it, or run `plugin get` or `shader get`, it downloads the list of
@@ -320,7 +321,7 @@ Notification text that Kolahal reads stays on the device:
 - Kolahal keeps which apps you muted and when each mute ends.
 - Only plugins that ask for it with `@uses notifications`, and that you allow, can read them. They never get the private space's notifications.
 - A reminder or a todo that you make from a notification has its text, and is stored and shared as your other reminders and
-  todos are ([Lab](#features-in-lab)).
+  todos are.
 
 A plugin could send what it reads somewhere else. So install only plugins you trust, and read the code of plugins you get from
 other people. For this reason, plugins imported from a file or a backup start switched off. Each plugin's access switches can
@@ -356,9 +357,6 @@ names, over https. The plugin itself holds only a placeholder. Secrets are not i
 These are off until you turn them on in **Settings → Lab**. They need no permission beyond those above. The [Lab page](/reference/lab/)
 lists them all and links to what each one does.
 
-- **Answers.** Sums, units and dates are worked out on the phone. Only an amount of money needs the network: the request
-  to open.er-api.com has the currency you typed, not the amount, and nothing is sent before you press Enter. An amount alone is
-  given in the currency of your phone's region, which isn't sent.
 - **Quick menu.** Its ring shows your aliases and the lines you type most, counted from the log on the phone. Anyone who sees
   the screen while it is open can read them.
 - The others read nothing more than the screens and commands they are part of, and send nothing: go to a day in the log

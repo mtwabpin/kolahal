@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 01:12]
+// LAST_UPDATED: [2026-12-26 Sat 09:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -16,7 +16,6 @@ import android.os.Looper
 import android.provider.Settings
 import com.mtwabpin.kolahal.control.ControlArgs
 import com.mtwabpin.kolahal.control.MediaRepository
-import com.mtwabpin.kolahal.data.Lab
 import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.Singleton
 import com.mtwabpin.kolahal.data.StyledText
@@ -36,8 +35,8 @@ class ControlCommands(context: Context) : CommandGroup(context) {
 
     fun run(name: String, args: List<String>) {
         val a = args.firstOrNull()?.lowercase()
-        // `screen-timeout 5 min`: a number and its unit are one value, with Lab's Answers.
-        val whole = if (!Lab.has(Lab.Feature.ANSWERS)) a else args.joinToString(" ").lowercase().ifEmpty { null }
+        // `screen-timeout 5 min`: a number and its unit are one value.
+        val whole = args.joinToString(" ").lowercase().ifEmpty { null }
         when (name) {
             "media" -> media(args)
             "mp" -> mediaAction(MediaRepository.Action.TOGGLE)

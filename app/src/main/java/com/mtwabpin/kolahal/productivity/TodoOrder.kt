@@ -1,8 +1,7 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:39]
+// LAST_UPDATED: [2026-12-26 Sat 09:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
-import com.mtwabpin.kolahal.data.Lab
 import com.mtwabpin.kolahal.data.TimeFormats
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -134,19 +133,16 @@ object TodoDue {
      * or `by` whose words after it are all a day ([TimeSpec.parseDue]) splits them. Without one, the last words do
      * when they are a day by the rule `remind` has ([ReminderPhrase.endsWithATime]): `call mom tomorrow`, `gym on fri`,
      * but not `pack for sat`. Else the whole text is the todo, as in "pay the dues" or "due date for the tax form".
-     * Without Lab's Answers only `due` splits them.
      */
     fun split(typed: String, now: LocalDateTime): Pair<String, TimeSpec.Due?> {
         val words = Regex("\\S+").findAll(typed).toList()
-        val more = Lab.has(Lab.Feature.ANSWERS)
-        val dueWords = if (more) DUE_WORDS else setOf("due")
         for (i in words.indices.reversed()) {
-            if (i == 0 || words[i].value.lowercase(Locale.ROOT) !in dueWords) continue
+            if (i == 0 || words[i].value.lowercase(Locale.ROOT) !in DUE_WORDS) continue
             val after = words.drop(i + 1).map { it.value }
             val due = TimeSpec.parseDue(after, now)?.takeIf { it.consumed == after.size } ?: continue
             return typed.substring(0, words[i].range.first).trim() to due
         }
-        if (more) for (i in 1 until words.size) {
+        for (i in 1 until words.size) {
             val tail = words.drop(i).map { it.value }
             if (!ReminderPhrase.endsWithATime(tail)) continue
             // "due tomorrow" alone is no todo with a day. An hour before 6 more likely isn't one: "meet at 5".

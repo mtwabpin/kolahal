@@ -1,19 +1,13 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:39]
+// LAST_UPDATED: [2026-12-26 Sat 09:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
-import com.mtwabpin.kolahal.LabOn
-import com.mtwabpin.kolahal.data.Lab
 import com.mtwabpin.kolahal.terminal.commands.UsageWords.Asked
 import org.junit.Assert.assertEquals
-import org.junit.Rule
 import org.junit.Test
 
-/** What `UsageWords` reads with Lab's Answers ([Lab.Feature.ANSWERS]). UsageWordsTest has what it reads without. */
+/** More that `UsageWords` reads: a day, and an app before its level. UsageWordsTest has the rest. */
 class UsageWordsAnswersTest {
-    @get:Rule
-    val lab = LabOn(Lab.Feature.ANSWERS)
-
     private fun of(line: String) = UsageWords.of(line.split(' ').filter { it.isNotEmpty() })
 
     @Test

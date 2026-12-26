@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-26 Sat 09:49]
+// LAST_UPDATED: [2026-12-26 Sat 09:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -8,7 +8,6 @@ import android.provider.AlarmClock
 import android.provider.CalendarContract
 import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Keys
-import com.mtwabpin.kolahal.data.Lab
 import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.TimeFormats
 import com.mtwabpin.kolahal.notify.Notifier
@@ -324,7 +323,7 @@ class ProductivityCommands(context: Context, private val ui: TerminalUi) : Comma
 
             "add" -> addNote(rest.trim().substringAfter(' ', ""))
             // `notes milk`: the notes with that text.
-            else -> if (Lab.has(Lab.Feature.ANSWERS)) listNotes(rest.trim()) else error("Usage: notes [grep <text>|rm <n>]\n'note <text>' adds one")
+            else -> listNotes(rest.trim())
         }
     }
 

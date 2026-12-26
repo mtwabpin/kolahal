@@ -1,9 +1,7 @@
-// LAST_UPDATED: [2026-12-25 Fri 12:51]
+// LAST_UPDATED: [2026-12-26 Sat 09:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.notifications
 
-import com.mtwabpin.kolahal.data.Lab
-import com.mtwabpin.kolahal.withLab
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -26,14 +24,8 @@ class MuteTimeTest {
         assertEquals(line, until, read.until?.let { LocalDateTime.ofInstant(java.time.Instant.ofEpochMilli(it), zone) })
     }
 
-    /** With and without Lab's Answers, which reads more ways to write a time. */
-    private fun either(block: () -> Unit) {
-        block()
-        withLab(Lab.Feature.ANSWERS, block = block)
-    }
-
     @Test
-    fun theTimeIsTheEndOfTheLine() = either {
+    fun theTimeIsTheEndOfTheLine() {
         check("whatsapp 1h", "whatsapp", LocalDateTime.of(2026, 12, 25, 15, 0))
         check("google maps 1h30m", "google maps", LocalDateTime.of(2026, 12, 25, 15, 30))
         check("whatsapp for 2h", "whatsapp", LocalDateTime.of(2026, 12, 25, 16, 0))
@@ -47,7 +39,7 @@ class MuteTimeTest {
     }
 
     @Test
-    fun withoutATimeItStays() = either {
+    fun withoutATimeItStays() {
         for (line in listOf("whatsapp", "google maps", "sync for reddit", "radio 10", "whatsapp until", "tomorrow", "1h", "maps -w")) {
             val read = read(line)
             assertEquals(line, line, read.app.joinToString(" "))
@@ -57,11 +49,11 @@ class MuteTimeTest {
 
     /** A time that is past is no time: its day stays with the name, so the line names no app and nothing is muted. */
     @Test
-    fun aTimeThatIsPastIsNone() = either { assertEquals("whatsapp today", read("whatsapp today 9:00").app.joinToString(" ")) }
+    fun aTimeThatIsPastIsNone() { assertEquals("whatsapp today", read("whatsapp today 9:00").app.joinToString(" ")) }
 
     /** The clocks go forward at 2:00 on 28 March 2027: an hour is an hour. */
     @Test
-    fun anHourIsAnHourOverAClockChange() = either {
+    fun anHourIsAnHourOverAClockChange() {
         val at = ms(LocalDateTime.of(2027, 3, 28, 1, 30))
         assertEquals(at + 3_600_000, read("whatsapp 1h", at).until)
         // 9:00 is what the clock says.

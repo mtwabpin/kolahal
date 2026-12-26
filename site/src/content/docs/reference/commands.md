@@ -41,8 +41,8 @@ To filter a command's output or run several commands in a row, see [Pipes](/gett
 | `rename <app> = <name>` | | give an app your own label; `rename <app> =`, with your label or its own name, restores the original |
 | `usage [<days> \| <app>]` | `screentime` | screen time for each app, named as Android names it (1–30 days), or one app in detail: today by hour and its last 7 days (needs Usage Access) |
 | `usage [summary \| week \| month \| year \| full] [<app>]` | `screentime` | screen time over Android's weeks, months and years: `summary`, a line for each with its time a day; `full` shows all; with an app after `week`, `month` or `year`, that app alone. A word is the word only on its own or before an app: `usage weekly` is the app Weekly (needs Usage Access) |
-| `usage yesterday` |  | <Lab feature="answers" /> screen time for each app yesterday |
-| `usage <app> week\|month\|year` |  | <Lab feature="answers" /> the app may come before the word too: `usage youtube month` |
+| `usage yesterday` |  | screen time for each app yesterday |
+| `usage <app> week\|month\|year` |  | the app may come before the word too: `usage youtube month` |
 | `gui usage` | | open the [Usage screen](/guides/apps/#usage-screen): a chart of Android's own usage buckets for days, weeks, months and years, as Android keeps them, in UTC; tap a bar for its apps, tap an app for its page (needs Usage Access) |
 | `storage` | | free space, the largest apps with their cache, and apps not opened for 30 days (needs Usage Access) |
 | `installs [<n>]` | `updates` | recent app installs, updates and uninstalls |
@@ -119,18 +119,17 @@ See [Media and device controls](/guides/media-and-controls/).
 | `prev` | | previous track |
 | `torch [on\|off]` | | flashlight (with no argument, it toggles) |
 | `volume [0-100\|up\|down\|mute\|unmute]` | `vol` | media volume |
-| `volume +10` / `volume -10` |  | <Lab feature="answers" /> change the media volume by that much, in percent |
+| `volume +10` / `volume -10` |  | change the media volume by that much, in percent |
 | `ring [normal\|vibrate\|silent]` | | ringer mode (`silent` needs Do Not Disturb access) |
 | `dnd [on\|off\|alarms\|none\|status]` | | Do Not Disturb (with no argument, it toggles; needs Do Not Disturb access: `allow dnd`) |
 | `brightness [0-100\|up\|down\|auto]` | | screen brightness (needs Modify system settings: `allow settings`) |
-| `brightness +10` / `brightness -10` |  | <Lab feature="answers" /> change the brightness by that much, in percent |
+| `brightness +10` / `brightness -10` |  | change the brightness by that much, in percent |
 | `rotate [on\|off\|status]` | | auto-rotate (with no argument, it toggles; needs Modify system settings) |
 | `screen-timeout [15s\|30s\|1m\|…]` | | screen timeout (needs Modify system settings) |
 | `wifi` | | Wi-Fi panel |
 | `bt` | `bluetooth` | Bluetooth settings |
 | `nfc` | | NFC panel |
-| `data [today \| month]` | | Internet / mobile data panel; with `today` or `month`, the data each app used |
-| `data yesterday\|week` |  | <Lab feature="answers" /> the data each app used yesterday, or in the last 7 days |
+| `data [today \| yesterday \| week \| month]` | | Internet / mobile data panel; with a word, the data each app used today, yesterday, in the last 7 days or this month |
 | `toggles` | | the state of every toggle; tap a line to change it |
 
 ## Productivity
@@ -140,7 +139,7 @@ See [Productivity](/guides/productivity/), and [Text editor](/guides/text-editor
 | Usage | Aliases | Description |
 | --- | --- | --- |
 | `todo [<text>\|add <text>] [#<tag>] [due <when>]` | | list open todos, or add one (`todo buy milk`, `todo buy milk #errands`, `todo pay rent due fri`); tap an item to tick it |
-| `todo <text> [by] <when>` |  | <Lab feature="answers" /> a due date without `due`: `todo call mom tomorrow`, `todo pay rent by fri` ([more ways to write a due date](/guides/productivity/#more-ways-to-write-a-due-date)) |
+| `todo <text> [by] <when>` |  | a due date without `due`: `todo call mom tomorrow`, `todo pay rent by fri` ([more ways to write a due date](/guides/productivity/#more-ways-to-write-a-due-date)) |
 | `todo #<tag>` | | list the open todos with that [tag](/guides/productivity/#tags) |
 | `todo done\|undo\|rm <n> …` | | tick, untick or delete an item, or several (`todo done 1 3`) |
 | `todo edit <n> <text>` | | change an item's text |
@@ -152,23 +151,23 @@ See [Productivity](/guides/productivity/), and [Text editor](/guides/text-editor
 | `gui totp` | `gui 2fa` | open the [2FA codes](/guides/two-factor-codes/) behind the phone's unlock: copy a code, add, import from Aegis and export |
 | `note <text>` | | save a quick note |
 | `notes [grep <text>\|rm <n> …]` | | show notes, pinned first, then newest (tap one to copy it); `grep` shows those with every word you give, `rm` deletes those you name |
-| `notes <text>` |  | <Lab feature="answers" /> show the notes with a text, as `notes grep` does |
+| `notes <text>` |  | show the notes with a text, as `notes grep` does |
 | `edit` | | pick any file with Android's file picker, and open it in the text editor: a window of its own, which stays open when you go home |
 | `edit new [<name>]` | | make a new file (the picker asks where), and open it |
 | `edit recent` | | list the files opened lately, and those with unsaved text; tap one to open it |
 | `edit <file>` | | open one of those by its name, or by the start of its name |
 | `remind <when> <text>` | | set a reminder: `10m`, `in 20 min`, `2h`, `1h30m`, `18:30`, `6pm`, `tomorrow 9:00`, `fri 8am`, `dec 3 10:00`. Repeating: `every day 8:00`, `every weekday`, `every mon,thu 19:00`, `every month 1st`, `every year mar 14`. The time may also come after the text when it starts with `in`, `at`, `on` or `every`, is `today`, `tomorrow` or `tonight`, or has a clock time (`remind call mom in 20 min`, `remind gym fri 8am`). A time before 6 AM asks you to confirm; `remind --yes <when> <text>` doesn't ask |
-| `remind [me to] <text> <when>` |  | <Lab feature="answers" /> more times are read: `tonight`, `tomorrow evening`, `in 2 weeks`, `next fri`, `the 1st`, `every morning` ([more ways to write a time](/guides/productivity/#more-ways-to-write-a-time)) |
+| `remind [me to] <text> <when>` |  | more times are read: `tonight`, `tomorrow evening`, `in 2 weeks`, `next fri`, `the 1st`, `every morning` ([more ways to write a time](/guides/productivity/#more-ways-to-write-a-time)) |
 | `reminders` / `remind rm <n> …` | | list pending reminders / cancel them |
 | `remind past [clear\|rm <n> …]` | | list the [reminders that went off](/guides/productivity/#past-reminders), the last one first (tap one to put `remind 10m <text>` in the prompt) / remove them all / remove those you name |
 | `gui reminders` | | open the [Reminders screen](/guides/productivity/#reminders-screen): add, edit, snooze and cancel reminders, and set again the ones that went off |
 | `timer [<5m\|1h30m\|25> [<label>]]` | | start a timer in the clock app (with no arguments, show timers) |
-| `timer 10 min tea` / `timer tea 10m` |  | <Lab feature="answers" /> the number and its unit apart, or the label first |
+| `timer 10 min tea` / `timer tea 10m` |  | the number and its unit apart, or the label first |
 | `alarm [<HH:MM\|7am> [<label>]]` | | set an alarm in the clock app (with no arguments, show alarms) |
-| `alarm in 8h` / `alarm <days> <HH:MM> [<label>]` |  | <Lab feature="answers" /> an alarm after a span, or on days that repeat: `alarm weekdays 6:30 gym` |
+| `alarm in 8h` / `alarm <days> <HH:MM> [<label>]` |  | an alarm after a span, or on days that repeat: `alarm weekdays 6:30 gym` |
 | `alarms` / `stopwatch` | | open the clock app |
 | `agenda [<days>]` | | upcoming calendar events (3 days by default, up to 31), with your [reminders and todos](/guides/productivity/#reminders-and-todos-in-the-agenda) that have a due day among them; tap an event to open it, a todo to mark it done. `allow calendar` asks for calendar access |
-| `agenda <day>` |  | <Lab feature="answers" /> the events of a day, or of some: `agenda tomorrow`, `agenda fri`, `agenda weekend`, `agenda next week` |
+| `agenda <day>` |  | the events of a day, or of some: `agenda tomorrow`, `agenda fri`, `agenda weekend`, `agenda next week` |
 | `gui agenda` | | open the [Agenda screen](/guides/productivity/#agenda-screen): events, reminders and todos of the next 14 days, by day; tap one to open it |
 
 ## Plugins
@@ -181,8 +180,7 @@ See [Productivity](/guides/productivity/), and [Text editor](/guides/text-editor
 | `lua <code>` | run Lua 5.4 code |
 | `js <code>` | run JavaScript code (QuickJS) |
 | `api [lua\|js]` | open the [plugin reference](/scripting/editor/#reference) the editor shows, for Lua or, with `js`, JavaScript; a tap copies an entry |
-| `= <expr>` | calculator: `= 5 km in mi`, `= 72 f to c`, `= 100 usd in eur` |
-| `= <expr>` | <Lab feature="answers" /> more to calculate: `= 5 ft 10 in in cm`, `= 20% off 80`, `= 9:30 + 1h45m`, `= 255 in hex` ([more calculations](/guides/web-and-calculator/#more-calculations)). Without the `=` too, unless an app has that name |
+| `= <expr>` | [calculator](/guides/web-and-calculator/#calculator): `= 5 km in mi`, `= 5 ft 10 in in cm`, `= 100 usd in eur`, `= 20% off 80`, `= 9:30 + 1h45m`, `= 255 in hex`. Without the `=` too, unless an app has that name |
 | `status [clear <name\|all>]` | show plugins' status lines, with the pinned ones marked; `clear` removes those of the plugins you name, or all of them |
 | `skill.md [shaders\|widgets]` | copy a [guide for an AI assistant](/scripting/overview/#writing-one-with-an-assistant) on writing plugins and shaders; with `shaders` or `widgets`, a shorter guide for just that. It isn't suggested or listed: type it in full |
 
@@ -228,7 +226,7 @@ The old forms `script` and `gui scripts` still work when typed in full.
 | Usage | Aliases | Description |
 | --- | --- | --- |
 | `help [<command>]` | `?` | show every command in its section: its name, what it does, and its arguments in a muted line under that. Each section heading says how many commands it has. With a command, show that command in full: what it does, each way to use it, its other names, and a link here |
-| `help <words>` |  | <Lab feature="answers" /> find the commands by what they do: `help flashlight`, `help screen brightness` |
+| `help <words>` |  | find the commands by what they do: `help flashlight`, `help screen brightness` |
 | `help learn [next\|list\|<command>]` |  | learn the commands one at a time, each with a line to try. `next` goes on without trying it, `list` shows the ones that are left, and a command's name shows its lesson |
 | `history` | | recent commands (tap one to use it again) |
 | `clear [history\|all]` | `cls` | clear the screen, the ↑ history, or both |
@@ -250,7 +248,7 @@ The old forms `script` and `gui scripts` still work when typed in full.
 | `tts speed <0.5-2>` | | how fast it speaks: `0.5` `0.75` `1` `1.25` `1.5` `1.75` `2` |
 | `tts settings` | | open Android's text to speech settings, where you choose the engine and add voices |
 | `date [<place>...]` | `time` | current date and time. With places, shows the time in each place and how far ahead or behind it is. A place can be a city (`tokyo`, `new york`), a zone (`Asia/Tokyo`), `utc`, or an offset like `+5:30` |
-| `date <day>` |  | <Lab feature="answers" /> the weekday of a day and how far away it is: `date 14 march`, `date next fri`, `date in 3 weeks`, `date 90 days ago`. `date until 14 march` and `date since 3 dec` count the days, and `date 3 dec to 14 march` those between. Tap a day still to come to set a reminder on it |
+| `date <day>` |  | the weekday of a day and how far away it is: `date 14 march`, `date next fri`, `date in 3 weeks`, `date 90 days ago`. `date until 14 march` and `date since 3 dec` count the days, and `date 3 dec to 14 march` those between. Tap a day still to come to set a reminder on it |
 | `cal [<month>] [<year>]` | | show the month as a calendar, with today in bold: `cal`, `cal dec`, `cal dec 2027`, `cal 2027-12` |
 | `t <command>` | | run a command line in [Termux](/guides/termux/) in the background: what it prints comes back to the log, stderr in the error color, and a non-zero exit code on a line under it. The whole line is Termux's, its `\|` and `&&` too. Off until you [turn it on](#turning-commands-off). Never runs without Enter, and plugins can't send it |
 | `t open <command>` | | run the line in a new Termux session, and open Termux on it |
@@ -302,8 +300,7 @@ See [Widgets](/guides/widgets/).
 | `setup [text]` | | setup checklist page (`text`: print it in the log) |
 | `tour` | | a page-by-page tour of how Kolahal works, with a few first settings |
 | `source` | | Kolahal's source code on GitHub |
-| `unlocks [<days> \| week \| month]` | | unlock counts (1–30 days); `week` and `month` as a chart; `month` also with the trend and a line per week |
-| `unlocks yesterday` |  | <Lab feature="answers" /> yesterday's unlock count |
+| `unlocks [<days> \| yesterday \| week \| month]` | | unlock counts (1–30 days); `week` and `month` as a chart; `month` also with the trend and a line per week |
 | `fetch` | `neofetch`, `fastfetch` | a summary of this phone and Kolahal, in fastfetch style, under `name@device` (`user.name`). It shows Kolahal's icon next to the Android version, device, kernel, uptime, Kolahal's version, apps, plugins, feeds, theme, font, display, CPU, memory, storage, battery, network and today's unlocks, then the theme's colors |
 | `allow [<what>]` | | the Android permissions Kolahal can use, each with whether it is allowed; tap one to allow it. `allow <what>` asks for one, or opens its page in Android's settings ([below](#allow)) |
 | `crashes [share\|clear] [<n>]` | | crash reports kept on this phone, newest first (tap one to share it). `share` opens the share sheet with report `n` (by default, the newest). `clear` deletes all reports. See [Privacy](/reference/privacy/#crash-reports) |

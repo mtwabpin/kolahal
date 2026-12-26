@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-26 Sat 09:49]
+// LAST_UPDATED: [2026-12-26 Sat 09:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -7,14 +7,12 @@ import com.mtwabpin.kolahal.commands.CommandCatalog
 import com.mtwabpin.kolahal.commands.LogFilter
 import com.mtwabpin.kolahal.control.ControlArgs
 import com.mtwabpin.kolahal.data.Keys
-import com.mtwabpin.kolahal.data.Lab
 import com.mtwabpin.kolahal.productivity.Agenda
 import com.mtwabpin.kolahal.productivity.ClockWords
 import com.mtwabpin.kolahal.productivity.DayPhrase
 import com.mtwabpin.kolahal.productivity.ReminderPhrase
 import com.mtwabpin.kolahal.productivity.TodoDue
 import com.mtwabpin.kolahal.terminal.commands.UsageWords
-import com.mtwabpin.kolahal.withLab
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -46,17 +44,10 @@ class LessonsTest {
         }
     }
 
-    /**
-     * Each line a lesson gives does what the lesson says with what Lab has on: none needs a way to write a time that
-     * comes with Answers while that is off.
-     */
+    /** Each line a lesson gives does what the lesson says. */
     @Test
     fun everyLineIsReadAsItsLessonSays() {
-        for (on in listOf(emptyList(), listOf(Lab.Feature.ANSWERS))) {
-            withLab(*on.toTypedArray()) {
-                for (lesson in all) for (line in listOf(lesson.example, lesson.also.second)) assertTrue("$on: $line", reads(line))
-            }
-        }
+        for (lesson in all) for (line in listOf(lesson.example, lesson.also.second)) assertTrue(line, reads(line))
     }
 
     private val now = LocalDateTime.of(2026, 12, 24, 14, 20)
@@ -73,7 +64,7 @@ class LessonsTest {
             "timer" -> ClockWords.timer(w)?.label in setOf("", "tea")
             "alarm" -> (ClockWords.alarm(w, now) as? ClockWords.Alarm.At)?.let { it.label in setOf("", "gym") && (it.rule != null) == ("weekdays" in w) } == true
             "agenda" -> Agenda.daysOf(w, now.toLocalDate(), 14)?.second == 7
-            "date" -> WorldClock.parse(w) != null || Lab.has(Lab.Feature.ANSWERS) && DayPhrase.date(w, now.toLocalDate()) != null
+            "date" -> WorldClock.parse(w) != null || DayPhrase.date(w, now.toLocalDate()) != null
             "usage" -> UsageWords.of(w).let { it is UsageWords.Asked.Yesterday || it is UsageWords.Asked.Days }
             "volume" -> when (ControlArgs.volume(w.joinToString(" "))) {
                 is ControlArgs.Level.Percent -> line == "volume 30"

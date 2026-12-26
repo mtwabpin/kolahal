@@ -1,12 +1,10 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:39]
+// LAST_UPDATED: [2026-12-26 Sat 09:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
-import com.mtwabpin.kolahal.data.Lab
 import com.mtwabpin.kolahal.productivity.ReminderPhrase
 import com.mtwabpin.kolahal.productivity.TodoDue
 import com.mtwabpin.kolahal.terminal.SaveLine.Kind
-import com.mtwabpin.kolahal.withLab
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -151,16 +149,16 @@ class SaveLineTest {
         for (line in listOf(
             "may", "friday", "march madness", "march 2027 calendar", "second hand shop", "in 5 easy steps recipe", "24 season 2",
             "7 up", "the 10:30 train to london", "meet at 6pm in the pub", "look at 3 houses", "every breath you take",
-            "pack for sat", "pack for saturday", "party next friday",
+            "pack for sat", "pack for saturday",
         )) {
             assertNull(line, offer(line, Kind.REMIND))
             assertFalse(line, enters(line))
         }
     }
 
-    /** With Lab's Answers on as well, what `remind` and `todo` read then is what the rows say, and Enter still waits for an exact time. */
+    /** What `remind` and `todo` read is what the rows say, and Enter still waits for an exact time. */
     @Test
-    fun withAnswersOnToo(): Unit = withLab(Lab.Feature.ANSWERS) {
+    fun theRowsSayWhatIsRead() {
         assertEquals("todo add dentist mon 10:30", offer("dentist mon 10:30", Kind.TODO)?.line)
         assertEquals("dentist, due Mon 28 Dec 10:30", offer("dentist mon 10:30", Kind.TODO)?.says)
         assertEquals("party, Fri 1 Jan 2027 09:00", offer("party next friday", Kind.REMIND)?.says)

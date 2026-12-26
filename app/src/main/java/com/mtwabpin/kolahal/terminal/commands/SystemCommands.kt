@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-26 Sat 09:42]
+// LAST_UPDATED: [2026-12-26 Sat 09:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -78,12 +78,11 @@ class SystemCommands(
      * it is. One place shows its time large, with the place under it.
      */
     fun date(words: List<String>) {
-        val more = Lab.has(Lab.Feature.ANSWERS)
-        if (more) DayPhrase.date(words, LocalDate.now())?.let { return dayAnswer(it) }
+        DayPhrase.date(words, LocalDate.now())?.let { return dayAnswer(it) }
         val places = WorldClock.parse(words)
             ?: return error(
-                "Unknown place${if (more) " or day" else ""} '${words.joinToString(" ")}'\nUse a city (tokyo, new york), a zone (Asia/Tokyo), utc, or an offset like +5:30" +
-                        if (more) "\nOr a day: 14 march, next fri, in 3 weeks, until 14 march" else ""
+                "Unknown place or day '${words.joinToString(" ")}'\nUse a city (tokyo, new york), a zone (Asia/Tokyo), utc, or an offset like +5:30" +
+                        "\nOr a day: 14 march, next fri, in 3 weeks, until 14 march"
             )
         val now = java.time.Instant.now()
         val clock24 = Config.get(context)[Keys.CLOCK_24H]

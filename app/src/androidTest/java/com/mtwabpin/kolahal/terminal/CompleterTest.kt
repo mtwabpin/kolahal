@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-26 Sat 09:46]
+// LAST_UPDATED: [2026-12-26 Sat 09:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -16,7 +16,6 @@ import com.mtwabpin.kolahal.data.Lab
 import com.mtwabpin.kolahal.data.Script
 import com.mtwabpin.kolahal.eventually
 import com.mtwabpin.kolahal.productivity.Todo
-import com.mtwabpin.kolahal.withLab
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -435,25 +434,18 @@ class CompleterTest {
             (completer.suggestions("= 5 km in mi").first() as Suggestion.Completion).big
         )
         assertTrue(completer.suggestions("= 2 +").isEmpty())
-        // Without the `=` too, with Lab's Answers, when no command or app has that name.
-        val lines = listOf("2^10", "5 km in mi", "days until 2099-03-14")
-        for (line in lines) assertFalse(line, completer.suggestions(line).any { it is Suggestion.Completion && it.big != null })
-        withLab(Lab.Feature.ANSWERS) {
-            assertEquals("= 1024", completer.suggestions("2^10").first().label)
-            assertEquals("5 km = 3.1069 mi", completer.suggestions("5 km in mi").first().label)
-            assertEquals("remind 2099-03-14 ", (completer.suggestions("days until 2099-03-14").first() as Suggestion.Completion).replacement)
-        }
-        for (line in lines) assertFalse(line, completer.suggestions(line).any { it is Suggestion.Completion && it.big != null })
+        // Without the `=` too, when no command or app has that name.
+        assertEquals("= 1024", completer.suggestions("2^10").first().label)
+        assertEquals("5 km = 3.1069 mi", completer.suggestions("5 km in mi").first().label)
+        assertEquals("remind 2099-03-14 ", (completer.suggestions("days until 2099-03-14").first() as Suggestion.Completion).replacement)
     }
 
-    /** The names after a pipe, and the days after `data` and `agenda`, come with Lab's Answers alone. */
+    /** The names after a pipe, and the days after `data`, `unlocks` and `agenda`. */
     @Test
-    fun whatAnswersAddsAfterACommand() {
+    fun aPipesNamesAndTheDaysAfterACommand() {
         fun rows(text: String) = completer.suggestions(text).filterIsInstance<Suggestion.Completion>().map { it.replacement.trim() }
-        fun added() = listOf("help | copy" to "help | c", "data yesterday" to "data ", "unlocks yesterday" to "unlocks ", "agenda tomorrow" to "agenda ")
-            .filter { (line, typed) -> line in rows(typed) }.map { it.first }
-        assertEquals(emptyList<String>(), added())
-        withLab(Lab.Feature.ANSWERS) { assertEquals(listOf("help | copy", "data yesterday", "unlocks yesterday", "agenda tomorrow"), added()) }
+        for ((line, typed) in listOf("help | copy" to "help | c", "data yesterday" to "data ", "unlocks yesterday" to "unlocks ", "agenda tomorrow" to "agenda "))
+            assertTrue(line, line in rows(typed))
     }
 
     @Test
@@ -1097,9 +1089,9 @@ class CompleterReviewTest {
         assertEquals("echo a && remind $timed", completer.enterLine("echo a && $timed"))
     }
 
-    /** With Lab's switches off such a line has no rows but earlier lines, no app's either, and Enter runs it as typed. */
+    /** With `suggestions.save-line` off such a line has no rows but earlier lines, no app's either, and Enter runs it as typed. */
     @Test
-    fun withoutLabALineThatMatchesNothingHasNoRows() {
+    fun aLineThatMatchesNothingHasNoRows() {
         for (line in listOf("zqdentist", "zqdentist tomorrow 10:30", "zqdentist x")) {
             assertEquals(line, emptyList<Suggestion>(), completer.suggestions(line))
             entersAs(line, null)

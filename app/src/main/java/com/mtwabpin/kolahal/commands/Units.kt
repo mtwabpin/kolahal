@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:39]
+// LAST_UPDATED: [2026-12-26 Sat 09:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -7,7 +7,6 @@ import java.math.MathContext
 import java.math.RoundingMode
 import java.util.Locale
 import kotlin.math.abs
-import com.mtwabpin.kolahal.data.Lab
 
 /**
  * Unit conversion for the `=` calculator: `= 5 km in mi`, `= 72 f to c`, `= 3 cups in ml`.
@@ -32,8 +31,7 @@ object Units {
         }
     }
 
-    /** The units known without Lab's Answers. */
-    private val PLAIN: Map<String, Unit> = buildMap {
+    private val units: Map<String, Unit> = buildMap {
         with(Names(this)) {
             // length (m)
             add("length", 1e-3, "mm", "mm", "millimeter", "millimeters", "millimetre")
@@ -94,12 +92,7 @@ object Units {
             add("temp", 1.0, "°C", "c", "°c", "celsius")
             add("temp", 1.0, "°F", "f", "°f", "fahrenheit")
             add("temp", 1.0, "K", "k", "kelvin")
-        }
-    }
-
-    /** Those, and what Lab's Answers add: more units, and more names. */
-    private val ALL: Map<String, Unit> = PLAIN.toMutableMap().also { all ->
-        with(Names(all)) {
+            // More names for units above. A name keeps the unit it has, so the order counts from here on.
             also("nmi", "nauticalmile", "nauticalmiles")
             also("floz", "fluidounce", "fluidounces")
             also("m/s", "ms-1")
@@ -182,8 +175,6 @@ object Units {
             add("fuel", 100.0, PER_100_KM, "l/100km", "l/100", "liters/100km", "litres/100km")
         }
     }
-
-    private val units: Map<String, Unit> get() = if (Lab.has(Lab.Feature.ANSWERS)) ALL else PLAIN
 
     private val pattern = Regex(
         """^\s*(-?[\d.,]+)\s*([^\s\d][^\s]*)\s+(?:in|to|as|->)\s+([^\s]+)\s*$""",

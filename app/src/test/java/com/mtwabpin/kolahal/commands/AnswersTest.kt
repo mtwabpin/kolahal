@@ -1,21 +1,15 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:39]
+// LAST_UPDATED: [2026-12-26 Sat 09:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
-import com.mtwabpin.kolahal.LabOn
 import com.mtwabpin.kolahal.commands.Answers.Kind
-import com.mtwabpin.kolahal.data.Lab
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
-import org.junit.Rule
 import org.junit.Test
 import java.time.LocalDate
 
 /** Lines the prompt answers without a command. */
 class AnswersTest {
-    @get:Rule
-    val lab = LabOn(Lab.Feature.ANSWERS)
-
     private fun of(s: String) = Answers.of(s, LocalDate.of(2026, 12, 23))
 
     @Test

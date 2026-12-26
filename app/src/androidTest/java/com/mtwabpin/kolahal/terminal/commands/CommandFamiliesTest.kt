@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 01:03]
+// LAST_UPDATED: [2026-12-26 Sat 09:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -21,14 +21,12 @@ import com.mtwabpin.kolahal.control.WallpaperMatch
 import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Db
 import com.mtwabpin.kolahal.data.Keys
-import com.mtwabpin.kolahal.data.Lab
 import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogKind
 import com.mtwabpin.kolahal.data.LogRepository
 import com.mtwabpin.kolahal.eventually
 import com.mtwabpin.kolahal.shell
 import com.mtwabpin.kolahal.waitUntil
-import com.mtwabpin.kolahal.withLab
 import java.io.File
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -121,17 +119,15 @@ class CommandFamiliesTest {
         // A row is found by its description and its arguments too.
         assertTrue(run("help | grep vibrate").contains("ring"))
         assertEquals(2, run("help | grep -v zzz | head 2").size)
-        // Last in the line, copy takes the output with Lab's Answers: it isn't printed. The first line, a heading, stays out.
-        withLab(Lab.Feature.ANSWERS) {
-            assertEquals(listOf("Copied 2 lines"), run("help | grep -v zzz | head 3 | copy"))
-            assertEquals(listOf("Copied"), run("= 6*7 | copy"))
-            assertTrue(run("help | grep zzzzz | copy").single().startsWith("Nothing to copy"))
-        }
+        // Last in the line, copy takes the output: it isn't printed. The first line, a heading, stays out.
+        assertEquals(listOf("Copied 2 lines"), run("help | grep -v zzz | head 3 | copy"))
+        assertEquals(listOf("Copied"), run("= 6*7 | copy"))
+        assertTrue(run("help | grep zzzzz | copy").single().startsWith("Nothing to copy"))
     }
 
     /** Lines of somebody else's words, here a reminder made from a message: what a pipe makes of them is marked as they are. */
     @Test
-    fun aPipeKeepsTheMarkOfPeoplesWords(): Unit = withLab(Lab.Feature.ANSWERS) {
+    fun aPipeKeepsTheMarkOfPeoplesWords() {
         val reminders = com.mtwabpin.kolahal.productivity.ReminderStore.get(context)
         val at = System.currentTimeMillis() + 3_600_000
         fun marked(line: String) = commands.lines(line).map { it.text to it.ctx.values[LogContext.PERSONAL] }
@@ -153,17 +149,13 @@ class CommandFamiliesTest {
         assertTrue(cls.toString(), cls.first().trim() == "clear" && "Also known as cls" in cls)
         assertTrue(run("help tod").toString(), "todo" in run("help tod"))
         assertTrue(run("help zzzzzz").single().startsWith("No command called 'zzzzzz'"))
-        assertTrue(run("help flashlight").single().startsWith("No command called 'flashlight'"))
-        assertFalse(run("flashlight on").single().contains("torch"))
-        withLab(Lab.Feature.ANSWERS) {
-            // A command by what it does, also in more than one word.
-            assertTrue(run("help flashlight").toString(), "torch" in run("help flashlight"))
-            assertTrue("brightness" in run("help change the brightness"))
-            // Another word for a command: the line that does it, to tap.
-            with(commands.lines("flashlight on").single()) {
-                assertEquals("Command not found: flashlight\nDid you mean 'torch on'?\nTap to put it in the prompt", text)
-                assertEquals("torch on ", ctx.values[LogContext.COMMAND])
-            }
+        // A command by what it does, also in more than one word.
+        assertTrue(run("help flashlight").toString(), "torch" in run("help flashlight"))
+        assertTrue("brightness" in run("help change the brightness"))
+        // Another word for a command: the line that does it, to tap.
+        with(commands.lines("flashlight on").single()) {
+            assertEquals("Command not found: flashlight\nDid you mean 'torch on'?\nTap to put it in the prompt", text)
+            assertEquals("torch on ", ctx.values[LogContext.COMMAND])
         }
     }
 
@@ -181,18 +173,9 @@ class CommandFamiliesTest {
         assertEquals(listOf("1/0: can't divide by zero"), run("= 1/0"))
     }
 
-    /** Without Lab's Answers such a line is no command. */
-    @Test
-    fun withoutLabALineAloneIsNotAnswered() {
-        for (line in listOf("2^10", "5 km in mi", "days until 2099-03-14", "555-1234")) {
-            assertTrue(line, run(line).single().startsWith("Command not found"))
-        }
-        assertTrue(run("date until 2099-03-14").single().startsWith("Unknown place 'until 2099-03-14'"))
-    }
-
     /** A sum, a conversion or a question about a day needs no command; a phone number is offered to `call`. */
     @Test
-    fun answersWithoutACommand(): Unit = withLab(Lab.Feature.ANSWERS) {
+    fun answersWithoutACommand() {
         fun said(line: String) = run(line).single().let(com.mtwabpin.kolahal.data.StyledText::plain)
         assertEquals("1024 2^10", said("2^10"))
         assertTrue(said("5 km in mi").startsWith("3.1069 mi"))
@@ -203,6 +186,18 @@ class CommandFamiliesTest {
             assertEquals("call 555-1234 ", ctx.values[LogContext.COMMAND])
         }
         assertTrue(said("zzcptest 5").startsWith("Command not found"))
+    }
+
+    /** An alias, like a command or an app, goes before the answer to a line that starts with its name. */
+    @Test
+    fun aNameGoesBeforeAnAnswer() {
+        prefs.setAlias("days", "echo cptest")
+        try {
+            assertEquals(listOf("cptest until 2099-03-14"), run("days until 2099-03-14"))
+        } finally {
+            prefs.setAlias("days", null)
+        }
+        assertTrue(run("days until 2099-03-14").single().contains("Until"))
     }
 
     @Test
@@ -792,11 +787,9 @@ class CommandFamiliesTest {
         assertEquals(listOf("Tokyo", "New York"), run("date tokyo new york"))
         assertTrue(run("date nowhere").single().startsWith("Unknown place"))
         // A day: how far away it is, and a tap starts a reminder on it.
-        withLab(Lab.Feature.ANSWERS) {
-            with(commands.lines("date until 2099-03-14").single()) {
-                assertTrue(text, text.contains("days") && text.contains("2099"))
-                assertEquals("remind 2099-03-14 ", ctx.values[LogContext.COMMAND])
-            }
+        with(commands.lines("date until 2099-03-14").single()) {
+            assertTrue(text, text.contains("days") && text.contains("2099"))
+            assertEquals("remind 2099-03-14 ", ctx.values[LogContext.COMMAND])
         }
         // The title, the day names, and four to six weeks (a February starting on the week's first day has four).
         val cal = run("cal")

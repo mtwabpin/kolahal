@@ -1,23 +1,17 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:18]
+// LAST_UPDATED: [2026-12-26 Sat 09:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
-import com.mtwabpin.kolahal.LabOn
-import com.mtwabpin.kolahal.data.Lab
 import com.mtwabpin.kolahal.withDefaultLocale
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
-import org.junit.Rule
 import org.junit.Test
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.util.Locale
 
-/** What `TimeSpec` reads with Lab's Answers ([Lab.Feature.ANSWERS]). TimeSpecTest has what it reads without. */
+/** More that `TimeSpec` reads: weeks, parts of the day and days of the month. TimeSpecTest has the rest. */
 class TimeSpecAnswersTest {
-    @get:Rule
-    val lab = LabOn(Lab.Feature.ANSWERS)
-
     // Saturday 17 Oct 2026, 14:20
 
     private val now = LocalDateTime.of(2026, 10, 17, 14, 20, 0)

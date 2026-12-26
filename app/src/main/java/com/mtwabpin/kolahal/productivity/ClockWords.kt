@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 13:47]
+// LAST_UPDATED: [2026-12-26 Sat 09:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
@@ -6,12 +6,10 @@ import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
-import com.mtwabpin.kolahal.data.Lab
 
 /**
  * The words after `timer` and `alarm`, read as people write them: the time first or last, its number and unit
  * apart or together (`timer 10 min tea`, `timer tea 10m`, `alarm weekdays 6:30 gym`). Pure.
- * Without Lab's Answers the time is the first word, and the others are the label.
  */
 object ClockWords {
     /** A timer's length in seconds, and its label, empty when it has none. */
@@ -22,7 +20,6 @@ object ClockWords {
      * the label first (`tea 5m`). `for` or `in` may come before the duration. Null when there is no duration.
      */
     fun timer(w: List<String>): Timer? {
-        if (!Lab.has(Lab.Feature.ANSWERS)) return w.firstOrNull()?.let { TimeSpec.parseDuration(it, bareMinutes = true) }?.let { Timer(it, w.drop(1).joinToString(" ")) }
         fun lengthAt(i: Int): TimeSpec.Span? {
             val at = if (w.getOrNull(i)?.lowercase() in setOf("for", "in")) i + 1 else i
             val span = TimeSpec.span(w, at)
@@ -64,9 +61,6 @@ object ClockWords {
      * Null when there is no time.
      */
     fun alarm(w: List<String>, now: LocalDateTime): Alarm? {
-        if (!Lab.has(Lab.Feature.ANSWERS)) {
-            return w.firstOrNull()?.let { TimeSpec.parseClock(it, allowBareHour = true) }?.let { Alarm.At(it, null, w.drop(1).joinToString(" ")) }
-        }
         read(w, now)?.let { return it }
         // Days that aren't days of the week (`every month 1st`): not a label.
         if (w.firstOrNull()?.lowercase() == "every") return null

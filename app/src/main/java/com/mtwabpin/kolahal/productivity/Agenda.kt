@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 04:04]
+// LAST_UPDATED: [2026-12-26 Sat 09:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
@@ -7,7 +7,6 @@ import android.content.ContentUris
 import android.content.Context
 import android.content.pm.PackageManager
 import android.provider.CalendarContract
-import com.mtwabpin.kolahal.data.Lab
 import com.mtwabpin.kolahal.data.StyledText
 import java.time.DayOfWeek
 import java.time.Instant
@@ -108,10 +107,8 @@ object Agenda {
      * Pure. The days that the words after `agenda` ask for, seen from [today]: the first one and how many. None are
      * [standard] days from today. A number is that many (up to 31), `week` and `month` 7 and 31, `next week` the seven
      * from Monday, `weekend` its two days, and a day (`tomorrow`, `fri`, `14 march`) is that day. Null when they name none.
-     * Without Lab's Answers only a number at the start counts, and any other word is left out.
      */
     fun daysOf(words: List<String>, today: LocalDate, standard: Int): Pair<LocalDate, Int>? {
-        if (!Lab.has(Lab.Feature.ANSWERS)) return today to (words.firstOrNull()?.toIntOrNull()?.coerceIn(1, 31) ?: standard)
         val w = words.map { it.lowercase() }
         val text = w.joinToString(" ")
         SPAN.matchEntire(text)?.let { return today to it.groupValues[1].toInt().coerceIn(1, 31) }

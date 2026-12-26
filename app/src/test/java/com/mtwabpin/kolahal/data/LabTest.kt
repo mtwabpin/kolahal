@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-26 Sat 09:49]
+// LAST_UPDATED: [2026-12-26 Sat 09:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -152,11 +152,6 @@ class LabTest {
         val help = CommandCatalog.COMMANDS.single { it.name == "help" }
         assertEquals("one command at a time, with a line to try", help.uses.toMap()["help learn [next|list|<command>]"])
         assertTrue("learn" in help.args.split(" · "))
-        // Lab's Answers adds a use of its own, and leaves this one.
-        val answers = LabCommands.catalog(listOf(help), setOf(Lab.Feature.ANSWERS)).single()
-        assertEquals(help.uses, answers.uses - ("help flashlight" to "the commands about something"))
-        assertEquals(help.uses.size + 1, answers.uses.size)
-        assertTrue("learn" in answers.args.split(" · "))
         assertNull(Keys.byName("lab.learn"))
         assertEquals(mapOf("lab.on" to "on"), Keys.migrate(mapOf("lab.on" to "on", "lab.learn" to "on")))
     }
@@ -227,7 +222,7 @@ class LabTest {
     /** What these tried in Lab is there for everyone, without a setting. A value saved for one, here or in a backup, is dropped. */
     @Test
     fun theseAreAlwaysThere() {
-        for (key in listOf("lab.pick-lines", "lab.new-lines", "lab.find-saved", "lab.safety-copy", "lab.log-search", "lab.remind-line", "lab.agenda")) {
+        for (key in listOf("lab.pick-lines", "lab.new-lines", "lab.find-saved", "lab.safety-copy", "lab.log-search", "lab.remind-line", "lab.agenda", "lab.answers")) {
             assertNull(key, Keys.byName(key))
             assertTrue(key, key in Keys.REMOVED)
             assertEquals(key, mapOf("lab.on" to "on"), Keys.migrate(mapOf("lab.on" to "on", key to "on")))

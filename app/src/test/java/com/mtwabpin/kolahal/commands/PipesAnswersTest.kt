@@ -1,10 +1,8 @@
-// LAST_UPDATED: [2026-12-24 Thu 14:59]
+// LAST_UPDATED: [2026-12-26 Sat 09:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
-import com.mtwabpin.kolahal.LabOn
 import com.mtwabpin.kolahal.calls.CallEvents
-import com.mtwabpin.kolahal.data.Lab
 import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogKind
 import com.mtwabpin.kolahal.notifications.KolahalNotificationListener
@@ -12,14 +10,10 @@ import com.mtwabpin.kolahal.pending
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
-import org.junit.Rule
 import org.junit.Test
 
-/** What `Pipes` reads with Lab's Answers ([Lab.Feature.ANSWERS]). PipesTest has what it reads without. */
+/** More that `Pipes` reads: copy, share, note and the others last in a line, and the options of the filters. PipesTest has the rest. */
 class PipesAnswersTest {
-    @get:Rule
-    val lab = LabOn(Lab.Feature.ANSWERS)
-
     private fun lines(vararg t: String) =
         t.mapIndexed { i, s -> pending(LogKind.OUTPUT, s, ts = i.toLong()) }
 

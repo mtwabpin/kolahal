@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-26 Sat 09:49]
+// LAST_UPDATED: [2026-12-26 Sat 09:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -84,18 +84,6 @@ object Lab {
                 "log-days",
                 "Go to a day in the log",
                 "Tap the line that names a day in the log, such as Yesterday, to pick another day.\nThe log goes to its first line",
-            ),
-        ),
-
-        /**
-         * Answers to a line without a command (`5 km in mi`, `days until 14 march`), and more ways to write a time, a sum, a pipe
-         * and what other commands take ([com.mtwabpin.kolahal.commands.Answers]).
-         */
-        ANSWERS(
-            switch = Switch(
-                "answers",
-                "Answers, and more ways to type",
-                "Type 5 km in mi, 20% off 80 or days until 14 march, without a command.\nremind, todo, timer, alarm, agenda, usage, date, = and pipes take more ways to write things",
             ),
         ),
 

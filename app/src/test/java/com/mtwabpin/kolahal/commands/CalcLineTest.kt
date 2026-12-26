@@ -1,20 +1,14 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:18]
+// LAST_UPDATED: [2026-12-26 Sat 09:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
-import com.mtwabpin.kolahal.LabOn
-import com.mtwabpin.kolahal.data.Lab
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
-import org.junit.Rule
 import org.junit.Test
 
 /** What `=` reads by itself: units and arithmetic, the ways people write them. */
 class CalcLineTest {
-    @get:Rule
-    val lab = LabOn(Lab.Feature.ANSWERS)
-
     private fun line(s: String) = CalcLine.read(s)?.line
     private fun value(s: String) = CalcLine.read(s)?.value
 

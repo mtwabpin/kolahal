@@ -1,23 +1,17 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:39]
+// LAST_UPDATED: [2026-12-26 Sat 09:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
-import com.mtwabpin.kolahal.LabOn
-import com.mtwabpin.kolahal.data.Lab
 import com.mtwabpin.kolahal.productivity.ClockWords.Alarm
 import com.mtwabpin.kolahal.productivity.ClockWords.Timer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
-import org.junit.Rule
 import org.junit.Test
 import java.time.LocalDateTime
 import java.time.LocalTime
 
 /** The words after `timer` and `alarm`. */
 class ClockWordsTest {
-    @get:Rule
-    val lab = LabOn(Lab.Feature.ANSWERS)
-
     // Wednesday 14 October 2026, 14:20
     private val now = LocalDateTime.of(2026, 10, 14, 14, 20)
 

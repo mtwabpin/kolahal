@@ -1,21 +1,15 @@
-// LAST_UPDATED: [2026-12-25 Fri 13:36]
+// LAST_UPDATED: [2026-12-26 Sat 09:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
-import com.mtwabpin.kolahal.LabOn
-import com.mtwabpin.kolahal.data.Lab
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
-import org.junit.Rule
 import org.junit.Test
 
 /** Commands found by what they do. */
 class CommandSearchTest {
-    @get:Rule
-    val lab = LabOn(Lab.Feature.ANSWERS)
-
     private val names = CommandCatalog.COMMANDS.map { it.name }
     private fun find(query: String) = CommandSearch.find(CommandCatalog.COMMANDS, query).map { it.name }
     private fun instead(line: String) = CommandSearch.instead(line, names)

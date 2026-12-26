@@ -1,19 +1,13 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:39]
+// LAST_UPDATED: [2026-12-26 Sat 09:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
-import com.mtwabpin.kolahal.LabOn
-import com.mtwabpin.kolahal.data.Lab
 import org.junit.Assert.assertEquals
-import org.junit.Rule
 import org.junit.Test
 import java.time.LocalDate
 
-/** What `Agenda` reads with Lab's Answers ([Lab.Feature.ANSWERS]). AgendaTest has what it reads without. */
+/** More that `Agenda` reads: the days after `agenda`. AgendaTest has the rest. */
 class AgendaAnswersTest {
-    @get:Rule
-    val lab = LabOn(Lab.Feature.ANSWERS)
-
     private val today = LocalDate.of(2026, 10, 17)
 
     // ---- shown: what the Agenda card and a script's calendar.events both show ----

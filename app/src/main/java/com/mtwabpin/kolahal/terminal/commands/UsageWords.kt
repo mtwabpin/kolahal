@@ -1,8 +1,7 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:39]
+// LAST_UPDATED: [2026-12-26 Sat 09:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
-import com.mtwabpin.kolahal.data.Lab
 
 /**
  * What `usage` reads in the words after it ([of]):
@@ -12,8 +11,6 @@ import com.mtwabpin.kolahal.data.Lab
  * - `today` and `yesterday`: that day alone;
  * - anything else: one app, by its name. A level may also come after it (`youtube month`), and a number of days or a
  *   day beside it is left out: one app always shows its last 7 days.
- *
- * Without Lab's Answers `today` and `yesterday` are no words, a number stands first, and a level comes before the app.
  *
  * A word is the word only when it stands alone, or (week, month, year) before an app. So an app whose
  * name starts like a word keeps its name: `usage weekly` is the app Weekly, and `usage summary pro`
@@ -55,11 +52,6 @@ object UsageWords {
     fun of(args: List<String>, isApp: (List<String>) -> Boolean = { false }): Asked {
         val words = args.map { it.lowercase() }
         val first = words.firstOrNull() ?: return Asked.Days(1)
-        if (!Lab.has(Lab.Feature.ANSWERS)) return when {
-            first.toIntOrNull() != null -> Asked.Days(first.toInt().coerceIn(1, 30))
-            first in WORDS && args.size == 1 || first in LEVELS -> Asked.Summary(first, args)
-            else -> Asked.App(args)
-        }
         DAYS.matchEntire(words.joinToString(" "))?.let { return Asked.Days(it.groupValues[1].toInt().coerceIn(1, 30)) }
         if (words == listOf("today")) return Asked.Days(1)
         if (words == listOf("yesterday")) return Asked.Yesterday

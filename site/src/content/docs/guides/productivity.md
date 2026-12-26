@@ -42,7 +42,7 @@ todo clear                # delete all finished items
 - The header can have a `todo` module. By default it is on the header's right side (`header.right`).
   It shows how many todos are open. Tap it to list them.
 
-### More ways to write a due date <Lab feature="answers" />
+### More ways to write a due date
 
 ```sh
 todo pay rent by fri      # by works as due does
@@ -164,7 +164,7 @@ notes rm 2                # delete
 Tap a note in the list to copy it. Long-press it for **Delete**, under **Note**. After a delete, **Undo** shows
 under the log for a few seconds. Tap the **Note saved** line that `note` prints to open that note in the Notes window.
 
-<Lab feature="answers" /> `notes` and a word searches too: `notes gate`. Use `notes grep` for a text that is one of its subcommands, such as "rm".
+`notes` and a word searches too: `notes gate`. Use `notes grep` for a text that is one of its subcommands, such as "rm".
 
 ### Notes screen
 
@@ -253,7 +253,7 @@ How Kolahal reads dates and times:
 - `remind --yes tomorrow 5:30 flight` skips the question. This is useful in an alias.
 - A duration, such as `remind 2h pills`, needs no confirmation.
 
-### More ways to write a time <Lab feature="answers" />
+### More ways to write a time
 
 ```sh
 remind in half an hour stretch        # also: in 2 weeks, in 2 months, in 1 hour 30 min
@@ -423,7 +423,7 @@ alarms                    # show your alarms
 stopwatch                 # open the clock app (Android has no stopwatch shortcut)
 ```
 
-### More ways to set a timer or an alarm <Lab feature="answers" />
+### More ways to set a timer or an alarm
 
 ```sh
 timer 1 hour 30 min       # the number and its unit can be two words
@@ -458,7 +458,7 @@ Tomorrow · Sun 18 Oct
   also grant it in the [setup checklist](/getting-started/setup/) (**Calendar (agenda)**).
 - Declined events and hidden calendars are skipped.
 
-### One day in the agenda <Lab feature="answers" />
+### One day in the agenda
 
 ```sh
 agenda tomorrow           # one day: also fri, 14 march

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-26 Sat 09:46]
+// LAST_UPDATED: [2026-12-26 Sat 09:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -72,7 +72,7 @@ import java.time.LocalDate
 
 /**
  * Builds the suggestion strip for the typed text:
- * - for the first word: commands, aliases, apps and (Lab) the apps' shortcuts;
+ * - for the first word: commands, aliases, apps and the apps' shortcuts;
  * - after it: each command's arguments, the options its usage line lists, and earlier commands
  *   that continue the line.
  *
@@ -801,8 +801,8 @@ class Completer(private val context: Context, private val data: Data) {
             ) else null
 
             "crashes" -> if (place == 1) usageChoice(cmd, parts, also = CommandParsing.LIST, except = setOf("clear")) else null
-            "data" -> if (place == 1) FixedList(dataWords()) else null
-            "unlocks" -> if (place == 1) FixedList(yesterday() + listOf("week", "month")) else null
+            "data" -> if (place == 1) FixedList(DATA_WORDS) else null
+            "unlocks" -> if (place == 1) FixedList(listOf("yesterday", "week", "month")) else null
             "log" -> if (place == 1) usageChoice(cmd, parts) else null
             "backup" -> if (place == 1) usageChoice(cmd, parts, also = listOf("auto", "folder")) else null
             "restart" -> if (place == 1) usageChoice(cmd, parts, also = listOf("launcher", "plugin", "scripts", "script")) else null
@@ -916,12 +916,6 @@ class Completer(private val context: Context, private val data: Data) {
     private fun calcSuggestions(text: String): List<Suggestion> {
         return (listOfNotNull(sumRow(text.trimStart().drop(1).trim())) + historySuggestions(text)).distinctBy { it.key }
     }
-
-    /** The word for the day before today, where a command takes it: with Lab's Answers ([Lab.Feature.ANSWERS]). */
-    private fun yesterday(): List<String> = if (Lab.has(Lab.Feature.ANSWERS)) listOf("yesterday") else emptyList()
-
-    /** The words after `data`. */
-    private fun dataWords(): List<String> = listOf("today") + yesterday() + (if (Lab.has(Lab.Feature.ANSWERS)) listOf("week") else emptyList()) + "month"
 
     /** The answer to [expr] as a row. */
     private fun sumRow(expr: String): Suggestion.Completion? =
@@ -1352,14 +1346,14 @@ class Completer(private val context: Context, private val data: Data) {
                 arg
             ) { it.profile.kind == ProfileKind.PERSONAL }
 
-            "data" -> if (parts.size == 2) words(dataWords()) else emptyList()
+            "data" -> if (parts.size == 2) words(DATA_WORDS) else emptyList()
             "usage", "unlocks" -> if (parts.size == 2) listOf("1", "7", "14", "30")
                 .filter { it.starts(last) }.map {
                     Suggestion.Completion(
                         if (it == "1") "today" else "$it days",
                         "$head $it"
                     )
-                } + words(yesterday()) +
+                } + words(listOf("yesterday")) +
                     (if (cmd == "unlocks") words(
                         listOf(
                             "week",
@@ -2071,13 +2065,16 @@ class Completer(private val context: Context, private val data: Data) {
                         if (it == "1") "today" else "$it days",
                         "$head $it"
                     )
-                } + (if (Lab.has(Lab.Feature.ANSWERS)) listOf("tomorrow", "week", "next week", "weekend") else emptyList()).filter { it.starts(sub) }.map { Suggestion.Completion(it, "$head $it") } else emptyList()
+                } + listOf("tomorrow", "week", "next week", "weekend").filter { it.starts(sub) }.map { Suggestion.Completion(it, "$head $it") } else emptyList()
 
             else -> emptyList()
         }
     }
 
     companion object {
+        /** The words after `data`. */
+        private val DATA_WORDS = listOf("today", "yesterday", "week", "month")
+
         /** The most app shortcuts among the suggestions: the apps matter more. */
         private const val SHORTCUT_ROWS = 3
 

@@ -1,21 +1,15 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:39]
+// LAST_UPDATED: [2026-12-26 Sat 09:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
-import com.mtwabpin.kolahal.LabOn
-import com.mtwabpin.kolahal.data.Lab
 import org.junit.Assert.assertEquals
-import org.junit.Rule
 import org.junit.Test
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
 
-/** What `TodoOrder` reads with Lab's Answers ([Lab.Feature.ANSWERS]). TodoOrderTest has what it reads without. */
+/** More that `TodoOrder` reads: a day at the end, and `by`. TodoOrderTest has the rest. */
 class TodoOrderAnswersTest {
-    @get:Rule
-    val lab = LabOn(Lab.Feature.ANSWERS)
-
     // Monday 14 December 2026.
 
     private val today = LocalDate.of(2026, 12, 14)

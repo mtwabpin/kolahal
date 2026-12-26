@@ -1,20 +1,14 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:39]
+// LAST_UPDATED: [2026-12-26 Sat 09:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.control
 
-import com.mtwabpin.kolahal.LabOn
 import com.mtwabpin.kolahal.control.ControlArgs.Level
-import com.mtwabpin.kolahal.data.Lab
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
-import org.junit.Rule
 import org.junit.Test
 
-/** What `ControlArgs` reads with Lab's Answers ([Lab.Feature.ANSWERS]). ControlArgsTest has what it reads without. */
+/** More that `ControlArgs` reads: a change of a level, and lengths in words. ControlArgsTest has the rest. */
 class ControlArgsAnswersTest {
-    @get:Rule
-    val lab = LabOn(Lab.Feature.ANSWERS)
-
     @Test
     fun volume() {
         assertEquals(Level.Percent(40), ControlArgs.volume("40"))

@@ -1,20 +1,14 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:39]
+// LAST_UPDATED: [2026-12-26 Sat 09:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
-import com.mtwabpin.kolahal.LabOn
-import com.mtwabpin.kolahal.data.Lab
 import org.junit.Assert.assertEquals
-import org.junit.Rule
 import org.junit.Test
 import java.time.LocalDateTime
 import java.time.ZoneId
 
-/** What `ReminderPhrase` reads with Lab's Answers ([Lab.Feature.ANSWERS]). ReminderPhraseTest has what it reads without. */
+/** More that `ReminderPhrase` reads: `me to`, and times at the end. ReminderPhraseTest has the rest. */
 class ReminderPhraseAnswersTest {
-    @get:Rule
-    val lab = LabOn(Lab.Feature.ANSWERS)
-
     private val zone = ZoneId.of("UTC")
 
     // Monday 14 Dec 2026, 10:00

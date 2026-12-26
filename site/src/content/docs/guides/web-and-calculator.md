@@ -76,12 +76,13 @@ If the text after `=` is anything else, Kolahal evaluates it as a **Lua expressi
 = os.date("%A")
 ```
 
-### Answers without the equals sign <Lab feature="answers" />
+### Answers without the equals sign
 
-The `=` can be left out: `5+3`, `5 km in mi` and `$100 in eur` are answered too, unless an app has that name. So are questions
-about a day, such as `days until 14 march` and `what day is next fri`.
+The `=` can be left out: `5+3`, `5 km in mi` and `$100 in eur` are answered too. So are questions
+about a day, such as `days until 14 march` and `what day is next fri`. An app, a command or an alias with that name comes first:
+then it opens or runs, with instant launch (`launch.instant`) also as you type.
 
-### More calculations <Lab feature="answers" />
+### More calculations
 
 ```sh
 = 20% off 80      # 64
@@ -126,7 +127,7 @@ Answers up to 15 digits are written in full, with commas and at most four decima
 For example, `= 1 gb in b` gives `1 GB = 1,000,000,000 B`.
 Answers smaller than 0.0001, or bigger than 15 digits, are written like `1.000e+15`.
 
-### More units <Lab feature="answers" />
+### More units
 
 ```sh
 = 5 ft 10 in in cm    # or 5'10" in cm
@@ -135,7 +136,7 @@ Answers smaller than 0.0001, or bigger than 15 digits, are written like `1.000e+
 = how many cm in a foot
 ```
 
-These units are added:
+These units work too:
 
 | Kind | Units |
 | --- | --- |
@@ -169,7 +170,7 @@ Rates come from [open.er-api.com](https://open.er-api.com). Kolahal keeps them o
 for new ones after six hours, per base currency. Without internet, it converts with the last ones and says which day they are from. This is the only network request the calculator makes. For a
 more complete converter, see the [`exchange` plugin](/scripting/library/#exchange).
 
-### Currency signs and names <Lab feature="answers" />
+### Currency signs and names
 
 Currencies are also read by their sign or their name:
 
