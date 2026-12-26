@@ -1,9 +1,8 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:19]
+// LAST_UPDATED: [2026-12-26 Sat 09:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
 import com.mtwabpin.kolahal.R
-import com.mtwabpin.kolahal.data.Lab
 import com.mtwabpin.kolahal.data.Script
 import com.mtwabpin.kolahal.script.ScriptMeta
 
@@ -64,7 +63,8 @@ object GuiScreens {
         val names: List<String> get() = listOf(name) + aka
     }
 
-    private val PLAIN: List<Entry> = listOf(
+    /** The screens, in order. */
+    val ALL: List<Entry> = listOf(
         Entry("notes", "Your notes, to read, search and edit", R.drawable.ic_edit, GuiWindow.NOTES),
         Entry("todo", "Your todo list, to tick, add and edit", R.drawable.ic_done_all, GuiWindow.TODO),
         Entry("reminders", "Your reminders, to add, edit and snooze", R.drawable.ic_alarm, GuiWindow.REMINDERS),
@@ -74,7 +74,7 @@ object GuiScreens {
         Entry("config", "Every setting, with its controls", R.drawable.ic_tune, screen = Screen.CONFIG),
         Entry("alias", "Your aliases, to add and edit", R.drawable.ic_shortcut, screen = Screen.ALIASES),
         // After config and alias: the quick menu's Screens shows the first eight.
-        Entry("agenda", "Your calendar's next 14 days", R.drawable.ic_calendar, GuiWindow.AGENDA),
+        Entry("agenda", "Events, reminders and todos of the next 14 days", R.drawable.ic_calendar, GuiWindow.AGENDA),
         Entry("settings", "Kolahal settings", R.drawable.ic_settings),
         Entry("plugins", "Plugin manager: import files, timers", R.drawable.ic_extension),
         Entry("shaders", "Shaders: use one, add your own, get more", R.drawable.ic_shader),
@@ -82,13 +82,6 @@ object GuiScreens {
         Entry("setup", "Setup checklist", R.drawable.ic_rule),
         Entry("tour", "How Kolahal works, a page at a time", R.drawable.ic_book),
     )
-
-    private val WITH_PLANS: List<Entry> = PLAIN.map {
-        if (it.window == GuiWindow.AGENDA) it.copy(what = "Events, reminders and todos of the next 14 days") else it
-    }
-
-    /** The screens, in order. With Lab's reminders and todos in the agenda, its entry says so. */
-    val ALL: List<Entry> get() = if (Lab.has(Lab.Feature.AGENDA)) WITH_PLANS else PLAIN
 
     /** The names, in order: the windows, then the screens that have a plain word. Other names ([Entry.aka]) aren't here. */
     val names: List<String> get() = ALL.map { it.name }

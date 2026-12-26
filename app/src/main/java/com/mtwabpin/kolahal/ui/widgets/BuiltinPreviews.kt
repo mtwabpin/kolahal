@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:33]
+// LAST_UPDATED: [2026-12-26 Sat 09:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -41,7 +41,6 @@ import com.mtwabpin.kolahal.terminal.WidgetFeed
 import com.mtwabpin.kolahal.widgets.PlacedWidget
 import com.mtwabpin.kolahal.widgets.Shortcut
 import com.mtwabpin.kolahal.widgets.WidgetLayout
-import com.mtwabpin.kolahal.widgets.WidgetParts
 import com.mtwabpin.kolahal.widgets.WidgetSize
 import com.mtwabpin.kolahal.widgets.WidgetSizes
 import com.mtwabpin.kolahal.widgets.WidgetSource
@@ -197,7 +196,6 @@ internal fun BuiltinPreview(id: String, size: WidgetSize, modifier: Modifier = M
             heightDp = cardH,
             order = 0,
             span = size.span,
-            shown = WidgetParts.byDefault(WidgetSource.builtin(id)),
         )
     }
     BoxWithConstraints(

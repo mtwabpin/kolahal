@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:19]
+// LAST_UPDATED: [2026-12-26 Sat 09:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -24,7 +24,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.mtwabpin.kolahal.control.LastPlayer
 import com.mtwabpin.kolahal.control.NowPlaying
-import com.mtwabpin.kolahal.data.Lab
 import com.mtwabpin.kolahal.data.StyledText
 import com.mtwabpin.kolahal.data.TimeFormats
 import com.mtwabpin.kolahal.data.takeWhole
@@ -775,7 +774,7 @@ private const val AGENDA_AGAIN_MS = 15 * 60_000L
  * - A tap on an event opens it in the calendar app. A tap on the card opens the Agenda window
  *   ([com.mtwabpin.kolahal.terminal.GuiWindow.AGENDA]), as `gui agenda` does, in every look.
  * - Without the calendar permission the card says "Allow calendar access", and a tap asks for it.
- * - With Lab's reminders and todos in the agenda, and the card's own switch for them on ([WidgetParts.PLANS]), those show among the events ([OwnCards.plans]), and
+ * - The reminders and todos show among the events ([OwnCards.plans]) unless the card hides them ([WidgetParts.PLANS]), and
  *   they are there without the calendar permission too: the ask is then one row under them, in Plain
  *   and Tonal. A ticked todo leaves at once, and Undo is in the card's corner for a while.
  */
@@ -790,7 +789,7 @@ private fun AgendaWidget(height: Dp, actions: WidgetCardActions?, own: OwnFeed?,
     val clock24 = rememberClock24()
     // The days it shows: the card's own ([AgendaDays]); the card fills with as many of its events as fit.
     val days = OwnData.agendaDays(agendaDays)
-    val plans = Lab.has(Lab.Feature.AGENDA) && WidgetParts.PLANS in LocalShownParts.current
+    val plans = WidgetParts.PLANS !in LocalHiddenParts.current
     val reminders by (own?.reminders?.takeIf { plans } ?: NOT_READ).collectAsStateWithLifecycle()
     val todos by (own?.todos?.takeIf { plans } ?: NOT_READ).collectAsStateWithLifecycle()
     // On a new day the todos due yesterday are overdue, and a repeating reminder's days move on.

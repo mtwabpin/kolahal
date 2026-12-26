@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:19]
+// LAST_UPDATED: [2026-12-26 Sat 09:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -30,7 +30,6 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.mtwabpin.kolahal.data.Lab
 import com.mtwabpin.kolahal.hasClickLabel
 import com.mtwabpin.kolahal.productivity.Reminder
 import com.mtwabpin.kolahal.productivity.Todo
@@ -46,7 +45,6 @@ import com.mtwabpin.kolahal.widgets.WidgetLook
 import com.mtwabpin.kolahal.widgets.WidgetParts
 import com.mtwabpin.kolahal.widgets.WidgetSource
 import com.mtwabpin.kolahal.widgets.WidgetTap
-import com.mtwabpin.kolahal.withLab
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -257,14 +255,14 @@ class OwnCardTapsTest {
         compose.runOnIdle { assertEquals(listOf("${WidgetSource.TODOS} ${OwnTaps.done(1)}"), asked.all.toList()) }
     }
 
-    /** The Agenda card in [look], with its reminders and todos ([plans]) or as a card placed before them. */
+    /** The Agenda card in [look], with its reminders and todos ([plans]) or as a card that hides them. */
     private fun showAgenda(asked: Asked, plans: () -> Boolean = { true }, look: () -> WidgetLook = { WidgetLook.PLAIN }) = compose.setContent {
         KolahalTheme {
             GuiTheme {
                 CompositionLocalProvider(
                     LocalWidgetsShown provides true,
                     LocalWidgetLook provides look(),
-                    LocalShownParts provides if (plans()) setOf(WidgetParts.PLANS) else emptySet(),
+                    LocalHiddenParts provides if (plans()) emptySet() else setOf(WidgetParts.PLANS),
                 ) {
                     Box(Modifier.width(395.dp)) { OwnWidget(WidgetSource.AGENDA, 260.dp, asked, feed) }
                 }
@@ -279,7 +277,7 @@ class OwnCardTapsTest {
      * title opens it; a reminder opens its Edit from anywhere on its row. A ticked todo leaves, with Undo.
      */
     @Test
-    fun theAgendasBoxTicksAndItsWordsOpen(): Unit = withLab(Lab.Feature.AGENDA) {
+    fun theAgendasBoxTicksAndItsWordsOpen() {
         val asked = Asked()
         val rent = Todo(1, "Pay the rent", done = false, dueDay = LocalDate.now())
         todos.value = listOf(rent)
@@ -325,23 +323,12 @@ class OwnCardTapsTest {
         compose.runOnIdle { assertEquals(listOf("${WidgetSource.AGENDA} ${OwnTaps.undo(1)}"), asked.all.toList()) }
     }
 
-    /** With Lab off a card that had them shows the calendar's events alone. */
-    @Test
-    fun withoutLabTheAgendaHasEventsAlone() {
-        todos.value = listOf(Todo(1, "Pay the rent", done = false, dueDay = LocalDate.now()))
-        reminders.value = emptyList()
-        agenda.value = AgendaRead(allowed = true, events = emptyList(), at = System.currentTimeMillis())
-        showAgenda(Asked())
-        compose.waitForNode(inCard(WidgetSource.AGENDA) and hasText("No events in the next", substring = true))
-        compose.onAllNodes(inCard(WidgetSource.AGENDA) and hasText("Pay the rent")).assertCountEquals(0)
-    }
-
     /**
-     * A card placed before reminders and todos could join shows events alone. Without calendar access,
+     * A card that hides reminders and todos shows events alone. Without calendar access,
      * a card with them has them over one row that asks; with none it is the ask, as before.
      */
     @Test
-    fun theAgendaIsAsItWasUntilPlansAreOnAndAsksInOneRow(): Unit = withLab(Lab.Feature.AGENDA) {
+    fun theAgendaHasEventsAloneWithThemHiddenAndAsksInOneRow() {
         val asked = Asked()
         todos.value = listOf(Todo(1, "Pay the rent", done = false, dueDay = LocalDate.now()))
         reminders.value = emptyList()

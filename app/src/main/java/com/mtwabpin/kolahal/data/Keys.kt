@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-26 Sat 09:46]
+// LAST_UPDATED: [2026-12-26 Sat 09:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -1278,6 +1278,7 @@ object Keys {
         "lab.safety-copy" to "Kolahal always copies its database once a week, for when it is damaged. backup safety-copy says of which day the last one is",
         "lab.find-saved" to "the suggestions always have your todos, notes and contacts with the word you type",
         "lab.new-lines" to "the chips for new lines are always there when you come back to lines from two or more sources",
+        "lab.agenda" to "the agenda always has your reminders, and your todos with a due day. config set agenda.todos off leaves the calendar's events alone",
         "lab.pick-lines" to "several lines can always be selected: tap and hold a line, then Select lines",
     )
 

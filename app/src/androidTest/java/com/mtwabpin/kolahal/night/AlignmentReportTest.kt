@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:28]
+// LAST_UPDATED: [2026-12-26 Sat 09:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.night
 
@@ -41,7 +41,6 @@ import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Db
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.KvStore
-import com.mtwabpin.kolahal.data.Lab
 import com.mtwabpin.kolahal.data.Script
 import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.data.ScriptRepository
@@ -399,7 +398,7 @@ class AlignmentReportTest {
         widgets.place(widgets.create("card", "-- @title Weather\n-- @widget stat 2x1\n-- @option city London The city to show\nwidget.show{ value = options.city }"))
         crash.parentFile?.mkdirs()
         crash.writeText("Kolahal 1.0\nAndroid\n2026-12-24 10:15:00\ncrash in the app, main\n\njava.lang.IllegalStateException: an example\n    at com.example.One.two(One.kt:3)")
-        listOf(Keys.LAB_ON to "on", Keys.WIDGETS_SHOW to "on", Keys.HEADER_LEFT to "time", Lab.Feature.AGENDA.switch!!.key to "on").forEach { (key, value) -> config.set(key, value) }
+        listOf(Keys.LAB_ON to "on", Keys.WIDGETS_SHOW to "on", Keys.HEADER_LEFT to "time").forEach { (key, value) -> config.set(key, value) }
         instrumentation.runOnMainSync { vm.settingsCategory.value = null }
     }
 

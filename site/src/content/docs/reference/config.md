@@ -46,7 +46,7 @@ Types:
 | `header.pinned-bar-above` | number 0–16 | `5` | space (dp) between the pinned header's text and its progress bar. Not in Settings |
 | `header.pinned-bar-below` | number 0–16 | `5` | space (dp) under the pinned header's progress bar, before the log. Not in Settings |
 | `clock.24h` | bool | `off` | use 24-hour time in the header and log |
-| `agenda.todos` | bool | `on` | <Lab feature="agenda" /> show reminders and todos with a due day in the `agenda` command and on the [Agenda screen](/guides/productivity/#agenda-screen), among the calendar's events. On the Agenda screen's menu. An Agenda widget has this choice on its own settings page |
+| `agenda.todos` | bool | `on` | show reminders and todos with a due day in the `agenda` command and on the [Agenda screen](/guides/productivity/#agenda-screen), among the calendar's events. On the Agenda screen's menu. An Agenda widget has this choice on its own settings page |
 | `user.name` | text | `kolahal` | your name in `name@device`, in `fetch`. Up to 32 characters, with no spaces or `@` |
 
 ## Appearance

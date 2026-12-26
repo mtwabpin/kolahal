@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-26 Sat 09:46]
+// LAST_UPDATED: [2026-12-26 Sat 09:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -89,8 +89,6 @@ object LabCommands {
                 args = "<days> · tomorrow · fri · week · next week",
             )
         },
-        Edit(Lab.Feature.AGENDA, "gui") { says("gui agenda", "events, reminders and todos of the next 14 days") },
-        Edit(Lab.Feature.AGENDA, "agenda") { copy(help = help.replace("calendar events", "calendar events, reminders and todos")) },
     )
 
     /** The features that change the catalog itself ([catalog]). */

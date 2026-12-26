@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 20:35]
+// LAST_UPDATED: [2026-12-26 Sat 09:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -67,7 +67,6 @@ import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.apps.Profile
 import com.mtwabpin.kolahal.apps.ProfileKind
 import com.mtwabpin.kolahal.data.Keys
-import com.mtwabpin.kolahal.data.Lab
 import com.mtwabpin.kolahal.data.SearchWords
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.terminal.WidgetScript
@@ -242,19 +241,12 @@ private fun builtinRow(id: String, size: WidgetSize, words: String): PickerBuilt
  * Only a widget whose card is drawn is listed ([OwnCards.draws]; Battery and network has a card of
  * its own). So a widget is taken out of this version in one place.
  */
-internal val pickerBuiltinRows: List<PickerBuiltinRow> get() = if (Lab.has(Lab.Feature.AGENDA)) rowsWithPlans else plainRows
-
-private val plainRows: List<PickerBuiltinRow> = builtinRows("calendar events")
-
-/** With Lab's reminders and todos in the agenda, a search for them finds the Agenda card too. */
-private val rowsWithPlans: List<PickerBuiltinRow> = builtinRows("calendar events, reminders, todos")
-
-private fun builtinRows(agenda: String): List<PickerBuiltinRow> = listOf(
+internal val pickerBuiltinRows: List<PickerBuiltinRow> = listOf(
     builtinRow(WidgetSource.BATTERY, WidgetSize.S2X1, "charging wi-fi"),
     builtinRow(WidgetSource.SHORTCUTS, WidgetSize.S4X1, "buttons commands quick"),
     builtinRow(WidgetSource.MEDIA, WidgetSize.S4X1, "media music player song"),
     builtinRow(WidgetSource.TODOS, WidgetSize.S4X2, "todo to-do tasks checklist"),
-    builtinRow(WidgetSource.AGENDA, WidgetSize.S4X2, agenda),
+    builtinRow(WidgetSource.AGENDA, WidgetSize.S4X2, "calendar events reminders todos"),
     builtinRow(WidgetSource.REMINDERS, WidgetSize.S2X2, "remind alarm"),
     builtinRow(WidgetSource.NOTES, WidgetSize.S2X2, "note"),
 ).filter { it.id == WidgetSource.BATTERY || OwnCards.draws(it.id) }

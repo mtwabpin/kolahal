@@ -167,10 +167,9 @@ See [Productivity](/guides/productivity/), and [Text editor](/guides/text-editor
 | `alarm [<HH:MM\|7am> [<label>]]` | | set an alarm in the clock app (with no arguments, show alarms) |
 | `alarm in 8h` / `alarm <days> <HH:MM> [<label>]` |  | <Lab feature="answers" /> an alarm after a span, or on days that repeat: `alarm weekdays 6:30 gym` |
 | `alarms` / `stopwatch` | | open the clock app |
-| `agenda [<days>]` | | upcoming calendar events (3 days by default, up to 31); tap one to open it. `allow calendar` asks for calendar access |
+| `agenda [<days>]` | | upcoming calendar events (3 days by default, up to 31), with your [reminders and todos](/guides/productivity/#reminders-and-todos-in-the-agenda) that have a due day among them; tap an event to open it, a todo to mark it done. `allow calendar` asks for calendar access |
 | `agenda <day>` |  | <Lab feature="answers" /> the events of a day, or of some: `agenda tomorrow`, `agenda fri`, `agenda weekend`, `agenda next week` |
-| `agenda` |  | <Lab feature="agenda" /> lists [reminders and todos](/guides/productivity/#reminders-and-todos-in-the-agenda) with a due day among the events; tap a todo to mark it done |
-| `gui agenda` | | open the [Agenda screen](/guides/productivity/#agenda-screen): your calendar's next 14 days, by day; tap an event to open it |
+| `gui agenda` | | open the [Agenda screen](/guides/productivity/#agenda-screen): events, reminders and todos of the next 14 days, by day; tap one to open it |
 
 ## Plugins
 

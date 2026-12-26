@@ -1,11 +1,9 @@
-// LAST_UPDATED: [2026-12-26 Sat 09:46]
+// LAST_UPDATED: [2026-12-26 Sat 09:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
 import com.mtwabpin.kolahal.data.Lab
-import com.mtwabpin.kolahal.terminal.GuiScreens
 import com.mtwabpin.kolahal.withLab
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
@@ -18,15 +16,8 @@ class LabCatalogTest {
     fun aFeatureChangesTheWordsOfItsCommand() {
         fun help(name: String) = CommandCatalog.COMMANDS.single { it.name == name }.let { it.usage + it.help + it.args + it.uses }
         val plain = CommandCatalog.COMMANDS
-        assertFalse("todos" in help("agenda"))
-        val screen = GuiScreens.named("agenda")
-        withLab(Lab.Feature.AGENDA) {
-            assertTrue("reminders and todos" in help("agenda") && "events, reminders and todos" in help("gui"))
-            assertEquals("Events, reminders and todos of the next 14 days", GuiScreens.named("agenda")!!.what)
-            assertEquals(plain.filter { it.name != "agenda" && it.name != "gui" }, CommandCatalog.COMMANDS.filter { it.name != "agenda" && it.name != "gui" })
-        }
-        assertSame(screen, GuiScreens.named("agenda"))
-        assertEquals("Your calendar's next 14 days", screen!!.what)
+        assertFalse("yesterday" in help("data"))
+        withLab(Lab.Feature.ANSWERS) { assertTrue("yesterday" in help("data")) }
         assertSame(plain, CommandCatalog.COMMANDS)
     }
 }

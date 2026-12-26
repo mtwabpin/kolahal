@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 10:37]
+// LAST_UPDATED: [2026-12-26 Sat 09:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -626,7 +626,7 @@ class ProductivityCommands(context: Context, private val ui: TerminalUi) : Comma
     // ---- agenda --------------------------------------------------------------------------------
 
     /**
-     * The events of the next days, and with Lab's switch the reminders and todos among them, in the order
+     * The events of the next days, with the reminders and todos among them, in the order
      * [DayPlan.group] gives them. Without calendar access the reminders and todos show, and a line after them asks for it. With none of
      * those either, or with them turned off (`agenda.todos`), the ask is all there is.
      */
@@ -636,7 +636,7 @@ class ProductivityCommands(context: Context, private val ui: TerminalUi) : Comma
         val (from, days) = Agenda.daysOf(words(rest), today, DEFAULT_AGENDA_DAYS)
             ?: return error("Usage: agenda [<days>|<day>]\nDay: tomorrow, fri, 14 march, week, next week or weekend")
         val allowed = Agenda.hasPermission(context)
-        val plans = Lab.has(Lab.Feature.AGENDA) && conf[Keys.AGENDA_PLANS]
+        val plans = conf[Keys.AGENDA_PLANS]
         val grouped = DayPlan.group(
             if (allowed) Agenda.query(context, from, days, zone) else emptyList(),
             if (plans) reminders.all() else emptyList(),

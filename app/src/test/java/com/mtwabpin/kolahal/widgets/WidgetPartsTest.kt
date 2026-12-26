@@ -1,11 +1,9 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:19]
+// LAST_UPDATED: [2026-12-26 Sat 09:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
-import com.mtwabpin.kolahal.data.Lab
 import com.mtwabpin.kolahal.data.StyledText.ColorRole
 import com.mtwabpin.kolahal.script.Json
-import com.mtwabpin.kolahal.withLab
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -162,20 +160,19 @@ class WidgetPartsTest {
         assertEquals("When the card's content was last refreshed", WidgetParts.detail(WidgetParts.UPDATED))
     }
 
+    /** Every Agenda card has its reminders and todos until it hides them, also one placed while they were in Lab, on or off there. */
+    @Test
+    fun anAgendaCardHasRemindersAndTodosUntilItHidesThem() {
+        val card = PlacedWidget(null, WidgetSource.builtin(WidgetSource.AGENDA), 0L, 176, 0)
+        assertTrue(WidgetParts.shows(card, WidgetParts.PLANS))
+        assertTrue(WidgetParts.shows(card.copy(shown = setOf(WidgetParts.PLANS)), WidgetParts.PLANS))
+        assertFalse(WidgetParts.shows(card.copy(hidden = setOf(WidgetParts.PLANS)), WidgetParts.PLANS))
+    }
+
     /** A hidden icon leaves the description; nothing else changes, and a card with nothing to hide is the same. */
     @Test
     fun hidingTheIconTakesItOutOfTheDescription() {
         val stat = WidgetSpec.Stat(WidgetBase(title = "Air", icon = "sun", color = ColorRole.WARN), value = "118")
-        // A new Agenda card has its reminders and todos; one placed before them has nothing stored, and shows none.
-        val agenda = WidgetSource.builtin(WidgetSource.AGENDA)
-        assertEquals("without Lab a new card is as it was", emptySet<String>(), WidgetParts.byDefault(agenda))
-        val new = withLab(Lab.Feature.AGENDA) { WidgetParts.byDefault(agenda) }
-        assertEquals(setOf(WidgetParts.PLANS), new)
-        assertEquals(emptySet<String>(), WidgetParts.byDefault(WidgetSource.builtin(WidgetSource.TODOS)))
-        assertEquals(emptySet<String>(), WidgetParts.byDefault(null))
-        val old = PlacedWidget(null, agenda, 0L, 176, 0)
-        assertFalse(WidgetParts.shows(old, WidgetParts.PLANS))
-        assertTrue(WidgetParts.shows(old.copy(shown = new), WidgetParts.PLANS))
         val hidden = WidgetParts.applied(stat, setOf(WidgetParts.ICON)) as WidgetSpec.Stat
         assertNull(hidden.base.icon)
         assertEquals(stat.copy(base = stat.base.copy(icon = null)), hidden)

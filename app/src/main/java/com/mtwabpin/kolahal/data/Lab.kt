@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-26 Sat 09:46]
+// LAST_UPDATED: [2026-12-26 Sat 09:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -85,16 +85,6 @@ object Lab {
                 "Go to a day in the log",
                 "Tap the line that names a day in the log, such as Yesterday, to pick another day.\nThe log goes to its first line",
             ),
-        ),
-
-        /** Reminders and todos among the calendar's events: `agenda`, the Agenda screen and the Agenda card ([com.mtwabpin.kolahal.productivity.DayPlan]). */
-        AGENDA(
-            switch = Switch(
-                "agenda",
-                "Reminders and todos in the agenda",
-                "The agenda command, the Agenda screen and new Agenda widgets show reminders, and todos with a due day, among the events.\nAn Agenda widget you have already has a switch for them in its settings",
-            ),
-            settings = setOf("agenda.todos"),
         ),
 
         /**

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:28]
+// LAST_UPDATED: [2026-12-26 Sat 09:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -81,7 +81,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.mtwabpin.kolahal.data.Lab
 import com.mtwabpin.kolahal.data.StyledText.ColorRole
 import com.mtwabpin.kolahal.productivity.TodoStore
 import com.mtwabpin.kolahal.productivity.TodoTags
@@ -409,7 +408,7 @@ fun WidgetSettingsScreen(vm: TerminalViewModel) {
                             PartsGroup(
                                 widgets,
                                 w,
-                                WidgetParts.offered(kind, spec, look, script = ref != null, agenda = builtin == WidgetSource.AGENDA && Lab.has(Lab.Feature.AGENDA)),
+                                WidgetParts.offered(kind, spec, look, script = ref != null, agenda = builtin == WidgetSource.AGENDA),
                                 updatedWhy = UpdatedLine.why(
                                     spec,
                                     kind,
@@ -1059,7 +1058,7 @@ private fun ResetOwn(widgets: WidgetHost, w: PlacedWidget, hasOptions: Boolean, 
             undo(WidgetSettingsWords.resetDone(title)) { widgets.restoreOwn(before) }
         },
         enabled = w.color != null || w.shape != null || w.hidden.isNotEmpty() || w.art != AlbumArt.NONE || w.scene != null ||
-                w.shown != WidgetParts.byDefault(w.source) || w.days != null || w.tag != null,
+                w.shown.any { it in WidgetParts.OFF } || w.days != null || w.tag != null,
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 48.dp)

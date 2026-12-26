@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:33]
+// LAST_UPDATED: [2026-12-26 Sat 09:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -615,7 +615,6 @@ class WidgetHost private constructor(context: Context) {
                     order = WidgetOrder.nextOrder(all),
                     location = target(),
                     span = size.span,
-                    shown = WidgetParts.byDefault(source),
                 ),
             )
         }
@@ -865,7 +864,7 @@ class WidgetHost private constructor(context: Context) {
     /** Gives the widget [key] its own color, shape and parts again, album art None, its own scene, 14 days and all tags: what its settings page's Reset does. Its look and size stay. */
     fun resetOwn(key: String) = update { all ->
         all.map {
-            if (it.key == key) it.copy(shape = null, color = null, hidden = emptySet(), art = AlbumArt.NONE, scene = null, shown = WidgetParts.byDefault(it.source), days = null, tag = null)
+            if (it.key == key) it.copy(shape = null, color = null, hidden = emptySet(), art = AlbumArt.NONE, scene = null, shown = emptySet(), days = null, tag = null)
             else it
         }
     }

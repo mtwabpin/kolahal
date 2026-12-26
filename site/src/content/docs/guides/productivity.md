@@ -485,7 +485,7 @@ in the log.
 The list follows changes to your calendar, and an event leaves it when it ends. Back closes the
 window.
 
-### Reminders and todos in the agenda <Lab feature="agenda" />
+### Reminders and todos in the agenda
 
 `agenda` and the Agenda screen also list your [reminders](#reminders) and your [todos](#todos) with a due day, among the
 events:
@@ -511,4 +511,4 @@ Any time     [ ] Pay the rent #home
   `config agenda.todos off`. Both apply to the command and the screen.
 - Without the **Calendar** permission, your reminders and todos are listed with a line that asks for it.
 
-The Agenda widget can [show them too](/guides/widgets/#reminders-and-todos-on-the-card).
+The Agenda widget [has them too](/guides/widgets/#reminders-and-todos-on-the-card).

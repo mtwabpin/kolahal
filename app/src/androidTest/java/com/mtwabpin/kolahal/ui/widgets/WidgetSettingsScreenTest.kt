@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:28]
+// LAST_UPDATED: [2026-12-26 Sat 09:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -51,7 +51,6 @@ import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.mtwabpin.kolahal.InstalledShaders
-import com.mtwabpin.kolahal.data.Lab
 import com.mtwabpin.kolahal.data.Script
 import com.mtwabpin.kolahal.data.StyledText.ColorRole
 import com.mtwabpin.kolahal.hasClickLabel
@@ -79,7 +78,6 @@ import com.mtwabpin.kolahal.widgets.WidgetShape
 import com.mtwabpin.kolahal.widgets.WidgetSize
 import com.mtwabpin.kolahal.widgets.WidgetSource
 import com.mtwabpin.kolahal.widgets.WidgetSpec
-import com.mtwabpin.kolahal.withLab
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -662,37 +660,25 @@ class WidgetSettingsScreenTest {
         compose.waitFor("Undo didn't put the days back") { days() == 7 }
     }
 
-    /** Without it a new Agenda card is kept as before, and its page has no such switch. */
-    @Test
-    fun withoutLabTheAgendasPageHasNoSwitchForThem() {
-        placeFresh(WidgetSource.AGENDA, WidgetSize.S4X2)
-        val agenda = WidgetSource.builtin(WidgetSource.AGENDA)
-        assertEquals(emptySet<String>(), t.host.widgets.value.first { it.source == agenda }.shown)
-        open(show(), WidgetSource.builtinTitle(WidgetSource.AGENDA)!!)
-        compose.waitForNode(hasTestTag("part ${WidgetParts.NAME}"))
-        compose.onNodeWithTag("part ${WidgetParts.PLANS}").assertDoesNotExist()
-    }
-
     /**
-     * With Lab's switch, a new Agenda card shows reminders and todos, and its page has the switch. Turned off, Reset turns it
+     * An Agenda card shows reminders and todos, and its page has the switch. Turned off, Reset turns it
      * on again; a new card with nothing changed has nothing to reset.
      */
     @Test
-    fun theAgendaHasRemindersAndTodosOnItsPage(): Unit = withLab(Lab.Feature.AGENDA) {
+    fun theAgendaHasRemindersAndTodosOnItsPage() {
         placeFresh(WidgetSource.AGENDA, WidgetSize.S4X2)
         val agenda = WidgetSource.builtin(WidgetSource.AGENDA)
-        fun shown() = t.host.widgets.value.firstOrNull { it.source == agenda }?.shown
-        assertEquals(setOf(WidgetParts.PLANS), shown())
+        fun hidden() = t.host.widgets.value.firstOrNull { it.source == agenda }?.hidden
         val vm = show()
         open(vm, WidgetSource.builtinTitle(WidgetSource.AGENDA)!!)
         val part = "part ${WidgetParts.PLANS}"
         compose.waitForNode(hasTestTag(part))
         compose.onNodeWithTag("reset-own").performScrollTo().assertIsNotEnabled()
         compose.onNodeWithTag(part).performScrollTo().assertIsOn().performClick()
-        compose.waitFor("Reminders and todos aren't off") { shown() == emptySet<String>() }
+        compose.waitFor("Reminders and todos aren't off") { hidden() == setOf(WidgetParts.PLANS) }
         compose.onNodeWithTag(part).assertIsOff()
         compose.onNodeWithTag("reset-own").performScrollTo().assertIsEnabled().performClick()
-        compose.waitFor("Reset didn't turn them on again") { shown() == setOf(WidgetParts.PLANS) }
+        compose.waitFor("Reset didn't turn them on again") { hidden() == emptySet<String>() }
     }
 
     /**

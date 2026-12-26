@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 03:41]
+// LAST_UPDATED: [2026-12-26 Sat 09:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -563,13 +563,10 @@ class ProductivityCommandsTest {
         withLab(Lab.Feature.ANSWERS) { assertTrue(run("agenda someday").single().startsWith("Usage: agenda")) }
         assertEquals(listed.take(2), run("agenda 2"))
 
-        // With Lab's switch, reminders and todos with a due day join the events, in the order of the day.
+        // Reminders and todos with a due day join the events, in the order of the day.
         val bins = reminders.add(today.plusDays(1).atTime(8, 0).atZone(zone).toInstant().toEpochMilli(), "pctest bins")
         val rent = todos.add("pctest rent", dueDay = today.plusDays(1), tags = listOf("home"))
         val letter = todos.add("pctest letter", dueDay = today.minusDays(1))
-        assertEquals("without it, as before", listed, run("agenda"))
-        config.set(Keys.LAB_ON, "on")
-        config.set(Lab.Feature.AGENDA.switch!!.key, "on")
         assertEquals(
             listOf(
                 "Today · ${day.format(today)}",

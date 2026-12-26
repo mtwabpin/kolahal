@@ -1,8 +1,6 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:19]
+// LAST_UPDATED: [2026-12-26 Sat 09:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
-
-import com.mtwabpin.kolahal.data.Lab
 
 /**
  * The parts of a card a person can hide or show on its settings page: What shows. Each placed card
@@ -12,8 +10,8 @@ import com.mtwabpin.kolahal.data.Lab
  * - [ICON]: the card's icon ([WidgetBase.icon]), where its look draws one.
  * - [UPDATED]: off by default ([OFF]). When the card's content was last set, always, where the card
  *   writes the age of old content: "Updated 3 min ago" ([com.mtwabpin.kolahal.ui.widgets.UpdatedLine]).
- * - [PLANS]: the Agenda card's reminders and todos among its events (Lab). Off for a card placed before
- *   they were turned on, so that changes nobody's page, and on for a new one ([byDefault]).
+ * - [PLANS]: the Agenda card's reminders and todos among its events. While they were in Lab a card kept them among
+ *   the parts it shows ([PlacedWidget.shown]): that one is still there in some cards, and says nothing now.
  * A part is an id, a short lowercase word, so parts can join later (one a script names) without
  * changing how they are kept: an id this version doesn't know is kept, and hides nothing.
  */
@@ -27,11 +25,7 @@ object WidgetParts {
     val KNOWN: List<String> = listOf(NAME, ICON, UPDATED, PLANS)
 
     /** The parts that are off until turned on: a card keeps them in [PlacedWidget.shown], not [PlacedWidget.hidden]. */
-    val OFF: Set<String> = setOf(UPDATED, PLANS)
-
-    /** The [OFF] parts that a new card of the widget [source] shows, and a card after Reset ([PlacedWidget.shown]). */
-    fun byDefault(source: String?): Set<String> =
-        if (Lab.has(Lab.Feature.AGENDA) && WidgetSource.builtinId(source) == WidgetSource.AGENDA) setOf(PLANS) else emptySet()
+    val OFF: Set<String> = setOf(UPDATED)
 
     /** Whether the card [w] shows [part]: one that is [OFF] once it is turned on, any other until it is hidden. */
     fun shows(w: PlacedWidget, part: String): Boolean =

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 09:48]
+// LAST_UPDATED: [2026-12-26 Sat 09:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -28,17 +28,17 @@ object Lessons {
         val used: Set<String> = setOf(command),
     )
 
-    /** The lessons, in order. Some have another text or line while Lab's Answers or the agenda's reminders and todos are on: each line works as it is. */
-    val ALL: List<Lesson> get() = all(answers = Lab.has(Lab.Feature.ANSWERS), plans = Lab.has(Lab.Feature.AGENDA))
+    /** The lessons, in order. Some have another line while Lab's Answers is on: each line works as it is. */
+    val ALL: List<Lesson> get() = all(answers = Lab.has(Lab.Feature.ANSWERS))
 
-    private fun all(answers: Boolean, plans: Boolean) = listOf(
+    private fun all(answers: Boolean) = listOf(
         Lesson("todo", "Adds an item to your todo list", "todo milk", "With a date" to "todo pay rent due fri"),
         Lesson("remind", "Reminds you at the time you type", "remind 10m tea", "On a day" to "remind fri 8am gym"),
         Lesson("note", "Saves a quick note", "note buy stamps", "To see your notes" to "notes", used = setOf("note", "notes")),
         Lesson("=", "Works out a sum", "= 15% of 80", "It also converts" to "= 5 km in mi"),
         Lesson("timer", "Starts a timer in the clock app", "timer 5m", "With a label" to "timer 5m tea"),
         Lesson("alarm", "Sets an alarm in the clock app", "alarm 7am", if (answers) "On some days" to "alarm weekdays 6:30 gym" else "With a label" to "alarm 7am gym"),
-        Lesson("agenda", if (plans) "Shows your events, reminders and todos" else "Shows your calendar events", "agenda", "For a week" to if (answers) "agenda week" else "agenda 7"),
+        Lesson("agenda", "Shows your events, reminders and todos", "agenda", "For a week" to if (answers) "agenda week" else "agenda 7"),
         Lesson("date", "Shows the time in another place", "date tokyo", if (answers) "To count the days" to "date until 14 march" else "In two places" to "date tokyo london"),
         Lesson("cal", "Shows the month as a calendar", "cal", "Another month" to "cal dec"),
         Lesson("search", "Searches the web", "search weather tomorrow", "On Wikipedia" to "wiki moon", used = setOf("search", "wiki")),

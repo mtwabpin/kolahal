@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-26 Sat 09:46]
+// LAST_UPDATED: [2026-12-26 Sat 09:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -48,14 +48,13 @@ class LessonsTest {
 
     /**
      * Each line a lesson gives does what the lesson says with what Lab has on: none needs a way to write a time that
-     * comes with Answers, or a plan that comes with the agenda's switch, while that is off.
+     * comes with Answers while that is off.
      */
     @Test
     fun everyLineIsReadAsItsLessonSays() {
-        for (on in listOf(emptyList(), listOf(Lab.Feature.ANSWERS), listOf(Lab.Feature.AGENDA), listOf(Lab.Feature.ANSWERS, Lab.Feature.AGENDA))) {
+        for (on in listOf(emptyList(), listOf(Lab.Feature.ANSWERS))) {
             withLab(*on.toTypedArray()) {
                 for (lesson in all) for (line in listOf(lesson.example, lesson.also.second)) assertTrue("$on: $line", reads(line))
-                assertEquals("$on", Lab.Feature.AGENDA in on, "todos" in lesson("agenda").does)
             }
         }
     }

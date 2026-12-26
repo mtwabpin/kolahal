@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 04:04]
+// LAST_UPDATED: [2026-12-26 Sat 09:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.agenda
 
@@ -17,7 +17,6 @@ import com.mtwabpin.kolahal.ConfigReset
 import com.mtwabpin.kolahal.commands.Accesses
 import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Keys
-import com.mtwabpin.kolahal.data.Lab
 import com.mtwabpin.kolahal.productivity.AgendaEvent
 import com.mtwabpin.kolahal.productivity.ReminderStore
 import com.mtwabpin.kolahal.productivity.TodoStore
@@ -27,7 +26,6 @@ import com.mtwabpin.kolahal.ui.theme.KolahalTheme
 import com.mtwabpin.kolahal.waitFor
 import com.mtwabpin.kolahal.waitForNode
 import com.mtwabpin.kolahal.waitForText
-import com.mtwabpin.kolahal.withLab
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -137,24 +135,9 @@ class AgendaScreenTest {
         compose.waitForNode(hasContentDescription("09:00 to 10:00, $ACCOUNT-offsite"), ms = 10_000)
     }
 
-    /** Without Lab's reminders and todos in the agenda the window has the calendar alone, and no menu. */
-    @Test
-    fun withoutLabTheCalendarIsAlone() {
-        val tomorrow = LocalDate.now(zone).plusDays(1)
-        fun moment(h: Int) = tomorrow.atTime(h, 0).atZone(zone).toInstant().toEpochMilli()
-        insert("$ACCOUNT-dentist", moment(10), moment(11))
-        val rent = todos.add("$ACCOUNT rent", dueDay = tomorrow)
-        val bins = reminders.add(moment(8), "$ACCOUNT bins")
-        show()
-        compose.waitForNode(hasContentDescription("10:00 to 11:00, $ACCOUNT-dentist"))
-        compose.onNodeWithTag("agenda-todo-$rent").assertDoesNotExist()
-        compose.onNodeWithTag("agenda-reminder-${bins.id}").assertDoesNotExist()
-        compose.onNodeWithTag("agenda-menu").assertDoesNotExist()
-    }
-
     /** Overdue first, then the day in its order; each opens its own, and the menu leaves the calendar alone. */
     @Test
-    fun remindersAndTodosAreAmongTheEvents(): Unit = withLab(Lab.Feature.AGENDA) {
+    fun remindersAndTodosAreAmongTheEvents() {
         val tomorrow = LocalDate.now(zone).plusDays(1)
         fun moment(h: Int) = tomorrow.atTime(h, 0).atZone(zone).toInstant().toEpochMilli()
         insert("$ACCOUNT-dentist", moment(10), moment(11))

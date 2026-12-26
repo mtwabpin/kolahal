@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:56]
+// LAST_UPDATED: [2026-12-26 Sat 09:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.agenda
 
@@ -48,7 +48,6 @@ import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.commands.Accesses
 import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Keys
-import com.mtwabpin.kolahal.data.Lab
 import com.mtwabpin.kolahal.productivity.Agenda
 import com.mtwabpin.kolahal.productivity.AgendaEvent
 import com.mtwabpin.kolahal.productivity.AgendaList
@@ -89,8 +88,7 @@ import java.time.ZoneId
 /**
  * Agenda (`gui agenda`), in its window of its own ([AgendaActivity]): the phone's calendar, the
  * reminders and the todos with a due day for the next 14 days in one list ([AgendaList]), under Today,
- * Tomorrow and the dates. Back closes the window ([onClose]). The reminders and todos, and the menu, are Lab's
- * ([Lab.Feature.AGENDA]): without it the window has the calendar alone.
+ * Tomorrow and the dates. Back closes the window ([onClose]).
  * - Each event is a row: its time ("10:00–11:00", "All day"), its title, and its place under it.
  *   One that is on now says "Now · " before its time. A tap opens it in the calendar app, at that
  *   time of a repeating event, as an `agenda` line does.
@@ -121,8 +119,7 @@ internal fun AgendaScreen(
     val config = remember(context) { Config.get(context) }
     val version by config.version.collectAsStateWithLifecycle()
     // Whether reminders and todos show among the events.
-    val offered = Lab.has(Lab.Feature.AGENDA)
-    val plans = remember(config, version, offered) { offered && config[Keys.AGENDA_PLANS] }
+    val plans = remember(config, version) { config[Keys.AGENDA_PLANS] }
     var menu by remember { mutableStateOf(false) }
     // Counts the window's returns to the front, also from the permission's question: each reads again.
     var resumes by remember { mutableIntStateOf(0) }
@@ -166,7 +163,7 @@ internal fun AgendaScreen(
         onBack = onClose,
         snackbar = rememberNoticeSnackbar(vm.notices.current),
         titleActions = {
-            if (offered) Box {
+            Box {
                 LabeledIconButton(R.drawable.ic_more_vert, "More options", onClick = { menu = true }, modifier = Modifier.testTag("agenda-menu"))
                 MenuPopup(expanded = menu, onDismissRequest = { menu = false }) {
                     DropdownMenuGroup(shapes = MenuDefaults.groupShape(0, 1)) {
