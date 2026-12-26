@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 03:51]
+// LAST_UPDATED: [2026-12-26 Sat 10:38]
 // REVIEWED: no
 package com.mtwabpin.kolahal.feeds
 
@@ -93,7 +93,7 @@ data class FeedItem(
     val published: Long? = null,
     /** Saved for later: kept past the feed's item limit, and listed under Saved on the feed page. */
     val saved: Boolean = false,
-    /** Fetched while its feed had history off ([FeedRepository.setHistory]): only logged, never listed. */
+    /** Fetched while its feed had history off, or from before that was turned on again ([FeedRepository.setHistory]): never listed. */
     val logOnly: Boolean = false,
 )
 
@@ -372,10 +372,31 @@ class FeedRepository private constructor(private val context: Context) {
      * Whether feed [id] keeps its new items for the Feeds window ([history] on, as a new feed does),
      * or only logs them. Off, a fetch stores each new item read and `log_only` ([insertItems]), only
      * so the next fetch knows it: no list or count shows it, also after history is on again.
-     * The items it already has stay as they are, unread ones too, and so do saved ones.
+     * - Turned off, the items it already has stay as they are, unread ones too, and so do saved ones.
+     * - Turned on, Feeds starts over with it: those items leave the Feeds window, all but the saved ones, and only what is
+     *   fetched from then on is kept there. Their rows stay as `log_only`, so the next fetch doesn't take them for new.
+     *   On for a feed that has it on changes nothing.
+     *
+     * Returns how many items left the Feeds window.
      */
-    fun setHistory(id: Long, history: Boolean) =
-        updateFeed(id) { put("history", if (history) 1 else 0) }
+    fun setHistory(id: Long, history: Boolean): Int {
+        val w = db.writableDatabase
+        val on = if (history) 1 else 0
+        var turned = false
+        var left = 0
+        w.transaction {
+            turned = w.update(
+                "feeds", ContentValues().apply { put("history", on) },
+                "id = ? AND removed = 0 AND history <> ?", arrayOf(id.toString(), on.toString()),
+            ) > 0
+            if (turned && history) left = w.update(
+                "items", ContentValues().apply { put("read", 1); put("log_only", 1) },
+                "feed_id = ? AND saved = 0 AND log_only = 0", arrayOf(id.toString()),
+            )
+        }
+        if (turned) changed()
+        return left
+    }
 
     /**
      * Gives subscription [id] the tags [add], after those it has, and takes [remove] away: each once,

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 15:35]
+// LAST_UPDATED: [2026-12-26 Sat 10:38]
 // REVIEWED: no
 package com.mtwabpin.kolahal.feeds
 
@@ -68,5 +68,7 @@ class FeedWordsTest {
         )
         assertEquals("Its saved item is kept", FeedWords.savedKept(1))
         assertEquals("Its 3 saved items are kept", FeedWords.savedKept(3))
+        assertEquals("Its earlier item is removed from Feeds", FeedWords.earlierRemoved(1))
+        assertEquals("Its 3 earlier items are removed from Feeds", FeedWords.earlierRemoved(3))
     }
 }

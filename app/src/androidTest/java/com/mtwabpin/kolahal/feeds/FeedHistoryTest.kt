@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-19 Sat 18:57]
+// LAST_UPDATED: [2026-12-26 Sat 10:38]
 // REVIEWED: no
 package com.mtwabpin.kolahal.feeds
 
@@ -13,8 +13,8 @@ import org.junit.runner.RunWith
 
 /**
  * A feed's history switch ([FeedRepository.setHistory]): off, a fetch's new items are returned for
- * the log, once, but no list or count shows them; the items it had stay; on again, new items are
- * kept again.
+ * the log, once, but no list or count shows them; the items it had stay; on again, those go, and new
+ * items are kept again.
  */
 @RunWith(AndroidJUnit4::class)
 class FeedHistoryTest {
@@ -102,6 +102,43 @@ class FeedHistoryTest {
         assertEquals(listOf("b"), repo.items(feed.id).map { it.guid })
         assertEquals(1, repo.unreadCount(feed.id))
         assertEquals(1, info().total)
+    }
+
+    /**
+     * On again, the items from before it was off leave the Feeds window, unread ones too; the saved one stays. A fetch that
+     * still lists them neither brings them back nor logs them again.
+     */
+    @Test
+    fun onAgainTheEarlierItemsAreGone() {
+        repo.insertItems(feed.id, items("c", "b", "a"))
+        repo.setSaved(repo.items(feed.id).first { it.guid == "a" }.id, true)
+        assertEquals(0, repo.setHistory(feed.id, false))
+        repo.insertItems(feed.id, items("d", "c", "b", "a"))
+
+        assertEquals(2, repo.setHistory(feed.id, true))
+        assertEquals(listOf("a"), repo.items(feed.id).map { it.guid })
+        assertEquals(listOf("a"), repo.items(feed.id, savedOnly = true).map { it.guid })
+        assertEquals(1, info().total)
+
+        assertEquals(listOf("e"), repo.insertItems(feed.id, items("e", "d", "c", "b", "a")).map { it.guid })
+        assertEquals(listOf("e", "a"), repo.items(feed.id).map { it.guid })
+    }
+
+    /** On for a feed that has it on, as `feed history 2 on` typed twice, removes nothing. Nor does it touch another feed. */
+    @Test
+    fun onForAFeedThatHasItOnRemovesNothing() {
+        repo.insertItems(feed.id, items("b", "a"))
+        assertEquals(0, repo.setHistory(feed.id, true))
+        assertEquals(2, repo.unreadCount(feed.id))
+
+        val other = repo.add("https://example.com/history-other-${System.nanoTime()}.xml").also { repo.setEnabled(it.id, false) }
+        try {
+            repo.setHistory(other.id, false)
+            repo.setHistory(other.id, true)
+            assertEquals(2, repo.unreadCount(feed.id))
+        } finally {
+            repo.remove(other.id)
+        }
     }
 
     /** A feed that comes back after it was removed ([FeedRepository.add]) keeps its items again, as a new one does. */

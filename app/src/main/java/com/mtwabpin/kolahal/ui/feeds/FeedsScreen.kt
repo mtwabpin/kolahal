@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 12:52]
+// LAST_UPDATED: [2026-12-26 Sat 10:38]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.feeds
 
@@ -303,7 +303,9 @@ fun FeedsScreen(
                     if (on) vm.requestNotificationPermission()
                     io("Notifications") { repo.setNotify(sheetFeed.id, on); null }
                 },
-                onHistory = { on -> io("Update") { repo.setHistory(sheetFeed.id, on); null } },
+                onHistory = { on ->
+                    io("Update") { repo.setHistory(sheetFeed.id, on).takeIf { it > 0 }?.let(FeedWords::earlierRemoved) }
+                },
                 // Only what a tap changed, so two quick taps both count.
                 onTags = { tags ->
                     // On the repository's own scope: a tag typed is added also as the window closes.
@@ -774,7 +776,7 @@ private fun FeedSheet(
             feed.notify,
             onChange = onNotify
         )
-        // Off: new items go to the log only. The items it has stay as they are.
+        // Off: new items go to the log only, and the items it has stay as they are. On again: those leave the Feeds window.
         SwitchRow(
             "Add to Unread",
             "Off: new items show only in the log",

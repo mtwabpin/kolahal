@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 03:52]
+// LAST_UPDATED: [2026-12-26 Sat 10:38]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -531,6 +531,16 @@ class FeedCommandsTest {
         )
         assertEquals(listOf("Feed #${f.id} adds new items to Unread"), run("feed history ${f.id} on"))
         assertTrue(feeds.byId(f.id)!!.history)
+        // On again after it was off: the items from before are removed, and the line says so. On once more: nothing to remove.
+        items(f, 2)
+        run("feed history ${f.id} off")
+        assertEquals(
+            listOf("Feed #${f.id} adds new items to Unread\nIts 2 earlier items are removed from Feeds"),
+            run("feed history ${f.id} on")
+        )
+        items(f, 3)
+        assertEquals(listOf("Feed #${f.id} adds new items to Unread"), run("feed history ${f.id} on"))
+        assertEquals(1, feeds.unreadCount(f.id))
         val history = listOf("Usage: feed history <id> on|off")
         assertEquals(history, run("feed history ${f.id}"))
         assertEquals(history, run("feed history ${f.id} maybe"))

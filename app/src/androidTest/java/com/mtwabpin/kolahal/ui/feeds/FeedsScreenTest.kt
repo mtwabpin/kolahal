@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 12:52]
+// LAST_UPDATED: [2026-12-26 Sat 10:38]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.feeds
 
@@ -396,7 +396,7 @@ class FeedsScreenTest {
 
     /**
      * Add to Unread, on a feed's sheet, turns the feed's history off: its row says "log only", and
-     * the items it has stay, unread ones too. A second tap turns it on again.
+     * the items it has stay, unread ones too. A second tap turns it on again: they are removed from Feeds, and a line says so.
      */
     @Test
     fun addToUnreadOffLogsNewItemsOnly() {
@@ -412,6 +412,8 @@ class FeedsScreenTest {
         compose.onNodeWithText("2 unread of 2", substring = true).assertExists()
         compose.onNodeWithText("Add to Unread").performClick()
         compose.waitFor("history on") { repo.byId(f.id)!!.history }
+        compose.waitForText("Its 2 earlier items are removed from Feeds")
+        assertEquals(0, repo.countItems(f.id))
         compose.waitFor("the row no longer says log only") {
             compose.onAllNodesWithText("log only", substring = true).fetchSemanticsNodes().isEmpty()
         }

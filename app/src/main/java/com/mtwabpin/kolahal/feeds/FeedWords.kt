@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 15:35]
+// LAST_UPDATED: [2026-12-26 Sat 10:38]
 // REVIEWED: no
 package com.mtwabpin.kolahal.feeds
 
@@ -36,6 +36,9 @@ object FeedWords {
 
     /** That a removed feed's [n] saved items stay ([FeedRepository.remove]): `Its 3 saved items are kept`. */
     fun savedKept(n: Int): String = if (n == 1) "Its saved item is kept" else "Its $n saved items are kept"
+
+    /** That [n] earlier items left the Feeds window as their feed's Add to Unread was turned on ([FeedRepository.setHistory]). */
+    fun earlierRemoved(n: Int): String = if (n == 1) "Its earlier item is removed from Feeds" else "Its $n earlier items are removed from Feeds"
 
     /**
      * What removing a feed of [total] stored items, [saved] of them saved for later, deletes and
