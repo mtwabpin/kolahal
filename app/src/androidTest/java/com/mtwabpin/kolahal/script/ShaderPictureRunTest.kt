@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:24]
+// LAST_UPDATED: [2026-12-26 Sat 10:30]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -43,12 +43,12 @@ class ShaderPictureRunTest {
     /** The runs here are in the test's process, where no provider sets what draws. */
     @Before
     fun setUp() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) PluginPictures.drawer = PluginPictures.Drawer(PluginPicture::draw)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) ShaderPictures.drawer = ShaderPictures.Drawer(PluginPicture::draw)
     }
 
     @After
     fun tearDown() {
-        PluginPictures.drawer = null
+        ShaderPictures.drawer = null
         scripts.byName("picturer")?.let { scripts.delete(it.id) }
     }
 
@@ -107,7 +107,7 @@ class ShaderPictureRunTest {
         // A scene that reads no clock: Pond changes with the time of day, from one picture to the next.
         val code = PluginPack.shader(context, "picturer", "meadow")!!
         fun draw(asked: ShaderPicture) =
-            (PluginPicture.draw(context, "picturer", asked, code) { false } as PluginPictures.Result.Drawn).bitmap
+            (PluginPicture.draw(context, "picturer", asked, code) { false } as ShaderPictures.Result.Drawn).bitmap
         val plain = draw(ShaderPicture("meadow", dark = true))
         val words = draw(ShaderPicture("meadow", dark = true, value = "Fe", label = "Iron", lines = listOf("Number 26")))
         assertTrue(plain.height > plain.width)
@@ -125,16 +125,16 @@ class ShaderPictureRunTest {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
         val code = PluginPack.shader(context, "picturer", "meadow")!!
         fun draw() = PluginPicture.draw(context, "picturer", ShaderPicture("meadow"), code) { false }
-        assertTrue(draw() is PluginPictures.Result.Drawn)
+        assertTrue(draw() is ShaderPictures.Result.Drawn)
         val marks = ShaderSafety.pictures(context)
         marks.begin(ShaderSafety.id("picturer/meadow", code), ShaderSafety.Mark.PAGE)
         marks.pageRecover(ShaderSafety.Exit.UNKNOWN)
         try {
-            assertTrue("${draw()}", (draw() as PluginPictures.Result.Refused).why.endsWith("or once you turn a shader on"))
+            assertTrue("${draw()}", (draw() as ShaderPictures.Result.Refused).why.endsWith("or once you turn a shader on"))
         } finally {
             ShaderSafety.get(context).turnedOn()
         }
-        assertTrue(draw() is PluginPictures.Result.Drawn)
+        assertTrue(draw() is ShaderPictures.Result.Drawn)
     }
 
     @Test
@@ -154,7 +154,7 @@ class ShaderPictureRunTest {
         val lua = scripts.byName("picturer")!!
         val store = KvStore(context, ScriptRepository.scopeOf(lua.id))
         assertEquals(if (shaders) "true" else "none", store.get("size"))
-        assertEquals(if (shaders) "" else PluginPictures.NEEDS, store.get("why").orEmpty())
+        assertEquals(if (shaders) "" else ShaderPictures.NEEDS, store.get("why").orEmpty())
         scripts.delete(lua.id)
         val js = script("const p = shader.picture({ shader: 'pond' });\nstore.set('size', p ? String(p.size > 1000) : 'none');", ScriptLang.JS)
         run(js)

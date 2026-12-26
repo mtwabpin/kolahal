@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 01:33]
+// LAST_UPDATED: [2026-12-26 Sat 10:30]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -1366,7 +1366,7 @@ class HostApi(
 
     /**
      * `shader.picture(opts)`: one frame of a shader at the size of the phone's screen, with a few words over its lower
-     * part ([PluginPictures]), as a PNG for this run only: `{ file, size }`, as a request with `save = true` gives. Null and
+     * part ([ShaderPictures]), as a PNG for this run only: `{ file, size }`, as a request with `save = true` gives. Null and
      * the reason on Android 12 and older. A shader that isn't there or can't be drawn stops the run, as a wrong value does.
      */
     fun shaderPicture(opts: Map<*, *>?): Pair<Map<String, Any?>?, String?> {
@@ -1374,16 +1374,16 @@ class HostApi(
         val asked = WidgetParser.picture(
             opts ?: throw IllegalArgumentException("shader.picture expects a table or object\nSuch as { shader = \"pond\", value = \"Fe\" }"), ::redact,
         )
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return null to PluginPictures.NEEDS
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return null to ShaderPictures.NEEDS
         val code = PluginPack.shader(context, scriptName, asked.shader)
             ?: throw IllegalArgumentException("shader.picture: there is no shader ${asked.shader}")
         runWidget.goesOn()
         flush() // show what was logged before the wait
         goesOn()
-        val drawer = checkNotNull(PluginPictures.drawer) { "shader.picture can't draw here" }
+        val drawer = checkNotNull(ShaderPictures.drawer) { "shader.picture can't draw here" }
         val picture = when (val drawn = drawer.draw(context, scriptName, asked, code) { runCatching(::goesOn).isFailure }) {
-            is PluginPictures.Result.Drawn -> drawn.bitmap
-            is PluginPictures.Result.Refused -> {
+            is ShaderPictures.Result.Drawn -> drawn.bitmap
+            is ShaderPictures.Result.Refused -> {
                 goesOn()
                 throw IllegalStateException("shader.picture: ${drawn.why}")
             }

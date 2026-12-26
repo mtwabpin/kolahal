@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 22:53]
+// LAST_UPDATED: [2026-12-26 Sat 10:30]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.wallpaper
 
@@ -36,8 +36,8 @@ import com.mtwabpin.kolahal.data.MaterialYou
 import com.mtwabpin.kolahal.data.SharedSettings
 import com.mtwabpin.kolahal.data.Singleton
 import com.mtwabpin.kolahal.data.StyledText
-import com.mtwabpin.kolahal.script.PluginPictures
-import com.mtwabpin.kolahal.script.PluginPictures.Result
+import com.mtwabpin.kolahal.script.ShaderPictures
+import com.mtwabpin.kolahal.script.ShaderPictures.Result
 import com.mtwabpin.kolahal.shader.ShaderMeta
 import com.mtwabpin.kolahal.shader.ShaderSafety
 import com.mtwabpin.kolahal.shader.ShaderStill
@@ -235,12 +235,12 @@ internal object PluginPicture {
 }
 
 /**
- * Gives a run's process what draws its pictures ([PluginPictures.drawer]). The runs' code is under the screen's and can't
+ * Gives a run's process what draws its pictures ([ShaderPictures.drawer]). The runs' code is under the screen's and can't
  * name it. Android makes a process's providers before anything else runs in it, so it is there before a run is. It has no data.
  */
 class PluginPictureProvider : ContentProvider() {
     override fun onCreate(): Boolean {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) PluginPictures.drawer = PluginPictures.Drawer(PluginPicture::draw)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) ShaderPictures.drawer = ShaderPictures.Drawer(PluginPicture::draw)
         return true
     }
 
