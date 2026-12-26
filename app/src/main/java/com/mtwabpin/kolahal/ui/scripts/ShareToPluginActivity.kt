@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 03:49]
+// LAST_UPDATED: [2026-12-26 Sat 11:21]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -26,13 +26,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.heading
@@ -48,6 +46,7 @@ import com.mtwabpin.kolahal.script.PluginShare
 import com.mtwabpin.kolahal.script.ScriptMeta
 import com.mtwabpin.kolahal.script.ScriptScheduler
 import com.mtwabpin.kolahal.ui.GuiSheet
+import com.mtwabpin.kolahal.ui.IgnoreObscuredTouches
 import com.mtwabpin.kolahal.ui.announced
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
 import com.mtwabpin.kolahal.ui.theme.MaterialYouPalettes
@@ -135,12 +134,7 @@ class ShareToPluginActivity : ComponentActivity() {
 
     @Composable
     private fun PluginSheet(choice: Choice) = GuiSheet(onDismiss = ::finish, scroll = true) {
-        val view = LocalView.current
-        DisposableEffect(view) {
-            // A tap through another app's window over this one isn't a tap on this.
-            view.filterTouchesWhenObscured = true
-            onDispose { }
-        }
+        IgnoreObscuredTouches()
         val busy = sharingWith
         Text(
             if (busy == null) TITLE else "Sharing with $busy",

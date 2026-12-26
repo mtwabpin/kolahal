@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-26 Sat 11:20]
+// LAST_UPDATED: [2026-12-26 Sat 11:21]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.pictures
 
@@ -18,12 +18,10 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
@@ -39,6 +37,7 @@ import com.mtwabpin.kolahal.script.ScriptNames
 import com.mtwabpin.kolahal.script.ServiceNotice
 import com.mtwabpin.kolahal.terminal.pictures.SampleRun
 import com.mtwabpin.kolahal.ui.GuiSheet
+import com.mtwabpin.kolahal.ui.IgnoreObscuredTouches
 import com.mtwabpin.kolahal.ui.SheetTitle
 import com.mtwabpin.kolahal.ui.scripts.PluginRequests
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
@@ -189,12 +188,7 @@ class PluginPicturesActivity : ComponentActivity() {
             }
         },
     ) {
-        val view = LocalView.current
-        DisposableEffect(view) {
-            // A tap through another app's window over this one isn't a tap on this.
-            view.filterTouchesWhenObscured = true
-            onDispose { }
-        }
+        IgnoreObscuredTouches()
         val type = MaterialTheme.typography
         Column(Modifier.testTag(PICTURES_ASK_TAG), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Column {
