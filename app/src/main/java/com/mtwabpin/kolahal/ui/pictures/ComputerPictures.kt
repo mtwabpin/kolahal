@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-26 Sat 11:20]
+// LAST_UPDATED: [2026-12-26 Sat 11:21]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.pictures
 
@@ -20,6 +20,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.IOException
@@ -73,6 +75,10 @@ internal class ComputerPictures private constructor(val name: String, val code: 
         val said = set.missing.joinToString(" ")
         if (set.pictures.isEmpty()) return PicturesStatus(State.FAILED, said.ifEmpty { "There was nothing to make a picture of." })
         withContext(Dispatchers.IO) { files.pack(name, set.pictures) }
+        scope.launch {
+            delay(MadePictures.KEEP_MS + 1_000)
+            withContext(Dispatchers.IO) { files.deleteOld() }
+        }
         return PicturesStatus(State.DONE, said, set.pictures.map { it.name.file })
     }
 

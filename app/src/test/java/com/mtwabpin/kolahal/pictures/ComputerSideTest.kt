@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-26 Sat 11:20]
+// LAST_UPDATED: [2026-12-26 Sat 11:21]
 // REVIEWED: no
 package com.mtwabpin.kolahal.pictures
 
@@ -78,6 +78,15 @@ class ComputerSideTest {
         refusals.end("spent")
         assertFalse(refusals.isRefused("spent"))
         assertEquals("Pictures of spent are being made already", MadePictures.busy("spent"))
+    }
+
+    @Test
+    fun theZipIsKeptForTenMinutes() {
+        val written = 5_000_000L
+        assertFalse(MadePictures.isOld(written, written))
+        assertFalse(MadePictures.isOld(written, written + 10 * 60_000 - 1))
+        assertTrue(MadePictures.isOld(written, written + 10 * 60_000))
+        assertTrue(MadePictures.isOld(written, written - 1))
     }
 
     /** The question says that what the plugin reads can be in the pictures, when it can read any of yours. */

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-26 Sat 11:20]
+// LAST_UPDATED: [2026-12-26 Sat 11:21]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.pictures
 
@@ -138,6 +138,26 @@ class MakePicturesSheetTest {
         assertNull(scripts.byName(SLOW))
         assertFalse(Left.file(context).exists())
         assertFalse(files.ready(SLOW).exists())
+    }
+
+    /** The zips go after ten minutes, and at a start all that were made before it. One just sent stays: it may have started Kolahal. */
+    @Test
+    fun theZipsDontStay() {
+        val files = MadePictures(context)
+        val now = System.currentTimeMillis()
+        val zips = listOf(files.sent(SLOW), files.ready(SLOW))
+        try {
+            zips.forEach { it.writeText("PK") }
+            files.deleteOld()
+            assertEquals(listOf(true, true), zips.map { it.exists() })
+            files.deleteOld(startedAt = now + 60_000)
+            assertEquals(listOf(true, false), zips.map { it.exists() })
+            zips.forEach { it.writeText("PK"); it.setLastModified(now - MadePictures.KEEP_MS - 1_000) }
+            files.deleteOld()
+            assertEquals(listOf(false, false), zips.map { it.exists() })
+        } finally {
+            zips.forEach { it.delete() }
+        }
     }
 
     private companion object {

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-26 Sat 10:50]
+// LAST_UPDATED: [2026-12-26 Sat 11:21]
 // REVIEWED: no
 package com.mtwabpin.kolahal.pictures
 
@@ -28,6 +28,8 @@ class PicturesProvider : ContentProvider() {
 
     override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor {
         val made = MadePictures(requireNotNull(context))
+        // Also here: the phone may have slept when the time was up.
+        made.deleteOld()
         val path = Path.of(uri.pathSegments) ?: throw FileNotFoundException("$uri: there is nothing here")
         val writes = 'w' in mode
         if (writes != (path.kind == Path.Kind.IN)) throw FileNotFoundException("$uri can't be opened to ${if (writes) "write" else "read"}")

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-26 Sat 11:20]
+// LAST_UPDATED: [2026-12-26 Sat 11:21]
 // REVIEWED: no
 package com.mtwabpin.kolahal.pictures
 
@@ -46,8 +46,18 @@ internal class MadePictures(context: Context) {
     /** The zip of the plugin [name] that a computer sent. */
     fun sent(name: String) = File(folder("in"), "$name.zip")
 
-    /** The zip of the pictures of [name] for the computer. */
+    /** The zip of the pictures of [name] for the computer. It goes [KEEP_MS] after it was written ([deleteOld]). */
     fun ready(name: String) = File(folder("out"), "$name.zip")
+
+    /**
+     * Deletes the zips, sent and made, that are older than [KEEP_MS], and at the start of home's process also every one made before
+     * [startedAt]: nobody comes for those any more.
+     */
+    fun deleteOld(startedAt: Long = 0) {
+        val now = System.currentTimeMillis()
+        for (sent in folder("in").listFiles().orEmpty()) if (isOld(sent.lastModified(), now)) sent.delete()
+        for (made in folder("out").listFiles().orEmpty()) if (made.lastModified() < startedAt || isOld(made.lastModified(), now)) made.delete()
+    }
 
     private fun statusFile(name: String) = File(folder("status"), "$name.json")
 
@@ -97,7 +107,14 @@ internal class MadePictures(context: Context) {
     }
 
     companion object {
-        private const val ROOT = "plugin-pictures"
+        /** Not CatalogPictures' folder, which that trims as its own. */
+        private const val ROOT = "plugin-pictures-computer"
+
+        /** How long the computer can get the pictures once they are made: it does so at once. */
+        const val KEEP_MS = 10 * 60_000L
+
+        /** Whether a file written at [writtenAt] is too old at [now] to be of use. A clock that went back can't tell, so it is then. */
+        fun isOld(writtenAt: Long, now: Long): Boolean = now - writtenAt !in 0 until KEEP_MS
 
         /** The folder that the app's FileProvider shares (res/xml/picture_paths.xml). */
         private const val SHARED = "plugin-pictures-share"
