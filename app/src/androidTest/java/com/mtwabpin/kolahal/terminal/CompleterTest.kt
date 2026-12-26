@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-26 Sat 09:54]
+// LAST_UPDATED: [2026-12-26 Sat 11:10]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -1175,6 +1175,12 @@ class CompleterReviewTest {
         for (line in listOf("torch", "torc", "todo zq tomorrow 10:30", "echo zq", "= 1", "flash")) assertFalse(line, saves(line))
         // A slip of `remind` keeps its "Did you mean": the rows are there to tap, and Enter runs the line as typed.
         entersAs("remnd zq tomorrow 10:30", null)
+        // A sum that starts with a time is answered, not a reminder.
+        for ((line, answer) in listOf("9:30 + 1h45m" to "11:15", "18:00 - 9:30" to null)) {
+            entersAs(line, null)
+            assertFalse(line, saves(line))
+            answer?.let { assertTrue(line, completer.suggestions(line).toString().contains(it)) }
+        }
         // Two words that name an app: its row, as Enter opens it.
         val app = apps.apps.value.first {
             !it.hidden && it.profile.kind == ProfileKind.PERSONAL &&

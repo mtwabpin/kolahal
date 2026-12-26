@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-26 Sat 10:53]
+// LAST_UPDATED: [2026-12-26 Sat 11:10]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -441,9 +441,11 @@ class Completer(private val context: Context, private val data: Data) {
     /**
      * What Enter runs for a line that is no command's ([isFree]) when no app matches: the shortcut it names,
      * or the reminder it reads as. Null with no suggestions shown (`suggestions.max 0`): nothing would say what Enter does.
+     * Null too for one that is answered above the prompt, such as `9:30 + 1h45m`: Enter runs it as typed, which logs the answer.
      */
     private fun freeLine(typed: String): String? {
         if (config[Keys.SUGGESTIONS] == 0 || appsRepo.searchRanked(typed).isNotEmpty()) return null
+        if (answerRow(typed, TtyCommands.off(CommandsOff.off(config), tty())) != null) return null
         val shortcuts = shortcutRows(typed, enter = true)
         if (shortcuts.isNotEmpty()) return shortcuts.first().takeIf { it.enter }?.replacement
         return savedByEnter(typed, saveOffers(typed))?.line
