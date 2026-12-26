@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:14]
+// LAST_UPDATED: [2026-12-26 Sat 09:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -164,17 +164,17 @@ class LogSearchResultsTest {
     fun withNothingTypedItSaysHowToSearch() {
         show { found(emptyList()) }
         assertEquals(
-            "Search the log: type words after / to find lines, commands, sources and links · @ and a name searches one source's lines",
+            "Search the log: type words after / to find lines, commands, sources and links · @ and a source or a day narrows it, such as @yesterday",
             summary(),
         )
     }
 
-    /** Nothing found: what was looked for, and where, and how to close the search. */
+    /** Nothing found: what was looked for, and where. */
     @Test
     fun withNoMatchItSaysWhatWasLookedFor() {
         var search by mutableStateOf(found(listOf("zq", "late"), total = 0))
         show { search }
-        assertEquals("No line has “zq late” · Esc or back to close", summary())
+        assertEquals("Nothing for “zq late”", summary())
         compose.runOnIdle {
             search = found(
                 emptyList(),
@@ -182,11 +182,11 @@ class LogSearchResultsTest {
                 sources = listOf(LogFilter.Named("xkcd"), LogFilter.OfKind(LogFilter.Kind.FEEDS))
             )
         }
-        assertEquals("No line from xkcd or feeds · Esc or back to close", summary())
+        assertEquals("Nothing from xkcd or feeds", summary())
         compose.runOnIdle {
             search = found(listOf("zq"), total = 0, sources = listOf(LogFilter.Named("xkcd")))
         }
-        assertEquals("No line from xkcd has “zq” · Esc or back to close", summary())
+        assertEquals("Nothing for “zq” from xkcd", summary())
     }
 
     /** How many lines match of how many were searched, and when more match than show, that the newest show. A day's divider is no line. */

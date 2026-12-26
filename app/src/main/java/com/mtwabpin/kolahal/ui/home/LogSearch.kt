@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:14]
+// LAST_UPDATED: [2026-12-26 Sat 09:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -48,7 +48,6 @@ import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.apps.AppEntry
 import com.mtwabpin.kolahal.commands.LogFilter
 import com.mtwabpin.kolahal.commands.LogQuery
-import com.mtwabpin.kolahal.data.Lab
 import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogEntry
 import com.mtwabpin.kolahal.data.LogKind
@@ -101,7 +100,7 @@ fun LogSearchResults(
     val today = rememberToday()
     val state = rememberLazyListState()
     // When what is asked for changes, scroll back to the newest match, next to the prompt.
-    LaunchedEffect(search.scrollsFor) { state.scrollToItem(0) }
+    LaunchedEffect(search.query) { state.scrollToItem(0) }
     LazyColumn(
         state = state,
         reverseLayout = true,
@@ -202,7 +201,6 @@ internal fun searchSummary(
     today: LocalDate,
     locale: Locale = Locale.getDefault(),
 ): String {
-    if (!Lab.has(Lab.Feature.LOG_SEARCH)) return plainSummary(search)
     val shown = search.rows.count { it is LogRow.Entry }
     val query = search.query
     val starred = if (query.marks.any { it.kind == LogFilter.Kind.STARRED }) " starred" else ""
@@ -218,20 +216,6 @@ internal fun searchSummary(
         else -> (if (query.words.isEmpty()) "$total" else "$total of ${search.searched}") +
                 "$starred line" + (if (query.words.isEmpty() && total == 1) "" else "s") + "$link$from$day" +
                 (if (shown < total) " · showing the newest $shown" else "") +
-                " · tap one to see it in the log"
-    }
-}
-
-/** [searchSummary] without Lab's search by day and kind. */
-private fun plainSummary(search: TerminalViewModel.LogSearch): String {
-    val shown = search.rows.count { it is LogRow.Entry }
-    val sources = search.query.sources
-    val from = if (sources.isEmpty()) "" else " from " + sources.joinToString(" or ") { it.label }
-    return when {
-        search.isEmpty -> "Search the log: type words after / to find lines, commands, sources and links · @ and a name searches one source's lines"
-        search.total == 0 -> "No line$from" + (if (search.words.isEmpty()) "" else " has “${search.words.joinToString(" ")}”") + " · Esc or back to close"
-        else -> "${search.total} of ${search.searched} lines$from" +
-                (if (shown < search.total) " · showing the newest $shown" else "") +
                 " · tap one to see it in the log"
     }
 }

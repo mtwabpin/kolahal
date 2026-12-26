@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-26 Sat 09:42]
+// LAST_UPDATED: [2026-12-26 Sat 09:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -1267,6 +1267,7 @@ object Keys {
         // 1.19.0: `undo` was tried in Lab and taken out.
         "lab.undo" to "the undo command is gone. config reset <key> puts a setting back to its default",
         // 1.19.0: these are always on.
+        "lab.log-search" to "a search of the log always takes a day or a kind: /parcel @yesterday, or a tap on a chip over the prompt",
         "lab.safety-copy" to "Kolahal always copies its database once a week, for when it is damaged. backup safety-copy says of which day the last one is",
         "lab.find-saved" to "the suggestions always have your todos, notes and contacts with the word you type",
         "lab.new-lines" to "the chips for new lines are always there when you come back to lines from two or more sources",

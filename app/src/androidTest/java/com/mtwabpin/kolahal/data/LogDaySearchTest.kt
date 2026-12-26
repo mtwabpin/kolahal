@@ -1,13 +1,11 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:14]
+// LAST_UPDATED: [2026-12-26 Sat 09:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import com.mtwabpin.kolahal.LabOn
 import com.mtwabpin.kolahal.LogLinesSince
 import com.mtwabpin.kolahal.commands.LogQuery
-import com.mtwabpin.kolahal.data.Lab
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -22,9 +20,6 @@ import java.time.ZoneId
 class LogDaySearchTest {
     @get:Rule
     val lines = LogLinesSince()
-
-    @get:Rule
-    val lab = LabOn(Lab.Feature.LOG_SEARCH)
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val logs = LogRepository.get(context)
     private val zone = ZoneId.systemDefault()

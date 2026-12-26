@@ -1,13 +1,11 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:26]
+// LAST_UPDATED: [2026-12-26 Sat 09:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
 import com.mtwabpin.kolahal.commands.LogFilter.Kind
-import com.mtwabpin.kolahal.data.Lab
 import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogKind
 import com.mtwabpin.kolahal.logEntry
-import com.mtwabpin.kolahal.withLab
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -94,34 +92,21 @@ class LogFilterTest {
             LogFilter.suggestions("@s", emptyList()).map { it.word })
     }
 
-    /** Without Lab's search by day and kind, `links` is a name like another, and no list has it. */
+    /** What `log only …` keeps over a restart gives the same filter again. `@links`, as `links` was kept before, still does. */
     @Test
-    fun withoutLabLinksIsAName() {
-        assertEquals(LogFilter.Named("links"), LogFilter.parse("@links"))
-        assertEquals(emptyList<LogFilter>(), LogFilter.suggestions("@lin", emptyList()))
-        assertEquals(Kind.entries.size - 1, LogFilter.suggestions("@", emptyList()).size)
-        withLab(Lab.Feature.LOG_SEARCH) { assertEquals(Kind.entries.size, LogFilter.suggestions("@", emptyList()).size) }
-    }
-
-    /** `log only links`, kept over a restart, isn't a source of that name once Lab's switch is off: it goes. A name somebody typed stays one. */
-    @Test
-    fun aKeptLinksFilterGoesWithItsSwitch() {
-        val kept = withLab(Lab.Feature.LOG_SEARCH) {
-            LogFilter.OfKind(Kind.LINKS).kept.also { assertEquals(LogFilter.OfKind(Kind.LINKS), LogFilter.restored(it)) }
+    fun aKeptFilterComesBack() {
+        for (kind in Kind.entries) assertEquals(kind.word, LogFilter.OfKind(kind).kept)
+        for (filter in Kind.entries.map { LogFilter.OfKind(it) } + LogFilter.Named("Hacker News")) {
+            assertEquals(filter, LogFilter.parse(filter.kept))
         }
-        assertNull(LogFilter.restored(kept))
-        assertEquals("links", LogFilter.Named("links").kept)
-        assertEquals(LogFilter.Named("links"), LogFilter.restored("links"))
-        for (kind in Kind.entries - Kind.LINKS) assertEquals(kind.word, LogFilter.OfKind(kind).kept)
-        for (filter in listOf(LogFilter.OfKind(Kind.FEEDS), LogFilter.OfKind(Kind.SCRIPTS), LogFilter.Named("Hacker News"))) {
-            assertEquals(filter, LogFilter.restored(filter.kept))
-        }
-        assertEquals(LogFilter.OfKind(Kind.SCRIPTS), LogFilter.restored("scripts"))
+        assertEquals(LogFilter.OfKind(Kind.SCRIPTS), LogFilter.parse("scripts"))
+        assertEquals(LogFilter.OfKind(Kind.LINKS), LogFilter.parse("@links"))
+        assertEquals(Kind.entries.size, LogFilter.suggestions("@", emptyList()).size)
     }
 
     /** `@links`: what opens a link, and what has a web address in its text or its body. */
     @Test
-    fun linksIsEveryLineWithALink() = withLab(Lab.Feature.LOG_SEARCH) {
+    fun linksIsEveryLineWithALink() {
         val links = LogFilter.parse("@links")!!
         assertEquals(LogFilter.OfKind(Kind.LINKS), links)
         assertTrue(links.matches(line(LogKind.SCRIPT, "hn", LogContext.URL to "https://example.com")))

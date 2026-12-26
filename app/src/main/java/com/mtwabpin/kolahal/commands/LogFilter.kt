@@ -1,8 +1,7 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:26]
+// LAST_UPDATED: [2026-12-26 Sat 09:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
-import com.mtwabpin.kolahal.data.Lab
 import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogEntry
 import com.mtwabpin.kolahal.data.LogKind
@@ -34,15 +33,10 @@ sealed class LogFilter {
     abstract val sql: Sql?
 
     /**
-     * What is stored for this filter while it is on ([com.mtwabpin.kolahal.data.LogRepository.filter]), which [restored] reads:
-     * a kind's word, or the name as typed. [Kind.LINKS] has a word of its own, as it is a kind only while Lab has it.
+     * What is stored for this filter while it is on ([com.mtwabpin.kolahal.data.LogRepository.filter]), which [parse] reads:
+     * a kind's word, or the name as typed.
      */
-    val kept: String
-        get() = when {
-            this == OfKind(Kind.LINKS) -> KEPT_LINKS
-            this is OfKind -> word
-            else -> label
-        }
+    val kept: String get() = if (this is OfKind) word else label
 
     /** A WHERE condition and its arguments. */
     data class Sql(val where: String, val args: List<String>)
@@ -153,22 +147,12 @@ sealed class LogFilter {
                 each.flatMap { it.args })
         }
 
-        /** The kinds that can be asked for: [Kind.LINKS] only with Lab's search by day and kind. */
-        private fun kinds(): List<Kind> = if (Lab.has(Lab.Feature.LOG_SEARCH)) Kind.entries else Kind.entries - Kind.LINKS
-
-        /** [kept] for [Kind.LINKS]. No name is stored so: [parse] takes the `@` away. */
-        private const val KEPT_LINKS = "@links"
-
-        /** The filter that was stored as [text] ([kept]). Null for one that can't be asked for any more: `links` with Lab's switch off. */
-        fun restored(text: String): LogFilter? =
-            if (text == KEPT_LINKS && !Lab.has(Lab.Feature.LOG_SEARCH)) null else parse(text)
-
         /** Parses `xkcd`, `@feeds`, `Hacker News`. A kind's word gives that kind. Anything else is a name. */
         fun parse(text: String): LogFilter? {
             val name = text.trim().removePrefix("@").trim()
             if (key(name).isEmpty()) return null
             val word = name.lowercase()
-            return kinds().firstOrNull { it.word == word || it.former == word }?.let(::OfKind) ?: Named(
+            return Kind.entries.firstOrNull { it.word == word || it.former == word }?.let(::OfKind) ?: Named(
                 name
             )
         }
@@ -210,7 +194,7 @@ sealed class LogFilter {
         /** Returns the kinds, then [names] (the log's sources, newest first), that start with [typed]. */
         fun suggestions(typed: String, names: List<String>): List<LogFilter> {
             val start = key(typed)
-            val kinds = kinds().map(::OfKind)
+            val kinds = Kind.entries.map(::OfKind)
             val named = names.filter { key(it).isNotEmpty() && it !in KIND_SOURCES }.map(::Named)
             return (kinds + named).filter { it.word.startsWith(start) }.distinctBy { it.word }
         }

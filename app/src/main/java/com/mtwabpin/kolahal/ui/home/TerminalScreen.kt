@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-26 Sat 09:41]
+// LAST_UPDATED: [2026-12-26 Sat 09:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -643,7 +643,7 @@ fun TerminalScreen(vm: TerminalViewModel, preview: TerminalViewModel.Peek? = nul
     val searchChips: @Composable () -> Unit = {
         if (preview == null) {
             PickedLinesBar(vm, state, tty)
-            if (Lab.has(Lab.Feature.LOG_SEARCH)) SearchChips(vm, tty)
+            SearchChips(vm, tty)
             // Which apps wrote while you were away. Never with a search's chips: it goes while something is typed.
             if (LocalPicked.current == null) NewLinesChips(vm, tty)
         }
@@ -680,7 +680,7 @@ fun TerminalScreen(vm: TerminalViewModel, preview: TerminalViewModel.Peek? = nul
         { notice -> QuickMenuButton(vm, quickMenuState, covered = state.menu != null || secretPrompt != null || notice, configVersion = configVersion) }
     } else null
     val scriptIcons by vm.scriptIcons.collectAsStateWithLifecycle()
-    // Lab: the lines picked to copy, star or delete together.
+    // The lines picked to copy, star or delete together.
     val pickedNow by vm.picked.ids.collectAsStateWithLifecycle()
     val picked = pickedNow.takeIf { preview == null }
     if (preview == null) PickedLinesEnd(vm, picking = picked != null)
@@ -822,7 +822,7 @@ private fun PromptSuggestions(
 }
 
 /**
- * Lab's chips over the prompt while the log is searched (`/words`): a day, links, starred lines and the kinds of
+ * The chips over the prompt while the log is searched (`/words`): a day, links, starred lines and the kinds of
  * source. They are read from the prompt's text and written to it, so a typed `@yesterday` marks its chip.
  */
 @Composable

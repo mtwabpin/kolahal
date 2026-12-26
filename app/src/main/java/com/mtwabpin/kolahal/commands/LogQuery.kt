@@ -1,8 +1,7 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:14]
+// LAST_UPDATED: [2026-12-26 Sat 09:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
-import com.mtwabpin.kolahal.data.Lab
 import com.mtwabpin.kolahal.data.LogEntry
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -17,8 +16,7 @@ import java.time.ZoneId
  * - [days]: it is from any of these days (`@today @fri`);
  * - [marks]: it is starred, or has a link, or both (`@starred @links`).
  *
- * So `/@notifications @links @yesterday` finds the links in yesterday's notifications. The days and the marks are Lab's
- * ([Lab.Feature.LOG_SEARCH]): without it a search has its words and its sources, and a starred line is one of those.
+ * So `/@notifications @links @yesterday` finds the links in yesterday's notifications.
  */
 data class LogQuery(
     val words: List<String> = emptyList(),
@@ -83,7 +81,6 @@ data class LogQuery(
          * An `@` word that means nothing is looked for as text, and a lone `@` is left out.
          */
         fun parse(typed: List<String>, today: LocalDate, zone: ZoneId, names: () -> Set<String>): LogQuery {
-            if (!Lab.has(Lab.Feature.LOG_SEARCH)) return plain(typed)
             val known by lazy(LazyThreadSafetyMode.NONE) { names() }
             val words = ArrayList<String>()
             val found = LinkedHashSet<LogFilter>()
@@ -95,12 +92,6 @@ data class LogQuery(
             val marks = found.filterIsInstance<LogFilter.OfKind>()
                 .filter { it.kind == LogFilter.Kind.STARRED || it.kind == LogFilter.Kind.LINKS }
             return LogQuery(words, found.filter { it !in days && it !in marks }, days, marks)
-        }
-
-        /** [typed] as read without Lab's search by day and kind: every `@` word is a source, known or not, and any of them will do. */
-        private fun plain(typed: List<String>): LogQuery {
-            val (at, words) = typed.partition { it.startsWith("@") }
-            return LogQuery(words, at.mapNotNull(LogFilter::parse))
         }
 
         /**

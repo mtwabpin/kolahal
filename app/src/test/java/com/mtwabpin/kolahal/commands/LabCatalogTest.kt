@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 12:51]
+// LAST_UPDATED: [2026-12-26 Sat 09:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -46,16 +46,12 @@ class LabCatalogTest {
     fun aFeatureChangesTheWordsOfItsCommand() {
         fun help(name: String) = CommandCatalog.COMMANDS.single { it.name == name }.let { it.usage + it.help + it.args + it.uses }
         val plain = CommandCatalog.COMMANDS
-        assertFalse("links" in help("log"))
-        withLab(Lab.Feature.LOG_SEARCH) {
-            assertTrue("links" in help("log"))
-            assertEquals(plain.filter { it.name != "log" }, CommandCatalog.COMMANDS.filter { it.name != "log" })
-        }
         assertFalse("todos" in help("agenda"))
         val screen = GuiScreens.named("agenda")
         withLab(Lab.Feature.AGENDA) {
             assertTrue("reminders and todos" in help("agenda") && "events, reminders and todos" in help("gui"))
             assertEquals("Events, reminders and todos of the next 14 days", GuiScreens.named("agenda")!!.what)
+            assertEquals(plain.filter { it.name != "agenda" && it.name != "gui" }, CommandCatalog.COMMANDS.filter { it.name != "agenda" && it.name != "gui" })
         }
         assertSame(screen, GuiScreens.named("agenda"))
         assertEquals("Your calendar's next 14 days", screen!!.what)

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:54]
+// LAST_UPDATED: [2026-12-26 Sat 09:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.tty
 
@@ -197,7 +197,7 @@ internal fun TtySearchResults(
     val reversed = remember(search.rows) { search.rows.asReversed() }
     val list = rememberLazyListState()
     // When what is asked for changes, scroll back to the newest match, next to the prompt.
-    LaunchedEffect(search.scrollsFor) { list.scrollToItem(0) }
+    LaunchedEffect(search.query) { list.scrollToItem(0) }
     val lineCalls = remember(calls) {
         TtyLineCalls(
             onTap = calls.onShowInLog,

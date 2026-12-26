@@ -1,10 +1,8 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:14]
+// LAST_UPDATED: [2026-12-26 Sat 09:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
-import com.mtwabpin.kolahal.LabOn
 import com.mtwabpin.kolahal.commands.LogFilter.Kind
-import com.mtwabpin.kolahal.data.Lab
 import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogKind
 import com.mtwabpin.kolahal.logEntry
@@ -12,7 +10,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
-import org.junit.Rule
 import org.junit.Test
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -20,9 +17,6 @@ import java.time.ZoneId
 
 /** What a log search's words mean ([LogQuery]), on a Wednesday. */
 class LogQueryTest {
-    @get:Rule
-    val lab = LabOn(Lab.Feature.LOG_SEARCH)
-
     private val today = LocalDate.of(2026, 12, 23)
     private val zone = ZoneId.of("Europe/Berlin")
     private val names = setOf("xkcd", "hackernews", "sun")
@@ -32,18 +26,6 @@ class LogQueryTest {
     private fun kind(kind: Kind) = LogFilter.OfKind(kind)
     private fun day(name: String) = LogQuery.day(name, today)?.toString()
     private fun toggled(text: String, word: String) = LogQuery.toggled(text, word) { LogQuery.filterOf(it, today, zone) { names } }
-
-    /** Without Lab's search by day and kind every `@` word is a source, and stars are one of them, as they were. */
-    @Test
-    fun withoutLabAtWordsAreSources() {
-        Lab.now = emptySet()
-        assertEquals(
-            LogQuery(listOf("low"), listOf(LogFilter.Named("yesterday"), kind(Kind.STARRED), LogFilter.Named("links"))),
-            parse("/@yesterday low @starred @links @"),
-        )
-        assertEquals("(starred = 1)", parse("/@starred").sql!!.where.removeSurrounding("(", ")").removeSurrounding("(", ")"))
-        assertTrue(parse("/@").isEmpty)
-    }
 
     @Test
     fun daysAreReadFromTheirNames() {

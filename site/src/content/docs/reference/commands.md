@@ -236,9 +236,8 @@ The old forms `script` and `gui scripts` still work when typed in full.
 | `history` | | recent commands (tap one to use it again) |
 | `clear [history\|all]` | `cls` | clear the screen, the ↑ history, or both |
 | `backup [now\|every <daily\|weekly\|off>\|dir]` | | write the [backup file](/guides/backup/#automatic-backups), a zip, to your backup folder now, set automatic backups, or pick the folder |
-| `log only <name\|kind>` / `log all` | | show only the lines of one plugin, feed or app, or of one kind (`commands`, `plugins`, `feeds`, `notifications`, `apps`, `calls`, `reminders`, `starred`). This lasts until `log all`, ✕, Back or another command |
-| `log only links` |  | <Lab feature="log-search" /> show only the lines with a link |
-| `/<words> @<day\|links>` |  | <Lab feature="log-search" /> [search the log by day and kind](/getting-started/basics/#searching-by-day-and-kind): `/parcel @yesterday`, `/@links @fri`, `/@xkcd @12dec` |
+| `log only <name\|kind>` / `log all` | | show only the lines of one plugin, feed or app, or of one kind (`commands`, `plugins`, `feeds`, `notifications`, `apps`, `calls`, `reminders`, `links`, `starred`). This lasts until `log all`, ✕, Back or another command |
+| `/<words> @<day\|links>` |  | [search the log by day and kind](/getting-started/basics/#searching-by-day-and-kind): `/parcel @yesterday`, `/@links @fri`, `/@xkcd @12dec` |
 | `fresh` | | show a clean screen now, like `log.fresh`. Nothing is deleted: "▴ N earlier lines" brings it back. Not added to the log |
 | `scramble [on\|off]` | | scramble home for a [screen recording](/reference/privacy/#screen-recordings): every line keeps its shape and colors but none of its text, and pictures show as plain blocks, until `scramble off`. Nothing stored changes |
 | `restart [plugins]` | `reboot` | restart the launcher, or stop running plugins. After home [stopped several times in a row](/reference/privacy/#crash-reports), it brings back what that start left out |

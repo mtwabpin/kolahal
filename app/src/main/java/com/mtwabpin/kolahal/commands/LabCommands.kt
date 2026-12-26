@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 12:51]
+// LAST_UPDATED: [2026-12-26 Sat 09:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -116,9 +116,6 @@ object LabCommands {
                     "open -" to "the app you opened before the last one",
                 ),
             )
-        },
-        Edit(Lab.Feature.LOG_SEARCH, "log") {
-            says("log only <kind>", "only commands, plugins, feeds, notifications, apps, calls, reminders, links or starred lines")
         },
         Edit(Lab.Feature.AGENDA, "gui") { says("gui agenda", "events, reminders and todos of the next 14 days") },
         Edit(Lab.Feature.AGENDA, "agenda") { copy(help = help.replace("calendar events", "calendar events, reminders and todos")) },
