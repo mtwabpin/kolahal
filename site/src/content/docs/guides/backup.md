@@ -218,6 +218,9 @@ Kolahal keeps the last two copies, and only one if two would take more than twic
 phone's storage is nearly full, and it checks each copy before it counts. While a damaged database waits, it makes no
 copies. If a copy can't be made, a line in the log says why.
 
+Something you delete, such as a note, can stay in a copy for two weeks or longer, until newer copies replace it. The copies are in
+Kolahal's private storage, where other apps can't read them.
+
 `backup safety-copy` also says of which day the last copy is.
 
 The copies stay on the phone, and are lost with it. Keep using a [backup](#automatic-backups) as well.
