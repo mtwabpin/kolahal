@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-26 Sat 11:18]
+// LAST_UPDATED: [2026-12-26 Sat 11:51]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.pictures
 
@@ -16,14 +16,18 @@ import com.mtwabpin.kolahal.data.LogRepository
 import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.data.ScriptRepository
 import com.mtwabpin.kolahal.pictures.Left
+import com.mtwabpin.kolahal.pictures.PicturePlan
 import com.mtwabpin.kolahal.pictures.SampleEnd
 import com.mtwabpin.kolahal.pictures.SampleEntries
 import com.mtwabpin.kolahal.pictures.SamplePlugin
 import com.mtwabpin.kolahal.productivity.TodoStore
 import com.mtwabpin.kolahal.script.PluginPictures
+import com.mtwabpin.kolahal.script.ScriptAccess
+import com.mtwabpin.kolahal.terminal.pictures.PictureParts
 import com.mtwabpin.kolahal.terminal.pictures.SampleRun
 import com.mtwabpin.kolahal.ui.theme.Palettes
 import com.mtwabpin.kolahal.ui.theme.Term
+import com.mtwabpin.kolahal.widgets.WidgetHost
 import com.mtwabpin.kolahal.widgets.WidgetStates
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -99,6 +103,25 @@ class PictureMakerTest {
         assertNull(WidgetStates.read(context, NAME).spec)
         assertTrue(WidgetStates.placedIds(context, NAME).isNullOrEmpty())
         assertEquals(emptyList<String>(), lines(newest))
+    }
+
+    /** A plugin of yours whose widget is on no page: it is run for the picture, and then the widget is as empty and as unplaced as before. */
+    @Test
+    fun aWidgetOnNoPageIsFilledForItsPictureOnly() {
+        val script = scripts.create(NAME, ScriptLang.LUA, TALLY, enabled = true)
+        val parts = runBlocking { PictureParts.now(context, script) }
+        assertEquals(
+            listOf(PluginPictures.Kind.PAGE, PluginPictures.Kind.WIDGET, PluginPictures.Kind.WIDGET), parts.plan.shots.map { it.kind },
+        )
+        WidgetHost.get(context).settle()
+        assertNull(WidgetStates.read(context, NAME).spec)
+        assertTrue(WidgetStates.placedIds(context, NAME).isNullOrEmpty())
+        assertFalse(scripts.byName(NAME)!!.access[ScriptAccess.WIDGET] == true)
+        // Off, it can't run: what that leaves out is said.
+        scripts.setEnabled(script.id, false)
+        val off = runBlocking { PictureParts.now(context, scripts.byName(NAME)!!) }
+        assertEquals(emptyList<PicturePlan.Shot>(), off.plan.shots)
+        assertTrue(off.missing.toString(), "$NAME is off. Turn it on to have a picture of its page and its widget." in off.missing)
     }
 
     private fun lines(after: Long) = LogRepository.get(context).recent(400, afterId = after).filter { it.source == NAME }.map { it.text }

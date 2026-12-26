@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-26 Sat 11:38]
+// LAST_UPDATED: [2026-12-26 Sat 11:51]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.pictures
 
@@ -13,6 +13,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -70,17 +71,19 @@ class MakePicturesSheetTest {
         compose.waitForNode(hasTestTag(PICTURES_SHEET_TAG))
         compose.waitForNode(hasTestTag(pictureTag("page-1.webp")), ms = 60_000)
         compose.onNodeWithText("$NAME.lua · v1.2").assertIsDisplayed()
-        // It never ran as a command, and is on no page.
-        compose.onNodeWithText("Run $NAME once to have a picture of what it prints.").assertExists()
-        compose.onNodeWithText("Put its widget on a widgets page to have a picture of it.").assertExists()
+        // Its widget is on no page, and has its pictures all the same. It never ran as a command.
+        for (name in listOf("widget-1.webp", "widget-2.webp")) compose.onNodeWithTag(pictureTag(name)).assertExists()
+        compose.onNodeWithText("Nothing that $NAME printed is in the log. Run it so that it prints something to have a picture of that.").assertExists()
         for (button in listOf(PICTURES_SHARE_TAG, PICTURES_SAVE_TAG)) compose.onNodeWithTag(button).assertIsDisplayed().assertHeightIsAtLeast(48.dp)
         // A tap opens it whole, and a tap there closes it.
         compose.onNodeWithTag(pictureTag("page-1.webp")).performClick()
         compose.onNodeWithContentDescription("The picture").assertExists().performClick()
         compose.onNodeWithContentDescription("The picture").assertDoesNotExist()
-        // Taken out, there is nothing to share.
-        compose.onNodeWithContentDescription("Remove page-1").performClick()
-        compose.waitUntil(5_000) { compose.onAllNodesWithTag(pictureTag("page-1.webp")).fetchSemanticsNodes().isEmpty() }
+        // With all taken out, there is nothing to share.
+        for (name in listOf("widget-2", "widget-1", "page-1")) {
+            compose.onNodeWithContentDescription("Remove $name").performScrollTo().performClick()
+            compose.waitUntil(5_000) { compose.onAllNodesWithTag(pictureTag("$name.webp")).fetchSemanticsNodes().isEmpty() }
+        }
         compose.onNodeWithTag(PICTURES_SAVE_TAG).assertDoesNotExist()
     }
 
@@ -108,7 +111,7 @@ class MakePicturesSheetTest {
             compose.onNodeWithTag(PICTURES_AGREE_TAG).performClick()
             waitUntil("the pictures are made: ${files.status(NAME)}", ms = 90_000) { files.status(NAME).state == PicturesStatus.State.DONE }
         }
-        assertEquals(listOf("page-1.webp"), files.status(NAME).pictures)
+        assertEquals(listOf("page-1.webp", "widget-1.webp", "widget-2.webp"), files.status(NAME).pictures)
         assertTrue(files.ready(NAME).length() > 0)
         files.ready(NAME).delete()
     }

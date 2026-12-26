@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-26 Sat 11:20]
+// LAST_UPDATED: [2026-12-26 Sat 11:51]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.pictures
 
@@ -121,7 +121,7 @@ internal object SampleRun {
         val shots = ArrayList<PicturePlan.Shot>()
         if (ScriptMeta.widget(script.code) != null) runs.widget(script)
         if (ScriptMeta.hasPage(script.code)) PictureParts.pages(context, runs, script, sample.pages ?: listOf(""), shots, missing)
-        PictureParts.widgets(context, script, sample.widgets, shots, missing) { "Its widget showed nothing." }
+        PictureParts.widgets(context, script, sample.widgets, shots, missing)
         if (command) {
             val typed = sample.command?.map { it to runs.typed(script, it) }
                 // Without commands, what it prints when typed alone.

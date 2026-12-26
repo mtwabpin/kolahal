@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-26 Sat 11:20]
+// LAST_UPDATED: [2026-12-26 Sat 11:51]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.pictures
 
@@ -8,16 +8,20 @@ import com.mtwabpin.kolahal.data.LogEntry
 import com.mtwabpin.kolahal.data.LogKind
 import com.mtwabpin.kolahal.data.LogRepository
 import com.mtwabpin.kolahal.data.Script
+import com.mtwabpin.kolahal.data.ScriptRepository
 import com.mtwabpin.kolahal.pictures.PicturePlan
 import com.mtwabpin.kolahal.pictures.SampleEntries
 import com.mtwabpin.kolahal.script.PluginPictures
 import com.mtwabpin.kolahal.script.ScriptMeta
 import com.mtwabpin.kolahal.terminal.WidgetActions
+import com.mtwabpin.kolahal.widgets.WidgetHost
+import com.mtwabpin.kolahal.widgets.WidgetRef
 import com.mtwabpin.kolahal.widgets.WidgetSize
 import com.mtwabpin.kolahal.widgets.WidgetSpec
 import com.mtwabpin.kolahal.widgets.WidgetStates
 import com.mtwabpin.kolahal.widgets.WidgetTap
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 
 /** What there is to draw of a plugin ([plan]), and a sentence for each part there is nothing of ([missing]). */
@@ -25,30 +29,59 @@ internal class PictureParts(val plan: PicturePlan, val missing: List<String>) {
     companion object {
         /**
          * The parts of the plugin [script] as it is on this phone: its page, which it is run for as `gui` runs it, its widget
-         * as it shows now, and its last typed line in the log with what that printed.
+         * as it shows now, and its last typed line in the log with what that printed. A widget that is on no page shows nothing,
+         * so it is run for its picture ([fill]).
          */
         suspend fun now(context: Context, script: Script): PictureParts {
             val meta = ScriptMeta.parse(script.code)
             val missing = ArrayList<String>()
             val shots = ArrayList<PicturePlan.Shot>()
-            if (meta.hasPage) {
-                if (!script.enabled) missing += "${script.name} is off. Turn it on to have a picture of its page."
-                else try {
-                    PictureRuns(context, script.name).use { runs -> pages(context, runs, script, listOf(""), shots, missing) }
-                } catch (e: PictureRuns.TooLong) {
-                    // Its widget and its last command need no run.
-                    missing += e.message.orEmpty()
+            val widget = meta.widget != null
+            if (!script.enabled) {
+                val off = listOfNotNull("its page".takeIf { meta.hasPage }, "its widget".takeIf { widget })
+                if (off.isNotEmpty()) missing += "${script.name} is off. Turn it on to have a picture of ${off.joinToString(" and ")}."
+            } else {
+                val waits = widget && WidgetHost.get(context).placedOf(script.name).none { it.first }
+                try {
+                    try {
+                        if (waits || meta.hasPage) PictureRuns(context, script.name).use { runs ->
+                            if (waits) fill(context, runs, script)
+                            if (meta.hasPage) pages(context, runs, script, listOf(""), shots, missing)
+                        }
+                    } catch (e: PictureRuns.TooLong) {
+                        // Its last command needs no run, nor does a widget that is on a page.
+                        missing += e.message.orEmpty()
+                    }
+                    if (widget) widgets(context, script, null, shots, missing)
+                } finally {
+                    // Also when the sheet was closed meanwhile.
+                    if (waits) withContext(NonCancellable + Dispatchers.IO) { empty(context, script.name) }
                 }
-            }
-            if (meta.widget != null) widgets(context, script, null, shots, missing) {
-                "Put its widget on a widgets page to have a picture of it."
             }
             if (meta.isCommand) {
                 val last = withContext(Dispatchers.IO) { lastRun(LogRepository.get(context), script.name) }
-                if (last == null) missing += "Run ${script.name} once to have a picture of what it prints."
+                if (last == null) missing += "Nothing that ${script.name} printed is in the log. Run it so that it prints something to have a picture of that."
                 else shots += PicturePlan.Shot.Command(last)
             }
             return PictureParts(plan(script, shots), missing)
+        }
+
+        /**
+         * Runs [script] to fill its widget, which is on no page. As only a placed widget's content is stored, the database says for the
+         * moment that it is placed, until [empty]. Should Kolahal be closed meanwhile, its next start puts that right ([WidgetHost.syncAccess]).
+         */
+        private suspend fun fill(context: Context, runs: PictureRuns, script: Script) {
+            withContext(Dispatchers.IO) {
+                ScriptRepository.get(context).setWidgetPlaced(script.name, WidgetStates.placedIds(context, script.name).orEmpty() + WidgetRef(script.name).id)
+            }
+            runs.widget(script)
+        }
+
+        /** After [fill]: the database follows the placed list again, and what the widget stored goes, unless you placed it meanwhile. */
+        private fun empty(context: Context, name: String) {
+            val host = WidgetHost.get(context)
+            host.syncAccess()
+            if (host.placedOf(name).none { it.first }) WidgetStates.forget(context, name)
         }
 
         fun plan(script: Script, shots: List<PicturePlan.Shot>) =
@@ -69,15 +102,15 @@ internal class PictureParts(val plan: PicturePlan, val missing: List<String>) {
             }
         }
 
-        /** Adds the widget of [script] as it is stored, at [sizes] or its own ones, to [shots]. [empty] is said when nothing is stored. */
+        /** Adds the widget of [script] as it is stored, at [sizes] or its own ones, to [shots]. */
         suspend fun widgets(
-            context: Context, script: Script, sizes: List<WidgetSize>?, shots: MutableList<PicturePlan.Shot>, missing: MutableList<String>, empty: () -> String,
+            context: Context, script: Script, sizes: List<WidgetSize>?, shots: MutableList<PicturePlan.Shot>, missing: MutableList<String>,
         ) {
             val widget = ScriptMeta.widget(script.code) ?: return
             val state = withContext(Dispatchers.IO) { WidgetStates.read(context, script.name) }
             val spec = state.spec
             if (spec == null) {
-                missing += state.error?.let { "Its widget has nothing to show: ${it.lineSequence().first()}" } ?: empty()
+                missing += state.error?.let { "Its widget has nothing to show: ${it.lineSequence().first()}" } ?: "Its widget showed nothing."
                 return
             }
             val title = spec.base.title ?: ScriptMeta.title(script.code) ?: script.name
