@@ -1,12 +1,12 @@
 What's new:
 • Sums, units and dates are answered as you type.
-• Suggestions find your todos, notes and contacts.
+• Suggestions find your todos and notes.
 • Long-press a line in the log to be reminded of it.
 • Select several lines to copy, star or delete them.
 • The agenda shows your reminders and todos.
 • Mute an app for a while.
 • Plugins can show pictures before you install them.
-• A weekly safety copy of your data stays on the phone.
+• A weekly safety copy of your notes, todos and plugins stays on the phone.
 
 Fixed:
 • A double tap you set up for the prompt no longer opens the keyboard too.
