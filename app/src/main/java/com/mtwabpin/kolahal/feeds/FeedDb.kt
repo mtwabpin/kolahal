@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-26 Sat 10:38]
+// LAST_UPDATED: [2026-12-26 Sat 10:53]
 // REVIEWED: no
 package com.mtwabpin.kolahal.feeds
 
@@ -18,8 +18,8 @@ import com.mtwabpin.kolahal.data.number
  *   deletes its row once its last item is unsaved. Subscribing to its address again brings it back.
  * - A feed with history off (`history` 0, [FeedRepository.setHistory]) still logs its new items, but
  *   stores them `log_only` and read, only so the next fetch knows them. The Feeds window, the unread
- *   counts, `feed read`/`feed all` and a plugin's `feeds.unread` leave them out. Turned on again, the
- *   items the feed has from before become such ones too, all but the saved ones.
+ *   counts, `feed read`/`feed all` and a plugin's `feeds.unread` leave them out. When it is
+ *   turned off or on, the items the feed has become such ones too, all but the saved ones.
  * - Feeds are listed by their `position` ([ORDER]): the order you give them on the Feeds tab
  *   ([FeedRepository.move]). A new feed goes last.
  * - A feed's `tags` are one text with a space between (`linux tech`), or null for none, as a todo's

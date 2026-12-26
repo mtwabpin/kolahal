@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-26 Sat 10:38]
+// LAST_UPDATED: [2026-12-26 Sat 10:53]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -531,16 +531,16 @@ class FeedCommandsTest {
         )
         assertEquals(listOf("Feed #${f.id} adds new items to Unread"), run("feed history ${f.id} on"))
         assertTrue(feeds.byId(f.id)!!.history)
-        // On again after it was off: the items from before are removed, and the line says so. On once more: nothing to remove.
+        // Turned off, the items it has are removed, and the line says so. Set to what it is already, nothing is.
         items(f, 2)
-        run("feed history ${f.id} off")
-        assertEquals(
-            listOf("Feed #${f.id} adds new items to Unread\nIts 2 earlier items are removed from Feeds"),
-            run("feed history ${f.id} on")
-        )
-        items(f, 3)
         assertEquals(listOf("Feed #${f.id} adds new items to Unread"), run("feed history ${f.id} on"))
-        assertEquals(1, feeds.unreadCount(f.id))
+        assertEquals(2, feeds.unreadCount(f.id))
+        assertEquals(
+            listOf("Feed #${f.id} logs new items only\nThey aren't added to Unread or counted\nIts 2 earlier items are removed from Feeds"),
+            run("feed history ${f.id} off")
+        )
+        assertEquals(0, feeds.unreadCount(f.id))
+        assertEquals(listOf("Feed #${f.id} adds new items to Unread"), run("feed history ${f.id} on"))
         val history = listOf("Usage: feed history <id> on|off")
         assertEquals(history, run("feed history ${f.id}"))
         assertEquals(history, run("feed history ${f.id} maybe"))

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-26 Sat 10:38]
+// LAST_UPDATED: [2026-12-26 Sat 10:53]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -255,9 +255,8 @@ class FeedCommands(
                 if (!exists(id)) return
                 val left = repo.setHistory(id, on)
                 info(
-                    if (on) "Feed #$id adds new items to Unread" +
+                    (if (on) "Feed #$id adds new items to Unread" else "Feed #$id logs new items only\nThey aren't added to Unread or counted") +
                         (if (left > 0) "\n" + com.mtwabpin.kolahal.feeds.FeedWords.earlierRemoved(left) else "")
-                    else "Feed #$id logs new items only\nThey aren't added to Unread or counted"
                 )
             }
 

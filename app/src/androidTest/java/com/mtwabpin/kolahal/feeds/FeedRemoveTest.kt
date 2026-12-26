@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 03:43]
+// LAST_UPDATED: [2026-12-26 Sat 10:53]
 // REVIEWED: no
 package com.mtwabpin.kolahal.feeds
 
@@ -170,10 +170,14 @@ class FeedRemoveTest {
             repo.setEnabled(f.id, false)
             repo.setNotify(f.id, true)
             repo.changeTags(f.id, add = listOf("linux", "tech"))
-            items(f, 4, saved = setOf("g2"))
-            repo.items(f.id).first { it.guid == "g3" }.let { repo.markRead(it.id) }
             repo.setHistory(f.id, false)
             repo.insertItems(f.id, listOf(FeedRepository.NewItem("only-logged", "Only logged", null, null, null)))
+            repo.setHistory(f.id, true)
+            items(f, 4, saved = setOf("g2"))
+            repo.items(f.id).first { it.guid == "g3" }.let { repo.markRead(it.id) }
+            // History off with items still listed, as an older Kolahal left it: turning it off here would take them out.
+            FeedDb.get(InstrumentationRegistry.getInstrumentation().targetContext).writableDatabase
+                .execSQL("UPDATE feeds SET history = 0 WHERE id = ?", arrayOf<Any>(f.id))
             repo.recordFetch(f.id, "ok", etag = "\"v1\"", lastModified = "yesterday", icon = "https://example.com/icon.png")
             fun state() = Triple(repo.byId(f.id), repo.all().map { it.id }, repo.items(f.id, limit = 1000))
             val before = state()

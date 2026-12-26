@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:08]
+// LAST_UPDATED: [2026-12-26 Sat 10:53]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -496,7 +496,7 @@ class ScriptListsTest {
         assertEquals("false", js("JSON.stringify(feeds.unread(50)).includes('$mark.xml')"))
     }
 
-    /** An item fetched while its feed had history off was only logged: `feeds.unread` never gives it. */
+    /** An item fetched while its feed had history off was only logged, and those from before are removed: `feeds.unread` gives none. */
     @Test
     fun aScriptDoesntSeeTheItemsAFeedOnlyLogged() {
         val feed = feed()
@@ -507,7 +507,7 @@ class ScriptListsTest {
         )
         assertEquals(listOf("logged-$mark"), logged.map { it.guid })
         assertEquals(
-            "New $mark",
+            "",
             js("feeds.unread(50).filter(i => i.feed === 'Feed $mark').map(i => i.title).join(';')")
         )
     }

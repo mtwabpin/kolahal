@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-26 Sat 10:38]
+// LAST_UPDATED: [2026-12-26 Sat 10:53]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.feeds
 
@@ -395,8 +395,8 @@ class FeedsScreenTest {
     }
 
     /**
-     * Add to Unread, on a feed's sheet, turns the feed's history off: its row says "log only", and
-     * the items it has stay, unread ones too. A second tap turns it on again: they are removed from Feeds, and a line says so.
+     * Add to Unread, on a feed's sheet, turns the feed's history off: its row says "log only", the items it has are removed
+     * from Feeds, and a line says so. A second tap turns it on again.
      */
     @Test
     fun addToUnreadOffLogsNewItemsOnly() {
@@ -408,12 +408,11 @@ class FeedsScreenTest {
         compose.waitFor("history off") { !repo.byId(f.id)!!.history }
         // The second tap switches from what the sheet shows: wait for the row under it to say so.
         compose.waitForText("${every(f)} · log only", substring = true)
-        assertEquals(2, repo.unreadCount(f.id))
-        compose.onNodeWithText("2 unread of 2", substring = true).assertExists()
-        compose.onNodeWithText("Add to Unread").performClick()
-        compose.waitFor("history on") { repo.byId(f.id)!!.history }
         compose.waitForText("Its 2 earlier items are removed from Feeds")
         assertEquals(0, repo.countItems(f.id))
+        compose.onNodeWithText("2 unread of 2", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Add to Unread").performClick()
+        compose.waitFor("history on") { repo.byId(f.id)!!.history }
         compose.waitFor("the row no longer says log only") {
             compose.onAllNodesWithText("log only", substring = true).fetchSemanticsNodes().isEmpty()
         }

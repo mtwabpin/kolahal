@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-26 Sat 10:38]
+// LAST_UPDATED: [2026-12-26 Sat 10:53]
 // REVIEWED: no
 package com.mtwabpin.kolahal.feeds
 
@@ -13,8 +13,8 @@ import org.junit.runner.RunWith
 
 /**
  * A feed's history switch ([FeedRepository.setHistory]): off, a fetch's new items are returned for
- * the log, once, but no list or count shows them; the items it had stay; on again, those go, and new
- * items are kept again.
+ * the log, once, but no list or count shows them. As it is turned off or on, the items the feed has
+ * go, all but the saved ones; on again, new items are kept again.
  */
 @RunWith(AndroidJUnit4::class)
 class FeedHistoryTest {
@@ -77,17 +77,20 @@ class FeedHistoryTest {
         assertEquals(0, info().unread)
     }
 
-    /** Turning history off keeps what the feed has: its unread items stay unread, its saved ones saved. */
+    /** Turning history off takes the feed's items out of Feeds, unread ones too; the saved one stays. A fetch doesn't bring them back. */
     @Test
-    fun turningHistoryOffKeepsTheItemsItHas() {
-        repo.insertItems(feed.id, items("b", "a"))
-        val saved = repo.items(feed.id).first { it.guid == "a" }
-        repo.setSaved(saved.id, true)
-        repo.setHistory(feed.id, false)
-        assertEquals(listOf("b", "a"), repo.items(feed.id).map { it.guid })
-        assertEquals(2, repo.unreadCount(feed.id))
+    fun turningHistoryOffRemovesTheItemsItHas() {
+        repo.insertItems(feed.id, items("c", "b", "a"))
+        repo.setSaved(repo.items(feed.id).first { it.guid == "a" }.id, true)
+        assertEquals(2, repo.setHistory(feed.id, false))
+        assertEquals(listOf("a"), repo.items(feed.id).map { it.guid })
         assertEquals(listOf("a"), repo.items(feed.id, savedOnly = true).map { it.guid })
+        assertEquals(1, repo.unreadCount(feed.id))
         assertEquals(1, info().saved)
+        assertEquals(1, info().total)
+
+        assertEquals(emptyList<FeedItem>(), repo.insertItems(feed.id, items("c", "b", "a")))
+        assertEquals(listOf("a"), repo.items(feed.id).map { it.guid })
     }
 
     /** On again: new items are kept again; those it only logged stay out. */
@@ -105,23 +108,22 @@ class FeedHistoryTest {
     }
 
     /**
-     * On again, the items from before it was off leave the Feeds window, unread ones too; the saved one stays. A fetch that
-     * still lists them neither brings them back nor logs them again.
+     * On for a feed that still lists items from before it was off, as an older Kolahal left them: those go too, but not the
+     * saved one. A fetch that still has them neither brings them back nor logs them again.
      */
     @Test
     fun onAgainTheEarlierItemsAreGone() {
         repo.insertItems(feed.id, items("c", "b", "a"))
         repo.setSaved(repo.items(feed.id).first { it.guid == "a" }.id, true)
-        assertEquals(0, repo.setHistory(feed.id, false))
-        repo.insertItems(feed.id, items("d", "c", "b", "a"))
+        FeedDb.get(InstrumentationRegistry.getInstrumentation().targetContext).writableDatabase
+            .execSQL("UPDATE feeds SET history = 0 WHERE id = ?", arrayOf<Any>(feed.id))
 
         assertEquals(2, repo.setHistory(feed.id, true))
         assertEquals(listOf("a"), repo.items(feed.id).map { it.guid })
-        assertEquals(listOf("a"), repo.items(feed.id, savedOnly = true).map { it.guid })
         assertEquals(1, info().total)
 
-        assertEquals(listOf("e"), repo.insertItems(feed.id, items("e", "d", "c", "b", "a")).map { it.guid })
-        assertEquals(listOf("e", "a"), repo.items(feed.id).map { it.guid })
+        assertEquals(listOf("d"), repo.insertItems(feed.id, items("d", "c", "b", "a")).map { it.guid })
+        assertEquals(listOf("d", "a"), repo.items(feed.id).map { it.guid })
     }
 
     /** On for a feed that has it on, as `feed history 2 on` typed twice, removes nothing. Nor does it touch another feed. */
