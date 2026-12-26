@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:36]
+// LAST_UPDATED: [2026-12-26 Sat 09:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -365,8 +365,6 @@ fun ScriptsScreen(vm: TerminalViewModel) {
     // plugin changes or has run, and when a run is cancelled on a sheet.
     val plannedVersion by vm.scriptActions.plannedVersion.collectAsStateWithLifecycle()
     val pageContext = LocalContext.current.applicationContext
-    // With nothing installed yet, the page leads to the starter sets.
-    val leadsToSets by produceIo(false, scripts.isEmpty(), what = "Looking for starter sets") { vm.setActions.leadsToSets() }
     val planned by produceIo(emptyMap<Long, PlannedRun>(), scripts, plannedVersion, what = "Reading the runs plugins set") {
         PlannedRuns.next(pageContext)
     }
@@ -475,7 +473,6 @@ fun ScriptsScreen(vm: TerminalViewModel) {
             when {
                 scripts.isEmpty() -> animatedItem(key = "empty") {
                     EmptyPage(EmptyPicture.PLUGINS, "No plugins yet", "They add commands, widgets and updates")
-                    if (leadsToSets) StarterSetsRow { vm.openScreen(Screen.GET_SCRIPTS) }
                 }
 
                 shown.isEmpty() -> animatedItem(key = "nomatch") {

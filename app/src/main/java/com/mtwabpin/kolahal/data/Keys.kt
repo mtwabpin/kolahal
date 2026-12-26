@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-26 Sat 09:45]
+// LAST_UPDATED: [2026-12-26 Sat 09:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -1268,6 +1268,8 @@ object Keys {
         "lab.undo" to "the undo command is gone. config reset <key> puts a setting back to its default",
         // 1.19.0: `open -` was tried in Lab and taken out.
         "lab.open-last" to "the open - command is gone. open <app> opens an app by its name",
+        // 1.19.0: starter sets were tried in Lab and taken out.
+        "lab.starter-sets" to "starter sets are gone. plugin get <name> installs a plugin, shader get <name> a shader",
         // 1.19.0: these are always on.
         "lab.remind-line" to "Remind me… is always there: tap and hold a notification, a feed item, a link or a result in the log",
         "lab.log-search" to "a search of the log always takes a day or a kind: /parcel @yesterday, or a tap on a chip over the prompt",

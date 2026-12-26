@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:14]
+// LAST_UPDATED: [2026-12-26 Sat 09:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -35,15 +35,10 @@ import com.mtwabpin.kolahal.ui.tty.rememberTtyGrid
  * A few sample log lines in the theme's colors, with the shader of [code] over them
  * ([rememberShaderPreview]). Nothing shows where the shader can't be drawn. A moving shader moves only
  * while this is shown, and stands still as on home (battery saver, Remove animations, after a minute).
- * - [code]: null while it is read or downloaded: then the lines are alone.
- * - [lines]: other sample lines than the usual ones, as a starter set has. One that begins with `$ ` is a command.
  */
 @Composable
-internal fun ShaderPreview(
-    name: String, code: String?, modifier: Modifier = Modifier, moves: Boolean = true, size: Modifier = Modifier.aspectRatio(0.92f),
-    lines: List<String>? = null,
-) {
-    val look = code?.let { rememberShaderPreview(name, it, rememberTtyGrid(), moves = moves) } ?: Modifier
+internal fun ShaderPreview(name: String, code: String, modifier: Modifier = Modifier, moves: Boolean = true, size: Modifier = Modifier.aspectRatio(0.92f)) {
+    val look = rememberShaderPreview(name, code, rememberTtyGrid(), moves = moves) ?: Modifier
     Box(
         modifier
             .fillMaxWidth()
@@ -56,23 +51,20 @@ internal fun ShaderPreview(
             .clearAndSetSemantics { testTag = "shader-preview" },
         contentAlignment = Alignment.BottomStart,
     ) {
-        Column(Modifier.padding(16.dp)) { SampleLines(lines) }
+        Column(Modifier.padding(16.dp)) { SampleLines() }
     }
 }
 
-/** The sample log's lines, one under another: [lines], or the usual ones ([ShaderPreview]). */
+/** The sample log's lines, one under another ([ShaderPreview]). */
 @Composable
-internal fun SampleLines(lines: List<String>?) {
-    if (lines != null) for (line in lines) SampleLine(line, if (line.startsWith("$ ")) Term.prompt else Term.fg)
-    else {
-        SampleLine("$ weather", Term.prompt)
-        SampleLine("  London  14°  light rain", Term.fg)
-        SampleLine("  wttr.in/london", Term.link)
-        SampleLine("$ ping example", Term.prompt)
-        // An error line, as home prints one for a command that isn't there.
-        SampleLine("  Command not found: ping example", Term.error)
-        SampleLine("  14:02", Term.dim)
-    }
+internal fun SampleLines() {
+    SampleLine("$ weather", Term.prompt)
+    SampleLine("  London  14°  light rain", Term.fg)
+    SampleLine("  wttr.in/london", Term.link)
+    SampleLine("$ ping example", Term.prompt)
+    // An error line, as home prints one for a command that isn't there.
+    SampleLine("  Command not found: ping example", Term.error)
+    SampleLine("  14:02", Term.dim)
 }
 
 /**
@@ -81,16 +73,15 @@ internal fun SampleLines(lines: List<String>?) {
  * laid out as on the window, and drawn at the box's own pixels, so the shader sees a whole screen whose
  * characters are as small as the rest, and the text is only texture. It stands still: a one-off shows
  * itself part way through ([rememberShaderPreview]). Nothing shows where the shader can't be drawn.
- * [lines]: as [ShaderPreview]'s.
  */
 @Composable
-internal fun SmallShaderPreview(name: String, code: String?, modifier: Modifier = Modifier, width: Dp = 60.dp, lines: List<String>? = null) {
+internal fun SmallShaderPreview(name: String, code: String, modifier: Modifier = Modifier, width: Dp = 60.dp) {
     val density = LocalDensity.current
     val window = LocalWindowInfo.current.containerSize
     val thumb = ScreenThumb.of(window.width, window.height, density.density, width.value)
     Box(modifier.width(width)) {
         CompositionLocalProvider(LocalDensity provides Density(density.density * thumb.scale, density.fontScale)) {
-            ShaderPreview(name, code, moves = false, size = Modifier.aspectRatio(thumb.aspect), lines = lines)
+            ShaderPreview(name, code, moves = false, size = Modifier.aspectRatio(thumb.aspect))
         }
     }
 }

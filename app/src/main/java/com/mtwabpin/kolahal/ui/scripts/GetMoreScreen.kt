@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 03:54]
+// LAST_UPDATED: [2026-12-26 Sat 09:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -59,15 +59,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.DpSize
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mtwabpin.kolahal.R
-import com.mtwabpin.kolahal.data.Lab
 import com.mtwabpin.kolahal.script.PluginPack
 import com.mtwabpin.kolahal.script.ScriptAccess
 import com.mtwabpin.kolahal.script.ScriptCatalog
 import com.mtwabpin.kolahal.script.ScriptMeta
 import com.mtwabpin.kolahal.script.ScriptSources
-import com.mtwabpin.kolahal.script.SetPlan
-import com.mtwabpin.kolahal.script.StarterSet
-import com.mtwabpin.kolahal.shader.ShaderCatalog
 import com.mtwabpin.kolahal.shader.Shaders
 import com.mtwabpin.kolahal.shader.SharedShader
 import com.mtwabpin.kolahal.terminal.Screen
@@ -119,8 +115,6 @@ private val FILTERS = listSaver<SharedFilters, String>(
  * Get more: the plugins and the shaders shared in kolahal-scripts and in the sources you added, in one list. It is the one
  * place Kolahal gets them from; none come with it. Kolahal's templates are under New plugin instead
  * ([ScriptCatalog.Listing.offered]). Get plugins and Get shaders both open it, with the filter of their [kind] on.
- * - Starter sets (Lab), at the top, each install a shader and a few plugins that go together ([StarterSet], [SetSheet]). They show while
- *   the list isn't narrowed, and not those of which everything is here.
  * - Chips under the search narrow the list ([GetMoreList]): Plugins or Shaders, where each stands, what they are. With none
  *   on, everything shows. When the search finds more of the other kind, a line under the rows says so and shows them.
  * - Each row has one button, Install, Update or Uninstall ([RowButton]), which acts at one tap. A plugin that needs your word
@@ -178,16 +172,6 @@ internal fun GetMoreScreen(vm: TerminalViewModel, kind: SharedKind) {
     val elsewhere = remember(list, filters) { list.elsewhere(filters) }
     val added = shared.sources.count { !it.source.builtIn }
     val names = remember(scripts, shaderFiles) { scripts.mapTo(HashSet()) { it.name } to Shaders.names.toSet() }
-    val settings by vm.shaderActions.settings.collectAsStateWithLifecycle()
-    // What each set would install here. One of which nothing is left to install isn't offered.
-    val offered = Lab.has(Lab.Feature.STARTER_SETS)
-    val sets = remember(offered, shared.sources, states, settings) {
-        if (!offered) return@remember emptyList()
-        val inUse = vm.shaderActions.inUse() != ShaderCatalog.OFF
-        shared.sets.map { set -> set to SetPlan.of(set, inUse, Shaders.supported) { states[it.key]?.state } }.filterNot { it.second.nothing }
-    }
-    // The set whose sheet is open, by its key.
-    var openSet by rememberSaveable { mutableStateOf<String?>(null) }
 
     fun get(e: ScriptSources.Listed) = when (e) {
         is ScriptCatalog.Entry -> vm.scriptActions.getShared(e)
@@ -231,9 +215,6 @@ internal fun GetMoreScreen(vm: TerminalViewModel, kind: SharedKind) {
                         .padding(bottom = 8.dp),
                     clear = "Clear the search"
                 )
-            }
-            if (ready && sets.isNotEmpty() && query.isBlank() && filters.standing == null && filters.tags.isEmpty()) {
-                animatedItem(key = "sets") { SetShelf(vm, sets.map { it.first }) { openSet = it.key } }
             }
             if (all.isNotEmpty()) animatedItem(key = "chips") { SharedChips(chips) { rows = emptyList(); filters = it } }
             if (shared.loading) animatedItem(key = "loading") {
@@ -282,10 +263,6 @@ internal fun GetMoreScreen(vm: TerminalViewModel, kind: SharedKind) {
                     is SharedShader -> SharedShaderPage(vm.shaderActions, e, states[e.key], place, onUninstall)
                 }
             }
-        }
-
-        sets.firstOrNull { it.first.key == openSet }?.let { (set, plan) ->
-            SetSheet(vm, set, plan, states, busy = plan.items.any { it.key in getting }) { openSet = null }
         }
 
         removing?.let { name ->

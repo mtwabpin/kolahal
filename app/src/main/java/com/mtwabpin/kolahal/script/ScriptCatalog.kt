@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:34]
+// LAST_UPDATED: [2026-12-26 Sat 09:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -36,7 +36,6 @@ import java.util.concurrent.ConcurrentHashMap
  *   files ([PackFile]), are checked the same way, and go in and out with it ([PluginPack]).
  * - A source's list may have shaders too ([SharedShader]). They are read with the scripts, from the
  *   same file; [com.mtwabpin.kolahal.shader.ShaderStore] installs them.
- * - And sets of the two that go together ([StarterSet]), read from the same file too.
  */
 class ScriptCatalog(private val context: Context) {
     data class Entry(
@@ -164,7 +163,7 @@ class ScriptCatalog(private val context: Context) {
     /**
      * One source's list: its scripts, when it was last read, and why the last try failed (null when
      * it didn't). A list that can't be read again keeps the scripts it had. [shaders]: the shaders
-     * beside its scripts, if it has any. [sets]: its starter sets of the two.
+     * beside its scripts, if it has any.
      */
     data class Listing(
         val source: ScriptSources.Source,
@@ -172,7 +171,6 @@ class ScriptCatalog(private val context: Context) {
         val readAt: Long?,
         val error: String?,
         val shaders: List<SharedShader> = emptyList(),
-        val sets: List<StarterSet> = emptyList(),
     ) {
         /** What Get plugins lists of it: all but Kolahal's templates ([Entry.isTemplate]). */
         val offered: List<Entry> = entries.filterNot { it.isTemplate }
@@ -182,12 +180,11 @@ class ScriptCatalog(private val context: Context) {
     private class Index(
         val scripts: List<Entry>,
         val shaders: List<SharedShader>,
-        val sets: List<StarterSet>,
         val by: String? = null
     )
 
     private fun listing(source: ScriptSources.Source, index: Index?, error: String?) =
-        Listing(source, index?.scripts.orEmpty(), readAt(source), error, index?.shaders.orEmpty(), index?.sets.orEmpty())
+        Listing(source, index?.scripts.orEmpty(), readAt(source), error, index?.shaders.orEmpty())
 
     private fun cacheFile(s: ScriptSources.Source) =
         File(
@@ -341,8 +338,7 @@ class ScriptCatalog(private val context: Context) {
                     modules = modules,
                 )
             }.distinctBy { it.name }
-        val shaders = SharedShaders.parse(root["shaders"], source.name, folder)
-        return Index(scripts, shaders, StarterSets.parse(root["sets"], scripts, shaders, BuildConfig.VERSION_NAME), by)
+        return Index(scripts, SharedShaders.parse(root["shaders"], source.name, folder), by)
     }
 
     /** Downloads [e]'s file from its source and checks it against the list. Throws when it doesn't match (the list changed, so refresh it). */

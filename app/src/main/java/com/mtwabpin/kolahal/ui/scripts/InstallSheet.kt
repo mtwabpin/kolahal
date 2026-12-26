@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:33]
+// LAST_UPDATED: [2026-12-26 Sat 09:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -75,7 +75,36 @@ private fun InstallSheet(consent: InstallConsent, onCancel: () -> Unit, onAgree:
         onCancel,
         scroll = true,
         foot = { sheet ->
-            InstallButtons(consent.confirm, onCancel = { sheet.close() }, onAgree = { sheet.slideDown(onAgree) })
+            val cancel: @Composable (Modifier) -> Unit = { m ->
+                FilledTonalButton(
+                    shapes = ButtonDefaults.shapes(),
+                    onClick = { sheet.close() },
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                    modifier = m
+                        .heightIn(min = 48.dp)
+                        .testTag(INSTALL_CANCEL_TAG),
+                ) { Text("Cancel", textAlign = TextAlign.Center) }
+            }
+            val agree: @Composable (Modifier) -> Unit = { m ->
+                Button(
+                    shapes = ButtonDefaults.shapes(),
+                    onClick = { sheet.slideDown(onAgree) },
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                    modifier = m
+                        .heightIn(min = 48.dp)
+                        .testTag(INSTALL_AGREE_TAG),
+                ) { Text(consent.confirm, textAlign = TextAlign.Center) }
+            }
+            if (LocalDensity.current.fontScale <= SIDE_BY_SIDE_UP_TO) Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                cancel(Modifier.weight(1f))
+                agree(Modifier.weight(1f))
+            } else {
+                agree(Modifier.fillMaxWidth())
+                cancel(Modifier.fillMaxWidth().padding(top = 8.dp))
+            }
         },
     ) {
         Column(Modifier.testTag(INSTALL_SHEET_TAG), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -90,73 +119,24 @@ private fun InstallSheet(consent: InstallConsent, onCancel: () -> Unit, onAgree:
             consent.source?.let {
                 Text("From $it, a source you added. Kolahal doesn't check plugins from it.", style = type.bodyMedium)
             }
-            ConsentDetails(consent)
-        }
-    }
-}
-
-/** The buttons at the bottom of a sheet that asks before an install: Cancel, and [confirm]. */
-@Composable
-internal fun InstallButtons(confirm: String, enabled: Boolean = true, onCancel: () -> Unit, onAgree: () -> Unit) {
-    val cancel: @Composable (Modifier) -> Unit = { m ->
-        FilledTonalButton(
-            shapes = ButtonDefaults.shapes(),
-            onClick = onCancel,
-            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-            modifier = m
-                .heightIn(min = 48.dp)
-                .testTag(INSTALL_CANCEL_TAG),
-        ) { Text("Cancel", textAlign = TextAlign.Center) }
-    }
-    val agree: @Composable (Modifier) -> Unit = { m ->
-        Button(
-            shapes = ButtonDefaults.shapes(),
-            onClick = onAgree,
-            enabled = enabled,
-            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-            modifier = m
-                .heightIn(min = 48.dp)
-                .testTag(INSTALL_AGREE_TAG),
-        ) { Text(confirm, textAlign = TextAlign.Center) }
-    }
-    if (LocalDensity.current.fontScale <= SIDE_BY_SIDE_UP_TO) Row(
-        Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        cancel(Modifier.weight(1f))
-        agree(Modifier.weight(1f))
-    } else Column {
-        agree(Modifier.fillMaxWidth())
-        cancel(Modifier.fillMaxWidth().padding(top = 8.dp))
-    }
-}
-
-/**
- * What the plugin of [consent] may do, on the sheet before it is installed, alone or with its starter set ([SetSheet]): each
- * thing it uses, its keys, the internet together with private data, and About this service.
- */
-@Composable
-internal fun ConsentDetails(consent: InstallConsent) {
-    val type = MaterialTheme.typography
-    val quiet = MaterialTheme.colorScheme.onSurfaceVariant
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        if (consent.uses.isEmpty()) Text("It uses nothing private.", style = type.bodyMedium)
-        else {
-            Text("It requests:", style = type.titleSmall, modifier = Modifier.semantics { heading() })
-            for (item in consent.uses) Column(Modifier.semantics(mergeDescendants = true) {}) {
-                Text(ScriptAccess.label(item), style = type.bodyLarge)
-                Text(accessHelp(item, ScriptAccess.internetHelp(consent.code)), style = type.bodyMedium, color = quiet)
+            if (consent.uses.isEmpty()) Text("It uses nothing private.", style = type.bodyMedium)
+            else {
+                Text("It requests:", style = type.titleSmall, modifier = Modifier.semantics { heading() })
+                for (item in consent.uses) Column(Modifier.semantics(mergeDescendants = true) {}) {
+                    Text(ScriptAccess.label(item), style = type.bodyLarge)
+                    Text(accessHelp(item, ScriptAccess.internetHelp(consent.code)), style = type.bodyMedium, color = quiet)
+                }
             }
-        }
-        if (ScriptMeta.shares(consent.code).isNotEmpty()) Text(ScriptAccess.SHARE_HELP, style = type.bodyMedium)
-        keysWords(consent.code)?.let { Text("Keys: $it", style = type.bodyMedium) }
-        PrivateOnlineWarning(ScriptAccess.privateWithInternet(consent.uses))
-        consent.notice?.let { notice ->
-            Column(Modifier.padding(top = 4.dp)) {
-                Text(ServiceNotice.TITLE, style = type.titleMedium, modifier = Modifier.semantics { heading() })
-                Text(notice.subtitle, style = type.bodyMedium, color = quiet)
+            if (ScriptMeta.shares(consent.code).isNotEmpty()) Text(ScriptAccess.SHARE_HELP, style = type.bodyMedium)
+            keysWords(consent.code)?.let { Text("Keys: $it", style = type.bodyMedium) }
+            PrivateOnlineWarning(ScriptAccess.privateWithInternet(consent.uses))
+            consent.notice?.let { notice ->
+                Column(Modifier.padding(top = 4.dp)) {
+                    Text(ServiceNotice.TITLE, style = type.titleMedium, modifier = Modifier.semantics { heading() })
+                    Text(notice.subtitle, style = type.bodyMedium, color = quiet)
+                }
+                ServiceNoticeText(notice)
             }
-            ServiceNoticeText(notice)
         }
     }
 }

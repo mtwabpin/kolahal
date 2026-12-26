@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-26 Sat 09:45]
+// LAST_UPDATED: [2026-12-26 Sat 09:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -104,15 +104,6 @@ object Lab {
                 "The agenda command, the Agenda screen and new Agenda widgets show reminders, and todos with a due day, among the events.\nAn Agenda widget you have already has a switch for them in its settings",
             ),
             settings = setOf("agenda.todos"),
-        ),
-
-        /** A shader and a few plugins that go together, installed at once ([com.mtwabpin.kolahal.script.StarterSet]). */
-        STARTER_SETS(
-            switch = Switch(
-                "starter-sets",
-                "Starter sets",
-                "A shader and a few plugins that go together, installed in one tap.\nThey are at the top of Get more",
-            ),
         ),
 
         /**

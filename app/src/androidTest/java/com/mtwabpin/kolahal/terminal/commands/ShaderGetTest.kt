@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 01:01]
+// LAST_UPDATED: [2026-12-26 Sat 09:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -292,14 +292,15 @@ class ShaderGetTest {
         assertEquals(lists.other.name, lists.store.installedFrom("sg-glow"))
     }
 
-    /** The scripts of a list with shaders are read as ever, and the shaders of one with scripts. */
+    /** The scripts of a list with shaders are read as ever, and the shaders of one with scripts. A `sets` beside them, which Lab once read, is ignored. */
     @Test
     fun oneListHasBoth() {
         val script = """{"name":"sg-script","lang":"lua","path":"scripts/sg-script/sg-script.lua","sha256":"${"d".repeat(64)}"}"""
         lists.listed(glow)
         lists.catalog.keep(
             ScriptSources.DEFAULT,
-            """{"format":1,"scripts":[$script],"shaders":[${glow.json()},{"name":"../x"}]}"""
+            """{"format":1,"scripts":[$script],"shaders":[${glow.json()},{"name":"../x"}],""" +
+                    """"sets":[{"name":"calm","title":"A calm home","shader":"sg-glow","plugins":["sg-script"]}]}"""
         )
         val listing = lists.catalog.kept().first { it.source == ScriptSources.DEFAULT }
         assertEquals(listOf("sg-script"), listing.entries.map { it.name })

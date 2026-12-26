@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-26 Sat 09:45]
+// LAST_UPDATED: [2026-12-26 Sat 09:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -207,6 +207,13 @@ class LabTest {
         withLab(*Lab.Feature.entries.toTypedArray()) { assertTrue(CommandCatalog.COMMANDS.single { it.name == "open" }.uses.isEmpty()) }
         assertNull(Keys.byName("lab.open-last"))
         assertEquals(mapOf("lab.on" to "on"), Keys.migrate(mapOf("lab.on" to "on", "lab.open-last" to "on")))
+    }
+
+    /** Starter sets were tried in Lab and are gone. A value saved for `lab.starter-sets` is dropped. */
+    @Test
+    fun starterSetsAreGone() {
+        assertNull(Keys.byName("lab.starter-sets"))
+        assertEquals(mapOf("lab.on" to "on"), Keys.migrate(mapOf("lab.on" to "on", "lab.starter-sets" to "on")))
     }
 
     /** What these tried in Lab is there for everyone, without a setting. A value saved for one, here or in a backup, is dropped. */

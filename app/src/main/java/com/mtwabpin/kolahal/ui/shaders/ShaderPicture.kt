@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:14]
+// LAST_UPDATED: [2026-12-26 Sat 09:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -187,6 +187,6 @@ internal fun SampleHome(shader: ShaderRow?) {
             .clearAndSetSemantics { testTag = "shader-preview" },
         contentAlignment = androidx.compose.ui.Alignment.BottomStart,
     ) {
-        Column(Modifier.padding(16.dp), Arrangement.Bottom) { SampleLines(null) }
+        Column(Modifier.padding(16.dp), Arrangement.Bottom) { SampleLines() }
     }
 }

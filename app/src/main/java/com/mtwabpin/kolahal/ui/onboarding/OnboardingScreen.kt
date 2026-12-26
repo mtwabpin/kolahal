@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 20:27]
+// LAST_UPDATED: [2026-12-26 Sat 09:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.onboarding
 
@@ -81,8 +81,6 @@ import com.mtwabpin.kolahal.ui.crossFade
 import com.mtwabpin.kolahal.ui.home.rememberNow
 import com.mtwabpin.kolahal.ui.narrowOut
 import com.mtwabpin.kolahal.ui.onFirstLine
-import com.mtwabpin.kolahal.ui.produceIo
-import com.mtwabpin.kolahal.ui.scripts.STARTER_SETS
 import com.mtwabpin.kolahal.ui.settings.StatusDot
 import com.mtwabpin.kolahal.ui.settings.ThemeSwatches
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
@@ -637,17 +635,6 @@ private fun Access(vm: TerminalViewModel) = Page("Permissions") {
 @Composable
 private fun Done(vm: TerminalViewModel) = Page("You're all set") {
     BodyCode("`help` lists every command, `tour` reopens this, and Settings has everything you set here and more.")
-    // Nothing is installed yet, as on a new phone: the quickest start.
-    val sets by produceIo(false, what = "Looking for starter sets") { vm.setActions.leadsToSets() }
-    if (sets) {
-        Text(STARTER_SETS, style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
-        BodyCode("Each is a shader and a few plugins that go together, installed in one tap.")
-        FilledTonalButton(
-            shapes = ButtonDefaults.shapes(),
-            onClick = { vm.openScreen(Screen.GET_SCRIPTS) },
-            modifier = Modifier.testTag("tour-sets"),
-        ) { Text("See starter sets") }
-    }
     Text("Plugins", style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
     BodyCode("Plugins add commands, widgets and timers, written in Lua or JavaScript. `plugins` shows yours, and Get plugins there has ready-made ones to read and install.")
     Text("Try one on the home screen:", style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })

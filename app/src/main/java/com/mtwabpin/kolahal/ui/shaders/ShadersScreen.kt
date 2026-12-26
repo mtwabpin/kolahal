@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:36]
+// LAST_UPDATED: [2026-12-26 Sat 09:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -104,7 +104,6 @@ import com.mtwabpin.kolahal.ui.noMatchText
 import com.mtwabpin.kolahal.ui.produceIo
 import com.mtwabpin.kolahal.ui.rememberMissing
 import com.mtwabpin.kolahal.ui.rememberNoticeSnackbar
-import com.mtwabpin.kolahal.ui.scripts.StarterSetsRow
 import com.mtwabpin.kolahal.ui.settings.HOLD_THE_EYE
 import com.mtwabpin.kolahal.ui.settings.PEEK_FADE_MS
 import com.mtwabpin.kolahal.ui.settings.PeekButton
@@ -167,7 +166,6 @@ fun ShadersScreen(
     onEdit: (String) -> Unit = {},
     onSettings: () -> Unit = {},
     tabs: (@Composable () -> Unit)? = null,
-    leadsToSets: suspend () -> Boolean = { false },
     home: @Composable (ShaderRow?) -> Unit = { SampleHome(it) },
 ) {
     val files by Shaders.version.collectAsStateWithLifecycle()
@@ -209,8 +207,6 @@ fun ShadersScreen(
         where?.let { screens -> WallpaperChoice.drawn(chosen)?.let { ShaderPage.Wallpaper(it, screens, wallpaperOff) } }
     }
     val missed by Shaders.missed.collectAsStateWithLifecycle()
-    // With nothing installed yet, the page leads to the starter sets, where their shader can be drawn.
-    val sets by produceIo(false, files, what = "Looking for starter sets") { Shaders.supported && leadsToSets() }
     val missing by produceIo(emptyList<String>(), files, settings, chosen, missed, what = "Looking for shaders in use") { actions.missing() }
     // What Uninstall all takes away: again when one comes, or is in use.
     val removable by produceIo(emptyList<String>(), files, settings, chosen, where, what = "Reading the shaders in use") { actions.uninstallable() }
@@ -365,7 +361,6 @@ fun ShadersScreen(
             if (all.isEmpty()) {
                 animatedItem(key = "empty") {
                     EmptyPage(EmptyPicture.SHADERS, "No shaders yet", "Moving backgrounds for your home screen")
-                    if (sets) StarterSetsRow { open(Screen.GET_SHADERS) }
                 }
                 return@GuiListPage
             }

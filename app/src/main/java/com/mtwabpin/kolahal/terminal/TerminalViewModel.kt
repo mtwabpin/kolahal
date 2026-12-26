@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-26 Sat 09:43]
+// LAST_UPDATED: [2026-12-26 Sat 09:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -242,9 +242,6 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
 
     /** The actions of the Shaders screen and of Get shaders. */
     val shaderActions = ShaderActions(app, scriptActions, actionsHost)
-
-    /** Installs the starter sets of Get more. */
-    val setActions = SetActions(app, scriptActions, shaderActions, actionsHost)
 
     /** Backup files, and the folder for automatic backups. */
     val backupActions = BackupActions(app, scriptActions, actionsHost)

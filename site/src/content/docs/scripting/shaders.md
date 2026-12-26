@@ -437,8 +437,6 @@ how many shaders it leaves:
 
 A sideways swipe on a shader's sheet goes through the list the chips and the search show.
 
-<Lab feature="starter-sets" /> The [starter sets](/scripting/overview/#starter-sets) at the top each install a shader and a few plugins that go with it.
-
 Tap a row for the shader's details: what it is, what you can change in it, its license and its code. They have **Install** too,
 and then **Use** and **Uninstall**: installing doesn't turn it on. The file must match the checksum in its list.
 

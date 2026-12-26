@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 04:01]
+// LAST_UPDATED: [2026-12-26 Sat 09:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -114,7 +114,6 @@ fun ShadersOverHome(vm: TerminalViewModel) {
             vm.shaderActions, vm.notice, vm::openScreen, vm::closeScreen, vm.peek, vm::peek, vm::askNotificationAccess, vm::openShaderEditor,
             onSettings = { vm.openSettingsCategory(SHADERS_CATEGORY) },
             tabs = { FeatureTabs(vm, Screen.SHADERS) },
-            leadsToSets = vm.setActions::leadsToSets,
             home = { shader ->
                 val version by vm.config.version.collectAsStateWithLifecycle()
                 HomePicture(vm, shader?.name, shows = WallpaperChoice.homeShare(remember(version) { vm.config[Keys.LOG_WALLPAPER] }, shader?.meta))
