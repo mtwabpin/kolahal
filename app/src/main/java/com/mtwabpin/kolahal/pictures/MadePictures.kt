@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-26 Sat 11:21]
+// LAST_UPDATED: [2026-12-26 Sat 11:44]
 // REVIEWED: no
 package com.mtwabpin.kolahal.pictures
 
@@ -9,6 +9,7 @@ import com.mtwabpin.kolahal.script.PluginPictures
 import com.mtwabpin.kolahal.script.PluginZip
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
+import kotlin.math.abs
 
 /**
  * How far the pictures that a computer asked for are ([PicturesProvider]): [state], a sentence for the author ([said]), and the
@@ -113,8 +114,11 @@ internal class MadePictures(context: Context) {
         /** How long the computer can get the pictures once they are made: it does so at once. */
         const val KEEP_MS = 10 * 60_000L
 
-        /** Whether a file written at [writtenAt] is too old at [now] to be of use. A clock that went back can't tell, so it is then. */
-        fun isOld(writtenAt: Long, now: Long): Boolean = now - writtenAt !in 0 until KEEP_MS
+        /**
+         * Whether a file written at [writtenAt] is too old at [now] to be of use. One a little later than [now] was written since that was
+         * read: it is the one that just came. One much later is from before the clock went back, and is as good as old.
+         */
+        fun isOld(writtenAt: Long, now: Long): Boolean = abs(now - writtenAt) >= KEEP_MS
 
         /** The folder that the app's FileProvider shares (res/xml/picture_paths.xml). */
         private const val SHARED = "plugin-pictures-share"

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 03:49]
+// LAST_UPDATED: [2026-12-26 Sat 11:44]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -24,6 +24,7 @@ import java.io.InputStream
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.concurrent.thread
+import kotlin.math.abs
 
 /**
  * What you share with a plugin from another app's share menu (`@share`, [ScriptMeta.shares]).
@@ -207,11 +208,11 @@ internal object PluginShare {
         if (TOKEN.matches(token)) File(place(context), token).deleteRecursively()
     }
 
-    /** Deletes what no run came for in a day. Called at the start of the app. */
+    /** Deletes what no run came for in a day. Called at the start of the app, which a share may have caused: one that came since [now] was read stays. */
     fun clean(context: Context, now: Long = System.currentTimeMillis()) = clean(place(context), now)
 
     internal fun clean(root: File, now: Long) {
-        root.listFiles().orEmpty().filter { now - it.lastModified() !in 0..KEPT_MS }.forEach { it.deleteRecursively() }
+        root.listFiles().orEmpty().filter { abs(now - it.lastModified()) > KEPT_MS }.forEach { it.deleteRecursively() }
     }
 
     private fun place(context: Context) = File(context.cacheDir, DIR)

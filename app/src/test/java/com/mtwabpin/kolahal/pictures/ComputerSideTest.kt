@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-26 Sat 11:21]
+// LAST_UPDATED: [2026-12-26 Sat 11:44]
 // REVIEWED: no
 package com.mtwabpin.kolahal.pictures
 
@@ -86,7 +86,10 @@ class ComputerSideTest {
         assertFalse(MadePictures.isOld(written, written))
         assertFalse(MadePictures.isOld(written, written + 10 * 60_000 - 1))
         assertTrue(MadePictures.isOld(written, written + 10 * 60_000))
-        assertTrue(MadePictures.isOld(written, written - 1))
+        // Written just after the time was read: the zip that a computer sends while Kolahal starts.
+        assertFalse(MadePictures.isOld(written, written - 1))
+        // From before the clock went back.
+        assertTrue(MadePictures.isOld(written, written - 10 * 60_000))
     }
 
     /** The question says that what the plugin reads can be in the pictures, when it can read any of yours. */
