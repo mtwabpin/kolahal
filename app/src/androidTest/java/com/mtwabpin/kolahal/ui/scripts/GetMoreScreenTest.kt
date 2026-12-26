@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:24]
+// LAST_UPDATED: [2026-12-26 Sat 11:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -59,6 +59,7 @@ import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.data.ScriptRepository
+import com.mtwabpin.kolahal.eventually
 import com.mtwabpin.kolahal.script.ScriptAccess
 import com.mtwabpin.kolahal.script.ScriptCatalog
 import com.mtwabpin.kolahal.script.ScriptSources
@@ -570,10 +571,7 @@ class GetMoreScreenTest {
         swipeSheet(left = true)
         compose.waitForNode(inSheet("3 of 3"))
         compose.onNode(inSheet("Moon phase")).assertIsDisplayed()
-        androidx.test.uiautomator.UiDevice.getInstance(InstrumentationRegistry.getInstrumentation()).pressBack()
-        compose.waitFor("the sheet closed") {
-            compose.onAllNodes(hasTestTag(SHARED_PAGER_TAG)).fetchSemanticsNodes().isEmpty()
-        }
+        backClosesTheSheet()
         compose.onNode(hasText("Moon phase") and hasClickAction()).assertExists()
     }
 
@@ -1178,10 +1176,7 @@ class GetMoreScreenTest {
         compose.waitUntil(5_000) { scripts.byName(joke.name)?.code == jokeNext.code }
         compose.waitForNode(row("Joke of the day") and fullState("Installed"))
         compose.onNode(inSheet("Joke of the day")).assertIsDisplayed()
-        androidx.test.uiautomator.UiDevice.getInstance(InstrumentationRegistry.getInstrumentation()).pressBack()
-        compose.waitFor("the sheet closed") {
-            compose.onAllNodes(hasTestTag(SHARED_PAGER_TAG)).fetchSemanticsNodes().isEmpty()
-        }
+        backClosesTheSheet()
         compose.waitForNode(chip("Plugins · 3") and isSelected())
         noChip("Updates")
         compose.onNode(chip("Installed · 2")).assertExists()
@@ -1276,6 +1271,16 @@ class GetMoreScreenTest {
         compose.onNode(row(title)).performClick()
     }
 
+    /** Back, until the sheet has gone. In a full run Android can give the first one to the keyboard of the test before, on its way out. */
+    private fun backClosesTheSheet() {
+        val device = androidx.test.uiautomator.UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+        fun gone() = compose.onAllNodes(hasTestTag(SHARED_PAGER_TAG)).fetchSemanticsNodes().isEmpty()
+        device.pressBack()
+        if (eventually(2_000) { gone() }) return
+        device.pressBack()
+        compose.waitFor("the sheet stays") { gone() }
+    }
+
     /** The button on the row of [s], by its word. */
     private fun rowButton(s: ListedShader, word: String) =
         hasTestTag(rowButtonTag("shader ${ScriptCatalog.SOURCE}/${s.name}")) and hasContentDescription("$word ${s.title}")
@@ -1344,8 +1349,7 @@ class GetMoreScreenTest {
             compose.onNode(inSheet("Try again")).performClick()
             compose.waitForNode(inSheet("Install") and isEnabled(), 15_000)
             compose.onNode(inSheet(UNREACHED)).assertDoesNotExist()
-            androidx.test.uiautomator.UiDevice.getInstance(InstrumentationRegistry.getInstrumentation()).pressBack()
-            compose.waitFor("the sheet stays") { compose.onAllNodes(hasTestTag(SHARED_PAGER_TAG)).fetchSemanticsNodes().isEmpty() }
+            backClosesTheSheet()
             offline = true
             compose.onNode(chip("Plugins · 1")).performClick()
             open("Tide times")
