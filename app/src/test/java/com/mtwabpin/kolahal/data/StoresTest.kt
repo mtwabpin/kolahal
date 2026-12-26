@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:54]
+// LAST_UPDATED: [2026-12-26 Sat 09:42]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -138,7 +138,7 @@ class StoresTest {
         assertTrue(rule in sourceFile("src/main/res/xml/backup_rules.xml").readText())
     }
 
-    /** Lab's safety copies are for this phone alone. Android leaves noBackupFilesDir out of the cloud and of a transfer. */
+    /** The safety copies are for this phone alone. Android leaves noBackupFilesDir out of the cloud and of a transfer. */
     @Test
     fun theSafetyCopiesStayOnThisPhone() {
         val source = sourceFile("src/main/java/com/mtwabpin/kolahal/data/SafetyCopy.kt").readText()

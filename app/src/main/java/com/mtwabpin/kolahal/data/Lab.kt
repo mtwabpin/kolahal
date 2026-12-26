@@ -163,14 +163,6 @@ object Lab {
             ),
         ),
 
-        /** Safety copy: a weekly copy of kolahal.db without the log, on the phone, for when it is damaged ([SafetyCopy]). */
-        SAFETY_COPY(
-            switch = Switch(
-                "safety-copy",
-                "Safety copy",
-                "Once a week, while the phone charges and is idle, Kolahal copies its database without the log.\nIf the database is ever damaged, the log offers the copy.\nThe copies stay on the phone, so they don't replace a backup. Turning this off deletes them",
-            ),
-        ),
     }
 
     /** The features with a switch of their own, in the order of the Lab page. */

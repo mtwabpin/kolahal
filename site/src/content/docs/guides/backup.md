@@ -197,10 +197,9 @@ can damage one of them. Then:
   the new database.
 - If you have no backup, run `backup start-over`. Older backups and unused plugin databases are then deleted as usual.
 
-### A safety copy on the phone <Lab feature="safety-copy" />
+### A safety copy on the phone
 
-Turn on **Settings → Lab → Safety copy**, and Kolahal copies its database once a week, while the phone charges and isn't in use.
-You don't pick a folder. If the database is damaged later, the line in the log offers the newest copy.
+Kolahal copies its database once a week, while the phone charges and isn't in use. You don't pick a folder. If the database is damaged later, the line in the log offers the newest copy.
 If you have a newer backup file, import that instead: it has the log and feeds too.
 
 - Tap the line, or run `backup safety-copy`. Kolahal says of which day the copy is, what comes back and what doesn't. Nothing
@@ -220,7 +219,7 @@ Kolahal keeps the last two copies, and only one if two would take more than twic
 phone's storage is nearly full, and it checks each copy before it counts. While a damaged database waits, it makes no
 copies. If a copy can't be made, a line in the log says why.
 
-`backup safety-copy` also says of which day the last copy is. Turning the switch off deletes the copies.
+`backup safety-copy` also says of which day the last copy is.
 
 The copies stay on the phone, and are lost with it. Keep using a [backup](#automatic-backups) as well.
 

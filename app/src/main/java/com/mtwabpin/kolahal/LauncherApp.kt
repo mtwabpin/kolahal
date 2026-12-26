@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:54]
+// LAST_UPDATED: [2026-12-26 Sat 09:42]
 // REVIEWED: no
 package com.mtwabpin.kolahal
 
@@ -420,14 +420,8 @@ class LauncherApp : Application(), Configuration.Provider {
                 runCatching { AutoBackup.sync(this@LauncherApp) }
             }
         }
-        // So does Lab's Safety copy follow its switch.
-        scope.launch {
-            var atStart = true
-            config.version.map { Lab.has(config, Lab.Feature.SAFETY_COPY) }.distinctUntilChanged().collect { on ->
-                runCatching { SafetyCopy.follow(this@LauncherApp, on, atStart) }
-                atStart = false
-            }
-        }
+        // The weekly safety copy, for a damaged database.
+        scope.launch { runCatching { SafetyCopy.schedule(this@LauncherApp) } }
         // The Wi-Fi-only setting changes every feed's schedule, whether it is set, reset or restored.
         scope.launch {
             config.version.map { config[Keys.FEEDS_WIFI] }.distinctUntilChanged().drop(1).collect {

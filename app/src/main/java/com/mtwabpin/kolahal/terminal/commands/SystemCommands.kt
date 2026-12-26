@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 01:02]
+// LAST_UPDATED: [2026-12-26 Sat 09:42]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -414,7 +414,7 @@ class SystemCommands(
      * - `backup dir` picks the folder.
      * - `backup start-over` goes on without a database that was damaged. Only the line that says so names it
      *   ([com.mtwabpin.kolahal.data.DamagedDb.line]): there is nothing for it to do otherwise. With a safety copy, it asks first.
-     * - `backup safety-copy` brings back Lab's Safety copy, after a look at what it has ([safetyCopy]). The same line names it.
+     * - `backup safety-copy` brings back the safety copy, after a look at what it has ([safetyCopy]). The same line names it.
      */
     fun backup(args: List<String>) {
         val auto = com.mtwabpin.kolahal.data.AutoBackup
@@ -461,8 +461,7 @@ class SystemCommands(
                 } else info("No damaged database is set aside")
             }
 
-            // A word of `backup` only with the feature on, or while there is a copy.
-            "safety-copy" -> if (SafetyCopy.isOn(context) || SafetyCopy(context).all().isNotEmpty()) safetyCopy(args.getOrNull(1) == "--yes") else usage("backup")
+            "safety-copy" -> safetyCopy(args.getOrNull(1) == "--yes")
 
             else -> usage("backup")
         }

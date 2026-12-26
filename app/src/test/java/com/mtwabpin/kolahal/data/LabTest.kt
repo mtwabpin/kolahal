@@ -204,7 +204,7 @@ class LabTest {
     /** What these tried in Lab is there for everyone, without a setting. A value saved for one, here or in a backup, is dropped. */
     @Test
     fun theseAreAlwaysThere() {
-        for (key in listOf("lab.pick-lines", "lab.new-lines", "lab.find-saved")) {
+        for (key in listOf("lab.pick-lines", "lab.new-lines", "lab.find-saved", "lab.safety-copy")) {
             assertNull(key, Keys.byName(key))
             assertTrue(key, key in Keys.REMOVED)
             assertEquals(key, mapOf("lab.on" to "on"), Keys.migrate(mapOf("lab.on" to "on", key to "on")))

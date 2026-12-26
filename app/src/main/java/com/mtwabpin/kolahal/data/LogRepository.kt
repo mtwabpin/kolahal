@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:54]
+// LAST_UPDATED: [2026-12-26 Sat 09:42]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -929,7 +929,7 @@ class LogRepository private constructor(private val context: Context) {
      */
     internal fun tellDamaged(name: String) {
         if (!DamagedDb.held(context, name)) return
-        // Only while Lab's Safety copy is on are there any, and only of the main database.
+        // There are copies of the main database only, once the first week's was made.
         val copy = if (name == DamagedDb.MAIN) SafetyCopy(context).newest() else null
         val text = DamagedDb.line(name, copy?.day)
         val ctx = if (copy == null) LogContext.of(LogContext.RUN to "settings", LogContext.COPY to DamagedDb.START_OVER)

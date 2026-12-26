@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:54]
+// LAST_UPDATED: [2026-12-26 Sat 09:42]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -26,7 +26,7 @@ import java.io.RandomAccessFile
 import java.time.LocalDateTime
 
 /**
- * Lab's safety copy on real files ([SafetyCopy]): a database that is copied, damaged on purpose, and filled again from the copy. It
+ * The safety copy on real files ([SafetyCopy]): a database that is copied, damaged on purpose, and filled again from the copy. It
  * is one of the test's own, so Kolahal's, and its copies, are left alone.
  */
 @RunWith(AndroidJUnit4::class)
@@ -131,7 +131,7 @@ class SafetyCopyFilesTest {
         val had = kept.associateWith { before.writableDatabase.rows(it) }
         val hn = before.writableDatabase.number("SELECT id FROM scripts WHERE name = ?", HN)
         val weather = before.writableDatabase.number("SELECT id FROM scripts WHERE name = ?", WEATHER)
-        assertNotNull(SafetyCopy(context, name, before).make(day) { true })
+        assertNotNull(SafetyCopy(context, name, before).make(day))
         catalog.record(HN, "a later version")
         damage(before)
 
@@ -147,7 +147,7 @@ class SafetyCopyFilesTest {
         db.kv(Stores.OPTION_PREFIX + WEATHER, "city", "Goa")
 
         val copies = SafetyCopy(context, name, after)
-        assertNull("none of the empty one", copies.make(day.plusDays(8)) { true })
+        assertNull("none of the empty one", copies.make(day.plusDays(8)))
         val copy = copies.newest()!!
         assertEquals(SafetyCopy.Contents(notes = 3, todos = 2, reminders = 1, plugins = 1, clash = listOf(WEATHER)), copies.contents(copy))
         val back = copies.bringBack(copy, now)
@@ -181,7 +181,7 @@ class SafetyCopyFilesTest {
     fun theCopyHasNoLog() {
         val live = open()
         live.writableDatabase.fill()
-        val copy = SafetyCopy(context, name, live).make(day) { true }!!
+        val copy = SafetyCopy(context, name, live).make(day)!!
         assertTrue("${copy.file.length()} of ${file.length()}", copy.file.length() < file.length())
         DamagedDb.reader(copy.file).use { db ->
             val tables = db.rows("SELECT name FROM sqlite_master WHERE type = 'table'")
@@ -192,25 +192,19 @@ class SafetyCopyFilesTest {
         assertEquals("nothing beside it", listOf(copy.file.name), folder.list()!!.toList())
     }
 
-    /** One a week, the last two, and nothing with the feature off. */
+    /** One a week, and the last two. */
     @Test
     fun theLastTwoAreKept() {
         val live = open()
         live.writableDatabase.fill()
         val copies = SafetyCopy(context, name, live)
-        assertNull(copies.make(day) { false })
         assertFalse(folder.exists())
-        assertNotNull(copies.make(day) { true })
-        assertNull("not due", copies.make(day.plusDays(3)) { true })
-        assertNotNull(copies.make(day.plusDays(7)) { true })
-        assertNotNull(copies.make(day.plusDays(14)) { true })
+        assertNotNull(copies.make(day))
+        assertNull("not due", copies.make(day.plusDays(3)))
+        assertNotNull(copies.make(day.plusDays(7)))
+        assertNotNull(copies.make(day.plusDays(14)))
         assertEquals(listOf(day.plusDays(14), day.plusDays(7)), copies.all().map { it.at })
-        // Turned off while one was made.
-        var asked = 0
-        assertNull(copies.make(day.plusDays(21)) { asked++ == 0 })
         assertEquals(2, folder.list()!!.size)
-        copies.clear()
-        assertFalse(folder.exists())
     }
 
     /** The phone's storage may damage a copy as well: then the one before it is offered. */
@@ -219,8 +213,8 @@ class SafetyCopyFilesTest {
         val live = open()
         live.writableDatabase.fill()
         val copies = SafetyCopy(context, name, live)
-        val first = copies.make(day) { true }!!
-        val second = copies.make(day.plusDays(7)) { true }!!
+        val first = copies.make(day)!!
+        val second = copies.make(day.plusDays(7))!!
         assertEquals(second.at, copies.newest()?.at)
         RandomAccessFile(second.file, "rw").use { it.setLength(it.length() / 2) }
         assertEquals(first.at, copies.newest()?.at)
@@ -233,7 +227,7 @@ class SafetyCopyFilesTest {
     fun aDamagedPageStopsTheCopy() {
         val live = open()
         live.writableDatabase.fill()
-        assertNotNull(SafetyCopy(context, name, live).make(day) { true })
+        assertNotNull(SafetyCopy(context, name, live).make(day))
         live.close()
         RandomAccessFile(file, "rw").use { raw ->
             val pages = raw.length() / 4096
@@ -243,7 +237,7 @@ class SafetyCopyFilesTest {
             }
         }
         val copies = SafetyCopy(context, name, open())
-        assertThrows(IOException::class.java) { copies.make(day.plusDays(7)) { true } }
+        assertThrows(IOException::class.java) { copies.make(day.plusDays(7)) }
         assertEquals(listOf(day), copies.all().map { it.at })
         assertEquals("nothing half made", 1, folder.list()!!.size)
         assertFalse("nor is the database set aside for it", DamagedDb.held(context, name))

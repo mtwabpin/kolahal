@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:54]
+// LAST_UPDATED: [2026-12-26 Sat 09:42]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -31,7 +31,7 @@ import java.util.Locale
 import java.util.concurrent.TimeUnit
 
 /**
- * Lab's Safety copy ([Lab.Feature.SAFETY_COPY]): once a week, while the phone charges and is idle, a copy of kolahal.db
+ * The safety copy: once a week, while the phone charges and is idle, a copy of kolahal.db
  * without the log, for when the database is damaged ([DamagedDb]). It needs no folder, as an automatic backup does
  * ([AutoBackup]), and has what a backup file can't: the plugins' secrets, and the ids that their own databases are found by.
  * It doesn't leave the phone, so it is no backup for a phone that is lost.
@@ -75,21 +75,16 @@ internal class SafetyCopy(
     /** The newest copy that is sound: the phone's storage may have damaged one since. Reads it whole. */
     fun newest(): Copy? = all().firstOrNull { DamagedDb.isSound(it.file) }
 
-    /** Deletes the copies. */
-    fun clear() {
-        synchronized(LOCK) { folder.deleteRecursively() }
-    }
-
     // ---- making one ------------------------------------------------------------------------
 
     /**
-     * Makes this week's copy. Returns null when none is due, or none may be made now. [isOn] is asked again at the end: with the
-     * feature off, nothing stays. Throws when the copy can't be made; the older ones stay then.
+     * Makes this week's copy. Returns null when none is due, or none may be made now. Throws when the copy can't be made; the
+     * older ones stay then.
      */
-    fun make(now: LocalDateTime = LocalDateTime.now(), isOn: () -> Boolean): Copy? = synchronized(LOCK) { makeAlone(now, isOn) }
+    fun make(now: LocalDateTime = LocalDateTime.now()): Copy? = synchronized(LOCK) { makeAlone(now) }
 
-    private fun makeAlone(now: LocalDateTime, isOn: () -> Boolean): Copy? {
-        if (!isOn() || !isDue(all().firstOrNull()?.at, now)) return null
+    private fun makeAlone(now: LocalDateTime): Copy? {
+        if (!isDue(all().firstOrNull()?.at, now)) return null
         // Its size, with what is still in the file beside it. Opened before the question: that may be what finds the damage.
         val size = db.writableDatabase.run { number("PRAGMA page_count") * number("PRAGMA page_size") }
         if (DamagedDb.held(context, name)) return null
@@ -102,7 +97,6 @@ internal class SafetyCopy(
         try {
             val rows = attached(part) { it.fill() }
             compare(rows)
-            if (!isOn()) return null
             val file = File(folder, nameOf(now))
             if (!part.renameTo(file)) throw IOException("the phone's storage can't be written")
             val others = all().filter { it.file != file }
@@ -282,24 +276,12 @@ internal class SafetyCopy(
                 " OR (c.scope IN ('${Stores.STATUS}', '${Stores.STATUS_EXTRAS}', '${Stores.PLUGIN_FILES}') AND c.k = s.name)" +
                 " OR (c.scope = '${Stores.PLUGIN_FOLDERS}' AND c.k = CAST(s.id AS TEXT))"
 
-        fun isOn(context: Context): Boolean = Lab.has(Config.get(context), Lab.Feature.SAFETY_COPY)
-
-        /**
-         * Follows the switch: [on], the copies are made. Off, none is, and those there are go. Only not [atStart] while a damaged
-         * database waits: the settings may have been lost with it, and then nobody turned this off.
-         */
-        fun follow(context: Context, on: Boolean, atStart: Boolean) {
-            val work = WorkManager.getInstance(context)
-            if (on) {
-                // Once a day, for the days on which the phone wasn't idle on its charger, or a copy failed. [isDue] makes it a week.
-                val request = PeriodicWorkRequestBuilder<SafetyCopyWorker>(1, TimeUnit.DAYS).setConstraints(
-                    Constraints.Builder().setRequiresCharging(true).setRequiresDeviceIdle(true).setRequiresStorageNotLow(true).build()
-                ).build()
-                work.enqueueUniquePeriodicWork(WORK, ExistingPeriodicWorkPolicy.UPDATE, request)
-                return
-            }
-            work.cancelUniqueWork(WORK)
-            if (!atStart || !DamagedDb.held(context, DamagedDb.MAIN)) SafetyCopy(context).clear()
+        /** Has the copies made: once a day, for the days on which the phone wasn't idle on its charger, or a copy failed. [isDue] makes it a week. */
+        fun schedule(context: Context) {
+            val request = PeriodicWorkRequestBuilder<SafetyCopyWorker>(1, TimeUnit.DAYS).setConstraints(
+                Constraints.Builder().setRequiresCharging(true).setRequiresDeviceIdle(true).setRequiresStorageNotLow(true).build()
+            ).build()
+            WorkManager.getInstance(context).enqueueUniquePeriodicWork(WORK, ExistingPeriodicWorkPolicy.UPDATE, request)
         }
 
         /**
@@ -353,7 +335,7 @@ internal class SafetyCopy(
 class SafetyCopyWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         Quietly.run(applicationContext, "Making the safety copy") {
-            SafetyCopy(applicationContext).make { SafetyCopy.isOn(applicationContext) }
+            SafetyCopy(applicationContext).make()
         }
         return Result.success()
     }
