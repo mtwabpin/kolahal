@@ -5,6 +5,7 @@ What's new:
 • Select several lines to copy, star or delete them.
 • The agenda shows your reminders and todos.
 • Mute an app for a while.
+• Plugins can show pictures before you install them.
 • A weekly safety copy of your data stays on the phone.
 
 Fixed:
