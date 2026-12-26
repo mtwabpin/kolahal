@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-26 Sat 10:55]
+// LAST_UPDATED: [2026-12-26 Sat 11:20]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.pictures
 
@@ -14,13 +14,14 @@ import com.mtwabpin.kolahal.pictures.canBePictured
 import com.mtwabpin.kolahal.script.ScriptMeta
 import com.mtwabpin.kolahal.terminal.pictures.PictureParts
 import com.mtwabpin.kolahal.terminal.pictures.SampleRun
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.IOException
 
 /**
@@ -31,30 +32,52 @@ internal class ComputerPictures private constructor(val name: String, val code: 
     val title: String = ScriptMeta.title(code) ?: name
     val isSample: Boolean get() = sample != null
 
-    /** Makes them and leaves them for the computer. It goes on when its window closes. Returns how it ended. */
+    /** The work of [make], while it goes on. */
+    private var work: Job? = null
+    private var cancelled = false
+
+    /**
+     * Makes them and leaves them for the computer. It goes on when its window closes, until [cancel] or for [LIMIT_MS] at most. Returns
+     * how it ended, with a sample's plugin taken away again. On the main thread, and not while [isWorking] for this name.
+     */
     fun make(context: Context): Deferred<PicturesStatus> {
         val app = context.applicationContext
         val files = MadePictures(app)
         files.setStatus(name, PicturesStatus(State.WORKING, "Making the pictures"))
+        val making = scope.async { withTimeoutOrNull(LIMIT_MS) { pictures(app, files) } ?: PicturesStatus(State.FAILED, tooLong()) }
+        work = making
+        working += name
         return scope.async {
+            // It waits for the clean-up too, when the work was cancelled or ran out of time.
             val end = try {
-                val set = if (sample != null) SampleRun.with(app, sample) { draw(app, files, it) }
-                else draw(app, files, PictureParts.now(app, checkNotNull(installed)))
-                val said = set.missing.joinToString(" ")
-                if (set.pictures.isEmpty()) PicturesStatus(State.FAILED, said.ifEmpty { "There was nothing to make a picture of." })
-                else {
-                    withContext(Dispatchers.IO) { files.pack(name, set.pictures) }
-                    PicturesStatus(State.DONE, said, set.pictures.map { it.name.file })
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                PicturesStatus(State.FAILED, e.message ?: "The pictures couldn't be made.")
+                making.await()
+            } catch (e: Throwable) {
+                if (cancelled) PicturesStatus(State.CANCELLED, "Cancelled on the phone.")
+                else PicturesStatus(State.FAILED, e.message ?: "The pictures couldn't be made.")
             }
+            working -= name
             files.setStatus(name, end)
             end
         }
     }
+
+    /** Stops [make]: the run that is on ends, and a sample's plugin goes. */
+    fun cancel() {
+        cancelled = true
+        work?.cancel()
+    }
+
+    private suspend fun pictures(app: Context, files: MadePictures): PicturesStatus {
+        val set = if (sample != null) SampleRun.with(app, sample) { draw(app, files, it) }
+        else draw(app, files, PictureParts.now(app, checkNotNull(installed)))
+        val said = set.missing.joinToString(" ")
+        if (set.pictures.isEmpty()) return PicturesStatus(State.FAILED, said.ifEmpty { "There was nothing to make a picture of." })
+        withContext(Dispatchers.IO) { files.pack(name, set.pictures) }
+        return PicturesStatus(State.DONE, said, set.pictures.map { it.name.file })
+    }
+
+    private fun tooLong() = "The pictures weren't done after ${LIMIT_MS / 60_000} minutes, so the phone stopped." +
+        if (isSample) " Put fewer entries in sample.json, and run it again." else ""
 
     /** What is known to be missing is said while the rest is drawn, for the computer to print. */
     private suspend fun draw(context: Context, files: MadePictures, parts: PictureParts): MadeSet {
@@ -65,6 +88,18 @@ internal class ComputerPictures private constructor(val name: String, val code: 
     companion object {
         /** Not a window's: the pictures are finished, and a plugin sent for them taken away, after it closed. */
         private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+
+        /**
+         * The longest [make] may take. The computer's tool gives up after 10 minutes of it, and what is on when the time is up may
+         * need up to 45 seconds more, for a statement of the database.
+         */
+        const val LIMIT_MS = 9 * 60_000L
+
+        /** The plugins whose pictures are being made, by name. Only used on the main thread. */
+        private val working = HashSet<String>()
+
+        /** Whether the pictures of the plugin [name] are being made for a computer now. On the main thread. */
+        fun isWorking(name: String): Boolean = name in working
 
         /**
          * Reads what the computer asks for: the plugin [name] it sent, or with [sample] false the one on this phone. The zip it sent

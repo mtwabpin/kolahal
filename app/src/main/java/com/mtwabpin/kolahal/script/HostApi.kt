@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-26 Sat 11:18]
+// LAST_UPDATED: [2026-12-26 Sat 11:20]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -404,7 +404,8 @@ class HostApi(
         scriptName,
         baseCtx,
         over = { over },
-        write = logs::addAll,
+        // The lines of a stopped run for pictures would come after the plugin and its lines were taken away.
+        write = { lines -> if (sample && canceled) null else logs.addAll(lines) },
         change = { logs.updateAll(it) })
 
     /** Writes buffered lines, and the changes to lines already written. The worker calls this when the run ends (success or failure). */

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-26 Sat 10:50]
+// LAST_UPDATED: [2026-12-26 Sat 11:20]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.pictures
 
@@ -23,6 +23,8 @@ import com.mtwabpin.kolahal.widgets.PageJson
 import com.mtwabpin.kolahal.widgets.PluginPage
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.Closeable
@@ -87,13 +89,29 @@ internal class PictureRuns(private val context: Context, private val name: Strin
     fun since(id: Long): List<LogEntry> =
         logs.recent(MOST_LINES, afterId = id).filter { it.kind != LogKind.COMMAND && (it.source == name || it.ctx.values[LogContext.SCRIPT] == name) }
 
-    /** Waits for the end of the run [id], and stops it when it takes too long. Its answer: empty for any but a form's. */
+    /** A part of the pictures took longer than [LIMIT_MS]. The message says which. */
+    class TooLong(message: String) : Exception(message)
+
+    /**
+     * Waits for the end of the run [id]. Its answer: empty for any but a form's. One that takes too long is stopped, and throws
+     * [TooLong]: the next would only take as long. One whose wait is cancelled is stopped as well.
+     */
     private suspend fun ends(id: UUID): Data {
-        ScriptScheduler.waitForEnd(context, id, LIMIT_MS)
         val work = WorkManager.getInstance(context)
-        val info = withContext(Dispatchers.IO) { work.getWorkInfoById(id).get() } ?: return Data.EMPTY
-        if (!info.state.isFinished) work.cancelWorkById(id)
-        return info.outputData
+        var ended = false
+        try {
+            ScriptScheduler.waitForEnd(context, id, LIMIT_MS)
+            val info = withContext(Dispatchers.IO) { work.getWorkInfoById(id).get() }
+            ended = info == null || info.state.isFinished
+            if (!ended) throw TooLong("A run of $name took longer than ${LIMIT_MS / 1000} seconds and was stopped.")
+            return info?.outputData ?: Data.EMPTY
+        } finally {
+            if (!ended) {
+                work.cancelWorkById(id)
+                // It is in another process, and may still write until it hears of it. What it wrote is taken away after this.
+                withContext(NonCancellable) { delay(STOP_MS) }
+            }
+        }
     }
 
     override fun close() {
@@ -104,6 +122,7 @@ internal class PictureRuns(private val context: Context, private val name: Strin
         /** The longest a run may take, with the wait for its process: one may ask for two minutes, and that is no picture's. */
         const val LIMIT_MS = 45_000L
         private const val MESSAGE_MS = 3_000L
+        private const val STOP_MS = 500L
         private const val MOST_LINES = 2_000
 
         /** The first error among [lines], as its first line. */

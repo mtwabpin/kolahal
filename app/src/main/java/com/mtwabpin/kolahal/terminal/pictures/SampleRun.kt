@@ -1,9 +1,10 @@
-// LAST_UPDATED: [2026-12-26 Sat 11:18]
+// LAST_UPDATED: [2026-12-26 Sat 11:20]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.pictures
 
 import android.content.Context
 import android.database.sqlite.SQLiteConstraintException
+import android.os.SystemClock
 import com.mtwabpin.kolahal.data.KvStore
 import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogEntry
@@ -31,6 +32,8 @@ import com.mtwabpin.kolahal.terminal.WidgetActions
 import com.mtwabpin.kolahal.widgets.WidgetStates
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
@@ -53,7 +56,8 @@ internal object SampleRun {
 
     /**
      * Puts [plugin] in place, gives it its sample entries, runs it and hands its [PictureParts] to [draw], which needs its files. Then the
-     * plugin goes, whatever happened. Throws an [IllegalStateException] with a sentence when it can't be put in place.
+     * plugin goes, whatever happened, also when this is cancelled. Throws an [IllegalStateException] with a sentence when it can't be put
+     * in place, and [PictureRuns.TooLong] at the first run that takes too long.
      */
     suspend fun <T> with(context: Context, plugin: SamplePlugin, draw: suspend (PictureParts) -> T): T = SampleEnd.one.withLock {
         val app = context.applicationContext
@@ -136,16 +140,22 @@ internal object SampleRun {
     /** The typed line above its output in the picture. It isn't in the log: nobody typed it. */
     private fun typedLine(text: String, at: Long) = LogEntry(0, at, LogKind.COMMAND, null, text, LogContext.EMPTY)
 
-    /** Gives [script] what sample.json has for its store and its database. What couldn't be, in sentences. */
-    private fun seed(context: Context, script: Script, sample: SampleEntries): List<String> {
+    /**
+     * Gives [script] what sample.json has for its store and its database. What couldn't be, in sentences. The database gets as long as
+     * one run for all its statements, and [PictureRuns.TooLong] is thrown after that.
+     */
+    private suspend fun seed(context: Context, script: Script, sample: SampleEntries): List<String> {
         val wrong = ArrayList<String>()
         fun why(e: Throwable) = e.message?.lineSequence()?.firstOrNull() ?: "it failed"
         val store = KvStore(context, ScriptRepository.scopeOf(script.id))
         for ((key, value) in sample.store) runCatching { store.set(key, value) }.onFailure { wrong += "sample.json's store '${key.take(40)}' couldn't be set: ${why(it)}" }
         if (sample.db.isEmpty()) return wrong
-        val db = RunDb(context, script.id, exists = { true }, remaining = { PictureRuns.LIMIT_MS })
+        val end = SystemClock.elapsedRealtime() + PictureRuns.LIMIT_MS
+        val db = RunDb(context, script.id, exists = { true }, remaining = { (end - SystemClock.elapsedRealtime()).coerceAtLeast(1) })
         try {
             sample.db.forEachIndexed { i, sql ->
+                currentCoroutineContext().ensureActive()
+                if (SystemClock.elapsedRealtime() >= end) throw PictureRuns.TooLong("The db statements of sample.json took longer than ${PictureRuns.LIMIT_MS / 1000} seconds.")
                 runCatching { db.exec(sql, emptyList(), pad = false) }.onFailure { wrong += "Statement ${i + 1} of sample.json's db failed: ${why(it)}" }
             }
         } finally {

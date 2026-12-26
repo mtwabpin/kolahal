@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-26 Sat 10:50]
+// LAST_UPDATED: [2026-12-26 Sat 11:20]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.pictures
 
@@ -33,7 +33,12 @@ internal class PictureParts(val plan: PicturePlan, val missing: List<String>) {
             val shots = ArrayList<PicturePlan.Shot>()
             if (meta.hasPage) {
                 if (!script.enabled) missing += "${script.name} is off. Turn it on to have a picture of its page."
-                else PictureRuns(context, script.name).use { runs -> pages(context, runs, script, listOf(""), shots, missing) }
+                else try {
+                    PictureRuns(context, script.name).use { runs -> pages(context, runs, script, listOf(""), shots, missing) }
+                } catch (e: PictureRuns.TooLong) {
+                    // Its widget and its last command need no run.
+                    missing += e.message.orEmpty()
+                }
             }
             if (meta.widget != null) widgets(context, script, null, shots, missing) {
                 "Put its widget on a widgets page to have a picture of it."

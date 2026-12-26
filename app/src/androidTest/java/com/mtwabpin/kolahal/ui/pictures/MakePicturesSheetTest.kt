@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-26 Sat 11:00]
+// LAST_UPDATED: [2026-12-26 Sat 11:20]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.pictures
 
@@ -20,6 +20,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.mtwabpin.kolahal.LogLinesSince
 import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.data.ScriptRepository
+import com.mtwabpin.kolahal.pictures.Left
 import com.mtwabpin.kolahal.pictures.MadePictures
 import com.mtwabpin.kolahal.pictures.PicturesStatus
 import com.mtwabpin.kolahal.terminal.PictureAsks
@@ -28,11 +29,15 @@ import com.mtwabpin.kolahal.waitForText
 import com.mtwabpin.kolahal.waitUntil
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 
 /** Make pictures on the phone ([MakePicturesHost]), and the question a computer's request opens ([PluginPicturesActivity]). */
 @RunWith(AndroidJUnit4::class)
@@ -55,7 +60,7 @@ class MakePicturesSheetTest {
     @After
     fun removeIt() {
         PictureAsks.clear()
-        scripts.byName(NAME)?.let { scripts.delete(it.id) }
+        for (name in listOf(NAME, SLOW)) scripts.byName(name)?.let { scripts.delete(it.id) }
     }
 
     @Test
@@ -108,7 +113,35 @@ class MakePicturesSheetTest {
         files.ready(NAME).delete()
     }
 
+    /** A plugin the computer sent, in a run that takes long: a second request is refused, and Cancel ends the run and takes the plugin away. */
+    @Test
+    fun aRunIsRefusedToASecondRequestAndCanBeCancelled() {
+        val files = MadePictures(context)
+        ZipOutputStream(files.sent(SLOW).outputStream()).use { zip ->
+            zip.putNextEntry(ZipEntry("$SLOW.lua"))
+            zip.write("-- @title Slow\n-- @command\nsleep(30000)\nlog('done')".toByteArray())
+            zip.closeEntry()
+        }
+        val intent = Intent(context, PluginPicturesActivity::class.java).putExtra("plugin", SLOW).putExtra("sample", true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        ActivityScenario.launch<PluginPicturesActivity>(intent).use {
+            compose.waitForText("Make pictures of Slow?")
+            Thread.sleep(500)
+            compose.onNodeWithTag(PICTURES_AGREE_TAG).performClick()
+            waitUntil("it is there for its pictures", ms = 20_000) { scripts.byName(SLOW)?.enabled == true }
+            assertEquals(PicturesStatus.State.WORKING, files.status(SLOW).state)
+            context.startActivity(intent)
+            waitUntil("the second request is refused") { files.status(SLOW) == PicturesStatus(PicturesStatus.State.FAILED, MadePictures.busy(SLOW)) }
+            waitUntil("the first one goes on", ms = 15_000) { files.status(SLOW).state == PicturesStatus.State.WORKING }
+            compose.onNodeWithTag(PICTURES_CANCEL_TAG).assertHeightIsAtLeast(48.dp).performClick()
+            waitUntil("it is cancelled") { files.status(SLOW).state == PicturesStatus.State.CANCELLED }
+        }
+        assertNull(scripts.byName(SLOW))
+        assertFalse(Left.file(context).exists())
+        assertFalse(files.ready(SLOW).exists())
+    }
+
     private companion object {
         const val NAME = "makepicturestest"
+        const val SLOW = "makepicturesslow"
     }
 }

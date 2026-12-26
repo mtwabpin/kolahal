@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-26 Sat 11:18]
+// LAST_UPDATED: [2026-12-26 Sat 11:20]
 // REVIEWED: no
 package com.mtwabpin.kolahal.pictures
 
@@ -61,6 +61,23 @@ class ComputerSideTest {
         val early = left.copy(id = null)
         assertTrue(early.isIts(13, CODE))
         assertFalse(early.isIts(13, "log('mine')"))
+    }
+
+    /** A second request hears the refusal for a moment, and then the first run's status is read again. */
+    @Test
+    fun aRefusalIsHeardForAMoment() {
+        var now = 1_000L
+        val refusals = Refusals { now }
+        assertFalse(refusals.isRefused("spent"))
+        refusals.refuse("spent")
+        assertTrue(refusals.isRefused("spent"))
+        assertFalse(refusals.isRefused("tally"))
+        now += Refusals.SHOWN_MS
+        assertFalse(refusals.isRefused("spent"))
+        refusals.refuse("spent")
+        refusals.end("spent")
+        assertFalse(refusals.isRefused("spent"))
+        assertEquals("Pictures of spent are being made already", MadePictures.busy("spent"))
     }
 
     /** The question says that what the plugin reads can be in the pictures, when it can read any of yours. */

@@ -1,8 +1,9 @@
-// LAST_UPDATED: [2026-12-26 Sat 10:50]
+// LAST_UPDATED: [2026-12-26 Sat 11:20]
 // REVIEWED: no
 package com.mtwabpin.kolahal.pictures
 
 import android.content.Context
+import android.os.SystemClock
 import com.mtwabpin.kolahal.script.Json
 import com.mtwabpin.kolahal.script.PluginPictures
 import com.mtwabpin.kolahal.script.PluginZip
@@ -52,13 +53,25 @@ internal class MadePictures(context: Context) {
 
     /** How far the run of [name] is. One that Kolahal was closed in counts as failed: nobody goes on with it. */
     fun status(name: String): PicturesStatus {
+        if (refusals.isRefused(name)) return PicturesStatus(PicturesStatus.State.FAILED, busy(name))
         running[name]?.let { return it }
         val last = PicturesStatus.parse(runCatching { statusFile(name).readText() }.getOrNull()) ?: return PicturesStatus(PicturesStatus.State.NONE)
         val open = last.state == PicturesStatus.State.ASKING || last.state == PicturesStatus.State.WORKING
         return if (open) PicturesStatus(PicturesStatus.State.FAILED, STOPPED) else last
     }
 
+    /**
+     * A second request for [name] while a run of that name works isn't taken. For a moment the status is that refusal, for the computer
+     * that asked. Then it is the first run's again, which goes on and ends as if nobody had asked.
+     */
+    fun refuse(name: String) {
+        sent(name).delete()
+        refusals.refuse(name)
+    }
+
     fun setStatus(name: String, status: PicturesStatus) {
+        // A request that is taken ends the refusal of an earlier one.
+        if (status.state == PicturesStatus.State.ASKING) refusals.end(name)
         running[name] = status
         runCatching { statusFile(name).writeText(status.json()) }
     }
@@ -92,7 +105,32 @@ internal class MadePictures(context: Context) {
         /** The status of each run of this process, by the plugin's name. */
         private val running = ConcurrentHashMap<String, PicturesStatus>()
 
+        private val refusals = Refusals(SystemClock::elapsedRealtime)
+
+        /** What a second request hears while the pictures of [name] are being made ([refuse]). */
+        fun busy(name: String) = "Pictures of $name are being made already"
+
         const val STOPPED = "Kolahal was closed while it made the pictures. Run it again."
+    }
+}
+
+/** Which plugins' requests were refused a moment ago ([MadePictures.refuse]), by the clock [now], in milliseconds. */
+internal class Refusals(private val now: () -> Long) {
+    private val until = ConcurrentHashMap<String, Long>()
+
+    fun refuse(name: String) {
+        until[name] = now() + SHOWN_MS
+    }
+
+    fun end(name: String) {
+        until.remove(name)
+    }
+
+    fun isRefused(name: String): Boolean = until[name]?.let { now() < it } == true
+
+    companion object {
+        /** Longer than the computer takes to believe an end that reads as the one before it: 5 seconds. */
+        const val SHOWN_MS = 10_000L
     }
 }
 

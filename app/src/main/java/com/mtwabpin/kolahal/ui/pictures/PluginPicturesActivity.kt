@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-26 Sat 11:18]
+// LAST_UPDATED: [2026-12-26 Sat 11:20]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.pictures
 
@@ -10,6 +10,11 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -61,7 +66,8 @@ internal const val PICTURES_CANCEL_TAG = "pictures-ask-cancel"
  * - `--ez yes true`: a debug build doesn't ask. Any other takes no notice of it.
  *
  * The manifest keeps it behind `android.permission.DUMP`, which adb's shell has and no app can ask for. One window: another request while one is asked
- * cancels that. Closing it before the tap is Cancel; after it, the pictures are made all the same.
+ * cancels that. Closing it before the tap is Cancel; after it, the pictures are made all the same, until Cancel in the window. A request
+ * for a plugin whose pictures are being made is refused ([MadePictures.refuse]).
  */
 class PluginPicturesActivity : ComponentActivity() {
     private var asked by mutableStateOf<ComputerPictures?>(null)
@@ -101,12 +107,18 @@ class PluginPicturesActivity : ComponentActivity() {
         val name = intent.getStringExtra(PLUGIN).orEmpty()
         // The name becomes a file's.
         if (!ScriptNames.NAME.matches(name)) return finish()
+        val files = MadePictures(applicationContext)
+        if (ComputerPictures.isWorking(name)) {
+            files.refuse(name)
+            // What this window shows goes on: that run, or a question about another plugin.
+            if (asked == null && waiting == null) return close(MadePictures.busy(name))
+            return Toast.makeText(applicationContext, MadePictures.busy(name), Toast.LENGTH_LONG).show()
+        }
         if (waiting != name) cancelOpen()
         reading?.cancel()
         asked = null
         making = false
         waiting = name
-        val files = MadePictures(applicationContext)
         files.setStatus(name, PicturesStatus(State.ASKING))
         reading = lifecycleScope.launch {
             val read = try {
@@ -134,12 +146,15 @@ class PluginPicturesActivity : ComponentActivity() {
     private fun make(what: ComputerPictures) {
         if (making) return
         making = true
+        shownAt = SystemClock.uptimeMillis()
         waiting = null
         val end = what.make(applicationContext)
         lifecycleScope.launch {
             val done = end.await()
             // Another request came meanwhile: the window is its.
             if (asked !== what) return@launch
+            // Whoever tapped Cancel knows.
+            if (done.state == State.CANCELLED) return@launch finish()
             val count = done.pictures.size
             close(
                 if (done.state == State.DONE) "Made ${if (count == 1) "1 picture" else "$count pictures"} of ${what.title}"
@@ -148,22 +163,28 @@ class PluginPicturesActivity : ComponentActivity() {
         }
     }
 
+    /** Whether a tap counts now: one meant for what was there before the question, or before Cancel took the place of its buttons, isn't one on this. */
+    private fun settled() = SystemClock.uptimeMillis() - shownAt >= SETTLE_MS
+
     private fun close(notice: String) {
         Toast.makeText(applicationContext, notice, Toast.LENGTH_LONG).show()
         finish()
     }
 
+    @OptIn(ExperimentalMaterial3ExpressiveApi::class)
     @Composable
     private fun Sheet(what: ComputerPictures) = GuiSheet(
         onDismiss = ::finish,
         scroll = true,
-        foot = if (making) null else {
-            { sheet ->
+        foot = { sheet ->
+            if (making) FilledTonalButton(
+                { if (settled()) what.cancel() }, shapes = ButtonDefaults.shapes(), modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(PICTURES_CANCEL_TAG),
+            ) { Text("Cancel") }
+            else {
                 TwoButtons(
                     "Cancel", PICTURES_CANCEL_TAG, onQuiet = { sheet.close() },
                     MAKE_PICTURES, PICTURES_AGREE_TAG,
-                    // A tap meant for what was there before this opened isn't one on this.
-                    onMain = { if (SystemClock.uptimeMillis() - shownAt >= SETTLE_MS) make(what) },
+                    onMain = { if (settled()) make(what) },
                 )
             }
         },
@@ -204,7 +225,7 @@ class PluginPicturesActivity : ComponentActivity() {
         const val SAMPLE = "sample"
         const val YES = "yes"
 
-        /** How long the question shows before a tap counts. */
+        /** How long a button shows before a tap on it counts. */
         const val SETTLE_MS = 400L
     }
 }
