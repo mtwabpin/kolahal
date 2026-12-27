@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-27 Sun 14:17]
+// LAST_UPDATED: [2026-12-27 Sun 14:39]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.tty
 
@@ -129,7 +129,7 @@ internal class PromptKeys(
  *   when none is set ([promptSwipes]).
  * - [onDoubleTap]: `gesture.prompt-double-tap` on the empty text field, or null when none is set
  *   ([promptDoubleTap]). Not while [readOnly]. The keyboard waits for the second tap ([wait]) unless it is up ([keyboardUp]).
- * - [ghost]: the rest of the best match, dimmed after what is typed (`prompt.ghost`). A swipe right on the row calls
+ * - [ghost]: the rest of the best match, faint after what is typed (`prompt.ghost`). A swipe right on the row calls
  *   [onTakeGhost] ([ghostSwipe]).
  * Where the screen's rounded bottom corners cut the row (the keyboard down, the row at the screen's
  * bottom), the cells they would cut at its ends stay empty, 4 dp clear included, as the header's do

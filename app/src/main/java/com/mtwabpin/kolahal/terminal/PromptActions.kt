@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-27 Sun 14:17]
+// LAST_UPDATED: [2026-12-27 Sun 14:39]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -186,7 +186,7 @@ class PromptActions(private val host: Host) {
      */
     fun ghost(): Ghost? {
         val now = input
-        if (historyIndex != -1 || !now.selection.collapsed || now.selection.end != now.text.length) return null
+        if (now.text.isBlank() || historyIndex != -1 || !now.selection.collapsed || now.selection.end != now.text.length) return null
         return host.ghost(now.text)
     }
 

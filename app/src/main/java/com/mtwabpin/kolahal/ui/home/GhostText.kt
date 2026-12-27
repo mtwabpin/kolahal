@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-27 Sun 14:33]
+// LAST_UPDATED: [2026-12-27 Sun 14:39]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -122,7 +122,8 @@ internal fun Modifier.ghostAction(ghost: Ghost?, onTake: (Ghost) -> Unit): Modif
 
 /**
  * The GUI prompt's field ([field]) with [ghost]'s text after what is typed, in [style] but faint: the muted color as faded
- * as the log's dimmed lines, so it doesn't pass for typed text. It gets stronger as the swipe goes on, and has the typed text's color once letting go takes it. It is cut short with `…` at the field's end.
+ * as the log's dimmed lines, so it doesn't pass for typed text. It gets stronger as the swipe goes on, and has the typed
+ * text's color once letting go takes it. It is cut short with `…` at the field's end.
  * - [textEnd]: where the typed text ends in the field, in pixels, as the field was last laid out.
  * - It doesn't show where what is typed leaves less than about three letters for it, nor in a right-to-left layout, where
  *   the field keeps the typed text at its right end.
