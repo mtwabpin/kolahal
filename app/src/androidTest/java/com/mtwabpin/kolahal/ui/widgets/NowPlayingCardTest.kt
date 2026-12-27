@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:48]
+// LAST_UPDATED: [2026-12-27 Sun 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -238,6 +238,61 @@ class NowPlayingCardTest {
         }
         compose.waitForNode(inCard and hasText("Gymnopédie No. 1"))
         compose.onAllNodes(seekBar).assertCountEquals(0)
+    }
+
+    /**
+     * A card with room for five buttons has 10 seconds back and forward too, when the player can seek. Each
+     * moves the track from the place the card shows, so two quick taps move it 20 seconds. Every button is
+     * 48 dp or more, and the position stays on the card.
+     */
+    @Test
+    fun aWideCardSkipsTenSeconds() {
+        val back = inCard and hasContentDescription("Back 10 seconds")
+        val forward = inCard and hasContentDescription("Forward 10 seconds")
+        val asked = Asked()
+        show(asked)
+        for (l in listOf(WidgetLook.PLAIN, WidgetLook.TONAL, WidgetLook.SPLIT, WidgetLook.SHAPE)) {
+            // Split and Shape have room for them in three columns too.
+            val three = if (l == WidgetLook.SPLIT || l == WidgetLook.SHAPE) listOf(262.dp to 184.dp) else emptyList()
+            for (box in listOf(352.dp to 184.dp, 328.dp to 184.dp, 352.dp to 376.dp) + three) {
+                compose.runOnIdle {
+                    asked.all.clear()
+                    look = l
+                    size = box
+                    playing.value = track(canSeek = true)
+                }
+                compose.waitForNode(forward)
+                for (said in listOf("Previous", "Back 10 seconds", "Play", "Forward 10 seconds", "Next")) {
+                    val button = compose.onNode(inCard and hasContentDescription(said)).fetchSemanticsNode().size
+                    with(compose.density) {
+                        assertTrue("${l.id} $box $said: $button", button.width >= 47.5.dp.toPx() && button.height >= 47.5.dp.toPx())
+                    }
+                }
+                compose.onNode(seekBar).assert(says("1:12 of 3:05"))
+                compose.onNode(forward).performClick()
+                compose.onNode(forward).performClick()
+                compose.onNode(seekBar).assert(says("1:32 of 3:05"))
+                compose.onNode(back).performClick()
+                compose.runOnIdle {
+                    assertEquals("${l.id} $box", listOf("media seek 82000", "media seek 92000", "media seek 82000"), asked.all.toList())
+                }
+                compose.onAllNodes(inCard and hasText("1:22", substring = true), useUnmergedTree = true).assertCountEquals(1)
+                // The player answers with a track it can't move in: the two buttons go.
+                compose.runOnIdle { playing.value = track(canSeek = false) }
+                compose.waitFor("${l.id} $box still skips") { compose.onAllNodes(forward).fetchSemanticsNodes().isEmpty() }
+                compose.onNode(inCard and hasContentDescription("Next")).assertExists()
+            }
+            // Two columns have no room for them.
+            compose.runOnIdle {
+                size = 172.dp to 184.dp
+                playing.value = track(canSeek = true)
+            }
+            compose.waitForNode(seekBar)
+            compose.onAllNodes(forward).assertCountEquals(0)
+            for (button in listOf("Previous", "Play", "Next").flatMap { compose.onAllNodes(inCard and hasContentDescription(it)).fetchSemanticsNodes() }) {
+                with(compose.density) { assertTrue("${l.id}, two columns: ${button.size}", button.size.width >= 47.5.dp.toPx()) }
+            }
+        }
     }
 
     /** A radio stream has no length, so no bar: Split and Shape still count its position each second. */

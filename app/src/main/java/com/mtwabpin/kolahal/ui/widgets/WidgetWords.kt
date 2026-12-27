@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:13]
+// LAST_UPDATED: [2026-12-27 Sun 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -1045,6 +1045,12 @@ internal object WidgetWords {
     fun mediaSeeks(spec: WidgetSpec.Media): Boolean =
         spec.canSeek && spec.duration > 0 && !spec.lastPlayed
 
+    /** How far a media card's two skip buttons move the track, in milliseconds. */
+    const val MEDIA_SKIP_MS = 10_000L
+
+    /** Where a skip of [by] milliseconds from [at] lands: inside the track, which is [duration] long. */
+    fun skipTarget(at: Long, by: Long, duration: Long): Long = (at + by).coerceIn(0, duration.coerceAtLeast(0))
+
     /** The place in a track [duration] long, in whole milliseconds, that a bar at [fraction] (0 to 1) stands for. */
     fun seekTarget(fraction: Float, duration: Long): Long {
         if (duration <= 0) return 0
@@ -1099,9 +1105,15 @@ internal object WidgetWords {
      * How many of a media card's three buttons a box [widthDp] wide has: 3 (previous, play or pause,
      * next), 2 (play or pause, next) or 1 (play or pause). A button is 48 dp, with 4 dp between two.
      * With [besideText] the texts are in the same row and keep [MEDIA_TEXT_DP].
+     *
+     * With [skips], a track that can be moved in ([mediaSeeks]), it is 5 where all five fit: 10 seconds
+     * back and 10 seconds forward are beside play or pause. Texts in the same row then keep twice as much.
      */
-    fun mediaButtons(widthDp: Int, besideText: Boolean): Int =
-        ((mediaRoom(widthDp, besideText) + 4) / (CONTROL_DP + 4)).coerceIn(1, 3)
+    fun mediaButtons(widthDp: Int, besideText: Boolean, skips: Boolean = false): Int {
+        val fit = (mediaRoom(widthDp, besideText) + 4) / (CONTROL_DP + 4)
+        val five = (mediaRoom(widthDp, besideText) - (if (besideText) MEDIA_TEXT_DP else 0) + 4) / (CONTROL_DP + 4) >= 5
+        return if (skips && five) 5 else fit.coerceIn(1, 3)
+    }
 
     /** The width the buttons of a media card [widthDp] wide have, in dp. */
     private fun mediaRoom(widthDp: Int, besideText: Boolean) =

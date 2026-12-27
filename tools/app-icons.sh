@@ -59,6 +59,7 @@ ic_folder                folder                 outline
 ic_format_list_bulleted  format_list_bulleted   outline
 ic_format_list_numbered  format_list_numbered   outline
 ic_forum                 forum                  outline
+ic_forward_10_fill       forward_10             filled
 ic_fullscreen            fullscreen             outline
 ic_headset               headphones             outline
 ic_help                  help                   outline
@@ -101,6 +102,7 @@ ic_redo                  redo                   outline
 ic_refresh               refresh                outline
 ic_remove                remove                 outline
 ic_repeat                repeat                 outline
+ic_replay_10_fill        replay_10              filled
 ic_restart               restart_alt            outline
 ic_rss                   rss_feed               outline
 ic_rule                  rule                   outline

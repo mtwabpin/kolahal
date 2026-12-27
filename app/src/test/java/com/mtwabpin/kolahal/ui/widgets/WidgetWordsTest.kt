@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:13]
+// LAST_UPDATED: [2026-12-27 Sun 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -994,6 +994,17 @@ class WidgetWordsTest {
         assertNull(WidgetWords.mediaFraction(song.copy(duration = -1), 1_000_000))
     }
 
+    /** 10 seconds back or forward stay inside the track. */
+    @Test
+    fun aSkipStaysInTheTrack() {
+        val skip = WidgetWords.MEDIA_SKIP_MS
+        assertEquals(82_000, WidgetWords.skipTarget(72_000, skip, 185_000))
+        assertEquals(62_000, WidgetWords.skipTarget(72_000, -skip, 185_000))
+        assertEquals(0, WidgetWords.skipTarget(4_000, -skip, 185_000))
+        assertEquals(185_000, WidgetWords.skipTarget(180_000, skip, 185_000))
+        assertEquals(0, WidgetWords.skipTarget(4_000, skip, 0))
+    }
+
     @Test
     fun aMediaTimeIsWrittenAsPlayersWriteIt() {
         assertEquals("0:00", WidgetWords.mediaTime(0))
@@ -1028,6 +1039,12 @@ class WidgetWordsTest {
         assertEquals(2, WidgetWords.mediaButtons(136, besideText = false))
         assertEquals(1, WidgetWords.mediaButtons(64, besideText = false))
         assertEquals(1, WidgetWords.mediaButtons(0, besideText = true))
+        // A track that can be moved in has five where all fit: 256 dp of their own, or more beside the texts.
+        fun five(width: Int, beside: Boolean) = WidgetWords.mediaButtons(width, beside, skips = true)
+        assertEquals(listOf(5, 5, 3, 2, 1), listOf(312, 256, 255, 136, 64).map { five(it, beside = false) })
+        assertEquals(listOf(5, 3, 3, 1), listOf(456, 455, 312, 136).map { five(it, beside = true) })
+        assertEquals(64, WidgetWords.mediaPlayDp(312, besideText = false, count = 5))
+        assertEquals(48, WidgetWords.mediaPlayDp(256, besideText = false, count = 5))
         // Play or pause is 16 dp wider where there is room, a little wider where there is a little.
         assertEquals(64, WidgetWords.mediaPlayDp(312, besideText = true, count = 3))
         assertEquals(52, WidgetWords.mediaPlayDp(260, besideText = true, count = 3))

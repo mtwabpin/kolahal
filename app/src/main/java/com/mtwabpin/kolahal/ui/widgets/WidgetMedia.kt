@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:40]
+// LAST_UPDATED: [2026-12-27 Sun 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -94,9 +94,9 @@ private val RESUME = WidgetTap(args = WidgetWords.MEDIA_RESUME)
 /** What play or pause hands over: `toggle`, or `resume` with nothing playing ([WidgetSpec.Media.lastPlayed]). */
 private fun playTap(spec: WidgetSpec.Media): WidgetTap = if (spec.lastPlayed) RESUME else TOGGLE
 
-/** How many of the three buttons a box has ([WidgetWords.mediaButtons]). With nothing playing, Play alone. */
+/** How many of the buttons a box has ([WidgetWords.mediaButtons]). With nothing playing, Play alone. */
 private fun buttonCount(spec: WidgetSpec.Media, widthDp: Int, besideText: Boolean): Int =
-    if (spec.lastPlayed) 1 else WidgetWords.mediaButtons(widthDp, besideText)
+    if (spec.lastPlayed) 1 else WidgetWords.mediaButtons(widthDp, besideText, skips = WidgetWords.mediaSeeks(spec))
 
 /** In a large box, the bar needs this much height, and the two times under it this much. */
 private val MEDIA_BAR_FROM = 104.dp
@@ -238,6 +238,8 @@ private const val SEEK_HOLD_MS = 3_000L
  * - With nothing playing ([WidgetSpec.Media.lastPlayed]): "Last played" over the last track, and
  *   Play alone, which hands `resume` over. A large card has Play with its word, at the start.
  * - The three buttons hand `prev`, `toggle` and `next` to [onTap]. A tap elsewhere is the card's.
+ * - Where the player can seek and five buttons fit, two more move the track 10 seconds back and
+ *   forward ([SkipButton]).
  * - The position moves every second only while something plays and the page is in view. Split and
  *   Shape show it for a stream with no known length too; the others have no bar then, and no times. While something plays, the bar is a wave that moves on every frame while the card is
  *   seen ([LevelBar]); paused, it is flat.
@@ -284,6 +286,7 @@ private fun MediaContent(
                 1,
                 WidgetWords.mediaPlayDp(maxWidth.value.toInt(), besideText = false, count = 1),
                 spec,
+                null,
                 onTap,
                 color
             )
@@ -359,7 +362,7 @@ private fun MediaContent(
                     )
                 }
                 Spacer(Modifier.width(WidgetWords.CONTROL_GAP_DP.dp))
-                MediaButtons(count, playDp, spec, onTap, color)
+                MediaButtons(count, playDp, spec, seek, onTap, color)
             }
         } else {
             // "Last played" over the track while it leaves room for Play under them, also with a large font.
@@ -433,11 +436,12 @@ private fun MediaContent(
                             .padding(top = if (seeks) 0.dp else 4.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        val count = WidgetWords.mediaButtons(width, besideText = false)
+                        val count = buttonCount(spec, width, besideText = false)
                         MediaButtons(
                             count,
                             WidgetWords.mediaPlayDp(width, besideText = false, count),
                             spec,
+                            seek,
                             onTap,
                             color
                         )
@@ -560,8 +564,8 @@ private fun LastPlayed(color: Color) {
 }
 
 /**
- * [count] of the three buttons, in a row: play or pause alone, then with next, then with previous
- * too. Play or pause is [playDp] wide ([WidgetWords.mediaPlayDp]), and hands over [playTap]. [role]
+ * [count] of the buttons, in a row: play or pause alone, then with next, then with previous too, and
+ * five with 10 seconds back and forward on both sides of play or pause. Play or pause is [playDp] wide ([WidgetWords.mediaPlayDp]), and hands over [playTap]. [role]
  * is the card's color, for the looks that use it.
  */
 @Composable
@@ -569,6 +573,7 @@ private fun MediaButtons(
     count: Int,
     playDp: Int,
     spec: WidgetSpec.Media,
+    seek: Seek?,
     onTap: ((WidgetTap) -> Unit)?,
     role: Color
 ) {
@@ -584,6 +589,7 @@ private fun MediaButtons(
             role,
             mirrored = true
         )
+        if (count >= 5) SkipButton(-WidgetWords.MEDIA_SKIP_MS, spec, seek, onTap, role)
         MediaButton(
             playTap(spec),
             playIcon(spec.playing),
@@ -594,9 +600,34 @@ private fun MediaButtons(
             strong = true,
             art = spec.cover
         )
+        if (count >= 5) SkipButton(WidgetWords.MEDIA_SKIP_MS, spec, seek, onTap, role)
         if (count >= 2) MediaButton(NEXT, R.drawable.ic_skip_next_fill, "Next", onTap, role)
     }
 }
+
+/**
+ * The button that moves the track [by] milliseconds, 10 seconds back or forward, from the place the
+ * card shows ([Seek.skip]). It looks as previous and next do ([MediaButton]).
+ */
+@Composable
+private fun SkipButton(
+    by: Long,
+    spec: WidgetSpec.Media,
+    seek: Seek?,
+    onTap: ((WidgetTap) -> Unit)?,
+    role: Color,
+    size: Modifier? = null,
+    tile: Shape? = null,
+) = MediaButton(
+    // Where it goes is known only when it is pressed, so the tap is made then.
+    WidgetTap(args = WidgetWords.mediaSeek(0)),
+    if (by < 0) R.drawable.ic_replay_10_fill else R.drawable.ic_forward_10_fill,
+    if (by < 0) "Back 10 seconds" else "Forward 10 seconds",
+    onTap = if (onTap == null || seek == null) null else { _ -> onTap(seek.skip(spec, by)) },
+    role = role,
+    size = size,
+    tile = tile,
+)
 
 private fun playIcon(playing: Boolean) = if (playing) R.drawable.ic_pause_fill else R.drawable.ic_play_fill
 private fun playWord(playing: Boolean) = if (playing) "Pause" else "Play"
@@ -749,6 +780,16 @@ private class Seek {
 
     /** The place a finger has chosen, from 0 to 1, or null while the card shows where the player is. */
     val chosen: Float? get() = if (slider.isDragging) slider.value else held
+
+    /**
+     * The tap that moves the track of [spec] by [by] milliseconds from where the card shows it. The
+     * card stays at the new place until the player answers, so quick taps add up.
+     */
+    fun skip(spec: WidgetSpec.Media, by: Long): WidgetTap {
+        val to = WidgetWords.skipTarget(positionAt(spec, System.currentTimeMillis(), this), by, spec.duration)
+        held = (to.toDouble() / spec.duration).toFloat()
+        return WidgetTap(args = WidgetWords.mediaSeek(to))
+    }
 }
 
 /**
@@ -969,7 +1010,7 @@ private val SPLIT_MEDIA_ROW = 56.dp
  * Split's media card.
  * - Large: a tile with the card's title and the position at its top, the song and the artist, and
  *   the bar at its foot; under it a row of three tiles: previous, play or pause (wider, in the
- *   card's [role] color) and next.
+ *   card's [role] color) and next. Where five fit, 10 seconds back and forward are beside play.
  * - Wide: the song's tile at the start, with the bar under the texts, and the button tiles beside
  *   it, as many as fit.
  * - Small: play or pause is the whole card.
@@ -1093,6 +1134,10 @@ private fun SplitMedia(
                         .fillMaxHeight(),
                     tile = SplitCorners.inRow(at++, tiles)
                 )
+                val skip = Modifier.width(56.dp).fillMaxHeight()
+                if (count >= 5) SkipButton(
+                    -WidgetWords.MEDIA_SKIP_MS, spec, seek, onTap, role, skip, SplitCorners.inRow(at++, tiles)
+                )
                 MediaButton(
                     playTap(spec),
                     playIcon(spec.playing),
@@ -1105,6 +1150,9 @@ private fun SplitMedia(
                         .fillMaxHeight(),
                     tile = SplitCorners.inRow(at++, tiles),
                     art = spec.cover
+                )
+                if (count >= 5) SkipButton(
+                    WidgetWords.MEDIA_SKIP_MS, spec, seek, onTap, role, skip, SplitCorners.inRow(at++, tiles)
                 )
                 if (count >= 2) MediaButton(
                     NEXT,
@@ -1121,6 +1169,7 @@ private fun SplitMedia(
             return@BoxWithConstraints
         }
         val count = buttonCount(spec, maxWidth.value.toInt(), besideText = false)
+        val tilesWidth = maxWidth
         // The top line, the song 4 dp under it, and the artist.
         val texts = labelHeight + 4.dp + linesHeight(type.titleMedium) + lineHeight
         // The slider takes the tile's bottom padding, 14 dp, into its 48.
@@ -1202,6 +1251,8 @@ private fun SplitMedia(
                     .height(SPLIT_MEDIA_ROW),
                 horizontalArrangement = Arrangement.spacedBy(gap)
             ) {
+                // Play or pause is 1.6 times as wide as the others, which are never under 48 dp: it gives way first.
+                val beside = Modifier.width(maxOf(CONTROL_MIN, (tilesWidth - gap * (count - 1)) / (count + 0.6f))).fillMaxHeight()
                 val corners = LocalCardCorners.current
                 val bottom = { first: Boolean, last: Boolean ->
                     SplitCorners.tile(
@@ -1219,10 +1270,11 @@ private fun SplitMedia(
                     onTap,
                     role,
                     mirrored = true,
-                    size = Modifier
-                        .weight(1f)
-                        .fillMaxHeight(),
+                    size = beside,
                     tile = bottom(true, false)
+                )
+                if (count >= 5) SkipButton(
+                    -WidgetWords.MEDIA_SKIP_MS, spec, seek, onTap, role, beside, bottom(false, false)
                 )
                 MediaButton(
                     playTap(spec),
@@ -1232,10 +1284,13 @@ private fun SplitMedia(
                     role,
                     strong = true,
                     size = Modifier
-                        .weight(1.6f)
+                        .weight(1f)
                         .fillMaxHeight(),
                     tile = bottom(count < 3, count < 2),
                     art = spec.cover
+                )
+                if (count >= 5) SkipButton(
+                    WidgetWords.MEDIA_SKIP_MS, spec, seek, onTap, role, beside, bottom(false, false)
                 )
                 if (count >= 2) MediaButton(
                     NEXT,
@@ -1243,9 +1298,7 @@ private fun SplitMedia(
                     "Next",
                     onTap,
                     role,
-                    size = Modifier
-                        .weight(1f)
-                        .fillMaxHeight(),
+                    size = beside,
                     tile = bottom(false, true)
                 )
             }
@@ -1300,6 +1353,9 @@ private fun NarrowSplitMedia(
     }
 }
 
+/** The least width of Shape's four buttons beside its play or pause: 48 dp each, 4 dp apart. */
+private val SHAPE_SKIPS = 204.dp
+
 /**
  * Shape's media card: play or pause is a big button in a cookie ([PlayShape]), with the song beside
  * it. A wavy bar shows the position while something plays (its wave moves on every frame while the
@@ -1309,6 +1365,8 @@ private fun NarrowSplitMedia(
  *   narrow one everything one under the other ([NarrowMedia]).
  * - Wide: the cookie, the song, and previous and next at the end where they fit.
  * - Small: the cookie alone.
+ * - Where the player can seek, 10 seconds back and forward are between previous and next in a box
+ *   with room for the four, and the position is under the bar.
  * - The track's cover fills the cookie. Where the player can seek, the bar is a slider: [SeekBar]
  *   where the box has room for it, else slim ([MediaBar]).
  * - With nothing playing, "Last played" is over the song, and the cookie is the one button.
@@ -1358,9 +1416,14 @@ private fun ShapeMedia(
         }
         val bar: @Composable (Dp) -> Unit =
             { top -> if (fraction != null) MediaBar(spec, fraction, seek, role, onTap, top) }
-        val prevNext: @Composable () -> Unit = {
-            MediaButton(PREV, R.drawable.ic_skip_next_fill, "Previous", onTap, role, mirrored = true)
-            MediaButton(NEXT, R.drawable.ic_skip_next_fill, "Next", onTap, role)
+        // Previous and next, and with [skips] 10 seconds back and forward between them.
+        val sides: @Composable (Boolean, Modifier?) -> Unit = { skips, size ->
+            MediaButton(PREV, R.drawable.ic_skip_next_fill, "Previous", onTap, role, mirrored = true, size = size)
+            if (skips) {
+                SkipButton(-WidgetWords.MEDIA_SKIP_MS, spec, seek, onTap, role, size)
+                SkipButton(WidgetWords.MEDIA_SKIP_MS, spec, seek, onTap, role, size)
+            }
+            MediaButton(NEXT, R.drawable.ic_skip_next_fill, "Next", onTap, role, size = size)
         }
         // With nothing playing, "Last played" takes the card's title's place over the song.
         val untitled = if (spec.lastPlayed) WidgetWords.LAST_PLAYED else LocalUntitled.current
@@ -1374,6 +1437,8 @@ private fun ShapeMedia(
                 val side = minOf(boxHeight, 72.dp)
                 // Previous and next need 100 dp beside the cookie and at least 96 dp of song. Not with nothing playing.
                 val both = !spec.lastPlayed && boxWidth >= 72.dp + 96.dp + 124.dp
+                // All four, where the song keeps twice as much.
+                val skips = both && WidgetWords.mediaSeeks(spec) && boxWidth >= 72.dp + 192.dp + 24.dp + SHAPE_SKIPS
                 // The 48 dp slider fits under the texts in a card made taller than one row, the slim one in one row.
                 val seeks =
                     seek != null && fraction != null && onTap != null && boxHeight >= titleHeight + lineHeight + SEEK_ROOM
@@ -1407,7 +1472,7 @@ private fun ShapeMedia(
                     )
                     else if (boxHeight >= TWO_LINES + 8.dp) bar(6.dp)
                 }
-                if (both) Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { prevNext() }
+                if (both) Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { sides(skips, null) }
             }
 
             maxWidth >= DATED_SIDE -> Row(
@@ -1415,11 +1480,18 @@ private fun ShapeMedia(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                val side = minOf(boxHeight, 104.dp, boxWidth / 3)
                 val texts = (if (untitled != null) labelHeight else 0.dp) + songHeight + lineHeight
                 // The slider over previous and next, each 48 dp, with 8 dp between them.
                 val seeks =
                     seek != null && fraction != null && onTap != null && boxHeight >= texts + SEEK_ROOM + 8.dp + CONTROL_MIN
+                // 10 seconds back and forward take the position's place beside previous and next, and the
+                // cookie gives them some room. The times then go along the slider's foot, or under the bar.
+                val timesAlong = seeks && labelHeight <= SEEK_FOOT
+                val besideSkips = boxWidth - 16.dp - SHAPE_SKIPS
+                val skips = WidgetWords.mediaSeeks(spec) && besideSkips >= 72.dp && (timesAlong ||
+                        boxHeight >= texts + (if (seeks) SEEK_ROOM else SEEK_SLIM) + labelHeight + 8.dp + CONTROL_MIN)
+                val side = minOf(boxHeight, 104.dp, if (skips) besideSkips else boxWidth / 3)
+                val times: @Composable () -> Unit = { MediaTimes(spec, now, seek) }
                 PlayShape(spec.playing, side, role, onTap, playTap(spec), spec.cover)
                 Column(Modifier.weight(1f)) {
                     Column {
@@ -1452,17 +1524,19 @@ private fun ShapeMedia(
                         fraction,
                         seek,
                         role,
-                        onTap
+                        onTap,
+                        under = times.takeIf { skips && timesAlong }
                     )
                     else bar(10.dp)
+                    if (skips && !timesAlong) times()
                     if (!spec.lastPlayed) Row(
                         Modifier.padding(top = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(if (skips) 4.dp else 8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        prevNext()
-                        Spacer(Modifier.weight(1f))
-                        if (spec.duration > 0 || spec.playing) MediaPositionOf(
+                        sides(skips, if (skips) Modifier.weight(1f).height(CONTROL_MIN) else null)
+                        if (!skips) Spacer(Modifier.weight(1f))
+                        if (!skips && (spec.duration > 0 || spec.playing)) MediaPositionOf(
                             spec,
                             now,
                             seek,
@@ -1507,6 +1581,10 @@ private fun ShapeMedia(
                         )
                     }
                 }
+                // Here too the four buttons need the position's place, so the times go under the bar.
+                val skips = WidgetWords.mediaSeeks(spec) && boxWidth >= SHAPE_SKIPS &&
+                        boxHeight >= head + (if (seeks) SEEK_ROOM else SEEK_SLIM) + labelHeight + CONTROL_MIN
+                val timesUnder = tall || skips
                 val position: @Composable () -> Unit = {
                     if (seek != null && fraction != null && onTap != null && seeks) SeekBar(
                         spec,
@@ -1516,7 +1594,7 @@ private fun ShapeMedia(
                         onTap
                     ) else bar(0.dp)
                 }
-                if (tall) Column {
+                if (timesUnder) Column {
                     position()
                     if (spec.duration > 0 && !spec.lastPlayed) MediaTimes(spec, now, seek)
                 } else position()
@@ -1524,9 +1602,9 @@ private fun ShapeMedia(
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    prevNext()
-                    Spacer(Modifier.weight(1f))
-                    if ((spec.duration > 0 && !tall) || (spec.duration <= 0 && spec.playing)) MediaPositionOf(
+                    sides(skips, if (skips) Modifier.weight(1f).height(CONTROL_MIN) else null)
+                    if (!skips) Spacer(Modifier.weight(1f))
+                    if ((spec.duration > 0 && !timesUnder) || (spec.duration <= 0 && spec.playing)) MediaPositionOf(
                         spec,
                         now,
                         seek,
