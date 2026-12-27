@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-26 Sat 09:46]
+// LAST_UPDATED: [2026-12-27 Sun 14:17]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -53,6 +53,9 @@ class PromptActions(private val host: Host) {
          * ([Completer.enterLine]). Asked on the main thread when Enter is pressed: it reads only what is in memory.
          */
         fun enterLine(text: String): String?
+
+        /** The ghost text after [text], or null ([Ghost]). */
+        fun ghost(text: String): Ghost? = null
 
         /** Runs [line] as a typed command. It is called on the command queue. */
         suspend fun run(line: String)
@@ -177,6 +180,45 @@ class PromptActions(private val host: Host) {
         host.emit(UiEvent.ScrollToBottom)
     }
 
+    /**
+     * The ghost text after what is typed ([Ghost]), or null. Only with the cursor at the end of the line, where it goes
+     * on, and not after ↑ or ↓: that line ran before.
+     */
+    fun ghost(): Ghost? {
+        val now = input
+        if (historyIndex != -1 || !now.selection.collapsed || now.selection.end != now.text.length) return null
+        return host.ghost(now.text)
+    }
+
+    /**
+     * A swipe right on the prompt: completes the line to [ghost] and runs it, or opens its app. One that needs Enter
+     * ([Ghost.runs]) only fills the prompt. [ghost] is what showed: nothing happens if the line changed since.
+     */
+    fun takeGhost(ghost: Ghost) {
+        if (ghost.typed != input.text) return
+        val app = ghost.app
+        when {
+            !ghost.runs -> setText(ghost.fill)
+            app != null -> {
+                setText("")
+                host.emit(UiEvent.ScrollToBottom)
+                host.opening { host.launch(app) }
+            }
+
+            else -> {
+                setText(ghost.line)
+                submit(asTyped = true)
+            }
+        }
+    }
+
+    /** → at the end of the line: completes it to the ghost text without running it, and true. False when there is none. */
+    fun fillGhost(): Boolean {
+        val ghost = ghost() ?: return false
+        setText(ghost.fill)
+        return true
+    }
+
     /** Inserts [text] at the cursor (for touch keys). */
     fun insert(text: String) {
         val v = input
@@ -251,7 +293,7 @@ class PromptActions(private val host: Host) {
             KeyBarKey.UP -> historyUp()
             KeyBarKey.DOWN -> historyDown()
             KeyBarKey.LEFT -> moveCursor(-1)
-            KeyBarKey.RIGHT -> moveCursor(1)
+            KeyBarKey.RIGHT -> if (!fillGhost()) moveCursor(1)
             KeyBarKey.HOME -> input = input.copy(selection = TextRange(0))
             KeyBarKey.END -> input = input.copy(selection = TextRange(input.text.length))
             KeyBarKey.ENTER -> submit()

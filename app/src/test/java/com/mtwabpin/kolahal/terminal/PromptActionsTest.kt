@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-26 Sat 09:46]
+// LAST_UPDATED: [2026-12-27 Sun 14:17]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -71,6 +71,9 @@ class PromptActionsTest {
             if (failEnter) error("bad script")
             return enter[text]
         }
+        /** The ghost text for each typed text. */
+        var ghosts: Map<String, Ghost> = emptyMap()
+        override fun ghost(text: String) = ghosts[text]
         override fun suggestions(text: String): List<Suggestion> {
             suggestionsAsked++
             return suggestions
@@ -451,6 +454,53 @@ class PromptActionsTest {
         host.eagerAliases = mapOf("gg" to "hh", "hh" to "echo chained")
         type("gg")
         assertEquals("hh", prompt.input.text)
+    }
+
+    /** A swipe on the ghost text runs the whole line as typed; one that waits for Enter only fills the prompt. */
+    @Test
+    fun aSwipeTakesTheGhostText() {
+        val runs = Ghost("tod", "o add milk", "todo add milk", runs = true)
+        val waits = Ghost("call", " mom", "call mom", runs = false)
+        host.ghosts = mapOf("tod" to runs, "call" to waits)
+        type("tod")
+        assertEquals(runs, prompt.ghost())
+        prompt.takeGhost(runs)
+        assertEquals("", prompt.input.text)
+        host.drain()
+        assertEquals(listOf("todo add milk"), host.ran)
+        // Enter's own reading of the line isn't asked: it runs as it showed.
+        assertTrue(host.enterAsked.isEmpty())
+        type("call")
+        prompt.takeGhost(waits)
+        assertEquals("call mom", prompt.input.text)
+        assertEquals(TextRange(8), prompt.input.selection)
+        // One that showed for another line does nothing.
+        prompt.takeGhost(runs)
+        assertEquals("call mom", prompt.input.text)
+        host.drain()
+        assertEquals(listOf("todo add milk"), host.ran)
+    }
+
+    /** The ghost text shows with the cursor at the end only, and not on a line from the history. → takes it there without running it. */
+    @Test
+    fun theGhostTextGoesOnFromTheEndOfTheLine() {
+        val ghost = Ghost("tod", "o add milk", "todo add milk", runs = true)
+        host.ghosts = mapOf("tod" to ghost)
+        type("tod")
+        prompt.moveCursor(-1)
+        assertNull(prompt.ghost())
+        // In the line, → moves the cursor.
+        prompt.onKeyBar(KeyBarKey.RIGHT)
+        assertEquals("tod", prompt.input.text)
+        assertEquals(TextRange(3), prompt.input.selection)
+        prompt.onKeyBar(KeyBarKey.RIGHT)
+        assertEquals("todo add milk", prompt.input.text)
+        assertTrue(host.queued.isEmpty())
+        prompt.setText("")
+        prompt.history = listOf("tod")
+        prompt.historyUp()
+        assertEquals("tod", prompt.input.text)
+        assertNull(prompt.ghost())
     }
 
     /** Line breaks in pasted text become spaces: the one line shows all of it. */

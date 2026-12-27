@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 10:09]
+// LAST_UPDATED: [2026-12-27 Sun 14:17]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -131,6 +131,7 @@ object SettingTitles {
         "keybar.row1" to "Row 1 keys",
         "keybar.row2" to "Row 2 keys",
         "prompt.height" to "Prompt height (dp)",
+        "prompt.ghost" to "Ghost text",
         "prompt.bottom-padding" to "Space under the prompt (dp)",
         "keyboard.suggestions" to "Keyboard autocorrect & suggestions",
         "keyboard.on-home" to "Open the keyboard on Home",

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-26 Sat 09:46]
+// LAST_UPDATED: [2026-12-27 Sun 14:17]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -37,6 +37,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
@@ -71,6 +72,7 @@ import androidx.compose.ui.unit.offset
 import androidx.compose.ui.unit.sp
 import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.terminal.KeyBarKey
+import com.mtwabpin.kolahal.terminal.Scramble
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.noAutofill
 import com.mtwabpin.kolahal.ui.theme.LocalBottomCorners
@@ -289,7 +291,14 @@ internal fun Prompt(
     /** The keyboard, which waits for a second tap ([promptDoubleTap]). */
     wait: KeyboardWait,
     keyboardUp: () -> Boolean,
+    configVersion: Int,
+    scramble: Scramble?,
 ) {
+    // The rest of the best match, after what is typed (`prompt.ghost`).
+    val ghost = if (previewText != null) null else rememberGhost(vm, configVersion, scramble)
+    val pull = remember { GhostPull() }
+    // Where the typed text ends in the field, in pixels. Kept without state: the field is laid out before what reads it ([GhostLine]).
+    val typedEnd = remember { floatArrayOf(0f) }
     val promptStyle = Term.promptText.copy(fontSize = (Term.fontSize + 2).sp)
     // Use drawn icons, like the header does. As text, ✕ and ⌨ come from a fallback symbol font
     // and look hand-drawn.
@@ -339,6 +348,8 @@ internal fun Prompt(
             // (as on the header). Only on the line itself: the navigation bar under it is padding
             // outside it. With both set to none the detector is not added at all, so it cannot misfire.
             .promptSwipes(onSwipeUp, onSwipeDown)
+            // A swipe right takes the ghost text while it shows; any other sideways swipe turns home's page.
+            .ghostSwipe(ghost, pull, vm::takeGhost)
             // A double tap on the empty prompt runs gesture.prompt-double-tap: anywhere on the line's
             // height, between the text field's sides, so a tap just over or under the text counts and
             // the `$` and the buttons at the end keep their own taps. The line's and the field's own
@@ -387,6 +398,8 @@ internal fun Prompt(
                 imeAction = ImeAction.Go,
             ),
             keyboardActions = KeyboardActions(onGo = { vm.submit() }),
+            onTextLayout = { typedEnd[0] = it.getCursorRect(it.layoutInput.text.length).left },
+            decorationBox = { field -> GhostLine(ghost, pull, promptStyle, { typedEnd[0] }, field) },
             modifier = Modifier.noAutofill()
                 .weight(1f)
                 // Where the field is on the line, for the double tap. Kept without state: nothing is drawn from it.
@@ -395,6 +408,7 @@ internal fun Prompt(
                     fieldSides[1] = fieldSides[0] + it.size.width
                 }
                 .testTag("prompt")
+                .ghostAction(ghost, vm::takeGhost)
                 .focusRequester(focus)
                 .onFocusChanged { onFocus(it.isFocused) }
                 .onPreviewKeyEvent { e ->
@@ -407,6 +421,9 @@ internal fun Prompt(
                         e.key == Key.DirectionDown -> {
                             vm.historyDown(); true
                         }
+
+                        // At the end of the line, as in fish. Anywhere else it moves the cursor.
+                        e.key == Key.DirectionRight && !e.isShiftPressed && !e.isCtrlPressed -> vm.fillGhost()
 
                         e.key == Key.Tab -> {
                             vm.complete(); true

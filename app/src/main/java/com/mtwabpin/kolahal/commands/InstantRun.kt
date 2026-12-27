@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:34]
+// LAST_UPDATED: [2026-12-27 Sun 14:17]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -74,19 +74,54 @@ object InstantRun {
      * So an alias such as `c = clear` can't hide a sensitive command from the check.
      */
     fun isSensitive(line: String, aliases: Map<String, String>, tty: Boolean = true): Boolean =
-        sensitiveExpanded(CommandParsing.spaces(line), aliases, tty, 0)
+        anyExpanded(CommandParsing.spaces(line), aliases, 0) { sensitiveCommand(it, tty) }
 
-    /** [isSensitive] for each command of [line]. An alias may stand for several (`a = echo hi && clear`). */
-    private fun sensitiveExpanded(line: String, aliases: Map<String, String>, tty: Boolean, depth: Int): Boolean {
+    /**
+     * Whether [line] waits for Enter when a swipe on the prompt completes it from the ghost text
+     * ([com.mtwabpin.kolahal.terminal.Ghost]): what it does is hard to undo or may cost something. That is a call, a
+     * message, code, a new wallpaper, or anything that removes or clears. These are far fewer than the lines
+     * [isSensitive] names: the whole line is there to read, and the swipe is as long as a delete's.
+     * [aliases] are expanded as there, and each command of a `&&` line counts.
+     */
+    fun waitsForEnter(line: String, aliases: Map<String, String>): Boolean =
+        anyExpanded(CommandParsing.spaces(line), aliases, 0) { command ->
+            val words = CommandParsing.words(Pipes.split(command).firstOrNull() ?: return@anyExpanded false)
+            val head = canonical(words.name)
+            command.startsWith("=") || head in LASTING || sensitiveArguments(words) ||
+                    (words.args.firstOrNull()?.lowercase() in LASTING_WORDS && !takesText(head))
+        }
+
+    /** The commands that wait for Enter whatever follows them ([waitsForEnter]). */
+    private val LASTING = setOf("call", "sms", "uninstall", "clear", "wallpaper", "update", "unalias", "lua", "js", "t")
+
+    /** Whether all that follows the command [head] is text of the user's (`echo clear the table`, `search share prices`), so no word of it does anything. */
+    private fun takesText(head: String): Boolean =
+        CommandCatalog.COMMAND_USAGES[head]?.let { UsageLine.tokens(it).getOrNull(1)?.removeSurrounding("[", "]") } in setOf("<text>", "<query>", "<place>")
+
+    /** The first words after a command, a plugin's too, that make it wait (`todo rm 3`, `crashes share`). */
+    private val LASTING_WORDS = CommandParsing.REMOVE + setOf("clear", "reset", "uninstall", "share")
+
+    /**
+     * Whether a suggested [line] still needs something typed ([UsageLine.needsMore]), by its command's usage line in
+     * [usages]. A line with a filter does: many of them take a word (`| grep`).
+     */
+    fun unfinished(line: String, usages: Map<String, String>): Boolean {
+        val command = Chains.split(CommandParsing.spaces(line)).lastOrNull() ?: return true
+        if (Pipes.split(command).size > 1) return true
+        return usages[canonical(command.trim().substringBefore(' '))]?.let { UsageLine.needsMore(command, it) } == true
+    }
+
+    /** Whether [test] holds for any command of [line], aliases expanded. An alias may stand for several (`a = echo hi && clear`). */
+    private fun anyExpanded(line: String, aliases: Map<String, String>, depth: Int, test: (String) -> Boolean): Boolean {
         val parts = Chains.split(line)
-        if (parts.size > 1) return depth > 6 || parts.any { sensitiveExpanded(it, aliases, tty, depth + 1) }
+        if (parts.size > 1) return depth > 6 || parts.any { anyExpanded(it, aliases, depth + 1, test) }
         var current = Pipes.spaced(line)
         repeat(6) {
-            if (sensitiveCommand(current, tty)) return true
+            if (test(current)) return true
             val head = current.substringBefore(' ')
             val body = aliases[head] ?: aliases[head.lowercase()] ?: return false
             current = CommandParsing.spaces(body) + " " + current.substringAfter(' ', "")
-            if (Chains.separators(current).isNotEmpty()) return sensitiveExpanded(current, aliases, tty, depth + 1)
+            if (Chains.separators(current).isNotEmpty()) return anyExpanded(current, aliases, depth + 1, test)
             current = Pipes.spaced(current)
         }
         return true // deeper than the dispatcher expands: refuse rather than guess

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 16:58]
+// LAST_UPDATED: [2026-12-27 Sun 14:17]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.tty
 
@@ -10,6 +10,7 @@ import com.mtwabpin.kolahal.terminal.Ink
  * sees, so keyboards, composition and selection work as they do anywhere else.
  * - The cursor is a block: the cell under it in inverse.
  * - Selected text is inverse; the word being composed is underlined.
+ * - After the text, dimmed, the rest of the best match ([ghost]); the cursor is on its first character.
  * - Text longer than the row scrolls by cells, as little as keeps the cursor in view ([scroll]).
  * - A secret is shown as one `•` per character ([mask]).
  * - Where the screen's rounded bottom corners cut the row, its ends move in by whole cells ([ends]).
@@ -78,6 +79,23 @@ object PromptCells {
         return first.coerceAtLeast(0)
     }
 
+    /** As much of the ghost text [rest] as [room] cells hold, cut short with `…`. Empty when fewer than three are left for more than that. */
+    fun ghost(rest: String, room: Int): String {
+        val all = columnOf(rest, rest.length)
+        if (all <= room) return rest
+        if (room < 3) return ""
+        var cells = 0
+        var i = 0
+        while (i < rest.length) {
+            val e = CellWidth.clusterEnd(rest, i)
+            val wide = shown(rest, i, e)
+            if (cells + wide > room - 1) break
+            cells += wide
+            i = e
+        }
+        return rest.substring(0, i).trimEnd() + "…"
+    }
+
     /**
      * The prompt's row, [cols] wide.
      * - [selStart] to [selEnd]: the selected characters (the end excluded), or where the cursor is
@@ -87,6 +105,8 @@ object PromptCells {
      * - [first]: the first column of the text that shows ([scroll]).
      * - [keyBarOn]: the key bar's button in the accent color, else muted.
      * - [buttons]: false for a field with no `✕` and `⌨` (a secret's).
+     * - [ghost]: what shows after the text, already cut to the room there is ([PromptCells.ghost]); [lit]: in the
+     *   text's color, once letting go of the swipe takes it.
      * - [lead], [trail]: cells left empty before the `$` and after the buttons ([ends]).
      */
     fun row(
@@ -104,6 +124,8 @@ object PromptCells {
         buttons: Boolean = true,
         lead: Int = 0,
         trail: Int = 0,
+        ghost: String = "",
+        lit: Boolean = false,
     ): HomeCells {
         val w = HomeWriter(cols)
         val clear = buttons && text.isNotEmpty()
@@ -138,6 +160,16 @@ object PromptCells {
                 }
             }
             col += cells
+            i = e
+        }
+        i = 0
+        while (i < ghost.length) {
+            val e = CellWidth.clusterEnd(ghost, i)
+            val under = cursor && !cursorDrawn && i == 0
+            val style = CellStyle.of(if (lit) Ink.FG else Ink.DIM).let { if (under) it.with(CellStyle.INVERSE) else it }
+            if (under) cursorDrawn = true
+            w.put(lead + LEAD + col - first, 0, ghost.substring(i, e), style, area)
+            col += shown(ghost, i, e)
             i = e
         }
         // At the end of the text the cursor is a block on its own cell.

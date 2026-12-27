@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-21 Sat 14:05]
+// LAST_UPDATED: [2026-12-27 Sun 14:17]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -50,6 +50,21 @@ object UsageLine {
                         choices.any { it.word == word && !it.takesValue } &&
                         choices.none { it.word != word && it.word!!.startsWith(word) }
             }
+    }
+
+    /**
+     * Returns true when [line] still needs something typed, by its command's [usage]:
+     * - an argument that the usage line asks for is missing (`open` for `open <app>`, `config set` for `… <key> <v>`); or
+     * - its last word takes a value (`feed add`).
+     * A command alone needs nothing when its first argument is in brackets (`torch [on|off]`).
+     */
+    fun needsMore(line: String, usage: String): Boolean {
+        val places = tokens(usage).drop(1)
+        val args = line.trim().lowercase().split(Regex("\\s+")).drop(1)
+        fun asked(place: String) = !place.startsWith("[")
+        if (args.isEmpty()) return places.firstOrNull()?.let(::asked) == true
+        if (places.drop(args.size).any(::asked)) return true
+        return places.getOrNull(args.size - 1)?.let { choices(it) }.orEmpty().any { it.word == args.last() && it.takesValue }
     }
 
     /** Splits on [sep] where it is not inside `[]` or `<>`. */

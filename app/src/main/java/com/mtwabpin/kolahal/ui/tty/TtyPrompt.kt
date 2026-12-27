@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-26 Sat 09:46]
+// LAST_UPDATED: [2026-12-27 Sun 14:17]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.tty
 
@@ -37,6 +37,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
@@ -67,12 +68,16 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
+import com.mtwabpin.kolahal.terminal.Ghost
 import com.mtwabpin.kolahal.terminal.Ink
 import com.mtwabpin.kolahal.terminal.KeyBarKey
 import com.mtwabpin.kolahal.terminal.tty.HeaderCells
 import com.mtwabpin.kolahal.terminal.tty.HomeCells
 import com.mtwabpin.kolahal.terminal.tty.PromptCells
+import com.mtwabpin.kolahal.ui.home.GhostPull
 import com.mtwabpin.kolahal.ui.home.KeyboardWait
+import com.mtwabpin.kolahal.ui.home.ghostAction
+import com.mtwabpin.kolahal.ui.home.ghostSwipe
 import com.mtwabpin.kolahal.ui.home.promptDoubleTap
 import com.mtwabpin.kolahal.ui.home.promptSwipes
 import com.mtwabpin.kolahal.ui.noAutofill
@@ -105,6 +110,8 @@ internal class PromptKeys(
     val onEscape: () -> Unit,
     val onClearScreen: () -> Unit,
     val onKeyBar: (KeyBarKey) -> Unit,
+    /** →: true when it completed the line to the ghost text. Otherwise the field moves the cursor. */
+    val onRight: () -> Boolean = { false },
 )
 
 /**
@@ -122,6 +129,8 @@ internal class PromptKeys(
  *   when none is set ([promptSwipes]).
  * - [onDoubleTap]: `gesture.prompt-double-tap` on the empty text field, or null when none is set
  *   ([promptDoubleTap]). Not while [readOnly]. The keyboard waits for the second tap ([wait]) unless it is up ([keyboardUp]).
+ * - [ghost]: the rest of the best match, dimmed after what is typed (`prompt.ghost`). A swipe right on the row calls
+ *   [onTakeGhost] ([ghostSwipe]).
  * Where the screen's rounded bottom corners cut the row (the keyboard down, the row at the screen's
  * bottom), the cells they would cut at its ends stay empty, 4 dp clear included, as the header's do
  * at the top ([LocalBottomCorners], [PromptCells.ends]): the `$` and the buttons move in by whole
@@ -147,6 +156,8 @@ internal fun TtyPrompt(
     onDoubleTap: (() -> Unit)?,
     wait: KeyboardWait,
     keyboardUp: () -> Boolean,
+    ghost: Ghost? = null,
+    onTakeGhost: (Ghost) -> Unit = {},
 ) {
     val frame = LocalTtyFrame.current ?: return
     val grid = frame.grid
@@ -199,11 +210,16 @@ internal fun TtyPrompt(
     val selStart = value.selection.start
     val selEnd = value.selection.end
     val comp = value.composition
-    val on = remember(text, selStart, selEnd, comp, first, frame, keyBarOn, lead, trail) {
-        PromptCells.row(text, selStart, selEnd, cursor = true, first = first, cols = frame.cols, keyBarOn = keyBarOn, compStart = comp?.start ?: -1, compEnd = comp?.end ?: -1, lead = lead, trail = trail)
+    val pull = remember { GhostPull() }
+    val rest = remember(text, ghost, first, width) { PromptCells.ghost(ghost?.rest.orEmpty(), width - (PromptCells.columnOf(text, text.length) - first)) }
+    pull.fits = rest.isNotEmpty()
+    // It has the typed text's color once letting go takes it.
+    val lit by remember(pull) { derivedStateOf { pull.armed } }
+    val on = remember(text, selStart, selEnd, comp, first, frame, keyBarOn, lead, trail, rest, lit) {
+        PromptCells.row(text, selStart, selEnd, cursor = true, ghost = rest, lit = lit, first = first, cols = frame.cols, keyBarOn = keyBarOn, compStart = comp?.start ?: -1, compEnd = comp?.end ?: -1, lead = lead, trail = trail)
     }
-    val off = remember(text, selStart, selEnd, comp, first, frame, keyBarOn, lead, trail) {
-        PromptCells.row(text, selStart, selEnd, cursor = false, first = first, cols = frame.cols, keyBarOn = keyBarOn, compStart = comp?.start ?: -1, compEnd = comp?.end ?: -1, lead = lead, trail = trail)
+    val off = remember(text, selStart, selEnd, comp, first, frame, keyBarOn, lead, trail, rest, lit) {
+        PromptCells.row(text, selStart, selEnd, cursor = false, ghost = rest, lit = lit, first = first, cols = frame.cols, keyBarOn = keyBarOn, compStart = comp?.start ?: -1, compEnd = comp?.end ?: -1, lead = lead, trail = trail)
     }
     // The cursor blinks while the prompt has the focus, and stays on while typing. It stands still
     // when the phone's animations are off, while a dialog or a sheet has the window's focus, and
@@ -242,6 +258,7 @@ internal fun TtyPrompt(
                 placed = IntRect(x, y, x + it.size.width, y + it.size.height)
             }
             .promptSwipes(onSwipeUp, onSwipeDown)
+            .ghostSwipe(ghost, pull, onTakeGhost)
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onTapPrompt)
             .drawBehind {
                 // Turned around in a right-to-left layout: the `$` on the right, the buttons on the left.
@@ -273,6 +290,8 @@ internal fun TtyPrompt(
             wait = wait,
             keyboardUp = keyboardUp,
             armed = { currentText.isEmpty() },
+            ghost = ghost,
+            onTakeGhost = onTakeGhost,
         )
         for (s in on.spots) {
             val a = when (s.id) {
@@ -316,6 +335,8 @@ private fun PromptField(
     wait: KeyboardWait? = null,
     keyboardUp: () -> Boolean = { false },
     armed: () -> Boolean = { false },
+    ghost: Ghost? = null,
+    onTakeGhost: (Ghost) -> Unit = {},
 ) {
     val m = frame.grid.metrics
     val style = gridTextStyle(frame)
@@ -356,6 +377,7 @@ private fun PromptField(
                         layout(constraints.maxWidth, height) { p.place(-first * m.cellW, (height - p.height) / 2) }
                     }
                     .testTag(tag)
+                    .ghostAction(ghost, onTakeGhost)
                     .focusRequester(focus)
                     .onFocusChanged { onFocus(it.isFocused) }
                     .onPreviewKeyEvent { e ->
@@ -363,6 +385,7 @@ private fun PromptField(
                         when {
                             e.key == Key.DirectionUp -> keys.onHistoryUp()
                             e.key == Key.DirectionDown -> keys.onHistoryDown()
+                            e.key == Key.DirectionRight && !e.isShiftPressed && !e.isCtrlPressed -> return@onPreviewKeyEvent keys.onRight()
                             e.key == Key.Tab -> keys.onComplete()
                             e.key == Key.Escape -> keys.onEscape()
                             e.key == Key.Enter || e.key == Key.NumPadEnter -> keys.onSubmit()

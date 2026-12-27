@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-26 Sat 09:49]
+// LAST_UPDATED: [2026-12-27 Sun 14:17]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -121,6 +121,15 @@ class SettingsCatalogTest {
     fun textToSpeechIsConfigOnly() {
         for (key in listOf(Keys.TTS_VOICE, Keys.TTS_SPEED)) assertTrue(key.key, key in Keys.ALL && key in Keys.CONFIG_ONLY)
         assertFalse(shownCategories(labOn = true).any { it.id == "tts" })
+    }
+
+    /** The ghost text in the prompt: on by default, and only `config` has it. */
+    @Test
+    fun theGhostTextIsConfigOnlyAndOnByDefault() {
+        assertTrue(Keys.PROMPT_GHOST in Keys.ALL)
+        assertTrue(Keys.PROMPT_GHOST in Keys.CONFIG_ONLY)
+        assertTrue(Keys.PROMPT_GHOST.default)
+        assertEquals("Ghost text", SettingTitles[Keys.PROMPT_GHOST.key])
     }
 
     /** Reminders and todos in the agenda: on by default, and set on the Agenda screen's menu, so no page of Settings has it. */

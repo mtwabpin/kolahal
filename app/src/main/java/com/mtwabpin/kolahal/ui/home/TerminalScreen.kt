@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-26 Sat 09:45]
+// LAST_UPDATED: [2026-12-27 Sun 14:17]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -589,6 +589,7 @@ fun TerminalScreen(vm: TerminalViewModel, preview: TerminalViewModel.Peek? = nul
                         onEscape = vm::escape,
                         onClearScreen = vm::clearScreen,
                         onKeyBar = vm::onKeyBar,
+                        onRight = vm::fillGhost,
                     )
                 }
                 TtyPrompt(
@@ -609,6 +610,8 @@ fun TerminalScreen(vm: TerminalViewModel, preview: TerminalViewModel.Peek? = nul
                     onDoubleTap = promptDoubleTap,
                     wait = keyboardWait,
                     keyboardUp = keyboardUp,
+                    ghost = if (preview == null) rememberGhost(vm, configVersion, scramble) else null,
+                    onTakeGhost = vm::takeGhost,
                 )
             } else Prompt(
                 vm = vm,
@@ -626,6 +629,8 @@ fun TerminalScreen(vm: TerminalViewModel, preview: TerminalViewModel.Peek? = nul
                 onDoubleTap = promptDoubleTap,
                 wait = keyboardWait,
                 keyboardUp = keyboardUp,
+                configVersion = configVersion,
+                scramble = scramble,
             )
         } }
     }
@@ -871,7 +876,7 @@ private fun PromptSuggestionList(
     val loaded by vm.suggestionsLoaded.collectAsStateWithLifecycle()
     val suggestions =
         remember(inputText, apps, maxSuggestions, commandNames, prefsVersion, contacts, loaded) {
-            vm.suggestions(inputText).take(maxSuggestions)
+            vm.rowsFor(inputText).take(maxSuggestions)
         }
     // Scrambled, a row shows its scrambled copy, and a tap or a long press goes to the real one by its key.
     val shown = remember(suggestions, scramble) {

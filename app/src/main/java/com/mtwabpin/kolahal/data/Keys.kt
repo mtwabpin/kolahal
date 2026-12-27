@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-26 Sat 09:54]
+// LAST_UPDATED: [2026-12-27 Sun 14:17]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -295,6 +295,12 @@ object Keys {
         40,
         20..72,
         "Prompt line height (dp).\nIt never gets shorter than its text"
+    )
+    /** The ghost text (`Ghost`, in terminal). Only `config` has it. */
+    val PROMPT_GHOST = ConfigKey.Bool(
+        "prompt.ghost",
+        true,
+        "Show the rest of the best match, dimmed, after what you type.\nA swipe right on the prompt completes the line and runs it"
     )
     val PROMPT_BOTTOM_PADDING = ConfigKey.Num(
         "prompt.bottom-padding",
@@ -1080,6 +1086,7 @@ object Keys {
         KEYBAR_HEIGHT,
         PROMPT_HEIGHT_TYPING,
         PROMPT_BOTTOM_PADDING,
+        PROMPT_GHOST,
         KEYBAR,
         KEYBAR2,
         THEME,
@@ -1227,6 +1234,7 @@ object Keys {
         *HEADER_MODULE_KEYS.values.flatten().toTypedArray(),
         *HEADER_TAPS.values.toTypedArray(),
         SUGGESTIONS_SAVE_LINE,
+        PROMPT_GHOST,
         COMMANDS_OFF,
         COMMANDS_ON,
         HOME_STYLE,

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-26 Sat 11:10]
+// LAST_UPDATED: [2026-12-27 Sun 14:17]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -631,6 +631,23 @@ class Completer(private val context: Context, private val data: Data) {
             if (unoffered(cmd, tty, TtyCommands.off(CommandsOff.off(config), tty))) return null
         } else if (parts.size != 2) return null
         return argumentLine(cmd, parts)
+    }
+
+    /**
+     * The ghost text after [text] in the prompt ([Ghost.of]). [rows]: its suggestions; [usages]: the usage lines of the
+     * commands offered now. As quick as [enterLine]: the history and the suggestions are in memory.
+     */
+    fun ghost(text: String, usages: Map<String, String>, rows: () -> List<Suggestion>): Ghost? = Ghost.of(
+        text, data.history, ::knows, rows,
+        waits = { InstantRun.waitsForEnter(it, appPrefs.aliases()) },
+        unfinished = { NEEDS_NUMBER.matches(it) || InstantRun.unfinished(it, usages) },
+    )
+
+    /** Whether an earlier [line] still means something: its first word is a command, an alias or a plugin's, or it is an app's name. */
+    private fun knows(line: String): Boolean {
+        val head = line.substringBefore(' ').lowercase()
+        val names = firstWords().set
+        return head in names || InstantRun.canonical(head) in names || appsRepo.searchRanked(line).firstOrNull()?.second == 0
     }
 
     /** The words of [text], split at each space. A subcommand is in lowercase, as it is when the line runs ([CommandParsing.words]). */
@@ -2173,6 +2190,14 @@ class Completer(private val context: Context, private val data: Data) {
                 "|remind (${ProductivityCommands.REMIND_NUMBERED.joinToString("|")})" +
                 "|gui todo" +
                 "|feed (rm|remove|delete|read|all|open|notify|history|every|tag|untag|fetch|refresh|on|off)) #?\\d+.*",
+            RegexOption.IGNORE_CASE
+        )
+
+        /** A line that still needs an item's number: `todo done`. */
+        private val NEEDS_NUMBER = Regex(
+            "^(todo (${ProductivityCommands.TODO_NUMBERED.joinToString("|")})" +
+                "|notes (${ProductivityCommands.NOTES_NUMBERED.joinToString("|")})" +
+                "|remind (${ProductivityCommands.REMIND_NUMBERED.joinToString("|")}))$",
             RegexOption.IGNORE_CASE
         )
 

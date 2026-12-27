@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-26 Sat 10:53]
+// LAST_UPDATED: [2026-12-27 Sun 14:17]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -1127,6 +1127,11 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
 
         // A search in the log (`/…`) never reaches Enter's run: submit keeps it in the prompt.
         override fun enterLine(text: String) = if (searchWords(text) == null) completer.enterLine(text) else null
+        // Scrambled, home shows none of the user's own words, and the ghost text is an earlier line.
+        override fun ghost(text: String): Ghost? =
+            if (!config[Keys.PROMPT_GHOST] || searchWords(text) != null || com.mtwabpin.kolahal.data.HomeScramble.get(context).seed.value != null) null
+            else completer.ghost(text, usages()) { rowsFor(text) }
+
         override suspend fun run(line: String) {
             processor.run(line)
         }
@@ -1157,6 +1162,15 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
             } || InstantRun.wholeLine(line, usages(), appPrefs.aliases(), guiPages()))
 
     fun submit() = prompt.submit()
+
+    /** The ghost text to show in the prompt now ([Ghost], `prompt.ghost`), or null. */
+    fun ghost(): Ghost? = prompt.ghost()
+
+    /** A swipe right on the prompt while [ghost] shows ([PromptActions.takeGhost]). */
+    fun takeGhost(ghost: Ghost) = prompt.takeGhost(ghost)
+
+    /** → at the end of the prompt's line ([PromptActions.fillGhost]). */
+    fun fillGhost(): Boolean = prompt.fillGhost()
 
     /**
      * Runs [line] as if it were typed at the prompt and Enter pressed, as Run again does: it shows in the log and the
@@ -1218,6 +1232,23 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
 
     /** Goes up when a list the suggestions wait for has arrived (an app's activities or shortcuts): work them out again. */
     val suggestionsLoaded: StateFlow<Int> get() = completer.loaded
+
+    /** What [rowsFor] worked out last, and what it was made from. */
+    private class Rows(val input: TextFieldValue, val from: List<Any?>, val rows: List<Suggestion>)
+
+    private var shownRows: Rows? = null
+
+    /**
+     * The [suggestions] for [text] as the list shows them. The list and the ghost text ask for the same line in the same
+     * frame, so it is worked out once; any key typed, or a list that changed, works it out again. Main thread.
+     */
+    fun rowsFor(text: String): List<Suggestion> {
+        val now = input
+        if (now.text != text) return suggestions(text)
+        val from = listOf(apps.value, commandNames.value, contacts.value, appPrefsVersion.value, suggestionsLoaded.value)
+        shownRows?.let { r -> if (r.input === now && r.from.indices.all { r.from[it] === from[it] || (from[it] is Int && r.from[it] == from[it]) }) return r.rows }
+        return suggestions(text).also { shownRows = Rows(now, from, it) }
+    }
 
     fun suggestions(text: String): List<Suggestion> {
         if (searchWords(text) == null) return completer.suggestions(text)

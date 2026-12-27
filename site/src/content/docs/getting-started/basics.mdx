@@ -58,6 +58,23 @@ Type a command, or any part of an app name, and press Enter. Kolahal reads what 
 - If you mistype a command, Kolahal shows a **"did you mean"** line. Tap it to put the corrected command in the prompt.
 - `= <expression>` is a [calculator and unit converter](/guides/web-and-calculator/).
 
+### Ghost text
+
+As you type, the prompt shows the rest of the best match in a dimmed color, as the fish shell does. Type `to`, and you may see
+`todo add milk`. **Swipe right on the prompt** to complete the line and run it. The swipe is a third of the line's width:
+once the dimmed text has the color of what you typed, let go.
+
+- The best match is the last command you ran that starts with what you typed. If there is none, it is the first suggestion that does,
+  a command or an app. When nothing continues your text, nothing shows.
+- Some lines are only completed, and you press Enter to run them: commands that are hard to undo or may cost something, such as
+  `call`, `sms`, `clear`, `uninstall`, `wallpaper` and anything that removes something (`todo rm 2`), and lines that still need
+  something typed, such as `info`.
+- `→` at the end of the line, on a keyboard or the key bar, completes it without running it.
+- While no ghost text shows, a swipe right turns [home's page](/guides/gestures/), as a swipe left always does.
+
+`config set prompt.ghost off` turns it off; Settings has no switch for it. It doesn't show while home is
+scrambled, or in the GUI style with a right-to-left layout.
+
 ### Learning the commands
 
 `help learn` teaches the commands one at a time: what a command does, and a line to try. Tap the line to put it in the
@@ -673,6 +690,7 @@ config reset keybar.row1      # back to the default row
 | --- | --- |
 | `↑` / `↓` | history |
 | `Tab` | complete with the first suggestion |
+| `→` | at the end of the line, complete to the [ghost text](#ghost-text) |
 | `Esc`, `Ctrl+U` | clear the line |
 | `Enter` | run (in a [log search](#searching-the-log), hide the keyboard) |
 | `Ctrl+L` | clear the screen |
