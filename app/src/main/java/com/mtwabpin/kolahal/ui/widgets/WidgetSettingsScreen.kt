@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-26 Sat 09:49]
+// LAST_UPDATED: [2026-12-27 Sun 13:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -139,13 +139,9 @@ internal object WidgetOptionWords {
     /** A further widget follows the script until you set a value for it. */
     const val WIDGET =
         "This widget follows the plugin's options. A value you set here is for this widget only."
-    const val NONE = "This plugin has no options. A plugin declares one with an @option line."
-    const val GONE = "The plugin is gone, so there is nothing to set."
 
-    /** What the page says for the widget [ref]. [found]: its script is there. [options]: how many options the script declares. */
-    fun note(ref: WidgetRef, found: Boolean, options: Int): String = when {
-        !found -> GONE
-        options == 0 -> NONE
+    /** What the page says for the widget [ref] of a plugin with options. */
+    fun note(ref: WidgetRef): String = when {
         ref.first -> SCRIPT
         else -> WIDGET
     }
@@ -270,7 +266,7 @@ internal object PreviewFit {
  *   shrinks to a new size with the page's motion. It stays there while the rest scrolls; a card too tall
  *   for that (a 4×4) scrolls away with the page, and the page goes back to its top when the size changes.
  * - This card: a script's options (a value saved runs the card again at once), or the Shortcuts
- *   card's commands.
+ *   card's commands. A script without options has no such group.
  * - Days: on the Agenda card, how many days it shows ([DaysGroup]).
  * - Tag: on the Todos card, All or the tag whose todos it shows ([TodoTagGroup]).
  * - Color: the card's own first (a ring), then each of the theme's roles whose color is not the
@@ -490,7 +486,7 @@ private fun CardPreview(w: PlacedWidget, pageDp: Int, fitDp: Float, vm: Terminal
  * - A script's widget: what its options are ([WidgetOptionWords]) and a row for each, as the
  *   Scripts screen has them. A tap opens the option's dialog; a value saved runs the widget again.
  *   The first widget edits the script's own options; a further one has values of its own. Its
- *   dialogs are titled with [title], the widget's name.
+ *   dialogs are titled with [title], the widget's name. A script without options has nothing here.
  * - The Shortcuts card: its commands, in their editor ([onShortcuts]).
  * Nothing for the other built-in cards.
  */
@@ -546,9 +542,11 @@ private fun ScriptOptions(vm: TerminalViewModel, ref: WidgetRef, title: String) 
     val clock24 = rememberClock24()
     var editing by remember(ref) { mutableStateOf<ScriptMeta.Option?>(null) }
 
+    // No option to set, or no plugin any more, which the card itself says: no group.
+    if (options.isEmpty()) return
     GroupHeader("This card")
     Text(
-        WidgetOptionWords.note(ref, script != null, options.size),
+        WidgetOptionWords.note(ref),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier

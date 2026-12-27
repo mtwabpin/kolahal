@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 20:25]
+// LAST_UPDATED: [2026-12-27 Sun 13:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -62,19 +62,11 @@ class WidgetTitlesTest {
         val second = com.mtwabpin.kolahal.widgets.WidgetRef("weather", "2")
         assertEquals(
             WidgetOptionWords.SCRIPT,
-            WidgetOptionWords.note(first, found = true, options = 2)
+            WidgetOptionWords.note(first)
         )
         assertEquals(
             WidgetOptionWords.WIDGET,
-            WidgetOptionWords.note(second, found = true, options = 2)
-        )
-        assertEquals(
-            WidgetOptionWords.NONE,
-            WidgetOptionWords.note(second, found = true, options = 0)
-        )
-        assertEquals(
-            WidgetOptionWords.GONE,
-            WidgetOptionWords.note(first, found = false, options = 0)
+            WidgetOptionWords.note(second)
         )
     }
 

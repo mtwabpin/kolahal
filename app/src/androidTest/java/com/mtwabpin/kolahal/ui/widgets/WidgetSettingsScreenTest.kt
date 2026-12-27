@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-26 Sat 09:49]
+// LAST_UPDATED: [2026-12-27 Sun 13:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -321,7 +321,7 @@ class WidgetSettingsScreenTest {
      * The first widget's page shows the script's own options, and a value set there is the script's.
      * Every widget that reads the script's value is filled again: the first, and a further one that
      * follows the script. A further widget with a value of its own keeps showing its own. A script
-     * with no option says so; Back returns to Arrange widgets with the card still chosen.
+     * with no option has no This card group; Back returns to Arrange widgets with the card still chosen.
      */
     @Test
     fun theFirstWidgetHasTheScriptsOptions() {
@@ -338,10 +338,12 @@ class WidgetSettingsScreenTest {
         )
         val vm = show(s, plain)
 
-        // A widget whose script declares no option says so, and has no option to set.
+        // A widget whose script declares no option starts with Color: no group for options.
         open(vm, "Wopts Plain")
-        compose.waitForText(WidgetOptionWords.NONE)
-        compose.onAllNodesWithTag("option city").fetchSemanticsNodes().let { assertTrue(it.isEmpty()) }
+        compose.waitForText("Color")
+        listOf("widget-options", "option city").forEach { tag ->
+            assertTrue(tag, compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isEmpty())
+        }
         back()
         compose.runOnIdle { assertEquals(Screen.WIDGETS, vm.screen.value) }
         compose.onNode(isSelected() and hasClickLabel("change Wopts Plain")).assertExists()
