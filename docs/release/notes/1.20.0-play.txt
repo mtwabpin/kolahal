@@ -1,0 +1,6 @@
+What's new:
+• As you type, the prompt shows how the line may go on, from what you ran before or from the suggestions. Swipe right on the prompt to complete the line and run it. Calls, messages and deletions are only filled in, and wait for Enter.
+• A widget stays in view while you change its settings.
+
+Fixed:
+• A widget's settings no longer show an empty group when its plugin has no options.
