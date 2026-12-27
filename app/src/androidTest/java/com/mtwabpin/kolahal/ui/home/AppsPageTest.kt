@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 20:27]
+// LAST_UPDATED: [2026-12-27 Sun 15:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -110,8 +110,12 @@ class AppsPageTest {
         assertTrue(count(tagged("apps-heading-letter ")) == 0)
     }
 
-    /** The nodes [matcher] finds, each with its test tag and its top on screen, from the top of the page down. */
+    /**
+     * The nodes [matcher] finds that show, each with its test tag and its top on screen, from the top of the page down.
+     * The list keeps a row or two past its end, whose bounds are empty and at 0: they would come first.
+     */
     private fun fromTop(matcher: SemanticsMatcher) = compose.onAllNodes(matcher).fetchSemanticsNodes()
+        .filter { !it.boundsInRoot.isEmpty }
         .map { it.config.getOrElseNullable(SemanticsProperties.TestTag) { null }.orEmpty() to it.boundsInRoot.top }
         .sortedBy { it.second }
 
