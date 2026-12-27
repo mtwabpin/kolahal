@@ -259,3 +259,44 @@ See [Automatic backups](/guides/backup/#automatic-backups).
 | --- | --- | --- | --- |
 | `backup.auto` | choice: `off` `daily` `weekly` | `off` | write the backup file to the folder you picked (`backup dir`), every day or every week |
 | `backup.keep` | number 1–60 | `7` | how many automatic backups the folder keeps. Older ones are deleted (only with `config`) |
+
+## Options by version
+
+The version that added each option, newest first, with the option's default today. Options that were there from
+the start, that were only renamed, or that were removed later aren't listed. The
+[release notes](https://github.com/mtwabpin/kolahal/releases) say what each one did when it was added.
+
+| Version | Options |
+| --- | --- |
+| 1.20.0 | `prompt.ghost` (`on`) |
+| 1.19.0 | `agenda.todos` (`on`), `suggestions.save-line` (`off`) |
+| 1.17.0 | `screen.shader-fps` (`60`) |
+| 1.16.0 | `screen.shader-fade` (`100`) |
+| 1.15.0 | `screen.shader-still` (`off`), `tts.voice` (empty), `tts.speed` (`1`) |
+| 1.9.0 | `commands.on` (empty) |
+| 1.8.0 | `apps.page` (`off`), `apps.layout` (`list`) |
+| 1.2.0 | `log.fresh-on-lock` (`off`) |
+| 1.1.0 | `plugins.auto-update` (`on`) |
+| 0.5.35 | `widgets.page-name` (`on`) |
+| 0.5.32 | `screen.shader-touch` (`on`), `gesture.prompt-double-tap` (`none`) |
+| 0.5.27 | `header.memory.shows` (`percent`), `header.memory.warn` (`90`), `header.memory.error` (`low`), `header.memory.label` (`mem`), `header.storage.shows` (`free`), `header.storage.warn` (`10`), `header.storage.error` (`5`), `header.storage.label` (`disk`), `header.speed.shows` (`both`), `header.speed.offline` (`dashes`), `header.temperature.unit` (`c`), `header.temperature.warn` (`android`), `header.time.hours` (`clock`), `header.time.seconds` (`off`) |
+| 0.5.20 | `log.swipe-left` (`delete`), `log.swipe-right` (`copy`), `home.pages` (empty), `widgets.corners` (`own`) |
+| 0.5.19 | `assistant.page` (`off`), `assistant.service` (`anthropic`), `assistant.model` (empty), `assistant.rich` (`on`), `assistant.instructions` (empty), `assistant.history` (`on`) |
+| 0.5.18 | `notifs.dismiss-on-delete` (`on`) |
+| 0.5.17 | `screen.saver` (`off`), `screen.saver-after` (`5`), `screen.shader` (`off`), `screen.shader-over-apps` (`off`), `home.style` (`gui`), `tty.suggestions` (`gui`), `tty.selector` (`gui`), `tty.keybar` (`gui`), `tty.quick-actions` (`gui`), `tty.menu` (`gui`), `usage.screen-time-limit` (`0`), `usage.unlock-limit` (`0`) |
+| 0.5.12 | `data.plan` (`0`), `data.start-day` (`1`), `prompt.bottom-padding` (`0`) |
+| 0.5.5 | `commands.off` (empty) |
+| 0.5.0 | `log.item-spacing` (`5`) |
+| 0.4.16 | `header.below-bar` (`on`), `header.padding` (`6`), `header.left` (`time,date`), `header.right` (`alarm,todo,battery`), `header.pinned-bar-above` (`5`), `header.pinned-bar-below` (`5`), `log.tables` (`boxed`), `log.fold` (`8`) |
+| 0.4.14 | `header.pinned-seconds` (`5`), `header.pinned-dots` (`3`) |
+| 0.4.12 | `widgets.start` (`off`) |
+| 0.4.8 | `user.name` (`kolahal`) |
+| 0.4.7 | `log.tips` (`on`), `selector.row-height` (`50`), `backup.auto` (`off`), `backup.keep` (`7`) |
+| 0.4.6 | `selector.browse` (`apps`) |
+| 0.4.5 | `log.wallpaper` (`0`), `widgets.wallpaper` (`0`) |
+| 0.4.4 | `selector.filter` (`off`), `selector.system-font` (`on`) |
+| 0.4.3 | `log.taller-taps` (`off`), `selector.side` (`right`), `selector.position` (`bottom`), `selector.letters` (`on`), `selector.actions` (`off`), `selector.icons` (`on`), `selector.aim` (`10`), `selector.aim-speed` (`100`) |
+| 0.4.1 | `theme.always-dark` (`off`), `log.keep-lines` (`5000`) |
+| 0.3.1 | `header.show` (`off`) |
+| 0.3.0 | `suggestions.wrap` (`off`) |
+| 0.2.5 | `font.sans` (`off`) |
