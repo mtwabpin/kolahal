@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-27 Sun 14:17]
+// LAST_UPDATED: [2026-12-27 Sun 14:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.tty
 
@@ -10,7 +10,7 @@ import com.mtwabpin.kolahal.terminal.Ink
  * sees, so keyboards, composition and selection work as they do anywhere else.
  * - The cursor is a block: the cell under it in inverse.
  * - Selected text is inverse; the word being composed is underlined.
- * - After the text, dimmed, the rest of the best match ([ghost]); the cursor is on its first character.
+ * - After the text, faint, the rest of the best match ([ghost]); the cursor is on its first character.
  * - Text longer than the row scrolls by cells, as little as keeps the cursor in view ([scroll]).
  * - A secret is shown as one `•` per character ([mask]).
  * - Where the screen's rounded bottom corners cut the row, its ends move in by whole cells ([ends]).
@@ -166,7 +166,12 @@ object PromptCells {
         while (i < ghost.length) {
             val e = CellWidth.clusterEnd(ghost, i)
             val under = cursor && !cursorDrawn && i == 0
-            val style = CellStyle.of(if (lit) Ink.FG else Ink.DIM).let { if (under) it.with(CellStyle.INVERSE) else it }
+            // The cursor's block keeps its own color.
+            val style = when {
+                under -> CellStyle.of(Ink.FG, flags = CellStyle.INVERSE)
+                lit -> CellStyle.of(Ink.FG)
+                else -> CellStyle.of(Ink.DIM, flags = CellStyle.FAINT)
+            }
             if (under) cursorDrawn = true
             w.put(lead + LEAD + col - first, 0, ghost.substring(i, e), style, area)
             col += shown(ghost, i, e)

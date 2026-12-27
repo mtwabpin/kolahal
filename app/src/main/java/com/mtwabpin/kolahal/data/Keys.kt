@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-27 Sun 14:17]
+// LAST_UPDATED: [2026-12-27 Sun 14:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -300,7 +300,7 @@ object Keys {
     val PROMPT_GHOST = ConfigKey.Bool(
         "prompt.ghost",
         true,
-        "Show the rest of the best match, dimmed, after what you type.\nA swipe right on the prompt completes the line and runs it"
+        "Show the rest of the best match, faint, after what you type.\nA swipe right on the prompt completes the line and runs it"
     )
     val PROMPT_BOTTOM_PADDING = ConfigKey.Num(
         "prompt.bottom-padding",

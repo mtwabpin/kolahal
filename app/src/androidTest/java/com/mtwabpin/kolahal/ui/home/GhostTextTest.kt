@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-27 Sun 14:17]
+// LAST_UPDATED: [2026-12-27 Sun 14:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -112,17 +112,17 @@ class GhostTextTest {
         val vm = show(style)
         type(vm, "echo ${word.dropLast(3)}")
         assertEquals("Run echo $word one", action())
-        // Short of a third: nothing runs, and the text stays.
-        drag(0.2f)
+        // Too short: nothing runs, and the text stays.
+        drag(0.1f)
         compose.waitForIdle()
         assertEquals("echo ${word.dropLast(3)}", vm.input.text)
-        drag(0.5f)
+        drag(0.2f)
         compose.waitUntil(5_000) { printed() == 1 }
         assertEquals("", vm.input.text)
         // For one that waits for Enter, the swipe only fills the prompt.
         type(vm, "call gho")
         assertEquals("Complete to call $word", action())
-        drag(0.5f)
+        drag(0.2f)
         compose.waitForIdle()
         assertEquals("call $word", vm.input.text)
         // Nothing left to show.

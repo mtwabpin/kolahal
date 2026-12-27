@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-27 Sun 14:17]
+// LAST_UPDATED: [2026-12-27 Sun 14:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -80,7 +80,7 @@ object InstantRun {
      * Whether [line] waits for Enter when a swipe on the prompt completes it from the ghost text
      * ([com.mtwabpin.kolahal.terminal.Ghost]): what it does is hard to undo or may cost something. That is a call, a
      * message, code, a new wallpaper, or anything that removes or clears. These are far fewer than the lines
-     * [isSensitive] names: the whole line is there to read, and the swipe is as long as a delete's.
+     * [isSensitive] names: the whole line is there to read, and the swipe is meant.
      * [aliases] are expanded as there, and each command of a `&&` line counts.
      */
     fun waitsForEnter(line: String, aliases: Map<String, String>): Boolean =

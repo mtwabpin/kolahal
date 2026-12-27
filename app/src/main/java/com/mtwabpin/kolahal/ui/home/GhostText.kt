@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-27 Sun 14:17]
+// LAST_UPDATED: [2026-12-27 Sun 14:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -35,6 +35,7 @@ import com.mtwabpin.kolahal.terminal.Ghost
 import com.mtwabpin.kolahal.terminal.Scramble
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.theme.Term
+import com.mtwabpin.kolahal.ui.tty.TtyPalette
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -51,8 +52,8 @@ internal fun rememberGhost(vm: TerminalViewModel, configVersion: Int, scramble: 
     return remember(input, configVersion, scramble, apps, commandNames, prefsVersion, contacts, loaded) { vm.ghost() }
 }
 
-/** How far a swipe right goes, as a share of the prompt's width, before letting go takes the ghost text: as far as a delete on a log line. */
-private const val TAKE_SHARE = 1f / 3
+/** How far a swipe right goes, as a share of the prompt's width, before letting go takes the ghost text: about 50 dp on a phone. A third was too long. */
+private const val TAKE_SHARE = 0.4f / 3
 
 /** The swipe that takes the ghost text, and whether the text has room to show. */
 @Stable
@@ -68,7 +69,7 @@ internal class GhostPull {
 }
 
 /**
- * A swipe right on the prompt while [ghost] shows calls [onTake] when it is let go a third of the line on. Any other
+ * A swipe right on the prompt while [ghost] shows calls [onTake] when it is let go past [TAKE_SHARE]. Any other
  * sideways drag is left to what is under the prompt, home's pager, which turns the page. It is right in a right-to-left
  * layout too: a command is written left to right there.
  */
@@ -120,15 +121,15 @@ internal fun Modifier.ghostAction(ghost: Ghost?, onTake: (Ghost) -> Unit): Modif
 }
 
 /**
- * The GUI prompt's field ([field]) with [ghost]'s text after what is typed, in [style] but dimmed. It gets lighter as the
- * swipe goes on, and has the typed text's color once letting go takes it. It is cut short with `…` at the field's end.
+ * The GUI prompt's field ([field]) with [ghost]'s text after what is typed, in [style] but faint: the muted color as faded
+ * as the log's dimmed lines, so it doesn't pass for typed text. It gets stronger as the swipe goes on, and has the typed text's color once letting go takes it. It is cut short with `…` at the field's end.
  * - [textEnd]: where the typed text ends in the field, in pixels, as the field was last laid out.
  * - It doesn't show where what is typed leaves less than about three letters for it, nor in a right-to-left layout, where
  *   the field keeps the typed text at its right end.
  */
 @Composable
 internal fun GhostLine(ghost: Ghost?, pull: GhostPull, style: TextStyle, textEnd: () -> Float, field: @Composable () -> Unit) {
-    val dim = Term.dim
+    val faint = Term.dim.copy(alpha = TtyPalette.DIM_ALPHA)
     val full = style.color
     Layout(
         content = {
@@ -136,7 +137,7 @@ internal fun GhostLine(ghost: Ghost?, pull: GhostPull, style: TextStyle, textEnd
             if (ghost != null) BasicText(
                 ghost.rest,
                 style = style,
-                color = { if (pull.armed) full else lerp(dim, full, pull.part / 2) },
+                color = { if (pull.armed) full else lerp(faint, full, pull.part / 2) },
                 maxLines = 1,
                 softWrap = false,
                 overflow = TextOverflow.Ellipsis,

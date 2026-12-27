@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-27 Sun 14:17]
+// LAST_UPDATED: [2026-12-27 Sun 14:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.tty
 
@@ -213,14 +213,16 @@ class HomeCellsTest {
         assertFalse(PromptCells.row("ls", 0, 0, cursor = false, first = 0, cols = 20, keyBarOn = false).style(2).has(CellStyle.INVERSE))
     }
 
-    /** The ghost text goes on from the typed text, dimmed, with the cursor on its first character. It is cut to the room there is. */
+    /** The ghost text goes on from the typed text, faint, with the cursor on its first character. It is cut to the room there is. */
     @Test
     fun theGhostTextFollowsWhatIsTyped() {
         val cells = PromptCells.row("to", 2, 2, cursor = true, first = 0, cols = 24, keyBarOn = false, ghost = "do add")
         assertTrue(cells.text(), cells.text().startsWith("$ todo add"))
         assertEquals(Ink.FG, cells.style(3).fg)
         assertEquals(Ink.DIM, cells.style(5).fg)
+        assertTrue(cells.style(5).has(CellStyle.FAINT))
         assertTrue(cells.style(4).has(CellStyle.INVERSE))
+        assertEquals(Ink.FG, cells.style(4).fg)
         assertFalse(cells.style(5).has(CellStyle.INVERSE))
         assertFalse(cells.style(10).has(CellStyle.INVERSE))
         // The cursor off, as it blinks: the same text. Once letting go takes it, in the typed text's color.

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-27 Sun 14:17]
+// LAST_UPDATED: [2026-12-27 Sun 14:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -6,7 +6,7 @@ import androidx.compose.runtime.Immutable
 import com.mtwabpin.kolahal.apps.AppEntry
 
 /**
- * The ghost text (`prompt.ghost`): the rest of the best match, dimmed after what is typed in the prompt, as in
+ * The ghost text (`prompt.ghost`): the rest of the best match, faint after what is typed in the prompt, as in
  * the fish shell. A swipe right on the prompt takes it ([PromptActions.takeGhost]).
  * - [typed]: the prompt's text it was made for. For any other text it says nothing.
  * - [rest]: what shows after it.
