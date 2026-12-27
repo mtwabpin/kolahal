@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-27 Sun 14:17]
+// LAST_UPDATED: [2026-12-27 Sun 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -508,7 +508,8 @@ class Completer(private val context: Context, private val data: Data) {
             val enterLaunches =
                 head !in names && head !in TtyCommands.hidden(tty) && !unofferedScript(head, tty) &&
                         (head !in CommandCatalog.SYNONYMS || cmd in off) && enterOpens(head, ranked)
-            val apps = openRows(ranked.map { it.first })
+            // `open` typed in full: the most used apps too, without a space first.
+            val apps = openRows(ranked.map { it.first } + if (cmd == "open" && cmd in names) unnamedApps() else emptyList()).distinctBy { it.key }
             // The text is already a whole command name. Enter runs it, so it is the first row. Then come
             // its options, then longer commands (`feed` offers `feed add` before `feeds`). TAB adds the space.
             val whole = if (cmd in names) {
@@ -562,10 +563,10 @@ class Completer(private val context: Context, private val data: Data) {
                 is Suggestion.App -> listOf("$head ${s.app.label}", s.line)
             }.map { it.trim().lowercase() }
         }
-        val earlier = if (cmd in APP_STATE) emptyList() else historySuggestions(text)
-        val rows = (specific + options + earlier.filterNot {
-            it.replacement.trim().lowercase() in covered
-        })
+        val earlier = (if (cmd in APP_STATE) emptyList() else historySuggestions(text)).filterNot { it.replacement.trim().lowercase() in covered }
+        // Before an app is named, the list has every app: the earlier lines (`open maps:home`) come after the first few.
+        val near = if (cmd == "open" && parts.drop(1).all { it.isBlank() }) NEAR_APPS else specific.size
+        val rows = (specific.take(near) + options + earlier + specific.drop(near))
             .filter { it !is Suggestion.Completion || it.replacement.trim() != typed }
             .distinctBy { it.key }
         // Usually Enter runs the line as typed, and no row matches that (`torch ` toggles, it isn't `torch on`).
@@ -639,9 +640,16 @@ class Completer(private val context: Context, private val data: Data) {
      */
     fun ghost(text: String, usages: Map<String, String>, rows: () -> List<Suggestion>): Ghost? = Ghost.of(
         text, data.history, ::knows, rows,
-        waits = { InstantRun.waitsForEnter(it, appPrefs.aliases()) },
+        // `hide ` with no app named yet: the first app of the list is no more than a guess, so a swipe doesn't hide it.
+        waits = { InstantRun.waitsForEnter(it, appPrefs.aliases()) || noAppYet(text) },
         unfinished = { NEEDS_NUMBER.matches(it) || InstantRun.unfinished(it, usages) },
     )
+
+    /** Whether [text] is a command that changes an app's state, with no app after it. */
+    private fun noAppYet(text: String): Boolean {
+        val words = text.trim().split(' ')
+        return words.size == 1 && InstantRun.canonical(words[0].lowercase()).let { it in APP_STATE || it == "mute" }
+    }
 
     /** Whether an earlier [line] still means something: its first word is a command, an alias or a plugin's, or it is an app's name. */
     private fun knows(line: String): Boolean {
@@ -1220,7 +1228,7 @@ class Completer(private val context: Context, private val data: Data) {
         return when (cmd) {
             "activity" -> activitySuggestions(head, parts)
             "open" -> if (arg.contains(':')) shortcutSuggestions(head, arg)
-            else appsRepo.search(arg.replace(FLAGS, "").trim()).take(cap).let(::openRows)
+            else openRows(if (arg.isBlank()) unnamedApps() else appsRepo.search(arg.replace(FLAGS, "").trim()).take(cap))
             // `unhide` and `unpin` offer only the apps they can act on, not every app.
             "shortcuts" -> shortcutApps(head, arg)
             "info", "uninstall", "hide", "unhide", "rename", "pin", "unpin" -> when (cmd) {
@@ -1247,14 +1255,7 @@ class Completer(private val context: Context, private val data: Data) {
                 }
 
                 "pin" -> appPrefs.pinned().toSet().let { pinned ->
-                    if (noName(arg)) {
-                        // Apps never opened have no use count: the list goes on A–Z after the used ones.
-                        val used = appsRepo.top(cap + pinned.size).filter { it.key !in pinned }
-                        val rest =
-                            appsRepo.apps.value.filter { !it.hidden && !it.profile.quiet && it.key !in pinned }
-                                .sortedBy { it.lower }
-                        appRows(head, (used + rest).distinctBy { it.key }.take(cap))
-                    } else appCompletions(head, arg) { it.key !in pinned }
+                    appCompletions(head, arg) { it.key !in pinned }
                 }
 
                 else -> appCompletions(head, arg)
@@ -1665,6 +1666,7 @@ class Completer(private val context: Context, private val data: Data) {
 
     /**
      * Returns `<head> <app>` completions.
+     * - Before a name is typed ([arg] is blank): the apps of [unnamedApps].
      * - If [only] is given, only apps that pass it are included.
      * - The profile flag is added when the app exists in several profiles.
      * - Apps outside the personal profile show their profile tag.
@@ -1677,9 +1679,20 @@ class Completer(private val context: Context, private val data: Data) {
     ): List<Suggestion> =
         appRows(
             head,
-            appsRepo.search(arg.replace(FLAGS, "").trim(), includeHidden = includeHidden)
+            if (arg.isBlank()) unnamedApps(only)
+            else appsRepo.search(arg.replace(FLAGS, "").trim(), includeHidden = includeHidden)
                 .filter { only == null || only(it) }.take(cap)
         )
+
+    /**
+     * The apps offered before a name is typed (`open `): the pinned and the most used ones, then the rest A–Z, as apps
+     * never opened have no use count. If [only] is given, only apps that pass it. Hidden apps are left out.
+     */
+    private fun unnamedApps(only: ((AppEntry) -> Boolean)? = null): List<AppEntry> {
+        val all = appsRepo.apps.value
+        val rest = all.filter { !it.hidden && !it.profile.quiet }.sortedBy { it.lower }
+        return (appsRepo.top(all.size) + rest).distinctBy { it.key }.filter { only == null || only(it) }.take(cap)
+    }
 
     /** `mute <app> <time>`: the apps the words name, and after an app's name and a space, how long. An app's whole name leaves only the times. */
     private fun muteRows(head: String, parts: List<String>): List<Suggestion> {
@@ -2116,6 +2129,9 @@ class Completer(private val context: Context, private val data: Data) {
          * history would offer an app that is hidden already. The rows offer only the apps each can change.
          */
         private val APP_STATE = setOf("hide", "unhide", "pin", "unpin")
+
+        /** The apps after `open ` that come before the earlier lines. */
+        private const val NEAR_APPS = 3
 
         /** `feed <sub> <id>`: the subcommands that take a feed. */
         private val FEED_ID_SUBCOMMANDS = setOf(

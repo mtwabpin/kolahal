@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-26 Sat 13:12]
+// LAST_UPDATED: [2026-12-27 Sun 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -156,6 +156,37 @@ class CompleterTest {
         completer.suggestions("shortcuts ${app.label.take(2)}")
         Thread.sleep(500)
         assertEquals(asked, completer.loaded.value)
+    }
+
+    /**
+     * The commands that take an app offer apps before a letter of a name is typed, `open` also before its
+     * space. A hidden app is not among them. An earlier line comes after the first three apps, and nothing
+     * is hidden by a swipe while no app is named.
+     */
+    @Test
+    fun appCommandsOfferAppsAtOnce() {
+        fun opened(text: String) = completer.suggestions(text).filterIsInstance<Suggestion.App>()
+        val shown = apps.apps.value.filter { !it.hidden && !it.profile.quiet }
+        assertTrue(shown.size.toString(), shown.size > 5)
+        for (text in listOf("open", "open ")) {
+            val rows = opened(text)
+            assertTrue("$text: $rows", rows.size >= 5 && rows.none { it.app.hidden })
+            assertEquals("$text: no app twice", rows.size, rows.distinctBy { it.app.key }.size)
+        }
+        // Enter on `open` alone still runs `open`: it is the first row.
+        assertEquals("open", (completer.suggestions("open").first() as Suggestion.Completion).replacement.trim())
+        for (cmd in listOf("info", "hide", "uninstall", "rename", "mute", "pin", "shortcuts")) {
+            val rows = completer.suggestions("$cmd ").filterIsInstance<Suggestion.Completion>().filter { it.app != null }
+            assertTrue("$cmd: $rows", rows.isNotEmpty() && rows.none { it.app!!.hidden } && rows.all { it.replacement.startsWith("$cmd ") })
+        }
+        history = listOf("open somewhere:else")
+        val rows = completer.suggestions("open ")
+        assertEquals(3, rows.indexOfFirst { it is Suggestion.Completion && it.replacement == "open somewhere:else" })
+        history = emptyList()
+        for (text in listOf("hide ", "mute ")) {
+            val ghost = completer.ghost(text, emptyMap()) { completer.suggestions(text) }
+            assertTrue("$text: $ghost", ghost == null || !ghost.runs)
+        }
     }
 
     /**
