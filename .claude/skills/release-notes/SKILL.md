@@ -58,11 +58,26 @@ mapping zip line). The detail goes here: commands and settings in backticks, a s
 it helps, what was renamed under Changed. Even here, start each item with what it does in plain
 words before the command.
 
+**New config options.** When a version adds config options, its GitHub notes list every one of them with its
+default, in a part of its own called `## New config options`, just before the line about the mapping zip.
+`node tools/new-options.mjs` prints the table: the option, its default, what it does, and a `config set` line
+that changes it. Then:
+
+- rewrite each description in plain words, one sentence or two, and fill in the values;
+- leave out options of Lab features and those kept undocumented on purpose; list a Lab option in the
+  version where its feature leaves the Lab;
+- a renamed option isn't new: it goes under Changed;
+- say when Google Play's build doesn't have an option, or has another default;
+- leave the part out when there is nothing new.
+
+The Play and Discord notes still name no options.
+
 ## Before you're done
 
 1. Read each short file as someone who has never used Kolahal. Is every line clear without the
    app in front of you? If a line needs a command to make sense, rewrite it.
 2. Check every line against the code, not the commit subjects: names as the app shows them, where
    things are, what a feature really does.
-3. Count: Play under 500 characters (`wc -m`), Discord under 1,800.
-4. Show the maintainer the short notes before the release.
+3. Run `node tools/new-options.mjs`: every option it prints is in the GitHub notes with its default.
+4. Count: Play under 500 characters (`wc -m`), Discord under 1,800.
+5. Show the maintainer the short notes before the release.

@@ -13,6 +13,8 @@ the commit line the workflow now adds):
 - the two APKs (the full build and the Play build) and what each has;
 - **What's new**, in plain words;
 - **Fixed**, when there is something;
+- **New config options**, when the version adds any: a table with each option, its default, what it does and how to
+  change it (`node tools/new-options.mjs` prints it);
 - a line saying the mapping zip is only for reading crash reports.
 
 Google Play asks for its own short "What's new" (500 characters at most). Keep it beside the notes
