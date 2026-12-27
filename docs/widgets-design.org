@@ -102,7 +102,8 @@ Built, and not in the design:
   Remove on each widget.
 - *A card's own page* ([[src:ui/widgets/WidgetSettingsScreen.kt::fun WidgetSettingsScreen][WidgetSettingsScreen]], =Screen.WIDGET_SETTINGS=), from Settings in the toolbar, or as
   the picker places a further widget of a script with options. The card is at the top, live and at
-  its real size; one taller than 40% of the room scrolls away with the page. Then This card (a
+  its real size, and stays there while the rest scrolls; one taller than about a third of the room shrinks to that as
+  the page scrolls (=CardShrink= in =CardPreview.kt=). In a short window it scrolls with the page. Then This card (a
   script's options, a value saved running the card again; left out when it has none; Shortcuts' editor), Color, Shape (in the
   Shape look, for a card with a choice), What shows (Name and Icon, where the card has them, and
   Last updated on a script's card: =WidgetParts.offered=) and Reset to default (color, shape, what shows; not the options,

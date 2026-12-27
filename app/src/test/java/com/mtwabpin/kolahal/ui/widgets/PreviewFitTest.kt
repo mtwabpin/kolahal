@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 11:47]
+// LAST_UPDATED: [2026-12-27 Sun 14:02]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -44,6 +44,24 @@ class PreviewFitTest {
                 assertTrue("$size on $pageDp is drawn smaller than it fits", s == 1f || w * s >= pageDp - 0.01f || h * s >= room - 0.01f)
             }
         }
+    }
+
+    /** A tall card leaves the first heading in view; in a short window, where it scrolls away, only its line. */
+    @Test
+    fun aTallCardLeavesRoomForTheSettings() {
+        assertEquals(504f, PreviewFit.atTop(600f, short = false), 0f)
+        assertEquals(144f, PreviewFit.atTop(200f, short = true), 0f)
+        assertEquals("a card is never drawn lower than this", PreviewFit.LEAST_DP, PreviewFit.atTop(120f, short = false), 0f)
+    }
+
+    /** A scrolled page leaves a tall card its share of the page, and a low one its size. */
+    @Test
+    fun aCardLosesWhatIsOverItsShare() {
+        assertEquals(0f, PreviewFit.loss(93f, 600f), 0f)
+        assertEquals(0f, PreviewFit.loss(168f, 600f), 0.001f)
+        assertEquals(26f, PreviewFit.loss(194f, 600f), 0.001f)
+        assertEquals(228f, PreviewFit.loss(396f, 600f), 0.001f)
+        assertEquals("on a small page it keeps the least height", 12f, PreviewFit.loss(100f, 200f), 0.001f)
     }
 
     /** A card with no size yet is drawn as it is. */

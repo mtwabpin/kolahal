@@ -1,8 +1,7 @@
-// LAST_UPDATED: [2026-12-27 Sun 13:48]
+// LAST_UPDATED: [2026-12-27 Sun 14:02]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -16,11 +15,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
@@ -49,23 +46,18 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -78,7 +70,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mtwabpin.kolahal.data.StyledText.ColorRole
@@ -232,27 +223,6 @@ internal object WidgetSettingsWords {
     fun subtitle(what: String, size: String, look: WidgetLook): String = "$what · $size · ${look.label}"
 }
 
-/** A card taller than this share of the page's room scrolls with the page; a lower one stays at the top. */
-private const val PINNED_SHARE = 0.4f
-
-/** How the card shows on its settings page ([CardPreview]). */
-internal object PreviewFit {
-    /** The space around the card and the line under it, in dp. */
-    const val AROUND_DP = 56
-
-    /** The least height the card is scaled down to, in dp: with less room, the card scrolls with the page. */
-    const val LEAST_DP = 88f
-
-    /**
-     * How much the card, [width] by [height] dp, is drawn scaled down so all of it shows in a room [roomWidth]
-     * by [roomHeight] dp: 1 when it fits at its real size, less when it doesn't. It keeps the card's shape.
-     */
-    fun scale(width: Float, height: Float, roomWidth: Float, roomHeight: Float): Float {
-        if (width <= 0f || height <= 0f) return 1f
-        return minOf(1f, roomWidth / width, roomHeight / height).coerceAtLeast(0f)
-    }
-}
-
 /**
  * The settings page of one of Kolahal's own cards ([TerminalViewModel.widgetSettingsKey]), opened
  * from its Settings button in Arrange widgets, or as the picker places a further widget of a
@@ -263,8 +233,10 @@ internal object PreviewFit {
  *   Size is under the card and scrolls with it, and the top bar is folded: they would leave no room for the rest.
  * - At the top, the card itself, live and at its real size, as on the widgets page; a card larger than the
  *   page's room is drawn scaled down to fit it ([PreviewFit]). It changes as choices are made, and grows or
- *   shrinks to a new size with the page's motion. It stays there while the rest scrolls; a card too tall
- *   for that (a 4×4) scrolls away with the page, and the page goes back to its top when the size changes.
+ *   shrinks to a new size with the page's motion. It always stays there while the rest scrolls, so a choice
+ *   further down is seen on it: a card taller than about a third of the page shrinks to that as the page
+ *   scrolls ([CardShrink]), and the page goes back to its top when such a card's size changes. In a short
+ *   window the card scrolls with the page.
  * - This card: a script's options (a value saved runs the card again at once), or the Shortcuts
  *   card's commands. A script without options has no such group.
  * - Days: on the Agenda card, how many days it shows ([DaysGroup]).
@@ -369,29 +341,26 @@ fun WidgetSettingsScreen(vm: TerminalViewModel) {
                 // The room between the top bar and the Size bar, or the window's end without that bar.
                 val room = maxHeight
                 val pageDp = maxWidth.value.toInt() - 2 * WidgetLayout.GAP_DP
-                // The card and the space around it and its line.
-                val pinned = !short && (w.heightDp + PreviewFit.AROUND_DP).dp <= room * PINNED_SHARE
-                // The room the card has: a card taller is drawn smaller, so all of it shows.
-                val fitDp = maxOf(room.value - PreviewFit.AROUND_DP, PreviewFit.LEAST_DP)
-                // Movable, so a card that grows past the share and leaves the pinned place keeps its motion.
-                val movable = remember(vm) {
-                    movableContentOf { card: PlacedWidget, dp: Int, fit: Float -> CardPreview(card, dp, fit, vm) }
-                }
-                val preview = @Composable { movable(w, pageDp, fitDp) }
+                // The height the card may have: a taller one is drawn smaller, so all of it shows.
+                val fitDp = PreviewFit.atTop(room.value, short)
                 // Not kept from one opening to the next, as a saved scroll position would be: each card's page opens at its top.
                 val scroll = remember { ScrollState(0) }
-                // A new size shows the card: a card that goes into the scroll is at its top, and the page goes there.
-                LaunchedEffect(w.span, w.heightDp) { if (!pinned) scroll.scrollTo(0) }
+                val shrink = remember { CardShrink(scroll) }
+                // A new size shows at its full height, which a card that shrinks has at the page's top.
+                val shrinks = short || PreviewFit.loss(minOf(w.heightDp.toFloat(), fitDp), room.value) > 0f
+                LaunchedEffect(w.span, w.heightDp) { if (shrinks) scroll.animateScrollTo(0) }
                 Column(Modifier.fillMaxSize()) {
-                    if (pinned) preview()
+                    if (!short) CardPreview(w, pageDp, fitDp, room.value, shrink, vm)
                     Column(
                         Modifier
                             .weight(1f)
                             .testTag("widget-settings-list")
                             .verticalScroll(scroll)
+                            .then(if (short) Modifier else Modifier.underShrinking(shrink))
                             .padding(bottom = 16.dp)
                     ) {
-                        if (!pinned) preview()
+                        if (short) CardPreview(w, pageDp, fitDp, room.value, shrink = null, vm)
+                        PreviewLine()
                         if (short) sizes(Modifier)
                         Column(Modifier.padding(horizontal = 16.dp)) {
                             ThisCard(vm, w, ref, title) { shortcutsEditor = true }
@@ -423,61 +392,6 @@ fun WidgetSettingsScreen(vm: TerminalViewModel) {
             }
         }
         if (shortcutsEditor) ShortcutsEditor(vm) { shortcutsEditor = false }
-    }
-}
-
-/**
- * The card [w] at its real size on a page [pageDp] wide, live, on the page's ground, with a line
- * under it. A card taller than [fitDp] is drawn scaled down to that height ([PreviewFit]), laid out at its
- * real size, so it looks as on the page. It takes no taps; a screen reader hears it as the card says itself.
- */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class) // motionScheme
-@Composable
-private fun CardPreview(w: PlacedWidget, pageDp: Int, fitDp: Float, vm: TerminalViewModel) {
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .padding(horizontal = WidgetLayout.GAP_DP.dp, vertical = 8.dp)
-            .testTag("widget-preview"),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        // The card alone on the page, no stage around it: its corners are the ones widgets.corners gives every
-        // card ([rememberCardCorners]), and a frame of other corners around it would say otherwise.
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .padding(vertical = 4.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            // A new size grows or shrinks the card with the theme's spatial motion; at once with animations off.
-            val spatial = MaterialTheme.motionScheme.defaultSpatialSpec<Dp>()
-            val width by animateDpAsState(WidgetLayout.widthDp(pageDp, w.span).dp, spatial, label = "card width")
-            val height by animateDpAsState(w.heightDp.dp, spatial, label = "card height")
-            val fit = PreviewFit.scale(width.value, height.value, pageDp.toFloat(), fitDp)
-            Box(Modifier.size(width * fit, height * fit).testTag("widget-preview-card")) {
-                Box(
-                    Modifier
-                        .wrapContentSize(AbsoluteAlignment.TopLeft, unbounded = true)
-                        .requiredSize(width, height)
-                        .graphicsLayer {
-                            scaleX = fit
-                            scaleY = fit
-                            transformOrigin = TransformOrigin(0f, 0f)
-                        }
-                ) {
-                    // A shape or a color chosen below settles here as on the widgets page.
-                    CompositionLocalProvider(LocalArranging provides true) {
-                        SourceWidget(w, height, actions = null, feed = vm.widgetFeed)
-                    }
-                }
-            }
-        }
-        Text(
-            WidgetSettingsWords.PREVIEW,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 8.dp),
-        )
     }
 }
 

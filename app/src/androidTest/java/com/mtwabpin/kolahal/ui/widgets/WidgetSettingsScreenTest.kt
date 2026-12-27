@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-27 Sun 13:48]
+// LAST_UPDATED: [2026-12-27 Sun 14:02]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -44,6 +44,9 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.IntSize
@@ -825,10 +828,50 @@ class WidgetSettingsScreenTest {
             drawn.left >= outer.left - e && drawn.right <= outer.right + e && drawn.top >= outer.top - e && drawn.bottom <= outer.bottom + e
         }
         assertTrue("the card $drawn is out of its place $place", inside(place))
-        assertTrue("the card $drawn is out of the page's view $list", inside(list))
+        // In a short window the card is in the list; else over it, and the list still shows.
+        if (height != null) assertTrue("the card $drawn is out of the page's view $list", inside(list))
+        else assertTrue("the settings $list have no room under the card $drawn", list.top >= drawn.bottom && list.bottom - list.top >= 48.dp)
         assertTrue("the card $drawn is out of the screen $screen", inside(screen))
         assertTrue("the card $drawn is under the sizes $sizes", drawn.bottom <= sizes.top + 1.dp)
         assertTrue("the card has no size", drawn.right > drawn.left && drawn.bottom > drawn.top)
+    }
+
+    /**
+     * The card stays over the settings to the end of the page: a tall one gets lower as the page scrolls and keeps
+     * its shape, and at the top it has its size again. A drag on the card scrolls the page too.
+     */
+    @Test
+    fun theCardStaysInViewWhileThePageScrolls() {
+        placeFresh(WidgetSource.BATTERY, WidgetSize.S4X4)
+        val vm = show()
+        open(vm, WidgetSource.builtinTitle(WidgetSource.BATTERY)!!)
+        fun card() = compose.onNodeWithTag("widget-preview-card").assertIsDisplayed().getUnclippedBoundsInRoot()
+        fun height(r: DpRect) = r.bottom - r.top
+        fun shape(r: DpRect) = (r.right - r.left) / height(r)
+        fun list() = compose.onNodeWithTag("widget-settings-list").getUnclippedBoundsInRoot()
+        val whole = card()
+        val room = list().bottom - whole.top
+
+        compose.onNodeWithTag("reset-own").performScrollTo()
+        compose.waitForIdle()
+        val small = card()
+        assertEquals("the card moved up or down", whole.top.value, small.top.value, 1f)
+        assertTrue("the card is still ${height(small)} of $room", height(small) <= room * 0.4f)
+        assertEquals("the card lost its shape", shape(whole), shape(small), 0.02f)
+        assertTrue("the settings begin over the card", list().top >= small.bottom)
+        compose.onNodeWithTag("reset-own").assertIsDisplayed()
+
+        // Back up: the first color is in view under the card, not behind it.
+        compose.onNodeWithTag("color own").performScrollTo().assertIsDisplayed()
+        assertTrue("the color is behind the card", compose.onNodeWithTag("color own").getUnclippedBoundsInRoot().top >= card().bottom)
+
+        compose.onNodeWithTag("widget-preview").performTouchInput { swipeDown() }
+        compose.onNodeWithTag("widget-preview").performTouchInput { swipeDown() }
+        compose.waitForIdle()
+        assertEquals("the card isn't at its size again", height(whole).value, height(card()).value, 1f)
+        compose.onNodeWithTag("widget-preview").performTouchInput { swipeUp() }
+        compose.waitForIdle()
+        assertTrue("a drag on the card didn't scroll the page", height(card()) < height(whole))
     }
 
     /**
