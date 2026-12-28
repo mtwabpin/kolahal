@@ -233,6 +233,8 @@ ships (the release notes then say what changed).
   test has to build all of it, which starts the media listener, a receiver and the log's reload.
   26 one-line relays to =RequestActions= for permissions, pickers and files stay in the view model.
   =terminal/TerminalViewModel.kt= is 1771 lines on 22 November 2026.
+- On 28 December 2026: 101 functions in 51 ui files, and =WholeViewModelTest= fails when a new file joins them. Narrow the
+  others when they are edited anyway, and take each off its list.
 - Fix: give each Material screen only the part it uses (=vm.scriptActions=, =vm.config=, or a small
   interface), as =ScriptActions= and =LogLineActions= already do with their =Host=.
 - Remark:
