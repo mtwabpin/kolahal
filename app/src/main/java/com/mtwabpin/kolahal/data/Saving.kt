@@ -1,10 +1,11 @@
-// LAST_UPDATED: [2026-12-28 Mon 18:22]
+// LAST_UPDATED: [2026-12-28 Mon 18:26]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
 import android.database.sqlite.SQLiteFullException
 import kotlinx.coroutines.CancellationException
 import java.io.File
+import java.io.FileOutputStream
 import java.io.IOException
 
 /**
@@ -46,14 +47,17 @@ object Saving {
 
     /**
      * Writes [text] to [file], and makes its folder first when there is none. The text goes to a file
-     * beside it (`name.part`), which then takes its name. A write that fails throws, and leaves
-     * [file] as it was.
+     * beside it (`name.part`), is forced to the disk, and then takes its name: after a power loss there is the
+     * old file or the new one, never an empty one. A write that fails throws, and leaves [file] as it was.
      */
     fun file(file: File, text: String) {
         file.parentFile?.mkdirs()
         val part = File(file.path + ".part")
         try {
-            part.writeText(text)
+            FileOutputStream(part).use { out ->
+                out.write(text.toByteArray())
+                out.fd.sync()
+            }
             if (!part.renameTo(file)) throw IOException("${file.name} can't be written")
         } catch (e: Exception) {
             part.delete()

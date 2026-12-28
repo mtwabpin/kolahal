@@ -1,7 +1,8 @@
-// LAST_UPDATED: [2026-11-21 Sat 14:05]
+// LAST_UPDATED: [2026-12-28 Mon 18:26]
 // REVIEWED: no
 package com.mtwabpin.kolahal.documents
 
+import com.mtwabpin.kolahal.data.Saving
 import com.mtwabpin.kolahal.data.sha256Hex
 import org.json.JSONObject
 import java.io.File
@@ -40,17 +41,10 @@ class Drafts(private val dir: File) {
         JSONObject().put("uri", d.uri).put("name", d.name).put("time", d.time)
             .apply { d.base?.let { put("base", it) } }
 
-    /** Writes [draft], replacing the document's earlier one. The file is written whole or not at all. */
+    /** Writes [draft], replacing the document's earlier one. The file is written whole or not at all ([Saving.file]). */
     @Synchronized
     fun write(draft: Draft) {
-        dir.mkdirs()
-        val target = file(draft.uri)
-        val tmp = File(dir, target.name + ".tmp")
-        tmp.writeText(header(draft).toString() + "\n" + draft.text)
-        if (!tmp.renameTo(target)) {
-            tmp.delete()
-            throw java.io.IOException("can't keep the draft")
-        }
+        Saving.file(file(draft.uri), header(draft).toString() + "\n" + draft.text)
     }
 
     /** The document's draft, or null when it has none (or its file can't be read). */
