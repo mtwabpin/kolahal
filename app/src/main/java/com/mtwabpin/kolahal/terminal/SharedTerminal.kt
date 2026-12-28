@@ -1,10 +1,9 @@
-// LAST_UPDATED: [2026-12-25 Fri 03:21]
+// LAST_UPDATED: [2026-12-28 Mon 18:27]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
 import android.app.Activity
 import android.app.Application
-import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
@@ -50,7 +49,7 @@ object SharedTerminal {
     private fun model(app: Application): TerminalViewModel {
         val factory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
-            override fun <T : ViewModel> create(modelClass: Class<T>): T = TerminalViewModel(app, SavedStateHandle()) as T
+            override fun <T : ViewModel> create(modelClass: Class<T>): T = TerminalViewModel(app) as T
         }
         return ViewModelProvider(store, factory)[KEY, TerminalViewModel::class.java]
     }

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:34]
+// LAST_UPDATED: [2026-12-28 Mon 18:27]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -6,7 +6,6 @@ import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.net.Uri
 import androidx.core.content.edit
-import androidx.lifecycle.SavedStateHandle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.work.WorkInfo
@@ -63,10 +62,9 @@ class ScriptActionsTest {
     @get:Rule
     val shared = com.mtwabpin.kolahal.SharedPlugins()
     private val host = RecordingHost()
-    private val state = SavedStateHandle()
     private val scope = CoroutineScope(SupervisorJob())
     private val list = MutableStateFlow<List<Script>>(emptyList())
-    private val actions = ScriptActions(context, state, scope, list, host)
+    private val actions = ScriptActions(context, scope, list, host)
     private val files = File(context.cacheDir, "script-actions-test")
 
     private val names = listOf(

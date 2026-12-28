@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-28 Mon 18:20]
+// LAST_UPDATED: [2026-12-28 Mon 18:27]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -15,7 +15,6 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.core.content.edit
 import androidx.core.net.toUri
 import androidx.lifecycle.AndroidViewModel
-import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import com.mtwabpin.kolahal.PlainStart
 import com.mtwabpin.kolahal.apps.AppEntry
@@ -110,7 +109,7 @@ internal fun withNewCommands(
 }
 
 @OptIn(kotlinx.coroutines.FlowPreview::class, kotlinx.coroutines.ExperimentalCoroutinesApi::class)
-class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
+class TerminalViewModel(app: Application) :
     AndroidViewModel(app), TerminalUi {
     private val context: Context get() = getApplication()
 
@@ -236,7 +235,7 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
     }
 
     /** The actions that the script screens perform on scripts: switches, timers, keys, options, files and installs. */
-    val scriptActions = ScriptActions(app, state, viewModelScope, scriptList, actionsHost)
+    val scriptActions = ScriptActions(app, viewModelScope, scriptList, actionsHost)
 
     /** The actions of the Shaders screen and of Get shaders. */
     val shaderActions = ShaderActions(app, scriptActions, actionsHost)

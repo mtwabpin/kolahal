@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 04:01]
+// LAST_UPDATED: [2026-12-28 Mon 18:27]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -6,7 +6,6 @@ import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.net.Uri
 import androidx.core.content.edit
-import androidx.lifecycle.SavedStateHandle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.mtwabpin.kolahal.ConfigReset
@@ -55,7 +54,6 @@ class BackupActionsTest {
     private val scope = CoroutineScope(SupervisorJob())
     private val scripts = ScriptActions(
         context,
-        SavedStateHandle(),
         scope,
         MutableStateFlow<List<Script>>(emptyList()),
         host

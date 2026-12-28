@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 16:43]
+// LAST_UPDATED: [2026-12-28 Mon 18:27]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -59,7 +59,6 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
-import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
@@ -722,7 +721,7 @@ class NightPluginsTest {
             lateinit var vm: TerminalViewModel
             val factory = object : ViewModelProvider.Factory {
                 @Suppress("UNCHECKED_CAST")
-                override fun <T : ViewModel> create(modelClass: Class<T>): T = TerminalViewModel(app, SavedStateHandle()) as T
+                override fun <T : ViewModel> create(modelClass: Class<T>): T = TerminalViewModel(app) as T
             }
             instrumentation.runOnMainSync { vm = ViewModelProvider(store, factory)["night", TerminalViewModel::class.java] }
             eventually(5_000) { vm.widgetScripts.value?.containsKey(p.name) == true }

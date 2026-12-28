@@ -1,11 +1,10 @@
-// LAST_UPDATED: [2026-12-26 Sat 09:46]
+// LAST_UPDATED: [2026-12-28 Mon 18:27]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
 import android.content.Context
 import android.net.Uri
 import androidx.core.content.edit
-import androidx.lifecycle.SavedStateHandle
 import com.mtwabpin.kolahal.commands.CommandParsing
 import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogKind
@@ -48,7 +47,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.IOException
 
-private const val KEY_PENDING_EXPORT = "pending_export"
 private const val KEY_BANNER_HIDDEN = "banner_hidden"
 
 /**
@@ -61,7 +59,6 @@ private const val KEY_BANNER_HIDDEN = "banner_hidden"
  */
 class ScriptActions(
     private val context: Context,
-    private val state: SavedStateHandle,
     private val scope: CoroutineScope,
     private val scriptList: MutableStateFlow<List<Script>>,
     private val host: Host,
@@ -336,20 +333,17 @@ class ScriptActions(
      * The script, by its id, that waits for the "save as" picker. The window that opened the picker
      * keeps it in its saved state, so it survives process death ([com.mtwabpin.kolahal.ui.WindowAsks.start]).
      */
-    var pendingExport: Long?
-        get() = state.get<Long>(KEY_PENDING_EXPORT)
-        set(value) {
-            if (value == null) state.remove<Long>(KEY_PENDING_EXPORT) else state[KEY_PENDING_EXPORT] = value
-        }
+    @Volatile
+    var pendingExport: Long? = null
 
     /** Remembers the script that waits for the "save as" picker ([pendingExport]). */
     fun beginExportScript(s: Script) {
-        state[KEY_PENDING_EXPORT] = s.id
+        pendingExport = s.id
     }
 
     fun finishExportScript(uri: Uri?) {
-        val id = state.get<Long>(KEY_PENDING_EXPORT) ?: return
-        state.remove<Long>(KEY_PENDING_EXPORT)
+        val id = pendingExport ?: return
+        pendingExport = null
         if (uri == null) return
         fileOp("export") {
             val s = scripts.byId(id) ?: throw IllegalStateException("plugin was deleted")

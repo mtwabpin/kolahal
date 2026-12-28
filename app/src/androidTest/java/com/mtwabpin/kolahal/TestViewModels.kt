@@ -1,11 +1,10 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:24]
+// LAST_UPDATED: [2026-12-28 Mon 18:27]
 // REVIEWED: no
 package com.mtwabpin.kolahal
 
 import android.app.Application
 import android.content.Context
 import android.os.Looper
-import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
@@ -38,7 +37,7 @@ class TestViewModels : ExternalResource() {
         val factory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T =
-                TerminalViewModel(app, SavedStateHandle()) as T
+                TerminalViewModel(app) as T
         }
         return ViewModelProvider(store, factory)["vm${made++}", TerminalViewModel::class.java]
     }
