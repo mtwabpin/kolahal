@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 20:03]
+// LAST_UPDATED: [2026-12-28 Mon 18:20]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -107,6 +107,29 @@ class ScriptPermissionsTest {
         assertEquals(RunStop.Denied(ScriptAccess.INTERNET, "internet is off for this plugin"), host.stoppedBy)
         val lua = luaError("termux.run('uptime')", offline())
         assertTrue("$lua", lua.orEmpty().contains("internet is off for this plugin"))
+    }
+
+    /** A switch turned off while a run goes on counts from its next call, whatever the access. So does deleting the plugin. */
+    @Test
+    fun aSwitchTurnedOffCountsWhileTheRunGoesOn() {
+        val scripts = com.mtwabpin.kolahal.data.ScriptRepository.get(context)
+        val uses = listOf("todos", "notes", "clipboard", "notifications", "backup", ScriptAccess.INTERNET)
+        val s = scripts.create("permnow${System.nanoTime() % 100_000}", com.mtwabpin.kolahal.data.ScriptLang.LUA, "-- @uses ${uses.joinToString()}\nlog('x')")
+        try {
+            uses.forEach { scripts.setAccess(s.id, it, true) }
+            val host = HostApi(context, s.name, scriptId = s.id, notifyEnabled = false, grants = scripts.byId(s.id)!!.grants)
+            for (item in uses.drop(1)) {
+                assertTrue(item, host.may(item, "test") && host.allowed(item))
+                scripts.setAccess(s.id, item, false)
+                assertTrue("$item is off", !host.may(item, "test") && !host.allowed(item))
+            }
+            assertTrue(runCatching { host.httpGet("http://127.0.0.1:1/") }.exceptionOrNull()?.message.orEmpty().contains("internet is off for this plugin"))
+            assertTrue("another switch stays as it is", host.may(uses[0], "test"))
+            scripts.delete(s.id)
+            assertTrue("the plugin is gone", !host.may(uses[0], "test"))
+        } finally {
+            scripts.delete(s.id)
+        }
     }
 
     @Test

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-26 Sat 11:20]
+// LAST_UPDATED: [2026-12-28 Mon 18:20]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -306,7 +306,20 @@ class HostApi(
         if (what !in g.declared) throw undeclared(call, what)
         // Its files are left out: their error has the tap to allow them, and allowing takes a folder too ([folder]).
         if (!g.allows(what) && what in g.undecided && !ScriptAccess.needsFolder(what)) undecided += what
-        return g.allows(what)
+        return allowsNow(what)
+    }
+
+    /**
+     * Whether the run may use [item] at this moment: it could when it started, and its switch is still on. You may turn one
+     * off while the run waits for the web, or while its screen is open. So the switch is read from the database at each call
+     * ([ScriptRepository.accessOf]), as home changes it in another process. A plugin that was deleted may use nothing.
+     * Whatever depends on a switch asks here, and not [grants], which are those of the run's start.
+     */
+    private fun allowsNow(item: String): Boolean {
+        val g = grants ?: return true
+        if (!g.allows(item)) return false
+        if (scriptId == null) return true
+        return ScriptRepository.get(context).accessOf(scriptId)?.let { g.with(it).allows(item) } ?: false
     }
 
     /** The language of the code this run has. The engine sets it, and an error that names a line to add writes it that way. */
@@ -321,9 +334,9 @@ class HostApi(
      * returns: whether the widget this run fills is placed, which isn't so when only another of the script's widgets is.
      */
     fun allowed(what: String): Boolean {
-        val g = grants ?: return true
+        if (grants == null) return true
         val item = what.trim().lowercase()
-        return if (item == ScriptAccess.WIDGET) widgetPlacedNow() else g.allows(item)
+        return if (item == ScriptAccess.WIDGET) widgetPlacedNow() else allowsNow(item)
     }
 
     /** Items that are declared, not yet decided, and asked for in this run. The worker offers to allow them. */
@@ -503,7 +516,7 @@ class HostApi(
      */
     private fun safeWebUrl(link: String): String? {
         val web =
-            Net.webUrl(link)?.takeIf { grants == null || grants.allows(ScriptAccess.INTERNET) }
+            Net.webUrl(link)?.takeIf { allowsNow(ScriptAccess.INTERNET) }
                 ?: return null
         web.toHttpUrlOrNull()?.let { runSecrets.check(it.host, listOf(web), it.isHttps) }
         return web
@@ -884,7 +897,6 @@ class HostApi(
         val off = PluginFolders.OFF + "\nAllow them to run it"
         if (!may(PluginFolders.USES, call)) deny(PluginFolders.USES, off)
         if (scriptId == null) throw IllegalStateException("$call only works in saved plugins\nThe folder is the plugin's")
-        if (ScriptRepository.get(context).accessOf(scriptId)?.get(PluginFolders.USES) != true) deny(PluginFolders.USES, off)
         val tree = PluginFolders.of(context, scriptId) ?: deny(PluginFolders.USES, PluginFolders.NONE + "\nPick one on its page")
         val files = PluginFiles(context, tree)
         PluginFolders.refusal(context, tree, files)?.let { deny(PluginFolders.USES, PluginFolders.UNUSABLE + "\n" + it) }
@@ -1131,8 +1143,6 @@ class HostApi(
     fun wallpaperSet(file: Any?, opts: Any?) {
         live()
         if (!may(PluginWallpaper.USES, "wallpaper.set")) deny(PluginWallpaper.USES, PluginWallpaper.OFF)
-        // The switch as it is now: it may have gone off since the run started.
-        if (scriptId != null && ScriptRepository.get(context).accessOf(scriptId)?.get(PluginWallpaper.USES) != true) deny(PluginWallpaper.USES, PluginWallpaper.OFF)
         val asked = PluginWallpaper.asked(opts)
         val name = file as? String
             ?: throw IllegalArgumentException("wallpaper.set expects a file\nA saved answer's file, or a name in the plugin's folder")
@@ -1178,8 +1188,6 @@ class HostApi(
     private fun adding(call: String, add: () -> Long): Long {
         live()
         if (!may(PluginItems.USES, call)) deny(PluginItems.USES, PluginItems.OFF)
-        // The switch as it is now: it may have gone off since the run started.
-        if (scriptId != null && ScriptRepository.get(context).accessOf(scriptId)?.get(PluginItems.USES) != true) deny(PluginItems.USES, PluginItems.OFF)
         check(added < PluginItems.MAX) { "$call: this run has added ${PluginItems.MAX} already\nThat is the most, todos, notes and reminders together" }
         val id = add()
         added++
@@ -1953,7 +1961,7 @@ class HostApi(
             logError("launcher.run refused '${it.substringBefore(' ')}'\nSensitive commands must be typed")
             return false
         }
-        if (grants != null && !grants.allows(ScriptAccess.INTERNET)) for (part in parts.filter { ' ' in it }) {
+        if (!allowsNow(ScriptAccess.INTERNET)) for (part in parts.filter { ' ' in it }) {
             val verb =
                 com.mtwabpin.kolahal.commands.InstantRun.canonical(part.substringBefore(' '))
             // A search or a place sends its words to a site through another app, so it needs the internet.
@@ -2091,8 +2099,6 @@ class HostApi(
         val run = PlannedRuns.read(time, opts, ::redact)
         val script = ScriptRepository.get(context).byId(scriptId)
             ?: throw IllegalStateException("schedule.at: this plugin was deleted")
-        // The switch as it is now: it may have gone off since the run started.
-        if (!script.grants.allows(PlannedRuns.USES)) deny(PlannedRuns.USES, PlannedRuns.OFF)
         PlannedRuns.set(context, script, run)
     }
 

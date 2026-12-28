@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 15:09]
+// LAST_UPDATED: [2026-12-28 Mon 18:20]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -243,6 +243,9 @@ object ScriptAccess {
          * data ([ScriptMeta.EVENT_USES]).
          */
         fun runsOn(event: String): Boolean = allows(event) && ScriptMeta.EVENT_USES[event]?.let(::allows) != false
+
+        /** The same declared items with the switches [now], for a run that goes on while you change them. */
+        fun with(now: Map<String, Boolean>) = Grants(declared, now, widget)
 
         /** Items that are declared but not yet allowed or switched off. Switching the script on asks for these. */
         val undecided: List<String> get() = declared.filter { it !in values }
