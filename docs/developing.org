@@ -26,7 +26,7 @@ didn't start, and names the tests that were skipped (an assumption that didn't h
 Android's summary counts as passed. What each build type leaves out:
 [[file:codebase-guide.org::*Part 7: Build, run, test][codebase-guide.org → Build, run, test]].
 
-- Toolchain :: AGP 9.5.2, Gradle 9.9.1, Kotlin 2.4.21, compileSdk 37.1, targetSdk 37, minSdk 28,
+- Toolchain :: AGP 9.5.3, Gradle 9.9.4, Kotlin 2.5.0, compileSdk 37.1, targetSdk 37, minSdk 28,
   Jetpack Compose (BOM 2026.11.01), Java 17 bytecode. Material 3 is set apart from the BOM, at
   =1.5.0= (=material3= in =gradle/libs.versions.toml=), for the Expressive components.
   The NDK is pinned (=ndkVersion=, 28.2.13676358, AGP's default): it strips the native libraries
