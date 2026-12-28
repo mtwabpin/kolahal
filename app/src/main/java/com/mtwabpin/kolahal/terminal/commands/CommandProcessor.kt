@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-28 Mon 18:22]
+// LAST_UPDATED: [2026-12-28 Mon 18:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -26,6 +26,7 @@ import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.HomeScramble
 import com.mtwabpin.kolahal.data.HomeStyles
 import com.mtwabpin.kolahal.data.Keys
+import com.mtwabpin.kolahal.data.FullBackup
 import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogKind
 import com.mtwabpin.kolahal.data.LogRepository
@@ -128,7 +129,11 @@ class CommandProcessor(context: Context, private val ui: TerminalUi) : CommandGr
                 else -> logs.add(
                     LogKind.COMMAND,
                     typed,
-                    ctx = LogContext.of(LogContext.COMMAND to typed)
+                    ctx = LogContext.of(
+                        LogContext.COMMAND to typed,
+                        // One that calls or texts someone stays out of backups. Marked now, as its alias may be another one by then.
+                        LogContext.PERSONAL to "1".takeIf { FullBackup.toSomeone(typed, prefs.aliases()) },
+                    )
                 )
             }
         }

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-26 Sat 09:46]
+// LAST_UPDATED: [2026-12-28 Mon 18:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -385,7 +385,7 @@ object FullBackup {
     /**
      * Lines with other people's messages and numbers stay on the device: notifications, calls,
      * anything that carries a number, lines that repeat somebody's words ([LogContext.PERSONAL]), and the `call`
-     * and `sms` lines you type ([toSomeone]). Lines from a private space also stay. They are found by the profile's
+     * and `sms` lines you type ([toSomeone]; since 1.22 they are marked as they are typed). Lines from a private space also stay. They are found by the profile's
      * serial ([isPrivate], [ProfileMemory.privateCheck]), or by the `[S]` after the app's name.
      */
     internal fun private(row: Map<String, Any?>, aliases: Map<String, String> = emptyMap(), isPrivate: (Long) -> Boolean): Boolean {

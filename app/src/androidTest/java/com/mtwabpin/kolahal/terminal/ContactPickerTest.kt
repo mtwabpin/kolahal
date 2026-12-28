@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:19]
+// LAST_UPDATED: [2026-12-28 Mon 18:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -129,6 +129,22 @@ class ContactPickerTest {
         picking!!(sam)
         caught(sms, 1)
         assertTrue(logs.recent(5).any { it.text == "Message to +15550111" })
+    }
+
+    /** A line that texts someone is marked as it is typed, through an alias too: once the alias is gone, nothing else tells it from others. */
+    @Test
+    fun aLineThatTextsSomeoneIsMarked() {
+        val prefs = com.mtwabpin.kolahal.apps.AppPrefs.get(app)
+        prefs.setAlias("ktmsg", "sms kolahal test nobody")
+        try {
+            run("ktmsg running late")
+        } finally {
+            prefs.setAlias("ktmsg", null)
+        }
+        val line = logs.recent(20).last { it.text == "ktmsg running late" }
+        assertTrue(line.ctx.values.toString(), com.mtwabpin.kolahal.data.LogContext.PERSONAL in line.ctx.values)
+        run("echo kolahal test")
+        assertTrue(com.mtwabpin.kolahal.data.LogContext.PERSONAL !in logs.recent(20).last { it.text == "echo kolahal test" }.ctx.values)
     }
 
     /** Two picked contacts match a name: both are listed, to tap. */
