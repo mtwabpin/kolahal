@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 00:37]
+// LAST_UPDATED: [2026-12-28 Mon 18:28]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.tty
 
@@ -34,7 +34,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onPlaced
@@ -60,20 +59,18 @@ import com.mtwabpin.kolahal.status.Status
 import com.mtwabpin.kolahal.terminal.HeaderFigures
 import com.mtwabpin.kolahal.terminal.HeaderTarget
 import com.mtwabpin.kolahal.terminal.Ink
-import com.mtwabpin.kolahal.terminal.PinnedTurns
 import com.mtwabpin.kolahal.terminal.headerParts
 import com.mtwabpin.kolahal.terminal.tty.HeaderCells
 import com.mtwabpin.kolahal.terminal.tty.PinnedCells
 import com.mtwabpin.kolahal.terminal.tty.filledCells
 import com.mtwabpin.kolahal.ui.home.HeaderMonitor
-import com.mtwabpin.kolahal.ui.lastShown
 import com.mtwabpin.kolahal.ui.home.LocalScramble
 import com.mtwabpin.kolahal.ui.home.PinnedItem
-import com.mtwabpin.kolahal.ui.home.pinnedItems
 import com.mtwabpin.kolahal.ui.home.rememberNow
 import com.mtwabpin.kolahal.ui.home.rememberNowEachSecond
 import com.mtwabpin.kolahal.ui.home.showsSeconds
 import com.mtwabpin.kolahal.ui.home.tap
+import com.mtwabpin.kolahal.ui.home.rememberPinnedLine
 import com.mtwabpin.kolahal.ui.home.rememberScreenReader
 import com.mtwabpin.kolahal.ui.theme.LocalHomePage
 import com.mtwabpin.kolahal.ui.theme.LocalTopCorners
@@ -82,7 +79,6 @@ import com.mtwabpin.kolahal.ui.theme.cornerX
 import com.mtwabpin.kolahal.ui.theme.windowTopCorners
 import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.milliseconds
-import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.delay
 
 /** Room kept clear on each side of the camera's cutout, as the GUI's header keeps. */
@@ -248,7 +244,7 @@ internal fun TtyPreviewFrame(content: @Composable () -> Unit) {
 
 /**
  * The pinned line on the grid ([PinnedCells]): what's playing and the pinned scripts' status lines,
- * taking turns as the GUI's do ([PinnedTurns]), each its text row and its progress row under it,
+ * taking turns as the GUI's do ([rememberPinnedLine]), each its text row and its progress row under it,
  * with `header.pinned-bar-above` and `-below` of room around the progress row. The dots stay at
  * the row's end while the items slide. The same taps, long presses and words as the GUI's.
  */
@@ -275,35 +271,11 @@ internal fun TtyPinned(
     val barAbove = with(density) { remember(version) { config[Keys.HEADER_PINNED_BAR_ABOVE] }.dp.roundToPx() }
     val barBelow = with(density) { remember(version) { config[Keys.HEADER_PINNED_BAR_BELOW] }.dp.roundToPx() }
     val topGap = with(density) { 4.dp.roundToPx() }
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
 
-    val refresh by rememberUpdatedState(onRefresh)
-    if (lines.any { it.refresh != null }) LaunchedEffect(lifecycle) {
-        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            while (true) {
-                refresh()
-                delay(1.seconds)
-            }
-        }
-    }
-    // While home shrinks the rows away after the last item went, they keep showing that item ([keepLast]).
-    val now = pinnedItems(nowPlaying, lines)
-    val items = if (keepLast) lastShown(now.takeIf { it.isNotEmpty() }).orEmpty() else now
-    if (items.isEmpty()) return
-    val keys = items.map { it.key }
-    var current by remember { mutableStateOf<String?>(null) }
-    var held by remember { mutableStateOf(false) }
-    val index = PinnedTurns.index(keys, current)
-    LaunchedEffect(keys, seconds, held, screenReader, lifecycle) {
-        if (keys.size < 2 || held || screenReader) return@LaunchedEffect
-        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            while (true) {
-                delay(seconds.seconds)
-                current = PinnedTurns.next(keys, current ?: keys.first())
-            }
-        }
-    }
-    val dots = PinnedTurns.showsDots(items.size, dotsUpTo) || (screenReader && items.size > 1)
+    val pinned = rememberPinnedLine(nowPlaying, lines, seconds, dotsUpTo, screenReader, keepLast, onRefresh) ?: return
+    val items = pinned.items
+    val index = pinned.index
+    val dots = pinned.dots
     // The dots take at least 48 dp, so they are easy to hit.
     val dotsCells = if (dots) maxOf(PinnedCells.dotsWidth(items.size) + 1, (with(density) { 48.dp.roundToPx() } + frame.cellW - 1) / frame.cellW) else 0
     // The bar row draws only its top eighth (▔), so the item ends there, as tall as the GUI's nearly.
@@ -312,15 +284,7 @@ internal fun TtyPinned(
         Modifier
             .fillMaxWidth()
             .testTag("pinned-header")
-            // Only watch the touches, so the item's own tap and long press still work.
-            .pointerInput(Unit) {
-                awaitPointerEventScope {
-                    while (true) {
-                        val event = awaitPointerEvent(PointerEventPass.Initial)
-                        held = event.changes.any { it.pressed }
-                    }
-                }
-            },
+            .then(pinned.holding),
     ) {
         AnimatedContent(
             targetState = items[index],
@@ -363,7 +327,7 @@ internal fun TtyPinned(
                 val left = frame.originX + (frame.cols - dotsCells) * frame.cellW
                 SpotNode(
                     SpotAction(
-                        onClick = { current = PinnedTurns.next(keys, keys[index]) },
+                        onClick = pinned.showNext,
                         tag = "pinned-dots",
                         description = "${index + 1} of ${items.size}",
                         clickLabel = "Next item",

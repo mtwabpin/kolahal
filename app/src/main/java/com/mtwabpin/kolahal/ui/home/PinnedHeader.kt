@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:41]
+// LAST_UPDATED: [2026-12-28 Mon 18:28]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -29,17 +29,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -49,18 +45,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.lifecycle.repeatOnLifecycle
 import com.mtwabpin.kolahal.control.NowPlaying
 import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.StatusLine
-import com.mtwabpin.kolahal.terminal.PinnedTurns
-import com.mtwabpin.kolahal.ui.lastShown
 import com.mtwabpin.kolahal.ui.theme.Term
-import kotlinx.coroutines.delay
-import kotlin.time.Duration.Companion.seconds
 
 /** An item the pinned header shows in turn: first what is playing, then the pinned status lines. */
 internal sealed interface PinnedItem {
@@ -149,40 +138,10 @@ internal fun PinnedHeader(
     val barAbove = remember(version) { config[Keys.HEADER_PINNED_BAR_ABOVE].dp }
     val barBelow = remember(version) { config[Keys.HEADER_PINNED_BAR_BELOW].dp }
     val row = pinnedRow()
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
-
-    val refresh by rememberUpdatedState(onRefresh)
-    if (lines.any { it.refresh != null }) LaunchedEffect(lifecycle) {
-        // Run only while home is on screen. A plain delay loop would not stop with the activity.
-        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            while (true) {
-                refresh()
-                delay(1.seconds)
-            }
-        }
-    }
-
-    // While home shrinks the line away after its last item went, it keeps showing that item ([keepLast]).
-    val now = pinnedItems(nowPlaying, lines)
-    val items = if (keepLast) lastShown(now.takeIf { it.isNotEmpty() }).orEmpty() else now
-    if (items.isEmpty()) return
-    val keys = items.map { it.key }
-    var current by remember { mutableStateOf<String?>(null) }
-    var held by remember { mutableStateOf(false) }
-    val index = PinnedTurns.index(keys, current)
-
-    // Each turn lasts the full time. A text change does not restart the timer, but releasing the finger does.
-    LaunchedEffect(keys, seconds, held, screenReader, lifecycle) {
-        if (keys.size < 2 || held || screenReader) return@LaunchedEffect
-        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            while (true) {
-                delay(seconds.seconds)
-                current = PinnedTurns.next(keys, current ?: keys.first())
-            }
-        }
-    }
-
-    val dots = PinnedTurns.showsDots(items.size, dotsUpTo) || (screenReader && items.size > 1)
+    val line = rememberPinnedLine(nowPlaying, lines, seconds, dotsUpTo, screenReader, keepLast, onRefresh) ?: return
+    val items = line.items
+    val index = line.index
+    val dots = line.dots
     // Space at the end of the line for the dots. The dots stay in place while the items slide.
     // With the line's end padding it is at least 48 dp: all of it takes the dots' tap.
     val dotsRoom = if (dots) maxOf((items.size * 8 + 4).dp, DOTS_TOUCH - END_PADDING) else 0.dp
@@ -190,15 +149,7 @@ internal fun PinnedHeader(
         Modifier
             .fillMaxWidth()
             .testTag("pinned-header")
-            // Only observe touches, do not consume them, so the item's own tap and long-press still work.
-            .pointerInput(Unit) {
-                awaitPointerEventScope {
-                    while (true) {
-                        val event = awaitPointerEvent(PointerEventPass.Initial)
-                        held = event.changes.any { it.pressed }
-                    }
-                }
-            },
+            .then(line.holding),
     ) {
         AnimatedContent(
             targetState = items[index],
@@ -234,7 +185,7 @@ internal fun PinnedHeader(
         // The dots' touch: the whole height of the line, over the room kept for them and the end padding.
         if (dots) PinnedDots(
             items.size, index, row,
-            onNext = { current = PinnedTurns.next(keys, keys[index]) },
+            onNext = line.showNext,
             modifier = Modifier
                 .matchParentSize()
                 .wrapContentWidth(Alignment.End)

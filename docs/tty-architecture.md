@@ -428,7 +428,8 @@ shows the GUI's list, chips and selector.
   flow around. A cell at either end that the screen's rounded corners (Android 12 and newer) would
   cut, 4 dp clear included, stays empty (`HeaderCells.zones`, `ScreenCorners`). Each part is a node
   `header-<part>`; a swipe down runs `gesture.swipe-down`.
-- Pinned line: `TtyPinned`, in the same file (cells from `PinnedCells`): each item is its text row
+- Pinned line: `TtyPinned`, in the same file (cells from `PinnedCells`; whose turn it is comes from
+  `rememberPinnedLine` in `ui/home/PinnedLine.kt`, for both styles): each item is its text row
   and a progress row under it (an eighth-cell `▔` bar), the dots `·●·` at the row's end; what's
   playing is its line and `⏭`. Hidden while typing.
 - Key bar: `TtyKeyBar` (`ui/tty/TtyKeyBar.kt`, cells from `KeyBarCells`): each row `keybar.height`
