@@ -1,0 +1,8 @@
+What's new:
+• Save or share a picture from the log: long-press its line.
+
+Fixed:
+• When you turn off a plugin's permission, it counts at once, also while the plugin is running.
+• If an import is interrupted, the log tells you.
+• A change on the Feeds page is saved even if you close the page right away.
+• Shortened texts no longer end in half an emoji.
