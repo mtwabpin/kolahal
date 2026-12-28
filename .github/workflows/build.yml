@@ -114,6 +114,8 @@ jobs:
       - name: Unit tests and builds
         run: |
           ./gradlew --no-daemon :app:testDebugUnitTest
+          # The device tests need an emulator and run by hand; here they only have to compile.
+          ./gradlew --no-daemon :app:compileDebugAndroidTestKotlin
           ./gradlew --no-daemon :app:assembleRelease
           ./gradlew --no-daemon :app:bundlePlay
           ./gradlew --no-daemon :app:assemblePlay

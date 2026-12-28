@@ -35,7 +35,8 @@ sum there too (=<distributionUrl>.sha256=). =setup-gradle= stays on v5
 * What =build.yml= is for
 
 A check that the code still builds and its unit tests pass, on a clean machine. It runs
-=testDebugUnitTest=, =assembleRelease=, =bundlePlay= and =assemblePlay=, each in a Gradle run of its own
+=testDebugUnitTest=, =compileDebugAndroidTestKotlin= (the device tests only have to compile),
+=assembleRelease=, =bundlePlay= and =assemblePlay=, each in a Gradle run of its own
 (builds in one run compile Kotlin side by side and run out of memory), then
 =tools/check-play-build.sh=. It has no keys: its APK is signed with the runner's own debug key and
 its bundle is unsigned, so they are for looking at (the run's *Artifacts*), not for installing over
