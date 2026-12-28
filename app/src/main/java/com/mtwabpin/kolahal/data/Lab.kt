@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-26 Sat 09:54]
+// LAST_UPDATED: [2026-12-28 Mon 11:02]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -75,15 +75,6 @@ object Lab {
                 "quick-menu",
                 "Quick menu",
                 "A button in a bottom corner of home that opens a ring of screens, commands, aliases and plugins.\nTap it, or press it and slide to one",
-            ),
-        ),
-
-        /** A tap on the line that names a day in the log opens a calendar of the days with lines, and the log goes to one (`LogDays`, in terminal). */
-        LOG_DAYS(
-            switch = Switch(
-                "log-days",
-                "Go to a day in the log",
-                "Tap the line that names a day in the log, such as Yesterday, to pick another day.\nThe log goes to its first line",
             ),
         ),
 

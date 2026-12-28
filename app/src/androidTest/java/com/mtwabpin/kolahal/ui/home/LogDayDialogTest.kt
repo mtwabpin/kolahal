@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:54]
+// LAST_UPDATED: [2026-12-28 Mon 11:02]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
-import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -26,7 +25,6 @@ import com.mtwabpin.kolahal.TestViewModels
 import com.mtwabpin.kolahal.commands.LogFilter
 import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Keys
-import com.mtwabpin.kolahal.data.Lab
 import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogKind
 import com.mtwabpin.kolahal.data.LogRepository
@@ -46,7 +44,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-/** Lab's Go to a day in the log: a tap on a day's line opens the calendar, and the log goes to the day picked, in both home styles. */
+/** Going to a day in the log: a tap on a day's line opens the calendar, and the log goes to the day picked, in both home styles. */
 @RunWith(AndroidJUnit4::class)
 class LogDayDialogTest {
     @get:Rule
@@ -81,12 +79,8 @@ class LogDayDialogTest {
     }
 
     /** Home in [style] with forty lines on each of two days, and two on a third. */
-    private fun home(style: String, on: Boolean): TerminalViewModel {
+    private fun home(style: String): TerminalViewModel {
         config.set(Keys.HOME_STYLE, style)
-        if (on) {
-            config.set(Keys.LAB_ON, "on")
-            config.set(Lab.Feature.LOG_DAYS.switch!!.key, "on")
-        }
         for ((day, count) in listOf(first to 40, first.plusDays(1) to 40, first.plusDays(2) to 2)) {
             val from = day.atTime(9, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
             logs.addAll(List(count) { LogRepository.Pending(LogKind.OUTPUT, "$token ${day.dayOfMonth}-$it", null, LogContext.EMPTY, from + it * 60_000) })
@@ -121,7 +115,7 @@ class LogDayDialogTest {
     }
 
     private fun theLogGoesToTheDay(style: String) {
-        val vm = home(style, on = true)
+        val vm = home(style)
         compose.onNode(dayLine(first.plusDays(2))).performClick()
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("log-day-ok").fetchSemanticsNodes().isNotEmpty() }
         assertTrue(vm.logDays.asked.value!!.first.keys.containsAll(listOf(first, first.plusDays(1), first.plusDays(2))))
@@ -146,14 +140,8 @@ class LogDayDialogTest {
     fun theLogGoesToTheDayInTheTtyStyle() = theLogGoesToTheDay("tty")
 
     @Test
-    fun withTheSwitchOffTheLineTakesNoTap() {
-        val vm = home("gui", on = false)
-        compose.onNode(dayLine(first.plusDays(2))).assertHasNoClickAction()
-        // With it on it takes one, but not over a filter's lines.
-        compose.runOnIdle {
-            config.set(Keys.LAB_ON, "on")
-            config.set(Lab.Feature.LOG_DAYS.switch!!.key, "on")
-        }
+    fun overAFiltersLinesTheLineTakesNoTap() {
+        val vm = home("gui")
         compose.onNode(dayLine(first.plusDays(2)).and(takesTap)).assertExists()
         compose.runOnIdle { vm.filterLog(LogFilter.OfKind(LogFilter.Kind.STARRED)) }
         compose.waitUntil(5_000) { !exists(takesTap) }

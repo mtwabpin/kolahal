@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:54]
+// LAST_UPDATED: [2026-12-28 Mon 11:02]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -14,7 +14,7 @@ import com.mtwabpin.kolahal.ui.forms.FormDays
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
 import java.time.LocalDate
 
-/** What a tap on the line that names a day does in the log ([com.mtwabpin.kolahal.data.Lab.Feature.LOG_DAYS]), or null: then it takes no tap. */
+/** What a tap on the line that names a day does in the log, or null: then it takes no tap. */
 internal val LocalDayTap = compositionLocalOf<((LocalDate) -> Unit)?> { null }
 
 /** What a screen reader says that the tap does. */

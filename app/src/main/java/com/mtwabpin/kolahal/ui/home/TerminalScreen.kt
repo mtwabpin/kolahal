@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-27 Sun 14:17]
+// LAST_UPDATED: [2026-12-28 Mon 11:02]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -691,10 +691,9 @@ fun TerminalScreen(vm: TerminalViewModel, preview: TerminalViewModel.Peek? = nul
     val pickedNow by vm.picked.ids.collectAsStateWithLifecycle()
     val picked = pickedNow.takeIf { preview == null }
     if (preview == null) PickedLinesEnd(vm, picking = picked != null)
-    // Lab: a tap on the line that names a day goes to another. Not over a filter's lines, which aren't all of a day's, nor on scrambled dates.
-    val logDaysOn = remember(configVersion) { Lab.has(config, Lab.Feature.LOG_DAYS) } && preview == null
-    val onDayTap = remember(vm) { { day: java.time.LocalDate -> currentKeyboard?.hide(); vm.logDays.ask(day) } }.takeIf { logDaysOn && filter == null && scramble == null }
-    if (logDaysOn) LogDayDialog(vm, state.scroll)
+    // A tap on the line that names a day goes to another. Not over a filter's lines, which aren't all of a day's, nor on scrambled dates.
+    val onDayTap = remember(vm) { { day: java.time.LocalDate -> currentKeyboard?.hide(); vm.logDays.ask(day) } }.takeIf { preview == null && filter == null && scramble == null }
+    if (preview == null) LogDayDialog(vm, state.scroll)
     CompositionLocalProvider(LocalScramble provides scramble, LocalScriptIcons provides scriptIcons, LocalDayTap provides onDayTap, LocalPicked provides picked) {
         if (tty) TtyHome(
             state = state,

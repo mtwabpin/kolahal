@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:54]
+// LAST_UPDATED: [2026-12-28 Mon 11:02]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -13,7 +13,7 @@ import java.time.ZoneId
 
 /**
  * The days the log has lines of, and going to one: a tap on the line that names a day asks which ([ask]), and the log shows that day
- * from its first line ([goTo]). [com.mtwabpin.kolahal.data.Lab.Feature.LOG_DAYS].
+ * from its first line ([goTo]).
  * - [locks]: the locked private spaces, whose lines don't show, so a day with nothing else isn't offered.
  * - [show] scrolls the log to a line, loading as far back as it is.
  */

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-27 Sun 14:33]
+// LAST_UPDATED: [2026-12-28 Mon 11:02]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -1289,6 +1289,8 @@ object Keys {
         "lab.answers" to "5 km in mi, 20% off 80 and days until 14 march are always answered without a command, when no app or command has that name",
         "lab.agenda" to "the agenda always has your reminders, and your todos with a due day. config set agenda.todos off leaves the calendar's events alone",
         "lab.pick-lines" to "several lines can always be selected: tap and hold a line, then Select lines",
+        // 1.21.0: always on too.
+        "lab.log-days" to "a tap on the line that names a day in the log, such as Yesterday, always opens a calendar to go to another day",
     )
 
     /** `widgets.start` was a switch until 0.5.34: on opened home on page 1, off on the log. */

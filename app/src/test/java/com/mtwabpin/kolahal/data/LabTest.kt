@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-26 Sat 09:54]
+// LAST_UPDATED: [2026-12-28 Mon 11:02]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -222,7 +222,7 @@ class LabTest {
     /** What these tried in Lab is there for everyone, without a setting. A value saved for one, here or in a backup, is dropped. */
     @Test
     fun theseAreAlwaysThere() {
-        for (key in listOf("lab.pick-lines", "lab.new-lines", "lab.find-saved", "lab.safety-copy", "lab.log-search", "lab.remind-line", "lab.agenda", "lab.answers")) {
+        for (key in listOf("lab.pick-lines", "lab.new-lines", "lab.find-saved", "lab.safety-copy", "lab.log-search", "lab.remind-line", "lab.agenda", "lab.answers", "lab.log-days")) {
             assertNull(key, Keys.byName(key))
             assertTrue(key, key in Keys.REMOVED)
             assertEquals(key, mapOf("lab.on" to "on"), Keys.migrate(mapOf("lab.on" to "on", key to "on")))
