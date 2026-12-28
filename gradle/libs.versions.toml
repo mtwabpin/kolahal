@@ -20,7 +20,7 @@ androidxTestRunner = "1.7.0"
 benchmark = "1.5.0"
 profileinstaller = "1.4.1"
 uiautomator = "2.4.1"
-a2ui = "1.0.0-alpha02"
+a2ui = "1.0.0-alpha03"
 
 [libraries]
 androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "coreKtx" }

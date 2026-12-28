@@ -3,7 +3,7 @@ package com.mtwabpin.kolahal.ui.assistant
 
 import android.content.Context
 import androidx.a2ui.compose.runtime.A2uiMessageParser
-import androidx.a2ui.compose.ui.A2uiMessageProcessor
+import androidx.a2ui.compose.runtime.A2uiMessageProcessor
 import androidx.a2ui.compose.ui.toJsonSchemaString
 import androidx.a2ui.model.processor.A2uiActionInterceptor
 import androidx.a2ui.model.protocol.A2uiClientEventMessage
