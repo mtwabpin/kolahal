@@ -85,6 +85,41 @@ class ScriptEngineTest {
         )
     }
 
+    /**
+     * A value that is in what a plugin gets more than once is there each time, and each is its own table: an empty list
+     * is one object in Kotlin. (LuaJava 4.2.1 gives nil or another table from the second time on.)
+     */
+    @Test
+    fun aListThatIsThereTwiceArrivesTwice() {
+        val same = listOf("x", "y")
+        val event = mapOf("rows" to listOf(mapOf("tags" to same, "more" to same), mapOf("tags" to same, "none" to emptyList<Any>()), mapOf("none" to emptyList<Any>())))
+        val code = """
+            local r, out = event.rows, {}
+            for i, row in ipairs(r) do for _, k in ipairs({ "tags", "more", "none" }) do
+              local v = row[k]
+              if v ~= nil or (i == 3 and k == "none") then out[#out + 1] = i .. k .. (type(v) == "table" and #v .. tostring(v[1]) or type(v)) end
+            end end
+            r[1].tags[1] = "z"
+            out[#out + 1] = tostring(r[1].more and r[1].more[1])
+            return table.concat(out, " ")
+        """.trimIndent()
+        val got = runBlocking { LuaEngine().run(code, "t", host(), 5_000, false, event = event) }
+        assertEquals("1tags2x 1more2x 2tags2x 2none0nil 3none0nil x", got)
+    }
+
+    /**
+     * A JavaScript function that calls itself without end is an error the plugin can catch, not the end of the process: the
+     * engine's limit for its stack has to fit in the thread's. (In Lua such a run meets the memory limit.)
+     */
+    @Test
+    fun aJsCallWithoutEndIsAnError() {
+        val js = js("const f = () => 1 + f(); try { f(); return 'no end'; } catch (e) { return String(e); }", repl = false).orEmpty()
+        assertTrue(js, "stack" in js.lowercase())
+        // Through a built-in too, whose own frames are larger.
+        val deep = js("const g = (n) => [n].map((x) => 1 + g(x + 1))[0]; try { g(0); return 'no end'; } catch (e) { return String(e); }", repl = false).orEmpty()
+        assertTrue(deep, "stack" in deep.lowercase())
+    }
+
     @Test
     fun luaSandboxRemovesDangerousGlobals() {
         assertEquals("nil\tnil\tnil\tnil\tnil", lua("java, io, debug, require, os.execute"))

@@ -756,7 +756,7 @@ was seen to go wrong on a device.
 - quickjs-kt up to 1.1.0 deleted a shared class reference twice when two engines were made or
   closed at once, and the script process died. The app makes and closes its engines under one
   lock for that. From 1.1.1 the library sets each reference once (read in its source on
-  4 December 2026), and the app uses 1.1.2.
+  4 December 2026), and the app uses 1.1.4.
 - Fix: once a release has run on 1.1.x, take the lock out and run =JsEnginesAtOnceTest= in a loop
   on a device. Small.
 - Remark:

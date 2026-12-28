@@ -42,6 +42,7 @@ class JsEngine : ScriptEngine {
         val watchdog = RunWatchdog(host, timeoutMs, nativeLimitMb = null, interrupt = js::interruptEvaluation)
         try {
             js.memoryLimit = MEMORY_LIMIT
+            js.maxStackSize = MAX_STACK
             // QuickJS's own limit is set once for an evaluation, and the time the script waits for a request counts too.
             // So it is the longest a run may take: a request may move the end while the script runs ([HostApi.stretchedTo]).
             js.evaluationTimeoutMillis = maxOf(timeoutMs, HostApi.MAX_RUN_MS)
@@ -514,6 +515,13 @@ class JsEngine : ScriptEngine {
 
     private companion object {
         const val MEMORY_LIMIT = 64L * 1024 * 1024
+
+        /**
+         * How much stack a run may use. A thread has about 1 MB, which is also the engine's own limit: with that one, a
+         * function that calls itself without end met the end of the thread first, and ended the process. With this one it
+         * gets an error, and what the engine calls in Kolahal has room.
+         */
+        const val MAX_STACK = 512L * 1024
 
         /**
          * Held while an engine is made or closed, so that these go one at a time. quickjs-kt keeps class
