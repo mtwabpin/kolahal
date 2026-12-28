@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 03:59]
+// LAST_UPDATED: [2026-12-28 Mon 18:29]
 // REVIEWED: no
 package com.mtwabpin.kolahal.night
 
@@ -99,6 +99,28 @@ internal fun onScreen(look: Look, content: @Composable () -> Unit, check: (compo
     }
     (compose as TestRule).apply(body, Description.createTestDescription("night", look.toString())).evaluate()
 }
+
+/** A text of so few letters should fit where it is. A longer one may be shortened. */
+private const val SHORT = 30
+
+/**
+ * Whether a line of [t] is wider than its text's place, or the lines are higher than it. Not `hasVisualOverflow`: a layout
+ * read through semantics is made for all the width the text could have had, so that is true of every short text.
+ */
+private fun overflows(t: TextLayoutResult): Boolean =
+    (0 until t.lineCount).any { t.getLineRight(it) - t.getLineLeft(it) > t.size.width + 1 } ||
+        t.getLineBottom(t.lineCount - 1) > t.size.height + 1
+
+/** The short texts on the screen that don't fit their place, each as it was meant to read. Texts drawn on a canvas aren't seen. */
+internal fun cutTexts(compose: ComposeContentTestRule): List<String> =
+    compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult), useUnmergedTree = true)
+        .fetchSemanticsNodes(false).filter { it.layoutInfo.isPlaced }.mapNotNull { node ->
+            val results = ArrayList<TextLayoutResult>()
+            compose.runOnUiThread { node.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(results) }
+            val drawn = results.firstOrNull()?.takeIf { it.lineCount > 0 } ?: return@mapNotNull null
+            val text = drawn.layoutInput.text.text
+            text.takeIf { it.isNotBlank() && it.length <= SHORT && (overflows(drawn) || drawn.isLineEllipsized(drawn.lineCount - 1)) }
+        }
 
 /** Moves the test's clock on by [ms], with a little real time for what is read off the main thread. */
 internal fun ComposeContentTestRule.settle(ms: Long) {
@@ -210,14 +232,6 @@ internal class PageChecks(private val findings: Findings, private val net: Crash
     }
 
     /**
-     * Whether a line of [t] is wider than its text's place, or the lines are higher than it. Not `hasVisualOverflow`: a layout
-     * read through semantics is made for all the width the text could have had, so that is true of every short text.
-     */
-    private fun overflows(t: TextLayoutResult): Boolean =
-        (0 until t.lineCount).any { t.getLineRight(it) - t.getLineLeft(it) > t.size.width + 1 } ||
-            t.getLineBottom(t.lineCount - 1) > t.size.height + 1
-
-    /**
      * Whether all of [n] shows: nothing cuts it. A list also has rows it isn't showing, prepared ahead or kept for later,
      * which still say where they last were.
      */
@@ -246,7 +260,6 @@ internal class PageChecks(private val findings: Findings, private val net: Crash
 
     private companion object {
         val BUTTONS = setOf(Role.Button, Role.Tab)
-        const val SHORT = 30
 
         /** The longest page, `gui config`, takes about this many at font size 2 on its side. */
         const val STEPS = 150

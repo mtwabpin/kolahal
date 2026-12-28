@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 12:24]
+// LAST_UPDATED: [2026-12-28 Mon 18:29]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -47,6 +47,7 @@ import com.mtwabpin.kolahal.data.Lab
 import com.mtwabpin.kolahal.data.StyledText
 import com.mtwabpin.kolahal.data.StyledText.ColorRole
 import com.mtwabpin.kolahal.downloadedPicture
+import com.mtwabpin.kolahal.night.cutTexts
 import com.mtwabpin.kolahal.productivity.AgendaEvent
 import com.mtwabpin.kolahal.productivity.Note
 import com.mtwabpin.kolahal.productivity.Reminder
@@ -82,6 +83,7 @@ import java.io.File
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZoneOffset
+import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -94,7 +96,8 @@ import org.junit.runner.RunWith
 /**
  * A picture of every kind of card and of every ready-made widget, as the real code draws them.
  * It is a tool: the pictures are for looking at the cards beside a design mockup. It checks only
- * that each picture was made.
+ * that each picture was made. It also reports the short texts that are cut off on a card ([cutTexts]), in
+ * the manifest and in the log of the device, and fails for none of them.
  *
  * - The cards have the example content of the widgets mockup, as far as
  *   a card's description can carry it.
@@ -457,6 +460,7 @@ class WidgetGalleryTest {
         }
 
         val cards = ArrayList<String>()
+        var cut = 0
         for (shot in all) {
             shown = shot
             // A wave grows to its full height in about half a second.
@@ -468,8 +472,13 @@ class WidgetGalleryTest {
             val file = File(out, shot.file)
             file.outputStream().use { picture.compress(Bitmap.CompressFormat.PNG, 100, it) }
             assertTrue("${shot.file} is empty", file.length() > 0)
-            cards += """{"name":"${shot.name}-${shot.shape}","w":${widthOf(shot)},"h":${heightOf(shot)}}"""
+            val texts = cutTexts(compose)
+            if (texts.isNotEmpty()) android.util.Log.w("WidgetGallery", "${shot.file} cuts off ${texts.joinToString { "'$it'" }}")
+            cut += texts.size
+            val noted = if (texts.isEmpty()) "" else ""","cut":[${texts.joinToString(",", transform = JSONObject::quote)}]"""
+            cards += """{"name":"${shot.name}-${shot.shape}","w":${widthOf(shot)},"h":${heightOf(shot)}$noted}"""
         }
+        android.util.Log.i("WidgetGallery", "$dir: $cut texts cut off on ${all.size} cards")
         val density = context.resources.displayMetrics.density
         File(
             out,
