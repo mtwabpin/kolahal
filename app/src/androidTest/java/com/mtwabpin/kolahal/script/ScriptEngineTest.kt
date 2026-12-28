@@ -477,6 +477,26 @@ class ScriptEngineTest {
         assertEquals("too long", js("try { await http.request({ url: '$url', timeout: 2 }); return 'answer' } catch (e) { return 'too long' }", repl = false, timeout = 1_000))
     }
 
+    /**
+     * A script that waits for what never comes runs no code, so an interrupt alone doesn't reach it ([RunWatchdog]). The limit that
+     * the worker puts around a run ends it ([ScreenRuns.limited]), before the watchdog would end the process.
+     */
+    @Test
+    fun aPromiseThatNeverSettlesEndsWithTheRun() {
+        val host = host()
+        val started = System.currentTimeMillis()
+        val e = runCatching {
+            runBlocking {
+                ScreenRuns.limited(1_500, null, { host.stretchedTo + 500 }) {
+                    JsEngine().run("await new Promise(() => {})", "t", host, 1_000, false)
+                }
+            }
+        }.exceptionOrNull()
+        assertTrue("$e", e is com.dokar.quickjs.QuickJsInterruptedException || e is kotlinx.coroutines.TimeoutCancellationException)
+        val took = System.currentTimeMillis() - started
+        assertTrue("took $took ms", took in 900 until 5_000)
+    }
+
     @Test
     fun jsInfiniteLoopTimesOut() {
         val started = System.currentTimeMillis()
