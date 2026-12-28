@@ -159,6 +159,28 @@ class WidgetPartsTest {
         assertEquals("When the card's content was last refreshed", WidgetParts.detail(WidgetParts.UPDATED))
     }
 
+    /** Card: on a picture's card alone, first, in every look but Shape. Hidden, it is the only one, and it is kept as any hidden part. */
+    @Test
+    fun aPictureHasItsCardToHide() {
+        val comic = WidgetSpec.Image(WidgetBase(title = "Comic"), image = "https://example.com/a.png", alt = "A comic")
+        val all = listOf(WidgetParts.CARD, WidgetParts.NAME, WidgetParts.UPDATED)
+        val hidden = setOf(WidgetParts.CARD, WidgetParts.NAME)
+        listOf(WidgetLook.PLAIN, WidgetLook.TONAL).forEach {
+            assertEquals(it.id, all, WidgetParts.offered(WidgetKind.IMAGE, comic, it, script = true))
+            assertEquals(it.id, all, WidgetParts.offered(WidgetKind.IMAGE, null, it, script = true, hidden = setOf(WidgetParts.NAME)))
+            assertEquals(it.id, listOf(WidgetParts.CARD), WidgetParts.offered(WidgetKind.IMAGE, comic, it, script = true, hidden = hidden))
+        }
+        assertEquals(all - WidgetParts.CARD, WidgetParts.offered(WidgetKind.IMAGE, comic, WidgetLook.SHAPE, script = true, hidden = hidden))
+        // The content decides, not the kind the plugin's header names.
+        val stat = WidgetSpec.Stat(WidgetBase(), value = "27°")
+        assertFalse(WidgetParts.CARD in WidgetParts.offered(WidgetKind.IMAGE, stat, WidgetLook.PLAIN, script = true))
+        assertTrue(WidgetParts.shows(script("a"), WidgetParts.CARD))
+        val without = script("a", hidden = setOf(WidgetParts.CARD))
+        assertFalse(WidgetParts.shows(without, WidgetParts.CARD))
+        assertEquals(listOf(without), WidgetCodec.decode(WidgetCodec.encode(listOf(without))))
+        assertEquals("Card", WidgetParts.label(WidgetParts.CARD))
+    }
+
     /** Every Agenda card has its reminders and todos until it hides them, also one placed while they were in Lab, on or off there. */
     @Test
     fun anAgendaCardHasRemindersAndTodosUntilItHidesThem() {

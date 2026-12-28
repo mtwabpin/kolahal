@@ -245,6 +245,7 @@ internal object WidgetSettingsWords {
  * - Shape: in the Shape look, for a card with a choice of shape ([hasShapeChoice]), its own first,
  *   then the shapes it may take ([shapesFor]).
  * - What shows: a switch for each part the card has to hide or show ([WidgetParts.offered]). A
+ *   picture has Card: off, only the picture shows, and the other parts go. A
  *   script's card has Last updated, off until turned on; at a size or in a look with no room for
  *   it, a line under it says so ([UpdatedLine.why]).
  *   The Now playing card has one more: Album art, where the track's cover shows ([MediaArt]).
@@ -372,7 +373,7 @@ fun WidgetSettingsScreen(vm: TerminalViewModel) {
                             PartsGroup(
                                 widgets,
                                 w,
-                                WidgetParts.offered(kind, spec, look, script = ref != null, agenda = builtin == WidgetSource.AGENDA),
+                                WidgetParts.offered(kind, spec, look, script = ref != null, agenda = builtin == WidgetSource.AGENDA, hidden = w.hidden),
                                 updatedWhy = UpdatedLine.why(
                                     spec,
                                     kind,
@@ -678,7 +679,8 @@ private data class SceneRow(val look: WidgetLook, val script: String?)
  * ([updatedWhy]). With [art] (the Now playing card, [MediaArt.offered]), Album art: where the track's
  * cover shows, None (the default), Play button or Background, one tap each ([ConnectedChoices]).
  * Last, Scene ([CardScenes]): what the card has, and why it doesn't show in a look that keeps its
- * own ground. A tap opens the choice ([SceneDialog]). With no shader installed, and no scene on the card, there is none to
+ * own ground. A tap opens the choice ([SceneDialog]). A picture without its card ([WidgetParts.CARD]) has no ground for
+ * one, and so no row. With no shader installed, and no scene on the card, there is none to
  * choose: the row is left out, and with nothing else to show the whole group.
  */
 @Composable
@@ -692,7 +694,8 @@ private fun PartsGroup(
 ) {
     val named = CardScenes.shown(w.scene, scene.script)
     val files by Shaders.version.collectAsStateWithLifecycle()
-    val scenes = remember(w.scene, named, files) { w.scene != null || named != null || Shaders.names.isNotEmpty() }
+    val ground = WidgetParts.CARD !in offered || WidgetParts.shows(w, WidgetParts.CARD)
+    val scenes = ground && remember(w.scene, named, files) { w.scene != null || named != null || Shaders.names.isNotEmpty() }
     val rows = offered.size + (if (art) 1 else 0) + (if (scenes) 1 else 0)
     if (rows == 0) return
     var choosing by remember { mutableStateOf(false) }

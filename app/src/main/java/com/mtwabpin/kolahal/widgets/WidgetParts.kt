@@ -5,6 +5,8 @@ package com.mtwabpin.kolahal.widgets
  * The parts of a card a person can hide or show on its settings page: What shows. Each placed card
  * keeps the ids of the ones it hides ([PlacedWidget.hidden]) and of the ones off by default that it
  * shows ([PlacedWidget.shown]); none of either is the card as its script and its look draw it.
+ * - [CARD]: a picture's card, with its name, caption and foot line. Hidden, the widget is its picture alone
+ *   ([com.mtwabpin.kolahal.ui.widgets.AlonePicture]).
  * - [NAME]: the card's name, wherever its look writes it small.
  * - [ICON]: the card's icon ([WidgetBase.icon]), where its look draws one.
  * - [UPDATED]: off by default ([OFF]). When the card's content was last set, always, where the card
@@ -15,13 +17,14 @@ package com.mtwabpin.kolahal.widgets
  * changing how they are kept: an id this version doesn't know is kept, and hides nothing.
  */
 object WidgetParts {
+    const val CARD = "card"
     const val NAME = "name"
     const val ICON = "icon"
     const val UPDATED = "updated"
     const val PLANS = "plans"
 
     /** The parts this version knows, in the page's order. */
-    val KNOWN: List<String> = listOf(NAME, ICON, UPDATED, PLANS)
+    val KNOWN: List<String> = listOf(PLANS, CARD, NAME, ICON, UPDATED)
 
     /** The parts that are off until turned on: a card keeps them in [PlacedWidget.shown], not [PlacedWidget.hidden]. */
     val OFF: Set<String> = setOf(UPDATED)
@@ -35,6 +38,7 @@ object WidgetParts {
 
     /** The part's name on the settings page. */
     fun label(id: String): String = when (id) {
+        CARD -> "Card"
         NAME -> "Name"
         ICON -> "Icon"
         UPDATED -> "Last updated"
@@ -44,6 +48,7 @@ object WidgetParts {
 
     /** What the part's switch says under its name. */
     fun detail(id: String): String = when (id) {
+        CARD -> "The card around the picture, and its caption. Off, only the picture shows"
         NAME -> "The card's name, where its look writes it"
         ICON -> "The card's icon"
         UPDATED -> "When the card's content was last refreshed"
@@ -68,6 +73,8 @@ object WidgetParts {
     /**
      * The parts a card of [kind], showing [spec] (null when not known yet), drawn in [look], has to
      * hide, in the page's order.
+     * - [CARD]: only on a picture's card, but in Shape, which cuts the picture to its shape. While it is [hidden],
+     *   it is the only one: the others are parts of the card.
      * - [NAME]: every look but one of a built-in card's own (Next, Stack, Now), which writes no name.
      * - [ICON]: only when the card has an icon and its look draws it: a stat in Bold, Split and
      *   Shape, a countdown in Split, a text's and a picture's mark in Shape.
@@ -75,11 +82,20 @@ object WidgetParts {
      *   Kolahal's own cards read what they show live.
      * - [PLANS]: only on Kolahal's own Agenda card ([agenda]), in every look.
      */
-    fun offered(kind: WidgetKind?, spec: WidgetSpec?, look: WidgetLook, script: Boolean = false, agenda: Boolean = false): List<String> {
+    fun offered(
+        kind: WidgetKind?,
+        spec: WidgetSpec?,
+        look: WidgetLook,
+        script: Boolean = false,
+        agenda: Boolean = false,
+        hidden: Set<String> = emptySet(),
+    ): List<String> {
         val k = spec?.let(WidgetJson::kindOf) ?: kind
+        val card = k == WidgetKind.IMAGE && look != WidgetLook.SHAPE
+        if (card && CARD in hidden) return listOf(CARD)
         val name = look !in WidgetLook.ownOnly && look != WidgetLook.NOW
         val icon = spec?.base?.icon != null && look in ICON_LOOKS[k].orEmpty()
-        return listOfNotNull(PLANS.takeIf { agenda }, NAME.takeIf { name }, ICON.takeIf { icon }, UPDATED.takeIf { script })
+        return listOfNotNull(PLANS.takeIf { agenda }, CARD.takeIf { card }, NAME.takeIf { name }, ICON.takeIf { icon }, UPDATED.takeIf { script })
     }
 
     /** [spec] without the parts [hidden] that its description holds: the icon. Every other field stays. */

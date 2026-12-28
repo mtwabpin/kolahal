@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -21,7 +22,10 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -33,11 +37,13 @@ import com.mtwabpin.kolahal.ui.home.TallPictures
 import com.mtwabpin.kolahal.ui.home.pictureBackdrop
 import com.mtwabpin.kolahal.ui.home.pictureDraw
 import com.mtwabpin.kolahal.ui.home.rememberWebImage
+import com.mtwabpin.kolahal.widgets.CardCorners
 import com.mtwabpin.kolahal.widgets.WidgetLook
 import com.mtwabpin.kolahal.widgets.WidgetSizes
 import com.mtwabpin.kolahal.widgets.WidgetSpec
 import com.mtwabpin.kolahal.widgets.cardBadge
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 /** The corners of a picture inside its card. The card's own corners are rounder. */
 internal val PICTURE_SHAPE = RoundedCornerShape(12.dp)
@@ -105,6 +111,30 @@ internal class PagePictures {
 }
 
 /**
+ * A picture that is its whole widget, with its card hidden ([com.mtwabpin.kolahal.widgets.WidgetParts.CARD]). Its corners are the ones
+ * [corners] gives every card. Without a choice there, a picture that covers its place has the cards' own, and one that
+ * shows whole has slight ones ([CardCorners.SLIGHT]): larger ones cut into a comic's frame at 2×2. Until it has loaded, its
+ * words are on a card of the color [card], as they would be hard to read on the wallpaper.
+ */
+internal class AlonePicture(private val corners: CardCorners?, private val small: Boolean, val card: Color) {
+    /** The corners of a widget that fills its place. */
+    val filled: Shape = RoundedCornerShape(CardCorners.dp(corners, small).dp)
+
+    /** The corners of a picture drawn [whole], or covering its place. */
+    fun shape(whole: Boolean): Shape = if (whole && corners == null) RoundedCornerShape(CardCorners.SLIGHT.dp.dp) else filled
+}
+
+/** The size a picture of [source] pixels has when all of it shows in a place of [place] pixels: as large as fits. */
+internal fun wholeSize(source: IntSize, place: IntSize): IntSize {
+    if (source.width <= 0 || source.height <= 0) return place
+    val scale = minOf(place.width.toFloat() / source.width, place.height.toFloat() / source.height)
+    return IntSize(
+        (source.width * scale).roundToInt().coerceIn(1, place.width.coerceAtLeast(1)),
+        (source.height * scale).roundToInt().coerceIn(1, place.height.coerceAtLeast(1)),
+    )
+}
+
+/**
  * `image`: a picture from the web, with its caption under it.
  * - The picture fills its place. With `fit = "crop"` (the default) it covers the place and loses
  *   its edges. With `fit = "fit"` the whole picture shows, with room around it.
@@ -117,6 +147,8 @@ internal class PagePictures {
  *   A screen reader still hears it.
  * - With [bleed], the picture covers the whole card, to its edges, and the card puts the caption on
  *   a chip over it ([BleedImageCard]). This body then draws neither the caption nor corners.
+ * - With [alone], the picture is the whole widget ([AlonePicture]): the caption and the badge go, and the corners are the picture's
+ *   own, also of one with room around it.
  * - The Shape look cuts the picture to a Material shape ([ShapedImage]).
  * - With `fit = "fit"`, the card's badge ([cardBadge]) is right after the caption, on its line
  *   ([BadgedLine]). A cropped picture has none: it would sit on the photo. Nor has a card without
@@ -138,19 +170,20 @@ internal class PagePictures {
  * ([WidgetWords.description]), whether the picture has loaded or not.
  */
 @Composable
-internal fun ImageBody(spec: WidgetSpec.Image, box: WidgetSizes.Box, bleed: Boolean = false) {
+internal fun ImageBody(spec: WidgetSpec.Image, box: WidgetSizes.Box, bleed: Boolean = false, alone: AlonePicture? = null) {
     // Shape cuts the picture to a Material shape: WidgetImageShape.kt.
     if (LocalWidgetLook.current == WidgetLook.SHAPE) return ShapedImage(spec, box)
     val inView = LocalWidgetsShown.current
     // On a page, a picture that shows whole makes its card as tall as its shape.
     val pictures = LocalPagePictures.current?.takeIf { spec.fit == "fit" && !bleed }
-    val caption = spec.caption.takeIf { (box == WidgetSizes.Box.LARGE || pictures != null) && !bleed }
+    val caption = spec.caption.takeIf { (box == WidgetSizes.Box.LARGE || pictures != null) && !bleed && alone == null }
     Column(Modifier.fillMaxSize()) {
         BoxWithConstraints(
             Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .then(if (bleed) Modifier else Modifier.clip(PICTURE_SHAPE))
+                .then(if (bleed || alone != null) Modifier else Modifier.clip(PICTURE_SHAPE)),
+            contentAlignment = if (alone == null) Alignment.TopStart else Alignment.Center,
         ) {
             val size = WidgetWords.pictureSize(constraints.maxWidth, constraints.maxHeight)
             // On a page, a picture that shows whole is first read in a square at the card's width:
@@ -182,7 +215,7 @@ internal fun ImageBody(spec: WidgetSpec.Image, box: WidgetSizes.Box, bleed: Bool
                     MaterialTheme.colorScheme.surfaceContainerHigh
                 )
                 val ground = Modifier
-                    .fillMaxSize()
+                    .then(if (alone == null) Modifier.fillMaxSize() else Modifier.alone(alone, source, spec, place))
                     .then(
                         if (backdrop == null) Modifier else Modifier
                             .background(backdrop)
@@ -219,7 +252,14 @@ internal fun ImageBody(spec: WidgetSpec.Image, box: WidgetSizes.Box, bleed: Bool
                     inView = inView,
                     alt = spec.alt
                 )
-                QuietLine(note, small = box == WidgetSizes.Box.SMALL)
+                if (alone == null) QuietLine(note, small = box == WidgetSizes.Box.SMALL)
+                else Box(
+                    Modifier
+                        .fillMaxSize()
+                        .clip(alone.filled)
+                        .background(alone.card)
+                        .padding(8.dp)
+                ) { QuietLine(note, small = box == WidgetSizes.Box.SMALL) }
             }
         }
         val badge = spec.cardBadge.takeIf { spec.fit == "fit" }
@@ -253,4 +293,15 @@ internal fun ImageBody(spec: WidgetSpec.Image, box: WidgetSizes.Box, bleed: Bool
             )
         }
     }
+}
+
+/** The place and the corners of [spec]'s picture, [source] pixels large, that is its whole widget ([AlonePicture]), in [place]. */
+@Composable
+private fun Modifier.alone(alone: AlonePicture, source: IntSize, spec: WidgetSpec.Image, place: PicturePlace): Modifier {
+    // A picture that shows whole has room around it: the corners go on the picture, not on the room.
+    val whole = pictureDraw(spec.image, place).scale == ContentScale.Fit
+    val sized = if (!whole) fillMaxSize() else wholeSize(source, IntSize(place.widthPx, place.heightPx)).let {
+        with(LocalDensity.current) { size(it.width.toDp(), it.height.toDp()) }
+    }
+    return sized.clip(alone.shape(whole))
 }

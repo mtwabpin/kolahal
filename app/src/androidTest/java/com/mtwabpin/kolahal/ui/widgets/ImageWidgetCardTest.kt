@@ -12,6 +12,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -27,6 +28,7 @@ import com.mtwabpin.kolahal.downloadedPicture
 import com.mtwabpin.kolahal.waitFor
 import com.mtwabpin.kolahal.widgets.WidgetBase
 import com.mtwabpin.kolahal.widgets.WidgetLook
+import com.mtwabpin.kolahal.widgets.WidgetParts
 import com.mtwabpin.kolahal.widgets.WidgetSpec
 import com.mtwabpin.kolahal.withLab
 import org.junit.After
@@ -67,6 +69,67 @@ class ImageWidgetCardTest {
         LogImages.trim()
     }
 
+    /** The place of the picture the card draws, in dp from the card's own top left. */
+    private fun pictureAt(): androidx.compose.ui.unit.DpRect {
+        compose.waitFor("the card draws no picture") { hasPicture() }
+        compose.waitForIdle()
+        val card = compose.onNodeWithTag("widget-card", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val p = compose.onNodeWithTag("widget-picture", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        return androidx.compose.ui.unit.DpRect(p.left - card.left, p.top - card.top, p.right - card.left, p.bottom - card.top)
+    }
+
+    /** With its card hidden, a picture that shows whole is as large as fits, in the middle, with no caption. Off again, the card is back. */
+    @Test
+    fun aPictureThatShowsWholeStandsAlone() {
+        downloaded(300, 100)
+        show(picture.copy(fit = "fit"), shown = true)
+        draws("Monday")
+        val inCard = pictureAt()
+        assertTrue("$inCard", inCard.left >= 16.dp)
+        hidden = setOf(WidgetParts.CARD)
+        compose.waitFor("the caption stays: ${texts()}") { texts().isEmpty() }
+        val alone = pictureAt()
+        assertEquals(0f, alone.left.value, 1f)
+        assertEquals(320f, alone.right.value, 1f)
+        assertEquals(106.7f, (alone.bottom - alone.top).value, 1f)
+        assertEquals(alone.top.value, 200f - alone.bottom.value, 1f)
+        hidden = emptySet()
+        draws("Monday")
+    }
+
+    /** A picture that covers its card covers the widget's whole place, with no chip over it. */
+    @Test
+    fun aPictureThatCoversItsPlaceStandsAlone() {
+        hidden = setOf(WidgetParts.CARD)
+        downloaded(300, 100)
+        show(picture, shown = true)
+        val alone = pictureAt()
+        assertEquals(0f, alone.left.value, 1f)
+        assertEquals(0f, alone.top.value, 1f)
+        assertEquals(320f, alone.right.value, 1f)
+        assertEquals(200f, alone.bottom.value, 1f)
+        assertEquals(emptyList<String>(), texts())
+    }
+
+    /** With no picture to show, its words are there. */
+    @Test
+    fun withoutItsPictureTheWordsAreThere() {
+        hidden = setOf(WidgetParts.CARD)
+        show(picture, shown = false)
+        draws("A graph of sleep")
+        assertFalse(hasPicture())
+    }
+
+    /** After a failed run the card is there, with the caption and the time. */
+    @Test
+    fun aFailedRunBringsTheCardBack() {
+        hidden = setOf(WidgetParts.CARD)
+        downloaded(300, 100)
+        show(picture.copy(fit = "fit"), shown = true, footer = WidgetWords.Footer("Failed 10:42", said = "Failed 10:42", failed = true))
+        draws("Monday", "Failed 10:42")
+        compose.waitFor("the card draws no picture") { hasPicture() }
+    }
+
     /** Where [LogImages] keeps [url]'s download: put there, nothing is fetched. */
     private fun download(url: String = this.url): File = downloadedPicture(url)
 
@@ -80,6 +143,9 @@ class ImageWidgetCardTest {
 
     /** Whether the widgets page is in view. A test changes it while the card is drawn. */
     private var inView by mutableStateOf(false)
+
+    /** The parts the card hides. A test changes them while the card is drawn. */
+    private var hidden by mutableStateOf(emptySet<String>())
 
     /** [spec]'s card, [width] by [height]. */
     private fun show(
@@ -95,7 +161,7 @@ class ImageWidgetCardTest {
         compose.setContent {
             KolahalTheme {
                 GuiTheme {
-                    CompositionLocalProvider(LocalWidgetsShown provides inView, LocalOnPage provides onPage, LocalWidgetLook provides look) {
+                    CompositionLocalProvider(LocalWidgetsShown provides inView, LocalHiddenParts provides hidden, LocalOnPage provides onPage, LocalWidgetLook provides look) {
                         Box(Modifier.width(width)) {
                             WidgetCard(
                                 title = spec.base.title ?: "image",

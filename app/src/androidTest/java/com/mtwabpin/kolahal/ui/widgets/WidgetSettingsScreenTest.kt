@@ -577,6 +577,39 @@ class WidgetSettingsScreenTest {
         compose.onNodeWithTag(part).assertDoesNotExist()
     }
 
+    /**
+     * Card, on a picture's page: off, the card above is its picture alone, and the other parts and the scene go with the
+     * card. It counts for this widget only, also beside another of the same plugin's kind. Reset brings the card back.
+     */
+    @Test
+    fun aPictureHidesItsCardOnItsOwnPage() {
+        fun comic(name: String, title: String) = t.place(
+            t.create(name, "-- @title $title\n-- @uses internet\n-- @connects example.com\n-- @widget image 4x2\nwidget.show{ kind = \"image\", image = \"https://example.com/$name.png\", alt = \"A comic\", caption = \"Monday\" }")
+        )
+        val s = comic("-comic", "Wopts Comic")
+        val other = comic("-other", "Wopts Other")
+        val vm = show(s, other)
+        open(vm, "Wopts Comic")
+        val card = "part ${WidgetParts.CARD}"
+        val rest = listOf(WidgetParts.NAME, WidgetParts.UPDATED).map { "part $it" }
+        compose.waitForNode(hasTestTag(card))
+        rest.forEach { compose.onNodeWithTag(it).assertExists() }
+        val caption = hasText("Monday") and hasAnyAncestor(hasTestTag("widget-preview"))
+        compose.waitForNode(caption)
+        compose.onNodeWithTag(card).performScrollTo().assertIsOn().performClick()
+        compose.waitFor("the card isn't hidden") { t.entry(s.name)?.hidden == setOf(WidgetParts.CARD) }
+        compose.onNodeWithTag(card).assertIsOff()
+        compose.waitFor("the card above keeps its caption") { compose.onAllNodes(caption).fetchSemanticsNodes().isEmpty() }
+        rest.forEach { compose.onNodeWithTag(it).assertDoesNotExist() }
+        assertTrue(t.entry(other.name)!!.hidden.isEmpty())
+
+        compose.onNodeWithTag("reset-own").performScrollTo().assertIsEnabled().performClick()
+        compose.waitFor("Reset didn't bring the card back") { t.entry(s.name)?.hidden?.isEmpty() == true }
+        compose.onNodeWithTag(card).performScrollTo().assertIsOn()
+        compose.waitForNode(caption)
+        rest.forEach { compose.onNodeWithTag(it).assertExists() }
+    }
+
     /** Out of the Shape look, the page has no shapes; Back returns to Arrange widgets. */
     @Test
     fun noShapesOutOfTheShapeLook() {

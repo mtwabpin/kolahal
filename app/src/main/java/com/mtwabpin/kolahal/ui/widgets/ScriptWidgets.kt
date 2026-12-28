@@ -357,6 +357,8 @@ internal fun rememberCardCorners(): CardCorners? {
  * - A color chosen for the placed card ([LocalChosenColor]) takes the place of [spec]'s own
  *   ([WidgetColors.drawn]); a [body] reads it from [LocalCardColor]. The parts it hides
  *   ([LocalHiddenParts]) are left out: the name is given to no body, the icon leaves [spec].
+ * - A picture whose card is hidden there ([WidgetParts.CARD]) is drawn alone ([AlonePicture]): no card, no caption, no
+ *   foot line, no scene. A [note], and a failed run the card has room to name, bring the card back.
  */
 @Composable
 internal fun WidgetCard(
@@ -455,8 +457,12 @@ internal fun WidgetCard(
         }
         // The Shape look in a square box: the card is one Material shape, and the body sits in it.
         val polygon = if (shape != null && squareBox(widthDp, heightDp)) cardPolygon(shown, shape) else null
+        // With its card hidden a picture is the whole widget ([AlonePicture]). A failed run the card has room to
+        // name has that to say first, as in [drawnLook].
+        val alone = WidgetParts.CARD in hidden && shown is WidgetSpec.Image && note == null && look != WidgetLook.SHAPE &&
+            !(footer?.failed == true && UpdatedLine.saysFailed(shown, widthDp, heightDp, footer.asked))
         // Split's tiles and Shape's shape are the card: the frame itself draws nothing there.
-        val bare = look == WidgetLook.SPLIT || polygon != null
+        val bare = look == WidgetLook.SPLIT || polygon != null || alone
         val side = min(maxWidth, maxHeight)
         // The corners widgets.corners gives every card ([CardCorners]), else its own. A card that is one shape keeps it.
         val corners = rememberCardCorners()?.takeIf { CardCorners.takenIn(look, oneShape = polygon != null) }
@@ -500,7 +506,7 @@ internal fun WidgetCard(
                             if (!quiet) contentDescription = description
                         }) {
                     // A scene is the card's ground, under its body ([CardScene]).
-                    if (scene != null && shown != null && note == null && polygon == null && CardScenes.overArt(art)) {
+                    if (scene != null && shown != null && note == null && polygon == null && !alone && CardScenes.overArt(art)) {
                         CardScene(
                             scene, look, WidgetJson.kindOf(shown), colors.card,
                             plugin = LocalPictureScript.current.takeIf { chosenScene == null },
@@ -526,6 +532,8 @@ internal fun WidgetCard(
                             body(box, onTap)
                         } else if (polygon != null && shown != null) {
                             ShapedCard(named, drawn!!, polygon, side, box, onTap, stamp)
+                        } else if (alone && shown is WidgetSpec.Image) {
+                            ImageBody(shown, box, alone = AlonePicture(corners, small, colors.card))
                         } else {
                             // Bold, Split and Shape have no line for the content's age: they leave it out, and TalkBack still says it.
                             CardLayout(

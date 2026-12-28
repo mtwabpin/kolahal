@@ -545,6 +545,11 @@ the page. Back returns to Arrange widgets, with the widget still chosen.
 - **Shape**: in the Shape look, for a widget that is one shape, its shapes ([below](#looks)).
 - **What shows**: switches for the widget's **Name**, wherever its look writes it, and its **Icon**,
   where its look draws one. Each shows only for a widget that has that part.
+  A widget that is a picture, such as xkcd's comic, also has **Card**. Turn it off to show only the
+  picture, with no card around it and no caption, as large as fits. It has the corners chosen in
+  **Settings → Widgets → Widget corners**; with **Its own**, a picture that shows whole has slightly
+  rounded ones (8 dp). The card is still there while the picture loads and when the plugin's last run
+  failed. The **Shape** look has no such switch: it cuts the picture to a shape.
   A plugin's widget also has **Last updated**, off at first: the card then says when its content
   was last refreshed, always, under it: "Updated just now", "Updated 3 min ago", "Updated 2 h ago",
   then "Updated yesterday" or the day. It changes on its own as the minutes pass and never runs the
