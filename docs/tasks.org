@@ -406,13 +406,12 @@ ships (the release notes then say what changed).
   nearest part, since Compose widens each to 48 dp.
 - Remark:
 
-** TODO [#C] Two of home's own lines are unclear  :home:
-- =ui/home/GuiHome.kt= (=GuiHome=) and =ui/home/LivePreviewBand.kt= (=DefaultHomeBand=); the TTY style has the
-  same two in =ui/tty/TtyLog.kt= (=EMPTY_HINT=) and =ui/tty/TtyBands.kt= (=TtyDefaultHomeBand=):
-  - the empty log's tips end in "⚙ settings", and the default header has no ⚙;
-  - "Kolahal isn't your home app · Tap to make it".
-- Fix: "Tap $ for quick actions and Settings"; "Kolahal isn't the default home app · Tap to set it".
-- To decide: the words for both.
+** TODO [#C] One of home's own lines is unclear  :home:
+- =ui/home/LivePreviewBand.kt= (=DefaultHomeBand=), and =ui/tty/TtyBands.kt= (=TtyDefaultHomeBand=) in the TTY
+  style: "Kolahal isn't your home app · Tap to make it".
+- Fix: "Kolahal isn't the default home app · Tap to set it".
+- To decide: the words.
+- The other line, the empty log's tips, is gone since 1.21.0: the time and the date are there now.
 - Remark:
 
 ** TODO [#C] A waiting tap can't be called back  :home:
