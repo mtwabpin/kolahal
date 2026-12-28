@@ -1,0 +1,19 @@
+Libraries in Kolahal
+
+Under the Apache License, Version 2.0 (apache-2.0.txt):
+
+- OkHttp and Okio, Copyright Square, Inc.: https://github.com/square/okhttp, https://github.com/square/okio
+- quickjs-kt, Copyright 2015 Anton Lopyrev: https://github.com/dokar3/quickjs-kt
+- Kotlin and its coroutines, Copyright JetBrains s.r.o. and contributors: https://github.com/JetBrains/kotlin,
+  https://github.com/Kotlin/kotlinx.coroutines
+- AndroidX, with Jetpack Compose and WorkManager, Copyright The Android Open Source Project:
+  https://github.com/androidx/androidx
+
+Under the MIT License:
+
+- LuaJava, Copyright (C) 2022 gudzpoz, with Lua, Copyright (C) 1994-2022 Lua.org, PUC-Rio, and the notices
+  of what it is made from: luajava-and-lua-LICENSE.txt, https://github.com/gudzpoz/luajava
+- QuickJS, Copyright (c) 2017-2021 Fabrice Bellard and Charlie Gordon: quickjs-LICENSE.txt,
+  https://github.com/bellard/quickjs
+- c-vector, which quickjs-kt uses, Copyright (c) 2015 Evan Teran: c-vector-LICENSE.txt,
+  https://github.com/eteran/c-vector

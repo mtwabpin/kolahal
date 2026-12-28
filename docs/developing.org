@@ -245,7 +245,7 @@ kolahal/
 │       │   ├── assets/library-1.15.txt   every version of each plugin that came with Kolahal until 1.15, for updates from it (LibraryTakeover)
 │       │   ├── assets/shaders/       the templates Start from a template offers (template-*.agsl), each describing itself (@name, @description…)
 │       │   ├── assets/shaders-1.15.zip   the 62 shaders that came with Kolahal until 1.15, for updates from it (tools/copy-shared.mjs)
-│       │   ├── assets/licenses/      the licenses of the bundled fonts and the Material icons
+│       │   ├── assets/licenses/      the licenses of the bundled fonts, the Material icons and the libraries (libraries-NOTICE.txt lists those)
 │       │   ├── java/…/kolahal/       Kotlin sources, by package (table below)
 │       │   └── res/                  icons, fonts, XML config (accessibility service, live wallpaper, backup rules, network security, update files)
 │       ├── shared/             copies of every plugin and shader in kolahal-scripts, for the tests only (tools/copy-shared.mjs)
