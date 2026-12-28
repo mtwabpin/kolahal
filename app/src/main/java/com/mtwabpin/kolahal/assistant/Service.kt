@@ -1,7 +1,8 @@
-// LAST_UPDATED: [2026-12-04 Fri 00:03]
+// LAST_UPDATED: [2026-12-28 Mon 18:22]
 // REVIEWED: no
 package com.mtwabpin.kolahal.assistant
 
+import com.mtwabpin.kolahal.data.takeWhole
 import org.json.JSONObject
 
 /*
@@ -93,7 +94,7 @@ abstract class Service(
         Problem.CUT_OFF -> "The answer was too long and was cut off\nAsk for a shorter one"
         Problem.EMPTY -> "$name gave an empty answer\nTry again"
         Problem.OFFLINE -> "Couldn't reach $name\nCheck the connection and try again"
-        Problem.OTHER -> listOf("$name answered with an error (HTTP $code)", detail.take(300)).filter { it.isNotBlank() }.joinToString("\n")
+        Problem.OTHER -> listOf("$name answered with an error (HTTP $code)", detail.takeWhole(300)).filter { it.isNotBlank() }.joinToString("\n")
     }
 
     override fun toString() = id

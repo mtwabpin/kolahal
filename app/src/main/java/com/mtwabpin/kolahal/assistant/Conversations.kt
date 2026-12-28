@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 19:25]
+// LAST_UPDATED: [2026-12-28 Mon 18:22]
 // REVIEWED: no
 package com.mtwabpin.kolahal.assistant
 
@@ -6,6 +6,7 @@ import android.content.Context
 import com.mtwabpin.kolahal.data.Db
 import com.mtwabpin.kolahal.data.KvStore
 import com.mtwabpin.kolahal.data.Stores
+import com.mtwabpin.kolahal.data.takeWhole
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -68,7 +69,7 @@ class Conversation(
 ) {
     /** Its first question's first line, as the history lists it. */
     val title: String
-        get() = entries.firstOrNull { it.kind == Kind.QUESTION }?.text?.lineSequence()?.firstOrNull()?.take(120).orEmpty()
+        get() = entries.firstOrNull { it.kind == Kind.QUESTION }?.text?.lineSequence()?.firstOrNull()?.takeWhole(120).orEmpty()
 
     /**
      * The whole conversation as one JSON value: how it was kept before 0.5.23 (`c:<id>`). Read once,

@@ -1,9 +1,10 @@
-// LAST_UPDATED: [2026-12-25 Fri 01:30]
+// LAST_UPDATED: [2026-12-28 Mon 18:22]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
 import com.mtwabpin.kolahal.data.StyledText
 import com.mtwabpin.kolahal.data.takeSeen
+import com.mtwabpin.kolahal.data.takeWhole
 import com.mtwabpin.kolahal.script.Json
 import com.mtwabpin.kolahal.script.ScriptMeta
 import com.mtwabpin.kolahal.shader.ShaderMeta
@@ -1420,7 +1421,7 @@ object WidgetParser {
         init {
             // A name with no value is still checked: `color = nil` in JavaScript's form is a typo too.
             val unknown = if (stored) emptyList() else values.keys.filter { it !in known }
-            if (unknown.isNotEmpty()) fail("$noField ${unknown.joinToString { "'${it.take(MAX_SHORT)}'" }}; use ${known.joinToString()}")
+            if (unknown.isNotEmpty()) fail("$noField ${unknown.joinToString { "'${it.takeWhole(MAX_SHORT)}'" }}; use ${known.joinToString()}")
         }
 
         fun fail(message: String): Nothing = throw IllegalArgumentException("$prefix$at$message")
@@ -2014,7 +2015,7 @@ object WidgetParser {
             if (!stored) {
                 val known = WidgetFields.formFieldOf(kind)
                 val unknown = values.keys.filter { it !in known }
-                if (unknown.isNotEmpty()) fail("a $kind field has no field ${unknown.joinToString { "'${it.take(MAX_SHORT)}'" }}; use ${known.joinToString()}")
+                if (unknown.isNotEmpty()) fail("a $kind field has no field ${unknown.joinToString { "'${it.takeWhole(MAX_SHORT)}'" }}; use ${known.joinToString()}")
             }
             val label = label("label", FormField.MAX_LABEL)
             val optional = flag("optional")
@@ -2213,7 +2214,7 @@ object WidgetParser {
     /** [v] as an error names it. A text is quoted, and cut short. */
     private fun shown(v: Any?): String = when (v) {
         null -> "nothing"
-        is String -> "'${v.take(MAX_SHORT)}'"
+        is String -> "'${v.takeWhole(MAX_SHORT)}'"
         is Number -> numberText(v)
         is Boolean -> v.toString()
         is List<*> -> "a list"

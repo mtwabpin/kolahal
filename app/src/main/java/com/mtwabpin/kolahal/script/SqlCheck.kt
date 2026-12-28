@@ -1,6 +1,8 @@
-// LAST_UPDATED: [2026-12-22 Tue 23:45]
+// LAST_UPDATED: [2026-12-28 Mon 18:22]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
+
+import com.mtwabpin.kolahal.data.takeWhole
 
 /**
  * Checks the SQL of a plugin before SQLite sees it ([RunDb]). This check is all that keeps a plugin in its own database:
@@ -356,7 +358,7 @@ internal object SqlCheck {
             }
         }
 
-        private fun startsWith(what: String) = "SQL can't start with ${what.take(40)}"
+        private fun startsWith(what: String) = "SQL can't start with ${what.takeWhole(40)}"
 
         private fun change(verb: String) = done(
             Kind.CHANGE, inserts = verb == "insert" || verb == "replace", returning = parts.any { it.depth == 0 && it.word("returning") },
@@ -386,7 +388,7 @@ internal object SqlCheck {
         private fun named(i: Int): Int {
             if (!this[i].isName) throw Refused("The name after CREATE is missing")
             if (!this[i + 1].sign(".")) return i
-            if (this[i].value != "main") throw Refused("There is no database named ${this[i].value.take(40)}\nA plugin has one, main")
+            if (this[i].value != "main") throw Refused("There is no database named ${this[i].value.takeWhole(40)}\nA plugin has one, main")
             if (!this[i + 2].isName) throw Refused("The name after CREATE is missing")
             return i + 2
         }
@@ -470,8 +472,8 @@ internal object SqlCheck {
                     name.startsWith("pragma_") -> name.removePrefix("pragma_") !in READ_PRAGMAS
                     else -> part.type != Type.TEXT && name in FILE_TABLES
                 }
-                if (reserved) throw Refused("${name.take(40)} can't be used here${if (part.type == Type.TEXT) "\nBind it with ? if it is a value" else ""}")
-                if (writes && !stored && isShadow(name)) throw Refused("${name.take(40)} can't be used here\nNames that end so belong to full-text search")
+                if (reserved) throw Refused("${name.takeWhole(40)} can't be used here${if (part.type == Type.TEXT) "\nBind it with ? if it is a value" else ""}")
+                if (writes && !stored && isShadow(name)) throw Refused("${name.takeWhole(40)} can't be used here\nNames that end so belong to full-text search")
             }
         }
 
@@ -483,7 +485,7 @@ internal object SqlCheck {
                 if (part.type == Type.WORD && part.value in BEFORE_PARENTHESIS) continue
                 if (isTable(i) || isWith(i) || isColumnType(i)) continue
                 if (part.value !in FUNCTIONS && part.value.removePrefix("pragma_") !in READ_PRAGMAS) {
-                    throw Refused("${part.value.take(40)}() can't be used here\nIt isn't one of the functions a plugin can call")
+                    throw Refused("${part.value.takeWhole(40)}() can't be used here\nIt isn't one of the functions a plugin can call")
                 }
                 if (part.value in LAST && !inTransaction && !trigger && !stored) {
                     throw Refused("${part.value}() works only inside db.transaction\ndb.exec gives { changes, id }")

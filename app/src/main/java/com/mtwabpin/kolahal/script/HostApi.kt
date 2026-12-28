@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-28 Mon 18:20]
+// LAST_UPDATED: [2026-12-28 Mon 18:22]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -2263,7 +2263,7 @@ class HostApi(
                 if (named != null) {
                     val unknown = named.keys.map { it.toString() }.filter { it !in ACTION_FIELDS }
                     if (unknown.isNotEmpty()) throw IllegalArgumentException(
-                        "ctx.actions: ${at}no field ${unknown.joinToString { "'${it.take(24)}'" }}; use ${ACTION_FIELDS.joinToString()}"
+                        "ctx.actions: ${at}no field ${unknown.joinToString { "'${it.takeWhole(24)}'" }}; use ${ACTION_FIELDS.joinToString()}"
                     )
                 }
                 val label = StyledText.strip(text(named?.get("label") ?: pair?.getOrNull(0))).takeIf { it.isNotEmpty() }
@@ -2282,7 +2282,7 @@ class HostApi(
                     null, "button" -> false
                     LINK_STYLE -> true
                     else -> throw IllegalArgumentException(
-                        "ctx.actions: ${at}style must be ${ACTION_STYLES.joinToString(" or ") { "\"$it\"" }}, not '${style.toString().take(24)}'"
+                        "ctx.actions: ${at}style must be ${ACTION_STYLES.joinToString(" or ") { "\"$it\"" }}, not '${style.toString().takeWhole(24)}'"
                     )
                 }
                 storedAction(label, args, form, danger, link)
@@ -2314,7 +2314,7 @@ class HostApi(
                 val fields = (b as? List<*>)?.takeIf { it.size == 2 }?.let { (label, args) -> mapOf("label" to label, "args" to args) }
                     ?: b as? Map<*, *> ?: throw IllegalArgumentException(bad)
                 fields.keys.map { it.toString() }.firstOrNull { it !in NOTIFY_ACTION_FIELDS }?.let {
-                    throw IllegalArgumentException("$at has no field '${it.take(24)}'\nUse ${NOTIFY_ACTION_FIELDS.joinToString()}")
+                    throw IllegalArgumentException("$at has no field '${it.takeWhole(24)}'\nUse ${NOTIFY_ACTION_FIELDS.joinToString()}")
                 }
                 val label = StyledText.strip(text(fields["label"]).orEmpty()).takeWhole(MAX_ACTION_LABEL).ifEmpty {
                     throw IllegalArgumentException("$at needs a label")

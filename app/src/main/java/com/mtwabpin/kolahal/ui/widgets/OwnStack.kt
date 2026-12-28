@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:18]
+// LAST_UPDATED: [2026-12-28 Mon 18:22]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.data.StyledText
+import com.mtwabpin.kolahal.data.takeWhole
 import com.mtwabpin.kolahal.ui.home.colorOf
 import com.mtwabpin.kolahal.widgets.CardCorners
 import com.mtwabpin.kolahal.widgets.WidgetSizes
@@ -201,7 +202,7 @@ private fun Stack(
     val sheet = sheetShape()
     // A narrow card's sheets are as wide as its content.
     val side = if (narrow) 5.dp else 14.dp
-    val words = if (narrow) fitWords(s.text.take(NOTE_START), style, (width - side * 2).value).copy(hyphens = Hyphens.Auto) else style
+    val words = if (narrow) fitWords(s.text.takeWhole(NOTE_START), style, (width - side * 2).value).copy(hyphens = Hyphens.Auto) else style
     Box(modifier.padding(horizontal = if (narrow) 0.dp else 4.dp, vertical = 4.dp)) {
         if (s.behind >= 2) Sheet(
             sheet,

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 04:04]
+// LAST_UPDATED: [2026-12-28 Mon 18:22]
 // REVIEWED: no
 package com.mtwabpin.kolahal
 
@@ -15,6 +15,7 @@ import com.mtwabpin.kolahal.data.SharedText
 import com.mtwabpin.kolahal.data.Singleton
 import com.mtwabpin.kolahal.data.Stores
 import com.mtwabpin.kolahal.data.shortTime
+import com.mtwabpin.kolahal.data.takeWhole
 import com.mtwabpin.kolahal.script.RunMarks
 import com.mtwabpin.kolahal.script.RunWatchdog
 import java.io.File
@@ -128,7 +129,7 @@ object CrashReports {
                 device = "Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}) · ${Build.MANUFACTURER} ${Build.MODEL}",
                 time = SimpleDateFormat("yyyy-MM-dd HH:mm:ss Z", Locale.US).format(Date(time)),
                 what = "${kind.label} in $process, $where",
-                body = body.take(MAX_BODY),
+                body = body.takeWhole(MAX_BODY),
                 running = RunWatchdog.named(running),
             ),
         )
@@ -189,7 +190,7 @@ object CrashReports {
         for (r in fresh) {
             val stopped =
                 if (r.kind == Kind.FREEZE) "stopped responding" else "stopped unexpectedly"
-            val detail = r.summary.take(160) + (if (r.inScriptProcess) " (plugin process)" else "") +
+            val detail = r.summary.takeWhole(160) + (if (r.inScriptProcess) " (plugin process)" else "") +
                 r.running?.let { "\n$it" }.orEmpty()
             logs.add(
                 LogKind.ERROR,

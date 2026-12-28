@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:56]
+// LAST_UPDATED: [2026-12-28 Mon 18:22]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.mtwabpin.kolahal.data.HomeEntry
 import com.mtwabpin.kolahal.data.HomeOrder
+import com.mtwabpin.kolahal.data.takeWhole
 import com.mtwabpin.kolahal.ui.home.bandCutouts
 import com.mtwabpin.kolahal.ui.home.lineZones
 import com.mtwabpin.kolahal.ui.keptStatusBars
@@ -281,7 +282,7 @@ internal fun WidgetsStrip(
     // The least of the name the line shows before it leaves the name out: three characters and the ellipsis.
     val measurer = rememberTextMeasurer()
     val minName = remember(name, style, measurer, showName) {
-        if (!showName || name.length <= 3) null else measurer.measure(name.take(3) + "…", style, maxLines = 1).size.width
+        if (!showName || name.length <= 3) null else measurer.measure(name.takeWhole(3) + "…", style, maxLines = 1).size.width
     }
     // The line's x in the window, for the cutout's and the corners' x. Known after placement: the measure
     // reads it as state and measures again when it changes.

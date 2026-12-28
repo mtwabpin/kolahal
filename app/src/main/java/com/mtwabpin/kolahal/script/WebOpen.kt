@@ -1,7 +1,8 @@
-// LAST_UPDATED: [2026-12-10 Thu 18:56]
+// LAST_UPDATED: [2026-12-28 Mon 18:22]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
+import com.mtwabpin.kolahal.data.takeWhole
 import com.mtwabpin.kolahal.widgets.WidgetJson
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
@@ -41,9 +42,9 @@ internal object WebOpen {
         val name = scheme.find(url)?.groupValues?.get(1)?.lowercase()
         require(name != null) { "web.open opens only web links\nStart the link with https://" }
         require(name == "http" || name == "https") {
-            "web.open opens only web links\nUse http or https, not ${shown(name).take(40)}:"
+            "web.open opens only web links\nUse http or https, not ${shown(name).takeWhole(40)}:"
         }
-        require(url.toHttpUrlOrNull() != null) { "web.open: not a web address: ${shown(url).take(80)}" }
+        require(url.toHttpUrlOrNull() != null) { "web.open: not a web address: ${shown(url).takeWhole(80)}" }
         return url
     }
 

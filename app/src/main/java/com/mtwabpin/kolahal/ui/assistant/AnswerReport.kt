@@ -1,10 +1,11 @@
-// LAST_UPDATED: [2026-12-12 Sat 19:25]
+// LAST_UPDATED: [2026-12-28 Mon 18:22]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.assistant
 
 import com.mtwabpin.kolahal.assistant.AnswerTexts
 import com.mtwabpin.kolahal.assistant.Kind
 import com.mtwabpin.kolahal.assistant.Service
+import com.mtwabpin.kolahal.data.takeWhole
 
 /**
  * Reporting an answer: the words of the dialog, and the email the user can choose to send too. Report itself
@@ -57,7 +58,7 @@ internal object AnswerReport {
         append("Question:\n").append(question).append("\n\n")
         if (kind == Kind.RICH) {
             append("Answer:\n").append(AnswerTexts.of(answer)).append("\n\n")
-            append("The answer as it came:\n").append(answer.take(RAW_MAX))
+            append("The answer as it came:\n").append(answer.takeWhole(RAW_MAX))
             if (answer.length > RAW_MAX) append("\n(cut at $RAW_MAX characters)")
             append("\n\n")
         } else {

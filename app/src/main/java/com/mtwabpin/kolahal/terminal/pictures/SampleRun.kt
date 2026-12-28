@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-26 Sat 11:51]
+// LAST_UPDATED: [2026-12-28 Mon 18:22]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.pictures
 
@@ -12,6 +12,7 @@ import com.mtwabpin.kolahal.data.LogKind
 import com.mtwabpin.kolahal.data.LogRepository
 import com.mtwabpin.kolahal.data.Script
 import com.mtwabpin.kolahal.data.ScriptRepository
+import com.mtwabpin.kolahal.data.takeWhole
 import com.mtwabpin.kolahal.pictures.Left
 import com.mtwabpin.kolahal.pictures.PicturePlan
 import com.mtwabpin.kolahal.pictures.SampleEnd
@@ -148,7 +149,7 @@ internal object SampleRun {
         val wrong = ArrayList<String>()
         fun why(e: Throwable) = e.message?.lineSequence()?.firstOrNull() ?: "it failed"
         val store = KvStore(context, ScriptRepository.scopeOf(script.id))
-        for ((key, value) in sample.store) runCatching { store.set(key, value) }.onFailure { wrong += "sample.json's store '${key.take(40)}' couldn't be set: ${why(it)}" }
+        for ((key, value) in sample.store) runCatching { store.set(key, value) }.onFailure { wrong += "sample.json's store '${key.takeWhole(40)}' couldn't be set: ${why(it)}" }
         if (sample.db.isEmpty()) return wrong
         val end = SystemClock.elapsedRealtime() + PictureRuns.LIMIT_MS
         val db = RunDb(context, script.id, exists = { true }, remaining = { (end - SystemClock.elapsedRealtime()).coerceAtLeast(1) })

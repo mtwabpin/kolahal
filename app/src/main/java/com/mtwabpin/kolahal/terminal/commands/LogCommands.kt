@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-26 Sat 09:43]
+// LAST_UPDATED: [2026-12-28 Mon 18:22]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -7,6 +7,7 @@ import com.mtwabpin.kolahal.apps.AppRepository
 import com.mtwabpin.kolahal.commands.CommandParsing
 import com.mtwabpin.kolahal.commands.LogFilter
 import com.mtwabpin.kolahal.data.LogContext
+import com.mtwabpin.kolahal.data.takeWhole
 import com.mtwabpin.kolahal.terminal.TerminalUi
 
 /** The commands about the log: `log only`, `clear` and `history`, and `crashes`, the crash reports kept on this phone. */
@@ -36,7 +37,7 @@ class LogCommands(context: Context, private val ui: TerminalUi) : CommandGroup(c
                                 context,
                                 r.time
                             )
-                        }\n${r.summary.take(160)}",
+                        }\n${r.summary.takeWhole(160)}",
                         LogContext(mapOf(LogContext.RUN to "crashes share ${r.id}") + LogContext.ITEM),
                     )
                 }

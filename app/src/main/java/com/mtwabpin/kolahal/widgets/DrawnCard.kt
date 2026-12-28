@@ -1,6 +1,8 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:23]
+// LAST_UPDATED: [2026-12-28 Mon 18:22]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
+
+import com.mtwabpin.kolahal.data.takeWhole
 
 /**
  * The card of a widgets page being drawn at this moment, so that a crash report can name it
@@ -14,7 +16,7 @@ object DrawnCard {
 
     /** How a report names [w]. An app's widget isn't named: it may be of an app in the private space. */
     fun nameOf(w: PlacedWidget): String =
-        w.source?.let { "the widget " + WidgetSource.label(it).take(60) } ?: "another app's widget"
+        w.source?.let { "the widget " + WidgetSource.label(it).takeWhole(60) } ?: "another app's widget"
 
     /** Runs [block], which measures or draws [card]. When it throws, [now] keeps the card's name for the report. */
     inline fun <T> during(card: String?, block: () -> T): T {

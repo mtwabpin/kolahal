@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:54]
+// LAST_UPDATED: [2026-12-28 Mon 18:22]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -34,7 +34,7 @@ object Saving {
     /** [what], and why under it: the storage is full, or what [e] says. */
     fun failed(what: String, e: Throwable): String {
         val reason = if (full(e)) FULL
-        else e.message?.lines()?.firstOrNull { it.isNotBlank() }?.trim()?.take(160) ?: e.javaClass.simpleName
+        else e.message?.lines()?.firstOrNull { it.isNotBlank() }?.trim()?.takeWhole(160) ?: e.javaClass.simpleName
         return "$what\n$reason"
     }
 

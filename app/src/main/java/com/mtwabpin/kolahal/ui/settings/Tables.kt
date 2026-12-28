@@ -1,10 +1,11 @@
-// LAST_UPDATED: [2026-12-22 Tue 22:49]
+// LAST_UPDATED: [2026-12-28 Mon 18:22]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
 import androidx.compose.runtime.Immutable
 import com.mtwabpin.kolahal.data.SearchWords
 import com.mtwabpin.kolahal.data.Stores
+import com.mtwabpin.kolahal.data.takeWhole
 import java.net.URLDecoder
 import java.net.URLEncoder
 import java.util.Locale
@@ -98,7 +99,7 @@ internal object Tables {
     }
 
     /** The words of a search, no more than SQLite takes. */
-    fun words(query: String): List<String> = SearchWords.of(query.take(200)).take(8)
+    fun words(query: String): List<String> = SearchWords.of(query.takeWhole(200)).take(8)
 
     private const val NARROWEST = 6
     private const val WIDEST = 32
@@ -184,7 +185,7 @@ internal object Tables {
 
     /** What an error says on a row or a page: its first line, without the SQL. */
     fun problem(e: Throwable): String =
-        e.message?.substringBefore(", while compiling")?.lineSequence()?.firstOrNull()?.trim()?.take(200)?.ifEmpty { null }
+        e.message?.substringBefore(", while compiling")?.lineSequence()?.firstOrNull()?.trim()?.takeWhole(200)?.ifEmpty { null }
             ?: e.javaClass.simpleName
 
     /** What the full-text tables of SQLite (fts3 to fts5) add to their name for the tables they keep their index in. */

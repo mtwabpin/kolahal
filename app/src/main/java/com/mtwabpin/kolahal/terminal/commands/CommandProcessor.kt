@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-26 Sat 09:46]
+// LAST_UPDATED: [2026-12-28 Mon 18:22]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -35,6 +35,7 @@ import com.mtwabpin.kolahal.data.ScriptRepository
 import com.mtwabpin.kolahal.data.SharedText
 import com.mtwabpin.kolahal.data.TimeFormats
 import com.mtwabpin.kolahal.data.WorkWatch
+import com.mtwabpin.kolahal.data.takeWhole
 import com.mtwabpin.kolahal.script.ScriptMeta
 import com.mtwabpin.kolahal.script.ScriptScheduler
 import com.mtwabpin.kolahal.terminal.Screen
@@ -273,7 +274,7 @@ class CommandProcessor(context: Context, private val ui: TerminalUi) : CommandGr
             "share" -> startActivity(SharedText.intent(context, text, SharedText.fileName("")))
 
             // A search takes words, not a page of them.
-            "search" -> webCommands.search(text.replace('\n', ' ').take(SEARCH_MAX))
+            "search" -> webCommands.search(text.replace('\n', ' ').takeWhole(SEARCH_MAX))
             "note" -> execute("note $text", fromApp)
             // In quotes, a text is always spoken: `stop` too.
             "tts" -> execute("tts \"$text\"", fromApp)

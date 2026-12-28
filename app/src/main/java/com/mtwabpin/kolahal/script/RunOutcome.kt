@@ -1,10 +1,11 @@
-// LAST_UPDATED: [2026-12-24 Thu 21:03]
+// LAST_UPDATED: [2026-12-28 Mon 18:22]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
 import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.data.ScriptRepository
+import com.mtwabpin.kolahal.data.takeWhole
 
 /** What stopped a run before it ended by itself ([HostApi.stoppedBy]). It is recorded where it happens, never read from a message. */
 sealed interface RunStop {
@@ -85,7 +86,7 @@ internal fun runOutcome(
         // A request to a host its @connects doesn't list. Nothing to copy: the fix is in its code.
         return RunOutcome(
             unlistedLine(stop),
-            "stopped: can't reach ${stop.host}".take(ScriptRepository.STATUS_MAX),
+            "stopped: can't reach ${stop.host}".takeWhole(ScriptRepository.STATUS_MAX),
         )
     }
     // An error can quote a URL or a header, so mask it like everything else a run shows.
@@ -94,10 +95,10 @@ internal fun runOutcome(
     // length, so cut it for the line and the status.
     val first = message?.lines()?.firstOrNull { it.isNotBlank() }
     val msg = (first?.let { said -> said.replace(position(name, modules)) { it.groupValues[1] }.ifBlank { said } }
-        ?: error.javaClass.simpleName).take(ScriptRepository.STATUS_MAX)
+        ?: error.javaClass.simpleName).takeWhole(ScriptRepository.STATUS_MAX)
     val more = message?.lines()?.dropWhile { it.isBlank() }?.drop(1)
         ?.takeWhile { it.isNotBlank() && !it.first().isWhitespace() && !it.startsWith("stack traceback") }
-        ?.take(MORE_LINES)?.map { it.take(ScriptRepository.STATUS_MAX) }.orEmpty()
+        ?.take(MORE_LINES)?.map { it.takeWhole(ScriptRepository.STATUS_MAX) }.orEmpty()
     val at = if (modules.isEmpty()) null else place(error)
     if (at?.module != null) return RunOutcome(
         "$name: $msg" + more.joinToString("") { "\n$it" } +

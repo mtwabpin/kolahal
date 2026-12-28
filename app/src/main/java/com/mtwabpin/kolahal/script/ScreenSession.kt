@@ -1,8 +1,9 @@
-// LAST_UPDATED: [2026-12-02 Wed 09:46]
+// LAST_UPDATED: [2026-12-28 Mon 18:22]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
 import com.mtwabpin.kolahal.data.StyledText
+import com.mtwabpin.kolahal.data.takeWhole
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runInterruptible
 import java.util.UUID
@@ -87,7 +88,7 @@ internal class ScreenSession(
                         ?: throw IllegalArgumentException("tty.screen: fps is a number from 0 to $MAX_FPS")
                 } ?: DEFAULT_FPS
                 val title = (raw?.get("title") as? String)?.let(StyledText::plain)?.lineSequence()?.firstOrNull()
-                    ?.trim()?.take(MAX_TITLE)?.ifEmpty { null }
+                    ?.trim()?.takeWhole(MAX_TITLE)?.ifEmpty { null }
                 return Spec(fps, title ?: name, "key" in functions, "tap" in functions)
             }
 

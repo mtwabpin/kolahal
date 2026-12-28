@@ -1,7 +1,8 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:45]
+// LAST_UPDATED: [2026-12-28 Mon 18:22]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
+import com.mtwabpin.kolahal.data.takeWhole
 import com.mtwabpin.kolahal.shader.ShaderCatalog
 
 /**
@@ -215,7 +216,7 @@ object WidgetPages {
 
     /** A name as it is kept: one line, without the stored line's `|`, no spaces at its ends, at most [MAX_NAME] characters. */
     fun clean(name: String): String =
-        name.replace(Regex("[|\\r\\n\\t]"), " ").trim().take(MAX_NAME).trim()
+        name.replace(Regex("[|\\r\\n\\t]"), " ").trim().takeWhole(MAX_NAME).trim()
 
     /**
      * Why [name] can't be the name of the page at [index], or null when it can. An empty name can:

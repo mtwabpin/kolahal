@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 04:04]
+// LAST_UPDATED: [2026-12-28 Mon 18:22]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -100,6 +100,7 @@ import com.mtwabpin.kolahal.BuildConfig
 import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.commands.Accesses
 import com.mtwabpin.kolahal.data.SharedText
+import com.mtwabpin.kolahal.data.takeWhole
 import com.mtwabpin.kolahal.shader.ShaderCatalog
 import com.mtwabpin.kolahal.shader.ShaderFit
 import com.mtwabpin.kolahal.shader.ShaderOverApps
@@ -727,7 +728,7 @@ private fun ShaderWordsField(name: String, actions: ShaderActions, onAskNotifica
         else TextField(
             value = text,
             onValueChange = {
-                text = it.take(ShaderWords.MAX_CHARS)
+                text = it.takeWhole(ShaderWords.MAX_CHARS)
                 actions.setWords(name, text)
             },
             label = { Text("Words, with commas between") },

@@ -1,9 +1,10 @@
-// LAST_UPDATED: [2026-12-26 Sat 10:50]
+// LAST_UPDATED: [2026-12-28 Mon 18:22]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
 import android.content.Context
 import android.content.Intent
+import com.mtwabpin.kolahal.data.takeWhole
 
 /**
  * The script side of plugin pages ([HostApi.pageShow]): the `event` of a run that a page's button or
@@ -52,7 +53,7 @@ object PluginPages {
     fun said(lines: List<String>, error: String?): List<String> {
         val failed = error?.lineSequence()?.firstOrNull { it.isNotBlank() }
         return (lines.take(if (failed != null) SAID_LINES - 1 else SAID_LINES) + listOfNotNull(failed))
-            .map { it.take(SAID_CHARS) }
+            .map { it.takeWhole(SAID_CHARS) }
     }
 
     /**

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-25 Wed 13:21]
+// LAST_UPDATED: [2026-12-28 Mon 18:22]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -6,6 +6,7 @@ import android.content.Context
 import androidx.core.content.edit
 import com.mtwabpin.kolahal.BuildConfig
 import com.mtwabpin.kolahal.data.Stores
+import com.mtwabpin.kolahal.data.takeWhole
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -31,7 +32,7 @@ object ShaderWords {
 
     /** [shader] plays on [text], words with commas between; blank for none. */
     fun set(context: Context, shader: String, text: String) {
-        val kept = text.take(MAX_CHARS)
+        val kept = text.takeWhole(MAX_CHARS)
         _words.update { if (kept.isBlank()) it - shader else it + (shader to kept) }
         Stores.SHADER_WORDS.open(context).edit { if (kept.isBlank()) remove(shader) else putString(shader, kept) }
     }

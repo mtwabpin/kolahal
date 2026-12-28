@@ -1,8 +1,9 @@
-// LAST_UPDATED: [2026-12-26 Sat 11:00]
+// LAST_UPDATED: [2026-12-28 Mon 18:22]
 // REVIEWED: no
 package com.mtwabpin.kolahal.pictures
 
 import com.mtwabpin.kolahal.data.ScriptLang
+import com.mtwabpin.kolahal.data.takeWhole
 import com.mtwabpin.kolahal.script.PluginFile
 import com.mtwabpin.kolahal.script.PluginModules
 import com.mtwabpin.kolahal.script.PluginPictures
@@ -34,7 +35,7 @@ internal class SamplePlugin(
             } catch (e: IllegalArgumentException) {
                 throw IllegalArgumentException("The zip of $name can't be used: ${e.message}")
             }
-            require(ScriptNames.NAME.matches(name) && read.name == name) { "The zip has the plugin ${read.name.take(60)}, not $name." }
+            require(ScriptNames.NAME.matches(name) && read.name == name) { "The zip has the plugin ${read.name.takeWhole(60)}, not $name." }
             ScriptMeta.requires(read.code)?.takeIf { ScriptMeta.needsNewer(read.code, version) }
                 ?.let { throw IllegalArgumentException("$name needs Kolahal $it or newer, and this phone has $version.") }
             val missing = PluginModules.missing(read.code, PluginModules.texts(read.files, read.lang)).map { "$it.${read.lang.ext}" }
@@ -46,7 +47,7 @@ internal class SamplePlugin(
             require(drawn) { "$name has no widget, page or command, so there is nothing to make a picture of." }
             val sample = read.beside[SampleEntries.FILE]?.let(SampleEntries::parse) ?: SampleEntries()
             val options = ScriptMeta.options(read.code).map { it.name }
-            (sample.options.keys - options.toSet()).firstOrNull()?.let { throw IllegalArgumentException("sample.json sets an option that $name doesn't have: ${it.take(40)}") }
+            (sample.options.keys - options.toSet()).firstOrNull()?.let { throw IllegalArgumentException("sample.json sets an option that $name doesn't have: ${it.takeWhole(40)}") }
             return SamplePlugin(name, read.lang, read.code, read.files, sample)
         }
 

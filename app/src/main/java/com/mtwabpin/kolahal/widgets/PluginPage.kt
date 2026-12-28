@@ -1,8 +1,9 @@
-// LAST_UPDATED: [2026-12-23 Wed 16:37]
+// LAST_UPDATED: [2026-12-28 Mon 18:22]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
 import com.mtwabpin.kolahal.data.StyledText
+import com.mtwabpin.kolahal.data.takeWhole
 import com.mtwabpin.kolahal.script.Json
 
 /**
@@ -136,7 +137,7 @@ object PageParser {
         picture: (String) -> String = { it },
     ): PluginPage {
         val unknown = raw.keys.map { it.toString() }.filter { it !in FIELDS }
-        if (unknown.isNotEmpty()) fail("no field ${unknown.joinToString { "'${it.take(40)}'" }}; use ${FIELDS.joinToString()}")
+        if (unknown.isNotEmpty()) fail("no field ${unknown.joinToString { "'${it.takeWhole(40)}'" }}; use ${FIELDS.joinToString()}")
         val title = (raw["title"] as? String ?: (raw["title"] as? Number)?.let { Json.stringify(it) })
             ?.let { clean(it, text, WidgetParser.MAX_TITLE) }?.takeIf { it.isNotEmpty() }
             ?: fail("title is needed: the page's name")
@@ -259,7 +260,7 @@ object PageParser {
         StyledText.take(text(StyledText.plain(s)).replace(Regex("\\s+"), " ").trim(), max)
 
     private fun shown(v: Any?): String = when (v) {
-        is String -> "'${v.take(40)}'"
+        is String -> "'${v.takeWhole(40)}'"
         is Map<*, *> -> "a table"
         is List<*> -> "a list"
         null -> "nothing"

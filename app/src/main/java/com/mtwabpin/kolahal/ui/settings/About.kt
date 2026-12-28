@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 04:04]
+// LAST_UPDATED: [2026-12-28 Mon 18:22]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -44,6 +44,7 @@ import com.mtwabpin.kolahal.BuildConfig
 import com.mtwabpin.kolahal.CrashReports
 import com.mtwabpin.kolahal.Links
 import com.mtwabpin.kolahal.R
+import com.mtwabpin.kolahal.data.takeWhole
 import com.mtwabpin.kolahal.terminal.SetupChecks
 import com.mtwabpin.kolahal.ui.Action
 import com.mtwabpin.kolahal.ui.ActionGroup
@@ -75,7 +76,7 @@ internal fun crashRows(context: Context): List<CrashRow> = CrashReports.list(con
         context,
         r.time
     )
-    val summary = r.summary.take(160) + if (r.inScriptProcess) " (plugin process)" else ""
+    val summary = r.summary.takeWhole(160) + if (r.inScriptProcess) " (plugin process)" else ""
     CrashRow(r, title, summary)
 }
 

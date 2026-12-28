@@ -1,7 +1,8 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:41]
+// LAST_UPDATED: [2026-12-28 Mon 18:22]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
+import com.mtwabpin.kolahal.data.takeWhole
 import com.mtwabpin.kolahal.shader.ShaderCatalog
 import com.mtwabpin.kolahal.shader.ShaderMeta
 import com.mtwabpin.kolahal.shader.WallpaperChoice
@@ -40,7 +41,7 @@ object StatScenes {
      * when it can be. [name] is as the script wrote it, after a trim. [meta]: its header, where it is installed.
      */
     fun problem(name: String, meta: ShaderMeta? = null): String? = when {
-        !ShaderCatalog.valid(name) -> "must be a shader's name, such as ${WEATHER.first()}, not '${name.take(24)}'"
+        !ShaderCatalog.valid(name) -> "must be a shader's name, such as ${WEATHER.first()}, not '${name.takeWhole(24)}'"
         meta != null && !isScene(meta) -> "$name is no scene: it works on the text, plays once or needs a photo; use a scene such as ${suggested()}"
         else -> null
     }

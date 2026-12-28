@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:48]
+// LAST_UPDATED: [2026-12-28 Mon 18:22]
 // REVIEWED: no
 package com.mtwabpin.kolahal.web
 
@@ -46,6 +46,7 @@ import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import androidx.annotation.RequiresApi
 import com.mtwabpin.kolahal.BuildConfig
+import com.mtwabpin.kolahal.data.takeWhole
 import com.mtwabpin.kolahal.script.PluginPack
 import java.io.ByteArrayInputStream
 
@@ -323,7 +324,7 @@ class WebCardService : Service() {
         private fun error(text: String) {
             if (erred) return
             erred = true
-            WebProtocol.send(home, WebProtocol.ERROR) { putString(WebProtocol.TEXT, text.take(MAX_ERROR)) }
+            WebProtocol.send(home, WebProtocol.ERROR) { putString(WebProtocol.TEXT, text.takeWhole(MAX_ERROR)) }
         }
 
         private inner class PageClient : WebViewClient() {

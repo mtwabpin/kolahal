@@ -1,7 +1,8 @@
-// LAST_UPDATED: [2026-12-26 Sat 11:00]
+// LAST_UPDATED: [2026-12-28 Mon 18:22]
 // REVIEWED: no
 package com.mtwabpin.kolahal.pictures
 
+import com.mtwabpin.kolahal.data.takeWhole
 import com.mtwabpin.kolahal.script.Json
 import com.mtwabpin.kolahal.script.PluginPictures
 import com.mtwabpin.kolahal.widgets.WidgetSize
@@ -51,7 +52,7 @@ internal class SampleEntries(
             val raw = runCatching { Json.decode(text) }.getOrElse { bad("isn't valid JSON: ${it.message ?: "it can't be read"}") }
             // An empty object reads as an empty list too.
             val map = raw as? Map<*, *> ?: if (Json.listOrNull(raw)?.isEmpty() == true) emptyMap<Any, Any>() else bad("needs to be an object, {…}")
-            (map.keys.map { it.toString() } - KEYS.toSet()).firstOrNull()?.let { bad("has no key '${it.take(40)}'. Use ${KEYS.joinToString()}") }
+            (map.keys.map { it.toString() } - KEYS.toSet()).firstOrNull()?.let { bad("has no key '${it.takeWhole(40)}'. Use ${KEYS.joinToString()}") }
             return SampleEntries(
                 options = words(map, "options"),
                 store = words(map, "store"),
@@ -61,7 +62,7 @@ internal class SampleEntries(
                 pages = texts(map, "pages")?.also { atMost("pages", it.size, PluginPictures.Kind.PAGE.most) },
                 command = lines(map["command"]),
                 widgets = texts(map, "widgets")?.map { id ->
-                    WidgetSize.named(id) ?: bad("has no widget size '${id.take(20)}'. Use ${WidgetSize.entries.joinToString { it.id }}")
+                    WidgetSize.named(id) ?: bad("has no widget size '${id.takeWhole(20)}'. Use ${WidgetSize.entries.joinToString { it.id }}")
                 }?.distinct()?.also { atMost("widgets", it.size, 2) },
             )
         }

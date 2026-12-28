@@ -1,7 +1,8 @@
-// LAST_UPDATED: [2026-12-22 Tue 23:45]
+// LAST_UPDATED: [2026-12-28 Mon 18:22]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
+import com.mtwabpin.kolahal.data.takeWhole
 import java.io.File
 import java.io.OutputStream
 import java.util.zip.ZipEntry
@@ -27,7 +28,7 @@ internal object PluginZip {
             if (item is String) return@mapIndexed Entry(null, null, item)
             val map = item as? Map<*, *> ?: throw IllegalArgumentException(LIST)
             val unknown = map.keys.map { it.toString() }.filter { it !in FIELDS }
-            if (unknown.isNotEmpty()) throw IllegalArgumentException("${at}no field ${unknown.joinToString { "'${it.take(24)}'" }}\nUse ${FIELDS.joinToString()}")
+            if (unknown.isNotEmpty()) throw IllegalArgumentException("${at}no field ${unknown.joinToString { "'${it.takeWhole(24)}'" }}\nUse ${FIELDS.joinToString()}")
             fun text(key: String) = map[key]?.let { it as? String ?: throw IllegalArgumentException("$at$key is a text") }
             val name = text("name")
             val text = text("text")

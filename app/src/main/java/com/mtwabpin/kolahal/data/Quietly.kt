@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 20:00]
+// LAST_UPDATED: [2026-12-28 Mon 18:22]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -73,7 +73,7 @@ object Quietly {
             val today = java.time.LocalDate.now().toString()
             if (store.get(key) == today) return
             store.set(key, today)
-            val reason = e.message?.lines()?.firstOrNull { it.isNotBlank() }?.take(160)
+            val reason = e.message?.lines()?.firstOrNull { it.isNotBlank() }?.takeWhole(160)
                 ?: e.javaClass.simpleName
             LogRepository.get(context).add(LogKind.ERROR, "$what failed: $reason")
         }

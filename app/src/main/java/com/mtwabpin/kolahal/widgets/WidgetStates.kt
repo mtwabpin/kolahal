@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 16:44]
+// LAST_UPDATED: [2026-12-28 Mon 18:22]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -11,6 +11,7 @@ import android.os.RemoteException
 import com.mtwabpin.kolahal.data.KvStore
 import com.mtwabpin.kolahal.data.Singleton
 import com.mtwabpin.kolahal.data.Stores
+import com.mtwabpin.kolahal.data.takeWhole
 import com.mtwabpin.kolahal.script.Json
 import com.mtwabpin.kolahal.script.ScriptMeta
 import kotlinx.coroutines.flow.Flow
@@ -243,7 +244,7 @@ object WidgetStates {
      */
     fun ran(context: Context, name: String, error: String?, switchOff: Boolean = false, current: Boolean = true) {
         runCatching {
-            val kept = error?.take(MAX_ERROR)?.ifBlank { null }
+            val kept = error?.takeWhole(MAX_ERROR)?.ifBlank { null }
             writeMeta(
                 context,
                 name,
@@ -373,7 +374,7 @@ object WidgetStates {
     internal fun parseMeta(text: String?): Meta {
         val map =
             text?.let { runCatching { Json.parse(it) as? Map<*, *> }.getOrNull() } ?: return Meta()
-        val error = (map[ERROR] as? String)?.take(MAX_ERROR)?.ifBlank { null }
+        val error = (map[ERROR] as? String)?.takeWhole(MAX_ERROR)?.ifBlank { null }
         return Meta(
             set = (map[SET] as? Number)?.toLong()?.coerceAtLeast(0) ?: 0,
             tried = (map[TRIED] as? Number)?.toLong()?.coerceAtLeast(0) ?: 0,

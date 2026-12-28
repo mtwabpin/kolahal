@@ -1,8 +1,9 @@
-// LAST_UPDATED: [2026-12-25 Fri 01:02]
+// LAST_UPDATED: [2026-12-28 Mon 18:22]
 // REVIEWED: no
 package com.mtwabpin.kolahal.feeds
 
 import android.content.Context
+import com.mtwabpin.kolahal.data.takeWhole
 import com.mtwabpin.kolahal.script.Net
 import com.mtwabpin.kolahal.script.RssParser
 import kotlinx.coroutines.CancellationException
@@ -279,7 +280,7 @@ class FeedFetcher(context: Context) {
         private val SCHEME = Regex("^[A-Za-z][A-Za-z0-9+.-]*:")
 
         /** The reason in one line, for `last_status`: [reason]'s lines joined. */
-        fun describe(e: Throwable): String = reason(e).replace("\n", ": ").take(120)
+        fun describe(e: Throwable): String = reason(e).replace("\n", ": ").takeWhole(120)
 
         /**
          * Why a fetch failed, for the log. Mostly the first line that says something, at most 120
@@ -292,11 +293,11 @@ class FeedFetcher(context: Context) {
                 ?: return firstLine(e)
             val hint = TLS_REASON.find(tls.message.orEmpty())?.groupValues?.get(1)
                 ?: firstLine(tls).replace(SSL_POINTER, "")
-            return "Secure connection failed\n${hint.take(120)}"
+            return "Secure connection failed\n${hint.takeWhole(120)}"
         }
 
         private fun firstLine(e: Throwable): String =
-            e.message?.lines()?.firstOrNull { it.isNotBlank() }?.take(120) ?: e.javaClass.simpleName
+            e.message?.lines()?.firstOrNull { it.isNotBlank() }?.takeWhole(120) ?: e.javaClass.simpleName
 
         /** BoringSSL's reason in Conscrypt's message: `error:10000410:SSL routines:OPENSSL_internal:SSLV3_ALERT_HANDSHAKE_FAILURE (…)`. */
         private val TLS_REASON = Regex("OPENSSL_internal:([A-Z0-9_]+)")

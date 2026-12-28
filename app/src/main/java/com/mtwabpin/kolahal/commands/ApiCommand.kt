@@ -1,8 +1,9 @@
-// LAST_UPDATED: [2026-12-10 Thu 19:04]
+// LAST_UPDATED: [2026-12-28 Mon 18:22]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
 import com.mtwabpin.kolahal.data.ScriptLang
+import com.mtwabpin.kolahal.data.takeWhole
 
 /**
  * `api [lua|js]`: the script editor's reference over home, in Lua or JavaScript. With no script to
@@ -29,7 +30,7 @@ object ApiCommand {
         val t = text.trim()
         val what = when {
             '\n' in t -> "${t.lines().size} lines"
-            t.length > SHOWN -> t.take(SHOWN - 1) + "…"
+            t.length > SHOWN -> t.takeWhole(SHOWN - 1) + "…"
             else -> t
         }
         return "Copied $what\nPaste it into a plugin"

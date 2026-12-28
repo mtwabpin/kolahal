@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-26 Sat 10:55]
+// LAST_UPDATED: [2026-12-28 Mon 18:22]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -650,7 +650,7 @@ class ScriptRepository private constructor(private val context: Context) {
      */
     fun recordRun(id: Long, status: String) = update(id) {
         put("last_run", System.currentTimeMillis())
-        put("last_status", StyledText.strip(status).take(STATUS_MAX))
+        put("last_status", StyledText.strip(status).takeWhole(STATUS_MAX))
     }
 
     /** What script [id]'s last run came to ([recordRun], [recordStopped]): null for none yet, or when it is gone. No code is read. */
