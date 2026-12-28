@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 00:01]
+// LAST_UPDATED: [2026-12-28 Mon 13:06]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.tty
 
@@ -45,6 +45,7 @@ import com.mtwabpin.kolahal.ui.home.FoldState
 import com.mtwabpin.kolahal.ui.theme.Term
 import java.text.SimpleDateFormat
 import java.time.LocalDate
+import java.time.ZonedDateTime
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -53,8 +54,8 @@ import kotlin.math.roundToInt
  * is on screen. Both lists of the tty home (the log, a search's results) use it, and the lines are
  * as they have them. Nothing is laid out until it is asked for (`tty decode`).
  *
- * The list is home's: newest first, from the bottom up, the empty log's hints and the hidden lines'
- * row under their keys ([EMPTY_HINT_KEY], [HIDDEN_LINES_KEY]).
+ * The list is home's: newest first, from the bottom up, the empty log's clock and the hidden lines'
+ * row under their keys ([EMPTY_CLOCK_KEY], [HIDDEN_LINES_KEY]).
  * - [rows]: the list's rows, newest first; [search]: a search's words, or null for the log.
  * - [lines]: the lines the list has laid out.
  *
@@ -95,7 +96,7 @@ internal fun shownLogReport(
 }
 
 /** The item keys of home's lists besides its rows'. */
-internal const val EMPTY_HINT_KEY = "empty-hint"
+internal const val EMPTY_CLOCK_KEY = "empty-clock"
 internal const val HIDDEN_LINES_KEY = "hidden-lines"
 
 /** Where a list is, and the modifier that finds out. */
@@ -156,7 +157,10 @@ private class ShownLogReport(
 
     /** What [item] shows, and the gap above its line in px ([cellH]: a row of the grid); null for an item that shows nothing. */
     private fun line(item: LazyListItemInfo, look: LogLook, options: LineOptions, cellH: Int): Pair<CellBlock, Int>? {
-        if (item.key == EMPTY_HINT_KEY) return LineLayout.lines(look.cols, EMPTY_HINT, rtl) to 0
+        if (item.key == EMPTY_CLOCK_KEY) {
+            val rows = item.size / cellH
+            return emptyClockBlock(emptyClock(look.cols, rows, locale), look.cols, rows, ZonedDateTime.now(), config[Keys.CLOCK_24H]) to 0
+        }
         if (item.key == HIDDEN_LINES_KEY) return hiddenLinesBlock(hiddenLines, look.cols, rtl) to 0
         val row = rows.getOrNull(item.index)?.takeIf { it.key == item.key }
             ?: rows.firstOrNull { it.key == item.key }

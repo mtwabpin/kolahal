@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-26 Sat 09:43]
+// LAST_UPDATED: [2026-12-28 Mon 13:06]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.tty
 
@@ -43,6 +43,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.onClick
@@ -66,6 +67,7 @@ import com.mtwabpin.kolahal.data.HomeStyles
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogEntry
+import com.mtwabpin.kolahal.data.TimeFormats
 import com.mtwabpin.kolahal.terminal.Ink
 import com.mtwabpin.kolahal.terminal.LineModel
 import com.mtwabpin.kolahal.terminal.LineOptions
@@ -88,8 +90,11 @@ import com.mtwabpin.kolahal.terminal.tty.CellWidth
 import com.mtwabpin.kolahal.terminal.tty.GridApp
 import com.mtwabpin.kolahal.terminal.tty.LineLayout
 import com.mtwabpin.kolahal.terminal.tty.LogLook
+import com.mtwabpin.kolahal.terminal.tty.screens.BigClock
 import com.mtwabpin.kolahal.terminal.tty.screens.ShownLogSource
 import com.mtwabpin.kolahal.ui.home.DAY_TAP_LABEL
+import com.mtwabpin.kolahal.ui.home.EMPTY_CLOCK_TAG
+import com.mtwabpin.kolahal.ui.home.EmptyClockWords
 import com.mtwabpin.kolahal.ui.home.FoldState
 import com.mtwabpin.kolahal.ui.home.HomeClock
 import com.mtwabpin.kolahal.ui.home.HomeCalls
@@ -101,12 +106,15 @@ import com.mtwabpin.kolahal.ui.home.lineMotion
 import com.mtwabpin.kolahal.ui.home.detectLineSwipe
 import com.mtwabpin.kolahal.ui.home.foundIn
 import com.mtwabpin.kolahal.ui.home.initials
+import com.mtwabpin.kolahal.ui.home.rememberMinute
 import com.mtwabpin.kolahal.ui.theme.Term
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.time.LocalDate
+import java.time.ZonedDateTime
 import java.util.Date
+import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.sign
 
@@ -274,6 +282,8 @@ private fun TtyList(
     val labels = remember { SwipeLabels() }
     val timeMode = remember(configVersion) { TimeMode.of(config[Keys.SHOW_TIMESTAMPS]) }
     val gutter = remember(configVersion) { config[Keys.LOG_GUTTER] }
+    val clock24 = remember(configVersion) { config[Keys.CLOCK_24H] }
+    val locale = LocalConfiguration.current.locales[0]
     val dim = remember(configVersion) { config[Keys.LOG_DIM] }
     val groupGap = remember(configVersion) { config[Keys.LOG_SPACING] }
     val options = remember(search, timeMode, Term.foldLines) {
@@ -306,18 +316,24 @@ private fun TtyList(
             itemGapRows = 0,
             rtl = rtl,
         )
+        // An empty log shows the time and the date, over all the rows there are.
+        val empty = search == null && rows.isEmpty() && hiddenLines == 0 && rowsLoaded
+        val clockRows = ((constraints.maxHeight - 2 * with(density) { LIST_PADDING.roundToPx() }) / m.cellH).coerceAtLeast(0)
+        val emptyClock = remember(empty, cols, clockRows, locale) { if (empty) emptyClock(cols, clockRows, locale) else null }
         LazyColumn(
             state = list,
             reverseLayout = true,
             modifier = modifier.then(report),
-            contentPadding = PaddingValues(vertical = 6.dp),
+            contentPadding = PaddingValues(vertical = LIST_PADDING),
         ) {
             // Not before the first read: a cold start would flash it over a log that isn't empty.
-            if (search == null && rows.isEmpty() && hiddenLines == 0 && rowsLoaded) item(key = EMPTY_HINT_KEY) {
-                val block = remember(cols, rtl) { LineLayout.lines(cols, EMPTY_HINT, rtl) }
+            if (emptyClock?.fits == true) item(key = EMPTY_CLOCK_KEY) {
+                val now = rememberMinute()
+                val words = remember(now, clock24, locale) { EmptyClockWords(now, clock24, locale) }
+                val block = remember(emptyClock, now, clock24) { emptyClockBlock(emptyClock, cols, clockRows, now, clock24) }
                 TtyText(block, grid, originX, Modifier
-                    .testTag("empty-hint")
-                    .semantics { text = AnnotatedString(EMPTY_HINT.joinToString("\n") { it.first }.trim()) })
+                    .testTag(EMPTY_CLOCK_TAG)
+                    .semantics { contentDescription = words.spoken })
             }
             items(rows, key = { it.key }, contentType = { it.javaClass }) { row ->
                 // A deleted line fades out while the rows around it close the gap, and in again on Undo; a search's
@@ -446,13 +462,15 @@ internal fun TtyLinesShown(
     }
 }
 
-/** The empty log's hints: what to do, then the other tips, muted. */
-internal val EMPTY_HINT = listOf(
-    "" to CellStyle.PLAIN,
-    "Type an app name or a command" to CellStyle.PLAIN,
-    "" to CellStyle.PLAIN,
-    "help lists everything\n↑ recalls history\n/ searches the log\nTap a line to use it, long-press for more\n⚙ settings" to CellStyle.of(Ink.DIM),
-)
+/** Over and under the log's lines. */
+private val LIST_PADDING = 6.dp
+
+/** The empty log's clock on a grid of [cols] × [rows] ([BigClock]), without the seconds. */
+internal fun emptyClock(cols: Int, rows: Int, locale: Locale) = BigClock(cols, rows, maySeconds = false, locale, TimeFormats.DAY_IN_FULL)
+
+/** [clock] at [now], as a block of all its rows. */
+internal fun emptyClockBlock(clock: BigClock, cols: Int, rows: Int, now: ZonedDateTime, clock24: Boolean): CellBlock =
+    CellBlock(CellBuffer(cols, rows).also { clock.draw(it, now, clock24) }, emptyList())
 
 private val MUTED = CellStyle.of(Ink.DIM)
 
@@ -864,7 +882,7 @@ private class SwipeLabels {
     }
 }
 
-/** A block that only shows: a day, the unread divider, the empty log's hints. */
+/** A block that only shows: a day, the unread divider, the empty log's clock. */
 @Composable
 private fun TtyText(block: CellBlock, grid: TtyGrid, originX: Int, modifier: Modifier = Modifier) {
     val clip = remember { android.graphics.Rect() }

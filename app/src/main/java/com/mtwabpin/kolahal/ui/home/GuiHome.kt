@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:54]
+// LAST_UPDATED: [2026-12-28 Mon 13:06]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -25,7 +25,6 @@ import androidx.compose.foundation.layout.add
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.isImeVisible
@@ -336,6 +335,7 @@ internal fun GuiHome(
                     )
             ) {
                 val results = search?.takeIf { !it.isEmpty && !preview }
+                val clock24 = remember(configVersion) { config[Keys.CLOCK_24H] }
                 // What was just done, with Undo after a delete or a clear, or "Copied" after a swipe copy ("Starred"
                 // after a star). It floats over the bottom of the log and fades in and out, so no line moves when it
                 // comes or goes; the newest line under it is covered for those seconds, unless the log is scrolled on
@@ -402,22 +402,7 @@ internal fun GuiHome(
                     ) {
                         // Not before the first read: a cold start would flash it over a log that isn't empty.
                         if (rows.isEmpty() && hiddenLines == 0 && rowsLoaded) {
-                            // An empty log: what to do, in the text color, then the other tips dim, one per line.
-                            item(key = "empty-hint") {
-                                Column(
-                                    Modifier
-                                        .padding(vertical = 12.dp)
-                                        .testTag("empty-hint")
-                                ) {
-                                    LogText("Type an app name or a command", style = Term.text)
-                                    Spacer(Modifier.height(8.dp))
-                                    LogText(
-                                        "help lists everything\n↑ recalls history\n/ searches the log\n" +
-                                                "Tap a line to use it, long-press for more\n⚙ settings",
-                                        style = Term.text.copy(color = Term.dim),
-                                    )
-                                }
-                            }
+                            item(key = EMPTY_CLOCK_TAG) { EmptyLogClock(clock24) }
                         }
                         items(
                             rows,

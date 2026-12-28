@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:53]
+// LAST_UPDATED: [2026-12-28 Mon 13:06]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -39,6 +39,9 @@ object TimeFormats {
 
     /** The pattern for a day: `Tue 20 Oct`. */
     const val DAY = "EEE d MMM"
+
+    /** The pattern for a day in full, without the year: `Tuesday 20 October`. The empty log's clock has it under the time. */
+    const val DAY_IN_FULL = "EEEE d MMMM"
 
     /** The pattern for a time of day: `22:40` with [clock24], `10:40 PM` without; with [seconds], `22:40:05`. */
     fun clock(clock24: Boolean, seconds: Boolean = false): String = when {

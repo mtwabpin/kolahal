@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 13:36]
+// LAST_UPDATED: [2026-12-28 Mon 13:06]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -672,9 +672,8 @@ class HomeScreenTest {
             compose.waitUntil(5_000) {
                 compose.onAllNodesWithText(mark).fetchSemanticsNodes().isEmpty()
             }
-            // The empty log's hint: what to do on a line of its own, the other tips under it.
-            compose.onNodeWithText("Type an app name or a command").assertExists()
-            compose.onNodeWithText("help lists everything", substring = true).assertExists()
+            // The empty log's clock.
+            compose.onNodeWithTag(EMPTY_CLOCK_TAG).assertExists()
             compose.onNodeWithText("Undo").performClick()
             compose.waitUntil(5_000) {
                 compose.onAllNodesWithText(mark).fetchSemanticsNodes().isNotEmpty()
