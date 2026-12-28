@@ -42,6 +42,7 @@ databases are SQLite files, which many programs can open. Use **Import a backup*
 
 ```json
 { "kolahal": 3,
+  "app":     91,
   "config":  { "theme.name": "gruvbox-material", "log.spacing": "16" },
   "aliases": { "m": "open maps" },
   "apps":    { "hidden": [], "labels": {}, "pinned": [] },
@@ -75,6 +76,7 @@ When you import a file:
 - Kolahal schedules reminders, feeds and timers again, and then restarts to load everything.
 - Older backups without a `data` section still import as before.
 - Kolahal 1.12 and older can't import the zip. To use a backup there, unpack it and import `kolahal.json`, which has everything but the databases.
+- If a newer Kolahal than yours made the file, the import skips what yours doesn't know, and says so.
 - Unknown or invalid settings are skipped and listed. So is an entry under `data` that doesn't fit, such as an item of a feed
   that you took out of the file.
 - If the phone doesn't have enough free storage for the backup, Kolahal says how much it needs, and changes nothing.

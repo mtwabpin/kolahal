@@ -1,9 +1,10 @@
-// LAST_UPDATED: [2026-12-26 Sat 09:46]
+// LAST_UPDATED: [2026-12-28 Mon 18:26]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
 import android.content.Context
 import android.net.Uri
+import com.mtwabpin.kolahal.BuildConfig
 import com.mtwabpin.kolahal.apps.AppPrefs
 import com.mtwabpin.kolahal.apps.ProfileMemory
 import com.mtwabpin.kolahal.commands.Chains
@@ -43,6 +44,7 @@ import com.mtwabpin.kolahal.widgets.Shortcuts
  *
  * ```
  * { "kolahal": 3,
+ *   "app":     91,                                            // the version code of the Kolahal that wrote it; none before 1.22
  *   "config":  { "theme.name": "gruvbox", ... },          // only changed settings
  *   "aliases": { "m": "open maps", "gg": "gui " },
  *   "eagerAliases": [ "gg" ],                                // the aliases that expand as their name is typed
@@ -135,6 +137,7 @@ class Backup(private val context: Context) {
         }
         return mapOf(
             "kolahal" to VERSION,
+            "app" to BuildConfig.VERSION_CODE,
             "config" to Keys.ALL.filterNot(config::isDefault)
                 .associate { it.key to config.display(it) },
             "aliases" to prefs.aliases(),
@@ -241,7 +244,7 @@ class Backup(private val context: Context) {
          * ([REVIEW_SETTINGS]), aliases that run code or change settings, the commands behind the Shortcuts widget's buttons, and new sources of Get plugins.
          */
         val review: List<String> = emptyList(),
-        /** The file is from a newer Kolahal ([VERSION] is lower than its format). What this version doesn't know was skipped. */
+        /** The file is from a newer Kolahal ([isNewer]). What this version doesn't know was skipped. */
         val newer: Boolean = false,
         /** The shaders the file brought. */
         val shaders: Int = 0,
@@ -316,7 +319,7 @@ class Backup(private val context: Context) {
     private fun restore(root: Map<*, *>, file: BackupZip.Read): Result {
         // A newer format still imports as far as this version understands it: unknown settings, columns and
         // sections are skipped. The result says so, rather than refusing the whole file.
-        val newer = ((root["kolahal"] as? Number)?.toInt() ?: 0) > VERSION
+        val newer = isNewer(root)
         val skipped = ArrayList<String>()
 
         // The Shortcuts widget's list as it is before the file's data replaces it. What the file brings is listed for a look below.
@@ -634,6 +637,13 @@ class Backup(private val context: Context) {
             if (root["kolahal"] == null) throw IllegalStateException("not a Kolahal backup (missing \"kolahal\")")
             return root
         }
+
+        /**
+         * Whether the backup [root] is from a newer Kolahal than this one, [app]: its format is newer, or the version that wrote
+         * it. The format alone doesn't tell, as a release that only adds to the file keeps its number.
+         */
+        internal fun isNewer(root: Map<*, *>, app: Int = BuildConfig.VERSION_CODE): Boolean =
+            ((root["kolahal"] as? Number)?.toInt() ?: 0) > VERSION || ((root["app"] as? Number)?.toInt() ?: 0) > app
 
         /** What the backup [root] is. [made] is the time its zip gives. An older JSON has none: it is as old as its last log line. */
         internal fun about(root: Map<*, *>, made: Long?): About {

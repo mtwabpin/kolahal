@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-26 Sat 09:46]
+// LAST_UPDATED: [2026-12-28 Mon 18:26]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -39,6 +39,17 @@ class BackupReviewTest {
         val used = listOf("koi", "my-sky", "pond", "koi")
         assertEquals(listOf("koi", "pond"), Backup.unnamed(mapOf("kolahal" to 3, "shaders" to emptyList<Any>()), used))
         assertEquals(emptyList<String>(), Backup.unnamed(Backup.shaderSections(emptyMap()), used))
+    }
+
+    /** A backup says which Kolahal wrote it, so a later one is known also when the file's format is the same. */
+    @Test
+    fun aBackupOfALaterReleaseIsNewer() {
+        assertTrue(Backup.isNewer(mapOf("kolahal" to 3, "app" to 92), app = 91))
+        assertFalse(Backup.isNewer(mapOf("kolahal" to 3, "app" to 91), app = 91))
+        assertFalse(Backup.isNewer(mapOf("kolahal" to 3, "app" to 60), app = 91))
+        assertFalse("one from before it was written", Backup.isNewer(mapOf("kolahal" to 3), app = 91))
+        assertTrue(Backup.isNewer(mapOf("kolahal" to Backup.VERSION + 1), app = 91))
+        assertFalse("not a number", Backup.isNewer(mapOf("kolahal" to 3, "app" to "92"), app = 91))
     }
 
     /** A restore never empties the records of where the shaders here came from: it reads the file's and takes them one by one. */
