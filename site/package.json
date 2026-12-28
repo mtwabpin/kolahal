@@ -3,7 +3,7 @@
   "type": "module",
   "version": "1.22.0",
   "private": true,
-  "packageManager": "pnpm@12.16.1",
+  "packageManager": "pnpm@12.31.0",
   "scripts": {
     "dev": "astro dev",
     "start": "astro dev",
@@ -18,15 +18,15 @@
     "astro": "astro"
   },
   "dependencies": {
-    "@astrojs/markdown-satteri": "0.4.6",
-    "@astrojs/starlight": "0.42.8",
+    "@astrojs/markdown-satteri": "0.5.1",
+    "@astrojs/starlight": "0.43.4",
     "@fontsource-variable/bricolage-grotesque": "5.3.0",
-    "@fontsource-variable/instrument-sans": "5.3.0",
-    "@fontsource/jetbrains-mono": "5.3.0",
-    "acorn": "8.19.0",
-    "astro": "7.4.5",
+    "@fontsource-variable/instrument-sans": "6.0.0",
+    "@fontsource/jetbrains-mono": "6.0.1",
+    "acorn": "8.19.2",
+    "astro": "7.5.3",
     "canvaskit-wasm": "0.42.0",
-    "sharp": "0.35.5",
+    "sharp": "0.35.6",
     "wasmoon": "1.16.0"
   }
 }

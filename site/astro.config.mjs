@@ -53,6 +53,9 @@ const baseLinks = {
 export default defineConfig({
 	site: SITE,
 	base: BASE,
+	// The components' scoped styles keep the specificity of the class alone, which site.css and the
+	// components' rules are written for. Starlight set this itself until 0.43.
+	scopedStyleStrategy: 'where',
 	// Once Kolahal is public on Google Play (release.ts), the closed test's page is gone: its address, linked
 	// from old posts and elsewhere, opens the install page.
 	redirects: PLAY_PUBLIC ? { '/getting-started/play-testing/': withBase('/getting-started/install/') } : {},
