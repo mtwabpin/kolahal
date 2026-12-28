@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:34]
+// LAST_UPDATED: [2026-12-28 Mon 18:20]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -75,6 +75,23 @@ class RunWatchdogTest {
         }
         assertEquals(listOf("$stuck: still running after timeout, killed plugin process"), lines(stuck))
         assertEquals(emptyList<String>(), shared().map { it.text })
+    }
+
+    /** A run's code is interrupted at its end, and again until it ends; never before, and not once its screen shows. */
+    @Test
+    fun aRunIsInterruptedAtItsEnd() {
+        val stops = java.util.concurrent.atomic.AtomicInteger()
+        val now = java.util.concurrent.atomic.AtomicLong()
+        RunWatchdog(host(other), 300, null, now = now::get, interrupt = { stops.incrementAndGet() }).use {
+            Thread.sleep(500)
+            assertEquals("before its end", 0, stops.get())
+            now.set(301)
+            waitUntil("not interrupted") { stops.get() > 1 }
+            it.call(60_000)
+            val then = stops.get()
+            Thread.sleep(100)
+            assertEquals("in a call of its screen", then, stops.get())
+        }
     }
 
     @Test

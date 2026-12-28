@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:29]
+// LAST_UPDATED: [2026-12-28 Mon 18:20]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -27,6 +27,9 @@ import kotlin.concurrent.thread
  * - The native memory is the whole process's, so with several runs nobody can tell whose it is. One line
  *   says what happened and which plugins ran ([stopTogether]).
  *
+ * It also ends a JavaScript run at its time ([interrupt]): QuickJS takes its limit once, when the code starts, and a request
+ * may move the run's end after that ([HostApi.stretchedTo]). Lua's own hook looks at that end itself.
+ *
  * The time ([now], as on [RunClock]) and the reading of the native memory ([heap]) are a test's to choose.
  */
 internal class RunWatchdog(
@@ -35,6 +38,7 @@ internal class RunWatchdog(
     private val nativeLimitMb: Long?,
     private val now: () -> Long = RunClock::now,
     private val heap: () -> Long = Debug::getNativeHeapAllocatedSize,
+    private val interrupt: (() -> Unit)? = null,
 ) : AutoCloseable {
     init {
         running += host
@@ -58,6 +62,21 @@ internal class RunWatchdog(
     @Volatile
     private var closed = false
 
+    /** The run's code has ended and its screen shows ([call], [rest]): the engine limits each call itself. */
+    @Volatile
+    private var screen = false
+
+    /**
+     * Stops the run's code with [interrupt] once its time is up. Returns whether it is, so that the thread below does it again
+     * until the run ends: a stop that comes between two evaluations is forgotten. Never during a call of its screen.
+     */
+    @Synchronized
+    private fun interruptIfDue(): Boolean {
+        if (interrupt == null || screen || closed || now() < endsAt() - GRACE_MS) return false
+        runCatching { interrupt() }
+        return true
+    }
+
     private val thread = thread(isDaemon = true, name = "script-watchdog") {
         // While memory stays put (a run waiting on the network), the checks slow down to every
         // [IDLE_EVERY_MS]. As soon as it grows, they are every [WATCH_EVERY_MS] again.
@@ -69,7 +88,12 @@ internal class RunWatchdog(
             // hundred wake-ups a second. A call of a screen's ends that sleep.
             val idle = nativeLimitMb == null || resting
             if (idle) every = WATCH_EVERY_MS
-            val wait = if (idle) maxOf(WATCH_EVERY_MS, endsAt() - now()) else every
+            val wait = when {
+                interruptIfDue() -> WATCH_EVERY_MS
+                !idle -> every
+                // The run's end comes first, and then its grace.
+                else -> maxOf(WATCH_EVERY_MS, endsAt() - now() - (if (interrupt != null && !screen) GRACE_MS else 0))
+            }
             LockSupport.parkNanos(wait * 1_000_000L)
             if (closed) return@thread
             val used = heap()
@@ -103,6 +127,7 @@ internal class RunWatchdog(
      * process's memory may grow with other runs, which is none of this one's.
      */
     fun call(ms: Long) {
+        synchronized(this) { screen = true }
         if (nativeLimitMb != null) baseline = heap()
         killAt = now() + ms + GRACE_MS
         resting = false
@@ -111,6 +136,7 @@ internal class RunWatchdog(
 
     /** The screen waits for home now, up to [ms]. The thread sleeps until then, or until the next [call]. */
     fun rest(ms: Long) {
+        synchronized(this) { screen = true }
         killAt = now() + ms + GRACE_MS
         resting = true
     }

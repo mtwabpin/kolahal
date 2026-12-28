@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 01:34]
+// LAST_UPDATED: [2026-12-28 Mon 18:20]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -441,6 +441,41 @@ class ScriptEngineTest {
             repl = false,
         )
         assertEquals("A:https://e:y", out)
+    }
+
+    /** A site on this phone that answers each request with "late" after [ms]. */
+    private fun <T> slowSite(ms: Long, block: (url: String) -> T): T =
+        java.net.ServerSocket(0, 50, java.net.InetAddress.getByName("127.0.0.1")).use { server ->
+            kotlin.concurrent.thread(isDaemon = true) {
+                while (!server.isClosed) {
+                    val client = runCatching { server.accept() }.getOrNull() ?: break
+                    kotlin.concurrent.thread(isDaemon = true) {
+                        runCatching {
+                            client.use { c ->
+                                val reader = c.getInputStream().bufferedReader()
+                                while (reader.readLine()?.isNotEmpty() == true) Unit
+                                Thread.sleep(ms)
+                                c.getOutputStream().write("HTTP/1.1 200 OK\r\nContent-Length: 4\r\nConnection: close\r\n\r\nlate".toByteArray())
+                            }
+                        }
+                    }
+                }
+            }
+            block("http://127.0.0.1:${server.localPort}/")
+        }
+
+    /** A request with a `timeout` past the run's end moves that end, in both languages: the script gets its answer and goes on. */
+    @Test
+    fun aRunWaitsForTheRequestThatAskedForMoreTime() = slowSite(1_500) { url ->
+        assertEquals("late", lua("return http.request({ url = '$url', timeout = 3 }).body", repl = false, timeout = 1_000))
+        assertEquals("late", js("return (await http.request({ url: '$url', timeout: 3 })).body", repl = false, timeout = 1_000))
+    }
+
+    /** When no answer comes in that time, the script's own `pcall` or `catch` has the error, as the shared AI plugins need. */
+    @Test
+    fun aScriptCatchesTheRequestThatTookTooLong() = slowSite(6_000) { url ->
+        assertEquals("too long", lua("local ok = pcall(http.request, { url = '$url', timeout = 2 }) return ok and 'answer' or 'too long'", repl = false, timeout = 1_000))
+        assertEquals("too long", js("try { await http.request({ url: '$url', timeout: 2 }); return 'answer' } catch (e) { return 'too long' }", repl = false, timeout = 1_000))
     }
 
     @Test

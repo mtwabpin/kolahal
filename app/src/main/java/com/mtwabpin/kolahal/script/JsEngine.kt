@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-26 Sat 11:18]
+// LAST_UPDATED: [2026-12-28 Mon 18:20]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -37,14 +37,15 @@ class JsEngine : ScriptEngine {
         val js = synchronized(lifecycle) { QuickJs.create(Dispatchers.IO) }
         host.lang = ScriptLang.JS
         host.startClock(timeoutMs)
-        val began = RunClock.now()
-        // QuickJS stops a run at its timeout only at points where the bytecode checks. Some built-ins
-        // never check (Array.prototype.includes over 2^53 slots). Promise jobs that queue one another
-        // stop at the timeout. The watchdog has the last word.
-        val watchdog = RunWatchdog(host, timeoutMs, nativeLimitMb = null)
+        // The watchdog interrupts the run at its end. QuickJS then stops, but only at points where the bytecode
+        // checks. Some built-ins never check (Array.prototype.includes over 2^53 slots). Promise jobs that queue
+        // one another do stop. If the run goes on all the same, the watchdog ends the process.
+        val watchdog = RunWatchdog(host, timeoutMs, nativeLimitMb = null, interrupt = js::interruptEvaluation)
         try {
             js.memoryLimit = MEMORY_LIMIT
-            js.evaluationTimeoutMillis = timeoutMs
+            // QuickJS's own limit is set once for an evaluation, and the time the script waits for a request counts too.
+            // So it is the longest a run may take: a request may move the end while the script runs ([HostApi.stretchedTo]).
+            js.evaluationTimeoutMillis = maxOf(timeoutMs, HostApi.MAX_RUN_MS)
             bindHost(js, host)
             // Scripts may `return` (see below). The value comes back through a binding, because evaluate
             // does not unwrap returned promises.
@@ -68,11 +69,7 @@ class JsEngine : ScriptEngine {
             js.evaluate<Any?>(GUARD, filename = "kolahal/guard.js")
             js.evaluate<Any?>(TRANSACTION, filename = "kolahal/transaction.js")
             js.evaluate<Any?>(SCREEN, filename = "kolahal/screen.js")
-            if (modules.isNotEmpty()) {
-                addModules(js, modules, chunkName)
-                // Each evaluation has a timeout of its own. The modules' reading counts for the run's.
-                js.evaluationTimeoutMillis = (host.stretchedTo.coerceAtLeast(began + timeoutMs) - RunClock.now()).coerceAtLeast(1)
-            }
+            if (modules.isNotEmpty()) addModules(js, modules, chunkName)
             // A REPL line that ends with log(…) has its line's handle as its value, which reads as {}: it prints nothing.
             if (repl) {
                 val value = js.evaluate<Any?>(code, filename = "$chunkName.js")
