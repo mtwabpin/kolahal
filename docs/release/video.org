@@ -292,6 +292,10 @@ writes frames only when the screen changes, and the script makes 30 a second of 
 whose file is missing becomes a plain screen with its name, and the run lists them, so the video
 can be put together while a chapter is recorded again.
 
+=./gradlew clean= deletes =build/=, and a take can't be made again exactly as it was. So keep the recordings and the
+finished videos in a folder outside the repository, and name it: =VIDEO_DIR=<folder>= for =compose.sh=
+(it reads =<folder>/recordings/=) and =OUT=<folder>/recordings= for =record.sh=.
+
 ** Changing it: =tools/video/video.json=
 
 - *The cuts.* Each recording starts with 2 seconds of still screen (=recording.lead=). With no cuts
