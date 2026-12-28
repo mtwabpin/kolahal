@@ -1,5 +1,6 @@
 What's new:
 • Save or share a picture from the log: long-press its line.
+• A widget that is a picture, such as a comic, can show only the picture, without a card. Turn off Card in the widget's settings.
 
 Fixed:
 • When you turn off a plugin's permission, it counts at once, also while the plugin is running.
