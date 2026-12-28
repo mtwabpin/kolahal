@@ -213,12 +213,12 @@ ships (the release notes then say what changed).
   WidgetHost calls back into ScriptRepository (=WidgetHost.follow= and =syncAccess=, through
   =writeCopies=). =script.Json= is a general helper that 18 files outside =script/= import, and one
   more names in full.
-- Fix:
-  - move =Json= to =data/=;
-  - move =Backup= and =FullBackup= into a =backup/= package above the others;
-  - let ScriptRepository's delete and rename report what happened, so a caller cancels the timers
-    and tells the widget host;
-  - then add the order data < script < widgets to LayersTest.
+- Checked on 28 December 2026: the fix that stood here would not have ended the circle. With =Json= in =data/= and the backup
+  in a package of its own, =data= still names =script='s classes 25 times or more, 19 of them in =ScriptRepository=. =script= names
+  =widgets= 40 times and =widgets= names =script= 13 times, so the order data < script < widgets is the wrong way round. And with the
+  timers cancelled by the caller of =delete=, a plugin deleted elsewhere keeps its timers again, which =cb69be83a= repaired.
+- No fault is known to come from the circle. If one does: =ScriptRepository= could tell listeners, set once at the start, of a
+  delete or a rename, so that every delete still ends the timers.
 - Remark:
 
 ** TODO [#B] Screens still take the whole view model  :arch:

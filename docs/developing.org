@@ -116,6 +116,9 @@ processes, is [[file:codebase-guide.org::*The big picture][codebase-guide.org â†
   =:wallpaper=, so a shader that crashes doesn't take home along. =LauncherApp.onCreate= runs
   =startInEveryProcess= (crash reports, notification channels) everywhere and its other steps only
   in the main process (=Singleton.inMainProcess=).
+- Language :: Kolahal is in English only. Its texts are in the code, beside what they are about; =strings.xml= has only the
+  names that Android itself shows, such as those of the windows. Many tests compare the texts, and the commands themselves are English words. A translation would be a project of its own: don't move
+  single texts to resources for it.
 - Across processes ::
   - =:script= and home share =kolahal.db=. After a write, =:script= sends a package-scoped broadcast
     (=LogRepository.ACTION_LOGS_CHANGED=, =WidgetStates.ACTION_CHANGED=, =TodoStore.ACTION_CHANGED=),

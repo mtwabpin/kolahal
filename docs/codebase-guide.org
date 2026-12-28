@@ -445,7 +445,7 @@ screen. (The text editor is a window of its own, with its own small ViewModel: s
 | =config=                                          | =Config=                                        | settings, read directly                                |
 
 And dozens of plain functions the View calls: =submit()=, =onInputChange()=, =onTap(entry)=,
-=openScreen()=, =setConfig()=, =runScript()=, ...
+=openScreen()=, =setConfig()=, =runScriptNamed()=, ...
 
 *** The reload pipeline (the heart of the app)
 
@@ -532,7 +532,8 @@ interface rather than on the ViewModel itself.
 =CommandProcessor= (in =terminal/commands/=) only parses a line and dispatches it: its =execute=
 is one =when (name)=, and each branch hands over to a command group, one class per family:
 =AliasCommands=, =HelpCommands=, =CalcCommands= (the ~= 6*7~ calculator, conversions, =lua=, =js=), =WebCommands=,
-=LogCommands=, =SystemCommands=, =AppCommands=, =UsageCommands=, =ScriptCommands=, =ShaderCommands=,
+=LogCommands=, =SystemCommands=, =AppCommands=, =ActivityCommands=, =UsageCommands=, =UsageSummaryCommands=,
+=ScriptCommands=, =ShaderCommands=, =TermuxCommands=, =TtsCommands=, =LearnCommands=,
 =FeedCommands=, =ConfigCommands=, =PeopleCommands=, =ProductivityCommands=, =EditCommands=,
 =UpdateCommands=, =ControlCommands= and =AllowCommands= (=allow=, which asks Android for a permission:
 the "tap to allow" lines and the setup checklist run it), all in =terminal/commands/=. Each extends [[src:terminal/commands/CommandGroup.kt::abstract class CommandGroup][CommandGroup]],
@@ -1598,8 +1599,8 @@ see the rows being built.
 
 ** Exercise 1: add a command
 
-Add =hello [name]=, which prints =Hello, name!=, by the steps in [[file:developing.org::*Common changes][developing.org → Common changes]]
-(New command). Its spec is =CommandSpec("hello", "hello [name]", "Say hello", short = "Say hello", sensitive = false)=
+Add =hello [<name>]=, which prints =Hello, name!=, by the steps in [[file:developing.org::*Common changes][developing.org → Common changes]]
+(New command). Its spec is =CommandSpec("hello", "hello [<name>]", "Say hello", short = "Say hello", sensitive = false)=
 in the [[src:commands/CommandCatalog.kt::val SPECS: List<CommandSpec> = listOf(][SPECS]] list, and its branch in =execute()= can be one line:
 ="hello" -> out("Hello, ${args.firstOrNull() ?: "world"}!")=. The spec alone puts it in =help=, in
 suggestions (=Completer= reads =OFFERED_NAMES= and =COMMAND_USAGES=), and keeps the name from
