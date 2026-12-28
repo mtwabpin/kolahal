@@ -893,7 +893,8 @@ log("Last backup", fmt.ago(saved)); // 12 min
   error that says so.
 - A button's `args` are up to 200 characters; longer is an error, as they are never cut. Keep the
   long part in `store` and pass its key.
-- Once tapped, the line shows that button alone, with a ✓, so it can't run twice.
+- Once tapped, the line shows that button alone, with a ✓, so it can't run twice. A `line.set` with the same
+  buttons keeps it so; other buttons can be tapped again.
 - If the plugin is switched off, a tap says so instead of running it.
 - A button written `{ label = …, args = …, form = … }` opens a sheet with the
   [form](/scripting/forms/)'s fields first, and runs on Save with `event.values`. It shows as

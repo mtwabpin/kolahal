@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-26 Sat 10:50]
+// LAST_UPDATED: [2026-12-28 Mon 18:20]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -239,6 +239,8 @@ class LogRepository private constructor(private val context: Context) {
      * Changes lines in place (a script's `line.set`), each to its text and context. They keep their
      * places and times. All are written in one transaction and announced once, so home reads them
      * again together ([updatedSince]). Lines that are gone are skipped. Returns the ids changed.
+     * The run writes the whole context of its line and doesn't know which button was tapped meanwhile: that stays done
+     * ([LogContext.keepingDone]).
      */
     fun updateAll(changes: Map<Long, Pair<String, LogContext>>): List<Long> {
         if (changes.isEmpty()) return emptyList()
@@ -246,9 +248,11 @@ class LogRepository private constructor(private val context: Context) {
         val done = ArrayList<Long>(changes.size)
         w.transaction {
             for ((id, change) in changes) {
+                val new = clip(change.second)
+                val ctx = if (LogContext.ACTIONS in new.values) clip(new.keepingDone(contextOf(w, id) ?: continue)) else new
                 val values = ContentValues().apply {
                     put("text", clip(change.first))
-                    put("ctx", clip(change.second).toJson())
+                    put("ctx", ctx.toJson())
                 }
                 if (w.update("logs", values, "id = ?", arrayOf(id.toString())) > 0) done += id
             }
@@ -260,6 +264,25 @@ class LogRepository private constructor(private val context: Context) {
     /** [updateAll] for one line. False if the line is gone. */
     fun update(id: Long, text: String, ctx: LogContext): Boolean =
         updateAll(mapOf(id to (text to ctx))).isNotEmpty()
+
+    /**
+     * Button [index] of line [id] was tapped: the line shows it as done ([LogContext.ACTION_DONE]). Read and written in one
+     * transaction, so what the line's run changes beside it (`line.set`) isn't written over.
+     */
+    fun markDone(id: Long, index: Int) {
+        val w = db.writableDatabase
+        val done = w.transaction {
+            val ctx = contextOf(w, id) ?: return@transaction false
+            val marked = LogContext(mapOf(LogContext.ACTION_DONE to index.toString()) + (ctx.values - LogContext.ACTION_DONE))
+            update("logs", ContentValues().apply { put("ctx", clip(marked).toJson()) }, "id = ?", arrayOf(id.toString())) > 0
+        }
+        if (done) noteUpdated(listOf(id))
+    }
+
+    /** The context of line [id] as stored now, or null when the line is gone. */
+    private fun contextOf(w: android.database.sqlite.SQLiteDatabase, id: Long): LogContext? =
+        w.rawQuery("SELECT ctx FROM logs WHERE id = ?", arrayOf(id.toString()))
+            .use { c -> if (c.moveToFirst()) LogContext.fromJson(c.getString(0)) else null }
 
     /** The lines with these [ids] (those that still exist), in no set order. */
     fun byIds(ids: Collection<Long>): List<LogEntry> {

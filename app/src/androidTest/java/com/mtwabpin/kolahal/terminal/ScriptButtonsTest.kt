@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:54]
+// LAST_UPDATED: [2026-12-28 Mon 18:20]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -102,6 +102,21 @@ class ScriptButtonsTest {
         waitUntil("the button is done") { now().ctx.values[LogContext.ACTION_DONE] == "0" }
         assertEquals("Battery at 95%", now().text)
         waitUntil("the button's run ends", 20_000) { newLines().any { it.text.startsWith("pressed ") } }
+    }
+
+    /** The run goes on after the tap, and changes its line again: the same buttons stay done, so none runs twice. Other buttons start anew. */
+    @Test
+    fun aLineThatChangesAfterTheTapKeepsItsDoneButton() {
+        val script = repo.create(name, ScriptLang.LUA, code, true)
+        run(code, script.id).getOrThrow()
+        val line = newLines().single { it.text == "Battery at 92%" }
+        fun now() = logs.byIds(listOf(line.id)).single()
+        logs.markDone(line.id, 1)
+        logs.update(line.id, "Battery at 95%", line.ctx)
+        assertEquals("Battery at 95%", now().text)
+        assertEquals("1", now().ctx.values[LogContext.ACTION_DONE])
+        logs.update(line.id, "Battery at 99%", line.ctx + mapOf(LogContext.ACTIONS to """[["Other","other"]]"""))
+        assertEquals(null, now().ctx.values[LogContext.ACTION_DONE])
     }
 
     /**

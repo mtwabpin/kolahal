@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-26 Sat 09:46]
+// LAST_UPDATED: [2026-12-28 Mon 18:20]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -72,6 +72,16 @@ data class LogContext(val values: Map<String, String> = emptyMap()) {
                 source == com.mtwabpin.kolahal.calls.CallEvents.SOURCE
 
     operator fun plus(other: Map<String, String>) = LogContext(values + other)
+
+    /**
+     * This context for a line that has [before]: with the same buttons, the one that was tapped stays done ([ACTION_DONE]).
+     * Other buttons start anew. The mark goes first, as a context that is too long loses its last values.
+     */
+    fun keepingDone(before: LogContext): LogContext {
+        val done = before.values[ACTION_DONE] ?: return this
+        if (ACTIONS !in values || ACTION_DONE in values || values[ACTIONS] != before.values[ACTIONS]) return this
+        return LogContext(mapOf(ACTION_DONE to done) + values)
+    }
 
     fun toJson(): String? = if (values.isEmpty()) null else JSONObject(values).toString()
 

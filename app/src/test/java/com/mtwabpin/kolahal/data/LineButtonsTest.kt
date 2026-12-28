@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 21:18]
+// LAST_UPDATED: [2026-12-28 Mon 18:20]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -71,5 +71,18 @@ class LineButtonsTest {
         assertEquals(emptyList<LineButton>(), LogContext.buttonsOf(LogContext()))
         assertEquals(emptyList<LineButton>(), LogContext.buttonsOf(ctx("not json")))
         assertEquals(listOf(LineButton("A", "a")), LogContext.buttonsOf(ctx("""[["  ","x"],"y",["A","a"]]""")))
+    }
+
+    /** A line written again by its run keeps the button that was tapped, but only while it has the same buttons. */
+    @Test
+    fun theTappedButtonStaysDone() {
+        val same = """[["Snooze","snooze"],["Off","off"]]"""
+        val before = LogContext.of(LogContext.ACTIONS to same, LogContext.ACTION_DONE to "1")
+        fun after(vararg pairs: Pair<String, String?>) = LogContext.of(*pairs).keepingDone(before).values[LogContext.ACTION_DONE]
+        assertEquals("1", after(LogContext.ACTIONS to same, LogContext.BODY to "new words"))
+        assertEquals(null, after(LogContext.ACTIONS to """[["Other","other"]]"""))
+        assertEquals(null, after(LogContext.BODY to "no buttons"))
+        assertEquals("0", after(LogContext.ACTIONS to same, LogContext.ACTION_DONE to "0"))
+        assertEquals(null, LogContext.of(LogContext.ACTIONS to same).keepingDone(LogContext.of(LogContext.ACTIONS to same)).values[LogContext.ACTION_DONE])
     }
 }
