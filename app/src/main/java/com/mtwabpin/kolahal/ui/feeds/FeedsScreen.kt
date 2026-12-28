@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-26 Sat 10:53]
+// LAST_UPDATED: [2026-12-28 Mon 18:27]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.feeds
 
@@ -135,6 +135,7 @@ import com.mtwabpin.kolahal.ui.theme.GuiTheme
 import com.mtwabpin.kolahal.ui.theme.segColors
 import com.mtwabpin.kolahal.ui.theme.segShapes
 import kotlin.math.abs
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -180,7 +181,7 @@ private fun arranged(feeds: List<FeedInfo>?, order: List<Long>?): List<FeedInfo>
  * A feed's sheet has its tags ([TagsRow]), by which the Feeds window can show several feeds together.
  * Mark all read, on a feed's sheet, says what it marked, with Undo.
  *
- * Reads and writes go to [FeedRepository] on [Dispatchers.IO]. Lists query again whenever
+ * Reads go to [FeedRepository] on [Dispatchers.IO], writes on its own scope ([FeedRepository.later]). Lists query again whenever
  * [FeedRepository.version] changes. The fetch worker runs in this process, so new items show up live.
  *
  * [openFeeds] opens the Feeds window ([FeedReaderScreen]), on one feed's items or on all of them
@@ -211,7 +212,7 @@ fun FeedsScreen(
 
     PageBack { vm.closeScreen() }
 
-    /** Runs [block] off the main thread and shows its result, or its failure, in a snackbar. */
+    /** Runs [block] off the main thread, while the page is open, and shows its result, or its failure, in a snackbar. For what is stored: [save]. */
     fun io(label: String, block: suspend () -> String?) {
         scope.launch {
             val msg = withContext(Dispatchers.IO) {
@@ -222,16 +223,34 @@ fun FeedsScreen(
     }
 
     /**
+     * Writes [block] off the main thread, one write after the other, on the repository's own scope ([FeedRepository.later]):
+     * it is made also when the page is closed before it is done. What it returns, or its failure, shows in a snackbar while
+     * the page is open.
+     */
+    fun save(label: String, block: () -> String?) {
+        var said: String? = null
+        val write = repo.later { said = block() }
+        scope.launch {
+            val failure = runCatching { write.await() }.exceptionOrNull()
+            if (failure is CancellationException) throw failure
+            val msg = if (failure == null) said else "$label failed: ${failure.message ?: failure.javaClass.simpleName}"
+            msg?.let { snackbar.showSnackbar(it) }
+        }
+    }
+
+    /**
      * Marks [feed]'s unread items read and says so, "Marked <feed> read", with Undo, which marks
      * those same items unread again, also any of them opened since.
      */
     fun markFeedRead(feed: FeedInfo) {
+        var ids = emptyList<Long>()
+        val write = repo.later { ids = repo.markFeedRead(feed.id) }
         scope.launch {
-            val ids =
-                withContext(Dispatchers.IO) { runCatching { repo.markFeedRead(feed.id) } }.getOrElse {
-                    snackbar.showSnackbar("Mark all read failed: ${it.message ?: it.javaClass.simpleName}")
-                    return@launch
-                }
+            runCatching { write.await() }.onFailure {
+                if (it is CancellationException) throw it
+                snackbar.showSnackbar("Mark all read failed: ${it.message ?: it.javaClass.simpleName}")
+                return@launch
+            }
             snackbar.currentSnackbarData?.dismiss()
             if (ids.isEmpty()) {
                 snackbar.showSnackbar("No unread items"); return@launch
@@ -241,13 +260,7 @@ fun FeedsScreen(
                 actionLabel = "Undo",
                 duration = SnackbarDuration.Long
             )
-            if (r == SnackbarResult.ActionPerformed) withContext(Dispatchers.IO) {
-                runCatching {
-                    repo.markUnread(
-                        ids
-                    )
-                }
-            }
+            if (r == SnackbarResult.ActionPerformed) save("Undo") { repo.markUnread(ids); null }
         }
     }
 
@@ -279,7 +292,7 @@ fun FeedsScreen(
             onExport = { launchPicker(context) { exportOpml.launch("kolahal-feeds.opml") } },
             onOpenFeeds = { showFeeds(null) },
             onFeed = { sheetFeedId = it.id },
-            onEnabled = { f, on -> io("Update") { subscriptions.setEnabled(f.id, on); null } },
+            onEnabled = { f, on -> save("Update") { subscriptions.setEnabled(f.id, on); null } },
             // One write at a time, in the order asked: quick moves one after another land in that order.
             onMove = { id, to -> repo.later { repo.move(id, to) } },
         )
@@ -301,10 +314,10 @@ fun FeedsScreen(
                 },
                 onNotify = { on ->
                     if (on) vm.requestNotificationPermission()
-                    io("Notifications") { repo.setNotify(sheetFeed.id, on); null }
+                    save("Notifications") { repo.setNotify(sheetFeed.id, on); null }
                 },
                 onHistory = { on ->
-                    io("Update") { repo.setHistory(sheetFeed.id, on).takeIf { it > 0 }?.let(FeedWords::earlierRemoved) }
+                    save("Update") { repo.setHistory(sheetFeed.id, on).takeIf { it > 0 }?.let(FeedWords::earlierRemoved) }
                 },
                 // Only what a tap changed, so two quick taps both count.
                 onTags = { tags ->
@@ -312,10 +325,10 @@ fun FeedsScreen(
                     repo.later { repo.changeTags(sheetFeed.id, add = tags - sheetFeed.tags.toSet(), remove = sheetFeed.tags - tags.toSet()) }
                 },
                 onEnabled = { on ->
-                    io("Update") { subscriptions.setEnabled(sheetFeed.id, on); null }
+                    save("Update") { subscriptions.setEnabled(sheetFeed.id, on); null }
                 },
                 onInterval = { minutes ->
-                    io("Update") {
+                    save("Update") {
                         subscriptions.setInterval(
                             sheetFeed.id,
                             minutes
@@ -327,7 +340,7 @@ fun FeedsScreen(
                 onEditAddress = { editingFeedId = sheetFeed.id },
                 onRemove = {
                     sheetFeedId = null
-                    io("Remove") { subscriptions.remove(sheetFeed.id); "Removed ${sheetFeed.displayTitle()}" }
+                    save("Remove") { subscriptions.remove(sheetFeed.id); "Removed ${sheetFeed.displayTitle()}" }
                 },
             )
         }
