@@ -1,4 +1,3 @@
-// LAST_UPDATED: [2026-12-28 Mon 13:06]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.tty
 

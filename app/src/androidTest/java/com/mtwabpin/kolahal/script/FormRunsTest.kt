@@ -1,4 +1,3 @@
-// LAST_UPDATED: [2026-12-10 Thu 18:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 

@@ -1,4 +1,3 @@
-// LAST_UPDATED: [2026-12-24 Thu 15:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 

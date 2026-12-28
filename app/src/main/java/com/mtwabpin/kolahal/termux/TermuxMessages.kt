@@ -1,4 +1,3 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.termux
 

@@ -1,4 +1,3 @@
-// LAST_UPDATED: [2026-12-23 Wed 22:57]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 

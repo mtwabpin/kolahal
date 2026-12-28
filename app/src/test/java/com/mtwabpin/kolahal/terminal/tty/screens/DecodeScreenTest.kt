@@ -1,4 +1,3 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.tty.screens
 

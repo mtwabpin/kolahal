@@ -1,4 +1,3 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:45]
 // REVIEWED: no
 @file:OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
 

@@ -1,4 +1,3 @@
-// LAST_UPDATED: [2026-12-12 Sat 17:21]
 // REVIEWED: no
 package com.mtwabpin.kolahal.baselineprofile
 

@@ -1,4 +1,3 @@
-// LAST_UPDATED: [2026-12-21 Mon 14:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 

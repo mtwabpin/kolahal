@@ -73,29 +73,34 @@ Android's summary counts as passed. What each build type leaves out:
   notification access, the optional permissions (Do Not Disturb, system settings, calendar, exact
   alarms, and in the full build double-tap lock, contacts and the call log) and unrestricted battery.
   Tapping a line that isn't checked runs its fix, which opens the matching system page.
-- File headers :: Every Kotlin and Java source file (=*.kt=, =*.kts=, =*.java=) starts with two
-  lines, below a shebang if a script has one:
+- File headers :: Every Kotlin and Java source file (=*.kt=, =*.kts=, =*.java=) starts with one
+  line, below a shebang if a script has one:
 
   #+begin_src kotlin
-  // LAST_UPDATED: [2026-12-23 Wed 13:10]
   // REVIEWED: no
   #+end_src
 
-  =LAST_UPDATED= is when the file's content last changed; changing only these two lines doesn't
-  count. =REVIEWED= says whether the maintainer has read the file since then: only the maintainer
-  sets it to =yes=. =.githooks/pre-commit= keeps them: it adds both lines to a new file and sets
-  the date when a commit changes a file's content. Such a commit also sets =REVIEWED= back to =no=,
-  unless it sets =REVIEWED= itself; to keep =yes= after an edit, set it again and
-  =git commit --amend=. Build output, generated sources and files whose first line says GENERATED
-  get no header, and a merge commit is left as it is. After a clone, turn the hook on once:
+  It says whether the maintainer has read the file since its content last changed: only the
+  maintainer sets it to =yes=. =.githooks/pre-commit= keeps it: it adds the line to a new file, and a
+  commit that changes a reviewed file's content sets =REVIEWED= back to =no=, unless it sets
+  =REVIEWED= itself; to keep =yes= after an edit, set it again and =git commit --amend=. Build output,
+  generated sources and files whose first line says GENERATED get no header, and a merge commit is
+  left as it is. After a clone, turn the hook on once:
 
   #+begin_src sh
   git config core.hooksPath .githooks
   #+end_src
 
-  A =git pull= needs nothing more: the hook is a tracked file. Without it, commits still work but
-  the dates stop moving. =.githooks/pre-commit --all= adds the lines wherever they are missing,
-  dated from git history.
+  A =git pull= needs nothing more: the hook is a tracked file. =.githooks/pre-commit --all= adds the
+  line wherever it is missing.
+
+  Until December 2026 a line =LAST_UPDATED= stood above it, and two branches that changed one file
+  always conflicted there. =git log -1 -- <file>= says when a file last changed. Before a branch from
+  before that is merged, run the new hook on it once, so that both sides are without the line:
+
+  #+begin_src sh
+  git checkout master -- .githooks/pre-commit && .githooks/pre-commit --all && git commit -am "Source files: no date line"
+  #+end_src
 
 * Architecture
 

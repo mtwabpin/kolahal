@@ -1,4 +1,3 @@
-// LAST_UPDATED: [2026-12-24 Thu 20:23]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.wallpaper
 

@@ -1,4 +1,3 @@
-// LAST_UPDATED: [2026-12-28 Mon 16:29]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 

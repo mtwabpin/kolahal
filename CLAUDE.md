@@ -23,7 +23,8 @@ The instructions are in `docs/`. This page only says where, so that nothing is w
 
 ## Checks
 
-- Once after a clone: `git config core.hooksPath .githooks`. The hook keeps the two header lines of each source file.
+- Once after a clone: `git config core.hooksPath .githooks`. The hook keeps the `REVIEWED` line of each source file;
+  only the maintainer sets it to `yes`.
 - `./gradlew :app:testDebugUnitTest`, then `./gradlew :app:compileDebugAndroidTestKotlin`: one after the other, as side by side they
   run out of memory.
 - The device tests change the app's settings and data. Run them on an emulator (`tools/device-tests.sh`), never on a phone in use.

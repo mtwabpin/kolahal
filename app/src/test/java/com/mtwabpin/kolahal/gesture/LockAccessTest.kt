@@ -1,4 +1,3 @@
-// LAST_UPDATED: [2026-12-11 Fri 01:27]
 // REVIEWED: no
 package com.mtwabpin.kolahal.gesture
 

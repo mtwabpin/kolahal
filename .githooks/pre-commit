@@ -1,23 +1,24 @@
 #!/usr/bin/env bash
-# Keeps two header lines at the top of each Kotlin and Java source file:
+# Keeps one header line at the top of each Kotlin and Java source file:
 #
-#   // LAST_UPDATED: [2026-12-06 Sun 10:29]   when the content last changed
-#   // REVIEWED: no                           set to yes by the maintainer after a review
+#   // REVIEWED: no      set to yes by the maintainer after a review
 #
-# They go on lines 1 and 2, below a shebang if a script has one. As the
-# pre-commit hook it adds them to new files and sets LAST_UPDATED on staged
-# files whose content changed, the two lines aside; such a change also sets
-# REVIEWED back to no, unless the same commit sets REVIEWED itself.
-# With --all it adds them wherever they are missing, dated from git history.
+# It goes on line 1, below a shebang if a script has one. As the pre-commit
+# hook it adds the line to new files, and a commit that changes a reviewed
+# file's content sets REVIEWED back to no, unless the same commit sets
+# REVIEWED itself.
+# A second line, LAST_UPDATED, was there until December 2026. Two branches that
+# changed one file always conflicted in it, and git knows the date. A file that
+# still has it, from an older branch, loses it when it is committed.
+# With --all it does both for every file: adds REVIEWED, takes LAST_UPDATED out.
 # Turn it on once after a clone: git config core.hooksPath .githooks
 set -euo pipefail
 export LC_ALL=C
 
-now=$(date '+[%Y-%m-%d %a %H:%M]')
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 
-# Only hand-written Kotlin and Java get the lines: build output, generated
+# Only hand-written Kotlin and Java get the line: build output, generated
 # sources, the website and scratch folders don't. Decided by path alone.
 skipped() {
   case $1 in
@@ -35,18 +36,18 @@ handwritten() {
   [[ $(head -n 1 -- "$1") != *GENERATED* ]]
 }
 
-# header MODE DATE FILE [RESET]
-#   ensure    add the two lines if they are missing, dated DATE
-#   stamp     the same, and set LAST_UPDATED to DATE; with RESET, REVIEWED to no
-#   strip     the file without the two lines
+# header MODE FILE
+#   ensure    the file with its REVIEWED line, added as no if it is missing
+#   reset     the same, with REVIEWED set to no
+#   strip     the file without its header
 #   reviewed  the REVIEWED line
-# The review marker these lines replaced (a KDoc of "Manual Review - Pending"
-# or "- Reviewed" on lines 1-3) counts as a header: it is dropped, and turned
-# into the two lines, so a file from an older branch isn't dated anew.
+# None of them keeps a LAST_UPDATED line. The review marker before both lines
+# (a KDoc of "Manual Review - Pending" or "- Reviewed" on lines 1-3) counts as
+# a header: it is turned into the REVIEWED line.
 # A file that does not end in a newline is left without one.
 header() {
-  local file=$3
-  awk -v mode="$1" -v when="$2" -v reset="${4-}" '
+  local file=$2
+  awk -v mode="$1" '
     function starts(s, p) { return substr(s, 1, length(p)) == p }
     BEGIN { ku = "// LAST_UPDATED: "; kr = "// REVIEWED: " }
     { line[NR] = $0; n = NR }
@@ -68,28 +69,15 @@ header() {
         for (i = 1; i <= n; i++) if (i != u && i != r) print line[i]
         exit
       }
-      if (mode == "stamp" && reset && r) line[r] = kr "no"
-      if (u) {
-        if (mode == "stamp") line[u] = ku when
-        for (i = 1; i <= n; i++) {
-          print line[i]
-          if (i == u && !r) print kr "no"
-        }
-        exit
-      }
+      if (mode == "reset" && r) line[r] = kr "no"
       at = (line[1] ~ /^#!/) ? 1 : 0
-      for (i = 1; i <= at; i++) print line[i]
-      print ku when
-      if (!r) print kr "no"
-      for (i = at + 1; i <= n; i++) print line[i]
+      if (!r && !at) print kr "no"
+      for (i = 1; i <= n; i++) {
+        if (i != u) print line[i]
+        if (!r && i == at) print kr "no"
+      }
     }' "$file" |
     if [[ -n $(tail -c 1 -- "$file") ]]; then head -c -1; else cat; fi
-}
-
-# The date of the last commit that changed a file, pure renames aside.
-last_change() {
-  git log --follow --format='@%ad' --date=format:'[%Y-%m-%d %a %H:%M]' --name-status -- "$1" |
-    awk '/^@/ { d = substr($0, 2); next } /^R100\t/ { next } NF && !done { print d; done = 1 }'
 }
 
 hook() {
@@ -114,46 +102,36 @@ hook() {
       : >"$tmp/head"
     fi
 
-    header strip "" "$tmp/staged" >"$tmp/a"
-    header strip "" "$tmp/head" >"$tmp/b"
-    if cmp -s "$tmp/a" "$tmp/b"; then op=ensure; else op=stamp; fi
-
     # A reviewed file whose content changed is unreviewed again, unless this
     # commit also sets its REVIEWED line.
-    reset=''
-    if [[ $op == stamp ]]; then
-      reviewed=$(header reviewed "" "$tmp/staged")
-      if [[ $reviewed == "// REVIEWED: yes" && $reviewed == "$(header reviewed "" "$tmp/head")" ]]; then
-        reset=1
+    op=ensure
+    header strip "$tmp/staged" >"$tmp/a"
+    header strip "$tmp/head" >"$tmp/b"
+    if ! cmp -s "$tmp/a" "$tmp/b"; then
+      reviewed=$(header reviewed "$tmp/staged")
+      if [[ $reviewed == "// REVIEWED: yes" && $reviewed == "$(header reviewed "$tmp/head")" ]]; then
+        op=reset
         echo "REVIEWED reset to no: $path" >&2
       fi
     fi
 
-    header "$op" "$now" "$tmp/staged" "$reset" >"$tmp/new"
+    header "$op" "$tmp/staged" >"$tmp/new"
     cmp -s "$tmp/new" "$tmp/staged" && continue
     git update-index --cacheinfo "$mode,$(git hash-object -w "$tmp/new"),$path"
     if [[ -f $path ]]; then
-      header "$op" "$now" "$path" "$reset" >"$tmp/work"
+      header "$op" "$path" >"$tmp/work"
       cat "$tmp/work" >"$path"
     fi
   done
 }
 
 all() {
-  local -A renamed=()
-  local meta old new
-  while IFS= read -r -d '' meta && IFS= read -r -d '' old && IFS= read -r -d '' new; do
-    renamed[$new]=$old
-  done < <(git diff --cached -M --name-status -z --diff-filter=R)
-
   git ls-files -s -z | while IFS= read -r -d '' entry; do
     path=${entry#*$'\t'}
     [[ ${entry%% *} == 100* && -f $path ]] || continue
     skipped "$path" && continue
     handwritten "$path" || continue
-    when=$(last_change "$path")
-    if [[ -z $when && -n ${renamed[$path]-} ]]; then when=$(last_change "${renamed[$path]}"); fi
-    header ensure "${when:-$now}" "$path" >"$tmp/new"
+    header ensure "$path" >"$tmp/new"
     if ! cmp -s "$tmp/new" "$path"; then
       cat "$tmp/new" >"$path"
       echo "$path"

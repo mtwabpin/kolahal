@@ -1,4 +1,3 @@
-// LAST_UPDATED: [2026-12-03 Thu 23:50]
 // REVIEWED: no
 package com.mtwabpin.kolahal.assistant
 

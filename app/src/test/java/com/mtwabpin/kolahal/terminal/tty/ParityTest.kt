@@ -1,4 +1,3 @@
-// LAST_UPDATED: [2026-11-27 Fri 08:53]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.tty
 

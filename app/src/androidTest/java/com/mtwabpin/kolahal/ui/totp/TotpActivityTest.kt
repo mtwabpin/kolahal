@@ -1,4 +1,3 @@
-// LAST_UPDATED: [2026-12-09 Wed 02:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.totp
 

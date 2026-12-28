@@ -1,4 +1,3 @@
-// LAST_UPDATED: [2026-12-25 Fri 03:51]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.feeds
 

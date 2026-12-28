@@ -1,4 +1,3 @@
-// LAST_UPDATED: [2026-11-22 Sun 23:10]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.editor
 

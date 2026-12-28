@@ -1,4 +1,3 @@
-// LAST_UPDATED: [2026-12-10 Thu 23:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.theme
 

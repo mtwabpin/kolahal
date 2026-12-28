@@ -1,4 +1,3 @@
-// LAST_UPDATED: [2026-11-13 Fri 21:25]
 // REVIEWED: yes
 package com.mtwabpin.kolahal
 

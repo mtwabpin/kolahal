@@ -1,4 +1,3 @@
-// LAST_UPDATED: [2026-11-19 Thu 20:34]
 // REVIEWED: no
 package com.mtwabpin.kolahal.usage
 
