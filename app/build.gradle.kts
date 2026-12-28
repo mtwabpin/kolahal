@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-28 Mon 13:33]
+// LAST_UPDATED: [2026-12-28 Mon 16:29]
 // REVIEWED: no
 import java.util.Properties
 
@@ -45,8 +45,8 @@ android {
         applicationId = "com.mtwabpin.kolahal"
         minSdk = 28
         targetSdk = 37
-        versionCode = 90
-        versionName = "1.21.0"
+        versionCode = 91
+        versionName = "1.22.0-dev"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // The call log, READ_CONTACTS and REQUEST_INSTALL_PACKAGES (`update`) are in the manifest; the play build
         // leaves them out. The accessibility service (double-tap / `lock`) and SYSTEM_ALERT_WINDOW (a one-off shader
