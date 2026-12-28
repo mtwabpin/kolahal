@@ -27,7 +27,9 @@ Builds use Temurin JDK 25 (the same version as Android Studio's JDK here) and th
 and install the NDK version =app/build.gradle.kts= pins (=ndkVersion=): it strips the native
 libraries (Lua, QuickJS) and puts their symbols in the Play bundle. The actions are on Node 24
 majors. Most are named by their major version tag (=actions/checkout@v7=); =gradle/actions/setup-gradle=
-and =pnpm/action-setup= are pinned to a commit, as a tag can be moved. =setup-gradle= stays on v5
+and =pnpm/action-setup= are pinned to a commit, as a tag can be moved. The wrapper checks the Gradle it
+downloads against =distributionSha256Sum= in =gradle/wrapper/gradle-wrapper.properties=: a new Gradle needs its
+sum there too (=<distributionUrl>.sha256=). =setup-gradle= stays on v5
 (v5.0.2), as v6 puts its caching under Gradle's terms of use instead of the MIT license.
 
 * What =build.yml= is for
