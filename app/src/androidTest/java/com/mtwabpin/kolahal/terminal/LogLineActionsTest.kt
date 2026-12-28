@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-26 Sat 09:46]
+// LAST_UPDATED: [2026-12-28 Mon 16:29]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -785,6 +785,8 @@ class LogLineActionsTest {
                 "Share link",
                 "Copy link",
                 "Open image",
+                "Save image",
+                "Share image",
                 "Remind me…",
                 "Show only Llat Feed",
                 "Star line",
@@ -818,6 +820,69 @@ class LogLineActionsTest {
             source = "Llat Feed"
         )
         assertTrue(labels(same).none { it == "Open image" })
+        assertTrue(labels(same).containsAll(listOf("Save image", "Share image")))
+    }
+
+    /** Save image puts the picture in the gallery as the site gave it, and Undo takes it out. Share image hands over the picture, not its link. */
+    @Test
+    fun aLinesPictureIsSavedAndShared() {
+        val url = "${BASE}images/Llat-dune.png/revision/latest"
+        val file = com.mtwabpin.kolahal.downloadedPicture(url)
+        val bytes = java.io.ByteArrayOutputStream().also {
+            android.graphics.Bitmap.createBitmap(40, 30, android.graphics.Bitmap.Config.ARGB_8888)
+                .compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
+        }.toByteArray()
+        file.writeBytes(bytes)
+        fun saved(): List<android.net.Uri> {
+            val images = android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI
+            return context.contentResolver.query(images, arrayOf("_id"), "_display_name LIKE 'Llat-dune%'", null, null)!!.use { c ->
+                buildList { while (c.moveToNext()) add(android.content.ContentUris.withAppendedId(images, c.getLong(0))) }
+            }
+        }
+        try {
+            val dune = line(LogKind.SCRIPT, "Llat dune", LogContext.IMAGE to url, source = "Llat")
+            action(dune, "Save image").run()
+            val (said, undo) = home.undos.single()
+            assertEquals("Saved to Pictures/Kolahal", said)
+            val uri = saved().single()
+            assertTrue(bytes.contentEquals(context.contentResolver.openInputStream(uri)!!.use { it.readBytes() }))
+            undo()
+            assertEquals(emptyList<android.net.Uri>(), saved())
+
+            action(dune, "Share image").run()
+            val chooser = home.intents.single()
+            assertEquals(Intent.ACTION_CHOOSER, chooser.action)
+            @Suppress("DEPRECATION")
+            val send = chooser.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)!!
+            assertEquals("image/png", send.type)
+            @Suppress("DEPRECATION")
+            val stream = send.getParcelableExtra<android.net.Uri>(Intent.EXTRA_STREAM)!!
+            assertEquals("Llat-dune.png", stream.lastPathSegment)
+            assertTrue(bytes.contentEquals(context.contentResolver.openInputStream(stream)!!.use { it.readBytes() }))
+        } finally {
+            saved().forEach { context.contentResolver.delete(it, null, null) }
+            file.delete()
+        }
+    }
+
+    /** What came from the link is no picture: an error line says so, and nothing is saved or shared. */
+    @Test
+    fun aPictureThatIsNoneIsNotSaved() {
+        val url = "${BASE}llat-none.png"
+        val file = com.mtwabpin.kolahal.downloadedPicture(url)
+        file.writeText("<html>not found</html>")
+        try {
+            val none = line(LogKind.SCRIPT, "Llat none", LogContext.IMAGE to url, source = "Llat")
+            action(none, "Save image").run()
+            assertFalse("what isn't a picture is not kept", file.exists())
+            file.writeText("<html>not found</html>")
+            action(none, "Share image").run()
+            assertEquals(0, home.undos.size + home.intents.size)
+            val said = logs.recent(400, afterId = logLines.start).filter { it.kind == LogKind.ERROR }.map { it.text }
+            assertTrue("$said", said.any { it.startsWith("Can't save the image") } && said.any { it.startsWith("Can't share the image") })
+        } finally {
+            file.delete()
+        }
     }
 
     /** An error in a plugin's module opens that file. */

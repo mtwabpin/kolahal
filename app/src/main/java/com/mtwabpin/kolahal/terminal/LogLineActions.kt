@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-26 Sat 09:46]
+// LAST_UPDATED: [2026-12-28 Mon 16:29]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -7,6 +7,8 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
+import androidx.annotation.RequiresApi
 import androidx.core.net.toUri
 import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.apps.AppEntry
@@ -28,6 +30,8 @@ import com.mtwabpin.kolahal.data.shownText
 import com.mtwabpin.kolahal.data.takeWhole
 import com.mtwabpin.kolahal.notifications.NotifPrefs
 import com.mtwabpin.kolahal.notifications.NotificationActions
+import com.mtwabpin.kolahal.pictures.PictureOut
+import com.mtwabpin.kolahal.pictures.WebPictures
 import com.mtwabpin.kolahal.script.ErrorPlace
 import com.mtwabpin.kolahal.script.Json
 import com.mtwabpin.kolahal.script.ScriptAccess
@@ -35,6 +39,9 @@ import com.mtwabpin.kolahal.script.ScriptScheduler
 import com.mtwabpin.kolahal.terminal.commands.ActivityCommands
 import com.mtwabpin.kolahal.terminal.commands.CommandProcessor
 import com.mtwabpin.kolahal.terminal.commands.ProductivityCommands
+import com.mtwabpin.kolahal.terminal.commands.reason
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * Decides what a tap or a long-press on a log line does, based on the line's saved [LogContext].
@@ -312,10 +319,16 @@ class LogLineActions(
             actions += LogAction("Share link", short = "Share", icon = icon(R.drawable.ic_share), place = link) { share(StyledText.plain(entry.text), url) }
             actions += LogAction("Copy link", short = "Copy", icon = icon(R.drawable.ic_content_copy), place = link) { copy(url) }
         }
-        ctx.image?.takeIf { it != ctx.url }
-            ?.let { image ->
-                actions += LogAction("Open image", short = "Open", icon = icon(R.drawable.ic_image), place = ActionPlace.Group("image", "Image")) { openUrl(image) }
+        ctx.image?.let { image ->
+            val group = ActionPlace.Group("image", "Image")
+            // A picture that is the line's own link is opened there.
+            if (image != ctx.url) actions += LogAction("Open image", short = "Open", icon = icon(R.drawable.ic_image), place = group) { openUrl(image) }
+            // Android 9 asks for a permission to every file for this, so there it is left out: Share image does it too.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                actions += LogAction("Save image", short = "Save", icon = icon(R.drawable.ic_download), place = group) { saveImage(image, ctx.script) }
             }
+            actions += LogAction("Share image", short = "Share", icon = icon(R.drawable.ic_share), place = group) { shareImage(image, ctx.script) }
+        }
         // Links in the text (fmt.link), by what each one shows. A script checked them when it logged the line.
         if (entry.kind == LogKind.SCRIPT) {
             val links = StyledText.linkTexts(listOfNotNull(entry.text, ctx.body).joinToString("\n"))
@@ -607,6 +620,36 @@ class LogLineActions(
     private fun clip(text: String) = if (text.length > 32) text.takeWhole(31) + "…" else text
 
     private fun openUrl(url: String) = host.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
+
+    /**
+     * Puts the picture under a line in the phone's gallery, as the site gave it, and offers Undo. The line shows it, so it
+     * is on the phone already ([WebPictures]); one that Android cleared is downloaded again, by [script]'s own rules.
+     */
+    @RequiresApi(Build.VERSION_CODES.Q)
+    private fun saveImage(url: String, script: String?) = withImage("save", url, script) { file, type ->
+        val uri = PictureOut.save(context, PictureOut.nameOf(url, type), type) { out -> file.inputStream().use { it.copyTo(out) } }
+        host.offerUndo(PictureOut.SAVED) { PictureOut.delete(context, uri) }
+    }
+
+    /** Offers the picture itself to another app, not its link. */
+    private fun shareImage(url: String, script: String?) = withImage("share", url, script) { file, type ->
+        val uri = PictureOut.cache(context, PictureOut.nameOf(url, type)) { out -> file.inputStream().use { it.copyTo(out) } }
+        host.startActivity(PictureOut.share(uri, type))
+    }
+
+    /** Hands [use] the file and the kind of the picture at [url]; an error line says when there is none. Beside the command queue. */
+    private fun withImage(verb: String, url: String, script: String?, use: (java.io.File, String) -> Unit) = host.opening {
+        withContext(Dispatchers.IO) {
+            val file = WebPictures.file(context, url, script = script)
+            val type = file?.let(PictureOut::typeOf)
+            if (file == null) logs.add(LogKind.ERROR, "Can't $verb the image\nIt couldn't be downloaded")
+            else if (type == null) {
+                file.delete()
+                logs.add(LogKind.ERROR, "Can't $verb the image\nThe link gave no image")
+            }
+            else runCatching { use(file, type) }.onFailure { logs.add(LogKind.ERROR, "Can't $verb the image\n${it.reason()}") }
+        }
+    }
 
     /** Opens a line's link. A feed item is marked as read once you open it. */
     private fun openLink(ctx: LogContext) {

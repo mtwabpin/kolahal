@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-26 Sat 10:50]
+// LAST_UPDATED: [2026-12-28 Mon 16:29]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -33,9 +33,12 @@ object SharedText {
     fun authority(context: Context): String = "${context.packageName}.shared"
 
     /** [title]'s first line as a text file's name: "Trip plan.txt", or "Kolahal.txt" when it has nothing for one. */
-    fun fileName(title: String): String =
+    fun fileName(title: String): String = safeName(title).ifEmpty { "Kolahal" } + ".txt"
+
+    /** [title]'s first line without what a file's name can't hold, at most [MAX_NAME] characters; empty when nothing is left. */
+    fun safeName(title: String): String =
         title.trim().lineSequence().first().replace(NOT_IN_NAMES, " ").replace(Regex(" +"), " ")
-            .takeWhole(MAX_NAME).trim(' ', '.').ifEmpty { "Kolahal" } + ".txt"
+            .takeWhole(MAX_NAME).trim(' ', '.')
 
     /**
      * The share sheet with [text], under [subject] if there is one and with [title] over it. A long text is written to

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 01:13]
+// LAST_UPDATED: [2026-12-28 Mon 16:29]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.wallpaper
 
@@ -89,6 +89,7 @@ import com.mtwabpin.kolahal.shader.WallpaperChoice
 import com.mtwabpin.kolahal.terminal.PictureRequest
 import com.mtwabpin.kolahal.terminal.ShaderActions
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
+import com.mtwabpin.kolahal.pictures.PictureOut
 import com.mtwabpin.kolahal.ui.ConnectedChoices
 import com.mtwabpin.kolahal.ui.DialogBars
 import com.mtwabpin.kolahal.ui.DialogBody
@@ -152,7 +153,7 @@ private class Saved(val uri: Uri, val key: Any)
 
 /** The message after a save, with Open and Undo. */
 private class SavedVisuals(val uri: Uri) : SnackbarVisuals {
-    override val message = "Saved to Pictures/${PictureFiles.FOLDER}"
+    override val message = PictureOut.SAVED
     override val actionLabel = "Undo"
     override val withDismissAction = false
     override val duration = SnackbarDuration.Long

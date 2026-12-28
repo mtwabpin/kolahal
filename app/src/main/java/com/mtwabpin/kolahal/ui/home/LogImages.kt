@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:41]
+// LAST_UPDATED: [2026-12-28 Mon 16:29]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -48,15 +48,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
+import com.mtwabpin.kolahal.pictures.WebPictures
 import com.mtwabpin.kolahal.script.Net
 import com.mtwabpin.kolahal.script.PictureReach
 import com.mtwabpin.kolahal.ui.home.LogImages.MAX_BYTES
 import com.mtwabpin.kolahal.ui.theme.Term
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import java.io.File
-import java.util.concurrent.TimeUnit
 import kotlin.math.ceil
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -65,7 +64,7 @@ import kotlin.math.sqrt
 /**
  * Pictures from the web that scripts show: under a log line (`log(text, { image: url })`) and in an
  * `image` widget. For each picture:
- * - It is downloaded once into the cache directory (at most [MAX_BYTES]). A log line takes http and
+ * - It is downloaded once into the cache directory (at most [MAX_BYTES], [WebPictures]). A log line takes http and
  *   https links. A widget's picture is fetched over https only, redirects included.
  * - A saved script's picture comes only from the hosts its `@connects` lists, redirects included
  *   ([PictureReach]).
@@ -82,13 +81,10 @@ object LogImages {
     }
 
     /** The most bytes downloaded for one picture. */
-    const val MAX_BYTES = 10L * 1024 * 1024
+    const val MAX_BYTES = WebPictures.MAX_BYTES
 
     /** The most bytes downloaded for a small picture: a feed item's thumbnail, a feed's icon. */
     const val SMALL_BYTES = 1L * 1024 * 1024
-
-    /** The disk cache is trimmed to this size. The least recently shown images are deleted first. */
-    private const val DISK_BYTES = 50L * 1024 * 1024
 
     /** A very tall image (for example, a long infographic) is decoded at a smaller size, so it does not take 100 MB. */
     const val MAX_PIXELS = 4_000_000f
@@ -187,7 +183,7 @@ object LogImages {
     ): ImageBitmap? {
         cached(url, widthPx, maxPixels, maxHeightPx, place)?.let { return it }
         // A link that gave no picture a short while ago is not downloaded again yet; nor one refused for this script.
-        if (notPicture(url) || (script != null && notPicture(refusedFor(script, url)))) return null
+        if (WebPictures.resting(url, script)) return null
         // When several lines show the same image, only one download and one decode happen. The others wait for it.
         val key = pictureKey(url, widthPx, maxPixels, maxHeightPx, place)
         val lock = locks.getOrPut(key) { Any() }
@@ -221,7 +217,7 @@ object LogImages {
         script: String?,
         place: PicturePlace?,
     ): ImageBitmap? {
-        val file = file(context, url, httpsOnly, maxBytes, script) ?: return null
+        val file = WebPictures.file(context, url, httpsOnly, maxBytes, script) ?: return null
         val source = sourceSize(file)?.also { sizes.put(url, it) }
         // A very tall picture (or a very wide one in a place it covers): only the part its place shows.
         val part = if (place != null && source != null) TallPictures.part(source.width, source.height, place) else null
@@ -241,10 +237,10 @@ object LogImages {
             }
         }.getOrNull()
         // The file is not an image (for example, an error page). Delete it, so a later try downloads it
-        // again: after NOT_PICTURE_MS, not at each visit to the widgets page.
+        // again: after a while, not at each visit to the widgets page.
         if (bitmap == null) {
             file.delete()
-            notPictures.put(url, System.currentTimeMillis())
+            WebPictures.noPicture(url)
             return null
         }
         val image = bitmap.asImageBitmap()
@@ -371,28 +367,13 @@ object LogImages {
         cachedSlice(url, widthPx, index)?.let { return it }
         val source = sizeOf(url) ?: return null
         val part = TallPictures.slices(source.width, source.height, widthPx).getOrNull(index) ?: return null
-        if (notPicture(url) || (script != null && notPicture(refusedFor(script, url)))) return null
-        val file = file(context, url, httpsOnly, maxBytes, script) ?: return null
+        if (WebPictures.resting(url, script)) return null
+        val file = WebPictures.file(context, url, httpsOnly, maxBytes, script) ?: return null
         val sample = TallPictures.sliceSample(source.width, widthPx)
         val most = part.width.toLong() * part.height / (sample.toLong() * sample)
         val slice = decodePart(file, source, part, widthPx, most) ?: return null
         return slice.asImageBitmap().also { sliceMemory.put(sliceKey(url, widthPx, index), it) }
     }
-
-    /** A link whose download was no picture is tried again after this long, in milliseconds. */
-    private const val NOT_PICTURE_MS = 10 * 60_000L
-
-    /**
-     * Links whose download was no picture or too large, with the time; and, under [refusedFor]'s key, links refused for one script. A link that could not be
-     * fetched (no network) is not here: it is tried again at once, when the network is back.
-     */
-    private val notPictures = LruCache<String, Long>(64)
-
-    private fun notPicture(key: String): Boolean =
-        notPictures.get(key)?.let { System.currentTimeMillis() - it < NOT_PICTURE_MS } == true
-
-    /** The key under which [url] is noted as refused for [script] alone: another script that lists its hosts may still fetch it. */
-    private fun refusedFor(script: String, url: String): String = "$script\u0000$url"
 
     /** What is known of a picture's ink: null for a picture with a background of its own. */
     private class Ink(val ink: PictureInk?)
@@ -421,98 +402,6 @@ object LogImages {
         small.recycle()
         PictureInk.of(pixels)
     }.getOrNull()
-
-    /** Stops a request at any hop that is not https. So a redirect to plain http ends the download. */
-    private val httpsHops =
-        Net.HopCheck { hop -> if (!hop.url.isHttps) throw java.io.IOException("this picture is only fetched over https") }
-
-    /**
-     * The cached download of [url], fetching it first if needed. With [httpsOnly], a link that
-     * isn't https has no file, and the download stops at a hop that isn't https. A download of more
-     * than [maxBytes] stops, and the link is noted in [notPictures].
-     *
-     * With [script], redirects are followed one hop at a time ([Net.follow]), and every hop is
-     * checked first ([PictureReach.check]): the https rule too. A hop that fails the check gives no file, and the
-     * link is noted in [notPictures]. A script that is gone, off or without the internet gives no file either, but
-     * nothing is noted: switched on again, its pictures load the next time their lines are drawn.
-     */
-    private fun file(context: Context, url: String, httpsOnly: Boolean, maxBytes: Long, script: String?): File? {
-        val httpUrl = url.toHttpUrlOrNull()
-        if (httpsOnly && httpUrl?.isHttps != true) return null
-        val dir = File(context.cacheDir, "log-images").apply { mkdirs() }
-        val name = com.mtwabpin.kolahal.data.sha256Hex(url.toByteArray())
-        val file = File(dir, name)
-        if (file.exists()) {
-            file.setLastModified(System.currentTimeMillis())
-            return file
-        }
-        if (httpUrl == null) return null
-        // A script's picture: the hosts its `@connects` lists. A script that is gone can't say, and one that is
-        // off or has its Internet off may not reach any, so nothing is fetched. Asking costs one small read, so
-        // it is asked again each time, and a script switched on again gets its pictures at once.
-        val connects = script?.let {
-            runCatching { PictureReach.connectsOf(context, it) }.getOrNull() ?: return null
-        }
-        val tmp = File(dir, "$name.${System.nanoTime()}.part")
-        var tooLarge = false
-        var refused = false
-        val ok = runCatching {
-            val request =
-                okhttp3.Request.Builder().url(httpUrl).header("User-Agent", Net.USER_AGENT)
-                    .apply { if (httpsOnly && connects == null) tag(Net.HopCheck::class.java, httpsHops) }
-                    .build()
-            val response = if (connects == null) Net.client.newCall(request).execute() else {
-                // No longer than one call may take, redirects included.
-                val ends = System.currentTimeMillis() + Net.CALL_TIMEOUT_MS
-                Net.follow(request, check = { hop ->
-                    try {
-                        PictureReach.check(hop.url, httpsOnly, connects)
-                    } catch (e: PictureReach.Refused) {
-                        refused = true
-                        throw e
-                    }
-                }) { hop ->
-                    val left = ends - System.currentTimeMillis()
-                    if (left <= 0) throw java.io.InterruptedIOException("timeout")
-                    Net.oneHop.newCall(hop).apply { timeout().timeout(left, TimeUnit.MILLISECONDS) }
-                }
-            }
-            response.use { resp ->
-                if (!resp.isSuccessful) return@use false
-                // The length the server gives is checked before anything is downloaded.
-                val fits = resp.body.contentLength() <= maxBytes &&
-                        resp.body.byteStream().use { input ->
-                            tmp.outputStream().use { out ->
-                                com.mtwabpin.kolahal.script.Files.copyLimited(
-                                    input,
-                                    out,
-                                    maxBytes
-                                )
-                            }
-                        }
-                if (!fits) tooLarge = true
-                fits
-            }
-        }.getOrDefault(false)
-        if (tooLarge) notPictures.put(url, System.currentTimeMillis())
-        if (refused && script != null) notPictures.put(refusedFor(script, url), System.currentTimeMillis())
-        if (!ok || !tmp.renameTo(file)) {
-            tmp.delete()
-            return file.takeIf { it.exists() }
-        }
-        trim(dir)
-        return file
-    }
-
-
-    private fun trim(dir: File) {
-        val files = dir.listFiles()?.sortedByDescending { it.lastModified() } ?: return
-        var total = 0L
-        files.forEach { f ->
-            total += f.length()
-            if (total > DISK_BYTES) f.delete()
-        }
-    }
 }
 
 /**

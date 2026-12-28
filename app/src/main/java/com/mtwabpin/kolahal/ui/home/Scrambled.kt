@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-26 Sat 09:46]
+// LAST_UPDATED: [2026-12-28 Mon 16:29]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -96,7 +96,7 @@ internal fun scrambledMenu(menu: ActionMenu, s: Scramble): ActionMenu {
 private val PLAIN_LABELS = setOf(
     "Open activity", "Copy command", "Run again", "Edit in prompt", "Open notification",
     "Mute this app's notifications", "Dismiss notification", "Send a message", "Open contact",
-    "Copy number", "Open link", "Share link", "Copy link", "Open image", "Copy output",
+    "Copy number", "Open link", "Share link", "Copy link", "Open image", "Save image", "Share image", "Copy output",
     "Delete command and output", "Star line", "Unstar line", "Copy text", "Delete line",
     "Mark done", "Mark not done", "Delete todo", "Delete note", "Cancel reminder", "Open event",
     "App info", "Copy package name", "Pin to favorites", "Unpin from favorites", "Hide from lists",
@@ -109,7 +109,7 @@ private val PLAIN_SHORTS = setOf(
     "Copy", "Copy output", "Fresh", "Star", "Unstar", "Only this", "Delete", "Delete with output", "Run again",
     "Edit in prompt", "Open", "Copy command", "App info", "Copy package", "Favorite", "Unfavorite",
     "Hide", "Unhide", "Uninstall", "Personal profile", "Work profile", "Private space",
-    "Clone profile", "Mute app", "Dismiss", "Call", "Message", "Contact", "Share", "Run now",
+    "Clone profile", "Mute app", "Dismiss", "Call", "Message", "Contact", "Save", "Share", "Run now",
     "Pin to top", "Unpin", "Edit", "Turn off", "Turn on", "Mute", "Notify", "Done", "Not done",
     "Cancel",
 ) + PLAIN_LABELS
