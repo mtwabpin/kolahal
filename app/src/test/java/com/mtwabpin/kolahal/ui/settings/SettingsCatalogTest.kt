@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-27 Sun 14:17]
+// LAST_UPDATED: [2026-12-28 Mon 11:10]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -114,6 +114,15 @@ class SettingsCatalogTest {
         assertFalse(Keys.SUGGESTIONS_SAVE_LINE.default)
         assertTrue(Lab.shows(Keys.SUGGESTIONS_SAVE_LINE, on = false) { false })
         assertEquals("Save a typed line", SettingTitles[Keys.SUGGESTIONS_SAVE_LINE.key])
+    }
+
+    /** The chips for new lines: off by default, and only `config` has them. */
+    @Test
+    fun newLinesByAppIsConfigOnlyAndOffByDefault() {
+        assertTrue(Keys.LOG_SOURCE_CHIPS in Keys.ALL)
+        assertTrue(Keys.LOG_SOURCE_CHIPS in Keys.CONFIG_ONLY)
+        assertFalse(Keys.LOG_SOURCE_CHIPS.default)
+        assertEquals("New lines by app", SettingTitles[Keys.LOG_SOURCE_CHIPS.key])
     }
 
     /** The voice and speed of `tts` have no page of Settings: `tts voice`, `tts speed` and `config` set them. */

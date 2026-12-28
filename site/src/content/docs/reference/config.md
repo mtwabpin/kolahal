@@ -117,6 +117,7 @@ three settings of the log differ here:
 | `log.keep-days` | number 1–365 | `60` | delete log lines older than this many days (checked at least twice a day). Typed commands are kept for the ↑ history, and `clear history` deletes them. Starred lines are kept |
 | `log.keep-lines` | number 500–50000 | `5000` | delete the oldest log lines beyond this number. Typed commands are counted separately, so ↑ history is kept. Starred lines are kept and not counted. Only with `config set`: the settings screen doesn't show it |
 | `log.tips` | bool | `on` | for your first two weeks, one line a day about something you haven't used yet. Tap it to try it |
+| `log.source-chips` | bool | `off` | when you come back to new lines from two or more sources, name each one on a [chip over the prompt](/getting-started/basics/#new-lines-by-app). Tap a chip to see only its lines (only with `config`) |
 | `log.fresh` | number 0–240 | `10` | show a clean home screen after you've been away this many minutes (0: never). Earlier output is one tap away. `fresh` does this at once |
 | `log.fresh-on-lock` | bool | `off` | also show a clean home screen after the phone was locked, however short the time away, also when it was locked while another app was open. A screen that turned off without locking (inside Android's lock delay) doesn't count |
 | `log.swipe-left` | choice: `copy` `delete` `star` `fresh` `run` `none` | `delete` | what a swipe left on a log line does: copy its text, delete it (with **Undo** for a few seconds), star it or remove its star, `fresh` (hide the lines above it, as **Fresh from here** does), run its command again (on a line that has one), or `none`: the line stays still, and the swipe turns home's page if there is one. While both swipes are the defaults, they follow the [page order](/guides/widgets/#page-order): with the log first, copy and delete trade sides |
@@ -268,6 +269,7 @@ the start, that were only renamed, or that were removed later aren't listed. The
 
 | Version | Options |
 | --- | --- |
+| 1.21.0 | `log.source-chips` (`off`) |
 | 1.20.0 | `prompt.ghost` (`on`) |
 | 1.19.0 | `agenda.todos` (`on`), `suggestions.save-line` (`off`) |
 | 1.17.0 | `screen.shader-fps` (`60`) |

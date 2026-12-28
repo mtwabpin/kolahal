@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-28 Mon 11:02]
+// LAST_UPDATED: [2026-12-28 Mon 11:10]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -156,6 +156,13 @@ class LabTest {
         assertEquals(mapOf("lab.on" to "on"), Keys.migrate(mapOf("lab.on" to "on", "lab.learn" to "on")))
     }
 
+    /** New lines by app is a setting of its own, `log.source-chips`, off by default: a value saved for `lab.new-lines` is dropped. */
+    @Test
+    fun newLinesByAppIsASettingOfItsOwn() {
+        assertNull(Keys.byName("lab.new-lines"))
+        assertEquals(mapOf("lab.on" to "on"), Keys.migrate(mapOf("lab.on" to "on", "lab.new-lines" to "on")))
+    }
+
     /** Saving a typed line is a setting of its own, `suggestions.save-line`, off by default: a value saved for `lab.save-line` is dropped. */
     @Test
     fun savingALineIsOutOfLab() {
@@ -222,7 +229,7 @@ class LabTest {
     /** What these tried in Lab is there for everyone, without a setting. A value saved for one, here or in a backup, is dropped. */
     @Test
     fun theseAreAlwaysThere() {
-        for (key in listOf("lab.pick-lines", "lab.new-lines", "lab.find-saved", "lab.safety-copy", "lab.log-search", "lab.remind-line", "lab.agenda", "lab.answers", "lab.log-days")) {
+        for (key in listOf("lab.pick-lines", "lab.find-saved", "lab.safety-copy", "lab.log-search", "lab.remind-line", "lab.agenda", "lab.answers", "lab.log-days")) {
             assertNull(key, Keys.byName(key))
             assertTrue(key, key in Keys.REMOVED)
             assertEquals(key, mapOf("lab.on" to "on"), Keys.migrate(mapOf("lab.on" to "on", key to "on")))

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-26 Sat 09:41]
+// LAST_UPDATED: [2026-12-28 Mon 11:10]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -49,9 +49,9 @@ internal data class NewLinesChip(val name: String, val count: Int, val on: Boole
 }
 
 /**
- * New lines by app: when you come back and lines from two or more sources are new, a chip for each, right over the prompt
- * ([NewSources]). A tap shows only that source's lines, as Filter in a line's sheet does, and another tap shows every
- * line. The row goes while something is typed, and for good with the next command.
+ * New lines by app (`log.source-chips`, off by default): when you come back and lines from two or more sources are new, a
+ * chip for each, right over the prompt ([NewSources]). A tap shows only that source's lines, as Filter in a line's sheet
+ * does, and another tap shows every line. The row goes while something is typed, and for good with the next command.
  */
 @Composable
 internal fun NewLinesChips(vm: TerminalViewModel, tty: Boolean) {

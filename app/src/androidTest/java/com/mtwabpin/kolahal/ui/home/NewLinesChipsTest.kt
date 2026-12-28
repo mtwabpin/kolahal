@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-26 Sat 09:41]
+// LAST_UPDATED: [2026-12-28 Mon 11:10]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -42,7 +42,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** New lines by app: the chips over the prompt after time away, in both home styles. */
+/** New lines by app, with `log.source-chips` on: the chips over the prompt after time away, in both home styles. */
 @RunWith(AndroidJUnit4::class)
 class NewLinesChipsTest {
     @get:Rule
@@ -126,6 +126,7 @@ class NewLinesChipsTest {
         compose.runOnIdle { vm.onInputChange(TextFieldValue(text, TextRange(text.length))) }
 
     private fun aChipShowsItsLines(style: String) {
+        config.set(Keys.LOG_SOURCE_CHIPS, "on")
         val vm = comeBack(style)
         compose.waitUntil(5_000) { exists("$NEW_LINES_TAG-1") }
         // The one with the newest line first.
@@ -164,4 +165,16 @@ class NewLinesChipsTest {
 
     @Test
     fun aChipShowsItsLinesInTheTtyStyle() = aChipShowsItsLines("tty")
+
+    /** Off by default: no chips. Turned on, they show at once for the same lines, and go again with it. */
+    @Test
+    fun withTheSettingOffThereAreNone() {
+        comeBack("gui")
+        compose.waitForIdle()
+        assertFalse(exists(NEW_LINES_TAG))
+        compose.runOnIdle { config.set(Keys.LOG_SOURCE_CHIPS, "on") }
+        compose.waitUntil(5_000) { exists("$NEW_LINES_TAG-1") }
+        compose.runOnIdle { config.set(Keys.LOG_SOURCE_CHIPS, "off") }
+        compose.waitUntil(5_000) { !exists(NEW_LINES_TAG) }
+    }
 }

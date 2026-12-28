@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-28 Mon 11:02]
+// LAST_UPDATED: [2026-12-28 Mon 11:10]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -870,6 +870,12 @@ object Keys {
         true,
         "A tip a day in the log for your first two weeks: something you haven't used yet"
     )
+    /** The chips for new lines (`NewSources`, in terminal). Only `config` has it. */
+    val LOG_SOURCE_CHIPS = ConfigKey.Bool(
+        "log.source-chips",
+        false,
+        "When you come back to new lines from two or more apps, feeds or plugins, chips over the prompt name each one.\nTap a chip to see only its lines"
+    )
 
     /** terminal/DismissOnDelete: a swipe dismisses once its Undo is gone, Delete line at once. Settings → Log shows it with notification access. */
     val NOTIFS_DISMISS_ON_DELETE = ConfigKey.Bool(
@@ -1156,6 +1162,7 @@ object Keys {
         LOG_SWIPE_LEFT,
         LOG_SWIPE_RIGHT,
         LOG_TIPS,
+        LOG_SOURCE_CHIPS,
         NOTIFS_DISMISS_ON_DELETE,
         SEARCH_ENGINE,
         SEARCH_URL,
@@ -1233,6 +1240,7 @@ object Keys {
         // Each header module's own options are on its page: Arrange the header, a tap on the module.
         *HEADER_MODULE_KEYS.values.flatten().toTypedArray(),
         *HEADER_TAPS.values.toTypedArray(),
+        LOG_SOURCE_CHIPS,
         SUGGESTIONS_SAVE_LINE,
         PROMPT_GHOST,
         COMMANDS_OFF,
@@ -1285,7 +1293,7 @@ object Keys {
         "lab.log-search" to "a search of the log always takes a day or a kind: /parcel @yesterday, or a tap on a chip over the prompt",
         "lab.safety-copy" to "Kolahal always copies its database once a week, for when it is damaged. backup safety-copy says of which day the last one is",
         "lab.find-saved" to "the suggestions always have your todos, notes and contacts with the word you type",
-        "lab.new-lines" to "the chips for new lines are always there when you come back to lines from two or more sources",
+        "lab.new-lines" to "log.source-chips on turns it on",
         "lab.answers" to "5 km in mi, 20% off 80 and days until 14 march are always answered without a command, when no app or command has that name",
         "lab.agenda" to "the agenda always has your reminders, and your todos with a due day. config set agenda.todos off leaves the calendar's events alone",
         "lab.pick-lines" to "several lines can always be selected: tap and hold a line, then Select lines",
