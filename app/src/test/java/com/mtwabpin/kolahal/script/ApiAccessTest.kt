@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:36]
+// LAST_UPDATED: [2026-12-28 Mon 18:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -55,12 +55,13 @@ class ApiAccessTest {
 
     /**
      * [HostApi.may] is told which function asks, for its error, so a function that needs an access and has no check has
-     * no name there. fmt.link makes text: its link is left out of the line without the internet ([HostApi.safeLinks]).
+     * no name there but the one its count is read with (`listCount`), which is left out here. fmt.link makes text: its link is left out of the line without the internet ([HostApi.safeLinks]).
      */
     @Test
     fun theAppAsksForTheAccess() {
         val host = listOf("HostApi.kt", "HostData.kt")
             .joinToString("\n") { sourceFile("src/main/java/com/mtwabpin/kolahal/script/$it").readText() }
+            .replace(Regex("""\blistCount\(\s*"[\w.]+""""), "")
         val names = functions.map { it.name }.distinct().filter { needs(it).isNotEmpty() } - "fmt.link"
         assertTrue("found too few functions: $names", names.size > 30)
         assertEquals("no check names it", emptyList<String>(), names.filter { "\"$it\"" !in host })
