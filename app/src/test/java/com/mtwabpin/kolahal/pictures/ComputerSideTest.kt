@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-26 Sat 11:44]
+// LAST_UPDATED: [2026-12-28 Mon 18:27]
 // REVIEWED: no
 package com.mtwabpin.kolahal.pictures
 
@@ -95,10 +95,10 @@ class ComputerSideTest {
     /** The question says that what the plugin reads can be in the pictures, when it can read any of yours. */
     @Test
     fun whatReadsThePhoneIsSaid() {
-        for (item in listOf("todos", "calendar", "notifications", "usage", "notes", "reminders", "feeds", "apps", "backup")) assertTrue(item, SampleRun.readsPhone(listOf("internet", item)))
+        for (item in listOf("todos", "calendar", "notifications", "usage", "notes", "reminders", "feeds", "apps")) assertTrue(item, SampleRun.readsPhone(listOf("internet", item)))
         assertFalse(SampleRun.readsPhone(emptyList()))
-        // The last three are private, but a sample run doesn't get them.
-        assertFalse(SampleRun.readsPhone(listOf("internet", "schedule", "clipboard", "files", "termux")))
+        // The last four are private, but a sample run doesn't get them.
+        assertFalse(SampleRun.readsPhone(listOf("internet", "schedule", "clipboard", "files", "termux", "backup")))
     }
 
     private companion object {

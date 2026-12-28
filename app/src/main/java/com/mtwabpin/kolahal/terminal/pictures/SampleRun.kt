@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-28 Mon 18:22]
+// LAST_UPDATED: [2026-12-28 Mon 18:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.pictures
 
@@ -49,8 +49,11 @@ import kotlinx.coroutines.withContext
  *   next start ([SampleEnd]).
  */
 internal object SampleRun {
-    /** What a sample run is never allowed: it would reach past the plugin, and stay when the plugin has gone. */
-    val WITHHELD = setOf(PluginWallpaper.USES, PluginFolders.USES, PluginItems.USES, HostApi.TERMUX, "commands", "clipboard", "dnd", "work", "effects")
+    /**
+     * What a sample run is never allowed: it would reach past the plugin, and stay when the plugin has gone. A full backup that a
+     * plugin sent away can't be taken back either. SampleRunTest asks for each access whether it belongs here.
+     */
+    val WITHHELD = setOf(PluginWallpaper.USES, PluginFolders.USES, PluginItems.USES, HostApi.TERMUX, HostApi.BACKUP, "commands", "clipboard", "dnd", "work", "effects")
 
     /** Whether a plugin that asks for [uses] can read what is yours in a sample run, such as your todos or your calendar. */
     fun readsPhone(uses: Collection<String>): Boolean = uses.any { it in ScriptAccess.PRIVATE && it !in WITHHELD }
