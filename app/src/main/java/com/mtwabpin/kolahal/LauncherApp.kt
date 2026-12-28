@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-26 Sat 11:21]
+// LAST_UPDATED: [2026-12-28 Mon 18:32]
 // REVIEWED: no
 package com.mtwabpin.kolahal
 
@@ -19,6 +19,7 @@ import com.mtwabpin.kolahal.data.AutoBackup
 import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.CustomThemes
 import com.mtwabpin.kolahal.data.EditorTexts
+import com.mtwabpin.kolahal.data.ImportMark
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.Lab
 import com.mtwabpin.kolahal.data.KvStore
@@ -249,6 +250,7 @@ class LauncherApp : Application(), Configuration.Provider {
             runCatching { MaterialSymbols.preload() }
             runCatching { CrashReports.announce(this) }
             runCatching { PlainStart.say(this) }
+            runCatching { ImportMark.sayStopped(this) }
             // Files of plugins' runs whose process was killed: each run deletes its own.
             runCatching { RunFiles.clean(this) }
             // Shares whose run never came, and which entries the share menus of other apps have.

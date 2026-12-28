@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-25 Fri 00:33]
+// LAST_UPDATED: [2026-12-28 Mon 18:32]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -1420,6 +1420,22 @@ class BackupAndLibraryTest {
         }
     }
 
+    /** An import that ends with Kolahal's process can say nothing. The next start does, once. */
+    @Test
+    fun anImportThatWasKilledIsSaidAtTheNextStart() {
+        val logs = LogRepository.get(context)
+        fun said() = logs.recent(20).count { it.text.startsWith("Kolahal stopped in the middle of an import") }
+        val before = said()
+        ImportMark.sayStopped(context)
+        assertEquals("nothing was stopped", before, said())
+        // What a killed import leaves.
+        ImportMark.file(context).writeText("")
+        ImportMark.sayStopped(context)
+        ImportMark.sayStopped(context)
+        assertEquals(before + 1, said())
+        assertFalse(ImportMark.file(context).exists())
+    }
+
     /** A restore that can't go on (a full disk) says that it stopped partway, so home starts again; a file of settings alone doesn't. */
     @Test
     fun aRestoreThatFailsSaysItStoppedPartway() {
@@ -1432,6 +1448,7 @@ class BackupAndLibraryTest {
             db.execSQL("CREATE TEMP TRIGGER bk_fail BEFORE INSERT ON notes BEGIN SELECT abs(-9223372036854775807 - 1); END")
             val failure = runCatching { Backup(context).import(Uri.fromFile(file)) }.exceptionOrNull()
             assertTrue("$failure", failure is Backup.StoppedPartway)
+            assertFalse("it was said, so the next start says nothing", ImportMark.file(context).exists())
         } finally {
             db.execSQL("DROP TRIGGER IF EXISTS bk_fail")
             file.delete()

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-28 Mon 18:26]
+// LAST_UPDATED: [2026-12-28 Mon 18:32]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -307,7 +307,7 @@ class Backup(private val context: Context) {
             )
         }
         return try {
-            restore(root, file)
+            if (root["data"] is Map<*, *>) ImportMark.during(context) { restore(root, file) } else restore(root, file)
         } catch (e: Throwable) {
             if (root["data"] !is Map<*, *>) throw e
             // The log's marks may be the file's while its lines aren't, or the other way: none may hide the next lines.
