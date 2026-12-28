@@ -1,0 +1,5 @@
+Fixed:
+• A plugin that gets stuck calling itself shows an error. It no longer stops the other plugins that are running.
+
+Changed:
+• Kolahal uses newer versions of the libraries it is built with.
