@@ -15,6 +15,8 @@
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <!-- A script's daily time runs in the foreground for its few seconds (a short service). -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <!-- The same run keeps the phone awake. WorkManager's manifest has it too, but Kolahal asks for it itself (ScriptAlarms.kt). -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
