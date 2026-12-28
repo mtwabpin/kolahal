@@ -1,0 +1,7 @@
+What's new:
+• Tap a day in the log, such as Yesterday, to pick another day from a calendar.
+• The Now playing widget has buttons for 10 seconds back and forward when there is room.
+
+Changed:
+• When you type open, your apps show right away, the most used first.
+• The chips that name what is new in the log are off by default.
