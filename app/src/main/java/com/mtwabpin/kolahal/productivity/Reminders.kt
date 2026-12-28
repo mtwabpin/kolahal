@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-26 Sat 09:45]
+// LAST_UPDATED: [2026-12-28 Mon 18:20]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
@@ -314,6 +314,7 @@ class CanceledReminder private constructor(val reminder: Reminder, private val t
  *   not thrown: on this bare thread it would end home's process. A one-time reminder that can't
  *   move to Past is deleted, so the next start doesn't set it off again; one that repeats is left
  *   as it is.
+ * - One that can't be read just then is logged, not taken for one that was canceled: it goes off at the next start.
  * - One whose time is still ahead doesn't fire: its alarm is set again. As Android starts Kolahal for
  *   a reminder, the start sets every alarm too ([StartScheduling]), and with a list read just before
  *   this one moved to its next time it can set the alarm for the time that just fired.
@@ -326,7 +327,13 @@ class ReminderReceiver : BroadcastReceiver() {
         Thread {
             try {
                 val store = ReminderStore.get(context)
-                val r = runCatching { store.byId(id) }.getOrNull() ?: return@Thread // canceled meanwhile
+                val r = try {
+                    store.byId(id)
+                } catch (e: Exception) {
+                    // Not canceled: it is still stored, so the next start sets it off ([ReminderScheduler.rescheduleAll]).
+                    Quietly.report(context, "Reading a reminder that was due", e)
+                    return@Thread
+                } ?: return@Thread // canceled meanwhile
                 if (r.at > System.currentTimeMillis() + EARLY_MS) {
                     ReminderScheduler.schedule(context, r)
                     return@Thread
