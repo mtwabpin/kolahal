@@ -63,7 +63,7 @@ when the name has one of the words `from`, `has`, `after` or `between` in it.
 `has` works for `reminder` and `todo done` too: `when todo done has "gym": tts "Well done"`.
 
 This needs notification access, as [notifications in the log](/guides/notifications/) do. The notification's text is only compared
-with your words. A rule can't use it in the command. Notifications from the private space start no rule.
+with your words: it never becomes a part of the command. Notifications from the private space start no rule.
 
 ### Headsets
 
@@ -73,12 +73,13 @@ tell them apart.
 ## From a line in the log
 
 Long-press a notification's line and tap **Next time…**. A rule opens, filled in with the app and the notification's title. Shorten the
-words to the part that is always the same, choose what to do, and tap **Add rule**.
+words to the part that is always the same, choose what to do, and tap **Add rule**. **Speak it** and **Remind me** write the title of
+this notification into the command, where you can change it before you add the rule.
 
 ## The Rules page
 
 `gui when` opens the Rules page. It lists your rules, each with a switch and the last time it ran. **Add rule** makes one without
-typing. Tap a rule to change it. Long-press it for **Run now**, **Copy as text** and **Delete**.
+typing. Tap a rule to change it. Long-press it for **Run now**, **Copy as text** and **Delete**. You can have up to 100 rules.
 
 At the prompt:
 
@@ -101,8 +102,9 @@ Opened Music
 
 ## What a rule can't do
 
-- **Run commands that are hard to undo or that cost something.** A rule doesn't call or text, delete, clear, uninstall or run code.
-  Kolahal says so when you add it.
+- **Run commands that are hard to undo or that cost something.** A rule doesn't call or text, delete, clear, uninstall, run code,
+  restart Kolahal, or change your rules and aliases. Kolahal says so when you add it. It checks again each time a rule runs, and turns off
+  one whose alias has come to stand for such a command.
 - **Run more than once in 30 seconds.** A loose cable can't start it every second. For notifications, that counts for each app.
 - **Start another rule.** When a rule turns on Do Not Disturb, `when dnd on` doesn't run for it.
 - **Open an app while Kolahal isn't your home app.** Android lets only the home app do that from the background. While the phone is
