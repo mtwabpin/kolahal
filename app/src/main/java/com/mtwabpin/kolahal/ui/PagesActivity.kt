@@ -204,6 +204,10 @@ class PagesActivity : WindowActivity() {
         outState.putStringArrayList(KEY_PAGES, vm.savedPages())
         outState.putString(KEY_CATEGORY, vm.settingsCategory.value)
         outState.putString(KEY_THEME, vm.themeBuilderName.value)
+        vm.unsavedThemes[vm.themeBuilderName.value]?.let { theme ->
+            outState.putString(KEY_THEME_NAME, theme.name)
+            outState.putBundle(KEY_THEME_COLORS, Bundle().apply { theme.colors.forEach { (role, color) -> putInt(role, color) } })
+        }
         outState.putString(KEY_WIDGET, vm.widgetSettingsKey.value)
         outState.putString(KEY_MODULE, vm.headerModule.value)
         // A plugin's page as it shows: its plugin, the run's words, the page, the widget whose options
@@ -229,6 +233,10 @@ class PagesActivity : WindowActivity() {
         if (!vm.restorePages(pages, pluginPage)) return
         vm.settingsCategory.value = state.getString(KEY_CATEGORY)
         vm.themeBuilderName.value = state.getString(KEY_THEME)
+        val themeName = state.getString(KEY_THEME_NAME)
+        val themeColors = state.getBundle(KEY_THEME_COLORS)
+        if (themeName != null && themeColors != null) vm.unsavedThemes[vm.themeBuilderName.value] =
+            Navigation.UnsavedTheme(themeName, themeColors.keySet().associateWith { themeColors.getInt(it) })
         vm.widgetSettingsKey.value = state.getString(KEY_WIDGET)
         vm.headerModule.value = state.getString(KEY_MODULE)
     }
@@ -259,6 +267,8 @@ class PagesActivity : WindowActivity() {
         private const val KEY_PAGES = "pages"
         private const val KEY_CATEGORY = "pages.category"
         private const val KEY_THEME = "pages.theme"
+        private const val KEY_THEME_NAME = "pages.theme-name"
+        private const val KEY_THEME_COLORS = "pages.theme-colors"
         private const val KEY_WIDGET = "pages.widget"
         private const val KEY_PLUGIN_PAGE = "pages.plugin-page"
         private const val KEY_PLUGIN_PAGE_AT = "pages.plugin-page-at"

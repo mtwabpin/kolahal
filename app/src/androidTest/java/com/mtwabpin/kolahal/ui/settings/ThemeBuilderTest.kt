@@ -8,6 +8,9 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toPixelMap
@@ -89,9 +92,23 @@ class ThemeBuilderTest {
                     Modifier
                         .size(size)
                         .consumeWindowInsets(WindowInsets.safeDrawing)
-                ) { ThemeBuilderScreen(vm) }
+                ) { if (shown) ThemeBuilderScreen(vm) }
             }
         }
+    }
+
+    /** Whether the builder [open] put up is on screen: home opens another page in its place, without Back. */
+    private var shown by mutableStateOf(true)
+
+    /** Leaves the builder as home does, then opens it for [name]. */
+    private fun leaveAndOpen(name: String?) {
+        compose.runOnIdle { shown = false }
+        compose.waitForIdle()
+        compose.runOnIdle {
+            vm.openThemeBuilder(name)
+            shown = true
+        }
+        compose.waitForIdle()
     }
 
     private val shared = File(app.cacheDir, "shared theme.json")
@@ -351,6 +368,33 @@ class ThemeBuilderTest {
         compose.onNodeWithText("Discard").performClick()
         assertTrue(vm.screen.value != Screen.THEME_BUILDER)
         assertNull(CustomThemes.colors("my-theme"))
+    }
+
+    /** Left for home and another page, nothing asks: the changes are there when the same theme is opened again. */
+    @Test
+    fun changesLeftBehindComeBackWithTheirTheme() {
+        CustomThemes.save(app, "tb-test", Palettes.themeColors("dracula"))
+        open("tb-test")
+        compose.onNodeWithText("Gruvbox").performScrollTo().performClick()
+        name("tb-renamed")
+        // Another theme opens as it is.
+        leaveAndOpen(null)
+        compose.onNodeWithTag("theme-name").assert(hasText("my-theme"))
+        leaveAndOpen("tb-test")
+        compose.onNodeWithTag("theme-name").assert(hasText("tb-renamed"))
+        save.performClick()
+        assertEquals(Palettes.themeColors("gruvbox"), CustomThemes.colors("tb-renamed"))
+        assertTrue("saved, nothing is kept", vm.unsavedThemes.isEmpty())
+    }
+
+    @Test
+    fun discardedChangesDontComeBack() {
+        open(null)
+        name("tb-test")
+        compose.onNodeWithContentDescription("Back").performClick()
+        compose.onNodeWithText("Discard").performClick()
+        leaveAndOpen(null)
+        compose.onNodeWithTag("theme-name").assert(hasText("my-theme"))
     }
 
     @Test

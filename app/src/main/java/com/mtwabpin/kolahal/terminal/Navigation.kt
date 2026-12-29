@@ -460,6 +460,15 @@ class Navigation(private val host: Host) {
     /** The custom theme that the theme builder edits. Null while it creates a new one. */
     val themeBuilderName = mutableStateOf<String?>(null)
 
+    /** A theme in the theme builder with changes that aren't saved: its name and its colors, as typed and picked. */
+    data class UnsavedTheme(val name: String, val colors: Map<String, Int>)
+
+    /**
+     * What the theme builder has not saved, by the theme it edits (null: a new one). It outlives the builder's page, which
+     * goes without a question when home opens another page. Main thread.
+     */
+    val unsavedThemes = HashMap<String?, UnsavedTheme>()
+
     fun openThemeBuilder(name: String?) {
         themeBuilderName.value = name
         openScreen(Screen.THEME_BUILDER)

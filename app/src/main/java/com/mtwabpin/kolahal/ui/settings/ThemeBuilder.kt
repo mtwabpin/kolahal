@@ -45,6 +45,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -53,6 +54,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -76,6 +78,7 @@ import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.data.CustomThemes
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.Saving
+import com.mtwabpin.kolahal.terminal.Navigation
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.BackButton
 import com.mtwabpin.kolahal.ui.ConfirmDialog
@@ -131,26 +134,26 @@ private val ROLE_TEXT = mapOf(
  * Settings → Look & feel → Your themes. Creates a new theme, or edits an existing one
  * ([TerminalViewModel.themeBuilderName]). A small home screen at the top shows each color change
  * at once. Saving also applies the theme. Back, when a color or the name changed, asks
- * "Discard changes?" (Discard, Keep editing) before leaving.
+ * "Discard changes?" (Discard, Keep editing) before leaving. Left any other way, the changes are there
+ * the next time the same theme is opened ([TerminalViewModel.unsavedThemes]).
  */
 @Composable
 fun ThemeBuilderScreen(vm: TerminalViewModel) {
     val context = LocalContext.current
     val editing = remember { vm.themeBuilderName.value }
-    // The draft holds both versions (dark and light) of the theme being edited, or of the theme in
-    // use. An older custom theme may have no light version. Its light version then starts as a copy of the dark one.
+    // Where the colors and the name start, to ask before Back throws changes away: both versions (dark and light)
+    // of the theme being edited, or of the theme in use. An older custom theme may have no light version. Its light
+    // version then starts as a copy of the dark one.
+    val startColors = remember {
+        val start = editing?.let(CustomThemes::colors) ?: Palettes.themeColors(vm.config[Keys.THEME])
+        if (CustomThemes.light(start) != null) start.toMap()
+        else start + CustomThemes.ROLES.associate { CustomThemes.LIGHT + it to start.getValue(it) }
+    }
+    val startName = remember { editing ?: newName() }
+    // Changes to this theme that were not saved when its page was left behind.
+    val unsaved = remember { vm.unsavedThemes[editing] }
     val draft = remember {
-        mutableStateMapOf<String, Int>().apply {
-            val start =
-                editing?.let(CustomThemes::colors) ?: Palettes.themeColors(vm.config[Keys.THEME])
-            putAll(start)
-            if (CustomThemes.light(start) == null) CustomThemes.ROLES.forEach {
-                put(
-                    CustomThemes.LIGHT + it,
-                    start.getValue(it)
-                )
-            }
-        }
+        mutableStateMapOf<String, Int>().apply { putAll(startColors + unsaved?.colors.orEmpty()) }
     }
     // Which version (dark or light) the colors below change. The preview shows this version.
     var light by remember { mutableStateOf(false) }
@@ -159,11 +162,20 @@ fun ThemeBuilderScreen(vm: TerminalViewModel) {
     var jumps by remember { mutableIntStateOf(0) }
     fun keyOf(role: String) = if (light) CustomThemes.LIGHT + role else role
     // Use remember, not saved state, like the draft. Saved state outlives a visit, and a name left
-    // from the last visit would rename the theme being edited.
-    var name by remember { mutableStateOf(editing ?: newName()) }
-    // Where the draft and the name started, to ask before Back throws changes away.
-    val startColors = remember { draft.toMap() }
-    val startName = remember { name }
+    // from a visit to another theme would rename the one being edited.
+    var name by remember { mutableStateOf(unsaved?.name ?: startName) }
+    // Kept as they change: home may open another page in this one's place, and Android may end the process.
+    LaunchedEffect(Unit) {
+        snapshotFlow { Navigation.UnsavedTheme(name, draft.toMap()) }.collect { now ->
+            if (ThemeDraft.changed(startColors, now.colors, startName, now.name)) vm.unsavedThemes[editing] = now
+            else vm.unsavedThemes.remove(editing)
+        }
+    }
+    // Saved, discarded or deleted: nothing of it is left to keep.
+    val close: () -> Unit = {
+        vm.unsavedThemes.remove(editing)
+        vm.closeScreen()
+    }
     var picking by remember { mutableStateOf<String?>(null) }
     var confirmDelete by remember { mutableStateOf(false) }
     var confirmDiscard by remember { mutableStateOf(false) }
@@ -233,7 +245,7 @@ fun ThemeBuilderScreen(vm: TerminalViewModel) {
                                 editing
                             )
                             vm.setConfig(Keys.THEME, name)
-                            vm.closeScreen()
+                            close()
                         },
                         enabled = nameError == null,
                         modifier = Modifier.weight(1f),
@@ -398,7 +410,7 @@ fun ThemeBuilderScreen(vm: TerminalViewModel) {
                 onDismiss = { confirmDiscard = false },
             ) {
                 confirmDiscard = false
-                vm.closeScreen()
+                close()
             }
         }
 
@@ -413,7 +425,7 @@ fun ThemeBuilderScreen(vm: TerminalViewModel) {
                 val inUse = vm.config[Keys.THEME] == editing
                 CustomThemes.delete(context, editing)
                 if (inUse) vm.resetConfig(Keys.THEME)
-                vm.closeScreen()
+                close()
             }
         }
     }

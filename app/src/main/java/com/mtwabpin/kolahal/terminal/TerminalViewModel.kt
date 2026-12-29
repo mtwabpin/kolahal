@@ -2445,6 +2445,9 @@ class TerminalViewModel(app: Application) :
     /** The custom theme that the theme builder edits. Null while it creates a new one. */
     val themeBuilderName: MutableState<String?> get() = navigation.themeBuilderName
 
+    /** What the theme builder has not saved ([Navigation.unsavedThemes]). */
+    val unsavedThemes get() = navigation.unsavedThemes
+
     fun openThemeBuilder(name: String?) = navigation.openThemeBuilder(name)
 
     /** The placed widget, by its key, whose settings page is open. */

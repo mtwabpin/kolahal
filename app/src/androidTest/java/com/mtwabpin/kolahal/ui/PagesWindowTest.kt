@@ -338,6 +338,7 @@ class PagesWindowTest {
     @Test
     fun builtAgainInANewProcessItPutsBackWhatItKept() {
         assumeTrue(Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q)
+        val unsaved = Navigation.UnsavedTheme("llnew", mapOf("background" to 0xFF123456.toInt()))
         home { _, vm, _ ->
             vm.runCommand("settings")
             val pages = resumed(PagesActivity::class.java)
@@ -345,6 +346,7 @@ class PagesWindowTest {
                 vm.settingsCategory.value = "look"
                 vm.openScreen(Screen.SCRIPT_SOURCES)
                 vm.themeBuilderName.value = "Llkept"
+                vm.unsavedThemes["Llkept"] = unsaved
                 vm.widgetSettingsKey.value = "llkept"
                 vm.headerModule.value = "llkept"
             }
@@ -354,6 +356,7 @@ class PagesWindowTest {
                     if (activity !== pages) return
                     vm.onPagesClosed(vm.page.value!!.stack)
                     vm.themeBuilderName.value = null
+                    vm.unsavedThemes.clear()
                     vm.widgetSettingsKey.value = null
                     vm.headerModule.value = null
                 }
@@ -380,6 +383,7 @@ class PagesWindowTest {
             assertEquals(Screen.SCRIPT_SOURCES, vm.screen.value)
             assertEquals("look", vm.settingsCategory.value)
             assertEquals("Llkept", vm.themeBuilderName.value)
+            assertEquals("the theme's unsaved changes", mapOf("Llkept" to unsaved), vm.unsavedThemes.toMap())
             assertEquals("llkept", vm.widgetSettingsKey.value)
             assertEquals("llkept", vm.headerModule.value)
         }
