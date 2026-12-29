@@ -110,7 +110,12 @@ class KolahalNotificationListener : NotificationListenerService() {
     private fun readersWanted(): Boolean? {
         var wanted: Boolean? = null
         Quietly.storing(this, "Reading which plugins use notifications") {
-            wanted = com.mtwabpin.kolahal.script.TriggerDispatcher.get(this).wantsNotifications()
+            wanted = try {
+                com.mtwabpin.kolahal.script.TriggerDispatcher.get(this).wantsNotifications()
+            } catch (_: android.database.sqlite.SQLiteBlobTooBigException) {
+                // A plugin too large to read back, from before their size had a limit: the clean-up of an update's first start removes it.
+                null
+            }
         }
         return wanted
     }

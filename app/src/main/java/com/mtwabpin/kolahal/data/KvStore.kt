@@ -255,7 +255,13 @@ class KvStore(context: Context, private val scope: String) {
                 "UPDATE scripts SET last_status = substr(last_status, 1, ?) WHERE length(last_status) > ?",
                 arrayOf<Any>(ScriptRepository.STATUS_MAX, ScriptRepository.STATUS_MAX),
             )
-            w.execSQL("DELETE FROM scripts WHERE length(CAST(code AS BLOB)) > ?", arrayOf<Any>(MAX_ROW))
+            val lost = w.rawQuery("SELECT name FROM scripts WHERE length(CAST(code AS BLOB)) > $MAX_ROW ORDER BY name", null)
+                .use { c -> buildList { while (c.moveToNext()) add(c.getString(0)) } }
+            if (lost.isNotEmpty()) {
+                w.execSQL("DELETE FROM scripts WHERE length(CAST(code AS BLOB)) > $MAX_ROW")
+                // Home reads the plugins again with the line.
+                LogRepository.get(context).add(LogKind.ERROR, "Removed ${lost.joinToString()}\nToo large to be read, and no plugin was listed with it")
+            }
             w.execSQL(
                 "UPDATE logs SET text = substr(text, 1, ?) WHERE length(text) > ?",
                 arrayOf<Any>(LogRepository.MAX_FIELD, LogRepository.MAX_FIELD)
