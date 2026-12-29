@@ -97,6 +97,8 @@ class ShaderParam private constructor(
                 val min = m.groupValues[1].toFloat()
                 val max = m.groupValues[2].toFloat()
                 val default = first.toFloatOrNull() ?: return null
+                // A number too large for a float is infinite, and its span gives values that are no number.
+                if (!(max - min).isFinite()) return null
                 if (min >= max || default !in min..max) return null
                 return ShaderParam(name, title, min, max, default, whole = '.' !in values.replace("..", "") && '.' !in first, choices = emptyList(), follow = follow, formula = formula)
             }

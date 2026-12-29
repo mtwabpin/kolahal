@@ -270,4 +270,17 @@ class ShaderParamTest {
         assertNull(ShaderParams.fadeBefore("80", none, emptyMap()))
         assertNull(ShaderParams.fadeBefore(null, null, mapOf("fade" to "0.2")))
     }
+
+    /** A value worked out over an endless range is no number, and rounding it would end home. */
+    @Test
+    fun aRangeTooLargeForANumberIsRefused() {
+        val nines = "9".repeat(40)
+        val zeros = "0".repeat(38)
+        assertNull(read("glow 0..$nines = 0 Glow @follow charging"))
+        assertNull(read("glow -$nines..0 = 0"))
+        assertNull(read("glow -$nines..$nines = 0"))
+        // Each end is a number, and the way between them isn't.
+        assertNull(read("glow -3$zeros..3$zeros = 0"))
+        assertEquals(0f, read("glow 0..1$zeros = 0 Glow @follow charging")!!.followed("0"))
+    }
 }

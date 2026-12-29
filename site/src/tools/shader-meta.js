@@ -174,6 +174,8 @@ export function readParam(line) {
 		const min = Number(r[1]);
 		const max = Number(r[2]);
 		const def = float(first);
+		// The app has them as 32-bit numbers: one too large for that, or a span that is, is refused.
+		if (!Number.isFinite(Math.fround(Math.fround(max) - Math.fround(min)))) return null;
 		if (def === null || min >= max || !(def >= min && def <= max)) return null;
 		const whole = !values.replaceAll('..', '').includes('.') && !first.includes('.');
 		return param({ name, title, min, max, default: def, whole, choices: [], follow });
