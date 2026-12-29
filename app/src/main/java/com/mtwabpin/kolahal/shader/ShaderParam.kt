@@ -81,14 +81,19 @@ class ShaderParam private constructor(
         /** The most words to choose from: up to four share one row of buttons, more are in two rows. */
         const val MAX_CHOICES = 8
 
+        /** The longest line that is read, in characters: the patterns below take seconds for tens of thousands of spaces. */
+        private const val MAX_LINE = 500
+
         private val LINE = Regex("""^([A-Za-z_]\w{0,39})\s+(\S+)\s*=\s*(\S+)\s*(.*)$""")
         private val FOLLOW = Regex("""(?:^|\s+)@follow\s+(\S.*?)\s*$""")
         private val RANGE = Regex("""^(-?\d+(?:\.\d+)?)\.\.(-?\d+(?:\.\d+)?)$""")
         private val CHOICE = Regex("""^[A-Za-z0-9][A-Za-z0-9-]{0,19}$""")
 
-        /** Reads what follows `@param`. Null when it can't be read. */
+        /** Reads what follows `@param`. Null when it can't be read, or is longer than [MAX_LINE]. */
         fun read(line: String): ShaderParam? {
-            val (name, values, first, rest) = LINE.find(line.trim())?.destructured ?: return null
+            val text = line.trim()
+            if (text.length > MAX_LINE) return null
+            val (name, values, first, rest) = LINE.find(text)?.destructured ?: return null
             val followed = FOLLOW.find(rest)?.groupValues?.get(1)?.let { ShaderValues.parse(it) }
             val (follow, formula) = followed ?: (null to null)
             val words = rest.replace(FOLLOW, "")

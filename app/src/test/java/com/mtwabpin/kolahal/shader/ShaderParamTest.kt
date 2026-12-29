@@ -283,4 +283,11 @@ class ShaderParamTest {
         assertNull(read("glow -3$zeros..3$zeros = 0"))
         assertEquals(0f, read("glow 0..1$zeros = 0 Glow @follow charging")!!.followed("0"))
     }
+
+    /** A shared shader's page reads its header on the main thread. */
+    @Test(timeout = 10_000)
+    fun aVeryLongLineIsRefusedAtOnce() {
+        assertNull(read("glow 0..1 = 0 " + " ".repeat(400_000) + "x"))
+        assertNotNull(read("glow 0..1 = 0 " + "Glow ".repeat(90)))
+    }
 }

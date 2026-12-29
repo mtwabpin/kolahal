@@ -30,6 +30,8 @@ const MAX_STILL = 120;
 /** The most parameters a shader can have, and the most words one can choose from. */
 export const MAX_PARAMS = 24;
 const MAX_CHOICES = 8;
+/** The longest `@param` line that is read, in characters. */
+const MAX_PARAM_LINE = 500;
 
 const FLOATS = {
 	float: 1, half: 1,
@@ -162,7 +164,9 @@ const CHOICE = /^[A-Za-z0-9][A-Za-z0-9-]{0,19}$/;
  * at first (`@follow battery`), null for none and for one with a formula. Null when the line can't be read.
  */
 export function readParam(line) {
-	const m = LINE.exec(line.trim());
+	const text = line.trim();
+	if (text.length > MAX_PARAM_LINE) return null;
+	const m = LINE.exec(text);
 	if (!m) return null;
 	const [, name, values, first, rest] = m;
 	const words = rest.replace(FOLLOW, '');
