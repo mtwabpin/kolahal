@@ -1,6 +1,7 @@
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
+import com.mtwabpin.kolahal.data.sha256Hex
 import com.mtwabpin.kolahal.data.takeWhole
 import com.mtwabpin.kolahal.widgets.WidgetJson
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
@@ -19,6 +20,24 @@ object FeedFields {
 
     /** The longest picture or icon address kept: as long as a widget's link. */
     private const val MAX_URL = WidgetJson.MAX_LINK
+
+    /** The longest title kept, of an item or a feed. */
+    private const val LONGEST_TITLE = 500
+
+    /**
+     * [raw] without the spaces around it, cut to [LONGEST_TITLE] characters with "…" where it is cut. An item is one row of
+     * the database, and a row of more than 2 MB can't be read back: with one, no list of items could be read.
+     */
+    fun title(raw: String): String {
+        val s = raw.trim()
+        return if (s.length > LONGEST_TITLE) s.takeWhole(LONGEST_TITLE - 1).trimEnd() + "…" else s
+    }
+
+    /** An item's address, or null when it is over [MAX_URL] characters: cut, it would lead elsewhere. */
+    fun link(raw: String?): String? = raw?.takeIf { it.length <= MAX_URL }
+
+    /** What tells an item from the feed's others: [raw], or its SHA-256 when it is over [MAX_URL] characters. Cut, two could become one. */
+    fun id(raw: String): String = if (raw.length <= MAX_URL) raw else sha256Hex(raw.toByteArray())
 
     /** A picture declared this small or smaller is an avatar or a tracking pixel, not a preview. */
     private const val TINY = 64

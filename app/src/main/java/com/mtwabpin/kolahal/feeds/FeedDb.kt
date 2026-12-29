@@ -183,6 +183,27 @@ class FeedDb internal constructor(context: Context, name: String) : KeptDb(conte
             "published" to "INTEGER",
         )
 
+        /** The most one item may hold in its texts (bytes), far more than a fetched one does. A feed's address may be as long. */
+        private const val MAX_ROW = 64 * 1024
+
+        /** The bytes of an item's texts together. */
+        private val ITEM_BYTES = listOf("guid", "title", "link", "published_text", "summary", "image", "author")
+            .joinToString(" + ") { "COALESCE(length(CAST($it AS BLOB)), 0)" }
+
+        /**
+         * Trims or drops rows too big to read back (the 2 MB cursor window), stored before a feed's texts had limits:
+         * with one, no list of items and no backup could be read. An item keeps its place without its link and date, and
+         * with the start of its title. One whose guid is the long part goes. Part of [com.mtwabpin.kolahal.data.KvStore.repairOversized].
+         */
+        internal fun repairOversized(db: SQLiteDatabase) {
+            db.execSQL("UPDATE feeds SET title = substr(title, 1, 499) || '…' WHERE length(title) > 500")
+            db.execSQL("DELETE FROM feeds WHERE length(CAST(url AS BLOB)) > $MAX_ROW")
+            db.execSQL(
+                "UPDATE items SET title = substr(title, 1, 500), link = NULL, published_text = NULL WHERE $ITEM_BYTES > $MAX_ROW"
+            )
+            db.execSQL("DELETE FROM items WHERE $ITEM_BYTES > $MAX_ROW")
+        }
+
         /** Items kept per feed, saved ones not counted. The oldest read items are deleted first; saved ones never. */
         const val MAX_ITEMS_PER_FEED = 300
     }

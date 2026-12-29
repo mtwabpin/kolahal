@@ -8,9 +8,11 @@ import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteStatement
 import androidx.core.database.sqlite.transaction
 import com.mtwabpin.kolahal.data.Singleton
+import com.mtwabpin.kolahal.data.StyledText
 import com.mtwabpin.kolahal.data.number
 import com.mtwabpin.kolahal.data.rows
 import com.mtwabpin.kolahal.productivity.TodoTags
+import com.mtwabpin.kolahal.script.FeedFields
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
@@ -145,7 +147,8 @@ class FeedRepository private constructor(private val context: Context) {
         byUrl(normalized)?.let { return it }
         val values = ContentValues().apply {
             put("url", normalized)
-            title?.trim()?.takeIf { it.isNotEmpty() }?.let { put("title", it) }
+            // An OPML file may give any text, of any length.
+            title?.let { FeedFields.title(StyledText.strip(it)) }?.takeIf { it.isNotEmpty() }?.let { put("title", it) }
             put("added_at", System.currentTimeMillis())
             put(
                 "interval_min",

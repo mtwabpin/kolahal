@@ -46,6 +46,22 @@ class FeedFieldsTest {
         }
     }
 
+    /** A title is cut, a long link is left out, and a long id becomes its hash, so two long ones stay two. */
+    @Test
+    fun longTextsAreNotKeptWhole() {
+        assertEquals("One", FeedFields.title(" One\n"))
+        assertEquals("a".repeat(500), FeedFields.title("a".repeat(500)))
+        assertEquals("a".repeat(499) + "…", FeedFields.title("a".repeat(300_000)))
+        val long = "https://example.com/?" + "a".repeat(3_000_000)
+        assertNull(FeedFields.link(long))
+        assertNull(FeedFields.link(null))
+        assertEquals("https://example.com/1", FeedFields.link("https://example.com/1"))
+        assertEquals("https://example.com/1", FeedFields.id("https://example.com/1"))
+        assertEquals(64, FeedFields.id(long).length)
+        assertEquals(FeedFields.id(long), FeedFields.id(long))
+        assertTrue(FeedFields.id(long) != FeedFields.id(long + "b"))
+    }
+
     @Test
     fun durationsInEveryForm() {
         assertEquals(1478L, FeedFields.duration("00:24:38"))

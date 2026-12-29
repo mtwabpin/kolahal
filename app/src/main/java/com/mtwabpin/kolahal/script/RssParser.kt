@@ -78,6 +78,9 @@ object RssParser {
     /** The most characters kept from one element's text: a feed's whole text is far longer than any item's. */
     private const val MAX_TEXT = 256 * 1024
 
+    /** The most characters kept of an item's date as the feed wrote it. */
+    private const val MAX_DATE = 100
+
     /** Namespace addresses, as [ns] gives them: lowercase, without a slash at the end. */
     private const val ATOM = "http://www.w3.org/2005/atom"
     private const val DC = "http://purl.org/dc/elements/1.1"
@@ -169,16 +172,17 @@ object RssParser {
         fun item(): Item {
             val page = plain(link ?: guidLink)
             // Some podcasts have no page for an episode: its file is what opens then.
-            val l = page ?: plain(file)
+            val address = page ?: plain(file)
+            val l = FeedFields.link(address)
             val s = plain(summary)
-            val d = plain(date ?: updated)
+            val d = plain(date ?: updated)?.takeWhole(MAX_DATE)
             val t = plain(title?.let(::stripHtml))?.trim().orEmpty()
             return Item(
                 // Without a title (a Mastodon post): its text's start, else its link.
-                title = t.ifEmpty { FeedFields.titleFrom(s) ?: l ?: "(untitled)" },
+                title = FeedFields.title(t).ifEmpty { FeedFields.titleFrom(s) ?: l ?: "(untitled)" },
                 link = l,
                 // Not the file's address before the title: a podcast may give the same episode a new one each time.
-                id = plain(id)?.takeIf { it.isNotBlank() } ?: page ?: t.ifEmpty { l.orEmpty() },
+                id = FeedFields.id(plain(id)?.takeIf { it.isNotBlank() } ?: page ?: t.ifEmpty { address.orEmpty() }),
                 date = d,
                 summary = s,
                 image = FeedFields.picture(thumbnails, contents, enclosures, itunesImage, htmlImage),
@@ -319,8 +323,8 @@ object RssParser {
         }
         val link = plain(feedLink)
         return Feed(
-            plain(feedTitle)?.trim(),
-            link,
+            plain(feedTitle)?.let(FeedFields::title),
+            FeedFields.link(link),
             items,
             FeedFields.icon(atomIcon, rssImage, channelItunesImage, link),
         )

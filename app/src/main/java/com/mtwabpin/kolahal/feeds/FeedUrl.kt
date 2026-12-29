@@ -7,6 +7,9 @@ import java.net.URI
 
 /** Pure URL helpers for feeds. They use no Android APIs, so they are unit-tested on the JVM. */
 object FeedUrl {
+    /** The longest feed address, in characters: about what web servers take. */
+    private const val MAX_LENGTH = 8_000
+
     /**
      * Normalizes a feed address that the user typed:
      * - trims spaces
@@ -14,11 +17,11 @@ object FeedUrl {
      * - lowercases the scheme and host
      * - drops the fragment and a default port
      *
-     * Returns null when the result isn't an http(s) URL with a host.
+     * Returns null when the result isn't an http(s) URL with a host, or [raw] is over [MAX_LENGTH] characters.
      */
     fun normalize(raw: String): String? {
         var s = raw.trim()
-        if (s.isEmpty() || s.any { it.isWhitespace() }) return null
+        if (s.isEmpty() || s.length > MAX_LENGTH || s.any { it.isWhitespace() }) return null
         when {
             s.startsWith("feed://", ignoreCase = true) -> s = "https://" + s.substring(7)
             s.startsWith("feed:", ignoreCase = true) -> s = s.substring(5) // feed:https://...

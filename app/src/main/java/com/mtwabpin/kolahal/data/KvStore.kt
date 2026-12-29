@@ -5,6 +5,7 @@ import android.content.ContentValues
 import android.content.Context
 import androidx.core.database.sqlite.transaction
 import com.mtwabpin.kolahal.data.KvStore.Companion.SIZE_FOR_MS
+import com.mtwabpin.kolahal.feeds.FeedDb
 
 /** A small string key/value store. Each script gets its own scope (used by `store` and `rss.fresh`). */
 class KvStore(context: Context, private val scope: String) {
@@ -270,6 +271,7 @@ class KvStore(context: Context, private val scope: String) {
                 "UPDATE logs SET ctx = NULL WHERE length(ctx) > ?",
                 arrayOf<Any>(LogRepository.MAX_FIELD)
             )
+            FeedDb.repairOversized(FeedDb.get(context).writableDatabase)
         }
     }
 }

@@ -213,6 +213,8 @@ class FeedUrlTest {
         assertNull(FeedUrl.normalize("javascript:alert(1)"))
         assertNull(FeedUrl.normalize("http://"))
         assertNull(FeedUrl.normalize("exa mple.com"))
+        // Too long to be an address, and to be read back from the database.
+        assertNull(FeedUrl.normalize("https://example.com/?" + "a".repeat(3_000_000)))
     }
 
     /** What is shown of an address: all but its name and password. An @ further on is part of the address. */

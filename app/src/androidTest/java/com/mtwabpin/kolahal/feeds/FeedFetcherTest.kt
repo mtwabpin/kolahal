@@ -3,6 +3,9 @@ package com.mtwabpin.kolahal.feeds
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.mtwabpin.kolahal.data.FullBackup
+import com.mtwabpin.kolahal.data.KvStore
+import com.mtwabpin.kolahal.data.StyledText
 import com.mtwabpin.kolahal.holdsFor
 import com.mtwabpin.kolahal.script.Net
 import com.mtwabpin.kolahal.script.RssParser
@@ -421,6 +424,58 @@ class FeedFetcherTest {
             assertEquals("Wed, 02 Dec 2026 15:56:39 GMT", item.publishedText)
         }
         assertEquals("https://example.com/favicon.ico", stored().icon)
+    }
+
+    /** An item with a link of 3 MB, and one whose title, guid and link take 2.3 MB together: they are stored so that they can be read back. */
+    @Test
+    fun hugeItemsCanBeReadBack() {
+        val long = "漢".repeat(256 * 1024)
+        val body = rss(
+            "漢".repeat(256 * 1024),
+            "<item><title>Long link</title><guid isPermaLink=\"false\">h1</guid><link href=\"https://example.com/?" + "a".repeat(3 * 1024 * 1024) + "\"/></item>",
+            item(long, long, long),
+        )
+        serve("200 OK", body, RSS_TYPE)
+        assertNull(fetchOne().error)
+        val items = repo.items(feed.id)
+        assertEquals(2, items.size)
+        assertTrue(items.all { it.title.length <= 500 && it.guid.length <= 64 && it.link == null })
+        assertEquals("the feed's own title", 500, stored().title?.length)
+        assertNotNull(FullBackup.export(context)["tables"])
+        // The same items again are not new.
+        assertTrue(fetchOne().newItems.isEmpty())
+    }
+
+    /** An item stored before there was a limit can't be read. The clean-up at an update's first start keeps it, without its link. */
+    @Test
+    fun aHugeItemStoredBeforeIsMended() {
+        val w = FeedDb.get(context).writableDatabase
+        val insert = "INSERT INTO items (feed_id, guid, title, link, fetched_at, saved) VALUES (?, ?, ?, ?, 1, 1)"
+        w.execSQL(insert, arrayOf<Any>(feed.id, "m1", "Kept", "https://example.com/?" + "a".repeat(3 * 1024 * 1024)))
+        w.execSQL(insert, arrayOf<Any>(feed.id, "m2" + "a".repeat(3 * 1024 * 1024), "Long guid", "https://example.com/2"))
+        w.execSQL(insert, arrayOf<Any>(feed.id, "m3", "Small", "https://example.com/3"))
+        try {
+            assertTrue(runCatching { repo.items(feed.id) }.isFailure)
+            KvStore.repairOversized(context)
+            assertEquals(
+                mapOf("Kept" to null, "Small" to "https://example.com/3"),
+                repo.items(feed.id).associate { it.title to it.link },
+            )
+        } finally {
+            w.delete("items", "feed_id = ?", arrayOf(feed.id.toString()))
+        }
+    }
+
+    /** A title from an OPML file: no markers that style a line, and no longer than a title is. */
+    @Test
+    fun aGivenTitleIsCutAndPlain() {
+        val added = repo.add("${server.url}titled-${System.nanoTime()}.xml", StyledText.wrap(StyledText.Style.BOLD, "Bold") + "漢".repeat(700_000))
+        try {
+            assertEquals(500, added.title?.length)
+            assertTrue(added.title.orEmpty().startsWith("Bold漢"))
+        } finally {
+            repo.remove(added.id)
+        }
     }
 
     /** Canceled while it waits for the server (the worker stopped): the download is dropped, and the feed's status isn't set to an error. */
