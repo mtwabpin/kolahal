@@ -470,6 +470,7 @@ class Backup(private val context: Context) {
                         is ScriptImport.Why.NeedsNewer -> "plugin $name (needs Kolahal ${why.version})"
                         is ScriptImport.Why.OtherLanguage -> "plugin $name (language differs)"
                         is ScriptImport.Why.MissingModules -> "plugin $name (${why.text})"
+                        is ScriptImport.Why.CodeTooLarge -> "plugin $name (${ScriptImport.Why.CodeTooLarge.TEXT})"
                         is ScriptImport.Why.ModulesTooLarge -> "plugin $name (${ScriptImport.Why.ModulesTooLarge.TEXT})"
                     }
                 }

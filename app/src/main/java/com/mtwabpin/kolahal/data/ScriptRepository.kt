@@ -164,6 +164,7 @@ class ScriptRepository private constructor(private val context: Context) {
         keepsInternet: Boolean = false,
         files: Map<String, String>? = null,
     ): Script {
+        checkSize(code)
         // Nothing from an earlier script with this name carries over: no status line a run left behind, no widget content, no values.
         StatusLines.clear(context, name)
         ShaderValues.forget(context, name)
@@ -275,6 +276,7 @@ class ScriptRepository private constructor(private val context: Context) {
      *   written and it throws [CodeChanged].
      */
     fun saveCode(id: Long, code: String, byUser: Boolean = false, files: Map<String, String>? = null, base: String? = null) {
+        checkSize(code)
         val was = byId(id) ?: return
         val modulesChanged = otherModules(was, code, files)
         // The placed list is the main process's own, so it is read before the database's step, not inside it.
@@ -411,6 +413,7 @@ class ScriptRepository private constructor(private val context: Context) {
      * - [files]: as for [saveCode].
      */
     fun replaceCode(id: Long, code: String, keepsInternet: Boolean = false, files: Map<String, String>? = null) {
+        checkSize(code)
         val was = byId(id) ?: return
         val placed = placedAccess(was.name, code)
         val s = change(id, files) { now ->
@@ -1027,6 +1030,17 @@ class ScriptRepository private constructor(private val context: Context) {
     }
 
     companion object : Singleton<ScriptRepository>(::ScriptRepository) {
+        /**
+         * The most a plugin's code may take, in bytes as stored. A row is read through a window of 2 MB: a larger one could
+         * never be read again, and with it neither the plugins, nor the log, nor a backup.
+         */
+        const val MAX_CODE = KvStore.MAX_VALUE
+
+        /** Whether [code] is small enough to be stored ([MAX_CODE]). */
+        fun fits(code: String): Boolean = KvStore.storedSize(code) <= MAX_CODE
+
+        private fun checkSize(code: String) = require(fits(code)) { "The code is over ${MAX_CODE / 1024} KB" }
+
         /**
          * [list] with each script's last run from [runs] (by id, as [fingerprint] read them). A script
          * whose run didn't change stays the same object. Null when a script of [list] is not in

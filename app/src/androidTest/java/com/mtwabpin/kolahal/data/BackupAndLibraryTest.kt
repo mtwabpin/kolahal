@@ -1322,6 +1322,57 @@ class BackupAndLibraryTest {
         }
     }
 
+    /** A row over the 2 MB a query reads through would hide every plugin and the log, and end all backups: it never gets in. */
+    @Test
+    fun aPluginTooLargeToReadBackIsRefused() {
+        // Each of these letters takes three bytes: under a million letters, over the limit.
+        val code = "-- " + "न".repeat(800_000)
+        assertTrue(runCatching { scripts.create("bktest", ScriptLang.LUA, code) }.isFailure)
+        assertEquals(
+            com.mtwabpin.kolahal.script.ScriptImport.Outcome.Skipped(com.mtwabpin.kolahal.script.ScriptImport.Why.CodeTooLarge),
+            com.mtwabpin.kolahal.script.ScriptImport(context).add("bktest", ScriptLang.LUA, code),
+        )
+        assertNull(scripts.byName("bktest"))
+        val s = scripts.create("bktest", ScriptLang.LUA, "log('a')", enabled = false)
+        assertTrue(runCatching { scripts.saveCode(s.id, code) }.isFailure)
+        assertTrue(runCatching { scripts.replaceCode(s.id, code) }.isFailure)
+        assertEquals("log('a')", scripts.byId(s.id)?.code)
+        // One from before the limit: the plugins can't be read, and the clean-up at an update's first start mends it.
+        Db.get(context).writableDatabase.execSQL("UPDATE scripts SET code = ? WHERE id = ?", arrayOf<Any>(code, s.id))
+        assertTrue(runCatching { scripts.all() }.isFailure)
+        KvStore.repairOversized(context)
+        assertTrue(scripts.all().none { it.name == "bktest" })
+    }
+
+    /** SQLite would read this mark as the other byte order, and store a value three times as large as was counted. */
+    @Test
+    fun aStoredValueThatStartsWithAByteOrderMarkComesBack() {
+        val store = KvStore(context, Stores.SCRIPT_PREFIX + "bk-mark")
+        try {
+            val rest = "a".repeat(1_000_000)
+            store.set("k", "\uFFFE" + rest)
+            assertEquals("\uFFFD" + rest, store.get("k"))
+            assertNotNull(com.mtwabpin.kolahal.data.FullBackup.export(context)["tables"])
+        } finally {
+            store.takeAll()
+        }
+    }
+
+    /** The database counts up from the highest number it had: after the largest there is, no line could be added. */
+    @Test
+    fun aRowNumberedNearTheLargestIsLeftOut() {
+        val rows = listOf(
+            mapOf("id" to Long.MAX_VALUE, "ts" to 1L, "kind" to LogKind.INFO.key, "text" to "bk last"),
+            mapOf("id" to 7L, "ts" to 1L, "kind" to LogKind.INFO.key, "text" to "bk seven"),
+        )
+        val skipped = ArrayList<String>()
+        FullBackup.importRaw(context, mapOf("tables" to mapOf("logs" to rows)), skipped)
+        assertEquals(1, skipped.count { it.startsWith("1 of the file's") })
+        val logs = LogRepository.get(context)
+        logs.add(LogKind.INFO, "bk next")
+        assertTrue(logs.recent(limit = 5).any { it.text == "bk next" })
+    }
+
     /**
      * A row too big to read back (over the 2 MB a query reads through) is left out of a restore, so
      * an edited file can't break the screens that read its table. The rows beside it come back.

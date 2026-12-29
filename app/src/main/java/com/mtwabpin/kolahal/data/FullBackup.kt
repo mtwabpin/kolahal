@@ -166,7 +166,7 @@ object FullBackup {
                     }
                     // A value too big to read back would break home for good: every row must fit the 2 MB
                     // window a query reads through. Only an edited file has one, or a note of more than 1 MB.
-                    if (!oversized(t.name, clean) && insert(db, t.name, values(clean, columns))) rows++ else refused++
+                    if (!oversized(t.name, clean) && numbered(clean) && insert(db, t.name, values(clean, columns))) rows++ else refused++
                 }
                 // A backup made before todos had places (1.2) puts them in the order they were made.
                 if (t.name == "todos") Db.placeTodos(db)
@@ -216,17 +216,39 @@ object FullBackup {
     }
 
     /**
-     * Whether a row from a file holds a value larger than Kolahal writes: a log line's fields up to
-     * [LogRepository.MAX_FIELD] characters, any other value up to [KvStore.MAX_VALUE] bytes.
+     * Whether a row from a file is larger than Kolahal writes: a log line's fields up to [LogRepository.MAX_FIELD]
+     * characters, any other value up to [KvStore.MAX_VALUE] bytes, and all of them together up to [KvStore.MAX_ROW].
      */
-    private fun oversized(table: String, row: Map<*, *>): Boolean = row.values.any { v ->
-        when (v) {
-            is String -> if (table == "logs") v.length > LogRepository.MAX_FIELD else v.length > KvStore.MAX_VALUE || v.toByteArray().size > KvStore.MAX_VALUE
-            // Base64 is 4 characters for every 3 bytes.
-            is Map<*, *> -> ((v["base64"] as? String)?.length ?: 0) / 4 * 3 > KvStore.MAX_VALUE
-            else -> false
+    internal fun oversized(table: String, row: Map<*, *>): Boolean {
+        var all = 0L
+        for (v in row.values) {
+            val size = when (v) {
+                is String -> {
+                    if (table == "logs" && v.length > LogRepository.MAX_FIELD) return true
+                    KvStore.storedSize(v)
+                }
+                // Base64 is 4 characters for every 3 bytes.
+                is Map<*, *> -> ((v["base64"] as? String)?.length ?: 0) / 4 * 3
+                else -> 8
+            }
+            if (size > KvStore.MAX_VALUE) return true
+            all += size
         }
+        return all > KvStore.MAX_ROW
     }
+
+    /**
+     * Whether a row's own number is one the database can go on from. It counts up from the highest number it ever had, so one near
+     * the largest there is (only an edited file has it) would leave no number for the next line, and nothing could be added again.
+     */
+    internal fun numbered(row: Map<*, *>): Boolean = when (val id = row["id"]) {
+        null -> true
+        is Number -> id.toDouble() >= 0 && id.toDouble() < MAX_ID
+        else -> id.toString().toLongOrNull().let { it == null || it in 0 until MAX_ID.toLong() }
+    }
+
+    /** Far more than anything here is ever counted to, and far below the largest number there is. */
+    private const val MAX_ID = 1e15
 
     /**
      * After the plugins are in: gives each that came from the file ([taken]) the option values it has there, in place of its

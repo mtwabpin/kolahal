@@ -36,7 +36,7 @@ class KvStore(context: Context, private val scope: String) {
 
     fun set(key: String, value: String?) {
         // Count bytes as stored: a million CJK characters take 3 MB, more than a cursor can read back.
-        val bytes = value?.toByteArray()?.size ?: 0
+        val bytes = value?.let(::storedSize) ?: 0
         require(bytes <= MAX_VALUE) { "value too large (over ${MAX_VALUE / 1024} KB)" }
         require(key.length <= MAX_KEY) { "key too long (over $MAX_KEY characters)" }
         // A script's whole store is limited too, keys included, so a loop of store.set can't fill the phone. The prompt's too.
@@ -61,7 +61,7 @@ class KvStore(context: Context, private val scope: String) {
         val size = sizes[scope]?.takeIf { now - it.at < SIZE_FOR_MS } ?: countSize().also {
             sizes[scope] = it
         }
-        val keyBytes = key.toByteArray().size
+        val keyBytes = storedSize(key)
         val old = db.readableDatabase.rawQuery(
             "SELECT length(CAST(v AS BLOB)) + length(CAST(k AS BLOB)) FROM kv WHERE scope = ? AND k = ?",
             arrayOf(scope, key),
@@ -99,7 +99,7 @@ class KvStore(context: Context, private val scope: String) {
             db.writableDatabase.insertWithOnConflict("kv", null, ContentValues().apply {
                 put("scope", scope)
                 put("k", key)
-                put("v", value)
+                put("v", readable(value))
             }, android.database.sqlite.SQLiteDatabase.CONFLICT_REPLACE)
         }
     }
@@ -113,7 +113,7 @@ class KvStore(context: Context, private val scope: String) {
         if (values.isEmpty()) return
         for ((key, value) in values) {
             require(
-                (value?.toByteArray()?.size ?: 0) <= MAX_VALUE
+                (value?.let(::storedSize) ?: 0) <= MAX_VALUE
             ) { "value too large (over ${MAX_VALUE / 1024} KB)" }
             require(key.length <= MAX_KEY) { "key too long (over $MAX_KEY characters)" }
         }
@@ -180,8 +180,32 @@ class KvStore(context: Context, private val scope: String) {
         /** The largest value a key may hold (bytes, as stored). It keeps every row readable through a cursor. */
         const val MAX_VALUE = 1024 * 1024
 
+        /** The most one row may hold in all its columns (bytes), a little under the 2 MB window a query reads through. */
+        const val MAX_ROW = 1_900_000
+
         /** The longest key (characters). Keys also count toward a script's store. */
         const val MAX_KEY = 512
+
+        /**
+         * How many bytes [text] takes in the database. That is its UTF-8, but for the halves of a pair (surrogates) that stand
+         * alone: SQLite stores three bytes for each, where a file gets a question mark ([utf8Size]).
+         */
+        internal fun storedSize(text: String): Int {
+            var lone = 0
+            var i = 0
+            while (i < text.length) {
+                if (text[i].isHighSurrogate() && i + 1 < text.length && text[i + 1].isLowSurrogate()) i++
+                else if (text[i].isSurrogate()) lone++
+                i++
+            }
+            return (utf8Size(text) + 2L * lone).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+        }
+
+        /**
+         * [text] as it can be stored and read back. SQLite takes U+FFFE at the start for the mark of the other byte order: it
+         * would store other letters, up to three times as large. It is no letter, so U+FFFD, the sign for one that can't be shown, stands for it.
+         */
+        internal fun readable(text: String): String = if (text.startsWith('\uFFFE')) "\uFFFD" + text.substring(1) else text
 
         /** The number of keys, and of bytes (keys and values), that one script's store may hold. */
         const val MAX_KEYS = 1000
@@ -205,8 +229,8 @@ class KvStore(context: Context, private val scope: String) {
             val out = LinkedHashMap<String, String>()
             var bytes = 0L
             for ((key, value) in values) {
-                val size = utf8Size(value)
-                val more = size + utf8Size(key)
+                val size = storedSize(value)
+                val more = size.toLong() + storedSize(key)
                 if (size > MAX_VALUE || key.length > MAX_KEY || out.size >= MAX_KEYS || bytes + more > MAX_SCOPE) continue
                 out[key] = value
                 bytes += more
@@ -217,6 +241,7 @@ class KvStore(context: Context, private val scope: String) {
         /**
          * Trims or drops rows too big to read back (the 2 MB cursor window), left over from before
          * values were capped. Otherwise one such row breaks the log, a script key, or backup export.
+         * A plugin's code that can't be read back goes whole: with it, no plugin could be listed, and none deleted.
          */
         fun repairOversized(context: Context) {
             sizes.clear()
@@ -230,6 +255,7 @@ class KvStore(context: Context, private val scope: String) {
                 "UPDATE scripts SET last_status = substr(last_status, 1, ?) WHERE length(last_status) > ?",
                 arrayOf<Any>(ScriptRepository.STATUS_MAX, ScriptRepository.STATUS_MAX),
             )
+            w.execSQL("DELETE FROM scripts WHERE length(CAST(code AS BLOB)) > ?", arrayOf<Any>(MAX_ROW))
             w.execSQL(
                 "UPDATE logs SET text = substr(text, 1, ?) WHERE length(text) > ?",
                 arrayOf<Any>(LogRepository.MAX_FIELD, LogRepository.MAX_FIELD)

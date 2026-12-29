@@ -69,6 +69,11 @@ internal class ScriptImport(private val context: Context) {
             val text get() = if (files.size == 1) "its file ${files.single()} is missing" else "its files ${files.joinToString()} are missing"
         }
 
+        /** It is larger than a plugin's code can be ([ScriptRepository.MAX_CODE]): most likely not code. */
+        data object CodeTooLarge : Why {
+            const val TEXT = "over ${ScriptRepository.MAX_CODE / 1024} KB"
+        }
+
         /** Its modules are more, or larger, than a plugin can have. */
         data object ModulesTooLarge : Why {
             const val TEXT = "its modules are too large"
@@ -106,6 +111,7 @@ internal class ScriptImport(private val context: Context) {
         partial: Boolean = false,
         resync: Boolean = true,
     ): Outcome {
+        if (!ScriptRepository.fits(code)) return Outcome.Skipped(Why.CodeTooLarge)
         val existing = scripts.byName(name)
         val names = ScriptMeta.parse(code).modules
         // What the code gets to run with. For a plugin that names none, nothing here does anything.

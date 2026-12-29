@@ -121,6 +121,7 @@ class ScriptFiles(private val context: Context) {
                     is ScriptImport.Why.NeedsNewer -> "$fileName (needs Kolahal ${why.version})"
                     is ScriptImport.Why.OtherLanguage -> "$fileName (a ${why.has.ext} plugin '$name' exists)"
                     is ScriptImport.Why.MissingModules -> "$fileName (${why.text})"
+                    is ScriptImport.Why.CodeTooLarge -> "$fileName (${ScriptImport.Why.CodeTooLarge.TEXT})"
                     is ScriptImport.Why.ModulesTooLarge -> "$fileName (${ScriptImport.Why.ModulesTooLarge.TEXT})"
                 }
 
