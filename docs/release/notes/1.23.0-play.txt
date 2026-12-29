@@ -6,5 +6,7 @@ What's new:
 
 Changed:
 • Kolahal uses less battery while music plays.
-• The line under the music stands still after a minute.
 • The cursor no longer blinks.
+
+Fixed:
+• Very long texts could stop home or the editor.
