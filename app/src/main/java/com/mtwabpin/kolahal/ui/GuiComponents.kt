@@ -1449,12 +1449,22 @@ internal fun IntervalSelector(
 
 /**
  * Puts [text] on the clipboard, under [label]. Android 13 and later show their own "copied" confirmation; before them
- * a toast says Copied, unless [confirm] is false, where the page says something else at once.
+ * a toast says Copied, unless [confirm] is false, where the page says something else at once. False when Android refused
+ * it, as it does a text near 1 MB: a toast says so, and the clipboard keeps what it had.
  */
-internal fun copyText(context: android.content.Context, label: String, text: String, confirm: Boolean = true) {
-    runCatching {
+internal fun copyText(context: android.content.Context, label: String, text: String, confirm: Boolean = true): Boolean {
+    val copied = runCatching {
         context.getSystemService(android.content.ClipboardManager::class.java)
-            ?.setPrimaryClip(android.content.ClipData.newPlainText(label, text))
+            ?.setPrimaryClip(android.content.ClipData.newPlainText(label, text)) ?: error("no clipboard")
+    }.isSuccess
+    val says = when {
+        !copied -> if (text.length > LARGE_CLIP) "Too large to copy" else "Couldn't copy"
+        confirm && android.os.Build.VERSION.SDK_INT < 33 -> "Copied"
+        else -> null
     }
-    if (confirm && android.os.Build.VERSION.SDK_INT < 33) android.widget.Toast.makeText(context, "Copied", android.widget.Toast.LENGTH_SHORT).show()
+    if (says != null) android.widget.Toast.makeText(context, says, android.widget.Toast.LENGTH_SHORT).show()
+    return copied
 }
+
+/** From this many characters on, a text the clipboard refused was too large for it. */
+private const val LARGE_CLIP = 100_000

@@ -706,8 +706,8 @@ fun ScriptEditor(
             text = "Your changes can't be saved to it. Copy them before closing?",
             confirm = "Copy and close" to {
                 closingGone = false
-                copyText(context, file, files.unsavedText(if (script.lang == ScriptLang.LUA) "--" else "//"))
-                onClose(null)
+                // Not copied, the editor stays: it has the only copy.
+                if (copyText(context, file, files.unsavedText(if (script.lang == ScriptLang.LUA) "--" else "//"))) onClose(null)
             },
             other = "Close" to {
                 closingGone = false
