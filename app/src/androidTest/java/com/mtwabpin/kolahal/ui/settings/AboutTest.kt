@@ -70,6 +70,12 @@ class AboutTest {
         assertFalse(emailDeveloper(phone, "subject", "body"))
     }
 
+    /** Android refuses to start another app's screen from the application's context: that is no crash. */
+    @Test
+    fun aDraftAndroidRefusesIsReported() {
+        assertFalse(emailDeveloper(context.applicationContext, "subject", "body"))
+    }
+
     @Test
     fun guideOpensTheWebsite() {
         val phone = Catching(context)

@@ -2,7 +2,6 @@
 package com.mtwabpin.kolahal.ui.settings
 
 import android.app.Activity
-import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.os.Build
@@ -85,7 +84,8 @@ internal fun openLink(context: Context, url: String): Boolean =
 
 /**
  * Opens a draft to [Links.DEVELOPER_EMAIL] in the user's mail app. The user reads and sends it themselves.
- * Without a mail app, it offers any app that can send text. Returns false if there is none.
+ * Without a mail app, it offers any app that can send text. Returns false if there is none, or if Android
+ * refuses the draft. [context] is a window's: Android starts no other app's screen from the application's.
  */
 internal fun emailDeveloper(context: Context, subject: String, body: String): Boolean {
     val mail = Intent(Intent.ACTION_SENDTO, "mailto:".toUri())
@@ -95,7 +95,7 @@ internal fun emailDeveloper(context: Context, subject: String, body: String): Bo
     return try {
         context.startActivity(mail)
         true
-    } catch (_: ActivityNotFoundException) {
+    } catch (_: Exception) {
         val send = Intent(Intent.ACTION_SEND).setType("text/plain")
             .putExtra(Intent.EXTRA_EMAIL, arrayOf(Links.DEVELOPER_EMAIL))
             .putExtra(Intent.EXTRA_SUBJECT, subject)

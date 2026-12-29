@@ -2,6 +2,9 @@
 package com.mtwabpin.kolahal.ui.assistant
 
 import android.app.Application
+import android.content.Context
+import android.content.ContextWrapper
+import android.content.Intent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -13,7 +16,9 @@ import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsActions
@@ -295,6 +300,42 @@ class AssistantPageTest {
         assertTrue(body, body.startsWith("Reason: Offensive or harmful\nNote: Old prices\nService: Claude\nModel: Sonnet (${Anthropic.default})"))
         assertTrue(body, "Question:\nTrain or car?\n\nAnswer:\nTrain or car to the coast\n" in body)
         assertFalse("test-key-anthropic" in body)
+    }
+
+    /** Keeps what the page would start, as the page's own window. */
+    private class Starting(base: Context) : ContextWrapper(base) {
+        val started = mutableListOf<Intent>()
+        override fun startActivity(intent: Intent) {
+            started += intent
+        }
+    }
+
+    /** The report's draft opens from the page's window: Android refuses one from the application's context. */
+    @Test
+    fun theReportsDraftOpensFromThePagesWindow() {
+        val asker = FakeAsker({ Answers.COMPARISON })
+        lateinit var window: Starting
+        compose.setContent {
+            focusManager = androidx.compose.ui.platform.LocalFocusManager.current
+            val here = LocalContext.current
+            window = remember(here) { Starting(here) }
+            KolahalTheme {
+                CompositionLocalProvider(LocalContext provides window) {
+                    Box(Modifier.size(360.dp, 720.dp).consumeWindowInsets(WindowInsets.ime)) {
+                        AssistantPage(config, onSettings = {}, asker = asker)
+                    }
+                }
+            }
+        }
+        ask("Train or car?")
+        waitIdle(asker, 1)
+        compose.waitForText("Train or car to the coast")
+        compose.onNodeWithContentDescription("Report").performClick()
+        compose.waitForText("Report this answer")
+        compose.onNodeWithText(AnswerReport.EMAIL).performClick()
+        compose.onNodeWithText("Report").performClick()
+        compose.waitFor("no draft") { window.started.size == 1 }
+        assertEquals(Intent.ACTION_SENDTO, window.started.single().action)
     }
 
     /** A reported answer still says Reported when its conversation is opened again from the history. */

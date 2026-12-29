@@ -170,7 +170,8 @@ internal fun choiceLabel(service: Service, model: String) = "${service.name} · 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class) // LoadingIndicator, isImeVisible
 @Composable
 fun AssistantPage(config: Config, onSettings: () -> Unit, asker: Asker? = null, mail: ((String, String) -> Boolean)? = null) {
-    val app = LocalContext.current.applicationContext
+    val window = LocalContext.current
+    val app = window.applicationContext
     // On the main thread: what a launch does after its IO call (an answer, a saved key, a conversation opened)
     // changes the thread. A test's effects run unconfined, and went on on the IO thread, where a change made
     // while the thread was measured broke it (IndexOutOfBounds) or wasn't shown.
@@ -381,7 +382,7 @@ fun AssistantPage(config: Config, onSettings: () -> Unit, asker: Asker? = null, 
                 session.reported(i, AnswerReport.kept(reason, note))
                 if (email) {
                     val body = AnswerReport.body(reason, note, answer.service, answer.model, answer.question, answer.kind, answer.text, VERSION_TEXT)
-                    val opened = mail?.invoke(AnswerReport.SUBJECT, body) ?: emailDeveloper(app, AnswerReport.SUBJECT, body)
+                    val opened = mail?.invoke(AnswerReport.SUBJECT, body) ?: emailDeveloper(window, AnswerReport.SUBJECT, body)
                     if (!opened) Toast.makeText(app, "Reported. No app on this phone can send email", Toast.LENGTH_SHORT).show()
                 }
             }

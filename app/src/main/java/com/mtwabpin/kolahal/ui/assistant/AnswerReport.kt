@@ -34,9 +34,12 @@ internal object AnswerReport {
     /** How much of a rich answer's JSON goes in, after its words. */
     const val RAW_MAX = 4000
 
+    /** How much of the question goes in: a pasted text can be longer than Android hands to another app. */
+    const val QUESTION_MAX = 20_000
+
     /**
      * The email's text: [reason], [note] when there is one, the [service] and [model] that answered,
-     * the [question] (or tap) and the answer, then [version]. A [Kind.RICH] answer goes as its words,
+     * the [question] (or tap), cut at [QUESTION_MAX] characters, and the answer, then [version]. A [Kind.RICH] answer goes as its words,
      * then as it came, cut at [RAW_MAX] characters.
      */
     fun body(
@@ -54,7 +57,9 @@ internal object AnswerReport {
         append("Service: ").append(service.name).append('\n')
         val name = service.modelName(model)
         append("Model: ").append(if (name == model) model else "$name ($model)").append("\n\n")
-        append("Question:\n").append(question).append("\n\n")
+        append("Question:\n").append(question.takeWhole(QUESTION_MAX))
+        if (question.length > QUESTION_MAX) append("\n(cut at $QUESTION_MAX characters)")
+        append("\n\n")
         if (kind == Kind.RICH) {
             append("Answer:\n").append(AnswerTexts.of(answer)).append("\n\n")
             append("The answer as it came:\n").append(answer.takeWhole(RAW_MAX))

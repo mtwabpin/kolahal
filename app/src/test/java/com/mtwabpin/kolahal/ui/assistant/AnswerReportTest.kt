@@ -49,6 +49,14 @@ class AnswerReportTest {
         assertTrue(body.endsWith("--\nKolahal 1.0 (1)"))
     }
 
+    /** A long text pasted as the question is cut: Android refuses a draft of several hundred KB. */
+    @Test
+    fun aLongQuestionIsCut() {
+        val body = AnswerReport.body("Other", "", Google, "gemini-9", "q".repeat(500_000), Kind.PLAIN, "Yes", "Kolahal 1.0 (1)")
+        assertTrue("${body.length} characters", body.length < AnswerReport.QUESTION_MAX + 500)
+        assertTrue("q\n(cut at ${AnswerReport.QUESTION_MAX} characters)\n\nAnswer:\nYes" in body)
+    }
+
     /** The dialog's line names everything the email holds. */
     @Test
     fun theDialogSaysWhatIsSent() {
