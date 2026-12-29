@@ -78,6 +78,12 @@ object RssParser {
     /** The most characters kept from one element's text: a feed's whole text is far longer than any item's. */
     private const val MAX_TEXT = 256 * 1024
 
+    /** The most characters of HTML read for a title, an author or a summary, which keeps [SUMMARY_MAX] of its text. */
+    private const val MAX_HTML = 16 * 1024
+
+    /** A picture's address that holds the picture itself. Possessive, so the regex can't backtrack over a long one. */
+    private val INLINE_PICTURE = Regex("data:image/[^\"'\\s>]*+", RegexOption.IGNORE_CASE)
+
     /** The most characters kept of an item's date as the feed wrote it. */
     private const val MAX_DATE = 100
 
@@ -425,8 +431,14 @@ object RssParser {
         return sb.toString()
     }
 
-    private fun stripHtml(s: String): String =
-        Html.fromHtml(s, Html.FROM_HTML_MODE_COMPACT).toString()
+    /**
+     * The text of [s], HTML, from its first [MAX_HTML] characters: the time Android takes grows with the square of the number of
+     * tags. A picture written into a long one (`data:image/…`) is left out first, as its text comes after it.
+     */
+    private fun stripHtml(s: String): String {
+        val html = if (s.length <= MAX_HTML) s else s.replace(INLINE_PICTURE, "").takeWhole(MAX_HTML)
+        return Html.fromHtml(html, Html.FROM_HTML_MODE_COMPACT).toString()
+    }
 
     private fun cleanSummary(s: String): String? {
         val text = stripHtml(s).replace(SPACES, " ").trim()

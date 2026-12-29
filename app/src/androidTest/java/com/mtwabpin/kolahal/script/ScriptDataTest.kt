@@ -79,6 +79,21 @@ class ScriptDataTest {
         assertEquals(listOf("One"), old.items.map { it.title })
     }
 
+    /** Only the start of a long text is read, so one made of tags takes no time; a picture written into the text doesn't use that up. */
+    @Test
+    fun aLongTextIsReadFromItsStart() {
+        fun parse(html: String) = RssParser.parse(
+            "<rss><channel><item><title>One</title><link>https://example.com/1</link><description><![CDATA[$html]]></description></item></channel></rss>"
+        ).items.single()
+
+        val started = System.nanoTime()
+        val tags = parse("<b>x</b>".repeat(32_000)).summary.orEmpty()
+        assertTrue("took too long", System.nanoTime() - started < 5_000_000_000L)
+        assertTrue(tags, tags.startsWith("xxx") && tags.length == 1_000)
+        val pictured = parse("<p><img src=\"data:image/png;base64,${"iVBORw0K".repeat(20_000)}\"/>After the picture</p>").summary.orEmpty()
+        assertTrue(pictured, pictured.endsWith("After the picture"))
+    }
+
     @Test
     fun anAtomSourceDoesntRenameTheEntry() {
         val feed = RssParser.parse(
