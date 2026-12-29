@@ -11,6 +11,7 @@ import com.mtwabpin.kolahal.commands.Access
 import com.mtwabpin.kolahal.commands.Accesses
 import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.StyledText
+import com.mtwabpin.kolahal.notify.FollowedNotification
 import com.mtwabpin.kolahal.notify.Notifier
 import com.mtwabpin.kolahal.shader.ShaderOverApps
 import com.mtwabpin.kolahal.shader.ShaderPhone
@@ -140,12 +141,9 @@ class AllowCommands(context: Context, private val ui: TerminalUi) : CommandGroup
         }
     }
 
-    /** Android's page where Live Updates are turned on for Kolahal, or on a phone without one, its notification settings. */
+    /** Android's page where Live Updates are turned on for Kolahal. */
     private fun liveUpdates() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.BAKLAVA) return error("Live Updates need Android 16")
-        val page = Intent(Settings.ACTION_APP_NOTIFICATION_PROMOTION_SETTINGS)
-            .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-        runCatching { startActivity(page) }.onFailure { startActivity(notificationSettings()) }
+        startActivity(FollowedNotification.liveUpdatesPage(context) ?: return error("This phone has no Live Updates\nThey came with an update of Android 16"))
     }
 
     private fun notificationSettings() =

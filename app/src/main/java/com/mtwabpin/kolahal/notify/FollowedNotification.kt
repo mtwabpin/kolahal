@@ -6,6 +6,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import android.provider.Settings
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.mtwabpin.kolahal.MainActivity
@@ -35,9 +36,19 @@ internal object FollowedNotification {
 
     fun canPost(context: Context): Boolean = Notifier.canPost(context, Notifier.CHANNEL_FOLLOWED)
 
-    /** Whether Android 16 or newer has Live Updates turned off for Kolahal. Older versions have none to turn off. */
+    /**
+     * Whether you can turn Live Updates on for Kolahal, and they are off. The first Android 16 says that they are off too, but it
+     * shows none and has no page to turn them on ([liveUpdatesPage]).
+     */
     fun liveUpdatesOff(context: Context): Boolean =
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA && !NotificationManagerCompat.from(context).canPostPromotedNotifications()
+        liveUpdatesPage(context) != null && !NotificationManagerCompat.from(context).canPostPromotedNotifications()
+
+    /** Android's page that turns Live Updates on or off for Kolahal, or null on a phone that has none. */
+    fun liveUpdatesPage(context: Context): Intent? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.BAKLAVA) return null
+        return Intent(Settings.ACTION_APP_NOTIFICATION_PROMOTION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+            .takeIf { it.resolveActivity(context.packageManager) != null }
+    }
 
     /** Shows [line] of the plugin [name], in place of the line shown before. Nothing sounds or pops up. */
     fun post(context: Context, name: String, line: StatusLine) {
