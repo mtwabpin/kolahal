@@ -909,7 +909,7 @@ private fun SeekBar(
                                 thumbSize = if (slim) SEEK_SLIM_HANDLE else SEEK_HANDLE
                             )
                         },
-                        track = { LevelBar({ slider.value }, moving = spec.playing, role) },
+                        track = { LevelBar({ slider.value }, moving = spec.playing, role, rests = true) },
                     )
                 }
             }
@@ -950,7 +950,8 @@ private fun MediaBar(
         LevelBar(
             fraction,
             moving = spec.playing,
-            role
+            role,
+            rests = true
         )
     }
 }

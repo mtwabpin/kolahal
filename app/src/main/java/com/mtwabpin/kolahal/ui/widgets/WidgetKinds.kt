@@ -13,10 +13,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.text.modifiers.TextAutoSizeLayoutScope
-import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.WavyProgressIndicatorDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
@@ -25,11 +23,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
@@ -222,12 +216,9 @@ internal fun Modifier.opensList(): Modifier {
 /**
  * A bar from 0 to 1 in [color]. It moves to a new value on the theme's spring.
  * - With [moving], and while the widgets page is in view, it is a wave that moves: something is
- *   in progress.
- * - With [wavy] it is a wave that stands still, as the mockup draws a countdown. Its wave speed is
- *   0, so it costs nothing per frame: the indicator moves its wave only with a speed above 0. Its
- *   height changes once, on the theme's spring, when the bar passes 10% or 95%.
- * - Any other bar is flat, also with a wave speed of 0. With any other speed the indicator asks
- *   for every frame, also while its wave has no height.
+ *   in progress. With [rests], as what's playing has it, the wave stands still after a minute without a touch.
+ * - With [wavy] it is a wave that stands still, as the mockup draws a countdown.
+ * - Any other bar is flat.
  * - A flat bar's line is 6 dp, not Material's 4: a card is seen from afar. A wave keeps Material's
  *   4 dp, so it has room to wave in the 10 dp container.
  * - It is not an item for a screen reader: the card's description says the value.
@@ -238,7 +229,8 @@ internal fun LevelBar(
     moving: Boolean,
     color: Color,
     modifier: Modifier = Modifier,
-    wavy: Boolean = false
+    wavy: Boolean = false,
+    rests: Boolean = false,
 ) {
     val target = if (fraction.isNaN()) 0f else fraction.coerceIn(0f, 1f)
     val shown by animateFloatAsState(
@@ -246,7 +238,7 @@ internal fun LevelBar(
         MaterialTheme.motionScheme.defaultSpatialSpec(),
         label = "level"
     )
-    LevelBar({ shown }, moving, color, modifier, wavy)
+    LevelBar({ shown }, moving, color, modifier, wavy, rests)
 }
 
 /**
@@ -259,27 +251,20 @@ internal fun LevelBar(
     moving: Boolean,
     color: Color,
     modifier: Modifier = Modifier,
-    wavy: Boolean = false
+    wavy: Boolean = false,
+    rests: Boolean = false,
 ) {
     val runs = moving && cardSeen()
-    val waves = runs || wavy
-    val line = if (moving || wavy) WAVE_LINE else BAR_LINE
-    val stroke = with(LocalDensity.current) { Stroke(width = line.toPx(), cap = StrokeCap.Round) }
-    LinearWavyProgressIndicator(
-        progress = { level().let { if (it.isNaN()) 0f else it.coerceIn(0f, 1f) } },
-        modifier = modifier
-            .fillMaxWidth()
-            .clearAndSetSemantics {},
+    WavyBar(
+        level = { level().let { if (it.isNaN()) 0f else it.coerceIn(0f, 1f) } },
+        waves = runs || wavy,
+        runs = runs,
+        rests = rests,
         color = color,
-        trackColor = color.copy(alpha = 0.24f),
-        stroke = stroke,
-        trackStroke = stroke,
-        // No dot at the track's end: the bar's end says where it stops.
-        stopSize = 0.dp,
-        // Both lambdas are the same objects every time, so a new frame of the card does not throw the indicator's drawing away.
-        amplitude = if (waves) WavyProgressIndicatorDefaults.indicatorAmplitude else STILL,
+        track = color.copy(alpha = 0.24f),
+        line = if (moving || wavy) WAVE_LINE else BAR_LINE,
         wavelength = WAVELENGTH,
-        waveSpeed = if (runs) WAVELENGTH else 0.dp,
+        modifier = modifier,
     )
 }
 
