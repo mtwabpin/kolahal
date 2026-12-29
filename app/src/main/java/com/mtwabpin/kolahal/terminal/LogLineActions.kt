@@ -42,6 +42,9 @@ import com.mtwabpin.kolahal.terminal.commands.reason
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
+/** Said when Android refuses a text for the clipboard: its size is all that it refuses one for. */
+internal const val TOO_LARGE_TO_COPY = "Too large to copy"
+
 /**
  * Decides what a tap or a long-press on a log line does, based on the line's saved [LogContext].
  * The view model owns the prompt and the command queue, and gives access to them through [Host].
@@ -695,7 +698,9 @@ class LogLineActions(
         if (sensitive || com.mtwabpin.kolahal.data.HomeScramble.get(context).on) clip.description.extras = android.os.PersistableBundle().apply {
             putBoolean("android.content.extra.IS_SENSITIVE", true)
         }
-        context.getSystemService(ClipboardManager::class.java).setPrimaryClip(clip)
+        // Android refuses about a megabyte and more: many long lines picked together can be that.
+        runCatching { context.getSystemService(ClipboardManager::class.java).setPrimaryClip(clip) }
+            .onFailure { host.io { logs.add(LogKind.ERROR, TOO_LARGE_TO_COPY) } }
     }
 
     /** Adds the long-press entries for todo, note, reminder and event lines. Destructive ones go to [danger]. */

@@ -53,6 +53,7 @@ import com.mtwabpin.kolahal.data.ConfigKey
 import com.mtwabpin.kolahal.data.CustomThemes
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.Lab
+import com.mtwabpin.kolahal.data.Saving
 import com.mtwabpin.kolahal.shader.Shaders
 import com.mtwabpin.kolahal.shader.WallpaperChoice
 import com.mtwabpin.kolahal.terminal.Screen
@@ -717,9 +718,12 @@ fun SettingsScreen(vm: TerminalViewModel) {
                 RemoveAccessDialog(grant, onDismiss = { removing = null }) {
                     removing = null
                     tapScope.launch {
-                        withContext(Dispatchers.IO) { FolderAccess.remove(context, grant.uri) }
+                        var why: String? = null
+                        withContext(Dispatchers.IO) {
+                            Saving.orSay("Couldn't remove access to ${grant.name}", { why = it }) { FolderAccess.remove(context, grant.uri) }
+                        }
                         grantReads++
-                        snackbar.showSnackbar("Removed access to ${grant.name}")
+                        snackbar.showSnackbar(why ?: "Removed access to ${grant.name}")
                     }
                 }
             }

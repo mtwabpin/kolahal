@@ -41,6 +41,7 @@ import com.mtwabpin.kolahal.rules.RuleText
 import com.mtwabpin.kolahal.script.ScriptMeta
 import com.mtwabpin.kolahal.script.ScriptScheduler
 import com.mtwabpin.kolahal.terminal.Screen
+import com.mtwabpin.kolahal.terminal.TOO_LARGE_TO_COPY
 import com.mtwabpin.kolahal.terminal.TerminalUi
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -320,7 +321,9 @@ class CommandProcessor(context: Context, private val ui: TerminalUi) : CommandGr
                 val clip = ClipData.newPlainText("kolahal", text)
                 if (private || HomeScramble.get(context).on) clip.description.extras =
                     android.os.PersistableBundle().apply { putBoolean("android.content.extra.IS_SENSITIVE", true) }
-                context.getSystemService(ClipboardManager::class.java).setPrimaryClip(clip)
+                // Android refuses about a megabyte and more.
+                runCatching { context.getSystemService(ClipboardManager::class.java).setPrimaryClip(clip) }
+                    .onFailure { return error(TOO_LARGE_TO_COPY) }
                 info(if (count == 1) "Copied" else "Copied $count lines", LogContext.of(LogContext.COPY to text))
             }
 
