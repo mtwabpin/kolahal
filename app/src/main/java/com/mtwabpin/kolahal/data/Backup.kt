@@ -704,6 +704,7 @@ class Backup(private val context: Context) {
             Keys.SEARCH_URL,
             Keys.GESTURE_DOUBLE_TAP,
             Keys.GESTURE_PROMPT_DOUBLE_TAP,
+            Keys.GESTURE_PROMPT_LONG_PRESS,
             Keys.GESTURE_SWIPE_DOWN,
             Keys.GESTURE_SWIPE_UP,
             Keys.COMMANDS_ON,

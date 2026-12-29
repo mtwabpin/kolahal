@@ -1016,6 +1016,116 @@ class HomeScreenTest {
         compose.runOnIdle { assertEquals("ab", vm.input.text) }
     }
 
+    /**
+     * gesture.prompt-long-press is none by default, and a long press on the prompt runs nothing: it opens the field's Paste
+     * bar there. Set to an action, one on the empty prompt runs it once, while the finger is still down, and nothing else
+     * comes of the touch: no Paste bar, no focus, no keyboard. A tap or a finger that moves doesn't run it, nor does a long
+     * press on typed text, which selects a word as before.
+     */
+    private fun aLongPressOnTheEmptyPromptRunsItsAction(style: String) {
+        val logs = LogRepository.get(app)
+        val mark = "prompt long-pressed ${System.nanoTime()}"
+        fun count() = logs.recent(50).count { it.text == mark }
+        config.set(Keys.HOME_STYLE, style)
+        val vm = vms.terminal(app)
+        val keyboard = Keyboard()
+        val toolbar = Toolbar()
+        var focuses: androidx.compose.ui.focus.FocusManager? = null
+        compose.setContent {
+            focuses = androidx.compose.ui.platform.LocalFocusManager.current
+            androidx.compose.runtime.CompositionLocalProvider(
+                androidx.compose.ui.platform.LocalSoftwareKeyboardController provides keyboard,
+                androidx.compose.ui.platform.LocalTextToolbar provides toolbar,
+            ) {
+                KolahalTheme {
+                    Box(Modifier.size(360.dp, 700.dp).consumeWindowInsets(WindowInsets.safeDrawing)) { TerminalScreen(vm) }
+                }
+            }
+        }
+        fun prompt() = compose.onNodeWithTag("prompt")
+        fun settle() {
+            compose.waitForIdle()
+            Thread.sleep(300)
+        }
+
+        // None: nothing runs.
+        val before = logs.maxId()
+        prompt().performTouchInput { longClick() }
+        settle()
+        assertFalse(logs.recent(20).any { it.id > before && (it.kind == LogKind.COMMAND || it.kind == LogKind.ERROR) })
+
+        compose.runOnIdle {
+            config.set(Keys.GESTURE_PROMPT_LONG_PRESS, "echo $mark")
+            toolbar.hide()
+            focuses?.clearFocus()
+        }
+        compose.waitForIdle()
+        prompt().assertIsNotFocused()
+        val shown = toolbar.shows
+        val asked = keyboard.shows
+        // The finger stays down: the action has run already.
+        prompt().performTouchInput { down(center); advanceEventTime(viewConfiguration.longPressTimeoutMillis + 100) }
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.waitUntil(5_000) { count() == 1 }
+        prompt().performTouchInput { up() }
+        settle()
+        assertEquals("letting go ran it again", 1, count())
+        prompt().assertIsNotFocused()
+        assertEquals("the Paste bar came up too", shown, toolbar.shows)
+        assertEquals("the keyboard came up too", asked, keyboard.shows)
+
+        // A tap is the field's, and a finger that moves away before it is a long press runs nothing.
+        prompt().performTouchInput { click() }
+        settle()
+        prompt().assertIsFocused()
+        prompt().performTouchInput {
+            down(center)
+            moveBy(Offset(viewConfiguration.touchSlop * 2, 0f))
+        }
+        compose.mainClock.advanceTimeBy(1_000)
+        prompt().performTouchInput { up() }
+        settle()
+        assertEquals(1, count())
+
+        // Over typed text it is the field's long press: it selects the word and runs nothing.
+        type(vm, "abcdef")
+        prompt().performTouchInput { longClick(Offset(10f, centerY)) }
+        settle()
+        assertEquals(1, count())
+        compose.runOnIdle {
+            assertEquals("abcdef", vm.input.text)
+            assertEquals("a long press on typed text selected nothing", 6, vm.input.selection.length)
+        }
+    }
+
+    @Test
+    fun aLongPressOnTheEmptyPromptRunsItsActionInTheGui() = aLongPressOnTheEmptyPromptRunsItsAction("gui")
+
+    @Test
+    fun aLongPressOnTheEmptyPromptRunsItsActionOnTheGrid() = aLongPressOnTheEmptyPromptRunsItsAction("tty")
+
+    /** Android's Copy and Paste bar, and how often it was asked for. */
+    private class Toolbar : androidx.compose.ui.platform.TextToolbar {
+        var shows = 0
+        override var status = androidx.compose.ui.platform.TextToolbarStatus.Hidden
+            private set
+
+        override fun showMenu(
+            rect: androidx.compose.ui.geometry.Rect,
+            onCopyRequested: (() -> Unit)?,
+            onPasteRequested: (() -> Unit)?,
+            onCutRequested: (() -> Unit)?,
+            onSelectAllRequested: (() -> Unit)?,
+        ) {
+            shows++
+            status = androidx.compose.ui.platform.TextToolbarStatus.Shown
+        }
+
+        override fun hide() {
+            status = androidx.compose.ui.platform.TextToolbarStatus.Hidden
+        }
+    }
+
     /** What asks for the on-screen keyboard, and what puts it away. */
     private class Keyboard : androidx.compose.ui.platform.SoftwareKeyboardController {
         var shows = 0

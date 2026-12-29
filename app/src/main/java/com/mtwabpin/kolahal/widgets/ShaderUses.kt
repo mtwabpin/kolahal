@@ -55,7 +55,9 @@ object ShaderUses {
     /** [named] on this phone: the aliases, the commands of gestures, header taps and shortcuts, and every plugin. Not on the main thread. */
     fun named(context: Context, shaders: Collection<String>): Set<String> {
         val config = Config.get(context)
-        val settings = listOf(Keys.GESTURE_DOUBLE_TAP, Keys.GESTURE_PROMPT_DOUBLE_TAP, Keys.GESTURE_SWIPE_DOWN, Keys.GESTURE_SWIPE_UP) + Keys.HEADER_TAPS.values
+        val settings = listOf(
+            Keys.GESTURE_DOUBLE_TAP, Keys.GESTURE_PROMPT_DOUBLE_TAP, Keys.GESTURE_PROMPT_LONG_PRESS, Keys.GESTURE_SWIPE_DOWN, Keys.GESTURE_SWIPE_UP,
+        ) + Keys.HEADER_TAPS.values
         return named(
             shaders,
             AppPrefs.get(context).aliases().values + settings.map { config[it] } + Shortcuts.read(context).map { it.command },

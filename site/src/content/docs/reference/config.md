@@ -193,6 +193,7 @@ Each gesture takes a command, `lock`, `shade`, `quick` (quick actions) or `none`
 | --- | --- | --- | --- |
 | `gesture.double-tap` | text | `lock` | double-tap empty log space |
 | `gesture.prompt-double-tap` | text | `none` | double-tap the empty prompt. `none`, the default, turns it off. With an action set, the keyboard comes up 0.3 s after a tap, so that a second tap can follow, and stays down after a double tap. With text typed, a double tap selects a word instead |
+| `gesture.prompt-long-press` | text | `none` | long-press the empty prompt. `none`, the default, turns it off, and a long-press there shows Android's **Paste** button. With an action set, the button doesn't come up there. With text typed, a long-press selects a word instead |
 | `gesture.swipe-down` | text | `shade` | swipe down on the header or the prompt |
 | `gesture.swipe-up` | text | `none` | swipe up on the prompt. `none`, the default, turns it off, because it's easy to do by accident. `apps` opens the app grid |
 
@@ -270,7 +271,7 @@ the start, that were only renamed, or that were removed later aren't listed. The
 
 | Version | Options |
 | --- | --- |
-| 1.23.0 | `header.pinned` (`on`) |
+| 1.23.0 | `header.pinned` (`on`), `gesture.prompt-long-press` (`none`) |
 | 1.21.0 | `log.source-chips` (`off`) |
 | 1.20.0 | `prompt.ghost` (`on`) |
 | 1.19.0 | `agenda.todos` (`on`), `suggestions.save-line` (`off`) |

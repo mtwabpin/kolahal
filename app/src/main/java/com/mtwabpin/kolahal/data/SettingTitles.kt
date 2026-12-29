@@ -150,6 +150,7 @@ object SettingTitles {
         "tts.speed" to "Speaking speed",
         "gesture.double-tap" to "Double-tap empty space",
         "gesture.prompt-double-tap" to "Double-tap the prompt",
+        "gesture.prompt-long-press" to "Long-press the prompt",
         "gesture.swipe-down" to "Swipe down on the header, the prompt or an empty log",
         "gesture.swipe-up" to "Swipe up on the prompt",
         "feeds.log" to "Show new items in the log",

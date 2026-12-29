@@ -36,6 +36,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.mtwabpin.kolahal.Haptic
+import com.mtwabpin.kolahal.currentHaptics
 import com.mtwabpin.kolahal.data.HomeScramble
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.Lab
@@ -579,6 +581,12 @@ fun TerminalScreen(vm: TerminalViewModel, preview: TerminalViewModel.Peek? = nul
             if (!Gestures.isSet(config[Keys.GESTURE_PROMPT_DOUBLE_TAP])) null
             else { { vm.onGesture(Keys.GESTURE_PROMPT_DOUBLE_TAP) } }
         }
+        // gesture.prompt-long-press on the empty prompt, the same. The finger is still down, so it is felt.
+        val haptics = currentHaptics()
+        val promptLongPress: (() -> Unit)? = remember(configVersion, haptics) {
+            if (!Gestures.isSet(config[Keys.GESTURE_PROMPT_LONG_PRESS])) null
+            else { { haptics.play(Haptic.PRESS); vm.onGesture(Keys.GESTURE_PROMPT_LONG_PRESS) } }
+        }
         // The prompt starts its input through [promptInput], which can keep the on-screen keyboard down.
         // Its field asks for the keyboard through [keyboardWait].
         InterceptPlatformTextInput(promptInput) { CompositionLocalProvider(LocalSoftwareKeyboardController provides keyboardWait) {
@@ -611,6 +619,7 @@ fun TerminalScreen(vm: TerminalViewModel, preview: TerminalViewModel.Peek? = nul
                     onSwipeUp = swipeUp,
                     onSwipeDown = swipeDown,
                     onDoubleTap = promptDoubleTap,
+                    onLongPress = promptLongPress,
                     wait = keyboardWait,
                     keyboardUp = keyboardUp,
                     ghost = if (preview == null) rememberGhost(vm, configVersion, scramble) else null,
@@ -630,6 +639,7 @@ fun TerminalScreen(vm: TerminalViewModel, preview: TerminalViewModel.Peek? = nul
                 onSwipeUp = swipeUp,
                 onSwipeDown = swipeDown,
                 onDoubleTap = promptDoubleTap,
+                onLongPress = promptLongPress,
                 wait = keyboardWait,
                 keyboardUp = keyboardUp,
                 configVersion = configVersion,

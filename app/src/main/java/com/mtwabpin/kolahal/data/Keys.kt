@@ -1067,6 +1067,11 @@ object Keys {
         "none",
         "Double-tap the empty prompt: $GESTURE_ACTIONS, quick or none"
     )
+    val GESTURE_PROMPT_LONG_PRESS = ConfigKey.Text(
+        "gesture.prompt-long-press",
+        "none",
+        "Long-press the empty prompt: $GESTURE_ACTIONS, quick or none.\nWith none, a long-press there shows Android's Paste button"
+    )
     val GESTURE_SWIPE_DOWN = ConfigKey.Text(
         "gesture.swipe-down",
         "shade",
@@ -1179,6 +1184,7 @@ object Keys {
         BACKUP_KEEP,
         GESTURE_DOUBLE_TAP,
         GESTURE_PROMPT_DOUBLE_TAP,
+        GESTURE_PROMPT_LONG_PRESS,
         GESTURE_SWIPE_DOWN,
         GESTURE_SWIPE_UP,
         FEEDS_LOG,
@@ -1248,6 +1254,7 @@ object Keys {
         LOG_SOURCE_CHIPS,
         SUGGESTIONS_SAVE_LINE,
         PROMPT_GHOST,
+        GESTURE_PROMPT_LONG_PRESS,
         COMMANDS_OFF,
         COMMANDS_ON,
         HOME_STYLE,

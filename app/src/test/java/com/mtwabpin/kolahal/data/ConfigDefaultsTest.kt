@@ -15,6 +15,8 @@ class ConfigDefaultsTest {
         assertEquals("none", Keys.GESTURE_SWIPE_UP.default)
         // A double tap on the prompt does nothing until it is given an action, so nothing changes for anyone.
         assertEquals("none", Keys.GESTURE_PROMPT_DOUBLE_TAP.default)
+        // Nor does a long press, which shows Android's Paste button until then.
+        assertEquals("none", Keys.GESTURE_PROMPT_LONG_PRESS.default)
         // From 0.4.16: the header's sides, as the line was in 0.4.14 (the alarm and todos beside the battery).
         assertEquals("time,date", Keys.HEADER_LEFT.default)
         assertEquals("alarm,todo,battery", Keys.HEADER_RIGHT.default)

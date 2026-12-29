@@ -21,10 +21,12 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -50,6 +52,8 @@ import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalViewConfiguration
+import androidx.compose.ui.platform.ViewConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
@@ -250,6 +254,65 @@ internal fun Modifier.promptDoubleTap(
     }
 
 /**
+ * A long press on the prompt runs [onLongPress] (`gesture.prompt-long-press`), when [armed] says so (the prompt is empty),
+ * as soon as it is one: the finger is still down. A null action means it is set to none: then no detector is added. The
+ * finger must go down where [within] says, as for [promptDoubleTap], and stay within the touch slop. The detector keeps the
+ * first [armed] and [within] it is given, too.
+ *
+ * It reads the touches on the Initial pass and consumes none before it runs, so taps, swipes and drags work as they did.
+ * What is left of the touch then is its own: letting go is no tap on the text field, which would bring the keyboard up.
+ * The field has a long press of its own at the same moment, its Paste bar, which [LongPressLeft] keeps away.
+ */
+internal fun Modifier.promptLongPress(
+    armed: () -> Boolean,
+    within: (Offset) -> Boolean = { true },
+    onLongPress: (() -> Unit)?,
+): Modifier =
+    if (onLongPress == null) this else pointerInput(onLongPress) {
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            if (!within(down.position) || !armed()) return@awaitEachGesture
+            // Added up event by event, as in [promptDoubleTap]: the line may slide under a still finger.
+            var travel = Offset.Zero
+            val ended = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+                while (true) {
+                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                    val change = event.changes.singleOrNull()
+                    if (change == null || change.id != down.id || !change.pressed) break
+                    travel += change.position - change.previousPosition
+                    if (travel.getDistance() > viewConfiguration.touchSlop) break
+                }
+            }
+            if (ended != null || !armed()) return@awaitEachGesture
+            onLongPress()
+            do {
+                val event = awaitPointerEvent(PointerEventPass.Initial)
+                event.changes.forEach { it.consume() }
+            } while (event.changes.any { it.pressed })
+        }
+    }
+
+/**
+ * Around the prompt's text field: while [armed], its own long press never comes, so `gesture.prompt-long-press` has it alone
+ * ([promptLongPress]). With no such action ([on] is false) the field is as ever. [armed] is asked at each touch, so typing
+ * composes nothing here. [promptLongPress] and [promptDoubleTap] go on what is around this, as they need the usual time.
+ */
+@Composable
+internal fun LongPressLeft(on: Boolean, armed: () -> Boolean, field: @Composable () -> Unit) {
+    val usual = LocalViewConfiguration.current
+    val now by rememberUpdatedState(armed)
+    val left = remember(usual) {
+        object : ViewConfiguration by usual {
+            override val longPressTimeoutMillis: Long get() = if (now()) NO_LONG_PRESS_MS else usual.longPressTimeoutMillis
+        }
+    }
+    CompositionLocalProvider(LocalViewConfiguration provides if (on) left else usual, content = field)
+}
+
+/** A long press after an hour: none. */
+private const val NO_LONG_PRESS_MS = 3_600_000L
+
+/**
  * [extra] more pixels of room before the content ([atStart]) or after it, inside what comes before
  * this in the chain, so a tap target there grows by it. [extra] is read when laid out, so a change
  * measures again without composing.
@@ -287,6 +350,8 @@ internal fun Prompt(
     onSwipeDown: (() -> Unit)?,
     /** `gesture.prompt-double-tap` on the empty text field, or null when none is set. */
     onDoubleTap: (() -> Unit)?,
+    /** `gesture.prompt-long-press` on the empty text field, or null when none is set. */
+    onLongPress: (() -> Unit)?,
     /** The keyboard, which waits for a second tap ([promptDoubleTap]). */
     wait: KeyboardWait,
     keyboardUp: () -> Boolean,
@@ -328,6 +393,7 @@ internal fun Prompt(
             if (rtl) right to left else left to right
         }
     }
+    val longPress = if (previewText == null) onLongPress else null
     // The text field's left and right sides on the line, in pixels, once it is placed ([promptDoubleTap]).
     val fieldSides = remember { floatArrayOf(0f, 0f) }
     Row(
@@ -361,6 +427,12 @@ internal fun Prompt(
                 keyboardUp = keyboardUp,
                 onDoubleTap = if (previewText == null) onDoubleTap else null,
             )
+            // A long press there runs gesture.prompt-long-press.
+            .promptLongPress(
+                armed = { vm.input.text.isEmpty() },
+                within = { at -> at.x >= fieldSides[0] && at.x < fieldSides[1] },
+                onLongPress = longPress,
+            )
             .clickable(onClick = onTapPrompt)
             // The vertical space comes from [height] (centered), so small values really make the line
             // shorter. There is no side padding: the $ and ⌨ targets reach the screen edges and pad
@@ -382,80 +454,82 @@ internal fun Prompt(
                 .padding(start = PROMPT_PAD, end = 2.dp)
                 .wrapContentHeight(),
         )
-        BasicTextField(
-            value = previewText?.let { TextFieldValue(it, TextRange(it.length)) } ?: vm.input,
-            onValueChange = if (previewText == null) vm::onInputChange else { _ -> },
-            readOnly = previewText != null,
-            singleLine = true,
-            textStyle = promptStyle,
-            cursorBrush = SolidColor(Term.prompt),
-            keyboardOptions = KeyboardOptions(
-                autoCorrectEnabled = imeSuggestions,
-                capitalization = KeyboardCapitalization.None,
-                // The Password type is the reliable way to turn off IME autocorrect and suggestions.
-                keyboardType = if (imeSuggestions) KeyboardType.Text else KeyboardType.Password,
-                imeAction = ImeAction.Go,
-            ),
-            keyboardActions = KeyboardActions(onGo = { vm.submit() }),
-            onTextLayout = { typedEnd[0] = it.getCursorRect(it.layoutInput.text.length).left },
-            decorationBox = { field -> GhostLine(ghost, pull, promptStyle, { typedEnd[0] }, field) },
-            modifier = Modifier.noAutofill()
-                .weight(1f)
-                // Where the field is on the line, for the double tap. Kept without state: nothing is drawn from it.
-                .onPlaced {
-                    fieldSides[0] = it.positionInParent().x
-                    fieldSides[1] = fieldSides[0] + it.size.width
-                }
-                .testTag("prompt")
-                .ghostAction(ghost, vm::takeGhost)
-                .focusRequester(focus)
-                .onFocusChanged { onFocus(it.isFocused) }
-                .onPreviewKeyEvent { e ->
-                    if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-                    when {
-                        e.key == Key.DirectionUp -> {
-                            vm.historyUp(); true
-                        }
-
-                        e.key == Key.DirectionDown -> {
-                            vm.historyDown(); true
-                        }
-
-                        // At the end of the line, as in fish. Anywhere else it moves the cursor.
-                        e.key == Key.DirectionRight && !e.isShiftPressed && !e.isCtrlPressed -> vm.fillGhost()
-
-                        e.key == Key.Tab -> {
-                            vm.complete(); true
-                        }
-
-                        e.key == Key.Escape -> {
-                            vm.escape(); true
-                        }
-
-                        e.key == Key.Enter || e.key == Key.NumPadEnter -> {
-                            vm.submit(); true
-                        }
-
-                        e.isCtrlPressed && e.key == Key.L -> {
-                            vm.clearScreen(); true
-                        }
-
-                        e.isCtrlPressed && e.key == Key.U -> {
-                            vm.escape(); true
-                        }
-
-                        e.isCtrlPressed && e.key == Key.A -> {
-                            vm.onKeyBar(KeyBarKey.HOME); true
-                        }
-
-                        e.isCtrlPressed && e.key == Key.E -> {
-                            vm.onKeyBar(KeyBarKey.END); true
-                        }
-
-                        else -> false
+        LongPressLeft(on = longPress != null, armed = { vm.input.text.isEmpty() }) {
+            BasicTextField(
+                value = previewText?.let { TextFieldValue(it, TextRange(it.length)) } ?: vm.input,
+                onValueChange = if (previewText == null) vm::onInputChange else { _ -> },
+                readOnly = previewText != null,
+                singleLine = true,
+                textStyle = promptStyle,
+                cursorBrush = SolidColor(Term.prompt),
+                keyboardOptions = KeyboardOptions(
+                    autoCorrectEnabled = imeSuggestions,
+                    capitalization = KeyboardCapitalization.None,
+                    // The Password type is the reliable way to turn off IME autocorrect and suggestions.
+                    keyboardType = if (imeSuggestions) KeyboardType.Text else KeyboardType.Password,
+                    imeAction = ImeAction.Go,
+                ),
+                keyboardActions = KeyboardActions(onGo = { vm.submit() }),
+                onTextLayout = { typedEnd[0] = it.getCursorRect(it.layoutInput.text.length).left },
+                decorationBox = { field -> GhostLine(ghost, pull, promptStyle, { typedEnd[0] }, field) },
+                modifier = Modifier.noAutofill()
+                    .weight(1f)
+                    // Where the field is on the line, for the double tap. Kept without state: nothing is drawn from it.
+                    .onPlaced {
+                        fieldSides[0] = it.positionInParent().x
+                        fieldSides[1] = fieldSides[0] + it.size.width
                     }
-                },
-        )
+                    .testTag("prompt")
+                    .ghostAction(ghost, vm::takeGhost)
+                    .focusRequester(focus)
+                    .onFocusChanged { onFocus(it.isFocused) }
+                    .onPreviewKeyEvent { e ->
+                        if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                        when {
+                            e.key == Key.DirectionUp -> {
+                                vm.historyUp(); true
+                            }
+
+                            e.key == Key.DirectionDown -> {
+                                vm.historyDown(); true
+                            }
+
+                            // At the end of the line, as in fish. Anywhere else it moves the cursor.
+                            e.key == Key.DirectionRight && !e.isShiftPressed && !e.isCtrlPressed -> vm.fillGhost()
+
+                            e.key == Key.Tab -> {
+                                vm.complete(); true
+                            }
+
+                            e.key == Key.Escape -> {
+                                vm.escape(); true
+                            }
+
+                            e.key == Key.Enter || e.key == Key.NumPadEnter -> {
+                                vm.submit(); true
+                            }
+
+                            e.isCtrlPressed && e.key == Key.L -> {
+                                vm.clearScreen(); true
+                            }
+
+                            e.isCtrlPressed && e.key == Key.U -> {
+                                vm.escape(); true
+                            }
+
+                            e.isCtrlPressed && e.key == Key.A -> {
+                                vm.onKeyBar(KeyBarKey.HOME); true
+                            }
+
+                            e.isCtrlPressed && e.key == Key.E -> {
+                                vm.onKeyBar(KeyBarKey.END); true
+                            }
+
+                            else -> false
+                        }
+                    },
+            )
+        }
         // The clear button. Without the key bar, touch typing has no Esc key.
         if ((previewText ?: vm.input.text).isNotEmpty()) {
             // The touch target extends to the left. The icon sits at its right end, close to ⌨.

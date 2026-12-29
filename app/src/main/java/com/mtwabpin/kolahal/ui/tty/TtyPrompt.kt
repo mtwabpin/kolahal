@@ -70,7 +70,9 @@ import com.mtwabpin.kolahal.ui.home.GhostPull
 import com.mtwabpin.kolahal.ui.home.KeyboardWait
 import com.mtwabpin.kolahal.ui.home.ghostAction
 import com.mtwabpin.kolahal.ui.home.ghostSwipe
+import com.mtwabpin.kolahal.ui.home.LongPressLeft
 import com.mtwabpin.kolahal.ui.home.promptDoubleTap
+import com.mtwabpin.kolahal.ui.home.promptLongPress
 import com.mtwabpin.kolahal.ui.home.promptSwipes
 import com.mtwabpin.kolahal.ui.noAutofill
 import com.mtwabpin.kolahal.ui.theme.LocalBottomCorners
@@ -117,6 +119,7 @@ internal class PromptKeys(
  *   when none is set ([promptSwipes]).
  * - [onDoubleTap]: `gesture.prompt-double-tap` on the empty text field, or null when none is set
  *   ([promptDoubleTap]). Not while [readOnly]. The keyboard waits for the second tap ([wait]) unless it is up ([keyboardUp]).
+ * - [onLongPress]: `gesture.prompt-long-press` there, the same way ([promptLongPress]).
  * - [ghost]: the rest of the best match, faint after what is typed (`prompt.ghost`). A swipe right on the row calls
  *   [onTakeGhost] ([ghostSwipe]).
  * Where the screen's rounded bottom corners cut the row (the keyboard down, the row at the screen's
@@ -142,6 +145,7 @@ internal fun TtyPrompt(
     onSwipeUp: (() -> Unit)?,
     onSwipeDown: (() -> Unit)?,
     onDoubleTap: (() -> Unit)?,
+    onLongPress: (() -> Unit)?,
     wait: KeyboardWait,
     keyboardUp: () -> Boolean,
     ghost: Ghost? = null,
@@ -251,6 +255,7 @@ internal fun TtyPrompt(
             height = rowH,
             first = first,
             doubleTap = if (readOnly) null else onDoubleTap,
+            longPress = if (readOnly) null else onLongPress,
             wait = wait,
             keyboardUp = keyboardUp,
             armed = { currentText.isEmpty() },
@@ -296,6 +301,7 @@ private fun PromptField(
     mask: Boolean = false,
     tag: String = "prompt",
     doubleTap: (() -> Unit)? = null,
+    longPress: (() -> Unit)? = null,
     wait: KeyboardWait? = null,
     keyboardUp: () -> Boolean = { false },
     armed: () -> Boolean = { false },
@@ -311,57 +317,61 @@ private fun PromptField(
         Modifier
             .offset { IntOffset(x, 0) }
             .exactSize(width * m.cellW, height)
-            .clipToBounds(),
+            .clipToBounds()
+            // A double tap on the empty prompt runs gesture.prompt-double-tap ([promptDoubleTap]), and a long press
+            // gesture.prompt-long-press. The field takes its own taps as before; the keyboard comes up a moment later.
+            // Here, not on the field: a long press takes an hour there ([LongPressLeft]).
+            .promptDoubleTap(armed = armed, wait = wait, keyboardUp = keyboardUp, onDoubleTap = doubleTap)
+            .promptLongPress(armed = armed, onLongPress = longPress),
     ) {
         // Left to right inside, as the drawn text area keeps its order in either layout.
         CompositionLocalProvider(LocalTextSelectionColors provides handles, LocalLayoutDirection provides LayoutDirection.Ltr) {
-            BasicTextField(
-                value = value,
-                onValueChange = onValueChange,
-                readOnly = readOnly,
-                singleLine = true,
-                textStyle = style,
-                cursorBrush = SolidColor(Color.Transparent),
-                // A secret's field is a password's, for TalkBack and the keyboard too.
-                visualTransformation = if (mask) PasswordVisualTransformation() else VisualTransformation.None,
-                keyboardOptions = KeyboardOptions(
-                    autoCorrectEnabled = imeSuggestions && !mask,
-                    capitalization = KeyboardCapitalization.None,
-                    // The Password type is the reliable way to turn off the keyboard's corrections and suggestions.
-                    keyboardType = if (imeSuggestions && !mask) KeyboardType.Text else KeyboardType.Password,
-                    imeAction = ImeAction.Go,
-                ),
-                keyboardActions = KeyboardActions(onGo = { keys.onSubmit() }),
-                modifier = Modifier.noAutofill()
-                    // A double tap on the empty prompt runs gesture.prompt-double-tap ([promptDoubleTap]).
-                    // The field takes its own taps as before; the keyboard comes up a moment later.
-                    .promptDoubleTap(armed = armed, wait = wait, keyboardUp = keyboardUp, onDoubleTap = doubleTap)
-                    .layout { measurable, constraints ->
-                        val p = measurable.measure(Constraints(minWidth = fieldW, maxWidth = fieldW, maxHeight = height))
-                        layout(constraints.maxWidth, height) { p.place(-first * m.cellW, (height - p.height) / 2) }
-                    }
-                    .testTag(tag)
-                    .ghostAction(ghost, onTakeGhost)
-                    .focusRequester(focus)
-                    .onFocusChanged { onFocus(it.isFocused) }
-                    .onPreviewKeyEvent { e ->
-                        if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-                        when {
-                            e.key == Key.DirectionUp -> keys.onHistoryUp()
-                            e.key == Key.DirectionDown -> keys.onHistoryDown()
-                            e.key == Key.DirectionRight && !e.isShiftPressed && !e.isCtrlPressed -> return@onPreviewKeyEvent keys.onRight()
-                            e.key == Key.Tab -> keys.onComplete()
-                            e.key == Key.Escape -> keys.onEscape()
-                            e.key == Key.Enter || e.key == Key.NumPadEnter -> keys.onSubmit()
-                            e.isCtrlPressed && e.key == Key.L -> keys.onClearScreen()
-                            e.isCtrlPressed && e.key == Key.U -> keys.onEscape()
-                            e.isCtrlPressed && e.key == Key.A -> keys.onKeyBar(KeyBarKey.HOME)
-                            e.isCtrlPressed && e.key == Key.E -> keys.onKeyBar(KeyBarKey.END)
-                            else -> return@onPreviewKeyEvent false
+            LongPressLeft(on = longPress != null, armed = armed) {
+                BasicTextField(
+                    value = value,
+                    onValueChange = onValueChange,
+                    readOnly = readOnly,
+                    singleLine = true,
+                    textStyle = style,
+                    cursorBrush = SolidColor(Color.Transparent),
+                    // A secret's field is a password's, for TalkBack and the keyboard too.
+                    visualTransformation = if (mask) PasswordVisualTransformation() else VisualTransformation.None,
+                    keyboardOptions = KeyboardOptions(
+                        autoCorrectEnabled = imeSuggestions && !mask,
+                        capitalization = KeyboardCapitalization.None,
+                        // The Password type is the reliable way to turn off the keyboard's corrections and suggestions.
+                        keyboardType = if (imeSuggestions && !mask) KeyboardType.Text else KeyboardType.Password,
+                        imeAction = ImeAction.Go,
+                    ),
+                    keyboardActions = KeyboardActions(onGo = { keys.onSubmit() }),
+                    modifier = Modifier.noAutofill()
+                        .layout { measurable, constraints ->
+                            val p = measurable.measure(Constraints(minWidth = fieldW, maxWidth = fieldW, maxHeight = height))
+                            layout(constraints.maxWidth, height) { p.place(-first * m.cellW, (height - p.height) / 2) }
                         }
-                        true
-                    },
-            )
+                        .testTag(tag)
+                        .ghostAction(ghost, onTakeGhost)
+                        .focusRequester(focus)
+                        .onFocusChanged { onFocus(it.isFocused) }
+                        .onPreviewKeyEvent { e ->
+                            if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                            when {
+                                e.key == Key.DirectionUp -> keys.onHistoryUp()
+                                e.key == Key.DirectionDown -> keys.onHistoryDown()
+                                e.key == Key.DirectionRight && !e.isShiftPressed && !e.isCtrlPressed -> return@onPreviewKeyEvent keys.onRight()
+                                e.key == Key.Tab -> keys.onComplete()
+                                e.key == Key.Escape -> keys.onEscape()
+                                e.key == Key.Enter || e.key == Key.NumPadEnter -> keys.onSubmit()
+                                e.isCtrlPressed && e.key == Key.L -> keys.onClearScreen()
+                                e.isCtrlPressed && e.key == Key.U -> keys.onEscape()
+                                e.isCtrlPressed && e.key == Key.A -> keys.onKeyBar(KeyBarKey.HOME)
+                                e.isCtrlPressed && e.key == Key.E -> keys.onKeyBar(KeyBarKey.END)
+                                else -> return@onPreviewKeyEvent false
+                            }
+                            true
+                        },
+                )
+            }
         }
     }
 }

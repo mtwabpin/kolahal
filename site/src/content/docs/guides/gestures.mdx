@@ -19,15 +19,17 @@ Here are all the touch gestures on the home screen:
 8. **Swipe up on the prompt**: does nothing unless you set `gesture.swipe-up`.
 9. **Slide along the edge**: open the [app selector](/getting-started/basics/#app-selector), if it's turned on.
 10. **Double-tap the prompt**: does nothing unless you set `gesture.prompt-double-tap`. It works while nothing is typed. With an action set, the keyboard comes up a moment after a single tap, so that a second tap can follow.
+11. **Long-press the prompt**: shows Android's **Paste** button unless you set `gesture.prompt-long-press`. The action runs while nothing is typed. Over typed text, a long-press selects a word.
 
 </GestureMap>
 
-You can change four gestures in **Settings → Gestures** or with `config set`:
+You can change four of these gestures in **Settings → Gestures**, and all five with `config set`:
 
 | Gesture | Key | Default |
 | --- | --- | --- |
 | Double-tap empty log space | `gesture.double-tap` | `lock` |
 | Double-tap the empty prompt | `gesture.prompt-double-tap` | `none` |
+| Long-press the empty prompt | `gesture.prompt-long-press` | `none` (Android's **Paste** button shows) |
 | Swipe down on the header, the prompt or an empty log | `gesture.swipe-down` | `shade` |
 | Swipe up on the prompt | `gesture.swipe-up` | `none` (off, because it's easy to do by accident) |
 
