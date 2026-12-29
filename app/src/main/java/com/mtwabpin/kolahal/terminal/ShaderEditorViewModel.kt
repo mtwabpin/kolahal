@@ -93,6 +93,12 @@ class ShaderEditorViewModel(app: Application) : AndroidViewModel(app) {
         }.await()
     }
 
+    /** The editor has no unsaved text: one that an earlier save left isn't to come back ([ShaderEdits.forget]). */
+    fun discarded() {
+        val name = name ?: return
+        saves.launch(io) { edits.forget(name) }
+    }
+
     /**
      * The window closes. [saved]: it saved the editor's changes on the way out, and the log says so,
      * with what the check found ([check]).

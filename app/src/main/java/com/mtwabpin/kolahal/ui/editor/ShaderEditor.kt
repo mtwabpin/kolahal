@@ -40,6 +40,8 @@ import kotlin.coroutines.cancellation.CancellationException
  *   is open: [stored] is its code as it is now. As in the script editor, a change shows at once when
  *   nothing here is unsaved; otherwise saving asks first (Overwrite or Reload). Removed (null): saving
  *   asks whether to make it again.
+ * - A text that the last editor couldn't save ([unsaved]) is there again as unsaved text, and the message line says so.
+ *   [onDiscarded] is told when the app is left with nothing unsaved, so it doesn't come back.
  *
  * There is no Run, API reference or completion: those are a script's.
  *
@@ -55,13 +57,21 @@ fun ShaderEditor(
     onSave: suspend (SaveRequest) -> CodeSave,
     onClose: (saved: Boolean, check: Shaders.Check?) -> Unit,
     stored: String? = code,
+    unsaved: SaveRequest? = null,
+    onDiscarded: () -> Unit = {},
 ) {
     val limit = EditorLimit(ShaderMeta.MAX_BYTES, ShaderMeta.MAX_BYTES)
+    val file = "$name.${ShaderCatalog.EXT}"
     val state = rememberSaveable(name, saver = EditorState.saver(code, null, limit)) {
-        EditorState(code, TextFieldValue(code, selectionAtLine(code, null)), limit = limit)
+        val at = selectionAtLine(code, null)
+        if (unsaved == null) EditorState(code, TextFieldValue(code, at), limit = limit)
+        // Typed over the stored code, so Undo shows that one.
+        else EditorState(code, TextFieldValue(code, at), if (unsaved.base == code) code else EditorFiles.CHANGED, limit = limit).apply {
+            edit(TextFieldValue(unsaved.text, selectionAtLine(unsaved.text, null)))
+            message = EditorMessage("Your unsaved text of $file is here", EditorMessage.Kind.NOTE)
+        }
     }
     val scope = rememberCoroutineScope()
-    val file = "$name.${ShaderCatalog.EXT}"
 
     /** Counts saves, so a slow save's result can't show after a later save's result. */
     var saves by remember(name) { mutableIntStateOf(0) }
@@ -73,7 +83,8 @@ fun ShaderEditor(
     // The stored code changed or was removed elsewhere.
     LaunchedEffect(stored) {
         if (stored == null) state.message = EditorMessage("$file was removed. Saving asks whether to make it again", EditorMessage.Kind.NOTE)
-        else state.storedChanged(stored, file)
+        // A text from before a change ([unsaved]) says that it is here; saving asks first all the same.
+        else if (stored != code || state.saved != EditorFiles.CHANGED) state.storedChanged(stored, file)
     }
 
     /**
@@ -82,7 +93,7 @@ fun ShaderEditor(
      */
     fun save(quiet: Boolean = false, overwrite: Boolean = false, then: ((Shaders.Check?) -> Unit)? = null) {
         if (!state.dirty && !overwrite) {
-            if (!quiet) state.message = EditorMessage("No changes to save", EditorMessage.Kind.INFO)
+            if (quiet) onDiscarded() else state.message = EditorMessage("No changes to save", EditorMessage.Kind.INFO)
             return
         }
         val text = state.value.text

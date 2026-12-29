@@ -36,6 +36,7 @@ import com.mtwabpin.kolahal.terminal.CodeSave
 import com.mtwabpin.kolahal.terminal.SaveRequest
 import com.mtwabpin.kolahal.terminal.ScriptEditorViewModel
 import com.mtwabpin.kolahal.terminal.ScriptEdits
+import com.mtwabpin.kolahal.terminal.ShaderEdits
 import com.mtwabpin.kolahal.terminal.SharedTerminal
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.terminal.save
@@ -45,6 +46,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
@@ -373,6 +375,33 @@ class EditorWindowsTest {
         }
         assertTrue("$saved", saved is CodeSave.Done)
         waitUntil("the problem is gone") { name !in home.shaderActions.problems.value }
+    }
+
+    /** A shader's text that a save didn't write is there the next time, until it is saved or discarded, or the shader is removed. */
+    @Test
+    fun aShadersTextThatWasntSavedIsKept() {
+        val name = "${token}k"
+        val edits = ShaderEdits(context)
+        val update = "$SHADER\n// update"
+        val mine = SaveRequest("$SHADER\n// mine", base = SHADER)
+        Shaders.save(context, name, update)
+        assertEquals(CodeSave.Changed(update), edits.save(name, mine))
+        assertEquals(mine, edits.open(name)!!.unsaved)
+        // Fewer characters than the editor takes, and more bytes than the file does.
+        val large = SaveRequest("// " + "é".repeat(40_000), base = update)
+        assertTrue(edits.save(name, large) is CodeSave.Failed)
+        assertEquals(large, edits.open(name)!!.unsaved)
+        edits.forget(name)
+        assertNull(edits.open(name)!!.unsaved)
+
+        edits.save(name, mine)
+        assertTrue(edits.save(name, mine.copy(overwrite = true)) is CodeSave.Done)
+        assertNull(edits.open(name)!!.unsaved)
+
+        assertTrue(edits.save(name, SaveRequest("// other", base = SHADER)) is CodeSave.Changed)
+        Shaders.remove(context, name)
+        Shaders.save(context, name, SHADER)
+        assertNull(edits.open(name)!!.unsaved)
     }
 
     private companion object {

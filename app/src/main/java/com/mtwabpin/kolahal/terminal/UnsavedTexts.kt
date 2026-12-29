@@ -13,6 +13,8 @@ import java.io.File
  * window was swiped away. Each has the stored copy it was made from, as a save compares them ([SaveRequest.base]).
  *
  * They go once they are saved or discarded, or with the plugin ([EditorTexts]), never by age.
+ *
+ * A shader's editor keeps its one text the same way, as the main file ([ShaderEdits]).
  */
 internal class UnsavedTexts(private val file: File) {
     /** Makes [files] the ones that are kept. With none, nothing is. Throws when they can't be written; the ones before stay then. */
@@ -47,5 +49,8 @@ internal class UnsavedTexts(private val file: File) {
 
         /** Those of the plugin [id]. Its files are the phone's own: the text belongs to an editor here, so no backup has them. */
         fun of(context: Context, id: Long) = UnsavedTexts(EditorTexts.unsaved(context, id))
+
+        /** That of the shader [name]. */
+        fun ofShader(context: Context, name: String) = UnsavedTexts(EditorTexts.unsavedShader(context, name))
     }
 }

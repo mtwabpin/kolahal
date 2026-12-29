@@ -14,15 +14,21 @@ import java.io.File
  *   when its plugin is deleted may need them, so they go when it closes, or at the next start ([sweep]).
  *
  * An id is never given to another plugin.
+ *
+ * The shader editor keeps what its last save didn't write too ([unsavedShader]), by the shader's name. It goes with the shader
+ * ([com.mtwabpin.kolahal.shader.Shaders.remove]).
  */
 object EditorTexts {
     private const val UNSAVED = "editor-unsaved"
     private const val DRAFTS = "editor-drafts"
+    private const val UNSAVED_SHADERS = "editor-unsaved-shaders"
 
     /** The id at the start of a file's name: `12.json`, `12.json.part`, `12`. */
     private val ID = Regex("""(\d{1,18})(?:\..*)?""")
 
     fun unsaved(context: Context, id: Long) = File(context.noBackupFilesDir, "$UNSAVED/$id.json")
+
+    fun unsavedShader(context: Context, name: String) = File(context.noBackupFilesDir, "$UNSAVED_SHADERS/$name.json")
 
     fun drafts(context: Context, id: Long) = File(context.noBackupFilesDir, "$DRAFTS/$id")
 

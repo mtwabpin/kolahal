@@ -280,7 +280,7 @@ internal class EditorFiles(
         private const val DELETED_NOTE = "%s was deleted. Its unsaved text stays here, and saving asks first"
 
         /** Stands for a saved copy that isn't the stored one any more: no text has it, so saving finds the change and asks. */
-        private const val CHANGED = "\u0000"
+        internal const val CHANGED = "\u0000"
 
         /**
          * The most text of all files together that goes into the window's saved state, in characters: as much as

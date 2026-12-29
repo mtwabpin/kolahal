@@ -90,6 +90,8 @@ private fun ShaderEditorWindow(vm: ShaderEditorViewModel, onClose: () -> Unit) {
                 onClose()
             },
             stored = stored,
+            unsaved = shader.unsaved,
+            onDiscarded = vm::discarded,
         )
     }
 }

@@ -15,6 +15,7 @@ import androidx.compose.ui.text.TextRange
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.mtwabpin.kolahal.shader.ShaderMeta
 import com.mtwabpin.kolahal.shader.Shaders
+import com.mtwabpin.kolahal.terminal.SaveRequest
 import com.mtwabpin.kolahal.ui.theme.KolahalTheme
 import com.mtwabpin.kolahal.ui.theme.Term
 import org.junit.Assert.assertEquals
@@ -35,7 +36,7 @@ class ShaderEditorTest {
     private var closed: Pair<Boolean, Shaders.Check?>? = null
 
     /** [fails]: the save throws with this message, as [Shaders.save] does for a file too large. */
-    private fun show(check: Shaders.Check? = null, fails: String? = null) {
+    private fun show(check: Shaders.Check? = null, fails: String? = null, unsaved: SaveRequest? = null) {
         compose.setContent {
             KolahalTheme {
                 ShaderEditor(
@@ -47,6 +48,7 @@ class ShaderEditorTest {
                         com.mtwabpin.kolahal.terminal.CodeSave.Done(check = check)
                     },
                     onClose = { done, found -> closed = done to found },
+                    unsaved = unsaved,
                 )
             }
         }
@@ -140,6 +142,18 @@ class ShaderEditorTest {
         assertEquals("Couldn't save: larger than 64 KB", shown())
         assertNull(closed)
         assertEquals("$code\n// more", editor()[SemanticsProperties.EditableText].text)
+    }
+
+    /** A text that the last editor couldn't save is there again, as unsaved text over the stored code, also when that changed since. */
+    @Test
+    fun textThatWasntSavedIsThereAgain() {
+        show(unsaved = SaveRequest("$code\n// mine", base = "$code\n// before an update"))
+        compose.waitUntil(5_000) { shown().isNotEmpty() }
+        assertEquals("Your unsaved text of glow.agsl is here", shown())
+        assertEquals("$code\n// mine", editor()[SemanticsProperties.EditableText].text)
+        compose.onNodeWithContentDescription("Close").performClick()
+        compose.waitUntil(5_000) { closed != null }
+        assertEquals("$code\n// mine", saved)
     }
 
     /** The editor takes no more than a shader's file holds: a longer text isn't taken, and the message says why. */

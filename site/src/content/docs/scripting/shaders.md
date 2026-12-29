@@ -403,7 +403,7 @@ the editor can stay beside home in split screen while you watch the shader there
   without it, and a line in the log says why.
 - When the shader is on, or is your live wallpaper, what you save shows at once.
 - Closing, Back and switching to another app save your changes too. When they can't be saved, the editor stays
-  open and says why.
+  open and says why. If you close its window anyway, your text is there the next time you edit the shader.
 - If the shader changes elsewhere while its editor is open (`shader reload`, an update), the editor shows it as
   it is now when you have no unsaved changes. With unsaved changes, **Save** asks first: **Overwrite** or
   **Reload**. If it is removed, **Save** asks whether to make it again.

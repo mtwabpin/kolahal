@@ -6,6 +6,7 @@ import android.graphics.RuntimeShader
 import android.os.Build
 import androidx.annotation.RequiresApi
 import com.mtwabpin.kolahal.data.Config
+import com.mtwabpin.kolahal.data.EditorTexts
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogKind
@@ -251,6 +252,7 @@ object Shaders {
      * Deletes shader [name], and where it came from ([ShaderStore]). False when there is none. One that was on is off
      * then: a file of the same name that comes later doesn't turn itself on. The photos ([ShaderImages]) of the user's own go
      * too; one from a list, edited or not, finds them again when it is installed. Its parameters stay in any case.
+     * The text that its editor couldn't save goes ([EditorTexts.unsavedShader]).
      */
     fun remove(context: Context, name: String): Boolean {
         val listed = ShaderStore(context).origin(name) != null
@@ -271,6 +273,8 @@ object Shaders {
             if (!listed) ShaderImages.removeAll(context, name)
         }
         load(context)
+        // After [load]: a save of its editor under way sees that the shader is gone, or this comes after it.
+        if (gone) EditorTexts.unsavedShader(context, name).delete()
         return gone
     }
 

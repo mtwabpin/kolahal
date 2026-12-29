@@ -3,6 +3,7 @@ package com.mtwabpin.kolahal.terminal
 
 import android.content.Context
 import com.mtwabpin.kolahal.commands.CommandParsing
+import com.mtwabpin.kolahal.data.EditorTexts
 import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogEntry
 import com.mtwabpin.kolahal.data.LogKind
@@ -505,9 +506,10 @@ class ScriptEdits(context: Context) {
 }
 
 /**
- * A shader open in the editor: its [name] and its [code] as it was read.
+ * A shader open in the editor: its [name], its [code] as it was read, and the text that the editor's last save
+ * didn't write ([unsaved]), or null for none.
  */
-data class ShaderEdit(val name: String, val code: String)
+data class ShaderEdit(val name: String, val code: String, val unsaved: SaveRequest? = null)
 
 /**
  * What the shader editor does with a shader: read it and save it. Its window
@@ -520,7 +522,9 @@ class ShaderEdits(context: Context) {
     /**
      * Shader [name] to edit. Null when there is no such shader, or it can't be read.
      */
-    fun open(name: String): ShaderEdit? = Shaders.source(app, name)?.let { ShaderEdit(name, it) }
+    fun open(name: String): ShaderEdit? = Shaders.source(app, name)?.let { code ->
+        ShaderEdit(name, code, UnsavedTexts.ofShader(app, name).read()?.main?.takeIf { it.text != code })
+    }
 
     /** Shader [name]'s code as it is now. Null when there is none. */
     fun stored(name: String): String? = Shaders.source(app, name)
@@ -533,8 +537,25 @@ class ShaderEdits(context: Context) {
      *
      * Unless [SaveRequest.overwrite] is set, nothing is written when the shader changed since the editor
      * read it ([CodeSave.Changed]), or was removed ([CodeSave.Gone]): saving would make it again.
+     *
+     * A text that wasn't written is kept for the next time the editor opens ([ShaderEdit.unsaved]), but for a shader that
+     * was removed.
      */
     fun save(name: String, request: SaveRequest): CodeSave {
+        val result = compareAndSave(name, request)
+        val left = request.takeIf { result is CodeSave.Changed || result is CodeSave.Failed }
+        runCatching { UnsavedTexts.ofShader(app, name).keep(FilesToSave(left)) }
+        // Removed meanwhile, perhaps before the text was kept: it goes with the shader.
+        if (!Shaders.exists(name)) forget(name)
+        return result
+    }
+
+    /** The text that an earlier save of shader [name] left isn't to come back: it was discarded. */
+    fun forget(name: String) {
+        EditorTexts.unsavedShader(app, name).delete()
+    }
+
+    private fun compareAndSave(name: String, request: SaveRequest): CodeSave {
         if (!request.overwrite) {
             val stored = Shaders.source(app, name) ?: return CodeSave.Gone
             if (stored != request.base && stored != request.text) return CodeSave.Changed(stored)

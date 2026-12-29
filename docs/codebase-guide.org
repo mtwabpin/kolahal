@@ -729,7 +729,7 @@ Going home closes nothing; another script opens another window, and Notes opens 
   files (=lesson.html=, whose dot tells them from modules), as =Script.others= has them. A web file that was changed makes the
   plugin count as edited (=ScriptCatalog.Origin.edited=); a record from before that has no web files, and gets them just before the
   first change (=recordWeb=). A text that can't be saved is kept for the next
-  time the editor opens ([[src:terminal/UnsavedTexts.kt::internal class UnsavedTexts][UnsavedTexts]]).
+  time the editor opens ([[src:terminal/UnsavedTexts.kt::internal class UnsavedTexts][UnsavedTexts]]), and so is a shader's.
 - *Changed elsewhere.* Each save carries the stored code the text is based on (=SaveRequest.base=,
   the editor's saved text). When the stored code is something else now, nothing is written
   (=CodeSave.Changed=) and the editor asks: Overwrite or Reload. The windows read their file again
