@@ -129,10 +129,10 @@ class ReminderActions(context: Context, private val scope: CoroutineScope, priva
         say(if (past) "Reminder already went off\nIt is under Past" else "Reminder was deleted")
     }
 
-    /** Deletes [r] and its alarm, as `remind rm` does, with Undo. */
-    fun cancel(r: Reminder) {
+    /** Deletes [r] and its alarm, as `remind rm` does, with Undo. When nothing was deleted, [kept] runs, on the main thread. */
+    fun cancel(r: Reminder, kept: () -> Unit = {}) {
         scope.launch {
-            val gone = withContext(writes) { saving(NOT_DELETED) { CanceledReminder.cancel(app, r.id) } } ?: return@launch
+            val gone = withContext(writes) { saving(NOT_DELETED) { CanceledReminder.cancel(app, r.id) } } ?: return@launch kept()
             say("Deleted reminder: ${gone.reminder.text}", gone.reminder.opens, undo = { write { gone.putBack(app) } })
         }
     }
@@ -171,10 +171,10 @@ class ReminderActions(context: Context, private val scope: CoroutineScope, priva
         runCatching { Notifier.cancelReminder(app, p.reminder) }
     }
 
-    /** Removes [p] from the history, with Undo. */
-    fun removePast(p: PastReminder) {
+    /** Removes [p] from the history, with Undo. When nothing was removed, [kept] runs, on the main thread. */
+    fun removePast(p: PastReminder, kept: () -> Unit = {}) {
         scope.launch {
-            val gone = withContext(writes) { saving(NOT_REMOVED) { store.removePast(p.id) } } ?: return@launch
+            val gone = withContext(writes) { saving(NOT_REMOVED) { store.removePast(p.id) } } ?: return@launch kept()
             say("Removed from history: ${gone.text}", gone.opens, undo = { write { store.putBack(listOf(gone)) } })
         }
     }

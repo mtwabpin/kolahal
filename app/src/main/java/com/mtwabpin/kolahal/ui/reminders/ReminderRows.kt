@@ -82,7 +82,7 @@ internal const val REMINDER_SWIPE_STRIP = "reminder-swipe-strip"
  * One reminder: its text, and under it its time ([time]) and how it repeats ("18:30 · Every Mon").
  * - A tap edits it ([onEdit]); a long press opens its actions ([onHold], [ReminderActionsSheet]).
  * - A swipe to the right snoozes it 10 minutes ([onSnooze]); one to the left deletes it
- *   ([onDelete], with Undo), as [SwipeRow] says.
+ *   ([onDelete], with Undo), as [SwipeRow] says. What [onDelete] is given brings the row back.
  * - Screen readers get both as actions.
  */
 @Composable
@@ -95,7 +95,7 @@ internal fun ReminderRow(
     onEdit: () -> Unit,
     onHold: () -> Unit,
     onSnooze: () -> Unit,
-    onDelete: () -> Unit,
+    onDelete: (kept: () -> Unit) -> Unit,
 ) {
     val repeat = ReminderGroups.repeatLabel(r)
     SwipeRow(
@@ -122,6 +122,7 @@ internal fun ReminderRow(
  *   ([onHold], [PastActionsSheet]).
  * - A swipe to the right reminds again in 10 minutes ([onRemind]); one to the left removes it from
  *   the history ([onRemove], with Undo), as a reminder's row snoozes and deletes ([SwipeRow]).
+ *   What [onRemove] is given brings the row back.
  */
 @Composable
 internal fun PastReminderRow(
@@ -132,7 +133,7 @@ internal fun PastReminderRow(
     onAgain: () -> Unit,
     onHold: () -> Unit,
     onRemind: () -> Unit,
-    onRemove: () -> Unit,
+    onRemove: (kept: () -> Unit) -> Unit,
 ) {
     SwipeRow(
         shapes = shapes,
@@ -162,7 +163,8 @@ internal fun PastReminderRow(
  * ([onClick]) and a long press ([onHold], said as [holdLabel]).
  * - A swipe to the right acts ([onRight], said as [right]) once past a short way
  *   ([SHORT_SWIPE_DP]), and the row springs back. One to the left acts ([onLeft], said as [left])
- *   past a third of its width, and the row slides out. Right and left are the screen's, as the
+ *   past a third of its width, and the row slides out. [onLeft] calls what it is given when the row
+ *   stays (the write failed), and the row slides back. Right and left are the screen's, as the
  *   finger moves, as a log line's and a feed item's are. While the row moves, a strip under it says
  *   what letting go does.
  * - Screen readers get both as actions, and [state] when there is one.
@@ -178,7 +180,7 @@ private fun SwipeRow(
     onClick: () -> Unit,
     onHold: () -> Unit,
     onRight: () -> Unit,
-    onLeft: () -> Unit,
+    onLeft: (kept: () -> Unit) -> Unit,
     supporting: String,
     state: String? = null,
     content: @Composable () -> Unit,
@@ -229,7 +231,7 @@ private fun SwipeRow(
                 .semantics {
                     customActions = listOf(
                         CustomAccessibilityAction(right) { onRight(); true },
-                        CustomAccessibilityAction(left) { onLeft(); true },
+                        CustomAccessibilityAction(left) { onLeft {}; true },
                     )
                     if (state != null) stateDescription = state
                 }
@@ -252,7 +254,7 @@ private fun SwipeRow(
                                         // slide waits for frames, which don't come while the window is stopped
                                         // (the screen off, another app on top), and a window closed first would
                                         // lose it. Then the row slides out the way it was swiped.
-                                        toLeft()
+                                        toLeft { scope.launch { pull.animateTo(0f) } }
                                         pull.animateTo(-rowWidth.toFloat())
                                     }
 

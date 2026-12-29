@@ -619,6 +619,37 @@ class RemindersScreenTest {
         waitUntil("its alarm, set again") { alarmSet(r.id) }
     }
 
+    /** Swipes the row tagged [tag] away while the storage is full: the page [says] so, and the row slides back. */
+    private fun staysAfterASwipe(tag: String, says: String) {
+        fun place() = compose.onNodeWithTag(tag).fetchSemanticsNode().positionInRoot.x
+        val before = place()
+        compose.onNodeWithTag(tag).performTouchInput { swipeLeft(startX = right - 10f, endX = left + 10f) }
+        compose.waitForText("$says\nThe phone's storage is full")
+        compose.waitFor("$tag is back") {
+            place() == before && compose.onAllNodesWithTag(REMINDER_SWIPE_STRIP, useUnmergedTree = true).fetchSemanticsNodes().isEmpty()
+        }
+    }
+
+    /** One that can't be deleted (the phone's storage is full) stays, and so does its row. */
+    @Test
+    fun aRowThatCantBeDeletedSlidesBack() {
+        val r = store.add(System.currentTimeMillis() + 2 * 3_600_000L, "$MARK swipe full")
+        show()
+        scrollTo(hasTestTag("reminder-${r.id}"))
+        storageFull(app, "reminders", MARK, deletes = true) { staysAfterASwipe("reminder-${r.id}", "Couldn't delete the reminder") }
+        assertEquals(r, store.byId(r.id))
+    }
+
+    /** A past one, too. */
+    @Test
+    fun aPastRowThatCantBeRemovedSlidesBack() {
+        val p = past("swipe full")
+        show()
+        openPast(p)
+        storageFull(app, ReminderStore.PAST, MARK, deletes = true) { staysAfterASwipe("reminder-past-${p.id}", "Couldn't change the history") }
+        assertEquals(p, store.pastById(p.id))
+    }
+
     /** A swipe to the left that stops short of a third deletes nothing. */
     @Test
     fun aShortSwipeLeftDeletesNothing() {

@@ -180,7 +180,7 @@ internal fun RemindersScreen(vm: RemindersViewModel, onClose: () -> Unit) {
                             onEdit = { editing = r },
                             onHold = { holding = r },
                             onSnooze = { actions.snooze(r, 10) },
-                            onDelete = { actions.cancel(r) },
+                            onDelete = { kept -> actions.cancel(r, kept) },
                         )
                     }
                 }
@@ -203,7 +203,7 @@ internal fun RemindersScreen(vm: RemindersViewModel, onClose: () -> Unit) {
                         onAgain = { again = p },
                         onHold = { holdingPast = p },
                         onRemind = { actions.remindIn(p, 10) },
-                        onRemove = { actions.removePast(p) },
+                        onRemove = { kept -> actions.removePast(p, kept) },
                     )
                 }
             }
