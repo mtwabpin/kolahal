@@ -79,7 +79,7 @@ object ShaderCard {
     fun start(slider: WidgetSpec.ShaderSlider, meta: ShaderMeta?, params: Map<String, String>): Float {
         val given = params[slider.param]
         val param = meta?.params?.firstOrNull { it.name == slider.param }
-        val at = slider.value ?: given?.let { param?.parse(it) ?: it.toFloatOrNull() } ?: param?.default ?: slider.min
+        val at = slider.value ?: given?.let { param?.parse(it) ?: it.toFloatOrNull()?.takeIf(Float::isFinite) } ?: param?.default ?: slider.min
         return at.coerceIn(slider.min, slider.max)
     }
 

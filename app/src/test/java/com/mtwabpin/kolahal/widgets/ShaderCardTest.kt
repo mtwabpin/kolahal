@@ -63,6 +63,8 @@ class ShaderCardTest {
         assertEquals("before the header is read", 0.3f, ShaderCard.start(amp, null, mapOf("amp" to "0.3")))
         assertEquals(0.5f, ShaderCard.start(amp, meta, emptyMap()))
         assertEquals("at its end", 0.2f, ShaderCard.start(amp, meta, mapOf("amp" to "0")))
+        // No slider can draw a value that isn't a number: it would end the app.
+        for (text in listOf("NaN", "Infinity", "-Infinity")) assertEquals(text, amp.min, ShaderCard.start(amp, null, mapOf("amp" to text)))
     }
 
     @Test
