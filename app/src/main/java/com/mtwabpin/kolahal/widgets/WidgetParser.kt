@@ -9,6 +9,7 @@ import com.mtwabpin.kolahal.script.ScriptMeta
 import com.mtwabpin.kolahal.shader.ShaderMeta
 import com.mtwabpin.kolahal.shader.ShaderParam
 import java.time.LocalDate
+import kotlin.math.abs
 
 /**
  * Reads the description a script hands to `widget.show` (a Lua table or a JavaScript object) into
@@ -184,6 +185,10 @@ object WidgetParser {
     const val MIN_OPTIONS = 2
     const val MAX_OPTIONS = 6
     const val MAX_PARTS = 6
+
+    /** A counter's numbers are below [COUNTER_BELOW], and its step is at least [COUNTER_STEP], the last decimal its card writes. */
+    const val COUNTER_BELOW = 1e12
+    const val COUNTER_STEP = 0.0001
 
     /** A trip keeps its first [MAX_FACTS] facts. A stop's code has [MAX_STOP_CODE] characters: "LIS". */
     const val MAX_FACTS = 4
@@ -562,25 +567,32 @@ object WidgetParser {
     /**
      * A number and what its two buttons do to it: `step` above 0, `min` below `max`, and a `goal` above
      * 0. The value is held between `min` and `max`. The card's `tap` is what a press runs, with the
-     * new number after its args, so it has args and no form.
+     * new number after its args, so it has args and no form. A number the card can't count with is an
+     * error ([COUNTER_BELOW], [COUNTER_STEP]).
      */
     private fun counter(t: Table, base: WidgetBase): WidgetSpec.Counter {
         val value = t.exact("value", "a number") ?: t.fail("value is needed: the number to show")
         val step = t.exactAbove0("step") ?: 1.0
         val min = t.exact("min", "a number")
         val max = t.exact("max", "a number")
+        val goal = t.exactAbove0("goal")
         if (min != null && max != null && min >= max) t.fail("min must be below max")
+        val held = value.coerceIn(min ?: -Double.MAX_VALUE, max ?: Double.MAX_VALUE)
+        for ((key, n) in listOf("value" to held, "step" to step, "min" to min, "max" to max, "goal" to goal)) {
+            if (n != null && abs(n) >= COUNTER_BELOW) t.failOnShow("$key is too large for a counter: give a number of up to 12 digits")
+        }
+        if (step < COUNTER_STEP) t.failOnShow("step must be 0.0001 or more")
         base.tap?.let {
             if (it.args == null) t.fail("tap must be { args }, not { url }: − and + run this plugin with the new number")
             if (it.form != null) t.fail("tap takes no form on a counter: − and + run this plugin with the new number")
         }
         return WidgetSpec.Counter(
             base,
-            value = value.coerceIn(min ?: -Double.MAX_VALUE, max ?: Double.MAX_VALUE),
+            value = held,
             step = step,
             min = min,
             max = max,
-            goal = t.exactAbove0("goal"),
+            goal = goal,
             unit = t.text("unit", MAX_UNIT),
             label = t.label("label", MAX_LABEL),
         )

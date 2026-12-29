@@ -173,6 +173,16 @@ class WidgetKindsParserTest {
         assertEquals("widget: step must be a number above 0, not 0", refused(WidgetKind.COUNTER, "value" to 1, "step" to 0))
         assertEquals("widget: goal must be a number above 0, not -2", refused(WidgetKind.COUNTER, "value" to 1, "goal" to -2))
         assertEquals("widget: min must be below max", refused(WidgetKind.COUNTER, "value" to 1, "min" to 5, "max" to 5))
+        // The card has no digits for these: it would say 0, and + would send 1.
+        for (field in listOf("value", "min", "max", "goal", "step")) assertEquals(
+            "widget: $field is too large for a counter: give a number of up to 12 digits",
+            refused(WidgetKind.COUNTER, *(mapOf<String, Any>("value" to 1) + (field to if (field == "min") -1e12 else 1e12)).toList().toTypedArray()),
+        )
+        assertEquals("widget: step must be 0.0001 or more", refused(WidgetKind.COUNTER, "value" to 1, "step" to 0.00001))
+        assertEquals(999_999_999_999.0, (parse(WidgetKind.COUNTER, "value" to 999_999_999_999L, "step" to 0.0001) as WidgetSpec.Counter).value, 0.0)
+        // One an older version stored still reads back.
+        val large = WidgetSpec.Counter(WidgetBase(), 1e12)
+        assertEquals(large, WidgetJson.decode(WidgetJson.encode(large)))
         assertEquals(
             "widget: tap must be { args }, not { url }: − and + run this plugin with the new number",
             refused(WidgetKind.COUNTER, "value" to 1, "tap" to mapOf("url" to "https://example.com")),

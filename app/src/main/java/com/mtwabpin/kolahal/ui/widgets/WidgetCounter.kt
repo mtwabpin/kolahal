@@ -39,6 +39,7 @@ import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
+import com.mtwabpin.kolahal.widgets.WidgetParser
 import com.mtwabpin.kolahal.widgets.WidgetSizes
 import com.mtwabpin.kolahal.widgets.WidgetSpec
 import com.mtwabpin.kolahal.widgets.WidgetTap
@@ -66,12 +67,9 @@ internal object CounterNumbers {
     /** The most decimals a number keeps. */
     private const val DECIMALS = 4
 
-    /** A number as large as this has no use on a card, and its digits would not be exact. */
-    private const val TOO_LARGE = 1e12
-
     /** [n] with up to [DECIMALS] decimals, and none that are needless: 5.0 is 5. Null for one too large to show. */
     fun exact(n: Double?): BigDecimal? =
-        n?.takeIf { it.isFinite() && abs(it) < TOO_LARGE }?.let { trimmed(BigDecimal.valueOf(it).setScale(DECIMALS, RoundingMode.HALF_UP)) }
+        n?.takeIf { it.isFinite() && abs(it) < WidgetParser.COUNTER_BELOW }?.let { trimmed(BigDecimal.valueOf(it).setScale(DECIMALS, RoundingMode.HALF_UP)) }
 
     /** [n] without needless zeros at its end: 6.0 is 6, and 100 stays 100. */
     fun trimmed(n: BigDecimal): BigDecimal = n.stripTrailingZeros().let { if (it.scale() < 0) it.setScale(0) else it }
