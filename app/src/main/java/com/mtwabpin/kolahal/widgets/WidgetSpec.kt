@@ -664,7 +664,7 @@ sealed interface WidgetSpec {
 
     /**
      * Kind `terminal`: the newest [lines] a program wrote, the oldest first, each with the styles a
-     * card draws ([StyledText.inline]). While it is [running], a cursor blinks after the last one.
+     * card draws ([StyledText.inline]). While it is [running], a cursor is after the last one.
      */
     data class Terminal(override val base: WidgetBase, val lines: List<String>, val running: Boolean = false) : WidgetSpec
 

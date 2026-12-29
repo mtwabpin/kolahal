@@ -18,6 +18,7 @@ import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MotionScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -28,6 +29,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalCursorBlinkEnabled
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.sp
@@ -634,15 +636,18 @@ fun applyTermSettings(
 fun darkTheme(config: Config, phone: Configuration): Boolean =
     config[Keys.THEME_ALWAYS_DARK] || (phone.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
 
-/** The terminal's Material theme: the palette's colors ([termScheme]), with the Expressive motion of the GUI screens ([GuiTheme]). */
+/**
+ * The terminal's Material theme: the palette's colors ([termScheme]), with the Expressive motion of the GUI screens ([GuiTheme]).
+ * No text field's cursor blinks in it: home's prompt has the focus all day, and each blink would draw all of home again, and
+ * with it the shader over home.
+ */
 @Composable
 fun KolahalTheme(content: @Composable () -> Unit) {
     val p = Term.palette
     MaterialExpressiveTheme(
         motionScheme = MotionScheme.expressive(),
         colorScheme = remember(p) { termScheme(p) },
-        content = content,
-    )
+    ) { CompositionLocalProvider(LocalCursorBlinkEnabled provides false, content) }
 }
 
 /**

@@ -1,11 +1,6 @@
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,7 +21,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
@@ -48,7 +42,7 @@ internal const val TERMINAL_CURSOR_TAG = "terminal-cursor"
  * `terminal`: the newest lines that fit, in the terminal's own font, each on one line with its styles
  * ([cardText]). A longer line ends in "…"; in a tall, narrow card ([NarrowCard]) it goes on, to [WRAP_LINES] at most.
  * - A large card has its icon and its name over them.
- * - While the program is [running][WidgetSpec.Terminal.running], a cursor blinks after the last line.
+ * - While the program is [running][WidgetSpec.Terminal.running], a cursor is after the last line.
  */
 @Composable
 internal fun TerminalBody(spec: WidgetSpec.Terminal, box: WidgetSizes.Box) {
@@ -131,16 +125,13 @@ internal fun newestShown(lines: List<Int>, room: Int): Int {
     return lines.reversed().takeWhile { used += it; used <= room }.size.coerceAtLeast(minOf(1, lines.size))
 }
 
-/** The block after the last line. It blinks while the card can be seen ([cardSeen]) and stands still otherwise. */
+/** The block after the last line. */
 @Composable
 private fun TerminalCursor(color: Color, small: Boolean) {
-    val blink = if (!cardSeen()) null else rememberInfiniteTransition(label = "cursor")
-        .animateFloat(1f, 0.1f, infiniteRepeatable(tween(650), RepeatMode.Reverse), label = "cursor")
     Box(
         Modifier
             .padding(start = 3.dp)
             .size(if (small) 5.dp else 7.dp, if (small) 10.dp else 14.dp)
-            .graphicsLayer { alpha = blink?.value ?: 1f }
             .background(color, RoundedCornerShape(1.dp))
             .testTag(TERMINAL_CURSOR_TAG)
     )

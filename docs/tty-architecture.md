@@ -111,9 +111,8 @@ setting previews in TTY as well. The keys that exist besides it:
   grid of their own (`WithTtyFrame`), and the grid's selector stays under the shader with the log.
 - `screen.shader`, `screen.saver` and `screen.saver-after`.
 
-The prompt's cursor is always a block that blinks every 530 ms while the prompt has focus, the
-window has focus and home is started, and stands still when Android's animator scale is 0. `boot`
-runs only as a command.
+The prompt's cursor is always a block, shown while the prompt has the focus. It doesn't blink: each
+blink would draw the page again, and a shader with it. `boot` runs only as a command.
 
 ### 1.5 Packages
 
@@ -279,7 +278,7 @@ other character is squeezed or centered in its cells.
   invalidation of ours, and memory stays flat.
 - The painter takes no selection, marks or pressed target: search marks are cells' styles, and a
   pressed target or a highlighted line is painted on the surface color by the composable that
-  holds the block. Only the prompt's cursor blinks (`ui/tty/TtyPrompt.kt`, 530 ms).
+  holds the block. No cursor blinks.
 
 ### 2.7 Scrolling and the list
 
@@ -388,9 +387,8 @@ path are the GUI's. Its own text and cursor are transparent.
 (the key bar toggle); the `$` is the quick actions target (`prompt-quick`). The text field under
 the cells is as wide as its text, in the grid's font stretched to the cells (`gridTextStyle`), with
 its own text, cursor and selection clear, and it is moved by whole cells to keep the cursor in
-view, so the selection handles sit on the drawn text. The cursor is always a block that blinks
-every 530 ms while the prompt and the window have focus and home is started; behind another app or
-under a dialog it stands still. Selecting and the selection's handles are the field's own.
+view, so the selection handles sit on the drawn text. The cursor is always a block, shown
+while the prompt has the focus; it doesn't blink. Selecting and the selection's handles are the field's own.
 `prompt.height` is the row's height in dp (at least a cell); `prompt.bottom-padding` is space under
 home, as in the GUI.
 

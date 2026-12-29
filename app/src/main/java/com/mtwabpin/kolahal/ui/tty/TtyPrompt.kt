@@ -1,7 +1,6 @@
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.tty
 
-import android.provider.Settings
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
@@ -15,7 +14,6 @@ import androidx.compose.foundation.text.selection.TextSelectionColors
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -43,11 +41,9 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInWindow
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
@@ -64,9 +60,6 @@ import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.lifecycle.repeatOnLifecycle
 import com.mtwabpin.kolahal.terminal.Ghost
 import com.mtwabpin.kolahal.terminal.Ink
 import com.mtwabpin.kolahal.terminal.KeyBarKey
@@ -86,11 +79,7 @@ import com.mtwabpin.kolahal.ui.theme.ScreenCorners
 import com.mtwabpin.kolahal.ui.theme.Term
 import com.mtwabpin.kolahal.ui.theme.cornerX
 import com.mtwabpin.kolahal.ui.theme.windowBottomCorners
-import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
-
-/** How long the block cursor shows, and then doesn't, while it blinks. */
-private const val BLINK_MS = 530L
 
 /** Room kept clear past what a rounded corner hides, as the header keeps at the top. */
 private val CORNER_GAP = 4.dp
@@ -220,30 +209,6 @@ internal fun TtyPrompt(
     val off = remember(text, selStart, selEnd, comp, first, frame, keyBarOn, lead, trail, rest, lit) {
         PromptCells.row(text, selStart, selEnd, cursor = false, ghost = rest, lit = lit, first = first, cols = frame.cols, keyBarOn = keyBarOn, compStart = comp?.start ?: -1, compEnd = comp?.end ?: -1, lead = lead, trail = trail)
     }
-    // The cursor blinks while the prompt has the focus, and stays on while typing. It stands still
-    // when the phone's animations are off, while a dialog or a sheet has the window's focus, and
-    // while home is behind another app.
-    val context = LocalContext.current
-    val still = remember(context) {
-        runCatching { Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }.getOrDefault(false)
-    }
-    val windowFocused = LocalWindowInfo.current.isWindowFocused
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
-    var blink by remember { mutableStateOf(true) }
-    LaunchedEffect(focused, windowFocused, value) {
-        blink = true
-        if (!focused || !windowFocused || still) return@LaunchedEffect
-        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            try {
-                while (true) {
-                    delay(BLINK_MS)
-                    blink = !blink
-                }
-            } finally {
-                blink = true
-            }
-        }
-    }
     var pressed by remember { mutableIntStateOf(-1) }
     val surface = Color(grid.palette.color(Ink.SURFACE))
     val top = (rowH - m.cellH) / 2
@@ -261,7 +226,7 @@ internal fun TtyPrompt(
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onTapPrompt)
             .drawBehind {
                 // Turned around in a right-to-left layout: the `$` on the right, the buttons on the left.
-                val cells: HomeCells = (if (focused && blink) on else off).let { if (layoutDirection == LayoutDirection.Rtl) it.mirrored else it }
+                val cells: HomeCells = (if (focused) on else off).let { if (layoutDirection == LayoutDirection.Rtl) it.mirrored else it }
                 cells.spot(pressed)?.let { s ->
                     drawRect(
                         surface,

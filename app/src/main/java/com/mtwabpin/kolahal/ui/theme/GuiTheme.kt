@@ -11,6 +11,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.platform.LocalCursorBlinkEnabled
 import androidx.compose.ui.unit.dp
 
 /**
@@ -32,7 +33,8 @@ fun GuiTheme(content: @Composable () -> Unit) {
         colorScheme = scheme,
         motionScheme = MotionScheme.expressive(),
     ) {
-        CompositionLocalProvider(LocalGuiPalette provides palette, content = content)
+        // No blinking cursor, as in [KolahalTheme]: a page can be opened without that one around it.
+        CompositionLocalProvider(LocalGuiPalette provides palette, LocalCursorBlinkEnabled provides false, content = content)
     }
 }
 

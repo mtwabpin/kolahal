@@ -98,8 +98,7 @@ object PromptCells {
     /**
      * The prompt's row, [cols] wide.
      * - [selStart] to [selEnd]: the selected characters (the end excluded), or where the cursor is
-     *   when they are equal; [cursor] says whether the cursor shows (the prompt has the focus and
-     *   the blink is on).
+     *   when they are equal; [cursor] says whether the cursor shows (the prompt has the focus).
      * - [compStart] to [compEnd]: the characters the keyboard is still composing; -1 for none.
      * - [first]: the first column of the text that shows ([scroll]).
      * - [keyBarOn]: the key bar's button in the accent color, else muted.

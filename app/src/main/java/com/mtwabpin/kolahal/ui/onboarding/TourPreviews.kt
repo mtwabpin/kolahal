@@ -3,7 +3,6 @@ package com.mtwabpin.kolahal.ui.onboarding
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.InfiniteTransition
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -218,18 +217,11 @@ private fun CommandLine(text: String, time: String? = null) {
 }
 
 /**
- * The prompt: `$`, the typed text and a blinking caret. With [onQuick], the `$` is a target to tap,
+ * The prompt: `$`, the typed text and the caret. With [onQuick], the `$` is a target to tap,
  * in a softly pulsing ring, as on home where it opens quick actions.
  */
 @Composable
 private fun PreviewPrompt(text: String, enter: Boolean = false, onQuick: (() -> Unit)? = null) {
-    val blink = rememberInfiniteTransition(label = "caret")
-    val caret by blink.animateFloat(
-        1f,
-        0f,
-        infiniteRepeatable(tween(530), RepeatMode.Reverse),
-        label = "caret"
-    )
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
@@ -237,15 +229,13 @@ private fun PreviewPrompt(text: String, enter: Boolean = false, onQuick: (() -> 
             .height(40.dp)
             .padding(start = if (onQuick != null) 4.dp else 12.dp, end = 12.dp),
     ) {
-        if (onQuick != null) QuickDollar(blink, onQuick)
+        if (onQuick != null) QuickDollar(onQuick)
         else Text("$ ", style = Term.text.copy(color = Term.prompt, fontWeight = FontWeight.Bold))
         Text(text, style = Term.text.copy(color = Term.fg), maxLines = 1)
-        // The caret alpha is read only when the layer draws, so the blink does not recompose the prompt on every frame.
         Box(
             Modifier
                 .width(2.dp)
                 .height((Term.fontSize + 4).dp)
-                .graphicsLayer { alpha = caret; clip = true }
                 .background(Term.prompt)
         )
         Spacer(Modifier.weight(1f))
@@ -270,13 +260,13 @@ private fun PreviewPrompt(text: String, enter: Boolean = false, onQuick: (() -> 
 }
 
 /**
- * The prompt's `$` as a target: a 40 dp touch area with a ring around the `$` that pulses with
- * [transition] (the caret's), read only when the layer draws. A screen reader hears "Quick actions",
+ * The prompt's `$` as a target: a 40 dp touch area with a ring around the `$` that pulses, read only
+ * when the layer draws. A screen reader hears "Quick actions",
  * as on home's prompt.
  */
 @Composable
-private fun QuickDollar(transition: InfiniteTransition, onQuick: () -> Unit) {
-    val pulse by transition.animateFloat(
+private fun QuickDollar(onQuick: () -> Unit) {
+    val pulse by rememberInfiniteTransition(label = "ring").animateFloat(
         1f,
         0.35f,
         infiniteRepeatable(tween(900), RepeatMode.Reverse),

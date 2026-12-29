@@ -224,7 +224,7 @@ class HomeCellsTest {
         assertEquals(Ink.FG, cells.style(4).fg)
         assertFalse(cells.style(5).has(CellStyle.INVERSE))
         assertFalse(cells.style(10).has(CellStyle.INVERSE))
-        // The cursor off, as it blinks: the same text. Once letting go takes it, in the typed text's color.
+        // The cursor off, as without the focus: the same text. Once letting go takes it, in the typed text's color.
         assertFalse(PromptCells.row("to", 2, 2, cursor = false, first = 0, cols = 24, keyBarOn = false, ghost = "do").style(4).has(CellStyle.INVERSE))
         assertEquals(Ink.FG, PromptCells.row("to", 2, 2, cursor = true, first = 0, cols = 24, keyBarOn = false, ghost = "do", lit = true).style(5).fg)
 

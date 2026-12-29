@@ -44,7 +44,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -58,9 +57,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
@@ -71,10 +68,8 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalCursorBlinkEnabled
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -91,7 +86,6 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.ui.LeftToRight
@@ -101,11 +95,8 @@ import com.mtwabpin.kolahal.ui.openIn
 import com.mtwabpin.kolahal.ui.noAutofill
 import com.mtwabpin.kolahal.ui.theme.Term
 import com.mtwabpin.kolahal.ui.theme.cutoutSafePadding
-import kotlin.math.floor
-import kotlin.math.round
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -117,9 +108,6 @@ private const val WINDOW_FROM = 20_000
 /** How many lines are colored above and below the view, and how close the view can come to the edge of that range before it moves. */
 private const val WINDOW_SPAN = 150
 private const val WINDOW_MARGIN = 50
-
-/** How long the caret stays visible, then hidden, in each blink. Same timing as the text field's own caret. */
-private val CARET_BLINK = 500.milliseconds
 
 /** The most a tab can move the text forward: Android's tab stops are 20 pixels apart. */
 private const val TAB_PX = 20f
@@ -663,9 +651,7 @@ internal fun CodeEditor(
                                 value = value,
                                 onValueChange = state::edit,
                                 textStyle = Term.code,
-                                // Hide the field's own caret: it is drawn with the text, so each blink redrew
-                                // the whole text. [EditorCaret] draws it over the text instead.
-                                cursorBrush = SolidColor(Color.Unspecified),
+                                cursorBrush = SolidColor(Term.prompt),
                                 visualTransformation = highlighter,
                                 onTextLayout = {
                                     layout = it
@@ -676,7 +662,6 @@ internal fun CodeEditor(
                                     Box(propagateMinConstraints = true) {
                                         EditorMarks(highlights, state.flashLine, { flashFade.value }) { layout }
                                         field()
-                                        EditorCaret(value, { layout }, state.focused, Term.prompt)
                                     }
                                 },
                                 keyboardOptions = KeyboardOptions(
@@ -835,81 +820,6 @@ internal fun CodeEditor(
             gotoLine(line)
         }
     }
-}
-
-/**
- * The editor's caret, in its own layer over the text, so a blink redraws only the caret and not the
- * whole text. It looks like the text field's own caret:
- * - 2 dp wide, at the cursor;
- * - shown at once after a change, then blinking every 500 ms;
- * - visible only while the editor and its window have focus and nothing is selected.
- *
- * The layer is as big as the text, and takes its size from the text's [layout]. It must not be
- * given that size as a fixed one (`matchParentSize`). Compose keeps a fixed width and height
- * together in 31 bits, so it can't hold:
- * - a text that is both wide and long (on a usual phone, a line of 400 characters in a file of 1,500 lines);
- * - any text taller than 262,142 pixels (there, about 5,000 lines).
- */
-@Composable
-private fun EditorCaret(
-    value: TextFieldValue,
-    layout: () -> TextLayoutResult?,
-    focused: Boolean,
-    color: Color
-) {
-    val blinks = LocalCursorBlinkEnabled.current
-    val show = LocalWindowInfo.current.isWindowFocused && focused && value.selection.collapsed
-    var alpha by remember { mutableFloatStateOf(0f) }
-    if (show) {
-        LaunchedEffect(value.text, value.selection, blinks) {
-            try {
-                alpha = 1f
-                if (!blinks) awaitCancellation()
-                while (true) {
-                    delay(CARET_BLINK)
-                    alpha = 0f
-                    delay(CARET_BLINK)
-                    alpha = 1f
-                }
-            } finally {
-                alpha = 0f
-            }
-        }
-    }
-    Box(
-        Modifier
-            .graphicsLayer()
-            .drawBehind {
-                val a = alpha
-                if (!show || a == 0f) return@drawBehind
-                val result = layout() ?: return@drawBehind
-                val rect = result.getCursorRect(
-                    value.selection.start.coerceIn(
-                        0,
-                        result.layoutInput.text.length
-                    )
-                )
-                val width = floor(2.dp.toPx()).coerceAtLeast(1f)
-                val x = (rect.left + width / 2)
-                    .coerceAtMost(size.width - width / 2)
-                    .coerceAtLeast(width / 2)
-                    // Draw an odd width at the middle of a pixel, so it isn't blurred.
-                    .let { if (width.toInt() % 2 == 1) floor(it) + 0.5f else round(it) }
-                drawLine(
-                    color,
-                    Offset(x, rect.top),
-                    Offset(x, rect.bottom),
-                    strokeWidth = width,
-                    alpha = a
-                )
-            }
-            // The text is measured before this, in the same pass, so its layout is the current one.
-            .layout { measurable, _ ->
-                val text = layout()?.size ?: IntSize.Zero
-                val placeable = measurable.measure(Constraints.fixed(0, 0))
-                layout(text.width, text.height) { placeable.place(0, 0) }
-            },
-    )
 }
 
 /**
