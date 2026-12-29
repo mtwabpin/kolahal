@@ -14,6 +14,9 @@ import java.io.File
  * - Home reads them at a start and at each return ([com.mtwabpin.kolahal.CrashReports.announce]). A crash report names
  *   the plugins ([names]), and a plugin whose last recorded run is older says that this one was stopped ([record]).
  *
+ * - A plugin that is followed may clear its line and set it again in one run, so home asks whether one goes on
+ *   ([goesOn], [LineFollower]).
+ *
  * That is all they do. A process that ended names no culprit, so no plugin is switched off for it.
  */
 internal class RunMarks(private val dir: File, private val pid: Int, private val alive: (pid: Int) -> Boolean) {
@@ -30,6 +33,12 @@ internal class RunMarks(private val dir: File, private val pid: Int, private val
         val (pid, id, at) = NAME.matchEntire(file.name)?.destructured ?: return@mapNotNull null
         Left(pid.toInt(), id.toLong(), at.toLong(), file)
     }.filter { !alive(it.pid) }.sortedBy { it.at }
+
+    /** Whether a run of the plugin [id] goes on now. */
+    fun goesOn(id: Long): Boolean = dir.list().orEmpty().any { name ->
+        val (pid, of) = NAME.matchEntire(name)?.destructured ?: return@any false
+        of.toLong() == id && alive(pid.toInt())
+    }
 
     /** Deletes those of [left] that began over [KEPT_MS] before [now]. Android may say why a process ended a moment after it did. */
     fun forget(left: List<Left>, now: Long) = left.forEach { if (now - it.at !in 0 until KEPT_MS) it.file.delete() }

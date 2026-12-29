@@ -30,6 +30,7 @@ internal class FollowCommands(context: Context, private val background: (String,
         if (!FollowedNotification.canPost(context)) {
             return fix("Notifications are off\n${script.name} isn't followed: its line shows as a notification\nTap to allow them", "allow send-notifications")
         }
+        val wish = follower.wishes.incrementAndGet()
         val line = StatusLines.of(context, script.name)
         when {
             line != null -> start(script, line, ran = false)
@@ -38,14 +39,20 @@ internal class FollowCommands(context: Context, private val background: (String,
             else -> background("follow") {
                 val run = ScriptScheduler.runIfOn(context, script, emptyList(), mapOf("name" to ScriptScheduler.EVERY))
                 runBlocking { ScriptScheduler.waitForEnd(context, run, ScriptWorker.MAX_TIMEOUT_MS + 30_000) }
+                // `unfollow`, or another `follow`, came while it ran: that counts.
                 val set = StatusLines.of(context, script.name)
-                if (set != null) start(script, set, ran = true) else noLine(script, "It set no status line when it ran")
+                when {
+                    follower.wishes.get() != wish -> Unit
+                    set != null -> start(script, set, ran = true)
+                    else -> noLine(script, "It set no status line when it ran")
+                }
             }
         }
     }
 
     fun unfollow(args: List<String>) {
         if (args.isNotEmpty()) return usage("unfollow")
+        follower.wishes.incrementAndGet()
         val f = follower.stop() ?: return info(NOTHING)
         info("Stopped following ${f.name}", LogContext.of(LogContext.SCRIPT to f.name))
     }

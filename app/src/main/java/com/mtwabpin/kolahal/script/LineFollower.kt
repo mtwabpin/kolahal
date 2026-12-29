@@ -21,6 +21,7 @@ import com.mtwabpin.kolahal.data.StatusLine
 import com.mtwabpin.kolahal.data.StatusLines
 import com.mtwabpin.kolahal.data.Stores
 import com.mtwabpin.kolahal.notify.FollowedNotification
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -72,6 +73,9 @@ class LineFollower private constructor(private val context: Context) {
     /** Something changed that [look] should see. */
     private val signals = Channel<Unit>(Channel.CONFLATED)
 
+    /** Counts each `follow` and `unfollow`: one that waited for a plugin's run sees by it that you meant something else meanwhile. */
+    internal val wishes = AtomicInteger()
+
     /** Held while what is followed changes and while its notification is posted or taken away, so that none is left behind. */
     private val lock = Any()
     private var started = false
@@ -88,7 +92,7 @@ class LineFollower private constructor(private val context: Context) {
     private var posted: Pair<String, StatusLine>? = null
     private var postedAt = 0L
 
-    /** Since when there is a reason to end: a plugin may clear its line and set it again in one run. */
+    /** Since when there is a reason to end: a plugin may clear its line, or say "Checking…", and set it again in one run. */
     private var endingSince: Long? = null
 
     /** Reads what was followed before the process stopped, and goes on with it. The second call does nothing. */
@@ -201,6 +205,8 @@ class LineFollower private constructor(private val context: Context) {
                 val since = endingSince ?: now.also { endingSince = it }
                 val left = SETTLE_MS - (now - since)
                 if (end != FollowRules.End.TIME && left > 0) return left
+                // The run that did it goes on: what it says at its end counts.
+                if (end in INTERIM && now - since < RUN_MS && RunMarks.of(context).goesOn(f.id)) return SETTLE_MS
                 val name = script?.name ?: f.name
                 forget()
                 logs.add(
@@ -300,6 +306,10 @@ class LineFollower private constructor(private val context: Context) {
 
         /** A reason to end must hold for this long. */
         internal const val SETTLE_MS = 1000L
+
+        /** The ends that a run may take back, and how long one is waited for: a run takes no longer. */
+        private val INTERIM = setOf(FollowRules.End.CLEARED, FollowRules.End.DONE)
+        private const val RUN_MS = ScriptWorker.MAX_TIMEOUT_MS + 30_000L
 
         /** Home says every second what it runs ([homeRuns]): after this long without a word it doesn't. */
         private const val HOME_MS = 3000L

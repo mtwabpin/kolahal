@@ -19,6 +19,7 @@ import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.data.ScriptRepository
 import com.mtwabpin.kolahal.data.StatusLines
 import com.mtwabpin.kolahal.script.LineFollower
+import com.mtwabpin.kolahal.script.ScriptScheduler
 import com.mtwabpin.kolahal.stays
 import com.mtwabpin.kolahal.waitForValue
 import com.mtwabpin.kolahal.waitUntil
@@ -162,6 +163,29 @@ class FollowedLineTest {
         line("fl-one", null)
         gone()
         assertEquals("fl-one ended: one\nStopped following", waitForValue("the log's line") { said("fl-one ended") })
+    }
+
+    /** A plugin that says "Checking…" while it works is still followed when it has its answer. */
+    @Test
+    fun itWaitsForTheRunThatChangedTheLine() {
+        val s = plugin("fl-slow", "status('Checking…') sleep(4) status('done', { refresh = 60 })")
+        line("fl-slow", "before", refresh = 60)
+        commands.run("follow fl-slow")
+        showsTitle("before")
+        ScriptScheduler.refreshPinned(context, s)
+        showsTitle("done")
+        assertNotNull(follower.followed.value)
+        assertNull(said("fl-slow ended"))
+    }
+
+    /** `unfollow` counts while the plugin's first run is still on its way. */
+    @Test
+    fun unfollowEndsAFollowThatWaits() {
+        plugin("fl-late", "sleep(4) status('late')")
+        commands.run("follow fl-late")
+        assertEquals(listOf("Nothing is followed"), commands.run("unfollow"))
+        waitUntil("the run set its line", 30_000) { StatusLines.of(context, "fl-late") != null }
+        stays("it isn't followed") { follower.followed.value == null && shown() == null }
     }
 
     /** Off and deleted clear the line too, but the log gives the plugin as the reason. */

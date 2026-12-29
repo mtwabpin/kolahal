@@ -56,4 +56,17 @@ class RunMarksTest {
         val file = folder.newFile("file")
         assertNull(RunMarks(File(file, "runs"), 10) { false }.begin(id = 1, now = 1))
     }
+
+    /** Whether a plugin runs now: one of a process that is gone doesn't. */
+    @Test
+    fun whetherARunGoesOn() {
+        assertEquals(false, marks(1).goesOn(7))
+        alive += 10
+        val mark = marks(10).begin(id = 7, now = 2_000)!!
+        assertEquals(true, marks(1).goesOn(7))
+        assertEquals(false, marks(1).goesOn(1))
+        mark.delete()
+        marks(20).begin(id = 7, now = 3_000)
+        assertEquals(false, marks(1).goesOn(7))
+    }
 }
