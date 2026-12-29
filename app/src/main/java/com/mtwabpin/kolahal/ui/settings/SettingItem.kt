@@ -296,9 +296,14 @@ internal fun SettingItem(
                                 if (dragging) vm.peek(TerminalViewModel.Peek(key.key, peekTyping))
                                 else if (vm.peek.value?.key == key.key) vm.peek(null)
                             }
-                            // Leaving during a drag (Home, another screen) never finishes the change, so
-                            // drop the preview.
-                            DisposableEffect(key) { onDispose { config.preview(key, null) } }
+                            // Leaving during a drag (Home, Back, another screen) never finishes the change, so
+                            // drop the preview, and home with it.
+                            DisposableEffect(key) {
+                                onDispose {
+                                    config.preview(key, null)
+                                    if (vm.peek.value?.key == key.key) vm.peek(null)
+                                }
+                            }
                             Slider(
                                 state = slider,
                                 onValueChange = {

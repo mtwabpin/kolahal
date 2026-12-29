@@ -19,6 +19,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -74,6 +75,10 @@ internal fun PeekButton(onHold: (Boolean) -> Unit, onTap: () -> Unit, modifier: 
     val hold by rememberUpdatedState(onHold)
     // True once this press has shown home. A new press sets it back.
     var held by remember { mutableStateOf(false) }
+    // True while home shows by this button.
+    var showing by remember { mutableStateOf(false) }
+    // Leaving the page during a hold (Back) ends the effect below before it is told of the release.
+    DisposableEffect(Unit) { onDispose { if (showing) hold(false) } }
     LaunchedEffect(interactions) {
         var wait: Job? = null
         interactions.interactions.collect { i ->
@@ -84,12 +89,14 @@ internal fun PeekButton(onHold: (Boolean) -> Unit, onTap: () -> Unit, modifier: 
                     wait = launch {
                         delay(PEEK_HOLD_MS.milliseconds)
                         held = true
+                        showing = true
                         hold(true)
                     }
                 }
 
                 is PressInteraction.Release, is PressInteraction.Cancel -> {
                     wait?.cancel()
+                    showing = false
                     if (held) hold(false)
                 }
             }

@@ -172,6 +172,36 @@ class SettingsScreenTest {
         }
     }
 
+    /** Back while the eye is held: the page before shows, not home with that page unseen over it. */
+    @Test
+    fun backWhileTheEyeIsHeldEndsTheLookAtHome() {
+        show("look")
+        val eye = compose.onNodeWithContentDescription("Hold to see the home screen")
+        eye.performTouchInput { down(center) }
+        compose.mainClock.advanceTimeBy(400)
+        assertEquals(TerminalViewModel.Peek(null, typing = false), vm.peek.value)
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.waitUntil(10_000) { vm.peek.value == null }
+        compose.waitForIdle()
+        home.assertDoesNotExist()
+    }
+
+    /** Back while a look slider is dragged: as with the eye, and the value isn't saved. */
+    @Test
+    fun backWhileALookSliderIsDraggedEndsTheLookAtHome() {
+        show("log")
+        scrollTo(Keys.LOG_SPACING)
+        compose.onNodeWithTag("slider ${Keys.LOG_SPACING.key}").performTouchInput {
+            down(center)
+            repeat(8) { moveBy(Offset(width / 4f, 0f)) }
+        }
+        compose.waitForIdle()
+        assertEquals(TerminalViewModel.Peek(Keys.LOG_SPACING.key, typing = false), vm.peek.value)
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.waitUntil(10_000) { vm.peek.value == null }
+        assertTrue("the value was saved", config.isDefault(Keys.LOG_SPACING))
+    }
+
     /** The eye floats at the bottom end of a page that has it, within reach of a thumb, and a page without it has no bar. */
     @Test
     fun theEyeIsAtTheBottom() {
