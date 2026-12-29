@@ -4,6 +4,7 @@ package com.mtwabpin.kolahal.ui.notes
 import android.app.Application
 import android.app.Instrumentation
 import android.content.Intent
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assert
@@ -620,18 +621,24 @@ class NotesScreenTest {
     fun theBarIsOneRowWithTheLinkAtItsEnd() {
         val body = "plain\n- read https://example.com/a-rather-long-page-name-that-goes-on-and-on"
         openNote("$MARK links\n$body")
-        cursorAt(2)
-        compose.waitForNode(hasTestTag("note-bullets"))
         fun at(tag: String) = compose.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
-        val (bar, note) = at("note-bar") to at("note-body")
-        assertEquals("the bar's height", with(compose.density) { 48.dp.toPx() }, bar.height, 1.5f)
-        assertEquals(0, compose.onAllNodesWithTag("note-open-link").fetchSemanticsNodes().size)
+        fun places(cursor: Int, links: Int): List<Rect> {
+            cursorAt(cursor)
+            compose.waitFor("$links link buttons") { compose.onAllNodesWithTag("note-open-link").fetchSemanticsNodes().size == links }
+            compose.waitForIdle()
+            return listOf(at("note-bar"), at("note-body"))
+        }
 
-        cursorAt(body.indexOf("example"))
-        compose.waitForNode(hasTestTag("note-open-link"))
-        compose.waitForIdle()
-        assertEquals("the bar", bar, at("note-bar"))
-        assertEquals("the note", note, at("note-body"))
+        // The keyboard may come up between the two and move both: they are read again then.
+        var without = places(2, links = 0)
+        var linked = places(body.indexOf("example"), links = 1)
+        for (again in 1..3) if (without != linked) {
+            without = places(2, links = 0)
+            linked = places(body.indexOf("example"), links = 1)
+        }
+        assertEquals("the bar and the note", without, linked)
+        val bar = linked.first()
+        assertEquals("the bar's height", with(compose.density) { 48.dp.toPx() }, bar.height, 1.5f)
         val row = listOf("note-bullets", "note-numbers", "note-checklist", "note-open-link").map(::at)
         for (b in row) assertTrue("$b isn't in the bar $bar", b.left >= bar.left && b.right <= bar.right && b.top >= bar.top - 1 && b.bottom <= bar.bottom + 1)
         row.zipWithNext().forEach { (a, b) -> assertTrue("$a and $b overlap", a.right <= b.left) }

@@ -19,6 +19,9 @@ internal object OddCards {
     /** A number past what a card's float holds: the parser holds it at the largest there is. */
     private const val HUGE = 1e39
 
+    /** The largest number a counter counts with. A larger one is an error, not content. */
+    private const val MOST_COUNTED = WidgetParser.COUNTER_BELOW - 1
+
     /** A number above 0 that is 0 as a float. */
     private const val TINY = 1e-60
 
@@ -351,9 +354,9 @@ internal object OddCards {
         WidgetKind.COUNTER -> listOf(
             "a number alone" to mapOf("value" to 0),
             "the largest number" to mapOf(
-                "value" to Double.MAX_VALUE, "step" to Double.MAX_VALUE, "min" to -Double.MAX_VALUE, "max" to Double.MAX_VALUE, "goal" to Double.MAX_VALUE,
+                "value" to MOST_COUNTED, "step" to MOST_COUNTED, "min" to -MOST_COUNTED, "max" to MOST_COUNTED, "goal" to MOST_COUNTED,
             ),
-            "the smallest step" to mapOf("value" to 999_999_999_999.0, "step" to Double.MIN_VALUE, "goal" to Double.MIN_VALUE),
+            "the smallest step" to mapOf("value" to MOST_COUNTED, "step" to WidgetParser.COUNTER_STEP, "goal" to WidgetParser.COUNTER_STEP),
         )
 
         WidgetKind.SHARE -> listOf(
