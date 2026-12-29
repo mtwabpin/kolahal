@@ -62,14 +62,16 @@ class CallEvents private constructor(private val context: Context) {
     fun start() {
         if (!hasPermission(context)) return
         if (!observing) {
-            observing = true
-            context.contentResolver.registerContentObserver(
-                CallLog.Calls.CONTENT_URI,
-                true,
-                observer
-            )
+            // Android throws when the app that holds the call log (Contacts Storage) is disabled or removed.
+            observing = runCatching {
+                context.contentResolver.registerContentObserver(
+                    CallLog.Calls.CONTENT_URI,
+                    true,
+                    observer
+                )
+            }.isSuccess
         }
-        check()
+        scanAfter(0)
     }
 
     /**
@@ -79,6 +81,10 @@ class CallEvents private constructor(private val context: Context) {
      */
     fun check(delayMs: Long = 0) {
         if (!observing) return start()
+        scanAfter(delayMs)
+    }
+
+    private fun scanAfter(delayMs: Long) {
         main.removeCallbacks(scanSoon)
         main.postDelayed(scanSoon, delayMs)
     }

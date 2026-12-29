@@ -115,16 +115,18 @@ class ContactsRepository private constructor(private val context: Context) {
         }
         if (!hasPermission()) return
         if (!observing) {
-            observing = true
-            context.contentResolver.registerContentObserver(
-                ContactsContract.Contacts.CONTENT_URI, true,
-                object : ContentObserver(Handler(Looper.getMainLooper())) {
-                    // Sync adapters send bursts of changes. Combine them into one reload.
-                    override fun onChange(selfChange: Boolean) {
-                        if (active) reload(RELOAD_DEBOUNCE_MS) else stale = true
-                    }
-                },
-            )
+            // Android throws when the app that holds the contacts (Contacts Storage) is disabled or removed.
+            observing = runCatching {
+                context.contentResolver.registerContentObserver(
+                    ContactsContract.Contacts.CONTENT_URI, true,
+                    object : ContentObserver(Handler(Looper.getMainLooper())) {
+                        // Sync adapters send bursts of changes. Combine them into one reload.
+                        override fun onChange(selfChange: Boolean) {
+                            if (active) reload(RELOAD_DEBOUNCE_MS) else stale = true
+                        }
+                    },
+                )
+            }.isSuccess
         }
         reload(0)
     }
