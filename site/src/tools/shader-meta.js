@@ -79,24 +79,30 @@ function directives(source) {
 	return tags;
 }
 
-/** What follows each `@param` in the header. */
-function paramLines(source) {
+/** What follows each `@`[directive] in the header, in order. */
+function linesOf(source, directive) {
 	const out = [];
 	for (const line of source.split(/\r\n|\r|\n/)) {
 		const m = DIRECTIVE.exec(line);
-		if (m && m[1].toLowerCase() === 'param') out.push(m[2].trim());
+		if (m && m[1].toLowerCase() === directive) out.push(m[2].trim());
 	}
 	return out;
 }
+const paramLines = (source) => linesOf(source, 'param');
+const imageLines = (source) => linesOf(source, 'image');
+const dataLines = (source) => linesOf(source, 'data');
 
-/** What follows each `@image` in the header, in order. */
-function imageLines(source) {
-	const out = [];
-	for (const line of source.split(/\r\n|\r|\n/)) {
-		const m = DIRECTIVE.exec(line);
-		if (m && m[1].toLowerCase() === 'image') out.push(m[2].trim());
-	}
-	return out;
+/** The most lists of numbers a shader can have, and the most numbers in one (ShaderMeta.Data). */
+const MAX_DATA = 4;
+const MAX_NUMBERS = 64;
+const DATA_LINE = /^([A-Za-z_]\w{0,39})\s+(\d{1,3})$/;
+
+/** The list of numbers a `@data` line says: { name, length }. Null when it can't be read, and for a name that Kolahal sets. */
+export function readData(said) {
+	const m = DATA_LINE.exec(said.trim());
+	if (!m || m[1] === INPUT || m[1] in KNOWN) return null;
+	const length = Number(m[2]);
+	return length >= 1 && length <= MAX_NUMBERS ? { name: m[1], length } : null;
 }
 
 const IMAGE_LINE = /^([A-Za-z_]\w*)(?:\s+(.*))?$/;
@@ -125,7 +131,7 @@ const fps = (said) => { const n = int(said); return n !== null && n >= 1 && n <=
 const settles = (said) => { const n = float(said); return n !== null && n >= MIN_SETTLES && n <= MAX_SETTLES ? n : null; };
 const still = (said) => { const n = float(said); return n !== null && n >= 0 && n <= MAX_STILL ? n : null; };
 
-/** The uniforms [source] declares, in order: { name, type, color, array, floats }. */
+/** The uniforms [source] declares, in order: { name, type, color, array, length, floats }, the length being an array's written as a number. */
 export function uniforms(source) {
 	const out = [];
 	const code = source.replace(COMMENTS, ' ');
@@ -135,7 +141,8 @@ export function uniforms(source) {
 		for (const raw of m[3].split(',').map((s) => s.trim()).filter(Boolean)) {
 			const array = raw.includes('[');
 			const name = (array ? raw.slice(0, raw.indexOf('[')) : raw).trim();
-			out.push({ name, type, color, array, floats: array ? 0 : FLOATS[type] ?? 0 });
+			const length = array ? int(/\[\s*(\d+)\s*\]/.exec(raw)?.[1] ?? '') : null;
+			out.push({ name, type, color, array, length, floats: array ? 0 : FLOATS[type] ?? 0 });
 		}
 	}
 	return out;
@@ -215,6 +222,11 @@ export function parse(source) {
 		.map(readParam)
 		.filter((p) => p && !seen.has(p.name) && seen.add(p.name))
 		.slice(0, MAX_PARAMS);
+	const lists = new Set();
+	const data = dataLines(source)
+		.map(readData)
+		.filter((d) => d && !lists.has(d.name) && lists.add(d.name))
+		.slice(0, MAX_DATA);
 	const all = uniforms(source);
 	const meta = {
 		title: said('name', 'title'),
@@ -222,6 +234,7 @@ export function parse(source) {
 		animated: tags.has('animated') || once !== null,
 		uniforms: all,
 		params,
+		data,
 		once,
 		text: tags.has('text'),
 		fps: tags.has('fps') ? fps(tags.get('fps')) : null,
@@ -235,7 +248,7 @@ export function parse(source) {
 	/** The uniforms Kolahal sets for it, in its order. */
 	meta.sets = all.map((u) => u.name).filter((n) => n in KNOWN || isImage(n));
 	/** The uniforms it declares that nothing sets: each stays 0. */
-	meta.unset = all.map((u) => u.name).filter((n) => n !== INPUT && !(n in KNOWN) && !isImage(n) && !params.some((p) => p.name === n));
+	meta.unset = all.map((u) => u.name).filter((n) => n !== INPUT && !(n in KNOWN) && !isImage(n) && !params.some((p) => p.name === n) && !data.some((d) => d.name === n));
 	meta.pace = pace(meta);
 	return meta;
 }
@@ -290,6 +303,18 @@ export function problems(source) {
 		else if (seen.has(p.name)) out.push(`the parameter '${p.name}' is there twice`);
 		else if (!all.some((u) => u.name === p.name && u.floats === 1)) out.push(`the parameter '${p.name}' needs 'uniform float ${p.name};'`);
 		seen.add(p.name);
+	}
+	const lists = dataLines(source);
+	if (lists.length > MAX_DATA) out.push(`it has ${lists.length} @data lines, and can have ${MAX_DATA}`);
+	const unread = (said) => `'@data ${said}' can't be read: write '@data electrons 8', a name that Kolahal doesn't set and 1 to ${MAX_NUMBERS} numbers`;
+	for (const line of lists) {
+		const d = readData(line);
+		if (!d) out.push(unread(line));
+		else if (image && (d.name === image.name || d.name === image.size)) out.push(unread(d.name));
+		// The parameters' names are in it too.
+		else if (seen.has(d.name)) out.push(`the name '${d.name}' is there twice`);
+		else if (!all.some((u) => u.name === d.name && u.type === 'float' && u.length === d.length)) out.push(`'@data ${d.name}' needs 'uniform float ${d.name}[${d.length}];'`);
+		if (d) seen.add(d.name);
 	}
 	return out;
 }

@@ -605,7 +605,10 @@
 
 		async function syntax(lang: string, name: string, text: string, module = false): Promise<Issue | null> {
 			if (lang === 'lua') {
-				lua ??= import('wasmoon').then(({ LuaFactory }) => new LuaFactory(wasmUrl).createEngine());
+				// A load that failed is forgotten, so the next check tries it again.
+				lua ??= import('wasmoon')
+					.then(({ LuaFactory }) => new LuaFactory(wasmUrl).createEngine())
+					.catch((e) => { lua = null; throw e; });
 				const engine = await lua;
 				engine.global.set('__src', text);
 				engine.global.set('__name', `=${name}`);
@@ -616,7 +619,7 @@
 				return { line: m ? Number(m[1]) : 1, text: `${name}: ${m ? m[2] : message}`, level: 'error', rules: 'syntax' };
 			}
 			if (lang === 'js') {
-				acorn ??= import('acorn');
+				acorn ??= import('acorn').catch((e) => { acorn = null; throw e; });
 				const { parse } = await acorn;
 				try {
 					parse(text, {
@@ -772,6 +775,7 @@
 				? checkShader({ name: typed || undefined, code: text })
 				: checkScript({ name: typed || undefined, code: text, lang, api: (apiNames as any)[lang], modules });
 			const stx: Issue[] = [];
+			let read = true;
 			try {
 				const own = await syntax(lang, name, text);
 				if (own) stx.push(own);
@@ -782,6 +786,8 @@
 				}
 			} catch (e) {
 				console.warn('The syntax check failed', e);
+				read = false;
+				stx.push({ line: 1, text: "The syntax wasn't checked: its checker didn't load. Check your connection, then change something to try again", level: 'warning', rules: 'syntax' });
 			}
 			if (mine !== run) return;
 			const issues: Issue[] = [...stx, ...result.kolahal, ...(mode() === 'library' ? result.library : [])]
@@ -794,7 +800,7 @@
 			];
 			countOut.textContent = parts.length ? parts.join(', ') : 'No problems';
 			countOut.classList.toggle('bad', errors > 0);
-			countOut.classList.toggle('ok', errors === 0);
+			countOut.classList.toggle('ok', errors === 0 && read);
 			log.replaceChildren(...issues.slice(0, SHOWN).map((x) => drawIssue(x, lang === 'agsl' ? name : null)));
 			if (issues.length > SHOWN) log.append(item(`And ${issues.length - SHOWN} more`));
 			drawReads(lang, name, result);
