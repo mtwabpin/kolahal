@@ -41,6 +41,7 @@ Types:
 | `header.temperature.warn` | choice: `android` `40` `never` | `android` | when the `temperature` module turns the warning color: at Android's heat warning, and the error color when Android says it's severe (Android 10 and newer); over 40 °C (104 °F); or never. On the module's page |
 | `header.time.hours` | choice: `clock` `12` `24` | `clock` | whether the `time` module shows 12- or 24-hour time: as `clock.24h` says, or always one of them. On the module's page |
 | `header.time.seconds` | bool | `off` | show seconds in the `time` module. It then changes each second while the home screen is on screen. On the module's page |
+| `header.pinned` | bool | `on` | show the [pinned header](/getting-started/basics/#the-pinned-header), the line under the header with what's playing and the plugins you pinned. When off, it takes no room, and the plugins stay pinned |
 | `header.pinned-seconds` | number 2–60 | `5` | how many seconds each item in the pinned header shows before the next one. Not in Settings |
 | `header.pinned-dots` | number 0–10 | `3` | dots at the end of the pinned header that show which item is on the screen, for up to this many items; a tap on them shows the next one. `0`: never. Not in Settings |
 | `header.pinned-bar-above` | number 0–16 | `5` | space (dp) between the pinned header's text and its progress bar. Not in Settings |
@@ -269,6 +270,7 @@ the start, that were only renamed, or that were removed later aren't listed. The
 
 | Version | Options |
 | --- | --- |
+| 1.23.0 | `header.pinned` (`on`) |
 | 1.21.0 | `log.source-chips` (`off`) |
 | 1.20.0 | `prompt.ghost` (`on`) |
 | 1.19.0 | `agenda.todos` (`on`), `suggestions.save-line` (`off`) |

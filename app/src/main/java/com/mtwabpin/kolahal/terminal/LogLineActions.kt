@@ -364,10 +364,11 @@ class LogLineActions(
                         host.io {
                             scripts.setAccess(s.id, ScriptAccess.HEADER, !pinned)
                             logs.onStatusChanged()
+                            val hidden = !pinned && !Config.get(context)[Keys.HEADER_PINNED]
                             logs.add(
                                 LogKind.INFO,
-                                "$name: ${if (pinned) "unpinned" else "pinned to the top"}",
-                                ctx = LogContext.of(LogContext.SCRIPT to name)
+                                "$name: ${if (pinned) "unpinned" else "pinned to the top"}" + if (hidden) ScriptAccess.PINNED_HIDDEN else "",
+                                ctx = LogContext.of(LogContext.SCRIPT to name, LogContext.COPY to ScriptAccess.SHOW_PINNED.takeIf { hidden })
                             )
                         }
                     }

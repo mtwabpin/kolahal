@@ -11,6 +11,8 @@ import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import com.mtwabpin.kolahal.BuildConfig
 import com.mtwabpin.kolahal.LogLinesSince
+import com.mtwabpin.kolahal.data.Config
+import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.KvStore
 import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogEntry
@@ -201,6 +203,26 @@ class ScriptActionsTest {
         actions.setScriptAccess(now(s), ScriptAccess.HEADER, false)
         assertEquals("sa line", status.get("sa-one"))
         assertFalse(now(s).grants.allows(ScriptAccess.HEADER))
+    }
+
+    /** The switch on the plugins page pins without a word, but for a line that says so while the pinned header is off. */
+    @Test
+    fun pinningSaysWhenThePinnedHeaderIsOff() {
+        val config = Config.get(context)
+        val s = create("sa-one", "status('sa line')")
+        actions.setScriptAccess(s, ScriptAccess.HEADER, true)
+        assertTrue(host.notices.isEmpty())
+        config.set(Keys.HEADER_PINNED, "off")
+        try {
+            actions.setScriptAccess(now(s), ScriptAccess.HEADER, false)
+            assertTrue(host.notices.isEmpty())
+            actions.setScriptAccess(now(s), ScriptAccess.HEADER, true)
+            assertEquals("sa-one: pinned to the top" + ScriptAccess.PINNED_HIDDEN, host.notices.single().text)
+            assertEquals("config set header.pinned on", host.copy)
+            assertTrue(now(s).grants.allows(ScriptAccess.HEADER))
+        } finally {
+            config.reset(Keys.HEADER_PINNED)
+        }
     }
 
     /** Long-press on a status line no script has any more offers only to clear it, and clearing it does. */

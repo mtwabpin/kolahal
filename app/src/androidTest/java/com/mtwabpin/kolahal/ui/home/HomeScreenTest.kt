@@ -352,6 +352,33 @@ class HomeScreenTest {
         compose.onNodeWithTag("header").assertExists()
     }
 
+    /**
+     * header.pinned: on by default. Off, the pinned header is gone in both styles and the log has its room; the pins are kept,
+     * so on again it shows them.
+     */
+    @Test
+    fun thePinnedHeaderCanBeTurnedOff() = withStatusLine("pinned-home", "NZ 136/8", pinned = true) {
+        assertEquals(true, Keys.HEADER_PINNED.default)
+        showResting()
+        fun there() = compose.onAllNodesWithTag("pinned-header", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+        fun bounds(tag: String) = compose.onNodeWithTag(tag, useUnmergedTree = true).getUnclippedBoundsInRoot()
+        for (style in listOf("gui", "tty")) {
+            compose.runOnIdle { config.set(Keys.HOME_STYLE, style) }
+            compose.waitUntil(5_000) { there() }
+            compose.waitForIdle()
+            val room = bounds("pinned-header").let { it.bottom - it.top }
+            val under = bounds("log").top
+            compose.runOnIdle { config.set(Keys.HEADER_PINNED, "off") }
+            compose.waitUntil(5_000) { !there() }
+            compose.waitForIdle()
+            assertEquals("$style: the log's top", (under - room).value, bounds("log").top.value, 1f)
+            compose.runOnIdle { config.set(Keys.HEADER_PINNED, "on") }
+            compose.waitUntil(5_000) { there() }
+            compose.waitForIdle()
+            assertEquals("$style: the log's top, on again", under.value, bounds("log").top.value, 1f)
+        }
+    }
+
     /** Only a script you pinned shows its line at the top, with the header on or off. */
     @Test
     fun onlyPinnedScriptsShowAtTheTop() = withStatusLine("pinned-home", "NZ 136/8", pinned = true) {

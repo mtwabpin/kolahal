@@ -5,6 +5,7 @@ import android.content.Context
 import android.text.format.DateUtils
 import com.mtwabpin.kolahal.apps.AppRepository
 import com.mtwabpin.kolahal.commands.CommandParsing
+import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogKind
@@ -368,7 +369,11 @@ class ScriptCommands(
             copy("plugin on ${s.name}"),
         )
         changes.access(s, ScriptAccess.HEADER, pin)
-        info(if (pin) "${s.name}: pinned to the top" else "${s.name}: unpinned", scriptCtx(s))
+        val hidden = pin && !Config.get(context)[Keys.HEADER_PINNED]
+        info(
+            (if (pin) "${s.name}: pinned to the top" else "${s.name}: unpinned") + if (hidden) ScriptAccess.PINNED_HIDDEN else "",
+            scriptCtx(s) + copy(ScriptAccess.SHOW_PINNED.takeIf { hidden }).values,
+        )
     }
 
     /**
@@ -939,9 +944,11 @@ class ScriptCommands(
         // Allowing one side of the internet and private data, with the other on, says so under the line.
         val pair = scripts.byId(s.id)?.grants?.takeIf { on }?.let { ScriptAccess.privateWithInternet(it) }.orEmpty()
             .takeIf { p -> items.any { it == ScriptAccess.INTERNET || it in p } }.orEmpty()
+        val hidden = on && ScriptAccess.HEADER in items && !Config.get(context)[Keys.HEADER_PINNED]
         info(
-            "${s.name}: " + items.joinToString(", ") { "$it ${if (on) "on" else "off"}" } + ScriptAccess.warningHint(pair),
-            scriptCtx(s)
+            "${s.name}: " + items.joinToString(", ") { "$it ${if (on) "on" else "off"}" } + ScriptAccess.warningHint(pair) +
+                if (hidden) ScriptAccess.PINNED_HIDDEN else "",
+            scriptCtx(s) + copy(ScriptAccess.SHOW_PINNED.takeIf { hidden }).values,
         )
         if (on && "notify" in items && !Notifier.canPost(context)) ui.requestNotificationPermission()
     }

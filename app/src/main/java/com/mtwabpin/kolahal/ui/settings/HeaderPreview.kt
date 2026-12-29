@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mtwabpin.kolahal.data.HomeScramble
 import com.mtwabpin.kolahal.data.HomeStyles
+import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.terminal.Scramble
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.home.Header
@@ -42,7 +43,7 @@ import com.mtwabpin.kolahal.ui.tty.TtyPreviewFrame
  * - It draws the header and the pinned header with the same code and live status as home,
  *   in the terminal's colors; in the tty style, as the grid draws them ([TtyHeader], [TtyPinned])
  *   at the preview's width.
- * - It updates when a setting changes.
+ * - It updates when a setting changes. With `header.pinned` off it has no pinned header, as home.
  * - While home is scrambled (`scramble`), it is too: the pinned lines and what is playing show as
  *   home shows them.
  * - It only shows. Taps and swipes on it do nothing.
@@ -58,9 +59,10 @@ internal fun HeaderPreview(vm: TerminalViewModel) {
     // As home reads them (TerminalScreen): scrambled while home is.
     val scrambleSeed by HomeScramble.get(LocalContext.current).seed.collectAsStateWithLifecycle()
     val scramble = remember(scrambleSeed) { scrambleSeed?.let(::Scramble) }
-    val pinned by vm.pinned.collectAsStateWithLifecycle()
+    val showPinned = remember(version) { config[Keys.HEADER_PINNED] }
+    val pinned = if (showPinned) vm.pinned.collectAsStateWithLifecycle().value else emptyList()
     val pinnedLines = remember(pinned, scramble) { scramble?.let { scrambledPins(pinned, it) } ?: pinned }
-    val playing by vm.nowPlaying.collectAsStateWithLifecycle()
+    val playing = if (showPinned) vm.nowPlaying.collectAsStateWithLifecycle().value else null
     val nowPlaying = remember(playing, scramble) { playing?.let { np -> scramble?.let { scrambledMedia(np, it) } ?: np } }
     val tty = remember(version) { HomeStyles.ttyNow(config) }
     val shape = RoundedCornerShape(12.dp)
@@ -86,9 +88,9 @@ internal fun HeaderPreview(vm: TerminalViewModel) {
         ) {
             val media = nowPlaying
             val empty = pinnedLines.isEmpty() && media?.showInHeader() != true
-            // On home, an empty pinned header takes no space. Here we show a note instead.
+            // On home, an empty pinned header takes no space. Here we show a note instead, unless it is off.
             val nothing = @Composable {
-                Text(
+                if (showPinned) Text(
                     "Nothing playing or pinned",
                     style = noteStyle,
                     modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)

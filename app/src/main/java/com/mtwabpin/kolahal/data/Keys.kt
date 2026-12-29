@@ -106,6 +106,11 @@ object Keys {
         "The header modules on the right side, from the left.\n$HEADER_PARTS_HELP",
         ::headerParts
     )
+    val HEADER_PINNED = ConfigKey.Bool(
+        "header.pinned",
+        true,
+        "Show the pinned header, the line under the header with what's playing and the plugins you pinned, in turns.\nOff: it takes no room. The plugins stay pinned, and show again when it's on"
+    )
     val HEADER_PINNED_SECONDS = ConfigKey.Num(
         "header.pinned-seconds",
         5,
@@ -1079,6 +1084,7 @@ object Keys {
         HEADER_PADDING,
         HEADER_LEFT,
         HEADER_RIGHT,
+        HEADER_PINNED,
         HEADER_PINNED_SECONDS,
         HEADER_PINNED_DOTS,
         HEADER_PINNED_BAR_ABOVE,

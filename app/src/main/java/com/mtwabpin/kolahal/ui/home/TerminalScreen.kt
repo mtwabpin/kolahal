@@ -225,12 +225,15 @@ fun TerminalScreen(vm: TerminalViewModel, preview: TerminalViewModel.Peek? = nul
     val scrambleSeed by HomeScramble.get(LocalContext.current).seed.collectAsStateWithLifecycle()
     val scramble = remember(scrambleSeed) { scrambleSeed?.let(::Scramble) }
     val scrambled = remember(scramble) { scramble?.let(::ScrambledLog) }
-    val pinned by vm.pinned.collectAsStateWithLifecycle()
-    val pinnedLines = remember(pinned, scramble) { scramble?.let { scrambledPins(pinned, it) } ?: pinned }
-    val playing by vm.nowPlaying.collectAsStateWithLifecycle()
-    val nowPlaying = remember(playing, scramble) { playing?.let { np -> scramble?.let { scrambledMedia(np, it) } ?: np } }
     val configVersion by vm.config.version.collectAsStateWithLifecycle()
     val config = vm.config
+    // With header.pinned off, home doesn't follow the pins or the player at all: the line has nothing to show, so it
+    // isn't composed, and a pinned plugin's `refresh` doesn't run.
+    val showPinned = remember(configVersion) { config[Keys.HEADER_PINNED] }
+    val pinned = if (showPinned) vm.pinned.collectAsStateWithLifecycle().value else emptyList()
+    val pinnedLines = remember(pinned, scramble) { scramble?.let { scrambledPins(pinned, it) } ?: pinned }
+    val playing = if (showPinned) vm.nowPlaying.collectAsStateWithLifecycle().value else null
+    val nowPlaying = remember(playing, scramble) { playing?.let { np -> scramble?.let { scrambledMedia(np, it) } ?: np } }
     val logRows by vm.rows.collectAsStateWithLifecycle()
     val rows = remember(logRows, scrambled) { scrambled?.rows(logRows) ?: logRows }
     val reversedRows = remember(rows) { rows.asReversed() }

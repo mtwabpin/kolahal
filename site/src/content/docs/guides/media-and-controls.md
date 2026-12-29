@@ -39,6 +39,7 @@ For a stream with no length, the bar stays empty.
 
 The line disappears 30 minutes after you pause playback. It also hides while you type.
 If the header is off (`header.show off`, the default), the line shows at the top of home.
+To hide it, turn off the pinned header: `config set header.pinned off`.
 
 ## Toggles
 

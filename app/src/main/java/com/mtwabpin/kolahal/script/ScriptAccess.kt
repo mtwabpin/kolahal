@@ -39,6 +39,12 @@ object ScriptAccess {
     const val INTERNET = "internet"
     const val HEADER = "header"
 
+    /** Shows the pinned header again, while `header.pinned` is off. */
+    const val SHOW_PINNED = "config set header.pinned on"
+
+    /** Hint lines under "pinned to the top" while the pinned header is off: why nothing shows, and what shows it. */
+    const val PINNED_HIDDEN = "\nThe pinned header is off, so it doesn't show\n'$SHOW_PINNED' turns it on"
+
     /** Its widget is placed on the widgets page. Off until you place it there. */
     const val WIDGET = "widget"
 

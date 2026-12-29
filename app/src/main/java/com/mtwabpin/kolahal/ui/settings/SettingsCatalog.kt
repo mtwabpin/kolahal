@@ -247,6 +247,7 @@ private val CATEGORIES = listOf(
             null to listOf(
                 Keys.HEADER_SHOW,
                 Keys.HEADER_BELOW_BAR,
+                Keys.HEADER_PINNED,
             ),
             "Clock and name" to listOf(
                 Keys.CLOCK_24H,

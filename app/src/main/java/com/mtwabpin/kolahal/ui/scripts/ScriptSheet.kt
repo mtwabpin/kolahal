@@ -202,11 +202,11 @@ internal fun ScriptSheet(
     var runWithId by remember { mutableStateOf<Long?>(null) }
     // Edit and Delete slide the sheet down before the editor opens or the plugin goes.
     val closer = rememberSheetCloser(onDismiss)
-    // Why a picked folder wasn't taken shows here: the page's own snackbar is behind the sheet.
+    // Why a picked folder wasn't taken, or why a pin doesn't show, is said here: the page's own snackbar is behind the sheet.
     val notice by vm.notice.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(notice) {
-        notice?.takeIf { !it.done && it.text == vm.scriptActions.folderRefused }?.let { snackbar.showSnackbar(it.text) }
+        notice?.takeIf { !it.done && (it.text == vm.scriptActions.folderRefused || it.text.endsWith(ScriptAccess.PINNED_HIDDEN)) }?.let { snackbar.showSnackbar(it.text) }
     }
     // Run, Run with…, Edit and Export are pinned at the sheet's foot, near the thumb: they stay in view while the page scrolls.
     GuiSheet(onDismiss, sides = 0.dp, closer = closer, foot = {

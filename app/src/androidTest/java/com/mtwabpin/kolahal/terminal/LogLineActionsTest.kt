@@ -25,6 +25,8 @@ import com.mtwabpin.kolahal.apps.AppPrefs
 import com.mtwabpin.kolahal.apps.AppRepository
 import com.mtwabpin.kolahal.apps.ProfileKind
 import com.mtwabpin.kolahal.commands.LogFilter
+import com.mtwabpin.kolahal.data.Config
+import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.Lab
 import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogEntry
@@ -42,6 +44,7 @@ import com.mtwabpin.kolahal.notifications.NotifPrefs
 import com.mtwabpin.kolahal.notifications.NotificationStore
 import com.mtwabpin.kolahal.productivity.Agenda
 import com.mtwabpin.kolahal.script.Json
+import com.mtwabpin.kolahal.script.ScriptAccess
 import com.mtwabpin.kolahal.settingsApp
 import com.mtwabpin.kolahal.shell
 import com.mtwabpin.kolahal.terminal.commands.CommandProcessor
@@ -882,6 +885,25 @@ class LogLineActionsTest {
         } finally {
             file.delete()
         }
+    }
+
+    /** Pin to top while the pinned header is off: pinned all the same, and the answer says why nothing shows. */
+    @Test
+    fun pinToTopSaysWhenThePinnedHeaderIsOff() {
+        val config = Config.get(context)
+        val s = scripts.create(SCRIPT, ScriptLang.LUA, "status('x')")
+        home.scriptList = listOf(s)
+        val said = line(LogKind.SCRIPT, "Llat line", LogContext.SCRIPT to SCRIPT, source = SCRIPT)
+        config.set(Keys.HEADER_PINNED, "off")
+        try {
+            action(said, "Pin $SCRIPT to the top").run()
+        } finally {
+            config.reset(Keys.HEADER_PINNED)
+        }
+        assertTrue(scripts.byId(s.id)!!.grants.allows(ScriptAccess.HEADER))
+        val answer = logs.recent(400, afterId = said.id).single { it.text.startsWith("$SCRIPT: pinned") }
+        assertEquals("$SCRIPT: pinned to the top" + ScriptAccess.PINNED_HIDDEN, answer.text)
+        assertEquals("config set header.pinned on", answer.ctx.values[LogContext.COPY])
     }
 
     /** An error in a plugin's module opens that file. */

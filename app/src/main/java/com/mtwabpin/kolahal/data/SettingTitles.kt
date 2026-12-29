@@ -62,6 +62,7 @@ object SettingTitles {
         "header.padding" to "Padding",
         "header.left" to "Left side",
         "header.right" to "Right side",
+        "header.pinned" to "Show the pinned header",
         "header.pinned-seconds" to "Seconds per item",
         "header.pinned-dots" to "Dots up to",
         "header.pinned-bar-above" to "Space above the bar",

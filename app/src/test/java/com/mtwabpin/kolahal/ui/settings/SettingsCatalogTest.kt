@@ -50,12 +50,22 @@ class SettingsCatalogTest {
                 "header.padding",
                 "header.left",
                 "header.right",
+                "header.pinned",
                 "header.pinned-seconds",
                 "header.pinned-dots",
                 "header.pinned-bar-above",
                 "header.pinned-bar-below"
             ), header.map { it.key })
         assertTrue(header.all { SettingTitles[it.key] != null })
+    }
+
+    /** The pinned header's switch is with the header's, and shows with the header off too, as the line does. */
+    @Test
+    fun thePinnedHeaderHasASwitch() {
+        assertTrue(Keys.HEADER_PINNED.default)
+        val header = allCategories().first { it.id == HEADER_CATEGORY }
+        assertEquals(listOf(Keys.HEADER_SHOW, Keys.HEADER_BELOW_BAR, Keys.HEADER_PINNED), header.groups.toMap()[null])
+        assertTrue(matches(Keys.HEADER_PINNED, "playing"))
     }
 
     @Test

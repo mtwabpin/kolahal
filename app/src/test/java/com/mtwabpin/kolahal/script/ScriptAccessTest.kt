@@ -1,6 +1,7 @@
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
+import com.mtwabpin.kolahal.data.Keys
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -28,6 +29,16 @@ class ScriptAccessTest {
     /** The stored text between two writes, as the database holds it. */
     private fun stored(values: Map<String, Boolean>) =
         ScriptAccess.parse(ScriptAccess.encode(values))
+
+    /** The hint under a pin that doesn't show: a line each for why and for the command, which names the setting. */
+    @Test
+    fun aHiddenPinSaysHowToShowIt() {
+        assertEquals("config set ${Keys.HEADER_PINNED.key} on", ScriptAccess.SHOW_PINNED)
+        assertEquals(
+            listOf("", "The pinned header is off, so it doesn't show", "'config set header.pinned on' turns it on"),
+            ScriptAccess.PINNED_HIDDEN.split("\n"),
+        )
+    }
 
     @Test
     fun theWidgetItemFollowsThePlacedList() {

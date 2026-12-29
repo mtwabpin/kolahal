@@ -4,8 +4,11 @@ package com.mtwabpin.kolahal.terminal.commands
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.mtwabpin.kolahal.CommandRunner
+import com.mtwabpin.kolahal.ConfigReset
 import com.mtwabpin.kolahal.LogLinesSince
 import com.mtwabpin.kolahal.TerminalUiStub
+import com.mtwabpin.kolahal.data.Config
+import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.KvStore
 import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogRepository
@@ -72,6 +75,9 @@ class ScriptCommandsTest {
     val logLines = LogLinesSince()
     @get:Rule
     val shared = com.mtwabpin.kolahal.SharedPlugins()
+    @get:Rule
+    val configReset = ConfigReset()
+    private val config = Config.get(context)
 
     @After
     fun tearDown() {
@@ -251,6 +257,23 @@ class ScriptCommandsTest {
             listOf("${plain.name} has no status line to pin\nIt never calls status()"),
             run("script pin ${plain.name}")
         )
+    }
+
+    /** With `header.pinned` off a pin is kept, and its answer says why nothing shows. Unpinning has no such hint. */
+    @Test
+    fun aPinSaysWhenThePinnedHeaderIsOff() {
+        config.set(Keys.HEADER_PINNED, "off")
+        val s = create("pinhid", "status('x')")
+        val hint = "The pinned header is off, so it doesn't show\n'config set header.pinned on' turns it on"
+        val said = lines("plugin pin ${s.name}").single()
+        assertEquals("${s.name}: pinned to the top\n$hint", said.text)
+        assertEquals("config set header.pinned on", said.ctx.values[LogContext.COPY])
+        assertEquals(s.name, said.ctx.values[LogContext.SCRIPT])
+        assertTrue(scripts.byId(s.id)!!.grants.allows(ScriptAccess.HEADER))
+        assertEquals(listOf("${s.name}: unpinned"), run("plugin unpin ${s.name}"))
+        assertEquals(listOf("${s.name}: header on\n$hint"), run("plugin allow ${s.name} header"))
+        config.set(Keys.HEADER_PINNED, "on")
+        assertEquals(listOf("${s.name}: pinned to the top"), run("plugin pin ${s.name}"))
     }
 
     /** A script that is off can't be pinned (it never runs, so the top would show nothing); one pinned can still be unpinned. */

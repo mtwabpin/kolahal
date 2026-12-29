@@ -433,6 +433,24 @@ class SettingsScreenTest {
         }
     }
 
+    /** The pinned header's switch is there with the header on or off, and the preview has no pinned header while it is off. */
+    @Test
+    fun thePreviewFollowsThePinnedHeadersSwitch() {
+        config.set(Keys.HEADER_SHOW, "on")
+        show("header")
+        scrollTo(Keys.HEADER_PINNED)
+        compose.onNodeWithText(Keys.HEADER_PINNED.key, useUnmergedTree = true).assertExists()
+        fun height() = compose.onNodeWithTag("header-preview").fetchSemanticsNode().size.height
+        // Its line, or "Nothing playing or pinned" in its place.
+        val on = height()
+        compose.runOnIdle { config.set(Keys.HEADER_PINNED, "off") }
+        compose.waitForIdle()
+        assertTrue("${height()} with it off, $on with it on", height() < on)
+        compose.runOnIdle { config.set(Keys.HEADER_SHOW, "off") }
+        scrollTo(Keys.HEADER_PINNED)
+        compose.onNodeWithText(Keys.HEADER_PINNED.key, useUnmergedTree = true).assertExists()
+    }
+
     /** The header's parts are arranged on a screen of their own, from the top of the Header page. */
     @Test
     fun arrangeTheHeaderOpensItsScreen() {

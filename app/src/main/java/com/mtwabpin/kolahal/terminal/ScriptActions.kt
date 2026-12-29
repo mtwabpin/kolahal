@@ -5,6 +5,8 @@ import android.content.Context
 import android.net.Uri
 import androidx.core.content.edit
 import com.mtwabpin.kolahal.commands.CommandParsing
+import com.mtwabpin.kolahal.data.Config
+import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogKind
 import com.mtwabpin.kolahal.data.LogRepository
@@ -145,11 +147,14 @@ class ScriptActions(
     /**
      * Sets one access switch. Pinning or unpinning updates the top of home at once. The switch of its
      * folder ([PluginFolders]), turned on without one that opens, asks for the folder and stays as it is
-     * until one is picked ([onPluginFolderPicked]).
+     * until one is picked ([onPluginFolderPicked]). Pinning says so when the pinned header is off, as nothing shows then.
      */
     fun setScriptAccess(s: Script, item: String, on: Boolean) = change {
         if (on && item == PluginFolders.USES && PluginFolders.name(context, s.id) == null) pickPluginFolder(s)
         else changes.access(s, item, on)
+        if (on && item == ScriptAccess.HEADER && !Config.get(context)[Keys.HEADER_PINNED]) {
+            host.notice("${s.name}: pinned to the top" + ScriptAccess.PINNED_HIDDEN, copy = ScriptAccess.SHOW_PINNED)
+        }
     }
 
     // ---- a plugin's folder ----------------------------------------------------------------
