@@ -16,6 +16,7 @@ import com.mtwabpin.kolahal.terminal.linksPerPiece
  * (`log.fold`), and the rows of an item's gap (`log.item-spacing` in whole rows).
  * [rtl]: the frame runs right to left (an Arabic, Hebrew or Persian layout): the gutter is on the
  * right, the time on the left, a table's first column on the right, bars fill from the right.
+ * [maxRows]: the most rows a line has. The end of a taller one isn't shown, and its last rows say so.
  */
 data class LogLook(
     val cols: Int,
@@ -25,6 +26,7 @@ data class LogLook(
     val foldLines: Int = 8,
     val itemGapRows: Int = 0,
     val rtl: Boolean = false,
+    val maxRows: Int = Int.MAX_VALUE,
 )
 
 /**
@@ -61,6 +63,9 @@ object LineLayout {
 
     /** Rows past `log.fold` fold only when this many more would be hidden, as in the GUI. */
     const val FOLD_SLACK = 2
+
+    /** The rows a line at its tallest ([LogLook.maxRows]) keeps for what follows its text: the fold's row, a picture's name, the buttons. */
+    private const val ROWS_AFTER = 64
 
     /** The least room a row keeps for its text beside the time. */
     private const val MIN_TEXT = 8
@@ -105,7 +110,9 @@ object LineLayout {
         }
         // While folded, only the rows that show (and the few that decide whether it folds) are kept.
         val mayFold = model.mayFold && marks.isEmpty() && look.foldLines > 0
-        if (mayFold && !foldOpen) w.keepRows = top + look.foldLines + FOLD_SLACK + 1
+        // Any other line has as many rows as it may be tall.
+        val most = (look.maxRows - ROWS_AFTER - top).coerceAtLeast(1)
+        w.keepRows = top + if (mayFold && !foldOpen) minOf(look.foldLines + FOLD_SLACK + 1, most) else most
         // A capped apps grid hides these many apps behind its "+N more" row; a search's result shows them all.
         val appsOpen = foldOpen || marks.isNotEmpty()
         val foldedApps = if (model.body is LineModel.Body.AppGrid && !appsOpen) apps.count { !it.shownFolded } else 0
@@ -118,9 +125,16 @@ object LineLayout {
         val blockLeft = textLeft + if (model.unread) 2 else 0
         for (block in model.blocks) row = Blocks.layout(w, block, row, blockLeft, cols, look.boxedTables, marks)
         w.keepRows = Int.MAX_VALUE
+        val folds = mayFold && row - top > look.foldLines + FOLD_SLACK
+        if (row - top > most && (!folds || foldOpen)) {
+            val unshown = row - top - most
+            row = top + most
+            w.cut(row)
+            row = w.wrap(listOf(Seg(unshownText(unshown), DIM)), row, textLeft, textLeft, cols)
+        }
         // A tall line folds: its first rows, then "▾ N more lines". Open, "▴ Show less" under it.
         var folded = 0
-        if (mayFold && row - top > look.foldLines + FOLD_SLACK) {
+        if (folds) {
             if (!foldOpen) {
                 folded = row - top - look.foldLines
                 row = top + look.foldLines
@@ -148,6 +162,10 @@ object LineLayout {
         if (look.gutter) for (r in 0 until w.rows) w.put(0, r, "│", gutterStyle(model.gutter))
         return w.build(if (look.dim && model.dimmed) CellStyle.FAINT else 0, folded, mirrored = look.rtl, foldedApps = foldedApps)
     }
+
+    /** What a line too tall to show whole ends with: how many rows are left out, and how to get them. */
+    internal fun unshownText(rows: Int): String =
+        "$rows more ${if (rows == 1) "line isn't" else "lines aren't"} shown\nCopy text in the line's menu copies all of it"
 
     /**
      * The actions a screen reader offers on a laid-out row besides its tap and long press, in

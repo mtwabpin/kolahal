@@ -43,6 +43,7 @@ import com.mtwabpin.kolahal.terminal.Ink
 import com.mtwabpin.kolahal.terminal.tty.CellBuffer
 import com.mtwabpin.kolahal.terminal.tty.HomeCells
 import com.mtwabpin.kolahal.terminal.tty.Spot
+import com.mtwabpin.kolahal.ui.MAX_LAYOUT_PX
 
 /** Room at the grid's sides, as the GUI's log has. The pixels left over from whole cells go to both sides. */
 internal val GRID_MARGIN = 12.dp
@@ -222,14 +223,15 @@ internal fun DrawScope.paintCells(grid: TtyGrid, cells: CellBuffer, x: Float, y:
     grid.painter.draw(drawContext.canvas.nativeCanvas, cells, x, y, rowFrom, rowTo)
 }
 
-/** Exactly [px] pixels tall, so rows stay whole cells (no rounding through dp). */
+/** Exactly [px] pixels tall, so rows stay whole cells (no rounding through dp). At most [MAX_LAYOUT_PX]. */
 internal fun Modifier.exactHeight(px: Int) = layout { measurable, constraints ->
-    val placeable = measurable.measure(constraints.copy(minHeight = px, maxHeight = px))
-    layout(placeable.width, px) { placeable.place(0, 0) }
+    val height = px.coerceIn(0, MAX_LAYOUT_PX)
+    val placeable = measurable.measure(constraints.copy(minHeight = height, maxHeight = height))
+    layout(placeable.width, height) { placeable.place(0, 0) }
 }
 
-/** Exactly [width] × [height] pixels. */
+/** Exactly [width] × [height] pixels, each at most [MAX_LAYOUT_PX]. */
 internal fun Modifier.exactSize(width: Int, height: Int) = layout { measurable, _ ->
-    val placeable = measurable.measure(Constraints.fixed(width.coerceAtLeast(0), height.coerceAtLeast(0)))
-    layout(width.coerceAtLeast(0), height.coerceAtLeast(0)) { placeable.place(0, 0) }
+    val placeable = measurable.measure(Constraints.fixed(width.coerceIn(0, MAX_LAYOUT_PX), height.coerceIn(0, MAX_LAYOUT_PX)))
+    layout(placeable.width, placeable.height) { placeable.place(0, 0) }
 }

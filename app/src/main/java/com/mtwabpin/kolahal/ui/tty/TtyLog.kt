@@ -91,6 +91,7 @@ import com.mtwabpin.kolahal.terminal.tty.LineLayout
 import com.mtwabpin.kolahal.terminal.tty.LogLook
 import com.mtwabpin.kolahal.terminal.tty.screens.BigClock
 import com.mtwabpin.kolahal.terminal.tty.screens.ShownLogSource
+import com.mtwabpin.kolahal.ui.MAX_LAYOUT_PX
 import com.mtwabpin.kolahal.ui.home.DAY_TAP_LABEL
 import com.mtwabpin.kolahal.ui.home.EMPTY_CLOCK_TAG
 import com.mtwabpin.kolahal.ui.home.EmptyClockWords
@@ -314,6 +315,7 @@ private fun TtyList(
             foldLines = if (search != null) 0 else Term.foldLines,
             itemGapRows = 0,
             rtl = rtl,
+            maxRows = MAX_LAYOUT_PX / m.cellH,
         )
         // An empty log shows the time and the date, over all the rows there are.
         val empty = search == null && rows.isEmpty() && hiddenLines == 0 && rowsLoaded

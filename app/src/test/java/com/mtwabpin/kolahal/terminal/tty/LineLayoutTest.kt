@@ -5,11 +5,13 @@ import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogEntry
 import com.mtwabpin.kolahal.data.LogKind
 import com.mtwabpin.kolahal.data.StyledText
+import com.mtwabpin.kolahal.terminal.Gutter
 import com.mtwabpin.kolahal.terminal.Ink
 import com.mtwabpin.kolahal.terminal.LineModel
 import com.mtwabpin.kolahal.terminal.LineOptions
 import com.mtwabpin.kolahal.terminal.LogCorpus
 import com.mtwabpin.kolahal.terminal.LogCorpus.row
+import com.mtwabpin.kolahal.terminal.LogRow
 import com.mtwabpin.kolahal.terminal.Target
 import com.mtwabpin.kolahal.terminal.TimeMode
 import com.mtwabpin.kolahal.terminal.lineModel
@@ -523,6 +525,36 @@ class LineLayoutTest {
         val all = LineLayout.layout(m, LogLook(40), apps = apps.map { it.copy(shownFolded = true) })
         assertEquals("│ maps    clock   W mail  notes", all.dump())
         assertEquals(0, all.foldedApps)
+    }
+
+    /**
+     * A line with more rows than the screen can lay out ends early and says so: open, in a search and with log.fold
+     * off. Its fold's row and its buttons still follow. Folded, it says how many rows it has in all.
+     */
+    @Test
+    fun aLineHasNoMoreRowsThanItMay() {
+        val text = List(30_000) { "x" }.joinToString("\n")
+        val m = lineModel(LogRow.Entry(LogEntry(903, LogCorpus.AT, LogKind.OUTPUT, null, text, LogContext(emptyMap())), false, Gutter.COMMAND), options)
+        for (maxRows in listOf(900, 1_985, 4_500)) {
+            val look = LogLook(40, maxRows = maxRows)
+            val shown = maxRows - 64
+            val open = LineLayout.layout(m, look, "14:02", foldOpen = true)
+            assertTrue("${open.rows} rows of $maxRows", open.rows <= maxRows)
+            assertEquals("x", open.row(shown - 1).trim('│', ' '))
+            assertTrue(open.row(shown), "${30_000 - shown} more lines aren't shown" in open.row(shown))
+            assertEquals("│ ▴ Show less", open.row(open.rows - 1).trimEnd())
+            assertEquals(Target.Fold, open.hitAt(4, open.rows - 1))
+            for (whole in listOf(
+                LineLayout.layout(m, look, "14:02", marks = listOf("x")),
+                LineLayout.layout(m, look.copy(foldLines = 0), "14:02"),
+            )) {
+                assertTrue("${whole.rows} rows of $maxRows", whole.rows <= maxRows)
+                assertTrue("more lines aren't shown" in whole.dump())
+            }
+            assertEquals(30_000 - 8, LineLayout.layout(m, look, "14:02").foldedRows)
+        }
+        // A line that fits says nothing.
+        assertFalse("shown" in LineLayout.layout(model(LogCorpus.long), LogLook(40, maxRows = 900), foldOpen = true).dump())
     }
 
     /** A tall line folds after `log.fold` rows, with how many more; open, it shows all and "▴ Show less". */

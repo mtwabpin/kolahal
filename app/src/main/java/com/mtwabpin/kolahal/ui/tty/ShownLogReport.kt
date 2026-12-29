@@ -40,6 +40,7 @@ import com.mtwabpin.kolahal.terminal.tty.screens.ShownItem
 import com.mtwabpin.kolahal.terminal.tty.screens.ShownLog
 import com.mtwabpin.kolahal.terminal.tty.screens.ShownLogSource
 import com.mtwabpin.kolahal.terminal.tty.screens.ShownRows
+import com.mtwabpin.kolahal.ui.MAX_LAYOUT_PX
 import com.mtwabpin.kolahal.ui.home.FoldState
 import com.mtwabpin.kolahal.ui.theme.Term
 import java.text.SimpleDateFormat
@@ -139,6 +140,7 @@ private class ShownLogReport(
             foldLines = if (search != null) 0 else Term.foldLines,
             itemGapRows = 0,
             rtl = rtl,
+            maxRows = MAX_LAYOUT_PX / cellH,
         )
         val options = LineOptions(if (search != null) TimeMode.ALL else TimeMode.of(config[Keys.SHOW_TIMESTAMPS]), Term.foldLines)
         val items = info.visibleItemsInfo.mapNotNull { item ->

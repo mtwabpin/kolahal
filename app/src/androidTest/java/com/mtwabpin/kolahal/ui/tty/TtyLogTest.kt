@@ -226,6 +226,28 @@ class TtyLogTest {
         }
     }
 
+    /**
+     * A line of 30,000 rows is taller than Compose can lay out: with log.fold off it shows all the same, and so it
+     * does opened from its fold.
+     */
+    @Test
+    fun aLineOfThousandsOfRowsShows() {
+        config.set(Keys.HOME_STYLE, "tty")
+        config.set(Keys.LOG_FOLD, "0")
+        val text = "tall ${System.nanoTime()}\n" + "x\n".repeat(30_000) + "end"
+        val id = logs.add(LogKind.OUTPUT, text)
+        show()
+        compose.waitUntil(30_000) { compose.onAllNodesWithTag("line-$id").fetchSemanticsNodes().isNotEmpty() }
+        compose.runOnIdle { config.set(Keys.LOG_FOLD, "8") }
+        val fold = hasTestTag("fold-link") and hasAnyAncestor(hasTestTag("line-$id"))
+        fun says(words: String) = compose.onAllNodes(fold and hasText(words, substring = true), useUnmergedTree = true)
+            .fetchSemanticsNodes().isNotEmpty()
+        compose.waitUntil(30_000) { says("more lines") }
+        compose.onNode(fold, useUnmergedTree = true).performClick()
+        compose.waitUntil(30_000) { says("Show less") }
+        compose.onNodeWithTag("line-$id").assertExists()
+    }
+
     /** A swipe copies the line as in the GUI: "Copied" shows where Undo shows. */
     @Test
     fun aSwipeCopies() {
