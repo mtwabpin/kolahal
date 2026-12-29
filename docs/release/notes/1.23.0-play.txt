@@ -1,0 +1,7 @@
+What's new:
+• You can hide the line under the header that shows what's playing and your pinned plugins: in Settings, open Header.
+
+Changed:
+• Kolahal uses less battery while music plays.
+• The moving line under the music stands still after a minute without a touch.
+• The cursor no longer blinks.
