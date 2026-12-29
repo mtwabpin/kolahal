@@ -79,6 +79,44 @@ class PageButtonsTest {
         }
     }
 
+    /** One long label doesn't make the row taller: the three are 64 dp, each label on one line and all in one size. */
+    @Test
+    fun aLongLabelKeepsTheRowsHeight() {
+        val names = listOf("Open on Wikipedia", "Search", "Random")
+        var icons by mutableStateOf(true)
+        compose.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
+                GuiTheme {
+                    Box(Modifier.requiredWidth(widthDp.dp)) {
+                        PageButtons(names.map { WidgetSpec.Button(it, WidgetTap(args = it, label = it), icon = "search".takeIf { icons }) }) {}
+                    }
+                }
+            }
+        }
+        val words = SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult)
+        for (width in listOf(411, 360)) for (font in listOf(1f, 1.3f, 2f)) {
+            widthDp = width
+            fontScale = font
+            compose.waitForIdle()
+            val at = "$width dp, font $font"
+            for (i in 0..2) assertEquals(at, 64f, bounds(i).height.value, 1f)
+            val layouts = names.map { name ->
+                val found = mutableListOf<TextLayoutResult>()
+                compose.onNode(words and hasText(name), useUnmergedTree = true).fetchSemanticsNode()
+                    .config[SemanticsActions.GetTextLayoutResult].action?.invoke(found)
+                found.single()
+            }
+            assertEquals(at, listOf(1, 1, 1), layouts.map { it.lineCount })
+            assertEquals("$at: ${layouts.map { it.layoutInput.style.fontSize }}", 1, layouts.map { it.layoutInput.style.fontSize }.toSet().size)
+            if (width == 411) assertFalse("$at: it ends in an ellipsis", layouts.any { it.isLineEllipsized(0) })
+        }
+        widthDp = 411
+        fontScale = 1f
+        icons = false
+        compose.waitForIdle()
+        for (i in 0..2) assertEquals("without icons", 56f, bounds(i).height.value, 1f)
+    }
+
     @Test
     fun threeButtonsWithIconsShowTheirWholeLabelsAt360Dp() {
         compose.setContent {

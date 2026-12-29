@@ -953,35 +953,41 @@ internal fun PageButtons(
 }
 
 /**
- * The [slots] as tonal buttons of one width and one height in a row [rowDp] wide with its sides. A label
- * takes two lines when one is too short, and ends in "…" past them. A word too long for its line makes
- * the label smaller and is never broken ([fitLabel]).
- * - One or two: Material's medium buttons, the icon before the label; next's arrow after it.
+ * The [slots] as tonal buttons of one width and one height in a row [rowDp] wide with its sides.
+ * - One or two: Material's medium buttons, the icon before the label; next's arrow after it. A label
+ *   takes two lines when one is too short, and ends in "…" past them. A word too long for its line makes
+ *   the label smaller and is never broken ([fitLabel]).
  * - Previous and next alone: their labels are in one size, on one line where that takes no less than the
  *   usual font size, and stay in 56 dp ([ActionFit]), so "1969 to 1942" keeps its arrow beside it.
- * - Three ([STACKED_FROM]): the smaller buttons, each icon over its label, as the long-press sheet's
- *   row of icons puts its words. Beside its icon a label would have 24 dp at the medium size, 44 dp
- *   at the small one: two or three letters. Over it, it has 72 dp a line, about nine letters.
+ * - Three ([STACKED_FROM]): each icon over its label, as the long-press sheet's row of icons puts its words.
+ *   Beside its icon a label would have room for two or three letters. The row is always [STACKED_HEIGHT] tall:
+ *   the labels are on one line, all in one size, which gets smaller until the longest fits, and one too
+ *   long even then ends in "…". Without icons they are as previous and next alone, on up to two lines.
  * - Previous or next at an end is disabled, dimmed in its place. A screen reader says "Previous" or
  *   "Next" for the arrow, before the label.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun EvenButtons(slots: List<PageSlot>, answer: Int?, rowDp: Float, onTap: (WidgetTap) -> Unit) {
-    val stacked = slots.size >= STACKED_FROM
-    val size = if (stacked) ButtonDefaults.MinHeight else ButtonDefaults.MediumContainerHeight
+    val many = slots.size >= STACKED_FROM
+    val stacked = many && slots.any { it.icon != null || it.link }
+    val size = if (many) ButtonDefaults.MinHeight else ButtonDefaults.MediumContainerHeight
     val style = ButtonDefaults.textStyleFor(size)
     // Each button's width. Its label is fitted from it: the row asks the buttons for their height, which a layout that waits for its width can't say.
     val each = PageButtonRow.widthDp(rowDp, slots.size)
-    val turns = if (stacked || slots.any { it.turn == null }) null else {
+    val turns = if (stacked || !many && slots.any { it.turn == null }) null else {
         val small = ButtonDefaults.textStyleFor(ButtonDefaults.MinHeight)
-        val iconDp = (ButtonDefaults.iconSizeFor(size) + ButtonDefaults.iconSpacingFor(size)).value
-        actionFits(slots.map { it.label.orEmpty() }, style, small, each - iconDp, oneLine = true)
+        val iconDp = if (many) 0f else (ButtonDefaults.iconSizeFor(size) + ButtonDefaults.iconSpacingFor(size)).value
+        actionFits(slots.map { it.label.orEmpty() }, if (many) small else style, small, each - iconDp, oneLine = !many)
     }
+    // With spaces and hyphens that don't break, a label is one word, which is fitted to one line.
+    val under = if (!stacked) null else evenFits(
+        slots.map { fitLabel(it.label.orEmpty().replace(' ', '\u00a0').replace('-', '\u2011'), style, each - 2 * STACKED_SIDE_DP, lines = 1) }
+    )
     Row(
         horizontalArrangement = Arrangement.spacedBy(PageButtonRow.GAP_DP.dp),
         verticalAlignment = Alignment.CenterVertically,
-        // As tall as the tallest button, which each fills: a label on two lines makes them all taller.
+        // As tall as the tallest button, which each fills: at a large font, two lines may need more than the usual height.
         modifier = Modifier
             .fillMaxWidth()
             .height(IntrinsicSize.Min)
@@ -994,11 +1000,11 @@ private fun EvenButtons(slots: List<PageSlot>, answer: Int?, rowDp: Float, onTap
             val hasIcon = b.icon != null || b.link
             val beside = hasIcon && !stacked
             val turn = turns?.get(i)
-            val padding = if (turn != null) PaddingValues(horizontal = turn.sideDp.dp) else ButtonDefaults.contentPaddingFor(
-                size,
-                hasStartIcon = beside && !iconAfter,
-                hasEndIcon = beside && iconAfter,
-            )
+            val padding = when {
+                turn != null -> PaddingValues(horizontal = turn.sideDp.dp)
+                stacked -> PaddingValues(horizontal = STACKED_SIDE_DP.dp)
+                else -> ButtonDefaults.contentPaddingFor(size, hasStartIcon = beside && !iconAfter, hasEndIcon = beside && iconAfter)
+            }
             val direction = LocalLayoutDirection.current
             val taken = padding.calculateLeftPadding(direction) + padding.calculateRightPadding(direction) +
                 if (beside) ButtonDefaults.iconSizeFor(size) + ButtonDefaults.iconSpacingFor(size) else 0.dp
@@ -1010,14 +1016,14 @@ private fun EvenButtons(slots: List<PageSlot>, answer: Int?, rowDp: Float, onTap
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxHeight()
-                    .heightIn(min = size)
+                    .heightIn(min = if (stacked) STACKED_HEIGHT else ButtonDefaults.MediumContainerHeight)
                     .testTag(pageButtonTag(i)),
             ) {
                 val label = @Composable {
                     val words = b.label
                     if (words != null && turn != null) ActionLabel(words, turn)
                     else if (words != null) {
-                        val fit = fitLabel(words, style, each - taken.value)
+                        val fit = under?.get(i) ?: fitLabel(words, style, each - taken.value)
                         Text(words, style = fit.style, textAlign = TextAlign.Center, maxLines = fit.lines, overflow = TextOverflow.Ellipsis)
                     }
                 }
@@ -1027,7 +1033,7 @@ private fun EvenButtons(slots: List<PageSlot>, answer: Int?, rowDp: Float, onTap
                 val both = hasIcon && b.label != null
                 if (stacked) Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     icon()
-                    if (both) Spacer(Modifier.height(4.dp))
+                    if (both) Spacer(Modifier.height(2.dp))
                     label()
                 } else if (iconAfter) {
                     label()
@@ -1290,6 +1296,10 @@ private fun SlotIcon(slot: PageSlot, runs: Boolean, size: Dp, style: TextStyle, 
 
 /** From how many buttons the row takes the smaller size, each icon over its label ([EvenButtons]). */
 private const val STACKED_FROM = 3
+
+/** How tall such a row's buttons are, and the room at each side of a label in them: with less it would reach the button's round end. */
+private val STACKED_HEIGHT = 64.dp
+private const val STACKED_SIDE_DP = 8f
 
 /**
  * Whose page or form it is, in words the plugin can't set: a page's top bar and a form's sheet name
