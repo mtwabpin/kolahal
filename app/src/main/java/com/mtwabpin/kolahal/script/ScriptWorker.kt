@@ -372,11 +372,13 @@ internal object ScriptRun {
             } else if (repl && host.effects == 0) {
                 logs.add(LogKind.OUTPUT, "nil", name, errorCtx)
             } else if (script != null && host.effects == 0 && on != "action" && on != PluginPages.EVENT &&
-                on != PluginShare.EVENT && on != com.mtwabpin.kolahal.notify.NotificationActions.EVENT && interactive
+                on != PluginShare.EVENT && on != com.mtwabpin.kolahal.notify.NotificationActions.EVENT &&
+                on != ScriptScheduler.EVERY && interactive
             ) {
                 // A run you started showed nothing (hn with no new stories, say). Say it finished, so
                 // "Running hn…" isn't left without an answer. A button's run is left out: its line shows it done,
                 // and so are a share's and a notification button's: a notice, or the notification that goes, says so.
+                // The run that `follow` starts is one as on the timer, and `follow` says itself what came of it.
                 logs.add(LogKind.INFO, "$name ran: nothing to show", name, errorCtx)
             }
             host.commit()
