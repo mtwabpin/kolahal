@@ -59,6 +59,7 @@ import com.mtwabpin.kolahal.terminal.commands.ActivityItem
 import com.mtwabpin.kolahal.terminal.commands.ActivityMatch
 import com.mtwabpin.kolahal.terminal.commands.Aliases
 import com.mtwabpin.kolahal.terminal.commands.AppCommands
+import com.mtwabpin.kolahal.terminal.commands.EditCommands
 import com.mtwabpin.kolahal.terminal.commands.FeedCommands
 import com.mtwabpin.kolahal.terminal.commands.ProductivityCommands
 import com.mtwabpin.kolahal.terminal.commands.ScriptCommands
@@ -346,10 +347,7 @@ class Completer(private val context: Context, private val data: Data) {
     private fun shortcutLine(app: AppEntry, label: String): String? {
         val shared = appsRepo.apps.value.any { it.lower == app.lower && it.pkg != app.pkg }
         val name = if (shared || ':' in app.label) app.pkg else AppCommands.nameOf(app.label, app.pkg)
-        val words = "$name:$label"
-        val reads = CommandParsing.readsBack("open", words) && CommandParsing.withoutFlags(words.split(' ')) == words &&
-                StyledText.strip(label) == label
-        return if (reads) "open $words" + flagFor(app) else null
+        return if (shortcutReads(name, label)) "open $name:$label" + flagFor(app) else null
     }
 
     /**
@@ -424,9 +422,11 @@ class Completer(private val context: Context, private val data: Data) {
             repo.refresh()
         }
         val numbers = numbersPerName(all)
-        return repo.search(typed, SavedSearch.EACH).map { c ->
-            if ((numbers[c.name.lowercase()] ?: 1) > 1) "${c.name} · ${c.label} ${c.number}" to c.number else c.name to c.name
-        }.filter { (_, target) -> CommandParsing.readsBack("call", target) }
+        return repo.search(typed, SavedSearch.EACH).mapNotNull { c ->
+            val shared = (numbers[c.name.lowercase()] ?: 1) > 1
+            contactTarget("call", c.name, c.number, shared)
+                ?.let { (if (shared) "${c.name} · ${c.label} ${c.number}" else c.name) to it }
+        }
     }
 
     private fun saveOffers(typed: String): List<SaveLine.Offer> {
@@ -1812,7 +1812,8 @@ class Completer(private val context: Context, private val data: Data) {
 
     /**
      * `edit `: the recent files by name, then `new` and `recent`; typing narrows them. A name that
-     * two files share is offered once: `edit <name>` opens the newest.
+     * two files share is offered once: `edit <name>` opens the newest. One that a line can't hold
+     * completes to the file's address ([EditCommands.tapCommand]).
      */
     private fun editSuggestions(head: String, arg: String): List<Suggestion> {
         val known = editFiles
@@ -1824,7 +1825,8 @@ class Completer(private val context: Context, private val data: Data) {
                     )
             }
         }
-        val files = known?.second.orEmpty().distinctBy { it.name }
+        val all = known?.second.orEmpty()
+        val files = all.distinctBy { it.name }
             // A file called `new` or `recent` would be the same row as that word: `edit recent` lists it.
             .filter {
                 it.name.contains(arg, ignoreCase = true) && !it.name.equals(
@@ -1836,7 +1838,7 @@ class Completer(private val context: Context, private val data: Data) {
             .map {
                 Suggestion.Completion(
                     it.name,
-                    "$head ${it.name}",
+                    head + EditCommands.tapCommand(all, all.indexOf(it)).removePrefix("edit"),
                     icon = R.drawable.ic_edit,
                     help = if (it.unsaved) "unsaved changes" else null
                 )
@@ -1900,7 +1902,7 @@ class Completer(private val context: Context, private val data: Data) {
         val ids = twinIds(found)
         val open = !CommandsOff.isOff("open", CommandsOff.off(config))
         return found.map { app ->
-            Suggestion.App(app, line = if (open) "open ${argFor(app, ids)}" else app.label)
+            Suggestion.App(app, line = if (open) "open ${argFor(app, ids)}" else AppCommands.nameOf(app.label, app.pkg))
         }
     }
 
@@ -1988,7 +1990,7 @@ class Completer(private val context: Context, private val data: Data) {
 
     private var contactsLoadRequested = false
 
-    /** `open maps:` → offers that app's launcher shortcuts. */
+    /** `open maps:` → offers that app's launcher shortcuts, without those whose label a line can't hold ([shortcutReads]). */
     private fun shortcutSuggestions(head: String, arg: String): List<Suggestion> {
         val app =
             appsRepo.search(arg.substringBefore(':').trim()).firstOrNull() ?: return emptyList()
@@ -2000,11 +2002,12 @@ class Completer(private val context: Context, private val data: Data) {
             return emptyList()
         }
         val wanted = arg.substringAfter(':').trim()
-        return labels.filter { it.contains(wanted, ignoreCase = true) }.take(cap)
+        val name = AppCommands.nameOf(app.label, app.pkg)
+        return labels.filter { it.contains(wanted, ignoreCase = true) && shortcutReads(name, it) }.take(cap)
             .map {
                 Suggestion.Completion(
                     "${app.label} › $it",
-                    "$head ${app.label}:$it" + flagFor(app),
+                    "$head $name:$it" + flagFor(app),
                     app = app
                 )
             }
@@ -2016,6 +2019,7 @@ class Completer(private val context: Context, private val data: Data) {
      * - A name with several numbers gets one row per number, and completes to the number. So each
      *   row is different and dials the number it shows.
      * - `sms` always completes to the number, because its first word is the recipient.
+     * - A name that a line can't hold completes to the number too ([contactTarget]).
      */
     private fun contactSuggestions(
         cmd: String,
@@ -2034,7 +2038,7 @@ class Completer(private val context: Context, private val data: Data) {
         if (repo.picker && cmd == "contacts" && parts.getOrNull(1) == "--forget") {
             val q = parts.drop(2).joinToString(" ")
             return (if (q.isBlank()) repo.contacts.value else repo.search(q, cap)).map { it.name }
-                .distinct().take(cap)
+                .distinct().filter { CommandParsing.readsBack("contacts", "--forget $it") }.take(cap)
                 .map {
                     Suggestion.Completion(
                         it,
@@ -2064,16 +2068,11 @@ class Completer(private val context: Context, private val data: Data) {
             icon = R.drawable.ic_person,
             help = "Enter opens Android's contact picker"
         ) else null
-        return list.map { c ->
+        return list.mapNotNull { c ->
             val shared = (numbersPerName[c.name.lowercase()] ?: 1) > 1
+            val target = contactTarget(cmd, c.name, c.number, shared) ?: return@mapNotNull null
             val label =
                 (if (c.starred) "★ " else "") + c.name + if (shared) " · ${c.label} ${c.number}" else ""
-            val target = when {
-                cmd == "contacts" -> c.name
-                sms -> c.number.filterNot { it.isWhitespace() }
-                shared -> c.number
-                else -> c.name
-            }
             Suggestion.Completion(
                 label,
                 "$head $target" + if (sms) " " else "",
@@ -2310,6 +2309,28 @@ class Completer(private val context: Context, private val data: Data) {
                 "|when (${WhenCommands.NUMBERED.joinToString("|")}))$",
             RegexOption.IGNORE_CASE
         )
+
+        /**
+         * Whether `open <app>:<label>` starts the shortcut [label] as one command. An app writes the labels of its
+         * shortcuts: one with `&&` or a filter (`| head`) would run a part of itself, and a word like `-w` picks a profile.
+         */
+        internal fun shortcutReads(app: String, label: String): Boolean {
+            val words = "$app:$label"
+            return CommandParsing.readsBack("open", words) && CommandParsing.withoutFlags(words.split(' ')) == words &&
+                    StyledText.strip(label) == label
+        }
+
+        /**
+         * How a line of [command] (`call`, `sms` or `contacts`) names a contact: by [name], or by [number] for `sms` and,
+         * except in `contacts`, for a name with several numbers ([shared]). By the number too when the name doesn't read
+         * back as one command (`Mom && Dad`). Null when neither does.
+         */
+        internal fun contactTarget(command: String, name: String, number: String, shared: Boolean): String? {
+            val byNumber = if (command == "sms") number.filterNot { it.isWhitespace() }
+            else number.trim().replace(Regex("\\s+"), " ")
+            return (if (command == "sms" || (shared && command != "contacts")) listOf(byNumber) else listOf(name, byNumber))
+                .firstOrNull { it.isNotEmpty() && CommandParsing.readsBack(command, it) }
+        }
 
         /** Whether [line], from the history, named an item by its list number ([STALE_NUMBERED]). */
         internal fun staleNumbered(line: String): Boolean = STALE_NUMBERED.matches(line)
