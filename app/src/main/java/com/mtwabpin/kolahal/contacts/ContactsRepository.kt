@@ -185,13 +185,15 @@ class ContactsRepository private constructor(private val context: Context) {
                 val label = ContactsContract.CommonDataKinds.Phone.getTypeLabel(
                     context.resources, c.getInt(3), c.getString(4),
                 ).toString().lowercase()
+                // Null for a contact without a lookup key.
+                val lookupUri = ContactsContract.Contacts.getLookupUri(id, c.getString(6)) ?: continue
                 out += Contact(
                     id = id,
                     name = name,
                     number = number,
                     label = label,
                     starred = c.getInt(5) != 0,
-                    lookupUri = ContactsContract.Contacts.getLookupUri(id, c.getString(6)),
+                    lookupUri = lookupUri,
                     photoUri = c.getString(7)?.takeIf { it.isNotBlank() },
                 )
             }
