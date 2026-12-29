@@ -13,18 +13,42 @@ import org.junit.Test
 
 /** Lines typed at the prompt that are treated specially: secret values, log searches, new names. */
 class PromptLinesTest {
+    /** With a plugin `weather` that has the secret OWM_KEY, and `plain` that has none. */
+    private fun carriesSecret(line: String) = ScriptCommands.carriesSecret(line) { plugin ->
+        when (plugin) {
+            "weather" -> listOf("OWM_KEY")
+            "plain" -> emptyList()
+            else -> null
+        }
+    }
+
     @Test
     fun aLineWithASecretValueIsNotLogged() {
-        assertTrue(ScriptCommands.carriesSecret("script secret weather OWM_KEY abc123"))
-        assertTrue(ScriptCommands.carriesSecret("  Scripts   SECRETS weather OWM_KEY abc123 "))
-        assertTrue(ScriptCommands.carriesSecret("script secret weather OWM_KEY \"two words\""))
+        assertTrue(carriesSecret("script secret weather OWM_KEY abc123"))
+        assertTrue(carriesSecret("  Scripts   SECRETS weather OWM_KEY abc123 "))
+        assertTrue(carriesSecret("script secret weather OWM_KEY \"two words\""))
         // Any kind of space separates words, as when the command runs.
-        assertTrue(ScriptCommands.carriesSecret("script secret weather OWM_KEY abc123"))
-        assertTrue(ScriptCommands.carriesSecret("script secret w K v | grep x"))
+        assertTrue(carriesSecret("script secret weather OWM_KEY abc123"))
+        assertTrue(carriesSecret("script secret w K v | grep x"))
         // `plugin` is the command; `script` is its other name, and both carry the value alike.
-        assertTrue(ScriptCommands.carriesSecret("plugin secret weather OWM_KEY abc123"))
-        assertTrue(ScriptCommands.carriesSecret("Plugins secrets weather OWM_KEY abc123"))
-        assertFalse(ScriptCommands.carriesSecret("plugin secret weather OWM_KEY --clear"))
+        assertTrue(carriesSecret("plugin secret weather OWM_KEY abc123"))
+        assertTrue(carriesSecret("Plugins secrets weather OWM_KEY abc123"))
+        assertFalse(carriesSecret("plugin secret weather OWM_KEY --clear"))
+    }
+
+    /** A value where a name goes: with '=', without the secret's name, or without the plugin's. */
+    @Test
+    fun aLineThatMayHoldASecretValueIsNotLogged() {
+        for (line in listOf(
+            "plugin secret weather OWM_KEY=abc123",
+            "plugin secret weather abc123",
+            "plugin secret weather abc123 --clear",
+            "plugin secret plain abc123",
+            "plugin secret abc123",
+            "plugin secret wether OWM_KEY",
+            "plugin secret weather OWM_KEY --clear abc123",
+        )) assertTrue(line, carriesSecret(line))
+        for (line in listOf("plugin secret", "plugin secret plain", "plugin ls abc123")) assertFalse(line, carriesSecret(line))
     }
 
     /** A feed's address with a name and password: the line stays out of the log, whichever command takes it. */
@@ -42,11 +66,11 @@ class PromptLinesTest {
 
     @Test
     fun linesWithoutAValueAreLogged() {
-        assertFalse(ScriptCommands.carriesSecret("script secret weather OWM_KEY"))
-        assertFalse(ScriptCommands.carriesSecret("script secret weather OWM_KEY --clear"))
-        assertFalse(ScriptCommands.carriesSecret("script secret weather"))
-        assertFalse(ScriptCommands.carriesSecret("script run weather a b c"))
-        assertFalse(ScriptCommands.carriesSecret("echo script secret w K v"))
+        assertFalse(carriesSecret("script secret weather OWM_KEY"))
+        assertFalse(carriesSecret("script secret weather OWM_KEY --clear"))
+        assertFalse(carriesSecret("script secret weather"))
+        assertFalse(carriesSecret("script run weather a b c"))
+        assertFalse(carriesSecret("echo script secret w K v"))
     }
 
     @Test

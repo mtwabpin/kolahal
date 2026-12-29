@@ -500,9 +500,18 @@ class ScriptCommandsTest {
         )
         assertEquals(listOf("${s.name}: API_KEY isn't set"), run("script secret ${s.name} API_KEY --clear"))
         assertEquals(
-            listOf("${s.name} has no @secret NOPE\nIt has: API_KEY"),
+            listOf("${s.name} has no @secret of that name\nIt has: API_KEY"),
             run("script secret ${s.name} NOPE x")
         )
+        // A value typed where a name goes: neither the line nor the error has it.
+        val mistyped = "zq8Kx9secret"
+        for (line in listOf("${s.name} API_KEY=$mistyped", "${s.name} $mistyped")) {
+            assertEquals(listOf("${s.name} has no @secret of that name\nIt has: API_KEY"), run("plugin secret $line"))
+        }
+        assertEquals(listOf("No plugin of that name\n'plugin ls' lists them"), run("plugin secret $mistyped"))
+        val after = logs.recent(400, afterId = logLines.start)
+        assertTrue(after.joinToString { it.text }, after.none { e -> mistyped in e.text || e.ctx.values.values.any { mistyped in it } })
+        assertTrue(logs.commandHistory().none { mistyped in it })
         val none = create("sec2", "return 1")
         assertEquals(listOf("${none.name} declares no @secret"), run("script secret ${none.name}"))
     }

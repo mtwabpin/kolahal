@@ -218,8 +218,8 @@ class CommandProcessor(context: Context, private val ui: TerminalUi) : CommandGr
     /** Whether one of [line]'s commands holds what is never logged ([holdsSecret]). */
     private fun carriesSecret(line: String) = Chains.split(line).any(::holdsSecret)
 
-    /** Whether [command] holds a script secret's value ([ScriptCommands.carriesSecret]) or a feed's login ([FeedCommands.carriesLogin]). */
-    private fun holdsSecret(command: String): Boolean = ScriptCommands.carriesSecret(command) || FeedCommands.carriesLogin(command) ||
+    /** Whether [command] holds a script secret's value ([ScriptCommands.holdsSecret]) or a feed's login ([FeedCommands.carriesLogin]). */
+    private fun holdsSecret(command: String): Boolean = scriptCommands.holdsSecret(command) || FeedCommands.carriesLogin(command) ||
             // `when headset: feed add https://me:secret@…`: the command after the colon.
             RuleText.commandOf(command)?.let(::carriesSecret) == true
 

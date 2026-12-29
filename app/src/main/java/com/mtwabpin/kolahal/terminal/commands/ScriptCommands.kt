@@ -258,7 +258,11 @@ class ScriptCommands(
             "get", "install" -> background("plugin get") { getShared(args.drop(1)) }
             "sources" -> listSources()
             "source" -> source(args.drop(1))
-            "secret", "secrets" -> withScript(target) { s -> secret(s, args.drop(2)) }
+            // An unknown name isn't repeated: a value typed in its place would be in the log.
+            "secret", "secrets" ->
+                if (target != null && scripts.byName(parseName(target).first) == null) {
+                    error("No plugin of that name\n'plugin ls' lists them", copy("plugin ls"))
+                } else withScript(target) { s -> secret(s, args.drop(2)) }
             "set", "option", "options" -> withScript(target) { s ->
                 val words = args.drop(2)
                 option(s, if (words.size == 1 && CommandParsing.endsEmpty(raw)) words + "" else words)
@@ -638,8 +642,9 @@ class ScriptCommands(
      * - `script secret <name> <NAME>` opens a masked box for the value.
      * - `--clear` forgets the value.
      *
-     * A value typed on the line also works. That line isn't logged ([carriesSecret]), but the
-     * keyboard may have seen it, so the box is the better way.
+     * A value typed on the line also works. That line isn't logged ([holdsSecret]), but the
+     * keyboard may have seen it, so the box is the better way. A name the script doesn't declare may be
+     * a value too, so the error doesn't repeat it.
      */
     private fun secret(s: Script, args: List<String>) {
         val declared = ScriptMeta.secrets(s.code)
@@ -672,7 +677,7 @@ class ScriptCommands(
         }
         val d = declared.firstOrNull { it.name == name }
             ?: return error(
-                "${s.name} has no @secret $name" + if (declared.isEmpty()) "" else "\nIt has: ${
+                "${s.name} has no @secret of that name" + if (declared.isEmpty()) "" else "\nIt has: ${
                     declared.joinToString(
                         " "
                     ) { it.name }
@@ -1168,6 +1173,15 @@ class ScriptCommands(
         }
     }
 
+    /** Whether [line] may hold a secret's value ([carriesSecret]), by the plugins there are. When they can't be read, it may. */
+    fun holdsSecret(line: String): Boolean = carriesSecret(line) { plugin ->
+        var names: List<String>? = null
+        Quietly.storing(context, "Reading the plugins") {
+            names = scripts.byName(parseName(plugin).first)?.let { s -> ScriptMeta.secrets(s.code).map { it.name } }
+        }
+        names
+    }
+
     private fun parseName(raw: String): Pair<String, ScriptLang?> {
         val ext = raw.substringAfterLast('.', "")
         val lang = ScriptLang.of(ext)
@@ -1181,12 +1195,22 @@ class ScriptCommands(
         /** How many of the runs a plugin set `plugin list` names before it counts the rest. */
         private const val PLANNED_SHOWN = 3
 
-        /** True for `plugin secret <name> <NAME> <value>` (or `script secret …`): a line that contains a secret value. Such a line is never logged. */
-        fun carriesSecret(line: String): Boolean {
-            // Split the line the same way the command will, so no kind of space can hide a fifth word.
+        /**
+         * True for a line that contains a secret's value, or may: it is never logged.
+         * - `plugin secret <name> <NAME> <value>` (or `script secret …`).
+         * - One with a word that is no plugin or no `@secret` of it, as `plugin secret weather OWM_KEY=abc123`: that may be the value.
+         *
+         * [names]: the `@secret` names of a plugin, null when there is none of that name.
+         */
+        fun carriesSecret(line: String, names: (plugin: String) -> List<String>?): Boolean {
+            // Split the line the same way the command will, so no kind of space can hide a word.
             val words = CommandParsing.tokenize(line.trim())
-            return words.size >= 5 && words[0].lowercase() in setOf("plugin", "plugins", "script", "scripts") &&
-                    words[1].lowercase() in setOf("secret", "secrets") && words[4] != "--clear"
+            if (words.size < 3 || words[0].lowercase() !in setOf("plugin", "plugins", "script", "scripts") ||
+                words[1].lowercase() !in setOf("secret", "secrets")
+            ) return false
+            if (words.size > 5 || (words.size == 5 && words[4] != "--clear")) return true
+            val declared = names(words[2]) ?: return true
+            return words.size > 3 && words[3] !in declared
         }
 
         /** The subcommands that take several names (`plugin on wx hn`): completion offers another after each. */
