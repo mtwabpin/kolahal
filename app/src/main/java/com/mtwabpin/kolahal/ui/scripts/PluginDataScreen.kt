@@ -2,8 +2,10 @@
 package com.mtwabpin.kolahal.ui.scripts
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.DropdownMenuGroup
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -25,6 +27,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.data.takeWhole
@@ -48,6 +51,7 @@ import com.mtwabpin.kolahal.ui.rememberNoticeSnackbar
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
 import com.mtwabpin.kolahal.ui.theme.segColors
 import com.mtwabpin.kolahal.ui.theme.segShapes
+import java.util.Locale
 
 /** The row on a plugin's sheet that opens this page, and the page's title. */
 internal const val STORED_DATA = "Stored data"
@@ -78,6 +82,27 @@ internal fun preview(text: String): Pair<String, Boolean> =
     if (text.length <= PREVIEW_CHARS) text to false else text.takeWhole(PREVIEW_CHARS) + "…" to true
 
 /**
+ * The most of a value an open row lays out, in characters and in lines. All of 1 MB stalls the page, and JSON indented to
+ * hundreds of thousands of lines is taller than Compose can lay out.
+ */
+internal const val OPEN_CHARS = 20_000
+internal const val OPEN_LINES = 1_000
+
+/** What an open row draws of [text]: its first [OPEN_CHARS] characters or [OPEN_LINES] lines, and whether that leaves some out. */
+internal fun opened(text: String): Pair<String, Boolean> {
+    var end = minOf(text.length, OPEN_CHARS)
+    var lines = 0
+    for (i in 0 until end) if (text[i] == '\n' && ++lines == OPEN_LINES) {
+        end = i
+        break
+    }
+    return if (end == text.length) text to false else text.takeWhole(end) to true
+}
+
+/** The line under an open value that shows [drawn] of its [all] characters. */
+internal fun openedNote(drawn: Int, all: Int): String = String.format(Locale.ROOT, "The first %,d of %,d characters", drawn, all)
+
+/**
  * The indented JSON views of [of] ([PluginData.beautified], [PluginData.parsedAndBeautified]), worked out off the main
  * thread: null where one doesn't apply.
  */
@@ -88,9 +113,9 @@ private class DataViews(val of: String, val beautified: String?, val parsed: Str
  * what Kolahal keeps for it there (the items `rss.fresh` saw, `http.cached`'s responses), and how large its
  * database is.
  * - Each key, sorted, in the code font, with its value as text under it. A long value shows its first
- *   lines; a tap on its row shows all of it, and another tap its first lines again. A long-press opens
- *   a menu: Copy, and for stringified JSON Beautify as JSON or Parse and beautify as JSON, which show
- *   it indented ([DataRow]). It reads only: a plugin's code sets its values.
+ *   lines; a tap on its row shows all of it (a very long one up to a limit, [opened]), and another tap its first lines
+ *   again. A long-press opens a menu: Copy, and for stringified JSON Beautify as JSON or Parse and beautify
+ *   as JSON, which show it indented ([DataRow]). It reads only: a plugin's code sets its values.
  * - Clear data at the bottom, in a thumb's reach. Its dialog says what goes and what stays. Then the
  *   page says there is none, and the snackbar offers Undo, which puts back exactly what was there.
  * - It reads the store again after a run of the plugin and after Clear data or its Undo, here or by
@@ -182,7 +207,8 @@ private enum class DataView { STORED, BEAUTIFIED, PARSED }
 
 /**
  * One key and its value. A value longer than [VALUE_LINES] lines shows them with "…"; a tap shows
- * all of it. A closed row lays out only the value's first [PREVIEW_CHARS] characters ([preview]).
+ * all of it, up to [OPEN_CHARS] characters or [OPEN_LINES] lines, and a line under it says when there is more ([opened]).
+ * A closed row lays out only the value's first [PREVIEW_CHARS] characters ([preview]).
  * A long-press opens a menu, which a screen reader offers as the row's action:
  * - Copy: the value as the row shows it.
  * - Beautify as JSON: a JSON object or array, indented in the code font.
@@ -190,7 +216,7 @@ private enum class DataView { STORED, BEAUTIFIED, PARSED }
  * - Show as stored, in place of the one in use: the value as it is.
  * A choice that doesn't apply to the value isn't offered: text that isn't JSON has Copy alone. The
  * JSON views are worked out off the main thread when the value is read ([DataViews]); until then the
- * menu has Copy alone. A row shows indented JSON whole, and goes back to the value as stored when a
+ * menu has Copy alone. A row shows indented JSON open, and goes back to the value as stored when a
  * new value no longer is JSON.
  */
 @Composable
@@ -211,7 +237,7 @@ private fun DataRow(key: String, value: String, index: Int, count: Int) {
     }
     if (views != null && view != DataView.STORED && json == null) LaunchedEffect(value) { view = DataView.STORED }
     val text = json ?: value
-    val (drawn, shortened) = remember(text, open) { if (open) text to false else preview(text) }
+    val (drawn, shortened) = remember(text, open) { if (open) opened(text) else preview(text) }
     // Whether the value is cut at its lines: only then a tap has more to show.
     var cut by remember(key, text) { mutableStateOf(false) }
     Box {
@@ -222,13 +248,20 @@ private fun DataRow(key: String, value: String, index: Int, count: Int) {
             shapes = segShapes(index, count),
             colors = segColors(),
             supportingContent = {
-                Text(
-                    drawn.ifEmpty { "\"\"" },
-                    maxLines = if (open) Int.MAX_VALUE else VALUE_LINES,
-                    overflow = TextOverflow.Ellipsis,
-                    onTextLayout = { if (!open) cut = shortened || it.hasVisualOverflow },
-                    fontFamily = if (json != null) FontFamily.Monospace else null,
-                )
+                Column {
+                    Text(
+                        drawn.ifEmpty { "\"\"" },
+                        maxLines = if (open) Int.MAX_VALUE else VALUE_LINES,
+                        overflow = TextOverflow.Ellipsis,
+                        onTextLayout = { if (!open) cut = shortened || it.hasVisualOverflow },
+                        fontFamily = if (json != null) FontFamily.Monospace else null,
+                    )
+                    if (open && shortened) Text(
+                        openedNote(drawn.length, text.length),
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
+                }
             },
             modifier = Modifier
                 .fillMaxWidth()
@@ -237,7 +270,7 @@ private fun DataRow(key: String, value: String, index: Int, count: Int) {
             Text(key, style = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Monospace))
         }
         MenuPopup(expanded = menu, onDismissRequest = { menu = false }) {
-            // Shows the value as [to], whole; or as stored, when [to] is the view in use.
+            // Shows the value as [to], open; or as stored, when [to] is the view in use.
             val pick = { to: DataView ->
                 menu = false
                 view = if (json != null && view == to) DataView.STORED else to

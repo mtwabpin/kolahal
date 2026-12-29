@@ -1341,7 +1341,8 @@ already seen and the responses `http.cached` saved. For many rows, a plugin can 
 
 To see it, open the plugin's sheet (Plugins → tap the plugin). **Stored data** says how much it keeps,
 such as "12 keys · 3 kB" or "12 keys · 3 kB · database 1.2 MB"; a plugin that keeps nothing has no such row. Tap it for a page with each key
-and its value, sorted by key. A long value shows its first lines: tap it to see all of it. Long-press
+and its value, sorted by key. A long value shows its first lines: tap it to see all of it, up to 20,000 characters or 1,000
+lines. Long-press
 a value for **Copy**; a value that is stringified JSON also offers **Beautify as JSON**, or **Parse and
 beautify as JSON** for JSON stored inside a JSON string, to show it indented.
 

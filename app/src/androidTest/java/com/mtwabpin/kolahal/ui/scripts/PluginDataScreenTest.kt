@@ -2,6 +2,7 @@
 package com.mtwabpin.kolahal.ui.scripts
 
 import android.app.Application
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasScrollToNodeAction
@@ -262,6 +263,22 @@ class PluginDataScreenTest {
         compose.waitFor("a tap didn't show the whole value") { whole() }
         compose.onNode(tag).performClick()
         compose.waitFor("another tap didn't show its start again") { !whole() }
+    }
+
+    /** Indented, this array has 400,000 lines: taller than Compose can lay out. The row shows its start and says so. */
+    @Test
+    fun aVeryLongValueShowsItsStartWhenOpen() {
+        val s = create()
+        store(s).set("numbers", List(400_000) { 0 }.joinToString(",", "[", "]"))
+        showPage(s)
+        val tag = "$DATA_ROW_TAG numbers"
+        compose.waitForNode(hasTestTag(tag))
+        // Beautify is offered once the JSON is worked out, off the main thread.
+        compose.onNodeWithTag(tag).performTouchInput { longClick() }
+        compose.waitForNode(hasTestTag(DATA_BEAUTIFY_TAG), ms = 60_000)
+        compose.onNodeWithTag(DATA_BEAUTIFY_TAG).performClick()
+        compose.waitForNode(hasTestTag(tag) and hasText("characters", substring = true), ms = 30_000)
+        compose.onNodeWithTag(tag).assert(hasText("[\n  0,\n  0,", substring = true)).assert(hasText("The first ", substring = true))
     }
 
     private companion object {
