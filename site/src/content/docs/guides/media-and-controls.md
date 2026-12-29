@@ -32,6 +32,8 @@ shows what's playing. It appears under the header, before the plugins you pinned
 
 A thin progress bar under the line fills as the track plays. It updates when you seek or start another track.
 For a stream with no length, the bar stays empty.
+While music plays, the filled part is a moving wave. After a minute without a touch it stands still, to save battery,
+unless the phone is charging. Touch the screen and it moves again.
 
 - **Tap** the line to play or pause.
 - Tap **⏭** to skip to the next track.

@@ -49,6 +49,7 @@ import com.mtwabpin.kolahal.ui.WindowAsks
 import com.mtwabpin.kolahal.ui.editor.ScriptEditorActivity
 import com.mtwabpin.kolahal.ui.editor.ShaderEditorActivity
 import com.mtwabpin.kolahal.ui.CONFIG_ASSETS_PATHS
+import com.mtwabpin.kolahal.ui.UserInput
 import com.mtwabpin.kolahal.ui.barIcons
 import com.mtwabpin.kolahal.ui.barIconsAgain
 import com.mtwabpin.kolahal.ui.hideBars
@@ -320,10 +321,11 @@ class MainActivity : ComponentActivity(), HidesBars {
         vm.onPause()
     }
 
-    // Each touch and key, for the idle screensaver's wait (screen.saver-after).
+    // Each touch and key, for the idle screensaver's wait (screen.saver-after) and for what stands still without one.
     override fun onUserInteraction() {
         super.onUserInteraction()
         vm.onUserInput()
+        UserInput.came()
     }
 
     override fun onNewIntent(intent: Intent) {

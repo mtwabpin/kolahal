@@ -44,12 +44,16 @@ import com.mtwabpin.kolahal.control.MediaRepository
 import com.mtwabpin.kolahal.control.NowPlaying
 import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Keys
+import com.mtwabpin.kolahal.shader.ShaderClock
+import com.mtwabpin.kolahal.status.DeviceStatus
+import com.mtwabpin.kolahal.ui.UserInput
 import com.mtwabpin.kolahal.ui.theme.KolahalTheme
 import com.mtwabpin.kolahal.ui.theme.Term
 import com.mtwabpin.kolahal.ui.tty.LocalMovesOverShader
 import com.mtwabpin.kolahal.ui.tty.MovesOverShader
 import com.mtwabpin.kolahal.ui.tty.MovesOverShaderBox
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -172,6 +176,49 @@ class NowPlayingLineTest {
         val before = home
         compose.mainClock.advanceTimeBy(1_000)
         assertEquals("home was drawn again", before, home)
+    }
+
+    /** The wave's picture now: where the accent is in the bar's rows. */
+    private fun wave(): Set<Pair<Int, Int>> {
+        val pixels = compose.onNodeWithTag("header-media").captureToImage().toPixelMap()
+        return barRows(pixels.height).flatMap { y -> (0 until pixels.width).filter { x -> pixels[x, y] == Term.prompt }.map { it to y } }.toSet()
+    }
+
+    /** With nobody at the phone the wave costs nothing: it stands still after a minute, and a touch starts it again. */
+    @Test
+    fun theWaveStandsStillAfterAMinuteWithoutATouch() {
+        val phone = InstrumentationRegistry.getInstrumentation()
+        fun shell(cmd: String) = android.os.ParcelFileDescriptor.AutoCloseInputStream(phone.uiAutomation.executeShellCommand(cmd)).use { it.readBytes() }
+        // Home follows the battery while it is on screen; here is no home, so the test does.
+        val device = DeviceStatus.get(phone.targetContext)
+        shell("dumpsys battery unplug")
+        try {
+            compose.runOnUiThread { device.watchBattery(true) }
+            compose.waitUntil(5_000) { !device.status.value.charging }
+            compose.mainClock.autoAdvance = false
+            compose.setContent {
+                KolahalTheme {
+                    MovesOverShaderBox {
+                        Box(Modifier.width(360.dp)) { NowPlayingLine(track(position = DURATION * 5_000, duration = DURATION * 10_000), {}, {}) }
+                    }
+                }
+            }
+            fun moves(): Boolean {
+                val now = wave()
+                compose.mainClock.advanceTimeBy(300)
+                return wave() != now
+            }
+            compose.mainClock.advanceTimeBy(1_000)
+            assertTrue("it moves", moves())
+            compose.mainClock.advanceTimeBy(ShaderClock.IDLE_MS)
+            assertFalse("nobody touched home for a minute", moves())
+            compose.runOnUiThread { UserInput.came() }
+            compose.mainClock.advanceTimeBy(100)
+            assertTrue("a touch starts it again", moves())
+        } finally {
+            shell("dumpsys battery reset")
+            compose.runOnUiThread { device.watchBattery(false) }
+        }
     }
 
     /** Real time for the position (it reads the wall clock), then the line's next look at it. */

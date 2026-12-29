@@ -112,6 +112,11 @@ abstract class WindowActivity : ComponentActivity(), HidesBars {
         shownAt = SystemClock.uptimeMillis()
     }
 
+    override fun onUserInteraction() {
+        super.onUserInteraction()
+        UserInput.came()
+    }
+
     /** Leaves out an Enter that was meant for home's prompt ([isLateEnter]). */
     override fun dispatchKeyEvent(event: KeyEvent): Boolean =
         isLateEnter(event.keyCode, event.downTime, shownAt) || super.dispatchKeyEvent(event)
