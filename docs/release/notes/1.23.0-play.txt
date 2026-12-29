@@ -1,5 +1,6 @@
 What's new:
 • You can hide the line under the header that shows what's playing and your pinned plugins: in Settings, open Header.
+• The plugin editor opens a plugin's HTML, CSS and JavaScript files too.
 
 Changed:
 • Kolahal uses less battery while music plays.
