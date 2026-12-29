@@ -73,7 +73,7 @@ object InstantRun {
      * So an alias such as `c = clear` can't hide a sensitive command from the check.
      */
     fun isSensitive(line: String, aliases: Map<String, String>, tty: Boolean = true): Boolean =
-        anyExpanded(CommandParsing.spaces(line), aliases, 0) { sensitiveCommand(it, tty) }
+        anyExpanded(CommandParsing.spaces(line), aliases) { sensitiveCommand(it, tty) }
 
     /**
      * Whether [line] waits for Enter when a swipe on the prompt completes it from the ghost text
@@ -97,7 +97,7 @@ object InstantRun {
      * again after each alias. True also for aliases that lead on for longer than a line expands.
      */
     internal fun anyCommand(line: String, aliases: Map<String, String>, test: (String) -> Boolean): Boolean =
-        anyExpanded(CommandParsing.spaces(line), aliases, 0, test)
+        anyExpanded(CommandParsing.spaces(line), aliases, test = test)
 
     /** The commands that wait for Enter whatever follows them ([waitsForEnter]). */
     private val LASTING = setOf("call", "sms", "uninstall", "clear", "wallpaper", "update", "unalias", "lua", "js", "t")
@@ -119,21 +119,34 @@ object InstantRun {
         return usages[canonical(command.trim().substringBefore(' '))]?.let { UsageLine.needsMore(command, it) } == true
     }
 
-    /** Whether [test] holds for any command of [line], aliases expanded. An alias may stand for several (`a = echo hi && clear`). */
-    private fun anyExpanded(line: String, aliases: Map<String, String>, depth: Int, test: (String) -> Boolean): Boolean {
+    /**
+     * Whether [test] holds for any command of [line], aliases expanded. An alias may stand for several (`a = echo hi && clear`).
+     * - A name isn't expanded again in what it stands for, as when the line runs: `weather = weather berlin` is the plugin's.
+     * - A longer way back to a name (`a = b`, `b = a`), and more levels than a line is expanded, hold: refuse rather than guess.
+     *
+     * [led]: the names that led to [line], the last one last.
+     */
+    private fun anyExpanded(line: String, aliases: Map<String, String>, led: List<String> = emptyList(), test: (String) -> Boolean): Boolean {
         val parts = Chains.split(line)
-        if (parts.size > 1) return depth > 6 || parts.any { anyExpanded(it, aliases, depth + 1, test) }
+        if (parts.size > 1) return parts.any { anyExpanded(it, aliases, led, test) }
         var current = Pipes.spaced(line)
-        repeat(6) {
+        var names = led
+        while (true) {
             if (test(current)) return true
             val head = current.substringBefore(' ')
-            val body = aliases[head] ?: aliases[head.lowercase()] ?: return false
+            val name = if (head in aliases) head else head.lowercase()
+            val body = aliases[name] ?: return false
+            if (name in names) return name != names.last()
+            if (names.size > MOST_LEVELS) return true
+            names = names + name
             current = CommandParsing.spaces(body) + " " + current.substringAfter(' ', "")
-            if (Chains.separators(current).isNotEmpty()) return anyExpanded(current, aliases, depth + 1, test)
+            if (Chains.separators(current).isNotEmpty()) return anyExpanded(current, aliases, names, test)
             current = Pipes.spaced(current)
         }
-        return true // deeper than the dispatcher expands: refuse rather than guess
     }
+
+    /** A little over the levels that a line is expanded (`Aliases.LEVELS`). */
+    private const val MOST_LEVELS = 6
 
     sealed interface Target<out A> {
         data class App<A>(val app: A) : Target<A>

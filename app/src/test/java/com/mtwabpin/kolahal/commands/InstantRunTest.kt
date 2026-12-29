@@ -524,7 +524,11 @@ class InstantRunTest {
         assertFalse(InstantRun.isSensitive("ok", aliases))
         assertFalse(InstantRun.isSensitive("ok && w london", aliases))
         // A cycle through `&&` is refused.
-        assertTrue(InstantRun.isSensitive("a", mapOf("a" to "b && a", "b" to "help")))
+        assertTrue(InstantRun.isSensitive("a", mapOf("a" to "b && c", "b" to "help", "c" to "a")))
+        // But a name in what it stands for itself isn't expanded again when it runs (Aliases.commands): the plugin of that name.
+        assertFalse(InstantRun.isSensitive("hn", mapOf("hn" to "hn && help")))
+        assertFalse(InstantRun.isSensitive("weather", mapOf("weather" to "weather berlin")))
+        assertTrue(InstantRun.isSensitive("hn", mapOf("hn" to "hn && clear")))
     }
 
     /**
