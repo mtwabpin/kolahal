@@ -92,6 +92,10 @@ jobs:
             echo "::error::docs/release/notes/$version-play.txt is missing; it becomes the notes on Google Play."
             exit 1
           fi
+          if [ -n "$PLAY_UPLOAD" ] && [ "$(wc -m < "docs/release/notes/$version-play.txt")" -gt 500 ]; then
+            echo "::error::docs/release/notes/$version-play.txt is over Google Play's 500 characters."
+            exit 1
+          fi
           # Google Play refuses a versionCode it has, and no phone installs one that isn't higher.
           code=$(sed -n 's/^ *versionCode = \([0-9]*\).*/\1/p' app/build.gradle.kts)
           last=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
