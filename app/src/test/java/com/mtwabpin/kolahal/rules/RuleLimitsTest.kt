@@ -1,6 +1,7 @@
 // REVIEWED: no
 package com.mtwabpin.kolahal.rules
 
+import com.mtwabpin.kolahal.commands.TtyCommands
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -40,6 +41,19 @@ class RuleLimitsTest {
         assertNotNull("an alias alone for all of it", refused("rule headset: torch on", "rule" to "when"))
         assertEquals("A rule can't run this\nAn alias in it leads back to itself", refused("a", "a" to "b", "b" to "a"))
         assertNull(refused("gm", "gm" to "wifi && feed fetch"))
+        for (line in listOf("remind --yes rm 1", "remind --yes --yes past clear", "plugin option hn count --reset")) assertNotNull(line, refused(line))
+        // Turned on, `t` is the command whatever your alias says.
+        val todo = mapOf("t" to "todo")
+        assertNull(RuleLimits.refused("t", todo))
+        assertNotNull(RuleLimits.refused("t ls", todo, reserved = TtyCommands.ALWAYS_RESERVED + "t"))
+    }
+
+    /** As when it runs, a name isn't expanded again in what it stands for. */
+    @Test
+    fun anAliasMayStartWithItsOwnName() {
+        assertNull(refused("weather", "weather" to "weather berlin"))
+        assertNull(refused("w", "w" to "weather", "weather" to "weather berlin && torch on"))
+        assertNotNull("what else it stands for counts", refused("weather", "weather" to "weather berlin && clear"))
     }
 
     @Test

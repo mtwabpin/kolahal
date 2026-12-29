@@ -122,13 +122,20 @@ class RuleStore private constructor(context: Context) {
          * event and command, is yours and isn't listed.
          */
         fun review(before: List<Rule>, after: List<Rule>): List<String> {
-            val mine = before.map(RuleText::write).toSet()
-            return after.filter { it.enabled }.map(RuleText::write).filter { it !in mine }
-                .map { line -> "${RuleText.WHEN} " + if (line.length > MAX_REVIEW) line.takeWhole(MAX_REVIEW - 1) + "…" else line }
+            // The package too: a line names an app as you do, and two apps may have one name.
+            fun same(r: Rule) = RuleText.write(r) to r.on.app?.pkg
+            val mine = before.map(::same).toSet()
+            // The event and the command are cut each on its own, so that a long event never hides what the rule runs.
+            return after.filter { it.enabled && same(it) !in mine }.map { r ->
+                "${RuleText.WHEN} ${short(RuleText.event(r.on, r.hours), MAX_EVENT)}: ${short(r.run, MAX_COMMAND)}"
+            }
         }
 
-        /** The longest rule that [review] shows whole. */
-        private const val MAX_REVIEW = 100
+        private fun short(text: String, most: Int) = if (text.length > most) text.takeWhole(most - 1) + "…" else text
+
+        /** The most characters that [review] shows of an event, and of a command. */
+        private const val MAX_EVENT = 60
+        private const val MAX_COMMAND = 100
 
         /** [rules] as they are stored, and after them the rows [unread] that [fromJson] couldn't read. */
         internal fun toJson(rules: List<Rule>, unread: List<Map<*, *>> = emptyList()): String = Json.stringify(rules.map { r ->

@@ -108,10 +108,10 @@ class WhenCommands(context: Context, private val ui: TerminalUi) : CommandGroup(
         }
         all.forEachIndexed { i, r ->
             out(
-                "${(i + 1).toString().padStart(2)}. ${RuleWords.title(r, clock24)}${if (r.enabled) "" else " · off"}\n    ${r.run}",
+                "${(i + 1).toString().padStart(2)}. ${RuleWords.title(r, clock24)}${if (r.enabled) "" else " · off"}\n    ${RuleWords.command(r)}",
                 LogContext.of(
                     LogContext.RUN to "when ${if (r.enabled) "off" else "on"} #${r.id}",
-                    LogContext.COPY to "${RuleText.WHEN} ${RuleText.write(r)}",
+                    LogContext.COPY to RuleWords.copied(r),
                 ) + LogContext.ALIGNED + LogContext.ITEM,
             )
         }

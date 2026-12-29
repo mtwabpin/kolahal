@@ -45,7 +45,13 @@ class RuleTextTest {
         assertEquals(listOf("when charger after 22:00: dnd on"), RuleStore.review(listOf(mine), listOf(mine.copy(id = 7), off, new)))
         assertEquals(emptyList<String>(), RuleStore.review(listOf(mine), listOf(mine)))
         val long = RuleStore.review(emptyList(), listOf(mine.copy(run = "echo " + "a".repeat(300)))).single()
-        assertTrue(long, long.endsWith("…") && long.length == 105)
+        assertTrue(long, long.startsWith("when headset: echo aaa") && long.endsWith("…") && long.length == 114)
+        // A long event never hides the command.
+        val hides = RuleStore.review(emptyList(), listOf(ok("notification has \"${"a".repeat(200)}\": url https://example.com"))).single()
+        assertTrue(hides, hides.endsWith("…: url https://example.com"))
+        // Another app of the same name is another rule.
+        val named = Rule(1, RuleEvent(RuleKind.NOTIFICATION, RuleApp("com.a", "Rides")), "torch on")
+        assertEquals(1, RuleStore.review(listOf(named), listOf(named.copy(on = RuleEvent(RuleKind.NOTIFICATION, RuleApp("com.b", "Rides"))))).size)
     }
 
     @Test

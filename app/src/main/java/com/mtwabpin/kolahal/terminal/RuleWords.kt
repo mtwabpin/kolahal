@@ -1,12 +1,15 @@
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
+import com.mtwabpin.kolahal.commands.Chains
 import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.TimeFormats
+import com.mtwabpin.kolahal.feeds.FeedUrl
 import com.mtwabpin.kolahal.rules.Rule
 import com.mtwabpin.kolahal.rules.RuleKind
 import com.mtwabpin.kolahal.rules.RuleStore
 import com.mtwabpin.kolahal.rules.RuleText
+import com.mtwabpin.kolahal.terminal.commands.FeedCommands
 import java.time.Instant
 import java.time.LocalTime
 import java.time.ZoneId
@@ -50,12 +53,22 @@ object RuleWords {
     /** [rule] as one would type it, to copy. */
     fun typed(rule: Rule): String = "when ${RuleText.write(rule)}"
 
+    /** Whether [rule]'s command holds a feed's name and password, which the log never has ([FeedCommands.carriesLogin]). */
+    private fun carriesLogin(rule: Rule) = Chains.split(rule.run).any(FeedCommands::carriesLogin)
+
+    /** [rule]'s command as the log may show it: a feed's address without its name and password. */
+    fun command(rule: Rule): String =
+        if (carriesLogin(rule)) rule.run.split(' ').joinToString(" ") { FeedUrl.shown(it) } else rule.run
+
+    /** What Copy on a line about [rule] gives, or null when the line may not hold it. The Rules page copies any. */
+    fun copied(rule: Rule): String? = if (carriesLogin(rule)) null else typed(rule)
+
     /**
      * The context of a line about [rule]: Copy gives it as typed. The words of a notification's rule are often
      * somebody's, so such a line stays out of backups ([LogContext.PERSONAL]).
      */
     fun context(rule: Rule): LogContext = LogContext.of(
-        LogContext.COPY to typed(rule),
+        LogContext.COPY to copied(rule),
         LogContext.PERSONAL to if (rule.on.kind == RuleKind.NOTIFICATION && rule.on.words != null) "1" else null,
     )
 }

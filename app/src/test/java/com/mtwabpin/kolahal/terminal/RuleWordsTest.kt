@@ -60,4 +60,16 @@ class RuleWordsTest {
         assertEquals("1", said.values[LogContext.PERSONAL])
         assertNull(RuleWords.context(Rule(on = RuleEvent(RuleKind.HEADSET), run = "open music")).values[LogContext.PERSONAL])
     }
+
+    /** A feed's name and password never reach the log. */
+    @Test
+    fun aFeedsLoginStaysOutOfTheLog() {
+        val feed = Rule(1, RuleEvent(RuleKind.WIFI), "torch on && rss https://me:secret@example.com/feed")
+        assertEquals("torch on && rss https://example.com/feed", RuleWords.command(feed))
+        assertNull(RuleWords.copied(feed))
+        assertNull(RuleWords.context(feed).values[LogContext.COPY])
+        val note = Rule(1, RuleEvent(RuleKind.WIFI), "note write to me@example.com")
+        assertEquals("note write to me@example.com", RuleWords.command(note))
+        assertEquals("when wifi: note write to me@example.com", RuleWords.copied(note))
+    }
 }

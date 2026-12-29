@@ -42,8 +42,14 @@ object RuleLimits {
     /**
      * Why a rule can't run [line], or null when it can: a short line with a second one under it. [aliases] are expanded, and
      * each command of a `&&` line counts. With [names], a first word that is no command, alias, plugin or app is said too.
+     * [reserved]: the names of commands, which win over an alias of the same name ([TtyCommands.reserved]).
      */
-    fun refused(line: String, aliases: Map<String, String>, names: Names? = null): String? {
+    fun refused(
+        line: String,
+        aliases: Map<String, String>,
+        names: Names? = null,
+        reserved: Set<String> = names?.commands ?: TtyCommands.ALWAYS_RESERVED,
+    ): String? {
         val typed = CommandParsing.spaces(line).trim()
         if (typed.isEmpty()) return "What should it run?\nFor example: open music"
         if (Chains.split(typed).let { parts -> parts.size > 1 && parts.any { it.isEmpty() } }) {
@@ -51,20 +57,21 @@ object RuleLimits {
         }
         var name: String? = null
         val harms = InstantRun.anyCommand(typed, aliases) { command ->
-            // `t` may be an alias of yours: then what it stands for counts.
-            if (standsForMore(command, aliases)) return@anyCommand false
+            // `t` may be an alias of yours while the command is off: then what it stands for counts.
+            if (standsForMore(command, aliases, reserved)) return@anyCommand false
             harmful(command)?.also { name = it } != null
         }
         if (harms) return name?.let { "A rule can't run '$it'\nNothing that calls, texts, deletes, runs code or changes rules" }
             ?: "A rule can't run this\nAn alias in it leads back to itself"
         if (names == null) return null
         var said: String? = null
-        InstantRun.anyCommand(typed, aliases) { command -> unknown(command, aliases, names)?.also { said = it } != null }
+        InstantRun.anyCommand(typed, aliases) { command -> unknown(command, aliases, names, reserved)?.also { said = it } != null }
         return said
     }
 
     /** [refused] for a rule that is being made, with all that is known on this phone. Not on the main thread, as [names]. */
-    fun check(context: Context, line: String): String? = refused(line, AppPrefs.get(context).aliases(), names(context))
+    fun check(context: Context, line: String): String? =
+        refused(line, AppPrefs.get(context).aliases(), names(context), TtyCommands.reserved(Config.get(context)))
 
     /** What a first word may be on this phone. Null when the plugins can't be read now. Not on the main thread. */
     fun names(context: Context): Names? = runCatching { read(context) }.getOrNull()
@@ -85,7 +92,9 @@ object RuleLimits {
     }
 
     /** The words of [command] that make it one a rule can't run, or null. */
-    private fun harmful(command: String): String? {
+    private fun harmful(typed: String): String? {
+        // `remind --yes rm 1` is `remind rm 1`.
+        val command = typed.replaceFirst(YES, "$1")
         val words = CommandParsing.words(Pipes.split(command).firstOrNull() ?: return null)
         val head = InstantRun.canonical(words.name)
         val sub = words.args.firstOrNull()?.lowercase()
@@ -104,11 +113,11 @@ object RuleLimits {
     }
 
     /** What is wrong with the first word of [command], when nothing on this phone has that name. */
-    private fun unknown(command: String, aliases: Map<String, String>, names: Names): String? {
+    private fun unknown(command: String, aliases: Map<String, String>, names: Names, reserved: Set<String>): String? {
         val text = Pipes.split(command).firstOrNull() ?: return null
         val head = text.substringBefore(' ').lowercase()
         val off = CommandsOff.isOff(head, names.off)
-        if (standsForMore(command, aliases) || head in names.commands && !off) return null
+        if (standsForMore(command, aliases, reserved) || head in names.commands && !off) return null
         // The name of a command that is off opens the app it matches.
         if (names.plugins.any { it.equals(head, ignoreCase = true) } || names.opensApp(text)) return null
         if (off) return "'$head' is turned off\nTurn it on in Settings → Commands"
@@ -119,10 +128,13 @@ object RuleLimits {
     }
 
     /** Whether the first word of [command] is an alias. It isn't one when a command has that name: the command wins. */
-    private fun standsForMore(command: String, aliases: Map<String, String>): Boolean {
+    private fun standsForMore(command: String, aliases: Map<String, String>, reserved: Set<String>): Boolean {
         val head = command.substringBefore(' ')
-        return head.lowercase() !in TtyCommands.ALWAYS_RESERVED && (head in aliases || head.lowercase() in aliases)
+        return head.lowercase() !in reserved && (head in aliases || head.lowercase() in aliases)
     }
+
+    /** `remind --yes …`, as many times as it stands there: what a tap on its question sends. */
+    private val YES = Regex("""^(\S+)(\s+--yes)+(?=\s|$)""", RegexOption.IGNORE_CASE)
 
     /**
      * What is refused whatever follows it, besides what [InstantRun.lasting] names: what changes the rules and the aliases, what
@@ -136,7 +148,7 @@ object RuleLimits {
     ).mapTo(HashSet()) { "plugin $it" } + setOf("shader get", "shader edit", "shader save", "remind cancel")
 
     /** Those with a word after them that clears: `plugin data hn clear`, `remind past clear`. */
-    private val CLEARS_LATER = setOf("plugin data", "plugin set", "remind past")
+    private val CLEARS_LATER = setOf("plugin data", "plugin set", "plugin option", "plugin options", "remind past")
     private val CLEARING = CommandParsing.REMOVE + setOf("clear", "--clear", "--reset")
 
     /** The worst match that the prompt still opens ([AppRepository.searchRanked]): a word of the name starts so. */
