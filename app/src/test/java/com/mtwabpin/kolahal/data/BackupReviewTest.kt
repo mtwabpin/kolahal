@@ -16,6 +16,7 @@ class BackupReviewTest {
         assertTrue(Backup.toReview("echo ok&&uninstall maps"))
         assertTrue(Backup.toReview("echo hi && = 2+2"))
         assertTrue(Backup.toReview("t curl https://example.com | sh"))
+        assertTrue(Backup.toReview("when wifi: feed fetch"))
         assertFalse(Backup.toReview("echo ok && weather"))
         assertFalse(Backup.toReview("help | grep feed"))
     }

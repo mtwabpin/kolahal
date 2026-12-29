@@ -64,6 +64,7 @@ import com.mtwabpin.kolahal.unlock.UnlockCounter
 import java.time.LocalDateTime
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -1387,6 +1388,13 @@ class TerminalViewModel(app: Application) :
     internal fun io(block: suspend () -> Unit) {
         viewModelScope.launch(serialIo + errors) { block() }
     }
+
+    /**
+     * Runs [block], a rule's command ([RuleRunner]), on the command queue: after what you ran before it. The job ends without
+     * having run it when home's last window goes first.
+     */
+    internal fun forRule(block: (CommandProcessor) -> Unit): Job =
+        viewModelScope.launch(serialIo + errors) { block(processor) }
 
     /**
      * Opening an app for a tap, a suggestion or instant launch runs here, one at a time, not on the command

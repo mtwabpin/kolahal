@@ -36,6 +36,8 @@ import com.mtwabpin.kolahal.data.SharedText
 import com.mtwabpin.kolahal.data.TimeFormats
 import com.mtwabpin.kolahal.data.WorkWatch
 import com.mtwabpin.kolahal.data.takeWhole
+import com.mtwabpin.kolahal.rules.RuleRun
+import com.mtwabpin.kolahal.rules.RuleText
 import com.mtwabpin.kolahal.script.ScriptMeta
 import com.mtwabpin.kolahal.script.ScriptScheduler
 import com.mtwabpin.kolahal.terminal.Screen
@@ -67,6 +69,7 @@ class CommandProcessor(context: Context, private val ui: TerminalUi) : CommandGr
     private val editCommands = EditCommands(context, ui)
     private val shaderCommands by lazy { ShaderCommands(context, ui, ::background) }
     private val aliasCommands = AliasCommands(context)
+    private val whenCommands by lazy { WhenCommands(context, ui) }
     private val helpCommands = HelpCommands(context, ::off)
     private val learnCommands = LearnCommands(context, ::off)
     private val calcCommands = CalcCommands(context, ::background)
@@ -144,10 +147,7 @@ class CommandProcessor(context: Context, private val ui: TerminalUi) : CommandGr
         ) ui.filterLog(null)
         // Everything it prints, now or later (a script, a feed fetch, a download), is marked as its output.
         when {
-            commands == null -> logs.withCause(commandId) {
-                error("&& needs a command on each side\nFor example: feed fetch && feed read")
-            }
-
+            commands == null -> logs.withCause(commandId) { error(EMPTY_SIDE) }
             commands.size == 1 -> logs.withCause(commandId) { runAlone(commands[0], fromApp) }
             else -> {
                 // A command a script sent: so are the rest, also those that run later on another thread.
@@ -158,23 +158,70 @@ class CommandProcessor(context: Context, private val ui: TerminalUi) : CommandGr
                         if (byScript) ScriptScheduler.sentByScript { runPart(part, fromApp, commandId) }
                         else runPart(part, fromApp, commandId)
                     },
-                    // Waiting for a script or a fetch never holds up the commands typed meanwhile.
-                    later = { rest ->
-                        backgroundScope.launch {
-                            // As on the command queue: a failure is logged, and never takes home down.
-                            runCatching { rest() }.onFailure { logs.withCause(commandId) { error("Error: ${it.reason()}") } }
-                        }
-                    },
+                    later = { rest -> inBackground(commandId, rest) },
                 )
             }
         }
+    }
+
+    /** Runs [work] outside the command's thread: waiting for a script or a fetch never holds up the commands typed meanwhile. */
+    private fun inBackground(commandId: Long?, work: suspend () -> Unit) {
+        backgroundScope.launch {
+            // As on the command queue: a failure is logged, and never takes home down.
+            runCatching { work() }.onFailure { logs.withCause(commandId) { error("Error: ${it.reason()}") } }
+        }
+    }
+
+    /**
+     * Runs [line], the command of a rule of `when`, because of what [happened]. It is read as a typed one, aliases, `&&` and
+     * pipes included, and it runs as one that a plugin sent ([RuleRun]), so a command turned off doesn't run.
+     * - The log gets one info line for it, with what [happened] and the command, and the output comes under that line. It is no typed
+     *   line: not in the history, and not what Run again repeats.
+     * - [busy] is told when each command starts and when it has ended, with what it left running ([com.mtwabpin.kolahal.rules.RuleHost.run]).
+     */
+    fun runRule(line: String, happened: String, busy: (Boolean) -> Unit) {
+        val typed = CommandParsing.spaces(line).trim()
+        val commands = commandsOf(typed, expand = true)
+        val secret = carriesSecret(typed) || commands?.any(::holdsSecret) == true
+        var logged: Long? = null
+        Quietly.storing(context, "Logging a rule") {
+            logged = logs.add(LogKind.INFO, if (secret) happened else "$happened\nRule: $typed", ctx = LogContext.of(LogContext.APART to "1"))
+        }
+        val cause = logged
+        if (commands == null) return logs.withCause(cause) { error(EMPTY_SIDE) }
+        var started = 0
+        Chains.run(
+            commands,
+            start = { part ->
+                started++
+                val last = started == commands.size
+                busy(true)
+                var waits = false
+                try {
+                    val ended = RuleRun.during { runPart(part, fromApp = false, cause, followed = !last) }
+                    if (ended !is Chains.Ended.Later) ended
+                    else {
+                        waits = true
+                        val rest = Chains.Ended.Later { try { ended.outcome() } finally { busy(false) } }
+                        // Nobody waits for what the last command left running, but it may still cause an event.
+                        if (last) inBackground(cause) { rest.outcome() }
+                        rest
+                    }
+                } finally {
+                    if (!waits) busy(false)
+                }
+            },
+            later = { rest -> inBackground(cause, rest) },
+        )
     }
 
     /** Whether one of [line]'s commands holds what is never logged ([holdsSecret]). */
     private fun carriesSecret(line: String) = Chains.split(line).any(::holdsSecret)
 
     /** Whether [command] holds a script secret's value ([ScriptCommands.carriesSecret]) or a feed's login ([FeedCommands.carriesLogin]). */
-    private fun holdsSecret(command: String) = ScriptCommands.carriesSecret(command) || FeedCommands.carriesLogin(command)
+    private fun holdsSecret(command: String): Boolean = ScriptCommands.carriesSecret(command) || FeedCommands.carriesLogin(command) ||
+            // `when headset: feed add https://me:secret@…`: the command after the colon.
+            RuleText.commandOf(command)?.let(::carriesSecret) == true
 
     /**
      * The commands of [line] ([Chains]), with each one's aliases expanded when [expand] is true
@@ -187,9 +234,9 @@ class CommandProcessor(context: Context, private val ui: TerminalUi) : CommandGr
     /**
      * Runs [part], one command of a `&&` line, as [commandId]'s output, and says how it ended. It
      * failed when it logged an error line. When it left work running, the next command waits for it,
-     * at most [CHAIN_WAIT_MS], and then a run failed when it logged an error line too.
+     * at most [CHAIN_WAIT_MS], and then a run failed when it logged an error line too. [followed]: a command comes after it.
      */
-    private fun runPart(part: String, fromApp: Boolean, commandId: Long?): Chains.Ended {
+    private fun runPart(part: String, fromApp: Boolean, commandId: Long?, followed: Boolean = true): Chains.Ended {
         val watch = WorkWatch()
         val mark = logs.maxId()
         WorkWatch.during(watch) { logs.withCause(commandId) { runLogged(part, fromApp) } }
@@ -206,7 +253,7 @@ class CommandProcessor(context: Context, private val ui: TerminalUi) : CommandGr
                     else -> state == androidx.work.WorkInfo.State.SUCCEEDED
                 }
             })
-            if (!done) logs.withCause(commandId) {
+            if (!done && followed) logs.withCause(commandId) {
                 info("'${part.substringBefore(' ')}' is still running after ${TimeFormats.duration(CHAIN_WAIT_MS)}\nThe commands after it didn't run")
             }
             // A script or a fetch writes its lines in its own process: only the log has them.
@@ -231,7 +278,8 @@ class CommandProcessor(context: Context, private val ui: TerminalUi) : CommandGr
      * ([LogRepository.batched]): one write for a page of output, not one per line.
      */
     private fun runLogged(expanded: String, fromApp: Boolean) = logs.batched {
-        // Aliases were expanded first, so `alias hf = help | grep feed` pipes too. The `alias` command itself keeps the pipe in its definition.
+        // Aliases were expanded first, so `alias hf = help | grep feed` pipes too. The `alias` command itself keeps the pipe in its definition,
+        // and so does `when` in its rule ([Pipes.split]).
         val stages = if (expanded.substringBefore(' ')
                 .lowercase() == "alias"
         ) listOf(expanded) else Pipes.split(expanded)
@@ -301,6 +349,7 @@ class CommandProcessor(context: Context, private val ui: TerminalUi) : CommandGr
             when (name) {
                 "alias" -> aliasCommands.alias(rest)
                 "unalias" -> aliasCommands.unalias(args)
+                "when" -> whenCommands.run(rest)
                 in AppCommands.NAMES -> appCommands.run(name, args)
                 in UsageCommands.NAMES -> usageCommands.run(name, args)
                 // `data` alone opens the mobile data panel; `data today` and `data month` show the data each app used.
@@ -558,6 +607,8 @@ class CommandProcessor(context: Context, private val ui: TerminalUi) : CommandGr
          * or a long download is let go then, and the rest of the line doesn't run.
          */
         const val CHAIN_WAIT_MS = 3 * 60_000L
+
+        private const val EMPTY_SIDE = "&& needs a command on each side\nFor example: feed fetch && feed read"
 
         /** The most characters of an output that `| search` looks up. */
         private const val SEARCH_MAX = 300

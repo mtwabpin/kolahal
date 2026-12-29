@@ -82,13 +82,22 @@ object InstantRun {
      * [isSensitive] names: the whole line is there to read, and the swipe is meant.
      * [aliases] are expanded as there, and each command of a `&&` line counts.
      */
-    fun waitsForEnter(line: String, aliases: Map<String, String>): Boolean =
-        anyExpanded(CommandParsing.spaces(line), aliases, 0) { command ->
-            val words = CommandParsing.words(Pipes.split(command).firstOrNull() ?: return@anyExpanded false)
-            val head = canonical(words.name)
-            command.startsWith("=") || head in LASTING || sensitiveArguments(words) ||
-                    (words.args.firstOrNull()?.lowercase() in LASTING_WORDS && !takesText(head))
-        }
+    fun waitsForEnter(line: String, aliases: Map<String, String>): Boolean = anyCommand(line, aliases, ::lasting)
+
+    /** Whether [command], one command with its aliases expanded, is one that [waitsForEnter]. */
+    internal fun lasting(command: String): Boolean {
+        val words = CommandParsing.words(Pipes.split(command).firstOrNull() ?: return false)
+        val head = canonical(words.name)
+        return command.startsWith("=") || head in LASTING || sensitiveArguments(words) ||
+                (words.args.firstOrNull()?.lowercase() in LASTING_WORDS && !takesText(head))
+    }
+
+    /**
+     * Whether [test] holds for a command of [line], [aliases] expanded: it is asked about each command as it is typed, and
+     * again after each alias. True also for aliases that lead on for longer than a line expands.
+     */
+    internal fun anyCommand(line: String, aliases: Map<String, String>, test: (String) -> Boolean): Boolean =
+        anyExpanded(CommandParsing.spaces(line), aliases, 0, test)
 
     /** The commands that wait for Enter whatever follows them ([waitsForEnter]). */
     private val LASTING = setOf("call", "sms", "uninstall", "clear", "wallpaper", "update", "unalias", "lua", "js", "t")

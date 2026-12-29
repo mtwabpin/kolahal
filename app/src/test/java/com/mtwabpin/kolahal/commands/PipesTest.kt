@@ -60,6 +60,7 @@ class PipesTest {
             "url https://x.test/?q=a|sort",
             "web https://x.test/?q=a|sort",
             "alias x = lua a|count",
+            "when headset: notifs | head 3",
             "config set keybar.row1 a|head",
         )) {
             assertEquals(line, listOf(line), Pipes.split(line))

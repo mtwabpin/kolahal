@@ -633,8 +633,9 @@ class LogRepository private constructor(private val context: Context) {
         val id = cause.get() ?: return
         val w = db.writableDatabase
         val raw = w.rawQuery(
-            "SELECT ctx FROM logs WHERE id = ? AND kind = ?",
-            arrayOf(id.toString(), LogKind.COMMAND.key),
+            // A rule's line is an info line ([com.mtwabpin.kolahal.terminal.commands.CommandProcessor.runRule]).
+            "SELECT ctx FROM logs WHERE id = ? AND kind IN (?, ?)",
+            arrayOf(id.toString(), LogKind.COMMAND.key, LogKind.INFO.key),
         ).use { c -> if (c.moveToFirst()) c.getString(0) else return }
         val ctx = LogContext.fromJson(raw)
         if (ctx.values[key] == value) return

@@ -2,6 +2,7 @@
 package com.mtwabpin.kolahal.commands
 
 import com.mtwabpin.kolahal.data.Lab
+import com.mtwabpin.kolahal.rules.RuleKind
 
 /**
  * Every built-in command, with:
@@ -929,6 +930,26 @@ object CommandCatalog {
             sensitive = true
         ),
         CommandSpec(
+            "when",
+            "when [<event>: <command>|on <n>|off <n>|run <n>|rm <n>]",
+            "Rules: run a command when something happens, such as a headset that connects",
+            short = "Run a command when something happens",
+            args = "<event>: <command> · on · off · run · rm <n>",
+            uses = listOf(
+                "when" to "your rules; tap one to turn it on or off",
+                "when <event>: <command>" to "make one, such as when headset: open music && media play; the events are ${RuleKind.entries.joinToString { it.words }}",
+                "when <event> after <time>: <command>" to "only from that time until midnight",
+                "when <event> between <time> and <time>: <command>" to "only between those times",
+                "when notification from <app>: <command>" to "when one of an app's notifications arrives",
+                "when notification has <words>: <command>" to "when its text has the words; also for a reminder and todo done",
+                "when on <n> …" to "turn one or more on",
+                "when off <n> …" to "turn one or more off",
+                "when run <n>" to "run its command now",
+                "when rm <n> …" to "delete one or more; remove and delete do the same",
+            ),
+            sensitive = true,
+        ),
+        CommandSpec(
             "pin",
             "pin <app>",
             "Favorite: first on an empty prompt (suggestions.idle) and starred in the app selector (pins lists them)",
@@ -1292,6 +1313,7 @@ object CommandCatalog {
             "update",
             "alias",
             "unalias",
+            "when",
             "config",
             "backup",
             "echo",

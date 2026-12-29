@@ -15,7 +15,7 @@ object CommandParsing {
     val OWN_WORD: Set<String> = setOf(
         "api", "apps", "backup", "brightness", "clear", "config", "crashes", "data", "dnd", "feed", "feeds", "font", "gui",
         "log", "media", "notifs", "plugin", "plugins", "private", "restart", "ring", "rotate", "scramble", "setup", "shader",
-        "shaders", "status", "torch", "tty", "unlocks", "update", "volume", "wallpaper", "widget", "widgets", "work",
+        "shaders", "status", "torch", "tty", "unlocks", "update", "volume", "wallpaper", "when", "widget", "widgets", "work",
     )
 
     /** Whether the first word after [command], in any of its names, is one of its own ([OWN_WORD]). */

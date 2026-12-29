@@ -1359,6 +1359,25 @@ class CompleterReviewTest {
         }
     }
 
+    /** `when `: what can happen, what narrows it, and after the colon a command line as on a fresh one. */
+    @Test
+    fun aRuleIsCompleted() {
+        fun rows(text: String) = completer.suggestions(text).filterIsInstance<Suggestion.Completion>()
+        fun offers(text: String) = rows(text).map { it.replacement }
+        assertTrue(offers("when ").toString(), "when headset: " in offers("when ") && "when notification " in offers("when "))
+        assertEquals("A headset connects", rows("when head").first().help)
+        assertTrue("when battery low: " in offers("when battery l"))
+        assertEquals(listOf("when notification from ", "when notification has ", "when notification after ", "when notification between "), offers("when notification "))
+        assertEquals(listOf("when charger after ", "when charger between "), offers("when charger "))
+        assertTrue("when charger between 22:00 and " in offers("when charger between 22:00 "))
+        assertTrue(offers("when notification from ").toString(), offers("when notification from ").all { it.startsWith("when notification from ") && it.endsWith(": ") })
+
+        assertTrue("when headset: torch " in offers("when headset: tor"))
+        assertTrue("when headset: open zq && torch " in offers("when headset: open zq && tor"))
+        assertEquals("when headset: theme rose-pine", completer.enterLine("when headset: theme rose-pi"))
+        assertNull(completer.enterLine("when head"))
+    }
+
     /** `tty cl` in the tty style; in the gui style `tty` is offered to nobody, so nothing. */
     @Test
     fun ttyScreensInTheTtyStyleOnly() {

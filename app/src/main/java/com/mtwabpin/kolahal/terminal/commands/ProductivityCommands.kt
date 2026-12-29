@@ -34,6 +34,8 @@ import com.mtwabpin.kolahal.productivity.TodoTags
 import com.mtwabpin.kolahal.productivity.isItemText
 import com.mtwabpin.kolahal.productivity.pickRef
 import com.mtwabpin.kolahal.productivity.pickRefs
+import com.mtwabpin.kolahal.rules.RuleRun
+import com.mtwabpin.kolahal.script.EventCauses
 import com.mtwabpin.kolahal.terminal.TerminalUi
 import com.mtwabpin.kolahal.terminal.TodoActions
 import java.time.Instant
@@ -427,6 +429,8 @@ class ProductivityCommands(context: Context, private val ui: TerminalUi) : Comma
                 .any { it.at == at && it.text == text && it.repeat == due.rule }
         ) return info("Already set: $text", personal)
         val r = reminders.add(at, text, due.rule, due.time, opens)
+        // `when reminder: remind 10m again` would go on for ever.
+        if (RuleRun.running) EventCauses.addedReminder(context, r.id, setOf(EventCauses.A_RULE))
         ReminderScheduler.schedule(context, r)
         info(
             "Reminder set: $text\n${ReminderPhrase.said(due, System.currentTimeMillis(), zone, conf[Keys.CLOCK_24H])}",

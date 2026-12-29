@@ -30,10 +30,14 @@ object SharedTerminal {
     /** The windows that hold it now. */
     private val holders: MutableSet<Activity> = Collections.newSetFromMap(IdentityHashMap())
 
+    /** The view model while there is one, for what runs without a window ([RuleRunner]): it is never made for that. */
+    internal var current: TerminalViewModel? = null
+        private set
+
     /** The view model, for [activity], which holds it until [release]. */
     fun of(activity: Activity): TerminalViewModel {
         holders += activity
-        return model(activity.application)
+        return model(activity.application).also { current = it }
     }
 
     /**
@@ -42,7 +46,10 @@ object SharedTerminal {
      */
     fun release(activity: Activity) {
         holders -= activity
-        if (holders.isEmpty() && !activity.isChangingConfigurations) store.clear()
+        if (holders.isEmpty() && !activity.isChangingConfigurations) {
+            current = null
+            store.clear()
+        }
     }
 
     private fun model(app: Application): TerminalViewModel {

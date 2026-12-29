@@ -24,6 +24,37 @@ class RuleTextTest {
         assertEquals("url https://x.test | head 1", ok("wifi: url https://x.test | head 1").run)
     }
 
+    /** A whole line as typed: where the command after the colon starts. */
+    @Test
+    fun theCommandOfALine() {
+        assertEquals("open music && mp", RuleText.commandOf("when headset: open music && mp"))
+        assertEquals("dnd on", RuleText.commandOf("When charger after 22:00: dnd on"))
+        assertEquals("", RuleText.commandOf("when headset:"))
+        assertEquals(null, RuleText.commandOf("when headset"))
+        assertEquals(null, RuleText.commandOf("whenever: x"))
+        assertEquals(null, RuleText.commandOf("todo when: x"))
+        assertEquals(13, RuleText.commandStart("when headset: op"))
+    }
+
+    @Test
+    fun aRuleAfterAFewWords() {
+        fun said(line: String) = ok(line).let { RuleText.said(it.on, it.hours) { t -> t.toString() } }
+        assertEquals("a headset connects", said("headset: torch on"))
+        assertEquals("Do Not Disturb goes on", said("dnd on: torch on"))
+    }
+
+    /** After an import: the rules that the file brought and that are on. */
+    @Test
+    fun theReviewListsWhatTheFileBrought() {
+        val mine = ok("headset: open music").copy(id = 1)
+        val off = ok("wifi: feed fetch").copy(id = 2, enabled = false)
+        val new = ok("charger after 22:00: dnd on").copy(id = 3)
+        assertEquals(listOf("when charger after 22:00: dnd on"), RuleStore.review(listOf(mine), listOf(mine.copy(id = 7), off, new)))
+        assertEquals(emptyList<String>(), RuleStore.review(listOf(mine), listOf(mine)))
+        val long = RuleStore.review(emptyList(), listOf(mine.copy(run = "echo " + "a".repeat(300)))).single()
+        assertTrue(long, long.endsWith("…") && long.length == 105)
+    }
+
     @Test
     fun aTimeKeepsItsColon() {
         assertEquals(Hours(LocalTime.of(22, 0)), ok("charger after 22:00: dnd on").hours)

@@ -52,42 +52,44 @@ data class Hours(val from: LocalTime, val to: LocalTime? = null) {
  * The events a rule can wait for, in the order they are offered.
  * - [words]: as typed after `when`.
  * - [title]: what happens, as the Rules page says it.
+ * - [said]: that it happened, as the log says it when a rule runs.
  * - [event]: the event of Kolahal's that tells of it, one of [com.mtwabpin.kolahal.script.ScriptMeta.EVENTS]. Where that
  *   event has two sides, [field] of it must be [value].
  */
 enum class RuleKind(
     val words: String,
     val title: String,
+    val said: String,
     val event: String,
     private val field: String? = null,
     private val value: Any? = null,
 ) {
-    HEADSET("headset", "A headset connects", "headset"),
-    CHARGER("charger", "The phone starts charging", "charger"),
-    UNPLUGGED("unplugged", "The phone stops charging", "unplug"),
-    BATTERY_LOW("battery low", "The battery gets low", "battery", "low", true),
-    BATTERY_OK("battery ok", "The battery is no longer low", "battery", "low", false),
-    WIFI("wifi", "The phone connects to Wi-Fi", "wifi"),
-    OFFLINE("offline", "The phone goes offline", "offline"),
-    NOTIFICATION("notification", "A notification", "notification"),
-    REMINDER("reminder", "A reminder is due", "reminder"),
-    TODO("todo done", "A todo is done", "todo"),
-    UNLOCK("unlock", "You unlock the phone", "unlock"),
-    SCREEN_OFF("screen off", "The screen goes off", "screen-off"),
-    DND_ON("dnd on", "Do Not Disturb goes on", "do-not-disturb", "on", true),
-    DND_OFF("dnd off", "Do Not Disturb goes off", "do-not-disturb", "on", false),
-    RINGER_NORMAL("ringer normal", "The ringer goes to normal", "ringer", "mode", "normal"),
-    RINGER_VIBRATE("ringer vibrate", "The ringer goes to vibrate", "ringer", "mode", "vibrate"),
-    RINGER_SILENT("ringer silent", "The ringer goes to silent", "ringer", "mode", "silent"),
-    POWER_SAVER_ON("power-saver on", "Power saving goes on", "power-saver", "on", true),
-    POWER_SAVER_OFF("power-saver off", "Power saving goes off", "power-saver", "on", false),
-    AIRPLANE_ON("airplane on", "Airplane mode goes on", "airplane", "on", true),
-    AIRPLANE_OFF("airplane off", "Airplane mode goes off", "airplane", "on", false),
-    VPN_ON("vpn on", "A VPN goes on", "vpn", "on", true),
-    VPN_OFF("vpn off", "A VPN goes off", "vpn", "on", false),
-    DARK_ON("dark on", "The phone's dark theme goes on", "theme", "dark", true),
-    DARK_OFF("dark off", "The phone's dark theme goes off", "theme", "dark", false),
-    RESTART("restart", "The phone has restarted", "boot");
+    HEADSET("headset", "A headset connects", "Headset connected", "headset"),
+    CHARGER("charger", "The phone starts charging", "Charging", "charger"),
+    UNPLUGGED("unplugged", "The phone stops charging", "Unplugged", "unplug"),
+    BATTERY_LOW("battery low", "The battery gets low", "Battery low", "battery", "low", true),
+    BATTERY_OK("battery ok", "The battery is no longer low", "Battery no longer low", "battery", "low", false),
+    WIFI("wifi", "The phone connects to Wi-Fi", "Connected to Wi-Fi", "wifi"),
+    OFFLINE("offline", "The phone goes offline", "Went offline", "offline"),
+    NOTIFICATION("notification", "A notification", "Notification", "notification"),
+    REMINDER("reminder", "A reminder is due", "Reminder due", "reminder"),
+    TODO("todo done", "A todo is done", "Todo done", "todo"),
+    UNLOCK("unlock", "You unlock the phone", "Unlocked", "unlock"),
+    SCREEN_OFF("screen off", "The screen goes off", "Screen went off", "screen-off"),
+    DND_ON("dnd on", "Do Not Disturb goes on", "Do Not Disturb went on", "do-not-disturb", "on", true),
+    DND_OFF("dnd off", "Do Not Disturb goes off", "Do Not Disturb went off", "do-not-disturb", "on", false),
+    RINGER_NORMAL("ringer normal", "The ringer goes to normal", "Ringer set to normal", "ringer", "mode", "normal"),
+    RINGER_VIBRATE("ringer vibrate", "The ringer goes to vibrate", "Ringer set to vibrate", "ringer", "mode", "vibrate"),
+    RINGER_SILENT("ringer silent", "The ringer goes to silent", "Ringer set to silent", "ringer", "mode", "silent"),
+    POWER_SAVER_ON("power-saver on", "Power saving goes on", "Power saving went on", "power-saver", "on", true),
+    POWER_SAVER_OFF("power-saver off", "Power saving goes off", "Power saving went off", "power-saver", "on", false),
+    AIRPLANE_ON("airplane on", "Airplane mode goes on", "Airplane mode went on", "airplane", "on", true),
+    AIRPLANE_OFF("airplane off", "Airplane mode goes off", "Airplane mode went off", "airplane", "on", false),
+    VPN_ON("vpn on", "A VPN goes on", "VPN went on", "vpn", "on", true),
+    VPN_OFF("vpn off", "A VPN goes off", "VPN went off", "vpn", "on", false),
+    DARK_ON("dark on", "The phone's dark theme goes on", "Dark theme went on", "theme", "dark", true),
+    DARK_OFF("dark off", "The phone's dark theme goes off", "Dark theme went off", "theme", "dark", false),
+    RESTART("restart", "The phone has restarted", "Phone restarted", "boot");
 
     /** Whether it carries a text that a rule can look for words in. */
     val hasText: Boolean get() = this == NOTIFICATION || this == REMINDER || this == TODO

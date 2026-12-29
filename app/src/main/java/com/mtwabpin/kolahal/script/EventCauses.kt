@@ -28,6 +28,9 @@ internal object EventCauses {
     /** The most plugins that may lead to one event, one after the other. */
     const val MOST = 3
 
+    /** Stands among the plugins of a chain for the rules of `when`: a reminder that a rule set starts no rule when it is due. */
+    const val A_RULE = -1L
+
     private const val PREFIX = "made:"
     private const val REMINDER = PREFIX + EventTable.REMINDER + ":"
 

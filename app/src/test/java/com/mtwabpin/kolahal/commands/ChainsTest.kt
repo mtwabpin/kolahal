@@ -67,6 +67,7 @@ class ChainsTest {
         assertEquals(listOf("js a && b"), Chains.split("js a && b"))
         assertEquals(listOf("echo hi", "js a && b && c"), Chains.split("echo hi && js a && b && c"))
         assertEquals(listOf("echo hi", "alias m = a && b"), Chains.split("echo hi && alias m = a && b"))
+        assertEquals(listOf("echo hi", "when headset: open music && mp"), Chains.split("echo hi && when headset: open music && mp"))
         // Lua has no `&&`: it is split there.
         assertEquals(listOf("lua print(1)", "echo done"), Chains.split("lua print(1) && echo done"))
     }

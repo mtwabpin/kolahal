@@ -11,6 +11,7 @@ import com.mtwabpin.kolahal.commands.CommandCatalog
 import com.mtwabpin.kolahal.commands.InstantRun
 import com.mtwabpin.kolahal.commands.TtyCommands
 import com.mtwabpin.kolahal.data.Backup.Companion.REVIEW
+import com.mtwabpin.kolahal.rules.RuleStore
 import com.mtwabpin.kolahal.script.Files
 import com.mtwabpin.kolahal.script.Json
 import com.mtwabpin.kolahal.script.KeptInternet
@@ -323,6 +324,8 @@ class Backup(private val context: Context) {
 
         // The Shortcuts widget's list as it is before the file's data replaces it. What the file brings is listed for a look below.
         val shortcutsBefore = runCatching { Shortcuts.read(context) }.getOrDefault(emptyList())
+        // And your rules, which run by themselves.
+        val rulesBefore = RuleStore.get(context).all()
 
         // Raw data first, so the readable sections below (which people edit by hand) win.
         val data = root["data"] as? Map<*, *>
@@ -349,6 +352,7 @@ class Backup(private val context: Context) {
         ShaderParams.load(context)
         ShaderWords.load(context)
         WallpaperChoice.load(context)
+        RuleStore.get(context).reload()
         // Shaders before settings too: `screen.shader` may name one of them.
         var shaders = 0
         // Those that came with their code, and those that are fetched from kolahal-scripts ([ShaderStore.wanted]).
@@ -573,7 +577,7 @@ class Backup(private val context: Context) {
                 // A shader from the file draws over home at once.
                 listOfNotNull(config[Keys.SCREEN_SHADER].takeIf { it in withCode && store.installedFrom(it) != ScriptCatalog.SOURCE }
                     ?.let { "${Keys.SCREEN_SHADER.key} = $it" }) +
-                sensitiveAliases + shortcuts + newSources
+                sensitiveAliases + RuleStore.review(rulesBefore, RuleStore.get(context).all()) + shortcuts + newSources
         // A backup of 1.15.0 or older names no shader that came with Kolahal then. Those it uses are installed at once, offline too.
         if (data != null) Quietly.run(context, "Installing the shaders of the backup") {
             val used = ShaderUses.unmet(context) + ShaderUses.named(context, ShaderBox.NAMES)
@@ -723,6 +727,7 @@ class Backup(private val context: Context) {
             "config",
             "alias",
             "unalias",
+            "when",
             "script",
             "scripts",
             "plugin",

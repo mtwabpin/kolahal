@@ -55,7 +55,7 @@ Each run starts fresh: keep what lasts in `store`, many rows in `db`.
 | --- | --- |
 | `charger`, `unplug` | `level` (battery %), `plug` (`ac`, `usb`, `wireless`, `other`) while plugged in |
 | `notification` | `app`, `pkg`, `title`, `text`, `time` (ms) |
-| `headset` | `type` (`wired`), `device`, `mic` |
+| `headset` | `type` (`wired`, `bluetooth`, `usb`), `device`, `mic` |
 | `boot` | `uptime` (seconds) |
 | `unlock`, `wifi`, `offline`, `screen-off`* | none |
 | `vpn` (1.15.0), `do-not-disturb`*, `power-saver`*, `airplane`* | `on`: bool |

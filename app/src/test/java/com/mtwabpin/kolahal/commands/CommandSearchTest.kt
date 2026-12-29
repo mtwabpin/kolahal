@@ -41,6 +41,7 @@ class CommandSearchTest {
         assertEquals("ring silent", instead("Silent mode"))
         assertEquals("= 5 km to mi", instead("convert 5 km to mi"))
         assertEquals("help todo", instead("man todo"))
+        assertEquals("when", instead("rules"))
         assertNull(instead("milk"))
         assertNull("turned off", CommandSearch.instead("flashlight", names - "torch"))
     }

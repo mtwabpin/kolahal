@@ -224,7 +224,7 @@ object ApiDocs {
         f("dark", "theme: true for the dark theme, false for the light one"),
         f("done, pinned, tags, description, due, allDay", "todo: the other fields todos.list gives"),
         f("repeats", "reminder: how it repeats, in words, if it does"),
-        f("type", "headset: its kind, such as wired"),
+        f("type", "headset: its kind: wired, bluetooth or usb"),
         f("device", "headset: its name"),
         f("mic", "headset: whether it has a microphone"),
         f("uptime", "boot: how long the phone has been on, in seconds"),

@@ -34,6 +34,7 @@ class StaleNumberedTest {
             "notes rm 3", "notes remove 3", "notes delete 3",
             "remind rm 2", "remind cancel 2", "remind remove 2", "remind past rm 2", "remind past remove 2",
             "gui todo 2", "gui todo #12",
+            "when rm 1", "when off 2 3", "when on #4", "when run 1",
             "feed rm 4", "feed delete 4", "feed read 4", "feed history 4 off", "feed notify 4 on", "feed tag 2 tech", "feed untag 2 tech",
         ).forEach { assertTrue(it, Completer.staleNumbered(it)) }
     }
@@ -42,7 +43,7 @@ class StaleNumberedTest {
     fun linesWithoutANumberAreOffered() {
         listOf(
             "todo add buy 3 apples", "todo all", "notes grep 2024", "remind 10m tea", "feed read #tech",
-            "gui todo", "open maps", "todo pinned 3",
+            "gui todo", "open maps", "todo pinned 3", "when headset: volume 30",
         ).forEach { assertFalse(it, Completer.staleNumbered(it)) }
     }
 }

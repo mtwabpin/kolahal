@@ -26,12 +26,15 @@ object RuleText {
         data class Bad(val message: String) : Read
     }
 
+    /** The command that makes a rule. */
+    const val WHEN = "when"
+
     const val FROM = "from"
     const val HAS = "has"
     const val AFTER = "after"
     const val BETWEEN = "between"
     const val AND = "and"
-    private val JOINERS = setOf(FROM, HAS, AFTER, BETWEEN)
+    val JOINERS = setOf(FROM, HAS, AFTER, BETWEEN)
 
     const val EXAMPLE = "when headset: open music"
 
@@ -128,8 +131,14 @@ object RuleText {
         hours?.let { append(if (it.to == null) ", after ${clock(it.from)}" else ", ${clock(it.from)} to ${clock(it.to)}") }
     }
 
+    /** [title] in the middle of a line: `Rule added: a headset connects`. */
+    fun said(on: RuleEvent, hours: Hours?, clock: (LocalTime) -> String): String = title(on, hours, clock).let { t ->
+        // "Do Not Disturb" is a name.
+        if (on.kind == RuleKind.DND_ON || on.kind == RuleKind.DND_OFF) t else t.replaceFirstChar { it.lowercaseChar() }
+    }
+
     /** An app's name as typed: in quotes only when a word of it would be read as something else. */
-    private fun name(name: String): String = if (words(name).any { it.isJoiner } || ':' in name || name.any { it == '"' || it == '\'' }) quoted(name) else name.lowercase()
+    fun name(name: String): String = if (words(name).any { it.isJoiner } || ':' in name || name.any { it == '"' || it == '\'' }) quoted(name) else name.lowercase()
 
     /** In the quotes that [text] doesn't have. With both in it, its double ones become typographic. */
     private fun quoted(text: String): String = when {
@@ -150,6 +159,17 @@ object RuleText {
             ch == ':' -> if (!(i > 0 && text[i - 1].isDigit() && text.getOrNull(i + 1)?.isDigit() == true)) return i
         }
         return null
+    }
+
+    /** The command line of the rule that [line], a `when …` line, makes, or null when it is another line or has none yet. */
+    fun commandOf(line: String): String? = commandStart(line)?.let { line.substring(it).trim() }
+
+    /** Where the command line of a rule starts in [line], just after its colon, or null as for [commandOf]. */
+    fun commandStart(line: String): Int? {
+        val command = line.indexOfFirst { !it.isWhitespace() }
+        if (command < 0 || !line.startsWith("$WHEN ", command, ignoreCase = true)) return null
+        val rule = command + WHEN.length + 1
+        return colon(line.substring(rule))?.let { rule + it + 1 }
     }
 
     private class Word(val text: String, val quoted: Boolean) {

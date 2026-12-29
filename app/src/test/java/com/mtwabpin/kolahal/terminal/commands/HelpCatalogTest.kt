@@ -46,6 +46,7 @@ class HelpCatalogTest {
             "usage",
             "allow",
             "remind",
+            "when",
         )
         for (name in needed) {
             val spec = CommandCatalog.COMMANDS.first { it.name == name }

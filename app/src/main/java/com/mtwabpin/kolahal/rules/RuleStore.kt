@@ -5,6 +5,7 @@ import android.content.Context
 import androidx.core.content.edit
 import com.mtwabpin.kolahal.data.Singleton
 import com.mtwabpin.kolahal.data.Stores
+import com.mtwabpin.kolahal.data.takeWhole
 import com.mtwabpin.kolahal.script.Json
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -104,6 +105,20 @@ class RuleStore private constructor(context: Context) {
         const val LIST = "rules"
         private const val LAST_ID = "last"
         private const val RAN = "ran:"
+
+        /**
+         * What is worth a look after a backup file was imported: one line for each rule it brought that is on, such as
+         * `when headset: open music`, whatever it runs, as a rule runs by itself. One that was there [before], with the same
+         * event and command, is yours and isn't listed.
+         */
+        fun review(before: List<Rule>, after: List<Rule>): List<String> {
+            val mine = before.map(RuleText::write).toSet()
+            return after.filter { it.enabled }.map(RuleText::write).filter { it !in mine }
+                .map { line -> "${RuleText.WHEN} " + if (line.length > MAX_REVIEW) line.takeWhole(MAX_REVIEW - 1) + "…" else line }
+        }
+
+        /** The longest rule that [review] shows whole. */
+        private const val MAX_REVIEW = 100
 
         internal fun toJson(rules: List<Rule>): String = Json.stringify(rules.map { r ->
             listOfNotNull(

@@ -35,11 +35,16 @@ import com.mtwabpin.kolahal.data.Script
 import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.data.SettingTitles
 import com.mtwabpin.kolahal.data.StyledText
+import com.mtwabpin.kolahal.data.TimeFormats
 import com.mtwabpin.kolahal.feeds.FeedTags
 import com.mtwabpin.kolahal.feeds.FeedUrl
 import com.mtwabpin.kolahal.notifications.NotifPrefs
 import com.mtwabpin.kolahal.pictures.canBePictured
 import com.mtwabpin.kolahal.productivity.DayPhrase
+import com.mtwabpin.kolahal.rules.Rule
+import com.mtwabpin.kolahal.rules.RuleKind
+import com.mtwabpin.kolahal.rules.RuleStore
+import com.mtwabpin.kolahal.rules.RuleText
 import com.mtwabpin.kolahal.script.PluginTemplates
 import com.mtwabpin.kolahal.script.ScriptAccess
 import com.mtwabpin.kolahal.script.ScriptMeta
@@ -58,6 +63,7 @@ import com.mtwabpin.kolahal.terminal.commands.FeedCommands
 import com.mtwabpin.kolahal.terminal.commands.ProductivityCommands
 import com.mtwabpin.kolahal.terminal.commands.ScriptCommands
 import com.mtwabpin.kolahal.terminal.commands.ShaderCommands
+import com.mtwabpin.kolahal.terminal.commands.WhenCommands
 import com.mtwabpin.kolahal.widgets.WidgetIcons
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -466,6 +472,11 @@ class Completer(private val context: Context, private val data: Data) {
             val before = text.substring(0, at).trimEnd() + " "
             return suggestions(text.substring(at).trimStart()).map { it.after(before) }.distinctBy { it.key }
         }
+        // After a rule's colon too: `when headset: op`.
+        ruleCommand(text)?.let { at ->
+            val before = text.substring(0, at) + " "
+            return suggestions(text.substring(at).trimStart()).map { it.after(before) }.distinctBy { it.key }
+        }
         // After a pipe: the filters, and what takes the output on.
         Pipes.offers(text)?.let { (before, names) ->
             return names.map { (name, help) -> Suggestion.Completion(name, before + name + if (name in Pipes.TAKERS) "" else " ", help = help) }
@@ -619,6 +630,7 @@ class Completer(private val context: Context, private val data: Data) {
             val before = text.substring(0, at).trimEnd() + " "
             return enterLine(text.substring(at).trimStart())?.let { before + it }
         }
+        ruleCommand(text)?.let { at -> return enterLine(text.substring(at).trimStart())?.let { text.substring(0, at) + " " + it } }
         if (text.isBlank() || text.trimStart().startsWith("=")) return null
         val parts = typedWords(text)
         val head = parts.first().lowercase()
@@ -633,6 +645,10 @@ class Completer(private val context: Context, private val data: Data) {
         return argumentLine(cmd, parts)
     }
 
+    /** Where the command of a rule starts in [text] ([RuleText.commandStart]), while `when` is offered. */
+    private fun ruleCommand(text: String): Int? =
+        RuleText.commandStart(text)?.takeIf { tty().let { tty -> !unoffered(RuleText.WHEN, tty, TtyCommands.off(CommandsOff.off(config), tty)) } }
+
     /**
      * The ghost text after [text] in the prompt ([Ghost.of]). [rows]: its suggestions; [usages]: the usage lines of the
      * commands offered now. As quick as [enterLine]: the history and the suggestions are in memory.
@@ -641,7 +657,8 @@ class Completer(private val context: Context, private val data: Data) {
         text, data.history, ::knows, rows,
         // `hide ` with no app named yet: the first app of the list is no more than a guess, so a swipe doesn't hide it.
         waits = { InstantRun.waitsForEnter(it, appPrefs.aliases()) || noAppYet(text) },
-        unfinished = { NEEDS_NUMBER.matches(it) || InstantRun.unfinished(it, usages) },
+        // `when headset:` has no command yet.
+        unfinished = { NEEDS_NUMBER.matches(it) || it.endsWith(':') && RuleText.commandOf(it) == "" || InstantRun.unfinished(it, usages) },
     )
 
     /** Whether [text] is a command that changes an app's state, with no app after it. */
@@ -747,7 +764,7 @@ class Completer(private val context: Context, private val data: Data) {
      *
      * Left out:
      * - free text or open values: `todo`, `note`, `remind`, `timer`, `alarm`, `agenda`, `echo`, `search`,
-     *   `yt`, `wiki`, `maps`, `play`, `url`, `rss`, `lua`, `js`, `=`, `alias`, `edit` (paths), `date` (places),
+     *   `yt`, `wiki`, `maps`, `play`, `url`, `rss`, `lua`, `js`, `=`, `alias`, `when`, `edit` (paths), `date` (places),
      *   `cal` (months and years), `feed add <url>`, `feed <sub> <id>` (numbers, or words of a title),
      *   `log only` (any script, feed or app), `widget page`, `notifs mute|unmute` (apps);
      * - apps: `open`, `info`, `uninstall`, `hide`, `unhide`, `rename`, `pin`, `unpin`, `shortcuts`, `activity`,
@@ -1293,6 +1310,7 @@ class Completer(private val context: Context, private val data: Data) {
                     // Picked, it defines the alias as it is, quotes and --eager kept, to edit.
                     else Suggestion.Completion(shown, "$head $name = ${Aliases.quotedIfSpaced(command)}" + if (eager) " ${Aliases.EAGER}" else "")
                 } else emptyList()
+            "when" -> ruleRows(head, parts)
             // `help to`: offer the command names.
             "help" -> if (parts.size == 2) tty().let { tty ->
                 TtyCommands.offeredNames(tty) - TtyCommands.off(CommandsOff.off(config), tty)
@@ -1709,6 +1727,74 @@ class Completer(private val context: Context, private val data: Data) {
         val before = parts.dropLast(1).joinToString(" ")
         val times = MUTE_TIMES.filter { it.starts(parts.last()) }.map { Suggestion.Completion(it, "$before $it") }
         return if (app.label.equals(name, ignoreCase = true) && times.isNotEmpty()) times else appCompletions(head, arg) + times
+    }
+
+    /**
+     * `when `: what a rule can wait for, each with what happens, then the words that take a rule's number, and after those
+     * the rules. After a whole event come the words that narrow it (`from`, `has`, `after`, `between`), and after `from` the
+     * apps, those of the private space left out. What follows the colon is a command line ([ruleCommand]).
+     */
+    private fun ruleRows(head: String, parts: List<String>): List<Suggestion> {
+        if (parts.size < 2) return emptyList()
+        val rules = RuleStore.get(context).all()
+        val sub = parts[1]
+        if (parts.size > 2 && sub in WhenCommands.NUMBERED) return ruleNumbers(head, sub, parts, rules)
+        val typed = parts.drop(1).joinToString(" ")
+        val kind = RuleKind.entries.firstOrNull { typed.startsWith(it.words + " ", ignoreCase = true) }
+        if (kind != null) return ruleWords(kind, parts)
+        val events = RuleKind.entries.filter { it.words.startsWith(typed, ignoreCase = true) }.map {
+            // A notification may be of one app, or have some words: the line goes on.
+            val goesOn = it.hasText && !it.words.equals(typed, ignoreCase = true)
+            Suggestion.Completion(it.words, "$head ${it.words}" + if (goesOn) " " else ": ", help = it.title)
+        }
+        val words = if (rules.isEmpty()) emptyList() else listOf("on" to "Turn a rule on", "off" to "Turn a rule off", "run" to "Run a rule now", "rm" to "Delete a rule")
+        return events + words.filter { (word, _) -> word.starts(typed) }.map { (word, does) -> Suggestion.Completion(word, "$head $word ", help = does) }
+    }
+
+    /** `when off `: the rules by their numbers in the list, `when off 1 ` those not typed yet. `on` offers those that are off. */
+    private fun ruleNumbers(head: String, sub: String, parts: List<String>, rules: List<Rule>): List<Suggestion> {
+        if (sub == "run" && parts.size > 3) return emptyList()
+        val named = parts.subList(2, parts.size - 1)
+        val typed = parts.last()
+        val clock = TimeFormats.clockFormat(config[Keys.CLOCK_24H])
+        return rules.withIndex()
+            .filter { (_, r) -> if (sub == "on") !r.enabled else sub != "off" || r.enabled }
+            .map { (i, r) -> "${i + 1}" to RuleText.title(r.on, r.hours) { clock.format(it) } + ": " + r.run }
+            .filter { (n, text) -> n !in named && (typed.isEmpty() || n.startsWith(typed) || text.contains(typed, ignoreCase = true)) }
+            .take(cap).map { (n, text) -> Suggestion.Completion("$n. $text", (listOf(head, sub) + named + n).joinToString(" ")) }
+    }
+
+    /** What narrows the event [kind] of [parts]: the words not used yet, or the apps after `from`. */
+    private fun ruleWords(kind: RuleKind, parts: List<String>): List<Suggestion> {
+        val after = 1 + kind.words.split(' ').size
+        val words = parts.subList(after, parts.size - 1).map { it.lowercase() }
+        val used = words.filter { it in RuleText.JOINERS }
+        val last = parts.last()
+        val at = words.indexOfLast { it in RuleText.JOINERS }
+        var named = emptyList<Suggestion>()
+        if (at >= 0 && words[at] == RuleText.FROM && kind.hasApp) {
+            val before = parts.subList(0, after + at + 1).joinToString(" ")
+            val name = parts.drop(after + at + 1).joinToString(" ").trim()
+            // An app of the private space starts no rule.
+            val apps = (if (name.isEmpty()) unnamedApps { it.profile.kind != ProfileKind.PRIVATE } else appsRepo.search(name))
+                .filter { it.profile.kind != ProfileKind.PRIVATE }.distinctBy { it.pkg }.take(cap)
+            named = apps.map { Suggestion.Completion(it.label, "$before ${RuleText.name(it.label)}: ", app = it) }
+            if (words.size == at + 1) return named
+        }
+        // Its value first: `after ` waits for a time, `has ` for words.
+        if (at >= 0 && at == words.size - 1) return emptyList()
+        if (at >= 0 && words[at] == RuleText.BETWEEN && RuleText.AND !in words.drop(at)) {
+            return listOf(RuleText.AND).filter { it.starts(last) }.map { Suggestion.Completion(it, (parts.dropLast(1) + it).joinToString(" ") + " ") }
+        }
+        val time = RuleText.AFTER in used || RuleText.BETWEEN in used
+        // `from maps h`: more of the name, or the next word.
+        return named + listOfNotNull(
+            RuleText.FROM.takeIf { kind.hasApp && it !in used }?.let { it to "Only from one app" },
+            RuleText.HAS.takeIf { kind.hasText && it !in used }?.let { it to "Only with these words" },
+            RuleText.AFTER.takeIf { !time }?.let { it to "Only after a time" },
+            RuleText.BETWEEN.takeIf { !time }?.let { it to "Only between two times" },
+        ).filter { (word, _) -> word.starts(last) }
+            .map { (word, does) -> Suggestion.Completion(word, (parts.dropLast(1) + word).joinToString(" ") + " ", help = does) }
     }
 
     /** `usage s`: the words of [com.mtwabpin.kolahal.terminal.commands.UsageWords.WORDS] that start with the second word, each with a few words on what it shows. */
@@ -2210,6 +2296,7 @@ class Completer(private val context: Context, private val data: Data) {
             "^(todo (${ProductivityCommands.TODO_NUMBERED.joinToString("|")})" +
                 "|notes (${ProductivityCommands.NOTES_NUMBERED.joinToString("|")})" +
                 "|remind (${ProductivityCommands.REMIND_NUMBERED.joinToString("|")})" +
+                "|when (${WhenCommands.NUMBERED.joinToString("|")})" +
                 "|gui todo" +
                 "|feed (rm|remove|delete|read|all|open|notify|history|every|tag|untag|fetch|refresh|on|off)) #?\\d+.*",
             RegexOption.IGNORE_CASE
@@ -2219,7 +2306,8 @@ class Completer(private val context: Context, private val data: Data) {
         private val NEEDS_NUMBER = Regex(
             "^(todo (${ProductivityCommands.TODO_NUMBERED.joinToString("|")})" +
                 "|notes (${ProductivityCommands.NOTES_NUMBERED.joinToString("|")})" +
-                "|remind (${ProductivityCommands.REMIND_NUMBERED.joinToString("|")}))$",
+                "|remind (${ProductivityCommands.REMIND_NUMBERED.joinToString("|")})" +
+                "|when (${WhenCommands.NUMBERED.joinToString("|")}))$",
             RegexOption.IGNORE_CASE
         )
 
