@@ -581,6 +581,21 @@ object CommandCatalog {
             sensitive = true,
         ),
         CommandSpec(
+            "follow", "follow [<plugin>]", "Show a plugin's status line as a notification, outside Kolahal: a chip in the status bar on phones with Android 16's Live Updates",
+            short = "A plugin's status line outside Kolahal", args = "<plugin>",
+            uses = listOf(
+                "follow" to "what is followed, and since when",
+                "follow <plugin>" to "show its status line as a notification, one plugin at a time",
+                "unfollow" to "stop it",
+            ),
+            sensitive = true,
+        ),
+        CommandSpec(
+            "unfollow", "unfollow", "Stop following a plugin's status line",
+            short = "Stop following",
+            sensitive = true,
+        ),
+        CommandSpec(
             "setup",
             "setup [text]",
             "Setup checklist page (text: print it in the log)",
@@ -1263,6 +1278,8 @@ object CommandCatalog {
             "api",
             "=",
             "status",
+            "follow",
+            "unfollow",
         ),
         "terminal" to listOf(
             "help",

@@ -58,6 +58,7 @@ class CommandProcessor(context: Context, private val ui: TerminalUi) : CommandGr
     private val controls by lazy { ControlCommands(context) }
     private val productivity = ProductivityCommands(context, ui)
     private val scriptCommands = ScriptCommands(context, ui, ::background)
+    private val followCommands by lazy { FollowCommands(context, ::background) }
     private val configCommands = ConfigCommands(context, ui)
     private val people = PeopleCommands(context, ui)
     private val appCommands = AppCommands(context, ::background)
@@ -381,6 +382,8 @@ class CommandProcessor(context: Context, private val ui: TerminalUi) : CommandGr
                 "setup" -> if (args.firstOrNull() == "text") systemCommands.setupText() else ui.openScreen(Screen.SETUP)
                 "tour" -> ui.openScreen(Screen.ONBOARDING)
                 "status" -> scriptCommands.status(args)
+                "follow" -> followCommands.follow(args)
+                "unfollow" -> followCommands.unfollow(args)
                 "allow" -> allowCommands.run(args)
                 "settings", "prefs" -> ui.openScreen(Screen.SETTINGS)
                 "system" -> startSettings(Settings.ACTION_SETTINGS)

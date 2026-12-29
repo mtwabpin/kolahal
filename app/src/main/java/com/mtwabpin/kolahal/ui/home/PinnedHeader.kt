@@ -22,9 +22,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -39,12 +39,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.control.NowPlaying
 import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Keys
@@ -133,6 +135,8 @@ internal fun PinnedHeader(
     screenReader: Boolean = rememberScreenReader(),
     /** Home's line, which shrinks away when its last item goes: it keeps showing that item while it does. */
     keepLast: Boolean = false,
+    /** The plugin whose line `follow` shows outside Kolahal, if one is: its line has a small icon at the end. */
+    followed: String? = null,
 ) {
     val seconds = remember(version) { config[Keys.HEADER_PINNED_SECONDS] }
     val dotsUpTo = remember(version) { config[Keys.HEADER_PINNED_DOTS] }
@@ -185,7 +189,8 @@ internal fun PinnedHeader(
                     onPinLongPress,
                     dotsRoom,
                     row,
-                    barAbove
+                    barAbove,
+                    followed = item.line.name == followed,
                 )
             }
         }
@@ -203,6 +208,9 @@ internal fun PinnedHeader(
 
 /** The line's padding at the end. The dots' touch reaches over it to the screen's edge. */
 private val END_PADDING = 12.dp
+
+/** The icon of a followed line: less than the row's height ([pinnedRow]) at any text size, so the line doesn't grow. */
+private val FOLLOWED_ICON = 14.dp
 
 /** The width of the dots' touch: Android's least size for a touch target. */
 private val DOTS_TOUCH = 48.dp
@@ -227,7 +235,7 @@ internal fun rememberScreenReader(): Boolean {
 /**
  * A pinned script's status line: its text alone, so the line has room for it. A screen reader
  * hears the script's name first, and the long-press menu names it. The progress bar shows only
- * when there is a progress value.
+ * when there is a progress value. While it is [followed], an icon at the end says so: it is part of the line, with no tap of its own.
  */
 @Composable
 private fun PinLine(
@@ -236,7 +244,8 @@ private fun PinLine(
     onLongPress: (String) -> Unit,
     endPadding: Dp,
     row: Dp,
-    barAbove: Dp
+    barAbove: Dp,
+    followed: Boolean,
 ) {
     // The whole item takes the tap, the bar too: the row is short.
     Column(
@@ -247,19 +256,32 @@ private fun PinLine(
                 role = Role.Button,
                 onLongClickLabel = "actions",
                 onLongClick = { onLongPress(line.name) }) { onTap(line.name) }
-            .semantics { contentDescription = "${line.name}: ${line.text}" },
+            .semantics { contentDescription = "${line.name}: ${line.text}" + if (followed) ", followed" else "" },
     ) {
-        Text(
-            line.text,
-            style = Term.small.copy(color = Term.script),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = row)
-                .wrapContentHeight()
                 .padding(end = endPadding),
-        )
+        ) {
+            Text(
+                line.text,
+                style = Term.small.copy(color = Term.script),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            if (followed) Icon(
+                painterResource(R.drawable.ic_picture_in_picture),
+                null,
+                tint = Term.dim,
+                modifier = Modifier
+                    .padding(start = 8.dp)
+                    .testTag("pinned-followed")
+                    .size(FOLLOWED_ICON),
+            )
+        }
         Spacer(Modifier.height(barAbove))
         // Keep the bar's space even without a bar, so every item has the same height and the log does not move.
         val progress = line.progress

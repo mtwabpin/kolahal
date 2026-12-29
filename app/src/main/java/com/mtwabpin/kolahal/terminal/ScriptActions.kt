@@ -4,6 +4,7 @@ package com.mtwabpin.kolahal.terminal
 import android.content.Context
 import android.net.Uri
 import androidx.core.content.edit
+import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.commands.CommandParsing
 import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Keys
@@ -16,6 +17,7 @@ import com.mtwabpin.kolahal.data.ScriptRepository
 import com.mtwabpin.kolahal.data.StatusLines
 import com.mtwabpin.kolahal.data.Stores
 import com.mtwabpin.kolahal.script.InstallConsent
+import com.mtwabpin.kolahal.script.LineFollower
 import com.mtwabpin.kolahal.script.PlannedRuns
 import com.mtwabpin.kolahal.script.PluginData
 import com.mtwabpin.kolahal.script.PluginDb
@@ -78,6 +80,9 @@ class ScriptActions(
         fun emit(event: UiEvent)
         fun openEditor(script: Script)
         fun setCommandScripts(list: List<Script>)
+
+        /** Runs [cmd] as a command Kolahal itself sends: it and what it says are in the log. */
+        fun runCommand(cmd: String)
     }
 
     private val scripts = ScriptRepository.get(context)
@@ -193,7 +198,10 @@ class ScriptActions(
         }
     }
 
-    /** The long-press menu of a pinned script's line at the top: run it, unpin it, or edit it. */
+    /**
+     * The long-press menu of a pinned script's line at the top: run it, follow it outside Kolahal ([LineFollower]) or stop that,
+     * unpin it, or edit it.
+     */
     fun statusActions(name: String): List<LogAction> {
         val s = scripts.byName(name) ?: return listOf(
             LogAction("Clear this line") {
@@ -205,9 +213,19 @@ class ScriptActions(
                 }
             },
         )
+        val pinned = ActionPlace.Group("pinned", "")
+        val followed = LineFollower.get(context).followed.value?.id == s.id
         return listOf(
-            LogAction("Run $name now") { io { ScriptScheduler.runNow(context, s) } },
-            LogAction("Unpin $name") {
+            LogAction("Run $name now", short = "Run now", icon = ActionIcon.Drawable(R.drawable.ic_play), place = pinned) {
+                io { ScriptScheduler.runNow(context, s) }
+            },
+            LogAction(
+                if (followed) "Stop following $name" else "Follow $name",
+                short = if (followed) "Stop following" else "Follow",
+                icon = ActionIcon.Drawable(R.drawable.ic_picture_in_picture),
+                place = pinned,
+            ) { host.runCommand(if (followed) "unfollow" else "follow $name") },
+            LogAction("Unpin $name", short = "Unpin", icon = ActionIcon.Drawable(R.drawable.ic_vertical_align_top), place = pinned) {
                 setScriptAccess(s, ScriptAccess.HEADER, false)
                 io {
                     logs.add(
@@ -217,7 +235,7 @@ class ScriptActions(
                     )
                 }
             },
-            LogAction("Edit $name.${s.lang.ext}") { openEditor(s) },
+            LogAction("Edit $name.${s.lang.ext}", short = "Edit", icon = ActionIcon.Drawable(R.drawable.ic_code), place = pinned) { openEditor(s) },
         )
     }
 

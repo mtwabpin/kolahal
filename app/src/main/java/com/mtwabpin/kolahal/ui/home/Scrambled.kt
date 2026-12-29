@@ -109,7 +109,7 @@ private val PLAIN_SHORTS = setOf(
     "Edit in prompt", "Open", "Copy command", "App info", "Copy package", "Favorite", "Unfavorite",
     "Hide", "Unhide", "Uninstall", "Personal profile", "Work profile", "Private space",
     "Clone profile", "Mute app", "Dismiss", "Call", "Message", "Contact", "Save", "Share", "Run now",
-    "Pin to top", "Unpin", "Edit", "Turn off", "Turn on", "Mute", "Notify", "Done", "Not done",
+    "Pin to top", "Unpin", "Follow", "Stop following", "Edit", "Turn off", "Turn on", "Mute", "Notify", "Done", "Not done",
     "Cancel",
 ) + PLAIN_LABELS
 

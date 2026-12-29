@@ -91,6 +91,7 @@ ic_open_in_new           open_in_new            outline
 ic_palette               palette                outline
 ic_pause_fill            pause                  filled
 ic_person                person                 outline
+ic_picture_in_picture    picture_in_picture     outline
 ic_play                  play_arrow             outline
 ic_play_fill             play_arrow             filled
 ic_power                 power_settings_new     outline

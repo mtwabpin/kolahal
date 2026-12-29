@@ -235,19 +235,23 @@ class ScriptActionsTest {
         assertNull(status.get("sa-gone"))
     }
 
-    /** Long-press on a pinned script's line: run it, unpin it (saying how to pin it again), or edit it. */
+    /** Long-press on a pinned script's line: run it, follow it, unpin it (saying how to pin it again), or edit it. */
     @Test
-    fun aPinnedLineOffersRunUnpinAndEdit() {
+    fun aPinnedLineOffersRunFollowUnpinAndEdit() {
         val s = create("sa-one", "status('sa line')")
         status.set("sa-one", "sa line")
         actions.setScriptAccess(s, ScriptAccess.HEADER, true)
         val offered = actions.statusActions("sa-one")
         assertEquals(
-            listOf("Run sa-one now", "Unpin sa-one", "Edit sa-one.lua"),
+            listOf("Run sa-one now", "Follow sa-one", "Unpin sa-one", "Edit sa-one.lua"),
             offered.map { it.label })
 
         offered.single { it.label == "Edit sa-one.lua" }.run()
         assertEquals(listOf(s.id), host.opened.map { it.id })
+
+        // The command itself, so what it says is in the log.
+        offered.single { it.label == "Follow sa-one" }.run()
+        assertEquals(listOf("follow sa-one"), host.commands.toList())
 
         offered.single { it.label == "Unpin sa-one" }.run()
         assertEquals("sa line", status.get("sa-one"))

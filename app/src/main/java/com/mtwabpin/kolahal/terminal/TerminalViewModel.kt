@@ -231,6 +231,8 @@ class TerminalViewModel(app: Application) :
         override fun openEditor(script: Script) = this@TerminalViewModel.openEditor(script)
         override fun setCommandScripts(list: List<Script>) =
             this@TerminalViewModel.setCommandScripts(list)
+
+        override fun runCommand(cmd: String) = this@TerminalViewModel.runCommand(cmd)
     }
 
     /** The actions that the script screens perform on scripts: switches, timers, keys, options, files and installs. */
@@ -466,6 +468,7 @@ class TerminalViewModel(app: Application) :
      */
     fun refreshPinned(now: Long = android.os.SystemClock.elapsedRealtime()) {
         val due = PinnedTurns.due(pinned.value, pinRuns, now)
+        com.mtwabpin.kolahal.script.LineFollower.get(context).homeRuns(pinned.value.map { it.name }, due, now)
         if (due.isEmpty()) return
         due.forEach { pinRuns[it] = now }
         io {

@@ -182,6 +182,8 @@ See [Productivity](/guides/productivity/), and [Text editor](/guides/text-editor
 | `api [lua\|js]` | open the [plugin reference](/scripting/editor/#reference) the editor shows, for Lua or, with `js`, JavaScript; a tap copies an entry |
 | `= <expr>` | [calculator](/guides/web-and-calculator/#calculator): `= 5 km in mi`, `= 5 ft 10 in in cm`, `= 100 usd in eur`, `= 20% off 80`, `= 9:30 + 1h45m`, `= 255 in hex`. Without the `=` too, unless an app has that name |
 | `status [clear <name\|all>]` | show plugins' status lines, with the pinned ones marked; `clear` removes those of the plugins you name, or all of them |
+| `follow [<plugin>]` | show a plugin's status line [outside Kolahal](/getting-started/basics/#follow-a-line), as a notification: a chip in the status bar on phones that show Android 16's Live Updates. Alone, it says what is followed and since when |
+| `unfollow` | stop following it |
 | `skill.md [shaders\|widgets]` | copy a [guide for an AI assistant](/scripting/overview/#writing-one-with-an-assistant) on writing plugins and shaders; with `shaders` or `widgets`, a shorter guide for just that. It isn't suggested or listed: type it in full |
 
 `plugin` subcommands:

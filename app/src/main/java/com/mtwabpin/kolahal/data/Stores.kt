@@ -129,6 +129,9 @@ object Stores {
      */
     val SCRAMBLE = Prefs("scramble", inBackup = false, toCloud = false, toNewPhone = false)
 
+    /** The plugin whose status line `follow` shows as a notification ([com.mtwabpin.kolahal.script.LineFollower]): until a restart of this phone. */
+    val FOLLOW = Prefs("follow", inBackup = false, toCloud = false, toNewPhone = false)
+
     val PREFS = listOf(
         CONFIG,
         ALIASES,
@@ -159,6 +162,7 @@ object Stores {
         EDITOR,
         MEDIA,
         SCRAMBLE,
+        FOLLOW,
     )
 
     // Key-value scopes ([KvStore]), all in kolahal.db. The database stays out of the cloud and goes to a new phone.

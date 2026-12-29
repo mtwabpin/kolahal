@@ -1316,6 +1316,13 @@ class Completer(private val context: Context, private val data: Data) {
                 R.drawable.ic_extension
             ) else emptyList()
 
+            // Those with a line now, then those that set one.
+            "follow" -> if (parts.size == 2) words(
+                (data.statusNames.sorted() + data.scripts.filter { it.parsed.setsStatus }.map { it.name }.sorted()).distinct()
+                    .filter { name -> data.scripts.any { it.name == name && it.enabled } },
+                R.drawable.ic_extension
+            ) else emptyList()
+
             "feed" -> when (if (parts[1] in FeedCommands.TAKE_SEVERAL) minOf(parts.size, 3) else parts.size) {
                 // `feed untag` takes only a feed that has a tag. Where a tag can stand for its feeds
                 // (`feed read #tech`), the tags come after them, or first once `#` is typed.

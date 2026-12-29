@@ -28,6 +28,8 @@ class AllowCommands(context: Context, private val ui: TerminalUi) : CommandGroup
     fun run(args: List<String>) {
         val word = args.firstOrNull() ?: return list()
         if (args.size > 1) return usage("allow")
+        // Not one of the list: Android gives it by itself, and only `follow` uses it.
+        if (word == LIVE_UPDATES) return liveUpdates()
         val access = Accesses.find(word) ?: return error("Unknown access: $word\n'allow' lists them", LogContext.of(LogContext.COPY to "allow"))
         if (!Accesses.inBuild(access)) return missing(access)
         if (access.word == Accesses.OVERLAY && !ShaderOverApps.phoneGives(ShaderPhone.lowRam(context))) {
@@ -123,23 +125,31 @@ class AllowCommands(context: Context, private val ui: TerminalUi) : CommandGroup
     /**
      * Asks for the permission to post notifications when Android can ask. Opens Kolahal's
      * notification settings when it can't: before Android 13, after a no, or with Kolahal's
-     * notifications turned off there.
+     * notifications, or one kind of them, turned off there.
      */
     private fun notifications() {
         val missing = Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(
             android.Manifest.permission.POST_NOTIFICATIONS,
         ) != PackageManager.PERMISSION_GRANTED
         when {
-            (missing && Accesses.SEND_NOTIFICATIONS in refusedWords) || (!missing && !Notifier.canPost(context)) ->
-                startActivity(
-                    Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-                        .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-                )
+            (missing && Accesses.SEND_NOTIFICATIONS in refusedWords) || (!missing && CHANNELS.any { !Notifier.canPost(context, it) }) ->
+                startActivity(notificationSettings())
 
             missing -> ui.requestNotificationPermission()
             else -> info("Notifications are allowed")
         }
     }
+
+    /** Android's page where Live Updates are turned on for Kolahal, or on a phone without one, its notification settings. */
+    private fun liveUpdates() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.BAKLAVA) return error("Live Updates need Android 16")
+        val page = Intent(Settings.ACTION_APP_NOTIFICATION_PROMOTION_SETTINGS)
+            .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+        runCatching { startActivity(page) }.onFailure { startActivity(notificationSettings()) }
+    }
+
+    private fun notificationSettings() =
+        Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
 
     private fun open(intent: Intent, what: String) {
         runCatching { startActivity(intent) }
@@ -148,6 +158,12 @@ class AllowCommands(context: Context, private val ui: TerminalUi) : CommandGroup
     }
 
     companion object {
+        /** The word after `allow` that `follow` gives for Live Updates. */
+        const val LIVE_UPDATES = "live-updates"
+
+        /** The kinds of notifications whose commands say "Tap to allow them" while they are off. */
+        private val CHANNELS = listOf(Notifier.CHANNEL_SCRIPTS, Notifier.CHANNEL_REMINDERS, Notifier.CHANNEL_FOLLOWED)
+
         /** What `lock` and `allow lock` say in a build without the accessibility service. */
         const val NO_LOCK = "This build can't lock the screen\nIt has no accessibility service"
 

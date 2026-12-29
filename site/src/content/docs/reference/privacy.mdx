@@ -208,7 +208,7 @@ Some things stay readable:
 - the header's time, date, alarm, battery and counts, and the hints and bands around the log;
 - the app selector, the widgets page, the app list and every other screen, such as Settings and the plugin
   manager;
-- notifications in Android's own shade, the share sheet, and anything another app shows.
+- notifications in Android's own shade, the status bar's chip for a line you [follow](/getting-started/basics/#follow-a-line), the share sheet, and anything another app shows.
 
 And a recording still shows:
 
@@ -261,7 +261,8 @@ Permissions declared in the manifest:
 | `SCHEDULE_EXACT_ALARM` | `remind`, plugins' daily times and the [runs they set themselves](/scripting/api/#schedule) are on time. Android 12 and newer lets you turn it off. Then they can be up to an hour late |
 | `RECEIVE_BOOT_COMPLETED` | pending reminders, plugins' daily times and the runs they set themselves are set again after a restart |
 | `FOREGROUND_SERVICE` | a plugin runs at its daily time, or at a time it set itself, in the foreground, for a few seconds. Android lets a launcher pause or resume the work profile only in the foreground |
-| `POST_NOTIFICATIONS` | notifications from plugins and feeds. Android 13 and newer asks for this when the app runs |
+| `POST_NOTIFICATIONS` | notifications from plugins and feeds, reminders, and the status line you [follow](/getting-started/basics/#follow-a-line). Android 13 and newer asks for this when the app runs |
+| `POST_PROMOTED_NOTIFICATIONS` | the status line you follow can be one of the Live Updates of Android 16 and newer: a chip in the status bar and a place on the lock screen. Android gives it without asking, and you can turn Live Updates off for Kolahal in Android's settings. On a lock screen that hides sensitive notifications, only the plugin's name shows |
 | `REQUEST_DELETE_PACKAGES` | `uninstall` and the Uninstall action open Android's uninstall dialog |
 | `EXPAND_STATUS_BAR` | swiping down on the header or the prompt (or `shade`) pulls down the notification shade |
 | `SET_WALLPAPER` | `wallpaper theme` sets the home screen's wallpaper when you ask for it. It sets it again when the theme changes, if the wallpaper is still Kolahal's. A picture you make from a shader becomes the wallpaper only when you set it ([Lab](#features-in-lab)). A plugin with `@uses wallpaper` that you allow can [set a picture](/scripting/api/#wallpapersetfile-opts) |

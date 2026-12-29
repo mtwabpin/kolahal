@@ -20,6 +20,8 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- follow: the status line you follow may be one of the Live Updates of Android 16, a chip in the status bar. Android gives it without asking. -->
+    <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
     <!-- update install: hands a new release to Android's installer. Not in the Play build. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
@@ -417,6 +419,11 @@
         <!-- The buttons on a plugin's notification (notify's actions). -->
         <receiver
             android:name=".notify.NotificationActionReceiver"
+            android:exported="false" />
+
+        <!-- The buttons on the followed status line's notification (follow), and its end when it is swiped away. -->
+        <receiver
+            android:name=".notify.FollowedReceiver"
             android:exported="false" />
 
         <!-- remind and scripts' daily times: re-arms their alarms after a reboot or update, and when

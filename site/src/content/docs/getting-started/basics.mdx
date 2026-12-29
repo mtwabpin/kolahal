@@ -631,7 +631,7 @@ What it shows:
 
 - **What's playing** comes first. It needs notification access. Tap to play or pause. Tap **⏭** to skip. Long-press for **Next track**, **Previous track** and **Open** the player.
 - **A plugin you pinned** shows its status line. If the plugin reports its progress, a bar appears under the line.
-  Tap the line to run the plugin. Long-press it for Run, Unpin and Edit.
+  Tap the line to run the plugin. Long-press it for Run now, [Follow](#follow-a-line), Unpin and Edit.
 
 A plugin never pins itself. Its [status line](/scripting/overview/#status-lines) shows on its card in Plugins and in `status`.
 To show it at the top, pin the plugin in one of these ways:
@@ -641,6 +641,24 @@ To show it at the top, pin the plugin in one of these ways:
 - type `plugin pin cricket` (`plugin unpin cricket` removes it)
 
 Pinned plugins come after what's playing, in the order of their names.
+
+### Follow a line
+
+`follow football` shows a plugin's status line outside Kolahal, as a notification that stays: a live score, a countdown or a timer,
+while you use other apps. The plugin needs no pin. `unfollow` stops it. You can follow one plugin at a time.
+
+- On phones with Android 16 and newer, the line can be one of Android's Live Updates: a chip in the status bar with the score, the time or the
+  percentage of the line, and a place on the lock screen. The phone's maker decides whether and where they show. If you turned
+  Live Updates off for Kolahal, `follow` says so, and a tap on that opens the setting. Everywhere else it is an ordinary notification.
+- To start it from the pinned header, long-press the line and tap **Follow**. While a plugin is followed, its pinned line has a small icon at the
+  end (not with the TTY home style).
+- If the plugin has no line yet, it runs once, and Kolahal follows the line it sets.
+- If the line asks for updates, the plugin runs again while the screen is on: every minute at most, and every 5 minutes at most while Battery
+  Saver is on. With the screen off, nothing runs. Any other line changes when the plugin sets it.
+- **Refresh** on the notification runs the plugin now. **Stop following** ends it, and so does swiping the notification away.
+- It ends by itself when the plugin clears its line or the line no longer asks for updates (a match is over), when you turn the plugin off or delete it,
+  and after 8 hours. The log says so. It also ends when the phone restarts.
+- On a lock screen that hides sensitive notifications, only the plugin's name shows.
 
 ## The key bar
 

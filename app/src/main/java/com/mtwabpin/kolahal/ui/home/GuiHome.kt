@@ -149,6 +149,8 @@ internal fun GuiHome(
     todoCount: Int,
     nowPlaying: NowPlaying?,
     pinnedLines: List<StatusLine>,
+    /** The plugin whose line `follow` shows outside Kolahal: its pinned line has an icon. */
+    followed: String?,
     rows: List<LogRow>,
     hiddenLines: Int,
     rowsLoaded: Boolean,
@@ -291,6 +293,7 @@ internal fun GuiHome(
             CompositionLocalProvider(LocalMovesOverShader provides movesHere) { PinnedHeader(
                 nowPlaying = nowPlaying,
                 lines = pinnedLines,
+                followed = followed,
                 config = config,
                 version = configVersion,
                 onMediaToggle = calls.onMediaToggle,

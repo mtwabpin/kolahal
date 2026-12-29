@@ -41,6 +41,7 @@ import com.mtwabpin.kolahal.productivity.ReminderStore
 import com.mtwabpin.kolahal.productivity.StartScheduling
 import com.mtwabpin.kolahal.productivity.TodoStore
 import com.mtwabpin.kolahal.script.LibraryTakeover
+import com.mtwabpin.kolahal.script.LineFollower
 import com.mtwabpin.kolahal.script.PluginDb
 import com.mtwabpin.kolahal.script.PluginShare
 import com.mtwabpin.kolahal.script.PluginUpdates
@@ -229,6 +230,7 @@ class LauncherApp : Application(), Configuration.Provider {
             PlainStart.step(this, "Reading contacts") { ContactsRepository.get(this).refresh() }
             PlainStart.step(this, "Following installed apps") { PackageEvents.get(this).start() }
             PlainStart.step(this, "Following calls") { CallEvents.get(this).start() }
+            PlainStart.step(this, "Following a plugin's line") { LineFollower.get(this).start() }
             // Space for a start on a full phone, made again once there is room.
             Thread({ runCatching { Reserve.keep(this) } }, "reserve").start()
             false

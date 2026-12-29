@@ -1137,6 +1137,10 @@ Sets this plugin's status line. Kolahal uses the first line of `text`, at most 8
 - `status(nil)` / `status(null)` or an empty string clears the line.
 - It works only in saved plugins, because the line is stored under the plugin's name.
 - Tapping the line at the top runs the plugin.
+- With `follow <name>` you can show the line outside Kolahal, as a [notification](/getting-started/basics/#follow-a-line). On Android 16 and newer
+  it can have a chip in the status bar, which fits about 7 characters. Kolahal fills it with a score (`2-1`), runs (`214/3`), a time (`17:45`),
+  a percentage, degrees or days (`2 days`) that it finds in the text. Put that near the start, and put " · " between the two parts of a line: the first
+  is the notification's title.
 - A run can change the line 20 times. After that, only the last change counts, and the line gets it when
   the run ends. Setting the same line again doesn't count. Kolahal before 1.18.0 ignores later changes.
 
@@ -1152,8 +1156,9 @@ Sets this plugin's status line. Kolahal uses the first line of `text`, at most 8
   home shows the line at the top. This keeps the line current.
   - In these runs, [`event.name`](#event) is `"refresh"`. The plugin can use this to skip work that
     only a typed command needs.
-  - These runs happen only while home is on screen and the plugin is pinned.
-  - When the line stops changing, set it without `refresh`.
+  - These runs happen while home is on screen and the plugin is pinned, and while you follow the plugin and the screen is on: then every
+    60 seconds at the fastest.
+  - When the line stops changing, set it without `refresh`. That also ends following it.
   - If these runs fail, the same error is logged once, until one of them works again.
   - What these runs return isn't logged. Their own `log` lines are.
 

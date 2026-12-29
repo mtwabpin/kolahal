@@ -22,7 +22,7 @@ object Notifier {
     const val CHANNEL_SCRIPTS = "scripts"
 
     fun createChannels(context: Context) {
-        // Creates all three channels in one call. This runs each time either process starts.
+        // Creates all four channels in one call. This runs each time either process starts.
         context.getSystemService(NotificationManager::class.java).createNotificationChannels(
             listOf(
                 NotificationChannel(
@@ -40,12 +40,20 @@ object Notifier {
                     context.getString(R.string.channel_running),
                     NotificationManager.IMPORTANCE_MIN,
                 ).apply { description = context.getString(R.string.channel_running_desc) },
+                NotificationChannel(
+                    CHANNEL_FOLLOWED,
+                    context.getString(R.string.channel_followed),
+                    NotificationManager.IMPORTANCE_LOW,
+                ).apply { description = context.getString(R.string.channel_followed_desc) },
             )
         )
     }
 
     /** Channel for a script that runs at its daily time in the foreground ([com.mtwabpin.kolahal.script.ScriptRunService]). */
     const val CHANNEL_RUNNING = "running"
+
+    /** Channel for the status line that `follow` shows ([FollowedNotification]). Not the lowest importance: Android shows no Live Update from that. */
+    const val CHANNEL_FOLLOWED = "followed"
 
     fun canPost(context: Context, channelId: String = CHANNEL_SCRIPTS): Boolean {
         val granted = Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(

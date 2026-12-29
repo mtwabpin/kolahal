@@ -468,12 +468,12 @@ object ApiDocs {
         ApiDoc(
             "status",
             "status(text, opts?)",
-            "Set this plugin's status line, shown in its card and in status, and at the top of home once you pin the plugin. nil or null clears it. ${HostApi.MAX_STATUS_PER_RUN} changes a run, and the last one always counts",
+            "Set this plugin's status line, shown in its card and in status, at the top of home once you pin the plugin, and in a notification while you follow it. nil or null clears it. ${HostApi.MAX_STATUS_PER_RUN} changes a run, and the last one always counts",
             fields = listOf(
                 f("text", "Its first line is used, up to ${HostApi.STATUS_MAX} characters"),
                 f("opts.progress", "0 to 1: a bar under the line at the top"),
                 f("opts.color", "The bar's color role: $ROLES. Without it, accent"),
-                f("opts.refresh", "Runs the plugin again every so many seconds while the line shows at the top, ${StatusLines.MIN_REFRESH} to ${StatusLines.MAX_REFRESH}"),
+                f("opts.refresh", "Runs the plugin again every so many seconds while the line shows at the top or is followed, ${StatusLines.MIN_REFRESH} to ${StatusLines.MAX_REFRESH}"),
             ),
         ),
         ApiDoc(

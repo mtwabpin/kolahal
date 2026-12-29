@@ -85,5 +85,12 @@ internal class RecordingHost : ScriptActions.Host {
         commandList = list
     }
 
+    /** The commands that Kolahal itself ran, such as `follow football` from a menu. */
+    val commands = CopyOnWriteArrayList<String>()
+
+    override fun runCommand(cmd: String) {
+        commands += cmd
+    }
+
     fun lastNotice(): Notice? = notices.lastOrNull()
 }

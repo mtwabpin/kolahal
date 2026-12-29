@@ -72,9 +72,9 @@ class NotifierTest {
 
     private fun Notification.text(key: String) = extras.getCharSequence(key)?.toString()
 
-    /** Script notifications, reminders and scheduled runs each have a channel of their own, at their own importance. */
+    /** Script notifications, reminders, scheduled runs and the followed line each have a channel of their own, at their own importance. */
     @Test
-    fun theThreeChannelsAreThere() {
+    fun theFourChannelsAreThere() {
         val scripts = nm.getNotificationChannel(Notifier.CHANNEL_SCRIPTS)
         assertEquals(context.getString(R.string.channel_scripts), scripts.name)
         assertEquals(context.getString(R.string.channel_scripts_desc), scripts.description)
@@ -85,6 +85,9 @@ class NotifierTest {
         val running = nm.getNotificationChannel(Notifier.CHANNEL_RUNNING)
         assertEquals(context.getString(R.string.channel_running), running.name)
         assertEquals(NotificationManager.IMPORTANCE_MIN, running.importance)
+        val followed = nm.getNotificationChannel(Notifier.CHANNEL_FOLLOWED)
+        assertEquals(context.getString(R.string.channel_followed), followed.name)
+        assertEquals(NotificationManager.IMPORTANCE_LOW, followed.importance)
     }
 
     /** A channel turned off posts nothing; one not made yet is no reason not to. */

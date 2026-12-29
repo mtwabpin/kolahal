@@ -454,6 +454,7 @@ characters.
   playing and with your other pinned plugins. There it shows the text alone, without the plugin's
   name, so it has room.
 - A plugin can't pin itself.
+- `follow weather` shows the line outside Kolahal, as a [notification](/getting-started/basics/#follow-a-line).
 - [`status(text, opts)`](/scripting/api/#statustext-opts) adds a bar there, and quicker updates
   while the line shows.
 
@@ -463,7 +464,7 @@ plugin pin weather    # show its line at the top (plugin unpin weather takes it 
 status clear weather  # remove one (or: status clear all)
 ```
 
-Tap a line at the top to run its plugin again. Long-press it for Run, Unpin and Edit. Every line
+Tap a line at the top to run its plugin again. Long-press it for Run now, Follow, Unpin and Edit. Every line
 that a plugin logged also has **Pin to top** (or **Unpin**) in its long-press sheet, under the plugin's name.
 
 ## Widgets

@@ -234,6 +234,7 @@ fun TerminalScreen(vm: TerminalViewModel, preview: TerminalViewModel.Peek? = nul
     val showPinned = remember(configVersion) { config[Keys.HEADER_PINNED] }
     val pinned = if (showPinned) vm.pinned.collectAsStateWithLifecycle().value else emptyList()
     val pinnedLines = remember(pinned, scramble) { scramble?.let { scrambledPins(pinned, it) } ?: pinned }
+    val followed by com.mtwabpin.kolahal.script.LineFollower.get(LocalContext.current).followed.collectAsStateWithLifecycle()
     val playing = if (showPinned) vm.nowPlaying.collectAsStateWithLifecycle().value else null
     val nowPlaying = remember(playing, scramble) { playing?.let { np -> scramble?.let { scrambledMedia(np, it) } ?: np } }
     val logRows by vm.rows.collectAsStateWithLifecycle()
@@ -780,6 +781,7 @@ fun TerminalScreen(vm: TerminalViewModel, preview: TerminalViewModel.Peek? = nul
             todoCount = todoCount,
             nowPlaying = nowPlaying,
             pinnedLines = pinnedLines,
+            followed = followed?.name,
             rows = reversedRows,
             hiddenLines = hiddenLines,
             rowsLoaded = rowsLoaded,

@@ -54,6 +54,7 @@ class PinnedHeaderTest {
     private var pins by mutableStateOf(emptyList<StatusLine>())
     private var np by mutableStateOf<NowPlaying?>(null)
     private var version by mutableIntStateOf(0)
+    private var followed by mutableStateOf<String?>(null)
 
     @After
     fun tearDown() {
@@ -109,7 +110,8 @@ class PinnedHeaderTest {
                         { taps += it },
                         { presses += it },
                         { refreshes++ },
-                        screenReader = screenReader
+                        screenReader = screenReader,
+                        followed = followed,
                     )
                 }
             }
@@ -142,6 +144,23 @@ class PinnedHeaderTest {
         compose.onNodeWithContentDescription("cricket: NZ 136/8 (33.2 ov) v IND").assertExists()
         // One item: nothing marks which.
         compose.onNodeWithTag("pinned-dots").assertDoesNotExist()
+    }
+
+    /** The line `follow` shows outside Kolahal has an icon, and says so to a screen reader; the others don't. The line keeps its height. */
+    @Test
+    fun aFollowedLineHasAnIcon() {
+        show(pin("cricket", "NZ 136/8"))
+        val icon = compose.onNodeWithTag("pinned-followed", useUnmergedTree = true)
+        icon.assertDoesNotExist()
+        val before = compose.onNodeWithTag("pinned-cricket").fetchSemanticsNode().size.height
+        followed = "cricket"
+        compose.mainClock.advanceTimeByFrame()
+        icon.assertExists()
+        compose.onNodeWithContentDescription("cricket: NZ 136/8, followed").assertExists()
+        assertEquals(before, compose.onNodeWithTag("pinned-cricket").fetchSemanticsNode().size.height)
+        followed = "chess"
+        compose.mainClock.advanceTimeByFrame()
+        icon.assertDoesNotExist()
     }
 
     /** Each item for header.pinned-seconds, then the next, back round to the first. */

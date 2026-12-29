@@ -72,6 +72,13 @@ object StatusLines {
         }.sortedBy { it.name }
     }
 
+    /** [name]'s line with what it adds, or null when it has none. */
+    fun of(context: Context, name: String): StatusLine? {
+        val text = KvStore(context, Stores.STATUS).get(name) ?: return null
+        val (progress, refresh, color) = decodeExtras(KvStore(context, Stores.STATUS_EXTRAS).get(name))
+        return StatusLine(name, text, progress, refresh, color)
+    }
+
     /** Whether [name]'s line is stored as [text], with [extras] ([encodeExtras]) beside it. Setting the same again changes nothing. */
     fun isSet(context: Context, name: String, text: String?, extras: String?): Boolean =
         KvStore(context, Stores.STATUS).get(name) == text && KvStore(
