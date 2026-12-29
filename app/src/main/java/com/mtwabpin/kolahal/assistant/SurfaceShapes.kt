@@ -8,7 +8,9 @@ import org.json.JSONObject
  * Which component holds which, on each surface of a conversation, read from the A2UI messages before
  * the renderer gets them. Drawing a component draws its children in turn, on the main thread: an
  * answer whose components hold each other in a circle would recurse without end, and one nested very
- * deep nearly so. Such an answer is refused ([take] throws), and shows as one that can't be drawn.
+ * deep nearly so. One component named by several is drawn once for each, so a few that share theirs, level
+ * after level, would draw millions. Such an answer is refused ([take] throws), and shows as one that can't
+ * be drawn. The items of a template's list aren't counted: their number is in the data, not in the shape.
  *
  * A component names its children by id: "child", "children" (ids, or a template's "componentId"), a
  * tab's "child", a modal's "trigger" and "content". An id no component has yet is no edge: it may come
@@ -25,8 +27,8 @@ class SurfaceShapes {
 
     /**
      * Takes in [messages] (each one's JSON text), all or none. Throws [IllegalArgumentException], in
-     * words the model and the page can read, when a surface would then have a circle or be nested more
-     * than [MAX_DEPTH] deep.
+     * words the model and the page can read, when a surface would then have a circle, be nested more
+     * than [MAX_DEPTH] deep or draw more than [MAX_DRAWN] components.
      */
     fun take(messages: List<String>) {
         val next = HashMap<String, MutableMap<String, List<String>>>()
@@ -58,6 +60,9 @@ class SurfaceShapes {
         /** The deepest an answer's components may be nested: a dense screen needs fewer than ten. */
         const val MAX_DEPTH = 32
 
+        /** The most components an answer may draw, each as often as it is named: a dense screen has a few hundred. */
+        const val MAX_DRAWN = 2_000
+
         private val CHILD_KEYS = setOf("child", "children", "componentId", "trigger", "content", "contentChild", "entryPointChild")
 
         /** An action's context is the model's own data, not children. */
@@ -83,9 +88,10 @@ class SurfaceShapes {
             return out
         }
 
-        /** Throws when [graph] has a circle, or a path longer than [MAX_DEPTH]. */
+        /** Throws when [graph] has a circle, a path longer than [MAX_DEPTH], or draws more than [MAX_DRAWN]. */
         private fun checkShape(graph: Map<String, List<String>>) {
             val done = HashMap<String, Int>() // Each component's height: itself and what it holds, at most.
+            val drawn = HashMap<String, Long>() // How many components each one draws: itself and all it holds.
             val onPath = HashSet<String>()
             for (start in graph.keys) {
                 if (start in done) continue
@@ -106,6 +112,9 @@ class SurfaceShapes {
                         val height = 1 + (graph.getValue(node).mapNotNull { done[it] }.maxOrNull() ?: 0)
                         require(height <= MAX_DEPTH) { "The components are nested more than $MAX_DEPTH deep" }
                         done[node] = height
+                        val count = 1 + graph.getValue(node).sumOf { drawn[it] ?: 0L }
+                        require(count <= MAX_DRAWN) { "The answer draws more than $MAX_DRAWN components" }
+                        drawn[node] = count
                     }
                 }
             }

@@ -439,7 +439,7 @@ internal class AssistantSession(
      * Draws [answer]'s A2UI messages, all or none. A surface made again is made new in its place in the
      * thread; an answer that only changes surfaces says so. What can't be read is shown with the answer
      * as it came, and (for a new answer) goes to the model with the next turn. Components that hold
-     * each other in a circle, or nest too deep, are refused before the renderer sees them
+     * each other in a circle, nest too deep or are too many are refused before the renderer sees them
      * ([SurfaceShapes]). [inThread] false: only the renderer gets it, for answers already in the thread.
      * [retry]: what Try again sends when the answer can't be drawn. True when it was drawn.
      */

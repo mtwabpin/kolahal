@@ -22,7 +22,8 @@ internal sealed interface Part {
 /**
  * A plain answer's Markdown, [text], in parts. A fenced code block (three or more ``` or ~~~, closed by
  * the same fence or by the end) and a table (a row of cells between `|`, then a row of dashes with as
- * many cells) are parts of their own. The lines between them are prose, without blank lines at its ends.
+ * many cells) are parts of their own. The lines between them are prose, without blank lines at its ends;
+ * so are those of a table too large to line up ([linesUp]).
  */
 internal fun answerParts(text: String): List<Part> {
     val lines = text.lines()
@@ -52,14 +53,17 @@ internal fun answerParts(text: String): List<Part> {
             continue
         }
         if ('|' in line && i + 1 < lines.size && isSeparator(lines[i + 1], cells(line).size)) {
-            flush()
+            val from = i
             val rows = mutableListOf(cells(line))
             i += 2
             while (i < lines.size && '|' in lines[i]) {
                 rows += cells(lines[i])
                 i++
             }
-            parts += Part.Table(rows)
+            if (linesUp(rows)) {
+                flush()
+                parts += Part.Table(rows)
+            } else prose += lines.subList(from, i)
             continue
         }
         prose += line
@@ -77,6 +81,20 @@ private val FENCE = Regex("^(\\s*)(`{3,}(?=[^`]*$)|~{3,})")
 
 /** A table's cell of dashes, `:` at either end for its alignment. */
 private val DASHES = Regex(":?-+:?")
+
+/** The most cells, and the most characters with the spaces between them, that a table lines up. */
+private const val TABLE_CELLS = 5_000L
+private const val TABLE_CHARACTERS = 500_000L
+
+/**
+ * Whether [rows] are few enough to line up. Each row gets as many cells as the longest one, each as wide as
+ * its column, so a short answer with one long row, or one long cell, could make a table of millions.
+ */
+private fun linesUp(rows: List<List<String>>): Boolean {
+    val widths = IntArray(rows.maxOf { it.size })
+    for (row in rows) row.forEachIndexed { c, cell -> widths[c] = maxOf(widths[c], cell.length) }
+    return rows.size * widths.size.toLong() <= TABLE_CELLS && rows.size * widths.sumOf { it + 2L } <= TABLE_CHARACTERS
+}
 
 /** A cell's `|`, unless a backslash escapes it. */
 private val BAR = Regex("""(?<!\\)\|""")

@@ -92,6 +92,36 @@ class SurfaceShapesTest {
         refused(SurfaceShapes(), create("s1"), nest(20_000))
     }
 
+    /** Twenty levels of two columns that both hold both columns of the next: 41 components, drawn a million times. */
+    @Test(timeout = 5_000)
+    fun componentsSharedAtEachLevelAreRefused() {
+        fun shared(levels: Int) = update(
+            "s1",
+            """{"id":"root","component":"Column","children":["a1","b1"]}""",
+            *(1 until levels).flatMap { l ->
+                listOf("a", "b").map { """{"id":"$it$l","component":"Column","children":["a${l + 1}","b${l + 1}"]}""" }
+            }.toTypedArray(),
+            """{"id":"a$levels","component":"Text","text":"x"}""",
+            """{"id":"b$levels","component":"Text","text":"y"}""",
+        )
+        SurfaceShapes().take(listOf(create("s1"), shared(5)))
+        val message = refused(SurfaceShapes(), create("s1"), shared(20))
+        assertTrue(message, "${SurfaceShapes.MAX_DRAWN}" in message)
+        refused(SurfaceShapes(), create("s1"), shared(SurfaceShapes.MAX_DEPTH - 1))
+    }
+
+    /** One component named many times in one row counts each time; a long plain list is taken. */
+    @Test
+    fun aComponentCountsAsOftenAsItIsNamed() {
+        fun named(times: Int) = update(
+            "s1",
+            """{"id":"root","component":"Column","children":[${List(times) { "\"x\"" }.joinToString(",")}]}""",
+            """{"id":"x","component":"Text","text":"x"}""",
+        )
+        SurfaceShapes().take(listOf(create("s1"), named(SurfaceShapes.MAX_DRAWN - 1)))
+        refused(SurfaceShapes(), create("s1"), named(SurfaceShapes.MAX_DRAWN))
+    }
+
     /** Surfaces are apart: the same id on two surfaces is two components. */
     @Test
     fun surfacesAreApart() {
