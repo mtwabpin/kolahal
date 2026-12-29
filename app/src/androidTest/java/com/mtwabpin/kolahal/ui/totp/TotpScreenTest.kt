@@ -383,6 +383,19 @@ class TotpScreenTest {
         compose.onNodeWithText("Already added").assertExists()
     }
 
+    /** A file with thousands of entries that can't be read lists the first hundred, and says how many more there are. */
+    @Test
+    fun anImportThatSkipsThousandsListsTheFirst() {
+        show(TotpListStyle.ROWS)
+        compose.runOnIdle {
+            ui.task = TotpTask.Done("Imported from Aegis", TotpText.addedLine(0), List(200_000) { "Entry $it" to "It can't be read" })
+        }
+        compose.waitForText("Skipped 200000")
+        assertEquals(TotpText.SKIPPED_SHOWN, compose.onAllNodes(androidx.compose.ui.test.hasTestTag("totp-skipped")).fetchSemanticsNodes().size)
+        compose.onNodeWithText("Entry 0").assertExists()
+        compose.onNodeWithText("and 199,900 more").assertExists()
+    }
+
     /**
      * The password step of an encrypted import is one dialog: asking, checking and a wrong password
      * change it in place, and the field doesn't move on the screen, so nothing jumps.

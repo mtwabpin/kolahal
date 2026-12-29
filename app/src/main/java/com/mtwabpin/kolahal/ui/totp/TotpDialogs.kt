@@ -517,11 +517,14 @@ private fun WorkDialog(task: TotpTask, actions: TotpActions) {
                         if (shown.skipped.isNotEmpty()) {
                             Text("Skipped ${shown.skipped.size}", style = MaterialTheme.typography.titleSmall)
                             // One account a row: who on its own line, why under it, dimmer.
-                            shown.skipped.forEach { (who, why) ->
+                            shown.skipped.take(TotpText.SKIPPED_SHOWN).forEach { (who, why) ->
                                 Column(Modifier.testTag("totp-skipped")) {
                                     Text(who, style = MaterialTheme.typography.bodyLarge)
                                     Text(why, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
+                            }
+                            TotpText.moreSkipped(shown.skipped.size)?.let {
+                                Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
                     }

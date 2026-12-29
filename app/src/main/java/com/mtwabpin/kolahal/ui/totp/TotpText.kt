@@ -11,6 +11,7 @@ import com.mtwabpin.kolahal.totp.aegis.AegisEntry
 import com.mtwabpin.kolahal.totp.aegis.AegisSkipped
 import java.time.LocalDate
 import java.util.IdentityHashMap
+import java.util.Locale
 
 /**
  * What the 2FA screen shows, worked out without Android: how a code is grouped, which accounts a
@@ -20,6 +21,7 @@ import java.util.IdentityHashMap
 internal object TotpText {
     /** The seconds at the end of a code's period when it and its countdown turn the error color. */
     const val URGENT_SECONDS = 5
+
 
     /** The shortest password an encrypted export takes. */
     const val MIN_PASSWORD = 8
@@ -136,6 +138,13 @@ internal object TotpText {
     /** What an import skipped, one row each: who, and why, starting with a capital. */
     fun skippedRows(skipped: List<AegisSkipped>): List<Pair<String, String>> =
         skipped.map { who(it.issuer, it.name) to it.reason.replaceFirstChar { c -> c.uppercaseChar() } }
+
+    /** How many skipped accounts an import lists: a damaged file can hold hundreds of thousands. */
+    const val SKIPPED_SHOWN = 100
+
+    /** The line under the skipped accounts listed, of [count] in all: "and 12,345 more". Null when all are listed. */
+    fun moreSkipped(count: Int): String? =
+        if (count <= SKIPPED_SHOWN) null else "and ${"%,d".format(Locale.ROOT, count - SKIPPED_SHOWN)} more"
 
     /** The reason a duplicate is skipped. */
     const val ALREADY_ADDED = "already added"

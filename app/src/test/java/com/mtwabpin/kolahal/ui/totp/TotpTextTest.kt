@@ -219,6 +219,14 @@ class TotpTextTest {
         )
     }
 
+    /** The dialog lists the first hundred skipped, and counts the others. */
+    @Test
+    fun theSkippedPastAHundredAreCounted() {
+        assertEquals(null, TotpText.moreSkipped(100))
+        assertEquals("and 1 more", TotpText.moreSkipped(101))
+        assertEquals("and 12,345 more", TotpText.moreSkipped(12_445))
+    }
+
     /** An account goes out to Aegis and comes back the same, with a new id. */
     @Test
     fun accountsToAndFromAegis() {
