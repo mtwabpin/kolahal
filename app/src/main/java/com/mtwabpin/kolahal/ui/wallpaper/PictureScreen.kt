@@ -42,6 +42,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
@@ -103,9 +104,11 @@ import com.mtwabpin.kolahal.ui.theme.Palettes
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -146,6 +149,17 @@ internal sealed class PictureProblem(val text: String) {
 }
 
 private const val PICK_SMALLER = "\nPick a smaller size"
+
+/** Runs [work] as the job that [running] holds, until it ends. One that took its place after a cancel stays there. */
+internal fun CoroutineScope.launchAs(running: MutableState<Job?>, work: suspend CoroutineScope.() -> Unit) {
+    running.value = launch {
+        try {
+            work()
+        } finally {
+            if (running.value === coroutineContext.job) running.value = null
+        }
+    }
+}
 
 /** The picture Kolahal saved last ([uri]), and what it was made with ([key]): Share and Set as wallpaper use it while nothing changed. */
 private class Saved(val uri: Uri, val key: Any)
@@ -270,7 +284,8 @@ private fun PictureComposer(name: String, config: Config, onBack: () -> Unit, on
     val sizes = remember(maxSide, screen) { PictureMath.sizes(screen.width(), screen.height(), maxSide) }
     val size = PictureMath.size(sizes, choices.size)
 
-    var job by remember { mutableStateOf<Job?>(null) }
+    val drawing = remember { mutableStateOf<Job?>(null) }
+    var job by drawing
     var problem by remember { mutableStateOf<PictureProblem?>(null) }
     var saved by remember { mutableStateOf<Saved?>(null) }
     var asking by remember { mutableStateOf<Asking?>(null) }
@@ -298,30 +313,26 @@ private fun PictureComposer(name: String, config: Config, onBack: () -> Unit, on
         val s = size ?: return
         if (job != null) return
         problem = null
-        job = scope.launch {
-            try {
-                val result = withContext(Dispatchers.Default) {
-                    val r = PictureRender.draw(c, l, s.width, s.height) { !isActive }
-                    if (!isActive && r is PictureResult.Drawn) {
-                        r.bitmap.recycle()
-                        PictureResult.Failed("cancelled")
-                    } else r
-                }
-                when (result) {
-                    is PictureResult.Drawn -> try {
-                        then(result.bitmap, l to s)
-                    } finally {
-                        result.bitmap.recycle()
-                    }
-                    PictureResult.TooLarge -> problem = PictureProblem.TooLarge(smaller = s != sizes.first())
-                    PictureResult.OutOfMemory -> problem = PictureProblem.NoMemory(smaller = s != sizes.first())
-                    is PictureResult.Failed -> problem = PictureProblem.Failed(result.why)
-                }
-                // It is on the panel.
-                if (problem != null) hidden = false
-            } finally {
-                job = null
+        scope.launchAs(drawing) {
+            val result = withContext(Dispatchers.Default) {
+                val r = PictureRender.draw(c, l, s.width, s.height) { !isActive }
+                if (!isActive && r is PictureResult.Drawn) {
+                    r.bitmap.recycle()
+                    PictureResult.Failed("cancelled")
+                } else r
             }
+            when (result) {
+                is PictureResult.Drawn -> try {
+                    then(result.bitmap, l to s)
+                } finally {
+                    result.bitmap.recycle()
+                }
+                PictureResult.TooLarge -> problem = PictureProblem.TooLarge(smaller = s != sizes.first())
+                PictureResult.OutOfMemory -> problem = PictureProblem.NoMemory(smaller = s != sizes.first())
+                is PictureResult.Failed -> problem = PictureProblem.Failed(result.why)
+            }
+            // It is on the panel.
+            if (problem != null) hidden = false
         }
     }
 
