@@ -38,6 +38,16 @@ internal object CallLines {
         return Plan(fresh, again, rows.maxOf { it.id })
     }
 
+    /**
+     * Those of [rows] to look at when the newest row's id is below the last one seen. Android's call log then counts from 1
+     * again, as after its storage is cleared, or the newest calls were deleted. Only a call that began after every call with a
+     * line ([logged], by [key]) is a new one. With no line to compare with, none is.
+     */
+    fun afterRestart(rows: List<CallEvents.Call>, logged: Set<String>): List<CallEvents.Call> {
+        val newest = logged.mapNotNull { it.substringBefore('|').toLongOrNull() }.maxOrNull() ?: return emptyList()
+        return rows.filter { it.date > newest }
+    }
+
     /** The calls that have a line, as the store keeps them: `key<tab>line id`, one to a line, oldest first. */
     fun decode(kept: String?): LinkedHashMap<String, Long> {
         val out = LinkedHashMap<String, Long>()

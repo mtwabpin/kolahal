@@ -97,16 +97,30 @@ class CallEvents private constructor(private val context: Context) {
         val last = store.get(LAST)?.toLongOrNull()
         if (last == null) {
             // First run: start from the newest call and don't log older calls.
-            store.set(LAST, (recent(context, 1).firstOrNull()?.id ?: 0L).toString())
+            val newest = read(context, 1) ?: return
+            store.set(LAST, (newest.firstOrNull()?.id ?: 0L).toString())
             return
         }
-        val calls = recent(context, MAX_LINES, afterId = last)
-        if (calls.isEmpty()) return
+        // The calls that have a line.
+        val lines = CallLines.decode(store.get(LINES))
+        var calls = read(context, MAX_LINES, afterId = last) ?: return
+        var restartedAt = 0L
+        if (calls.isEmpty()) {
+            // Nothing new, or the call log counts its rows from 1 again ([CallLines.afterRestart]).
+            val newest = read(context, 1)?.firstOrNull() ?: return
+            if (newest.id >= last) return
+            val rows = read(context, MAX_LINES) ?: return
+            restartedAt = rows.maxOfOrNull { it.id } ?: return
+            calls = CallLines.afterRestart(rows, lines.keys)
+            if (calls.isEmpty()) {
+                store.set(LAST, restartedAt.toString())
+                return
+            }
+        }
         val config = Config.get(context)
         val now = System.currentTimeMillis()
         val logs = LogRepository.get(context)
-        // The calls that have a line, and what these rows are: new calls, or calls written again.
-        val lines = CallLines.decode(store.get(LINES))
+        // What these rows are: new calls, or calls written again.
         val plan = CallLines.plan(calls, lines.keys)
         // A call the phone wrote again keeps its one line, with what the newest row says. A line the
         // user deleted stays deleted.
@@ -118,7 +132,7 @@ class CallEvents private constructor(private val context: Context) {
         store.set(LINES, CallLines.encode(lines))
         // The highest id read, not the first row's: a phone that hands the rows over in another
         // order would otherwise leave a row above the mark, to be read again at every change.
-        store.set(LAST, plan.last.toString())
+        store.set(LAST, maxOf(plan.last, restartedAt).toString())
     }
 
     companion object : Singleton<CallEvents>(::CallEvents) {
@@ -136,8 +150,12 @@ class CallEvents private constructor(private val context: Context) {
             context.checkSelfPermission(Manifest.permission.READ_CALL_LOG) == PackageManager.PERMISSION_GRANTED
 
         /** Returns at most [limit] calls, newest first. When [afterId] is given, only calls with a higher id. */
-        fun recent(context: Context, limit: Int, afterId: Long? = null): List<Call> {
-            if (!hasPermission(context)) return emptyList()
+        fun recent(context: Context, limit: Int, afterId: Long? = null): List<Call> =
+            read(context, limit, afterId).orEmpty()
+
+        /** [recent], or null when the call log can't be read, which says nothing about the calls in it. */
+        private fun read(context: Context, limit: Int, afterId: Long? = null): List<Call>? {
+            if (!hasPermission(context)) return null
             val uri = CallLog.Calls.CONTENT_URI.buildUpon()
                 .appendQueryParameter(CallLog.Calls.LIMIT_PARAM_KEY, limit.toString()).build()
             val projection = arrayOf(
@@ -179,7 +197,7 @@ class CallEvents private constructor(private val context: Context) {
                         }
                     }
                 }
-            }.getOrNull().orEmpty().map { call ->
+            }.getOrNull()?.map { call ->
                 // The phone app fills the call log's copy of the contact (name, photo) when it gets to it,
                 // and some never copy the photo. A call read right after it ended may have none yet: then
                 // the photo comes from the contact itself.

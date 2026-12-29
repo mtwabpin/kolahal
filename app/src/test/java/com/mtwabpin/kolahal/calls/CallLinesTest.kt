@@ -62,6 +62,17 @@ class CallLinesTest {
         assertEquals(listOf(50L, 51L, 53L), plan.fresh.map { it.id })
     }
 
+    /** The call log counts from 1 again: a call later than those with a line is new. An older one, below a deleted call, is not. */
+    @Test
+    fun afterARestartOnlyALaterCallIsNew() {
+        val logged = setOf(CallLines.key(row(4_999, date = 8_000)), CallLines.key(row(5_000, date = 9_000)))
+        val rows = listOf(row(3, date = 12_000), row(2, date = 11_000), row(1, date = 7_000))
+        assertEquals(listOf(3L, 2L), CallLines.afterRestart(rows, logged).map { it.id })
+        // The newest call was deleted: the one before it has its line.
+        assertTrue(CallLines.afterRestart(listOf(row(4_999, date = 8_000)), logged).isEmpty())
+        assertTrue(CallLines.afterRestart(rows, emptySet()).isEmpty())
+    }
+
     /** What is kept is when a call began and a hash, never the number; only the newest calls are kept, and it reads back. */
     @Test
     fun theKeptCallsHoldNoNumber() {
