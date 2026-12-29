@@ -47,10 +47,13 @@ object NoteLinks {
 
     private fun trim(address: String): String {
         var end = address.length
+        // Counted once, as the end only moves back over `)`: an address may end in thousands of them.
+        val opened = address.count { it == '(' }
+        var closed = address.count { it == ')' }
         while (end > 0 && address[end - 1] in TRAILING) {
             if (address[end - 1] == ')') {
-                val part = address.substring(0, end)
-                if (part.count { it == '(' } >= part.count { it == ')' }) break
+                if (opened >= closed) break
+                closed--
             }
             end--
         }

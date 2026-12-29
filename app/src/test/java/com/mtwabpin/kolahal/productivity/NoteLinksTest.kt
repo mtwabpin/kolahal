@@ -37,6 +37,14 @@ class NoteLinksTest {
         assertNull(NoteLinks.at(text, 26))
     }
 
+    /** Brackets after a link are taken off in one go: the editor looks for links at each key, on the main thread. */
+    @Test(timeout = 5_000)
+    fun aLinkWithThousandsOfBracketsAfterItIsFoundAtOnce() {
+        assertEquals(listOf("http://a.b"), urls("http://a.b" + ")".repeat(149_900)))
+        assertEquals(listOf("http://a.b/(c)"), urls("http://a.b/(c)" + ").".repeat(70_000)))
+        assertEquals(listOf("http://a.b/((c))"), urls("http://a.b/((c)))"))
+    }
+
     @Test
     fun twoLinksInOneLineAreTwo() {
         val text = "https://one.org and https://two.org/x"
