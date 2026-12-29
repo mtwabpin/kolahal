@@ -45,7 +45,7 @@ object ClockMath {
                 }
                 at = part.range.last + 1
             }
-            if (at > start) return Term(seconds.toLong(), span = true).takeIf { seconds < 1e9 }
+            if (at > start) return Term(Math.round(seconds), span = true).takeIf { seconds < 1e9 }
             val m = CLOCK.matchAt(line, at) ?: return null
             val (hourText, minute, second, ampm) = m.destructured
             if (minute.isEmpty() && ampm.isEmpty()) return null

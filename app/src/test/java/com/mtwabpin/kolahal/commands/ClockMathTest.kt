@@ -32,6 +32,18 @@ class ClockMathTest {
         assertEquals("12:30 pm", sum("11 am + 90m"))
     }
 
+    /** 2.05 hours are 7379.999999999999 seconds as a double. */
+    @Test
+    fun decimalsAreWholeSeconds() {
+        assertEquals("2h 13m", sum("2.05h + 10 min"))
+        assertEquals("11:33", sum("9:30 + 2.05h"))
+        for (n in 1..999) for ((unit, seconds) in listOf("h" to 36, "min" to 60)) {
+            val typed = if (unit == "h") "${n / 100}.${"%02d".format(n % 100)}" else "${n / 10}.${n % 10}"
+            val expected = if (unit == "h") n * seconds else n * seconds / 10
+            assertEquals("$typed $unit", sum("${expected}s + 0s"), sum("$typed $unit + 0s"))
+        }
+    }
+
     @Test
     fun spansAlone() {
         assertEquals("2h 35m", sum("1h45m + 50m"))
