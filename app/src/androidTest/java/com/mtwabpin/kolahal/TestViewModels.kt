@@ -50,6 +50,9 @@ class TestViewModels : ExternalResource() {
     /** The same, for the Reminders window. */
     fun reminders(app: Application) = of { com.mtwabpin.kolahal.terminal.RemindersViewModel(app) }
 
+    /** The same, for the Rules window. */
+    fun rules(app: Application) = of { com.mtwabpin.kolahal.terminal.RulesViewModel(app, androidx.lifecycle.SavedStateHandle()) }
+
     /** The same, for a script editor's window. */
     fun scriptEditor(app: Application) = of { com.mtwabpin.kolahal.terminal.ScriptEditorViewModel(app) }
 

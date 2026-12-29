@@ -79,6 +79,9 @@ class LogLineActions(
         /** Shows the Reminders page's Pick a time sheet, and hands [then] what was picked. */
         fun pickTime(then: (java.time.LocalDateTime, com.mtwabpin.kolahal.productivity.ReminderChoice.Repeats) -> Unit) {}
 
+        /** Opens the sheet of a new rule on [draft]: Next time… ([LineNextTime]). */
+        fun makeRule(draft: RuleDraft) {}
+
         /** Whether several lines can be picked now ([PickedLines]), and picking them, with [entry] as the first. */
         val picksLines: Boolean get() = false
         fun pickLines(entry: LogEntry) {}
@@ -92,9 +95,13 @@ class LogLineActions(
 
     private val logs = LogRepository.get(context)
     private val later = LineLater(context, host)
+    private val nextTime = LineNextTime(context, host)
     private val appsRepo = AppRepository.get(context)
     private val appPrefs = AppPrefs.get(context)
     private val scripts = ScriptRepository.get(context)
+
+    /** Adds [rule], which the sheet of Next time… made, with a line in the log and Undo. */
+    fun addRule(rule: com.mtwabpin.kolahal.rules.Rule) = nextTime.add(rule)
 
     /** The line of a plugin's module that [entry]'s error is at. */
     private fun moduleLine(entry: LogEntry): ErrorPlace? =
@@ -436,6 +443,7 @@ class LogLineActions(
         productivityActions(ctx, actions, danger)
         // The last group: next to the row of icons, where the thumb is.
         actions += later.actions(entry)
+        actions += nextTime.actions(entry)
         if (entry.id < 0) return actions + danger // synthetic entry (e.g. an app chip): nothing to copy or delete
         if (host.picksLines) actions += LogAction("Select lines", icon = icon(R.drawable.ic_checklist), place = LINE) { host.pickLines(entry) }
         val block = if (entry.kind == LogKind.COMMAND) blockOf(entry) else emptyList()
@@ -576,7 +584,8 @@ class LogLineActions(
      */
     private fun producingCommand(entry: LogEntry): LogEntry? {
         val from = entry.ctx.values[LogContext.FROM]?.toLongOrNull() ?: return null
-        return host.entries.firstOrNull { it.id == from }
+        // A rule's output hangs under a line of its own, which is no command.
+        return host.entries.firstOrNull { it.id == from && it.kind == LogKind.COMMAND }
     }
 
     /**

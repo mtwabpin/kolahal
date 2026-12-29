@@ -7,7 +7,7 @@ import com.mtwabpin.kolahal.script.ScriptMeta
 
 /**
  * The screens that open in a window of their own, as a separate app would: Notes, Todo, Reminders, Usage,
- * Feeds (every feed's items on one page), 2FA codes and Agenda.
+ * Feeds (every feed's items on one page), 2FA codes, Agenda and Rules.
  * - Each window is a task of its own, with its own card in Recents named after it. Going home closes
  *   nothing: Recents, the quick switch and split screen go between home and these windows.
  * - Opening one again brings its window to the front as it was left. There is one window for each.
@@ -19,14 +19,14 @@ import com.mtwabpin.kolahal.script.ScriptMeta
  *
  * The view layer opens them (`ui/GuiWindows.kt`): the terminal asks for one by [UiEvent.OpenWindow].
  */
-enum class GuiWindow { NOTES, TODO, REMINDERS, USAGE, FEEDS, TOTP, AGENDA }
+enum class GuiWindow { NOTES, TODO, REMINDERS, USAGE, FEEDS, TOTP, AGENDA, RULES }
 
 /**
  * The screens `gui <name>` opens, in both home styles. `gui` alone lists them.
- * - `notes`, `todo`, `reminders`, `usage`, `feeds`, `totp` (also `2fa`) and `agenda` each open in a window of their own ([GuiWindow]), drawn
+ * - `notes`, `todo`, `reminders`, `usage`, `feeds`, `totp` (also `2fa`), `agenda` and `when` (also `rules`) each open in a window of their own ([GuiWindow]), drawn
  *   with the same frame ([com.mtwabpin.kolahal.ui.CommandScreen]): a top bar with Back and the
  *   title, and no tab bar. They have no tab beside Settings and no row in it. Only `gui` opens them:
- *   the plain words `notes`, `todo`, `reminders`, `usage` and `agenda` write in the log instead, and `feeds` opens the
+ *   the plain words `notes`, `todo`, `reminders`, `usage`, `agenda` and `when` write in the log instead, and `feeds` opens the
  *   Feeds tab, with the subscriptions and their settings.
  * - `config` is a page of the pages' window, as Settings is ([screen]): every setting with its controls. Only
  *   `gui` opens it; the plain word `config` opens Settings.
@@ -74,6 +74,7 @@ object GuiScreens {
         Entry("alias", "Your aliases, to add and edit", R.drawable.ic_shortcut, screen = Screen.ALIASES),
         // After config and alias: the quick menu's Screens shows the first eight.
         Entry("agenda", "Events, reminders and todos of the next 14 days", R.drawable.ic_calendar, GuiWindow.AGENDA),
+        Entry("when", "Your rules, to add, edit and turn off", R.drawable.ic_bolt, GuiWindow.RULES, aka = listOf("rules")),
         Entry("settings", "Kolahal settings", R.drawable.ic_settings),
         Entry("plugins", "Plugin manager: import files, timers", R.drawable.ic_extension),
         Entry("shaders", "Shaders: use one, add your own, get more", R.drawable.ic_shader),

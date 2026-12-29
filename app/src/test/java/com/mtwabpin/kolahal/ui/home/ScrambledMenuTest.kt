@@ -43,6 +43,13 @@ class ScrambledMenuTest {
         assertNotEquals("Run weather now", shown[0].label)
     }
 
+    /** Remind me… and Next time… are the same on every line. */
+    @Test
+    fun whatIsForALaterTimeKeepsItsWords() {
+        val menu = ActionMenu("Your driver", listOf(LogAction("Remind me…") {}, LogAction("Next time…") {}), 1L)
+        assertEquals(listOf("Remind me…", "Next time…"), scrambledMenu(menu, Scramble(7L)).actions.map { it.label })
+    }
+
     /** Remind me: the times stay to choose from, and the line it is about is scrambled. */
     @Test
     fun remindMeHidesOnlyTheLine() {

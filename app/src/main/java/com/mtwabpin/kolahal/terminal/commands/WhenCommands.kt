@@ -14,7 +14,6 @@ import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.ScriptRepository
-import com.mtwabpin.kolahal.data.TimeFormats
 import com.mtwabpin.kolahal.notifications.NotificationActions
 import com.mtwabpin.kolahal.productivity.pickRefs
 import com.mtwabpin.kolahal.rules.Rule
@@ -25,6 +24,7 @@ import com.mtwabpin.kolahal.rules.RuleStore
 import com.mtwabpin.kolahal.rules.RuleText
 import com.mtwabpin.kolahal.script.ScriptScheduler
 import com.mtwabpin.kolahal.script.TriggerDispatcher
+import com.mtwabpin.kolahal.terminal.RuleWords
 import com.mtwabpin.kolahal.terminal.SetupChecks
 import com.mtwabpin.kolahal.terminal.TerminalUi
 
@@ -56,10 +56,10 @@ class WhenCommands(context: Context, private val ui: TerminalUi) : CommandGroup(
         }
         RuleLimits.check(context, rule.run)?.let { return error(it) }
         if (rules.all().any { it.on == rule.on && it.hours == rule.hours && it.run == rule.run }) {
-            return info("Already a rule: ${said(rule)}\n'when' lists your rules", LogContext.of(LogContext.COPY to "when"))
+            return info("You have this rule\n'when' lists your rules", LogContext.of(LogContext.COPY to "when"))
         }
-        val added = rules.add(rule) ?: return error("${RuleStore.MOST} rules are the most there can be\n'when rm <n>' deletes one")
-        info("Rule added: ${said(added)}\n'gui when' shows your rules", LogContext.of(LogContext.RUN to "gui when"))
+        val added = rules.add(rule) ?: return error(RuleWords.FULL)
+        info("${RuleWords.added(added, clock24)}\n${RuleWords.HINT}", LogContext(RuleWords.context(added).values + (LogContext.RUN to "gui when")))
         needs(added)
     }
 
@@ -108,7 +108,7 @@ class WhenCommands(context: Context, private val ui: TerminalUi) : CommandGroup(
         }
         all.forEachIndexed { i, r ->
             out(
-                "${(i + 1).toString().padStart(2)}. ${RuleText.title(r.on, r.hours, ::clock)}${if (r.enabled) "" else " · off"}\n    ${r.run}",
+                "${(i + 1).toString().padStart(2)}. ${RuleWords.title(r, clock24)}${if (r.enabled) "" else " · off"}\n    ${r.run}",
                 LogContext.of(
                     LogContext.RUN to "when ${if (r.enabled) "off" else "on"} #${r.id}",
                     LogContext.COPY to "${RuleText.WHEN} ${RuleText.write(r)}",
@@ -121,12 +121,12 @@ class WhenCommands(context: Context, private val ui: TerminalUi) : CommandGroup(
     private fun turn(refs: List<String>, on: Boolean) {
         val word = if (on) "on" else "off"
         for (r in picked(refs, "when $word <n> …") ?: return) {
-            if (rules.setEnabled(r.id, on)) info("Rule $word: ${said(r)}", LogContext.of(LogContext.RUN to "when ${if (on) "off" else "on"} #${r.id}"))
+            if (rules.setEnabled(r.id, on)) info("Rule $word: ${RuleWords.inside(RuleWords.title(r, clock24))}", LogContext.of(LogContext.RUN to "when ${if (on) "off" else "on"} #${r.id}"))
         }
     }
 
     private fun remove(refs: List<String>) {
-        val gone = (picked(refs, "when rm <n> …") ?: return).mapNotNull { r -> rules.delete(r.id)?.also { info("Removed rule: ${said(r)}") } }
+        val gone = (picked(refs, "when rm <n> …") ?: return).mapNotNull { r -> rules.delete(r.id)?.also { info(RuleWords.deleted(r, clock24), RuleWords.context(r)) } }
         // The last one first, so that each finds its place again.
         if (gone.isNotEmpty()) ui.offerUndo(if (gone.size == 1) "Deleted rule" else "Deleted ${gone.size} rules") { gone.asReversed().forEach(rules::putBack) }
     }
@@ -145,9 +145,7 @@ class WhenCommands(context: Context, private val ui: TerminalUi) : CommandGroup(
         return null
     }
 
-    private fun said(r: Rule) = RuleText.said(r.on, r.hours, ::clock)
-
-    private fun clock(time: java.time.LocalTime): String = TimeFormats.clockFormat(conf[Keys.CLOCK_24H]).format(time)
+    private val clock24: Boolean get() = conf[Keys.CLOCK_24H]
 
     companion object {
         /** The words that take a rule's number (`when off 2`): an earlier line of these isn't offered again. */

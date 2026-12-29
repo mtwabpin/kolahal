@@ -9,12 +9,13 @@ import com.mtwabpin.kolahal.ui.agenda.AgendaActivity
 import com.mtwabpin.kolahal.ui.feeds.FeedReaderActivity
 import com.mtwabpin.kolahal.ui.notes.NotesActivity
 import com.mtwabpin.kolahal.ui.reminders.RemindersActivity
+import com.mtwabpin.kolahal.ui.rules.RulesActivity
 import com.mtwabpin.kolahal.ui.todo.TodoActivity
 import com.mtwabpin.kolahal.ui.totp.TotpActivity
 import com.mtwabpin.kolahal.ui.usage.UsageActivity
 
 /**
- * Opens the screens that have a window of their own ([GuiWindow]): Notes, Todo, Reminders, Usage, Feeds, 2FA codes and Agenda.
+ * Opens the screens that have a window of their own ([GuiWindow]): Notes, Todo, Reminders, Usage, Feeds, 2FA codes, Agenda and Rules.
  * Home asks for one by [com.mtwabpin.kolahal.terminal.UiEvent.OpenWindow] (`gui notes`, a `note`
  * line's tap, the header's Feeds, the Agenda card, a todo's words on the Todos card); the Feeds tab opens the Feeds window itself.
  *
@@ -51,6 +52,7 @@ object GuiWindows {
         GuiWindow.FEEDS -> FeedReaderActivity::class.java
         GuiWindow.TOTP -> TotpActivity::class.java
         GuiWindow.AGENDA -> AgendaActivity::class.java
+        GuiWindow.RULES -> RulesActivity::class.java
     }
 
     /**

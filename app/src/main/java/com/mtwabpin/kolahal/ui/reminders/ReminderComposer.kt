@@ -260,7 +260,7 @@ internal fun SummaryLine(
     )
 }
 
-/** A chip of the When or Repeat row: filled in the accent color when chosen. */
+/** A chip of the When or Repeat row: filled in the accent color when chosen, with a check mark unless [check] is false. */
 @Composable
 internal fun ChoiceChip(
     label: String,
@@ -268,6 +268,7 @@ internal fun ChoiceChip(
     tag: String,
     onClick: () -> Unit,
     trailingIcon: Int? = null,
+    check: Boolean = true,
 ) {
     val colors = MaterialTheme.colorScheme
     FilterChip(
@@ -281,7 +282,7 @@ internal fun ChoiceChip(
             selectedLeadingIconColor = colors.onPrimary,
             selectedTrailingIconColor = colors.onPrimary,
         ),
-        leadingIcon = if (selected && trailingIcon == null) {
+        leadingIcon = if (check && selected && trailingIcon == null) {
             { Icon(painterResource(R.drawable.ic_check), null, Modifier.size(FilterChipDefaults.IconSize)) }
         } else null,
         trailingIcon = if (trailingIcon != null) {

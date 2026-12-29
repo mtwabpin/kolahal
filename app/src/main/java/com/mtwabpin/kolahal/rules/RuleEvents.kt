@@ -65,8 +65,8 @@ internal class RuleEvents(gapMs: Long, private val clock: () -> Long) {
         event in CAUSED && (running > 0 || justEnded(now)) && now >= since
 
     companion object {
-        /** The events that a command can cause: `dnd`, `ring`, `todo done`, a reminder that is due, `lock`. */
-        val CAUSED = setOf(EventTable.DND, EventTable.RINGER, EventTable.TODO, EventTable.REMINDER, "screen-off")
+        /** The events that a command can cause: `dnd`, `ring`, `todo done`, `lock`. A reminder that a rule set is known by itself ([EventCauses.A_RULE]). */
+        val CAUSED = setOf(EventTable.DND, EventTable.RINGER, EventTable.TODO, "screen-off")
 
         /** Whether [rule] is on and waits for an event called [event]. */
         fun waitsFor(rule: Rule, event: String): Boolean = rule.enabled && rule.on.kind.event == event

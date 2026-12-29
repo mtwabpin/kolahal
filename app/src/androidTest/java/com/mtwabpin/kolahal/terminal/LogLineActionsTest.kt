@@ -43,6 +43,7 @@ import com.mtwabpin.kolahal.notifications.Notif
 import com.mtwabpin.kolahal.notifications.NotifPrefs
 import com.mtwabpin.kolahal.notifications.NotificationStore
 import com.mtwabpin.kolahal.productivity.Agenda
+import com.mtwabpin.kolahal.rules.RuleKind
 import com.mtwabpin.kolahal.script.Json
 import com.mtwabpin.kolahal.script.ScriptAccess
 import com.mtwabpin.kolahal.settingsApp
@@ -109,6 +110,13 @@ class LogLineActionsTest {
 
         override fun pickTime(then: (java.time.LocalDateTime, com.mtwabpin.kolahal.productivity.ReminderChoice.Repeats) -> Unit) =
             then(picks, com.mtwabpin.kolahal.productivity.ReminderChoice.Repeats.Once)
+
+        /** What the sheet of Next time… was opened on. */
+        val rules = mutableListOf<RuleDraft>()
+        override fun makeRule(draft: RuleDraft) {
+            rules += draft
+        }
+
         var filter: LogFilter? = null
         val events = mutableListOf<UiEvent>()
         val commands = mutableListOf<String>()
@@ -660,6 +668,7 @@ class LogLineActionsTest {
                 "Open notification",
                 "Mute this app's notifications",
                 "Remind me…",
+                "Next time…",
                 "Show only Settings",
                 "Star line",
                 "Copy text",
@@ -729,6 +738,50 @@ class LogLineActionsTest {
             }
             todos.all().filter { it.text.startsWith("Llater") }.forEach { todos.remove(it.id) }
         }
+    }
+
+    /**
+     * Next time… of a notification's line: its sheet opens with the app and the title. The rule it adds is in the log as
+     * `when` says it, out of backups, and Undo takes both away. Only a notification's line has it, and never a private space's.
+     */
+    @Test
+    fun aNotificationsLineCanBecomeARule() {
+        val rules = com.mtwabpin.kolahal.rules.RuleStore.get(context)
+        val s = settingsApp()
+        fun mine() = rules.all().filter { it.on.words?.startsWith("Llnext") == true }
+        val n = line(
+            LogKind.SCRIPT, "Llnext driver — Grey car", *appCtx(s), KolahalNotificationListener.CTX_KEY to "0|llat|next", source = "Settings",
+        )
+        try {
+            action(n, "Next time…").run()
+            val draft = home.rules.single()
+            assertEquals(RuleKind.NOTIFICATION, draft.kind)
+            assertEquals(SETTINGS, draft.app?.pkg)
+            assertEquals("Llnext driver", draft.words)
+            assertTrue("nothing is added before the sheet's button", mine().isEmpty())
+
+            actions.addRule(draft.copy(run = "ring normal").rule)
+            val rule = mine().single()
+            assertEquals("ring normal", rule.run)
+            val said = logs.recent(50, afterId = n.id).first { it.text.startsWith("Rule added: ") }
+            assertEquals("Rule added: a notification from ${draft.app?.name} with \"Llnext driver\"\n'gui when' shows your rules", said.text)
+            assertEquals("1", said.ctx.values[LogContext.PERSONAL])
+            val (what, undo) = home.undos.single()
+            assertEquals("Rule added", what)
+            undo()
+            assertTrue(mine().isEmpty())
+            assertTrue(logs.recent(50, afterId = n.id).none { it.id == said.id })
+        } finally {
+            mine().forEach { rules.delete(it.id) }
+        }
+        assertFalse("an app's line", "Next time…" in labels(line(LogKind.INFO, "Llnext launched Settings", *appCtx(s))))
+        assertFalse("a feed's line", "Next time…" in labels(line(LogKind.SCRIPT, "Llnext story", LogContext.URL to "${BASE}next")))
+        // A profile nobody knows counts as a private space's, where the phone can have one.
+        val hidden = line(
+            LogKind.SCRIPT, "Llnext secret", LogContext.PKG to SETTINGS, LogContext.USER to "987654321",
+            KolahalNotificationListener.CTX_KEY to "0|llat|private", source = "Settings",
+        )
+        assertEquals(!com.mtwabpin.kolahal.apps.ProfileMemory.hasPrivateSpaces, "Next time…" in labels(hidden))
     }
 
     /** A number's long-press calls it, texts it, opens the contact or copies the number. */

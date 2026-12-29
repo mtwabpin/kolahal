@@ -19,6 +19,11 @@ import com.mtwabpin.kolahal.feeds.FeedRepository
 import com.mtwabpin.kolahal.productivity.NoteStore
 import com.mtwabpin.kolahal.productivity.ReminderStore
 import com.mtwabpin.kolahal.productivity.TodoStore
+import com.mtwabpin.kolahal.rules.Hours
+import com.mtwabpin.kolahal.rules.RuleApp
+import com.mtwabpin.kolahal.rules.RuleEvent
+import com.mtwabpin.kolahal.rules.RuleKind
+import com.mtwabpin.kolahal.rules.RuleStore
 import com.mtwabpin.kolahal.shader.Shaders
 import com.mtwabpin.kolahal.terminal.PictureRequest
 import com.mtwabpin.kolahal.terminal.Screen
@@ -30,6 +35,7 @@ import com.mtwabpin.kolahal.ui.feeds.FeedReaderScreen
 import com.mtwabpin.kolahal.ui.home.TerminalScreen
 import com.mtwabpin.kolahal.ui.notes.NotesScreen
 import com.mtwabpin.kolahal.ui.reminders.RemindersScreen
+import com.mtwabpin.kolahal.ui.rules.RulesScreen
 import com.mtwabpin.kolahal.ui.settings.ABOUT_PAGE
 import com.mtwabpin.kolahal.ui.settings.CRASHES_PAGE
 import com.mtwabpin.kolahal.ui.settings.FOLDERS_PAGE
@@ -51,10 +57,11 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.time.LocalDate
 import java.time.LocalTime
+import com.mtwabpin.kolahal.rules.Rule as KolahalRule
 
 /**
  * Every page ([Screen]), every Settings category and every window of its own (notes, todo, reminders, usage, feeds, 2FA,
- * agenda), and home, in hard conditions ([Look.HARD]): font size 2 and 0.85 on 360 x 640 dp, on its side, dark and light,
+ * agenda, rules), and home, in hard conditions ([Look.HARD]): font size 2 and 0.85 on 360 x 640 dp, on its side, dark and light,
  * right to left. Each opens and scrolls to its end, with [PageChecks] at each step.
  *
  *     --class com.mtwabpin.kolahal.night.PagesHardConditionsTest [--arg only=SHADERS] [--arg looks=all]
@@ -91,6 +98,10 @@ class PagesHardConditionsTest {
         val reminders = ReminderStore.get(app)
         repeat(8) { reminders.add(System.currentTimeMillis() + (it + 1) * 86_400_000L, if (it == 0) LONG else "Reminder $it") }
         AppPrefs.get(app).setAlias("zz-night", "echo $LONG && echo $LONG")
+        val rules = RuleStore.get(app)
+        val night = Hours(LocalTime.of(22, 0), LocalTime.of(6, 0))
+        rules.add(KolahalRule(on = RuleEvent(RuleKind.NOTIFICATION, RuleApp("night.invalid", LONG), LONG), run = "echo $LONG", hours = night))
+        repeat(12) { rules.add(KolahalRule(on = RuleEvent(RuleKind.entries[it]), run = "echo $it", enabled = it % 3 != 0)) }
         FeedRepository.get(app).add("https://night.invalid/feed.xml", LONG)
         config.set(Keys.LAB_ON, "on")
         config.set(Keys.WIDGETS_SHOW, "on")
@@ -147,12 +158,14 @@ class PagesHardConditionsTest {
         val notes = vms.notes(app)
         val todo = vms.todo(app)
         val reminders = vms.reminders(app)
+        val rulesPage = vms.rules(app)
         val codes = TotpUi()
         val actions = object : TotpActions {}
         val pages = listOf(
             Window("notes") { NotesScreen(notes, onClose = {}) },
             Window("todo") { TodoScreen(todo, onClose = {}) },
             Window("reminders") { RemindersScreen(reminders, onClose = {}) },
+            Window("rules") { RulesScreen(rulesPage, onClose = {}) },
             Window("usage") { UsageScreen(onClose = {}) },
             Window("agenda") { AgendaScreen(onClose = {}, onAllow = {}) },
             Window("feeds") { FeedReaderScreen(null, onClose = {}, onSettings = {}) },

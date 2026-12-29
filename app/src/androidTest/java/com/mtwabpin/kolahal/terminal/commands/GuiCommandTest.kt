@@ -121,6 +121,15 @@ class GuiCommandTest {
         assertEquals(emptyList<Screen>(), opened)
     }
 
+    /** `gui when` and its other name `gui rules` open the one Rules window. */
+    @Test
+    fun guiWhenAndRulesOpenTheRulesWindow() {
+        assertEquals(emptyList<String>(), commands.run("gui when"))
+        assertEquals(emptyList<String>(), commands.run("gui rules"))
+        assertEquals(listOf(GuiWindow.RULES, GuiWindow.RULES), windows)
+        assertEquals(emptyList<Screen>(), opened)
+    }
+
     /** `gui feeds` opens the Feeds window, every feed's items; `feeds` alone still opens the Feeds tab. */
     @Test
     fun guiFeedsOpensTheFeedsWindowAndFeedsTheTab() {
@@ -214,7 +223,7 @@ class GuiCommandTest {
     @Test
     fun guiAloneListsTheScreensATapOpensOne() {
         val lines = commands.lines("gui").filter { it.ctx.values[LogContext.DESC] != GuiScreens.PAGE_WHAT }
-        val names = listOf("notes", "todo", "reminders", "usage", "feeds", "totp", "config", "alias", "agenda", "settings", "plugins", "shaders", "widgets", "setup", "tour")
+        val names = listOf("notes", "todo", "reminders", "usage", "feeds", "totp", "config", "alias", "agenda", "when", "settings", "plugins", "shaders", "widgets", "setup", "tour")
         assertEquals(names, lines.map { it.text })
         assertEquals(names.map { "gui $it" }, lines.map { it.ctx.values[LogContext.RUN] })
         assertTrue(lines.all { it.ctx.values[LogContext.DESC].orEmpty().isNotBlank() })
@@ -226,7 +235,7 @@ class GuiCommandTest {
     fun anUnknownNameSaysWhichThereAre() {
         val lines = commands.lines("gui matrix")
         // A plugin with a page that is installed is named after the screens.
-        val screens = "No GUI screen called matrix\nScreens: notes, todo, reminders, usage, feeds, totp, config, alias, agenda, settings, plugins, shaders, widgets, setup, tour"
+        val screens = "No GUI screen called matrix\nScreens: notes, todo, reminders, usage, feeds, totp, config, alias, agenda, when, settings, plugins, shaders, widgets, setup, tour"
         assertTrue(lines.single().text, lines.single().text.startsWith(screens))
         assertEquals(LogKind.ERROR, lines.single().kind)
         assertEquals(emptyList<Screen>(), opened)

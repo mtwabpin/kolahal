@@ -34,6 +34,7 @@ import com.mtwabpin.kolahal.ui.theme.GuiTheme
  *   above it, and while the keyboard is up the row sits right on it. [floatingActionButton] goes at
  *   the row's end. With neither there is no bar, and the floating button floats. With
  *   [fabFloats] it floats above the bar instead.
+ * - [subtitle]: a line under the large title that folds away with it: how many there are.
  * - [titleActions]: actions that stay in the top bar, beside the title. For an editor's page.
  * - [bottomBar]: other controls at the bottom, as the Feeds window has. A snackbar shows above them.
  * - [aboveBar]: a row over the bar, while it is given: Todo's tags to complete the one being typed.
@@ -61,6 +62,7 @@ internal fun CommandScreen(
     bottomBar: (@Composable () -> Unit)? = null,
     aboveBar: (@Composable () -> Unit)? = null,
     searchBar: (@Composable () -> Unit)? = null,
+    subtitle: (@Composable () -> Unit)? = null,
     content: @Composable (PaddingValues) -> Unit,
 ) {
     val bar = field != null || actions != null
@@ -101,6 +103,7 @@ internal fun CommandScreen(
                     if (searching) shownSearch?.invoke()
                     else if (large) LargeFlexibleTopAppBar(
                         title = title,
+                        subtitle = subtitle,
                         navigationIcon = { BackButton(onBack) },
                         actions = titleActions,
                         scrollBehavior = scroll,

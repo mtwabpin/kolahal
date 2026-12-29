@@ -63,11 +63,13 @@ object RuleLimits {
         return said
     }
 
-    /** [refused] for a rule that is being made, with all that is known on this phone. Not on the main thread: it reads the plugins. */
-    fun check(context: Context, line: String): String? =
-        refused(line, AppPrefs.get(context).aliases(), runCatching { names(context) }.getOrNull())
+    /** [refused] for a rule that is being made, with all that is known on this phone. Not on the main thread, as [names]. */
+    fun check(context: Context, line: String): String? = refused(line, AppPrefs.get(context).aliases(), names(context))
 
-    private fun names(context: Context): Names {
+    /** What a first word may be on this phone. Null when the plugins can't be read now. Not on the main thread. */
+    fun names(context: Context): Names? = runCatching { read(context) }.getOrNull()
+
+    private fun read(context: Context): Names {
         val conf = Config.get(context)
         val tty = HomeStyles.ttyNow(conf)
         val apps = AppRepository.get(context)

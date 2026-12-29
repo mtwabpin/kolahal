@@ -113,10 +113,10 @@ Model. Things to know:
 - The text editor's window is the screen's, so its activity and its small ViewModel are in =ui/=
   (=TextEditorActivity=, =TextEditorViewModel=). What it does with files is in the Model
   (=documents/=).
-- Notes, Todo, Reminders, Usage, Feeds, 2FA and Agenda are windows of their own too: their activities are in =ui/=
+- Notes, Todo, Reminders, Usage, Feeds, 2FA, Agenda and Rules are windows of their own too: their activities are in =ui/=
   (=NotesActivity=, =TodoActivity=, =RemindersActivity=, =UsageActivity=, =FeedReaderActivity=, =TotpActivity=,
-  =AgendaActivity=, on =WindowActivity=), their ViewModels in =terminal/=
-  (=NotesViewModel=, =TodoViewModel=, =RemindersViewModel=), and =TerminalViewModel= has no part in them.
+  =AgendaActivity=, =RulesActivity=, on =WindowActivity=), their ViewModels in =terminal/=
+  (=NotesViewModel=, =TodoViewModel=, =RemindersViewModel=, =RulesViewModel=), and =TerminalViewModel= has no part in them.
 - The script editor and the shader editor are windows of their own as well: their activities are in
   =ui/editor/= (=ScriptEditorActivity=, =ShaderEditorActivity=), their ViewModels and the save and
   run actions in =terminal/= (=ScriptEditorViewModel=, =ShaderEditorViewModel=, =CodeEdits.kt=).
@@ -590,7 +590,7 @@ adding one back), the pages' window's for the widget picker.
 | Script manager and editor | [[src:ui/scripts/ScriptsScreen.kt::fun ScriptsScreen][ui/scripts/ScriptsScreen.kt]], [[src:ui/editor/ScriptEditor.kt::fun ScriptEditor][ui/editor/ScriptEditor.kt]]                                                                | editor logic in =EditorLogic.kt= (unit-tested)                           |
 | Shaders                   | [[src:ui/shaders/ShadersScreen.kt::fun ShadersScreen(][ui/shaders/ShadersScreen.kt]], =ui/scripts/GetMoreScreen.kt=                                                       | home drawn under it while its eye is held, and as the picture of a shader's sheet |
 | Text editor               | [[src:ui/TextEditorActivity.kt::class TextEditorActivity][ui/TextEditorActivity.kt]], [[src:ui/editor/TextEditorScreen.kt::fun TextEditorScreen][ui/editor/TextEditorScreen.kt]]                                                       | a window of its own; shares =CodeEditor= with the script editor          |
-| Notes, Todo, Reminders, Usage, Feeds, Agenda | [[src:ui/notes/NotesScreen.kt::internal fun NotesScreen][ui/notes/NotesScreen.kt]], =ui/todo/TodoScreen.kt=, =ui/reminders/RemindersScreen.kt=, =ui/usage/UsageScreen.kt=, =ui/feeds/FeedReaderScreen.kt=, =ui/agenda/AgendaScreen.kt= | a window of its own each (=gui notes=, =gui todo=, =gui reminders=, =gui usage=, =gui feeds=, =gui agenda=); see below |
+| Notes, Todo, Reminders, Usage, Feeds, Agenda, Rules | [[src:ui/notes/NotesScreen.kt::internal fun NotesScreen][ui/notes/NotesScreen.kt]], =ui/todo/TodoScreen.kt=, =ui/reminders/RemindersScreen.kt=, =ui/usage/UsageScreen.kt=, =ui/feeds/FeedReaderScreen.kt=, =ui/agenda/AgendaScreen.kt=, =ui/rules/RulesScreen.kt= | a window of its own each (=gui notes=, =gui todo=, =gui reminders=, =gui usage=, =gui feeds=, =gui agenda=, =gui when=); see below |
 | 2FA codes                 | =ui/totp/TotpActivity.kt=, =ui/totp/TotpScreen.kt= | a secure window of its own (=gui totp=, =gui 2fa=); the accounts come from =totp/TotpStore= after the unlock; see below |
 | Feeds tab, Widgets, setup, … | =FeedsScreen.kt=, =WidgetsScreen.kt=, =WidgetPickerScreen.kt=, =SetupScreen.kt=, =OnboardingScreen.kt= |                                                                          |
 | A card's settings page    | =ui/widgets/WidgetSettingsScreen.kt= | =Screen.WIDGET_SETTINGS=, from Settings in Arrange widgets; a card's color, shape, hidden parts, scene and Last updated, and Now playing's album art (None, Play button or Background), and the Agenda's days, are kept in its stored line (=PlacedWidget.color=, =shape=, =hidden=, =scene=, =shown=, =art=, =days=) |
@@ -695,6 +695,8 @@ tab keeps the subscriptions and their settings.
   stores as the commands and the widgets (=NoteStore=, =TodoStore=, =ReminderStore=), and their messages
   ([[src:terminal/Notices.kt::class Notices][Notices]]) are written in the log, which home shows. The Feeds window reads
   =FeedRepository= itself, as the Feeds tab does, and says what it did in a snackbar.
+- *Rules.* =RulesViewModel= works on =RuleStore=, as the =when= command does, and keeps the rule in the open sheet in its saved
+  state. The same sheet ([[src:ui/rules/RuleSheet.kt::internal fun RuleSheet][RuleSheet]]) shows over home for Next time… on a notification's line (=NextTime=).
 - *2FA codes.* =TotpActivity= keeps no ViewModel: it holds the opened =TotpVault= itself and draws
   [[src:ui/totp/TotpScreen.kt::internal fun TotpScreen][TotpScreen]] from plain state (=TotpUi=), so locking (=TotpLock=: screen off, a minute away, the
   window closing) drops every account and code with the window. Its window is =FLAG_SECURE=. Its

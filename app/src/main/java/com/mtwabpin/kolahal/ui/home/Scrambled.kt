@@ -100,7 +100,7 @@ private val PLAIN_LABELS = setOf(
     "Mark done", "Mark not done", "Delete todo", "Delete note", "Cancel reminder", "Open event",
     "App info", "Copy package name", "Pin to favorites", "Unpin from favorites", "Hide from lists",
     "Unhide", "Uninstall", "Mute notifications", "Notify on new items", "Next track",
-    "Previous track", "Clear this line", "Fresh from here", "Remind me…", "Select lines",
+    "Previous track", "Clear this line", "Fresh from here", "Remind me…", "Next time…", "Select lines",
 )
 
 /** The words on the chips and under the icons that hold nothing of the user's. */

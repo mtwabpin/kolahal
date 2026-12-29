@@ -39,6 +39,7 @@ import com.mtwabpin.kolahal.shader.UsageWatch
 import com.mtwabpin.kolahal.shader.WallpaperChoice
 import com.mtwabpin.kolahal.status.DeviceStatus
 import com.mtwabpin.kolahal.terminal.Navigation
+import com.mtwabpin.kolahal.terminal.RuleDraft
 import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.terminal.SharedTerminal
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
@@ -62,6 +63,7 @@ import com.mtwabpin.kolahal.ui.home.LaterPickSheet
 import com.mtwabpin.kolahal.ui.home.ResumeProfileDialog
 import com.mtwabpin.kolahal.ui.home.TerminalScreen
 import com.mtwabpin.kolahal.ui.home.WindowQuestions
+import com.mtwabpin.kolahal.ui.rules.RuleSheetOverHome
 import com.mtwabpin.kolahal.ui.theme.HomePage
 import com.mtwabpin.kolahal.ui.theme.KolahalTheme
 import com.mtwabpin.kolahal.ui.theme.LocalHomePage
@@ -150,6 +152,7 @@ class MainActivity : ComponentActivity(), HidesBars {
         asks.start()
         // A widget was being added when Android stopped the launcher. Its result is still coming.
         widgetBinder.restore(savedInstanceState)
+        if (vm.ruleSheet.value == null) vm.ruleSheet.value = savedInstanceState?.getStringArrayList(RULE_SHEET)?.let(RuleDraft::restored)
         // Use a translucent surface from the start, so the phone's wallpaper can show behind home
         // (log.wallpaper, widgets.wallpaper). The format can't change after the surface exists. (When
         // we tried, the window kept an opaque surface, and the pages' faint color piled up over old
@@ -296,6 +299,8 @@ class MainActivity : ComponentActivity(), HidesBars {
                 // Pick… in a log line's sheet.
                 val picking by vm.timePick.collectAsStateWithLifecycle()
                 picking?.let { picked -> LaterPickSheet(onDismiss = vm::closeTimePick, onDone = picked) }
+                // Next time… in a log line's sheet.
+                RuleSheetOverHome(vm.ruleSheet, onSave = vm::addRule)
             }
         }
     }
@@ -303,6 +308,8 @@ class MainActivity : ComponentActivity(), HidesBars {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         widgetBinder.save(outState)
+        // The rule in an open sheet: Android may stop the process behind another app.
+        vm.ruleSheet.value?.let { outState.putStringArrayList(RULE_SHEET, it.saved()) }
     }
 
     override fun onResume() {
@@ -806,6 +813,9 @@ private fun HomePages(
         )
     }
 }
+
+/** The key of the rule in an open sheet ([RuleDraft.saved]) in the saved state. */
+private const val RULE_SHEET = "rule-sheet"
 
 /** Home's pager never scrolls to bring something into view: it moves only when Kolahal turns it. */
 private object StayOnPage : androidx.compose.foundation.gestures.BringIntoViewSpec {

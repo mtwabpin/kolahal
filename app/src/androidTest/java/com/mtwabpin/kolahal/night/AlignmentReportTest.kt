@@ -50,6 +50,11 @@ import com.mtwabpin.kolahal.productivity.Reminder
 import com.mtwabpin.kolahal.productivity.ReminderChoice
 import com.mtwabpin.kolahal.productivity.ReminderStore
 import com.mtwabpin.kolahal.productivity.TodoStore
+import com.mtwabpin.kolahal.rules.Hours
+import com.mtwabpin.kolahal.rules.RuleApp
+import com.mtwabpin.kolahal.rules.RuleEvent
+import com.mtwabpin.kolahal.rules.RuleKind
+import com.mtwabpin.kolahal.rules.RuleStore
 import com.mtwabpin.kolahal.script.FormRequest
 import com.mtwabpin.kolahal.script.ScriptMeta
 import com.mtwabpin.kolahal.shader.Shaders
@@ -57,6 +62,7 @@ import com.mtwabpin.kolahal.shell
 import com.mtwabpin.kolahal.terminal.OneFileEdits
 import com.mtwabpin.kolahal.terminal.PictureAsks
 import com.mtwabpin.kolahal.terminal.PictureRequest
+import com.mtwabpin.kolahal.terminal.RuleDraft
 import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.totp.TotpAccount
@@ -84,6 +90,9 @@ import com.mtwabpin.kolahal.ui.reminders.RemindAgainSheet
 import com.mtwabpin.kolahal.ui.reminders.ReminderActionsSheet
 import com.mtwabpin.kolahal.ui.reminders.ReminderHelpSheet
 import com.mtwabpin.kolahal.ui.reminders.RemindersScreen
+import com.mtwabpin.kolahal.ui.rules.RuleActionsSheet
+import com.mtwabpin.kolahal.ui.rules.RuleSheet
+import com.mtwabpin.kolahal.ui.rules.RulesScreen
 import com.mtwabpin.kolahal.ui.scripts.AccessDialog
 import com.mtwabpin.kolahal.ui.scripts.NewScriptDialog
 import com.mtwabpin.kolahal.ui.scripts.OptionDialog
@@ -131,6 +140,7 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneId
+import com.mtwabpin.kolahal.rules.Rule as KolahalRule
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -258,12 +268,14 @@ class AlignmentReportTest {
         val notes = vms.notes(app)
         val todo = vms.todo(app)
         val reminders = vms.reminders(app)
+        val rules = vms.rules(app)
         return listOf(
             // A note or a todo left open by the way before is closed first: the view model is the same.
             Stop("Notes", before = { notes.actions.close() }) { NotesScreen(notes, onClose = {}) },
             Stop("Todo", before = { todo.closeTodo() }) { TodoScreen(todo, onClose = {}) },
             Stop("Reminders") { RemindersScreen(reminders, onClose = {}) },
             Stop("Agenda") { AgendaScreen(onClose = {}, onAllow = {}) },
+            Stop("Rules", before = { rules.close() }) { RulesScreen(rules, onClose = {}) },
             Stop("Feeds") { FeedReaderScreen(null, onClose = {}, onSettings = {}) },
             codes("2FA", 0),
         )
@@ -308,6 +320,10 @@ class AlignmentReportTest {
         val today = LocalDate.now()
         val reminder = Reminder(1, at.ms + 3_600_000, "Call the dentist", repeat = null)
         val past = PastReminder(1, 1, "Water the plants", at.ms - 3_600_000)
+        val night = Hours(LocalTime.of(22, 0), LocalTime.of(6, 0))
+        val rule = RuleDraft(
+            1, RuleKind.NOTIFICATION, RuleApp("com.example.rides", "Rides"), "arriving", "ring normal && tts \"Your ride is here\"", night, "Your driver is arriving",
+        )
         val option = ScriptMeta.Option("city", "London", emptyList(), "The city to show")
         val number = ScriptMeta.options("-- @option goal 8 [number 0..20 glasses] What you aim for in a day").single()
         val app = ScriptMeta.options("-- @option app \"\" [app] The app it counts").single()
@@ -357,6 +373,10 @@ class AlignmentReportTest {
             sheet("Sheet reminder past actions") { PastActionsSheet(past, "Today 08:00", {}, {}, {}) {} },
             sheet("Sheet reminder help") { ReminderHelpSheet(at, true) {} },
             sheet("Sheet later") { LaterPickSheet({}) { _, _ -> } },
+            sheet("Sheet rule") { RuleSheet(rule, {}, {}, {}) },
+            sheet("Sheet rule new") { RuleSheet(RuleDraft(), {}, {}, {}) },
+            sheet("Sheet rule refused") { RuleSheet(rule, {}, {}, {}, refused = { "A rule can't run that\nIt deletes something" }) },
+            sheet("Sheet rule actions") { RuleActionsSheet(rule.rule, "A notification from Rides with \"arriving\"", {}, {}, {}, {}, {}, {}) },
             sheet("Sheet page options") {
                 PageOptionsSheet(listOf(WidgetPage(WidgetLocation.PANEL, "Main"), WidgetPage(WidgetLocation.PANEL + ":2", "More")), 1, 3, {}, {}, {}, {})
             },
@@ -382,6 +402,11 @@ class AlignmentReportTest {
         reminders.add(now + 2 * 3_600_000L, "Call the dentist")
         reminders.add(now + 86_400_000L, "Water the plants")
         repeat(3) { reminders.add(now + (it + 2) * 86_400_000L, "Reminder ${it + 1}") }
+        val rules = RuleStore.get(app)
+        rules.add(KolahalRule(on = RuleEvent(RuleKind.HEADSET), run = "open music && media play"))?.let { rules.ran(it.id, now - 3_600_000L) }
+        rules.add(KolahalRule(on = RuleEvent(RuleKind.CHARGER), run = "dnd on && brightness 10", hours = Hours(LocalTime.of(22, 0))))
+        rules.add(KolahalRule(on = RuleEvent(RuleKind.NOTIFICATION, RuleApp("com.example.rides", "Rides"), "arriving"), run = "ring normal && tts \"Your ride is here\""))
+        rules.add(KolahalRule(on = RuleEvent(RuleKind.BATTERY_LOW), run = "brightness 20 && screen-timeout 15s", enabled = false))
         AppPrefs.get(app).setAlias("gm", "say good morning && agenda")
         AppPrefs.get(app).setAlias("wifi", "settings wifi")
         val feeds = FeedRepository.get(app)
@@ -597,7 +622,7 @@ class AlignmentReportTest {
         /** The pages measured with nothing on them too. */
         val EMPTY = setOf(
             "Page SCRIPTS", "Page FEEDS", "Page ALIASES", "Page WIDGETS", "Settings $CRASHES_PAGE", "Settings $FOLDERS_PAGE",
-            "Notes", "Todo", "Reminders", "Agenda", "Feeds", "2FA",
+            "Notes", "Todo", "Reminders", "Agenda", "Rules", "Feeds", "2FA",
         )
 
         val WAYS = listOf(
@@ -614,6 +639,8 @@ class AlignmentReportTest {
             Way("Todo", "Sort"), Way("Todo", "More options"), Way("Todo", "Search todos"),
             Way("Reminders", "What you can type"), Way("Reminders", "More options"), Way("Reminders", "Call the dentist"),
             Way("Agenda", "More options"),
+            Way("Sheet rule refused", "rule-save"),
+            Way("Rules", "rule-add"), Way("Rules", "rule-add", "rule-event"), Way("Rules", "A headset connects"), Way("Rules", HOLD + "A headset connects"),
             Way("Usage", "usage-app-"), Way("Editor", HOLD + "editor-fab"),
             Way("Feeds", "feed-picker"), Way("Feeds", HOLD + "Story 2"), Way("Feeds", "Search"),
             Way("2FA codes", "Settings"), Way("2FA codes", "Settings", "Export"), Way("2FA codes", HOLD + "Service 1"), Way("2FA codes", "Search"),

@@ -19,6 +19,9 @@ import kotlinx.coroutines.flow.asStateFlow
  */
 class RuleStore private constructor(context: Context) {
     private val prefs = Stores.RULES.open(context)
+
+    /** The rows this version can't read, from a newer Kolahal: they are written back as they are. */
+    private var unread = emptyList<Map<*, *>>()
     private val _rules = MutableStateFlow(read())
 
     val rules: StateFlow<List<Rule>> = _rules.asStateFlow()
@@ -27,9 +30,10 @@ class RuleStore private constructor(context: Context) {
 
     fun byId(id: Long): Rule? = all().firstOrNull { it.id == id }
 
-    /** Adds [rule] at the end and returns it with its id. Null when there are [MOST] already. */
+    /** Adds [rule] at the end and returns it with its id. Null when there are [MOST] already. One that couldn't be read back is refused ([check]). */
     @Synchronized
     fun add(rule: Rule): Rule? {
+        check(rule)
         val now = all()
         if (now.size >= MOST) return null
         // Never an id that was used: what a rule left running still names it.
@@ -42,7 +46,13 @@ class RuleStore private constructor(context: Context) {
 
     /** Puts [rule] in place of the one with its id. False when that is gone. */
     @Synchronized
-    fun replace(rule: Rule): Boolean = change(rule.id) { rule.copy(ranAt = it.ranAt) }
+    fun replace(rule: Rule): Boolean {
+        check(rule)
+        return change(rule.id) { rule.copy(ranAt = it.ranAt) }
+    }
+
+    /** A rule is stored as its line, so one whose line reads as something else would be gone after the next start. */
+    private fun check(rule: Rule) = require(fromJson(toJson(listOf(rule))) == listOf(rule.copy(ranAt = null))) { "This rule can't be kept: ${RuleText.event(rule.on, rule.hours)}" }
 
     @Synchronized
     fun setEnabled(id: Long, on: Boolean): Boolean = change(id) { it.copy(enabled = on) }
@@ -90,11 +100,11 @@ class RuleStore private constructor(context: Context) {
     }
 
     private fun write(rules: List<Rule>) {
-        prefs.edit { putString(LIST, toJson(rules)) }
+        prefs.edit { putString(LIST, toJson(rules, unread)) }
         _rules.value = rules
     }
 
-    private fun read(): List<Rule> = fromJson(runCatching { prefs.getString(LIST, null) }.getOrNull())
+    private fun read(): List<Rule> = fromJson(runCatching { prefs.getString(LIST, null) }.getOrNull()) { unread = it }
         .map { r -> r.copy(ranAt = runCatching { prefs.getLong(RAN + r.id, 0) }.getOrDefault(0).takeIf { it > 0 }) }
 
     companion object : Singleton<RuleStore>(::RuleStore, mainOnly = true) {
@@ -120,7 +130,8 @@ class RuleStore private constructor(context: Context) {
         /** The longest rule that [review] shows whole. */
         private const val MAX_REVIEW = 100
 
-        internal fun toJson(rules: List<Rule>): String = Json.stringify(rules.map { r ->
+        /** [rules] as they are stored, and after them the rows [unread] that [fromJson] couldn't read. */
+        internal fun toJson(rules: List<Rule>, unread: List<Map<*, *>> = emptyList()): String = Json.stringify(rules.map { r ->
             listOfNotNull(
                 "id" to r.id,
                 "line" to RuleText.write(r),
@@ -130,19 +141,21 @@ class RuleStore private constructor(context: Context) {
                 r.on.words?.let { "words" to it },
                 "on" to r.enabled,
             ).toMap()
-        })
+        } + unread)
 
-        /** The rules of [text]. One that can't be read, from a newer Kolahal or a changed file, is left out. */
-        internal fun fromJson(text: String?): List<Rule> {
-            val rows = text?.let { runCatching { Json.parse(it) as? List<*> }.getOrNull() } ?: return emptyList()
-            return rows.mapNotNull { row ->
-                val m = row as? Map<*, *> ?: return@mapNotNull null
-                val id = (m["id"] as? Number)?.toLong() ?: return@mapNotNull null
-                val app = (m["pkg"] as? String)?.let { RuleApp(it, m["app"] as? String ?: it) }
-                val read = RuleText.read(m["line"] as? String ?: return@mapNotNull null) { app }
-                val rule = (read as? RuleText.Read.Ok)?.rule ?: return@mapNotNull null
-                rule.copy(id = id, enabled = m["on"] != false, on = rule.on.copy(words = m["words"] as? String ?: rule.on.words))
-            }.distinctBy { it.id }
+        /** The rules of [text]. The rows that can't be read, from a newer Kolahal or a changed file, go to [unread]. */
+        internal fun fromJson(text: String?, unread: (List<Map<*, *>>) -> Unit = {}): List<Rule> {
+            val rows = text?.let { runCatching { Json.parse(it) as? List<*> }.getOrNull() }.orEmpty().filterIsInstance<Map<*, *>>()
+            val read = rows.map { it to rule(it) }
+            unread(read.filter { it.second == null }.take(MOST).map { it.first })
+            return read.mapNotNull { it.second }.distinctBy { it.id }
+        }
+
+        private fun rule(row: Map<*, *>): Rule? {
+            val id = (row["id"] as? Number)?.toLong() ?: return null
+            val app = (row["pkg"] as? String)?.let { RuleApp(it, row["app"] as? String ?: it) }
+            val rule = (RuleText.read(row["line"] as? String ?: return null) { app } as? RuleText.Read.Ok)?.rule ?: return null
+            return rule.copy(id = id, enabled = row["on"] != false, on = rule.on.copy(words = row["words"] as? String ?: rule.on.words))
         }
     }
 }

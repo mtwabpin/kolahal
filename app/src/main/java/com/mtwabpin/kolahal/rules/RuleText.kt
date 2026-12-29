@@ -131,12 +131,6 @@ object RuleText {
         hours?.let { append(if (it.to == null) ", after ${clock(it.from)}" else ", ${clock(it.from)} to ${clock(it.to)}") }
     }
 
-    /** [title] in the middle of a line: `Rule added: a headset connects`. */
-    fun said(on: RuleEvent, hours: Hours?, clock: (LocalTime) -> String): String = title(on, hours, clock).let { t ->
-        // "Do Not Disturb" is a name.
-        if (on.kind == RuleKind.DND_ON || on.kind == RuleKind.DND_OFF) t else t.replaceFirstChar { it.lowercaseChar() }
-    }
-
     /** An app's name as typed: in quotes only when a word of it would be read as something else. */
     fun name(name: String): String = if (words(name).any { it.isJoiner } || ':' in name || name.any { it == '"' || it == '\'' }) quoted(name) else name.lowercase()
 

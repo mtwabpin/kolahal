@@ -36,13 +36,6 @@ class RuleTextTest {
         assertEquals(13, RuleText.commandStart("when headset: op"))
     }
 
-    @Test
-    fun aRuleAfterAFewWords() {
-        fun said(line: String) = ok(line).let { RuleText.said(it.on, it.hours) { t -> t.toString() } }
-        assertEquals("a headset connects", said("headset: torch on"))
-        assertEquals("Do Not Disturb goes on", said("dnd on: torch on"))
-    }
-
     /** After an import: the rules that the file brought and that are on. */
     @Test
     fun theReviewListsWhatTheFileBrought() {
@@ -109,6 +102,30 @@ class RuleTextTest {
         assertEquals(listOf(good), RuleStore.fromJson(text))
         assertEquals(emptyList<Rule>(), RuleStore.fromJson("{"))
         assertEquals(emptyList<Rule>(), RuleStore.fromJson(null))
+    }
+
+    /** They are of a newer Kolahal, maybe: a change to another rule must not lose them. */
+    @Test
+    fun whatCannotBeReadIsWrittenBack() {
+        val good = Rule(id = 1, on = RuleEvent(RuleKind.WIFI), run = "torch on")
+        val text = """[{"id":2,"line":"teleport: torch on","warp":9}]"""
+        var unread = emptyList<Map<*, *>>()
+        assertEquals(emptyList<Rule>(), RuleStore.fromJson(text) { unread = it })
+        val after = RuleStore.toJson(listOf(good), unread)
+        assertEquals(listOf(good), RuleStore.fromJson(after))
+        assertTrue(after, "teleport: torch on" in after && "warp" in after)
+    }
+
+    /** What a page could make and no line can say: such a rule would be gone after the next start, so [RuleStore] refuses it. */
+    @Test
+    fun aRuleThatDoesNotReadBack() {
+        val ten = LocalTime.of(22, 0)
+        val odd = listOf(
+            Rule(id = 1, on = RuleEvent(RuleKind.CHARGER), run = "torch on", hours = Hours(ten, ten)),
+            Rule(id = 1, on = RuleEvent(RuleKind.CHARGER, words = "hi"), run = "torch on"),
+            Rule(id = 1, on = RuleEvent(RuleKind.CHARGER), run = ""),
+        )
+        for (rule in odd) assertEquals("$rule", emptyList<Rule>(), RuleStore.fromJson(RuleStore.toJson(listOf(rule))))
     }
 
     @Test

@@ -50,6 +50,7 @@ import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
@@ -336,16 +337,23 @@ internal fun PastActionsSheet(
 }
 
 /**
- * The frame of the actions sheets: [text] and [time] over the rows of [buttons]. A button slides the sheet down, then acts.
+ * The frame of the actions sheets: [text] and [time] over the rows of [buttons]. The Rules page's has a rule's
+ * command in place of the time, in [style]. A button slides the sheet down, then acts.
  * It scrolls where a large font makes it taller than the screen.
  */
 @Composable
-private fun ActionsSheet(text: String, time: String, onDismiss: () -> Unit, buttons: @Composable ColumnScope.(SheetCloser) -> Unit) {
+internal fun ActionsSheet(
+    text: String,
+    time: String,
+    onDismiss: () -> Unit,
+    style: TextStyle = LocalTextStyle.current,
+    buttons: @Composable ColumnScope.(SheetCloser) -> Unit,
+) {
     val closer = rememberSheetCloser(onDismiss)
     GuiSheet(onDismiss = onDismiss, scroll = true, closer = closer) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             SheetTitle(text, maxLines = 2)
-            Text(time, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(time, style = style, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(4.dp))
             buttons(closer)
         }

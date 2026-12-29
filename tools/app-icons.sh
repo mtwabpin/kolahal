@@ -26,6 +26,7 @@ ic_arrow_forward         arrow_forward          outline
 ic_arrow_up              arrow_upward           outline
 ic_backspace             backspace              outline
 ic_battery               battery_full           outline
+ic_bolt                  bolt                   outline
 ic_book                  menu_book              outline
 ic_bug                   bug_report             outline
 ic_calendar              calendar_today         outline

@@ -171,7 +171,7 @@ class RulesDeviceTest {
         val added = commands.run("when Headset: echo hi && echo there")
         assertEquals("Rule added: a headset connects\n'gui when' shows your rules", added.first())
         assertEquals("all after the colon", "echo hi && echo there", rules.all().single().run)
-        assertTrue(commands.run("when headset: echo hi && echo there").single().startsWith("Already a rule: a headset connects"))
+        assertTrue(commands.run("when headset: echo hi && echo there").single().startsWith("You have this rule"))
         commands.run("when wifi: echo x | count")
         assertEquals("echo x | count", rules.all()[1].run)
 

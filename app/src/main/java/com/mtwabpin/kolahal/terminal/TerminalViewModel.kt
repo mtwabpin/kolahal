@@ -1301,6 +1301,10 @@ class TerminalViewModel(app: Application) :
         override fun pickTime(then: (LocalDateTime, ReminderChoice.Repeats) -> Unit) {
             _timePick.value = then
         }
+
+        override fun makeRule(draft: RuleDraft) {
+            ruleSheet.value = draft
+        }
     })
 
     /** The lines picked to copy, star or delete together. */
@@ -2196,6 +2200,15 @@ class TerminalViewModel(app: Application) :
         _timePick.value = null
     }
 
+    /**
+     * The rule that a log line's Next time… makes, while home shows its sheet, or null ([LineNextTime]). The sheet writes each
+     * change here; MainActivity keeps it in its saved state. A Home press closes it.
+     */
+    val ruleSheet: MutableState<RuleDraft?> = mutableStateOf(null)
+
+    /** The sheet's Add rule: adds [rule], with a line in the log and Undo. */
+    fun addRule(rule: com.mtwabpin.kolahal.rules.Rule) = lineActions.addRule(rule)
+
     private val _resumeAsk = MutableStateFlow<AppEntry?>(null)
 
     /** The app whose paused or locked profile a tap asks to resume ([askResume]), or null. Home shows the question. */
@@ -2385,7 +2398,7 @@ class TerminalViewModel(app: Application) :
      */
     val homeWindowOpen: Boolean
         get() = sheetsOpen.get() > 0 || notificationAccessAsk.value || overlayAccessAsk.value ||
-                lockAccessAsk.value || resumeAsk.value != null || timePick.value != null || scriptActions.secretPrompt.value != null
+                lockAccessAsk.value || resumeAsk.value != null || timePick.value != null || ruleSheet.value != null || scriptActions.secretPrompt.value != null
 
     /** Closes home's questions as their Not now or Cancel would. A Home press does it ([onHomePressed]). */
     private fun closeQuestions() {
@@ -2394,6 +2407,7 @@ class TerminalViewModel(app: Application) :
         if (lockAccessAsk.value) answerLockAccess(false)
         answerResume(false)
         closeTimePick()
+        ruleSheet.value = null
         scriptActions.closeSecretPrompt()
     }
 

@@ -18,6 +18,7 @@ import com.mtwabpin.kolahal.data.Db
 import com.mtwabpin.kolahal.data.ScriptRepository
 import com.mtwabpin.kolahal.feeds.FeedRepository
 import com.mtwabpin.kolahal.productivity.ReminderStore
+import com.mtwabpin.kolahal.rules.RuleStore
 import com.mtwabpin.kolahal.script.ScriptCatalog
 import com.mtwabpin.kolahal.script.ScriptScheduler
 import com.mtwabpin.kolahal.shell
@@ -251,11 +252,12 @@ class PhoneKept : ExternalResource() {
     }
 }
 
-/** Todos, notes, reminders and aliases as they were before the test; the plugins, feeds and widgets added since are gone. */
+/** Todos, notes, reminders and aliases as they were before the test; the plugins, feeds, widgets and rules added since are gone. */
 class DataKept : ExternalResource() {
     private val tables = listOf("todos", "notes", "reminders", ReminderStore.PAST)
     private var rows = emptyList<Pair<String, TableRows>>()
     private var aliases = emptyMap<String, String>()
+    private var rules = emptySet<Long>()
     private var plugins = emptySet<Long>()
     private var feeds = emptySet<Long>()
     private var widgets = emptySet<String>()
@@ -264,6 +266,7 @@ class DataKept : ExternalResource() {
         val db = Db.get(target).writableDatabase
         rows = tables.map { it to TableRows.take(db, it) }
         aliases = AppPrefs.get(target).aliases()
+        rules = RuleStore.get(target).all().map { it.id }.toSet()
         plugins = ScriptRepository.get(target).all().map { it.id }.toSet()
         feeds = FeedRepository.get(target).all().map { it.id }.toSet()
         widgets = WidgetHost.get(target).widgets.value.map { it.key }.toSet()
@@ -285,6 +288,8 @@ class DataKept : ExternalResource() {
         val prefs = AppPrefs.get(target)
         (prefs.aliases().keys - aliases.keys).forEach { prefs.setAlias(it, null) }
         aliases.forEach { (name, line) -> if (prefs.aliases()[name] != line) prefs.setAlias(name, line) }
+        val rulesNow = RuleStore.get(target)
+        rulesNow.all().filter { it.id !in rules }.forEach { rulesNow.delete(it.id) }
         val db = Db.get(target).writableDatabase
         for ((table, before) in rows) {
             db.delete(table, null, null)

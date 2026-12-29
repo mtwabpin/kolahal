@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Material Symbols Rounded "bolt" (Apache License 2.0), made by tools/app-icons.sh. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="#FFFFFFFF" android:pathData="M10.55 18.2L15.73 12H11.73L12.45 6.32L7.83 13H11.3ZM9 15H5.9Q5.3 15 5.01 14.46Q4.73 13.92 5.08 13.42L12.55 2.67Q12.8 2.32 13.2 2.19Q13.6 2.05 14.03 2.2Q14.45 2.35 14.65 2.72Q14.85 3.1 14.8 3.52L14 10H17.88Q18.53 10 18.79 10.57Q19.05 11.15 18.62 11.65L10.4 21.5Q10.12 21.82 9.73 21.93Q9.33 22.02 8.95 21.85Q8.58 21.68 8.36 21.31Q8.15 20.95 8.2 20.52Z" />
+</vector>

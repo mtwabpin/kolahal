@@ -154,6 +154,14 @@ internal enum class EmptyPicture(build: MutableList<EmptyShape>.() -> Unit) {
         disc(132, 90, 11, EmptyTone.ACCENT)
     }),
 
+    /** A spark, and what it sets off. */
+    RULES({
+        block(122, 42, 82, 66, 18, EmptyTone.BODY)
+        line("M140 66H186M140 84H170", 6, EmptyTone.CUT)
+        line("M94 75H110", 6, EmptyTone.SOFT)
+        fill("M68 22L34 82H56L48 128L86 64H62Z", EmptyTone.ACCENT)
+    }),
+
     /** The feed sign: two arcs from a dot. */
     FEEDS({
         line("M80 72A42 42 0 0 1 122 114", 13, EmptyTone.BODY)

@@ -21,7 +21,7 @@ class GuiScreensTest {
     @Test
     fun theListingIsInItsOrder() {
         assertEquals(
-            listOf("notes", "todo", "reminders", "usage", "feeds", "totp", "config", "alias", "agenda", "settings", "plugins", "shaders", "widgets", "setup", "tour"),
+            listOf("notes", "todo", "reminders", "usage", "feeds", "totp", "config", "alias", "agenda", "when", "settings", "plugins", "shaders", "widgets", "setup", "tour"),
             GuiScreens.names
         )
         assertTrue(GuiScreens.ALL.all { it.what.isNotBlank() })

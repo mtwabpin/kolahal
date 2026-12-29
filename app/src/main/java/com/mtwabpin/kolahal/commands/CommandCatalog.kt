@@ -664,12 +664,12 @@ object CommandCatalog {
             aka = listOf("prefs"),
             sensitive = false
         ),
-        // The screens it opens (terminal/GuiScreens.kt), in both home styles: notes, todo, reminders, usage, feeds, totp, config, alias and agenda only this
+        // The screens it opens (terminal/GuiScreens.kt), in both home styles: notes, todo, reminders, usage, feeds, totp, config, alias, agenda and when only this
         // way, the others as their plain word does. GuiScreensTest checks the names here.
         CommandSpec(
             "gui",
             "gui [<name>]",
-            "Open a Kolahal screen: notes, todo, reminders, usage, feeds, totp (or 2fa), config, alias and agenda, or settings, plugins, shaders, widgets, setup and tour (their own commands open these too)",
+            "Open a Kolahal screen: notes, todo, reminders, usage, feeds, totp (or 2fa), config, alias, agenda and when (your rules), or settings, plugins, shaders, widgets, setup and tour (their own commands open these too)",
             short = "Open a GUI screen",
             args = "<name>",
             uses = listOf(
@@ -683,6 +683,7 @@ object CommandCatalog {
                 "gui config" to "every setting, with its controls",
                 "gui alias" to "your aliases, to add and edit",
                 "gui agenda" to "events, reminders and todos of the next 14 days",
+                "gui when" to "your rules, to add, edit and turn off",
                 "gui plugins" to "the Plugin manager, the same as plugins",
             ),
             sensitive = true,
