@@ -189,9 +189,11 @@ class KvStore(context: Context, private val scope: String) {
 
         /**
          * How many bytes [text] takes in the database. That is its UTF-8, but for the halves of a pair (surrogates) that stand
-         * alone: SQLite stores three bytes for each, where a file gets a question mark ([utf8Size]).
+         * alone: SQLite stores three bytes for each, where a file gets a question mark ([utf8Size]). One with U+FFFE at the start is
+         * stored as other letters ([readable]), of three bytes each at most.
          */
         internal fun storedSize(text: String): Int {
+            if (text.startsWith('\uFFFE')) return (3L * text.length).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
             var lone = 0
             var i = 0
             while (i < text.length) {

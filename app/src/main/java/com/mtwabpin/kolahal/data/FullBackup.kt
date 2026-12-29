@@ -240,11 +240,12 @@ object FullBackup {
     /**
      * Whether a row's own number is one the database can go on from. It counts up from the highest number it ever had, so one near
      * the largest there is (only an edited file has it) would leave no number for the next line, and nothing could be added again.
+     * One written as text must read as a number here: the database reads more (" 9", "9.0").
      */
     internal fun numbered(row: Map<*, *>): Boolean = when (val id = row["id"]) {
         null -> true
         is Number -> id.toDouble() >= 0 && id.toDouble() < MAX_ID
-        else -> id.toString().toLongOrNull().let { it == null || it in 0 until MAX_ID.toLong() }
+        else -> (id as? String)?.toLongOrNull()?.let { it in 0 until MAX_ID.toLong() } == true
     }
 
     /** Far more than anything here is ever counted to, and far below the largest number there is. */

@@ -63,6 +63,8 @@ class KvStoreFittingTest {
         assertEquals(3, KvStore.storedSize("\uD83D"))
         assertEquals(8, KvStore.storedSize("a\uDE00\uD83Db"))
         assertEquals(emptySet<String>(), KvStore.fitting(mapOf("a" to "\uD83D".repeat(KvStore.MAX_VALUE / 2))).keys)
+        assertEquals("other letters, three bytes each", 9, KvStore.storedSize("\uFFFEab"))
+        assertTrue(FullBackup.oversized("notes", mapOf("text" to "\uFFFE" + "a".repeat(700_000))))
         assertEquals("\uFFFDab", KvStore.readable("\uFFFEab"))
         assertEquals("a\uFFFEb", KvStore.readable("a\uFFFEb"))
     }
@@ -76,6 +78,6 @@ class KvStoreFittingTest {
         assertTrue("each fits, together they don't", FullBackup.oversized("items", mapOf("title" to most, "link" to most)))
         assertTrue(FullBackup.oversized("logs", mapOf("text" to "x".repeat(LogRepository.MAX_FIELD + 1))))
         for (id in listOf(null, 0L, 7L, 7.0, "7", 1_000_000_000L)) assertTrue("$id", FullBackup.numbered(mapOf("id" to id)))
-        for (id in listOf(-1L, Long.MAX_VALUE, 9.3e18, "9223372036854775807")) assertFalse("$id", FullBackup.numbered(mapOf("id" to id)))
+        for (id in listOf(-1L, Long.MAX_VALUE, 9.3e18, "9223372036854775807", " 9223372036854775807", "9.0", "")) assertFalse("$id", FullBackup.numbered(mapOf("id" to id)))
     }
 }
