@@ -28,6 +28,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -1349,7 +1350,9 @@ class BackupAndLibraryTest {
     fun aStoredValueThatStartsWithAByteOrderMarkComesBack() {
         val store = KvStore(context, Stores.SCRIPT_PREFIX + "bk-mark")
         try {
-            val rest = "a".repeat(1_000_000)
+            // Three bytes a letter: a million of them would be over the limit of one value, and is refused.
+            assertThrows(IllegalArgumentException::class.java) { store.set("k", "\uFFFE" + "a".repeat(1_000_000)) }
+            val rest = "a".repeat(300_000)
             store.set("k", "\uFFFE" + rest)
             assertEquals("\uFFFD" + rest, store.get("k"))
             assertNotNull(com.mtwabpin.kolahal.data.FullBackup.export(context)["tables"])

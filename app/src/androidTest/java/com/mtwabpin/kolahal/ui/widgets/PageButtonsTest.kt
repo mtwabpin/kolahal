@@ -136,7 +136,9 @@ class PageButtonsTest {
             val size = "${layout.lineCount} lines, ${layout.size.width} of ${layout.layoutInput.constraints.maxWidth} px"
             assertFalse("${b.label} ends in … ($size)", layout.isLineEllipsized(last))
             assertEquals("${b.label} ($size)", b.label.length, layout.getLineEnd(last, visibleEnd = true))
-            assertFalse("${b.label} ($size)", layout.hasVisualOverflow)
+            // Not hasVisualOverflow: the layout a test gets has the button's whole room as its width, so it says true for any shorter label.
+            assertTrue("${b.label} ($size) is wider", layout.getLineRight(last) - layout.getLineLeft(last) <= layout.size.width + 1)
+            assertTrue("${b.label} ($size) is taller", layout.getLineBottom(last) <= layout.size.height + 1)
         }
         val heights = buttons.indices.map { compose.onNodeWithTag(pageButtonTag(it)).fetchSemanticsNode().size.height }
         assertEquals("the buttons are one height: $heights", 1, heights.toSet().size)
