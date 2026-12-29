@@ -932,8 +932,9 @@ A plugin in Get plugins can bring HTML, CSS, JavaScript and SVG files, for the
   `.html`, `.css`, `.js` or `.svg`.
 - They go with the plugin as [its shaders](#shaders-a-plugin-brings) do: its sheet says how many it brings, **Show code** (**Show files** once
   it is installed) shows them, and an update, a new name, a deletion and a backup include them.
+- The [plugin editor](/scripting/editor/#web-files) opens and changes them. The plugin then counts as edited, so it isn't updated automatically.
 - In the repository they are in the plugin's `web` folder, such as `scripts/angles/web/lesson.html`.
-- A plugin you write on the phone can't bring files. Give the page in the card's `html`.
+- The editor can't add one, so a plugin you write on the phone has none. Give the page in the card's `html`.
 - Needs Kolahal 1.15.0.
 
 <span id="the-sites-a-script-reaches"></span>

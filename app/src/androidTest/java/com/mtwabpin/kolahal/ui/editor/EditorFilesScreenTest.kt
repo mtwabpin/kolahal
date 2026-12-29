@@ -409,6 +409,59 @@ class EditorFilesScreenTest {
         for (action in listOf("Add file", "Rename forecast.lua", "Delete forecast.lua")) compose.onNodeWithText(action).assertDoesNotExist()
     }
 
+    /** A plugin with web files and no modules has the menu too: they open, are changed and saved, and have no entries of a module. */
+    @Test
+    fun webFilesOpenAndAreSaved() {
+        val code = "-- @web lesson.html, quiz.js\nlog(1)"
+        val s = scripts.create(name, ScriptLang.LUA, code, files = mapOf("lesson.html" to "<p>1</p>", "quiz.js" to "let n = 1"))
+        val window = open(s)
+        tap("Files")
+        compose.onNodeWithText("Add file").assertExists()
+        compose.onNodeWithTag("file quiz.js").assertExists()
+        compose.onNodeWithTag("file lesson.html").performClick()
+        compose.waitFor("the page") { title() == "lesson.html" }
+        assertEquals("<p>1</p>", text())
+        assertFalse("nothing of the plugin's code", shown("API reference"))
+        type("<p>2</p>")
+        compose.waitFor("unsaved") { title() == "lesson.html *" }
+        tap("Files")
+        compose.onNodeWithTag("file lesson.html").assertIsSelected()
+        for (action in listOf("Add file", "Rename lesson.html", "Delete lesson.html")) compose.onNodeWithText(action).assertDoesNotExist()
+        compose.onNodeWithTag("file quiz.js").performClick()
+        compose.waitFor("the other file") { title() == "quiz.js" }
+        type("let n = 2")
+        tap("Save")
+        says("Saved")
+        assertEquals(mapOf("lesson.html" to "<p>2</p>", "quiz.js" to "let n = 2"), now(s).web)
+        switch("lesson.html")
+        tap("Undo")
+        compose.waitFor("its own undo") { text() == "<p>1</p>" }
+        switch("$name.lua")
+        assertTrue(shown("API reference"))
+        assertEquals(code, text())
+        tap("Close")
+        closed(window)
+        waitUntil("saved on the way out") { now(s).web["lesson.html"] == "<p>1</p>" }
+    }
+
+    /** A web file changed elsewhere: the question is about it, and Overwrite writes it. */
+    @Test
+    fun aWebFileChangedElsewhereIsAskedAbout() {
+        val code = "-- @web lesson.html\nlog(1)"
+        val s = scripts.create(name, ScriptLang.LUA, code, files = mapOf("lesson.html" to "<p>1</p>"))
+        open(s)
+        switch("lesson.html")
+        type("<p>mine</p>")
+        scripts.saveCode(s.id, code, byUser = true, files = mapOf("lesson.html" to "<p>theirs</p>"))
+        logs.add(LogKind.INFO, "changed for the test")
+        says("changed elsewhere")
+        tap("Save")
+        compose.waitFor("the question") { compose.onAllNodesWithText("lesson.html changed elsewhere").fetchSemanticsNodes().isNotEmpty() }
+        assertEquals("<p>theirs</p>", now(s).web["lesson.html"])
+        compose.onNodeWithText("Overwrite").performClick()
+        compose.waitFor("written") { now(s).web["lesson.html"] == "<p>mine</p>" }
+    }
+
     /**
      * A window of 1.17.0 comes back after an update, with text it couldn't save as the plugin had changed elsewhere. The text is
      * there as unsaved text, and saving asks. The plugin's modules are there too.

@@ -53,18 +53,22 @@ object PluginModules {
         return ScriptCheck.check(code, s.lang, names.associateWith { modules[it] })
     }
 
-    /** What changed in one [file] of a plugin, by the name it is shown by: `weather.lua`, or `modules/forecast.lua`. */
+    /** What changed in one [file] of a plugin, by the name it is shown by: `weather.lua`, `modules/forecast.lua` or `web/lesson.html`. */
     class FileDiff(val file: String, val hunks: List<LineDiff.Hunk>)
 
     /**
-     * Your copy [s] against the shared version, whose main file is [code] and whose modules are [modules]: each file that
-     * differs, the main file first. A module only one of them has shows all its lines. Empty when nothing differs.
+     * Your copy [s] against the shared version, whose main file is [code] and whose modules and web files are [others], named as
+     * in [Script.others]: each file that differs, the main file first. A file only one of them has shows all its lines. Empty
+     * when nothing differs.
      */
-    fun compare(s: Script, code: String, modules: Map<String, String>): List<FileDiff> =
-        (listOf(FileDiff("${s.name}.${s.lang.ext}", hunks(code, s.code))) +
-            (modules.keys + s.modules.keys).map {
-                FileDiff(PluginPack.moduleFile(it, s.lang), hunks(modules[it].orEmpty(), s.modules[it].orEmpty()))
+    fun compare(s: Script, code: String, others: Map<String, String>): List<FileDiff> {
+        val yours = s.others
+        return (listOf(FileDiff("${s.name}.${s.lang.ext}", hunks(code, s.code))) +
+            (others.keys + yours.keys).map {
+                val file = if (PluginPack.isWeb(it)) PluginPack.WEB_FILES + it else PluginPack.moduleFile(it, s.lang)
+                FileDiff(file, hunks(others[it].orEmpty(), yours[it].orEmpty()))
             }).filter { it.hunks.isNotEmpty() }
+    }
 
     private fun hunks(shared: String, yours: String) = LineDiff.hunks(LineDiff.lines(shared, yours))
 }

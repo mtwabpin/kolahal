@@ -13,6 +13,7 @@ import com.mtwabpin.kolahal.data.ScriptRepository
 import com.mtwabpin.kolahal.script.PluginModules
 import com.mtwabpin.kolahal.script.PluginPack
 import com.mtwabpin.kolahal.script.ScriptAccess
+import com.mtwabpin.kolahal.script.ScriptCatalog
 import com.mtwabpin.kolahal.script.ScriptFolder
 import com.mtwabpin.kolahal.script.ScriptMeta
 import com.mtwabpin.kolahal.script.ScriptScheduler
@@ -49,16 +50,16 @@ sealed interface CodeSave {
 
 /**
  * The files of a plugin that have unsaved text in its editor, to save in one go ([ScriptEdits.saveFiles]): the [main] file,
- * null when it has none, and its [modules] by `forecast`.
+ * null when it has none, and the [others], its modules by `forecast` and its web files by `lesson.html` ([Script.others]).
  */
-class FilesToSave(val main: SaveRequest?, val modules: Map<String, SaveRequest> = emptyMap())
+class FilesToSave(val main: SaveRequest?, val others: Map<String, SaveRequest> = emptyMap())
 
 /**
  * What saving [FilesToSave] came to: [result], for all of them together.
  * - [changed]: with [CodeSave.Changed], the files that changed elsewhere, null for the main one.
- * - [names]: with [CodeSave.Done], the modules that the stored main file names.
+ * - [names]: with [CodeSave.Done], the modules and web files that the stored main file names.
  * - [main]: with [CodeSave.Done], the main file's code as it is stored now. Null when nothing was written.
- * - [held]: with [CodeSave.Done], the modules that weren't written as there is no room for them, by name, and why: "it is over
+ * - [held]: with [CodeSave.Done], the modules and web files that weren't written as there is no room for them, by name, and why: "it is over
  *   64 KB". The other files were.
  * - [kept]: whether the texts that weren't written are kept for the next time the editor opens ([UnsavedTexts]).
  */
@@ -74,7 +75,7 @@ data class FilesSave(
 /** A line of a plugin's code, 1-based: in the module [module] (`forecast`), or in the main file when null. */
 data class CodePlace(val module: String?, val line: Int)
 
-/** What the plugin editor calls to edit a plugin's modules too. Each call reads the plugin again before it answers. */
+/** What the plugin editor calls to edit a plugin's modules and web files too. Each call reads the plugin again before it answers. */
 interface PluginFilesEdits {
     /** [ScriptEdits.saveFiles] */
     suspend fun save(files: FilesToSave): FilesSave
@@ -108,8 +109,8 @@ sealed interface ModuleEdit {
 }
 
 /**
- * A plugin before and after one change to its modules, for Undo. Its code is all of it that the change touches: the
- * `@modules` line of the main file, and the files.
+ * A plugin before and after one change to its modules, for Undo. What the change touches is the `@modules` line of the main
+ * file, and the modules' files.
  */
 class ModuleUndo internal constructor(
     internal val id: Long,
@@ -121,22 +122,26 @@ class ModuleUndo internal constructor(
 
     /** The modules after the change that the main file names, in its order, by `forecast`. */
     fun modules(lang: ScriptLang): Map<String, String> {
-        val texts = PluginModules.texts(after.modules, lang)
+        val texts = PluginModules.texts(after.files, lang)
         return ScriptMeta.modules(main).mapNotNull { name -> texts[name]?.let { name to it } }.toMap()
     }
+
+    /** The same with the web files, which the change left alone: [Script.others] after it. */
+    fun others(lang: ScriptLang): Map<String, String> =
+        modules(lang) + ScriptMeta.web(main).mapNotNull { name -> after.files[name]?.let { name to it } }
 
     /** The names on the `@modules` line before the change. */
     internal val names: List<String> get() = ScriptMeta.modules(before.main)
 
     /** The file that the change deleted, or null when it did something else. */
     private val file: String? =
-        (before.modules.keys - after.modules.keys).singleOrNull()?.takeIf { before.modules.size == after.modules.size + 1 }
+        (before.files.keys - after.files.keys).singleOrNull()?.takeIf { before.files.size == after.files.size + 1 }
 
     /** The module that the change deleted ([ScriptEdits.deleteModule]) and its text, or null when it did something else. */
-    internal val deleted: Pair<String, String>? get() = file?.let { PluginModules.nameOf(it) to before.modules.getValue(it) }
+    internal val deleted: Pair<String, String>? get() = file?.let { PluginModules.nameOf(it) to before.files.getValue(it) }
 
-    /** The main file, and the modules' files by their names in [PluginPack], also one that the line doesn't name. */
-    internal data class Code(val main: String, val modules: Map<String, String>)
+    /** The main file, and the modules and web files by their names in [PluginPack], also one that no line names. */
+    internal data class Code(val main: String, val files: Map<String, String>)
 
     internal companion object {
         /** The Undo of a delete of [module] from [script], made again from what an editor kept of it: its [text], and the [names] there were ([ModuleUndo.names]). */
@@ -197,20 +202,23 @@ class ScriptEdits(context: Context) {
     }
 
     /**
-     * Saves the main file and the modules of the plugin [id] that have unsaved text, all in one step ([saveCode]). Each is
+     * Saves the main file, the modules and the web files of the plugin [id] that have unsaved text, all in one step ([saveCode]). Each is
      * compared with what is stored first: when one changed since the editor read it, and [SaveRequest.overwrite] isn't set for
      * it, nothing is written, and [FilesSave.changed] says which. Home hears of the save ([EditorSaves]).
      *
-     * A module that was deleted meanwhile counts as changed. With [SaveRequest.overwrite] it is there again, its name too.
+     * A file that was deleted meanwhile counts as changed. With [SaveRequest.overwrite] it is there again, its name too.
      *
-     * A module there is no room for holds up no other file: it isn't written, and [FilesSave.held] says why. Every text that
+     * A file whose name was taken out of the main file's line by hand is kept with the plugin, its text saved like any other,
+     * and is there again once the line names it.
+     *
+     * A file there is no room for holds up no other file: it isn't written, and [FilesSave.held] says why. Every text that
      * wasn't written is kept for the next time the editor opens ([unsaved]), but for a plugin that was deleted.
      */
     fun saveFiles(id: Long, files: FilesToSave): FilesSave = PluginPack.holding {
         val saved = compareAndSave(id, files)
         val left = when (saved.result) {
             CodeSave.Gone -> FilesToSave(null)
-            is CodeSave.Done -> FilesToSave(null, files.modules.filterKeys { it in saved.held })
+            is CodeSave.Done -> FilesToSave(null, files.others.filterKeys { it in saved.held })
             else -> files
         }
         // Still held: a delete of the plugin meanwhile waits, and then takes this with it ([com.mtwabpin.kolahal.data.EditorTexts]).
@@ -219,46 +227,53 @@ class ScriptEdits(context: Context) {
 
     private fun compareAndSave(id: Long, files: FilesToSave): FilesSave {
         val before = scripts.byId(id) ?: return FilesSave(CodeSave.Gone)
-        val stored = PluginPack.modulesOf(app, before.name)
+        val stored = PluginPack.editable(app, before.name)
+        fun file(name: String) = PluginPack.editorFile(name, before.lang)
         fun changed(request: SaveRequest, now: String?) = !request.overwrite && now != request.base && now != request.text
         val changed = listOfNotNull(files.main).filter { changed(it, before.code) }.map { null } +
-            files.modules.filter { (name, it) -> changed(it, stored[PluginPack.moduleFile(name, before.lang)]) }.keys
+            files.others.filter { (name, it) -> changed(it, stored[file(name)]) }.keys
         if (changed.isNotEmpty()) return FilesSave(CodeSave.Changed(before.code), changed)
         val main = files.main?.text ?: before.code
-        /** The main file, with the names of those of [modules] that were deleted meanwhile in its line again. */
-        fun naming(modules: Set<String>): String {
-            val names = ScriptMeta.modules(main)
-            val again = modules.filter { PluginPack.moduleFile(it, before.lang) !in stored && it !in names }
-            return if (again.isEmpty()) main else ScriptMeta.withModules(main, before.lang, names + again)
+        /** The main file, with the names of those of [others] that were deleted meanwhile in their line again. */
+        fun naming(others: Set<String>): String {
+            val (names, web) = ScriptMeta.modules(main) to ScriptMeta.web(main)
+            val (webAgain, again) = others.filter { file(it) !in stored && it !in names && it !in web }.partition(PluginPack::isWeb)
+            val code = if (again.isEmpty()) main else ScriptMeta.withModules(main, before.lang, names + again)
+            return if (webAgain.isEmpty()) code else ScriptMeta.withWeb(code, before.lang, web + webAgain)
         }
-        val (after, held) = withRoom(before, naming(files.modules.keys), stored, files.modules.mapValues { it.value.text })
-        if (files.main == null && files.modules.size == held.size) return FilesSave(CodeSave.Done(), names = before.parsed.modules, held = held)
-        val code = naming(files.modules.keys - held.keys)
+        val (after, held) = withRoom(before, naming(files.others.keys), stored, files.others.mapValues { it.value.text })
+        if (files.main == null && files.others.size == held.size) return FilesSave(CodeSave.Done(), names = namesIn(before.code), held = held)
+        val code = naming(files.others.keys - held.keys)
         return FilesSave(
             try {
+                if (after.any { (name, text) -> PluginPack.isWeb(name) && stored[name] != text }) ScriptCatalog(app).recordWeb(before.name)
                 CodeSave.Done(saveCode(before, code, after.takeIf { it != stored })).also { EditorSaves.tell(EditorSaves.Saved.Script(id)) }
             } catch (_: ScriptRepository.CodeChanged) {
                 return compareAndSave(id, files)
             } catch (e: Exception) {
                 return FilesSave(CodeSave.Failed(e.message ?: e.javaClass.simpleName))
             },
-            names = ScriptMeta.modules(code),
+            names = namesIn(code),
             main = code,
             held = held,
         )
     }
 
+    /** The files beside it that the main file [code] names, as [FilesSave.names]. */
+    private fun namesIn(code: String): List<String> = ScriptMeta.modules(code) + ScriptMeta.web(code)
+
     /**
-     * The files of the plugin [s] once the [texts] of its modules are saved over the [stored] ones, as far as there is room for them, and
-     * the modules left out, with why. A text that makes its file smaller, or larger by less, goes first, so few are left out.
+     * The files of the plugin [s] once the [texts] of its modules and web files are saved over the [stored] ones, as far as there is room
+     * for them, and those left out, with why. A text that makes its file smaller, or larger by less, goes first, so few are left out.
      */
     private fun withRoom(s: Script, main: String, stored: Map<String, String>, texts: Map<String, String>): Pair<Map<String, String>, Map<String, String>> {
         fun bytes(text: String?) = text.orEmpty().toByteArray().size
         var files = stored
         val held = LinkedHashMap<String, String>()
-        for ((name, text) in texts.entries.sortedBy { bytes(it.value) - bytes(stored[PluginPack.moduleFile(it.key, s.lang)]) }) {
-            val more = files + (PluginPack.moduleFile(name, s.lang) to text)
-            val why = if (bytes(text) > PluginPack.MAX_MODULE) "it is over ${PluginPack.MAX_MODULE / 1024} KB" else tooLarge(s.name, main, s.lang, more)
+        for ((name, text) in texts.entries.sortedBy { bytes(it.value) - bytes(stored[PluginPack.editorFile(it.key, s.lang)]) }) {
+            val more = files + (PluginPack.editorFile(name, s.lang) to text)
+            val most = if (PluginPack.isWeb(name)) PluginPack.MAX_WEB_FILE else PluginPack.MAX_MODULE
+            val why = if (bytes(text) > most) "it is over ${most / 1024} KB" else tooLarge(s.name, main, s.lang, more)
             if (why == null) files = more else held[name] = why.replaceFirstChar(Char::lowercase)
         }
         return files to held
@@ -284,7 +299,7 @@ class ScriptEdits(context: Context) {
         val stored = before.modules[module] ?: return@holding CodeSave.Gone
         if (!request.overwrite && stored != request.base && stored != request.text) return@holding CodeSave.Changed(stored)
         if (stored == request.text) return@holding CodeSave.Done()
-        val files = PluginPack.modulesOf(app, before.name) + (PluginPack.moduleFile(module, before.lang) to request.text)
+        val files = PluginPack.editable(app, before.name) + (PluginPack.moduleFile(module, before.lang) to request.text)
         tooLarge(before.name, before.code, before.lang, files)?.let { return@holding CodeSave.Failed(it) }
         try {
             CodeSave.Done(saveCode(before, before.code, files)).also { EditorSaves.tell(EditorSaves.Saved.Script(id)) }
@@ -342,13 +357,13 @@ class ScriptEdits(context: Context) {
      */
     fun undo(change: ModuleUndo): ModuleEdit = editModules(change.id) { s, files ->
         val (before, after) = change.before to change.after
-        val touched = (before.modules.keys + after.modules.keys).filter { before.modules[it] != after.modules[it] }
+        val touched = (before.files.keys + after.files.keys).filter { before.files[it] != after.files[it] }
         val names = s.parsed.modules
         val deleted = change.deleted?.first
         when {
             deleted != null && touched.any { it in files } -> throw Refused("${s.name} already has $deleted.${s.lang.ext}")
             deleted != null && deleted !in names && names.size >= PluginPack.MAX_MODULES -> throw Refused(TOO_MANY)
-            touched.any { files[it] != after.modules[it] } || deleted == null && names != ScriptMeta.modules(after.main) ->
+            touched.any { files[it] != after.files[it] } || deleted == null && names != ScriptMeta.modules(after.main) ->
                 throw Refused("${s.name} changed since")
         }
         val main = when {
@@ -356,7 +371,7 @@ class ScriptEdits(context: Context) {
             deleted != null -> ScriptMeta.withModules(s.code, s.lang, PluginModules.putBack(names, deleted, change.names))
             else -> ScriptMeta.withModules(s.code, s.lang, change.names)
         }
-        main to files - touched.toSet() + before.modules.filterKeys { it in touched }
+        main to files - touched.toSet() + before.files.filterKeys { it in touched }
     }
 
     /** What is said of a file that was kept when its name was taken out of the line, and would be written over. */
@@ -365,11 +380,11 @@ class ScriptEdits(context: Context) {
     /** Why a change to the modules isn't made: [message] is what is said. */
     private class Refused(override val message: String) : Exception(message)
 
-    /** Makes one change to the modules of the plugin [id]: [change] gives its main file and its modules' files then. Both are written, or neither. */
+    /** Makes one change to the modules of the plugin [id]: [change] gets and gives its modules and web files, and gives its main file. Both are written, or neither. */
     private fun editModules(id: Long, change: (Script, Map<String, String>) -> Pair<String, Map<String, String>>): ModuleEdit = PluginPack.holding {
         val s = scripts.byId(id) ?: return@holding ModuleEdit.Gone
         try {
-            val files = PluginPack.modulesOf(app, s.name)
+            val files = PluginPack.editable(app, s.name)
             val (main, after) = change(s, files)
             tooLarge(s.name, main, s.lang, after)?.let { throw Refused(it) }
             saveCode(s, main, after)
@@ -383,12 +398,18 @@ class ScriptEdits(context: Context) {
     }
 
     /**
-     * What is said of [files], the modules that [plugin] would have with the main file [code], when they are more or larger than
-     * a plugin can have. Null when they fit. A file that was kept when its name was taken out of the line by hand counts too.
-     * It is nobody's to delete unasked, so when they would fit without such files, the words name them.
+     * What is said of [files], the modules and web files that [plugin] would have with the main file [code], when they are more or
+     * larger than a plugin can have. Null when they fit. A file that was kept when its name was taken out of the line by hand
+     * counts too. It is nobody's to delete unasked, so when they would fit without such files, the words name them.
      */
     private fun tooLarge(plugin: String, code: String, lang: ScriptLang, files: Map<String, String>): String? {
-        val sizes = files.mapValues { it.value.toByteArray().size.toLong() }
+        val sizes = PluginPack.sizes(files)
+        val (web, modules) = sizes.keys.partition(PluginPack::isWeb)
+        return modulesTooLarge(plugin, code, lang, sizes - web.toSet()) ?: webTooLarge(plugin, code, sizes - modules.toSet())
+    }
+
+    /** [tooLarge], for the modules alone, by the bytes of each. */
+    private fun modulesTooLarge(plugin: String, code: String, lang: ScriptLang, sizes: Map<String, Long>): String? {
         if (PluginPack.fits(sizes)) return null
         val large = sizes.entries.firstOrNull { it.value > PluginPack.MAX_MODULE }
         val named = PluginModules.named(code, lang)
@@ -399,8 +420,25 @@ class ScriptEdits(context: Context) {
                 val them = if (kept.size == 1) "it" else "them"
                 "$plugin still has ${kept.joinToString(" and ")}, which ${if (kept.size == 1) "takes" else "take"} up the room. To delete $them, add ${kept.joinToString(" and ") { it.substringBeforeLast('.') }} to its @modules line"
             }
-            files.size > PluginPack.MAX_MODULES -> TOO_MANY
+            sizes.size > PluginPack.MAX_MODULES -> TOO_MANY
             else -> "The modules are over ${PluginPack.MAX_MODULE_BYTES / 1024} KB together"
+        }
+    }
+
+    /** [tooLarge], for the web files alone. The editor doesn't delete one, so its words say how to empty it. */
+    private fun webTooLarge(plugin: String, code: String, sizes: Map<String, Long>): String? {
+        if (PluginPack.fits(sizes)) return null
+        val large = sizes.entries.firstOrNull { it.value > PluginPack.MAX_WEB_FILE }
+        val named = ScriptMeta.web(code).toSet()
+        val kept = sizes.keys - named
+        return when {
+            large != null -> "${large.key} is over ${PluginPack.MAX_WEB_FILE / 1024} KB"
+            sizes.size > PluginPack.MAX_WEB -> "A plugin can have ${PluginPack.MAX_WEB} web files"
+            kept.isNotEmpty() && PluginPack.fits(sizes - kept) -> {
+                val (take, them) = if (kept.size == 1) "takes" to "it" else "take" to "them"
+                "$plugin still has ${kept.joinToString(" and ")}, which $take up the room. To empty $them, add ${kept.joinToString(" and ")} to its @web line"
+            }
+            else -> "The web files are over ${PluginPack.MAX_WEB_BYTES / 1024} KB together"
         }
     }
 
@@ -414,15 +452,15 @@ class ScriptEdits(context: Context) {
      * - A removed line undoes what it had set. A timer set in the sheet stays.
      * - The timers are synced in every case, because whether the script waits for a network depends on the code.
      *
-     * [modules]: its modules' files, when they change with it ([ScriptRepository.saveCode]: all of it is written, or nothing). Null
-     * leaves them alone.
+     * [others]: all its modules and web files, when one changes with it ([ScriptRepository.saveCode]: all of it is written, or
+     * nothing). Null leaves them alone.
      *
      * Throws [ScriptRepository.CodeChanged], with nothing written, when the stored code isn't [before]'s any more.
      *
      * Returns what changed, such as "runs every 1h", or null.
      */
-    private fun saveCode(before: Script, code: String, modules: Map<String, String>? = null): String? {
-        val files = modules?.let { PluginPack.all(app, before.name).filterKeys { name -> !PluginPack.isModule(name) } + it }
+    private fun saveCode(before: Script, code: String, others: Map<String, String>? = null): String? {
+        val files = others?.let { PluginPack.all(app, before.name).filterKeys(PluginPack::isShader) + it }
         scripts.saveCode(before.id, code, byUser = true, files = files, base = before.code)
         val notes = ArrayList<String>()
         val minutes = ScriptMeta.intervalAfter(before.code, code, before.intervalMin)

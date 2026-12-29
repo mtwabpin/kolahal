@@ -34,7 +34,6 @@ import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.data.Script
 import com.mtwabpin.kolahal.script.LineDiff
 import com.mtwabpin.kolahal.script.PluginModules
-import com.mtwabpin.kolahal.script.PluginPack
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.DialogBars
 import com.mtwabpin.kolahal.ui.LabeledIconButton
@@ -50,7 +49,7 @@ import java.io.IOException
  * - Lines only in the shared version are red.
  * - Lines only in the user's copy use the theme's color.
  * - Other unchanged lines are only counted.
- * - For a plugin with modules, each file that differs has its name above its lines.
+ * - For a plugin with modules or web files, each file that differs has its name above its lines.
  * - Reset (or Update) is available from here, when the list has the plugin.
  */
 @Composable
@@ -68,7 +67,7 @@ internal fun CompareDialog(
         value = withContext(Dispatchers.IO) {
             try {
                 val shared = vm.scriptActions.sourceCode(s.name, copy.shared) ?: throw IOException("it isn't from Get plugins")
-                Result.success(PluginModules.compare(s, shared, vm.scriptActions.sourceModules(s.name, copy.shared)))
+                Result.success(PluginModules.compare(s, shared, vm.scriptActions.sourceFiles(s.name, copy.shared)))
             } catch (e: IOException) {
                 Result.failure(e)
             }
@@ -76,8 +75,9 @@ internal fun CompareDialog(
     }.value
     val files = read?.getOrNull()
     val hunks = files?.flatMap { it.hunks }
-    // Without modules on either side the title says which file it is.
-    val named = files.orEmpty().any { PluginPack.isModule(it.file) }
+    // When only the main file differs, the title says which file it is.
+    val main = "${s.name}.${s.lang.ext}"
+    val named = files.orEmpty().any { it.file != main }
     val removed = hunks.orEmpty().sumOf { h -> h.lines.count { it.kind == LineDiff.Kind.REMOVED } }
     val added = hunks.orEmpty().sumOf { h -> h.lines.count { it.kind == LineDiff.Kind.ADDED } }
     fun lines(n: Int) = if (n == 1) "1 line" else "$n lines"
@@ -101,7 +101,7 @@ internal fun CompareDialog(
                 MediumFlexibleTopAppBar(
                     title = {
                         Text(
-                            "${s.name}.${s.lang.ext}",
+                            main,
                             fontFamily = FontFamily.Monospace,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,

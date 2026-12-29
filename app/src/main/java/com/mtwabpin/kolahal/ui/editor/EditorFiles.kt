@@ -35,32 +35,39 @@ internal class EditorPlace(val at: CodePlace, val said: String, val before: Stri
 internal class DeletedFile(val name: String, val undo: ModuleUndo, val state: EditorState? = null)
 
 /**
- * The files of one plugin in its editor: the [main] file and its modules, each with a text, a cursor, undo steps and a stored
+ * The files of one plugin in its editor: the [main] file, its modules and its web files, each with a text, a cursor, undo steps and a stored
  * copy of its own ([EditorState]). One of them shows ([current]). They share the message line.
  *
- * A module is called by its name, `forecast`; null is the main file.
+ * A module is called by its name, `forecast`, and a web file by its own, `lesson.html`: it always has a dot, and a module's
+ * never has. Null is the main file.
  */
 @Stable
 internal class EditorFiles(
     plugin: String,
     private val ext: String,
     val main: EditorState,
-    modules: Map<String, EditorState> = emptyMap(),
+    others: Map<String, EditorState> = emptyMap(),
     open: String? = null,
     private val messages: MutableState<EditorMessage?> = main.messages,
 ) {
     /** The plugin's name. */
     var plugin by mutableStateOf(plugin)
 
-    private val states = mutableStateMapOf<String, EditorState>().apply { putAll(modules) }
+    private val states = mutableStateMapOf<String, EditorState>().apply { putAll(others) }
 
-    /** The modules, in the order of the `@modules` line. One that was deleted elsewhere stays, last, while it has unsaved text. */
-    var names by mutableStateOf(modules.keys.toList())
+    /** The modules and then the web files, in the order of the `@modules` and `@web` lines. One that was deleted elsewhere stays, last, while it has unsaved text. */
+    var names by mutableStateOf(others.keys.toList())
         private set
 
-    /** The module that shows, or null for the main file. */
-    var open by mutableStateOf(open?.takeIf { it in modules })
+    /** The module or web file that shows, or null for the main file. */
+    var open by mutableStateOf(open?.takeIf { it in others })
         private set
+
+    /** The modules among the [names]. */
+    val modules: List<String> get() = names.filterNot(PluginPack::isWeb)
+
+    /** The web file that shows, or null when it is the main file or a module: the plugin's own code. */
+    val openWeb: String? get() = open?.takeIf(PluginPack::isWeb)
 
     /** Whether another file was opened since the editor opened. */
     var switched by mutableStateOf(false)
@@ -68,22 +75,26 @@ internal class EditorFiles(
 
     val current: EditorState get() = open?.let { states[it] } ?: main
 
-    operator fun get(module: String?): EditorState? = if (module == null) main else states[module]
+    operator fun get(file: String?): EditorState? = if (file == null) main else states[file]
 
-    /** `weather.lua`, `forecast.lua`; a module that is called as its plugin has its folder in front. */
-    fun label(module: String?): String = when (module) {
-        null -> "$plugin.$ext"
-        plugin -> "${PluginPack.MODULES}$module.$ext"
-        else -> "$module.$ext"
+    /**
+     * `weather.lua`, `forecast.lua`, `lesson.html`; a module that is called as its plugin has its folder in front, and so has a
+     * web file that is called as the main file or a module (`web/quiz.js`).
+     */
+    fun label(file: String?): String = when {
+        file == null -> "$plugin.$ext"
+        PluginPack.isWeb(file) -> if (file == "$plugin.$ext" || modules.any { "$it.$ext" == file }) PluginPack.WEB_FILES + file else file
+        file == plugin -> "${PluginPack.MODULES}$file.$ext"
+        else -> "$file.$ext"
     }
 
     /** The files with unsaved text, the main file first. */
     val unsaved: List<String?> get() = (listOf(null) + names).filter { this[it]?.dirty == true }
 
-    /** Shows [module] (null: the main file). The find bar stays as it is, and the keyboard too, or it comes up with [focus]. */
-    fun open(module: String?, focus: Boolean = false) {
+    /** Shows [file] (null: the main file). The find bar stays as it is, and the keyboard too, or it comes up with [focus]. */
+    fun open(file: String?, focus: Boolean = false) {
         val from = current
-        val to = this[module] ?: return
+        val to = this[file] ?: return
         if (from === to) return
         to.findOpen = from.findOpen
         to.replaceOpen = from.replaceOpen
@@ -93,7 +104,7 @@ internal class EditorFiles(
         to.focused = from.focused
         to.takesFocus = from.focused || focus
         switched = true
-        open = module
+        open = file
         // The message says where its line is as seen from the file that shows.
         messages.value?.let { m -> m.place?.let { messages.value = message(it, m.kind) } }
     }
@@ -130,17 +141,17 @@ internal class EditorFiles(
     }
 
     /**
-     * [files] were saved, as [save] says: those it held back keep their unsaved text. A module that the main file doesn't name
-     * in its `@modules` line any more leaves the editor.
+     * [files] were saved, as [save] says: those it held back keep their unsaved text. A file that the main file doesn't name
+     * in its `@modules` or `@web` line any more leaves the editor.
      */
     fun saved(files: FilesToSave, save: FilesSave) {
         if (files.main != null || save.main != null) {
             val code = save.main ?: files.main!!.text
-            // The save put the name of a deleted module in the line again. What was typed since stays, as unsaved text.
+            // The save put the name of a deleted file in the line again. What was typed since stays, as unsaved text.
             if (code != main.value.text && main.value.text == (files.main?.text ?: main.saved)) main.replaceWithStored(code)
             main.saved = code
         }
-        for ((name, request) in files.modules) {
+        for ((name, request) in files.others) {
             val state = states[name] ?: continue
             if (name in save.held) continue
             state.saved = request.text
@@ -177,11 +188,11 @@ internal class EditorFiles(
                 written = it.main
             }
         } finally {
-            val (code, modules) = waiting ?: (null to emptyMap())
+            val (code, others) = waiting ?: (null to emptyMap())
             if (--saves == 0) {
                 waiting = null
                 // One from before the save is followed by the one that has it.
-                if (code != null && (written == null || code == written)) stored(code, modules)
+                if (code != null && (written == null || code == written)) stored(code, others)
             }
         }
     }
@@ -225,44 +236,44 @@ internal class EditorFiles(
         if (file.state != null && file.state.saved == stored.saved) states[file.name] = file.state
     }
 
-    /** The modules that were deleted elsewhere and stay for their unsaved text, once the message line said so. */
+    /** The files that were deleted elsewhere and stay for their unsaved text, once the message line said so. */
     private val lost = HashSet<String>()
 
-    /** The plugin is stored with the main file [code] and [modules] now. Each file takes that in as [EditorState.storedChanged] says. */
-    fun stored(code: String, modules: Map<String, String>) {
+    /** The plugin is stored with the main file [code] and the [others] ([Script.others]) now. Each file takes that in as [EditorState.storedChanged] says. */
+    fun stored(code: String, others: Map<String, String>) {
         if (saves > 0) {
-            waiting = code to modules
+            waiting = code to others
             return
         }
         renaming?.let { (from, to) ->
             val state = states[from]
-            if (state != null && to in modules && from !in modules) {
+            if (state != null && to in others && from !in others) {
                 states.remove(from)
                 states[to] = state
                 if (open == from) open = to
             }
         }
         main.storedChanged(code, label(null), quiet = changing)
-        for ((name, text) in modules) {
+        for ((name, text) in others) {
             val state = states[name]
             if (state == null) states[name] = EditorState(text, TextFieldValue(text, TextRange.Zero), messages = messages)
             else state.storedChanged(text, label(name), quiet = changing)
         }
-        val gone = states.keys.filter { it !in modules }
+        val gone = states.keys.filter { it !in others }
         for (name in gone) when {
             !states.getValue(name).dirty || name == deleting -> remove(name)
             lost.add(name) -> messages.value = EditorMessage(DELETED_NOTE.format(label(name)), EditorMessage.Kind.NOTE)
         }
         lost.retainAll(gone.toSet())
-        names = modules.keys.toList() + gone.filter { it in states }
+        names = others.keys.toList() + gone.filter { it in states }
     }
 
-    /** Takes [module] out of the editor, with its unsaved text. The main file shows when it was open. */
-    fun remove(module: String) {
-        if (open == module) open(null)
-        states.remove(module)
-        lost.remove(module)
-        names = names - module
+    /** Takes [file] out of the editor, with its unsaved text. The main file shows when it was open. */
+    fun remove(file: String) {
+        if (open == file) open(null)
+        states.remove(file)
+        lost.remove(file)
+        names = names - file
     }
 
     companion object {
@@ -312,9 +323,10 @@ internal class EditorFiles(
                 val messages = mutableStateOf<EditorMessage?>(null)
                 val states = LinkedHashMap<String?, EditorState>()
                 val lost = ArrayList<String?>()
+                val others = script.others
                 for (entry in list.drop(3)) {
                     val (name, start, end, typed, base) = entry as List<*>
-                    val stored = if (name is String) script.modules[name] else script.code
+                    val stored = if (name is String) others[name] else script.code
                     val back = text(typed)
                     if (back == null && typed != false) lost += name as? String
                     val text = back ?: stored ?: continue
@@ -347,10 +359,11 @@ internal class EditorFiles(
          * are there again as unsaved text, and the message line says so.
          */
         internal fun opened(script: Script, place: CodePlace?, unsaved: FilesToSave?): EditorFiles {
-            fun stored(file: String?) = if (file == null) script.code else script.modules[file]
+            val others = script.others
+            fun stored(file: String?) = if (file == null) script.code else others[file]
             val messages = mutableStateOf<EditorMessage?>(null)
             val states = LinkedHashMap<String?, EditorState>()
-            val left = listOfNotNull(unsaved?.main?.let { null to it }) + unsaved?.modules.orEmpty().toList()
+            val left = listOfNotNull(unsaved?.main?.let { null to it }) + unsaved?.others.orEmpty().toList()
             for ((file, request) in left) {
                 val now = stored(file)
                 if (now == request.text) continue
@@ -382,9 +395,10 @@ internal class EditorFiles(
         /** The files of [script], as they are stored, but for those [states] has already. */
         internal fun of(script: Script, states: Map<String?, EditorState>, open: String?, messages: MutableState<EditorMessage?>): EditorFiles {
             fun state(text: String, at: Int) = EditorState(text, TextFieldValue(text, TextRange(at)), messages = messages)
-            val modules = script.modules.mapValues { (name, text) -> states[name] ?: state(text, 0) } +
-                states.entries.mapNotNull { (name, state) -> name?.takeIf { it !in script.modules }?.let { it to state } }
-            return EditorFiles(script.name, script.lang.ext, states[null] ?: state(script.code, script.code.length), modules, open, messages)
+            val stored = script.others
+            val others = stored.mapValues { (name, text) -> states[name] ?: state(text, 0) } +
+                states.entries.mapNotNull { (name, state) -> name?.takeIf { it !in stored }?.let { it to state } }
+            return EditorFiles(script.name, script.lang.ext, states[null] ?: state(script.code, script.code.length), others, open, messages)
         }
     }
 }

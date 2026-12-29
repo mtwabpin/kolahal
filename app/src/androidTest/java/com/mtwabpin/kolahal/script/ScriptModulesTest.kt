@@ -14,6 +14,7 @@ import com.mtwabpin.kolahal.data.ScriptRepository
 import com.mtwabpin.kolahal.terminal.CodeSave
 import com.mtwabpin.kolahal.terminal.FilesToSave
 import com.mtwabpin.kolahal.terminal.ModuleEdit
+import com.mtwabpin.kolahal.terminal.ModuleUndo
 import com.mtwabpin.kolahal.terminal.SaveRequest
 import com.mtwabpin.kolahal.terminal.ScriptEdits
 import com.mtwabpin.kolahal.terminal.save
@@ -265,7 +266,7 @@ class ScriptModulesTest {
         assertEquals(setOf("e"), saved.held.keys)
         assertTrue("${saved.held}", "still has a.lua" in saved.held.getValue("e"))
         assertEquals("", repo.byId(s.id)!!.modules["e"])
-        assertEquals(large, edits.unsaved(s.id)!!.modules.getValue("e").text)
+        assertEquals(large, edits.unsaved(s.id)!!.others.getValue("e").text)
         assertEquals(large, PluginPack.modulesOf(context, s.name)["modules/a.lua"])
     }
 
@@ -318,7 +319,7 @@ class ScriptModulesTest {
         assertEquals(mapOf("a" to "it is over 64 KB"), one.held)
         assertEquals(main.text, one.main)
         assertEquals(main.text to mapOf("a" to "return 1", "b" to "return 3"), now().code to now().modules)
-        assertEquals(mapOf("a" to SaveRequest(large, "return 1")), edits.unsaved(s.id)!!.modules)
+        assertEquals(mapOf("a" to SaveRequest(large, "return 1")), edits.unsaved(s.id)!!.others)
         assertNull(edits.unsaved(s.id)!!.main)
 
         // Alone: nothing is written, and a run doesn't start.
@@ -342,11 +343,11 @@ class ScriptModulesTest {
         // Changed elsewhere: all of it is kept.
         edits.saveFiles(s.id, FilesToSave(SaveRequest("mine", "older"), mapOf("a" to SaveRequest("mine", "return 4"))))
         assertEquals("mine", edits.unsaved(s.id)!!.main!!.text)
-        assertEquals(setOf("a"), edits.unsaved(s.id)!!.modules.keys)
+        assertEquals(setOf("a"), edits.unsaved(s.id)!!.others.keys)
         // A main file that no longer names it: the text isn't dropped with the name.
         val unnamed = edits.saveFiles(s.id, FilesToSave(SaveRequest("log(1)", now().code), mapOf("a" to SaveRequest(large, "return 4"))))
         assertEquals("log(1)" to setOf("a"), now().code to unnamed.held.keys)
-        assertEquals(large, edits.unsaved(s.id)!!.modules.getValue("a").text)
+        assertEquals(large, edits.unsaved(s.id)!!.others.getValue("a").text)
         // And gone with what the user discards.
         edits.saveFiles(s.id, FilesToSave(null))
         assertNull(edits.unsaved(s.id))
@@ -375,6 +376,94 @@ class ScriptModulesTest {
         assertEquals(listOf("b"), edits.saveFiles(s.id, gone).changed)
         assertEquals(CodeSave.Done(), edits.saveFiles(s.id, FilesToSave(null, mapOf("b" to request("return 5", "return 4", true)))).result)
         assertEquals(mapOf("a" to "return 3", "b" to "return 5"), now().modules)
+    }
+
+    private fun withWeb(code: String = "-- @modules a\n-- @web lesson.html, quiz.js\nreturn 1"): Script = repo.create(
+        "smtest", ScriptLang.LUA, code,
+        files = mapOf("modules/a.lua" to "return 1", "lesson.html" to "<p>1</p>", "quiz.js" to "let n = 1", "shells" to "half4 main(float2 p) { return half4(0); }"),
+    )
+
+    /** A web file is saved as a module is, together with the others, and a change made elsewhere is asked about. */
+    @Test
+    fun webFilesAreSavedToo() {
+        val s = withWeb()
+        fun now() = repo.byId(s.id)!!
+        assertEquals(mapOf("a" to "return 1", "lesson.html" to "<p>1</p>", "quiz.js" to "let n = 1"), s.others)
+        val shown = PluginPack.versions.value[s.name] ?: 0
+        val one = edits.saveFiles(s.id, FilesToSave(null, mapOf("lesson.html" to SaveRequest("<p>2</p>", "<p>1</p>"), "a" to SaveRequest("return 2", "return 1"))))
+        assertEquals(CodeSave.Done(), one.result)
+        assertEquals(listOf("a", "lesson.html", "quiz.js"), one.names)
+        assertEquals(mapOf("a" to "return 2", "lesson.html" to "<p>2</p>", "quiz.js" to "let n = 1"), now().others)
+        assertEquals("what a page loads", "<p>2</p>", PluginPack.web(context, s.name, "lesson.html"))
+        assertTrue("an open page loads it again", (PluginPack.versions.value[s.name] ?: 0) > shown)
+        assertTrue("the shader stays", "shells" in PluginPack.all(context, s.name))
+
+        val asked = edits.saveFiles(s.id, FilesToSave(null, mapOf("lesson.html" to SaveRequest("<p>mine</p>", "<p>1</p>"))))
+        assertEquals(CodeSave.Changed(s.code) to listOf("lesson.html"), asked.result to asked.changed)
+        assertEquals("<p>2</p>", now().web["lesson.html"])
+        val emptied = edits.saveFiles(s.id, FilesToSave(null, mapOf("lesson.html" to SaveRequest("", "<p>2</p>"))))
+        assertEquals(CodeSave.Done() to "", emptied.result to now().web["lesson.html"])
+    }
+
+    /** One that is too large is held back with the reason, and its text is kept. */
+    @Test
+    fun aWebFileThatIsTooLargeIsHeldBack() {
+        val s = withWeb()
+        val large = "x".repeat(64 * 1024 + 1)
+        val saved = edits.saveFiles(s.id, FilesToSave(null, mapOf("lesson.html" to SaveRequest(large, "<p>1</p>"), "quiz.js" to SaveRequest("let n = 2", "let n = 1"))))
+        assertEquals(mapOf("lesson.html" to "it is over 64 KB"), saved.held)
+        assertEquals(mapOf("lesson.html" to "<p>1</p>", "quiz.js" to "let n = 2"), repo.byId(s.id)!!.web)
+        assertEquals(large, edits.unsaved(s.id)!!.others.getValue("lesson.html").text)
+        edits.saveFiles(s.id, FilesToSave(null))
+    }
+
+    /** The @web line changed by hand: a file it no longer names keeps its text, saved in the same step too, and is there again with its name. */
+    @Test
+    fun aWebFileTheLineDoesntNameIsKept() {
+        val s = withWeb()
+        fun now() = repo.byId(s.id)!!
+        val line = "-- @modules a\n-- @web quiz.js, new.css\nreturn 1"
+        val saved = edits.saveFiles(s.id, FilesToSave(SaveRequest(line, s.code), mapOf("lesson.html" to SaveRequest("<p>2</p>", "<p>1</p>"))))
+        assertEquals(CodeSave.Done(), saved.result)
+        assertEquals(line, now().code)
+        assertEquals("one without a file isn't there", mapOf("quiz.js" to "let n = 1"), now().web)
+        assertEquals("<p>2</p>", PluginPack.all(context, s.name)["lesson.html"])
+        assertEquals(CodeSave.Done(), edits.saveFiles(s.id, FilesToSave(SaveRequest(s.code, line))).result)
+        assertEquals("<p>2</p>", now().web["lesson.html"])
+    }
+
+    /** Files taken away meanwhile, as by an update: saving over that brings the web file back, and its name. */
+    @Test
+    fun aWebFileDeletedMeanwhileComesBack() {
+        val s = withWeb()
+        repo.saveCode(s.id, "-- @modules a\nreturn 1", byUser = true, files = mapOf("modules/a.lua" to "return 1"))
+        val files = FilesToSave(null, mapOf("lesson.html" to SaveRequest("<p>2</p>", "<p>1</p>", overwrite = true)))
+        assertEquals(CodeSave.Done(), edits.saveFiles(s.id, files).result)
+        val now = repo.byId(s.id)!!
+        assertEquals(mapOf("lesson.html" to "<p>2</p>"), now.web)
+        assertEquals(mapOf("a" to "return 1"), now.modules)
+    }
+
+    /** Adding, renaming and deleting a module leaves the web files and shaders, and so does each Undo. */
+    @Test
+    fun aChangeToTheModulesKeepsTheWebFiles() {
+        val s = withWeb()
+        val web = s.web
+        fun check(edit: ModuleEdit, modules: Set<String>): ModuleUndo {
+            val undo = (edit as ModuleEdit.Done).undo
+            val now = repo.byId(s.id)!!
+            assertEquals(web to modules, now.web to now.modules.keys)
+            assertEquals("what the editor shows then", now.others, undo.others(s.lang))
+            assertTrue("shells" in PluginPack.all(context, s.name))
+            return undo
+        }
+        check(edits.addModule(s.id, "b", "return 2"), setOf("a", "b"))
+        check(edits.renameModule(s.id, "b", "c"), setOf("a", "c"))
+        val deleted = check(edits.deleteModule(s.id, "c"), setOf("a"))
+        assertEquals(CodeSave.Done(), edits.saveModule(s.id, "a", SaveRequest("return 3", "return 1")))
+        assertEquals(web, repo.byId(s.id)!!.web)
+        assertTrue(edits.undo(deleted) is ModuleEdit.Done)
+        assertEquals(web to setOf("a", "c"), repo.byId(s.id)!!.run { this.web to modules.keys })
     }
 
     /** Nothing is written over code that changed after it was read, not even between the comparison and the write. */

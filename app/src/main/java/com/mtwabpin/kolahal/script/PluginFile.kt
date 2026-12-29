@@ -24,7 +24,6 @@ internal object PluginFile {
 
     private const val MAX_FILES = 200
     private const val SHADERS = "shaders/"
-    private const val WEB = "web/"
 
     /** What is read of a zip: the main file's name without its ending ([name]) as it is written there, and the plugin's [files] as [PluginPack] has them. [beside]: the text of the files that were asked for beside them, by their path in its folder. */
     class Read(val name: String, val lang: ScriptLang, val code: String, val files: Map<String, String>, val beside: Map<String, String> = emptyMap())
@@ -46,7 +45,7 @@ internal object PluginFile {
     /** Where the file [name] of a plugin ([PluginPack]) is in the zip. */
     private fun pathOf(name: String): String = when {
         PluginPack.isModule(name) -> name
-        PluginPack.isWeb(name) -> WEB + name
+        PluginPack.isWeb(name) -> PluginPack.WEB_FILES + name
         else -> "$SHADERS$name.${ShaderCatalog.EXT}"
     }
 

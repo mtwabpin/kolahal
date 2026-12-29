@@ -127,6 +127,25 @@ class PluginFilesBroughtTest {
     private fun put(vararg shaders: Pair<String, String>, change: () -> Unit = {}) =
         PluginPack.put(folder.root, "atoms", mapOf(*shaders), change)
 
+    /** For the editor: the files that the @web line names, in its order. One that isn't there is left out, and one that isn't named stays unread. */
+    @Test
+    fun theWebFilesOfTheLineAreRead() {
+        fun web(code: String) = PluginPack.webFiles(folder.root, "atoms", code)
+        assertEquals(emptyMap<String, String>(), web("-- @web lesson.html"))
+        put("shells" to "one", "lesson.html" to "<p>1</p>", "quiz.js" to "", "old.css" to "p {}")
+        assertEquals(listOf("quiz.js" to "", "lesson.html" to "<p>1</p>"), web("-- @web quiz.js, lesson.html, none.svg").toList())
+        assertEquals(emptyMap<String, String>(), web("log(1)"))
+        assertEquals("p {}", all()["old.css"])
+    }
+
+    /** On the phone all text of a web file can be deleted. A list can't have an empty one ([aListNamesItsWebFiles]). */
+    @Test
+    fun anEmptyWebFileFits() {
+        assertTrue(PluginPack.fits(mapOf("lesson.html" to 0L)))
+        assertFalse(PluginPack.fits(mapOf("lesson.html" to 64 * 1024L + 1)))
+        assertFalse(PluginPack.fits(mapOf("shells" to 0L)))
+    }
+
     /** The new ones take the place of all the old ones, and nothing is left beside them. */
     @Test
     fun theyAreSwappedTogether() {

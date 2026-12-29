@@ -1084,7 +1084,7 @@ class ScriptCommands(
         val source = catalog.installedFrom(s.name)
         val entry = catalog.cached().orEmpty().firstOrNull { it.name == s.name && it.source == source }
         val shared = try {
-            catalog.sourceCode(s.name, entry)?.let { it to catalog.sourceModules(s.name, entry) }
+            catalog.sourceCode(s.name, entry)?.let { it to catalog.sourceFiles(s.name, entry) }
         } catch (e: java.io.IOException) {
             if (!ScriptCatalog.unreachable(e)) throw e
             return error(ScriptCatalog.OFFLINE)
@@ -1094,7 +1094,7 @@ class ScriptCommands(
             )
         val files = PluginModules.compare(s, shared.first, shared.second)
         // Which file a change is in is said for a plugin with several.
-        val named = s.modules.isNotEmpty() || shared.second.isNotEmpty()
+        val named = s.others.isNotEmpty() || shared.second.isNotEmpty()
         val hunks = files.flatMap { it.hunks }
         if (hunks.isEmpty()) return info("$file matches the shared version", scriptCtx(s))
         val changed = hunks.flatMap { it.lines }

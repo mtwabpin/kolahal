@@ -92,7 +92,7 @@ class ScriptEditorViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val s = withContext(io) {
                 val kept = edits.unsaved(id)
-                unsaved = if (left == null) kept else FilesToSave(left, kept?.modules.orEmpty())
+                unsaved = if (left == null) kept else FilesToSave(left, kept?.others.orEmpty())
                 edits.read(id)
             }
             if (s == null) _missing.value = true else _script.value = s

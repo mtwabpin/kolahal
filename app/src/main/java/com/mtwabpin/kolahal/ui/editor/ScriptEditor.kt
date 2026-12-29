@@ -103,11 +103,12 @@ import kotlin.time.Duration.Companion.milliseconds
  * - [onClose] closes the window: with what was saved on the way out (Close, Back and Esc save
  *   unsaved changes first), or null when there was nothing to save. A save that fails keeps it open.
  *
- * It has all the plugin's files ([EditorFiles]): the main one, and its modules if it has any. [edits] save, run and change them.
+ * It has all the plugin's files ([EditorFiles]): the main one, and its modules and web files if it has any. [edits] save, run and change them.
  * - The button at the end of the symbol bar opens, adds, renames and deletes modules ([EditorFilesButton]).
+ * - A web file (`lesson.html`) is no plugin code: it has no completion, docs, reference or check, and its colors are its own.
  * - Save, Run and closing save every file with unsaved text in one step ([ScriptEdits.saveFiles]). When one changed
  *   elsewhere, none is written, that file opens and the question is about it.
- * - A module that is too large stays open as unsaved text while the others are saved, and the message line says why. It
+ * - A file that is too large stays open as unsaved text while the others are saved, and the message line says why. It
  *   doesn't keep the window open: the text is there the next time ([unsaved]), and [onKept] gets what to say of it.
  * - An error in a module says its file and line, and a tap opens it there. [jumpToModule]: the file of [jumpToLine].
  * - Adding, renaming, deleting and Undo change the main file's `@modules` line, so all is saved first. A deleted file can
@@ -136,6 +137,8 @@ fun ScriptEditor(
 ) {
     val files = rememberEditorFiles(script, jumpToLine?.let { CodePlace(jumpToModule, it) }, unsaved)
     val state = files.current
+    // The open file when it isn't plugin code.
+    val web = files.openWeb
     val keyboard = LocalSoftwareKeyboardController.current
     val scope = rememberCoroutineScope()
     val file = "${script.name}.${script.lang.ext}"
@@ -202,9 +205,9 @@ fun ScriptEditor(
         )
     }
     // The stored copy changed elsewhere (a command, the script folder, an update).
-    LaunchedEffect(script.code, script.modules) {
+    LaunchedEffect(script.code, script.modules, script.web) {
         files.plugin = script.name
-        files.stored(script.code, script.modules)
+        files.stored(script.code, script.others)
     }
     LaunchedEffect(script.name) { files.plugin = script.name }
     LaunchedEffect(gone) {
@@ -270,7 +273,7 @@ fun ScriptEditor(
     ) {
         val sent = files.toSave(overwrite)
         if (locks) files.locked = true
-        if (sent.main == null && sent.modules.isEmpty()) {
+        if (sent.main == null && sent.others.isEmpty()) {
             if (then != null) then(FilesSave(CodeSave.Done()))
             else if (!quiet) state.message = EditorMessage("No changes to save", EditorMessage.Kind.INFO)
             // Text that an earlier save left, and that is discarded by now, isn't to come back.
@@ -373,7 +376,7 @@ fun ScriptEditor(
                 try {
                     when (val made = call()) {
                         is ModuleEdit.Done -> {
-                            files.stored(made.undo.main, made.undo.modules(script.lang))
+                            files.stored(made.undo.main, made.undo.others(script.lang))
                             then(made.undo)
                         }
 
@@ -435,12 +438,12 @@ fun ScriptEditor(
 
     val value = state.value
     val editorFocused = state.focused
-    val suggestions = remember(value.text, value.selection, editorFocused, script.lang) {
-        if (!editorFocused || !value.selection.collapsed) emptyList()
+    val suggestions = remember(value.text, value.selection, editorFocused, script.lang, web) {
+        if (web != null || !editorFocused || !value.selection.collapsed) emptyList()
         else EditorLogic.completions(value.text, value.selection.end, script.lang)
     }
-    val inlineDoc = remember(value.text, value.selection.end, editorFocused, script.lang) {
-        if (!editorFocused) null
+    val inlineDoc = remember(value.text, value.selection.end, editorFocused, script.lang, web) {
+        if (web != null || !editorFocused) null
         else EditorLogic.docAt(value.text, value.selection.end, script.lang)
             ?.takeIf { it.kind != ApiDoc.Kind.KEYWORD }
     }
@@ -481,7 +484,7 @@ fun ScriptEditor(
             CodeEditor(
                 state = state,
                 title = files.label(files.open),
-                lang = Syntax.of(script.lang),
+                lang = if (web != null) EditorLogic.syntaxFor(web) else Syntax.of(script.lang),
                 startLine = jumpToLine.takeIf { !files.switched && files.open == jumpToModule },
                 onKey = { e ->
                     when {
@@ -508,7 +511,7 @@ fun ScriptEditor(
                 },
                 onEscape = ::close,
                 buttons = {
-                    EditorIconButton(R.drawable.ic_help, "API reference") { openReference() }
+                    if (web == null) EditorIconButton(R.drawable.ic_help, "API reference") { openReference() }
                     EditorIconButton(R.drawable.ic_save, "Save") { save() }
                     EditorIconButton(R.drawable.ic_close, "Close") { close() }
                 },
@@ -673,7 +676,7 @@ fun ScriptEditor(
     conflict?.let { overwrite ->
         val about = conflictIn
         val done = { conflict = null; conflictIn = null }
-        val stored = if (about == null) script.code else script.modules[about]
+        val stored = if (about == null) script.code else script.others[about]
         if (stored != null) ChangedElsewhere(files.label(about), files[about] ?: state, stored, overwrite, done)
         else EditorQuestion(
             title = "${files.label(about)} was deleted",

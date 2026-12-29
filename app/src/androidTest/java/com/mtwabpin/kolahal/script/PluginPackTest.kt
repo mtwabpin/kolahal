@@ -10,6 +10,10 @@ import com.mtwabpin.kolahal.data.ScriptRepository
 import com.mtwabpin.kolahal.data.Stores
 import com.mtwabpin.kolahal.data.sha256Hex
 import com.mtwabpin.kolahal.shader.Shaders
+import com.mtwabpin.kolahal.terminal.CodeSave
+import com.mtwabpin.kolahal.terminal.FilesToSave
+import com.mtwabpin.kolahal.terminal.SaveRequest
+import com.mtwabpin.kolahal.terminal.ScriptEdits
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.After
@@ -146,6 +150,68 @@ class PluginPackTest {
             assertTrue("${result.disabled}", result.disabled >= 1)
             assertNull(catalog.installedFrom("pk-atoms"))
             assertEquals(LESSON, own()["lesson.html"])
+        } finally {
+            file.delete()
+        }
+    }
+
+    private fun mine() = repo.byName("pk-atoms")!!
+    private fun edit(text: String, base: String) = ScriptEdits(context).saveFiles(
+        mine().id, FilesToSave(null, mapOf("lesson.html" to SaveRequest(text, base))),
+    ).result
+
+    /** A web file changed in the editor is your edit, and no update writes over it by itself. Without one, updates come as ever. */
+    @Test
+    fun anEditedWebFileIsKeptFromUpdates() {
+        val shaders = arrayOf("pk-shells" to "one", "pk-lattice" to "two")
+        val first = listed(code, *shaders)
+        install(first)
+        assertEquals(ScriptCatalog.State.INSTALLED, catalog.state(first, repo.all()))
+        assertFalse(catalog.copy(mine(), first)!!.edited)
+
+        assertEquals(CodeSave.Done(), edit("<p>Mine</p>", LESSON))
+        assertEquals(ScriptCatalog.State.MODIFIED, catalog.state(first, repo.all()))
+        assertEquals(mapOf("lesson.html" to LESSON), catalog.sourceFiles("pk-atoms", first))
+        val second = listed("$code\nlog('v2')", *shaders)
+        assertThrows(IllegalStateException::class.java) { install(second) }
+        assertEquals("<p>Mine</p>", mine().web["lesson.html"])
+        catalog.install(second, catalog.download(second), files = catalog.downloadFiles(second), replace = true)
+        assertEquals(LESSON, mine().web["lesson.html"])
+        assertFalse(catalog.copy(mine(), second)!!.edited)
+    }
+
+    /** A copy installed by an older Kolahal: its record has no web files. It is unedited until the first change in the editor, and edited from then on. */
+    @Test
+    fun anOlderRecordLearnsOfTheWebFiles() {
+        val first = listed(code, "pk-shells" to "one", "pk-lattice" to "two")
+        install(first)
+        val old = JSONObject(catalog.recorded("pk-atoms")!!).apply { remove("web") }.toString()
+        catalog.record("pk-atoms", old)
+        assertFalse(catalog.copy(mine(), first)!!.edited)
+        assertEquals("compared with those here", mapOf("lesson.html" to LESSON), catalog.sourceFiles("pk-atoms", first))
+        assertEquals("reading it changes nothing", old, catalog.recorded("pk-atoms"))
+
+        edit("<p>Mine</p>", LESSON)
+        assertTrue(catalog.copy(mine(), first)!!.edited)
+        assertEquals(mapOf("lesson.html" to LESSON), catalog.sourceFiles("pk-atoms", first))
+        // As it came again: no edit any more.
+        edit(LESSON, "<p>Mine</p>")
+        assertFalse(catalog.copy(mine(), first)!!.edited)
+    }
+
+    /** A backup has the changed file, and the plugin still counts as edited on the phone it comes to. */
+    @Test
+    fun aBackupKeepsAnEditedWebFile() {
+        val first = listed(code, "pk-shells" to "one", "pk-lattice" to "two")
+        install(first)
+        edit("<p>Mine</p>", LESSON)
+        val file = File(context.cacheDir, "kolahal-backup-pack.zip")
+        try {
+            Backup(context).export(Uri.fromFile(file))
+            repo.delete(mine().id)
+            Backup(context).import(Uri.fromFile(file))
+            assertEquals("<p>Mine</p>", mine().web["lesson.html"])
+            assertTrue(catalog.copy(mine(), first)!!.edited)
         } finally {
             file.delete()
         }

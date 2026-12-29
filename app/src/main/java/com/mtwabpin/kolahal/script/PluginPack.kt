@@ -22,7 +22,7 @@ import java.util.UUID
  * its page's web cards, and the modules (`@modules`) that its code takes in with `require`. They are the plugin's: they
  * come and go with it, and the Shaders tab doesn't list its shaders.
  * - They come from Get plugins ([ScriptCatalog.install]), a backup ([restore]), a file or a folder ([ScriptImport]), and
- *   modules also from you ([PluginModules]).
+ *   modules also from you ([PluginModules]). The plugin editor changes the text of modules and web files.
  * - A folder for each plugin, by its name: a [rename] moves it, and a delete deletes it.
  * - Everywhere they are one map, text by name: a shader's name has no dot (`rings`), a web file's has its ending
  *   (`lesson.html`), and a module's has its folder too (`modules/forecast.lua`), so the three never meet.
@@ -44,6 +44,9 @@ object PluginPack {
 
     /** What a module's name here starts with: the folder its file is in. */
     const val MODULES = "modules/"
+
+    /** The folder of a web file in the repository and in a zip. Its name here is without it. */
+    const val WEB_FILES = "web/"
 
     private val SHADER = Regex("[a-z0-9][a-z0-9-]{0,39}")
     private val WEB = Regex("[a-z0-9][a-z0-9-]{0,39}\\.(html|css|js|svg)")
@@ -98,6 +101,12 @@ object PluginPack {
     /** What the module [name] of a plugin in [lang] is called here: `modules/forecast.lua`. */
     fun moduleFile(name: String, lang: ScriptLang): String = "$MODULES$name.${lang.ext}"
 
+    /**
+     * What the plugin editor's file [name], of a plugin in [lang], is called here. The editor has a module by its bare name
+     * (`forecast`) and a web file as it is here (`lesson.html`), which always has a dot, and a module's name never has one.
+     */
+    fun editorFile(name: String, lang: ScriptLang): String = if (isWeb(name)) name else moduleFile(name, lang)
+
     /** The file that [name] is in. */
     private fun fileOf(name: String) = if (isWeb(name) || isModule(name)) name else "$name.${ShaderCatalog.EXT}"
 
@@ -107,8 +116,9 @@ object PluginPack {
         val (web, shaders) = others.partition { isWeb(it.key) }
         return shaders.size <= MAX_SHADERS && shaders.all { isShader(it.key) && it.value in 1..ShaderMeta.MAX_BYTES } &&
                 shaders.sumOf { it.value } <= MAX_SHADER_BYTES &&
-                web.size <= MAX_WEB && web.all { it.value in 1..MAX_WEB_FILE } && web.sumOf { it.value } <= MAX_WEB_BYTES &&
-                // A module may be empty: one you just added is.
+                // A web file may be empty: you can take all of its text out in the editor.
+                web.size <= MAX_WEB && web.all { it.value in 0..MAX_WEB_FILE } && web.sumOf { it.value } <= MAX_WEB_BYTES &&
+                // So may a module: one you just added is.
                 modules.size <= MAX_MODULES && modules.all { it.value in 0..MAX_MODULE } && modules.sumOf { it.value } <= MAX_MODULE_BYTES
     }
 
@@ -156,6 +166,32 @@ object PluginPack {
             if (version != null && names.all { it in found || moduleFile(it, lang) !in sums }) return found
             // Nothing changed meanwhile: a file is damaged, and reading it again wouldn't help.
             if (version != null && folderFor(root, plugin, stored) == folder && versionOf(folder)?.id == version.id) return found
+        }
+        return found
+    }
+
+    /**
+     * The web files that [plugin]'s main file [code] names, text by name (`lesson.html`), in its order. One whose file isn't
+     * there is left out. Empty, with nothing read, for a plugin without an `@web` line.
+     *
+     * It takes no lock, as [modules]. Only files that come with modules have a version, so it looks at the folder: when that
+     * is another one after the files were read, [replace] was at work, and it reads them again.
+     */
+    fun webFiles(context: Context, plugin: String, code: String): Map<String, String> =
+        webFiles(root(context), plugin, code) { stored(context, plugin) }
+
+    internal fun webFiles(root: File, plugin: String, code: String, stored: () -> String? = { null }): Map<String, String> {
+        val names = ScriptMeta.parse(code).web
+        if (names.isEmpty() || !ScriptNames.NAME.matches(plugin)) return emptyMap()
+        fun now() = folderFor(root, plugin, stored).let { it to it.lastModified() }
+        var found = emptyMap<String, String>()
+        repeat(READS) { read ->
+            if (read > 0) Thread.sleep(READ_AGAIN_MS)
+            val before = now()
+            found = names.mapNotNull { name ->
+                runCatching { File(before.first, name).takeIf { it.isFile }?.readText() }.getOrNull()?.let { name to it }
+            }.toMap()
+            if (now() == before) return found
         }
         return found
     }
@@ -367,6 +403,9 @@ object PluginPack {
 
     /** The modules among the files of [plugin] ([all]), named in its `@modules` line or not. */
     fun modulesOf(context: Context, plugin: String): Map<String, String> = all(context, plugin).filterKeys(::isModule)
+
+    /** The files among those of [plugin] ([all]) that its editor changes, its modules and web files, named in the main file or not. */
+    fun editable(context: Context, plugin: String): Map<String, String> = all(context, plugin).filterKeys { isModule(it) || isWeb(it) }
 
     /**
      * The plugin [from] is called [to] from now on, which [change] stores: that one step of the database and nothing else.

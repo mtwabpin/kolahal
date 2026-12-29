@@ -25,10 +25,12 @@ class UnsavedTextsTest {
         val back = texts.read()!!
         assertEquals(SaveRequest("log(2)", "log(1)"), back.main)
         // An answer to an earlier question isn't one to the next.
-        assertEquals(mapOf("forecast" to SaveRequest(large, "return 1")), back.modules)
+        assertEquals(mapOf("forecast" to SaveRequest(large, "return 1")), back.others)
+        texts.keep(FilesToSave(null, mapOf("lesson.html" to SaveRequest(large, "<p>1</p>"))))
+        assertEquals(mapOf("lesson.html" to SaveRequest(large, "<p>1</p>")), texts.read()!!.others)
         texts.keep(FilesToSave(null, mapOf("a" to SaveRequest("", "x"))))
         assertNull(texts.read()!!.main)
-        assertEquals(setOf("a"), texts.read()!!.modules.keys)
+        assertEquals(setOf("a"), texts.read()!!.others.keys)
         texts.keep(FilesToSave(null))
         assertFalse(file.exists())
         assertNull(texts.read())

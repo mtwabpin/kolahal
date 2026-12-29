@@ -75,7 +75,7 @@ class EditorFilesTest {
         files.type("icons", "return 3")
         val sent = files.toSave(overwrite = setOf("icons"))
         assertNull(sent.main)
-        val request = sent.modules.getValue("icons")
+        val request = sent.others.getValue("icons")
         assertEquals(listOf("return 3", "return 2", true), listOf(request.text, request.base, request.overwrite))
         // Typed on while it was saved: that isn't.
         files.type("icons", "return 33")
@@ -108,8 +108,8 @@ class EditorFilesTest {
         val back = EditorFiles.opened(plugin, null, kept)
         assertEquals(listOf("forecast", "icons", "gone"), back.unsaved)
         assertEquals("large", back["forecast"]!!.value.text)
-        assertEquals("saving it asks nothing", "return 1", back.toSave().modules.getValue("forecast").base)
-        assertFalse("changed since: saving asks", back.toSave().modules.getValue("icons").base == "return 2")
+        assertEquals("saving it asks nothing", "return 1", back.toSave().others.getValue("forecast").base)
+        assertFalse("changed since: saving asks", back.toSave().others.getValue("icons").base == "return 2")
         assertEquals("Your unsaved text of forecast.lua is here (and 2 more) · tap to open it", back.said())
         back.current.message!!.action!!()
         assertEquals("forecast", back.open)
@@ -149,7 +149,7 @@ class EditorFilesTest {
         assertEquals("forecast.lua changed elsewhere: this is how it is now", files.said())
         files.stored(main, mapOf("forecast" to "return 9", "icons" to "theirs"))
         assertEquals("mine", files["icons"]!!.value.text)
-        assertEquals("the save finds the change", "return 2", files.toSave().modules.getValue("icons").base)
+        assertEquals("the save finds the change", "return 2", files.toSave().others.getValue("icons").base)
     }
 
     /** Deleted elsewhere: with unsaved text it stays, last, and that is said once; without, it goes, and the main file shows. */
@@ -366,7 +366,7 @@ class EditorFilesTest {
         for (now in listOf(mapOf("icons" to "theirs"), emptyMap())) {
             val back = back(kept, plugin.copy(modules = now))
             assertEquals("mine", back["icons"]!!.value.text)
-            assertFalse(back.toSave().modules.getValue("icons").base == now["icons"])
+            assertFalse(back.toSave().others.getValue("icons").base == now["icons"])
             assertTrue("icons" in back.names)
         }
     }
@@ -407,6 +407,74 @@ class EditorFilesTest {
         assertNull(drafts.read(draft.name))
         drafts.clear()
         assertFalse(folder.root.resolve("drafts/1").exists())
+    }
+
+    private val lesson = plugin.copy(
+        code = "-- @modules quiz\n-- @web lesson.html, quiz.js",
+        modules = mapOf("quiz" to "return 1"),
+        web = mapOf("lesson.html" to "<p>1</p>", "quiz.js" to "let n = 1"),
+    )
+
+    /** The menu's order: the main file, the modules, the web files. A web file reads as it is called, but for one that a code file is called as. */
+    @Test
+    fun webFilesComeAfterTheModules() {
+        val lua = of(lesson)
+        assertEquals(listOf("weather.lua", "quiz.lua", "lesson.html", "quiz.js"), (listOf(null) + lua.names).map(lua::label))
+        assertEquals(listOf("quiz"), lua.modules)
+        val js = of(lesson.copy(lang = ScriptLang.JS))
+        assertEquals(listOf("weather.js", "quiz.js", "lesson.html", "web/quiz.js"), (listOf(null) + js.names).map(js::label))
+        val same = of(lesson.copy(name = "quiz", lang = ScriptLang.JS, modules = emptyMap()))
+        assertEquals(listOf("quiz.js", "lesson.html", "web/quiz.js"), (listOf(null) + same.names).map(same::label))
+        assertNull(lua.openWeb)
+        lua.open("quiz")
+        assertNull("a module is the plugin's code", lua.openWeb)
+        lua.open("lesson.html")
+        assertEquals("lesson.html", lua.openWeb)
+        assertEquals("the page's own colors", listOf(Syntax.JS, null, null, null), listOf("quiz.js", "lesson.html", "a.css", "a.svg").map(EditorLogic::syntaxFor))
+    }
+
+    /** All that a module has: its own text and undo steps, the save, the change made elsewhere, and the text that was kept. */
+    @Test
+    fun aWebFileIsAFileLikeAnyOther() {
+        val files = of(lesson)
+        files.type("lesson.html", "<p>2</p>")
+        files.open("lesson.html")
+        assertEquals(listOf("lesson.html"), files.unsaved)
+        val sent = files.toSave()
+        assertEquals(mapOf("lesson.html" to SaveRequest("<p>2</p>", "<p>1</p>")), sent.others)
+        assertEquals("Saved, but not lesson.html: it is over 64 KB", files.held(mapOf("lesson.html" to "it is over 64 KB"), saved = true))
+
+        val saver = EditorFiles.saver(lesson, drafts)
+        val back = saver.restore(with(saver) { SaverScope { true }.save(files)!! })!!
+        assertEquals("lesson.html", back.open)
+        assertEquals("<p>2</p>" to "<p>1</p>", back.current.value.text to back.current.saved)
+        val kept = EditorFiles.opened(lesson, null, sent)
+        assertEquals("Your unsaved text of lesson.html is here · tap to open it", kept.said())
+
+        files.stored(lesson.code, lesson.others + ("quiz.js" to "let n = 2"))
+        assertEquals("let n = 2", files["quiz.js"]!!.value.text)
+        files.stored(lesson.code, lesson.others + mapOf("quiz.js" to "let n = 2", "lesson.html" to "<p>theirs</p>"))
+        assertEquals("<p>2</p>", files.current.value.text)
+        assertTrue(files.said()!!, files.said()!!.startsWith("lesson.html changed elsewhere"))
+        files.current.undo()
+        assertEquals("<p>1</p>", files.current.value.text)
+    }
+
+    /** Its name was taken out of the @web line by hand and saved: it leaves the editor, and is there again once the line names it. */
+    @Test
+    fun aWebFileThatTheSavedMainFileDoesntNameLeaves() {
+        val files = of(lesson)
+        val code = "-- @modules quiz\n-- @web quiz.js"
+        files.type("lesson.html", "<p>2</p>")
+        files.type(null, code)
+        files.open("lesson.html")
+        val sent = files.toSave()
+        files.saved(sent, done("quiz", "quiz.js").copy(main = code))
+        assertEquals(listOf("quiz", "quiz.js"), files.names)
+        assertNull(files.open)
+        files.stored(lesson.code, lesson.others + ("lesson.html" to "<p>2</p>"))
+        assertEquals(listOf("quiz", "lesson.html", "quiz.js"), files.names)
+        assertEquals("<p>2</p>", files["lesson.html"]!!.value.text)
     }
 
     @Test

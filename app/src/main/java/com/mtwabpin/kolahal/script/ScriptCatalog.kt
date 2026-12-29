@@ -443,7 +443,7 @@ class ScriptCatalog(private val context: Context) {
         ) throw IllegalStateException("${e.name} needs Kolahal ${ScriptMeta.requires(code)}")
         val existing = repo.byName(e.name)
         // Recorded as soon as the code and its files are in place: what comes after can fail without making it an edited copy.
-        fun placed() = record(e.name, Origin(e.stamp, code, e.source, PluginModules.texts(files, e.lang)).text())
+        fun placed() = record(e.name, Origin(e.stamp, code, e.source, PluginModules.texts(files, e.lang), files.filterKeys(PluginPack::isWeb)).text())
         val script = if (existing == null) {
             ScriptNames.clash(context, e.name)?.let { throw IllegalStateException(it) }
             repo.create(e.name, e.lang, code, enabled = false, serviceSeen = serviceSeen, files = files).also { s ->
@@ -531,10 +531,12 @@ class ScriptCatalog(private val context: Context) {
     /**
      * A copy installed from here: its entry's [Entry.stamp] then ([sha256]) and the [code] installed, and the [source] it came
      * from. A record from before sources has no source: it came from kolahal-scripts. [modules]: those installed with it, text
-     * by name; without any, the record says nothing of them. [undone]: the version that the user undid ([UndoneUpdate]).
+     * by name; without any, the record says nothing of them. [web]: the same for its web files. A record from before the editor
+     * opened them has none, also of a plugin that brought some ([recordWeb]). [undone]: the version that the user undid ([UndoneUpdate]).
      */
     internal data class Origin(
-        val sha256: String, val code: String, val source: String, val modules: Map<String, String> = emptyMap(), val undone: String? = null,
+        val sha256: String, val code: String, val source: String, val modules: Map<String, String> = emptyMap(),
+        val web: Map<String, String> = emptyMap(), val undone: String? = null,
     ) {
         /** As it is stored ([originIn]). */
         fun text(): String = Json.stringify(
@@ -543,12 +545,31 @@ class ScriptCatalog(private val context: Context) {
                 put("code", code)
                 put("source", source)
                 if (modules.isNotEmpty()) put("modules", modules)
+                if (web.isNotEmpty()) put("web", web)
                 putAll(UndoneUpdate.field(undone))
             }
         )
 
-        /** Whether you changed [s] since it was installed: its main file, or one of its modules. */
-        fun edited(s: Script): Boolean = s.code != code || s.modules != modules
+        /** Whether you changed [s] since it was installed: its main file, one of its modules, or one of its web files, if the record has them. */
+        fun edited(s: Script): Boolean = s.code != code || s.modules != modules || web.isNotEmpty() && s.web != web
+    }
+
+    /**
+     * To be called before a web file of the plugin [name] is changed in the editor. The record of a copy installed before the
+     * editor opened web files doesn't have them. Nobody could change them until now, so those here are the ones installed, and
+     * they are recorded as that: from then on the copy counts as edited when they differ ([Origin.edited]). Throws when that
+     * can't be stored, as an update would then write over the change.
+     */
+    fun recordWeb(name: String) {
+        val origin = origin(name)?.takeIf { it.web.isEmpty() } ?: return
+        val web = webOf(name, origin).ifEmpty { return }
+        if (!records.edit().putString("installed:$name", origin.copy(web = web).text()).commit()) throw IOException("the phone's storage can't be written")
+    }
+
+    /** The web files that [name] was installed with, [origin]: those recorded, else those here that the code installed names ([recordWeb]). */
+    private fun webOf(name: String, origin: Origin): Map<String, String> = origin.web.ifEmpty {
+        val named = ScriptMeta.web(origin.code)
+        if (named.isEmpty()) emptyMap() else PluginPack.all(context, name).filterKeys { it in named }
     }
 
     /** What was installed from here under [name], if anything. [PluginUpdates] reads it too. */
@@ -564,11 +585,12 @@ class ScriptCatalog(private val context: Context) {
         return fetch(latest)
     }
 
-    /** The modules that go with [sourceCode], text by name: those installed, or the ones of [latest]. */
-    fun sourceModules(name: String, latest: Entry?, fetch: (Entry, PackFile) -> String = { e, f -> download(e, f) }): Map<String, String> {
+    /** The modules and web files that go with [sourceCode], text by name as in [Script.others]: those installed, or the ones of [latest]. */
+    fun sourceFiles(name: String, latest: Entry?, fetch: (Entry, PackFile) -> String = { e, f -> download(e, f) }): Map<String, String> {
         val origin = origin(name) ?: return emptyMap()
-        if (latest == null || latest.source != origin.source || latest.stamp == origin.sha256) return origin.modules
-        return PluginModules.texts(latest.modules.associate { it.name to fetch(latest, it) }, latest.lang)
+        if (latest == null || latest.source != origin.source || latest.stamp == origin.sha256) return origin.modules + webOf(name, origin)
+        val files = (latest.modules + latest.web).associate { it.name to fetch(latest, it) }
+        return PluginModules.texts(files, latest.lang) + files.filterKeys(PluginPack::isWeb)
     }
 
     /**
@@ -620,10 +642,15 @@ class ScriptCatalog(private val context: Context) {
                 m["sha256"]?.toString() ?: return null,
                 m["code"]?.toString() ?: return null,
                 m["source"]?.toString() ?: SOURCE,
-                (m["modules"] as? Map<*, *>).orEmpty().entries.associate { (name, text) -> name.toString() to text.toString() },
+                texts(m["modules"]),
+                texts(m["web"]),
                 UndoneUpdate.of(m),
             )
         }
+
+        /** The files a record has under one of its keys, [saved], text by name. */
+        private fun texts(saved: Any?): Map<String, String> =
+            (saved as? Map<*, *>).orEmpty().entries.associate { (name, text) -> name.toString() to text.toString() }
 
         /** The key of the added sources' addresses in [Stores.SCRIPT_SOURCES]. */
         private const val ADDED = "added"
@@ -663,6 +690,8 @@ class ScriptCatalog(private val context: Context) {
                 if (!known) return null
                 val path = "scripts/$plugin/$kind/" + if (kind == "shaders") "$name.${ShaderCatalog.EXT}" else listed
                 val size = (m["size"] as? Number)?.toLong() ?: return null
+                // One on the phone may be empty, as its text can be deleted there ([PluginPack.fits]).
+                if (kind == "web" && size < 1) return null
                 val sha = m["sha256"]?.toString()?.lowercase()?.takeIf(SHA::matches) ?: return null
                 if (m["path"] != path) return null
                 PackFile(name, path, size, sha)

@@ -80,7 +80,7 @@ undo  redo  ⇥  (  )  {  }  [  ]  "  '  =  .  ,  :  ;  #  -  ~  <  >  Ln
 - **Undo** and **redo** are the two curved arrows. They are dimmed when there is nothing to undo or redo.
 - `⇥` inserts two spaces.
 - `Ln` opens **Go to line**.
-- The button at the end of the row is for the plugin's [other code files](#several-files). It stays there while the symbols scroll.
+- The button at the end of the row is for the plugin's [other files](#several-files). It stays there while the symbols scroll.
 
 ## Several files
 
@@ -100,6 +100,21 @@ there again the next time you open the editor.
 When an error is in a module, tap its message, in the editor or in the log, to open that file at the line.
 
 Needs Kolahal 1.17.1.
+
+### Web files
+
+The [web files](/scripting/overview/#web-files-a-plugin-brings) a plugin brings, HTML, CSS, JavaScript and SVG, are in the **Files**
+menu too, after the modules. You can read, change and save them as any other file.
+Needs Kolahal 1.23.0.
+
+- A web file with the same name as a code file has its folder in front, such as `web/quiz.js`.
+- JavaScript is highlighted. HTML, CSS and SVG are plain text. Completions, inline docs and the checks are for the plugin's
+  code only.
+- An open page shows the change as soon as you save.
+- A plugin whose web file you changed counts as edited, so it isn't updated automatically.
+- Each can have 64 KB. One that is larger isn't saved, as with a module.
+- The editor can't add, rename or delete a web file. If you take a name out of the `@web` line, the file leaves the menu but
+  stays with the plugin. It is there again when you put the name back.
 
 ## Find and replace
 

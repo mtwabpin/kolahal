@@ -8,7 +8,7 @@ import org.json.JSONObject
 import java.io.File
 
 /**
- * The texts of a plugin's editor that its last save didn't write, in [file]: a module that is too large, or all of them when
+ * The texts of a plugin's editor that its last save didn't write, in [file]: one that is too large, or all of them when
  * one changed elsewhere or the save failed. So they are there when the plugin is opened in the editor again, also after its
  * window was swiped away. Each has the stored copy it was made from, as a save compares them ([SaveRequest.base]).
  *
@@ -17,21 +17,21 @@ import java.io.File
 internal class UnsavedTexts(private val file: File) {
     /** Makes [files] the ones that are kept. With none, nothing is. Throws when they can't be written; the ones before stay then. */
     fun keep(files: FilesToSave) {
-        if (files.main == null && files.modules.isEmpty()) {
+        if (files.main == null && files.others.isEmpty()) {
             file.delete()
             return
         }
-        val modules = JSONObject()
-        for ((name, request) in files.modules) modules.put(name, json(request))
-        Saving.file(file, JSONObject().put(MAIN, files.main?.let(::json)).put(MODULES, modules).toString())
+        val others = JSONObject()
+        for ((name, request) in files.others) others.put(name, json(request))
+        Saving.file(file, JSONObject().put(MAIN, files.main?.let(::json)).put(OTHERS, others).toString())
     }
 
     /** What is kept, or null for nothing. */
     fun read(): FilesToSave? = runCatching {
         if (!file.isFile) return null
         val all = JSONObject(file.readText())
-        val modules = all.getJSONObject(MODULES)
-        FilesToSave(all.optJSONObject(MAIN)?.let(::request), modules.keys().asSequence().associateWith { request(modules.getJSONObject(it)) })
+        val others = all.getJSONObject(OTHERS)
+        FilesToSave(all.optJSONObject(MAIN)?.let(::request), others.keys().asSequence().associateWith { request(others.getJSONObject(it)) })
     }.getOrNull()
 
     private fun json(request: SaveRequest) = JSONObject().put(TEXT, request.text).put(BASE, request.base)
@@ -39,7 +39,9 @@ internal class UnsavedTexts(private val file: File) {
 
     companion object {
         private const val MAIN = "main"
-        private const val MODULES = "modules"
+
+        /** The modules and web files. The word is from when there were only modules. */
+        private const val OTHERS = "modules"
         private const val TEXT = "text"
         private const val BASE = "base"
 

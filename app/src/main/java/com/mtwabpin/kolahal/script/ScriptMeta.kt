@@ -625,8 +625,15 @@ object ScriptMeta {
     private val webLine = Regex("""^\s*(--|//)\s*@web\b(.*)$""", RegexOption.MULTILINE)
 
     /** The names of the web files it brings with it, from its `@web` lines, as [shaders]: `lesson.html`. */
-    fun web(code: String): List<String> =
-        webLine.findAll(code).flatMap { usesNames(it.groupValues[2]) }.filter(PluginPack::isWeb).distinct().toList()
+    fun web(code: String): List<String> = webWords(code).filter(PluginPack::isWeb)
+
+    /** The words on the `@web` lines of [code]. */
+    private fun webWords(code: String): List<String> =
+        webLine.findAll(code).flatMap { usesNames(it.groupValues[2]) }.distinct().toList()
+
+    /** [code] with its `@web` lines naming [names], as [withModules]. */
+    fun withWeb(code: String, lang: ScriptLang, names: List<String>): String =
+        withNames(code, lang, "web", webLine, names + (webWords(code) - web(code).toSet() - names.toSet()))
 
     private val modulesLine = Regex("""^\s*(--|//)\s*@modules\b(.*)$""", RegexOption.MULTILINE)
 
@@ -653,15 +660,18 @@ object ScriptMeta {
      * is, and the others go. Without one, the line comes after the header's last one. No [names]: no line. A word there that
      * [modules] doesn't take, such as a ninth name, stays at the end.
      */
-    fun withModules(code: String, lang: ScriptLang, names: List<String>): String {
+    fun withModules(code: String, lang: ScriptLang, names: List<String>): String =
+        withNames(code, lang, "modules", modulesLine, names + (modulesWords(code) - modules(code).toSet() - names.toSet()))
+
+    /** [code] with the `@[key]` lines of its header, which [found] matches, as one line with [words] ([withModules]). */
+    private fun withNames(code: String, lang: ScriptLang, key: String, found: Regex, words: List<String>): String {
         val mark = if (lang == ScriptLang.LUA) "--" else "//"
-        val words = names + (modulesWords(code) - modules(code).toSet() - names.toSet())
-        val line = if (words.isEmpty()) null else "$mark @modules ${words.joinToString(", ")}"
+        val line = if (words.isEmpty()) null else "$mark @$key ${words.joinToString(", ")}"
         val lines = code.split("\n")
         val size = headerSize(lines)
         // A file with Windows line endings keeps them.
         val end = if (lines.first().endsWith("\r")) "\r" else ""
-        val at = lines.take(size).indexOfFirst { modulesLine.containsMatchIn(it.removeSuffix("\r")) }
+        val at = lines.take(size).indexOfFirst { found.containsMatchIn(it.removeSuffix("\r")) }
         if (at < 0) {
             if (line == null) return code
             val last = lines.take(size).indexOfLast { headerLine.containsMatchIn(it) }
@@ -669,7 +679,7 @@ object ScriptMeta {
         }
         return lines.mapIndexedNotNull { i, text ->
             when {
-                i >= size || !modulesLine.containsMatchIn(text.removeSuffix("\r")) -> text
+                i >= size || !found.containsMatchIn(text.removeSuffix("\r")) -> text
                 i == at && line != null -> line + if (text.endsWith("\r")) "\r" else ""
                 else -> null
             }

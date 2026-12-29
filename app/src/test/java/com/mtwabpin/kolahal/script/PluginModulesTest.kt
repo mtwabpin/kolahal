@@ -405,6 +405,53 @@ class PluginModulesTest {
         assertEquals(listOf("weather.lua", "modules/icons.lua"), PluginModules.compare(script("$main-- x", modules - "icons"), main, modules).map { it.file })
     }
 
+    /** A web file you changed counts as a module does, and Compare shows it. An install, and a record without web files, make no edit. */
+    @Test
+    fun anEditedWebFileIsAnEdit() {
+        val code = "$main-- @web lesson.html, quiz.js"
+        val modules = mapOf("forecast" to "return 1", "icons" to "return {}")
+        val web = mapOf("lesson.html" to "<p>1</p>", "quiz.js" to "let n = 1")
+        val here = script(code, modules).copy(web = web)
+        val yours = here.copy(web = web + ("lesson.html" to "<p>2</p>"))
+        val origin = ScriptCatalog.Origin(sha, code, ScriptCatalog.SOURCE, modules, web)
+        assertFalse(origin.edited(here))
+        assertTrue(origin.edited(yours))
+        assertTrue("one is gone", origin.edited(here.copy(web = web - "quiz.js")))
+        assertEquals(origin, ScriptCatalog.originIn(origin.text()))
+        assertTrue(here.allCode != yours.allCode)
+
+        // As Kolahal recorded it before the editor opened web files.
+        val old = ScriptCatalog.originIn(origin.copy(web = emptyMap()).text())!!
+        assertFalse(old.text(), "\"web\"" in old.text())
+        assertFalse(old.edited(here))
+        assertTrue("the code counts as ever", old.edited(here.copy(code = "$code-- mine")))
+
+        assertEquals(listOf("web/lesson.html"), PluginModules.compare(yours, code, modules + web).map { it.file })
+        assertEquals(emptyList<String>(), PluginModules.compare(here, code, modules + web).map { it.file })
+    }
+
+    /** A web file's name always has a dot and a module's never has, so the editor keeps both by name. */
+    @Test
+    fun aWebFileIsNeverTakenForAModule() {
+        for (name in listOf("lesson.html", "a.css", "quiz.js", "9.svg")) {
+            assertTrue(name, PluginPack.isWeb(name) && !PluginPack.isModuleName(name))
+            assertEquals(name, PluginPack.editorFile(name, ScriptLang.JS))
+        }
+        for (name in listOf("quiz", "js", "html")) {
+            assertTrue(name, PluginPack.isModuleName(name) && !PluginPack.isWeb(name))
+            assertEquals("modules/$name.js", PluginPack.editorFile(name, ScriptLang.JS))
+        }
+    }
+
+    /** The @web line is written as the @modules line is: other words on it stay. */
+    @Test
+    fun theWebLineIsWrittenAnew() {
+        val lua = ScriptLang.LUA
+        assertEquals("-- @web a.html, b.js\nlog(1)", ScriptMeta.withWeb("-- @web a.html\nlog(1)", lua, listOf("a.html", "b.js")))
+        assertEquals("// @web a.html\nlog(1)", ScriptMeta.withWeb("log(1)", ScriptLang.JS, listOf("a.html")))
+        assertEquals("-- @web b.js, x.png\nlog(1)", ScriptMeta.withWeb("-- @web a.html, x.png\nlog(1)", lua, listOf("b.js")))
+    }
+
     /** The same main file with other modules is other code: it arrives switched off, as replaced code does. */
     @Test
     fun otherModulesAreChangedCode() {

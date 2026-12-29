@@ -732,9 +732,9 @@ class ScriptActions(
         scriptCatalog.sourceCode(name, latest) { e -> sharedCode.getOrPut(e.sha256) { scriptCatalog.download(e) } }
     }
 
-    /** The modules that go with [sourceCode] ([ScriptCatalog.sourceModules]), downloaded once too. */
-    suspend fun sourceModules(name: String, latest: ScriptCatalog.Entry?): Map<String, String> = withContext(Dispatchers.IO) {
-        scriptCatalog.sourceModules(name, latest) { e, f -> sharedCode.getOrPut(f.sha256) { scriptCatalog.download(e, f) } }
+    /** The modules and web files that go with [sourceCode] ([ScriptCatalog.sourceFiles]), downloaded once too. */
+    suspend fun sourceFiles(name: String, latest: ScriptCatalog.Entry?): Map<String, String> = withContext(Dispatchers.IO) {
+        scriptCatalog.sourceFiles(name, latest) { e, f -> sharedCode.getOrPut(f.sha256) { scriptCatalog.download(e, f) } }
     }
 
     /** The text of each file that [e] brings, by its name: downloaded once too. */
@@ -825,7 +825,7 @@ class ScriptActions(
 
     /** Undo of an install: deletes [s], unless its place was taken or its code changed since. */
     private fun takeBack(s: Script) = io {
-        if (scripts.byId(s.id)?.let { it.name == s.name && it.code == s.code && it.modules == s.modules } == true) {
+        if (scripts.byId(s.id)?.let { it.name == s.name && it.allCode == s.allCode } == true) {
             scripts.delete(s.id)
             listReads.read()
             notice("Deleted ${s.name}")
