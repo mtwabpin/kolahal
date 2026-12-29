@@ -232,6 +232,38 @@ class NoteListsTest {
         assertEquals(17, look.shown(text.indexOf("end")))
     }
 
+    /** The editor makes the look at each key, on the main thread: a long checklist takes no longer for each item. */
+    @Test(timeout = 5_000)
+    fun aChecklistOfThousandsIsShownAtOnce() {
+        val count = 20_000
+        val text = "- [ ] a\n".repeat(count).trimEnd()
+        repeat(10) {
+            val look = NoteLists.look(text)
+            assertEquals(count, look.boxes.size)
+            // Each item shows as its box, its word and its line break.
+            assertEquals(NoteLists.Box((count - 1) * 8, (count - 1) * 3, false, "a"), look.boxes.last())
+        }
+    }
+
+    /** A box keeps its key while its item is the same one, wherever the text moves it. */
+    @Test
+    fun aBoxIsTheSameAsTheTextChanges() {
+        val keys = NoteLists.BoxKeys()
+        fun of(text: String) = keys.of(NoteLists.look(text).boxes)
+        val (milk, eggs, bread) = of("- [ ] milk\n- [ ] eggs\n- [ ] bread")
+        assertEquals(3, setOf(milk, eggs, bread).size)
+        // A line over the list, a check, and a word typed in an item.
+        assertEquals(listOf(milk, eggs, bread), of("Shop\n- [ ] milk\n- [ ] eggs\n- [ ] bread"))
+        assertEquals(listOf(milk, eggs, bread), of("Shop\n- [ ] milk\n- [x] eggs\n- [ ] bread"))
+        assertEquals(listOf(milk, eggs, bread), of("Shop\n- [ ] milk\n- [x] six eggs\n- [ ] bread"))
+        // An item that comes gets a key of its own, and one that goes takes its key with it.
+        val four = of("Shop\n- [ ] milk\n- [ ] tea\n- [x] six eggs\n- [ ] bread")
+        assertEquals(listOf(milk, eggs, bread), four - four[1])
+        assertEquals(4, four.toSet().size)
+        assertEquals(listOf(four[1], eggs, bread), of("Shop\n- [ ] tea\n- [x] six eggs\n- [ ] bread"))
+        assertEquals(emptyList<Int>(), of("Shop"))
+    }
+
     @Test
     fun anEmptyChecklistItemAtTheEndStillHasItsLine() {
         val text = "a\n- [ ] "

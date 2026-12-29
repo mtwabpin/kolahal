@@ -282,8 +282,9 @@ object NoteLists {
     ) {
         /** Where offset [offset] of the text is in the text shown. */
         fun shown(offset: Int): Int {
-            var before = 0
-            while (before < checklistEnds.size && checklistEnds[before] <= offset) before++
+            // How many markers end at or before it. They are in order, and [look] asks for each item.
+            val at = checklistEnds.binarySearch(offset)
+            val before = if (at >= 0) at + 1 else -at - 1
             return offset - before * (UNCHECKED.length - 1)
         }
     }
@@ -293,6 +294,37 @@ object NoteLists {
 
     /** A checklist item's box: its line's start in the text, its marker's offset in the text shown, its state and words. */
     data class Box(val line: Int, val shown: Int, val checked: Boolean, val words: String)
+
+    /**
+     * A key for each checklist item's box, which an item keeps as the text changes: a box whose place in the text
+     * moved is the same box, and one that came is new. Items are told by their words from both ends of the list;
+     * those between, whose words were typed in, by their order.
+     */
+    class BoxKeys {
+        private var boxes = emptyList<Box>()
+        private var keys = emptyList<Int>()
+        private var next = 0
+
+        /** The keys of [now], the text's boxes after a change. */
+        fun of(now: List<Box>): List<Int> {
+            val was = boxes
+            val old = keys
+            val most = minOf(was.size, now.size)
+            var head = 0
+            while (head < most && was[head].words == now[head].words) head++
+            var tail = 0
+            while (tail < most - head && was[was.size - 1 - tail].words == now[now.size - 1 - tail].words) tail++
+            boxes = now
+            keys = List(now.size) { i ->
+                when {
+                    i >= now.size - tail -> old[was.size - now.size + i]
+                    i < was.size - tail -> old[i]
+                    else -> next++
+                }
+            }
+            return keys
+        }
+    }
 
     /** Zero-width space: what a checklist marker and the line breaks around its item show as. */
     const val HIDDEN = '\u200B'

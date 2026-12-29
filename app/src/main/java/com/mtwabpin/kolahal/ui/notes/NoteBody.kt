@@ -174,9 +174,12 @@ private fun ChecklistBoxes(
     val density = LocalDensity.current
     val top = with(density) { padding.calculateTopPadding().toPx() }
     val bottom = with(density) { padding.calculateBottomPadding().toPx() }
+    // Not by a box's place in the text: a letter typed over the list moves every one under it.
+    val known = remember { NoteLists.BoxKeys() }
+    val keys = remember(boxes) { known.of(boxes) }
     Layout(
         content = {
-            for (box in boxes) key(box.line) {
+            boxes.forEachIndexed { i, box -> key(keys[i]) {
                 Checkbox(
                     checked = box.checked,
                     onCheckedChange = { onToggle(box.line) },
@@ -184,7 +187,7 @@ private fun ChecklistBoxes(
                         .semantics { contentDescription = box.words.ifBlank { "Checklist item" } }
                         .testTag("note-check"),
                 )
-            }
+            } }
         },
         // Drawn only over the field's text, as its text is.
         modifier = modifier.drawWithContent { clipRect(top = top, bottom = size.height - bottom) { this@drawWithContent.drawContent() } },
