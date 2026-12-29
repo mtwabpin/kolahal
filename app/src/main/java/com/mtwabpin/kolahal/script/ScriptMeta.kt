@@ -115,13 +115,15 @@ object ScriptMeta {
         if (modules.isEmpty()) parse(code)
         else synchronized(parsed) { parsed.getOrPut(code to modules) { Parsed(code, modules.values) } }
 
-    private val command = Regex("""^\s*(--|//)\s*@command\b""", RegexOption.MULTILINE)
-    private val desc = Regex("""^\s*(--|//)[ \t]*@desc[ \t]+(.+)$""", RegexOption.MULTILINE)
-    private val usageLine = Regex("""^\s*(--|//)\s*@usage\b[ \t]*(.*)$""", RegexOption.MULTILINE)
+    // The header's patterns look for spaces and tabs, not \s: that takes line ends too, and in a file of blank lines each search would
+    // run to the end of them from every line.
+    private val command = Regex("""^[ \t]*(--|//)[ \t]*@command\b""", RegexOption.MULTILINE)
+    private val desc = Regex("""^[ \t]*(--|//)[ \t]*@desc[ \t]+(.+)$""", RegexOption.MULTILINE)
+    private val usageLine = Regex("""^[ \t]*(--|//)[ \t]*@usage\b[ \t]*(.*)$""", RegexOption.MULTILINE)
     private val argRef = Regex("""\b(args|argline)\b""")
-    private val on = Regex("""^\s*(--|//)\s*@on\b(.*)$""", RegexOption.MULTILINE)
-    private val usesLine = Regex("""^\s*(--|//)\s*@uses\b(.*)$""", RegexOption.MULTILINE)
-    private val notifyLine = Regex("""^\s*(--|//)\s*@notify\b""", RegexOption.MULTILINE)
+    private val on = Regex("""^[ \t]*(--|//)[ \t]*@on\b(.*)$""", RegexOption.MULTILINE)
+    private val usesLine = Regex("""^[ \t]*(--|//)[ \t]*@uses\b(.*)$""", RegexOption.MULTILINE)
+    private val notifyLine = Regex("""^[ \t]*(--|//)[ \t]*@notify\b""", RegexOption.MULTILINE)
     private val spaces = Regex("\\s+")
 
     /**
@@ -226,7 +228,7 @@ object ScriptMeta {
     /** What a script can take from another app's share menu, with `@share` ([PluginShare]). */
     val SHARES = listOf("text", "link", "image")
 
-    private val shareLine = Regex("""^\s*(--|//)\s*@share\b(.*)$""", RegexOption.MULTILINE)
+    private val shareLine = Regex("""^[ \t]*(--|//)[ \t]*@share\b(.*)$""", RegexOption.MULTILINE)
 
     /**
      * The kinds on its `@share` lines, of [SHARES]. Unknown words are ignored. None for a script with a
@@ -358,7 +360,7 @@ object ScriptMeta {
     /** `@connects *`: any address, for a script that fetches the addresses you give it. */
     const val ANY_HOST = "*"
 
-    private val connectsLine = Regex("""^\s*(--|//)\s*@connects\b(.*)$""", RegexOption.MULTILINE)
+    private val connectsLine = Regex("""^[ \t]*(--|//)[ \t]*@connects\b(.*)$""", RegexOption.MULTILINE)
     private val hostName = Regex("""^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$""")
 
     /**
@@ -495,7 +497,7 @@ object ScriptMeta {
     private fun valueRegex(name: String): Regex =
         valueRegexes.getOrPut(name) {
             Regex(
-                """^\s*(--|//)\s*@$name\b[ \t]*(.*)$""",
+                """^[ \t]*(--|//)[ \t]*@$name\b[ \t]*(.*)$""",
                 RegexOption.MULTILINE
             )
         }
@@ -514,7 +516,7 @@ object ScriptMeta {
         }
     }
 
-    private val secretLine = Regex("""^\s*(--|//)\s*@secret\b[ \t]*(.*)$""", RegexOption.MULTILINE)
+    private val secretLine = Regex("""^[ \t]*(--|//)[ \t]*@secret\b[ \t]*(.*)$""", RegexOption.MULTILINE)
     private val secretName = Regex("^[A-Za-z][A-Za-z0-9_]{0,39}$")
 
     // After the name come the sites, joined by commas (spaces around them allowed), then the description.
@@ -546,7 +548,7 @@ object ScriptMeta {
         val field: FormField? = null,
     )
 
-    private val optionLine = Regex("""^\s*(--|//)\s*@option\b[ \t]*(.*)$""", RegexOption.MULTILINE)
+    private val optionLine = Regex("""^[ \t]*(--|//)[ \t]*@option\b[ \t]*(.*)$""", RegexOption.MULTILINE)
     private val optionName = Regex("^[A-Za-z][A-Za-z0-9_]{0,31}$")
     private val optionRest = Regex("^(\"[^\"]*\"|\\S+)\\s*(.*)$")
 
@@ -579,7 +581,7 @@ object ScriptMeta {
     /** `@widget stat 2x1`: the script has a widget of this [kind]. [size] is the size it gets when placed. */
     data class Widget(val kind: WidgetKind, val size: WidgetSize)
 
-    private val widgetLine = Regex("""^\s*(--|//)\s*@widget\b[ \t]*(.*)$""", RegexOption.MULTILINE)
+    private val widgetLine = Regex("""^[ \t]*(--|//)[ \t]*@widget\b[ \t]*(.*)$""", RegexOption.MULTILINE)
 
     /**
      * The script's `@widget <kind> [<size>]` line. The first such line counts.
@@ -596,7 +598,7 @@ object ScriptMeta {
         return Widget(kind, WidgetSize.named(words.getOrNull(1)) ?: kind.size)
     }
 
-    private val pageLine = Regex("""^\s*(--|//)\s*@page\b[ \t]*(.*)$""", RegexOption.MULTILINE)
+    private val pageLine = Regex("""^[ \t]*(--|//)[ \t]*@page\b[ \t]*(.*)$""", RegexOption.MULTILINE)
 
     /**
      * The arguments of the script's `@page [<args>]` line, which `gui <name>` runs it with to open its
@@ -609,20 +611,20 @@ object ScriptMeta {
     /** Whether the script has a page: a `@page` line ([page]), or a call of `page.show`. */
     fun hasPage(code: String): Boolean = page(code) != null || pageShowRef.containsMatchIn(bare(code))
 
-    private val givesLine = Regex("""^\s*(--|//)\s*@gives\b(.*)$""", RegexOption.MULTILINE)
+    private val givesLine = Regex("""^[ \t]*(--|//)[ \t]*@gives\b(.*)$""", RegexOption.MULTILINE)
 
     /** The names of the values it gives shaders with `shader.give` ([ShaderValues]), from its `@gives` lines: at most [ShaderValues.MAX]. */
     fun gives(code: String): List<String> =
         givesLine.findAll(code).flatMap { usesNames(it.groupValues[2]) }
             .filter(ShaderValues.NAME::matches).distinct().take(ShaderValues.MAX).toList()
 
-    private val shadersLine = Regex("""^\s*(--|//)\s*@shaders\b(.*)$""", RegexOption.MULTILINE)
+    private val shadersLine = Regex("""^[ \t]*(--|//)[ \t]*@shaders\b(.*)$""", RegexOption.MULTILINE)
 
     /** The names of the shaders it brings with it, from its `@shaders` lines ([PluginPack]). A word that can't be a shader's name is left out. */
     fun shaders(code: String): List<String> =
         shadersLine.findAll(code).flatMap { usesNames(it.groupValues[2]) }.filter(PluginPack::isShader).distinct().toList()
 
-    private val webLine = Regex("""^\s*(--|//)\s*@web\b(.*)$""", RegexOption.MULTILINE)
+    private val webLine = Regex("""^[ \t]*(--|//)[ \t]*@web\b(.*)$""", RegexOption.MULTILINE)
 
     /** The names of the web files it brings with it, from its `@web` lines, as [shaders]: `lesson.html`. */
     fun web(code: String): List<String> = webWords(code).filter(PluginPack::isWeb)
@@ -635,7 +637,7 @@ object ScriptMeta {
     fun withWeb(code: String, lang: ScriptLang, names: List<String>): String =
         withNames(code, lang, "web", webLine, names + (webWords(code) - web(code).toSet() - names.toSet()))
 
-    private val modulesLine = Regex("""^\s*(--|//)\s*@modules\b(.*)$""", RegexOption.MULTILINE)
+    private val modulesLine = Regex("""^[ \t]*(--|//)[ \t]*@modules\b(.*)$""", RegexOption.MULTILINE)
 
     /**
      * How many of [lines], a plugin's from its first one on, are its header: comments and empty lines, up to the code. The

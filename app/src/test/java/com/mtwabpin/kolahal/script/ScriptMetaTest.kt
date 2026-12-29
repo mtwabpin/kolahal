@@ -775,4 +775,13 @@ class ScriptMetaTest {
         val first = codes.map(ScriptMeta::parse)
         codes.map(ScriptMeta::parse).forEachIndexed { i, again -> assertSame(first[i], again) }
     }
+
+    /** The most a source may serve, nearly all of it blank lines: read at once, not line by line to the end of the file. */
+    @Test(timeout = 5_000)
+    fun aFileOfBlankLinesIsReadAtOnce() {
+        val code = "-- @uses internet\n" + "\n".repeat(64_000) + "  -- @connects example.com\nlog(1)"
+        val meta = ScriptMeta.parse(code)
+        assertEquals(setOf("internet"), meta.uses.toSet())
+        assertEquals(listOf("example.com"), meta.connects.hosts)
+    }
 }
