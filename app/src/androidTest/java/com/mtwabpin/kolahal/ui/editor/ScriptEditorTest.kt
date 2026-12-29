@@ -4,6 +4,9 @@ package com.mtwabpin.kolahal.ui.editor
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.PixelMap
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -12,6 +15,7 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasContentDescription
@@ -23,6 +27,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
@@ -42,7 +47,9 @@ import com.mtwabpin.kolahal.terminal.OneFileEdits
 import com.mtwabpin.kolahal.ui.theme.KolahalTheme
 import com.mtwabpin.kolahal.ui.theme.Palettes
 import com.mtwabpin.kolahal.ui.theme.Term
+import com.mtwabpin.kolahal.waitForText
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -63,13 +70,14 @@ class ScriptEditorTest {
     private fun show(
         code: String = script.code,
         changed: String? = null,
-        saveFails: Throwable? = null
+        saveFails: Throwable? = null,
+        jumpToLine: Int? = null,
     ) {
         compose.setContent {
             KolahalTheme {
                 ScriptEditor(
                     script = script.copy(code = code),
-                    jumpToLine = null,
+                    jumpToLine = jumpToLine,
                     lastRun = lastRun,
                     lastStatus = status,
                     edits = OneFileEdits(save = { CodeSave.Done(changed) }) { args, event ->
@@ -368,6 +376,73 @@ class ScriptEditorTest {
         )
         val back = scrolled().first
         assertTrue("the cursor is in view again: $back of $max", back < max / 2)
+    }
+
+    // ---- large texts ----------------------------------------------------------------------
+
+    /** The picture of the editor as it shows. */
+    private fun pixels(): PixelMap = compose.onRoot().captureToImage().toPixelMap()
+
+    /** Types [query] in the find bar and waits for its [count]. */
+    private fun find(query: String, count: String) {
+        compose.onNodeWithContentDescription("Find").performClick()
+        compose.onNodeWithTag("find").performTextInput(query)
+        compose.waitForText(count, ms = 15_000)
+        compose.waitForIdle()
+    }
+
+    /** One line of 4,000 characters above 300 short ones: too wide and too tall together for one of Compose's sizes. */
+    private val longAndWide = "local s = '" + "x".repeat(4_000) + "'\n" + List(300) { "local x$it = $it" }.joinToString("\n")
+
+    @Test
+    fun findWorksInALongTextWithAWideLine() {
+        show(longAndWide)
+        compose.waitForIdle()
+        find("x299", "1/1")
+        assertEquals(longAndWide.count { it == '\n' } + 1, codeLayout().lineCount)
+    }
+
+    @Test
+    fun aJumpToALineWorksInALongTextWithAWideLine() {
+        show(longAndWide, jumpToLine = 200)
+        compose.waitUntil(15_000) { scrolled().first > 0f }
+        compose.waitForIdle()
+        assertEquals(longAndWide.count { it == '\n' } + 1, codeLayout().lineCount)
+    }
+
+    /** Every match has its mark behind it, not only the selected one. */
+    @Test
+    fun findMarksEachMatch() {
+        val code = "apple\napple\napple"
+        show(code)
+        compose.waitForIdle()
+        val before = pixels()
+        find("apple", "1/3")
+        val after = pixels()
+        val at = compose.onNodeWithTag("editor").fetchSemanticsNode().positionInRoot
+        for (start in listOf(0, 6, 12)) {
+            // Right under the line's top, above its letters.
+            val spot = codeLayout().getPathForRange(start, start + 5).getBounds().let { Offset(it.center.x, it.top + 2) } + at
+            fun PixelMap.there() = this[spot.x.toInt(), spot.y.toInt()]
+            assertNotEquals("the match at $start", before.there(), after.there())
+        }
+    }
+
+    /** A text taller than Compose can measure a child at (262,143 px) opens, and has its line numbers down to its end. */
+    @Test
+    fun aTextOfManyLinesOpensWithItsNumbers() {
+        val code = List(12_000) { "x = $it" }.joinToString("\n")
+        show(code)
+        compose.waitUntil(30_000) { codeLayout().size.height > 262_143 }
+        scrollCodeBy(codeLayout().size.height.toFloat())
+        compose.waitForIdle()
+        val (end, max) = scrolled()
+        assertEquals("scrolled to the end", max, end)
+        val image = pixels()
+        val left = compose.onNodeWithTag("editor").fetchSemanticsNode().positionInRoot.x.toInt()
+        val rows = bounds("editor-title").bottom.toInt() + 1 until bounds("editor-fab").top.toInt()
+        val colors = rows.flatMap { y -> (0 until left).map { x -> image[x, y] } }.toSet()
+        assertTrue("a number beside the last lines", colors.size > 1)
     }
 
     // ---- the floating button --------------------------------------------------------------

@@ -141,7 +141,7 @@ private val SYMBOLS = listOf(
  * Compose can't lay out a fixed width of 262,143 pixels or more (it keeps a size in 18 bits), and
  * one very long line (minified JSON, a data file) would be wider than that.
  */
-private const val MAX_FIELD_PX = 250_000f
+internal const val MAX_FIELD_PX = 250_000f
 
 /**
  * A text with a line longer than this gets the widest field ([MAX_FIELD_PX]) without being measured:
@@ -845,7 +845,8 @@ private fun LineNumbers(
             .layout { measurable, _ ->
                 val width = maxOf(28.dp.roundToPx(), numberPx + 16.dp.roundToPx())
                 val height = layout()?.size?.height ?: 0
-                val placeable = measurable.measure(Constraints.fixed(width, height))
+                // No height here: Compose can't measure at 262,143 px or more. The numbers are drawn past it.
+                val placeable = measurable.measure(Constraints.fixed(width, 0))
                 layout(width, height) { placeable.place(0, 0) }
             }
             .drawBehind {

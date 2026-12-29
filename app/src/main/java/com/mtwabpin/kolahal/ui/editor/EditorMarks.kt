@@ -1,7 +1,6 @@
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.editor
 
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -35,11 +34,13 @@ internal class MatchHighlights(val starts: IntArray, val length: Int, val curren
  * match, or the flash going out, draws again and does not lay the whole text out again.
  * - Each match has a light wash. The current one is stronger, with an outline.
  * - The flashed line's band is drawn at [flashAlpha], as it fades out.
+ * - The marks take no height of their own and are drawn past their bounds: Compose can't measure a child at the size
+ *   of a text that is both long and wide ([MAX_FIELD_PX]).
  * - Offsets can be briefly out of date while matches are found again after an edit: those past the
  *   end are left out.
  */
 @Composable
-internal fun BoxScope.EditorMarks(
+internal fun EditorMarks(
     highlights: MatchHighlights?,
     flashLine: Int?,
     flashAlpha: () -> Float,
@@ -52,7 +53,6 @@ internal fun BoxScope.EditorMarks(
     val flash = Term.error.copy(alpha = 0.25f)
     Spacer(
         Modifier
-            .matchParentSize()
             .testTag("editor-marks")
             .semantics {
                 this[MarkedMatches] =
