@@ -143,16 +143,6 @@ ships (the release notes then say what changed).
   Measure the frame after Done on a phone first; if it is under 16 ms, drop this.
 - Remark:
 
-** TODO [#B] The music bar's wave is drawn on every frame while music plays  :perf:home:
-- =ui/home/NowPlayingLine.kt= (=WaveTrack=): the wave moves 16 dp in 1.2 s, and its phase changes on
-  every frame of the display, 60 to 120 times a second, for as long as music plays and the log is
-  in front.
-- What you'd see: nothing; it costs battery, and a 120 Hz screen can't slow down meanwhile.
-- Done on 23 November: the path is reused, and the wave stands still under a full-screen screen.
-- Left, a choice about the look: at about 40 frames a second each step is under a pixel on most
-  phones, and 30 gives steps of about 1.2 pixels.
-- Remark:
-
 ** TODO [#B] Every process start sets every timer again  :perf:
 - Done on 23 November 2026: reminders and script times are set once in a process. At boot and
   after an update the boot receiver waits for the run that has started and doesn't repeat it
@@ -257,6 +247,13 @@ ships (the release notes then say what changed).
   closes the Notes editor and tells the window that notes changed.
 - To decide: (1) or (2); and with (1), a new note or a question.
 - Remark:
+
+** WAITING [#C] LuaJava stays at 4.1.0  :arch:
+- =gradle/libs.versions.toml= (=luajava=). Version 4.2.1 loses a list that is there twice in what Kolahal hands to a Lua
+  plugin; found on 28 December 2026, while the libraries were updated.
+- What you'd see with it: a plugin gets less than it asked for, without an error.
+- =ScriptEngineTest.aListThatIsThereTwiceArrivesTwice= fails with such a version. Try a newer one against that test
+  before anything else.
 
 ** TODO [#C] Restored app widgets need Add again, one by one  :appwidgets:backup:
 - =widgets/WidgetHost.kt=, the list read at start (=_widgets=, with =WidgetCodec.fromElsewhere= for a
