@@ -9,6 +9,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -45,6 +47,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.unit.Dp
@@ -285,6 +288,22 @@ class LogLineTest {
         assertEquals(listOf(e), copied.toList())
         assertTrue(deleted.isEmpty())
         compose.waitUntil(5_000) { bounds(e).left == 0.dp }
+    }
+
+    /** A line of thousands of rows is taller than Compose lets a part of a fixed height be: a swipe copies it all the same. */
+    @Test
+    fun aSwipeOnAVeryTallLineCopies() {
+        val e = entry(List(8_000) { "1" }.joinToString("\n"))
+        try {
+            Term.foldLines = 0
+            show { Column(Modifier.verticalScroll(rememberScrollState())) { Line(row(e)) } }
+            line(e).performTouchInput { swipe(Offset(left + 10f, 50f), Offset(right - 10f, 50f)) }
+            compose.waitUntil(30_000) { copied.isNotEmpty() }
+            assertEquals(listOf(e), copied.toList())
+            compose.waitUntil(30_000) { bounds(e).left == 0.dp }
+        } finally {
+            Term.foldLines = Keys.LOG_FOLD.default
+        }
     }
 
     /** Swiped left past a third, a line is deleted, and slides out of sight. */

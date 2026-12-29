@@ -74,6 +74,7 @@ import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -493,7 +494,14 @@ fun LogLine(
                 does.label(entry, right = swiped > 0),
                 style = Term.text.copy(color = if (does.destructive) Term.error else Term.prompt),
                 modifier = Modifier
-                    .matchParentSize()
+                    .align(Alignment.CenterStart)
+                    .fillMaxWidth()
+                    // Halfway down the line, with no height in it: matchParentSize asks for the line's height, and
+                    // Compose throws for that of a line of thousands of rows (MAX_LAYOUT_PX).
+                    .layout { measurable, constraints ->
+                        val label = measurable.measure(constraints.copy(minHeight = 0, maxHeight = Constraints.Infinity))
+                        layout(label.width, 0) { label.place(0, -label.height / 2) }
+                    }
                     .drawWithContent {
                         val s = swipe.value
                         clipRect(
@@ -503,7 +511,6 @@ fun LogLine(
                             this@drawWithContent.drawContent()
                         }
                     }
-                    .wrapContentHeight()
                     .padding(horizontal = 16.dp),
                 textAlign = if (swiped > 0) androidx.compose.ui.text.style.TextAlign.Left else androidx.compose.ui.text.style.TextAlign.Right,
             )
