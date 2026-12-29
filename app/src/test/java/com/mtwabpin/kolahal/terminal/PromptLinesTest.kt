@@ -34,6 +34,10 @@ class PromptLinesTest {
         assertTrue(carriesSecret("plugin secret weather OWM_KEY abc123"))
         assertTrue(carriesSecret("Plugins secrets weather OWM_KEY abc123"))
         assertFalse(carriesSecret("plugin secret weather OWM_KEY --clear"))
+        // `set` is for options, but a secret's name after it says what the next word is.
+        assertTrue(carriesSecret("plugin set weather owm_key abc123"))
+        assertFalse(carriesSecret("plugin set weather units metric"))
+        assertFalse(carriesSecret("plugin set weather OWM_KEY"))
     }
 
     /** A value where a name goes: with '=', without the secret's name, or without the plugin's. */

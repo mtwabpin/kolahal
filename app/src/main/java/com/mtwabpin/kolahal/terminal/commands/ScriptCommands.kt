@@ -1195,19 +1195,24 @@ class ScriptCommands(
         /** How many of the runs a plugin set `plugin list` names before it counts the rest. */
         private const val PLANNED_SHOWN = 3
 
+        /** The subcommands that keep a secret. */
+        internal val SECRET = setOf("secret", "secrets")
+
         /**
          * True for a line that contains a secret's value, or may: it is never logged.
          * - `plugin secret <name> <NAME> <value>` (or `script secret …`).
          * - One with a word that is no plugin or no `@secret` of it, as `plugin secret weather OWM_KEY=abc123`: that may be the value.
+         * - `plugin set <name> <NAME> <value>` with a secret's name: `set` is for its options, so nothing is set, but the value is there.
          *
          * [names]: the `@secret` names of a plugin, null when there is none of that name.
          */
         fun carriesSecret(line: String, names: (plugin: String) -> List<String>?): Boolean {
             // Split the line the same way the command will, so no kind of space can hide a word.
             val words = CommandParsing.tokenize(line.trim())
-            if (words.size < 3 || words[0].lowercase() !in setOf("plugin", "plugins", "script", "scripts") ||
-                words[1].lowercase() !in setOf("secret", "secrets")
-            ) return false
+            if (words.size < 3 || words[0].lowercase() !in setOf("plugin", "plugins", "script", "scripts")) return false
+            val sub = words[1].lowercase()
+            if (sub == "set") return words.size > 4 && names(words[2]).orEmpty().any { it.equals(words[3], ignoreCase = true) }
+            if (sub !in SECRET) return false
             if (words.size > 5 || (words.size == 5 && words[4] != "--clear")) return true
             val declared = names(words[2]) ?: return true
             return words.size > 3 && words[3] !in declared

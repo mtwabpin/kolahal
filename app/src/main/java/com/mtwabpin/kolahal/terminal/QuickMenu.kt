@@ -9,6 +9,7 @@ import com.mtwabpin.kolahal.commands.CommandsOff
 import com.mtwabpin.kolahal.commands.InstantRun
 import com.mtwabpin.kolahal.commands.Pipes
 import com.mtwabpin.kolahal.commands.TtyCommands
+import com.mtwabpin.kolahal.terminal.commands.ScriptCommands
 
 /**
  * What Lab's quick menu holds ([com.mtwabpin.kolahal.data.Lab.Feature.QUICK_MENU]): four sections, each with its items.
@@ -116,7 +117,7 @@ object QuickMenu {
             val words = CommandParsing.words(part)
             val head = InstantRun.canonical(words.name)
             head in HARM || InstantRun.sensitiveArguments(words) ||
-                (head == "plugin" && words.args.firstOrNull()?.lowercase() == "secret")
+                (head == "plugin" && words.args.firstOrNull()?.lowercase() in ScriptCommands.SECRET)
         }
 
     /** A page's name on the ring: `totp` shows as 2FA, its other name; the rest capitalized. */
