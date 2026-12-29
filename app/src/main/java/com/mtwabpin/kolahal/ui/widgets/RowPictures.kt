@@ -216,7 +216,7 @@ private fun RowAppIcon(row: WidgetSpec.Row, pkg: String, side: Dp, shape: Shape,
     val context = LocalContext.current
     val px = with(LocalDensity.current) { side.roundToPx() }.coerceAtLeast(1)
     // The icons Usage reads too, kept once ([keptIcon]): a card drawn again shows them at once.
-    val load = rememberLoaded(pkg, px, cached = { keptIcon(pkg, px)?.let { AppIconLoad(it) } }) {
+    val load = rememberLoaded(pkg, px, cached = { keptIcon(context, pkg, px)?.let { AppIconLoad(it) } }) {
         AppIconLoad(installedIcon(context.applicationContext, pkg, px))
     }
     val icon = load?.icon

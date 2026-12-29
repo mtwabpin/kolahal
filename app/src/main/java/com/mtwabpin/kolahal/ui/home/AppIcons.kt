@@ -32,6 +32,7 @@ import com.mtwabpin.kolahal.apps.AppEntry
 import com.mtwabpin.kolahal.apps.AppRepository
 import com.mtwabpin.kolahal.apps.ProfileKind
 import com.mtwabpin.kolahal.terminal.ActionIcon
+import com.mtwabpin.kolahal.ui.dropIcons
 import com.mtwabpin.kolahal.ui.rememberLoaded
 import com.mtwabpin.kolahal.ui.theme.Term
 import java.util.concurrent.ConcurrentHashMap
@@ -79,6 +80,7 @@ object AppIcons {
             // Keys start with the package name: `com.example/.Main#0@96`.
             cache.snapshot().keys.filter { it.substringBefore('/') in changed }
                 .forEach { cache.remove(it) }
+            dropIcons(changed)
             generation++
         }
         filledAt = packageChanges

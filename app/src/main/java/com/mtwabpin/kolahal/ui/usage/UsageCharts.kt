@@ -352,7 +352,7 @@ private val unseenIcons = LruCache<String, ImageBitmap>(64)
 internal fun PackageIcon(pkg: String, size: Dp, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val px = with(LocalDensity.current) { size.roundToPx() }.coerceAtLeast(1)
-    val bitmap = rememberLoaded(pkg, px, cached = { keptIcon(pkg, px) ?: unseenIcons.get("$pkg@$px") }) {
+    val bitmap = rememberLoaded(pkg, px, cached = { keptIcon(context, pkg, px) ?: unseenIcons.get("$pkg@$px") }) {
         loadIcon(context.applicationContext, pkg, px)
     }
     // An icon read from its file fades in; one from the cache shows at once.
