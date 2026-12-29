@@ -175,6 +175,9 @@ object Units {
         }
     }
 
+    /** The longest text read as a conversion, in characters: every place in it is tried as the start of a unit, which takes seconds for a page. */
+    private const val LONGEST = 200
+
     private val pattern = Regex(
         """^\s*(-?[\d.,]+)\s*([^\s\d][^\s]*)\s+(?:in|to|as|->)\s+([^\s]+)\s*$""",
         RegexOption.IGNORE_CASE
@@ -206,6 +209,7 @@ object Units {
      * `5 in` alone is not a conversion, like `5 km`, because there is no target unit.
      */
     fun parse(text: String): Triple<Double, String, String>? {
+        if (text.length > LONGEST) return null
         val m = pattern.find(text) ?: return null
         val amount = number(m.groupValues[1]) ?: return null
         return Triple(amount, m.groupValues[2].lowercase(), m.groupValues[3].lowercase())
@@ -242,10 +246,11 @@ object Units {
      * - units of more than one word: `sq ft`, `fl oz`, `square meters`, `miles per hour`;
      * - `how many cm in a foot`;
      * - an amount alone, `5 km`: it is given in the unit that people most often want it in ([PARTNERS]).
-     * Null when it is none of these.
+     * Null when it is none of these, and for a text longer than [LONGEST].
      */
     fun read(text: String): Converted? {
         val line = text.trim()
+        if (line.length > LONGEST) return null
         HOW_MANY.matchEntire(line)?.let { m ->
             val to = named(m.groupValues[1]) ?: return null
             return amount(m.groupValues[2])?.let { converted(it, to) }

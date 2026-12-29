@@ -44,4 +44,12 @@ class AnswersTest {
             "play 3 songs in a row", "wifi on", "math.random(6)", "x", "",
         )) assertNull(line, of(line))
     }
+
+    /** A page pasted into the prompt is read again at each key, on the main thread. A long sum is still answered. */
+    @Test(timeout = 10_000)
+    fun aLongTextIsReadAtOnce() {
+        assertNull(of("Dinner for 2 in the old town, then a walk to the river. ".repeat(3_000)))
+        assertNull(of("1,2;".repeat(40_000)))
+        assertEquals(Kind.SUM, of(List(200) { "12" }.joinToString(" + ")))
+    }
 }
