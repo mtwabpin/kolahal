@@ -156,12 +156,15 @@ internal fun rememberShaderFps(): Int {
 /**
  * Waits for the frame that a shader drawn [fps] times a second is drawn at, and returns its time in ns ([ShaderPacer]).
  * [sleep] waits as long as it is given, in ms, or less for something that [ShaderPacer.hurry] was called for.
+ * [screen] waits for the screen's next frame.
  */
-internal suspend fun ShaderPacer.nextFrame(fps: Int, sleep: suspend (Long) -> Unit = { delay(it) }): Long {
+internal suspend fun ShaderPacer.nextFrame(
+    fps: Int, screen: suspend () -> Long = { withFrameNanos { it } }, sleep: suspend (Long) -> Unit = { delay(it) },
+): Long {
     val ms = sleepMs(System.nanoTime(), fps)
     if (ms > 0L) sleep(ms)
     while (true) {
-        val frame = withFrameNanos { it }
+        val frame = screen()
         if (due(frame, fps)) return frame
     }
 }
@@ -252,7 +255,7 @@ internal val LocalShaderSources = staticCompositionLocalOf { ShaderSources() }
  * the screen closes. The screen's host passes false.
  *
  * [over]: home's app selector, drawn over the shader's picture while one that isn't for text is drawn
- * ([OverShader]).
+ * ([OverShader]). [moves]: what moves by itself on home, kept from drawing the shader again ([MovesOverShader]).
  */
 @Composable
 internal fun rememberTtyShader(
@@ -263,10 +266,11 @@ internal fun rememberTtyShader(
     on: Boolean = true,
     home: Boolean = true,
     over: OverShader? = null,
+    moves: MovesOverShader? = null,
 ): Modifier {
     if (!on || name == ShaderCatalog.OFF) return Modifier
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return Modifier
-    return shaderLayer(name, grid, cols, left, home, over)
+    return shaderLayer(name, grid, cols, left, home, over, moves)
 }
 
 /** The shaders loaded last, for [rememberTtyShader]. */
@@ -277,7 +281,9 @@ private var lastProven: String? = null
 
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
 @Composable
-private fun shaderLayer(name: String, grid: TtyGrid, cols: Int, left: Int, home: Boolean, over: OverShader?): Modifier {
+private fun shaderLayer(
+    name: String, grid: TtyGrid, cols: Int, left: Int, home: Boolean, over: OverShader?, moves: MovesOverShader?,
+): Modifier {
     // A person listening to the screen isn't looking at it: nothing is drawn over it, and nothing costs power.
     if (rememberScreenReader()) return Modifier
     val context = LocalContext.current.applicationContext
@@ -334,6 +340,15 @@ private fun shaderLayer(name: String, grid: TtyGrid, cols: Int, left: Int, home:
     BindPhoto(shader, inputs)
     if (shader.scene != null && (!shader.meta.animated || kept)) KeepScene(inputs, hidden)
     if (over != null) DrawOverShader(over, shader.meta)
+    if (moves != null) {
+        val fps = shader.fpsAt(most)
+        val rate: (() -> Int)? = when {
+            kept -> ({ 0 })
+            shader.meta.animated -> ({ if (clock.moving) fps else 0 })
+            else -> null
+        }
+        TellMovesOverShader(moves, shader.meta, key = listOf(clock, kept, fps), rate)
+    }
     return (over?.surface ?: Modifier)
         .asksScreen(if (kept) 0 else shader.fpsAt(most))
         .shaderEffect(inputs, clock, touch, battery, corner, day, hidden, touchOn, still)

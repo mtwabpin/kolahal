@@ -56,6 +56,7 @@ import com.mtwabpin.kolahal.ui.ActionMenu
 import com.mtwabpin.kolahal.ui.ActionSheet
 import com.mtwabpin.kolahal.ui.scripts.SecretDialog
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
+import com.mtwabpin.kolahal.ui.tty.MovesOverShaderBox
 import com.mtwabpin.kolahal.ui.tty.PromptKeys
 import com.mtwabpin.kolahal.ui.tty.TtyHome
 import com.mtwabpin.kolahal.ui.tty.TtyKeyBar
@@ -750,7 +751,7 @@ fun TerminalScreen(vm: TerminalViewModel, preview: TerminalViewModel.Peek? = nul
                     modifier = log,
                 )
             },
-        ) else GuiHome(
+        ) else MovesOverShaderBox { GuiHome(
             state = state,
             calls = calls,
             config = config,
@@ -784,7 +785,7 @@ fun TerminalScreen(vm: TerminalViewModel, preview: TerminalViewModel.Peek? = nul
             selector = selector,
             keyBar = keyBar,
             quickMenu = quickMenu,
-        )
+        ) }
     }
 }
 

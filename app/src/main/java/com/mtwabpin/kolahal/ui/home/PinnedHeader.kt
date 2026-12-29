@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -49,6 +50,7 @@ import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.StatusLine
 import com.mtwabpin.kolahal.ui.theme.Term
+import com.mtwabpin.kolahal.ui.tty.LocalMovesOverShader
 
 /** An item the pinned header shows in turn: first what is playing, then the pinned status lines. */
 internal sealed interface PinnedItem {
@@ -163,13 +165,19 @@ internal fun PinnedHeader(
             ),
         ) { item ->
             when (item) {
-                is PinnedItem.Media -> NowPlayingLine(
-                    item.np,
-                    onMediaToggle,
-                    onMediaNext,
-                    endPadding = dotsRoom,
-                    barAbove = barAbove,
-                    onLongPress = onMediaLongPress?.let { f -> { f(item.np) } })
+                is PinnedItem.Media -> {
+                    // While the items slide, the wave is drawn with its line.
+                    val moves = LocalMovesOverShader.current?.takeIf { !transition.isRunning }
+                    CompositionLocalProvider(LocalMovesOverShader provides moves) {
+                        NowPlayingLine(
+                            item.np,
+                            onMediaToggle,
+                            onMediaNext,
+                            endPadding = dotsRoom,
+                            barAbove = barAbove,
+                            onLongPress = onMediaLongPress?.let { f -> { f(item.np) } })
+                    }
+                }
 
                 is PinnedItem.Script -> PinLine(
                     item.line,

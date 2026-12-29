@@ -2,12 +2,8 @@
 package com.mtwabpin.kolahal.ui.home
 
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.withInfiniteAnimationFrameNanos
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -25,14 +21,19 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.FloatState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
@@ -40,11 +41,17 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.inset
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -55,13 +62,18 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.control.NowPlaying
 import com.mtwabpin.kolahal.data.Keys
+import com.mtwabpin.kolahal.shader.ShaderPacer
 import com.mtwabpin.kolahal.shader.ShaderPlay
 import com.mtwabpin.kolahal.ui.theme.Term
-import kotlinx.coroutines.delay
+import com.mtwabpin.kolahal.ui.tty.LocalMovesOverShader
+import com.mtwabpin.kolahal.ui.tty.MovesOverShader
+import com.mtwabpin.kolahal.ui.tty.nextFrame
 import kotlin.math.PI
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.time.Duration.Companion.milliseconds
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 
 /**
  * The pinned header's music line "♪ Title — Artist  ⏭" (drawn icons), above a track progress bar.
@@ -255,58 +267,115 @@ internal fun ProgressTrack(
  * usual flat line.
  * - The wave reaches into the room above and below the bar (the header's bar spacing), so the
  *   header keeps its height.
- * - Only the drawing changes from frame to frame: the phase is read while drawing, so nothing is
- *   rebuilt or measured again. It moves only while this is shown: the caller passes [ProgressTrack]
- *   `moving` only while the log is on screen and no full-screen screen covers it, and frames stop
- *   while home is hidden. One path is drawn again on each frame, not a new one.
- * - With the phone's animations off, the wave stands still.
+ * - It moves [WAVE_FPS] times a second at most ([rememberWavePhase]). A frame draws only the wave's own small layer
+ *   again, not home.
+ * - Over home's shader the wave is drawn beside home, not under the shader, which would be worked out again for each of
+ *   its frames ([MovesOverShader]). Under a shader for text it moves with the shader, and stands still with it.
  */
 @Composable
 private fun WaveTrack(fraction: () -> Float, modifier: Modifier, fill: Color, swell: () -> Float) {
-    val phase by rememberInfiniteTransition(label = "wave").animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(WAVE_PERIOD_MS, easing = LinearEasing)),
-        label = "phase",
-    )
+    val moves = LocalMovesOverShader.current
+    val phase = rememberWavePhase { moves?.rate(WAVE_FPS) ?: WAVE_FPS }
     val track = Term.dim.copy(alpha = 0.25f)
     val path = remember { Path() }
+    // One lambda for as long as nothing it draws with changes: a new one would place the layer over the shader again.
+    val wave: DrawScope.() -> Unit = remember(fraction, fill, swell, phase) {
+        { inset(WAVE_ROOM.toPx()) { drawWave(path, fraction(), phase.floatValue, swell(), fill) } }
+    }
     Box(
         modifier = modifier
             .fillMaxWidth()
             .height(2.dp)
+            // The rest of the track, flat.
             .drawBehind {
-                val line = size.height
                 val mid = size.height / 2
-                val amplitude = WAVE_AMPLITUDE.toPx() * swell()
-                val wavelength = WAVE_LENGTH.toPx()
                 val end = (size.width * fraction()).coerceIn(0f, size.width)
                 val rtl = layoutDirection == LayoutDirection.Rtl
                 fun x(at: Float) = if (rtl) size.width - at else at
-                // The rest of the track, flat.
                 if (end < size.width) drawLine(
                     track,
                     Offset(x(end), mid),
                     Offset(x(size.width), mid),
-                    strokeWidth = line,
+                    strokeWidth = size.height,
                     cap = StrokeCap.Round
                 )
-                if (end <= 0f) return@drawBehind
-                // The played part, as a wave that moves towards the end.
-                val shift = phase * wavelength
-                path.rewind()
-                var at = 0f
-                val step = 1.5.dp.toPx()
-                while (true) {
-                    val y = mid + amplitude * sin(2 * PI.toFloat() * (at - shift) / wavelength)
-                    if (at == 0f) path.moveTo(x(at), y) else path.lineTo(x(at), y)
-                    if (at >= end) break
-                    at = (at + step).coerceAtMost(end)
-                }
-                drawPath(path, fill, style = Stroke(width = line, cap = StrokeCap.Round))
             }
-    )
+    ) {
+        val room = Modifier.reaching(WAVE_ROOM)
+        if (moves?.over == true) {
+            DisposableEffect(moves) { onDispose { moves.drop() } }
+            Spacer(room.then(remember(moves, wave) { moves.place(wave) }))
+        } else {
+            Spacer(room.graphicsLayer { clip = true }.drawBehind(wave))
+        }
+    }
 }
+
+/** The played part of a bar that fills this drawing, as a wave that moves towards the end: at [phase] of a wavelength, 0 to 1. */
+private fun DrawScope.drawWave(path: Path, fraction: Float, phase: Float, swell: Float, fill: Color) {
+    val line = size.height
+    val mid = size.height / 2
+    val amplitude = WAVE_AMPLITUDE.toPx() * swell
+    val wavelength = WAVE_LENGTH.toPx()
+    val end = (size.width * fraction).coerceIn(0f, size.width)
+    if (end <= 0f) return
+    val rtl = layoutDirection == LayoutDirection.Rtl
+    fun x(at: Float) = if (rtl) size.width - at else at
+    val shift = phase * wavelength
+    path.rewind()
+    var at = 0f
+    val step = 1.5.dp.toPx()
+    while (true) {
+        val y = mid + amplitude * sin(2 * PI.toFloat() * (at - shift) / wavelength)
+        if (at == 0f) path.moveTo(x(at), y) else path.lineTo(x(at), y)
+        if (at >= end) break
+        at = (at + step).coerceAtMost(end)
+    }
+    drawPath(path, fill, style = Stroke(width = line, cap = StrokeCap.Round))
+}
+
+/** Fills the parent and [by] more on each side, without making the parent larger. */
+private fun Modifier.reaching(by: Dp): Modifier = layout { measurable, constraints ->
+    val room = by.roundToPx()
+    val part = measurable.measure(Constraints.fixed(constraints.maxWidth + 2 * room, constraints.maxHeight + 2 * room))
+    layout(constraints.maxWidth, constraints.maxHeight) { part.place(-room, -room) }
+}
+
+/**
+ * How far the wave has moved, 0 to 1 of a wavelength, changed [rate] times a second (0: it stands still for now). It
+ * also stands still, as it is:
+ * - while another window has the focus, such as the notification shade or a sheet over home,
+ * - while home is hidden: its frames stop,
+ * - with the phone's animations off.
+ */
+@Composable
+private fun rememberWavePhase(rate: () -> Int): FloatState {
+    val phase = remember { mutableFloatStateOf(0f) }
+    val now by rememberUpdatedState(rate)
+    val focused = LocalWindowInfo.current.isWindowFocused
+    LaunchedEffect(focused) {
+        if (!focused) return@LaunchedEffect
+        val animations = coroutineContext[MotionDurationScale]
+        fun scale() = animations?.scaleFactor ?: 1f
+        fun fps() = if (scale() > 0f) now() else 0
+        val pacer = ShaderPacer()
+        while (true) {
+            val fps = fps()
+            if (fps <= 0) {
+                snapshotFlow { fps() }.first { it > 0 }
+                pacer.restart()
+                continue
+            }
+            val frame = pacer.nextFrame(fps, screen = { withInfiniteAnimationFrameNanos { it } })
+            val moved = pacer.drawn(frame, fps) / (WAVE_PERIOD_MS * 1_000_000f * scale().coerceAtLeast(0.01f))
+            phase.floatValue = (phase.floatValue + moved) % 1f
+        }
+    }
+    return phase
+}
+
+/** How many frames a second the wave is drawn at most. At its speed that is less than half a dp from one to the next. */
+private const val WAVE_FPS = 30
 
 /** How long the wave takes to move by one wavelength. */
 private const val WAVE_PERIOD_MS = 1200
@@ -314,6 +383,9 @@ private const val WAVE_PERIOD_MS = 1200
 /** The wave's height either side of the bar, and its length. */
 private val WAVE_AMPLITUDE = 1.5.dp
 private val WAVE_LENGTH = 16.dp
+
+/** The room around the bar that the wave is drawn in: its height, half its line and its round ends. */
+private val WAVE_ROOM = 3.dp
 
 /**
  * The long-press sheet of the pinned header's music turn, as a pinned script's line has its own:

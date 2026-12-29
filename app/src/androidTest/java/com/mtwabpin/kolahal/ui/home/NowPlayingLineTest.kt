@@ -8,13 +8,17 @@ import android.os.SystemClock
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertWidthIsAtLeast
@@ -42,6 +46,9 @@ import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.ui.theme.KolahalTheme
 import com.mtwabpin.kolahal.ui.theme.Term
+import com.mtwabpin.kolahal.ui.tty.LocalMovesOverShader
+import com.mtwabpin.kolahal.ui.tty.MovesOverShader
+import com.mtwabpin.kolahal.ui.tty.MovesOverShaderBox
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -126,6 +133,45 @@ class NowPlayingLineTest {
         compose.mainClock.advanceTimeBy(300)
         val flat = accentRows()
         assertTrue("the wave ( rows) is taller than the flat bar ( rows)", wave > flat)
+    }
+
+    /**
+     * While a shader that is a picture is on home, the wave is drawn beside home and not in it: home, and with it the
+     * shader, isn't drawn again as the wave moves. It is where it would be without a shader.
+     */
+    @Test
+    fun overAShaderTheWaveMovesWithoutDrawingHomeAgain() {
+        var home = 0
+        var picture by mutableStateOf(false)
+        lateinit var moves: MovesOverShader
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            KolahalTheme {
+                Box(Modifier.width(360.dp).testTag("home")) {
+                    MovesOverShaderBox {
+                        moves = LocalMovesOverShader.current!!
+                        LaunchedEffect(picture) { if (picture) moves.shown(picture = true, rate = null) else moves.gone() }
+                        // As home's shader has it: a layer of its own around all of home.
+                        Box(Modifier.graphicsLayer().drawWithContent { home++; drawContent() }) {
+                            NowPlayingLine(track(position = DURATION * 5_000, duration = DURATION * 10_000), {}, {})
+                        }
+                    }
+                }
+            }
+        }
+        fun rows(): Set<Int> {
+            val pixels = compose.onNodeWithTag("home").captureToImage().toPixelMap()
+            return (0 until pixels.height).filter { y -> (0 until pixels.width).any { x -> pixels[x, y] == Term.prompt } }.toSet()
+        }
+        compose.mainClock.advanceTimeBy(600)
+        val inPlace = rows()
+        picture = true
+        compose.mainClock.advanceTimeBy(600)
+        assertTrue(moves.over)
+        assertEquals("the wave is where it was", inPlace, rows())
+        val before = home
+        compose.mainClock.advanceTimeBy(1_000)
+        assertEquals("home was drawn again", before, home)
     }
 
     /** Real time for the position (it reads the wall clock), then the line's next look at it. */

@@ -102,6 +102,7 @@ import com.mtwabpin.kolahal.terminal.tty.screens.LogDecode
 import com.mtwabpin.kolahal.ui.lastShown
 import com.mtwabpin.kolahal.ui.theme.Term
 import com.mtwabpin.kolahal.ui.theme.page
+import com.mtwabpin.kolahal.ui.tty.LocalMovesOverShader
 import com.mtwabpin.kolahal.ui.tty.OverShaderBox
 import com.mtwabpin.kolahal.ui.tty.rememberOverShader
 import com.mtwabpin.kolahal.ui.tty.rememberPeekShader
@@ -205,10 +206,12 @@ internal fun GuiHome(
     // The grid's (tty.selector tty) has no icons: it stays under the shader with the log's text, as on the tty home.
     val selectorOnGrid = remember(configVersion) { config[Keys.TTY_SELECTOR] == "tty" }
     val over = rememberOverShader((if (preview) previewShader else shaderName).takeIf { !selectorOnGrid })
+    // The music line's wave moves over the shader's picture, so the shader isn't worked out again for each of its frames.
+    val moves = LocalMovesOverShader.current?.takeIf { !preview }
     val shader = when {
         preview -> if (previewShader != null) rememberPeekShader(previewShader, rememberTtyGrid(), over = over) else Modifier
         shaderName == ShaderCatalog.OFF -> Modifier
-        else -> rememberTtyShader(shaderName, rememberTtyGrid(), over = over)
+        else -> rememberTtyShader(shaderName, rememberTtyGrid(), over = over, moves = moves)
     }
 
     // `decode`: the log scrambles in place, and nothing else of home shows. It all keeps its place.
@@ -283,7 +286,9 @@ internal fun GuiHome(
             enter = androidx.compose.animation.expandVertically(expandFrom = Alignment.Top) + androidx.compose.animation.fadeIn(),
             exit = androidx.compose.animation.shrinkVertically(shrinkTowards = Alignment.Top) + androidx.compose.animation.fadeOut(),
         ) {
-            PinnedHeader(
+            // In its place as the line comes and goes, and while another shader plays over all of home or the log decodes.
+            val movesHere = moves?.takeIf { !transition.isRunning && played == Modifier && decode == null }
+            CompositionLocalProvider(LocalMovesOverShader provides movesHere) { PinnedHeader(
                 nowPlaying = nowPlaying,
                 lines = pinnedLines,
                 config = config,
@@ -296,7 +301,7 @@ internal fun GuiHome(
                 // As on a script's turn, a long press opens a sheet: Next track, Previous track, Open the player.
                 onMediaLongPress = calls.onMediaLongPress,
                 keepLast = true,
-            )
+            ) }
         }
         // What a swipe each way does on a line (log.swipe-left, log.swipe-right). While both are the defaults, they
         // follow the page order: with the log first and the pages right of it, a line swiped left (as the page turns
