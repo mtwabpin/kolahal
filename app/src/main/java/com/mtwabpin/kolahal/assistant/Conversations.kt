@@ -191,12 +191,14 @@ class ConversationStore(private val shelf: Shelf, private val cap: Int = CAP) {
 
     /**
      * Keeps [c] again, in place of the one with its id, when that one is still kept: an answer of it was
-     * reported. False, and nothing is written, when it was deleted, so a report doesn't bring it back.
+     * reported. Only as many entries as are kept already: with the history off, those asked since aren't kept, and
+     * a report doesn't keep them. False, and nothing is written, when it was deleted, so a report doesn't bring it back.
      */
     fun update(c: Conversation): Boolean = synchronized(LOCK) {
         ready()
         if (index().none { it.id == c.id }) return false
-        save(c)
+        val count = header(c.id)?.count ?: return false
+        save(Conversation(c.id, c.started, c.updated, c.service, c.model, c.entries.take(count)))
         true
     }
 

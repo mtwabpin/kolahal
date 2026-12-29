@@ -358,4 +358,20 @@ class ConversationStoreTest {
         store.save(conversation(9)); store.save(conversation(9))
         assertEquals(written + 2, shelf.writes - again)
     }
+
+    /** Asked with the history off, after a conversation that is kept: a report keeps its own answer, not what was asked since. */
+    @Test
+    fun aReportKeepsNoLaterQuestions() {
+        val store = ConversationStore(MapShelf())
+        val c = conversation(7)
+        store.save(c)
+        val since = listOf(Entry(Kind.QUESTION, "And this?"), Entry(Kind.PLAIN, "Not kept"))
+        val entries = c.entries.toMutableList().also { it[3] = it[3].reportedFor("Other") } + since
+        assertTrue(store.update(Conversation(c.id, c.started, c.updated, c.service, c.model, entries)))
+        assertEquals(listOf(null, null, null, "Other"), store.load("7")!!.entries.map { it.reported })
+        // A report of the answer that isn't kept changes nothing kept.
+        val later = c.entries + since[0] + since[1].reportedFor("Other")
+        assertTrue(store.update(Conversation(c.id, c.started, c.updated, c.service, c.model, later)))
+        assertEquals(c.entries.map { it.text }, store.load("7")!!.entries.map { it.text })
+    }
 }
