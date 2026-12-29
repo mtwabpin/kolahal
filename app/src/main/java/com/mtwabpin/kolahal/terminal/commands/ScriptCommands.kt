@@ -1211,7 +1211,7 @@ class ScriptCommands(
             val words = CommandParsing.tokenize(line.trim())
             if (words.size < 3 || words[0].lowercase() !in setOf("plugin", "plugins", "script", "scripts")) return false
             val sub = words[1].lowercase()
-            if (sub == "set") return words.size > 4 && names(words[2]).orEmpty().any { it.equals(words[3], ignoreCase = true) }
+            if (sub in setOf("set", "option", "options")) return words.size > 4 && names(words[2]).orEmpty().any { it.equals(words[3], ignoreCase = true) }
             if (sub !in SECRET) return false
             if (words.size > 5 || (words.size == 5 && words[4] != "--clear")) return true
             val declared = names(words[2]) ?: return true
