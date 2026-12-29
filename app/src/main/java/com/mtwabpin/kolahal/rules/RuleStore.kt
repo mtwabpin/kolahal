@@ -1,0 +1,133 @@
+// REVIEWED: no
+package com.mtwabpin.kolahal.rules
+
+import android.content.Context
+import androidx.core.content.edit
+import com.mtwabpin.kolahal.data.Singleton
+import com.mtwabpin.kolahal.data.Stores
+import com.mtwabpin.kolahal.script.Json
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
+/**
+ * Your rules ([Rule]), in the order they were made. In the main process only.
+ *
+ * They are one list in [Stores.RULES], each as its line ([RuleText]) with the package of its app beside it: a line names
+ * the app as you do. When each last ran is a value of its own, as it changes far more often.
+ */
+class RuleStore private constructor(context: Context) {
+    private val prefs = Stores.RULES.open(context)
+    private val _rules = MutableStateFlow(read())
+
+    val rules: StateFlow<List<Rule>> = _rules.asStateFlow()
+
+    fun all(): List<Rule> = _rules.value
+
+    fun byId(id: Long): Rule? = all().firstOrNull { it.id == id }
+
+    /** Adds [rule] at the end and returns it with its id. Null when there are [MOST] already. */
+    @Synchronized
+    fun add(rule: Rule): Rule? {
+        val now = all()
+        if (now.size >= MOST) return null
+        // Never an id that was used: what a rule left running still names it.
+        val id = maxOf(prefs.getLong(LAST_ID, 0), now.maxOfOrNull { it.id } ?: 0) + 1
+        val added = rule.copy(id = id, ranAt = null)
+        prefs.edit { putLong(LAST_ID, id) }
+        write(now + added)
+        return added
+    }
+
+    /** Puts [rule] in place of the one with its id. False when that is gone. */
+    @Synchronized
+    fun replace(rule: Rule): Boolean = change(rule.id) { rule.copy(ranAt = it.ranAt) }
+
+    @Synchronized
+    fun setEnabled(id: Long, on: Boolean): Boolean = change(id) { it.copy(enabled = on) }
+
+    /** Deletes it, and returns what [putBack] needs to undo that. Null when it is gone. */
+    @Synchronized
+    fun delete(id: Long): Deleted? {
+        val now = all()
+        val at = now.indexOfFirst { it.id == id }
+        if (at < 0) return null
+        write(now - now[at])
+        prefs.edit { remove(RAN + id) }
+        return Deleted(now[at], at)
+    }
+
+    class Deleted(val rule: Rule, val at: Int)
+
+    @Synchronized
+    fun putBack(deleted: Deleted) {
+        val now = all()
+        if (now.any { it.id == deleted.rule.id }) return
+        deleted.rule.ranAt?.let { ran -> prefs.edit { putLong(RAN + deleted.rule.id, ran) } }
+        write(now.toMutableList().apply { add(deleted.at.coerceAtMost(size), deleted.rule) })
+    }
+
+    /** The rule [id] ran at [at]. */
+    @Synchronized
+    fun ran(id: Long, at: Long) {
+        if (byId(id) == null) return
+        prefs.edit { putLong(RAN + id, at) }
+        _rules.value = all().map { if (it.id == id) it.copy(ranAt = at) else it }
+    }
+
+    /** Reads them again, after a restore wrote the file. */
+    @Synchronized
+    fun reload() {
+        _rules.value = read()
+    }
+
+    private fun change(id: Long, to: (Rule) -> Rule): Boolean {
+        val now = all()
+        if (now.none { it.id == id }) return false
+        write(now.map { if (it.id == id) to(it) else it })
+        return true
+    }
+
+    private fun write(rules: List<Rule>) {
+        prefs.edit { putString(LIST, toJson(rules)) }
+        _rules.value = rules
+    }
+
+    private fun read(): List<Rule> = fromJson(runCatching { prefs.getString(LIST, null) }.getOrNull())
+        .map { r -> r.copy(ranAt = runCatching { prefs.getLong(RAN + r.id, 0) }.getOrDefault(0).takeIf { it > 0 }) }
+
+    companion object : Singleton<RuleStore>(::RuleStore, mainOnly = true) {
+        /** The most rules there can be. */
+        const val MOST = 100
+
+        /** The key of the list in [Stores.RULES]. */
+        const val LIST = "rules"
+        private const val LAST_ID = "last"
+        private const val RAN = "ran:"
+
+        internal fun toJson(rules: List<Rule>): String = Json.stringify(rules.map { r ->
+            listOfNotNull(
+                "id" to r.id,
+                "line" to RuleText.write(r),
+                r.on.app?.let { "pkg" to it.pkg },
+                r.on.app?.let { "app" to it.name },
+                // As they are: a line can't hold both kinds of quotes.
+                r.on.words?.let { "words" to it },
+                "on" to r.enabled,
+            ).toMap()
+        })
+
+        /** The rules of [text]. One that can't be read, from a newer Kolahal or a changed file, is left out. */
+        internal fun fromJson(text: String?): List<Rule> {
+            val rows = text?.let { runCatching { Json.parse(it) as? List<*> }.getOrNull() } ?: return emptyList()
+            return rows.mapNotNull { row ->
+                val m = row as? Map<*, *> ?: return@mapNotNull null
+                val id = (m["id"] as? Number)?.toLong() ?: return@mapNotNull null
+                val app = (m["pkg"] as? String)?.let { RuleApp(it, m["app"] as? String ?: it) }
+                val read = RuleText.read(m["line"] as? String ?: return@mapNotNull null) { app }
+                val rule = (read as? RuleText.Read.Ok)?.rule ?: return@mapNotNull null
+                rule.copy(id = id, enabled = m["on"] != false, on = rule.on.copy(words = m["words"] as? String ?: rule.on.words))
+            }.distinctBy { it.id }
+        }
+    }
+}

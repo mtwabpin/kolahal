@@ -1,0 +1,103 @@
+// REVIEWED: no
+package com.mtwabpin.kolahal.rules
+
+import java.time.LocalTime
+
+/**
+ * One rule of `when`: at [on], within [hours], Kolahal runs [run], a command line as it would be typed.
+ * - Only you make a rule: typed, on the Rules page, or with Next time… on a line of the log. A plugin can't.
+ * - [ranAt]: when it last ran, in milliseconds. Null: not yet.
+ *
+ * [RuleText] reads and writes it as one line, [RuleStore] keeps it.
+ */
+data class Rule(
+    val id: Long = 0,
+    val on: RuleEvent,
+    val run: String,
+    val hours: Hours? = null,
+    val enabled: Boolean = true,
+    val ranAt: Long? = null,
+)
+
+/** An app a notification comes from: its package, and its [name] as it was when the rule was made. */
+data class RuleApp(val pkg: String, val name: String)
+
+/**
+ * What a rule waits for: [kind], and for a notification the [app] it is from (null: any app). With [words], only one
+ * whose text has them, in any case: a notification, a todo or a reminder ([RuleKind.hasText]).
+ */
+data class RuleEvent(val kind: RuleKind, val app: RuleApp? = null, val words: String? = null) {
+    /** Whether an event that carries [payload] is this one. Its name is [RuleKind.event] already. */
+    fun fits(payload: Map<String, Any?>): Boolean {
+        if (!kind.fits(payload)) return false
+        if (app != null && payload["pkg"] != app.pkg) return false
+        val wanted = words?.takeIf { it.isNotBlank() } ?: return true
+        return listOf(payload["title"], payload["text"]).any { (it as? String)?.contains(wanted, ignoreCase = true) == true }
+    }
+}
+
+/**
+ * The part of the day a rule runs in: from [from] on, up to [to]. A [to] before [from] is on the next day (22:00 to 6:00).
+ * Without [to] it ends at midnight: "after 22:00".
+ */
+data class Hours(val from: LocalTime, val to: LocalTime? = null) {
+    fun has(time: LocalTime): Boolean = when {
+        to == null -> time >= from
+        to > from -> time >= from && time < to
+        else -> time >= from || time < to
+    }
+}
+
+/**
+ * The events a rule can wait for, in the order they are offered.
+ * - [words]: as typed after `when`.
+ * - [title]: what happens, as the Rules page says it.
+ * - [event]: the event of Kolahal's that tells of it, one of [com.mtwabpin.kolahal.script.ScriptMeta.EVENTS]. Where that
+ *   event has two sides, [field] of it must be [value].
+ */
+enum class RuleKind(
+    val words: String,
+    val title: String,
+    val event: String,
+    private val field: String? = null,
+    private val value: Any? = null,
+) {
+    HEADSET("headset", "A headset connects", "headset"),
+    CHARGER("charger", "The phone starts charging", "charger"),
+    UNPLUGGED("unplugged", "The phone stops charging", "unplug"),
+    BATTERY_LOW("battery low", "The battery gets low", "battery", "low", true),
+    BATTERY_OK("battery ok", "The battery is no longer low", "battery", "low", false),
+    WIFI("wifi", "The phone connects to Wi-Fi", "wifi"),
+    OFFLINE("offline", "The phone goes offline", "offline"),
+    NOTIFICATION("notification", "A notification", "notification"),
+    REMINDER("reminder", "A reminder is due", "reminder"),
+    TODO("todo done", "A todo is done", "todo"),
+    UNLOCK("unlock", "You unlock the phone", "unlock"),
+    SCREEN_OFF("screen off", "The screen goes off", "screen-off"),
+    DND_ON("dnd on", "Do Not Disturb goes on", "do-not-disturb", "on", true),
+    DND_OFF("dnd off", "Do Not Disturb goes off", "do-not-disturb", "on", false),
+    RINGER_NORMAL("ringer normal", "The ringer goes to normal", "ringer", "mode", "normal"),
+    RINGER_VIBRATE("ringer vibrate", "The ringer goes to vibrate", "ringer", "mode", "vibrate"),
+    RINGER_SILENT("ringer silent", "The ringer goes to silent", "ringer", "mode", "silent"),
+    POWER_SAVER_ON("power-saver on", "Power saving goes on", "power-saver", "on", true),
+    POWER_SAVER_OFF("power-saver off", "Power saving goes off", "power-saver", "on", false),
+    AIRPLANE_ON("airplane on", "Airplane mode goes on", "airplane", "on", true),
+    AIRPLANE_OFF("airplane off", "Airplane mode goes off", "airplane", "on", false),
+    VPN_ON("vpn on", "A VPN goes on", "vpn", "on", true),
+    VPN_OFF("vpn off", "A VPN goes off", "vpn", "on", false),
+    DARK_ON("dark on", "The phone's dark theme goes on", "theme", "dark", true),
+    DARK_OFF("dark off", "The phone's dark theme goes off", "theme", "dark", false),
+    RESTART("restart", "The phone has restarted", "boot");
+
+    /** Whether it carries a text that a rule can look for words in. */
+    val hasText: Boolean get() = this == NOTIFICATION || this == REMINDER || this == TODO
+
+    /** Whether it comes from an app that a rule can name. */
+    val hasApp: Boolean get() = this == NOTIFICATION
+
+    internal fun fits(payload: Map<String, Any?>): Boolean = field == null || payload[field] == value
+
+    companion object {
+        fun named(words: String): RuleKind? = entries.firstOrNull { it.words.equals(words, ignoreCase = true) }
+    }
+}

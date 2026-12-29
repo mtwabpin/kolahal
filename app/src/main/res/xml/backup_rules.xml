@@ -21,6 +21,7 @@
     <exclude domain="database" path="damaged" />
     <exclude domain="sharedpref" path="app_usage.xml" />
     <exclude domain="sharedpref" path="shader_words.xml" />
+    <exclude domain="sharedpref" path="rules.xml" />
     <exclude domain="sharedpref" path="media.xml" />
     <exclude domain="sharedpref" path="picked_contacts.xml" />
     <!-- wallpaper theme's wallpaper id: another phone's same number is someone's own wallpaper. -->

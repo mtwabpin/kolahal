@@ -41,6 +41,7 @@ class LayersTest {
         "termux",
         "web",
         "pictures",
+        "rules",
     )
 
     /** Lines in [packages] that name something matching [above], outside comments. */

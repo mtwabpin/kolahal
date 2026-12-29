@@ -72,6 +72,9 @@ object Stores {
     /** The words that play one-off shaders ([com.mtwabpin.kolahal.shader.ShaderWords]): names, so not for the cloud. */
     val SHADER_WORDS = Prefs("shader_words", inBackup = true, toCloud = false)
 
+    /** The rules of `when` ([com.mtwabpin.kolahal.rules.RuleStore]): they name apps and words you wait for, so not for the cloud. */
+    val RULES = Prefs("rules", inBackup = true, toCloud = false)
+
     /** The live wallpaper's shader ([com.mtwabpin.kolahal.shader.WallpaperChoice]). */
     val WALLPAPER_SHADER = Prefs("wallpaper_shader", inBackup = true)
 
@@ -137,6 +140,7 @@ object Stores {
         SHADER_CATALOG,
         SHADER_PARAMS,
         SHADER_WORDS,
+        RULES,
         WALLPAPER_SHADER,
         SCRIPT_SOURCES,
         LAUNCHER,
