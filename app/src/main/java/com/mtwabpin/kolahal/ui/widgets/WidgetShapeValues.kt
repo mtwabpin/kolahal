@@ -270,12 +270,14 @@ private val FLOWER_WORDS = 120.dp
  * - A day done is a leaf in the role's container; a day missed or still to come is a faint ghost
  *   of one. The whole flower is the week done.
  * - In the middle, the plugin's own value with its label under it, as the other looks show them
- *   ("5", "Days in a row"; a small card the value alone). Without a value, the days done this
+ *   ("5", "Days in a row"; a small card the value alone). Without a value, the days done in the
  *   week, with the words under it ([ShapeSteps.weekWords]): "this week" (on two lines where one
- *   is too narrow), "all week" for all seven, and "of 7" in a small card ([ShapeSteps.flowerMiddle]).
+ *   is too narrow), "all week" for all seven, and "of 7" in a small card and for another week
+ *   ([ShapeSteps.flowerMiddle]).
  *   A large card has the days' first letters on the leaves, bold for a day done.
- * - The last point is the day the content was set, as in [Dots]: a card that hasn't run since
- *   midnight keeps its days under their own weekdays.
+ * - The last point is the chart's `last` day, or without one the day the content was set, as in
+ *   [Dots] ([rememberLastDay]): a card that hasn't run since midnight keeps its days under their own
+ *   weekdays. The leaves are the week of that day.
  * - When a day is done, the flower morphs and settles ([rememberSettle]).
  * The card's description says the days for a screen reader; the letters say nothing.
  */
@@ -284,13 +286,7 @@ internal fun HabitFlower(spec: WidgetSpec.Chart, box: WidgetSizes.Box, color: Co
     val type = MaterialTheme.typography
     val c = lookColors(WidgetLook.SHAPE, color)
     val today = rememberToday()
-    val setAt = LocalContentSetAt.current
-    val last = remember(setAt, today) {
-        if (setAt > 0) minOf(
-            java.time.Instant.ofEpochMilli(setAt).atZone(java.time.ZoneId.systemDefault())
-                .toLocalDate(), today
-        ) else today
-    }
+    val last = rememberLastDay(spec)
     val locale = LocalLocale.current.platformLocale
     val first = remember(locale) { DotCalendar.firstDay(locale) }
     val column = DotCalendar.column(last.dayOfWeek, first)
@@ -312,7 +308,8 @@ internal fun HabitFlower(spec: WidgetSpec.Chart, box: WidgetSizes.Box, color: Co
     ) {
         val side = maxWidth
         val words = box != WidgetSizes.Box.SMALL && side >= FLOWER_WORDS
-        val (shown, under) = ShapeSteps.flowerMiddle(spec.value, spec.label, done, room = words)
+        val thisWeek = DotCalendar.sameWeek(last, today, first)
+        val (shown, under) = ShapeSteps.flowerMiddle(spec.value, spec.label, done, room = words, thisWeek = thisWeek)
         if (words) {
             val names = remember(first, locale) { DotCalendar.initials(first, locale) }
             val letters = type.labelSmall

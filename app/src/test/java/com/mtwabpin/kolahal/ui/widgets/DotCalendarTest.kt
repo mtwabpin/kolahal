@@ -48,6 +48,18 @@ class DotCalendarTest {
         assertEquals(today, DotCalendar.lastDay("November", 0L, today, zone))
     }
 
+    /** A week is the one of the place: a Sunday ends it where it starts on Monday, and starts it where it starts on Sunday. */
+    @Test
+    fun twoDaysInOneWeek() {
+        val tuesday = LocalDate.of(2026, 12, 29)
+        val sunday = LocalDate.of(2026, 12, 27)
+        assertTrue(DotCalendar.sameWeek(tuesday, tuesday, DayOfWeek.MONDAY))
+        assertTrue(DotCalendar.sameWeek(LocalDate.of(2027, 1, 3), tuesday, DayOfWeek.MONDAY))
+        assertFalse(DotCalendar.sameWeek(sunday, tuesday, DayOfWeek.MONDAY))
+        assertTrue(DotCalendar.sameWeek(sunday, tuesday, DayOfWeek.SUNDAY))
+        assertFalse(DotCalendar.sameWeek(tuesday.minusWeeks(1), tuesday, DayOfWeek.SUNDAY))
+    }
+
     @Test
     fun todayIsInItsWeekdaysColumn() {
         assertEquals(4, today(friday, Locale.UK))

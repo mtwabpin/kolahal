@@ -139,10 +139,11 @@ internal object ShapeSteps {
     /**
      * The words under the days [done] in the middle of the week's flower: "this week", or "all week"
      * when all seven are done. Without [room] (a 1×1 card), "of 7": short enough for the small
-     * flower's middle, and it still says out of what.
+     * flower's middle, and it still says out of what. "of 7" too when the flower's week isn't
+     * [thisWeek].
      */
-    fun weekWords(done: Int, room: Boolean): String = when {
-        !room -> "of ${DotCalendar.DAYS}"
+    fun weekWords(done: Int, room: Boolean, thisWeek: Boolean = true): String = when {
+        !room || !thisWeek -> "of ${DotCalendar.DAYS}"
         done >= DotCalendar.DAYS -> "all week"
         else -> "this week"
     }
@@ -151,11 +152,11 @@ internal object ShapeSteps {
      * What the middle of the week's flower says, the big text and the words under it: the plugin's
      * own [value] with its [label] where it sends a value ("5", "Days in a row"), as the other looks
      * show them, and without [room] (a 1×1 card) the value alone. Without a value, the days [done]
-     * this week over [weekWords].
+     * in the flower's week over [weekWords].
      */
-    fun flowerMiddle(value: String?, label: String?, done: Int, room: Boolean): Pair<String, String?> =
+    fun flowerMiddle(value: String?, label: String?, done: Int, room: Boolean, thisWeek: Boolean = true): Pair<String, String?> =
         if (value != null) value to label.takeIf { room }
-        else done.toString() to weekWords(done, room)
+        else done.toString() to weekWords(done, room, thisWeek)
 
     // ---- the battery's shape -----------------------------------------------------------------
 

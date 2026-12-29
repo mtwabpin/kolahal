@@ -268,7 +268,7 @@ internal fun DotsBody(spec: WidgetSpec.Chart, box: WidgetSizes.Box, color: Color
 
 /** The day of [spec]'s last dot ([DotCalendar.lastDay]), with its content set at [setAt]. */
 @Composable
-private fun rememberLastDay(spec: WidgetSpec.Chart, setAt: Long = LocalContentSetAt.current): LocalDate {
+internal fun rememberLastDay(spec: WidgetSpec.Chart, setAt: Long = LocalContentSetAt.current): LocalDate {
     val today = rememberToday()
     val zone = rememberZoneChanges()
     return remember(setAt, today, zone, spec.last) { DotCalendar.lastDay(spec.last, setAt, today, ZoneId.systemDefault()) }

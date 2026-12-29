@@ -48,6 +48,10 @@ internal object DotCalendar {
     /** The column of [day] in a week that starts on [first]: 0 to 6. */
     fun column(day: DayOfWeek, first: DayOfWeek): Int = (day.value - first.value + DAYS) % DAYS
 
+    /** Whether [a] and [b] are in one week, for weeks that start on [first]. */
+    fun sameWeek(a: LocalDate, b: LocalDate, first: DayOfWeek): Boolean =
+        a.minusDays(column(a.dayOfWeek, first).toLong()) == b.minusDays(column(b.dayOfWeek, first).toLong())
+
     /** The first letter of each day of the week in [locale], from [first] on: "M", "T", "W", … */
     fun initials(first: DayOfWeek, locale: Locale): List<String> =
         (0 until DAYS).map { first.plus(it.toLong()).getDisplayName(TextStyle.NARROW, locale) }

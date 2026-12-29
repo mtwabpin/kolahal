@@ -257,6 +257,9 @@ class ShapeStepsTest {
         assertEquals("all week", ShapeSteps.weekWords(7, room = true))
         assertEquals("of 7", ShapeSteps.weekWords(5, room = false))
         assertEquals("of 7", ShapeSteps.weekWords(7, room = false))
+        // Another week than this one, which a chart's `last` day may name.
+        assertEquals("of 7", ShapeSteps.weekWords(5, room = true, thisWeek = false))
+        assertEquals("of 7", ShapeSteps.weekWords(7, room = true, thisWeek = false))
     }
 
     /** A plugin's own value and label win over the days done: "5 Days in a row", as in the other looks, not "2 this week". */
