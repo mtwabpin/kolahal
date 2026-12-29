@@ -282,6 +282,54 @@ class LineModelTest {
         assertEquals(listOf("Table", "Text", "Table"), kinds("$table\n${mark}hello\n$table"))
     }
 
+    /** How many parts [blocks] lay out: a table is as wide as its widest row. */
+    private fun partsOf(blocks: List<LineModel.Block>) = blocks.sumOf { b ->
+        when (b) {
+            is LineModel.Block.Table -> b.rows.size * b.rows.maxOf { it.cells.size }
+            is LineModel.Block.Meters -> 4 * b.rows.size
+            is LineModel.Block.Stats -> maxOf(2 * b.items.size, 1)
+            is LineModel.Block.Chart -> maxOf(b.columns.labels.size, 1)
+            is LineModel.Block.Text -> 0
+        }
+    }
+
+    /**
+     * A text full of markers, as a web page a plugin logs may hold, lays out no more than [BLOCK_PARTS_MAX] parts.
+     * What is past them shows as text.
+     */
+    @Test
+    fun aLineLaysOutALimitedNumberOfParts() {
+        fun mark(n: Int) = String(Character.toChars(StyledText.BASE + n))
+        val row = mark(0x12)
+        val cell = mark(0x14)
+        val meter = mark(0x19)
+        val stats = mark(0x1A)
+        val chart = mark(0x1B)
+        fun blocks(body: String): List<LineModel.Block> {
+            val ctx = LogContext(mapOf(LogContext.TITLE to "1", LogContext.BODY to body))
+            return lineModel(LogRow.Entry(LogEntry(902, LogCorpus.AT, LogKind.SCRIPT, "x", "Title", ctx), false, Gutter.COMMAND), options).blocks
+        }
+        val bodies = mapOf(
+            "a wide row over many" to row + cell.repeat(300) + ("\n" + row + cell).repeat(300),
+            "a wide row under many" to (row + cell + "\n").repeat(300) + row + cell.repeat(300),
+            "bars" to List(5_000) { meter + "1" }.joinToString("\n"),
+            "tables apart" to List(2_000) { row + cell + "a" }.joinToString("\n\n"),
+            "big numbers" to List(2_000) { stats + cell + "a" }.joinToString("\n"),
+            "nothing but the mark" to List(5_000) { stats }.joinToString("\n"),
+            "charts" to List(20) { chart + "1" + cell + cell.repeat(300) }.joinToString("\n"),
+        )
+        for ((name, body) in bodies) {
+            val made = blocks(body)
+            assertTrue("$name: ${partsOf(made)} parts", partsOf(made) <= BLOCK_PARTS_MAX)
+            assertTrue("$name: ${made.size} blocks", made.size <= 2 * BLOCK_PARTS_MAX + 1)
+        }
+        // Two of the largest tables fit whole, and a row after them keeps its words.
+        val table = StyledText.table(List(51) { r -> List(8) { c -> "$r.$c" } }, header = true)
+        val made = blocks("$table\n\n$table\n${row}${cell}last${cell}row")
+        assertEquals(listOf("Table", "Text", "Table", "Text"), made.map { it::class.simpleName })
+        assertTrue(plainOf(made).endsWith("50.7\nlast\trow"))
+    }
+
     /** Tables, bars, big numbers and charts follow the words, in order, with the text between them. */
     @Test
     fun blocksFollowTheWords() {

@@ -144,6 +144,11 @@ class StyledTextTest {
         assertEquals(8, lines.first().row!!.cells.size)
         assertEquals(null, lines.last().row)
         assertEquals("+9 more", lines.last().spans.single().text)
+        // A row that [StyledText.table] didn't write is read with as many cells, and a chart with as many labels as columns.
+        val cell = String(Character.toChars(StyledText.CELL))
+        assertEquals(8, StyledText.lines(String(Character.toChars(StyledText.BASE + 0x12)) + cell.repeat(300)).single().row!!.cells.size)
+        val chart = String(Character.toChars(StyledText.COLUMNS)) + "1" + cell + "said" + cell.repeat(300)
+        assertEquals(StyledText.COLUMNS_MAX, StyledText.lines(chart).single().columns!!.labels.size)
     }
 
     /** A body splits before its table: the text above it, then the table and what follows. */

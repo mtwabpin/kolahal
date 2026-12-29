@@ -415,12 +415,28 @@ private fun tagged(text: String): List<Piece> {
     )
 }
 
-/** [rest] as tables, runs of bars, big numbers, charts and runs of text, in order. */
+/**
+ * The most parts the tables, bars, big numbers and charts of one line have together: twice the largest table
+ * `fmt.table` writes. All of them are laid out in one frame, and a text from outside can hold any number of markers.
+ */
+internal const val BLOCK_PARTS_MAX = 2 * (StyledText.TABLE_ROWS + 1) * StyledText.TABLE_COLUMNS
+
+/** How many parts a bar has: its label, its track, and the texts before and after it. */
+private const val BAR_PARTS = 4
+
+/**
+ * [rest] as tables, runs of bars, big numbers, charts and runs of text, in order. From the first one past
+ * [BLOCK_PARTS_MAX] on, their words are plain text.
+ */
 private fun blocksOf(rest: String): List<LineModel.Block> {
     val out = ArrayList<LineModel.Block>()
     val text = ArrayList<String>()
     val rows = ArrayList<StyledText.Row>()
     val meters = ArrayList<StyledText.Meter>()
+    // The parts of the blocks so far, without the open table, which is as wide as its widest row.
+    var parts = 0
+    var widest = 0
+    var full = false
     fun endText() {
         if (text.isNotEmpty()) out += LineModel.Block.Text(
             styledParas(text.joinToString("\n"), Para.Role.BODY, Ink.FG)
@@ -429,29 +445,51 @@ private fun blocksOf(rest: String): List<LineModel.Block> {
     }
 
     fun endTable() {
-        if (rows.isNotEmpty()) out += LineModel.Block.Table(rows.toList()); rows.clear()
+        if (rows.isNotEmpty()) out += LineModel.Block.Table(rows.toList())
+        parts += rows.size * widest
+        rows.clear()
+        widest = 0
     }
 
     fun endBars() {
         if (meters.isNotEmpty()) out += LineModel.Block.Meters(meters.toList()); meters.clear()
     }
+
+    /** Whether [line] still fits, with the blocks before it. */
+    fun fits(line: StyledText.Line): Boolean {
+        val open = rows.size * widest
+        val more = when {
+            line.row != null -> (rows.size + 1) * maxOf(widest, line.row.cells.size) - open
+            line.meter != null -> BAR_PARTS
+            line.stats != null -> 2 * line.stats.size
+            line.columns != null -> line.columns.labels.size
+            else -> 0
+        }
+        return parts + open + maxOf(more, 1) <= BLOCK_PARTS_MAX
+    }
     for (raw in rest.split('\n')) {
         val line = if (StyledText.hasBlock(raw)) StyledText.lines(raw).single() else null
+        if (line != null && !full) full = !fits(line)
         when {
+            line != null && full -> {
+                endTable(); endBars()
+                StyledText.plain(raw).takeIf { it.isNotEmpty() }?.let { text += it }
+            }
+
             line?.row != null -> {
-                endText(); endBars(); rows += line.row
+                endText(); endBars(); rows += line.row; widest = maxOf(widest, line.row.cells.size)
             }
 
             line?.meter != null -> {
-                endText(); endTable(); meters += line.meter
+                endText(); endTable(); meters += line.meter; parts += BAR_PARTS
             }
 
             line?.stats != null -> {
-                endText(); endTable(); endBars(); out += LineModel.Block.Stats(line.stats)
+                endText(); endTable(); endBars(); out += LineModel.Block.Stats(line.stats); parts += maxOf(2 * line.stats.size, 1)
             }
 
             line?.columns != null -> {
-                endText(); endTable(); endBars(); out += LineModel.Block.Chart(line.columns)
+                endText(); endTable(); endBars(); out += LineModel.Block.Chart(line.columns); parts += maxOf(line.columns.labels.size, 1)
             }
 
             else -> {

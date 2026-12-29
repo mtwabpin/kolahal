@@ -645,7 +645,8 @@ object StyledText {
             var right: Boolean? = null
             fun endCell() {
                 flush()
-                right?.let { cells?.add(Cell(spans, it)) }
+                // No more cells than [table] writes: a text from outside can hold any number of cell markers.
+                right?.let { if (cells != null && cells.size < TABLE_COLUMNS) cells.add(Cell(spans, it)) }
                 spans = ArrayList()
                 // A style, color or link doesn't carry from one cell into the next.
                 on.clear()
@@ -755,7 +756,7 @@ object StyledText {
             if (part.isEmpty()) emptyList() else lines(part).firstOrNull()?.spans ?: emptyList()
         return Columns(
             heights,
-            parts.drop(2).map(::spans),
+            parts.drop(2).take(COLUMNS_MAX).map(::spans),
             spans(parts.getOrElse(1) { "" }),
             newest
         )
