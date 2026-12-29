@@ -28,6 +28,9 @@ sealed interface UiEvent {
     data class PickPluginFolder(val id: Long) : UiEvent
     data object ShowQuick : UiEvent
 
+    /** So many log [lines] couldn't be deleted (a full storage): home says so. */
+    data class NotDeleted(val lines: Int) : UiEvent
+
     /** Remind me… in a log line's sheet: opens the sheet that asks when to be reminded of [text], with a row for each of [choices]. */
     data class RemindOfLine(val text: String, val choices: List<LogAction>) : UiEvent
 

@@ -185,7 +185,7 @@ class WindowAsks(
             is UiEvent.OpenScriptEditor -> ScriptEditorActivity.open(activity, event.id, event.line, event.module)
             is UiEvent.OpenShaderEditor -> ShaderEditorActivity.open(activity, event.name)
             // The terminal screen handles these: they are about its log, prompt and menu.
-            UiEvent.ScrollToBottom, UiEvent.FocusPrompt, UiEvent.HideKeyboard, UiEvent.ShowQuick, is UiEvent.RemindOfLine -> Unit
+            UiEvent.ScrollToBottom, UiEvent.FocusPrompt, UiEvent.HideKeyboard, UiEvent.ShowQuick, is UiEvent.NotDeleted, is UiEvent.RemindOfLine -> Unit
         }
     }
 

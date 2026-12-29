@@ -1328,6 +1328,10 @@ class TerminalViewModel(app: Application) :
         override fun offerUndo(offer: UndoOffer) {
             viewModelScope.launch(Dispatchers.Main) { this@TerminalViewModel.offerUndo(offer) }
         }
+
+        override fun notDeleted(lines: Int) {
+            _events.tryEmit(UiEvent.NotDeleted(lines))
+        }
     })
 
     /** Single tap: runs the most likely action for this line. */
@@ -1474,9 +1478,16 @@ class TerminalViewModel(app: Application) :
     /**
      * A swipe that deletes a log line (and TalkBack's Delete on it). A notification's line also dismisses its
      * notification, once Undo is no longer offered, if it is still the one the line is about ([DismissOnDelete]).
+     * Undo is offered once the line is gone; one that can't be deleted stays, and home says so.
      */
     fun swipeDelete(entry: LogEntry) {
-        viewModelScope.launch(deleteIo) { runCatching { logs.delete(entry.id) } }
+        viewModelScope.launch {
+            val gone = withContext(deleteIo) { runCatching { logs.delete(entry.id) }.isSuccess }
+            if (gone) offerUndoOf(entry) else _events.tryEmit(UiEvent.NotDeleted(1))
+        }
+    }
+
+    private fun offerUndoOf(entry: LogEntry) {
         val key = DismissOnDelete.keyOf(entry.ctx, config[Keys.NOTIFS_DISMISS_ON_DELETE]) {
             com.mtwabpin.kolahal.notifications.NotificationActions.isEnabled(context)
         }

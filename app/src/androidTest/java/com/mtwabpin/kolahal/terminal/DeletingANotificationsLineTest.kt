@@ -22,7 +22,6 @@ import com.mtwabpin.kolahal.stays
 import com.mtwabpin.kolahal.waitForValue
 import com.mtwabpin.kolahal.waitUntil
 import org.junit.After
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -119,7 +118,7 @@ class DeletingANotificationsLineTest {
 
         main { vm.swipeDelete(alex) }
         waitUntil("its line goes") { logs.recent(400).none { it.id == alex.id } }
-        assertEquals("Line deleted", vm.undo.value?.text)
+        waitUntil("its Undo") { vm.undo.value?.text == "Line deleted" }
         staysShowing("dd-tag-1")
 
         main { vm.swipeDelete(maya) }

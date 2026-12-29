@@ -543,6 +543,8 @@ fun LogLine(
                                         // The line slides out of sight the way it was swiped.
                                         swipe.animateTo(kotlin.math.sign(s) * rowWidth)
                                         currentOnSwipe(e, act)
+                                        kotlinx.coroutines.delay(STILL_THERE_MS)
+                                        swipe.animateTo(0f)
                                     }
 
                                     else -> {

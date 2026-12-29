@@ -89,6 +89,9 @@ internal const val KEYBOARD_DOWN_MS = 400L
 /** How long "Copied" shows after a line is copied by a swipe. */
 internal const val COPIED_MS = 2_000L
 
+/** How long a line that a swipe deletes may still be there, out of sight, before it slides back: it couldn't be deleted. */
+internal const val STILL_THERE_MS = 1_500L
+
 /**
  * selector.rail: the fluid full-list app selector on an edge of home. It shows only while the
  * keyboard is down, over the log and over the widgets page.
@@ -322,6 +325,11 @@ fun TerminalScreen(vm: TerminalViewModel, preview: TerminalViewModel.Peek? = nul
                 UiEvent.ShowQuick, is UiEvent.RemindOfLine -> Unit // opened by the collector below, where the menu lives
                 UiEvent.FocusPrompt -> focusPrompt(show = !currentHasHardwareKeyboard)
                 UiEvent.HideKeyboard -> keyboardWait.hide()
+                is UiEvent.NotDeleted -> {
+                    // No Undo offer comes to end the motion a delete starts ([HomeState.moveLines]).
+                    state.motion.stop()
+                    state.swiped(if (e.lines == 1) "Couldn't delete the line" else "Couldn't delete ${e.lines} lines")
+                }
             }
         }
     }

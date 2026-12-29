@@ -14,6 +14,7 @@ import com.mtwabpin.kolahal.apps.ProfileKind
 import com.mtwabpin.kolahal.commands.InstantRun
 import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.FontFiles
+import com.mtwabpin.kolahal.data.Db
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogEntry
@@ -720,10 +721,34 @@ class TerminalViewModelTest {
         val entry = vm.entries.value.single { it.id == id }
         main { vm.swipeDelete(entry) }
         waitUntil("the line deleted") { added().none { it.id == id } }
-        assertEquals("Line deleted", vm.undo.value?.text)
+        waitUntil("its Undo") { vm.undo.value?.text == "Line deleted" }
         main { vm.undo() }
         assertNull(vm.undo.value)
         waitUntil("the line back") { added().any { it.id == id && it.text == "$token swiped" } }
+    }
+
+    /** A line that can't be deleted, as with a full storage, stays: no Undo is offered, and home hears of it. */
+    @Test
+    fun aLineThatCantBeDeletedOffersNoUndo() {
+        val vm = home()
+        val seen = events(vm)
+        val id = logs.add(LogKind.OUTPUT, "$token kept")
+        waitUntil("the line shown") { vm.entries.value.any { it.id == id } }
+        val entry = vm.entries.value.single { it.id == id }
+        val db = Db.get(app).writableDatabase
+        db.execSQL("CREATE TEMP TRIGGER keep_line BEFORE DELETE ON logs WHEN OLD.id = $id BEGIN SELECT RAISE(ABORT, 'database or disk is full'); END")
+        try {
+            main { vm.swipeDelete(entry) }
+            waitUntil("home hears of it") { UiEvent.NotDeleted(1) in seen }
+            assertNull(vm.undo.value)
+            // The same with lines picked together.
+            main { vm.picked.start(entry); vm.picked.delete() }
+            waitUntil("home hears of it again") { seen.count { it == UiEvent.NotDeleted(1) } == 2 }
+            assertNull(vm.undo.value)
+            assertTrue(added().any { it.id == id })
+        } finally {
+            db.execSQL("DROP TRIGGER IF EXISTS keep_line")
+        }
     }
 
     /** A fresh screen hides the lines above it; showing them again brings them back. */
@@ -872,7 +897,7 @@ class TerminalViewModelTest {
         waitUntil("the line shown") { vm.entries.value.any { it.id == id } }
         val entry = vm.entries.value.single { it.id == id }
         main { vm.swipeDelete(entry) }
-        assertEquals("Line deleted", vm.undo.value?.text)
+        waitUntil("its Undo") { vm.undo.value?.text == "Line deleted" }
         waitUntil("the Undo gone", ms = 12_000) { vm.undo.value == null }
         assertTrue(added().none { it.id == id })
     }

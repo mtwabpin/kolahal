@@ -23,6 +23,9 @@ class PickedLines(private val logs: LogRepository, private val host: Host) {
 
         /** Shows Undo for a few seconds. Any thread. */
         fun offerUndo(offer: UndoOffer)
+
+        /** Says that so many [lines] couldn't be deleted. Any thread. */
+        fun notDeleted(lines: Int)
     }
 
     private val _ids = MutableStateFlow<Set<Long>?>(null)
@@ -53,9 +56,10 @@ class PickedLines(private val logs: LogRepository, private val host: Host) {
     fun star(starred: Boolean) = done { lines -> lines.filter { it.starred != starred }.forEach { logs.setStarred(it.id, starred) } }
 
     /** Deletes them, with Undo. Their notifications go once Undo no longer shows, as after a swipe. */
-    fun delete() = done { lines ->
-        lines.forEach { logs.delete(it.id) }
-        host.offerUndo(
+    fun delete() = done { picked ->
+        val lines = picked.filter { runCatching { logs.delete(it.id) }.isSuccess }
+        if (lines.size < picked.size) host.notDeleted(picked.size - lines.size)
+        if (lines.isNotEmpty()) host.offerUndo(
             // One step in the log, as one line's delete is: they fade out, and in again on Undo.
             UndoOffer(deletedText(lines.size), expire = { host.dismiss(lines) }, oneLine = true) { host.io { lines.forEach(logs::restore) } }
         )

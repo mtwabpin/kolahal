@@ -102,6 +102,7 @@ import com.mtwabpin.kolahal.ui.home.HomeState
 import com.mtwabpin.kolahal.ui.home.LineMotion
 import com.mtwabpin.kolahal.ui.home.LocalDayTap
 import com.mtwabpin.kolahal.ui.home.LocalPicked
+import com.mtwabpin.kolahal.ui.home.STILL_THERE_MS
 import com.mtwabpin.kolahal.ui.home.lineMotion
 import com.mtwabpin.kolahal.ui.home.detectLineSwipe
 import com.mtwabpin.kolahal.ui.home.foundIn
@@ -696,6 +697,8 @@ private fun TtyLineRow(
                                     // The line slides out of sight the way it was swiped.
                                     swipe.animateTo(sign(s) * width)
                                     currentCalls.onSwipe(e, does)
+                                    delay(STILL_THERE_MS)
+                                    swipe.animateTo(0f)
                                 }
 
                                 else -> {

@@ -316,6 +316,8 @@ class LogLineTest {
         assertEquals(listOf(e), deleted.toList())
         assertTrue(copied.isEmpty())
         compose.waitUntil(5_000) { bounds(e).right <= 1.dp }
+        // This log keeps the line, as one that couldn't be deleted: it slides back.
+        compose.waitUntil(10_000) { bounds(e).left == 0.dp }
     }
 
     /**
