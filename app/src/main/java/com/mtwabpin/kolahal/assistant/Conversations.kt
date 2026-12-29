@@ -36,6 +36,9 @@ class Entry(
 ) {
     val turn: Turn get() = Turn(kind.role, listOfNotNull(notes, text).joinToString("\n"))
 
+    /** This entry without its report. */
+    internal fun unreported() = Entry(kind, text, notes, service, model)
+
     /** This entry, reported for [reason]. */
     fun reportedFor(reason: String) = Entry(kind, text, notes, service, model, reason)
 
@@ -192,12 +195,17 @@ class ConversationStore(private val shelf: Shelf, private val cap: Int = CAP) {
     /**
      * Keeps [c] again, in place of the one with its id, when that one is still kept: an answer of it was
      * reported. Only as many entries as are kept already: with the history off, those asked since aren't kept, and
-     * a report doesn't keep them. False, and nothing is written, when it was deleted, so a report doesn't bring it back.
+     * a report doesn't keep them. False, and nothing is written, when it was deleted, so a report doesn't bring it back, or when
+     * the first ones are no longer those that are kept: Try again took the last one out, with the history off.
      */
     fun update(c: Conversation): Boolean = synchronized(LOCK) {
         ready()
         if (index().none { it.id == c.id }) return false
         val count = header(c.id)?.count ?: return false
+        val same = c.entries.size >= count && (0 until count).all { n ->
+            shelf.get(entryKey(c.id, n))?.let(::entryFrom)?.let { stored(it.unreported()).first == stored(c.entries[n].unreported()).first } == true
+        }
+        if (!same) return false
         save(Conversation(c.id, c.started, c.updated, c.service, c.model, c.entries.take(count)))
         true
     }

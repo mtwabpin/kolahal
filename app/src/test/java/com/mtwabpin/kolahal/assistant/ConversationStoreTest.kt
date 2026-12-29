@@ -374,4 +374,15 @@ class ConversationStoreTest {
         assertTrue(store.update(Conversation(c.id, c.started, c.updated, c.service, c.model, later)))
         assertEquals(c.entries.map { it.text }, store.load("7")!!.entries.map { it.text })
     }
+
+    /** Try again took the last answer out, with the history off: what came instead isn't kept by a report. */
+    @Test
+    fun aReportKeepsNothingInPlaceOfWhatIsKept() {
+        val store = ConversationStore(MapShelf())
+        val c = conversation(7)
+        store.save(c)
+        val instead = c.entries.dropLast(1) + Entry(Kind.PLAIN, "Asked with the history off").reportedFor("Other")
+        assertFalse(store.update(Conversation(c.id, c.started, c.updated, c.service, c.model, instead)))
+        assertEquals(c.entries.map { it.text }, store.load("7")!!.entries.map { it.text })
+    }
 }
