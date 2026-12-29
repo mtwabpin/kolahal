@@ -496,6 +496,19 @@ class PluginPageRunsTest {
         assertTrue(again.gone(1))
     }
 
+    /** A counter's number is known by the counter's own words before it, so it runs from a page that is going out too. */
+    @Test
+    fun whichTapsAreACountersNumber() {
+        val counter = WidgetSpec.Counter(WidgetBase(tap = WidgetTap(args = "set 2")), 5.0)
+        val page = PluginPage("Water", cards = listOf(PageCard(WidgetSpec.Text(WidgetBase(), "Glasses"), WidgetSize.S4X1), PageCard(counter, WidgetSize.S4X1)))
+        for (args in listOf("set 2 6", "set 2 -1.5")) assertTrue(args, page.countsWith(WidgetTap(args = args)))
+        for (args in listOf("set 2", "set 2 six", "reset", "6")) assertFalse(args, page.countsWith(WidgetTap(args = args)))
+        assertFalse("a button's tap", page.countsWith(WidgetTap(args = "set 2 6", label = "Six")))
+        assertFalse(page.countsWith(WidgetTap(url = "https://example.com")))
+        // Without words of its own, the number is all there is.
+        assertTrue(page.copy(cards = listOf(PageCard(counter.copy(base = WidgetBase(tap = WidgetTap(args = ""))), WidgetSize.S4X1))).countsWith(WidgetTap(args = "6")))
+    }
+
     /** Previous, next and views are the taps that turn a page; a button or Refresh with the same args isn't one. */
     @Test
     fun whichTapsTurnThePage() {

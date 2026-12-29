@@ -233,10 +233,12 @@ class PluginPageRuns(
     /**
      * A tap on the page of [state]: a button, a card, a row or a menu's entry. A tap with nothing to do
      * does nothing, and so does one on a page that is going out ([PluginPageStack.onTop]): a page
-     * opened over it is coming in, or Back took it.
+     * opened over it is coming in, or Back took it. But a counter's number ([PluginPage.countsWith]) is
+     * sent a moment after its last tap, so it runs then too, and its page doesn't show.
      */
     fun tap(state: PluginPageState, tap: WidgetTap) {
-        if (!PluginPageStack.onTop(navigation.pluginPage.value, state)) return
+        val onTop = PluginPageStack.onTop(navigation.pluginPage.value, state)
+        if (!onTop && state.page?.countsWith(tap) != true) return
         val url = tap.url
         val args = tap.args ?: return run { if (url != null) host.openUrl(url) }
         val form = tap.form
@@ -249,7 +251,7 @@ class PluginPageRuns(
             )
             return
         }
-        if (tap.toPage) return opened(state, args, tap.label)
+        if (tap.toPage && onTop) return opened(state, args, tap.label)
         val start = { to: String? ->
             val here = navigation.onPluginPage() && PluginPageStack.onTop(navigation.pluginPage.value, state)
             ready -= state.script

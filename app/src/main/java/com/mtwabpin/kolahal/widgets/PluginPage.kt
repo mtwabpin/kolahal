@@ -43,6 +43,14 @@ data class PluginPage(
     /** Whether [tap] is the one of [previous], [next] or one of [views]: its run shows another page in this one's place. */
     fun turnsWith(tap: WidgetTap): Boolean = tap == previous?.tap || tap == next?.tap || views.any { it.tap == tap }
 
+    /** Whether [tap] is one that a [WidgetSpec.Counter] of this page sends: its own tap's args with the number after them. */
+    fun countsWith(tap: WidgetTap): Boolean = cards.any { card ->
+        val own = (card.spec as? WidgetSpec.Counter)?.base?.tap
+        val words = own?.args ?: return@any false
+        val args = tap.args ?: return@any false
+        tap.copy(args = words) == own && args.startsWith(words) && args.removePrefix(words).trim().toBigDecimalOrNull() != null
+    }
+
     companion object {
         /** The words of a page's Refresh, and the `event.label` of the run it starts. */
         const val REFRESH = "Refresh"

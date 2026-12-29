@@ -864,6 +864,44 @@ class PluginPageTest {
         }
     }
 
+    /** + and then Back at once, on a page over another: the number is kept, and the page under stays. */
+    @Test
+    fun plusAndThenBackKeepsTheNumber() {
+        script(
+            "ppplusc",
+            """
+            -- @command
+            -- @page
+            if args[1] == "set" then log("ppplusc: set to " .. args[2]) end
+            if args[1] then
+              page.show{ title = "Water", cards = { { kind = "counter", value = 5, tap = { args = "set" } } } }
+            else
+              page.show{ title = "Days", cards = { { kind = "list", items = { { title = "Today", tap = { args = "open", page = "plugin" } } } } } }
+            end
+            """.trimIndent(),
+        )
+        home { vm ->
+            vm.runCommand("gui ppplusc")
+            resumed(PagesActivity::class.java)
+            waitUntil("the list shows", 30_000) { compose.onAllNodesWithText("Today").fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithText("Today").performClick()
+            waitUntil("the row's page opens over it", 30_000) { shown(vm) == ("Water" to 1) }
+            waitUntil("the counter shows") { compose.onAllNodesWithContentDescription("More").fetchSemanticsNodes().isNotEmpty() }
+            compose.waitForIdle()
+            // The test's clock stands still, so the counter hasn't sent its number as Back takes its page.
+            compose.mainClock.autoAdvance = false
+            compose.onNodeWithContentDescription("More").performClick()
+            instrumentation.runOnMainSync { vm.leavePluginPage(vm.pluginPage.value) }
+            assertEquals("Days" to 0, shown(vm))
+            assertFalse("the number was sent before Back", logged("ppplusc: set to 6"))
+            compose.mainClock.autoAdvance = true
+            compose.waitForIdle()
+            waitUntil("the number is kept", 30_000) { logged("ppplusc: set to 6") }
+            waitUntil("no run is on", 30_000) { vm.pluginPage.value?.busy == false }
+            assertEquals("Days" to 0, shown(vm))
+        }
+    }
+
     /**
      * A button with a form and `page = "plugin"`: Save opens its run's page over the page, as a tap
      * without a form does, and the run gets the form's values. Back returns to the page it was asked from.
