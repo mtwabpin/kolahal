@@ -467,6 +467,10 @@ class AppRepository private constructor(private val context: Context) {
                 (serial == null || it.profile.serial == serial)
     }
 
+    /** The private space that [pkg] is in, when no other profile has it ([PrivateSpace.onlyIn]); locked or not. */
+    fun privateOnly(pkg: String): Profile? =
+        PrivateSpace.onlyIn(_all.value.filter { it.pkg == pkg }) { it.profile.kind }?.profile
+
     /**
      * Ranked fuzzy match: exact > prefix > word prefix > substring > subsequence. A typing mistake
      * counts only when nothing else matches.

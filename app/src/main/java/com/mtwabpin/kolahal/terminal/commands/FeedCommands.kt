@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import com.mtwabpin.kolahal.apps.AppRepository
+import com.mtwabpin.kolahal.apps.PrivateSpace
 import com.mtwabpin.kolahal.apps.ProfileKind
 import com.mtwabpin.kolahal.commands.CommandParsing
 import com.mtwabpin.kolahal.data.Config
@@ -339,6 +340,7 @@ class FeedCommands(
             }
             "unmute" -> args.drop(1).joinToString(" ").takeIf { it in prefs.muted.value || it in prefs.mutedUntil() }
                 ?.let { pkg ->
+                    apps.privateOnly(pkg)?.let { typedFor(it) }
                     prefs.unmute(pkg)
                     info("Unmuted ${apps.apps.value.firstOrNull { it.pkg == pkg }?.label ?: pkg}\n$WILL_APPEAR")
                 }
@@ -366,14 +368,17 @@ class FeedCommands(
 
             "muted" -> {
                 val until = prefs.mutedUntil()
-                val muted = prefs.muted.value + until.keys
+                // An app that only the private space has isn't named while the space is locked, and its line hides once it is.
+                val muted = (prefs.muted.value + until.keys).associateWith { apps.privateOnly(it) }
+                    .filterValues { it == null || !PrivateSpace.locked(it) }
                 if (muted.isEmpty()) info("No muted apps")
-                muted.forEach { pkg ->
+                muted.forEach { (pkg, space) ->
                     out(
                         apps.apps.value.firstOrNull { it.pkg == pkg }?.label ?: pkg,
                         LogContext.of(
                             LogContext.COMMAND to "notifs unmute $pkg",
                             LogContext.DESC to until[pkg]?.let { "until ${shortWhen(it)}" },
+                            LogContext.USER to space?.serial?.toString(),
                         )
                     )
                 }

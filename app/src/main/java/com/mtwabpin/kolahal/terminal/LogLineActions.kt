@@ -269,7 +269,8 @@ class LogLineActions(
                             context
                         ).mute(pkg); logs.add(
                         LogKind.INFO,
-                        "Muted notifications from ${appFor(ctx)?.label ?: pkg}"
+                        "Muted notifications from ${appFor(ctx)?.label ?: pkg}",
+                        ctx = LogContext.of(LogContext.USER to ctx.values[LogContext.USER]),
                     )
                     }
                 }

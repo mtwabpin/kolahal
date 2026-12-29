@@ -679,8 +679,9 @@ class LogLineActionsTest {
         )
         action(n, "Mute this app's notifications").run()
         assertTrue(SETTINGS in notifPrefs.muted.value)
-        assertTrue(
-            logs.recent(50, afterId = n.id).any { it.text == "Muted notifications from Settings" })
+        // Marked with the app's profile, as the notification is: a private space's hides with it.
+        val muted = logs.recent(50, afterId = n.id).single { it.text == "Muted notifications from Settings" }
+        assertEquals(n.ctx.values.getValue(LogContext.USER), muted.ctx.values[LogContext.USER])
         action(n, "Show only Settings").run()
         assertEquals(LogFilter.Named("Settings"), home.filter)
         inFront {

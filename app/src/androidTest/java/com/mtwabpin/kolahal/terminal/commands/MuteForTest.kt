@@ -2,6 +2,7 @@
 package com.mtwabpin.kolahal.terminal.commands
 
 import android.app.Application
+import android.content.ComponentName
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.mtwabpin.kolahal.CommandRunner
@@ -9,6 +10,8 @@ import com.mtwabpin.kolahal.LogLinesSince
 import com.mtwabpin.kolahal.NotificationAccess
 import com.mtwabpin.kolahal.TestViewModels
 import com.mtwabpin.kolahal.apps.AppRepository
+import com.mtwabpin.kolahal.apps.Profile
+import com.mtwabpin.kolahal.apps.ProfileKind
 import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.Stores
 import com.mtwabpin.kolahal.notifications.NotifPrefs
@@ -94,6 +97,46 @@ class MuteForTest {
         assertTrue(prefs.shouldLog(SETTINGS) || !prefs.logToTerminal)
     }
 
+    /** Runs [block] with an app that only a private space has, which is locked when [locked]; then the real list is loaded again. */
+    private fun withPrivateApp(locked: Boolean, block: () -> Unit) {
+        val apps = AppRepository.get(app)
+        val settings = apps.apps.value.first { it.pkg == SETTINGS }
+        val space = Profile(settings.profile.user, SPACE, ProfileKind.PRIVATE, quiet = locked)
+        val own = settings.copy(label = "Zzdiary", originalLabel = "Zzdiary", component = ComponentName(PRIVATE, "$PRIVATE.Main"), profile = space)
+        try {
+            apps.standInForTests(apps.apps.value + own, apps.profiles.value + space)
+            block()
+        } finally {
+            apps.standInForTests(null)
+            waitUntil("the real list") { apps.profiles.value.none { it.serial == SPACE } }
+        }
+    }
+
+    /** An app that only the private space has isn't named while the space is locked; unlocked, its lines are marked with it. */
+    @Test
+    fun aPrivateAppIsNamedOnlyWhileItsSpaceIsUnlocked() {
+        try {
+            prefs.mute(PRIVATE)
+            withPrivateApp(locked = true) {
+                for (list in listOf("mute", "notifs muted")) {
+                    val lines = commands.lines(list)
+                    assertTrue(lines.toString(), lines.isNotEmpty())
+                    assertTrue(lines.toString(), lines.none { PRIVATE in it.text || PRIVATE in it.ctx.command.orEmpty() || "Zzdiary" in it.text })
+                }
+            }
+            withPrivateApp(locked = false) {
+                val line = commands.lines("mute").single { it.text == "Zzdiary" }
+                assertEquals("$SPACE", line.ctx.values[LogContext.USER])
+                val unmuted = commands.lines("notifs unmute $PRIVATE").single()
+                assertEquals("Unmuted Zzdiary\nIts notifications will appear in the log", unmuted.text)
+                assertEquals("$SPACE", unmuted.ctx.values[LogContext.USER])
+            }
+            assertFalse(prefs.isMuted(PRIVATE))
+        } finally {
+            prefs.unmute(PRIVATE)
+        }
+    }
+
     private fun rows(text: String) =
         vms.terminal(app).suggestions(text).filterIsInstance<Suggestion.Completion>().map { it.replacement.trim() }
 
@@ -110,5 +153,7 @@ class MuteForTest {
 
     private companion object {
         const val SETTINGS = "com.android.settings"
+        const val PRIVATE = "com.example.kolahal.diary"
+        const val SPACE = 4243L
     }
 }

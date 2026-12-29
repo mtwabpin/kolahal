@@ -139,4 +139,15 @@ class PrivateSpaceTest {
             ),
         )
     }
+
+    /** What names an app hides with the private space only when no other profile has the app. */
+    @Test
+    fun anAppInNoOtherProfileIsThePrivateSpaces() {
+        fun only(vararg apps: App) = PrivateSpace.onlyIn(apps.toList()) { it.kind }
+        val private = App("Diary", ProfileKind.PRIVATE, quiet = true)
+        assertSame(private, only(private))
+        assertEquals(null, only(private, App("Diary", ProfileKind.PERSONAL)))
+        assertEquals(null, only(App("Diary", ProfileKind.WORK), private))
+        assertEquals("no longer installed", null, only())
+    }
 }

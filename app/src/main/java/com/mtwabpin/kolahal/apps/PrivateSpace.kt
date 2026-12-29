@@ -52,6 +52,13 @@ object PrivateSpace {
     fun shown(apps: List<AppEntry>): List<AppEntry> = shown(apps) { locked(it.profile) }
 
     /**
+     * The first of [apps], the entries of one app in every profile, when all of them are in a private space: only there is the
+     * app known, so what names it hides with the space. Null when another profile has it too, and for none.
+     */
+    fun <A> onlyIn(apps: List<A>, kind: (A) -> ProfileKind): A? =
+        apps.firstOrNull()?.takeIf { apps.all { kind(it) == ProfileKind.PRIVATE } }
+
+    /**
      * What an apps grid in the log says when none of its apps can be found any more:
      * - one of them is in a private space that is locked (a grid from before its lines were marked);
      * - one is in a profile Kolahal can't see ([seen] false for its serial), while Android hides the
