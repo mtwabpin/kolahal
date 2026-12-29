@@ -80,6 +80,7 @@ import com.mtwabpin.kolahal.terminal.WidgetAge
 import com.mtwabpin.kolahal.terminal.WidgetCardActions
 import com.mtwabpin.kolahal.terminal.WidgetFeed
 import com.mtwabpin.kolahal.terminal.WidgetScript
+import com.mtwabpin.kolahal.ui.MAX_LAYOUT_PX
 import com.mtwabpin.kolahal.ui.home.networkIcon
 import com.mtwabpin.kolahal.ui.home.rememberNow
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
@@ -378,10 +379,12 @@ internal fun WidgetCard(
     stamp: Long = 0,
     body: (@Composable (box: WidgetSizes.Box, onTap: ((WidgetTap) -> Unit)?) -> Unit)? = null,
 ) {
+    // A page's card as tall as its text may be taller than Compose lays out, at a large font: its end is then cut.
+    val tallest = with(LocalDensity.current) { MAX_LAYOUT_PX.toDp() }
     BoxWithConstraints(
         modifier
             .fillMaxWidth()
-            .height(height)
+            .height(min(height, tallest))
     ) {
         val widthDp = maxWidth.value.toInt()
         // On a plugin's page a card as tall as its content ([growsOnPage]) is laid out as a large one,
