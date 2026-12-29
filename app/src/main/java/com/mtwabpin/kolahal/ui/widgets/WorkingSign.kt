@@ -15,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -68,6 +69,25 @@ internal class CardRuns(
 
 /** The card's runs, for its buttons ([tapWorking]). Null where a button shows none: the Widgets screen, a plugin's page. */
 internal val LocalCardRuns = compositionLocalOf<CardRuns?> { null }
+
+/** Whether a run that a tap on the card started goes on. */
+@Composable
+internal fun CardRuns.anyGoing(): Boolean {
+    val all = going.collectAsStateWithLifecycle()
+    return remember(all, widget) { derivedStateOf { all.value.keys.any { it.widget == widget } } }.value
+}
+
+/**
+ * The stamp of a widget's card ([WidgetCard]): when its last run ended. It stands still while a run that a tap on
+ * the card started goes on, so the end of an earlier run (another tap's, or a quiet refresh) isn't taken for that
+ * one's. A counter's number, an option or a switch then waits for its own run.
+ */
+internal class HeldStamp {
+    private var stamp: Long? = null
+
+    /** The stamp of a card whose last run ended at [ended], while a tap's run is [going] or not. */
+    fun at(ended: Long, going: Boolean): Long = stamp?.takeIf { going } ?: ended.also { stamp = it }
+}
 
 /**
  * Whether the button with the action [tap] shows that its run goes on. It does from

@@ -1545,6 +1545,11 @@ private fun ScriptWidget(
     // The runs its buttons' taps started, so that each button shows its own.
     val stepping = state?.step != null
     val runs = remember(actions, key, stepping) { actions?.going?.let { CardRuns(key, it, stepping) } }
+    // The time of the last run that ended, whether it showed something or failed, and while a tap's run goes on
+    // the one before it. A switch that waits for its script stops waiting when this moves. What a run shows on
+    // the way doesn't move it.
+    val ended = state?.takeIf { missing == null }?.let { WidgetAge.last(it.setAt, it.triedAt) } ?: 0L
+    val stamp = remember(key) { HeldStamp() }.at(ended, going = runs?.anyGoing() == true)
     CompositionLocalProvider(LocalContentSetAt provides (s?.setAt ?: 0L), LocalCardRuns provides runs) {
         WidgetCard(
             title = title,
@@ -1566,9 +1571,7 @@ private fun ScriptWidget(
             onLongClick = onLongClick,
             onTap = onTap,
             menus = menus,
-            // The time of the last run that ended, whether it showed something or failed. A switch that
-            // waits for its script stops waiting when this moves. What a run shows on the way doesn't move it.
-            stamp = state?.takeIf { missing == null }?.let { WidgetAge.last(it.setAt, it.triedAt) } ?: 0L,
+            stamp = stamp,
         )
     }
 }

@@ -26,4 +26,15 @@ class WorkingTimesTest {
         assertEquals(0L, WorkingTimes.hideIn(shownAt = 1_300, now = 1_800))
         assertEquals(0L, WorkingTimes.hideIn(shownAt = 1_300, now = 90_000))
     }
+
+    /** Two taps whose runs go one after the other: the end of the first moves nothing, the end of the second does. */
+    @Test
+    fun theStampStandsStillWhileATapsRunGoesOn() {
+        val stamp = HeldStamp()
+        assertEquals("a card opened during a run", 10L, stamp.at(ended = 10, going = true))
+        assertEquals("a refresh ended", 20L, stamp.at(ended = 20, going = false))
+        assertEquals("a tap's run goes on", 20L, stamp.at(ended = 20, going = true))
+        assertEquals("the first of two ended", 20L, stamp.at(ended = 30, going = true))
+        assertEquals("both ended", 40L, stamp.at(ended = 40, going = false))
+    }
 }

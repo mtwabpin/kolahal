@@ -2187,6 +2187,43 @@ class ScriptWidgetCardTest {
         }
     }
 
+    /** A second switch, tapped while the first one's run goes on, waits for its own run: the end of the first one isn't its. */
+    @Test
+    fun aSwitchWaitsForItsOwnRun() {
+        val runs = TapRuns()
+        val actions = object : WidgetCardActions by Asked() {
+            override val going get() = runs.going
+            override fun tap(widget: String, tap: WidgetTap) = runs.started(TapRuns.Item(widget, tap))
+        }
+        val tapA = WidgetTap(args = "a")
+        val tapB = WidgetTap(args = "b")
+        fun switches(a: Boolean, b: Boolean) = WidgetSpec.Toggles(
+            WidgetBase(title = "Rooms"),
+            listOf(WidgetSpec.Toggle("Hall", on = a, tap = tapA), WidgetSpec.Toggle("Attic", on = b, tap = tapB)),
+        )
+
+        val name = kept("toggles-two", switches(a = false, b = false))
+        show(name, actions = actions)
+        draws(name, "Hall", "Attic")
+        val working = SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "working")
+        fun switch(label: String, on: Boolean) = inCard(name) and hasText(label) and
+            SemanticsMatcher.expectValue(SemanticsProperties.ToggleableState, if (on) ToggleableState.On else ToggleableState.Off)
+
+        compose.onNode(switch("Hall", on = false)).performClick()
+        compose.onNode(switch("Attic", on = false)).performClick()
+        compose.waitForNode(switch("Attic", on = false) and working)
+
+        store(name, switches(a = true, b = false))
+        runs.ended(TapRuns.Item(name, tapA))
+        compose.waitForNode(switch("Hall", on = true))
+        compose.waitForIdle()
+        compose.onNode(switch("Attic", on = false)).assert(working)
+
+        store(name, switches(a = true, b = true))
+        runs.ended(TapRuns.Item(name, tapB))
+        compose.waitForNode(switch("Attic", on = true) and !working)
+    }
+
     /** What the card's own node says to a screen reader, once it says anything. */
     private fun said(name: String, label: String = "refresh"): String {
         fun now() = compose.onAllNodes(cardOf(name, label)).fetchSemanticsNodes()
