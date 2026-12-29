@@ -353,4 +353,5 @@ internal fun TextStyle.sized(sp: Float): TextStyle =
 /** Where the words of [text] are: a line may break at a space, and after a hyphen inside a word. Pure. */
 internal fun wordRanges(text: String): List<IntRange> = WORDS.findAll(text).map { it.range }.toList()
 
-private val WORDS = Regex("""[^\s-]+-*|-+""")
+/** A space that doesn't break is a part of its word. Android's `\s` has it, Java's doesn't, so it is named here. */
+private val WORDS = Regex("""(?:[^\s-]|[\u00a0\u2007\u202f])+-*|-+""")
