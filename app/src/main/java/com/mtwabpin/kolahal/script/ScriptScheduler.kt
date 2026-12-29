@@ -21,6 +21,7 @@ import com.mtwabpin.kolahal.data.ScriptRepository
 import com.mtwabpin.kolahal.data.Stores
 import com.mtwabpin.kolahal.data.WorkWatch
 import com.mtwabpin.kolahal.data.takeWhole
+import com.mtwabpin.kolahal.rules.RuleRun
 import com.mtwabpin.kolahal.script.ScriptScheduler.RECHECK_MS
 import com.mtwabpin.kolahal.script.ScriptScheduler.refresh
 import com.mtwabpin.kolahal.widgets.WidgetRef
@@ -642,7 +643,10 @@ object ScriptScheduler {
                 RemoteListenableWorker.ARGUMENT_CLASS_NAME,
                 RemoteWorkerService::class.java.name
             )
-            .apply { if (runningSentCommand) putBoolean(ScriptWorker.KEY_BY_SCRIPT, true) }
+            .apply {
+                if (runningSentCommand) putBoolean(ScriptWorker.KEY_BY_SCRIPT, true)
+                if (RuleRun.running) putLongArray(ScriptWorker.KEY_CHAIN, longArrayOf(EventCauses.A_RULE))
+            }
             .apply(block)
             .build()
 }

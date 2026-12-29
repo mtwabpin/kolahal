@@ -13,9 +13,9 @@ interface RuleHost {
     /**
      * Runs [rule], unless it was changed or turned off meanwhile. [happened] is what the log says of it; null when you run it
      * yourself, which works for one that is off too. Returns once its commands have run, but maybe not yet what they left running
-     * (a plugin). [busy] is told when something of it starts and ends, that included ([RuleEvents.busy]).
+     * (a plugin). [busy] is told when each of them starts and ends, that included, and what it causes ([RuleEvents.busy]).
      */
-    suspend fun run(context: Context, rule: Rule, happened: String?, busy: (Boolean) -> Unit)
+    suspend fun run(context: Context, rule: Rule, happened: String?, busy: (on: Boolean, causes: Set<String>) -> Unit)
 
     companion object {
         val here: RuleHost by lazy { ServiceLoader.load(RuleHost::class.java, RuleHost::class.java.classLoader).first() }

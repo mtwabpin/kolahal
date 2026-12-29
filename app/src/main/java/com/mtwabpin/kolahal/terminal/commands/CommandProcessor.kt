@@ -36,6 +36,7 @@ import com.mtwabpin.kolahal.data.SharedText
 import com.mtwabpin.kolahal.data.TimeFormats
 import com.mtwabpin.kolahal.data.WorkWatch
 import com.mtwabpin.kolahal.data.takeWhole
+import com.mtwabpin.kolahal.rules.RuleEvents
 import com.mtwabpin.kolahal.rules.RuleRun
 import com.mtwabpin.kolahal.rules.RuleText
 import com.mtwabpin.kolahal.script.ScriptMeta
@@ -91,11 +92,15 @@ class CommandProcessor(context: Context, private val ui: TerminalUi) : CommandGr
         watch?.jobStarted()
         // The command's lines wait in its batch until it ends: written now, they stay above the block's.
         logs.flushBatch()
+        // It is still what a plugin or a rule sent, on another thread.
+        val rule = RuleRun.running
+        val sent = ScriptScheduler.runningSentCommand
+        val work = { if (rule) RuleRun.during(block) else if (sent) ScriptScheduler.sentByScript(block) else block() }
         backgroundScope.launch {
             try {
                 WorkWatch.during(watch) {
                     logs.withCause(cause) {
-                        runCatching(block).onFailure { error("$label: ${it.reason()}") }
+                        runCatching(work).onFailure { error("$label: ${it.reason()}") }
                     }
                 }
             } finally {
@@ -178,9 +183,9 @@ class CommandProcessor(context: Context, private val ui: TerminalUi) : CommandGr
      * pipes included, and it runs as one that a plugin sent ([RuleRun]), so a command turned off doesn't run.
      * - The log gets one info line for it, with what [happened] and the command, and the output comes under that line. It is no typed
      *   line: not in the history, and not what Run again repeats.
-     * - [busy] is told when each command starts and when it has ended, with what it left running ([com.mtwabpin.kolahal.rules.RuleHost.run]).
+     * - [busy] is told when each command starts and when it has ended, with what it left running, and what it causes ([com.mtwabpin.kolahal.rules.RuleHost.run]).
      */
-    fun runRule(line: String, happened: String, busy: (Boolean) -> Unit) {
+    fun runRule(line: String, happened: String, busy: (Boolean, Set<String>) -> Unit) {
         val typed = CommandParsing.spaces(line).trim()
         val commands = commandsOf(typed, expand = true)
         val secret = carriesSecret(typed) || commands?.any(::holdsSecret) == true
@@ -196,20 +201,21 @@ class CommandProcessor(context: Context, private val ui: TerminalUi) : CommandGr
             start = { part ->
                 started++
                 val last = started == commands.size
-                busy(true)
+                val causes = RuleEvents.causes(part)
+                busy(true, causes)
                 var waits = false
                 try {
                     val ended = RuleRun.during { runPart(part, fromApp = false, cause, followed = !last) }
                     if (ended !is Chains.Ended.Later) ended
                     else {
                         waits = true
-                        val rest = Chains.Ended.Later { try { ended.outcome() } finally { busy(false) } }
+                        val rest = Chains.Ended.Later { try { ended.outcome() } finally { busy(false, causes) } }
                         // Nobody waits for what the last command left running, but it may still cause an event.
                         if (last) inBackground(cause) { rest.outcome() }
                         rest
                     }
                 } finally {
-                    if (!waits) busy(false)
+                    if (!waits) busy(false, causes)
                 }
             },
             later = { rest -> inBackground(cause, rest) },

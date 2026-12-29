@@ -12,6 +12,7 @@ import android.net.NetworkCapabilities
 import android.os.BatteryManager
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.os.SystemClock
 import android.provider.Settings
 import androidx.core.content.ContextCompat
@@ -150,7 +151,7 @@ class TriggerDispatcher private constructor(private val context: Context) {
     ): Started {
         val queued = ArrayList<Operation>()
         val said by lazy(LazyThreadSafetyMode.NONE, payload)
-        runCatching { runScripts(event, now, pkg, part, state, chain - EventCauses.A_RULE, queued) { said } }
+        runCatching { runScripts(event, now, pkg, part, state, chain, queued) { said } }
         // Whatever went wrong for the plugins, the rules get the event.
         val ran = if (EventCauses.A_RULE in chain) null else runCatching { runRules(event, now, part) { said } }.getOrNull()
         return Started(queued, ran)
@@ -176,8 +177,9 @@ class TriggerDispatcher private constructor(private val context: Context) {
         if (targets.isEmpty()) return
         val data = mapOf("name" to event) + (payload() ?: return).filterValues { it != null }
             .mapValues { (_, v) -> clip(v) }
-        if (state != null) EventCauses.maker(chain)?.let { limit.made(it, targets, event, state) }
-        for (id in EventCauses.others(targets, chain)) {
+        val plugins = chain - EventCauses.A_RULE
+        if (state != null) EventCauses.maker(plugins)?.let { limit.made(it, targets, event, state) }
+        for (id in EventCauses.others(targets, plugins)) {
             // A VPN's off soon after its on must still run: without it the plugin would take the VPN to be on.
             if (event != "vpn" && !limit.happened(id, event, Told(data, chain), now, part, state)) continue
             // If one script's run can't be queued, the other scripts must still get the event.
@@ -191,14 +193,38 @@ class TriggerDispatcher private constructor(private val context: Context) {
      * whole text of a notification, which is only compared ([com.mtwabpin.kolahal.rules.RuleEvent.fits]), and goes no further.
      */
     private fun runRules(event: String, now: Long, part: String, payload: () -> Map<String, Any?>?): Job? {
+        ruleEvents.happened(event)
         val waiting = rules.all().filter { RuleEvents.waitsFor(it, event) }
         if (waiting.isEmpty()) return null
         val data = payload() ?: return null
-        val start = ruleEvents.starts(waiting, event, data, now, LocalTime.now(), part)
+        return launchRules(ruleEvents.starts(waiting, event, data, now, LocalTime.now(), part).map { it to data })
+    }
+
+    /** Runs [start], each rule because of the event with that payload, one after the other. The phone stays awake for it, as it does for a plugin's run. */
+    private fun launchRules(start: List<Pair<Rule, Map<String, Any?>>>): Job? {
         if (start.isEmpty()) return null
+        val wake = runCatching {
+            context.getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "kolahal:rule").apply { acquire(AWAKE_MS) }
+        }.getOrNull()
         return ruleScope.launch {
-            for (rule in start) runCatching { RuleHost.here.run(context, rule, RuleEvents.said(rule, data), ruleEvents::busy) }
+            for ((rule, data) in start) runCatching { RuleHost.here.run(context, rule, RuleEvents.said(rule, data), ruleEvents::busy) }
                 .onFailure { Quietly.report(context, "Running a rule", it) }
+        }.apply { invokeOnCompletion { runCatching { wake?.takeIf { it.isHeld }?.release() } } }
+    }
+
+    /**
+     * A notification that shows already has other words now, and its app told of it quietly: no line in the log and no run of a
+     * plugin. A rule may wait for words that it has only now ("Your driver is arriving"). [before] is the payload it had. Any thread.
+     */
+    fun notificationChanged(before: Map<String, Any?>, payload: Map<String, Any?>) {
+        val now = SystemClock.elapsedRealtime()
+        scope.launch {
+            runCatching {
+                val gained = rules.all().filter { RuleEvents.gained(it, before) }
+                if (gained.isNotEmpty()) launchRules(
+                    ruleEvents.starts(gained, "notification", payload, now, LocalTime.now(), payload["pkg"].toString()).map { it to payload }
+                )
+            }
         }
     }
 
@@ -276,7 +302,7 @@ class TriggerDispatcher private constructor(private val context: Context) {
      * An alarm for a listener in the process needs no permission to be exact.
      */
     private fun setTimer() {
-        val at = limit.next()
+        val at = listOfNotNull(limit.next(), ruleEvents.next()).minOrNull()
         if (at == timerAt) return
         timerAt = at
         runCatching {
@@ -285,9 +311,10 @@ class TriggerDispatcher private constructor(private val context: Context) {
         }
     }
 
-    /** Runs the scripts whose event waited, if they still run on it. */
+    /** Runs the scripts and the rules whose event waited, if they still run on it. */
     private fun runWaiting() {
         timerAt = null
+        runCatching { launchRules(ruleEvents.due(rules.all(), SystemClock.elapsedRealtime(), LocalTime.now())) }
         runCatching {
             val due = limit.due(SystemClock.elapsedRealtime())
             if (due.isNotEmpty()) refresh()
@@ -433,6 +460,7 @@ class TriggerDispatcher private constructor(private val context: Context) {
             // On mobile data now, say. No event says so, but a Wi-Fi or an offline that waits isn't true any more.
             else -> if (netState != previous) scope.launch {
                 limit.changed(EventLimit.NETWORK)
+                ruleEvents.happened("wifi")
                 setTimer()
             }
         }
@@ -486,6 +514,9 @@ class TriggerDispatcher private constructor(private val context: Context) {
          * reminder only once it is done with this one, so reminders due together wait for each other.
          */
         private const val QUEUE_MS = 1_500L
+
+        /** The longest that rules keep the phone awake. What takes longer goes on as the phone allows. */
+        private const val AWAKE_MS = 10_000L
 
         /** The longest a receiver waits for rules to run. Android gives a receiver ten seconds. */
         private const val RULES_MS = 4_000L

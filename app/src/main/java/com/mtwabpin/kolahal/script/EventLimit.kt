@@ -66,6 +66,10 @@ internal class EventLimit<T>(private val gapMs: Long) {
         return false
     }
 
+    /** When [happened] lets the [event] of [id] through again. */
+    fun free(id: Long, event: String, part: String = "", state: String? = null): Long =
+        ran[key(id, event, says(event, state), part)]?.plus(gapMs) ?: 0
+
     /**
      * The plugin [maker] made [event]'s thing [state] in its own run, so it knows, and gets no run for it. Another of
      * [targets] that gets none either isn't taken to know: the next event tells it. What waits for any of them about the

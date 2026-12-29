@@ -655,7 +655,7 @@ while you use other apps. The plugin needs no pin. `unfollow` stops it. You can 
 - If the plugin has no line yet, it runs once, and Kolahal follows the line it sets.
 - If the line asks for updates, the plugin runs again while the screen is on: every minute at most, and every 5 minutes at most while Battery
   Saver is on. With the screen off, nothing runs. Any other line changes when the plugin sets it.
-- **Refresh** on the notification runs the plugin now. **Stop following** ends it, and so does swiping the notification away.
+- **Refresh** on the notification runs the plugin now. **Stop following** ends it, and so does swiping the notification away on Android 14 and newer.
 - It ends by itself when the plugin clears its line or the line no longer asks for updates (a match is over), when you turn the plugin off or delete it,
   and after 8 hours. The log says so. It also ends when the phone restarts.
 - On a lock screen that hides sensitive notifications, only the plugin's name shows.

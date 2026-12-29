@@ -63,7 +63,10 @@ when the name has one of the words `from`, `has`, `after` or `between` in it.
 `has` works for `reminder` and `todo done` too: `when todo done has "gym": tts "Well done"`.
 
 This needs notification access, as [notifications in the log](/guides/notifications/) do. The notification's text is only compared
-with your words: it never becomes a part of the command. Notifications from the private space start no rule.
+with your words: it never becomes a part of the command.
+
+When an app changes a notification that already shows, a rule with words runs if the words weren't there before. These start no
+rule: silent notifications, ongoing ones such as a download or a player, and those from the private space.
 
 ### Headsets
 
@@ -106,7 +109,10 @@ Opened Music
   restart Kolahal, or change your rules and aliases. Kolahal says so when you add it. It checks again each time a rule runs, and turns off
   one whose alias has come to stand for such a command.
 - **Run more than once in 30 seconds.** A loose cable can't start it every second. For notifications, that counts for each app.
-- **Start another rule.** When a rule turns on Do Not Disturb, `when dnd on` doesn't run for it.
+  If you have a rule for each side, such as `charger` and `unplugged`, the one for how things are now runs last: it waits until the 30
+  seconds are over.
+- **Start another rule.** When a rule turns on Do Not Disturb, `when dnd on` doesn't run for it. The same goes for what a plugin does
+  that a rule ran.
 - **Open an app while Kolahal isn't your home app.** Android lets only the home app do that from the background. While the phone is
   locked, an app that a rule opens waits behind the lock screen.
 

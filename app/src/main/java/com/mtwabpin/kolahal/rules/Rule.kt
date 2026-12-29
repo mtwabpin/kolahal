@@ -32,7 +32,15 @@ data class RuleEvent(val kind: RuleKind, val app: RuleApp? = null, val words: St
         if (!kind.fits(payload)) return false
         if (app != null && payload["pkg"] != app.pkg) return false
         val wanted = words?.takeIf { it.isNotBlank() } ?: return true
-        return listOf(payload["title"], payload["text"]).any { (it as? String)?.contains(wanted, ignoreCase = true) == true }
+        return listOf(payload["title"], payload["text"]).any { (it as? String)?.let(::flat)?.contains(flat(wanted), ignoreCase = true) == true }
+    }
+
+    private companion object {
+        /** Every kind of space there is: a line break and one that doesn't break too, which Java's `\s` leaves out and Android's has. */
+        val SPACES = Regex("[\\s\\p{Z}]+")
+
+        /** [text] with one space for each run of them, as the log shows it: that is where the words are read and copied from. */
+        fun flat(text: String) = text.replace(SPACES, " ").trim()
     }
 }
 

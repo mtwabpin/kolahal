@@ -28,7 +28,10 @@ internal object EventCauses {
     /** The most plugins that may lead to one event, one after the other. */
     const val MOST = 3
 
-    /** Stands among the plugins of a chain for the rules of `when`: a reminder that a rule set starts no rule when it is due. */
+    /**
+     * Stands among the plugins of a chain for the rules of `when`: what a plugin does that a rule ran starts no rule, and neither
+     * does a reminder that a rule set, when it is due.
+     */
     const val A_RULE = -1L
 
     private const val PREFIX = "made:"
@@ -111,10 +114,14 @@ internal object EventCauses {
 
     /**
      * What [HostApi.eventChain] is for a run of the plugin [id] that the event [on] started, whose own causes are [led]: they
-     * and itself. None for a run you started (a sample of an event too), a timer's or a tap's.
+     * and itself. None for a run you started (a sample of an event too), a timer's or a tap's. One that a rule's command
+     * started has the rule alone: what it changes is an event for every plugin, but for no rule.
      */
-    fun chainOf(id: Long?, on: String?, interactive: Boolean, led: Set<Long>): Set<Long> =
-        if (id == null || on == null || on !in ScriptMeta.EVENTS || interactive) emptySet() else led - id + id
+    fun chainOf(id: Long?, on: String?, interactive: Boolean, led: Set<Long>): Set<Long> = when {
+        id != null && on != null && on in ScriptMeta.EVENTS && !interactive -> led - id + id
+        A_RULE in led -> setOf(A_RULE)
+        else -> emptySet()
+    }
 
     /** The plugin of [chain] whose run it was: the last. Those before it led to that run. */
     fun maker(chain: Set<Long>): Long? = chain.lastOrNull()

@@ -141,6 +141,32 @@ class RulesDeviceTest {
         waitUntil("run now") { lines("Rule: ${r.run}").any { it.text.startsWith("Rule run now\n") } }
     }
 
+    /** The app changes a notification that shows already: the rule runs when the words come, and once. */
+    @Test
+    fun wordsThatComeWithAQuietChangeRunARule() {
+        val r = rule("echo ${mark}here", RuleEvent(RuleKind.NOTIFICATION, RuleApp("com.example.rides", "Rides"), "arriving"))
+        fun told(text: String) = mapOf("app" to "Rides", "pkg" to "com.example.rides", "title" to "Your ride", "text" to text, "time" to 0L)
+        events.notificationChanged(told("Looking for a driver"), told("Your driver is on the way"))
+        stays("not without the words") { lines("Rule: ${r.run}").isEmpty() }
+        events.notificationChanged(told("Your driver is on the way"), told("Your driver is arriving"))
+        assertRan("Notification from Rides", r.run, "${mark}here")
+        events.notificationChanged(told("Your driver is arriving"), told("Still arriving"))
+        stays("once") { lines("Rule: ${r.run}").size == 1 }
+    }
+
+    /** The two sides of one thing: the rule for what is true has the last word. */
+    @Test
+    fun ofTwoSidesTheTrueOneRunsLast() {
+        val on = rule("echo ${mark}on")
+        val off = rule("echo ${mark}off", RuleEvent(RuleKind.VPN_OFF))
+        vpn(true)
+        vpn(false)
+        assertRan("VPN went off", off.run, "${mark}off")
+        vpn(true)
+        assertEquals("not yet", 1, lines("Rule: ${on.run}").size)
+        waitUntil("when the 30 seconds are up", 45_000) { lines("Rule: ${on.run}").size == 2 }
+    }
+
     @Test
     fun aRuleItCannotRunIsTurnedOff() {
         // Not through the command, which refuses it: as from a file, or by an alias that changed.

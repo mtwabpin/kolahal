@@ -51,6 +51,9 @@ class EventCausesTest {
         assertEquals(emptySet<Long>(), EventCauses.chainOf(3, "every", interactive = false, led = emptySet()))
         assertEquals(emptySet<Long>(), EventCauses.chainOf(3, "action", interactive = false, led = emptySet()))
         assertEquals(emptySet<Long>(), EventCauses.chainOf(3, null, interactive = false, led = emptySet()))
+        // A rule's command ran it: what it changes is an event for each plugin, but for no rule. What it leads to keeps that.
+        assertEquals(setOf(EventCauses.A_RULE), EventCauses.chainOf(3, null, interactive = true, led = setOf(EventCauses.A_RULE)))
+        assertEquals(setOf(EventCauses.A_RULE, 4L), EventCauses.chainOf(4, "todo", interactive = false, led = setOf(EventCauses.A_RULE)))
         assertEquals(emptySet<Long>(), EventCauses.chainOf(null, "todo", interactive = false, led = emptySet()))
     }
 

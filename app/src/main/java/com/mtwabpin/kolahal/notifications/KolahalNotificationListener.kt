@@ -185,15 +185,19 @@ class KolahalNotificationListener : NotificationListenerService() {
         // Download/upload progress and "alert once" updates re-post the same key many times a
         // second. Keep the store up to date, but don't flood the log or fire scripts for each update.
         // A chat conversation is the exception: its silent update carries the next message.
+        val changed = shown != null && shown.line != n.line
         if (isQuietRepost(
                 known = shown != null,
                 flags = sbn.notification.flags,
                 progressMax = extras.getInt(Notification.EXTRA_PROGRESS_MAX, 0),
                 indeterminate = extras.getBoolean(Notification.EXTRA_PROGRESS_INDETERMINATE, false),
                 message = n.message,
-                changed = shown != null && shown.line != n.line,
+                changed = changed,
             )
-        ) return
+        ) {
+            if (changed && !private) com.mtwabpin.kolahal.script.TriggerDispatcher.get(this).notificationChanged(payload(shown!!), payload(n))
+            return
+        }
         mirror()
         // Write the line after its icon is saved, so it never shows the app name first.
         maybeLog(n, scope.launch { saveIcon(n, sbn) })
@@ -203,17 +207,12 @@ class KolahalNotificationListener : NotificationListenerService() {
         // It may play over the app in front, unless Do Not Disturb holds this notification back.
         val held = com.mtwabpin.kolahal.BuildConfig.SHADER_OVER_APPS && heldBack(sbn, rankingMap)
         com.mtwabpin.kolahal.shader.ShaderWords.onNotification(n.title.orEmpty(), n.text.orEmpty(), this, held)
-        com.mtwabpin.kolahal.script.TriggerDispatcher.get(this).fire(
-            "notification",
-            mapOf(
-                "app" to n.app,
-                "pkg" to n.pkg,
-                "title" to n.title,
-                "text" to n.text,
-                "time" to n.postTime
-            ),
-        )
+        com.mtwabpin.kolahal.script.TriggerDispatcher.get(this).fire("notification", payload(n))
     }
+
+    /** What the `notification` event tells of [n]. */
+    private fun payload(n: Notif): Map<String, Any?> =
+        mapOf("app" to n.app, "pkg" to n.pkg, "title" to n.title, "text" to n.text, "time" to n.postTime)
 
     /** Whether Do Not Disturb holds [sbn] back: its ranking in [map] says so. False when the ranking isn't known. */
     private fun heldBack(sbn: StatusBarNotification, map: RankingMap?): Boolean =

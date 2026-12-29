@@ -3,6 +3,8 @@ package com.mtwabpin.kolahal.terminal
 
 import android.content.Context
 import com.mtwabpin.kolahal.apps.AppPrefs
+import com.mtwabpin.kolahal.commands.TtyCommands
+import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogKind
 import com.mtwabpin.kolahal.data.LogRepository
@@ -25,7 +27,7 @@ import kotlinx.coroutines.withContext
  *   queue of its own, with [NoWindowUi] for what needs a window. An app opens in both ways, as Android lets the home app do that.
  */
 class RuleRunner : RuleHost {
-    override suspend fun run(context: Context, rule: Rule, happened: String?, busy: (Boolean) -> Unit) {
+    override suspend fun run(context: Context, rule: Rule, happened: String?, busy: (Boolean, Set<String>) -> Unit) {
         val app = context.applicationContext
         var begun = false
         val model = withContext(Dispatchers.Main) { SharedTerminal.current }
@@ -37,14 +39,14 @@ class RuleRunner : RuleHost {
         if (!begun) withContext(queue) { run(app, processor(app), rule, happened, busy) }
     }
 
-    private fun run(context: Context, processor: CommandProcessor, rule: Rule, happened: String?, busy: (Boolean) -> Unit) {
+    private fun run(context: Context, processor: CommandProcessor, rule: Rule, happened: String?, busy: (Boolean, Set<String>) -> Unit) {
         val rules = RuleStore.get(context)
         // It may have waited for its turn: turned off, changed or deleted meanwhile, it doesn't run.
         if (happened != null && rules.byId(rule.id)?.let { it.enabled && it.copy(ranAt = rule.ranAt) == rule } != true) return
         val logs = LogRepository.get(context)
         runCatching {
             // Asked again each time: an alias in it may stand for something else since the rule was made.
-            val refused = RuleLimits.refused(rule.run, AppPrefs.get(context).aliases())
+            val refused = RuleLimits.refused(rule.run, AppPrefs.get(context).aliases(), reserved = TtyCommands.reserved(Config.get(context)))
             if (refused != null) {
                 rules.setEnabled(rule.id, false)
                 // Not the command: it may be one that is never logged, such as a plugin's secret.
