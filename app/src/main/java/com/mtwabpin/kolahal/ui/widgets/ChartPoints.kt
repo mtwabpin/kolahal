@@ -184,6 +184,23 @@ internal object ChartPoints {
         return Picked(words, TimeFormats.dayLabel(DotCalendar.dayOf(i, points.size, last), today, locale, capital = true))
     }
 
+    /**
+     * The widths of the first and the last label under a plot ([EndLabels]), which would take [first] and
+     * [last], in [room] with [gap] between them. Where both don't fit, a label up to half the room keeps
+     * its width and the other has the rest; two longer ones have half each. A label of no width takes no gap.
+     */
+    fun endWidths(first: Int, last: Int, room: Int, gap: Int): Pair<Int, Int> {
+        if (first == 0 || last == 0) return minOf(first, room) to minOf(last, room)
+        val both = (room - gap).coerceAtLeast(0)
+        val half = both / 2
+        return when {
+            first + last <= both -> first to last
+            last <= half -> both - last to last
+            first <= half -> first to both - first
+            else -> half to half
+        }
+    }
+
     /** What a picked day of yes-or-no dots says when it was done ([dotPicked]). */
     const val DONE = "Done"
 

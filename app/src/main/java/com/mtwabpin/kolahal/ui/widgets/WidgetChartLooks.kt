@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -263,25 +264,15 @@ private fun SplitChart(spec: WidgetSpec.Chart, box: WidgetSizes.Box, color: Colo
     val others = otherInks(lines)
     val zones = zoneInks(spec.zones)
     val labels: @Composable (List<String>) -> Unit = { shown ->
-        Row(
+        EndLabels(
+            shown.first(),
+            shown.last().takeIf { shown.size > 1 },
+            type.labelSmall,
+            c.muted,
             Modifier
                 .fillMaxWidth()
                 .padding(top = 4.dp)
-        ) {
-            Text(
-                shown.first(),
-                style = type.labelSmall,
-                color = c.muted,
-                maxLines = 1
-            )
-            Spacer(Modifier.weight(1f))
-            if (shown.size > 1) Text(
-                shown.last(),
-                style = type.labelSmall,
-                color = c.muted,
-                maxLines = 1
-            )
-        }
+        )
     }
     val valueTile: @Composable (Modifier, Shape, TextStyle, Boolean) -> Unit = { modifier, shape, style, legend ->
         Tile(shape, c.tile, modifier) {
@@ -635,20 +626,15 @@ private fun BesideShapeChart(spec: WidgetSpec.Chart, box: WidgetSizes.Box, color
                 empty = ChartPoints.emptyWords(spec),
                 highlight = spec.highlight,
             )
-            if (large && spec.labels.isNotEmpty() && ChartPoints.emptyWords(spec) == null) Row(
+            if (large && spec.labels.isNotEmpty() && ChartPoints.emptyWords(spec) == null) EndLabels(
+                spec.labels.first().takeIf { narrow == 0 || spec.labels.size == 1 },
+                spec.labels.last().takeIf { spec.labels.size > 1 },
+                type.labelSmall,
+                c.muted,
                 Modifier
                     .fillMaxWidth()
                     .padding(top = 4.dp)
-            ) {
-                if (narrow == 0 || spec.labels.size == 1) Text(spec.labels.first(), style = type.labelSmall, color = c.muted, maxLines = 1)
-                Spacer(Modifier.weight(1f))
-                if (spec.labels.size > 1) Text(
-                    spec.labels.last(),
-                    style = type.labelSmall,
-                    color = c.muted,
-                    maxLines = 1
-                )
-            }
+            )
         }
     }
 }
@@ -657,7 +643,7 @@ private fun BesideShapeChart(spec: WidgetSpec.Chart, box: WidgetSizes.Box, color
  * Bold's chart, and Shape's beside its value: a round-ended pill for each point, at most [thick]
  * wide with [gap] between, grouped at the end of the room. The latest pill is in [accent], the
  * others in [rest]. The first and the last of [labels] are under the group's ends, the last in
- * bold. A line's points get a scale with room under the lowest, so each pill shows its height.
+ * bold; where they are wider than the group, the first one starts before it. A line's points get a scale with room under the lowest, so each pill shows its height.
  * A [goal] is a dashed line across the pills in the quiet color, on their scale, which takes it in.
  * With [zones], a bar's pill is in its value's zone's color ([inkOf]), lighter when it is not the latest.
  * With [empty], a chart's words for a plot with nothing to draw ([ChartPoints.emptyWords]), those words
@@ -740,29 +726,18 @@ private fun PillChart(
                     )
                 }
             }
-            if (labels.isNotEmpty()) Row(
+            // As wide as the pills, or as the labels where those are wider: a few pills are narrower than two labels.
+            if (labels.isNotEmpty()) EndLabels(
+                labels.first(),
+                labels.last().takeIf { labels.size > 1 },
+                type.labelSmall,
+                lookColors().muted,
                 Modifier
-                    .width(group)
                     .padding(top = 4.dp)
-            ) {
-                Text(
-                    labels.first(),
-                    style = type.labelSmall,
-                    color = lookColors().muted,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false)
-                )
-                Spacer(Modifier.weight(1f))
-                if (labels.size > 1) Text(
-                    labels.last(),
-                    style = type.labelSmallEmphasized,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    softWrap = false,
-                    modifier = Modifier.padding(start = 4.dp)
-                )
-            }
+                    .widthIn(min = group),
+                lastStyle = type.labelSmallEmphasized,
+                lastColor = MaterialTheme.colorScheme.onSurface,
+            )
         }
     }
 }

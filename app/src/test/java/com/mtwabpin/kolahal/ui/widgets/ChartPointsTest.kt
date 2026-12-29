@@ -25,6 +25,18 @@ class ChartPointsTest {
         assertEquals("1h", ChartPoints.pickedLine(ChartPoints.Picked("1h", null), Color.White).text)
     }
 
+    /** The first and the last label share the room under a plot: a short one stays whole, and neither is squeezed to nothing. */
+    @Test
+    fun theEndLabelsShareTheRoom() {
+        assertEquals("both fit", 40 to 50, ChartPoints.endWidths(40, 50, 100, 10))
+        assertEquals("the last is short", 60 to 30, ChartPoints.endWidths(90, 30, 100, 10))
+        assertEquals("the first is short", 30 to 60, ChartPoints.endWidths(30, 90, 100, 10))
+        assertEquals("both are long", 45 to 45, ChartPoints.endWidths(90, 90, 100, 10))
+        assertEquals("one alone has all the room", 0 to 95, ChartPoints.endWidths(0, 95, 100, 10))
+        assertEquals("one alone has no more", 100 to 0, ChartPoints.endWidths(120, 0, 100, 10))
+        assertEquals("no room", 0 to 0, ChartPoints.endWidths(40, 40, 5, 10))
+    }
+
     /** A chart on a page names itself by its title where its label says something else. */
     @Test
     fun aLabelOfItsOwnLeavesRoomForTheTitle() {

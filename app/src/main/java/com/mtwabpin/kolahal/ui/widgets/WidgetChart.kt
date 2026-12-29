@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -43,6 +42,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.contentDescription
@@ -58,6 +58,8 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.constrainHeight
+import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
@@ -248,20 +250,15 @@ internal fun ChartBody(spec: WidgetSpec.Chart, box: WidgetSizes.Box) {
                     highlight = spec.highlight,
                 )
                 // The first and the last name, or the two labels, under the plot.
-                if (spec.labels.isNotEmpty() && empty == null && names == null) Row(
+                if (spec.labels.isNotEmpty() && empty == null && names == null) EndLabels(
+                    spec.labels.first().takeIf { !narrow || spec.labels.size == 1 },
+                    spec.labels.last().takeIf { spec.labels.size > 1 },
+                    type.labelSmall,
+                    muted,
                     Modifier
                         .fillMaxWidth()
                         .padding(top = 2.dp)
-                ) {
-                    if (!narrow || spec.labels.size == 1) Text(spec.labels.first(), style = type.labelSmall, color = muted, maxLines = 1)
-                    Spacer(Modifier.weight(1f))
-                    if (spec.labels.size > 1) Text(
-                        spec.labels.last(),
-                        style = type.labelSmall,
-                        color = muted,
-                        maxLines = 1
-                    )
-                }
+                )
             }
         }
 
@@ -329,6 +326,46 @@ internal fun ChartBody(spec: WidgetSpec.Chart, box: WidgetSizes.Box) {
                 highlight = spec.highlight,
             )
         }
+    }
+}
+
+/**
+ * The [first] and the [last] label under a plot, one at each end, as wide as the two need or as
+ * [modifier] asks for. Where both don't fit, they share the room and end in "…" ([ChartPoints.endWidths]).
+ */
+@Composable
+internal fun EndLabels(
+    first: String?,
+    last: String?,
+    style: TextStyle,
+    color: Color,
+    modifier: Modifier = Modifier,
+    lastStyle: TextStyle = style,
+    lastColor: Color = color,
+) = Layout(
+    content = {
+        if (first != null) Text(first, style = style, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (last != null) Text(last, style = lastStyle, color = lastColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    },
+    modifier = modifier,
+) { texts, constraints ->
+    val start = if (first != null) texts.first() else null
+    val end = if (last != null) texts.last() else null
+    val gap = 4.dp.roundToPx()
+    val (startWidth, endWidth) = ChartPoints.endWidths(
+        start?.maxIntrinsicWidth(constraints.maxHeight) ?: 0,
+        end?.maxIntrinsicWidth(constraints.maxHeight) ?: 0,
+        constraints.maxWidth,
+        gap
+    )
+    val loose = constraints.copy(minWidth = 0, minHeight = 0)
+    val a = start?.measure(loose.copy(maxWidth = startWidth))
+    val b = end?.measure(loose.copy(maxWidth = endWidth))
+    val between = if (startWidth > 0 && endWidth > 0) gap else 0
+    val width = constraints.constrainWidth(startWidth + between + endWidth)
+    layout(width, constraints.constrainHeight(maxOf(a?.height ?: 0, b?.height ?: 0))) {
+        a?.placeRelative(0, 0)
+        b?.let { it.placeRelative(width - it.width, 0) }
     }
 }
 
