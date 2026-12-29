@@ -55,7 +55,7 @@ Each run starts fresh: keep what lasts in `store`, many rows in `db`.
 | --- | --- |
 | `charger`, `unplug` | `level` (battery %), `plug` (`ac`, `usb`, `wireless`, `other`) while plugged in |
 | `notification` | `app`, `pkg`, `title`, `text`, `time` (ms) |
-| `headset` | `type` (`wired`, `bluetooth`, `usb`), `device`, `mic` |
+| `headset` | `type` (`wired`; 1.23.0: `bluetooth`, `usb`), `device`, `mic` |
 | `boot` | `uptime` (seconds) |
 | `unlock`, `wifi`, `offline`, `screen-off`* | none |
 | `vpn` (1.15.0), `do-not-disturb`*, `power-saver`*, `airplane`* | `on`: bool |
@@ -77,19 +77,19 @@ Each run starts fresh: keep what lasts in `store`, many rows in `db`.
 
 ### Plugin API
 
-`?` marks an optional argument. In JavaScript, write `await` before `http.*` (not `http.base64`), `rss.fetch`, `rss.fresh`, `termux.run` and `sleep`.
+`?` marks an optional argument. In JS, write `await` before `http.*` (not `http.base64`), `rss.fetch`, `rss.fresh`, `termux.run` and `sleep`.
 
 #### Output
 
 | Call | What it does |
 | --- | --- |
-| `log(title, body?, ctx?)` | Adds a line: the title, and the body muted under it. `log(title, ctx)` works too. Returns the line; `line.set(title, body?, ctx?)` changes it while the run lasts. |
-| `logs(titles)` | One title line per item of a list or per argument. |
-| `print(...)`, `console.log(...values)`, `console.error(...values)` | Logs the values; the last (JavaScript only) as an error line. |
-| `md.log(title, body?, ctx?)` | Like `log`, reading Markdown: `**bold**`, `*italic*`, `~~strike~~`, `++underline++`, `` `code` ``, `[text](https://…)`; `- ` and `1. ` lists in the body. `log` never reads Markdown. |
+| `log(title, body?, ctx?)` | Adds a line: the title, and the body muted under it. `log(title, ctx)` works too. Returns the line: `line.set(title, body?, ctx?)` changes it during the run. |
+| `logs(titles)` | A line per item of a list or per argument. |
+| `print(...)`, `console.log(...values)`, `console.error(...values)` | Logs the values; the last (JS only) as an error line. |
+| `md.log(title, body?, ctx?)` | Like `log`, reading Markdown: `**bold**`, `*italic*`, `~~strike~~`, `++underline++`, `` `code` ``, `[text](https://…)`; `- ` and `1. ` lists in the body. |
 | `md.escape(text)` | → the text with Markdown marks escaped, for web text in `md.log`. |
 | `notify(title, body, ctx?)` | → bool. Posts one if its notifications are on; `ctx.url` opens on a tap; `ctx.actions` (1.14.0): up to 3 buttons, each `{ label, args }` (runs the plugin) or `{ label, url }`, by name. At most 10 a run. |
-| `status(text, opts?)` | Sets its status line (first line, 80 characters): on its card, in `status`, and at the top of home once pinned. `opts`: `progress` (0 to 1) adds a bar, `color` is its role, `refresh` (10 to 3600 s) runs it again while shown. `status(nil)` clears it. 20 changes a run. |
+| `status(text, opts?)` | Sets its status line (first line, 80 characters): on its card, in `status`, at the top of home once pinned, in a notification once followed. `opts`: `progress` (0 to 1) adds a bar, `color` is its role, `refresh` (10 to 3600 s) runs it again while shown. `status(nil)` clears it. 20 changes a run. |
 | `allowed(what)` | → bool: may it use `what`: `"header"` (pinned), `"widget"` (placed), an `@uses` item or an `@on` event. |
 
 `ctx` (a table): `url` (a tap opens it), `copy` (what Copy text copies: part of what the line shows, or its url), `image` (a picture's http(s) link, shown under the line), `mono = "1"` (terminal font, for columns), `gap = true` (a small space above), `actions` (up to 3 buttons, each `{ "Snooze", "snooze 30" }`: label, then the words a tap runs it with; or `{ label, args, form }`).

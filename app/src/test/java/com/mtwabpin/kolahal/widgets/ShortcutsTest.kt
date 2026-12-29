@@ -234,7 +234,7 @@ class ShortcutsTest {
         assertTrue("and compared after it", review > restore)
         assertTrue(
             "the result's review has the shortcuts",
-            backup.contains("sensitiveAliases + shortcuts")
+            Regex("sensitiveAliases \\+.* \\+ shortcuts \\+").containsMatchIn(backup)
         )
     }
 
