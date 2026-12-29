@@ -111,6 +111,12 @@ internal object Tables {
         maxOf(column.name.length + ARROW, rows.maxOfOrNull { it.cells[i].text.length } ?: 0).coerceIn(NARROWEST, WIDEST)
     }
 
+    /** How many of the columns, [widths] wide, fit beside each other in [room], from the first one on. */
+    fun fitting(widths: List<Int>, room: Int): Int {
+        var at = 0
+        return widths.indexOfFirst { width -> at += width; at > room }.let { if (it < 0) widths.size else it }
+    }
+
     /** A row as a screen reader reads it: its columns' names and values. */
     fun says(columns: List<Column>, row: Row): String =
         columns.zip(row.cells).joinToString(", ") { (column, cell) -> "${column.name}: ${cell.text}" }

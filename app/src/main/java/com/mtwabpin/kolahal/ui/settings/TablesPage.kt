@@ -277,6 +277,12 @@ internal class TableView(private val reader: TableReader, private val ref: Table
     }
 }
 
+/**
+ * The most a table's columns take side by side, in pixels: Compose can't lay out a width of 262,143 or more. The columns
+ * past it are on a row's sheet only.
+ */
+private const val MAX_ACROSS = 200_000
+
 /** The columns' places, in pixels: their [widths] and where each starts. */
 @Immutable
 private class Grid(val widths: List<Int>) {
@@ -338,7 +344,8 @@ internal fun TablePage(ref: Tables.Ref, onBack: () -> Unit) {
     val widths = view.widths
     val grid = remember(widths, letter, density) {
         val sides = with(density) { (CELL_SIDE * 2).roundToPx() }
-        Grid(widths.map { (it * letter).toInt() + 1 + sides })
+        val all = widths.map { (it * letter).toInt() + 1 + sides }
+        Grid(all.take(Tables.fitting(all, MAX_ACROSS)))
     }
     // Before the first layout, a guess at the page's width.
     val guess = with(density) { 600.dp.roundToPx() }
@@ -393,6 +400,14 @@ internal fun TablePage(ref: Tables.Ref, onBack: () -> Unit) {
             return@GuiListPage
         }
         val columns = sql?.columns ?: return@GuiListPage
+        if (grid.widths.size < columns.size) item(key = "table:columns", contentType = "note") {
+            Text(
+                "The first ${grid.widths.size} of ${Tables.count(columns.size.toLong(), "column")}\nTap a row for all of them",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(CELL_SIDE),
+            )
+        }
         items(rows.size, key = { rows[it].id ?: it }, contentType = { "row" }) { i ->
             val row = rows[i]
             Box(Modifier.sideways(across)) {

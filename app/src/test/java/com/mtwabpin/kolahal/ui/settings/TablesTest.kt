@@ -126,6 +126,14 @@ class TablesTest {
     }
 
     @Test
+    fun onlyTheFirstColumnsOfAVeryWideTableAreSideBySide() {
+        assertEquals(3, Tables.fitting(listOf(10, 20, 30), 60))
+        assertEquals(2, Tables.fitting(listOf(10, 20, 30), 59))
+        assertEquals(0, Tables.fitting(emptyList(), 60))
+        assertEquals(233, Tables.fitting(List(999) { 856 }, 200_000))
+    }
+
+    @Test
     fun timesAreFoundByTheirNameAndTheirSize() {
         fun time(name: String, n: String, kind: Kind = Kind.INTEGER) = Tables.time(name, Cell(kind, n))
         for (name in listOf("ts", "at", "created", "added_at", "last_run", "due", "last_enqueue_time", "createdAt")) {

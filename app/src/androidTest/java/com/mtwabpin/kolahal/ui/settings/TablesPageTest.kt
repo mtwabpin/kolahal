@@ -224,6 +224,22 @@ class TablesPageTest {
         compose.onNodeWithText("1766400000000").assertIsDisplayed()
     }
 
+    /** Side by side its columns would be wider than Compose can lay out. */
+    @Test
+    fun aTableOfVeryManyColumnsOpens() {
+        val names = List(600) { "column_%03d_with_a_name_of_length".format(it) }
+        own(
+            "CREATE TABLE wide (${names.joinToString { "$it TEXT" }})",
+            "INSERT INTO wide (${names.first()}, ${names.last()}) VALUES ('here', 'there')",
+        )
+        show("wide")
+        compose.waitForText(" of 600 columns", substring = true, ms = 30_000)
+        val first = row("${names.first()}: here,")
+        compose.waitForNode(first)
+        compose.onNode(first).performSemanticsAction(SemanticsActions.OnClick)
+        compose.waitForNode(hasTestTag("table-row-sheet"), ms = 30_000)
+    }
+
     @Test
     fun aTableThatGoesSaysSo() {
         val db = own(*byKey)
