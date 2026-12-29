@@ -88,6 +88,7 @@ import com.mtwabpin.kolahal.ui.largeText
 import com.mtwabpin.kolahal.ui.placeOf
 import com.mtwabpin.kolahal.ui.produceIo
 import com.mtwabpin.kolahal.ui.rememberNoticeSnackbar
+import com.mtwabpin.kolahal.ui.resultOf
 import com.mtwabpin.kolahal.ui.SearchField
 import com.mtwabpin.kolahal.ui.shaders.ShaderPage
 import com.mtwabpin.kolahal.ui.shaders.SharedShaderPage
@@ -777,7 +778,7 @@ private fun SharedPage(
     var tries by remember(e.key) { mutableIntStateOf(0) }
     val files by produceState<Result<SharedFiles>?>(null, e.stamp, tries) {
         value = null
-        value = runCatching { SharedFiles(vm.scriptActions.sharedScriptCode(e), vm.scriptActions.sharedScriptFiles(e)) }
+        value = resultOf { SharedFiles(vm.scriptActions.sharedScriptCode(e), vm.scriptActions.sharedScriptFiles(e)) }
     }
     val code = files?.map { it.code }
     // About this service comes first, when it is due: before a new install, and before an update or a

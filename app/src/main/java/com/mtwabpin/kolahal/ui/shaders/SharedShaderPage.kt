@@ -26,6 +26,7 @@ import com.mtwabpin.kolahal.shader.SharedShader
 import com.mtwabpin.kolahal.terminal.ShaderActions
 import com.mtwabpin.kolahal.ui.ConfirmDialog
 import com.mtwabpin.kolahal.ui.editor.Syntax
+import com.mtwabpin.kolahal.ui.resultOf
 import com.mtwabpin.kolahal.ui.scripts.DownloadFailed
 import com.mtwabpin.kolahal.ui.scripts.Fact
 import com.mtwabpin.kolahal.ui.scripts.ReadOnlyCode
@@ -59,7 +60,7 @@ internal fun SharedShaderPage(
     var tries by remember(e.key) { mutableIntStateOf(0) }
     val code by produceState<Result<String>?>(null, e.sha256, tries) {
         value = null
-        value = runCatching { actions.sharedCode(e) }
+        value = resultOf { actions.sharedCode(e) }
     }
     // The file says more than an older list does.
     val meta = remember(code) { code?.getOrNull()?.let(ShaderMeta::parse) }

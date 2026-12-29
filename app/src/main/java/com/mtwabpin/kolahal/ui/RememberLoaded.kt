@@ -7,7 +7,16 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.rememberUpdatedState
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
+
+/**
+ * What [read] gave, or why it failed. When the caller was canceled meanwhile (something else is to be shown), it ends
+ * here instead: a canceled read is no failure to show.
+ */
+internal suspend fun <T> resultOf(read: suspend () -> T): Result<T> =
+    runCatching { read() }.onFailure { currentCoroutineContext().ensureActive() }
 
 /**
  * What a place on screen draws once it is loaded, such as an app's icon: null until then, or when there is none.
