@@ -426,6 +426,18 @@ class WidgetWordsTest {
         )
     }
 
+    /** A float holds about 7 digits: at 20 million, half a unit more is the same number. */
+    @Test
+    fun aFlatLineOfLargeNumbersSitsInTheMiddle() {
+        for (n in listOf(5f, 20_000_000f, 120_000_000_000f, -20_000_000f)) {
+            val (low, high) = WidgetWords.scale(listOf(n, n, n), null, null, bars = false)
+            assertTrue("$n has a scale from $low to $high", high > low)
+            assertEquals("$n is halfway", 0.5f, WidgetWords.fraction(n - low, high - low), 0.01f)
+            val (from, to) = WidgetWords.scale(listOf(n, n, n), n, null, bars = false)
+            assertTrue("$n has a scale from $from to $to with a minimum of its own", to > from)
+        }
+    }
+
     // ---- a list's ranges -------------------------------------------------------------------
 
     private val days =

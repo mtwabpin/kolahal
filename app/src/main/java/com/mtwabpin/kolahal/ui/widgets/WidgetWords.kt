@@ -266,16 +266,17 @@ internal object WidgetWords {
      * goal is drawn under it.
      * - Bars stand on zero when no value is below it, so their heights can be compared.
      * - A line of one height (one point, or all the same) gets room around it and sits in the middle.
-     * - The scale always has some height.
+     * - The scale always has some height: a share of a large number, as adding 1 to it changes nothing in a float.
      */
     fun scale(points: List<Float>, min: Float?, max: Float?, bars: Boolean, goal: Float? = null): Pair<Float, Float> {
         val real = (points + listOfNotNull(goal)).filter { it.isFinite() }
         val low = min ?: (real.minOrNull() ?: 0f).let { if (bars) minOf(0f, it) else it }
         val high = max ?: real.maxOrNull() ?: 0f
+        val height = maxOf(1f, abs(low) / 500)
         return when {
             high > low -> low to high
-            !bars && min == null && max == null -> low - 0.5f to high + 0.5f
-            else -> low to low + 1f
+            !bars && min == null && max == null -> low - height / 2 to high + height / 2
+            else -> low to low + height
         }
     }
 
