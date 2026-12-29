@@ -588,7 +588,7 @@ In an event run, the plugin gets an `event` object. `event.name` is the event. M
 | `vpn` | A VPN goes on or off ([more](#a-vpn)) | Kolahal 1.15.0 |
 | `notification` | A notification comes ([from some apps](#notifications-from-some-apps) or all) | `@uses notifications` |
 | `boot` | The phone has restarted | |
-| `headset` | A headset connects | |
+| `headset` | A headset connects: wired, and from Kolahal 1.23.0 Bluetooth and USB too. Bluetooth speakers and most cars count | |
 | `battery` | The battery gets low, or is fine again | Kolahal 1.17.0 |
 | `screen-off` | The screen goes off | Kolahal 1.17.0 |
 | `do-not-disturb` | Do Not Disturb goes on or off | Kolahal 1.17.0 |

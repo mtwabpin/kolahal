@@ -8428,9 +8428,9 @@ What is around the cards is Kolahal's, the same on every page.
   shows checked. A tap on another runs the plugin with its `args`, and its page starts at its top; a
   tap on the one that shows does nothing. A label takes two lines where one is too short.
 - **Buttons** are one row at the bottom, each the same tonal button, of one width. One or two
-  take the medium size, the icon before the label; three take the smaller
-  one, each icon over its label. A label takes two lines where one is too short (with three, about 9
-  letters a line on a phone 360 dp wide), and ends in "…" past them. A button with `url` opens that
+  have the icon before the label, which takes two lines where one is too short. Three have each icon over its label,
+  and the labels stay on one line: all three get smaller until the longest fits, up to about 16 letters, and a longer one ends in "…".
+  So with three, short labels look best. A button with `url` opens that
   link, as a [tap](#taps)'s `url` does (a web link, with the plugin's internet access on), and shows
   Kolahal's mark for a link out in its icon's place. The one button of a page with previous or next is filled, and its label gets smaller
   before it takes a second line.
@@ -11072,7 +11072,7 @@ happened. `event.name` is the event, as the `@on` line names it. Most events add
 | --- | --- |
 | `charger`, `unplug` | `level` (battery %), and `plug` (`ac`, `usb`, `wireless`, `other`) while plugged in |
 | `notification` | `app`, `pkg`, `title`, `text`, `time`. `pkg` is one of the apps the `@on` line names, if it [names any](/scripting/overview/#notifications-from-some-apps) |
-| `headset` | `type` (`wired`), `device`, `mic` |
+| `headset` | `type` (`wired`, and from Kolahal 1.23.0 `bluetooth` or `usb`), `device`, `mic` |
 | `wifi` | `network` (`wifi`) |
 | `vpn` | `on`: `true` when a VPN went on, `false` when it went off ([more](/scripting/overview/#a-vpn)). Needs Kolahal 1.15.0 |
 | `boot` | `uptime` (seconds) |

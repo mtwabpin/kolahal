@@ -183,6 +183,7 @@ export default defineConfig({
 						{ slug: 'guides/termux' },
 						{ slug: 'guides/widgets' },
 						{ slug: 'guides/assistant' },
+						{ slug: 'guides/rules' },
 						{ slug: 'guides/gestures' },
 						{ slug: 'guides/themes-and-settings' },
 						{ slug: 'guides/backup' },

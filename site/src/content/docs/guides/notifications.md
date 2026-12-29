@@ -25,6 +25,7 @@ What you can do with a line:
 - **Long-press** it to dismiss it while it still shows, mute the app, or copy the text. In a chat, only the line of
   the message the notification shows now can dismiss it.
 - **Remind me…** in the long-press sheet [reminds you of it](/guides/productivity/#from-a-line-in-the-log).
+- **Next time…** there runs a command when such a notification comes again ([rules](/guides/rules/#from-a-line-in-the-log)).
 - **Delete** it, with the [swipe](/guides/gestures/) that deletes a line or **Delete** in the long-press
   sheet. The notification is dismissed too, so it also goes from the notification shade. See
   [Deleting a line dismisses its notification](#deleting-a-line-dismisses-its-notification).

@@ -1,0 +1,111 @@
+---
+title: Rules
+description: Run a command by itself when something happens, such as when a headset connects or a notification comes.
+---
+
+A rule runs a command when something happens. You write it in one line with `when`:
+
+```sh
+when headset: open music && media play
+when charger between 22:00 and 6:00: dnd on && brightness 10
+when battery low: brightness 20 && screen-timeout 15s
+when notification from rides has "arriving": ring normal && tts "Your ride is here"
+```
+
+First comes what happens, then a colon, then the command. The command is anything you could type at the prompt: a command,
+an app, an alias or a plugin, and several of them with `&&`.
+
+Only you can make, change or delete a rule. A plugin can't.
+
+## What a rule can wait for
+
+| Event | When it runs the rule |
+| --- | --- |
+| `headset` | A headset connects, by cable or Bluetooth ([more](#headsets)) |
+| `charger`, `unplugged` | The phone starts charging, or stops |
+| `battery low`, `battery ok` | The battery gets low, or is no longer low. Android decides what low is |
+| `wifi`, `offline` | The phone connects to Wi-Fi, or loses its network |
+| `notification` | A notification comes ([more](#notifications)) |
+| `reminder` | A reminder is due |
+| `todo done` | A todo is done |
+| `unlock` | You unlock the phone |
+| `screen off` | The screen goes off |
+| `dnd on`, `dnd off` | Do Not Disturb goes on or off |
+| `ringer normal`, `ringer vibrate`, `ringer silent` | The ringer changes |
+| `power-saver on`, `power-saver off` | Power saving goes on or off |
+| `airplane on`, `airplane off` | Airplane mode goes on or off |
+| `vpn on`, `vpn off` | A VPN goes on or off |
+| `dark on`, `dark off` | The phone's dark theme goes on or off |
+| `restart` | The phone has restarted |
+
+### At what time
+
+After the event you can say in which part of the day the rule runs:
+
+- `after 22:00`: from then until midnight.
+- `between 22:00 and 6:00`: from the first time to the second, over midnight too.
+
+Times can also be `10pm` or `6:30am`.
+
+### Notifications
+
+A rule for a notification can name the app and words to look for:
+
+```sh
+when notification from messages: torch on
+when notification has "code": tts "A code came"
+when notification from rides has "arriving": ring normal
+```
+
+The words are looked for in the notification's title and text, in any case. Write an app's name as `apps` shows it, in quotes
+when the name has one of the words `from`, `has`, `after` or `between` in it.
+
+`has` works for `reminder` and `todo done` too: `when todo done has "gym": tts "Well done"`.
+
+This needs notification access, as [notifications in the log](/guides/notifications/) do. The notification's text is only compared
+with your words. A rule can't use it in the command. Notifications from the private space start no rule.
+
+### Headsets
+
+`headset` is for wired, USB and Bluetooth headsets. Bluetooth speakers and most cars count too, because Android doesn't
+tell them apart.
+
+## From a line in the log
+
+Long-press a notification's line and tap **Next time…**. A rule opens, filled in with the app and the notification's title. Shorten the
+words to the part that is always the same, choose what to do, and tap **Add rule**.
+
+## The Rules page
+
+`gui when` opens the Rules page. It lists your rules, each with a switch and the last time it ran. **Add rule** makes one without
+typing. Tap a rule to change it. Long-press it for **Run now**, **Copy as text** and **Delete**.
+
+At the prompt:
+
+```sh
+when            # list your rules, numbered
+when off 2      # turn rule 2 off (when on 2 turns it on)
+when run 2      # run it now, to try it
+when rm 2       # delete it
+```
+
+## What you see when it runs
+
+The log says what happened and which rule ran, with what the command printed under it:
+
+```
+Headset connected
+  Rule: open music && media play
+Opened Music
+```
+
+## What a rule can't do
+
+- **Run commands that are hard to undo or that cost something.** A rule doesn't call or text, delete, clear, uninstall or run code.
+  Kolahal says so when you add it.
+- **Run more than once in 30 seconds.** A loose cable can't start it every second. For notifications, that counts for each app.
+- **Start another rule.** When a rule turns on Do Not Disturb, `when dnd on` doesn't run for it.
+- **Open an app while Kolahal isn't your home app.** Android lets only the home app do that from the background. While the phone is
+  locked, an app that a rule opens waits behind the lock screen.
+
+Your rules are in [your backup](/guides/backup/).

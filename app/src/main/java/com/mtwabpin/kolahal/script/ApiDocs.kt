@@ -468,7 +468,7 @@ object ApiDocs {
         ApiDoc(
             "status",
             "status(text, opts?)",
-            "Set this plugin's status line, shown in its card and in status, at the top of home once you pin the plugin, and in a notification while you follow it. nil or null clears it. ${HostApi.MAX_STATUS_PER_RUN} changes a run, and the last one always counts",
+            "Set this plugin's status line: in its card, in status, at the top of home while pinned, and in a notification while followed. nil or null clears it. ${HostApi.MAX_STATUS_PER_RUN} changes a run, and the last one always counts",
             fields = listOf(
                 f("text", "Its first line is used, up to ${HostApi.STATUS_MAX} characters"),
                 f("opts.progress", "0 to 1: a bar under the line at the top"),

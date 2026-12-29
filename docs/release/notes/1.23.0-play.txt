@@ -1,8 +1,10 @@
 What's new:
-• You can hide the line under the header that shows what's playing and your pinned plugins: in Settings, open Header.
-• The plugin editor opens a plugin's HTML, CSS and JavaScript files too.
+• Rules: Kolahal can do something by itself when a headset connects, the battery is low or a notification comes.
+• You can follow a plugin's line, such as a score, while you use other apps.
+• You can hide the line under the header with what's playing and your pinned plugins.
+• The plugin editor opens HTML, CSS and JavaScript files.
 
 Changed:
 • Kolahal uses less battery while music plays.
-• The moving line under the music stands still after a minute without a touch.
+• The line under the music stands still after a minute.
 • The cursor no longer blinks.
