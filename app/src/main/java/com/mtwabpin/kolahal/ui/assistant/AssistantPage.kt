@@ -110,6 +110,7 @@ import com.mtwabpin.kolahal.assistant.Services
 import com.mtwabpin.kolahal.assistant.Summary
 import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Keys
+import com.mtwabpin.kolahal.data.Saving
 import com.mtwabpin.kolahal.ui.ComposerAdd
 import com.mtwabpin.kolahal.ui.SheetTitle
 import com.mtwabpin.kolahal.ui.copyText
@@ -736,10 +737,10 @@ private fun AskBar(busy: Boolean, keyed: Boolean, onStop: () -> Unit, onFocus: (
 
 /**
  * The conversations kept: each one's first question and date; a tap slides the sheet down and opens
- * it, the bin deletes it.
+ * it, the bin deletes it. A tap that fails (the storage is full) says so in the sheet, and changes nothing.
  */
 @Composable
-private fun HistorySheet(
+internal fun HistorySheet(
     store: ConversationStore,
     current: String?,
     onDismiss: () -> Unit,
@@ -753,17 +754,25 @@ private fun HistorySheet(
     // In the sheet, as the page is behind it: "Conversation deleted" with Undo.
     val snackbar = remember { SnackbarHostState() }
 
+    suspend fun sayFailed(what: String, e: Throwable) {
+        reads++
+        snackbar.currentSnackbarData?.dismiss()
+        snackbar.showSnackbar(Saving.failed(what, e))
+    }
+
     // Deletes [id], and keeps it while Undo shows: Undo saves it back as it was, in its place.
     fun delete(id: String) {
         scope.launch {
-            val c = withContext(Dispatchers.IO) { store.load(id).also { store.delete(id) } }
+            val c = withContext(Dispatchers.IO) { runCatching { store.load(id).also { store.delete(id) } } }
+                .getOrElse { return@launch sayFailed("Couldn't delete the conversation", it) }
             onDeleted(id)
             reads++
             if (c == null) return@launch
             snackbar.currentSnackbarData?.dismiss()
             val undo = snackbar.showSnackbar("Conversation deleted", actionLabel = "Undo", duration = SnackbarDuration.Long)
             if (undo == SnackbarResult.ActionPerformed) {
-                withContext(Dispatchers.IO) { store.save(c) }
+                withContext(Dispatchers.IO) { runCatching { store.save(c) } }
+                    .onFailure { return@launch sayFailed("Couldn't restore the conversation", it) }
                 onRestored(c, id == current)
                 reads++
             }
@@ -789,7 +798,9 @@ private fun HistorySheet(
                     shapes = segShapes(i, rows.size),
                     onClick = {
                         scope.launch {
-                            withContext(Dispatchers.IO) { store.load(s.id) }?.let { c -> sheet.close { onOpen(c) } }
+                            withContext(Dispatchers.IO) { runCatching { store.load(s.id) } }
+                                .getOrElse { return@launch sayFailed("Couldn't open the conversation", it) }
+                                ?.let { c -> sheet.close { onOpen(c) } }
                         }
                     },
                     supportingContent = {

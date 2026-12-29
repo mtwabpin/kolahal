@@ -45,6 +45,7 @@ import com.mtwabpin.kolahal.assistant.KvShelf
 import com.mtwabpin.kolahal.assistant.Service
 import com.mtwabpin.kolahal.assistant.Services
 import com.mtwabpin.kolahal.data.Keys
+import com.mtwabpin.kolahal.data.Saving
 import com.mtwabpin.kolahal.data.SettingTitles
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.ActionGroup
@@ -90,7 +91,7 @@ internal fun LazyListScope.assistantSettings(
     item(key = Keys.ASSISTANT_INSTRUCTIONS.key) { SettingItem(vm, Keys.ASSISTANT_INSTRUCTIONS, version, 1, 2, undo) }
     item(key = "h:assistant:history") { GroupHeader("History") }
     item(key = Keys.ASSISTANT_HISTORY.key) { SettingItem(vm, Keys.ASSISTANT_HISTORY, version, 0, 1, undo) }
-    item(key = "assistant:delete") { DeleteAll(say) }
+    item(key = "assistant:delete") { DeleteAll(say = say) }
     item(key = "assistant:sent") {
         val service = remember(version.value) { Services.byId(vm.config[Keys.ASSISTANT_SERVICE]) }
         PageHint(sentLine(service), top = 16.dp)
@@ -289,11 +290,11 @@ private fun KeyDialog(service: Service, onDismiss: () -> Unit, onSave: (String) 
     )
 }
 
-/** Deletes every conversation kept, after asking. */
+/** Deletes every conversation [kept] (by default those on this phone), after asking. */
 @Composable
-private fun DeleteAll(say: (String) -> Unit) {
+internal fun DeleteAll(kept: ConversationStore? = null, say: (String) -> Unit) {
     val app = LocalContext.current.applicationContext
-    val store = remember { ConversationStore(KvShelf(app)) }
+    val store = remember { kept ?: ConversationStore(KvShelf(app)) }
     val scope = rememberCoroutineScope { Dispatchers.Main.immediate } // What follows an IO call changes state: on the main thread.
     var asking by remember { mutableStateOf(false) }
     var reads by remember { mutableIntStateOf(0) }
@@ -323,7 +324,8 @@ private fun DeleteAll(say: (String) -> Unit) {
     ) {
         asking = false
         scope.launch {
-            val n = withContext(Dispatchers.IO) { store.deleteAll() }
+            val n = withContext(Dispatchers.IO) { runCatching { store.deleteAll() } }
+                .getOrElse { return@launch say(Saving.failed("Couldn't delete the conversations", it)) }
             // The conversation on the Assistant's page, kept while it is away, isn't kept again.
             AssistantSessions.deletedAll()
             reads++
