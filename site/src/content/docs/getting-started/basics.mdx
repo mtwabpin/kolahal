@@ -326,15 +326,6 @@ Hide the bar with `log.gutter off`. To dim output older than the latest command,
   are deleted, except your commands (↑ still recalls them) and starred lines. `clear history` deletes the ↑ history but keeps the log.
   `clear all` removes both. While the log is empty, the time and the date show in the middle of the screen, until the next line comes.
 
-### New lines by app
-
-Chips over the prompt can name the sources that wrote to the log while you were away. This is off by default. Turn it on with
-`config set log.source-chips on`; Settings has no switch for it.
-
-The chips show when two or more sources have new lines, each with its number of them, the one with the newest line first. Tap a
-chip to show only the lines of that source, as [`log only`](#filtering-by-source) does, and tap it again to show them all. The
-chips hide while you type, and go with your next command.
-
 ### Searching the log
 
 Type `/` and some words at the prompt. The log then shows only the lines that contain all of the words. This includes lines hidden

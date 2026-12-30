@@ -137,7 +137,6 @@ object SettingTitles {
         "keyboard.on-home" to "Open the keyboard on Home",
         "backup.auto" to "Automatic backups",
         "log.tips" to "Daily tips",
-        "log.source-chips" to "New lines by app",
         "notifs.dismiss-on-delete" to "Deleting a line dismisses its notification",
         "backup.keep" to "Backups to keep",
         "launch.instant" to "Instant launch",

@@ -25,7 +25,6 @@ class WholeViewModelTest {
             home/HomeScreens.kt
             home/HomeState.kt
             home/LogDayDialog.kt
-            home/NewLinesChips.kt
             home/PageMenu.kt
             home/PickedLinesBar.kt
             home/Prompt.kt

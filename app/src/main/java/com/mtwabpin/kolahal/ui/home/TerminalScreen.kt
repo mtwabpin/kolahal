@@ -666,13 +666,10 @@ fun TerminalScreen(vm: TerminalViewModel, preview: TerminalViewModel.Peek? = nul
         )
         // [/selector]
     }
-    val sourceChips = remember(configVersion) { config[Keys.LOG_SOURCE_CHIPS] }
     val searchChips: @Composable () -> Unit = {
         if (preview == null) {
             PickedLinesBar(vm, state, tty)
             SearchChips(vm, tty)
-            // Which apps wrote while you were away. Never with a search's chips: it goes while something is typed.
-            if (sourceChips && LocalPicked.current == null) NewLinesChips(vm, tty)
         }
     }
     val selector: @Composable () -> Unit = {

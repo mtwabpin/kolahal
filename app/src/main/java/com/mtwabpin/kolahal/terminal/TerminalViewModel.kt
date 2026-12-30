@@ -523,9 +523,6 @@ class TerminalViewModel(app: Application) :
     /** False until a reload has set [rows] ([LogPager.rowsLoaded]), so an empty list then means an empty log, not "not read yet". */
     val rowsLoaded: StateFlow<Boolean> get() = pager.rowsLoaded
 
-    /** The marks the [rows] were built with ([LogPager.rowsMarks]): the lines between them arrived while you were away. */
-    val rowsMarks: Pair<Long, Long>? get() = pager.rowsMarks
-
     val apps: StateFlow<List<AppEntry>> = appsRepo.apps
     val profiles: StateFlow<List<Profile>> = appsRepo.profiles
     val unlocksToday: StateFlow<Int> = unlockCounter.today

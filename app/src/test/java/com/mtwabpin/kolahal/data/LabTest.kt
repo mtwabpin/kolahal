@@ -154,11 +154,13 @@ class LabTest {
         assertEquals(mapOf("lab.on" to "on"), Keys.migrate(mapOf("lab.on" to "on", "lab.learn" to "on")))
     }
 
-    /** New lines by app is a setting of its own, `log.source-chips`, off by default: a value saved for `lab.new-lines` is dropped. */
+    /** New lines by app is gone: a value saved for `log.source-chips`, or for `lab.new-lines` from when it was in Lab, is dropped. */
     @Test
-    fun newLinesByAppIsASettingOfItsOwn() {
-        assertNull(Keys.byName("lab.new-lines"))
-        assertEquals(mapOf("lab.on" to "on"), Keys.migrate(mapOf("lab.on" to "on", "lab.new-lines" to "on")))
+    fun newLinesByAppIsGone() {
+        for (key in listOf("lab.new-lines", "log.source-chips")) {
+            assertNull(key, Keys.byName(key))
+            assertEquals(key, mapOf("lab.on" to "on"), Keys.migrate(mapOf("lab.on" to "on", key to "on")))
+        }
     }
 
     /** Saving a typed line is a setting of its own, `suggestions.save-line`, off by default: a value saved for `lab.save-line` is dropped. */
