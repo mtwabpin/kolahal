@@ -79,6 +79,8 @@ Each run starts fresh: keep what lasts in `store`, many rows in `db`.
 
 `?` marks an optional argument. In JS, write `await` before `http.*` (not `http.base64`), `rss.fetch`, `rss.fresh`, `termux.run` and `sleep`.
 
+Every time is in seconds since 1970 (`os.time()` in Lua, `Date.now() / 1000` in JS), every length in seconds: `0.3`.
+
 #### Output
 
 | Call | What it does |
@@ -186,8 +188,6 @@ local rows = db.query("SELECT day, kg FROM weight WHERE kg > ? ORDER BY day", { 
 | `device.setWork(on)` | Turns the work profile on or off; → false if Android refuses (only in the foreground). |
 
 #### Your lists and app usage
-
-Times are seconds since 1970 (`os.time()` in Lua, `Date.now() / 1000` in JS).
 
 | Call | What it does |
 | --- | --- |

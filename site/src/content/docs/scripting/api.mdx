@@ -833,10 +833,22 @@ log(
 
 ### Times
 
+Since Kolahal 1.25.0, the whole API counts time in seconds. Every moment is in seconds since 1970:
+`os.time()` in Lua, `Date.now() / 1000` in JavaScript. Every length of time is in seconds, and a
+part of a second is a decimal: `0.25`.
+
+Before 1.25.0, these calls used milliseconds or minutes. A plugin that has them needs the change and
+`@requires 1.25.0`:
+
+| Call | Before 1.25.0 | Now |
+| --- | --- | --- |
+| [`sleep`](#sleepseconds) | milliseconds: `sleep(300)` | seconds: `sleep(0.3)` |
+| [`frame(g, t, dt)`](#ttyscreenspec) of a screen | `t` and `dt` in milliseconds | seconds with decimals |
+| [`notifications.recent`](#notificationsrecentn), and [`event`](#event) for a `notification` | `time` in milliseconds | whole seconds |
+| [`usage.today`](#usagetodayn), [`usage.days`](#usagedaysn), [`usage.summary`](#usagesummaryperiod-app) | minutes, with a field `minutes` | whole seconds, with a field `seconds` |
+
 `fmt.clock`, `fmt.day`, `fmt.ago` and `fmt.duration` write a time in the words Kolahal's own
-screens use for it. Each gives plain text, for a title, a body, a widget or a page. A time is in
-seconds since 1970, as the API gives times: `os.time()` in Lua, `Date.now() / 1000` in
-JavaScript.
+screens use for it. Each gives plain text, for a title, a body, a widget or a page.
 
 | Call | Gives |
 | --- | --- |
@@ -929,11 +941,11 @@ log(
 <TabItem label="JavaScript">
 ```js
 if (event && event.name === "action") {
-  if (args[0] === "snooze") store.set("until", String(Date.now() + Number(args[1]) * 60000));
+  if (args[0] === "snooze") store.set("until", String(Date.now() / 1000 + Number(args[1]) * 60));
   return log(`Snoozed for ${args[1]} min`);
 }
 // Quiet until the snooze is over.
-if (Date.now() < Number(store.get("until") ?? 0)) return;
+if (Date.now() / 1000 < Number(store.get("until") ?? 0)) return;
 
 log(
   "Battery at 92%",
@@ -11170,7 +11182,7 @@ happened. `event.name` is the event, as the `@on` line names it. Most events add
 | Event | Other fields |
 | --- | --- |
 | `charger`, `unplug` | `level` (battery %), and `plug` (`ac`, `usb`, `wireless`, `other`) while plugged in |
-| `notification` | `app`, `pkg`, `title`, `text`, `time`. `pkg` is one of the apps the `@on` line names, if it [names any](/scripting/overview/#notifications-from-some-apps) |
+| `notification` | `app`, `pkg`, `title`, `text`, `time` (when it came, in seconds). `pkg` is one of the apps the `@on` line names, if it [names any](/scripting/overview/#notifications-from-some-apps) |
 | `headset` | `type` (`wired`, and from Kolahal 1.23.0 `bluetooth` or `usb`), `device`, `mic` |
 | `wifi` | `network` (`wifi`) |
 | `vpn` | `on`: `true` when a VPN went on, `false` when it went off ([more](/scripting/overview/#a-vpn)). Needs Kolahal 1.15.0 |

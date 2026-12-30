@@ -299,6 +299,40 @@ class ApiDocsTest {
         assertEquals(expected, fieldsOf("widget.show").map { it.name })
     }
 
+    /** A unit other than seconds: milliseconds, or minutes that aren't a plain length such as "15 minutes". */
+    private val otherUnit = Regex("""\bmillis\w*|(?<![A-Za-z])ms\b|(?<!\d )\bminutes\b""", RegexOption.IGNORE_CASE)
+
+    /** What the skill may say all the same: a limit, the errors about milliseconds, the `@every` line's own number, and an example's option. */
+    private val saysAnotherUnit = listOf(
+        "a frame over 50 ms", "must be a time in seconds, not in milliseconds", "Milliseconds are an error",
+        "a number of minutes, or `off`", "@option minutes 95", "options.minutes",
+    )
+
+    /**
+     * The API has one unit for time: a moment is in seconds since 1970, a length in seconds. No text of
+     * the reference or of skill.md gives another. The shaders' pieces are left out: a shader's values,
+     * such as `screen`, are no part of the plugin API.
+     */
+    @Test
+    fun everyTimeIsInSeconds() {
+        val reference = ApiDocs.all.flatMap { d -> listOf(d.signature, d.doc) + d.fields.flatMap { listOf(it.name, it.doc) } } +
+            WidgetKind.forScripts.flatMap { ApiDocs.widgetFields(it) + ApiDocs.everyKindFields(it) }.flatMap { listOf(it.name, it.doc) }
+        assertEquals(emptyList<String>(), reference.filter { otherUnit.containsMatchIn(it) }.distinct())
+
+        val skill = sourceFile("src/main/assets/skill").listFiles()!!.filter { it.extension == "md" && "shaders" !in it.name }
+            .associate { it.name to it.readText() }
+        assertTrue(skill.keys.toString(), skill.keys.containsAll(listOf("scripts.md", "screens.md", "widgets.md", "examples-widgets.md")))
+        val wrong = skill.flatMap { (name, text) ->
+            saysAnotherUnit.fold(text) { left, allowed -> left.replace(allowed, "") }.lines()
+                .filter { otherUnit.containsMatchIn(it) }.map { "$name: $it" }
+        }
+        assertEquals(emptyList<String>(), wrong)
+        assertEquals("allowed, but no longer there", emptyList<String>(), saysAnotherUnit.filter { s -> skill.values.none { s in it } })
+        // The guide and the skill say the rule.
+        assertTrue("Every time is in seconds since 1970" in skill.getValue("scripts.md"))
+        assertTrue("Every moment is in seconds since 1970" in sourceFile("../site/src/content/docs/scripting/api.mdx").readText())
+    }
+
     /** `allowed(what)` and `@uses` name every `@uses` item, and `@on` every event. */
     @Test
     fun everyAccessAndEventIsNamed() {
