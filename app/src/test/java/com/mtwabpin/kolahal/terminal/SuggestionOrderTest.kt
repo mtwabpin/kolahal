@@ -13,10 +13,9 @@ class SuggestionOrderTest {
     private fun enters(rows: List<Suggestion.Completion>) = rows.mapIndexed { i, r -> if (i == 0) r.copy(enter = true) else r }
     private fun lines(rows: List<Suggestion>) = rows.map { (it as Suggestion.Completion).replacement }
 
-    /** The most of each that Lab's features give: three shortcuts, two todos, a row for the notes and two contacts, and four rows that save. */
+    /** The most of each that Lab's features give: three shortcuts, two todos, a row for the notes and two contacts. */
     private val shortcuts = rows("shortcut", 3)
     private val found = rows("saved", 5)
-    private val save = rows("save", 4)
     private val none = emptyList<Suggestion>()
 
     /** The order in 1.16.0, as it was written there. */
@@ -36,18 +35,18 @@ class SuggestionOrderTest {
                 val list = if (launches) enters(matched) else matched
                 assertEquals(
                     before(whole, options, cmds, list, launches, abouts),
-                    SuggestionOrder.word(whole, options, cmds, list, launches, none, none, abouts) { emptyList() },
+                    SuggestionOrder.word(whole, options, cmds, list, launches, none, none, abouts),
                 )
             }
         }
         // Several words that are no command's: earlier lines alone.
-        assertEquals(rows("earlier", 3), SuggestionOrder.words(none, none, none, rows("earlier", 3)) { emptyList() })
+        assertEquals(rows("earlier", 3), SuggestionOrder.words(none, none, none, rows("earlier", 3)))
     }
 
     /** Everything at once: the commands and the first three apps keep their places, then what is saved, the other apps, the shortcuts, and what else the word is about. */
     @Test
     fun withEverythingFromLab() {
-        val shown = SuggestionOrder.word(none, none, rows("command", 5), enters(rows("app", 4)), true, shortcuts, found, rows("about", 9)) { save }
+        val shown = SuggestionOrder.word(none, none, rows("command", 5), enters(rows("app", 4)), true, shortcuts, found, rows("about", 9))
         assertEquals(
             listOf("app 1", "command 1", "command 2", "command 3", "app 2", "app 3") + lines(found) + "app 4" + lines(shortcuts) + lines(rows("about", 9)),
             lines(shown),
@@ -59,33 +58,29 @@ class SuggestionOrderTest {
         // With as many apps as that or fewer, all of them come first, then their shortcuts.
         assertEquals(
             lines(rows("app", 3) + shortcuts + found),
-            lines(SuggestionOrder.word(none, none, none, rows("app", 3), false, shortcuts, found, none) { save }),
+            lines(SuggestionOrder.word(none, none, none, rows("app", 3), false, shortcuts, found, none)),
         )
         // With 12 apps, the most there are, and every group full.
-        val most = SuggestionOrder.word(none, none, rows("command", 5), rows("app", 12), false, shortcuts, found, none) { save }
+        val most = SuggestionOrder.word(none, none, rows("command", 5), rows("app", 12), false, shortcuts, found, none)
         assertEquals(3 + 12 + 3 + 5, most.size)
         assertTrue(most.size <= 30)
         // What is saved is among the eight rows that show, however many apps match.
         assertEquals(lines(found), lines(most).subList(6, 11))
-        assertEquals(lines(rows("app", 3) + found), lines(SuggestionOrder.words(rows("app", 12), shortcuts, found, none) { save }).take(8))
+        assertEquals(lines(rows("app", 3) + found), lines(SuggestionOrder.words(rows("app", 12), shortcuts, found, none)).take(8))
     }
 
-    /** Only the first row is one that Enter acts on, and what saves the line shows only when nothing but what is saved matches. */
+    /** Only the first row is one that Enter acts on. */
     @Test
     fun theRowOfEnterIsFirst() {
-        val timed = enters(save)
-        assertEquals(lines(timed + found), lines(SuggestionOrder.word(none, none, none, none, false, none, found, none) { timed }))
-        assertEquals(lines(found + save), lines(SuggestionOrder.word(none, none, none, none, false, none, found, none) { save }))
-        assertEquals(lines(timed + found) + "earlier 1", lines(SuggestionOrder.words(none, none, found, rows("earlier", 1)) { timed }))
-        val started = SuggestionOrder.words(none, enters(shortcuts), found, rows("earlier", 1)) { timed }
+        val started = SuggestionOrder.words(none, enters(shortcuts), found, rows("earlier", 1))
         assertEquals(lines(shortcuts + found) + "earlier 1", lines(started))
-        val opened = SuggestionOrder.words(enters(rows("app", 2)), shortcuts, found, none) { timed }
+        val opened = SuggestionOrder.words(enters(rows("app", 2)), shortcuts, found, none)
         assertEquals(listOf("app 1", "app 2") + lines(shortcuts + found), lines(opened))
         for (all in listOf(started, opened)) {
             assertTrue(all.first().enter)
             assertFalse(all.drop(1).any { it.enter })
         }
-        val about = SuggestionOrder.word(none, none, none, none, false, none, found, rows("about", 1)) { timed }
+        val about = SuggestionOrder.word(none, none, none, none, false, none, found, rows("about", 1))
         assertEquals(lines(found) + "about 1", lines(about))
     }
 }

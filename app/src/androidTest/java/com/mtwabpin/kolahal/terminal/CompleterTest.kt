@@ -1088,38 +1088,7 @@ class CompleterReviewTest {
         entersAs("echo a && gui fe", "echo a && gui feeds")
     }
 
-    /**
-     * A line that is no command and no app gets rows that save it. Enter runs the reminder when the line has
-     * a time, else the line as typed, which is told it isn't a command.
-     */
-    @Test
-    fun aLineThatMatchesNothingCanBeSaved() {
-        Config.get(context).set(Keys.SUGGESTIONS_SAVE_LINE, "on")
-        val word = "zqdentist"
-        assertTrue(apps.search(word).isEmpty())
-        val timed = "$word tomorrow 10:30"
-        entersAs(timed, "remind $timed")
-        val rows = completer.suggestions(timed).filterIsInstance<Suggestion.Completion>()
-        assertEquals(listOf("Remind me", "Add a todo", "Save as a note", "Search the web"), rows.map { it.label })
-        assertEquals(
-            listOf("remind $timed", "todo add $timed", "note $timed", "search $timed"),
-            rows.map { it.replacement },
-        )
-        assertTrue(rows.toString(), rows.all { it.runs && it.help!!.startsWith(word) && it.icon != null })
-        entersAs(word, null)
-        assertEquals(listOf("todo add $word", "note $word", "search $word"), completer.suggestions(word).map { (it as Suggestion.Completion).replacement })
-        entersAs("$word x", null)
-        // Only a day: the reminder's row shows, not highlighted, and Enter leaves the line as typed.
-        entersAs("$word friday", null)
-        assertEquals("remind friday 09:00 $word", (completer.suggestions("$word friday").first() as Suggestion.Completion).replacement)
-        // After `&&` a tap puts the row in the line, with the command before it.
-        val chained = completer.suggestions("echo a && $timed").first() as Suggestion.Completion
-        assertEquals("echo a && remind $timed", chained.replacement)
-        assertFalse(chained.runs)
-        assertEquals("echo a && remind $timed", completer.enterLine("echo a && $timed"))
-    }
-
-    /** With `suggestions.save-line` off such a line has no rows but earlier lines, and Enter runs it as typed. One that names an app has the app's row. */
+    /** A line that is no command and no app has no rows but earlier lines, and Enter runs it as typed. One that names an app has the app's row. */
     @Test
     fun aLineThatMatchesNothingHasNoRows() {
         for (line in listOf("zqdentist", "zqdentist tomorrow 10:30", "zqdentist x")) {
@@ -1172,6 +1141,9 @@ class CompleterReviewTest {
             assertTrue(completer.suggestions("zqnew").none { it is Suggestion.Completion && it.app != null })
             config.set(Keys.COMMANDS_OFF, "")
             assertTrue(completer.suggestions("zqnew").isNotEmpty())
+            // With no suggestions shown, nothing says what Enter would do: it runs the line as typed.
+            config.set(Keys.SUGGESTIONS, "0")
+            assertNull(completer.enterLine("zqnew"))
         } finally {
             apps.standInShortcutsForTests(null)
         }
@@ -1197,36 +1169,12 @@ class CompleterReviewTest {
         }
     }
 
-    /** Commands, their slips, an app's name and a command turned off keep what Enter does with them. */
+    /** A sum that starts with a time is answered above the prompt, and Enter runs it as typed. */
     @Test
-    fun aLineThatMatchesIsNotSaved() {
-        Config.get(context).set(Keys.SUGGESTIONS_SAVE_LINE, "on")
-        fun saves(text: String) = completer.suggestions(text).any { it is Suggestion.Completion && it.runs }
-        for (line in listOf("torch", "torc", "todo zq tomorrow 10:30", "echo zq", "= 1", "flash")) assertFalse(line, saves(line))
-        // A slip of `remind` keeps its "Did you mean": the rows are there to tap, and Enter runs the line as typed.
-        entersAs("remnd zq tomorrow 10:30", null)
-        // A sum that starts with a time is answered, not a reminder.
-        for ((line, answer) in listOf("9:30 + 1h45m" to "11:15", "18:00 - 9:30" to null)) {
-            entersAs(line, null)
-            assertFalse(line, saves(line))
-            answer?.let { assertTrue(line, completer.suggestions(line).toString().contains(it)) }
-        }
-        // Two words that name an app: its row, as Enter opens it.
-        val app = apps.apps.value.first {
-            !it.hidden && it.profile.kind == ProfileKind.PERSONAL &&
-                    it.label.substringBefore(' ').lowercase() !in CommandCatalog.RESERVED_NAMES
-        }
-        val named = completer.suggestions("${app.label} ")
-        assertTrue(named.toString(), named.any { it is Suggestion.App && it.app.key == app.key })
-        assertFalse(saves("${app.label} "))
-        val config = Config.get(context)
-        config.set(Keys.COMMANDS_OFF, "remind")
-        entersAs("zqdentist tomorrow 10:30", null)
-        assertFalse(saves("remind zq tomorrow 10:30"))
-        config.set(Keys.COMMANDS_OFF, "")
-        // With no suggestions shown, nothing says what Enter would do: it runs the line as typed.
-        config.set(Keys.SUGGESTIONS, "0")
-        assertNull(completer.enterLine("zqdentist tomorrow 10:30"))
+    fun aSumThatStartsWithATimeIsAnswered() {
+        entersAs("9:30 + 1h45m", null)
+        assertTrue(completer.suggestions("9:30 + 1h45m").toString().contains("11:15"))
+        entersAs("18:00 - 9:30", null)
     }
 
     /** Fresh, before any suggestion was worked out: Enter's line comes from the text alone. */

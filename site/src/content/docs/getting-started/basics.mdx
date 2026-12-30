@@ -83,23 +83,6 @@ prompt. Once you have run the command, the log says so and names the next one. C
 
 What you typed before is read from the log on the phone, and only the names of the commands you learned are kept.
 
-### Saving a typed line
-
-This is off by default. Turn it on with `config set suggestions.save-line on`; Settings has no switch for it.
-
-When a line is no command and no app, the suggestions offer to keep it: **Remind me**, **Add a todo**, **Save as a note** and
-**Search the web**. They show from three letters. Tap one to do it at once; nothing is saved without a tap or Enter.
-
-- **Remind me** shows when the line has a time that [`remind`](/guides/productivity/#reminders) can read, and says how it was read:
-  `dentist mon 10:30` shows *dentist, Mon 28 Dec 10:30*.
-- With a clock time (`dinner with asha 18:30`) or a span such as `in 10 min` (`tea in 10 min`), **Remind me** is highlighted, and Enter sets
-  the reminder.
-- With only a day (`pay rent friday`), it waits for a tap. Then, and without a time, no row is highlighted, and Enter only
-  says that the line isn't a command.
-- The log shows the command that ran, such as `remind dentist mon 10:30`, and what it did.
-- A line that starts with a command's name is that command's: `call mom 6pm` isn't offered. A command you
-  [turned off](/reference/commands/#turning-commands-off) has no row.
-
 ### Suggestions
 
 On an idle home screen, suggestions are hidden. They appear while you type, that is, while the on-screen keyboard is

@@ -163,11 +163,13 @@ class LabTest {
         }
     }
 
-    /** Saving a typed line is a setting of its own, `suggestions.save-line`, off by default: a value saved for `lab.save-line` is dropped. */
+    /** Saving a typed line is gone: a value saved for `suggestions.save-line`, or for `lab.save-line` from when it was in Lab, is dropped. */
     @Test
-    fun savingALineIsOutOfLab() {
-        assertNull(Keys.byName("lab.save-line"))
-        assertEquals(mapOf("lab.on" to "on"), Keys.migrate(mapOf("lab.on" to "on", "lab.save-line" to "on")))
+    fun savingATypedLineIsGone() {
+        for (key in listOf("lab.save-line", "suggestions.save-line")) {
+            assertNull(key, Keys.byName(key))
+            assertEquals(key, mapOf("lab.on" to "on"), Keys.migrate(mapOf("lab.on" to "on", key to "on")))
+        }
     }
 
     /** `mute` and `unmute` are commands for everyone, after `notifs`, and no script may send them. A value saved for `lab.mute-for` is dropped. */

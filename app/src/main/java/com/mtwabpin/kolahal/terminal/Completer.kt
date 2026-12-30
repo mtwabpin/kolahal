@@ -86,9 +86,6 @@ import java.time.LocalDate
  * The first row is highlighted when Enter does what it says: an app Enter opens, a command typed in full,
  * or the one value of a fixed list that fits the argument typed ([enterLine]: `gui fe` runs `gui feeds`).
  *
- * With `suggestions.save-line`, one that is no command and no app gets rows to save it: a reminder when it has a time, a
- * todo, a note, or a web search ([SaveLine]).
- *
  * A synonym (`ls`, `cls`, `launch`) completes like the command it stands for, but keeps its own spelling.
  */
 class Completer(private val context: Context, private val data: Data) {
@@ -263,7 +260,7 @@ class Completer(private val context: Context, private val data: Data) {
 
     /**
      * The rows of a line of several words that is no command's ([isFree]): the apps it names (`google ma`)
-     * and the apps' shortcuts (`camera se`), or else what it can be saved as, and then earlier lines ([SuggestionOrder]).
+     * and the apps' shortcuts (`camera se`), what you saved with its words, and then earlier lines ([SuggestionOrder]).
      */
     private fun freeRows(text: String): List<Suggestion> {
         val typed = text.trim()
@@ -277,7 +274,7 @@ class Completer(private val context: Context, private val data: Data) {
             shortcuts = shortcuts,
             found = found,
             earlier = historySuggestions(text).filter { it.replacement.trim() != typed },
-        ) { saveRows(typed) }
+        )
     }
 
     /**
@@ -351,36 +348,6 @@ class Completer(private val context: Context, private val data: Data) {
     }
 
     /**
-     * What [typed], which is no command and no app, can be saved as or searched for ([SaveLine]). Asked
-     * only when nothing else matches. A tap runs a row; Enter runs the first one when it is a
-     * reminder at a clock time or after a span ([SaveLine.takesEnter]).
-     * None while the apps aren't read yet: it may be an app's name.
-     */
-    private fun saveRows(typed: String): List<Suggestion.Completion> {
-        val offers = saveOffers(typed)
-        if (offers.isEmpty()) return emptyList()
-        val enter = savedByEnter(typed, offers)
-        // A chip has only its label, so a reminder's says when it goes off too.
-        val chips = config[Keys.SUGGESTIONS_STYLE] == "chips"
-        return offers.map { offer ->
-            Suggestion.Completion(
-                offer.kind.label + offer.due?.takeIf { chips }?.let { ", $it" }.orEmpty(),
-                offer.line,
-                icon = when (offer.kind) {
-                    SaveLine.Kind.REMIND -> R.drawable.ic_alarm
-                    SaveLine.Kind.TODO -> R.drawable.ic_check
-                    SaveLine.Kind.NOTE -> R.drawable.ic_edit
-                    SaveLine.Kind.SEARCH -> R.drawable.ic_search
-                },
-                help = offer.says,
-                enter = offer == enter,
-                ownFrom = offer.kind.label.length,
-                runs = true,
-            )
-        }
-    }
-
-    /**
      * What you saved: the open todos, notes and contacts that hold [typed], one word
      * or a line that is no command's ([SavedSearch]). A tap on a todo opens its page, and on a note lists the notes with the word. A contact
      * puts `call` in the prompt: nothing is dialed by a tap on a row that only a name led to. A kind whose command is turned
@@ -429,31 +396,15 @@ class Completer(private val context: Context, private val data: Data) {
         }
     }
 
-    private fun saveOffers(typed: String): List<SaveLine.Offer> {
-        if (!config[Keys.SUGGESTIONS_SAVE_LINE] || appsRepo.apps.value.isEmpty()) return emptyList()
-        val now = SaveLine.Moment(System.currentTimeMillis(), java.time.ZoneId.systemDefault(), config[Keys.CLOCK_24H])
-        return SaveLine.offers(typed, TtyCommands.off(CommandsOff.off(config), tty()), now)
-    }
-
-    /** The one of [offers] that Enter runs for [typed], or null ([SaveLine.takesEnter]). */
-    private fun savedByEnter(typed: String, offers: List<SaveLine.Offer>): SaveLine.Offer? =
-        offers.firstOrNull()?.takeIf { first ->
-            SaveLine.takesEnter(first, typed.substringBefore(' ').lowercase(), firstWords().names) {
-                it in appPrefs.aliases() || it in data.commandNames
-            }
-        }
-
     /**
-     * What Enter runs for a line that is no command's ([isFree]) when no app matches: the shortcut it names,
-     * or the reminder it reads as. Null with no suggestions shown (`suggestions.max 0`): nothing would say what Enter does.
+     * What Enter runs for a line that is no command's ([isFree]) when no app matches: the shortcut it names.
+     * Null with no suggestions shown (`suggestions.max 0`): nothing would say what Enter does.
      * Null too for one that is answered above the prompt, such as `9:30 + 1h45m`: Enter runs it as typed, which logs the answer.
      */
     private fun freeLine(typed: String): String? {
         if (config[Keys.SUGGESTIONS] == 0 || appsRepo.searchRanked(typed).isNotEmpty()) return null
         if (answerRow(typed, TtyCommands.off(CommandsOff.off(config), tty())) != null) return null
-        val shortcuts = shortcutRows(typed, enter = true)
-        if (shortcuts.isNotEmpty()) return shortcuts.first().takeIf { it.enter }?.replacement
-        return savedByEnter(typed, saveOffers(typed))?.line
+        return shortcutRows(typed, enter = true).firstOrNull()?.takeIf { it.enter }?.replacement
     }
 
     /** Where each command was last used: 0 for the newest. Made again only when the history changes. */
@@ -554,7 +505,7 @@ class Completer(private val context: Context, private val data: Data) {
                 shortcuts = shortcuts,
                 found = found,
                 about = about,
-            ) { if (free) saveRows(text.trim()) else emptyList() }
+            )
         }
         // `skill.md` typed in full offers its words (`shaders`, `widgets`), though nothing offers its name.
         if (cmd == SkillText.NAME && parts.size == 2) return withEnterRow(usageOptions(cmd, parts), argumentLine(cmd, parts))
@@ -612,9 +563,8 @@ class Completer(private val context: Context, private val data: Data) {
      * `theme rose-pine`. The suggestions show that line as their first row, highlighted ([suggestions]),
      * and TAB puts it in the prompt.
      *
-     * A line that is no command and no app, but has a clock time in it, runs as a reminder: `dentist mon 10:30`
-     * gives `remind dentist mon 10:30`, its highlighted row too ([SaveLine]). One that names an app's shortcut
-     * starts it: `new t` gives `open Browser:New tab` ([ShortcutSearch]).
+     * A line that is no command and no app, but names an app's shortcut, starts it: `new t` gives
+     * `open Browser:New tab` ([ShortcutSearch]).
      *
      * It is worked out from [text] alone, not from the rows on screen, so an Enter faster than the
      * suggestions gives the same line. Only the prompt's Enter asks ([PromptActions.submit]), at the moment

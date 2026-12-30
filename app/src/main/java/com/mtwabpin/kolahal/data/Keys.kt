@@ -436,12 +436,6 @@ object Keys {
         false,
         "Show a command's or setting's whole description in the suggestion list, over more lines.\nOff: one line, cut short"
     )
-    /** What a typed line that matches nothing can become (`SaveLine`, in terminal). Only `config` has it: instant launch leaves few such lines. */
-    val SUGGESTIONS_SAVE_LINE = ConfigKey.Bool(
-        "suggestions.save-line",
-        false,
-        "Offer to save a line that is no command and no app: as a reminder, a todo or a note, or as a web search"
-    )
     val SUGGEST_IDLE =
         ConfigKey.Bool("suggestions.idle", false, "Show most-used apps when the prompt is empty")
     val SUGGESTIONS_AUTO = ConfigKey.Bool(
@@ -1108,7 +1102,6 @@ object Keys {
         SUGGEST_IDLE,
         SUGGEST_ICONS,
         SUGGESTIONS_WRAP,
-        SUGGESTIONS_SAVE_LINE,
         SUGGESTIONS_AUTO,
         SUGGESTION_ROWS,
         SUGGESTIONS_STYLE,
@@ -1241,7 +1234,6 @@ object Keys {
         // Each header module's own options are on its page: Arrange the header, a tap on the module.
         *HEADER_MODULE_KEYS.values.flatten().toTypedArray(),
         *HEADER_TAPS.values.toTypedArray(),
-        SUGGESTIONS_SAVE_LINE,
         PROMPT_GHOST,
         GESTURE_PROMPT_LONG_PRESS,
         COMMANDS_OFF,
@@ -1273,8 +1265,8 @@ object Keys {
         "lab.plugin-files" to "plugins can always have several files: the button at the end of the plugin editor's symbol bar is for them",
         // 1.19.0: `help learn` is a use of `help`.
         "lab.learn" to "help learn is always there: it shows one command at a time, with a line to try",
-        // 1.19.0: a setting of its own, off by default.
-        "lab.save-line" to "suggestions.save-line on turns it on",
+        // 1.19.0: a setting of its own, taken out in 1.25.0.
+        "lab.save-line" to "the rows that saved a typed line are gone. Start the line with remind, todo add, note or search instead: note buy milk",
         // 1.19.0: `mute` and `unmute` are commands.
         "lab.mute-for" to "mute and unmute are always there: mute whatsapp 1h",
         // 1.19.0: the settings for all feeds are on a page of Settings, not under the subscriptions.
@@ -1304,6 +1296,8 @@ object Keys {
         "lab.quick-menu" to "the quick menu is gone. Tap $ at the start of the prompt for the quick actions",
         // 1.25.0: new lines by app was off by default and hardly useful.
         "log.source-chips" to "the chips that named the apps with new lines are gone. log only <name> shows the lines of one app, feed or plugin",
+        // 1.25.0: saving a typed line was off by default and hardly useful.
+        "suggestions.save-line" to "the rows that saved a typed line are gone. Start the line with remind, todo add, note or search instead: note buy milk",
     )
 
     /** `widgets.start` was a switch until 0.5.34: on opened home on page 1, off on the log. */

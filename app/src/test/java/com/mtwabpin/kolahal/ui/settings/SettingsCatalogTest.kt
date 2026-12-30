@@ -115,16 +115,6 @@ class SettingsCatalogTest {
         assertEquals("Page name in the strip", SettingTitles[Keys.WIDGETS_PAGE_NAME.key])
     }
 
-    /** Saving a line that matches nothing: off by default, and only `config` has it. */
-    @Test
-    fun savingATypedLineIsConfigOnlyAndOffByDefault() {
-        assertTrue(Keys.SUGGESTIONS_SAVE_LINE in Keys.ALL)
-        assertTrue(Keys.SUGGESTIONS_SAVE_LINE in Keys.CONFIG_ONLY)
-        assertFalse(Keys.SUGGESTIONS_SAVE_LINE.default)
-        assertTrue(Lab.shows(Keys.SUGGESTIONS_SAVE_LINE, on = false) { false })
-        assertEquals("Save a typed line", SettingTitles[Keys.SUGGESTIONS_SAVE_LINE.key])
-    }
-
     /** The voice and speed of `tts` have no page of Settings: `tts voice`, `tts speed` and `config` set them. */
     @Test
     fun textToSpeechIsConfigOnly() {

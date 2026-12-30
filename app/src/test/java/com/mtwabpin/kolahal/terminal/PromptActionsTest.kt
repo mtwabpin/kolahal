@@ -122,11 +122,11 @@ class PromptActionsTest {
         assertEquals(listOf("gui feeds"), host.ran)
     }
 
-    /** A tap on a row that saves the line runs it at once; on any other completion it fills the prompt. */
+    /** A tap on a row that runs its line does so at once; on any other completion it fills the prompt. */
     @Test
     fun aTapRunsARowThatRuns() {
         type("milk")
-        prompt.onSuggestion(Suggestion.Completion("Add a todo", "todo add milk", runs = true))
+        prompt.onSuggestion(Suggestion.Completion("todo add milk", "todo add milk", runs = true))
         assertEquals("", prompt.input.text)
         assertEquals(listOf(UiEvent.ScrollToBottom), host.events)
         host.drain()

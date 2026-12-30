@@ -76,9 +76,6 @@ class FindSavedTest {
         contacts.picker = !com.mtwabpin.kolahal.BuildConfig.CONTACTS
     }
 
-    /** The rows that save a typed line too: they stand under what is found. */
-    private fun saveLine() = config.set(Keys.SUGGESTIONS_SAVE_LINE, "on")
-
     /** The rows of [text] once its notes have been searched, which is done off this thread. */
     private fun rows(text: String): List<Suggestion.Completion> {
         fun now() = completer.suggestions(text).filterIsInstance<Suggestion.Completion>()
@@ -94,7 +91,6 @@ class FindSavedTest {
 
     @Test
     fun aWordFindsWhatHoldsIt() {
-        saveLine()
         val rows = rows(word)
         assertEquals(found, rows.map { it.replacement }.take(3))
         assertEquals(listOf("Water the $word", "$word likes shade", "Zqfern Anna"), rows.take(3).map { it.label })
@@ -102,8 +98,6 @@ class FindSavedTest {
         // The user's own words, so `scramble` hides them; and a tap on a name dials nobody.
         assertTrue(rows.take(3).all { it.ownFrom == 0 && it.icon != null && !it.enter })
         assertEquals(listOf(true, true, false), rows.take(3).map { it.runs })
-        // Saving the word is still offered, below.
-        assertTrue("todo add $word" in lines(word).drop(3))
 
         // The start of the word is enough.
         assertEquals(listOf("gui todo #7", "notes grep zqf", "call Zqfern Anna"), lines("zqf").take(3))
@@ -113,20 +107,8 @@ class FindSavedTest {
         assertFalse(rows("echo a && $word").first().runs)
     }
 
-    /** A line that Enter saves as a reminder stays first: Enter, the highlight and the first row agree. */
-    @Test
-    fun theRowEnterRunsStaysFirst() {
-        saveLine()
-        todos = listOf(Todo(9, "$word tomorrow 10:30 at the shop", false))
-        val rows = rows("$word tomorrow 10:30")
-        assertTrue(rows.toString(), rows.first().enter && rows.first().replacement.startsWith("remind "))
-        assertTrue("gui todo #9" in rows.map { it.replacement })
-        assertEquals(rows.first().replacement, completer.enterLine("$word tomorrow 10:30"))
-    }
-
     @Test
     fun aCommandTurnedOffHasNoRows() {
-        saveLine()
         config.set(Keys.COMMANDS_OFF, "notes, call")
         assertEquals(listOf("gui todo #7"), lines(word).filter { it in found })
         config.set(Keys.COMMANDS_OFF, "todo")
@@ -136,7 +118,6 @@ class FindSavedTest {
     /** A word that is a command's name too: Enter runs the command, and what is saved shows below it. */
     @Test
     fun aCommandsNameFindsWhatHoldsIt() {
-        saveLine()
         todos = listOf(Todo(7, "feed the cat", false))
         notes = listOf(Note(3, "what to feed it", 0))
         val rows = rows("feed")
@@ -149,7 +130,6 @@ class FindSavedTest {
 
     @Test
     fun wordsApartFindIt() {
-        saveLine()
         todos = listOf(Todo(7, "$word, eggs and bread", false))
         notes = listOf(Note(3, "bread\nand $word", 0))
         assertEquals(listOf("gui todo #7", "notes grep $word bre"), lines("$word bre").take(2))
@@ -171,7 +151,6 @@ class FindSavedTest {
         val todo = todoStore.all().first { it.text == "$word water" }
         val note = noteStore.all().first { it.text == "$word likes shade" }
         try {
-            saveLine()
             todos = listOf(todo)
             notes = listOf(note)
             val (open, list) = lines(word)
@@ -185,7 +164,7 @@ class FindSavedTest {
         }
     }
 
-    /** With every setting at its default a word has its rows, and nothing that saves it. */
+    /** A word has only the rows of what holds it. */
     @Test
     fun aloneItOnlyFinds() {
         assertEquals(found, lines(word))
@@ -193,11 +172,10 @@ class FindSavedTest {
         assertEquals("Enter runs the line as typed", null, completer.enterLine("$word likes"))
     }
 
-    /** With every switch and Save a typed line on the order is the same, and only the first row is ever the one that Enter runs. */
+    /** With every switch on the order is the same, and only the first row is ever the one that Enter runs. */
     @Test
     fun withEveryFeatureOn(): Unit = withLab(*Lab.Feature.entries.toTypedArray()) {
-        config.set(Keys.SUGGESTIONS_SAVE_LINE, "on")
-        assertEquals(found + listOf("todo add $word", "note $word", "search $word"), lines(word))
+        assertEquals(found, lines(word))
         for (typed in listOf(word, "$word likes", "$word tomorrow 10:30", "to", "torch", "set", "not")) {
             val all = completer.suggestions(typed)
             assertTrue(all.toString(), all.drop(1).none { it.enter })
