@@ -142,7 +142,7 @@ class ScriptScreenTest {
         assertNull("$lang: $error", error)
         val g = grid()
         assertEquals("$lang", "size 20x6", g.rowText(0).trimEnd())
-        assertEquals("$lang", "t 200 100", g.rowText(1).trimEnd())
+        assertEquals("$lang", "t 0.2 0.1", g.rowText(1).trimEnd())
         assertEquals("$lang", "colon style", g.rowText(2).trimEnd())
         assertEquals("$lang", "            ┌───┐", g.rowText(3).trimEnd())
         assertEquals("$lang", "            └───┘", g.rowText(4).trimEnd())
@@ -197,13 +197,13 @@ class ScriptScreenTest {
     fun returningFalseClosesIt() = inBoth(
         lua = """
             tty.screen{
-              frame = function(g, t) return t < 300 end,
+              frame = function(g, t) return t < 0.3 end,
               stop = function() log("stopped") end,
             }
         """.trimIndent(),
         js = """
             tty.screen({
-              frame(g, t) { return t < 300; },
+              frame(g, t) { return t < 0.3; },
               stop() { log("stopped"); },
             });
         """.trimIndent(),

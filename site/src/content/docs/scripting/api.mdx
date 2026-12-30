@@ -7787,7 +7787,7 @@ draws and what it does with a tap or a key.
 | `fps` | how many frames a second, `0` to `30` (10 by default). With `0` there are no frames, and the screen draws in `start`, `key` and `tap` only. Home gives fewer in battery saver |
 | `title` | what a screen reader says for the screen. The plugin's name without one |
 | `start(g)` | runs once, when the screen is there. `g` is the [grid](#the-grid) |
-| `frame(g, t, dt)` | runs for each frame. `t` is how long the screen has been there and `dt` how long since the last frame, both in milliseconds. A plugin that is slow gets fewer frames, and the time that went by in `dt` |
+| `frame(g, t, dt)` | runs for each frame. `t` is how long the screen has been there and `dt` how long since the last frame, both in seconds with decimals (`0.033`). A plugin that is slow gets fewer frames, and the time that went by in `dt` |
 | `key(k)` | runs for each key on a hardware keyboard: a letter or digit as it is typed (`"a"`, `"?"`), or `"up"`, `"down"`, `"left"`, `"right"`, `"enter"`, `"space"`, `"escape"`, `"tab"` or `"delete"` |
 | `tap(col, row)` | runs for each tap, with the cell it was on |
 | `resize(g)` | runs when the grid's size changed (the phone was turned, the font size changed). The grid is blank by then |

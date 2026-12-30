@@ -110,7 +110,7 @@ object ApiDocs {
         f("fps", "How often frame runs, in times a second: 0 to ${ScreenSession.MAX_FPS}, ${ScreenSession.DEFAULT_FPS} without it. With 0, only start, key and tap draw"),
         f("title", "What a screen reader says for the screen. Without it, the plugin's name"),
         f("start(g)", "Runs once, when the screen opens. It needs start, frame or both"),
-        f("frame(g, t, dt)", "Runs for each frame. t is the time since the screen opened, dt since the last frame, in milliseconds"),
+        f("frame(g, t, dt)", "Runs for each frame. t is the time since the screen opened, dt since the last frame, both in seconds with decimals"),
         f("key(k)", "Runs for each key: the character typed, or up, down, left, right, enter, space, escape, tab or delete. Without it, a key closes the screen"),
         f("tap(col, row)", "Runs for each tap, with its cell. Without it, a tap closes the screen"),
         f("resize(g)", "Runs when the size of the grid changes"),

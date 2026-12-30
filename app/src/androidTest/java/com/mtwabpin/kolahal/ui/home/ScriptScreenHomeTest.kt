@@ -115,7 +115,7 @@ class ScriptScreenHomeTest {
                 tty.screen{
                   title = "Test screen",
                   start = function(g) log("ss started " .. (g.cols > 5 and g.rows > 5 and "big" or "small")) end,
-                  frame = function(g, t) g.clear(); g.put(0, 0, "frame " .. math.floor(t / 100)) end,
+                  frame = function(g, t) g.clear(); g.put(0, 0, "frame " .. math.floor(t * 10)) end,
                   stop = function() log("ss stopped") end,
                 }
             """.trimIndent()

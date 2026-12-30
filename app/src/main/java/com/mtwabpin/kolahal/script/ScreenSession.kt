@@ -105,7 +105,10 @@ internal class ScreenSession(
         class Resize(val cols: Int, val rows: Int) : Event
 
         /** Time for a frame: [timeMs] since the screen started, [deltaMs] since the last one. */
-        class Tick(val timeMs: Long, val deltaMs: Long) : Event
+        class Tick(val timeMs: Long, val deltaMs: Long) : Event {
+            /** What `frame` gets after the grid: both in seconds, with their decimals. */
+            val seconds: List<Double> get() = listOf(timeMs / 1000.0, deltaMs / 1000.0)
+        }
 
         /** A key, by the name a script gets: the character it types, or `up`, `enter`, `space`… */
         class Key(val key: String) : Event
@@ -239,7 +242,7 @@ internal class ScreenSession(
             going = when (event) {
                 is Event.Tick -> {
                     val at = clock()
-                    val kept = step(script, out, "frame", listOf(event.timeMs, event.deltaMs), tick = true)
+                    val kept = step(script, out, "frame", event.seconds, tick = true)
                     slow = if (clock() - at > limits.frameMs) slow + 1 else 0
                     check(slow < limits.slowFrames) { "tty.screen closed\nIts frames took over ${limits.frameMs} ms, ${limits.slowFrames} in a row" }
                     kept

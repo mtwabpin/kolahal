@@ -602,7 +602,7 @@ Screens, is the reference).
   buffer or thread to swap. Its drawing calls go to home as numbers and texts (`ScreenFrame`), and
   home puts them on its grid (`FramePlayer`), bounded in size. Home sends the next tick only after
   it got the last one's frame, so a slow script drops its own frames.
-- Functions: `start(g)`, `frame(g, t, dt)`, `key(k)`, `tap(col, row)`, `resize(g)`, `stop()`. Only a
+- Functions: `start(g)`, `frame(g, t, dt)` (seconds), `key(k)`, `tap(col, row)`, `resize(g)`, `stop()`. Only a
   returned `false` closes the screen. A tap or a key closes it unless the script has `tap` or `key`;
   Back always does.
 - The budget is per call: 1 s (QuickJS's timeout, the Lua hook) ends the screen at once; 30 frames

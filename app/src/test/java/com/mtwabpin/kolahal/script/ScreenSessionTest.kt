@@ -95,15 +95,25 @@ class ScreenSessionTest {
         )
         assertEquals(End.CLOSED, run(session, script))
         assertEquals(
-            listOf("start()", "frame(100, 100)", "key(up)", "tap(3, 4)", "resize()", "stop()"),
+            listOf("start()", "frame(0.1, 0.1)", "key(up)", "tap(3, 4)", "resize()", "stop()"),
             script.calls
         )
-        assertEquals(listOf("start", "t 100 100", "up", "3,4", "resized"), sent.flatMap { it.texts })
+        assertEquals(listOf("start", "t 0.1 0.1", "up", "3,4", "resized"), sent.flatMap { it.texts })
         // Only the tick's frame answers it. The others are drawn at their own size.
         assertEquals(listOf(false, true, false, false, false), sent.map { it.tick })
         assertEquals(listOf(12 to 5, 12 to 5, 12 to 5, 12 to 5, 20 to 8), sent.map { it.cols to it.rows })
         assertEquals(1, home.closed)
         assertEquals(1, ended)
+    }
+
+    /** `frame(g, t, dt)` gets both times in seconds, with their decimals. */
+    @Test
+    fun aFramesTimesAreInSeconds() {
+        val got = ArrayList<List<Any?>>()
+        val script = Script("frame" to { _, args -> got.add(args); null })
+        val (session, _) = session(script, { out -> listOf(attach(out), Event.Tick(33, 33), Event.Tick(3_000, 100), Event.Close) })
+        run(session, script)
+        assertEquals(listOf(listOf(0.033, 0.033), listOf(3.0, 0.1)), got)
     }
 
     /** A tick is answered even when nothing was drawn: home waits for it. Other calls send nothing then. */
@@ -114,7 +124,7 @@ class ScreenSessionTest {
         run(session, script)
         assertEquals(listOf(true), sent.map { it.tick })
         assertEquals(0, sent.single().ops.size)
-        assertEquals(listOf("start()", "frame(1, 1)", "key(x)", "stop()"), script.calls)
+        assertEquals(listOf("start()", "frame(0.001, 0.001)", "key(x)", "stop()"), script.calls)
     }
 
     /** A function that returns false closes the screen, and home is told. */
@@ -143,7 +153,7 @@ class ScreenSessionTest {
             val script = Script("start" to { _, _ -> result }, "frame" to { _, _ -> result })
             val (session, _) = session(script, { out -> listOf(attach(out), Event.Tick(1, 1), Event.Tick(2, 1), Event.Close) })
             assertEquals("$result", End.CLOSED, run(session, script))
-            assertEquals("$result", listOf("start()", "frame(1, 1)", "frame(2, 1)", "stop()"), script.calls)
+            assertEquals("$result", listOf("start()", "frame(0.001, 0.001)", "frame(0.002, 0.001)", "stop()"), script.calls)
         }
     }
 
@@ -177,7 +187,7 @@ class ScreenSessionTest {
         val session = ScreenSession("life", ScreenSession.Spec(10, "Life", false, false), home, { 0L })
         script.session = session
         assertEquals(End.CLOSED, run(session, script))
-        assertEquals(listOf("start()", "frame(1, 1)", "stop()"), script.calls)
+        assertEquals(listOf("start()", "frame(0.001, 0.001)", "stop()"), script.calls)
     }
 
     /** Home hears that the run failed before the screen ends. A screen that closes as it should says nothing of it. */
@@ -248,12 +258,12 @@ class ScreenSessionTest {
             clock = { inbox.now }, inbox = inbox,
         )
         var called = 0
-        var last = 0L
+        var last = 0.0
         val script = object : ScreenSession.Script {
             override suspend fun call(callback: String, cols: Int, rows: Int, args: List<Any?>, limitMs: Long): Boolean {
                 if (callback == "frame") {
                     called++
-                    last = args[0] as Long
+                    last = args[0] as Double
                     session.draw("put", listOf(called % cols, called % rows, "x", "good"))
                 }
                 return true
@@ -267,7 +277,7 @@ class ScreenSessionTest {
         assertEquals(1, ends)
         assertEquals(called, frames)
         assertTrue("$called frames", called > 500_000)
-        assertTrue("the last at $last ms", last > 5 * 3_600_000L - 100)
+        assertTrue("the last at $last seconds", last > 5 * 3_600 - 0.1)
         // The last frame is as small as the first: nothing adds up.
         assertTrue("a frame of $most", most < 20)
         assertEquals(emptyList<Event>(), inbox.posted)
