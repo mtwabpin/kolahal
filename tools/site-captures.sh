@@ -183,13 +183,14 @@ setup() {
     "config set selector.rail on" "config set suggestions.idle on" "config set log.tips off" \
     "config set log.fresh 0" \
     "todo Buy coffee beans" "todo Book the dentist" "todo Renew the passport" "todo Water the plants" \
-    "plugin get weather" "plugin get world-clocks" "plugin get habit" \
+    "plugin get weather" "plugin get world-clocks" "plugin get habits" \
     "plugin get forecast" "plugin get unlock-times"; do t "$c" 1.5; agree "$c"; done
   # The cities before the scripts' first runs, then the lines they wrote are cleared.
   for c in "plugin set weather city Tokyo" "plugin set forecast city Lisbon" \
     "plugin set world-clocks zones Asia/Tokyo Africa/Nairobi Europe/Lisbon" "status clear all" \
     "clear"; do t "$c" 1; done
-  for c in "habit done" "feed add https://www.nasa.gov/feeds/iotd-feed/" \
+  for c in "habits add Exercise" "habits done 1" "plugin set habits show Exercise" \
+    "feed add https://www.nasa.gov/feeds/iotd-feed/" \
     "feed add https://feeds.bbci.co.uk/news/science_and_environment/rss.xml" \
     "rename kolahal debug = Kolahal" "plugin get countdown" "plugin get charge-reminder" \
     "pin maps" "pin clock" "pin camera" "todo toggle #1"; do t "$c" 2; agree "$c"; done
@@ -218,7 +219,7 @@ setup() {
   w_add Battery bold
   w_add "World clocks" bold
   w_add Forecast split
-  w_add Habit shape
+  w_add Habits shape
   w_add Unlocks bold
   w_add Todos split
   w_add Water bold
@@ -269,7 +270,7 @@ widgets_add() {
 
 # shots/home/water.png, world-clocks.png, unlock-chart.png, habit.png, forecast.png: five cards of
 # the widgets page, cut at full size for the home page's "Scripts and widgets": Water Bold at 5 / 8,
-# Unlocks Bold, Habit streak's week as a flower in Shape, Forecast Split, and the World clocks
+# Unlocks Bold, a habit's week as a flower in Shape, Forecast Split, and the World clocks
 # card in Split that widget_looks placed (so after it: the page then ends with Water, that card and
 # the one in Shape). The flower's leaves are near the page's ground, so it is cut as a square, not
 # trimmed. The zone is set again first: the clocks show each city's difference from it.
@@ -634,7 +635,7 @@ library() {
   key KEYCODE_BACK; sleep 1; key KEYCODE_BACK; sleep 1; home
 }
 
-# parts/editor.png: unlock-chart.lua in the editor with the keyboard up, from above its top bar to
+# parts/editor.png: unlock-times.lua in the editor with the keyboard up, from above its top bar to
 # the symbol bar. A letter typed and deleted hides the cursor's handle that a tap leaves.
 # shots/scripts/editor.png: the same with the keyboard down, the whole screen.
 parts_editor() {

@@ -61,7 +61,7 @@ sheet "$D/widget-kinds.png" "Widget kinds: 12" "A script picks one with @widget 
 r1=$(row "$(tile livescore-4x1.png 'cricket · football')" "$(tile weather-2x1.png weather)" "$(tile webnumber-2x1.png webnumber)")
 r2=$(row "$(tile quicktoggles-4x1.png quick-toggles)" "$(tile countdown-date-2x1.png countdown)" "$(tile blank:529x264 '')")
 r3=$(row "$(tile aqi-2x2.png aqi)" "$(tile comic-2x2.png xkcd)" "$(tile currency-2x2.png exchange)" "$(tile forecast-2x2.png forecast)")
-r4=$(row "$(tile habit-2x2.png habit)" "$(tile quote-2x2.png quote)" "$(tile unlocks-2x2.png unlock-chart)" "$(tile worldclocks-2x2.png world-clocks)")
+r4=$(row "$(tile habit-2x2.png habits)" "$(tile quote-2x2.png quote)" "$(tile unlocks-2x2.png unlock-times)" "$(tile worldclocks-2x2.png world-clocks)")
 r5=$(row "$(tile crypto-4x2.png crypto)" "$(tile hn-4x2.png hn)")
 r6=$(row "$(tile releases-4x2.png releases)" "$(tile feed-2x2.png headlines)" "$(tile blank:529x526 '')")
 sheet "$D/library-widgets.png" "Plugins with a widget" "Each one is a plugin get <name> away, and its code is yours to change. There are more in Get plugins." "$r1" "$r2" "$r3" "$r4" "$r5" "$r6"

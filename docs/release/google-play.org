@@ -421,12 +421,12 @@ pixels all round hold nothing that must be seen.
 | =06-answers-light=          | =answers-dunes-light=         | the same over =dunes=, light                                             |
 | =07-log-actions=            | =action-sheet-line=           | a long-press on a line: its actions                                      |
 | =08-notification-feeds=     | =log-notification-feed=       | a notification (an invented "Maya") and the feeds in the log             |
-| =09-widgets=                | =widgets-page=                | the widgets page: weather, forecast and todos in Split, battery, world clocks, unlocks and Water in Bold, the habit streak in Shape |
+| =09-widgets=                | =widgets-page=                | the widgets page: weather, forecast and todos in Split, battery, world clocks, unlocks and Water in Bold, a habit in Shape |
 | =10-widgets-light=          | =widgets-page-light=          | the same, light                                                          |
-| =11-widget-looks=           | =arrange-widgets-look=        | Arrange widgets, Habit streak chosen: its Look and Size rows             |
+| =11-widget-looks=           | =arrange-widgets-look=        | Arrange widgets, Habits chosen: its Look and Size rows                   |
 | =12-script-switches=        | =script-sheet-switches=       | =weather.lua='s sheet: Enabled, Internet, Pinned, its =city= option       |
 | =13-library=                | =library=                     | Add plugin → Get plugins                                                 |
-| =14-editor=                 | =editor-script=               | =unlock-chart.lua= in the editor, at its =widget.show=                    |
+| =14-editor=                 | =editor-script=               | =unlock-times.lua= in the editor, at its =widget.show=                    |
 | =15-shader-sliders=         | =shader-details-slider=       | =mountains='s details: preview, the Birds slider                          |
 | =16-shader-follows=         | =shader-details-follows=      | =candle='s details: a parameter that follows screen time                  |
 | =17-candle=                 | =scene-candle-screen-time=    | =candle= behind home, =usage 1= in the log                               |

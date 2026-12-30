@@ -133,10 +133,10 @@ Built, and not in the design:
 - *Agenda* shows 1, 3, 7 or 14 days (14 by default), chosen under Days on its settings page and
   kept with the card (=PlacedWidget.days=, =widgets/AgendaDays.kt=).
 - *More widgets of Kolahal's plugins*: Daily counter (=counter.lua=, =counter=), Screen time (=screen-time.lua=,
-  =chart=), Screen time by month (=screen-time-months.lua=, =chart=), Data use
+  =chart=, today or by month), Data use
   (=data-month.lua=, =progress=), Unused apps (=unused-apps.lua=, =list=), Sun (=sun.js=, =sky=),
   and templates (=template-widget=, =template-widget-list=, =template-widget-form=, =template-page=,
-  each also in JavaScript). With the ones in the table below, 24 plugins and 8 templates
+  each also in JavaScript). With the ones in the table below, 23 plugins and 8 templates
   have a widget.
 - *Plugin pages* (0.5.38). A plugin's page (=page.show=) draws widget cards at a page's width in
   the pages' window, with a frame of Kolahal's: a title and the plugin's name under it, Refresh,
@@ -168,11 +168,11 @@ Where each ready-made widget is in the code:
 | Hacker News         | =hn.lua=                             |
 | Feed headlines      | =headlines.js=                       |
 | Quote of the day    | =quote.js=                           |
-| Unlocks             | =unlock-chart.lua=                   |
+| Unlocks             | =unlock-times.lua=                   |
 | Web number          | =webnumber.js=                       |
 | Crypto prices       | =crypto.js=                          |
 | World clocks        | =world-clocks.lua=                   |
-| Habit streak        | =habit.lua=                          |
+| Habits              | =habits.lua=                         |
 | Quick toggles       | =quick-toggles.lua=                  |
 | Currency rates      | =exchange.js=                        |
 | GitHub releases     | =releases.lua=                       |
@@ -181,7 +181,7 @@ Where each ready-made widget is in the code:
 
 ** Built another way
 
-- *Script names.* A script can't have a built-in command's name. So Unlocks is =unlock-chart=
+- *Script names.* A script can't have a built-in command's name. So Unlocks is =unlock-times=
   (not =unlocks=) and Quick toggles is =quick-toggles= (not =toggles=).
 - *A long-press on a card* opens Arrange widgets with that card chosen, where it is moved, resized,
   given a look and removed. The card has no menu of its own, and no Refresh, Edit script or Run in
@@ -223,10 +223,10 @@ Where each ready-made widget is in the code:
 - *Toggles.* A switch stops waiting when the card's stamp moves: a run ended that called
   =widget.show=, or the tap's run ended, also when it failed. A run's steps don't move it. After 10 seconds with no answer it stops waiting
   too, and shows the state it had. A second tap on the same switch within 2 seconds starts no run.
-- *Habit streak* is a command too (=habit done=, =habit undo=), because a tap can be a mistake.
-  It draws =style = "dots"=, and says "Done today" as its =note=. It keeps its days as one text in
-  its store: a store holds 1000 keys at most, so a key for each day would fill it in under three
-  years.
+- *Habits* is a command too (=habits done 2=, =habits undo 2=), because a tap can be a mistake.
+  A widget shows the checklist, or one habit: then it draws =style = "dots"=, and says "Done today" as
+  its =note=. It keeps all habits as one text in its store, each with a digit a day: a store holds
+  1000 keys at most, so a key for each day would fill it in under three years.
 - *GitHub releases* reads each feed once more for its widget, with =rss.fetch=. A release that the
   card shows must still be new to the check.
 - *Lobsters* has no widget. Only Hacker News got the list.
