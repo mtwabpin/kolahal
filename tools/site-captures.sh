@@ -184,7 +184,7 @@ setup() {
     "config set log.fresh 0" \
     "todo Buy coffee beans" "todo Book the dentist" "todo Renew the passport" "todo Water the plants" \
     "plugin get weather" "plugin get world-clocks" "plugin get habit" \
-    "plugin get forecast" "plugin get unlock-chart"; do t "$c" 1.5; agree "$c"; done
+    "plugin get forecast" "plugin get unlock-times"; do t "$c" 1.5; agree "$c"; done
   # The cities before the scripts' first runs, then the lines they wrote are cleared.
   for c in "plugin set weather city Tokyo" "plugin set forecast city Lisbon" \
     "plugin set world-clocks zones Asia/Tokyo Africa/Nairobi Europe/Lisbon" "status clear all" \
@@ -638,7 +638,7 @@ library() {
 # the symbol bar. A letter typed and deleted hides the cursor's handle that a tap leaves.
 # shots/scripts/editor.png: the same with the keyboard down, the whole screen.
 parts_editor() {
-  home; kbup; t "plugin edit unlock-chart" 3
+  home; kbup; t "plugin edit unlock-times" 3
   tap 700 1000; sleep 2; sh_ input text x; sleep 0.5; key 67; sleep 1.5
   cap parts-editor; site_crop parts-editor 1080x1440+0+80 parts/editor.png
   kbdown; cap editor-script; site_shot editor-script shots/scripts/editor.png
@@ -867,7 +867,7 @@ typing_styles() {
 # raw/reference-table-tty.png: the editor's reference, Log lines, fmt.table's entry with its Home
 # style set to TTY: the table drawn with box lines, as on the grid.
 reference_tty() {
-  home; kbup; t "plugin edit unlock-chart" 3; kbdown
+  home; kbup; t "plugin edit unlock-times" 3; kbdown
   tap_ui "API reference"; sleep 2.5   # ?: the reference
   tap 848 527; sleep 2       # the Log lines tab
   tap 1017 1740; sleep 2.5   # fmt.table

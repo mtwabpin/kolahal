@@ -17,7 +17,6 @@ import xkcd from "../../../assets/widgets/comic-2x2.png";
 import countdown from "../../../assets/widgets/countdown-date-2x1.png";
 import cricket from "../../../assets/widgets/livescore-4x1.png";
 import unlocks from "../../../assets/widgets/unlocks-2x2.png";
-import habit from "../../../assets/widgets/habit-2x2.png";
 import clocks from "../../../assets/widgets/worldclocks-2x2.png";
 import toggles from "../../../assets/widgets/quicktoggles-4x1.png";
 import webnumber from "../../../assets/widgets/webnumber-2x1.png";
@@ -82,8 +81,8 @@ shared plugin does. A copy you edited stays yours, and shows as edited.
 Some plugins keep a status line (weather, countdown, cricket and others). To show it at the top of home,
 pin the plugin: run `plugin pin weather`, or long-press the line.
 
-Twenty-four of them have a [widget](#widgets) for the widgets page (weather, hn, countdown and others),
-and four [templates](#templates), each in Lua and in JavaScript, show how to make your own. Twenty-three
+Twenty-three of them have a [widget](#widgets) for the widgets page (weather, hn, countdown and others),
+and four [templates](#templates), each in Lua and in JavaScript, show how to make your own. Twenty-two
 have a [page](#pages) of their own, with more than their widget holds; the Page template shows how to make one.
 
 None of these needs an API key.
@@ -110,12 +109,11 @@ None of these needs an API key.
 | [cricket](#cricket) | JS | yes | every 15m | |
 | [football](#football) | JS | yes | every 15m | |
 | [charge-reminder](#charge-reminder) | Lua | | on charger and unplug | yes |
-| [unlock-chart](#unlock-chart) | Lua | | on unlock | |
+| [unlock-times](#unlock-times) | Lua | | on unlock | |
 | [screen-time](#screen-time) | Lua | | | |
-| [screen-time-months](#screen-time-months) | Lua | | | |
 | [data-month](#data-month) | Lua | | | |
 | [unused-apps](#unused-apps) | Lua | | | |
-| [habit](#habit) | Lua | yes | daily 00:01 | |
+| [habits](#habits) | Lua | yes | | |
 | [counter](#counter) | Lua | yes | | |
 | [world-clocks](#world-clocks) | Lua | | | |
 | [quick-toggles](#quick-toggles) | Lua | | | |
@@ -131,7 +129,7 @@ None of these needs an API key.
 
 ## Widgets
 
-Twenty-four of these plugins have a [widget](/scripting/overview/#widgets): a card on the
+Twenty-three of these plugins have a [widget](/scripting/overview/#widgets): a card on the
 [widgets page](/guides/widgets/) that the plugin fills. To use one:
 
 1. Install the plugin.
@@ -154,12 +152,11 @@ Twenty-four of these plugins have a [widget](/scripting/overview/#widgets): a ca
 | [countdown](#countdown) | the days to your nearest saved date | opens its [page](#pages) |
 | [cricket](#cricket) | the followed match: a row for each side with its score and overs, how it stands, and in a chase the runs against the target as a bar | opens its [page](#pages) |
 | [football](#football) | the followed match: a row for each team with its score, the minute, the last goal, the scorers at 4×2, and possession as a bar | opens its [page](#pages) |
-| [unlock-chart](#unlock-chart) | today's unlocks, over a bar for each of the last 7 days | opens its [page](#pages) |
-| [screen-time](#screen-time) | today's screen time, over a bar for each of the last 7 days | opens its [page](#pages) |
-| [screen-time-months](#screen-time-months) | your screen time a day, over a bar for each month Android keeps | opens its [page](#pages) |
+| [unlock-times](#unlock-times) | today's unlocks by the hour or over the last 7 days, each day's first unlock, or the longest stretch without one | opens its [page](#pages) |
+| [screen-time](#screen-time) | today's screen time, over a bar for each of the last 7 days; or your screen time a day, over a bar for each month | opens its [page](#pages) |
 | [data-month](#data-month) | your mobile data this month, as a bar toward your plan | opens its [page](#pages) |
 | [unused-apps](#unused-apps) | the apps you haven't opened for 30 days, each with its icon, the days and its size | opens its [page](#pages) |
-| [habit](#habit) | your streak in days, over a dot for each day, a row for each week | marks today done; once today is done, takes the mark away again |
+| [habits](#habits) | your habits as a checklist, each with its streak; or one habit's streak, over a dot for each day | on a habit: marks today done, or takes the mark away; elsewhere: opens its [page](#pages) |
 | [counter](#counter) | today's count, toward a target if you set one, with **−** and **+** | on **+**: adds one; on **−**: takes one back |
 | [world-clocks](#world-clocks) | the time in up to 4 places you list | refreshes the card |
 | [quick-toggles](#quick-toggles) | switches for Do Not Disturb and the work profile | on a switch: turns it on or off |
@@ -180,8 +177,7 @@ turns to the log.
   { src: quote, alt: "quote: a quote in bold, and who said it", size: "2x2", caption: "quote" },
   { src: xkcd, alt: "xkcd: the latest comic, with its title under it", size: "2x2", caption: "xkcd" },
   { src: headlines, alt: "headlines: the newest items of a feed", size: "2x2", caption: "headlines" },
-  { src: unlocks, alt: "unlock-chart: 46 unlocks today over a bar for each of the last 7 days", size: "2x2", caption: "unlock-chart" },
-  { src: habit, alt: "habit: 5 days in a row in a scalloped shape", size: "2x2", caption: "habit" },
+  { src: unlocks, alt: "unlock-times: 46 unlocks today over a bar for each of the last 7 days", size: "2x2", caption: "unlock-times" },
   { src: clocks, alt: "world-clocks: the time in Tokyo, London and New York", size: "2x2", caption: "world-clocks" },
   { src: crypto, alt: "crypto: Bitcoin, Ethereum and Solana, each with its price and the day's change", size: "4x2", caption: "crypto" },
   { src: hn, alt: "hn: three front-page stories with their points", size: "4x2", caption: "hn" },
@@ -203,7 +199,7 @@ turns to the log.
 
 ## Pages
 
-Twenty-three of these plugins have a [page](/scripting/api/#pages): a page of their own in Kolahal's pages
+Twenty-two of these plugins have a [page](/scripting/api/#pages): a page of their own in Kolahal's pages
 window, with more than their widget holds, such as a month of a habit or the whole front page. To
 open one:
 
@@ -234,12 +230,11 @@ page. A typed command writes to the log: `weather today` writes what the page sh
 | [countdown](#countdown) | the countdowns to come and the past ones, in two lists, each with its day and the days to it or since it, and which comes next; **Add** saves one | a tap |
 | [cricket](#cricket) | the followed match large, and the other matches ESPN's score panel has, in lists of live matches, results and matches to come; a tap on a match opens its own page | a tap |
 | [football](#football) | the followed match large, and the league's other matches of the day, those on now first; a tap on a match opens its own page, with its goals; the day before and after | a tap |
-| [unlock-chart](#unlock-chart) | today's unlocks with the average day, the last 7 days beside the 7 before, and a bar for each of the last 30 days, each named | a tap |
-| [screen-time](#screen-time) | **Today**: today's screen time, today's apps with their icons, and a bar for each day Android keeps; **Weeks**: a bar for each of Android's weeks, the apps used most, and a table of the weeks | a tap |
-| [screen-time-months](#screen-time-months) | **Months** or **Years**: the average day of each as a bar, the apps used most with their icons, and a table of them | a tap |
+| [unlock-times](#unlock-times) | **Today**: the unlocks by the hour, the longest stretch without one, and each day's first unlock; **Days**: today's count, the last 7 days beside the 7 before, and a bar for each of the last 30 days, each named | a tap |
+| [screen-time](#screen-time) | **Today**: today's screen time, today's apps with their icons, and a bar for each day Android keeps; **Weeks**, **Months** and **Years**: a bar for each, the apps used most, and a table of them | a tap |
 | [data-month](#data-month) | the plan month: your mobile data toward your plan with the pace, a bar for each day, and the days left with the Wi-Fi data; the plan months before and after | a tap |
 | [unused-apps](#unused-apps) | every app you haven't opened for 30 days, up to 50, each with its icon, its size and the days | a tap |
-| [habit](#habit) | a month: a dot a day with its date under it, the current and the longest streak; the month before and after; **Set a day** marks any day | **Month** in its menu |
+| [habits](#habits) | **Today**: the checklist, and a bar for each of the last 30 days; **Months**: every habit, and on a tap its month: a dot a day with its date under it, the current and the longest streak, the months before and after, and **Set a day** to mark any day | a tap beside the rows |
 | [counter](#counter) | a month: a bar for each day's count, with the target as a dashed line; the month before and after; **Add one** on this month | **Month** in its menu |
 
 A plugin that needs access it doesn't have, such as usage access for screen-time, says so on its
@@ -556,38 +551,34 @@ any other plugin.
 ## screen-time
 
 **Screen time**: a [widget](#widgets) with today's screen time, large, over a bar for each of the
-last 7 days, the oldest first. It doesn't use the network. It needs `@uses usage` ("Your app usage")
-and usage access for Kolahal (`allow usage`). It works in Kolahal 0.5.38 and later.
+last 7 days, or with your screen time a day over a bar for each month Android keeps. It doesn't use
+the network. It needs `@uses usage` ("Your app usage") and usage access for Kolahal (`allow usage`).
+It works in Kolahal 0.5.38 and later.
 
-- The days are the ones Android has usage data for: on a phone that keeps less than a week, there
-  are fewer bars.
-- With a [daily limit](/guides/apps/#daily-limits) for screen time, the label under the time says
-  what is left ("1h 12m left") or how far over you are ("22m over"), the card is in the
-  warning color from the limit, and the limit is a dashed line across the bars, so the days over
-  it stand above it.
-- A 2x2 card in the Plain or Tonal look names the app you used most today on its last line
-  ("Maps 48m").
-- A tap on the card opens its [page](#pages), with two views: **Today** (the apps you used most
-  today, each with its icon, and a bar for each day Android keeps, each named) and **Weeks**
-  (Android's weeks as bars and as a table). `plugin run screen-time` logs the apps you used most
-  today, each with its bar, and `plugin run screen-time weeks` the weeks.
-- The times are the ones the built-in [`usage`](/guides/apps/#screen-time-and-unlocks) command shows.
+```sh
+plugin run screen-time          # the apps you used most today
+plugin run screen-time months   # the months; also weeks and years
+gui screen-time months          # the page, at Months
+```
 
-## screen-time-months
-
-**Screen time by month**: a [widget](#widgets) with your screen time a day, large, over a bar for
-each month Android keeps (about 6), the oldest first. It doesn't use the network. It needs `@uses usage`
-("Your app usage") and usage access for Kolahal (`allow usage`). It works in Kolahal 0.5.38 and later.
-
-- The numbers are the ones `usage month` shows: Android's own totals, about right, not exact.
-  Android starts each month where the one before ended, not on the 1st, so the dates are its own.
-- With a [daily limit](/guides/apps/#daily-limits) for screen time, the limit is a dashed line
-  across the bars, so the months whose average day went over it stand above it.
-- A tap on the card opens its [page](#pages), with two views, **Months** and **Years**: a bar for
-  each, named, the apps used most with their icons, and a table of them. `plugin run
-  screen-time-months` logs the same: a row for each month (its dates, its total, its time a day
-  and its unlocks a day) and the apps used most.
-
+- Its `view` option sets what a widget shows: `days` (the default) or `months`. To see both, place the
+  widget twice and set the second one's view on its settings page.
+- `days`: the days are the ones Android has usage data for, so on a phone that keeps less than a
+  week there are fewer bars. A 2x2 card in the Plain or Tonal look names the app you used most today
+  on its last line ("Maps 48m"). The times are the ones the built-in
+  [`usage`](/guides/apps/#screen-time-and-unlocks) command shows.
+- `months`: about 6 months, the oldest first, with the numbers `usage month` shows: Android's own
+  totals, about right, not exact. Android starts each month where the one before ended, not on the
+  1st, so the dates are its own.
+- With a [daily limit](/guides/apps/#daily-limits) for screen time, the limit is a dashed line across
+  the bars. The `days` card also says what is left ("1h 12m left") or how far over you are ("22m
+  over"), and is in the warning color from the limit.
+- A tap on the card opens its [page](#pages), with four views. **Today** has the apps you used most
+  today, each with its icon, and a bar for each day Android keeps, up to 30. **Weeks**, **Months** and
+  **Years** have the average day, a bar for each, the apps used most, and a table with the dates, the
+  totals and the unlocks a day.
+- It replaces **Screen time by month** (`screen-time-months`), which stays on your phone if you have
+  it.
 
 ## data-month
 
@@ -617,54 +608,66 @@ each with its icon, the days since and its size: to tidy up. It doesn't use the 
   [`storage`](/guides/apps/#data-and-storage) command lists them too, where a long-press on one
   offers its info and uninstall.
 
-## unlock-chart
+## unlock-times
 
-**Unlocks**: a [widget](#widgets) with today's unlock count, large, over a bar for each of the last
-7 days. The oldest day comes first. It doesn't use the network, and it needs no access. It works in
-Kolahal 0.5.38 and later.
-
-- With a [daily limit](/guides/apps/#daily-limits) for unlocks, the limit is a dashed line across
-  the bars, so the days over it stand above it.
-- It runs when you unlock the phone, at most once in 30 seconds. So the count is right when you
-  reach the widgets page.
-- A tap on the card opens its [page](#pages): today's count with the last 7 days' average and the
-  days over the limit (without a limit, the 7 days before them), and a bar for each of the last 30
-  days, each named, the busiest called out. `plugin run unlock-chart` logs the 7 days, each with its
-  bar.
-- The counts are the ones the built-in [`unlocks`](/guides/apps/#screen-time-and-unlocks) command
-  shows. They are most accurate with usage access (`allow usage`).
-- While its widget isn't on the widgets page, a run for an unlock does nothing. To stop these runs
-  too, switch its `unlock` event off in the plugin's sheet.
-- It isn't named `unlocks`, because a plugin can't have a built-in command's name.
-
-## habit
-
-**Habit streak**: a [widget](#widgets) for one thing you do every day. It shows your streak large:
-the days in a row that you did it. Under it is a dot for each day, a row for each week (five weeks
-at 4x2): a filled dot for a day you did it, and a ring for a day you didn't. So the day you tend to
-skip shows. A new habit starts with today's dot alone; the days before it began have none. It
-doesn't use the network, and it needs no access.
+**Unlocks**: a [widget](#widgets) that shows how often and when you unlock the phone. It doesn't use
+the network, and it needs no access. It works in Kolahal 0.5.38 and later.
 
 ```sh
-habit                        # the streak and the last 7 days
-habit done                   # mark today done
-habit undo                   # take today's mark away
+plugin run unlock-times         # today: the busiest hour, the first unlock, the longest stretch
+plugin run unlock-times days    # the last 7 days, and the average of the 7 before
+gui unlock-times days           # the page, at Days
 ```
 
-- A tap on the card marks today done. The card then turns to the theme's good color, with
-  "Done today" at the foot of a large card.
-- Once today is done, a tap on the card takes the mark away again, so a tap by mistake is easy to
-  undo. The streak and the dots are then as they were before the mark. `habit undo` does the same.
+- Its `view` option sets what a widget shows:
+  - `hours` (the default): today's unlocks, over a bar for each hour
+  - `first`: the time of today's first unlock, over the first unlocks of the last 7 days
+  - `longest`: today's longest stretch without an unlock
+  - `days`: today's unlocks, over a bar for each of the last 7 days
+- To see more than one, place the widget again and set the further one's view on its settings page.
+- With a [daily limit](/guides/apps/#daily-limits) for unlocks, the limit is a dashed line across the
+  bars of the days.
+- A tap on the card opens its [page](#pages), with two views. **Today** has the unlocks by the hour,
+  the longest stretch without one, and the first unlock of each of the last 30 days. **Days** has
+  today's count, the average of the last 7 days and of the 7 before them, and a bar for each of the
+  last 30 days, each named. The `days` card opens **Days**, the others **Today**.
+- It keeps the times of your unlocks on the phone from when you turn it on. The counts are the ones
+  the built-in [`unlocks`](/guides/apps/#screen-time-and-unlocks) command shows. They are most accurate
+  with usage access (`allow usage`).
+- It replaces **Unlocks** (`unlock-chart`), which stays on your phone if you have it.
+
+## habits
+
+**Habits**: a checklist of the things you do every day, each with its streak: the days in a row that
+you did it. It doesn't use the network, and it needs no access. It works in Kolahal 0.5.38 and later.
+
+```sh
+habits                          # the habits, done or not today, with their streaks
+habits add Floss                # add a habit
+habits done 2                   # mark habit 2 done today
+habits undo 2                   # take today's mark away
+habits month 2 2026-11          # a month of habit 2; without a month, this one
+habits set 2 2026-12-08 done    # mark any day up to today; clear takes the mark away
+habits rm 2                     # remove habit 2, with all its days
+```
+
+- Its [widget](#widgets) has a row for each habit, up to 12. A tap on a row marks it done today, and a
+  second tap takes the mark away. A tap beside the rows opens the page.
+- A widget can show one habit instead: its streak and its name, over a dot for each day, a row for each
+  week. A filled dot is a day you did it, and a ring a day you didn't. A tap marks today done. To choose
+  the habit, write its name in the `show` option on the widget's settings page; `checklist` shows all of
+  them again. Each further widget has its own `show`, so two widgets can show two habits.
+- Its [page](#pages), `gui habits`, has two views. **Today** has the checklist and, with two habits or
+  more, a bar for each of the last 30 days. **Months** has every habit, with how many of the last 30 days
+  you did it. **Add habit** adds one. A long-press on a habit under **Today** offers **Month** and
+  **Remove**.
+- A tap on a habit under **Months** opens its month: a dot a day with its date under it, the current and
+  the longest streak, and the months before and after. **Set a day** marks any day up to today done or
+  not.
 - While today is still open, the streak counts up to yesterday. A missed day starts it again at 0.
-- Its `name` option is the card's title: what you count (`plugin set habit name Read`).
-- To follow two habits, place the widget twice and give the second its own `name` on its settings
-  page. Each widget keeps its own days.
-- It runs at 00:01, so the card starts the new day with an open dot. A second card starts it when
-  it is next on screen.
-- A `2x1` card has the last 7 days in one row. A `4x2` card has the streak at the start and five
-  weeks beside it.
-- It counts one habit. For a second one, rename your copy (`plugin mv habit read`) and install
-  habit again. Each copy has its own days and its own widget.
+- Every day is kept, from a habit's first day on.
+- It replaces **Habit streak** (`habit`), which stays on your phone if you have it. Its days don't move
+  over by themselves: add the habit here, and mark past days with **Set a day**.
 
 ## counter
 
