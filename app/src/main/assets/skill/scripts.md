@@ -200,11 +200,11 @@ Times are seconds since 1970 (`os.time()` in Lua, `Date.now() / 1000` in JS).
 | `reminders.add(text, time, opts?)` | → its id. `opts.repeats`: `"every day"`, `"every mon,thu"`, `"every month 15"`… 50 `add` calls a run, all together. |
 | `calendar.events(days?)` | → `[{ id, title, starts, ends, allDay }]` for 3 days (1 to 30), up to 100. |
 | `feeds.unread(n?)` | → unread feed items as `rss.fetch`'s, plus `feed`, 10 (up to 50); no request. |
-| `usage.today(n?)` | → `{ total, limit, color, apps = [{ app, pkg, minutes }] }`: today's screen time, its daily limit and role (`warn`, `bad`) or nil, and the `n` (10, up to 30) apps used most. |
-| `usage.days(n?)` | → `[minutes]` for the last `n` days (7, up to 30), oldest first; only days Android has. |
+| `usage.today(n?)` | → `{ total, limit, color, apps = [{ app, pkg, seconds }] }`: today's screen time, its daily limit and role (`warn`, `bad`) or nil, and the `n` (10, up to 30) apps used most. |
+| `usage.days(n?)` | → `[seconds]` for the last `n` days (7, up to 30), oldest first; only days Android has. |
 | `usage.data(since?)` | → `{ mobile, wifi }` bytes since a time (midnight); `"month"` gives the data plan's month, adding `since`, `plan`, `pace`, `daysLeft`. |
 | `usage.unused(days?)` | → `[{ app, pkg, days, bytes }]`, apps not opened for `days` (30; 7 to 365) or more, up to 50. |
-| `usage.summary(period, app?)` | `"week"`, `"month"` or `"year"` → `{ perDay, rows = [{ from, to, minutes, perDay, unlocks, current }], top }`. |
+| `usage.summary(period, app?)` | `"week"`, `"month"` or `"year"` → `{ perDay, rows = [{ from, to, seconds, perDay, unlocks, current }], top }`. |
 
 Without usage access, usage calls return nil. Switched off, lists are empty.
 

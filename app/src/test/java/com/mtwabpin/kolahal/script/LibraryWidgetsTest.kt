@@ -264,15 +264,15 @@ class LibraryWidgetsTest {
 
     /**
      * With a daily limit, both of Screen time's charts, days and months, draw it as their goal, in
-     * minutes as their bars are; without one, no goal. `goal` needs Kolahal 0.5.28 and the page
-     * 0.5.38, so the script asks for 0.5.38.
+     * minutes as their bars are; without one, no goal. `usage` gives seconds since Kolahal 1.25.0, so
+     * the script asks for that.
      */
     @Test
     fun screenTimeLimitIsTheGoal() {
         val code = sourceFile("src/shared/scripts/screen-time.lua").readText()
-        assertEquals("0.5.38", ScriptMeta.requires(code))
-        assertTrue(code.contains("goal = today.limit and { value = today.limit, label = \"Limit\" } or nil,"))
-        assertTrue(code.contains("goal = limit and { value = limit, label = \"Limit\" } or nil,"))
+        assertEquals("1.25.0", ScriptMeta.requires(code))
+        assertTrue(code.contains("goal = today.limit and { value = minutes(today.limit), label = \"Limit\" } or nil,"))
+        assertTrue(code.contains("goal = limit and { value = minutes(limit), label = \"Limit\" } or nil,"))
         // 3h limit, today 3h 22m: a bar over the line.
         fun card(goal: Map<*, *>?, value: String = "3h 22m", label: String = "22m over") = fromLua(
             "screen-time.lua",

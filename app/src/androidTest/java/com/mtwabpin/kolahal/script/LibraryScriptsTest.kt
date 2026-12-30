@@ -2275,23 +2275,24 @@ class LibraryScriptsTest {
 
     /**
      * Code to run first: a phone's usage. Today has 1h 48m, the last 10 days end with it, and each of
-     * Android's periods has three rows, of 30 days each. [limit] is your daily limit in minutes.
+     * Android's periods has three rows, of 30 days each. [limit] is your daily limit in minutes. The numbers here are
+     * minutes, and the plugin gets seconds.
      */
     private fun luaUsage(limit: Int?): String {
         fun row(from: Int, to: Int, perDay: Int, more: String) =
-            "{ from = ${noonBefore(from)}, to = ${noonBefore(to)}, minutes = ${perDay * 30}, perDay = $perDay, $more }"
+            "{ from = ${noonBefore(from)}, to = ${noonBefore(to)}, seconds = ${perDay * 30 * 60}, perDay = ${perDay * 60}, $more }"
         return """
             do
-              local days = { 200, 150, 108, 60, 75, 90, 300, 252, 190, 108 }
+              local days = { ${listOf(200, 150, 108, 60, 75, 90, 300, 252, 190, 108).joinToString { "${it * 60}" }} }
               usage = {
-                today = function() return { total = 108, limit = ${limit ?: "nil"}, apps = { { app = "Maps", pkg = "com.example.maps", minutes = 48 } } } end,
+                today = function() return { total = ${108 * 60}, limit = ${limit?.let { it * 60 } ?: "nil"}, apps = { { app = "Maps", pkg = "com.example.maps", seconds = ${48 * 60} } } } end,
                 days = function(n) return { table.unpack(days, math.max(1, #days - n + 1)) } end,
                 summary = function(period)
                   store.set("_period", period)
                   return {
-                    perDay = 101,
+                    perDay = ${101 * 60},
                     rows = { ${row(90, 60, 58, "unlocks = 30")}, ${row(60, 30, 211, "unlocks = 41")}, ${row(30, 0, 124, "current = true")} },
-                    top = { { app = "Maps", pkg = "com.example.maps", minutes = 7000 } },
+                    top = { { app = "Maps", pkg = "com.example.maps", seconds = ${7000 * 60} } },
                   }
                 end,
               }
@@ -2370,7 +2371,7 @@ class LibraryScriptsTest {
             stat["more"],
         )
         assertEquals(
-            listOf(mapOf("title" to "Maps", "app" to "com.example.maps", "trailing" to "48m", "range" to mapOf("low" to 0.0, "high" to 48.0))),
+            listOf(mapOf("title" to "Maps", "app" to "com.example.maps", "trailing" to "48m", "range" to mapOf("low" to 0.0, "high" to 2_880.0))),
             apps["items"],
         )
         assertEquals(10, (bars["points"] as List<*>).size)

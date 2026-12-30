@@ -189,7 +189,8 @@ class UsageSummaryCommandsTest {
                 local s = usage.summary("month")
                 assert(s, "nil with access")
                 for _, r in ipairs(s.rows) do
-                  assert(r.from < r.to and r.minutes >= 0 and r.perDay >= 0, "a row")
+                  assert(r.from < r.to and r.seconds >= 0 and r.perDay >= 0, "a row")
+                  assert(math.type(r.seconds) == "integer" and math.type(r.perDay) == "integer", "whole seconds")
                 end
                 assert(s.top, "top for all apps")
                 local one = usage.summary("week", "com.android.settings")

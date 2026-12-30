@@ -144,8 +144,8 @@ each function. A tap on an example copies it, or puts it in the plugin you are e
 | [`reminders.add(text, time, opts?)`](#remindersaddtext-time-opts) | the new reminder's id |
 | [`calendar.events(days?)`](#calendareventsdays) | `[{ id, title, starts, ends, allDay }]` |
 | [`feeds.unread(n?)`](#feedsunreadn) | `[{ id, feed, title, link, date, summary, image, author, duration, comments, time }]` |
-| [`usage.today(n?)`](#usagetodayn) | `{ total, limit, color, apps = [{ app, pkg, minutes }] }` |
-| [`usage.days(n?)`](#usagedaysn) | `[minutes]` |
+| [`usage.today(n?)`](#usagetodayn) | `{ total, limit, color, apps = [{ app, pkg, seconds }] }` |
+| [`usage.days(n?)`](#usagedaysn) | `[seconds]` |
 | [`usage.data(since?)`](#usagedatasince) | `{ mobile, wifi }` |
 | [`usage.unused(days?)`](#usageunuseddays) | `[{ app, pkg, days, bytes }]` |
 | [`usage.summary(period, app?)`](#usagesummaryperiod-app) | `{ perDay, rows, top }` over weeks, months or years |
@@ -10717,20 +10717,20 @@ Android keeps. They work in Kolahal 0.5.12 and later; `usage.summary` in 0.5.15 
 
 | Call | Gives |
 | --- | --- |
-| [`usage.today(n?)`](#usagetodayn) | `{ total, limit, color, apps = [{ app, pkg, minutes }] }` |
-| [`usage.days(n?)`](#usagedaysn) | `[minutes]`, the oldest day first |
+| [`usage.today(n?)`](#usagetodayn) | `{ total, limit, color, apps = [{ app, pkg, seconds }] }` |
+| [`usage.days(n?)`](#usagedaysn) | `[seconds]`, the oldest day first |
 | [`usage.data(since?)`](#usagedatasince) | `{ mobile, wifi }` in bytes; with `"month"`, your plan's month too |
 | [`usage.unused(days?)`](#usageunuseddays) | `[{ app, pkg, days, bytes }]` |
 | [`usage.summary(period, app?)`](#usagesummaryperiod-app) | `{ perDay, rows, top }` |
 
 ### usage.today(n?)
 
-Today's screen time since midnight, in minutes (`total`), and the `n` apps you used most
-(`apps`), biggest first: 10 without `n`, 30 at most. Each is `{ app, pkg, minutes }`. Only apps of
+Today's screen time since midnight, in seconds (`total`), and the `n` apps you used most
+(`apps`), biggest first: 10 without `n`, 30 at most. Each is `{ app, pkg, seconds }`. Only apps of
 your personal profile, used for a minute or more, are in the list. `total` counts every app,
 Kolahal too, as `usage` does, so it can be more than the list adds up to.
 
-`limit` is your daily limit for screen time in minutes (`usage.screen-time-limit`), nil (null in
+`limit` is your daily limit for screen time in seconds (`usage.screen-time-limit`), nil (null in
 JavaScript) when you set none. `color` is the role Kolahal gives `total` against it, as `usage`
 colors it: `"warn"` from the limit, `"bad"` from one and a half times it, nil under it or without a limit. A card can take it as
 its `color`: Kolahal's **screen-time** card does. Kolahal before 0.5.17 gives neither.
@@ -10751,7 +10751,7 @@ end
 local top = today.apps[1]
 widget.show{
   kind = "stat",
-  value = fmt.duration(today.total * 60),
+  value = fmt.duration(today.total),
   label = top and "Most: " .. top.app or "Screen time today",
   color = today.color,
 }
@@ -10770,7 +10770,7 @@ if (!today) {
 const top = today.apps[0];
 widget.show({
   kind: "stat",
-  value: fmt.duration(today.total * 60),
+  value: fmt.duration(today.total),
   label: top ? "Most: " + top.app : "Screen time today",
   color: today.color,
 });
@@ -10780,7 +10780,7 @@ widget.show({
 
 ### usage.days(n?)
 
-The screen time of each of the last `n` days, in minutes, the oldest first: 7 without `n`, 30 at
+The screen time of each of the last `n` days, in seconds, the oldest first: 7 without `n`, 30 at
 most. The days run without a gap up to today: today is the last, yesterday the one before it, and
 a day with no use is 0. The days before Android's data starts are left out: on a phone that keeps
 about 10 days, `usage.days(30)` has about 10.
@@ -10794,11 +10794,11 @@ if not days or #days == 0 then
   return log("No usage data")
 end
 local total = 0
-for _, minutes in ipairs(days) do
-  total = total + minutes
+for _, seconds in ipairs(days) do
+  total = total + seconds
 end
 log("Screen time a day",
-  fmt.duration(total * 60 // #days))
+  fmt.duration(total // #days))
 ```
 </TabItem>
 <TabItem label="JavaScript">
@@ -10808,10 +10808,10 @@ const days = usage.days(7);
 if (!days || days.length === 0) {
   return log("No usage data");
 }
-const total = days.reduce((a, m) => a + m, 0);
+const total = days.reduce((a, s) => a + s, 0);
 log(
   "Screen time a day",
-  fmt.duration(total * 60 / days.length),
+  fmt.duration(total / days.length),
 );
 ```
 </TabItem>
@@ -10898,13 +10898,13 @@ Screen time over Android's weeks, months or years, as `usage week`, `month` and 
 `"week"`, `"month"` or `"year"`. With `app`, a package name such as `"com.google.android.youtube"`,
 for that app alone; without it, for all apps. It gives `{ perDay, rows, top }`:
 
-- `perDay`: the minutes a day over the rows that count, the `≈` number of `usage month`. The
+- `perDay`: the seconds a day over the rows that count, the `≈` number of `usage month`. The
   current week, month or year counts once it has run a week.
-- `rows`: the oldest first, each `{ from, to, minutes, perDay, unlocks, current }`. `from` and `to`
-  are its real dates, in seconds: Android starts each where the one before ended, not on a Monday or
-  the 1st. `minutes` is its total, `perDay` its minutes a day, `unlocks` its unlocks a day (nil for
+- `rows`: the oldest first, each `{ from, to, seconds, perDay, unlocks, current }`. `from` and `to`
+  are its real dates: Android starts each where the one before ended, not on a Monday or
+  the 1st. `seconds` is its total, `perDay` its seconds a day, `unlocks` its unlocks a day (nil for
   one app, or when Android has no count), and `current` is true for the one still going.
-- `top`: the 5 apps with the most time over all the rows, `{ app, pkg, minutes }`, biggest first.
+- `top`: the 5 apps with the most time over all the rows, `{ app, pkg, seconds }`, biggest first.
   Nil with `app`.
 
 These are Android's own totals, so they are about right, not exact. A year counts each app at
@@ -10920,8 +10920,8 @@ least as much as the months inside it hold.
 local s = usage.summary("month")
 if s then
   local points = {}
-  for i, r in ipairs(s.rows) do points[i] = r.perDay end
-  widget.show{ kind = "chart", value = fmt.duration((s.perDay or 0) * 60), label = "A day", points = points, style = "bars" }
+  for i, r in ipairs(s.rows) do points[i] = r.perDay // 60 end
+  widget.show{ kind = "chart", value = fmt.duration(s.perDay or 0), label = "A day", points = points, style = "bars" }
 end
 ```
 </TabItem>
@@ -10934,8 +10934,8 @@ end
 const s = usage.summary("month");
 if (s) {
   widget.show({
-    kind: "chart", value: fmt.duration((s.perDay ?? 0) * 60), label: "A day",
-    points: s.rows.map((r) => r.perDay), style: "bars",
+    kind: "chart", value: fmt.duration(s.perDay ?? 0), label: "A day",
+    points: s.rows.map((r) => Math.floor(r.perDay / 60)), style: "bars",
   });
 }
 ```

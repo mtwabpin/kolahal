@@ -9,6 +9,8 @@ import com.mtwabpin.kolahal.productivity.Note
 import com.mtwabpin.kolahal.productivity.Reminder
 import com.mtwabpin.kolahal.productivity.ShownEvent
 import com.mtwabpin.kolahal.productivity.Todo
+import com.mtwabpin.kolahal.usage.AppUsage
+import com.mtwabpin.kolahal.usage.UsageLevels
 import com.mtwabpin.kolahal.widgets.WidgetKind
 import com.mtwabpin.kolahal.widgets.WidgetParser
 import com.mtwabpin.kolahal.widgets.WidgetSpec
@@ -243,6 +245,66 @@ class HostDataTest {
         )
         assertEquals(emptyList<Any?>(), notificationRows("[{", 5))
         assertEquals(emptyList<Any?>(), notificationRows("{}", 5))
+    }
+
+    /** `usage.today()`: Kolahal counts milliseconds, the limit is set in minutes, and a plugin gets whole seconds of both. */
+    @Test
+    fun todaysUsageIsInSeconds() {
+        val times = AppUsage.Times(
+            listOf(AppUsage.AppTime("a.maps", bold("Maps"), 2_880_999), AppUsage.AppTime("a.chat", "Chat", 60_000)),
+            6_480_500,
+        )
+        val maps = mapOf("app" to "Maps", "pkg" to "a.maps", "seconds" to 2_880L)
+        assertEquals(
+            mapOf("total" to 6_480L, "limit" to 10_800L, "color" to null, "apps" to listOf(maps)),
+            usageTodayRow(times, 180, 1),
+        )
+        val chat = mapOf("app" to "Chat", "pkg" to "a.chat", "seconds" to 60L)
+        assertEquals(
+            mapOf("total" to 6_480L, "limit" to null, "color" to null, "apps" to listOf(maps, chat)),
+            usageTodayRow(times, 0, 10),
+        )
+        // 1h 48m against a limit of as much, and of an hour.
+        assertEquals(listOf(6_480L, "warn"), usageTodayRow(times, 108, 10).let { listOf(it["limit"], it["color"]) })
+        assertEquals(listOf(3_600L, "bad"), usageTodayRow(times, 60, 10).let { listOf(it["limit"], it["color"]) })
+        // A plugin writes a time of it as it is.
+        assertEquals("1h 48m", Fmt { it.toString() }.duration(listOf(usageTodayRow(times, 0, 0)["total"])))
+    }
+
+    /** `usage.days()` gives each day through this. */
+    @Test
+    fun aDaysUsageIsInWholeSeconds() {
+        assertEquals(listOf(0L, 0L, 1L, 59L, 86_400L), listOf(0L, 999L, 1_000L, 59_999L, 86_400_000L).map(::usageSeconds))
+    }
+
+    /** `usage.summary()`: the times and the times a day in seconds, as the dates are. */
+    @Test
+    fun aUsageSummaryIsInSeconds() {
+        val day = 86_400_000L
+        val buckets = listOf(
+            UsageLevels.Companion.Bucket(1_000 * day, 1_030 * day, mapOf("a.maps" to 90_000_000L, "a.chat" to 18_000_000L), 300, false),
+            UsageLevels.Companion.Bucket(1_030 * day, 1_032 * day, mapOf("a.maps" to 7_200_999L), null, true),
+        )
+        val all = usageSummaryRow(buckets, null) { if (it == "a.maps") "Maps" else it }
+        assertEquals(
+            mapOf(
+                // The current month counts once it has run a week.
+                "perDay" to 3_600L,
+                "rows" to listOf(
+                    mapOf("from" to 86_400_000L, "to" to 88_992_000L, "seconds" to 108_000L, "perDay" to 3_600L, "unlocks" to 10, "current" to false),
+                    mapOf("from" to 88_992_000L, "to" to 89_164_800L, "seconds" to 7_200L, "perDay" to 3_600L, "unlocks" to null, "current" to true),
+                ),
+                "top" to listOf(
+                    mapOf("app" to "Maps", "pkg" to "a.maps", "seconds" to 97_200L),
+                    mapOf("app" to "a.chat", "pkg" to "a.chat", "seconds" to 18_000L),
+                ),
+            ),
+            all,
+        )
+        val chat = usageSummaryRow(buckets, "a.chat") { it }
+        assertEquals(listOf(600L, null), listOf(chat["perDay"], chat["top"]))
+        assertEquals(listOf(18_000L, 0L), (chat["rows"] as List<*>).map { (it as Map<*, *>)["seconds"] })
+        assertEquals(mapOf("perDay" to null, "rows" to emptyList<Any?>(), "top" to emptyList<Any?>()), usageSummaryRow(emptyList(), null) { it })
     }
 
     /** `repeats` is there only for a reminder that repeats: how, in words. A rule that can't be read has none. */

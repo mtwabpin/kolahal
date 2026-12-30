@@ -249,7 +249,7 @@ widget.show({ rises: Date.parse(d.sunrise) / 1000, sets: Date.parse(d.sunset) / 
 local use, b = usage.today(1), device.battery()
 widget.show{
   items = {
-    { label = "Screen", value = use and use.total or "?", unit = "min", icon = "phone" },
+    { label = "Screen", value = use and fmt.duration(use.total) or "?", icon = "phone" },
     { label = "Unlocks", value = device.unlocks() or "?", icon = "unlock" },
     { label = "Battery", value = b.level or "?", unit = "%", icon = "battery" },
   },
@@ -283,8 +283,8 @@ widget.show{ items = items }
 -- @every 1h
 
 local use = usage.today(8)
-local rows = { { "App", "Minutes" } }
-for _, a in ipairs(use and use.apps or {}) do rows[#rows + 1] = { a.app, a.minutes } end
+local rows = { { "App", "Time" } }
+for _, a in ipairs(use and use.apps or {}) do rows[#rows + 1] = { a.app, fmt.duration(a.seconds) } end
 widget.show{ rows = rows, header = true, align = "lr", strong = 2 }
 ```
 

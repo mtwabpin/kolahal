@@ -1278,22 +1278,19 @@ object ApiExamples {
             end
             local rows = {}
             for i, a in ipairs(today.apps) do
-              rows[i] = { a.app, a.minutes }
+              rows[i] = { a.app, a.seconds,
+                fmt.duration(a.seconds) }
             end
-            log(fmt.duration(today.total * 60),
-              fmt.bars(rows, { unit = " min" }))
+            log(fmt.duration(today.total), fmt.bars(rows))
             """,
             js = """
             // @uses usage
             const today = usage.today(3);
             if (!today) return log("No usage access");
             const rows = today.apps.map(
-              (a) => [a.app, a.minutes],
+              (a) => [a.app, a.seconds, fmt.duration(a.seconds)],
             );
-            log(
-              fmt.duration(today.total * 60),
-              fmt.bars(rows, { unit: " min" }),
-            );
+            log(fmt.duration(today.total), fmt.bars(rows));
             """,
         )
         add(
@@ -1305,11 +1302,11 @@ object ApiExamples {
               return log("No usage data")
             end
             local total = 0
-            for _, minutes in ipairs(days) do
-              total = total + minutes
+            for _, seconds in ipairs(days) do
+              total = total + seconds
             end
             log("Screen time a day",
-              fmt.duration(total * 60 // #days))
+              fmt.duration(total // #days))
             """,
             js = """
             // @uses usage
@@ -1317,10 +1314,10 @@ object ApiExamples {
             if (!days || days.length === 0) {
               return log("No usage data");
             }
-            const total = days.reduce((a, m) => a + m, 0);
+            const total = days.reduce((a, s) => a + s, 0);
             log(
               "Screen time a day",
-              fmt.duration(total * 60 / days.length),
+              fmt.duration(total / days.length),
             );
             """,
         )
@@ -1383,21 +1380,25 @@ object ApiExamples {
             end
             local rows = {}
             for i, r in ipairs(s.rows) do
-              rows[i] = { fmt.day(r.from), r.perDay }
+              rows[i] = { fmt.day(r.from), r.perDay,
+                fmt.duration(r.perDay) }
             end
             log("Screen time a day, by month",
-              fmt.bars(rows, { unit = " min" }))
+              fmt.bars(rows))
             """,
             js = """
             // @uses usage
             const s = usage.summary("month");
             if (!s) return log("No usage access");
             const rows = s.rows.map(
-              (r) => [fmt.day(r.from), r.perDay],
+              (r) => [
+                fmt.day(r.from), r.perDay,
+                fmt.duration(r.perDay),
+              ],
             );
             log(
               "Screen time a day, by month",
-              fmt.bars(rows, { unit: " min" }),
+              fmt.bars(rows),
             );
             """,
         )

@@ -17,6 +17,9 @@ import com.mtwabpin.kolahal.productivity.Todo
 import com.mtwabpin.kolahal.productivity.TodoDue
 import com.mtwabpin.kolahal.productivity.TodoStore
 import com.mtwabpin.kolahal.productivity.tellHome
+import com.mtwabpin.kolahal.usage.AppUsage
+import com.mtwabpin.kolahal.usage.UsageLevels
+import com.mtwabpin.kolahal.usage.UsageLimits
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import java.time.Instant
 import java.time.ZoneId
@@ -182,10 +185,10 @@ internal class HostData(
         day.atStartOfDay(zone).toInstant().toEpochMilli()
 
     /**
-     * `usage.today(n?)`: `{ total, apps }`. `total` is today's screen time in minutes since midnight
+     * `usage.today(n?)`: `{ total, apps }`. `total` is today's screen time in seconds since midnight
      * (every app, Kolahal too); `apps` the [n] apps used a minute or more, most first (10 by default,
-     * up to [MAX_USAGE_APPS]), each `{ app, pkg, minutes }`: what `usage` shows. `limit` is the
-     * daily screen time limit in minutes (`usage.screen-time-limit`), nil with none; `color` the role
+     * up to [MAX_USAGE_APPS]), each `{ app, pkg, seconds }`: what `usage` shows. `limit` is the
+     * daily screen time limit in seconds (`usage.screen-time-limit`, in minutes), nil with none; `color` the role
      * `total` takes against it ([com.mtwabpin.kolahal.usage.UsageLimits]): `"warn"` at or over it,
      * `"bad"` from one and a half times it, nil under it. Nil: see above.
      */
@@ -197,24 +200,12 @@ internal class HostData(
             context,
             com.mtwabpin.kolahal.data.Keys.USAGE_SCREEN_TIME_LIMIT
         )
-        val level = com.mtwabpin.kolahal.usage.UsageLimits.screenTime(t.total, limit)
-        return mapOf(
-            "total" to t.total / 60_000,
-            "limit" to limit.takeIf { it > 0 },
-            "color" to com.mtwabpin.kolahal.usage.UsageLimits.role(level)?.role,
-            "apps" to t.apps.take(count).map {
-                mapOf(
-                    "app" to StyledText.strip(it.label).takeWhole(MAX_TEXT),
-                    "pkg" to it.pkg,
-                    "minutes" to it.ms / 60_000
-                )
-            },
-        )
+        return usageTodayRow(t, limit, count)
     }
 
     /**
      * `usage.days(n?)`: the screen time of each of the last [n] days (7 by default, up to 30), in
-     * minutes, the oldest first, from one read of the events. One a day with no gap, from the first
+     * seconds, the oldest first, from one read of the events. One a day with no gap, from the first
      * day Android has data for ([com.mtwabpin.kolahal.usage.UsageHistory.days]) to today, so far, the
      * last: the list can be shorter than [n], and a day with no use is 0. So a plugin names each day
      * by counting back from the last. Nil: see above.
@@ -223,7 +214,7 @@ internal class HostData(
         val count = listCount("usage.days", "n", n, MAX_USAGE_DAYS, DEFAULT_USAGE_DAYS)
         if (!usageReady("usage.days")) return null
         val days = com.mtwabpin.kolahal.usage.UsageHistory.days(context, count)
-        return com.mtwabpin.kolahal.usage.AppUsage(context).perDay(days).map { it / 60_000 }
+        return com.mtwabpin.kolahal.usage.AppUsage(context).perDay(days).map(::usageSeconds)
     }
 
     /**
@@ -310,10 +301,10 @@ internal class HostData(
      * `usage week`, `month` and `year` show it ([com.mtwabpin.kolahal.usage.UsageLevels]). A year counts at least
      * what its months hold.
      * - [period]: "week", "month" or "year". [app]: a package, for that app alone; without it, all apps.
-     * - `{ perDay, rows, top }`: `perDay` the minutes a day over the rows that count (as the `≈`
-     *   number); `rows` oldest first, each `{ from, to, minutes, perDay, unlocks, current }`, with
-     *   `from` and `to` in seconds, its real dates, `unlocks` a day (nil for one app, or when Android
-     *   has none); `top` the 5 apps with the most time, `{ app, pkg, minutes }`, without [app] only.
+     * - `{ perDay, rows, top }`: `perDay` the seconds a day over the rows that count (as the `≈`
+     *   number); `rows` oldest first, each `{ from, to, seconds, perDay, unlocks, current }`, with
+     *   `from` and `to` its real dates, `unlocks` a day (nil for one app, or when Android has none);
+     *   `top` the 5 apps with the most time, `{ app, pkg, seconds }`, without [app] only.
      * - Nil: see above.
      */
     fun usageSummary(period: Any?, app: Any?): Map<String, Any?>? {
@@ -331,30 +322,10 @@ internal class HostData(
             else -> throw IllegalArgumentException("usage.summary: app must be a package name\nSuch as \"com.google.android.youtube\"")
         }
         if (!usageReady("usage.summary")) return null
-        val levels = com.mtwabpin.kolahal.usage.UsageLevels.Companion
         val buckets = com.mtwabpin.kolahal.usage.UsageLevels(context).Reading().buckets(level)
-        val rows = buckets.map { b ->
-            mapOf(
-                "from" to b.start / 1000, "to" to b.end / 1000,
-                "minutes" to b.total(pkg) / 60_000,
-                "perDay" to (levels.perDay(listOf(b), pkg) ?: 0) / 60_000,
-                "unlocks" to if (pkg == null) levels.unlocksPerDay(listOf(b)) else null,
-                "current" to b.current,
-            )
+        return usageSummaryRow(buckets, pkg) { p ->
+            appNames[p] ?: com.mtwabpin.kolahal.apps.AppNames.android(context, p) ?: p
         }
-        val top = if (pkg != null) null else levels.top(buckets, MAX_SUMMARY_TOP).map { (p, ms) ->
-            val name = appNames[p] ?: com.mtwabpin.kolahal.apps.AppNames.android(context, p) ?: p
-            mapOf(
-                "app" to StyledText.strip(name).takeWhole(MAX_TEXT),
-                "pkg" to p,
-                "minutes" to ms / 60_000
-            )
-        }
-        return mapOf(
-            "perDay" to levels.perDay(levels.counted(buckets), pkg)?.let { it / 60_000 },
-            "rows" to rows,
-            "top" to top
-        )
     }
 
     companion object {
@@ -472,6 +443,35 @@ internal fun notificationRows(mirror: String, most: Int): List<Any?> =
         val time = fields?.get("time") as? Number
         if (fields == null || time == null) row else fields + ("time" to time.toLong() / 1000)
     }
+
+/** Screen time as every `usage` call gives it: whole seconds. Kolahal counts it in milliseconds. */
+internal fun usageSeconds(ms: Long): Long = ms / 1000
+
+/** [t] as `usage.today()` gives it, with its first [count] apps. [limitMinutes] is the setting, 0 for no limit. */
+internal fun usageTodayRow(t: AppUsage.Times, limitMinutes: Int, count: Int): Map<String, Any?> = mapOf(
+    "total" to usageSeconds(t.total),
+    "limit" to limitMinutes.takeIf { it > 0 }?.let { it * 60L },
+    "color" to UsageLimits.role(UsageLimits.screenTime(t.total, limitMinutes))?.role,
+    "apps" to t.apps.take(count).map { usageAppRow(it.pkg, it.label, it.ms) },
+)
+
+/** [buckets] as `usage.summary()` gives them, for [pkg] alone or, with null, for all apps. [nameOf] is an app's name by its package. */
+internal fun usageSummaryRow(buckets: List<UsageLevels.Companion.Bucket>, pkg: String?, nameOf: (String) -> String): Map<String, Any?> = mapOf(
+    "perDay" to UsageLevels.perDay(UsageLevels.counted(buckets), pkg)?.let(::usageSeconds),
+    "rows" to buckets.map { b ->
+        mapOf(
+            "from" to b.start / 1000, "to" to b.end / 1000,
+            "seconds" to usageSeconds(b.total(pkg)),
+            "perDay" to usageSeconds(UsageLevels.perDay(listOf(b), pkg) ?: 0L),
+            "unlocks" to if (pkg == null) UsageLevels.unlocksPerDay(listOf(b)) else null,
+            "current" to b.current,
+        )
+    },
+    "top" to if (pkg != null) null else UsageLevels.top(buckets, HostData.MAX_SUMMARY_TOP).map { (p, ms) -> usageAppRow(p, nameOf(p), ms) },
+)
+
+private fun usageAppRow(pkg: String, name: String, ms: Long): Map<String, Any?> =
+    mapOf("app" to StyledText.strip(name).takeWhole(HostData.MAX_TEXT), "pkg" to pkg, "seconds" to usageSeconds(ms))
 
 /** A text as a row holds it: no style marks, and at most [HostData.MAX_TEXT] characters. */
 internal fun rowText(text: String): String {

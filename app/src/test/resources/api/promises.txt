@@ -6,6 +6,9 @@
 # - Many of the @ lines are older than 0.4.7, the first version with a list of them.
 # - "table" was a card of a plugin's page before 1.12.0, when it became a widget too.
 # - (lua) or (js): only in that language.
+# - 1.25.0 gave every time of the API in seconds, by the maintainer's decision (30 December 2026): notifications.recent and
+#   the notification event, sleep, tty.screen's frame, and usage. The one name that went is usage.summary's rows.minutes,
+#   which is rows.seconds. The release notes and the API reference (Times) say what to change in a plugin.
 
 [functions]
 0.1.0 log: ctx.url, ctx.copy, ctx.image, ctx.actions, ctx.actions.label, ctx.actions.args, ctx.actions.form, ctx.actions.danger, ctx.actions.style, ctx.gap, ctx.mono, line.set
@@ -117,7 +120,8 @@
 0.5.12 usage.days: n
 0.5.12 usage.data: since, mobile, wifi, plan, pace, daysLeft
 0.5.12 usage.unused: days, app, pkg, bytes
-0.5.15 usage.summary: period, app, perDay, rows, rows.from, rows.to, rows.minutes, rows.perDay, rows.unlocks, rows.current, top
+0.5.15 usage.summary: period, app, perDay, rows, rows.from, rows.to, rows.perDay, rows.unlocks, rows.current, top
+1.25.0 usage.summary: !rows.seconds
 0.1.0 launcher
 0.1.0 launcher.run: command
 1.9.0 termux
