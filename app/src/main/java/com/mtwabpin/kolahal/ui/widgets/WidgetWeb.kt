@@ -185,6 +185,7 @@ internal class WebArea(
             putInt(WebProtocol.WIDTH, surface.width)
             putInt(WebProtocol.HEIGHT, surface.height)
             putInt(WebProtocol.DISPLAY, display.displayId)
+            putFloat(WebProtocol.FONT_SCALE, surface.resources.configuration.fontScale)
             @Suppress("DEPRECATION")
             putBinder(WebProtocol.TOKEN, surface.hostToken)
         }

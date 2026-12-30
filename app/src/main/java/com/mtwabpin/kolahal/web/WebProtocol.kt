@@ -13,7 +13,7 @@ import android.os.RemoteException
 internal object WebProtocol {
     // From home.
 
-    /** Show the page: its [PLUGIN], [FILE] or [HTML], [DATA], [CSS] and [DARK], in a surface of [WIDTH] by [HEIGHT] pixels ([TOKEN], [DISPLAY]). A page that is open already comes back as it was. */
+    /** Show the page: its [PLUGIN], [FILE] or [HTML], [DATA], [CSS] and [DARK], in a surface of [WIDTH] by [HEIGHT] pixels ([TOKEN], [DISPLAY]), its texts at [FONT_SCALE]. A page that is open already comes back as it was. */
     const val OPEN = 1
     const val SIZE = 2
 
@@ -70,6 +70,7 @@ internal object WebProtocol {
     const val HEIGHT = "height"
     const val TOKEN = "token"
     const val DISPLAY = "display"
+    const val FONT_SCALE = "fontscale"
     const val EVENT = "event"
     const val SURFACE = "surface"
     const val SIDEWAYS = "sideways"

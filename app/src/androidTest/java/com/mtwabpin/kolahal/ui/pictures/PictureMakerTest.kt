@@ -3,6 +3,8 @@ package com.mtwabpin.kolahal.ui.pictures
 
 import android.graphics.BitmapFactory
 import android.graphics.Color
+import android.os.Build
+import android.webkit.WebView
 import androidx.compose.ui.graphics.toArgb
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -26,6 +28,7 @@ import com.mtwabpin.kolahal.terminal.pictures.PictureParts
 import com.mtwabpin.kolahal.terminal.pictures.SampleRun
 import com.mtwabpin.kolahal.ui.theme.Palettes
 import com.mtwabpin.kolahal.ui.theme.Term
+import com.mtwabpin.kolahal.web.WebPage
 import com.mtwabpin.kolahal.widgets.WidgetHost
 import com.mtwabpin.kolahal.widgets.WidgetStates
 import kotlinx.coroutines.runBlocking
@@ -36,6 +39,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -90,6 +94,28 @@ class PictureMakerTest {
         // What the user has set is as it was.
         assertEquals(listOf<Any>("nord", 20), listOf<Any>(config[Keys.THEME], config[Keys.FONT_SIZE]))
         assertSame(look, Term.palette)
+    }
+
+    /**
+     * A page made in HTML is drawn at the pictures' own density, whatever the phone's is: all of a box 300 dp tall is there, down to the
+     * 40 dp in red at its foot. At the phone's density it was larger than its card, and cut off.
+     */
+    @Test
+    fun aWebCardIsWhole() {
+        val chrome = WebView.getCurrentWebViewPackage()?.versionName?.substringBefore('.')?.toIntOrNull() ?: 0
+        assumeTrue("web cards need Android 11 and a WebView of ${WebPage.MIN_CHROME}", Build.VERSION.SDK_INT >= 30 && chrome >= WebPage.MIN_CHROME)
+        assumeTrue("the phone's density is the pictures'", context.resources.displayMetrics.densityDpi != PicturePlan.DENSITY * 160)
+        val html = "<style>body{padding:0;margin:0}</style><div style='height:260px;background:#00f'></div><div style='height:40px;background:#f00'></div>"
+        val code = "-- @title Web\n-- @command\n-- @page\npage.show{ title = 'Web', cards = { { kind = 'web', alt = 'A box', html = [[$html]] } } }"
+        val sample = SamplePlugin(NAME, ScriptLang.LUA, code, emptyMap(), SampleEntries.parse("{}"))
+        val set = runBlocking { SampleRun.with(context, sample) { PictureMaker.make(context, it) } }
+        assertEquals(emptyList<String>(), set.missing)
+        val page = set.pictures.first { it.name.kind == PluginPictures.Kind.PAGE }.webp.let { BitmapFactory.decodeByteArray(it, 0, it.size) }
+        val column = (0 until page.height).map { page.getPixel(page.width / 2, it) }
+        val blue = column.count { Color.blue(it) > 200 && Color.red(it) < 60 && Color.green(it) < 60 }
+        val red = column.count { Color.red(it) > 200 && Color.blue(it) < 60 && Color.green(it) < 60 }
+        assertEquals("blue", 260f * PicturePlan.DENSITY, blue.toFloat(), 6f)
+        assertEquals("red", 40f * PicturePlan.DENSITY, red.toFloat(), 6f)
     }
 
     @Test

@@ -400,14 +400,16 @@ class WebCardService : Service() {
                     if (WebView.getCurrentWebViewPackage() == null) return null
                     val theme =
                         if (ask.getBoolean(WebProtocol.DARK)) android.R.style.Theme_DeviceDefault else android.R.style.Theme_DeviceDefault_Light
-                    val web = TouchedWebView(ContextThemeWrapper(service, theme))
+                    // On the display it is shown on: a plugin's pictures are drawn on one with another density than the phone's.
+                    val display = service.getSystemService(DisplayManager::class.java).getDisplay(ask.getInt(WebProtocol.DISPLAY))
+                    val web = TouchedWebView(ContextThemeWrapper(if (display == null) service else service.createDisplayContext(display), theme))
                     // Without a renderer process of its own, a page's crash would be this process's.
                     if (WebPage.chrome(web.settings.userAgentString.orEmpty()) < WebPage.MIN_CHROME || web.webViewRenderProcess == null) {
                         web.destroy()
                         service.never = true
                         return null
                     }
-                    setUp(web, service)
+                    setUp(web, ask.getFloat(WebProtocol.FONT_SCALE, service.resources.configuration.fontScale))
                     Page(service, home, plugin, ask, web).apply {
                         web.webViewClient = PageClient()
                         web.webChromeClient = Chrome()
@@ -421,7 +423,7 @@ class WebCardService : Service() {
             }
 
             @SuppressLint("SetJavaScriptEnabled")
-            private fun setUp(web: WebView, context: Context) {
+            private fun setUp(web: WebView, fontScale: Float) {
                 WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)
                 CookieManager.getInstance().setAcceptCookie(false)
                 web.settings.apply {
@@ -438,8 +440,8 @@ class WebCardService : Service() {
                     mediaPlaybackRequiresUserGesture = true
                     safeBrowsingEnabled = false
                     setSupportZoom(false)
-                    // The phone's font size, on every text of the page.
-                    textZoom = (context.resources.configuration.fontScale * 100).toInt()
+                    // The phone's font size, on every text of the page. The pictures of a plugin have their own.
+                    textZoom = (fontScale * 100).toInt()
                 }
                 web.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_BOUND, true)
                 web.setBackgroundColor(Color.TRANSPARENT)
