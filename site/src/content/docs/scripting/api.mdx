@@ -3246,10 +3246,13 @@ run is needed as time passes.
 | `to` | a time in seconds | Needed, unless the card has `since`. The moment: `os.time{…}` in Lua, `Date.now() / 1000` in JavaScript. |
 | `from` | a time in seconds, before `to` | Where the wait started. With it, the card has a bar from the start to the moment. A large card writes both dates under the bar. |
 | `label` | text, up to 60 | What the moment is. |
-| `style` | `days`, `clock`, `dots` or `page` | `days` says "12 days", `clock` says "03:25:10". Without it: days while the moment is more than 48 hours away, a clock after that. `dots` draws a dot a day, and `page` the date as a calendar page (below). |
+| `style` | `days`, `clock`, `dots` or `page` | `days` says "12 days" ([which days](#days-of-a-countdown)), `clock` says "03:25:10". Without it: days while the moment is more than 48 hours away, a clock after that. `dots` draws a dot a day, and `page` the date as a calendar page (below). |
 | `reached` | text, up to 60 | What the card says on the day, once the moment has passed. Without it: "Today". |
 | `since` | a time in seconds | In place of `to`: the card counts up from this moment ([below](#counting-up)). Needs Kolahal 1.12.0. |
 
+- <span id="days-of-a-countdown"></span>A moment at midnight is a day, and the card counts days on the calendar: 15 January is
+  20 days away all through 26 December. A moment with a time of day counts whole days of 24 hours. In the **Split** look, a
+  card with the hours and minutes beside the days counts days of 24 hours for both. Before Kolahal 1.25.0, every countdown did.
 - After that day, the card says how long ago the moment was.
 - In the **Shape** look, a `1x1` or `2x2` card is a sun with a ray for each step of the wait that
   is left, 12 at most, and it loses a ray as each step goes. A step is a day for a wait of a day

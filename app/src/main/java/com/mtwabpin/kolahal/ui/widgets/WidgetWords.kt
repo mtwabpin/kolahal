@@ -185,20 +185,24 @@ internal object WidgetWords {
      * - Before the moment: "12 days" ([style] "days"), or "03:25:10" ([style] "clock"). With no
      *   style, it counts days while the moment is more than 48 hours away, and is a clock after that.
      *   The styles that draw days ([CountdownDays.counts]) count days to the end.
+     * - A moment at midnight is a day with no time of its own, so its days are those on the calendar: an exam on
+     *   15 January is 20 days away at any hour of 26 December. Without [calendar] they are whole days of 24 hours, for a
+     *   card with the hours beside them.
      * - On the day of the moment, once it has passed: [reached], or "today".
      * - On later days: the time since, as "3 days ago".
      */
-    fun countdown(to: Long, now: Long, style: String?, reached: String?, zone: ZoneId): Count {
+    fun countdown(to: Long, now: Long, style: String?, reached: String?, zone: ZoneId, calendar: Boolean = true): Count {
         val left = to - now
+        val days = if (calendar && CountdownDays.isDay(to, zone)) CountdownDays.daysLeft(to, now, zone) else 0
         if (left > 0) {
             val clock = style == "clock" || (style == null && left <= 48 * HOUR)
             if (clock) return Count(clock(left), null, ticks = true)
-            val (n, unit) = spanParts(left)
+            val (n, unit) = spanParts(if (days > 0) days * DAY else left)
             return Count(n, unit, ticks = false)
         }
         fun day(t: Long) = Instant.ofEpochSecond(t).atZone(zone).toLocalDate()
         if (day(to) == day(now)) return Count(reached ?: "today", null, ticks = false)
-        val (n, unit) = spanParts(-left)
+        val (n, unit) = spanParts(if (days < 0) -days * DAY else -left)
         // "under a minute ago" has no number: all of it is the value.
         return if (unit == null) Count("$n ago", null, ticks = false) else Count(
             n,

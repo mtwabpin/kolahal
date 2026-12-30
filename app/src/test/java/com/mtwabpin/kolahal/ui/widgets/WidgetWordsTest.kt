@@ -142,14 +142,14 @@ class WidgetWordsTest {
     @Test
     fun aCountdownCountsDaysWhileFarAndIsAClockWhenNear() {
         val to = at(day = 20, hour = 0)
-        // 12 days and an hour before.
+        // 12 days and an hour before, late on the 7th: 13 days on the calendar.
         assertEquals(
-            WidgetWords.Count("12", "days", ticks = false),
+            WidgetWords.Count("13", "days", ticks = false),
             WidgetWords.countdown(to, to - 12 * 86_400L - 3600, null, null, utc)
         )
-        // Just over 48 hours: still days.
+        // Just over 48 hours, the last second of the 17th: still days.
         assertEquals(
-            WidgetWords.Count("2", "days", ticks = false),
+            WidgetWords.Count("3", "days", ticks = false),
             WidgetWords.countdown(to, to - 48 * 3600L - 1, null, null, utc)
         )
         // 48 hours and less: a clock, which needs a tick every second.
@@ -169,7 +169,7 @@ class WidgetWordsTest {
         assertEquals(
             "days, even when near",
             WidgetWords.Count("5", "hours", ticks = false),
-            WidgetWords.countdown(to, to - 5 * 3600L, "days", null, utc)
+            WidgetWords.countdown(to + 3600, to - 4 * 3600L, "days", null, utc)
         )
         assertEquals(
             "a clock, even when far",

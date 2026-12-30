@@ -50,6 +50,7 @@ import com.mtwabpin.kolahal.widgets.WidgetLook
 import com.mtwabpin.kolahal.widgets.WidgetSizes
 import com.mtwabpin.kolahal.widgets.WidgetSpec
 import com.mtwabpin.kolahal.widgets.cardBadge
+import java.time.ZoneId
 
 // ---- countdown -------------------------------------------------------------------------------
 
@@ -166,7 +167,7 @@ internal fun CountParts(count: WidgetWords.Count, bold: Boolean, color: Color, u
 }
 
 /** [value] as one word with each digit as 0: its width is the same at each tick. */
-private fun steadyWord(value: String): String =
+internal fun steadyWord(value: String): String =
     value.map { if (it.isDigit() || it == ' ' || it == '-') '0' else it }.joinToString("")
 
 /**
@@ -264,7 +265,8 @@ private fun NarrowSplitCountdown(
     val type = MaterialTheme.typography
     val role = roleColor(spec.base)
     val c = lookColors(WidgetLook.SPLIT, role)
-    val all by rememberTimeParts(spec, count, moment, now, narrow = cardLayouts)
+    val exact = rememberTimeLeft(spec, count, now)
+    val all by rememberTimeParts(spec, exact, moment, now, narrow = cardLayouts)
     val tile = (linesDp(type.titleLarge, type.labelSmall) + 14).dp
     // The first tile keeps 110 dp.
     val parts = all.take(((height - 110.dp) / (tile + SplitCorners.GAP)).toInt().coerceAtLeast(0))
@@ -275,7 +277,7 @@ private fun NarrowSplitCountdown(
                 MomentTitle(LocalUntitled.current, null, c)
                 NarrowBadge(spec.cardBadge, role, rank = 7)
                 NarrowSpace()
-                CountParts(count, bold = false, c.content, c.content)
+                CountParts(if (parts.isEmpty()) count else exact, bold = false, c.content, c.content)
                 spec.label?.let { StackWords(it, type.bodySmall, c.muted, rank = 3, lines = 3) }
                 bar?.let { LevelBar(it, moving = false, role, Modifier.narrowPart(5, 10.dp), wavy = true) }
             }
@@ -296,6 +298,16 @@ private fun NarrowSplitCountdown(
         }
     }
 }
+
+/** The time left for a card with the hours beside its days: whole days of 24 hours, where [count] has those on the calendar. */
+@Composable
+private fun rememberTimeLeft(spec: WidgetSpec.Countdown, count: State<WidgetWords.Count>, now: LongState): State<WidgetWords.Count> =
+    remember(spec, count) {
+        derivedStateOf {
+            if (spec.up) count.value
+            else WidgetWords.countdown(spec.to, now.longValue, spec.style, spec.reached, ZoneId.systemDefault(), calendar = false)
+        }
+    }
 
 /**
  * What Split has in its small tiles, each a value and its words. With days left: the hours and the
@@ -518,7 +530,8 @@ private fun SplitCountdown(
     val unitStyle = type.labelLargeEmphasized
     when (box) {
         WidgetSizes.Box.LARGE -> {
-            val parts by rememberTimeParts(spec, count, moment, now)
+            val exact = rememberTimeLeft(spec, count, now)
+            val parts by rememberTimeParts(spec, exact, moment, now)
             Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(gap)) {
                 Tile(
                     SplitCorners.inColumn(0, if (parts.isEmpty()) 1 else 2),
@@ -535,7 +548,7 @@ private fun SplitCountdown(
                         TitleAndIcon(title, spec.base.icon, c.content, role, spec.cardBadge)
                         Spacer(Modifier.weight(1f))
                         CountWords(
-                            count,
+                            exact,
                             type.displaySmall.copy(fontSize = 48.sp),
                             unitStyle,
                             c.content

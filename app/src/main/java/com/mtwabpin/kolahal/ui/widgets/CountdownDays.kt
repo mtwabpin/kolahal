@@ -33,6 +33,9 @@ internal object CountdownDays {
     private fun day(seconds: Long, zone: ZoneId): LocalDate =
         Instant.ofEpochSecond(seconds).atZone(zone).toLocalDate()
 
+    /** Whether [seconds] is the start of a day in [zone]: midnight, or the first moment after it where the clock skips midnight. */
+    fun isDay(seconds: Long, zone: ZoneId): Boolean = day(seconds, zone).atStartOfDay(zone).toEpochSecond() == seconds
+
     /** The days from [now]'s day to the day of [to]: 26 from 24 November to 20 December, 0 on the day, -3 three days after. */
     fun daysLeft(to: Long, now: Long, zone: ZoneId): Long =
         ChronoUnit.DAYS.between(day(now, zone), day(to, zone))

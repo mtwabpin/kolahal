@@ -98,7 +98,33 @@ class CountdownDaysTest {
     fun posterCountsTheSameDays() {
         assertEquals(WidgetWords.Count("26", "days", false), CountdownDays.count(trip, now, utc, null, left = false))
         assertEquals(WidgetWords.Count("1", "day", false), CountdownDays.count(trip, at(12, 19, 23), utc, null, left = false))
-        assertEquals("25", WidgetWords.countdown(trip, now, "days", null, utc).value)
+        assertEquals("25", WidgetWords.countdown(trip, now, "days", null, utc, calendar = false).value)
+    }
+
+    /** `style = "days"` and no style count a moment at midnight on the calendar too, as the page and the command of a plugin do. */
+    @Test
+    fun aDayIsCountedOnTheCalendarInEveryStyle() {
+        for (style in listOf("days", null)) {
+            assertEquals("26 days", WidgetWords.countdown(trip, now, style, null, utc).text)
+            assertEquals("26 days", WidgetWords.countdown(trip, at(11, 24, 23), style, null, utc).text)
+            assertEquals("3 days ago", WidgetWords.countdown(trip, at(12, 23, 1), style, null, utc).text)
+        }
+        assertEquals("the day before", "1 day", WidgetWords.countdown(trip, at(12, 19, 23), "days", null, utc).text)
+        // A moment with a time of day is still the time left.
+        assertEquals("25 days", WidgetWords.countdown(trip + 3600, now, "days", null, utc).text)
+        // The phone's midnight, not another zone's.
+        assertEquals("25 days", WidgetWords.countdown(trip, now, "days", null, ZoneId.of("Asia/Tokyo")).text)
+    }
+
+    /** In Chile the clock goes from 23:59 to 1:00 on 6 September 2026: the day starts at 1:00. */
+    @Test
+    fun aDayWithoutAMidnightStartsLater() {
+        val zone = ZoneId.of("America/Santiago")
+        val start = java.time.LocalDate.of(2026, 9, 6).atStartOfDay(zone)
+        assertEquals(1, start.hour)
+        assertTrue(CountdownDays.isDay(start.toEpochSecond(), zone))
+        assertFalse(CountdownDays.isDay(start.toEpochSecond() + 3600, zone))
+        assertEquals("5 days", WidgetWords.countdown(start.toEpochSecond(), start.minusDays(5).plusHours(20).toEpochSecond(), "days", null, zone).text)
     }
 
     @Test
