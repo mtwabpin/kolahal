@@ -12,8 +12,8 @@
 //                                             came from (main, once that is gone), or was changed here
 //
 // The website's workflow (.github/workflows/site.yml) runs --check before it builds, so a change to the rules in
-// kolahal-scripts fails the next build of the site until the copy is made again. When GitHub can't be reached,
-// it says so and goes on. Needs git and Node.js only.
+// kolahal-scripts fails the next build of the site until the copy is made again. When GitHub can't be reached, or
+// refuses the download three times, it says so and goes on. Needs git and Node.js only.
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -39,11 +39,22 @@ if (process.argv.includes('--check')) {
 		process.exit(1);
 	}
 	if (process.env.KOLAHAL_RULES_OFFLINE) process.exit(0);
+	// The file of a branch, or null when the branch doesn't have it. Any other answer, such as 429 for too many downloads,
+	// says nothing about the file: it is asked for again, and is an error after the third time.
+	const read = async (branch) => {
+		for (let again = 2; ; again--) {
+			const res = await fetch(`https://raw.githubusercontent.com/${REPO}/${branch}/${FILE}`, { signal: AbortSignal.timeout(15000) });
+			if (res.ok) return await res.text();
+			if (res.status === 404) return null;
+			if (!again) throw new Error(`GitHub answered ${res.status}`);
+			await new Promise((done) => setTimeout(done, 5000));
+		}
+	};
 	let live = null;
 	for (const branch of [source.branch, 'main']) {
 		try {
-			const res = await fetch(`https://raw.githubusercontent.com/${REPO}/${branch}/${FILE}`, { signal: AbortSignal.timeout(15000) });
-			if (res.ok) { live = { branch, text: await res.text() }; break; }
+			const text = await read(branch);
+			if (text !== null) { live = { branch, text }; break; }
 		} catch (e) {
 			console.log(`The rules on GitHub couldn't be read: ${e.message}\nsrc/lib/rules.mjs wasn't compared with them`);
 			process.exit(0);
