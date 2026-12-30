@@ -413,11 +413,12 @@ private val CATEGORIES = listOf(
         listOf(null to listOf(Keys.PLUGINS_AUTO_UPDATE)),
     ),
     Category(
-        "gestures", "Gestures", "Double-tap and swipes", R.drawable.ic_touch,
+        "gestures", "Gestures", "Double-tap, long-press and swipes", R.drawable.ic_touch,
         listOf(
             null to listOf(
                 Keys.GESTURE_DOUBLE_TAP,
                 Keys.GESTURE_PROMPT_DOUBLE_TAP,
+                Keys.GESTURE_PROMPT_LONG_PRESS,
                 Keys.GESTURE_SWIPE_DOWN,
                 Keys.GESTURE_SWIPE_UP
             )

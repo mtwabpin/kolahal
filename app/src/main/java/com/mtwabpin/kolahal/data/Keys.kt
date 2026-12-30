@@ -1199,7 +1199,6 @@ object Keys {
         *HEADER_MODULE_KEYS.values.flatten().toTypedArray(),
         *HEADER_TAPS.values.toTypedArray(),
         PROMPT_GHOST,
-        GESTURE_PROMPT_LONG_PRESS,
         COMMANDS_OFF,
         COMMANDS_ON,
         HOME_STYLE,
