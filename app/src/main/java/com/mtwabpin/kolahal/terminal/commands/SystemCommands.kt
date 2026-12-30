@@ -22,6 +22,7 @@ import com.mtwabpin.kolahal.terminal.GuiScreens
 import com.mtwabpin.kolahal.terminal.MonthCalendar
 import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.terminal.TerminalUi
+import com.mtwabpin.kolahal.terminal.TtyNames
 import com.mtwabpin.kolahal.terminal.WorldClock
 import com.mtwabpin.kolahal.widgets.listing
 import java.text.DateFormat
@@ -285,16 +286,20 @@ class SystemCommands(
     }
 
     /**
-     * `tty <name>`: one of the full-screen screens over home
-     * ([com.mtwabpin.kolahal.terminal.tty.screens.TtyScreens]), in either home style; the gui style
-     * doesn't offer it ([com.mtwabpin.kolahal.commands.TtyCommands]). `tty` alone lists them, a tap
-     * on one opens it, as `gui` does for its screens.
+     * `tty <name>`: one of the full-screen screens over home ([TtyNames]), in either home style; the gui
+     * style doesn't offer it ([com.mtwabpin.kolahal.commands.TtyCommands]). `tty` alone lists them, a tap
+     * on one opens it, as `gui` does for its screens. A plugin's runs with the words after its name.
      */
     fun tty(args: List<String>) {
-        val names = com.mtwabpin.kolahal.terminal.tty.screens.TtyScreens.names
-        val shorts = com.mtwabpin.kolahal.commands.CommandCatalog.COMMANDS.associate { it.name to it.short }
-        val name = screenName("tty", "TTY", names.map { it to shorts[it].orEmpty() }, args) ?: return
-        if (!takesOne("tty", args)) ui.showTtyScreen(name)
+        val scripts = com.mtwabpin.kolahal.data.ScriptRepository.get(context).all()
+        val asked = args.firstOrNull() ?: return listScreens("tty", TtyNames.listed(scripts))
+        when (val answer = TtyNames.answer(asked, scripts)) {
+            is TtyNames.Answer.Own -> if (!takesOne("tty", args)) ui.showTtyScreen(answer.name)
+            is TtyNames.Answer.Plugin -> ScriptScheduler.runNow(context, answer.script, args.drop(1))
+            is TtyNames.Answer.Off -> pluginOff(answer.name)
+            is TtyNames.Answer.None ->
+                error(answer.text, answer.copy?.let { LogContext.of(LogContext.COPY to it) } ?: LogContext.EMPTY)
+        }
     }
 
     /**
@@ -340,7 +345,7 @@ class SystemCommands(
             }
         }
         val screens = offered.map { it.name to it.what } + pages.map { it.name to GuiScreens.PAGE_WHAT }
-        val name = screenName("gui", "GUI", screens, if (other != null) listOf(other) else args) ?: return
+        val name = guiScreen(screens, if (other != null) listOf(other) else args) ?: return
         val entry = offered.first { it.name == name }
         // Only these three take a word of their own, and one.
         val own = entry.name in setOf("shaders", "plugins", "todo")
@@ -368,20 +373,25 @@ class SystemCommands(
     }
 
     /**
-     * The screen [args] names for the prefix [command] (`gui`, `tty`), from [screens] (each a name
-     * and a few words on it), in lowercase. Without a name it lists them, a tap on one opens it; an
-     * unknown name is an error that names them. Either way it returns null.
+     * The screen [args] names for `gui`, from [screens] (each a name and a few words on it), in
+     * lowercase. Without a name it lists them; an unknown name is an error that names them. Either way
+     * it returns null.
      */
-    private fun screenName(command: String, kind: String, screens: List<Pair<String, String>>, args: List<String>): String? {
+    private fun guiScreen(screens: List<Pair<String, String>>, args: List<String>): String? {
         val name = args.firstOrNull()?.lowercase() ?: run {
-            for ((each, what) in screens) out(each, LogContext.of(LogContext.RUN to "$command $each", LogContext.DESC to what))
+            listScreens("gui", screens)
             return null
         }
         if (screens.none { it.first == name }) {
-            error("No $kind screen called $name\nScreens: ${screens.joinToString(", ") { it.first }}")
+            error("No GUI screen called $name\nScreens: ${screens.joinToString(", ") { it.first }}")
             return null
         }
         return name
+    }
+
+    /** Lists [screens] for the prefix [command] (`gui`, `tty`): a tap on one opens it, and its few words are beside it. */
+    private fun listScreens(command: String, screens: List<Pair<String, String>>) {
+        for ((each, what) in screens) out(each, LogContext.of(LogContext.RUN to "$command $each", LogContext.DESC to what))
     }
 
     /** `fetch`: a summary of this phone and Kolahal ([Fetch]), aligned in the terminal font. */

@@ -86,7 +86,7 @@ private const val SAVER_FPS = 15
 private const val MAX_REST_MS = 5_000L
 
 /**
- * Runs the screen [name] (`matrix`, `clock`…) over home, on one grid that fills the page, in the
+ * Runs the screen [name] (`top`, `decode`…) over home, on one grid that fills the page, in the
  * terminal's font, size and theme.
  * - The frame loop runs only while home is resumed, its window has focus and the log page is
  *   shown: the screen off, another app or the widgets page pause it. Back within 30 s, the same
@@ -105,7 +105,7 @@ private const val MAX_REST_MS = 5_000L
  * prompt ([onClose] gets null), and leaving home, turning the page or the screen going off closes
  * it at once instead of pausing it.
  *
- * [data] is what `boot`, `top` and `decode` show; [clock24] is `clock.24h`;
+ * [data] is where `top` and `decode` read what they show; [clock24] is `clock.24h`;
  * [shader] is `screen.shader` ([rememberTtyShader]).
  * [seeThrough]: home shows under the screen, which draws little or nothing itself (`decode` in the gui style).
  * [make] makes the screen for [name]: one of Kolahal's, or a script's (`tty.screen`).

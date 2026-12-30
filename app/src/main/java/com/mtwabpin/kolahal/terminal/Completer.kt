@@ -743,7 +743,7 @@ class Completer(private val context: Context, private val data: Data) {
                 val offered = GuiScreens.offered(TtyCommands.off(CommandsOff.off(config), tty))
                 FixedList(offered.flatMap { it.names } + pagePlugins(scripts, offered), numbersStart = true)
             } else null
-            "tty" -> if (place == 1) FixedList(com.mtwabpin.kolahal.terminal.tty.screens.TtyScreens.names) else null
+            "tty" -> if (place == 1) FixedList(TtyNames.listed(scripts).map { it.first }) else null
             "theme" -> if (place == 1) FixedList(Keys.THEME.choices) else null
             "font" -> when {
                 place == 1 -> choice(FontFiles.names + "import" + "sans", also = listOf("ls", "list"))
@@ -1529,8 +1529,8 @@ class Completer(private val context: Context, private val data: Data) {
                         pagePlugins(scriptList, offered).filter { it.starts(arg) }.map { Suggestion.Completion(it, "$head $it") }
             }
 
-            // `tty m`: offer the screens' names.
-            "tty" -> com.mtwabpin.kolahal.terminal.tty.screens.TtyScreens.names.filter { it.starts(arg) }
+            // `tty t`: offer the screens' names, Kolahal's own and the plugins'.
+            "tty" -> TtyNames.listed(scriptList).map { it.first }.filter { it.starts(arg) }
                 .map { Suggestion.Completion(it, "$head $it") }
 
             // `shader c`: its subcommands and the shaders; `shader use c`: the shaders.

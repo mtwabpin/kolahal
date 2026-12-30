@@ -202,8 +202,8 @@ internal class ScriptImport(private val context: Context) {
         /**
          * The name rule of a folder and a backup: the form of a script name, and not a built-in
          * command's name. An app's name is allowed, because these are your own scripts coming back,
-         * and so are the screens' names ([TtyCommands.ALWAYS_RESERVED]): a script named `clock` runs
-         * by its name in the gui style, and with `script run clock` in the tty style.
+         * and so are the screens' names ([TtyCommands.ALWAYS_RESERVED]): a script named `top` runs
+         * by its name in the gui style, and with `script run top` in the tty style.
          */
         fun named(name: String): Boolean =
             ScriptNames.NAME.matches(name) && name !in TtyCommands.ALWAYS_RESERVED

@@ -248,7 +248,7 @@ class MainActivity : ComponentActivity(), HidesBars {
                 if (screen == Screen.TERMINAL) HomePager(vm) {
                     androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {
                         TerminalScreen(vm, back = homeReturn)
-                        // `matrix`, `top`, the screensaver and the other screens run over the log page until a key or a tap.
+                        // `top`, `decode`, the screensaver and the other screens run over the log page until a key or a tap.
                         HomeScreenOverlay(vm)
                     }
                 } else androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {

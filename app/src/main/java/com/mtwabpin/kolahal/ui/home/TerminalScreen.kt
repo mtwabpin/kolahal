@@ -374,7 +374,7 @@ fun TerminalScreen(vm: TerminalViewModel, preview: TerminalViewModel.Peek? = nul
     // there still has the focus, or nothing has it: what is typed on the log would go into a field out of
     // sight, or nowhere. So the keyboard goes down and that field lets go of the focus. With a hardware
     // keyboard the prompt takes it, quietly. A prompt that has the focus keeps it and the keyboard. A screen
-    // over the log (`matrix`) keeps the focus too: its keys are its own.
+    // over the log (`top`) keeps the focus too: its keys are its own.
     val focusManager = LocalFocusManager.current
     val currentPageTypes by rememberUpdatedState(pageTypes)
     if (preview == null) LaunchedEffect(Unit) {

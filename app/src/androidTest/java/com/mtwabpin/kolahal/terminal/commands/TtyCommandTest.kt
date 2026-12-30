@@ -11,6 +11,8 @@ import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogKind
+import com.mtwabpin.kolahal.data.ScriptLang
+import com.mtwabpin.kolahal.data.ScriptRepository
 import com.mtwabpin.kolahal.terminal.tty.screens.TtyScreens
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -45,16 +47,17 @@ class TtyCommandTest {
         for (style in listOf("gui", "tty")) {
             config.set(Keys.HOME_STYLE, style)
             shown.clear()
-            assertEquals(style, emptyList<String>(), commands.run("tty clock"))
-            commands.run("tty Matrix")
-            assertEquals(style, listOf("clock", "matrix"), shown.toList())
+            assertEquals(style, emptyList<String>(), commands.run("tty top"))
+            commands.run("tty Decode")
+            assertEquals(style, listOf("top", "decode"), shown.toList())
         }
     }
 
     @Test
     fun ttyAloneListsTheScreensATapOpensOne() {
         val lines = commands.lines("tty")
-        assertEquals(TtyScreens.names, lines.map { it.text })
+        // The screen plugins that are installed are named after Kolahal's own.
+        assertEquals(TtyScreens.names, lines.map { it.text }.take(TtyScreens.names.size))
         for (line in lines) {
             assertEquals("tty ${line.text}", line.ctx.values[LogContext.RUN])
             assertTrue(line.text, line.ctx.values[LogContext.DESC].orEmpty().isNotBlank())
@@ -65,11 +68,29 @@ class TtyCommandTest {
     @Test
     fun anUnknownNameSaysWhichThereAre() {
         val lines = commands.lines("tty notes")
-        assertEquals(
-            listOf("No TTY screen called notes\nScreens: ${TtyScreens.names.joinToString(", ")}"),
-            lines.map { it.text },
-        )
+        val screens = "No TTY screen called notes\nScreens: ${TtyScreens.names.joinToString(", ")}"
+        assertTrue(lines.single().text, lines.single().text.startsWith(screens))
         assertEquals(LogKind.ERROR, lines.single().kind)
+        assertEquals(emptyList<String>(), shown.toList())
+    }
+
+    /** A screen plugin is listed by its title, and one that is off isn't: `tty` with its name turns it on by a tap. */
+    @Test
+    fun aScreenPluginIsAmongThem() {
+        val scripts = ScriptRepository.get(context)
+        val script = scripts.create("ttytest-dots", ScriptLang.LUA, "-- @title Dots\n-- @uses tty\ntty.screen{ start = function(g) end }\n")
+        try {
+            val line = commands.lines("tty").single { it.text == script.name }
+            assertEquals("tty ${script.name}", line.ctx.values[LogContext.RUN])
+            assertEquals("Dots", line.ctx.values[LogContext.DESC])
+            scripts.setEnabled(script.id, false)
+            assertTrue(commands.lines("tty").none { it.text == script.name })
+            val off = commands.lines("tty ${script.name}").single()
+            assertEquals("${script.name} is off\nTap to turn it on", off.text)
+            assertEquals("plugin on ${script.name}", off.ctx.values[LogContext.RUN])
+        } finally {
+            scripts.delete(script.id)
+        }
         assertEquals(emptyList<String>(), shown.toList())
     }
 }

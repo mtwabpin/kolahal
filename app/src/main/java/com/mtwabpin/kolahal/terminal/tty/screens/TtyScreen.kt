@@ -7,8 +7,8 @@ import java.util.Locale
 import kotlin.random.Random
 
 /**
- * A full-screen program on the character grid (`matrix`, `clock`, `pipes`, `decode`, `sl`, `top`,
- * `boot`), like a terminal program that takes the whole screen until you leave it.
+ * A full-screen program on the character grid (`top`, `decode`, or a plugin's, [ScriptScreen]), like a
+ * terminal program that takes the whole screen until you leave it.
  *
  * Screens are pure and deterministic: time and chance come in through [start] and [frame], so a
  * JVM test can step one frame by frame and read the grid. They draw with theme roles only
@@ -22,14 +22,14 @@ interface TtyScreen {
     /** The command that opens it. */
     val name: String
 
-    /** What TalkBack says for the screen, as a noun phrase ("Matrix rain"). */
+    /** What TalkBack says for the screen, as a noun phrase ("Decoding log"). */
     val title: String
 
     /** The most frames a second it wants. The host may give fewer (battery saver). */
     val fps: Int
 
     /**
-     * False for a screen whose changes are information, not motion (the clock). It keeps running
+     * False for a screen whose changes are information, not motion (`top`). It keeps running
      * when Android's "Remove animations" is on; the others then show one still frame ([still]).
      */
     val animated: Boolean get() = true
@@ -41,7 +41,7 @@ interface TtyScreen {
 
     /**
      * Draws into [grid]: [timeMs] is the time since the screen started, [deltaMs] since the last
-     * frame. Returns false when the program has ended (sl, boot); the host then closes it.
+     * frame. Returns false when the program has ended (a plugin's may); the host then closes it.
      * Leaving the grid as it is costs nothing: the host repaints only when a row changed.
      */
     fun frame(grid: CellBuffer, timeMs: Long, deltaMs: Long): Boolean
@@ -105,9 +105,9 @@ sealed interface TtyKey {
 /**
  * What a screen starts with.
  * - [random]: all chance comes from here, so a seeded one gives the same frames each time.
- * - [clock]: the wall clock in ms since 1970 (the clock screen); [zone] and [locale] format it.
+ * - [clock]: the wall clock in ms since 1970 (`top`); [zone] and [locale] format it.
  * - [clock24]: 24-hour time (`clock.24h`).
- * - [data]: real facts for `boot` and `top`.
+ * - [data]: where `top` and `decode` read what they show.
  * - [cellW], [cellH]: a cell's size in px, for a screen that places its rows ([PlacedRows]).
  * - [log]: the log lines home shows now, in px from the area's top left (`decode`).
  */
@@ -126,42 +126,22 @@ class ScreenEnv(
 )
 
 /**
- * Facts `boot` shows, read once when the screen opens. Only what is cheap to know: counts the app
- * already holds in memory, and settings. A count that is 0 is left out.
- *
- * [top] is where `top` reads its live facts, each second ([TopSource]); [log] is where `decode`
- * reads the log lines home shows.
+ * Where the screens read what they show: [top] is where `top` reads its live facts, each second
+ * ([TopSource]); [log] is where `decode` reads the log lines home shows.
  */
 data class ScreenData(
-    val version: String = "",
-    val android: String = "",
-    val apps: Int = 0,
-    val workApps: Int = 0,
-    val privateApps: Int = 0,
-    val scripts: Int = 0,
-    val scriptsOn: Int = 0,
-    val theme: String = "",
-    val dark: Boolean = true,
-    val font: String = "",
-    val fontSize: Int = 0,
-    val unlocks: Int = 0,
     val top: TopSource = TopSource.NONE,
     val log: ShownLogSource? = null,
 )
 
-/** The screens by command name. */
+/** Kolahal's own screens by command name. */
 object TtyScreens {
-    val names: List<String> = listOf("matrix", "clock", "pipes", "decode", "sl", "top", "boot")
+    val names: List<String> = listOf("top", "decode")
 
     /** A new screen for [name], or null when there is none by that name. */
     fun named(name: String): TtyScreen? = when (name) {
-        "matrix" -> MatrixScreen()
-        "clock" -> ClockScreen()
-        "pipes" -> PipesScreen()
-        "decode" -> DecodeScreen()
-        "sl" -> SlScreen()
         "top" -> TopScreen()
-        "boot" -> BootScreen()
+        "decode" -> DecodeScreen()
         else -> null
     }
 }

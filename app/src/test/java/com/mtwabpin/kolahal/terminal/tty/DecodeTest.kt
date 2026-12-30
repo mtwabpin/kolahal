@@ -158,24 +158,4 @@ class DecodeTest {
         assertEquals(at(1, 300, stepped = true), at(1, 300, stepped = false))
         assertNotEquals(at(1, 300, stepped = false), at(2, 300, stepped = false))
     }
-
-    /** Hidden, a cell shows nothing before its time, and the rows can be drawn from a later one on. */
-    @Test
-    fun cellsCanComeOneByOne() {
-        val d = Decode(5, 2)
-        d.target.put(0, 0, "a b", CellStyle.PLAIN)
-        d.target.put(0, 1, "cd", CellStyle.PLAIN)
-        d.scan()
-        for (c in 0 until 3) d.cell(c, 0, c * 100, c * 100 + 50)
-        d.cell(0, 1, 500, 550)
-        val grid = CellBuffer(5, 2)
-        d.frame(grid, 60, all = true, hidden = true)
-        assertEquals("a", grid.rowText(0).trimEnd())
-        assertTrue(d.frame(grid, 260, all = true, hidden = true))
-        assertEquals("a b", grid.rowText(0).trimEnd())
-        assertEquals("", grid.rowText(1).trimEnd())
-        assertFalse(d.frame(grid, 600, all = true, hidden = true, first = 1))
-        // The second character has no time, so it never comes.
-        assertEquals("c", grid.rowText(0).trimEnd())
-    }
 }

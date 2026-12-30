@@ -38,7 +38,7 @@ import org.junit.runner.RunWith
 /**
  * The idle screensaver (`screen.saver`): it opens over home after its quiet minutes, and the first
  * touch or key only closes it. A minute here is 300 ms. The phone always allows it: device tests run
- * with animations off, which would keep it closed (matrix then shows one still frame).
+ * with animations off, which would keep it closed (decode then shows the plain text).
  */
 @RunWith(AndroidJUnit4::class)
 class HomeScreensaverTest {
@@ -60,16 +60,16 @@ class HomeScreensaverTest {
         phone = { ScreenSaver.Phone(screenOn = true, batterySaver = false, animationsOff = false) },
     )
 
-    private val saverNode = hasContentDescription("Screensaver: Matrix rain")
+    private val saverNode = hasContentDescription("Screensaver: Decoding log")
 
     /** The view home is drawn in, for putting the keyboard away ([keyboardDown]). */
     private var view: android.view.View? = null
 
     /**
      * Home as MainActivity shows it: the terminal, with the screens over it, the keyboard down unless
-     * [keyboardUp]. In the tty style by default: matrix draws the grid, so only that style runs it.
+     * [keyboardUp]. In the tty style by default, where decode draws the grid.
      */
-    private fun show(saver: String = "matrix", keyboardUp: Boolean = false, style: String = "tty"): TerminalViewModel {
+    private fun show(saver: String = "decode", keyboardUp: Boolean = false, style: String = "tty"): TerminalViewModel {
         config.set(Keys.HOME_STYLE, style)
         config.set(Keys.SCREEN_SAVER, saver)
         config.set(Keys.SCREEN_SAVER_AFTER, "1")
@@ -99,7 +99,7 @@ class HomeScreensaverTest {
     @Test
     fun itOpensAfterTheQuietAndATapClosesIt() {
         val vm = show()
-        compose.waitUntil(5_000) { vm.ttyScreen.value == "matrix" }
+        compose.waitUntil(5_000) { vm.ttyScreen.value == "decode" }
         assertTrue(vm.screenSaverOn.value)
         compose.onNode(saverNode).assertExists()
         compose.onNode(saverNode).performTouchInput { click(center) }
@@ -114,7 +114,7 @@ class HomeScreensaverTest {
     @Test
     fun aKeyClosesItAndTypesNothing() {
         val vm = show()
-        compose.waitUntil(5_000) { vm.ttyScreen.value == "matrix" }
+        compose.waitUntil(5_000) { vm.ttyScreen.value == "decode" }
         compose.waitUntil(5_000) { compose.onAllNodes(saverNode and isFocused()).fetchSemanticsNodes().isNotEmpty() }
         compose.onNode(saverNode).performKeyInput { pressKey(Key.A) }
         compose.waitUntil(5_000) { vm.ttyScreen.value == null }
@@ -129,7 +129,7 @@ class HomeScreensaverTest {
         idleFor(1_500)
         assertNull(vm.ttyScreen.value)
         compose.runOnIdle { vm.onInputChange(TextFieldValue("")) }
-        compose.waitUntil(5_000) { vm.ttyScreen.value == "matrix" }
+        compose.waitUntil(5_000) { vm.ttyScreen.value == "decode" }
     }
 
     /**
@@ -140,19 +140,10 @@ class HomeScreensaverTest {
     fun keyboardOnHomeStillOpensIt() {
         config.set(Keys.FOCUS_ON_HOME, "on")
         val vm = show(keyboardUp = true)
-        compose.waitUntil(5_000) { vm.ttyScreen.value == "matrix" }
+        compose.waitUntil(5_000) { vm.ttyScreen.value == "decode" }
         val v = view ?: return
         val ime = androidx.core.view.WindowInsetsCompat.Type.ime()
         compose.waitUntil(5_000) { androidx.core.view.ViewCompat.getRootWindowInsets(v)?.isVisible(ime) != true }
-    }
-
-    /** In the gui style a screensaver that draws the grid is off; the stored value stays for the tty style. */
-    @Test
-    fun matrixWaitsForTheTtyStyle() {
-        val vm = show(style = "gui")
-        idleFor(1_500)
-        assertNull(vm.ttyScreen.value)
-        assertEquals("matrix", config[Keys.SCREEN_SAVER])
     }
 
     @Test

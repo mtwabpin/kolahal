@@ -95,8 +95,8 @@ class CompleterTest {
         config.set(Keys.HOME_STYLE, "tty")
         val all = replacements("tty ")
         assertTrue(all.toString(), com.mtwabpin.kolahal.terminal.tty.screens.TtyScreens.names.all { "tty $it" in all })
-        assertEquals(listOf("tty clock"), replacements("tty cl"))
-        assertTrue(replacements("screen ").none { it.startsWith("screen clock") })
+        assertEquals(listOf("tty decode"), replacements("tty dec"))
+        assertTrue(replacements("screen ").none { it.startsWith("screen top") })
         config.set(Keys.HOME_STYLE, "gui")
         assertEquals(emptyList<String>(), replacements("tty "))
     }
@@ -1326,16 +1326,16 @@ class CompleterReviewTest {
         assertNull(completer.enterLine("when head"))
     }
 
-    /** `tty cl` in the tty style; in the gui style `tty` is offered to nobody, so nothing. */
+    /** `tty dec` in the tty style; in the gui style `tty` is offered to nobody, so nothing. */
     @Test
     fun ttyScreensInTheTtyStyleOnly() {
         val config = Config.get(context)
         val before = config[Keys.HOME_STYLE]
         try {
             config.set(Keys.HOME_STYLE, "tty")
-            entersAs("tty cl", "tty clock")
+            entersAs("tty dec", "tty decode")
             config.set(Keys.HOME_STYLE, "gui")
-            entersAs("tty cl", null)
+            entersAs("tty dec", null)
         } finally {
             config.set(Keys.HOME_STYLE, before)
         }

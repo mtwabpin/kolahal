@@ -39,7 +39,7 @@ notifications, calls and app installs all end up as rows in a database table, an
 screen is a view of that table.
 
 Around the log there is more: a widgets page beside it, user scripts in Lua and JavaScript that
-run on timers and events, full-screen screens such as =matrix= and =top=, shaders drawn over home
+run on timers and events, full-screen screens such as =top= and =decode=, shaders drawn over home
 and as the live wallpaper, and a text editor. Home can be drawn in two styles: as text, chips and
 cards (=gui=, the default), or on a strict character grid (=tty=).
 
@@ -796,21 +796,21 @@ decisions first, is [[file:tty-architecture.md][docs/tty-architecture.md]].
 
 *** Full-screen screens
 
-=matrix=, =clock=, =pipes=, =decode=, =sl=, =top= and =boot= take the whole log page until a key,
-a tap or Back, in both styles. Each is a [[src:terminal/tty/screens/TtyScreen.kt::interface TtyScreen][TtyScreen]] (=terminal/tty/screens/=): =start=, then
+=top= and =decode= take the whole log page until a key,
+a tap or Back, in both styles, as a plugin's screen does. Each is a [[src:terminal/tty/screens/TtyScreen.kt::interface TtyScreen][TtyScreen]] (=terminal/tty/screens/=): =start=, then
 =frame(grid, timeMs, deltaMs)= into a =CellBuffer=, and =key= and =tap=. Screens are pure and
 deterministic: time and chance come in as arguments, so a JVM test steps one frame by frame.
 [[src:terminal/tty/screens/TtyScreen.kt::object TtyScreens][TtyScreens]] names them.
 
-- *Opening one.* A screen's own name (=matrix=, =clock=…, in the TTY style only:
+- *Opening one.* A screen's own name (=top=, =decode=, in the TTY style only:
   [[src:commands/TtyCommands.kt::object TtyCommands][TtyCommands]]) and =tty <name>= (in both styles) call =TerminalUi.showTtyScreen=, which
   sets =vm.ttyScreen=. [[src:ui/home/HomeScreens.kt::fun HomeScreenOverlay][HomeScreenOverlay]] (over the log page) hands it to =TtyScreenHost=, which
   runs the frames, paints them, and puts =screen.shader= over them.
 - *The screensaver.* [[src:terminal/ScreenSaver.kt::object ScreenSaver][ScreenSaver]] (pure) decides when: after =screen.saver-after= minutes with
   no touch or key, while home is in front, never with the screen off, in battery saver or with
   "Remove animations" on. Then =vm.showScreenSaver(name)= runs =screen.saver='s screen, and any
-  touch closes it. In the GUI style only =decode= runs (=ScreenSaver.inEffect=): the others draw the grid.
-- *Their data.* =top= reads [[src:terminal/TopFacts.kt::internal class TopFacts][TopFacts]] each second; =boot= gets =vm.ttyScreenData()=. =decode=
+  touch closes it. =decode= is the one there is.
+- *Their data.* =top= reads [[src:terminal/TopFacts.kt::internal class TopFacts][TopFacts]] each second. =decode=
   takes over the lines home shows (=ShownLog=); in the GUI style, home's own text scrambles where
   it is (=LogDecode=).
 - *=scramble=.* [[src:data/HomeScramble.kt::class HomeScramble][HomeScramble]] keeps whether it is on and its seed, read before home's first
@@ -1640,7 +1640,7 @@ functions is the quickest way to learn what they promise.
 4. Ten log lines are written in 20 ms while home is shown. How many times does =reload()= run,
    and which operator decides? And while home is not shown?
 5. Is =followNewest= (in =LogScroll=) ViewModel state or View state? Why?
-6. Why can a JVM test step =matrix= frame by frame, but not draw it?
+6. Why can a JVM test step =top= frame by frame, but not draw it?
 
 * Glossary of Kolahal terms
 
@@ -1654,7 +1654,7 @@ functions is the quickest way to learn what they promise.
 | chip                    | a tappable suggestion or app in a grid                                                                    |
 | home style              | =home.style=: =gui= (text, chips and cards) or =tty= (a character grid)                                   |
 | grid, cell              | the TTY style's screen: rows of cells, each one character in a theme role's colors                        |
-| screen                  | a full-screen program over the log page (=matrix=, =top=, ...), or the screensaver                        |
+| screen                  | a full-screen program over the log page (=top=, a plugin's, ...), or the screensaver                        |
 | shader                  | an AGSL program drawn over home (=screen.shader=) or as the live wallpaper; one-off: =@once=              |
 | widgets page            | the page beside the log: other apps' widgets, script widgets and Kolahal's own                            |
 | look                    | how Kolahal draws one of its widget cards (=WidgetLook=)                                                  |

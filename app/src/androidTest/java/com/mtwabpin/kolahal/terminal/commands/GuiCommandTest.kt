@@ -233,9 +233,9 @@ class GuiCommandTest {
 
     @Test
     fun anUnknownNameSaysWhichThereAre() {
-        val lines = commands.lines("gui matrix")
+        val lines = commands.lines("gui decode")
         // A plugin with a page that is installed is named after the screens.
-        val screens = "No GUI screen called matrix\nScreens: notes, todo, reminders, usage, feeds, totp, config, alias, agenda, when, settings, plugins, shaders, widgets, setup, tour"
+        val screens = "No GUI screen called decode\nScreens: notes, todo, reminders, usage, feeds, totp, config, alias, agenda, when, settings, plugins, shaders, widgets, setup, tour"
         assertTrue(lines.single().text, lines.single().text.startsWith(screens))
         assertEquals(LogKind.ERROR, lines.single().kind)
         assertEquals(emptyList<Screen>(), opened)

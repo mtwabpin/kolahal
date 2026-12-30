@@ -38,7 +38,7 @@ These override anything below that says otherwise.
 | Width of a glyph | A pure `CellWidth` (0, 1 or 2 cells) decides layout. The painter then makes the pixels fit the cells (scale or center), so layout never depends on a device's fallback fonts. |
 | Colors | Only the 14 `Palette` roles, as `Ink`. Dim is a color (blend toward bg), not layer alpha. |
 | Accessibility | One semantics node per log row built from `LineModel.spoken()` and `LineModel.targets`, the same source the GUI uses. The canvas itself is not exposed. |
-| Screens | `TtyScreen` interface over `CellBuffer`, pure and deterministic; hosted by `TtyScreenHost`. Each of the seven is a command of its own (`matrix`, `clock`, `top`…), in the TTY style only; `tty <name>` opens any of them in both styles. In the GUI style the seven names are plain words (an alias, a script or an app), `tty` and scripts with `@uses tty` are offered nowhere but run when typed in full, and the screensaver offers only `decode` (§6.1, `TtyCommands`). |
+| Screens | `TtyScreen` interface over `CellBuffer`, pure and deterministic; hosted by `TtyScreenHost`. `top` and `decode` are commands of their own, in the TTY style only; `tty <name>` opens them, and a plugin's screen, in both styles. In the GUI style the two names are plain words (an alias, a script or an app), `tty` and scripts with `@uses tty` are offered nowhere but run when typed in full, and the screensaver offers only `decode` (§6.1, `TtyCommands`). |
 | Shaders | `RenderEffect.createRuntimeShaderEffect` on home in **both** styles, on the full-screen screens and as a live wallpaper; API 33+ only. Android 9–12 get no effect (§7.5). |
 | Shipping | TTY stays a config setting (`config set home.style tty`), never in Settings and with no page on the website. Shaders have a tab of their own. |
 
@@ -112,7 +112,7 @@ setting previews in TTY as well. The keys that exist besides it:
 - `screen.shader`, `screen.saver` and `screen.saver-after`.
 
 The prompt's cursor is always a block, shown while the prompt has the focus. It doesn't blink: each
-blink would draw the page again, and a shader with it. `boot` runs only as a command.
+blink would draw the page again, and a shader with it.
 
 ### 1.5 Packages
 
@@ -130,7 +130,7 @@ terminal/tty/   Cell.kt (CellStyle, CellRect)  CellWidth.kt  CellBuffer.kt (and 
                 HomeCells.kt  HeaderCells.kt (and PinnedCells)  PromptCells.kt  SuggestionCells.kt
                 KeyBarCells.kt  SheetCells.kt  SelectorCells.kt  BandCells.kt  Decode.kt
                 screens/ TtyScreen.kt (TtyScreen, PlacedRows, TtyKey, ScreenEnv, ScreenData, TtyScreens)
-                         Matrix.kt  Clock.kt  Pipes.kt  Sl.kt  Top.kt  Boot.kt  DecodeScreen.kt  LogDecode.kt
+                         Clock.kt (BigClock)  Top.kt  DecodeScreen.kt  LogDecode.kt
                          ShownLog.kt  ScriptScreen.kt (and FramePlayer)
 ui/tty/         GridMetrics.kt  GridPainter.kt  BoxGlyphs.kt  TtyPalette.kt  TtyGrid.kt  TtyCells.kt (TtyFrame, TtyBand)
                 TtyHome.kt  TtyLog.kt  TtyHeader.kt (and TtyPinned)  TtyPrompt.kt  TtySuggestions.kt
@@ -302,8 +302,7 @@ is a chip over the log's bottom, centered on whole columns, with a 48 dp touch a
 direction (loose, for a busy machine), keeps the cache at 400 lines under 2 MB, and checks that
 reading a block as the painter does on each frame allocates under 4 KB over 100 frames. The block
 cache is registered with `LauncherApp.keepsInMemory`, so it is dropped on trim-memory like the
-screen's other caches. Screens set their own rate (`matrix`, `pipes`, `sl` 30; `boot` 60; `decode`
-24; `clock` 4; `top` 2 frames a second), at most 15 in battery saver. Nothing measures the cold
+screen's other caches. Screens set their own rate (`decode` 24, `top` 2 frames a second), at most 15 in battery saver. Nothing measures the cold
 start or the scroll frames on a device.
 
 ### 2.9 RTL and bidi
@@ -513,10 +512,10 @@ interface TtyScreen {
     val title: String                     // what TalkBack says
     /** Frames per second wanted; 0: only when [frame] asks. The host may give fewer. */
     val fps: Int
-    val animated: Boolean                 // false for `clock`: it keeps running with Remove animations on
+    val animated: Boolean                 // false for `top`: it keeps running with Remove animations on
     fun start(env: ScreenEnv)
     fun resize(cols: Int, rows: Int)
-    /** Draws into [grid]. Returns false when the program has ended (boot, sl). */
+    /** Draws into [grid]. Returns false when the program has ended (a plugin's may). */
     fun frame(grid: CellBuffer, timeMs: Long, deltaMs: Long): Boolean
     val restMs: Long                      // a screen at rest says how long it needs no frame, 5 s at most
     fun resumed()
@@ -531,32 +530,28 @@ interface TtyScreen {
 
 `PlacedRows` lets a screen put each grid row at its own place (`decode`). `ScreenEnv` has `cols`,
 `rows`, a `random`, a `clock`, `clock24`, `data`, `zone`, `locale`, `cellW`, `cellH` and `log` (the
-lines home shows); `ScreenData` holds what `boot`, `top` and `decode` read. `TtyScreens.names` is
-`matrix`, `clock`, `pipes`, `decode`, `sl`, `top`, `boot`. Screens only use `Ink`s, so every theme
+lines home shows); `ScreenData` holds where `top` and `decode` read. `TtyScreens.names` is
+`top` and `decode`. Screens only use `Ink`s, so every theme
 works, light ones included.
 
 | Screen | Notes |
 |---|---|
-| `matrix` | half-width katakana, digits and a few signs in every other column |
-| `clock` | big block digits centered as drawn (a one-digit hour too) with the date, AM/PM beside them without `clock.24h` |
-| `pipes` | heavy box lines, so pipes join at any font |
-| `sl` | crosses once; `frame` returns false |
 | `top` | Kolahal's uptime, today's unlocks, bars for the battery, free memory, Kolahal's memory and today's screen time (usage access), then the scripts by latest run with their result and next timer; read each second from `ScreenData.top` (`TopSource`, made by `terminal/TopFacts`) |
 | `decode` | the log lines on home scramble and settle (`terminal/tty/Decode`); see "The lines home shows" in §6.2 |
-| `boot` | `[ ok ]` lines from real startup facts, typed through `Decode` (each character passes through a few others), 0.9 s to type and 0.3 s held; only as `boot` or `tty boot` |
+
+Before 1.25.0 there were five more, now shared plugins: `matrix`, `pipes`, `sl`, `clock` and `boot` (`tty-matrix`…).
+`tty clock` says so. The empty log still draws its clock with `BigClock`.
 
 - Commands: in the TTY style every screen is a command of its own, sensitive, so only its whole
-  name and Enter open it; `tty <name>` (`SystemCommands.tty`) opens one in either style; `tty`
-  alone lists them, as `gui` lists its screens. `commands/TtyCommands.kt` holds the rule: in the GUI
-  style the seven names are not commands (`CommandProcessor` sends them on to a script or an app,
+  name and Enter open it; `tty <name>` (`SystemCommands.tty`, `terminal/TtyNames.kt`) opens one, or a
+  plugin's, in either style; `tty` alone lists them, as `gui` lists its screens. `commands/TtyCommands.kt` holds the rule: in the GUI
+  style the two names are not commands (`CommandProcessor` sends them on to a script or an app,
   aliases of them expand), `tty` is hidden as `skill.md` is, and command scripts with `@uses tty`
   (`ScriptMeta.isScreen`) are not suggested, listed or run by instant launch. Making or renaming a
   script or alias checks the style's names (`TtyCommands.reserved`); reading them back from the
-  folder or a backup checks `TtyCommands.ALWAYS_RESERVED`, which leaves the seven out, so none is
+  folder or a backup checks `TtyCommands.ALWAYS_RESERVED`, which leaves the two out, so none is
   dropped.
-- Screensaver: `ScreenSaver.choices` is off and the four in the TTY style, off and `decode` in the
-  GUI style, where `decode` scrambles home's own log; a stored `matrix`, `clock` or `pipes` is off
-  in the GUI style (`ScreenSaver.inEffect`) and runs again with the TTY style.
+- Screensaver: `decode`. In the GUI style it scrambles home's own log.
 
 ### 6.2 Host and lifecycle (`ui/tty/TtyScreenHost`)
 
@@ -575,7 +570,7 @@ works, light ones included.
   phone is hot (thermal status MODERATE or more), a moving screen shows one still frame and a hint
   instead of stopping. It never keeps the screen on.
 - A screen shows `screen.shader` over it, and a one-off shader that plays (§7).
-- Screensaver: `screen.saver` (`off`, `matrix`, `clock`, `pipes`, `decode`) and
+- Screensaver: `screen.saver` (`off`, `decode`) and
   `screen.saver-after` (1 to 60 minutes, or 0 for 30 seconds; default 5), in Settings → Look & feel
   → Screensaver, in both styles. It opens after that long with no touch while home is resumed and
   focused, on the log page, with no sheet open and nothing typed; not in battery saver, with the

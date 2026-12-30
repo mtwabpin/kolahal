@@ -24,7 +24,7 @@ class CellWidthTest {
         assertEquals(2, CellWidth.of("あ"))
         assertEquals(2, CellWidth.of("한"))
         assertEquals(2, CellWidth.of("Ａ")) // fullwidth A
-        assertEquals(1, CellWidth.of("ｱ")) // half-width katakana, as matrix uses
+        assertEquals(1, CellWidth.of("ｱ")) // half-width katakana, as tty-matrix uses
         assertEquals(7, width("a中b文c"))
     }
 

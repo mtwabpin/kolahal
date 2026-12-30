@@ -49,7 +49,7 @@ object ScriptNames {
 
     /**
      * The names a new or renamed script can't take now: the built-in commands of the home style
-     * ([TtyCommands.reserved]). `clock` is one in the tty style only, and `t` only once it is on.
+     * ([TtyCommands.reserved]). `top` is one in the tty style only, and `t` only once it is on.
      */
     fun builtIn(context: Context): Set<String> =
         TtyCommands.reserved(Config.get(context))

@@ -467,8 +467,8 @@ internal fun TtyLinesShown(
 /** Over and under the log's lines. */
 private val LIST_PADDING = 6.dp
 
-/** The empty log's clock on a grid of [cols] × [rows] ([BigClock]), without the seconds. */
-internal fun emptyClock(cols: Int, rows: Int, locale: Locale) = BigClock(cols, rows, maySeconds = false, locale, TimeFormats.DAY_IN_FULL)
+/** The empty log's clock on a grid of [cols] × [rows] ([BigClock]). */
+internal fun emptyClock(cols: Int, rows: Int, locale: Locale) = BigClock(cols, rows, locale, TimeFormats.DAY_IN_FULL)
 
 /** [clock] at [now], as a block of all its rows. */
 internal fun emptyClockBlock(clock: BigClock, cols: Int, rows: Int, now: ZonedDateTime, clock24: Boolean): CellBlock =

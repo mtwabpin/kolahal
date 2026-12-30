@@ -687,16 +687,17 @@ profiles() {
 # shots/tty/home.png, matrix.png, clock.png: the TTY style. Typing right after
 # `config set home.style tty` gets lost while home is redrawn: give it a moment and open the
 # keyboard again. The screens need the animator scale at 1 (with animations off they show a still
-# frame and a note).
+# frame and a note), and the plugins tty-matrix and tty-clock, which it installs.
 tty() {
   # parts_home's pinned countdown and its fourth todo go first: the TTY and blog pictures have neither.
   home; kbup; t "plugin unpin countdown" 2; t "todo rm 4" 2
   t "shader off" 2; t "config set home.style tty" 3; key KEYCODE_HOME; sleep 2; kbup
   t clear 1; t weather 5; t cal 2; t todo 2; kbdown; wait_cleared
   cap tty-home; site_shot tty-home shots/tty/home.png
+  kbup; t "plugin get tty-matrix tty-clock" 10
   sh_ settings put global animator_duration_scale 1
-  kbup; t matrix 5; cap tty-matrix; site_shot tty-matrix shots/tty/matrix.png; key KEYCODE_BACK; sleep 2
-  kbup; t clock 4; cap tty-clock; site_shot tty-clock shots/tty/clock.png; key KEYCODE_BACK; sleep 2
+  kbup; t tty-matrix 5; cap tty-matrix; site_shot tty-matrix shots/tty/matrix.png; key KEYCODE_BACK; sleep 2
+  kbup; t tty-clock 4; cap tty-clock; site_shot tty-clock shots/tty/clock.png; key KEYCODE_BACK; sleep 2
   sh_ settings put global animator_duration_scale 0
   kbup; t "config set home.style gui" 3; kbdown
 }

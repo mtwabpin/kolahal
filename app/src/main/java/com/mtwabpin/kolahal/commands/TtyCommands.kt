@@ -10,7 +10,7 @@ import com.mtwabpin.kolahal.script.ScriptMeta
  *   so is a script that draws a screen of its own (`@uses tty`, [ScriptMeta.isScreen]).
  * - In the gui style none of them is offered: not suggested, not in `help`, Settings → Commands or
  *   any list to pick a command from, not run by instant launch. The [SCREENS] names are not commands
- *   there at all: `clock` opens what it matches, an alias, a script or an app. `tty <name>` and a
+ *   there at all: `top` opens what it matches, an alias, a script or an app. `tty <name>` and a
  *   screen script still run when typed in full, as [CommandCatalog.HIDDEN] does.
  *
  * Every function takes [tty]: whether the style is tty now (`HomeStyles.ttyNow`, in data). The style
@@ -18,7 +18,7 @@ import com.mtwabpin.kolahal.script.ScriptMeta
  */
 object TtyCommands {
     /** The screens' own commands: each opens the full-screen screen of its name. Commands only in the tty style. */
-    val SCREENS: Set<String> = setOf("matrix", "pipes", "sl", "clock", "top", "decode", "boot")
+    val SCREENS: Set<String> = setOf("top", "decode")
 
     /** Offered only in the tty style: [SCREENS], and `tty`, which the gui style runs only when typed in full. */
     val ONLY: Set<String> = SCREENS + "tty"
@@ -46,7 +46,7 @@ object TtyCommands {
      * Names that no script or alias of yours can lose to a built-in, in either style: the command
      * names and their other names, but [SCREENS] and the commands off until turned on ([CommandsOff.UNTIL_ON]).
      * What is read back (an import from the folder or a backup) checks these, so a script or an alias
-     * named `clock` or `t` is never left out. Nor is one named as a command of Lab's.
+     * named `top` or `t` is never left out. Nor is one named as a command of Lab's.
      */
     val ALWAYS_RESERVED: Set<String> = CommandCatalog.PLAIN_RESERVED - SCREENS - CommandsOff.UNTIL_ON
 

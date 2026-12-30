@@ -36,7 +36,7 @@ object InstantRun {
      *   - `contacts --forget mom` removes a picked contact.
      *
      * [tty]: home is in the tty style. In the gui style a screen's name ([TtyCommands.SCREENS]) is no
-     * command: `clock` there is an app, an alias or a script of the user's, which a script may start.
+     * command: `top` there is an app, an alias or a script of the user's, which a script may start.
      */
     fun isSensitive(line: String, tty: Boolean = true): Boolean =
         // Each command of a `&&` line counts: `echo hi && clear` clears.

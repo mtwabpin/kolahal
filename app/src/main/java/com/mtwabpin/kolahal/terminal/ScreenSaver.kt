@@ -12,7 +12,7 @@ package com.mtwabpin.kolahal.terminal
  */
 object ScreenSaver {
     /** The screens it can be: `screen.saver`'s values other than off. */
-    val SCREENS = listOf("matrix", "clock", "pipes", "decode")
+    val SCREENS = listOf("decode")
 
     /**
      * The screens with a form of their own in the gui style: `decode` scrambles home's own log where
@@ -43,7 +43,7 @@ object ScreenSaver {
      * - [sheetOpen]: a long-press sheet, a menu or a box is open over home.
      * - [typing]: the prompt has text in it, or the keyboard is up (except with keyboard.on-home,
      *   which keeps it up on an idle home).
-     * - [screenOpen]: a screen (`matrix`, `top`…) already runs.
+     * - [screenOpen]: a screen (`top`, a plugin's…) already runs.
      */
     data class Home(
         val inFront: Boolean,

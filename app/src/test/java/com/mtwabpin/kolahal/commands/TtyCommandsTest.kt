@@ -4,6 +4,7 @@ package com.mtwabpin.kolahal.commands
 import com.mtwabpin.kolahal.commands.InstantRun.Target
 import com.mtwabpin.kolahal.script.ScriptImport
 import com.mtwabpin.kolahal.script.ScriptNames
+import com.mtwabpin.kolahal.terminal.TtyNames
 import com.mtwabpin.kolahal.terminal.commands.Aliases
 import com.mtwabpin.kolahal.ui.settings.commandSections
 import com.mtwabpin.kolahal.ui.widgets.ShortcutPicks
@@ -73,7 +74,7 @@ class TtyCommandsTest {
     /** The short names are commands in the tty style, and plain words in the gui style; the rest are commands in both. */
     @Test
     fun theShortNamesAreCommandsOnlyInTheTtyStyle() {
-        assertEquals(setOf("matrix", "pipes", "sl", "clock", "top", "decode", "boot"), screens)
+        assertEquals(setOf("top", "decode"), screens)
         for (name in screens) {
             assertTrue(name, TtyCommands.isCommand(name, tty = true))
             assertFalse(name, TtyCommands.isCommand(name, tty = false))
@@ -82,11 +83,23 @@ class TtyCommandsTest {
         assertFalse(TtyCommands.isCommand("weather", tty = true))
     }
 
+    /** The five that are plugins now (`tty-clock`): in either style `clock` is the clock app's name, or an alias or a plugin of yours. */
+    @Test
+    fun theNamesOfTheScreensThatArePluginsNowAreFree() {
+        for (name in TtyNames.NOW_PLUGINS) {
+            assertFalse(name, name in CommandCatalog.RESERVED_NAMES)
+            assertFalse(name, name in CommandCatalog.SENSITIVE)
+            assertNull(name, ScriptNames.invalid(name, TtyCommands.reserved(tty = true)) { false })
+            assertEquals(Aliases.Request.Define(name, "fetch"), Aliases.parse("$name = fetch", TtyCommands.reserved(tty = true)))
+        }
+        assertEquals(Target.App("Clock"), target("clock", listOf("Clock"), CommandCatalog.COMMAND_USAGES))
+    }
+
     /** CommandProcessor opens a screen for the short names only in the tty style; in the gui style they go on as a word no command has. */
     @Test
     fun theDispatchFollowsTheStyle() {
         val line = com.mtwabpin.kolahal.sourceFile("src/main/java/com/mtwabpin/kolahal/terminal/commands/CommandProcessor.kt")
-            .readLines().single { it.trimStart().startsWith("\"matrix\",") }
+            .readLines().single { it.trimStart().startsWith("\"top\",") }
         val names = Regex("\"([^\"]+)\"").findAll(line.substringBefore("->")).map { it.groupValues[1] }.toSet()
         assertEquals(screens, names)
         assertTrue(line, line.substringAfter("->").trim().startsWith("if (tty()) ui.showTtyScreen(name)"))
@@ -95,12 +108,12 @@ class TtyCommandsTest {
     /** A switch in Settings → Commands for a short name counts only in the tty style. */
     @Test
     fun turnedOffCountsOnlyWhereItIsACommand() {
-        assertEquals(setOf("clock", "maps"), TtyCommands.off(setOf("clock", "maps"), tty = true))
-        assertEquals(setOf("maps"), TtyCommands.off(setOf("clock", "maps"), tty = false))
+        assertEquals(setOf("top", "maps"), TtyCommands.off(setOf("top", "maps"), tty = true))
+        assertEquals(setOf("maps"), TtyCommands.off(setOf("top", "maps"), tty = false))
         assertEquals(setOf("tty"), TtyCommands.off(setOf("tty"), tty = false))
         // The stored value keeps them: the switches come back with the tty style.
         assertTrue(screens.all { it in CommandsOff.CHOICES })
-        assertEquals("clock,maps", CommandsOff.parse("maps clock")?.split(',')?.sorted()?.joinToString(","))
+        assertEquals("maps,top", CommandsOff.parse("top maps")?.split(',')?.sorted()?.joinToString(","))
     }
 
     /** Settings → Commands and the Shortcuts card's editor list what the style offers. */
@@ -151,22 +164,22 @@ class TtyCommandsTest {
 
     /**
      * Instant launch never opens a screen, at any prefix of its name or the whole of it: Enter does,
-     * in the tty style. In the gui style `clock` is the Clock app's name, as before the screens.
+     * in the tty style. In the gui style `top` is a plain word, which an app may be called.
      */
     @Test
     fun instantLaunchNeverOpensAScreen() {
         for (name in screens) for (end in 2..name.length) {
             val typed = name.take(end)
             assertNotEquals(typed, Target.Command(name), target(typed, emptyList(), CommandCatalog.COMMAND_USAGES))
-            assertNotEquals(typed, Target.Command(name), target(typed, listOf("Clock", "Boost"), CommandCatalog.COMMAND_USAGES))
+            assertNotEquals(typed, Target.Command(name), target(typed, listOf("Top", "Decode"), CommandCatalog.COMMAND_USAGES))
         }
-        // The tty style: `clock` is the command, which waits for Enter, so nothing opens by itself.
-        assertNull(target("clock", listOf("Clock"), CommandCatalog.COMMAND_USAGES))
-        // The gui style: no command is called clock, so the app opens as soon as it is the only match.
-        assertEquals(Target.App("Clock"), target("clock", listOf("Clock"), guiCommands, tty = false))
+        // The tty style: `top` is the command, which waits for Enter, so nothing opens by itself.
+        assertNull(target("top", listOf("Top"), CommandCatalog.COMMAND_USAGES))
+        // The gui style: no command is called top, so the app opens as soon as it is the only match.
+        assertEquals(Target.App("Top"), target("top", listOf("Top"), guiCommands, tty = false))
         assertEquals(Target.App("Topaz"), target("top", listOf("Topaz"), guiCommands, tty = false))
         // An alias named after a screen is the user's own word there: typed, it waits for a space or Enter, as any alias does.
-        assertNull(target("boot", emptyList(), guiCommands, aliases = mapOf("boot" to "fetch"), tty = false))
+        assertNull(target("decode", emptyList(), guiCommands, aliases = mapOf("decode" to "fetch"), tty = false))
         // `tty` is offered to nobody in the gui style: no prefix of it stands in an app's way.
         assertFalse("tty" in guiCommands)
     }
@@ -187,12 +200,12 @@ class TtyCommandsTest {
         }
         // Every other sensitive command stays one in both styles, and the style is the tty one unless said.
         assertTrue(InstantRun.isSensitive("clear", tty = false))
-        assertTrue(InstantRun.isSensitive("clock"))
+        assertTrue(InstantRun.isSensitive("top"))
     }
 
     /**
      * An alias of the user's named after a screen: it expands in the gui style, and in the tty style
-     * the command wins, as for matrix. A new one can be made only where the name is no command.
+     * the command wins. A new one can be made only where the name is no command.
      */
     @Test
     fun aliasesNamedAfterAScreen() {

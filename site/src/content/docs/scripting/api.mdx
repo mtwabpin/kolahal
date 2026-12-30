@@ -7755,14 +7755,13 @@ run fails later.
 ## Screens
 
 A plugin can open a full-screen screen of its own over home, and draw on the character grid, as
-`matrix` and `clock` do. It is the same in both home styles, in your theme's colors and font.
+`top` and `decode` do. It is the same in both home styles, in your theme's colors and font.
 
 To start from a screen that works, make a plugin from the screen
 [template](/scripting/library/#templates) with `plugin new <name> screen`, or `screen js` for JavaScript: a short
 screen with a comment on each part. For longer examples, the
 [screens](/scripting/library/#screens) in Get plugins, `tty-matrix`, `tty-pipes`, `tty-sl`, `tty-clock`,
-`tty-top`, `tty-decode` and `tty-boot` each draw one of Kolahal's screens, in Lua, with comments on
-how it works.
+`tty-top`, `tty-decode` and `tty-boot` are in Lua, with comments on how each works.
 
 ### tty.screen(spec)
 

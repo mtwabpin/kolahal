@@ -4,7 +4,7 @@ package com.mtwabpin.kolahal.terminal.tty
 import java.util.BitSet
 
 /**
- * A dense grid of cells for full-screen screens (matrix, clock…), which change single cells every
+ * A dense grid of cells for full-screen screens (`top`, a plugin's…), which change single cells every
  * frame. Each cell is two ints, its glyph and its style ([CellStyle]), so a frame allocates nothing.
  *
  * A glyph is:

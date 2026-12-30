@@ -139,7 +139,7 @@ windows have a band above their title again, so the script's taps there moved do
 | `shots/wallpaper/preview.png` | Android's wallpaper preview with `pond` | `wallpaper` | `wallpaper-preview` |
 | `shots/wallpaper/lock.png` | the lock screen with `pond` behind the clock | `wallpaper` | `wallpaper-lock` |
 | `shots/wallpaper/log.png` | the log with the pond through it (`log.wallpaper 60`) | `wallpaper` | `wallpaper-log` |
-| `shots/tty/home.png`, `clock.png`, `matrix.png` | the TTY style: home, `clock`, `matrix` | `tty` | `tty-home`, `tty-clock`, `tty-matrix` |
+| `shots/tty/home.png`, `clock.png`, `matrix.png` | the TTY style: home, and the plugins `tty-clock` and `tty-matrix` | `tty` | `tty-home`, `tty-clock`, `tty-matrix` |
 | `shots/profiles/resume.png` | a paused work app tapped: *Resume work apps?* (gallery only) | `profiles` | `profiles-resume` |
 
 ## The guide's screenshots

@@ -346,23 +346,16 @@ into the prompt (except `q`, which only quits).
 
 The screens are commands of the [TTY home style](/reference/config/#tty-home-style)
 (`home.style tty`). In the default style they aren't suggested or listed, and their names are plain
-words: `clock` opens your clock app, as any other app's name does.
+words: `top` finds an app of that name, as any other word does.
 
 | Usage | Aliases | Description |
 | --- | --- | --- |
-| `matrix` | | characters fall down the screen, as in the film |
-| `pipes` | | pipes grow across the screen and turn at random |
-| `sl` | | a steam locomotive crosses the screen, then home comes back |
-| `clock` | | the time in big digits, with the date |
 | `top` | | this phone and Kolahal at a glance, updated every second |
 | `decode` | | the log lines on home scramble and settle again |
-| `boot` | | a short startup sequence with this phone's counts |
-| `tty [<name>]` | | one of the screens by name, in either home style: `tty clock`. Alone, it lists them; tap one to open it |
+| `tty [<name>]` | | one of the screens by name, in either home style: `tty top`, or `tty tty-clock` for a [plugin's](#plugin-screens). Alone, it lists them; tap one to open it |
 
 What the screens show:
 
-- `clock`: the time in big digits, with the date under it. The seconds show when they fit.
-  `clock.24h` sets 12- or 24-hour time.
 - `decode`: the log lines on home scramble into random characters and settle into their text again, in
   one wave after another for as long as it is open. They stay where home has them, in home's own
   look, search results and `log only` included, and a line that comes in while it runs decodes in too.
@@ -373,29 +366,35 @@ What the screens show:
   how it ended, and when its timer runs it next. The latest run is at the top. From a
   [daily limit](/guides/apps/#daily-limits), today's unlocks and screen time are in the warning or
   error color, with the limit after them.
-- `boot`: a short startup sequence with this phone's counts: apps, plugins, theme, font and today's
-  unlocks.
 
 They pause while the screen is off or another app is open, and close if you're away for more than
 30 seconds. In battery saver they run at a lower frame rate. With **Remove animations** on in
-Android's accessibility settings, or while the phone is hot, `matrix`, `pipes`, `sl` and `boot` show a
-single still frame, and `decode` shows the plain text. The bottom row says which of the two it is.
+Android's accessibility settings, or while the phone is hot, `decode` shows the plain text, and the
+bottom row says which of the two it is. `top` and a plugin's screen go on.
 
 Instant launch never opens them, and plugins can't run them: type the whole name and press Enter.
-In the TTY style a screen's name is Kolahal's command, so it runs the screen, not an alias, a plugin
-or an app of that name. To open your clock app by typing `clock` there, turn the command off in
-**Settings → Commands**. A plugin of yours named `clock` still runs with `plugin run clock`, and
-`plugin mv clock <new-name>` renames it. In the default style the name is yours again: your alias,
+In the TTY style `top` and `decode` are Kolahal's commands, so each runs the screen, not an alias, a
+plugin or an app of that name. To use the name for something else there, turn the command off in
+**Settings → Commands**. A plugin of yours named `top` still runs with `plugin run top`, and
+`plugin mv top <new-name>` renames it. In the default style the name is yours again: your alias,
 your plugin or the app.
 
-A plugin can draw a full-screen screen of its own with [`tty.screen`](/scripting/api/#ttyscreenspec). Such
-a plugin is a command: type its name. In the default style it isn't suggested or listed, but its
-whole name still runs it.
+### Plugin screens
 
-**Screensaver.** With `screen.saver` set to `matrix`, `clock`, `pipes` or `decode`, that screen opens over
+A plugin can draw a full-screen screen of its own with [`tty.screen`](/scripting/api/#ttyscreenspec). Such
+a plugin is a command: type its name, or `tty` and its name. In the default style it isn't suggested or
+listed, but its whole name still runs it.
+
+Get plugins has [some to install](/scripting/library/#screens): falling characters (`tty-matrix`),
+growing pipes (`tty-pipes`), a steam locomotive (`tty-sl`), a large clock (`tty-clock`) and a startup
+sequence (`tty-boot`). `plugin get tty-clock` installs one, and `tty-clock` runs it. Before Kolahal
+1.25.0 these five were commands of Kolahal: `matrix`, `pipes`, `sl`, `clock` and `boot`.
+
+### Screensaver
+
+With `screen.saver` set to `decode`, that screen opens over
 home after `screen.saver-after` minutes (5 by default) without a touch, while the log page shows and
-nothing is open or typed. In the default home style only `decode` runs, scrambling home's own lines
-where they are; `matrix`, `clock` and `pipes` wait for `home.style tty`. With `keyboard.on-home` on, the keyboard being up doesn't count as typing:
+nothing is open or typed. With `keyboard.on-home` on, the keyboard being up doesn't count as typing:
 the screensaver puts it away, and it comes back when the screensaver closes. The first touch or key
 only closes it. It never starts while the screen is
 off, in battery saver, or with **Remove animations** on. Your phone usually turns its screen off

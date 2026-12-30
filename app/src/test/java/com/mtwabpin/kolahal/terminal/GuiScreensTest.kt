@@ -160,7 +160,7 @@ class GuiScreensTest {
         assertEquals(GuiWindow.TOTP, GuiScreens.named("2FA")?.window)
         assertEquals("plugins", GuiScreens.named("Plugins")?.name)
         assertNull(GuiScreens.named("plugins")?.window)
-        assertNull(GuiScreens.named("matrix"))
+        assertNull(GuiScreens.named("decode"))
     }
 
     /**

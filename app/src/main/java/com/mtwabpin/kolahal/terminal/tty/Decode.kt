@@ -73,8 +73,7 @@ class Decode(cols: Int, rows: Int) {
     /**
      * The character that starts at [col], [row] scrambles from [at] until [until]. For the second
      * half of a wide character, or a word's later letters, this does nothing: they go with their
-     * first cell. A cell that stays as it is only appears at [at], when [frame] hides what hasn't
-     * started.
+     * first cell.
      */
     fun cell(col: Int, row: Int, at: Int, until: Int) {
         if (!target.inside(col, row)) return
@@ -125,41 +124,38 @@ class Decode(cols: Int, rows: Int) {
     }
 
     /**
-     * Draws the text as it is [t] ms into the schedule, with [target]'s row [first] on [grid]'s top
-     * row. Returns true while a cell has yet to settle.
-     * - A cell before its time shows its real character, or nothing if [hidden].
+     * Draws the text as it is [t] ms into the schedule. Returns true while a cell has yet to settle.
+     * - A cell before its time shows its real character.
      * - A row that has settled isn't looked at again, unless [all] is set: for a grid that doesn't
-     *   show the text yet, or that has scrolled.
+     *   show the text yet.
      */
-    fun frame(grid: CellBuffer, t: Int, all: Boolean = false, hidden: Boolean = false, first: Int = 0): Boolean {
+    fun frame(grid: CellBuffer, t: Int, all: Boolean = false): Boolean {
         var going = false
         for (row in 0 until rows) {
             val end = ends[row]
             if (end != NEVER && t < end) going = true
             if (!all && end == NEVER) continue
-            val y = row - first
-            if (y in 0 until grid.rows) drawRow(grid, row, y, t, all, hidden)
+            if (row < grid.rows) drawRow(grid, row, t, all)
             if (!all && t >= end) ends[row] = NEVER
         }
         return going
     }
 
-    private fun drawRow(grid: CellBuffer, row: Int, y: Int, t: Int, all: Boolean, hidden: Boolean) {
+    private fun drawRow(grid: CellBuffer, row: Int, t: Int, all: Boolean) {
         var col = 0
         while (col < cols) {
             val i = row * cols + col
             val cells = cellsAt(i, col)
             val start = starts[i]
             if (start == NEVER || t < start) {
-                if (hidden) blank(grid, col, y, cells)
-                else if (all) real(grid, col, row, y, cells, 0)
+                if (all) real(grid, col, row, cells, 0)
             } else if (t >= settles[i] || kinds[i] == KEEP) {
-                real(grid, col, row, y, cells, 0)
+                real(grid, col, row, cells, 0)
             } else if (kinds[i] == JOINED) {
                 // A word that joins can't scramble letter by letter: it is faint until it settles.
-                real(grid, col, row, y, cells, CellStyle.FAINT)
+                real(grid, col, row, cells, CellStyle.FAINT)
             } else {
-                scrambled(grid, col, row, y, t, i)
+                scrambled(grid, col, row, t, i)
             }
             col += cells
         }
@@ -172,15 +168,11 @@ class Decode(cols: Int, rows: Int) {
         return n
     }
 
-    private fun real(grid: CellBuffer, col: Int, row: Int, y: Int, cells: Int, flags: Int) {
-        for (c in col until col + cells) grid.copyCell(target, c, row, c, y, target.styleAt(c, row).with(flags))
+    private fun real(grid: CellBuffer, col: Int, row: Int, cells: Int, flags: Int) {
+        for (c in col until col + cells) grid.copyCell(target, c, row, c, row, target.styleAt(c, row).with(flags))
     }
 
-    private fun blank(grid: CellBuffer, col: Int, y: Int, cells: Int) {
-        for (c in col until col + cells) grid.put(c, y, CellBuffer.EMPTY, CellStyle.PLAIN)
-    }
-
-    private fun scrambled(grid: CellBuffer, col: Int, row: Int, y: Int, t: Int, i: Int) {
+    private fun scrambled(grid: CellBuffer, col: Int, row: Int, t: Int, i: Int) {
         // Each cell changes at its own moment, so the grid never blinks as one.
         val step = (t + mix(col, row, 0) % STEP_MS) / STEP_MS
         val pick = mix(col, row, step)
@@ -188,7 +180,7 @@ class Decode(cols: Int, rows: Int) {
         var style = target.styleAt(col, row)
         // It flickers: the tint comes and goes from one character to the next.
         if (tints[row] >= 0 && (pick ushr 8) % 4 != 0) style = style.ink(INKS[tints[row]])
-        grid.put(col, y, glyphs[pick % glyphs.size], style)
+        grid.put(col, row, glyphs[pick % glyphs.size], style)
     }
 
     /** A number from the cell, the step and the seed, never negative. */

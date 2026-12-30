@@ -17,7 +17,7 @@ import com.mtwabpin.kolahal.terminal.tty.CellWidth
  *   frames, and its ticks carry the time that went by.
  * - A tap closes the screen unless the script has `tap`, and a key unless it has `key`: the function
  *   then gets it, and may close the screen by returning false. Back always closes it (the host).
- * - It runs whatever "Remove animations" says, as the clock does: what it shows is up to the script.
+ * - It runs whatever "Remove animations" says, as `top` does: what it shows is up to the script.
  *
  * All of it runs on the main thread, the messages of [Link] too.
  */

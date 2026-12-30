@@ -85,7 +85,7 @@ class SettingsCatalogTest {
             assertNotNull(key.key, SettingTitles[key.key])
         }
         assertTrue(matches(Keys.SCREEN_SAVER, "screensaver"))
-        assertTrue(matches(Keys.SCREEN_SAVER, "pipes"))
+        assertTrue(matches(Keys.SCREEN_SAVER, "decode"))
     }
 
     /** The daily limits are on the Header page, where the unlocks show; their 0 reads Off, and search finds them. */

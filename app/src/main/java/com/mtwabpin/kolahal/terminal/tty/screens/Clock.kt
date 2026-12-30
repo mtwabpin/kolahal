@@ -5,40 +5,34 @@ import com.mtwabpin.kolahal.terminal.Ink
 import com.mtwabpin.kolahal.terminal.tty.CellBuffer
 import com.mtwabpin.kolahal.terminal.tty.CellStyle
 import com.mtwabpin.kolahal.terminal.tty.CellWidth
-import java.time.Instant
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 /**
  * The time in big digits made of block cells, as tty-clock shows it, with the date under it, in the middle of a grid of
- * [cols] × [rows]. The digits are as big as the grid allows. With [maySeconds] the seconds show when they fit.
+ * [cols] × [rows]. The digits are as big as the grid allows.
  * - Without `clock.24h`, the hours run 1 to 12 with AM or PM beside them.
  * - The digits are centered as they are drawn, so a one-digit hour is in the middle too.
  *
- * The clock screen and the empty log of the TTY style draw with it.
+ * The empty log of the TTY style draws with it.
  */
-class BigClock(private val cols: Int, private val rows: Int, maySeconds: Boolean, private val locale: Locale, pattern: String) {
-    /** Whether the seconds show. */
-    val seconds: Boolean
+class BigClock(private val cols: Int, private val rows: Int, private val locale: Locale, pattern: String) {
     private val pixelW: Int
     private val pixelH: Int
 
     /** Whether the grid has room for the smallest digits and the date. */
-    val fits: Boolean = width(false, 1) <= cols && DIGIT_ROWS + 2 <= rows
+    val fits: Boolean = width(1) <= cols && DIGIT_ROWS + 2 <= rows
     private val longDate = DateTimeFormatter.ofPattern(pattern, locale)
     private val shortDate = DateTimeFormatter.ofPattern(pattern.replace("EEEE", "EEE").replace("MMMM", "MMM"), locale)
 
     init {
-        // The biggest digits that fit, with seconds if possible; a pixel is twice as wide as it
-        // is tall, since a cell is about twice as tall as it is wide.
-        val choices = listOf(true, false).flatMap { s -> (3 downTo 1).map { Triple(s, it * 2, it) } } +
-                listOf(Triple(true, 1, 1), Triple(false, 1, 1))
-        val fit = choices.firstOrNull { (s, w, h) -> (maySeconds || !s) && width(s, w) <= cols && DIGIT_ROWS * h + 2 <= rows }
-            ?: Triple(false, 1, 1)
-        seconds = fit.first
-        pixelW = fit.second
-        pixelH = fit.third
+        // The biggest digits that fit; a pixel is twice as wide as it is tall, since a cell is about
+        // twice as tall as it is wide.
+        val fit = (3 downTo 1).map { it * 2 to it }
+            .firstOrNull { (w, h) -> width(w) <= cols && DIGIT_ROWS * h + 2 <= rows } ?: (1 to 1)
+        pixelW = fit.first
+        pixelH = fit.second
     }
 
     /** Clears [grid] and draws [time] on it. */
@@ -47,7 +41,7 @@ class BigClock(private val cols: Int, private val rows: Int, maySeconds: Boolean
         val pm = hour >= 12
         if (!clock24) hour = (hour % 12).let { if (it == 0) 12 else it }
         grid.clear()
-        val bigWidth = width(seconds, pixelW)
+        val bigWidth = width(pixelW)
         val height = DIGIT_ROWS * pixelH + 2
         val top = ((rows - height) / 2).coerceAtLeast(0)
         // The time is centered as it is drawn: in 12-hour time a one-digit hour leaves out the
@@ -61,12 +55,7 @@ class BigClock(private val cols: Int, private val rows: Int, maySeconds: Boolean
         x = digit(grid, hour % 10, x, top)
         x = colon(grid, x, top)
         x = digit(grid, time.minute / 10, x, top)
-        x = digit(grid, time.minute % 10, x, top)
-        if (seconds) {
-            x = colon(grid, x, top)
-            x = digit(grid, time.second / 10, x, top)
-            digit(grid, time.second % 10, x, top)
-        }
+        digit(grid, time.minute % 10, x, top)
         // AM or PM hangs beside the digits, outside their centering, when it would fit beside the
         // widest time too: so it doesn't move to the date line and back as the hour changes.
         val half = if (pm) "PM" else "AM"
@@ -116,45 +105,7 @@ class BigClock(private val cols: Int, private val rows: Int, maySeconds: Boolean
             "####  ###  ####", "####  #### ####", "###  #  #  #  #", "#### ##### ####", "#### ####  ####",
         )
 
-        /** Cells across "HH:MM" or "HH:MM:SS" with pixels [pixelW] cells wide: a gap of one pixel between parts. */
-        fun width(seconds: Boolean, pixelW: Int): Int =
-            if (seconds) (6 * 3 + 2 * 1 + 7) * pixelW else (4 * 3 + 1 + 4) * pixelW
-    }
-}
-
-/**
- * `clock`: the time in big digits with the date under it ([BigClock]). The seconds show when they fit, else the clock
- * changes once a minute.
- *
- * The time comes from [ScreenEnv.clock], so a test can set it. A frame that falls in the same
- * second (or minute) as the last one changes no cell, and the host then repaints nothing.
- */
-class ClockScreen : TtyScreen {
-    override val name = "clock"
-    override val title = "Clock"
-    override val fps = 4
-    override val animated = false
-
-    private lateinit var env: ScreenEnv
-    private lateinit var clock: BigClock
-    private var shown = Long.MIN_VALUE
-
-    override fun start(env: ScreenEnv) {
-        this.env = env
-        resize(env.cols, env.rows)
-    }
-
-    override fun resize(cols: Int, rows: Int) {
-        clock = BigClock(cols, rows, maySeconds = true, env.locale, "EEEE d MMMM yyyy")
-        shown = Long.MIN_VALUE
-    }
-
-    override fun frame(grid: CellBuffer, timeMs: Long, deltaMs: Long): Boolean {
-        val now = env.clock()
-        val step = Math.floorDiv(now, if (clock.seconds) 1_000L else 60_000L)
-        if (step == shown) return true
-        shown = step
-        clock.draw(grid, Instant.ofEpochMilli(now).atZone(env.zone), env.clock24)
-        return true
+        /** Cells across "HH:MM" with pixels [pixelW] cells wide: a gap of one pixel between parts. */
+        private fun width(pixelW: Int): Int = (4 * 3 + 1 + 4) * pixelW
     }
 }

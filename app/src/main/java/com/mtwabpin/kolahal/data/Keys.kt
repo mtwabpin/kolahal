@@ -342,13 +342,10 @@ object Keys {
     val SCREEN_SAVER = ConfigKey.Choice(
         "screen.saver",
         "off",
-        listOf("off", "matrix", "clock", "pipes", "decode"),
-        "Opens a screen over home after a while without a touch (screen.saver-after). Any touch or key closes it.\nMatrix, clock and pipes need the tty home style. Decode runs in both styles.\nNever runs with the screen off, in battery saver or with Remove animations on",
+        listOf("off", "decode"),
+        "Opens a screen over home after a while without a touch (screen.saver-after). Any touch or key closes it.\nNever runs with the screen off, in battery saver or with Remove animations on",
         notes = mapOf(
             "off" to "No screensaver",
-            "matrix" to "Characters fall down the screen",
-            "clock" to "The time in big digits, with the date",
-            "pipes" to "Pipes grow across the screen",
             "decode" to "The log's lines scramble and settle again",
         ),
     )
@@ -640,7 +637,7 @@ object Keys {
         "screen.shader",
         ShaderCatalog.OFF,
         listOf(ShaderCatalog.OFF),
-        "A shader over home and the full-screen screens, such as matrix and clock.\nIt can be one from Get shaders, or your own .agsl file. The shader command lists those installed.\nNeeds Android 13 or newer",
+        "A shader over home and the full-screen screens, such as top.\nIt can be one from Get shaders, or your own .agsl file. The shader command lists those installed.\nNeeds Android 13 or newer",
         added = { Shaders.names },
         notes = mapOf(
             ShaderCatalog.OFF to "No shader",

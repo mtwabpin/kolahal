@@ -138,10 +138,10 @@ class InstantRunTest {
     /** In the tty style a screen's name is never an alias (the dispatcher runs the screen), so the screen decides. */
     @Test
     fun aScreenNameIsNoAliasInTheTtyStyle() {
-        val aliases = mapOf("clock" to "settings")
-        assertTrue("clock" in TtyCommands.SCREENS && "clock" in CommandCatalog.SENSITIVE)
-        assertFalse(InstantRun.canRun("clock", commands, aliases, emptyList(), tty = true))
-        assertTrue("in the gui style the alias stands", InstantRun.canRun("clock", commands, aliases, emptyList(), tty = false))
+        val aliases = mapOf("top" to "settings")
+        assertTrue("top" in TtyCommands.SCREENS && "top" in CommandCatalog.SENSITIVE)
+        assertFalse(InstantRun.canRun("top", commands, aliases, emptyList(), tty = true))
+        assertTrue("in the gui style the alias stands", InstantRun.canRun("top", commands, aliases, emptyList(), tty = false))
     }
 
     @Test
@@ -468,7 +468,7 @@ class InstantRunTest {
         assertEquals(Target.Command("gui notes"), target("gui notes"))
         assertEquals(Target.Command("gui settings"), target("GUI Settings"))
         assertTrue("a tapped line runs too", InstantRun.wholeLine("gui todo", usages, emptyMap(), pages))
-        for (line in listOf("gui", "gu", "gui ", "gui s", "gui setti", "gui se", "gui settings x", "gui matrix")) {
+        for (line in listOf("gui", "gu", "gui ", "gui s", "gui setti", "gui se", "gui settings x", "gui decode")) {
             assertNull(line, target(line))
         }
         assertNull("a page that another page starts with waits", target("gui set", pages + "set"))

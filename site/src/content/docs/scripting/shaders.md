@@ -4,8 +4,8 @@ description: AGSL shaders over home and the full-screen screens, how to get them
 ---
 
 A shader is a small program that the phone's graphics chip runs for every pixel. Kolahal can draw
-one over home and the [full-screen screens](/reference/commands/#screens), such as `matrix` and
-`clock`. Settings, menus and the keyboard stay as they are. The widgets pages stay as they are too,
+one over home and the [full-screen screens](/reference/commands/#screens), such as `top` and
+`decode`. Settings, menus and the keyboard stay as they are. The widgets pages stay as they are too,
 unless you give a page a shader of its own as its [background](/guides/widgets/#a-pages-background),
 behind its widgets. Shaders are written in AGSL, Android's version of GLSL.
 

@@ -40,13 +40,10 @@ class EmptyLogClockTest {
     fun inTheTtyStyleItIsCellsInTheMiddle() {
         val clock = emptyClock(40, 21, Locale.UK)
         assertTrue(clock.fits)
-        assertFalse(clock.seconds)
         val rows = emptyClockBlock(clock, 40, 21, time, clock24 = true).dump().lines()
         assertEquals(21, rows.size)
         assertEquals(7..11, rows.indices.filter { '█' in rows[it] }.let { it.first()..it.last() })
         assertEquals("Monday 28 December", rows[13].trim())
-        // Wide enough for the seconds: still without them.
-        assertFalse(emptyClock(90, 21, Locale.UK).seconds)
         assertFalse(emptyClock(40, 6, Locale.UK).fits)
         assertFalse(emptyClock(16, 21, Locale.UK).fits)
     }

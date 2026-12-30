@@ -16,7 +16,7 @@ class ScreenSaverTest {
     private val willing = ScreenSaver.Phone(screenOn = true, batterySaver = false, animationsOff = false)
 
     private fun next(
-        saver: String = "matrix",
+        saver: String = "decode",
         after: Int = 5,
         quietSince: Long = 1_000L,
         now: Long,
@@ -28,10 +28,8 @@ class ScreenSaverTest {
     fun itWaitsThenOpens() {
         assertEquals(Next.Wait(5 * minute), next(now = 1_000L))
         assertEquals(Next.Wait(minute), next(now = 1_000L + 4 * minute))
-        assertEquals(Next.Open("matrix"), next(now = 1_000L + 5 * minute))
-        assertEquals(Next.Open("clock"), next(saver = "clock", now = 1_000L + 9 * minute))
-        assertEquals(Next.Open("pipes"), next(saver = "pipes", after = 1, now = 1_000L + minute))
-        assertEquals(Next.Open("decode"), next(saver = "decode", after = 1, now = 1_000L + minute))
+        assertEquals(Next.Open("decode"), next(now = 1_000L + 5 * minute))
+        assertEquals(Next.Open("decode"), next(after = 1, now = 1_000L + minute))
     }
 
     /** A touch moves the start of the quiet: the wait is from the last touch. */
@@ -45,8 +43,7 @@ class ScreenSaverTest {
     @Test
     fun offNeverOpens() {
         assertEquals(Next.Never, next(saver = "off", now = 99 * minute))
-        // Only the screens it can be; not sl, which ends by itself, nor top.
-        assertEquals(Next.Never, next(saver = "sl", now = 99 * minute))
+        // Only the screens it can be, and top isn't one.
         assertEquals(Next.Never, next(saver = "top", now = 99 * minute))
     }
 
@@ -88,18 +85,18 @@ class ScreenSaverTest {
     fun theLeastIsHalfAMinute() {
         assertEquals(30_000L, ScreenSaver.waitMs(0))
         assertEquals(60_000L, ScreenSaver.waitMs(1))
-        assertEquals(Next.Wait(20_000L), ScreenSaver.next("matrix", 0, 0L, 10_000L, idle, willing))
-        assertEquals(Next.Open("matrix"), ScreenSaver.next("matrix", 0, 0L, 30_000L, idle, willing))
+        assertEquals(Next.Wait(20_000L), ScreenSaver.next("decode", 0, 0L, 10_000L, idle, willing))
+        assertEquals(Next.Open("decode"), ScreenSaver.next("decode", 0, 0L, 30_000L, idle, willing))
         assertEquals(0, com.mtwabpin.kolahal.data.Keys.SCREEN_SAVER_AFTER.range.first)
     }
 
     /** A test's short minute scales every wait. */
     @Test
     fun aShortMinute() {
-        val n = ScreenSaver.next("matrix", 2, 0L, 100L, idle, willing, minuteMs = 300L)
+        val n = ScreenSaver.next("decode", 2, 0L, 100L, idle, willing, minuteMs = 300L)
         assertEquals(Next.Wait(500L), n)
-        assertEquals(Next.Open("matrix"), ScreenSaver.next("matrix", 2, 0L, 600L, idle, willing, minuteMs = 300L))
-        assertEquals(Next.Wait(300L), ScreenSaver.next("matrix", 2, 0L, 600L, idle, willing.copy(animationsOff = true), minuteMs = 300L))
+        assertEquals(Next.Open("decode"), ScreenSaver.next("decode", 2, 0L, 600L, idle, willing, minuteMs = 300L))
+        assertEquals(Next.Wait(300L), ScreenSaver.next("decode", 2, 0L, 600L, idle, willing.copy(animationsOff = true), minuteMs = 300L))
     }
 
     /** The setting offers off and each screen the saver can be; each is a real screen, and each value says what it is. */
@@ -123,9 +120,7 @@ class ScreenSaverTest {
     }
 
     /**
-     * The gui style offers off and decode, which scrambles home's own log there; matrix, clock and
-     * pipes draw the grid, so only the tty style offers them. One kept from the tty style is off in
-     * the gui style, and `config` says so beside the stored value.
+     * Both styles offer off and decode, which scrambles home's own log in the gui style.
      */
     @Test
     fun theChoicesFollowTheHomeStyle() {
@@ -133,11 +128,6 @@ class ScreenSaverTest {
         assertEquals(listOf("off", "decode"), ScreenSaver.choices(tty = false))
         for (saver in ScreenSaver.SCREENS) assertEquals(saver, ScreenSaver.inEffect(saver, tty = true))
         assertEquals("decode", ScreenSaver.inEffect("decode", tty = false))
-        for (saver in listOf("matrix", "clock", "pipes")) {
-            assertEquals(saver, "off", ScreenSaver.inEffect(saver, tty = false))
-            assertTrue(saver, ScreenSaver.note(saver, tty = false).orEmpty().contains("home.style tty"))
-            assertEquals(saver, null, ScreenSaver.note(saver, tty = true))
-        }
         assertEquals(null, ScreenSaver.note("decode", tty = false))
         assertEquals(null, ScreenSaver.note("off", tty = false))
     }

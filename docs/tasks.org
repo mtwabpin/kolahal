@@ -589,7 +589,7 @@ Left after that night's changes: the rest of the screens on Material 3 Expressiv
 full-screen screens as commands of the TTY style only, and the still =dunes=. Each is small; none
 was seen to go wrong on a device.
 - In the default style, a suggestion for an alias or a script of yours named after a screen
-  (=clock=, =top=, =boot=, …) shows the built-in command's description beside it
+  (=top=, =decode=) shows the built-in command's description beside it
   (=ui/home/SuggestionList.kt=, =completionHelp= reads =CommandCatalog.COMMANDS= whatever the
   style). Fix: ask =TtyCommands.isCommand= with the style.
 - A script that draws a screen says "TTY style only" on its card in the default style and has
@@ -648,7 +648,7 @@ was seen to go wrong on a device.
   (=ui/home/GuiHome.kt=, =pinchToZoomFont=).
 - =decode= in the GUI style draws every text of the log again 24 times a second, also between
   waves (=ui/home/DecodedText.kt=, =terminal/tty/screens/LogDecode.kt=).
-- =matrix= makes one =drawText= call for each lit cell, about 500 a frame
+- A plugin's screen of many single characters (=tty-matrix=) makes one =drawText= call for each lit cell, about 500 a frame
   (=ui/tty/GridPainter.kt=, =single=); a one-off shader is drawn at the display's rate, not 30 a
   second (=ui/tty/TtyShader.kt=, =playedLayer=); a screen decides its frame rate once, when it
   opens (=ui/tty/TtyScreenHost.kt=).

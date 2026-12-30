@@ -20,7 +20,6 @@ import com.mtwabpin.kolahal.apps.AppEntry
 import com.mtwabpin.kolahal.apps.AppPrefs
 import com.mtwabpin.kolahal.apps.AppRepository
 import com.mtwabpin.kolahal.apps.Profile
-import com.mtwabpin.kolahal.apps.ProfileKind
 import com.mtwabpin.kolahal.commands.CommandCatalog
 import com.mtwabpin.kolahal.commands.CommandsOff
 import com.mtwabpin.kolahal.commands.InstantRun
@@ -1583,7 +1582,7 @@ class TerminalViewModel(app: Application) :
         io { logs.add(LogKind.INFO, com.mtwabpin.kolahal.commands.ApiCommand.copied(text)) }
     }
 
-    // ---- full-screen screens (matrix, clock, pipes, decode, sl, top, boot) ------------------
+    // ---- full-screen screens (top, decode, a plugin's) ----------------------------------------
 
     private val _ttyScreen = MutableStateFlow<String?>(null)
 
@@ -1668,32 +1667,8 @@ class TerminalViewModel(app: Application) :
     /** `decode` in the gui style: the effect home's log draws itself in. */
     val logDecode = com.mtwabpin.kolahal.terminal.tty.screens.LogDecode()
 
-    /**
-     * What `boot` shows: counts already in memory, and settings. Cheap enough for the main thread.
-     * `top` gets where to read its live facts ([TopFacts]).
-     */
-    fun ttyScreenData(): com.mtwabpin.kolahal.terminal.tty.screens.ScreenData {
-        val all = apps.value
-        val scripts = scriptList.value
-        val night = context.resources.configuration.uiMode and
-                android.content.res.Configuration.UI_MODE_NIGHT_MASK == android.content.res.Configuration.UI_MODE_NIGHT_YES
-        return com.mtwabpin.kolahal.terminal.tty.screens.ScreenData(
-            version = com.mtwabpin.kolahal.BuildConfig.VERSION_NAME,
-            android = "Android ${android.os.Build.VERSION.RELEASE}",
-            apps = all.size,
-            workApps = all.count { it.profile.kind == ProfileKind.WORK },
-            privateApps = all.count { it.profile.kind == ProfileKind.PRIVATE },
-            scripts = scripts.size,
-            scriptsOn = scripts.count { it.enabled },
-            theme = config[Keys.THEME],
-            dark = config[Keys.THEME_ALWAYS_DARK] || night,
-            font = config[Keys.FONT],
-            fontSize = config[Keys.FONT_SIZE],
-            unlocks = unlocksToday.value,
-            top = topFacts,
-            log = shownLog,
-        )
-    }
+    /** Where `top` and `decode` read what they show ([TopFacts], [shownLog]). */
+    fun ttyScreenData() = com.mtwabpin.kolahal.terminal.tty.screens.ScreenData(top = topFacts, log = shownLog)
 
     /**
      * Taps and refresh requests of the script widgets on the widgets page ([WidgetActions]). A tap

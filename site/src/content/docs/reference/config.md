@@ -60,11 +60,11 @@ Types:
 
 ## Screens
 
-The full-screen [screens](/reference/commands/#screens), such as `matrix` and `clock`.
+The full-screen [screens](/reference/commands/#screens), such as `top` and `decode`.
 
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
-| `screen.saver` | choice: `off` `matrix` `clock` `pipes` `decode` | `off` | a screensaver: this screen opens over home after `screen.saver-after` minutes without a touch, while the log page shows and nothing is open or typed. The first touch or key only closes it. It never starts while the screen is off, in battery saver, or with Android's **Remove animations** on. `matrix`, `clock` and `pipes` draw the character grid, so they run only with `home.style tty`: in the `gui` style Settings offers `off` and `decode`, and one of the others is off there and comes back with the TTY style (`config get` says so) |
+| `screen.saver` | choice: `off` `decode` | `off` | a screensaver: this screen opens over home after `screen.saver-after` minutes without a touch, while the log page shows and nothing is open or typed. The first touch or key only closes it. It never starts while the screen is off, in battery saver, or with Android's **Remove animations** on. |
 | `screen.saver-after` | number 0–60 | `5` | minutes without a touch before the screensaver starts; 0 is 30 seconds. Settings shows it while the screensaver is on in the home style |
 | `screen.shader` | choice: `off`, or the name of an installed shader or [one of yours](/scripting/shaders/#adding-your-own) | `off` | a [shader](/scripting/shaders/) over home and the screens (also `shader <name>`). Needs Android 13 or newer; on older versions nothing is drawn. It is on the **Shaders** tab |
 | `screen.shader-fade` | number 0–100 | `100` | how much a [shader](/scripting/shaders/)'s picture gives way low on the screen, where the newest lines are, in percent. At 0 the picture goes down to the bottom. Effects over the text, such as `crt` and `paper`, don't fade. It applies on home and the full-screen screens, where the log is. It is in **Settings → Shaders** |
@@ -80,7 +80,7 @@ no pictures (an image shows its text, a person their initials). The widgets page
 `tty.…` keys set how one part of home is drawn, in either home style: `gui`, as in the default home
 style, or `tty`, on the grid. Not in Settings.
 
-The full-screen [screens](/reference/commands/#screens) (`matrix`, `clock`, `top`…) are commands of this
+The full-screen [screens](/reference/commands/#screens) (`top` and `decode`) are commands of this
 style only, and so are plugins that draw a screen of their own. The grid has whole lines only, so
 three settings of the log differ here:
 

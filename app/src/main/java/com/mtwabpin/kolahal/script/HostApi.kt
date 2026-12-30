@@ -1954,7 +1954,7 @@ class HostApi(
         }
         // State-changing commands (clear, uninstall, notifs clear, config, …) stay with the user. Home checks
         // again with your aliases and the home style: this process can't see them change (an alias such as
-        // `c = clear`). So a screen's name (`clock`) passes here, as in the gui style it is your app, alias or
+        // `c = clear`). So a screen's name (`top`) passes here, as in the gui style it is your app, alias or
         // script; in the tty style, where it opens the screen, home refuses it.
         parts.firstOrNull { com.mtwabpin.kolahal.commands.InstantRun.isSensitive(it, tty = false) }?.let {
             logError("launcher.run refused '${it.substringBefore(' ')}'\nSensitive commands must be typed")

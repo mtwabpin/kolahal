@@ -403,7 +403,7 @@ class TopScreen : TtyScreen {
             }
         }
 
-        /** The time with seconds: 14:03:12, or 2:03:12 PM without [clock24] (as the clock screen says AM and PM). */
+        /** The time with seconds: 14:03:12, or 2:03:12 PM without [clock24] (as [BigClock] says AM and PM). */
         fun clock(t: ZonedDateTime, clock24: Boolean): String {
             if (clock24) return "%02d:%02d:%02d".format(Locale.ROOT, t.hour, t.minute, t.second)
             val hour = (t.hour % 12).let { if (it == 0) 12 else it }

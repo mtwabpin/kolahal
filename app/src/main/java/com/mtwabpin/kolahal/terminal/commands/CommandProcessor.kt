@@ -373,7 +373,7 @@ class CommandProcessor(context: Context, private val ui: TerminalUi) : CommandGr
                 "fetch", "neofetch", "fastfetch" -> systemCommands.fetch()
                 // Full-screen screens over home, until a key or a tap (terminal/tty/screens). Commands only
                 // in the tty style (TtyCommands.SCREENS): in the gui style the name is a plain word, as below.
-                "matrix", "pipes", "sl", "clock", "top", "decode", "boot" -> if (tty()) ui.showTtyScreen(name)
+                "top", "decode" -> if (tty()) ui.showTtyScreen(name)
                 else scriptCommands.runCommand(name, args, typed = !fromApp) ?: fallbackLaunch(trimmed)
                 "tty" -> systemCommands.tty(args)
                 // `gui settings` runs `settings` alone, as typed: the same path, and commands.off counts as for the word.

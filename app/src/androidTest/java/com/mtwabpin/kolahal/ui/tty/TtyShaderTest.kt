@@ -156,6 +156,10 @@ class TtyShaderTest {
 
     private fun drawn() = ActiveShaders.names.value
 
+    /** Closes `top`. While it runs, Compose's test clock never comes to rest, so nothing here waits for it to. */
+    private fun closeTop(vm: TerminalViewModel) =
+        InstrumentationRegistry.getInstrumentation().runOnMainSync { vm.closeTtyScreen() }
+
     /** The shaders of kolahal-scripts, and the templates to start one from, compile on this phone's Android. */
     @Test
     fun theSharedShadersCompile() {
@@ -256,12 +260,11 @@ class TtyShaderTest {
         needsAndroid13()
         config.set(Keys.SCREEN_SHADER, "lcd")
         val vm = home(style = "gui")
-        // matrix, as the clock screen never lets Compose's test clock come to rest, with or without a shader.
         compose.waitFor("lcd isn't drawn over the gui home") { drawn() == listOf("lcd") }
-        compose.runOnIdle { vm.showTtyScreen("matrix") }
+        compose.runOnIdle { vm.showTtyScreen("top") }
         // Home's and the screen's: two surfaces draw it.
         compose.waitFor("lcd isn't drawn over the screen") { drawn() == listOf("lcd", "lcd") }
-        compose.runOnIdle { vm.closeTtyScreen() }
+        closeTop(vm)
         compose.waitFor("the screen still draws it") { drawn() == listOf("lcd") }
     }
 
@@ -473,10 +476,9 @@ class TtyShaderTest {
         val vm = home(style = "gui", sources = sources)
         useLeaning()
         compose.waitFor("the sensor isn't read") { gravity.starts == 1 }
-        compose.runOnIdle { vm.showTtyScreen("matrix") }
+        compose.runOnIdle { vm.showTtyScreen("top") }
         compose.waitFor("zz-lean isn't drawn over the screen") { drawn() == listOf("zz-lean", "zz-lean") }
-        compose.waitForIdle()
-        compose.runOnIdle { vm.closeTtyScreen() }
+        closeTop(vm)
         compose.waitFor("the screen still draws it") { drawn() == listOf("zz-lean") }
         compose.waitForIdle()
         assertEquals(1, gravity.starts)

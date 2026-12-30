@@ -106,7 +106,7 @@ internal fun ScreenSaverWatch(vm: TerminalViewModel, sheetOpen: Boolean, typing:
 
 /**
  * The full-screen screen over home's log page, in both home styles: one you opened (`top`,
- * `tty matrix`…) or the idle screensaver. MainActivity puts it over the terminal page. The screensaver
+ * `tty decode`…) or the idle screensaver. MainActivity puts it over the terminal page. The screensaver
  * closes if battery saver or "Remove animations" comes on while it runs.
  */
 @Composable

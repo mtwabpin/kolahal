@@ -799,48 +799,21 @@ object CommandCatalog {
             ),
             sensitive = true
         ),
-        // The screens take the whole screen until a key or a tap. Each is sensitive: typing `cl`
-        // or `ma` on the way to an app must not open one, and a script can't. They are commands only
-        // in the tty home style ([TtyCommands]): in the gui style `clock` opens the Clock app, and
+        // The screens take the whole screen until a key or a tap. Each is sensitive: typing `to`
+        // or `de` on the way to an app must not open one, and a script can't. They are commands only
+        // in the tty home style ([TtyCommands]): in the gui style `top` is a plain word, and
         // `tty <name>` runs only when typed in full.
         CommandSpec(
             "tty",
             "tty [<name>]",
-            "Open a full-screen screen until a key or a tap: matrix, clock, pipes, decode, sl, top or boot",
+            "Open a full-screen screen until a key or a tap: top, decode or a plugin's",
             short = "Open a TTY screen",
             args = "<name>",
             uses = listOf(
                 "tty" to "the screens, a tap opens one",
-                "tty clock" to "the time in big digits, until a key or a tap",
+                "tty top" to "this phone, live, until a key or a tap",
+                "tty tty-clock" to "the screen of a plugin you installed",
             ),
-            sensitive = true
-        ),
-        CommandSpec(
-            "matrix",
-            "matrix",
-            "Characters fall down the whole screen, as in the film, until a key or a tap",
-            short = "Matrix rain",
-            sensitive = true
-        ),
-        CommandSpec(
-            "pipes",
-            "pipes",
-            "Pipes grow across the whole screen, until a key or a tap",
-            short = "Growing pipes",
-            sensitive = true
-        ),
-        CommandSpec(
-            "sl",
-            "sl",
-            "A steam locomotive crosses the screen",
-            short = "A steam locomotive",
-            sensitive = true
-        ),
-        CommandSpec(
-            "clock",
-            "clock",
-            "The time in big digits, with the date, until a key or a tap",
-            short = "The time in big digits",
             sensitive = true
         ),
         CommandSpec(
@@ -855,13 +828,6 @@ object CommandCatalog {
             "decode",
             "Home's log lines scramble and settle again, until a key or a tap",
             short = "The log scrambles and settles",
-            sensitive = true
-        ),
-        CommandSpec(
-            "boot",
-            "boot",
-            "A startup sequence with this phone's counts, then home comes back",
-            short = "A startup sequence",
             sensitive = true
         ),
         CommandSpec(
@@ -1343,13 +1309,8 @@ object CommandCatalog {
         ),
         "screens" to listOf(
             "tty",
-            "matrix",
-            "pipes",
-            "sl",
-            "clock",
             "top",
             "decode",
-            "boot",
         ),
     )
 }
