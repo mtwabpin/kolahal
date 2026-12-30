@@ -3,14 +3,14 @@
 -- @icon timer
 -- @desc Today's time in one app, beside its daily average this week, over a line of the week: a widget. Its page shows an app over Android's weeks and months
 -- @author Kolahal
--- @version 1.11
+-- @version 1.12
 -- @widget stat 2x1
 -- @page app
 -- @every 1h
 -- @uses usage
 -- @option app "" [app] The app its card shows, such as YouTube
 -- @tags screen time, usage, app
--- @requires 1.18.0
+-- @requires 1.25.0
 --
 -- Usage:
 --   plugin set app-time app YouTube     the app the first card follows
@@ -26,7 +26,7 @@
 -- app's page.
 --
 -- The page shows the app's time today with its week's average, a line of its time on each day
--- kept (up to 30), each day named, a bar for each of Android's months (its minutes a day), and a
+-- kept (up to 30), each day named, a bar for each of Android's months (its time a day), and a
 -- table of Android's weeks. Pick an app opens another app's page over it: any app, picked from
 -- your apps; the card's app stays as it is, and Back goes back to it. Only an app a card follows
 -- has a day-by-day line. A drag down at the top shows it again. With its page switched
@@ -40,7 +40,7 @@
 --
 -- The daily average is Android's, over its current week (its weeks don't start on a Monday);
 -- until that week has run a day, over the weeks Android keeps. Plugins get no day-by-day time
--- for one app, so the line is the plugin's own: it runs each hour and keeps the minutes of each
+-- for one app, so the line is the plugin's own: it runs each hour and keeps the time of each
 -- app a card follows, for 30 days (the card draws the last 7). The line starts on the day a card
 -- first shows the app.
 -- It needs usage access for Kolahal (allow usage) and its own "Your app usage" switch. Without
@@ -68,8 +68,8 @@ local function dayMonthYear(t)
   return dayMonth(t) .. os.date(" %Y", t)
 end
 
--- Minutes in Kolahal's words: "4h 12m", "3h" or "38m".
-local function duration(minutes) return fmt.duration(math.floor(minutes or 0) * 60) end
+-- The whole minutes of a time, for the charts' points: a screen reader says their numbers.
+local function minutes(seconds) return math.floor(seconds / 60) end
 
 -- The apps the cards follow, one a line: the package, the last day a card asked for it, and the
 -- phone's name for it: "com.google.android.youtube<tab>2026-12-04<tab>YouTube". So a name found
@@ -88,17 +88,21 @@ for pkg, d, name in (store.get("follows") or ""):gmatch("([^\t\n]+)\t(%d+%-%d+%-
   if d >= day(KEEP - 1) then
     follows[pkg] = { day = d, name = name }
   else
+    store.set("time:" .. pkg, nil)
     store.set("days:" .. pkg, nil)
     dropped = true
   end
 end
 if dropped then saveFollows() end
 
--- An app's minutes on each kept day: "2026-12-03=35 2026-12-04=47".
+-- An app's seconds on each kept day: "2026-12-03=2124 2026-12-04=2831". Up to 1.11 they were minutes, kept
+-- as "days:" and the package: an app without seconds yet has those, until its days are saved again.
 local function daysOf(pkg)
   local days = {}
-  for d, m in (store.get("days:" .. pkg) or ""):gmatch("(%d+%-%d+%-%d+)=(%d+)") do
-    if d >= day(KEEP - 1) then days[d] = tonumber(m) end
+  local kept, unit = store.get("time:" .. pkg), 1
+  if not kept then kept, unit = store.get("days:" .. pkg) or "", 60 end
+  for d, n in kept:gmatch("(%d+%-%d+%-%d+)=(%d+)") do
+    if d >= day(KEEP - 1) then days[d] = tonumber(n) * unit end
   end
   return days
 end
@@ -107,7 +111,8 @@ local function saveDays(pkg, days)
   for back = KEEP - 1, 0, -1 do
     if days[day(back)] then kept[#kept + 1] = day(back) .. "=" .. math.floor(days[day(back)]) end
   end
-  store.set("days:" .. pkg, table.concat(kept, " "))
+  store.set("time:" .. pkg, table.concat(kept, " "))
+  store.set("days:" .. pkg, nil)
 end
 
 -- Its hourly timer with no app followed and no card placed has nothing to keep or fill: it stops
@@ -116,21 +121,21 @@ if started == "every" and next(follows) == nil and not (widget and allowed("widg
 
 -- Today's time in each app used a minute or more, the 30 used most. Nil without usage access.
 local today = usage.today(30)
-local function minutesOf(pkg)
+local function secondsOf(pkg)
   for _, a in ipairs(today.apps) do
-    if a.pkg == pkg then return math.floor(a.minutes) end
+    if a.pkg == pkg then return math.floor(a.seconds) end
   end
   -- Not among them: under a minute today.
   return 0
 end
 
--- Its hourly timer: keep today's minutes of each app a card follows. Only the first card is
+-- Its hourly timer: keep today's time in each app a card follows. Only the first card is
 -- filled by it; with none placed, that is all.
 if started == "every" then
   if today == nil then return end
   for pkg in pairs(follows) do
     local days = daysOf(pkg)
-    days[day(0)] = minutesOf(pkg)
+    days[day(0)] = secondsOf(pkg)
     saveDays(pkg, days)
   end
   if not (widget and allowed("widget")) then return end
@@ -202,26 +207,27 @@ end
 
 -- How far today is over the average: "+12m". Under it there is nothing to say yet: the day isn't
 -- over, and every morning would read as a good day.
-local function over(minutes, average)
+local function over(seconds, average)
   if not average then return nil, nil end
-  local d = minutes - math.floor(average)
-  if d > 0 then return "+" .. duration(d), "up" end
+  -- By whole minutes, as both are shown.
+  local d = minutes(seconds) - minutes(average)
+  if d > 0 then return "+" .. fmt.duration(d * 60), "up" end
   return nil, nil
 end
 
 -- The app's days in the log, with a bar for each of the last 7 days kept: where no page opens, a tap
 -- on a card drawn before 1.2, and a run by hand.
 local function logApp(pkg, name)
-  local minutes = minutesOf(pkg)
+  local seconds = secondsOf(pkg)
   local average, averageLabel = averageOf(pkg)
   local days, rows = daysOf(pkg), {}
   for back = DAYS - 1, 0, -1 do
-    local m = days[day(back)]
-    if m then rows[#rows + 1] = { back == 0 and "Today" or os.date("%a", noon(back)), m, duration(m) } end
+    local s = days[day(back)]
+    if s then rows[#rows + 1] = { back == 0 and "Today" or os.date("%a", noon(back)), s, fmt.duration(s) } end
   end
-  local body = average and (averageLabel .. ": " .. duration(average) .. " a day") or "No average from Android yet"
+  local body = average and (averageLabel .. ": " .. fmt.duration(average) .. " a day") or "No average from Android yet"
   if #rows > 1 then body = body .. "\n" .. fmt.bars(rows) end
-  log(name .. " today: " .. duration(minutes), body)
+  log(name .. " today: " .. fmt.duration(seconds), body)
 end
 
 -- Pick an app: a form of one app, from your apps. The picked app's page opens over this one, and
@@ -254,16 +260,16 @@ local function showPage(pkg, name)
       buttons = { pick },
     }
   end
-  local minutes = minutesOf(pkg)
+  local seconds = secondsOf(pkg)
   local average, averageLabel, weeks = averageOf(pkg)
-  local delta, trend = over(minutes, average)
+  local delta, trend = over(seconds, average)
   local months = usage.summary("month", pkg)
   local more = {}
-  if average then more[#more + 1] = { value = duration(average), label = averageLabel:lower() } end
-  if months and months.perDay then more[#more + 1] = { value = "≈" .. duration(months.perDay), label = "month average" } end
+  if average then more[#more + 1] = { value = fmt.duration(average), label = averageLabel:lower() } end
+  if months and months.perDay then more[#more + 1] = { value = "≈" .. fmt.duration(months.perDay), label = "month average" } end
   local cards = {
     {
-      kind = "stat", size = "4x1", color = "info", value = duration(minutes), label = "Today",
+      kind = "stat", size = "4x1", color = "info", value = fmt.duration(seconds), label = "Today",
       delta = delta, trend = trend, more = #more > 0 and more or nil,
     },
   }
@@ -272,11 +278,11 @@ local function showPage(pkg, name)
     local days = daysOf(pkg)
     local points, names, words = {}, {}, {}
     for back = KEEP - 1, 0, -1 do
-      local m = days[day(back)]
-      if m then
-        points[#points + 1] = m
+      local s = days[day(back)]
+      if s then
+        points[#points + 1] = minutes(s)
         names[#names + 1] = fmt.day(noon(back))
-        words[#words + 1] = duration(m)
+        words[#words + 1] = fmt.duration(s)
       end
     end
     if #points > 1 then
@@ -289,9 +295,9 @@ local function showPage(pkg, name)
   if months and #months.rows > 1 then
     local bars, names, words = {}, {}, {}
     for i, r in ipairs(months.rows) do
-      bars[i] = r.perDay
+      bars[i] = minutes(r.perDay)
       names[i] = r.current and "Now" or dayMonthYear(r.from)
-      words[i] = duration(r.perDay)
+      words[i] = fmt.duration(r.perDay)
     end
     cards[#cards + 1] = {
       kind = "chart", size = "4x2", style = "bars", color = "info", points = bars, min = 0,
@@ -305,7 +311,7 @@ local function showPage(pkg, name)
     for i, r in ipairs(weeks.rows) do
       rows[n - i + 2] = {
         dayMonth(r.from) .. " – " .. (r.current and "now" or dayMonth(r.to)),
-        duration(r.minutes), duration(r.perDay),
+        fmt.duration(r.seconds), fmt.duration(r.perDay),
       }
     end
     cards[#cards + 1] = { kind = "table", title = "Weeks", rows = rows, header = true, align = "lrr" }
@@ -355,10 +361,10 @@ local function fillCard()
     return nil, name
   end
 
-  -- Today's minutes, kept for the line, and the app followed for the hourly timer.
-  local minutes = minutesOf(pkg)
+  -- Today's time, kept for the line, and the app followed for the hourly timer.
+  local seconds = secondsOf(pkg)
   local days = daysOf(pkg)
-  days[day(0)] = minutes
+  days[day(0)] = seconds
   saveDays(pkg, days)
   if not follows[pkg] or follows[pkg].day ~= day(0) or follows[pkg].name ~= name then
     follows[pkg] = { day = day(0), name = name:gsub("[\t\n]", " ") }
@@ -370,18 +376,18 @@ local function fillCard()
   -- The line behind the value: the last 7 days kept, the oldest first. Two days at least make a line.
   local points = {}
   for back = DAYS - 1, 0, -1 do
-    if days[day(back)] then points[#points + 1] = days[day(back)] end
+    if days[day(back)] then points[#points + 1] = minutes(days[day(back)]) end
   end
 
-  local delta, trend = over(minutes, average)
+  local delta, trend = over(seconds, average)
 
   if widget then
     widget.show{
       title = name, icon = "timer", color = "info",
-      value = duration(minutes),
+      value = fmt.duration(seconds),
       label = name .. " today",
       delta = delta, trend = trend,
-      more = average and { { value = duration(average), label = averageLabel } } or nil,
+      more = average and { { value = fmt.duration(average), label = averageLabel } } or nil,
       points = #points > 1 and points or nil,
       -- The page of this app opens at once; where no page opens, the tap logs the app's days.
       tap = { args = "app " .. pkg, page = "plugin", label = "Show the app's time" },

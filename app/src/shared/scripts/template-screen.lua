@@ -1,12 +1,12 @@
 -- @title Template: screen
 -- @desc A starting point for a full-screen screen of your own: a line of text and a block that moves, a tap to change its color
 -- @author Kolahal
--- @version 1.2
+-- @version 1.3
 -- @command
 -- @usage
 -- @uses tty
 -- @tags template, screen
--- @requires 0.5.29
+-- @requires 1.25.0
 --
 -- A starting point for a plugin that draws a screen of its own over home. Run `template-screen`: a
 -- line of text in the middle, and a block that goes back and forth under it. A tap or Space changes
@@ -38,8 +38,8 @@ local HELP = "Tap or Space: color   Q: close"
 -- The theme picks the real colors, so the screen reads in a light theme too.
 local COLORS = { "accent", "good", "warn", "info", "bad" }
 
--- The block crosses the screen in this many ms.
-local CROSS_MS = 1500
+-- The block crosses the screen in this many seconds.
+local CROSS = 1.5
 
 -- What the screen keeps between calls: the block's row, where it was drawn and in which color, the
 -- color it has now, and the time of the last frame.
@@ -65,12 +65,13 @@ tty.screen{
   start = lay,
   -- When the grid changes size (the phone turned, the font size changed). The grid is blank by then.
   resize = lay,
-  -- For each frame. t is the time since the screen opened, in ms. The block's place comes from t,
-  -- not from a count of frames, so it moves at the same speed however many frames come.
+  -- For each frame. t is the time since the screen opened, in seconds with decimals. The block's
+  -- place comes from t, not from a count of frames, so it moves at the same speed however many
+  -- frames come.
   frame = function(g, t)
     now = t
     local width = math.max(1, g.cols - 1)
-    local step = math.floor(t * width / CROSS_MS) % (2 * width)
+    local step = math.floor(t * width / CROSS) % (2 * width)
     local col = step <= width and step or 2 * width - step
     if col == drawnCol and color == drawnColor then return end
     if drawnCol then g.put(drawnCol, row, " ") end
@@ -87,5 +88,5 @@ tty.screen{
     if k == "space" then nextColor() end
   end,
   -- When the screen closes, however it closes. What it draws doesn't show, but a line it logs does.
-  stop = function() log("The screen was open for " .. math.floor(now / 1000) .. " s") end,
+  stop = function() log("The screen was open for " .. math.floor(now) .. " s") end,
 }

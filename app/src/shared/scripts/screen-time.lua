@@ -3,13 +3,13 @@
 -- @icon hourglass_bottom
 -- @desc Today's screen time over a bar for each of the last 7 days, or your screen time a day over a bar for each month: a widget. Its page shows today's apps, 30 days, and Android's weeks, months and years
 -- @author Kolahal
--- @version 2.0
+-- @version 2.1
 -- @widget chart 2x2
 -- @page today
 -- @uses usage
 -- @option view days|months What a card shows: today over the last 7 days, or your screen time a day over each month Android keeps
 -- @tags screen time, usage, chart
--- @requires 0.5.38
+-- @requires 1.25.0
 --
 -- Usage:
 --   gui screen-time                its page: today's apps and the last 30 days
@@ -70,12 +70,17 @@ local tap = {
   label = byMonth and "Show the months" or "Show today's apps",
 }
 
--- Minutes in Kolahal's words: "4h 12m", "3h" or "38m".
-local function duration(minutes) return fmt.duration(math.floor(minutes or 0) * 60) end
 -- A total in Kolahal's words, in whole hours from 100 hours: "438h", "54h 12m".
-local function total(minutes)
-  if minutes >= 100 * 60 then return math.floor(minutes / 60 + 0.5) .. "h" end
-  return duration(minutes)
+local function total(seconds)
+  if seconds >= 100 * 3600 then return math.floor(seconds / 3600 + 0.5) .. "h" end
+  return fmt.duration(seconds)
+end
+-- The whole minutes of a time, for the charts: a screen reader says the limit's number.
+local function minutes(seconds) return math.floor(seconds / 60) end
+local function allMinutes(list)
+  local out = {}
+  for i, s in ipairs(list) do out[i] = minutes(s) end
+  return out
 end
 
 -- A run that may show today's page asks Android once for the page's 30 days and 30 apps; the days
@@ -136,29 +141,31 @@ local function dayOf(t)
 end
 
 -- The colors of a day against your daily limit, as Kolahal colors today's screen time: the warning
--- color from the limit, the error color from one and a half times it. None without a limit.
+-- color from the limit, the error color from one and a half times it, in minutes as the bars are.
+-- None without a limit.
 local function zones(limit)
   if not limit then return nil end
-  return { { from = limit, color = "warn" }, { from = limit * 1.5, color = "bad" } }
+  return { { from = minutes(limit), color = "warn" }, { from = minutes(limit) * 1.5, color = "bad" } }
 end
 
 -- The days card: today's screen time over a bar for each of the last 7 days.
 if widget and not byMonth then
   local said = {}
-  for i, m in ipairs(days) do
-    said[i] = (i == #days and "Today" or weekday(#days - i)) .. " " .. duration(m)
+  for i, s in ipairs(days) do
+    said[i] = (i == #days and "Today" or weekday(#days - i)) .. " " .. fmt.duration(s)
   end
   -- Against your daily limit: the time left, or the time over it. Without one, what the value is.
   local label, against = "Screen time today", nil
   if today.limit then
-    local limit = duration(today.limit)
-    local left = math.floor(today.limit) - math.floor(today.total)
+    local limit = fmt.duration(today.limit)
+    -- By whole minutes, as the total is shown, so that the two add up to the limit.
+    local left = (minutes(today.limit) - minutes(today.total)) * 60
     if left > 0 then
-      label, against = duration(left) .. " left", duration(left) .. " left of your " .. limit .. " limit"
+      label, against = fmt.duration(left) .. " left", fmt.duration(left) .. " left of your " .. limit .. " limit"
     elseif left == 0 then
       label, against = "At your limit", "At your " .. limit .. " limit"
     else
-      label, against = duration(-left) .. " over", duration(-left) .. " over your " .. limit .. " limit"
+      label, against = fmt.duration(-left) .. " over", fmt.duration(-left) .. " over your " .. limit .. " limit"
     end
   end
   -- A screen reader hears the limit and the top app first, then each day.
@@ -167,7 +174,7 @@ if widget and not byMonth then
   -- characters, so a long name is cut and the time stays. Nil until an app has a minute.
   local top, note = today.apps[1], nil
   if top then
-    local time = duration(top.minutes)
+    local time = fmt.duration(top.seconds)
     heard[#heard + 1] = "Most used: " .. top.app .. " " .. time
     local room = 16 - #time - 1
     local name = top.app
@@ -179,16 +186,16 @@ if widget and not byMonth then
   heard[#heard + 1] = table.concat(said, ", ")
   widget.show{
     title = "Screen time", icon = "timer",
-    value = duration(today.total),
+    value = fmt.duration(today.total),
     label = label,
     note = note,
-    points = days,
+    points = allMinutes(days),
     style = "bars",
     min = 0,
     labels = { #days > 1 and weekday(#days - 1) or "Today", "Today" },
     summary = table.concat(heard, ". "),
     -- Your daily limit as a dashed line, in minutes as the bars are; none without a limit.
-    goal = today.limit and { value = today.limit, label = "Limit" } or nil,
+    goal = today.limit and { value = minutes(today.limit), label = "Limit" } or nil,
     -- "warn" or "bad" against your daily limit, as Kolahal colors today's screen time; nil under it.
     color = today.color,
     -- Usage moves all the time: a new look when the card shows after 15 minutes.
@@ -210,25 +217,25 @@ if widget and byMonth then
     local name = #rows > 12 and dayOf or dayMonth
     local points, said = {}, {}
     for i, r in ipairs(rows) do
-      points[i] = r.perDay
+      points[i] = minutes(r.perDay)
       -- Kolahal keeps 200 characters of the summary: the last 8 months fit, the newest with them.
-      if i > #rows - 8 then said[#said + 1] = name(r.from) .. " " .. duration(r.perDay) end
+      if i > #rows - 8 then said[#said + 1] = name(r.from) .. " " .. fmt.duration(r.perDay) end
     end
     local last = rows[#rows]
     widget.show{
       title = "Screen time by month", icon = "timer",
       -- ≈: Android's own totals, about right, as usage month says. A first month counts in the
       -- average once it has run a week: until then, its own days.
-      value = "≈" .. duration(s.perDay or last.perDay),
+      value = "≈" .. fmt.duration(s.perDay or last.perDay),
       label = "A day · " .. #rows .. (#rows == 1 and " month" or " months"),
       points = points,
       style = "bars",
       min = 0,
       labels = #rows > 1 and { name(rows[1].from), last.current and "Now" or name(last.from) } or nil,
       -- A screen reader hears the limit first, then each month.
-      summary = (limit and "Limit " .. duration(limit) .. " a day. " or "") .. table.concat(said, ", "),
+      summary = (limit and "Limit " .. fmt.duration(limit) .. " a day. " or "") .. table.concat(said, ", "),
       -- Your daily limit as a dashed line, in minutes a day as the bars are; none without a limit.
-      goal = limit and { value = limit, label = "Limit" } or nil,
+      goal = limit and { value = minutes(limit), label = "Limit" } or nil,
       -- Months move slowly: a new look when the card shows after an hour.
       staleAfter = 60 * 60,
       -- The page opens at once; where no page opens, the tap logs the months.
@@ -252,7 +259,7 @@ end
 local function appRows(apps, words)
   local rows = {}
   for i, a in ipairs(apps or {}) do
-    rows[i] = { title = a.app, app = a.pkg, trailing = words(a.minutes), range = { low = 0, high = math.floor(a.minutes) } }
+    rows[i] = { title = a.app, app = a.pkg, trailing = words(a.seconds), range = { low = 0, high = a.seconds } }
   end
   return rows
 end
@@ -265,34 +272,34 @@ end
 local function showToday()
   local limit = today.limit
   local sum, over = 0, 0
-  for _, m in ipairs(month) do
-    sum = sum + m
-    if limit and m >= limit then over = over + 1 end
+  for _, s in ipairs(month) do
+    sum = sum + s
+    if limit and s >= limit then over = over + 1 end
   end
   local more = nil
   if #month > 1 then
-    more = { { value = duration(sum / #month), label = "daily average" } }
+    more = { { value = fmt.duration(sum / #month), label = "daily average" } }
     if limit then
       more[2] = { value = over == 1 and "1 day" or over .. " days", label = "over the limit" }
     end
   end
-  local rows = appRows(today.apps, duration)
+  local rows = appRows(today.apps, fmt.duration)
   local names, words = {}, {}
-  for i, m in ipairs(month) do
+  for i, s in ipairs(month) do
     names[i] = fmt.day(noon(#month - i))
-    words[i] = duration(m)
+    words[i] = fmt.duration(s)
   end
   local cards = {
-    { kind = "stat", size = "4x1", value = duration(today.total), label = "So far today", color = today.color, more = more },
+    { kind = "stat", size = "4x1", value = fmt.duration(today.total), label = "So far today", color = today.color, more = more },
     { kind = "list", title = "Most used", badge = #rows > 0 and tostring(#rows) or nil, items = rows,
       empty = "No app used for a minute or more yet" },
   }
   if #month > 1 then
     cards[3] = {
-      kind = "chart", size = "4x2", style = "bars", points = month, min = 0,
+      kind = "chart", size = "4x2", style = "bars", points = allMinutes(month), min = 0,
       label = "The last " .. #month .. " days",
       labels = names, texts = words,
-      goal = limit and { value = limit, label = "Limit" } or nil,
+      goal = limit and { value = minutes(limit), label = "Limit" } or nil,
       zones = zones(limit),
     }
   end
@@ -319,13 +326,13 @@ local function periodPage(s)
   local points, names, words, current = {}, {}, {}, nil
   local grid = { { w.column, "Total", "A day", "Unlocks a day" } }
   for i, r in ipairs(s.rows) do
-    points[i] = r.perDay
+    points[i] = minutes(r.perDay)
     names[i] = r.current and "Now" or (w.year and os.date("%Y", r.from) or dayOf(r.from))
-    words[i] = duration(r.perDay)
+    words[i] = fmt.duration(r.perDay)
     if r.current then current = r end
     grid[n - i + 2] = {
       w.year and os.date("%Y", r.from) or (dayOf(r.from) .. " – " .. (r.current and "now" or dayOf(r.to))),
-      total(r.minutes), duration(r.perDay),
+      total(r.seconds), fmt.duration(r.perDay),
       r.unlocks and tostring(math.floor(r.unlocks)) or "",
     }
   end
@@ -338,9 +345,9 @@ local function periodPage(s)
     cards = {
       {
         kind = "stat", size = "4x1",
-        value = "≈" .. duration(s.perDay or s.rows[n].perDay),
+        value = "≈" .. fmt.duration(s.perDay or s.rows[n].perDay),
         label = s.perDay and "Daily average" or "Daily average so far",
-        more = n > 1 and current and { { value = duration(current.perDay), label = w.this } } or nil,
+        more = n > 1 and current and { { value = fmt.duration(current.perDay), label = w.this } } or nil,
       },
     }
     if n > 1 then
@@ -348,7 +355,7 @@ local function periodPage(s)
         kind = "chart", size = "4x2", style = "bars", points = points, min = 0,
         label = "The last " .. n .. " " .. which,
         labels = names, texts = words,
-        goal = limit and { value = limit, label = "Limit" } or nil,
+        goal = limit and { value = minutes(limit), label = "Limit" } or nil,
         zones = zones(limit),
       }
     end
@@ -369,15 +376,15 @@ end
 -- Today's apps in the log, each with its bar on one scale: where no page opens, and a run by hand.
 local function logToday()
   if #today.apps == 0 then
-    log("Screen time today: " .. duration(today.total), "No app used for a minute or more yet")
+    log("Screen time today: " .. fmt.duration(today.total), "No app used for a minute or more yet")
     return
   end
   local rows = {}
   for i = 1, math.min(8, #today.apps) do
     local a = today.apps[i]
-    rows[i] = { a.app, a.minutes, duration(a.minutes) }
+    rows[i] = { a.app, a.seconds, fmt.duration(a.seconds) }
   end
-  log("Screen time today: " .. duration(today.total), fmt.bars(rows))
+  log("Screen time today: " .. fmt.duration(today.total), fmt.bars(rows))
 end
 
 -- A tap on the widget, gui screen-time or the page's views: the page, or the same in the log. A run

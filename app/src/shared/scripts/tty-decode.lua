@@ -1,12 +1,12 @@
 -- @title Decode
 -- @desc Text that scrambles and settles in waves over the whole screen
 -- @author Kolahal
--- @version 1.3
+-- @version 1.4
 -- @command
 -- @usage [<text>]
 -- @uses tty
 -- @tags screen, decode, text
--- @requires 0.5.29
+-- @requires 1.25.0
 --
 -- Run `tty-decode`, or `tty-decode` and some words of your own; a tap, a key or Back closes it. It is
 -- also an example of a plugin that draws the whole screen.
@@ -48,8 +48,8 @@ for _, cp in utf8.codes("abcdefghijklmnopqrstuvwxyz0123456789$=/|{}[]<>*#%+-ï½±ï
 end
 
 -- The text stays as it is this long before the first wave, and rests this long and up to
--- REST_MORE longer between waves, in ms.
-local FIRST, REST, REST_MORE = 400, 200, 500
+-- REST_MORE longer between waves, in seconds.
+local FIRST, REST, REST_MORE = 0.4, 0.2, 0.5
 
 -- After the first wave, which takes all the lines, one of these, never the last one again.
 local WAVES = { "band", "up", "scattered", "columns" }
@@ -102,25 +102,25 @@ local function lay(g)
   running, nextWave = false, now + FIRST
 end
 
--- Line `line` decodes from `at` ms: its characters all scramble at once, then settle from its first
--- to its last, each a little early or late. A longer line takes longer, 660 ms at most.
+-- Line `line` decodes from the time `at`: its characters all scramble at once, then settle from its first
+-- to its last, each a little early or late. A longer line takes longer, 0.66 seconds at most.
 local function decodeLine(line, at)
   local n = #line.chars
-  local sweep = math.min(660, 280 + n * 9)
+  local sweep = math.min(0.66, 0.28 + n * 0.009)
   line.starts, line.settles, line.ends = {}, {}, at
   for i = 1, n do
-    line.starts[i] = at + math.random(0, 59)
-    line.settles[i] = at + 120 + (i - 1) * sweep // n + math.random(0, 119)
+    line.starts[i] = at + math.random() * 0.06
+    line.settles[i] = at + 0.12 + (i - 1) * sweep / n + math.random() * 0.12
     line.ends = math.max(line.ends, line.settles[i])
   end
   -- One line in five flickers in the warning or the accent color while it scrambles.
   line.tint = math.random(5) == 1 and (math.random(2) == 1 and "warn" or "accent") or nil
 end
 
--- The time between one line (or column) and the next: `most` ms, less when all `n` would take
+-- The time between one line (or column) and the next: `most` seconds, less when all `n` would take
 -- more than `inAll`.
 local function gap(most, inAll, n)
-  return math.min(most, inAll // math.max(1, n))
+  return math.min(most, inAll / math.max(1, n))
 end
 
 -- Starts the next wave at time t.
@@ -135,27 +135,27 @@ local function wave(cols, t)
   local n = #lines
   for _, line in ipairs(lines) do line.ends = nil end
   if kind == "all" then
-    for r, line in ipairs(lines) do decodeLine(line, t + (r - 1) * gap(40, 1600, n) + math.random(0, 79)) end
+    for r, line in ipairs(lines) do decodeLine(line, t + (r - 1) * gap(0.04, 1.6, n) + math.random() * 0.08) end
   elseif kind == "band" then
-    for r, line in ipairs(lines) do decodeLine(line, t + (r - 1) * gap(110, 4200, n)) end
+    for r, line in ipairs(lines) do decodeLine(line, t + (r - 1) * gap(0.11, 4.2, n)) end
   elseif kind == "up" then
-    for r, line in ipairs(lines) do decodeLine(line, t + (n - r) * gap(80, 3000, n)) end
+    for r, line in ipairs(lines) do decodeLine(line, t + (n - r) * gap(0.08, 3, n)) end
   elseif kind == "scattered" then
     -- About a third of the lines, and at least one.
     local one = math.random(n)
     for r, line in ipairs(lines) do
-      if r == one or math.random(3) == 1 then decodeLine(line, t + math.random(0, 2999)) end
+      if r == one or math.random(3) == 1 then decodeLine(line, t + math.random() * 3) end
     end
   else
     -- Each character on its own, by its column: they settle at once, not from the left.
-    local step = gap(45, 2600, cols)
+    local step = gap(0.045, 2.6, cols)
     local fromRight = math.random(2) == 1
     for _, line in ipairs(lines) do
       line.starts, line.settles, line.ends, line.tint = {}, {}, t, nil
       for i = 1, #line.chars do
         local col = fromRight and cols - i or i - 1
-        line.starts[i] = t + col * step + math.random(0, 199)
-        line.settles[i] = line.starts[i] + 220 + math.random(0, 259)
+        line.starts[i] = t + col * step + math.random() * 0.2
+        line.settles[i] = line.starts[i] + 0.22 + math.random() * 0.26
         line.ends = math.max(line.ends, line.settles[i])
       end
     end
@@ -184,7 +184,7 @@ tty.screen{
   -- 24 frames a second. Between waves a frame draws nothing.
   fps = 24,
   start = lay,
-  -- A new size: the lines are laid out again for it, and the next wave waits FIRST ms.
+  -- A new size: the lines are laid out again for it, and the next wave waits FIRST seconds.
   resize = lay,
   frame = function(g, t)
     now = t
@@ -199,6 +199,6 @@ tty.screen{
         running = running or line.ends ~= nil
       end
     end
-    if not running then nextWave = t + REST + math.random(0, REST_MORE - 1) end
+    if not running then nextWave = t + REST + math.random() * REST_MORE end
   end,
 }

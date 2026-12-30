@@ -3,13 +3,13 @@
 -- @icon notifications_active
 -- @desc The apps that sent the most notifications today, as rings with at least how many: a widget. Its page lists every app today and the totals of 30 days
 -- @author Kolahal
--- @version 1.9
+-- @version 1.10
 -- @widget progress 4x2
 -- @page today
 -- @every 30m
 -- @uses notifications
 -- @tags notifications, apps, rings
--- @requires 0.5.38
+-- @requires 1.25.0
 --
 -- Usage:
 --   plugin run notifiers     today's count, at least, for each app that sent notifications
@@ -56,7 +56,7 @@ local start = tonumber(store.get("start"))
 if not start and #recent > 0 then
   start = nowSeconds
   for _, n in ipairs(recent) do
-    local time = (tonumber(n.time) or 0) // 1000
+    local time = tonumber(n.time) or 0
     if time > 0 and time < start then start = time end
   end
   start = math.max(start, midnight)
@@ -73,13 +73,18 @@ if store.get("day") == today then
     counts[pkg], names[pkg] = tonumber(n), app
   end
 end
--- The time of the newest notification counted, in milliseconds.
+-- The time of the newest notification counted, in seconds. Up to 1.9 it was kept in milliseconds: a
+-- number that large is one of those, and is made seconds once.
 local last = tonumber(store.get("last")) or 0
+if last > 100000000000 then
+  last = last // 1000
+  store.set("last", string.format("%d", last))
+end
 
 local changed, newest = false, last
 for _, n in ipairs(recent) do
   local time = tonumber(n.time) or 0
-  if time > last and time >= midnight * 1000 and n.pkg then
+  if time > last and time >= midnight and n.pkg then
     counts[n.pkg] = (counts[n.pkg] or 0) + 1
     -- The app's name as the phone shows it; tabs and line breaks would break the stored lines.
     names[n.pkg] = ((n.app and n.app ~= "") and n.app or n.pkg):gsub("[\t\n]", " ")

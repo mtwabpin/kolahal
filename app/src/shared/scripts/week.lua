@@ -5,7 +5,7 @@
 -- @title Your week
 -- @icon date_range
 -- @author Kolahal
--- @version 1.0
+-- @version 1.1
 -- @widget tiles 4x2
 -- @page days
 -- @every 2h
@@ -13,7 +13,7 @@
 -- @uses usage, todos, notes
 -- @option sunday off|on A line in the log on Sunday evening
 -- @tags week, screen time, unlocks, summary
--- @requires 1.16.0
+-- @requires 1.25.0
 --
 -- Usage:
 --   week            the numbers in the log
@@ -40,20 +40,28 @@ local date = os.date("*t", now)
 local function noon(back) return os.time({ year = date.year, month = date.month, day = date.day - back, hour = 12 }) end
 local function day(back) return os.date("%Y-%m-%d", noon(back)) end
 local function whole(n) return math.floor((tonumber(n) or 0) + 0.5) end
-local function span(minutes) return fmt.duration(whole(minutes) * 60) end
 
-db.exec("CREATE TABLE IF NOT EXISTS minutes (day TEXT PRIMARY KEY, n INTEGER NOT NULL)")
+-- The screen time of each day, in seconds. Up to 1.0 it was in minutes, in a table of that name: the days of
+-- then are brought over once.
+if db.query("PRAGMA user_version")[1].user_version == 0 then
+  db.transaction(function()
+    db.exec("CREATE TABLE IF NOT EXISTS minutes (day TEXT PRIMARY KEY, n INTEGER NOT NULL)")
+    db.exec("UPDATE minutes SET n = n * 60")
+    db.exec("ALTER TABLE minutes RENAME TO screen")
+    db.exec("PRAGMA user_version = 1")
+  end)
+end
 -- The to-dos seen as done, and the day; NULL for those done before the first look.
 db.exec("CREATE TABLE IF NOT EXISTS done (id INTEGER PRIMARY KEY, day TEXT)")
 
 -- ---- Keep what Android and Kolahal don't ---------------------------------------------------------
 
 -- The finished days' screen time, once a day.
-if #db.query("SELECT day FROM minutes WHERE day = ?", { day(1) }) == 0 then
+if #db.query("SELECT day FROM screen WHERE day = ?", { day(1) }) == 0 then
   local list, rows = usage.days(15) or {}, {}
   for i = 1, #list - 1 do rows[i] = { day(#list - i), whole(list[i]) } end
-  if #rows > 0 then db.batch("INSERT OR REPLACE INTO minutes VALUES (?, ?)", rows) end
-  db.exec("DELETE FROM minutes WHERE day < ?", { day(40) })
+  if #rows > 0 then db.batch("INSERT OR REPLACE INTO screen VALUES (?, ?)", rows) end
+  db.exec("DELETE FROM screen WHERE day < ?", { day(40) })
 end
 
 if allowed("todos") then
@@ -80,10 +88,10 @@ end
 -- ---- The two weeks: 1 to 7 days back, and 8 to 14 ------------------------------------------------
 
 -- Seven numbers, the oldest first, for the days `back` + 6 to `back` days ago; nil when one is missing.
-local function minutesOf(back)
+local function screenOf(back)
   local out = {}
   for i = 1, 7 do
-    local row = db.query("SELECT n FROM minutes WHERE day = ?", { day(back + 7 - i) })[1]
+    local row = db.query("SELECT n FROM screen WHERE day = ?", { day(back + 7 - i) })[1]
     if not row then return nil end
     out[i] = whole(row.n)
   end
@@ -122,7 +130,7 @@ local function notesOf(back)
   return n
 end
 
-local screen, screenBefore = minutesOf(1), minutesOf(8)
+local screen, screenBefore = screenOf(1), screenOf(8)
 local unlocks, unlocksBefore = unlocksOf(1), unlocksOf(8)
 -- Without a lock screen there are no unlocks to count.
 if sum(unlocks) + sum(unlocksBefore) == 0 then unlocks, unlocksBefore = nil, nil end
@@ -134,7 +142,7 @@ local function fact(label, short, icon, value, before, words)
   facts[#facts + 1] = { label = label, short = short, icon = icon, value = value, before = before, words = words }
 end
 local function plain(n) return tostring(whole(n)) end
-fact("Screen time a day", "Screen", "timer", screen and sum(screen) / 7, screenBefore and sum(screenBefore) / 7, span)
+fact("Screen time a day", "Screen", "timer", screen and sum(screen) / 7, screenBefore and sum(screenBefore) / 7, fmt.duration)
 fact("Unlocks a day", "Unlocks", "lock_open", unlocks and sum(unlocks) / 7, unlocksBefore and sum(unlocksBefore) / 7, plain)
 fact("To-dos done", "To-dos", "task_alt", doneOf(1), doneOf(8), plain)
 fact("Notes written", "Notes", "edit_note", notesOf(1), notesOf(8), plain)
@@ -160,11 +168,12 @@ local function sentence()
   local compared = false
   if s and s.before then
     compared = true
-    local diff = whole(s.value) - whole(s.before)
-    if math.abs(diff) < 5 then parts[1] = "used the phone about as much as the week before"
-    else parts[1] = "used the phone " .. span(math.abs(diff)) .. (diff > 0 and " more" or " less") .. " a day than the week before" end
+    -- By whole minutes, as both are shown.
+    local diff = (s.value // 60 - s.before // 60) * 60
+    if math.abs(diff) < 300 then parts[1] = "used the phone about as much as the week before"
+    else parts[1] = "used the phone " .. fmt.duration(math.abs(diff)) .. (diff > 0 and " more" or " less") .. " a day than the week before" end
   elseif s then
-    parts[1] = "used the phone " .. span(s.value) .. " a day"
+    parts[1] = "used the phone " .. fmt.duration(s.value) .. " a day"
   end
   if u and u.before then
     local diff = whole(u.value) - whole(u.before)
@@ -245,7 +254,7 @@ if #facts == 0 then
 else
   if said then cards[1] = { kind = "text", size = "4x2", text = said } end
   cards[#cards + 1] = tiles("4x2")
-  cards[#cards + 1] = chart("Screen time", screen, screenBefore, span)
+  cards[#cards + 1] = chart("Screen time", screen, screenBefore, fmt.duration)
   cards[#cards + 1] = chart("Unlocks", unlocks, unlocksBefore, plain)
 end
 if not screen then

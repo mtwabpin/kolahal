@@ -1,12 +1,12 @@
 -- @title Top
 -- @desc Live facts over the whole screen: the battery, the network and today's screen time
 -- @author Kolahal
--- @version 1.4
+-- @version 1.5
 -- @command
 -- @usage
 -- @uses tty, usage
 -- @tags screen, top, battery, usage
--- @requires 0.5.29
+-- @requires 1.25.0
 --
 -- Run `tty-top`; a tap, a key or Back closes it. It is also an example of a plugin that draws the whole
 -- screen.
@@ -51,10 +51,10 @@ end
 -- The second on the screen, so a frame in the same second draws nothing.
 local shown
 
--- Minutes as people say them: "4h 12m", or "38m". A number from Kolahal may come as 38.0:
--- math.floor makes it a whole number, which .. writes as 38.
-local function duration(minutes)
-  minutes = math.floor(minutes)
+-- Seconds as people say them, in whole minutes: "4h 12m", or "38m". A number from Kolahal may come
+-- as 2280.0: math.floor makes the minutes a whole number, which .. writes as 38.
+local function duration(seconds)
+  local minutes = math.floor(seconds / 60)
   if minutes >= 60 then return string.format("%dh %dm", minutes // 60, minutes % 60) end
   return minutes .. "m"
 end
@@ -114,7 +114,7 @@ local function screenTime(g, row)
     return
   end
   local t = os.date("*t")
-  local sinceMidnight = t.hour * 60 + t.min + 1
+  local sinceMidnight = (t.hour * 60 + t.min + 1) * 60
   -- From your daily limit, the bar is in the warning or error color, as in `top`.
   meter(g, row, "Today", math.min(1, today.total / sinceMidnight), duration(today.total) .. " on screen", today.color or "info")
 end
@@ -156,9 +156,9 @@ local function mostUsed(g, top)
     -- character takes (a Chinese one takes two), so a name of wide characters could run into TIME.
     g.put(1, row, cut(a.app, timeEnd - 8))
     g.fill(timeEnd - 7, row, cols - timeEnd + 7, 1)
-    right(g, timeEnd, row, duration(a.minutes), "muted")
+    right(g, timeEnd, row, duration(a.seconds), "muted")
     if share then
-      local percent = today.total > 0 and math.floor(a.minutes * 100 / today.total + 0.5) or 0
+      local percent = today.total > 0 and math.floor(a.seconds * 100 / today.total + 0.5) or 0
       right(g, cols - 1, row, percent .. "%", "muted")
     end
   end

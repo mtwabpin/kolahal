@@ -5,14 +5,14 @@
 -- @title Your year
 -- @icon calendar_month
 -- @author Kolahal
--- @version 1.0
+-- @version 1.1
 -- @widget stat 2x1
 -- @page start
 -- @every 1h
 -- @uses usage, todos, notes, reminders, clipboard
 -- @option line on|off A line in the log on 31 December, when your year is ready
 -- @tags year, review, screen time, usage, summary
--- @requires 1.16.0
+-- @requires 1.25.0
 --
 -- Usage:
 --   gui year            the page, one card after another: swipe, or tap an arrow
@@ -56,11 +56,13 @@ local function noon(d)
 end
 local today = day(0)
 local function whole(n) return math.floor((tonumber(n) or 0) + 0.5) end
--- "3h 12m" of minutes; whole hours from 100 hours on.
-local function span(minutes)
-  if minutes >= 6000 then return whole(minutes / 60) .. "h" end
-  return fmt.duration(whole(minutes) * 60)
+-- "3h 12m" of seconds; whole hours from 100 hours on.
+local function span(seconds)
+  if seconds >= 360000 then return whole(seconds / 3600) .. "h" end
+  return fmt.duration(seconds)
 end
+-- The same for an average or a stretch, to the nearest minute.
+local function about(seconds) return span(whole(seconds / 60) * 60) end
 -- 3412 as "3,412".
 local function grouped(n)
   local text, k = tostring(whole(n)), nil
@@ -70,8 +72,18 @@ end
 local function count(n, one, many) return n .. " " .. (n == 1 and one or many) end
 
 db.exec("CREATE TABLE IF NOT EXISTS unlocks (day TEXT PRIMARY KEY, n INTEGER NOT NULL)")
-db.exec("CREATE TABLE IF NOT EXISTS minutes (day TEXT PRIMARY KEY, n INTEGER NOT NULL)")
-db.exec("CREATE TABLE IF NOT EXISTS hours (year INTEGER, hour INTEGER, n REAL NOT NULL, PRIMARY KEY (year, hour))")
+-- The screen time of each day and of each hour, in seconds. Up to 1.0 both were in minutes, the days in a table
+-- of that name: what was counted then is brought over once.
+if db.query("PRAGMA user_version")[1].user_version == 0 then
+  db.transaction(function()
+    db.exec("CREATE TABLE IF NOT EXISTS minutes (day TEXT PRIMARY KEY, n INTEGER NOT NULL)")
+    db.exec("CREATE TABLE IF NOT EXISTS hours (year INTEGER, hour INTEGER, n REAL NOT NULL, PRIMARY KEY (year, hour))")
+    db.exec("UPDATE minutes SET n = n * 60")
+    db.exec("UPDATE hours SET n = n * 60")
+    db.exec("ALTER TABLE minutes RENAME TO screen")
+    db.exec("PRAGMA user_version = 1")
+  end)
+end
 -- What was seen in each list: its number and the day it counts on, NULL for what was there before.
 db.exec("CREATE TABLE IF NOT EXISTS seen (list TEXT, id INTEGER, day TEXT, PRIMARY KEY (list, id))")
 
@@ -80,6 +92,15 @@ local function began(what, d)
   local key = "began." .. what
   if d and not store.get(key) then store.set(key, d) end
   return store.get(key)
+end
+
+-- What the store kept up to 1.0 has `minutes`, and its `perDay` is in minutes too. This makes seconds of both.
+local function inSeconds(kept)
+  if kept.minutes then
+    kept.seconds, kept.minutes = kept.minutes * 60, nil
+    if kept.perDay then kept.perDay = kept.perDay * 60 end
+  end
+  return kept
 end
 
 -- ---- The hourly look -----------------------------------------------------------------------------
@@ -106,10 +127,10 @@ end
 
 -- Screen time since the last look goes to the hours it took: a look more than two hours ago can't say which.
 local function keepHours(last)
-  if not last.minutes or now <= last.at or now - last.at > 7200 then return end
-  local n = grown("minutes", last.day, last.minutes)
+  if not last.seconds or now <= last.at or now - last.at > 7200 then return end
+  local n = grown("screen", last.day, last.seconds)
   if not n or n <= 0 then return end
-  n = math.min(n, (now - last.at) / 60)
+  n = math.min(n, now - last.at)
   local from = last.at
   while from < now do
     local d = os.date("*t", from)
@@ -120,13 +141,14 @@ local function keepHours(last)
   end
 end
 
--- The longest quiet stretch: from one look to a later one, with no unlock and no more screen time between.
+-- The longest quiet stretch: from one look to a later one, with no unlock between and no more than a minute and
+-- a half of screen time, which is a glance or two.
 local function keepQuiet()
-  local u, m = at("unlocks"), at("minutes")
+  local u, s = at("unlocks"), at("screen")
   if not u then return end
-  local quiet = json.decode(store.get("quiet") or "{}")
+  local quiet = inSeconds(json.decode(store.get("quiet") or "{}"))
   local still = quiet.at and now > quiet.at and grown("unlocks", quiet.day, quiet.unlocks) == 0
-    and (not quiet.minutes or not m or (grown("minutes", quiet.day, quiet.minutes) or 99) <= 1)
+    and (not quiet.seconds or not s or (grown("screen", quiet.day, quiet.seconds) or math.huge) <= 90)
   if still then
     local key = "quiet." .. date.year
     local best = json.decode(store.get(key) or "{}")
@@ -134,7 +156,7 @@ local function keepQuiet()
       store.set(key, json.encode({ from = quiet.at, to = now }))
     end
   else
-    store.set("quiet", json.encode({ at = now, day = today, unlocks = u, minutes = m }))
+    store.set("quiet", json.encode({ at = now, day = today, unlocks = u, seconds = s }))
   end
 end
 
@@ -193,19 +215,19 @@ local function keepLists()
 end
 
 local function look()
-  local last = json.decode(store.get("last") or "{}")
+  local last = inSeconds(json.decode(store.get("last") or "{}"))
   -- All the days there are the first time, then those since the last look.
   local days = 30
   if last.at then days = math.max(2, math.min(30, math.ceil((now - last.at) / DAY) + 1)) end
   keepDays("unlocks", device.unlocks(days))
-  local minutes = usage.days(days)
-  keepDays("minutes", minutes)
-  if minutes and #minutes > 0 then began("hours", today) end
+  local screen = usage.days(days)
+  keepDays("screen", screen)
+  if screen and #screen > 0 then began("hours", today) end
   if last.at then keepHours(last) end
   began("quiet", today)
   keepQuiet()
   keepLists()
-  store.set("last", json.encode({ at = now, day = today, minutes = minutes and at("minutes") or nil }))
+  store.set("last", json.encode({ at = now, day = today, seconds = screen and at("screen") or nil }))
 end
 look()
 
@@ -249,7 +271,7 @@ if Y == current then
       -- The months of this year, the one that began before it too. Each is named by its own first day.
       if r.to > noon(first) and r.from < noon(last) then
         rows[#rows + 1] = r
-        total, days = total + r.minutes, days + (r.to - r.from) / DAY
+        total, days = total + r.seconds, days + (r.to - r.from) / DAY
       end
     end
     if total > 0 then
@@ -263,6 +285,11 @@ if Y == current then
 else
   local kept = store.get("months." .. Y)
   months = kept and json.decode(kept) or nil
+  if months then
+    if months.rows[1].minutes then months.perDay = months.perDay * 60 end
+    for _, r in ipairs(months.rows) do inSeconds(r) end
+    for _, a in ipairs(months.top) do inSeconds(a) end
+  end
 end
 
 -- The hours, once a week was counted.
@@ -278,7 +305,7 @@ do
       for h = 0, 23 do hours.n[h] = 0 end
       for _, r in ipairs(rows) do hours.n[math.floor(r.hour)] = r.n / days end
       for h = 1, 23 do if hours.n[h] > hours.n[hours.top] then hours.top = h end end
-      if whole(hours.n[hours.top]) < 1 then hours = nil end
+      if hours.n[hours.top] < 30 then hours = nil end
     end
   end
 end
@@ -296,7 +323,7 @@ local function daysOf(name)
   end
   if out.n >= 14 and out.total > 0 then return out end
 end
-local screen, unlocks = daysOf("minutes"), daysOf("unlocks")
+local screen, unlocks = daysOf("screen"), daysOf("unlocks")
 
 -- The quiet stretch. A phone without a lock screen counts no unlocks, and then this says nothing.
 local quiet
@@ -341,7 +368,7 @@ local function sentence()
     if d > latest then latest = d end
   end
   if months then
-    add("spent about " .. span(months.perDay) .. " a day on my phone", months.since)
+    add("spent about " .. about(months.perDay) .. " a day on my phone", months.since)
     if months.top[1] then add("used " .. months.top[1].app .. " the most", months.topSince) end
   end
   -- The first part names the phone, those after it say "it".
@@ -351,7 +378,7 @@ local function sentence()
     if l.name == "todos" then add("finished " .. count(l.n, "to-do", "to-dos"), l.since) end
     if l.name == "notes" then add("wrote " .. count(l.n, "note", "notes"), l.since) end
   end
-  if quiet then add("once left " .. ((months or hours) and "it" or "my phone") .. " alone for " .. span((quiet.to - quiet.from) / 60), quiet.since) end
+  if quiet then add("once left " .. ((months or hours) and "it" or "my phone") .. " alone for " .. about(quiet.to - quiet.from), quiet.since) end
   if #parts == 0 then return nil end
   local all = parts[1]
   for i = 2, #parts do all = all .. (i == #parts and " and " or ", ") .. parts[i] end
@@ -369,13 +396,13 @@ local short = sentence()
 local facts = {}
 local function fact(label, value, since, icon) facts[#facts + 1] = { label = label, value = value, since = said(since), icon = icon } end
 if months then
-  fact("Screen time a day", "≈" .. span(months.perDay), months.since, "timer")
+  fact("Screen time a day", "≈" .. about(months.perDay), months.since, "timer")
   if months.top[1] then fact("Most used app", months.top[1].app, months.topSince, "apps") end
 end
 if hours then fact("Busiest hour", hourSpan(hours.top), hours.since, "schedule") end
 if screen then fact("Most screen time, " .. said(screen.most.day), span(screen.most.n), screen.since, "timer") end
 if unlocks then fact("Most unlocks, " .. said(unlocks.most.day), grouped(unlocks.most.n), unlocks.since, "lock_open") end
-if quiet then fact("Longest quiet stretch", span((quiet.to - quiet.from) / 60), quiet.since, "bedtime") end
+if quiet then fact("Longest quiet stretch", about(quiet.to - quiet.from), quiet.since, "bedtime") end
 for _, l in ipairs(lists) do fact(l.label, grouped(l.n), l.since, l.icon) end
 
 -- ---- The page, a step at a time ------------------------------------------------------------------
@@ -403,7 +430,7 @@ step("start", "Start", tostring(Y), starts)
 if months and #months.top > 0 then
   local rows = {}
   for i, a in ipairs(months.top) do
-    rows[i] = { title = a.app, app = a.pkg, trailing = "≈" .. span(a.minutes), range = { low = 0, high = math.max(1, whole(a.minutes)) } }
+    rows[i] = { title = a.app, app = a.pkg, trailing = "≈" .. span(a.seconds), range = { low = 0, high = math.max(1, a.seconds) } }
   end
   step("apps", "Apps", "The apps you used most", {
     { kind = "list", size = "4x4", title = "Most used", items = rows, footer = "Since " .. said(months.topSince) },
@@ -418,9 +445,9 @@ if months then
   end
   local cards = {}
   if #points == 1 then
-    cards[1] = { kind = "stat", size = "4x1", value = "≈" .. span(months.perDay), label = "Screen time a day", icon = "timer" }
+    cards[1] = { kind = "stat", size = "4x1", value = "≈" .. about(months.perDay), label = "Screen time a day", icon = "timer" }
   else
-    cards[1] = { kind = "chart", size = "4x4", style = "bars", value = "≈" .. span(months.perDay), label = "Screen time a day", points = points, labels = labels, texts = texts, min = 0,
+    cards[1] = { kind = "chart", size = "4x4", style = "bars", value = "≈" .. about(months.perDay), label = "Screen time a day", points = points, labels = labels, texts = texts, min = 0,
       footer = "Each month starts on the day shown",
       summary = "Screen time a day in each of the last " .. #points .. " months" }
   end
@@ -430,10 +457,10 @@ end
 if hours then
   local points, labels, texts = {}, {}, {}
   for h = 0, 23 do
-    points[h + 1], labels[h + 1], texts[h + 1] = whole(hours.n[h]), HOURS[h], span(hours.n[h])
+    points[h + 1], labels[h + 1], texts[h + 1] = whole(hours.n[h]), HOURS[h], about(hours.n[h])
   end
   step("hours", "Hours", "Your busiest hour", {
-    { kind = "chart", size = "4x4", style = "bars", value = hourSpan(hours.top), label = "About " .. span(hours.n[hours.top]) .. " then, each day",
+    { kind = "chart", size = "4x4", style = "bars", value = hourSpan(hours.top), label = "About " .. about(hours.n[hours.top]) .. " then, each day",
       points = points, labels = labels, texts = texts, min = 0, footer = "Since " .. said(hours.since),
       summary = "Screen time by hour of the day, the most from " .. hourSpan(hours.top) },
   })
@@ -454,7 +481,7 @@ if screen or unlocks then
   local points, labels, texts = {}, {}, {}
   for w = 1, 7 do
     local n = from7.week[w].sum / math.max(1, from7.week[w].n)
-    points[w], texts[w] = whole(n), screen and span(n) or tostring(whole(n))
+    points[w], texts[w] = whole(n), screen and about(n) or tostring(whole(n))
     labels[w] = os.date("%a", noon("2026-06-0" .. w)) -- 1 June 2026 was a Monday
   end
   cards[#cards + 1] = { kind = "chart", size = "4x4", style = "bars", title = screen and "Screen time by weekday" or "Unlocks by weekday",
@@ -464,7 +491,7 @@ end
 
 if quiet then
   step("quiet", "Quiet", "Your longest quiet stretch", {
-    { kind = "stat", size = "4x1", value = span((quiet.to - quiet.from) / 60), label = "or a little more, without the phone", icon = "bedtime", color = "info" },
+    { kind = "stat", size = "4x1", value = about(quiet.to - quiet.from), label = "or a little more, without the phone", icon = "bedtime", color = "info" },
     { kind = "list", items = { { title = "From", trailing = moment(quiet.from) }, { title = "To", trailing = moment(quiet.to) } },
       footer = "Counted since " .. said(quiet.since) },
   })

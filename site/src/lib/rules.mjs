@@ -1,4 +1,4 @@
-// Copied from mtwabpin/kolahal-scripts (1.25.0, 278c2dac9106), tools/rules.mjs, by scripts/copy-rules.mjs: change it there.
+// Copied from mtwabpin/kolahal-scripts (1.25.0, db43c987f24d), tools/rules.mjs, by scripts/copy-rules.mjs: change it there.
 // The rules a Kolahal script (Lua or JavaScript) or shader (AGSL) is checked by, as plain functions of its
 // text: no file system, no compiler, no dependencies. It runs in Node and in a browser.
 //
@@ -67,6 +67,11 @@ export const NEEDS = [
   ['wallpaper', /(?<![.\w])wallpaper\s*\.\s*set\b/],
   ['add', /(?<![.\w])(todos|notes|reminders)\s*\.\s*add\b/],
 ];
+// The most seconds a sleep takes, and a call of it with a plain number, the only one that can be told from the code to be
+// too long: `sleep(300)` is from before Kolahal 1.25.0, when it took milliseconds.
+const SLEEP_MAX = 5;
+const SLEEP_CALL = /(?<![.:\w$])sleep\s*\(\s*((?:\d[\d_]*(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?)\s*\)/g;
+const OWN_SLEEP = /\b(?:local|let|const|var|function)\s+sleep\b/;
 // As Kolahal's ScriptAccess.label: what the access switches are called, and on its page `header`, a status line's, and
 // `notify`, for a script that posts notifications.
 export const ACCESS_LABELS = {
@@ -1227,6 +1232,12 @@ function codeIssues(code, lang, api, uses) {
     if (uses.includes(use)) continue;
     const hit = call.exec(body);
     if (hit) add(lineAt(body, hit.index), `${hit[0].replace(/\s/g, '')} needs a \`${comment} @uses ${use}\` line`);
+  }
+  // A plugin that makes a sleep of its own counts as it likes.
+  if (!OWN_SLEEP.test(body)) {
+    for (const hit of body.matchAll(SLEEP_CALL)) {
+      if (Number(hit[1].replaceAll('_', '')) > SLEEP_MAX) add(lineAt(body, hit.index), `sleep takes seconds, up to ${SLEEP_MAX}: sleep(0.3) waits 300 ms`);
+    }
   }
   if (!uses.includes('files')) {
     for (const [index, what] of namedFiles(code, lang)) add(lineAt(code, index), `${what} needs a \`${comment} @uses files\` line`);

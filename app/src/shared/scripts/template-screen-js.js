@@ -1,12 +1,12 @@
 // @title Template: screen (JavaScript)
 // @desc A starting point for a full-screen screen of your own, in JavaScript: a line of text and a block that moves, a tap to change its color
 // @author Kolahal
-// @version 1.2
+// @version 1.3
 // @command
 // @usage
 // @uses tty
 // @tags template, screen, javascript
-// @requires 0.5.29
+// @requires 1.25.0
 //
 // The JavaScript version of template-screen. Run `template-screen-js`: a line of text in the
 // middle, and a block that goes back and forth under it. A tap or Space changes the block's color;
@@ -37,8 +37,8 @@ const HELP = "Tap or Space: color   Q: close";
 // The theme picks the real colors, so the screen reads in a light theme too.
 const COLORS = ["accent", "good", "warn", "info", "bad"];
 
-// The block crosses the screen in this many ms.
-const CROSS_MS = 1500;
+// The block crosses the screen in this many seconds.
+const CROSS = 1.5;
 
 // What the screen keeps between calls: the block's row, where it was drawn and in which color, the
 // color it has now, and the time of the last frame. A function of the spec can also keep things on
@@ -66,12 +66,13 @@ tty.screen({
   start: lay,
   // When the grid changes size (the phone turned, the font size changed). The grid is blank by then.
   resize: lay,
-  // For each frame. t is the time since the screen opened, in ms. The block's place comes from t,
-  // not from a count of frames, so it moves at the same speed however many frames come.
+  // For each frame. t is the time since the screen opened, in seconds with decimals. The block's
+  // place comes from t, not from a count of frames, so it moves at the same speed however many
+  // frames come.
   frame(g, t) {
     now = t;
     const width = Math.max(1, g.cols - 1);
-    const step = Math.floor((t * width) / CROSS_MS) % (2 * width);
+    const step = Math.floor((t * width) / CROSS) % (2 * width);
     const col = step <= width ? step : 2 * width - step;
     if (col === drawnCol && color === drawnColor) return;
     if (drawnCol !== null) g.put(drawnCol, row, " ");
@@ -92,6 +93,6 @@ tty.screen({
   },
   // When the screen closes, however it closes. What it draws doesn't show, but a line it logs does.
   stop() {
-    log(`The screen was open for ${Math.floor(now / 1000)} s`);
+    log(`The screen was open for ${Math.floor(now)} s`);
   },
 });

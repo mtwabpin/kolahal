@@ -1,12 +1,12 @@
 -- @title Startup sequence
 -- @desc A startup sequence typed out over the whole screen with facts from your phone
 -- @author Kolahal
--- @version 1.3
+-- @version 1.4
 -- @command
 -- @usage
 -- @uses tty, apps
 -- @tags screen, boot
--- @requires 0.5.29
+-- @requires 1.25.0
 --
 -- Run `tty-boot`: a startup sequence in the style of a Linux boot log is typed out line by line, each
 -- character passing through a few others before it settles, with an OK before each line. It takes 1.2
@@ -20,11 +20,11 @@
 -- Its app count (`@uses apps`) is of the apps a plugin may list: yours, and a work profile's, which it
 -- also counts apart. A private space's apps are never listed to a plugin.
 
--- It takes this long to type, in ms, and stays this much longer.
-local TYPE_MS, HOLD_MS = 900, 300
+-- It takes this long to type, in seconds, and stays this much longer.
+local TYPE, HOLD = 0.9, 0.3
 
 -- A character settles this long after it appears, and up to SETTLE_MORE more.
-local SETTLE, SETTLE_MORE = 80, 120
+local SETTLE, SETTLE_MORE = 0.08, 0.12
 
 -- What a character passes through: letters, digits, signs and half-width katakana, one cell each.
 local SIGNS = {}
@@ -68,18 +68,18 @@ local unlocks = device.unlocks()
 if unlocks > 0 then lines[#lines + 1] = "Counted " .. count(unlocks, "unlock") .. " today" end
 lines[#lines + 1] = "Reached the prompt"
 
--- A line's characters, each with when it appears and when it settles, in ms from the start. By
+-- A line's characters, each with when it appears and when it settles, in seconds from the start. By
 -- characters, not bytes: utf8.codes goes through a text one character at a time.
 local function characters(text, at)
   local list = {}
   for _, cp in utf8.codes(text) do
     local appears = at(#list + 1)
-    list[#list + 1] = { char = utf8.char(cp), appears = appears, settles = appears + SETTLE + math.random(0, SETTLE_MORE - 1) }
+    list[#list + 1] = { char = utf8.char(cp), appears = appears, settles = appears + SETTLE + math.random() * SETTLE_MORE }
   end
   return list
 end
 
--- The schedule: the characters come one after another, all of them over TYPE_MS. A line's tag
+-- The schedule: the characters come one after another, all of them over TYPE. A line's tag
 -- comes once all of the line is there.
 local total = 0
 for _, text in ipairs(lines) do total = total + utf8.len(text) end
@@ -87,11 +87,11 @@ local typed = 0
 local schedule = {}
 for i, text in ipairs(lines) do
   local from = typed
-  local line = { text = characters(text, function(n) return TYPE_MS * (from + n) // total end) }
+  local line = { text = characters(text, function(n) return TYPE * (from + n) / total end) }
   line.starts = line.text[1].appears
   typed = typed + utf8.len(text)
   if i > 1 then
-    local done = TYPE_MS * typed // total
+    local done = TYPE * typed / total
     line.tag = characters(TAG, function() return done end)
   end
   schedule[i] = line
@@ -141,6 +141,6 @@ tty.screen{
       end
     end
     -- Returning false closes the screen: the sequence ends by itself.
-    return t < TYPE_MS + HOLD_MS
+    return t < TYPE + HOLD
   end,
 }

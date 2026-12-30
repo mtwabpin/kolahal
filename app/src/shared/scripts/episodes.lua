@@ -5,11 +5,11 @@
 -- @title Episodes
 -- @icon live_tv
 -- @author Kolahal
--- @version 1.0
+-- @version 1.1
 -- @widget list 4x2
 -- @page list
 -- @tags series, tv, shows, seasons, watching, anime, podcast
--- @requires 1.16.0
+-- @requires 1.25.0
 --
 -- Usage:
 --   episodes                      the series you watch, each with its next episode
@@ -262,7 +262,7 @@ if tapped then
       -- The tick shows for a moment on the episode watched, then the row goes on to the next one.
       fillWidget(s, list)
       watch(s)
-      sleep(900)
+      sleep(0.9)
       return fillWidget(nil, list)
     end
     watch(s)

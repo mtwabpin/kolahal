@@ -1,12 +1,12 @@
 -- @title Matrix rain
 -- @desc Streams of characters fall down the whole screen
 -- @author Kolahal
--- @version 1.3
+-- @version 1.4
 -- @command
 -- @usage
 -- @uses tty
 -- @tags screen, matrix
--- @requires 0.5.29
+-- @requires 1.25.0
 --
 -- Run `tty-matrix`; a tap, a key or Back closes it. It is also an example of a plugin that draws the
 -- whole screen; template-screen is a short one to start your own from.
@@ -38,22 +38,22 @@ local streams, rows = {}, 0
 
 local function glyph() return GLYPHS[math.random(#GLYPHS)] end
 
--- The streams for the grid's size: one for every other column. Each waits up to `most` ms before
+-- The streams for the grid's size: one for every other column. Each waits up to 2 seconds before
 -- it starts. A stream keeps the characters it shows, by row, so it can draw them again in another
 -- style: a plugin can't read a cell back from the grid.
 local function lay(g)
   rows, streams = g.rows, {}
   for col = 0, g.cols - 1, 2 do
-    streams[#streams + 1] = { col = col, wait = math.random(0, 2000), chars = {} }
+    streams[#streams + 1] = { col = col, wait = math.random() * 2, chars = {} }
   end
 end
 
--- A new stream: it enters at the top on its first step, and moves a row every `period` ms.
+-- A new stream: it enters at the top on its first step, and moves a row every `period` seconds.
 local function begin(s)
   s.head = -1
   s.length = math.random(4, math.max(5, rows * 3 // 4))
   s.fade = s.length * 2 // 3
-  s.period = math.random(35, 119)
+  s.period = 0.035 + math.random() * 0.085
   s.elapsed = s.period
 end
 
@@ -91,7 +91,7 @@ local function step(g, s)
   -- Its tail has wiped the last row: the column waits for its next stream.
   if tail >= rows - 1 then
     s.head = nil
-    s.wait = math.random(0, 1500)
+    s.wait = math.random() * 1.5
   end
 end
 
@@ -115,16 +115,16 @@ tty.screen{
   start = lay,
   -- The grid is blank by now: the streams start over.
   resize = lay,
-  -- t is the time since the screen opened, dt the time since the last frame, both in ms. The
-  -- streams move by dt, not by frames, so they fall at the same speed however many frames come.
-  -- After a pause (Kolahal was behind another app) dt is long: it counts as 200 ms at most, so the
-  -- rain goes on where it was.
+  -- t is the time since the screen opened, dt the time since the last frame, both in seconds with
+  -- decimals. The streams move by dt, not by frames, so they fall at the same speed however many
+  -- frames come. After a pause (Kolahal was behind another app) dt is long: it counts as 0.2 seconds
+  -- at most, so the rain goes on where it was.
   --
   -- A frame has 50 ms: one that takes longer, 30 times in a row, closes the screen with an error.
   -- This one draws only the cells that change, a few for each stream. That is a few hundred calls
   -- on a tablet's 200 columns, well inside the limit.
   frame = function(g, t, dt)
-    dt = math.min(dt, 200)
+    dt = math.min(dt, 0.2)
     for _, s in ipairs(streams) do
       if not s.head then
         s.wait = s.wait - dt

@@ -66,8 +66,9 @@ tty.screen({
   start: lay,
   // When the grid changes size (the phone turned, the font size changed). The grid is blank by then.
   resize: lay,
-  // For each frame. t is the time since the screen opened, in seconds. The block's place comes
-  // from t, not from a count of frames, so it moves at the same speed however many frames come.
+  // For each frame. t is the time since the screen opened, in seconds with decimals. The block's
+  // place comes from t, not from a count of frames, so it moves at the same speed however many
+  // frames come.
   frame(g, t) {
     now = t;
     const width = Math.max(1, g.cols - 1);

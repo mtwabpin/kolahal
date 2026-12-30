@@ -1,12 +1,12 @@
 -- @title Steam locomotive
 -- @desc A steam locomotive crosses the whole screen, and it closes by itself
 -- @author Kolahal
--- @version 1.3
+-- @version 1.4
 -- @command
 -- @usage
 -- @uses tty
 -- @tags screen, sl, train
--- @requires 0.5.29
+-- @requires 1.25.0
 --
 -- Run `tty-sl`: a steam locomotive crosses the screen once, right to left, with smoke from its
 -- funnel, and the screen closes by itself. A tap, a key or Back closes it sooner. It is also an
@@ -17,8 +17,8 @@
 -- the same column. Text past an edge of the grid is cut off, so the train can drive in at the right
 -- and out at the left.
 
--- The train moves a cell to the left every 45 ms.
-local STEP_MS = 45
+-- The train moves a cell to the left every 0.045 seconds.
+local STEP = 0.045
 
 -- The engine faces left: its funnel, boiler and cab, then the tender. A backslash is written \\
 -- in a Lua string.
@@ -99,10 +99,10 @@ tty.screen{
   -- The train goes on from where it was, at its new height.
   resize = lay,
   frame = function(g, t, dt)
-    elapsed = elapsed + math.min(dt, 200)
+    elapsed = elapsed + math.min(dt, 0.2)
     local moved = steps == 0
-    while elapsed >= STEP_MS do
-      elapsed = elapsed - STEP_MS
+    while elapsed >= STEP do
+      elapsed = elapsed - STEP
       step()
       moved = true
     end

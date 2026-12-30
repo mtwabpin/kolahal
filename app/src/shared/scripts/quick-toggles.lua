@@ -3,11 +3,11 @@
 -- @icon toggle_on
 -- @desc Switches for Do Not Disturb and the work profile: a widget
 -- @author Kolahal
--- @version 1.3
+-- @version 1.4
 -- @widget toggles 4x1
 -- @uses dnd, work
 -- @tags dnd, do not disturb, work profile, switches
--- @requires 0.5.8
+-- @requires 1.25.0
 --
 -- Its widget, once you placed it on the widgets page, has a switch for Do Not Disturb, and one for
 -- the work profile when the phone has one. A tap on a switch runs this script with "dnd" or "work".
@@ -41,7 +41,7 @@ local function dndOn() return (device.dnd() or "off") ~= "off" end
 local function settled(done, seconds)
   for _ = 1, seconds * 4 do
     if done() then return true end
-    sleep(250)
+    sleep(0.25)
   end
   return done()
 end

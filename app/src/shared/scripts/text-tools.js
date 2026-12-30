@@ -5,13 +5,13 @@
 // @title Text tools
 // @icon match_case
 // @author Kolahal
-// @version 1.0
+// @version 1.1
 // @widget list 4x2
 // @page show
 // @share text
 // @uses clipboard
 // @tags text, words, count, case, capitals, sort, clipboard
-// @requires 1.16.0
+// @requires 1.25.0
 //
 // Usage:
 //   gui text-tools             the page: Paste a copied text, or Type a short one
@@ -219,7 +219,7 @@ if (cmd === "paste" && args.length === 1) {
 fillWidget(copied);
 // On the card, Copied shows for a moment, then the card is as before.
 if (copied && event && event.widget) {
-  await sleep(2000);
+  await sleep(2);
   fillWidget();
 }
 // The page shows for gui text-tools (show), a tap on the card's text and the page's own taps. A tap on the

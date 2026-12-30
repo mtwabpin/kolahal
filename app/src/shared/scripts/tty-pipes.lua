@@ -1,12 +1,12 @@
 -- @title Pipes
 -- @desc Pipes grow across the whole screen and turn at random
 -- @author Kolahal
--- @version 1.3
+-- @version 1.4
 -- @command
 -- @usage
 -- @uses tty
 -- @tags screen, pipes
--- @requires 0.5.29
+-- @requires 1.25.0
 --
 -- Run `tty-pipes`; a tap, a key or Back closes it. It is also an example of a plugin that draws the
 -- whole screen.
@@ -22,8 +22,8 @@
 
 local PIPES = 2
 
--- Each pipe grows a cell every 25 ms: 40 cells a second.
-local STEP_MS = 25
+-- Each pipe grows a cell every 0.025 seconds: 40 cells a second.
+local STEP = 0.025
 
 -- A pipe goes at least this many cells straight on, then turns at each cell with this chance.
 local MIN_STRAIGHT = 2
@@ -86,10 +86,10 @@ tty.screen{
   start = lay,
   resize = lay,
   frame = function(g, t, dt)
-    -- After a pause dt is long: it counts as 200 ms at most, 8 steps.
-    elapsed = elapsed + math.min(dt, 200)
-    while elapsed >= STEP_MS do
-      elapsed = elapsed - STEP_MS
+    -- After a pause dt is long: it counts as 0.2 seconds at most, 8 steps.
+    elapsed = elapsed + math.min(dt, 0.2)
+    while elapsed >= STEP do
+      elapsed = elapsed - STEP
       for _, p in ipairs(pipes) do grow(g, p) end
       drawn = drawn + PIPES
       if drawn >= cols * rows then

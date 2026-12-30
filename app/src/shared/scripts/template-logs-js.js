@@ -2,10 +2,10 @@
 // @icon terminal
 // @desc Every kind of line a plugin can log, each with the code that makes it, in JavaScript: copy what you need
 // @author Kolahal
-// @version 1.4
+// @version 1.5
 // @command
 // @tags template, javascript
-// @requires 0.5.0
+// @requires 1.25.0
 // @uses internet
 // @connects imgs.xkcd.com
 // @service xkcd
@@ -90,7 +90,7 @@ console.error("18 · console.error() logs an error line");
 const line = log(fmt.color("muted", "19 · Working…"));
 for (let step = 1; step <= 5; step++) {
   line.set(`19 · Step ${step} of 5`, fmt.bar(step, { max: 5 }));
-  await sleep(300);
+  await sleep(0.3);
 }
 line.set("19 · Done: line.set changed this line in place");
 

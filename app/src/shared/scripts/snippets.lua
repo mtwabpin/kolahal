@@ -5,13 +5,13 @@
 -- @title Snippets
 -- @icon content_paste
 -- @author Kolahal
--- @version 1.1
+-- @version 1.2
 -- @widget list 4x2
 -- @page list
 -- @uses clipboard
 -- @share text, link
 -- @tags clipboard, copy, paste, text, address, reply, template
--- @requires 1.24.0
+-- @requires 1.25.0
 --
 -- Usage:
 --   snippets                       the snippets, in the log
@@ -236,7 +236,7 @@ if word == "copy" and tapped then
   elseif event.widget and done then
     -- Copied shows for a moment, then the card is as before.
     fillWidget(s.id)
-    sleep(1500)
+    sleep(1.5)
     return fillWidget()
   end
   if done then return log("Copied " .. s.name) end
