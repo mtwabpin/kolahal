@@ -2,7 +2,7 @@
 // @icon ball
 // @desc Live football scores from one league: the team option's live match as its status line, to pin at the top of home; football live lists them all, gui football opens a page of the day's matches
 // @author Kolahal
-// @version 2.13
+// @version 2.14
 // @command
 // @usage [live|<team>|match [<team>] [<YYYYMMDD>]]
 // @widget versus 4x1
@@ -22,10 +22,10 @@
 // Talks to: site.api.espn.com, ESPN's scores. It isn't a documented API, so it can change without
 // notice.
 //
-// On its timer it looks in the league option for a live match of the team option and keeps its
-// score as its status line, the minutes played as the bar. Pin it (`plugin pin football`) and the
-// score shows at the top of home, fetched again every refresh seconds while home shows it. Once the
-// match ends, its result stays two hours. `football Arsenal` shows Arsenal's match in the league and
+// On its timer it looks in the league option for a live match of the team option (less often while
+// no match is due) and keeps its score as its status line, the minutes played as the bar. Pin it
+// (`plugin pin football`) and the score shows at the top of home, fetched again every refresh
+// seconds while home shows it. Once the match ends, its result stays two hours. `football Arsenal` shows Arsenal's match in the league and
 // follows it if it's on; `football live` lists the league's live matches.
 //
 // `football live` shows as a table (fmt.table), a match with a tag for how it stands (LIVE, FT,
@@ -256,16 +256,20 @@ function showMatch(event) {
 // "No live match" ("Next: ARS v CHE · Today 3:00 PM", up to 60 characters). It is kept with its kick-off,
 // so a run that fetched nothing (the widget's refresh) says it again until the match starts.
 const NEXT = "next" + slot;
+// Whose next match that is: the league and the team options.
+const FOLLOWS = `${league} ${(options.team || "any").trim().toLowerCase()}`;
 function rememberNext(list) {
   const team = (options.team || "any").trim();
   const now = Date.now() / 1000;
   const at = (e) => Date.parse(e.date) / 1000;
-  const coming = list.filter((e) => state(e) === "pre" && at(e) > now);
+  const coming = list.filter((e) => state(e) === "pre");
   const mine = team.toLowerCase() === "any" ? coming : matchesOf(coming, team);
-  const soonest = mine.sort((a, b) => at(a) - at(b))[0];
-  if (!soonest) return store.set(NEXT, null);
+  const soonest = mine.filter((e) => at(e) > now).sort((a, b) => at(a) - at(b))[0];
+  // One that should have begun and hasn't: it may at any time.
+  const looked = { for: FOLLOWS, looked: now, late: mine.some((e) => at(e) <= now) };
+  if (!soonest) return store.set(NEXT, JSON.stringify(looked));
   const text = `Next: ${homeAway(soonest).map(abbrOf).join(" v ")} · ${fmt.day(at(soonest))} ${fmt.clock(at(soonest))}`;
-  store.set(NEXT, JSON.stringify({ at: at(soonest), text: text.length > 60 ? `${text.slice(0, 59)}…` : text }));
+  store.set(NEXT, JSON.stringify({ ...looked, at: at(soonest), text: text.length > 60 ? `${text.slice(0, 59)}…` : text }));
 }
 // What rememberNext kept, while that match is still to come; else "".
 function nextText() {
@@ -275,6 +279,19 @@ function nextText() {
   } catch (e) {
     return "";
   }
+}
+
+// Whether a run on the timer can leave ESPN alone: the next match, as rememberNext kept it, isn't due yet, and none is late. After
+// six hours it looks again all the same, as a match may be moved, and after an hour while no match was listed.
+function nothingDue() {
+  let n;
+  try {
+    n = JSON.parse(store.get(NEXT) || "null");
+  } catch (e) {}
+  const now = Date.now() / 1000;
+  if (!n || n.for !== FOLLOWS || n.late || !(n.looked <= now)) return false;
+  if (n.at) return n.at > now && now - n.looked < 6 * 3600;
+  return now - n.looked < 3600;
 }
 
 // No match to follow: no status line, and its widget says so as an empty card, with the next match
@@ -338,6 +355,7 @@ const forWidget = !!event && event.name === "widget";
 if (!words) {
   // The timer: the followed match while it's on, then the team option's next live one. A failed
   // fetch leaves the pinned score as it was until the next run, without a line every 15 minutes.
+  if (event && event.name === "every" && !match && nothingDue()) return;
   try {
     const all = await matches();
     rememberNext(all);

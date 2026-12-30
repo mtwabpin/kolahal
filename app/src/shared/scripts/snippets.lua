@@ -5,13 +5,13 @@
 -- @title Snippets
 -- @icon content_paste
 -- @author Kolahal
--- @version 1.0
+-- @version 1.1
 -- @widget list 4x2
 -- @page list
 -- @uses clipboard
 -- @share text, link
 -- @tags clipboard, copy, paste, text, address, reply, template
--- @requires 1.16.0
+-- @requires 1.24.0
 --
 -- Usage:
 --   snippets                       the snippets, in the log
@@ -168,7 +168,7 @@ local function onePage(s, copied)
     title = s.name, subtitle = copied and "Copied" or length(s.text) .. " characters",
     cards = { { kind = "text", text = cut(s.text, 2000), caption = length(s.text) > 2000 and "The start of it: Copy takes it all" or nil } },
     buttons = {
-      { label = "Copy", icon = "content_copy", args = "copy " .. s.id .. " one" },
+      { label = "Copy", icon = "content_copy", args = "copy " .. s.id .. " one", main = true },
       { label = "Edit", icon = "edit", args = "edit " .. s.id .. " one", form = snippetForm(s) },
       { label = "Delete", icon = "delete", args = "rm " .. s.id, danger = true },
     },

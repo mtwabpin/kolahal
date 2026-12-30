@@ -5,7 +5,7 @@
 -- @title Battery life
 -- @icon battery
 -- @author Kolahal
--- @version 1.0
+-- @version 1.1
 -- @widget stat 2x1
 -- @page page
 -- @on charger, unplug, battery, unlock, screen-off
@@ -41,10 +41,11 @@ samples.add(event, now)
 
 local paged = started == "page" or (args or {})[1] == "page"
 -- An unlock happens a hundred times a day: with no card to fill and nothing to say, the run is over here.
-if started and not paged and not widget then return end
+local card = widget and allowed("widget")
+if started and not paged and not card then return end
 
 local facts = samples.facts(now)
-if widget then widget.show(cards.card(facts)) end
+if card then widget.show(cards.card(facts)) end
 
 if paged then
   local p = cards.page(facts, samples.days(now, 14), samples.charges(now, 20))

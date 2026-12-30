@@ -2,7 +2,7 @@
 // @icon cricket
 // @desc Live cricket scores: the team option's live match as its status line, to pin at the top of home; cricket live lists them all, gui cricket opens a page of every match
 // @author Kolahal
-// @version 2.11
+// @version 2.12
 // @command
 // @usage [live|<team>|match [<team>]]
 // @widget versus 4x1
@@ -267,16 +267,21 @@ const startText = (event) => {
 // under "No live match" ("Next: IND v AUS · Sat 13 Dec 9:30 AM", up to 60 characters). It is kept with
 // its start, so a run that fetched nothing (the widget's refresh) says it again until the match starts.
 const NEXT = "next" + slot;
+// Whose next match that is: the team option.
+const FOLLOWS = (options.team || "any").trim().toLowerCase();
 function rememberNext(list) {
   const team = (options.team || "any").trim();
   const now = Date.now() / 1000;
-  const coming = list.filter((m) => state(m.event) === "pre" && (startsAt(m.event) ?? 0) > now);
+  const coming = list.filter((m) => state(m.event) === "pre");
   const mine = team.toLowerCase() === "any" ? coming.filter((m) => international(m.event)) : matchesOf(coming, team);
-  const soonest = mine.sort((a, b) => startsAt(a.event) - startsAt(b.event))[0];
-  if (!soonest) return store.set(NEXT, null);
+  const at = (m) => startsAt(m.event) ?? 0;
+  const soonest = mine.filter((m) => at(m) > now).sort((a, b) => at(a) - at(b))[0];
+  // One that should have begun and hasn't: it may at any time.
+  const looked = { for: FOLLOWS, looked: now, late: mine.some((m) => at(m) <= now) };
+  if (!soonest) return store.set(NEXT, JSON.stringify(looked));
   const sides = teams(soonest.event).slice(0, 2).map((c) => (c.team && (c.team.abbreviation || c.team.shortDisplayName)) || "?");
   const text = `Next: ${sides.join(" v ")} · ${startText(soonest.event)}`;
-  store.set(NEXT, JSON.stringify({ at: startsAt(soonest.event), text: text.length > 60 ? `${text.slice(0, 59)}…` : text }));
+  store.set(NEXT, JSON.stringify({ ...looked, at: startsAt(soonest.event), text: text.length > 60 ? `${text.slice(0, 59)}…` : text }));
 }
 // What rememberNext kept, while that match is still to come; else "".
 function nextText() {
@@ -286,6 +291,19 @@ function nextText() {
   } catch (e) {
     return "";
   }
+}
+
+// Whether a run on the timer can leave ESPN alone: the next match, as rememberNext kept it, isn't due yet, and none is late. After
+// six hours it looks again all the same, as a match may be moved, and after an hour while no match was listed.
+function nothingDue() {
+  let n;
+  try {
+    n = JSON.parse(store.get(NEXT) || "null");
+  } catch (e) {}
+  const now = Date.now() / 1000;
+  if (!n || n.for !== FOLLOWS || n.late || !(n.looked <= now)) return false;
+  if (n.at) return n.at > now && now - n.looked < 6 * 3600;
+  return now - n.looked < 3600;
 }
 
 // A card with no match: the icon and [words], and under them the next match when it's known.
@@ -359,6 +377,7 @@ const forWidget = !!event && event.name === "widget";
 if (!words) {
   // The timer: the followed match while it's on, then the team option's next live one. A failed
   // fetch leaves the pinned score as it was until the next run, without a line every 15 minutes.
+  if (event && event.name === "every" && !match && nothingDue()) return;
   try {
     if (match && !match.ended) return await update(match);
     // The matches to come first, so an ended match's card that goes empty here knows the next one.
