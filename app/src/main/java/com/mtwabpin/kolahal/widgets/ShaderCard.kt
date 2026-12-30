@@ -22,14 +22,19 @@ data class ShaderPicture(
     val lines: List<String> = emptyList(),
     val dark: Boolean? = null,
     val time: Float? = null,
+    /** A passage of several lines, such as a quote. */
+    val text: String? = null,
+    /** Whether [text] may take the room from the lock screen's clock down, not only the lower part. */
+    val tall: Boolean = false,
 ) {
     companion object {
         const val MAX_LINES = 4
+        const val MAX_TEXT = 2_000
 
         /** The latest moment, in seconds: an hour. */
         const val MAX_TIME = 3_600f
 
-        val FIELDS = listOf("shader", "params", "data", "value", "label", "caption", "lines", "dark", "time")
+        val FIELDS = listOf("shader", "params", "data", "value", "label", "caption", "lines", "dark", "time", "text", "tall")
     }
 }
 

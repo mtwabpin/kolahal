@@ -710,6 +710,9 @@ object WidgetParser {
         val t = Table(raw, "", "no field", ShaderPicture.FIELDS, text, { it }, prefix = "shader.picture: ")
         val lines = t.list("lines", "texts").orEmpty()
         if (lines.size > ShaderPicture.MAX_LINES) t.fail("lines has ${lines.size} lines: give ${ShaderPicture.MAX_LINES} at most")
+        val passage = t.text("text", ShaderPicture.MAX_TEXT, lines = true, styled = true)
+        val tall = t.flag("tall")
+        if (tall && passage == null) t.fail("tall is for a text: give text too")
         return ShaderPicture(
             shader = t.shaderName(),
             params = t.shaderParams(),
@@ -720,6 +723,8 @@ object WidgetParser {
             lines = t.linesOf("lines", lines, ShaderPicture.MAX_LINES, MAX_CAPTION).filter { StyledText.plain(it).isNotBlank() },
             dark = t.flagOrNull("dark"),
             time = t.number("time", "a number of seconds")?.toFloat()?.coerceIn(0f, ShaderPicture.MAX_TIME),
+            text = passage,
+            tall = tall,
         )
     }
 

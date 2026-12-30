@@ -48,6 +48,50 @@ class PictureWordsTest {
         assertEquals("no smaller than this: the line then ends in …", PictureWords.VALUE_LEAST * scale, size(40))
     }
 
+    /** A passage is as large as it fits, in steps of a half. */
+    @Test
+    fun aPassageTakesTheLargestSizeThatFits() {
+        fun size(limit: Float, most: Float = 100f) = PictureWords.textSize(most) { it <= limit }
+        assertEquals("a short one isn't larger than this", 25f, size(200f))
+        assertEquals(20.5f, size(20.9f))
+        assertEquals("a long word holds it back", 17f, size(200f, most = 17.4f))
+        assertEquals(14f, size(14f))
+        assertEquals("a word too long even for the smallest is broken there", 14f, size(200f, most = 9f))
+        assertEquals("too long at every size", null, size(13f))
+    }
+
+    /** One too long for its room ends at a whole sentence, with … after it. */
+    @Test
+    fun aPassageTooLongEndsAtAWholeSentence() {
+        val text = "It is not down in any map. True places never are! So we go on, and look for them."
+        fun cut(end: Int, of: String = text) = PictureWords.cut(of, end).let { PictureWords.ended(of.take(it) + "…", of, it) }
+        assertEquals("It is not down in any map. True places never are! …", cut(60))
+        assertEquals("the sentence that just fits stays", "It is not down in any map. True places never are! …", cut(49))
+        assertEquals("It is not down in any map. …", cut(48))
+        assertEquals("with no sentence's end in the second half, a whole word", "It is not down in…", cut(17))
+        assertEquals("half a word goes", "It is not down…", cut(16))
+        assertEquals("a comma before the … goes", "One, two…", cut(9, "One, two, three, four"))
+        assertEquals("It is so. …", cut(12, "It is so.\n\nThen it was not."))
+        assertEquals("letters without spaces", "我".repeat(20) + "…", cut(20, "我".repeat(50)))
+        // Each cut is shorter than the last, down to nothing: the drawing ends.
+        for (end in text.length - 1 downTo 1) assertTrue("$end", PictureWords.cut(text, end) in 1..end)
+    }
+
+    @Test
+    fun aLineBreaksBetweenWords() {
+        assertEquals(listOf("Such", "are", "thy", "thoughts."), PictureWords.pieces("Such are\nthy  thoughts."))
+        assertTrue("no spaces, and still many pieces", PictureWords.pieces("我去森林是因为").size > 3)
+        assertEquals(emptyList<String>(), PictureWords.pieces(" "))
+    }
+
+    /** Under the clock, and clear of the padlock, at both of the sizes Android shows it. */
+    @Test
+    fun aPassagesRoomIsUnderTheClock() {
+        assertTrue(PictureWords.TALL_TOP < PictureWords.TEXT_TOP)
+        assertTrue("the clock ends at a quarter", 0.5f + (PictureWords.TALL_TOP - 0.5f) * PictureWords.ZOOM >= 0.25f)
+        assertTrue(PictureWords.TEXT_TOP < 1f - PictureWords.BOTTOM)
+    }
+
     /** Each role is one of the colors a shader has, which the picture is made with. */
     @Test
     fun eachColorRoleHasItsColor() {

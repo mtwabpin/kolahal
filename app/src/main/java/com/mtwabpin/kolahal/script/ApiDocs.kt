@@ -586,6 +586,8 @@ object ApiDocs {
                 f("label", "The line under it, up to ${WidgetParser.MAX_LABEL} characters"),
                 f("caption", "A small line under that, up to ${WidgetParser.MAX_CAPTION} characters"),
                 f("lines", "Up to ${ShaderPicture.MAX_LINES} more small lines, up to ${WidgetParser.MAX_CAPTION} characters each"),
+                f("text", "A passage such as a quote, up to ${ShaderPicture.MAX_TEXT} characters, in serif letters as large as fit. One that is still too long ends at a whole sentence, with …. Needs Kolahal 1.26.0"),
+                f("tall", "true lets text take the room from the lock screen's clock down, for a long one. Without it, the lower part. Needs Kolahal 1.26.0"),
                 f("dark", "true for the theme's dark colors, false for its light ones. Without it, as the theme is now"),
                 f("time", "The moment of the shader's clock, in seconds. Without it, the shader's own"),
                 f("file", "What it gives: the picture, a PNG of this run only, for wallpaper.set"),

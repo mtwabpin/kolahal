@@ -293,6 +293,11 @@ class WidgetKindsParserTest {
         assertTrue(wrong().startsWith("shader.picture: shader is needed"))
         assertTrue(wrong("shader" to "pond", "size" to "4x4").startsWith("shader.picture: "))
         assertEquals("shader.picture: lines has 5 lines: give 4 at most", wrong("shader" to "pond", "lines" to List(5) { "a" }))
+        val passage = WidgetParser.picture(mapOf("shader" to "pond", "text" to " One.\r\n\nTwo s3cret. ", "tall" to true), clean)
+        assertEquals(ShaderPicture("pond", text = "One.\n\nTwo •••.", tall = true), passage)
+        assertEquals(ShaderPicture.MAX_TEXT, WidgetParser.picture(mapOf("shader" to "pond", "text" to "a".repeat(3_000)), clean).text!!.length)
+        assertEquals("shader.picture: tall is for a text: give text too", wrong("shader" to "pond", "tall" to true, "text" to " "))
+        assertTrue(wrong("shader" to "pond", "text" to "a", "tall" to "yes").startsWith("shader.picture: tall must be true or false"))
     }
 
     @Test

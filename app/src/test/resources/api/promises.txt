@@ -54,6 +54,7 @@
 0.5.17 shader.play: seconds
 1.15.0 shader.redraw
 1.15.0 shader.picture: shader, params, data, value, label, caption, lines, dark, time, file, size
+1.26.0 shader.picture: text, tall
 0.5.17 tty
 0.5.17 tty.screen: fps, title, start, frame, key, tap, resize, stop, g.cols, g.rows, g.put, g.fill, g.clear, g.box, g.bar, style
 0.1.0 sleep

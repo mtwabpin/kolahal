@@ -1303,6 +1303,8 @@ under the lock screen's clock, and clear of its padlock and shortcuts at the bot
 | `label` | text, up to 60 | The line under it. |
 | `caption` | text, up to 60 | A small line under that. |
 | `lines` | up to 4 texts, up to 60 each | More small lines. A fifth is an error. |
+| `text` | text, up to 2000, with line breaks | A passage, such as a quote: in the phone's serif font, as large as its room lets it be. Kolahal 1.26.0. |
+| `tall` | true or false | `true` lets a `text` take the room from the lock screen's clock down, not only the lower part. Kolahal 1.26.0. |
 | `dark` | true or false | With the theme's dark or light colors. Without it, as the theme is now. |
 | `time` | seconds, 0 to 3600 | The moment of the shader's clock. Without it, the shader's own. |
 
@@ -1313,6 +1315,12 @@ under the lock screen's clock, and clear of its padlock and shortcuts at the bot
   clock is over it, and the padlock and the shortcuts are under the words.
 - Android may show a wallpaper enlarged by a tenth, about its center. The words leave room for that: keep what matters in
   your shader a tenth of the width away from the sides.
+- A `text` starts at 55% of the height. With `tall` its room starts at 28%, and a short one stands in the middle of it. The
+  `caption` and the `lines` go under it, such as the book and its author. It gets smaller until it fits, down to about the
+  size of a small label. One that is still too long, past about 250 characters, or about 800 with `tall`, ends at a whole
+  sentence with "…" after it.
+- A Pixel can show a large clock in the middle of its lock screen, over the words. With the small clock, chosen in the
+  phone's Wallpaper & style, they are clear of it.
 - For the home screen, draw the picture again without words, and give both to `wallpaper.set`:
   `wallpaper.set(lock.file, { home = home.file })`.
 - `fmt.mono` in the `label`, the `caption` and the `lines` is JetBrains Mono, as the value is, whatever font is chosen in
@@ -1323,7 +1331,7 @@ under the lock screen's clock, and clear of its padlock and shortcuts at the bot
 - So is a shader that stopped Kolahal while its picture was drawn. It is drawn again when its code changes, or once you turn a
   shader on.
 - It needs no permission. `wallpaper.set` has its own.
-- Needs Kolahal 1.15.0. A plugin that uses it has `@requires 1.15.0`.
+- Needs Kolahal 1.15.0. A plugin that uses it has `@requires 1.15.0`, and one that gives a `text` has `@requires 1.26.0`.
 
 <Tabs syncKey="lang">
 <TabItem label="Lua">

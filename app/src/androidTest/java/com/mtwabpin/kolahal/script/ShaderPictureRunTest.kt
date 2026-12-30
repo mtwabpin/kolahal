@@ -99,6 +99,45 @@ class ShaderPictureRunTest {
         }
     }
 
+    /**
+     * A passage and the small lines under it stay in their room, whatever its length, and take most of it when it is long.
+     * With `tall` that room starts right under the clock, and a short one stands in the middle of it.
+     */
+    @Test
+    fun aPassageStaysInItsRoom() {
+        val ground = 0xFF000000.toInt()
+        val colors = listOf("fg", "dim", "accent").associateWith { 0xFFFFFFFF.toInt() } + ("bg" to ground)
+        fun rows(text: String, tall: Boolean): IntRange {
+            val picture = Bitmap.createBitmap(1080, 2400, Bitmap.Config.ARGB_8888).apply { eraseColor(ground) }
+            val asked = ShaderPicture("pond", text = text, tall = tall, lines = listOf("Walden", "Henry David Thoreau"))
+            PluginPicture.words(Canvas(picture), 1080, 2400, asked, colors, PluginPicture.fonts.get(context))
+            val row = IntArray(1080)
+            val ink = (0 until 2400).filter { y ->
+                picture.getPixels(row, 0, 1080, 0, y, 1080, 1)
+                row.any { Color.red(it) >= 64 }.also { some -> if (some) assertTrue("its sides at $y", (row.take(80) + row.takeLast(80)).none { Color.red(it) >= 64 }) }
+            }
+            picture.recycle()
+            return ink.first()..ink.last()
+        }
+        val sentence = "I went to the woods because I wished to live deliberately. "
+        for (tall in listOf(false, true)) {
+            val room = (2400 * if (tall) PictureWords.TALL_TOP else PictureWords.TEXT_TOP).toInt()..(2400 * (1 - PictureWords.BOTTOM)).toInt()
+            for (times in listOf(1, 3, 6, 12, 33)) {
+                val ink = rows(sentence.repeat(times).trim(), tall)
+                assertTrue("$times, tall $tall: $ink in $room", ink.first >= room.first && ink.last <= room.last)
+                if (times >= 12) assertTrue("$times, tall $tall: $ink fills $room", ink.last - ink.first > 0.8f * (room.last - room.first))
+            }
+            val short = rows("Our life is frittered away by detail.", tall)
+            if (tall) assertEquals("in the middle", (room.first + room.last) / 2f, (short.first + short.last) / 2f, 40f)
+            else assertTrue("at the top: $short in $room", short.first - room.first < 60)
+        }
+        // A language without spaces between words, and one word longer than a line.
+        for (text in listOf("我到林中去因为我希望谨慎地生活".repeat(20), "a".repeat(120))) {
+            val ink = rows(text, false)
+            assertTrue("$ink", ink.first >= (2400 * PictureWords.TEXT_TOP).toInt() && ink.last <= (2400 * (1 - PictureWords.BOTTOM)).toInt())
+        }
+    }
+
     @Test
     fun aPictureIsAsLargeAsTheScreenAndHasItsWords() {
         assumeTrue("shaders need Android 13", shaders)

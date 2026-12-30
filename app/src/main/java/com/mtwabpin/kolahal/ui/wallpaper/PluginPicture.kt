@@ -46,6 +46,7 @@ import com.mtwabpin.kolahal.ui.theme.MaterialYouPalettes
 import com.mtwabpin.kolahal.ui.theme.Palettes
 import com.mtwabpin.kolahal.widgets.ShaderCard
 import com.mtwabpin.kolahal.widgets.ShaderPicture
+import java.text.BreakIterator
 
 /**
  * The picture of `shader.picture`: one frame of a shader at the size of the phone's screen, with a few words over its
@@ -79,7 +80,7 @@ internal object PluginPicture {
             PictureResult.OutOfMemory -> return Result.Refused("there isn't enough memory for the picture")
             PictureResult.TooLarge -> return Result.Refused("this phone can't draw a picture of $width × $height")
         }
-        if (listOfNotNull(asked.value, asked.label, asked.caption).isEmpty() && asked.lines.isEmpty()) return Result.Drawn(scene)
+        if (listOfNotNull(asked.value, asked.label, asked.text, asked.caption).isEmpty() && asked.lines.isEmpty()) return Result.Drawn(scene)
         val picture = try {
             scene.copy(Bitmap.Config.ARGB_8888, true)
         } catch (_: OutOfMemoryError) {
@@ -134,6 +135,9 @@ internal object PluginPicture {
      * The words, from the foot up: their places are parts of the screen, so they look the same on every phone. The value is
      * large, in the bold one of [fonts], and gets smaller until it fits on its line. Each line's first letter is on one edge. Under them the picture fades to its page's color a little, so
      * they read over any scene.
+     *
+     * With a [ShaderPicture.text] they start at the top of their room, or stand in the middle of it where it is tall: the
+     * text is as large as what the others leave of the room lets it be ([PictureWords.textSize]).
      */
     internal fun words(canvas: Canvas, width: Int, height: Int, asked: ShaderPicture, colors: Map<String, Int>, fonts: Fonts) {
         val scale = PictureWords.scale(width, height)
@@ -149,16 +153,21 @@ internal object PluginPicture {
 
         class Block(val layout: StaticLayout, val gap: Float, val shift: Float)
 
+        fun block(layout: StaticLayout, gap: Float): Block {
+            val ink = if (layout.getParagraphDirection(0) == Layout.DIR_RIGHT_TO_LEFT) 0 else inkStart(layout.getLineBottom(0)) { layout.draw(it) }
+            return Block(layout, gap * scale, -ink.toFloat())
+        }
+
         fun block(text: String, paint: TextPaint, lines: Int, spacing: Float, gap: Float, regular: Typeface = fonts.regular): Block {
             val styled = styled(text, colors, regular, fonts.bold)
             val layout =
                 StaticLayout.Builder.obtain(styled, 0, styled.length, paint, room)
                     .setAlignment(Layout.Alignment.ALIGN_NORMAL).setMaxLines(lines).setEllipsize(TextUtils.TruncateAt.END)
                     .setLineSpacing(0f, spacing).setIncludePad(false).build()
-            val ink = if (layout.getParagraphDirection(0) == Layout.DIR_RIGHT_TO_LEFT) 0 else inkStart(layout.getLineBottom(0)) { layout.draw(it) }
-            return Block(layout, gap * scale, -ink.toFloat())
+            return block(layout, gap)
         }
 
+        val passage = asked.text
         val blocks = ArrayList<Block>()
         asked.value?.let { value ->
             val paint = paint(PictureWords.VALUE, 700, colors.getValue("accent")).apply {
@@ -169,16 +178,26 @@ internal object PluginPicture {
             blocks += block(value, paint, 1, 1f, 0f, regular = fonts.bold)
         }
         asked.label?.let { blocks += block(it, paint(PictureWords.LABEL, 500, fg), 2, 1.1f, PictureWords.LABEL_GAP) }
-        // The first small line in the text's color, those after it quieter.
+        val over = blocks.size
+        // The first small line in the text's color, those after it quieter. Under a passage they are all quieter than it.
         (listOfNotNull(asked.caption) + asked.lines).forEachIndexed { i, line ->
-            blocks += block(line, paint(PictureWords.SMALL, 400, if (i == 0) fg else dim), if (i == 0 && asked.caption != null) 2 else 1, 1.2f, if (i == 0) 5f else 2f)
+            val size = if (passage == null) PictureWords.SMALL else PictureWords.SMALL_UNDER_TEXT
+            val gap = if (i > 0) 2f else if (passage == null) 5f else PictureWords.UNDER_TEXT
+            blocks += block(line, paint(size, 400, if (i == 0 && passage == null) fg else dim), if (i == 0 && asked.caption != null) 2 else 1, 1.2f, gap)
+        }
+        val foot = height * (1f - PictureWords.BOTTOM)
+        val top = height * if (asked.tall) PictureWords.TALL_TOP else PictureWords.TEXT_TOP
+        if (passage != null) {
+            val paint = paint(PictureWords.TEXT, 400, fg).apply { typeface = Typeface.SERIF }
+            val gap = if (over == 0) 0f else PictureWords.OVER_TEXT
+            val left = foot - top - gap * scale - blocks.sumOf { it.layout.height + it.gap.toDouble() }.toFloat()
+            blocks.add(over, block(passage(passage, paint, room, left, scale) { styled(it, colors, fonts.regular, fonts.bold) }, gap))
         }
         val tall = blocks.withIndex().sumOf { (i, b) -> b.layout.height + if (i == 0) 0.0 else b.gap.toDouble() }.toFloat()
-        val foot = height * (1f - PictureWords.BOTTOM)
-        var y = foot - tall
+        var y = if (passage == null) foot - tall else if (asked.tall) top + (foot - top - tall) / 2 else top
         val bg = colors.getValue("bg") and 0x00FFFFFF
         val from = y - PictureWords.FADE * scale
-        val fade = Paint().apply { shader = LinearGradient(0f, from, 0f, foot, bg, bg or (PictureWords.FADE_ALPHA shl 24), Shader.TileMode.CLAMP) }
+        val fade = Paint().apply { shader = LinearGradient(0f, from, 0f, if (passage == null) foot else y, bg, bg or (PictureWords.FADE_ALPHA shl 24), Shader.TileMode.CLAMP) }
         canvas.drawRect(0f, from, width.toFloat(), height.toFloat(), fade)
         blocks.forEachIndexed { i, b ->
             if (i > 0) y += b.gap
@@ -188,6 +207,42 @@ internal object PluginPicture {
             canvas.restore()
             y += b.layout.height
         }
+    }
+
+    /**
+     * [text] laid out in [paint]'s letters, [room] px wide and at most [tall] px high: as large as it fits. One too long for
+     * the smallest size has its lines closer together, and if that isn't enough it ends early, after a whole sentence
+     * ([PictureWords.cut]). [styled] gives it its styles.
+     */
+    private fun passage(text: String, paint: TextPaint, room: Int, tall: Float, scale: Float, styled: (String) -> CharSequence): StaticLayout {
+        // What a font calls its height differs from one to another, so the lines' distance is by the letters' size.
+        val own = paint.fontMetrics.run { descent - ascent } / paint.textSize
+        var spacing = maxOf(PictureWords.TEXT_LINE / own, 1f)
+
+        // Balanced lines, so the last one isn't a single word.
+        fun layout(text: String): StaticLayout {
+            val styled = styled(text)
+            return StaticLayout.Builder.obtain(styled, 0, styled.length, paint, room).setAlignment(Layout.Alignment.ALIGN_NORMAL)
+                .setBreakStrategy(Layout.BREAK_STRATEGY_BALANCED).setLineSpacing(0f, spacing).setIncludePad(false).build()
+        }
+
+        val plain = StyledText.plain(text)
+        // No size breaks a word in two that a smaller one keeps whole.
+        val widest = PictureWords.pieces(plain).maxOfOrNull { paint.measureText(it) } ?: 0f
+        val size = PictureWords.textSize(if (widest > room) PictureWords.TEXT * room / widest else PictureWords.TEXT) {
+            paint.textSize = it * scale
+            layout(text).height <= tall
+        }
+        paint.textSize = (size ?: PictureWords.TEXT_LEAST) * scale
+        if (size == null) spacing = 1f
+        var laid = layout(text)
+        var end = laid.getLineEnd((0 until laid.lineCount).lastOrNull { laid.getLineBottom(it) <= tall } ?: 0)
+        while (laid.height > tall && end > 0) {
+            end = PictureWords.cut(plain, end)
+            laid = layout(PictureWords.ended(StyledText.take(text, end + 1), plain, end))
+            end--
+        }
+        return laid
     }
 
     /** The app's JetBrains Mono. */
@@ -266,6 +321,22 @@ internal object PictureWords {
     const val LABEL = 18f
     const val SMALL = 12f
 
+    /** The sizes a passage can have, in steps of a half, and the small lines' under one. */
+    const val TEXT = 25f
+    const val TEXT_LEAST = 14f
+    const val SMALL_UNDER_TEXT = 14f
+
+    /** How far a passage's lines are apart, by the size of its letters. */
+    const val TEXT_LINE = 1.36f
+
+    /** The room over a passage and under it. */
+    const val OVER_TEXT = 8f
+    const val UNDER_TEXT = 14f
+
+    /** Where the words start that have a passage, as a part of the height: in the lower part, or right under the clock. */
+    const val TEXT_TOP = 0.55f
+    const val TALL_TOP = 0.28f
+
     /**
      * The part of the picture's height left free under the words, for the lock screen's padlock and shortcuts. At [ZOOM]
      * their foot is seen at 80% of the screen's height, and a Pixel's padlock has its middle at 88%.
@@ -291,6 +362,53 @@ internal object PictureWords {
     /** The value's text size in px: [VALUE], or what lets a line that is [wide] px at that size fit in [room], but [VALUE_LEAST] at the least. */
     fun valueSize(wide: Float, room: Int, scale: Float): Float =
         if (wide <= room) VALUE * scale else maxOf(VALUE * scale * room / wide * 0.98f, VALUE_LEAST * scale)
+
+    /**
+     * The largest size of a passage, [most] at the most, at which it [fits], or null when it doesn't at [TEXT_LEAST]: a
+     * size that fits means that every smaller one does.
+     */
+    fun textSize(most: Float, fits: (Float) -> Boolean): Float? {
+        if (!fits(TEXT_LEAST)) return null
+        var low = 0
+        var high = ((minOf(most, TEXT) - TEXT_LEAST) * 2).toInt().coerceAtLeast(0)
+        while (low < high) {
+            val size = (low + high + 1) / 2
+            if (fits(TEXT_LEAST + size / 2f)) low = size else high = size - 1
+        }
+        return TEXT_LEAST + low / 2f
+    }
+
+    /** [text] in the pieces that a line may break between: words, or single letters where a language writes no spaces. */
+    fun pieces(text: String): List<String> {
+        val breaks = BreakIterator.getLineInstance().apply { setText(text) }
+        return generateSequence(breaks.first()) { breaks.next().takeIf { it != BreakIterator.DONE } }
+            .zipWithNext { from, to -> text.substring(from, to).trimEnd() }.filter { it.isNotEmpty() }.toList()
+    }
+
+    /**
+     * How many of the first [end] characters of [text] stay when no more fit: up to the last whole sentence in them, or the
+     * last whole word when that sentence would leave less than half.
+     */
+    fun cut(text: String, end: Int): Int {
+        if (end >= text.length) return text.trimEnd().length
+        fun upTo(at: Int) = text.substring(0, at.coerceAtLeast(0)).trimEnd().length
+
+        // A piece has the blanks after it: the one that ends past [end] may fit without them.
+        fun last(breaks: BreakIterator): Int {
+            breaks.setText(text)
+            return upTo(breaks.following(end)).takeIf { it in 1..end } ?: upTo(if (breaks.isBoundary(end)) end else breaks.preceding(end))
+        }
+        val sentence = last(BreakIterator.getSentenceInstance())
+        if (sentence > end / 2) return sentence
+        val word = text.substring(0, last(BreakIterator.getWordInstance())).trimEnd { !it.isLetterOrDigit() }.length
+        return if (word > 0) word else end
+    }
+
+    /** [taken], the first [end] characters of [text] with "…" after them: the "…" stands apart from a sentence's end. */
+    fun ended(taken: String, text: String, end: Int): String {
+        val at = taken.lastIndexOf('…')
+        return if (at < 0 || end !in 1..text.length || text[end - 1].isLetterOrDigit()) taken else taken.replaceRange(at, at + 1, " …")
+    }
 
     /** The name of a color role in a shader's colors ([ShaderMeta.COLORS]). */
     fun colorName(role: StyledText.ColorRole): String = when (role) {

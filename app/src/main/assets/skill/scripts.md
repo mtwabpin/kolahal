@@ -191,18 +191,18 @@ local rows = db.query("SELECT day, kg FROM weight WHERE kg > ? ORDER BY day", { 
 
 | Call | What it does |
 | --- | --- |
-| `todos.list()` | → `[{ id, text, done, pinned, tags, description, due, allDay }]`, up to 200; `tags`: a list of words. |
+| `todos.list()` | → `[{ id, text, done, pinned, tags, description, due, allDay }]`, up to 200; `tags`: words. |
 | `todos.setDone(id, done)` | Marks it done (true) or open (false); `id` may be text; → true if changed. 20 a run. |
 | `notes.list(n?)` | → `[{ id, text, created, pinned }]`, pinned, then newest first, 10 (up to 50). |
 | `reminders.list()` | → `[{ id, text, at, repeats }]`, soonest first; `repeats` is words, or nil. |
 | `todos.add(text, opts?)` | → its id. `opts`: `description`, `due`, `allDay` (the day alone), `pinned`, `tags`. |
 | `notes.add(text, opts?)` | → its id. `opts`: `title` (its first line), `pinned`. |
-| `reminders.add(text, time, opts?)` | → its id. `opts.repeats`: `"every day"`, `"every mon,thu"`, `"every month 15"`… 50 `add` calls a run, all together. |
+| `reminders.add(text, time, opts?)` | → its id. `opts.repeats`: `"every day"`, `"every mon,thu"`, `"every month 15"`… 50 `add` calls a run in all. |
 | `calendar.events(days?)` | → `[{ id, title, starts, ends, allDay }]` for 3 days (1 to 30), up to 100. |
 | `feeds.unread(n?)` | → unread feed items as `rss.fetch`'s, plus `feed`, 10 (up to 50); no request. |
 | `usage.today(n?)` | → `{ total, limit, color, apps = [{ app, pkg, seconds }] }`: today's screen time, its daily limit and role (`warn`, `bad`) or nil, and the `n` (10, up to 30) apps used most. |
 | `usage.days(n?)` | → `[seconds]` for the last `n` days (7, up to 30), oldest first; only days Android has. |
-| `usage.data(since?)` | → `{ mobile, wifi }` bytes since a time (midnight); `"month"` gives the data plan's month, adding `since`, `plan`, `pace`, `daysLeft`. |
+| `usage.data(since?)` | → `{ mobile, wifi }` bytes since a time (midnight); `"month"`: the data plan's month, with `since`, `plan`, `pace`, `daysLeft`. |
 | `usage.unused(days?)` | → `[{ app, pkg, days, bytes }]`, apps not opened for `days` (30; 7 to 365) or more, up to 50. |
 | `usage.summary(period, app?)` | `"week"`, `"month"` or `"year"` → `{ perDay, rows = [{ from, to, seconds, perDay, unlocks, current }], top }`. |
 
@@ -212,16 +212,16 @@ Without usage access, usage calls return nil. Switched off, lists are empty.
 
 | Call | What it does |
 | --- | --- |
-| `shader.give(name, value)` | Gives a value named on the `@gives` line: a number (0 to 1 spreads over a shader parameter's range) or a word; nil/null takes it away. Shaders see it as `<plugin>.<name>`. 40 changes a run. |
+| `shader.give(name, value)` | Gives a value named on the `@gives` line: a number (0 to 1 spans a shader parameter's range) or a word; nil/null takes it away. Shaders see it as `<plugin>.<name>`. 40 changes a run. |
 | `shader.play(name, seconds?)` | Plays a one-off shader (like `hearts`) over home once, 1 to 10 s. |
-| `shader.redraw()` | With `screen.shader-still` on, draws home's shader and the live wallpaper again at another moment. Once a run; once a minute if the user didn't start it. `@requires 1.15.0`. |
-| `shader.picture{ shader, params, data, value, label, caption, lines, dark, time }` | A screen-sized picture of a shader with words: → `{ file, size }` for `wallpaper.set`; nil before Android 13. `@requires 1.15.0`. |
+| `shader.redraw()` | With `screen.shader-still` on, redraws home's shader and the live wallpaper at another moment. Once a run; once a minute if not user-started. `@requires 1.15.0`. |
+| `shader.picture{ shader, params, data, value, label, caption, lines, dark, time, text, tall }` | A screen-sized picture of a shader with words → `{ file, size }` for `wallpaper.set`; nil before Android 13. Needs 1.15.0. `text` (1.26.0): a passage that fits; `tall`: from the clock down. |
 | `widget.show{ kind, title, … }` | Fills its widget (JS: `widget.show({ … })`); → true if placed, false if only checked. See "Widgets". |
 | `widget.clear()` | Empties its widget. |
 | `form.error(message, field?)` | In a form's run: the sheet stays open, the message under that field. Elsewhere: an error line. |
 | `tty.screen{ fps, title, start, frame, key, tap, resize, stop }` | A full screen of its own (JS: `tty.screen({ … })`). See "Screens". |
 | `args` | The words after the command's name: a table in Lua, an array in JS. Empty in timer runs. |
-| `argline` | The same words joined by spaces. |
+| `argline` | The same, joined by spaces. |
 | `event` | See "Runs". |
 | `options` | Its `@option` values by name, as text. |
 
