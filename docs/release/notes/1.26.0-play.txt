@@ -1,0 +1,2 @@
+What's new:
+• Plugins can put a longer text, such as a quote from a book, on your lock screen wallpaper. This needs Android 13.
