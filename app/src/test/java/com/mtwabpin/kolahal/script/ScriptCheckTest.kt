@@ -22,6 +22,29 @@ class ScriptCheckTest {
         )
     }
 
+    /** A `sleep` with a plain number over 5. What it holds in a variable can't be told. The other cases are in site/scripts/plugin-cases.json. */
+    @Test
+    fun aSleepInMilliseconds() {
+        val hint = "sleep takes seconds, up to 5: sleep(0.3) waits 300 ms"
+        assertEquals(
+            listOf(ScriptCheck.Issue(1, hint), ScriptCheck.Issue(3, hint)),
+            lua("sleep(300)\nsleep(0.3) sleep(5) sleep(5.0) sleep(ms) sleep(60 / 20)\nsleep( 5.5 ) sleep(10)"),
+        )
+        assertEquals(listOf(ScriptCheck.Issue(2, hint)), ScriptCheck.check("await sleep(1);\nawait sleep(1000);", ScriptLang.JS))
+        // Each way to write a number.
+        assertEquals(
+            listOf(1, 2, 3),
+            ScriptCheck.check("await sleep(1_500);\nawait sleep(1e3);\nawait sleep(300.);\nawait sleep(.3);", ScriptLang.JS).map { it.line },
+        )
+        assertEquals(
+            listOf(ScriptCheck.Issue(1, hint, "wait")),
+            ScriptCheck.check("-- @modules wait\nrequire('wait')", ScriptLang.LUA, mapOf("wait" to "sleep(300)")),
+        )
+        // In a comment or a text, a function of another table, or one of the plugin's own.
+        assertEquals(emptyList<ScriptCheck.Issue>(), lua("-- sleep(300)\nlocal s = 'sleep(300)'\nphone.sleep(300) phone:sleep(300)"))
+        assertEquals(emptyList<ScriptCheck.Issue>(), lua("local function sleep(n) end\nsleep(300)"))
+    }
+
     @Test
     fun linesCountWithCommentsAboveThem() {
         assertEquals(

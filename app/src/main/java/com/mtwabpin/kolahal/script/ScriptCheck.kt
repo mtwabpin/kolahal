@@ -15,6 +15,7 @@ import com.mtwabpin.kolahal.widgets.WidgetSize
  * - `@` lines Kolahal doesn't know or can't read (`@evrey 1h`, `@at 25:00`, `@on unlok`,
  *   `@on notification com.example/chat`, `@widget graph`, `@icon sunn`, `@connects https://x.com/`,
  *   `@option goal 30 [number 0..20] …`).
+ * - a `sleep` of more than it takes, most likely meant as milliseconds (`sleep(300)`),
  * - `@modules` and `require` that don't agree ([modulesIssues]).
  * A plugin's modules are read as its main file is, but for the header, which only the main file has.
  * These are hints, not errors. The script is saved either way.
@@ -203,6 +204,12 @@ object ScriptCheck {
         else requireRef.findAll(body).take(REQUIRES_MAX).map { m ->
             m.range.first to requiredName.matchAt(code, m.range.last + 1)?.groupValues?.get(2)
         }.toList()
+
+    /** `sleep` with a plain number, its first group (also `1_500`, `1e3` and `.3`): the only call whose length can be told from the code. */
+    private val plainSleep = Regex("""(?<![.\w:$])sleep\s*\(\s*((?:\d[\d_]*(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?)\s*\)""")
+
+    /** A function of the plugin's own by that name, which takes what it likes. */
+    private val ownSleep = Regex("""\b(?:local|let|const|var|function)\s+sleep\b""")
 
     private fun lineAt(text: String, offset: Int) = text.substring(0, offset).count { it == '\n' } + 1
 
@@ -408,6 +415,11 @@ object ScriptCheck {
 
         if (PluginFolders.USES !in uses) for ((offset, what) in namedFiles(code, body)) {
             out += Issue(lineOf(offset), "$what needs a `${usesLine(lang, PluginFolders.USES)}` line", file)
+        }
+
+        // kolahal-scripts' tools/rules.mjs says the same.
+        if (!ownSleep.containsMatchIn(body)) for (hit in plainSleep.findAll(body)) {
+            if (hit.groupValues[1].replace("_", "").toDouble() * 1000 > HostApi.SLEEP_MAX_MS) out += Issue(lineOf(hit.range.first), HostApi.SLEEP_TOO_LONG, file)
         }
 
         val docs = ApiDocs.all.filter { lang in it.langs }

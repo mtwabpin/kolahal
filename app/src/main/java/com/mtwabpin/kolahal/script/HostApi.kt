@@ -204,7 +204,7 @@ class HostApi(
     private fun remainingMs(): Long =
         (deadline - RunClock.now()).takeIf { it > 0 } ?: timedOut()
 
-    /** `sleep(ms)`: up to [SLEEP_MAX_MS], and never past the end of the run. */
+    /** `sleep(seconds)`, for the [ms] that [sleepMs] makes of them: never past the end of the run. */
     fun sleep(ms: Long) {
         runWidget.goesOn()
         val wait = ms.coerceIn(0, SLEEP_MAX_MS)
@@ -215,7 +215,7 @@ class HostApi(
         if (wait >= left) timedOut()
     }
 
-    /** JavaScript's `await sleep(ms)`. The same, but it doesn't hold a thread. */
+    /** JavaScript's `await sleep(seconds)`. The same, but it doesn't hold a thread. */
     suspend fun sleepAsync(ms: Long) {
         runWidget.goesOn()
         val wait = ms.coerceIn(0, SLEEP_MAX_MS)
@@ -2487,27 +2487,37 @@ class HostApi(
         internal const val STATUS_MAX = 80
 
         /**
-         * [v], a number given to `sleep` or `http.cached`, without its fraction, or null when it is none.
+         * [v], a number given to `sleep` or `http.cached`, or null when it is none.
          * A number written as text counts, as a run's arguments are texts. Both languages read it here:
          * Lua's own reading as a whole number gives 0 for one with a fraction, such as 1000 / 3.
          */
-        private fun whole(v: Any?): Long? = when (v) {
+        private fun numeric(v: Any?): Double? = when (v) {
             is Number -> v.toDouble()
             is String -> v.trim().toDoubleOrNull()
             else -> null
-        }?.toLong()
+        }
 
-        /** The milliseconds `sleep([v])` waits. Anything but a number is no wait. */
-        internal fun sleepMs(v: Any?): Long = whole(v) ?: 0L
+        /**
+         * The milliseconds `sleep([v])` waits: [v] is in seconds, and may have a fraction. Anything but a number is no
+         * wait, and so is one below 0. More than [SLEEP_MAX_MS] is an error: it was most likely meant as milliseconds.
+         */
+        internal fun sleepMs(v: Any?): Long {
+            val ms = (numeric(v)?.takeIf { !it.isNaN() } ?: return 0L) * 1000
+            require(ms <= SLEEP_MAX_MS) { SLEEP_TOO_LONG }
+            return Math.round(ms.coerceAtLeast(0.0))
+        }
 
         /** For how many seconds `http.cached(url, [v])` keeps a response: [CACHED_S] without a number. */
         internal fun cachedSeconds(v: Any?): Int =
-            whole(v)?.coerceIn(0L, Int.MAX_VALUE.toLong())?.toInt() ?: CACHED_S
+            numeric(v)?.toLong()?.coerceIn(0L, Int.MAX_VALUE.toLong())?.toInt() ?: CACHED_S
 
         private const val CACHED_S = 600
 
         /** The longest pause `sleep` takes (milliseconds). */
         const val SLEEP_MAX_MS = 5_000L
+
+        /** What `sleep` says of a longer one, and the editor of a call that asks for it ([ScriptCheck]). */
+        const val SLEEP_TOO_LONG = "sleep takes seconds, up to ${SLEEP_MAX_MS / 1_000}: sleep(0.3) waits 300 ms"
 
         /** How often one run can change a value it gives shaders, before the last ones wait for its end. */
         const val MAX_GIVES_PER_RUN = 40

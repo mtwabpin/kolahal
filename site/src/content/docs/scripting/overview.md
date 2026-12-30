@@ -1035,7 +1035,7 @@ Plugins run in a separate `:script` process. If an engine crashes, the home scre
   - If a C function runs past the deadline, a watchdog kills the plugin process.
 - **JavaScript**: QuickJS with only the bindings in the [API](/scripting/api/), a 64 MB memory limit
   and an evaluation timeout. There is no file, process or network access except through the API.
-- `sleep(ms)` waits at most 5000 ms per call.
+- `sleep(seconds)` waits at most 5 seconds per call.
 - If something is stuck, `restart plugins` stops the plugin process. Scheduled plugins start it
   again.
 

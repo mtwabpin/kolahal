@@ -1375,7 +1375,7 @@ class PluginPageTest {
     fun aTapAfterAStoppedRunFillsThePage() {
         val s = script(
             "ppstopped",
-            "-- @command\n-- @page\nif not store.get('ran') then store.set('ran', '1'); while true do sleep(100) end end\n" +
+            "-- @command\n-- @page\nif not store.get('ran') then store.set('ran', '1'); while true do sleep(0.1) end end\n" +
                 "page.show{ title = 'Second', cards = { { kind = 'stat', value = 1 } } }",
         )
         val tap = WidgetTap(args = "", toPage = true)

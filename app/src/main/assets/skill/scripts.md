@@ -136,7 +136,7 @@ Each returns styled text. Roles: `accent`, `link`, `info`, `muted`, `text`, `goo
 | `db.size()`, `db.export(save)` | → bytes; saves it as a file (`save` as for `files.zip`) → the file. |
 | `secrets.get(name)` | → a placeholder for an `@secret` key, or nil/null until set. Goes in a URL, header, body or `auth`; filled in only in https requests to its site. |
 | `json.encode(value)`, `json.decode(text)` | Lua only (JavaScript has `JSON`): a table to JSON text, and back (arrays start at 1; bad JSON is an error, so `pcall` web text). |
-| `sleep(ms)` | Waits, up to 5000 ms a call. |
+| `sleep(seconds)` | Waits, up to 5 a call. |
 | `require(name)` | → what a file of `@modules` returns. |
 | `schedule.at(time, opts?)` | Runs it once at `time` (seconds), within 366 days. `opts`: `id` (`"run"`; the same id replaces a waiting run), `args` (text). Up to 20 waiting, 5 minutes apart. To repeat, set the next in each run. |
 | `schedule.list()`, `schedule.cancel(id?)` | → its waiting runs, `[{ id, at, args }]`; cancels one, or all without `id` → bool. |

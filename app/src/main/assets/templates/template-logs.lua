@@ -2,10 +2,10 @@
 -- @icon terminal
 -- @desc Every kind of line a plugin can log, each with the code that makes it: copy what you need
 -- @author Kolahal
--- @version 1.4
+-- @version 1.5
 -- @command
 -- @tags template
--- @requires 0.5.0
+-- @requires 1.25.0
 -- @uses internet
 -- @connects imgs.xkcd.com
 -- @service xkcd
@@ -92,7 +92,7 @@ print("18 · print()", 42)
 local line = log(fmt.color("muted", "19 · Working…"))
 for step = 1, 5 do
   line.set("19 · Step " .. step .. " of 5", fmt.bar(step, { max = 5 }))
-  sleep(300)
+  sleep(0.3)
 end
 line.set("19 · Done: line.set changed this line in place")
 

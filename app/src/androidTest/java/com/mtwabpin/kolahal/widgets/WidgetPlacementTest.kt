@@ -362,7 +362,7 @@ class WidgetPlacementTest {
     fun aWidgetsRunAndAPinnedLinesRefreshShareOneQueue() {
         val scheduler = com.mtwabpin.kolahal.script.ScriptScheduler
         // Slow enough that the first run is still there when the others are asked for.
-        val s = t.create("-q", "-- @widget stat 2x1\nsleep(1500)\nlog('ran for ' .. event.name)")
+        val s = t.create("-q", "-- @widget stat 2x1\nsleep(1.5)\nlog('ran for ' .. event.name)")
         val work = androidx.work.WorkManager.getInstance(context)
         fun unfinished() = work.getWorkInfosForUniqueWork(scheduler.refreshQueue(s.id)).get()
             .filter { !it.state.isFinished }

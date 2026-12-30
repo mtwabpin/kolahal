@@ -168,7 +168,7 @@ class FollowedLineTest {
     /** A plugin that says "Checking…" while it works is still followed when it has its answer. */
     @Test
     fun itWaitsForTheRunThatChangedTheLine() {
-        val s = plugin("fl-slow", "status('Checking…') sleep(4) status('done', { refresh = 60 })")
+        val s = plugin("fl-slow", "status('Checking…') sleep(0.004) status('done', { refresh = 60 })")
         line("fl-slow", "before", refresh = 60)
         commands.run("follow fl-slow")
         showsTitle("before")
@@ -181,7 +181,7 @@ class FollowedLineTest {
     /** `unfollow` counts while the plugin's first run is still on its way. */
     @Test
     fun unfollowEndsAFollowThatWaits() {
-        plugin("fl-late", "sleep(4) status('late')")
+        plugin("fl-late", "sleep(0.004) status('late')")
         commands.run("follow fl-late")
         assertEquals(listOf("Nothing is followed"), commands.run("unfollow"))
         waitUntil("the run set its line", 30_000) { StatusLines.of(context, "fl-late") != null }

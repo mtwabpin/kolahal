@@ -155,7 +155,7 @@ each function. A tap on an example copies it, or puts it in the plugin you are e
 | [`backup.text()`](#backuptext) | your backup as JSON text, without databases |
 | [`backup.zip()`](#backupzip) | `{ file, size, left }`: your whole backup as a zip |
 | [`backup.files()`](#backupfiles) | `{ files = [{ name, file, size }], left }`: the files of that zip |
-| [`sleep(ms)`](#sleepms) | nothing |
+| [`sleep(seconds)`](#sleepseconds) | nothing |
 | [`require(name)`](#requirename) | what one of the plugin's modules gives |
 | [`args`, `argline`](#args-and-argline) | arguments of a command run |
 | [`event`](#event) | what started an event run |
@@ -3746,7 +3746,7 @@ if args[1] == "connect" then
     log("Can't connect", tostring(reply))
   elseif reply.ok then
     show("checking")
-    sleep(1000)
+    sleep(1)
     state = "on"
   end
 elseif args[1] == "disconnect" then
@@ -3794,7 +3794,7 @@ if (args[0] === "connect") {
     const reply = await http.get("https://example.com/connect");
     if (reply.ok) {
       show("checking");
-      await sleep(1000);
+      await sleep(1);
       state = "on";
     }
   } catch (e) {
@@ -6149,9 +6149,9 @@ local function say(line, running)
 end
 
 say("Looking for new photos", true)
-sleep(1000)
+sleep(1)
 say("48 found, copying", true)
-sleep(1000)
+sleep(1)
 say(fmt.color("good", "48 copied"), false)
 ```
 </TabItem>
@@ -6172,9 +6172,9 @@ function say(line, running) {
 }
 
 say("Looking for new photos", true);
-await sleep(1000);
+await sleep(1);
 say("48 found, copying", true);
-await sleep(1000);
+await sleep(1);
 say(fmt.color("good", "48 copied"), false);
 ```
 </TabItem>
@@ -11021,9 +11021,10 @@ web.open("https://example.org");
 </TabItem>
 </Tabs>
 
-### sleep(ms)
+### sleep(seconds)
 
-Pauses for up to 5000 ms per call. In JS, use `await sleep(1000)`.
+Pauses for up to 5 seconds per call: `sleep(1)` waits a second, `sleep(0.3)` a part of one.
+More than 5 is an error. In JavaScript, use `await sleep(1)`.
 
 <Tabs syncKey="lang">
 <TabItem label="Lua">
@@ -11031,7 +11032,7 @@ Pauses for up to 5000 ms per call. In JS, use `await sleep(1000)`.
 local line = log("Starting…")
 for left = 3, 1, -1 do
   line.set("Starting in " .. left .. " s")
-  sleep(1000)
+  sleep(1)
 end
 line.set("Started")
 ```
@@ -11041,7 +11042,7 @@ line.set("Started")
 const line = log("Starting…");
 for (let left = 3; left > 0; left--) {
   line.set(`Starting in ${left} s`);
-  await sleep(1000);
+  await sleep(1);
 }
 line.set("Started");
 ```

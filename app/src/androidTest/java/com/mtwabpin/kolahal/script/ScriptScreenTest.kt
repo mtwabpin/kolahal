@@ -231,7 +231,7 @@ class ScriptScreenTest {
     fun anAsyncJavaScriptFunctionIsWaitedFor() {
         val code = """
             let n = 0;
-            tty.screen({ async frame(g) { await sleep(20); n++; g.put(0, 0, "n " + n); return n < 2; } });
+            tty.screen({ async frame(g) { await sleep(0.02); n++; g.put(0, 0, "n " + n); return n < 2; } });
         """.trimIndent()
         run(ScriptLang.JS, code, host(events = listOf(tick(1), tick(2), tick(3))))
         assertEquals("n 2", grid().rowText(0).trimEnd())
@@ -276,8 +276,8 @@ class ScriptScreenTest {
     /** Each call has its time, however long the screen is open: many calls that each wait a while run on. */
     @Test
     fun theTimeIsForEachCall() = inBoth(
-        lua = "tty.screen{ frame = function(g, t) sleep(300) end }",
-        js = "tty.screen({ async frame(g, t) { await sleep(300); } });",
+        lua = "tty.screen{ frame = function(g, t) sleep(0.3) end }",
+        js = "tty.screen({ async frame(g, t) { await sleep(0.3); } });",
         events = List(5) { tick(it * 100L) } + close,
     ) { lang, error ->
         assertNull("$lang: $error", error)

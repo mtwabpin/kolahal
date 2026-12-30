@@ -121,7 +121,7 @@ class MakePicturesSheetTest {
         val files = MadePictures(context)
         ZipOutputStream(files.sent(SLOW).outputStream()).use { zip ->
             zip.putNextEntry(ZipEntry("$SLOW.lua"))
-            zip.write("-- @title Slow\n-- @command\nsleep(30000)\nlog('done')".toByteArray())
+            zip.write("-- @title Slow\n-- @command\nsleep(5)\nlog('done')".toByteArray())
             zip.closeEntry()
         }
         val intent = Intent(context, PluginPicturesActivity::class.java).putExtra("plugin", SLOW).putExtra("sample", true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

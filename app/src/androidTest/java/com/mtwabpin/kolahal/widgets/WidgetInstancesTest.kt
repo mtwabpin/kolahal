@@ -119,7 +119,7 @@ class WidgetInstancesTest {
      */
     @Test
     fun aTapGoesOnUntilItsRunEnds() {
-        val s = t.place(t.create("-g", "-- @widget stat 2x1\nif args[1] == 'bad' then error('no') end\nif args[1] == 'log' then return end\nif args[1] then sleep(1500) end\nwidget.show{ value = args[1] or 'none' }"))
+        val s = t.place(t.create("-g", "-- @widget stat 2x1\nif args[1] == 'bad' then error('no') end\nif args[1] == 'log' then return end\nif args[1] then sleep(1.5) end\nwidget.show{ value = args[1] or 'none' }"))
         val ref = WidgetRef(s.name)
         val vm = vms.terminal(context.applicationContext as Application)
         val actions = vm.widgetActions

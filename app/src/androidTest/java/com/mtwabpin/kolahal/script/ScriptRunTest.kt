@@ -44,7 +44,7 @@ class ScriptRunTest {
         val code = """
             local was = store.get("busy")
             store.set("busy", "1")
-            sleep(400)
+            sleep(0.4)
             store.set("busy", nil)
             store.set("runs", tostring((tonumber(store.get("runs")) or 0) + 1))
             if was then log("srtest overlapped") end

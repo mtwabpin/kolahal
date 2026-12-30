@@ -448,7 +448,7 @@ object ApiExamples {
             local line = log("Starting…")
             for left = 3, 1, -1 do
               line.set("Starting in " .. left .. " s")
-              sleep(1000)
+              sleep(1)
             end
             line.set("Started")
             """,
@@ -456,7 +456,7 @@ object ApiExamples {
             const line = log("Starting…");
             for (let left = 3; left > 0; left--) {
               line.set(`Starting in ${'$'}{left} s`);
-              await sleep(1000);
+              await sleep(1);
             }
             line.set("Started");
             """,

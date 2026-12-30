@@ -3863,9 +3863,9 @@ internal object ReferenceExamplesVariants {
             end
 
             say("Looking for new photos", true)
-            sleep(1000)
+            sleep(1)
             say("48 found, copying", true)
-            sleep(1000)
+            sleep(1)
             say(fmt.color("good", "48 copied"), false)
             """,
             js = """
@@ -3884,9 +3884,9 @@ internal object ReferenceExamplesVariants {
             }
 
             say("Looking for new photos", true);
-            await sleep(1000);
+            await sleep(1);
             say("48 found, copying", true);
-            await sleep(1000);
+            await sleep(1);
             say(fmt.color("good", "48 copied"), false);
             """,
             of = "terminal", variant = "Lines as they come",

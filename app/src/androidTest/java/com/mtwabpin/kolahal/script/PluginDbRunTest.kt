@@ -371,7 +371,7 @@ class PluginDbRunTest {
         assertGives("1", run(lua, "db.exec('CREATE TABLE t (a)') db.exec('INSERT INTO t VALUES (1)') return 1"))
         val result = AtomicReference<Result<String?>>()
         val writing = thread {
-            result.set(run(lua, "db.transaction(function() db.exec('INSERT INTO t VALUES (2)') store.set('in', '1') sleep(1000) end) sleep(1500) return 'ok'"))
+            result.set(run(lua, "db.transaction(function() db.exec('INSERT INTO t VALUES (2)') store.set('in', '1') sleep(1) end) sleep(1.5) return 'ok'"))
         }
         val store = KvStore(app, ScriptRepository.scopeOf(lua.id))
         val until = System.nanoTime() + 10_000_000_000

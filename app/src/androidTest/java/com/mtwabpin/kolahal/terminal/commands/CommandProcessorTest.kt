@@ -347,7 +347,7 @@ class CommandProcessorTest {
     @Test
     fun aChainWaitsForAScriptRun() {
         ScriptRepository.get(context).create(
-            "cpchain", ScriptLang.LUA, "-- @command\nsleep(800)\nlog('cpchain printed')"
+            "cpchain", ScriptLang.LUA, "-- @command\nsleep(0.8)\nlog('cpchain printed')"
         )
         val from = logs.maxId()
         commands.processor.run("cpchain && echo after the script")

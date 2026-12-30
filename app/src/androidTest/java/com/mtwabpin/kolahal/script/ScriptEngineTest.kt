@@ -275,8 +275,8 @@ class ScriptEngineTest {
     @Test
     fun aSleepLoopEndsAtTheTimeout() {
         for (run in listOf<() -> Unit>(
-            { lua("while true do sleep(5000) end", repl = false, timeout = 1_000) },
-            { js("while (true) await sleep(5000);", repl = false, timeout = 1_000) },
+            { lua("while true do sleep(5) end", repl = false, timeout = 1_000) },
+            { js("while (true) await sleep(5);", repl = false, timeout = 1_000) },
         )) {
             val started = System.currentTimeMillis()
             try {
@@ -335,7 +335,7 @@ class ScriptEngineTest {
     @Test
     fun jsWaitingCallsAreCapped() {
         try {
-            js("await Promise.all(Array.from({ length: 100 }, () => sleep(10)));", repl = false)
+            js("await Promise.all(Array.from({ length: 100 }, () => sleep(0.01)));", repl = false)
             fail("expected a cap")
         } catch (e: Exception) {
             assertTrue(e.message.orEmpty(), e.message.orEmpty().contains("more than 64"))
@@ -343,7 +343,7 @@ class ScriptEngineTest {
         assertEquals(
             "64",
             js(
-                "await Promise.all(Array.from({ length: 64 }, () => sleep(1))); return 64",
+                "await Promise.all(Array.from({ length: 64 }, () => sleep(0.001))); return 64",
                 repl = false
             )
         )
@@ -561,10 +561,10 @@ class ScriptEngineTest {
     @Test
     fun sleepTakesAnyNumber() {
         for (run in listOf<() -> Unit>(
-            { lua("sleep(1200 / 3.5)", repl = false) },
-            { lua("sleep('343')", repl = false) },
-            { js("await sleep(1200 / 3.5)", repl = false) },
-            { js("await sleep('343')", repl = false) },
+            { lua("sleep(1.2 / 3.5)", repl = false) },
+            { lua("sleep('0.343')", repl = false) },
+            { js("await sleep(1.2 / 3.5)", repl = false) },
+            { js("await sleep('0.343')", repl = false) },
         )) {
             val started = System.nanoTime()
             run()

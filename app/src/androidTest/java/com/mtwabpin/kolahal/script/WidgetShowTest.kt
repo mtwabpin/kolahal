@@ -485,7 +485,7 @@ class WidgetShowTest {
      */
     @Test
     fun aStepShowsBeforeTheRunEnds() {
-        val code = "-- @widget stat\nwidget.show{ value = 'one' }\nsleep(1500)\nwidget.clear()\nsleep(1500)\nwidget.show{ value = 'three' }"
+        val code = "-- @widget stat\nwidget.show{ value = 'one' }\nsleep(1.5)\nwidget.clear()\nsleep(1.5)\nwidget.show{ value = 'three' }"
         val s = placedWithNoRun(script(code, "-steps"))
         fun told() = WidgetStates.versions.value[s.name] ?: 0
         val before = told()
@@ -515,7 +515,7 @@ class WidgetShowTest {
         val before = stored(s)
         assertEquals("off", stat(s).value)
 
-        scripts.saveCode(s.id, "-- @widget stat\nwidget.show{ value = 'connecting' }\nsleep(1500)\nerror('no answer')", byUser = true)
+        scripts.saveCode(s.id, "-- @widget stat\nwidget.show{ value = 'connecting' }\nsleep(1.5)\nerror('no answer')", byUser = true)
         val run = thread { t.run(s, widget = true) }
         waitUntil("the step doesn't show") { step(s) == "connecting" }
         run.join()
@@ -525,7 +525,7 @@ class WidgetShowTest {
         assertEquals(before.setAt, failed.setAt)
         assertTrue(failed.error.orEmpty(), failed.error.orEmpty().contains("no answer"))
 
-        scripts.saveCode(s.id, "-- @widget stat\nwidget.show{ value = 'connecting' }\nsleep(1)\nerror('refused')", byUser = true)
+        scripts.saveCode(s.id, "-- @widget stat\nwidget.show{ value = 'connecting' }\nsleep(0.001)\nerror('refused')", byUser = true)
         t.run(s, widget = true)
         assertEquals("off", stat(s).value)
         assertTrue(stored(s).error.orEmpty(), stored(s).error.orEmpty().contains("refused"))
@@ -537,7 +537,7 @@ class WidgetShowTest {
      */
     @Test
     fun aStepComesFromTheOtherProcessAndGoesWithIt() {
-        val s = placedWithNoRun(script("-- @widget stat\nwidget.show{ value = 'one' }\nsleep(2000)\nwidget.show{ value = 'two' }", "-other"))
+        val s = placedWithNoRun(script("-- @widget stat\nwidget.show{ value = 'one' }\nsleep(2)\nwidget.show{ value = 'two' }", "-other"))
         ScriptScheduler.refreshWidget(context, s)
         waitUntil("the step doesn't show", 30_000) { step(s) == "one" }
         assertFalse(stored(s).hasContent)

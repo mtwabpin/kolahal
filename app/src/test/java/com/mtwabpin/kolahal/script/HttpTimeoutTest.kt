@@ -8,14 +8,25 @@ import org.junit.Test
 
 /** A request's `timeout` ([HostApi.requestTimeoutMs]) and the room a run makes for it ([HostApi.stretchedEnd]). */
 class HttpTimeoutTest {
-    /** `sleep(1000 / 3)` waits 333 ms in both languages, and a number written as text counts. */
+    /** `sleep(1 / 3)` waits 333 ms in both languages, and a number written as text counts. */
     @Test
-    fun aPauseDropsItsFraction() {
-        assertEquals(333L, HostApi.sleepMs(1000.0 / 3))
-        assertEquals(1000L, HostApi.sleepMs(1000L))
-        assertEquals(500L, HostApi.sleepMs(" 500 "))
-        assertEquals(Long.MAX_VALUE, HostApi.sleepMs(Double.POSITIVE_INFINITY))
-        for (none in listOf(null, "soon", true, Double.NaN)) assertEquals(0L, HostApi.sleepMs(none))
+    fun aPauseIsInSeconds() {
+        assertEquals(333L, HostApi.sleepMs(1.0 / 3))
+        assertEquals(300L, HostApi.sleepMs(0.3))
+        assertEquals(1L, HostApi.sleepMs(0.001))
+        assertEquals(1000L, HostApi.sleepMs(1L))
+        assertEquals(500L, HostApi.sleepMs(" 0.5 "))
+        assertEquals(5000L, HostApi.sleepMs(5))
+        for (none in listOf(null, "soon", true, Double.NaN, 0, -1, Double.NEGATIVE_INFINITY)) assertEquals(0L, HostApi.sleepMs(none))
+    }
+
+    /** More than 5 is an error in the words of the editor's hint: a plugin from before 1.25.0 meant milliseconds. */
+    @Test
+    fun aPauseOverFiveSecondsIsAnError() {
+        for (long in listOf<Any>(5.001, 300, 1000L, "300", Double.POSITIVE_INFINITY)) {
+            val e = runCatching { HostApi.sleepMs(long) }.exceptionOrNull()
+            assertEquals("$long", "sleep takes seconds, up to 5: sleep(0.3) waits 300 ms", e?.message)
+        }
     }
 
     /** `http.cached(url, seconds)`: 600 without a number, and one too large is the longest there is. */

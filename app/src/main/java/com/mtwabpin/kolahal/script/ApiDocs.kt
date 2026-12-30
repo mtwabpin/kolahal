@@ -607,8 +607,8 @@ object ApiDocs {
             JS,
             fields = SCREEN_FIELDS,
         ),
-        ApiDoc("sleep", "sleep(ms)", "Pause up to ${HostApi.SLEEP_MAX_MS} ms", LUA),
-        ApiDoc("sleep", "await sleep(ms)", "Pause up to ${HostApi.SLEEP_MAX_MS} ms (async)", JS),
+        ApiDoc("sleep", "sleep(seconds)", "Pause up to ${HostApi.SLEEP_MAX_MS / 1000} seconds. A part of a second is a decimal: 0.3", LUA),
+        ApiDoc("sleep", "await sleep(seconds)", "Pause up to ${HostApi.SLEEP_MAX_MS / 1000} seconds (async). A part of a second is a decimal: 0.3", JS),
         ApiDoc("print", "print(...)", "Log the values joined by tabs", LUA),
         ApiDoc(
             "require",

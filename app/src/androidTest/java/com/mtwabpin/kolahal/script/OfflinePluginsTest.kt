@@ -296,8 +296,8 @@ class OfflinePluginsTest {
                 "pcall(http.get, 'URL')" to "try { await http.get('URL'); } catch (e) {}",
             ),
             Way(
-                "a coroutine, a call not awaited", "coroutine.wrap(function() _G['ht' .. 'tp'].get('URL') end)()" to "globalThis['ht' + 'tp'].get('URL'); await sleep(300);",
-                "coroutine.wrap(function() http.get('URL') end)()" to "http.get('URL'); await sleep(300);",
+                "a coroutine, a call not awaited", "coroutine.wrap(function() _G['ht' .. 'tp'].get('URL') end)()" to "globalThis['ht' + 'tp'].get('URL'); await sleep(0.3);",
+                "coroutine.wrap(function() http.get('URL') end)()" to "http.get('URL'); await sleep(0.3);",
             ),
         ) { _, out -> "request" in out }
         done()

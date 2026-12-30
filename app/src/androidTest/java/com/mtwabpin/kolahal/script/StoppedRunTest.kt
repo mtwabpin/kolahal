@@ -97,10 +97,10 @@ class StoppedRunTest {
     }
 
     @Test
-    fun asleepInLua() = stopWhileItWaits(ScriptLang.LUA, lua("pcall(sleep, 4000)"))
+    fun asleepInLua() = stopWhileItWaits(ScriptLang.LUA, lua("pcall(sleep, 4)"))
 
     @Test
-    fun asleepInJavaScript() = stopWhileItWaits(ScriptLang.JS, js("await sleep(4000)"))
+    fun asleepInJavaScript() = stopWhileItWaits(ScriptLang.JS, js("await sleep(4)"))
 
     /** A site that answers after a while. The run is stopped before that, and its next request never comes. */
     private fun whileItWaitsForASite(block: (url: String) -> Unit) {
@@ -139,7 +139,7 @@ class StoppedRunTest {
     /** A stopped run has no result: no line says that it failed or took too long, and its card keeps the run before. */
     @Test
     fun aStoppedRunIsNoFailure() {
-        for ((lang, code) in listOf(ScriptLang.LUA to lua("sleep(1500)"), ScriptLang.JS to js("await sleep(1500)"))) {
+        for ((lang, code) in listOf(ScriptLang.LUA to lua("sleep(1.5)"), ScriptLang.JS to js("await sleep(1.5)"))) {
             val s = scripts.create(name, lang, code)
             runBlocking(Dispatchers.IO) {
                 val run = launch { ScriptRun.run(context, workDataOf(ScriptWorker.KEY_SCRIPT_ID to s.id)) }
