@@ -31,7 +31,6 @@ internal object ChoiceLabels {
         Keys.HEADER_SPEED_SHOWS.key to mapOf("both" to "Down and up", "down" to "Down only", "up" to "Up only"),
         Keys.HEADER_TEMPERATURE_UNIT.key to mapOf("c" to "°C", "f" to "°F"),
         Keys.HEADER_TEMPERATURE_WARN.key to mapOf("android" to "Android's heat warning", "40" to "Over 40°C"),
-        Keys.HEADER_TIME_HOURS.key to mapOf("clock" to "Follows the clock setting"),
         // The services by the names the Assistant shows (Claude, Gemini, ChatGPT). Only in a build that has it.
         *(if (com.mtwabpin.kolahal.BuildConfig.ASSISTANT) {
             arrayOf(Keys.ASSISTANT_SERVICE.key to com.mtwabpin.kolahal.assistant.Services.ALL.associate { it.id to it.name })

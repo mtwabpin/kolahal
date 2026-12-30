@@ -39,7 +39,6 @@ Types:
 | `header.speed.offline` | choice: `dashes` `hide` | `dashes` | what the `speed` module shows while the phone is offline: dashes, or nothing (`hide`), and then it takes no room. On the module's page |
 | `header.temperature.unit` | choice: `c` `f` | `c` | the unit of the `temperature` module: degrees Celsius or Fahrenheit. On the module's page |
 | `header.temperature.warn` | choice: `android` `40` `never` | `android` | when the `temperature` module turns the warning color: at Android's heat warning, and the error color when Android says it's severe (Android 10 and newer); over 40 °C (104 °F); or never. On the module's page |
-| `header.time.hours` | choice: `clock` `12` `24` | `clock` | whether the `time` module shows 12- or 24-hour time: as `clock.24h` says, or always one of them. On the module's page |
 | `header.time.seconds` | bool | `off` | show seconds in the `time` module. It then changes each second while the home screen is on screen. On the module's page |
 | `header.pinned` | bool | `on` | show the [pinned header](/getting-started/basics/#the-pinned-header), the line under the header with what's playing and the plugins you pinned. When off, it takes no room, and the plugins stay pinned |
 | `header.pinned-seconds` | number 2–60 | `5` | how many seconds each item in the pinned header shows before the next one. Not in Settings |
@@ -281,7 +280,7 @@ the start, that were only renamed, or that were removed later aren't listed. The
 | 1.1.0 | `plugins.auto-update` (`on`) |
 | 0.5.35 | `widgets.page-name` (`on`) |
 | 0.5.32 | `screen.shader-touch` (`on`), `gesture.prompt-double-tap` (`none`) |
-| 0.5.27 | `header.memory.shows` (`percent`), `header.memory.warn` (`90`), `header.memory.error` (`low`), `header.memory.label` (`mem`), `header.storage.shows` (`free`), `header.storage.warn` (`10`), `header.storage.error` (`5`), `header.storage.label` (`disk`), `header.speed.shows` (`both`), `header.speed.offline` (`dashes`), `header.temperature.unit` (`c`), `header.temperature.warn` (`android`), `header.time.hours` (`clock`), `header.time.seconds` (`off`) |
+| 0.5.27 | `header.memory.shows` (`percent`), `header.memory.warn` (`90`), `header.memory.error` (`low`), `header.memory.label` (`mem`), `header.storage.shows` (`free`), `header.storage.warn` (`10`), `header.storage.error` (`5`), `header.storage.label` (`disk`), `header.speed.shows` (`both`), `header.speed.offline` (`dashes`), `header.temperature.unit` (`c`), `header.temperature.warn` (`android`), `header.time.seconds` (`off`) |
 | 0.5.20 | `log.swipe-left` (`delete`), `log.swipe-right` (`copy`), `home.pages` (empty), `widgets.corners` (`own`) |
 | 0.5.19 | `assistant.page` (`off`), `assistant.service` (`anthropic`), `assistant.model` (empty), `assistant.rich` (`on`), `assistant.instructions` (empty), `assistant.history` (`on`) |
 | 0.5.18 | `notifs.dismiss-on-delete` (`on`) |

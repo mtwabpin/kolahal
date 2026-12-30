@@ -106,7 +106,6 @@ internal object HeaderModuleWords {
         Keys.HEADER_SPEED_OFFLINE to mapOf("dashes" to "Dashes", "hide" to "Hide"),
         Keys.HEADER_TEMPERATURE_UNIT to mapOf("c" to "°C", "f" to "°F"),
         Keys.HEADER_TEMPERATURE_WARN to mapOf("android" to "Android", "never" to "Never"),
-        Keys.HEADER_TIME_HOURS to mapOf("clock" to "Clock", "12" to "12", "24" to "24"),
     )
 
     /** What a module's own tap does, said in full, where "A tap runs <command>" isn't how one says it. */
@@ -157,15 +156,14 @@ internal object HeaderModuleWords {
 
     /**
      * The dim line under [key]'s group: the current choice [value] in full. Memory and storage say it with
-     * their figures ([figures]; a dash while not read yet). [fahrenheit]: the temperature's unit; [clock24]:
-     * what the clock setting says now; [heatWarning]: Android has a heat warning (Android 10 and newer).
+     * their figures ([figures]; a dash while not read yet). [fahrenheit]: the temperature's unit;
+     * [heatWarning]: Android has a heat warning (Android 10 and newer).
      */
     fun choiceLine(
         key: ConfigKey.Choice,
         value: String,
         figures: MonitorFigures,
         fahrenheit: Boolean,
-        clock24: Boolean,
         heatWarning: Boolean,
     ): String {
         val m = figures.memory
@@ -199,11 +197,6 @@ internal object HeaderModuleWords {
                 "never" -> "No warning color"
                 "40" -> "Warning color over " + degrees(fahrenheit)
                 else -> if (heatWarning) "Warning color from Android's heat warning" else NO_HEAT_WARNING
-            }
-            Keys.HEADER_TIME_HOURS -> when (value) {
-                "12" -> "12-hour"
-                "24" -> "24-hour"
-                else -> "Follows the clock setting (${if (clock24) "24" else "12"}-hour now)"
             }
             else -> ChoiceLabels.of(key, value)
         }
@@ -292,7 +285,7 @@ internal fun HeaderModuleScreen(vm: TerminalViewModel) {
                     val shown = rows.filter { inputs.tty || !HeaderModuleWords.ttyOnly(it) }
                     shown.forEachIndexed { i, key ->
                         Box(Modifier.rowGap()) {
-                            OptionRow(vm, module, key, version, inputs, i, shown.size, commandPicked) { commandPicked = it }
+                            OptionRow(vm, module, key, version, i, shown.size, commandPicked) { commandPicked = it }
                         }
                     }
                     ResetRow(vm, module, title, version, undo) { commandPicked = false }
@@ -343,7 +336,6 @@ private fun OptionRow(
     module: String,
     key: ConfigKey<*>,
     version: Int,
-    inputs: RowPreviewInputs,
     index: Int,
     count: Int,
     commandPicked: Boolean,
@@ -387,7 +379,7 @@ private fun OptionRow(
                         val figures = HeaderMonitor.figures(HeaderFigures.kinds(listOf(module)))
                         // Before Android 10 there is no heat warning to follow.
                         val heatWarning = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
-                        ChoiceLine(HeaderModuleWords.choiceLine(key, value, figures, fahrenheit, inputs.clock24, heatWarning), key)
+                        ChoiceLine(HeaderModuleWords.choiceLine(key, value, figures, fahrenheit, heatWarning), key)
                     }
                 },
                 modifier = Modifier.testTag("option ${key.key}"),

@@ -234,13 +234,6 @@ object Keys {
         "When the temperature module turns the warning color: at Android's heat warning (the error color when it is severe), over 40 °C (104 °F), or never.\nAndroid's heat warning needs Android 10 or newer",
         notes = mapOf("android" to "Android's heat warning, on Android 10 and newer", "40" to "Over 40 °C (104 °F)", "never" to "No warning color"),
     )
-    val HEADER_TIME_HOURS = ConfigKey.Choice(
-        "header.time.hours",
-        "clock",
-        listOf("clock", "12", "24"),
-        "Whether the header's time module shows 12- or 24-hour time: as the clock setting (clock.24h) says, or always one of them",
-        notes = mapOf("clock" to "As the clock setting says", "12" to "12-hour: 5:10 PM", "24" to "24-hour: 17:10"),
-    )
     val HEADER_TIME_SECONDS = ConfigKey.Bool(
         "header.time.seconds",
         false,
@@ -253,7 +246,7 @@ object Keys {
         "storage" to listOf(HEADER_STORAGE_SHOWS, HEADER_STORAGE_WARN, HEADER_STORAGE_ERROR, HEADER_STORAGE_LABEL),
         "speed" to listOf(HEADER_SPEED_SHOWS, HEADER_SPEED_OFFLINE),
         "temperature" to listOf(HEADER_TEMPERATURE_UNIT, HEADER_TEMPERATURE_WARN),
-        "time" to listOf(HEADER_TIME_HOURS, HEADER_TIME_SECONDS),
+        "time" to listOf(HEADER_TIME_SECONDS),
     )
 
     /** Every option of header module [module]: its own ([HEADER_MODULE_KEYS]), then its tap. */
@@ -1298,6 +1291,8 @@ object Keys {
         "log.source-chips" to "the chips that named the apps with new lines are gone. log only <name> shows the lines of one app, feed or plugin",
         // 1.25.0: saving a typed line was off by default and hardly useful.
         "suggestions.save-line" to "the rows that saved a typed line are gone. Start the line with remind, todo add, note or search instead: note buy milk",
+        // 1.25.0: the header has no clock setting of its own.
+        "header.time.hours" to "clock.24h sets 12- or 24-hour time for the header and the log",
     )
 
     /** `widgets.start` was a switch until 0.5.34: on opened home on page 1, off on the log. */

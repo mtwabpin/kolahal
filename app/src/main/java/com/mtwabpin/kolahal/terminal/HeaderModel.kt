@@ -135,10 +135,10 @@ fun headerParts(
 
 /**
  * The header's time formats, made for one call: a format keeps the time zone it was made in. The time
- * module's own 12- or 24-hour and seconds come from [options]; the alarm follows the clock setting.
+ * module's seconds come from [options].
  */
 private class HeaderFormats(clock24: Boolean, locale: Locale, options: HeaderOptions) {
-    val time = SimpleDateFormat(TimeFormats.clock(options.clock24(clock24), options.timeSeconds), locale)
+    val time = SimpleDateFormat(TimeFormats.clock(clock24, options.timeSeconds), locale)
     val date = SimpleDateFormat(TimeFormats.DAY, locale)
 
     // The alarm time has no AM or PM: the user knows their own next alarm, and the line beside a camera is short.

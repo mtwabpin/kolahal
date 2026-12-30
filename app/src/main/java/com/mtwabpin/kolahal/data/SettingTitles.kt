@@ -38,7 +38,6 @@ object SettingTitles {
             "header.speed.offline" to "Network speed: while offline",
             "header.temperature.unit" to "Temperature: unit",
             "header.temperature.warn" to "Temperature: warning color",
-            "header.time.hours" to "Time: 12- or 24-hour",
             "header.time.seconds" to "Time: seconds",
         )
 

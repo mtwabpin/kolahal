@@ -47,7 +47,7 @@ class HeaderOptionsTest {
         assertEquals(Keys.HEADER_PARTS.toSet(), HEADER_TAP_DEFAULTS.keys)
         assertEquals(Keys.HEADER_PARTS.toSet(), SettingTitles.MODULE_NAMES.keys)
         val keys = Keys.HEADER_TAPS.values + Keys.HEADER_MODULE_KEYS.values.flatten()
-        assertEquals(27, keys.size)
+        assertEquals(26, keys.size)
         for (key in keys) {
             assertTrue(key.key, key in Keys.ALL)
             assertTrue(key.key, key in Keys.CONFIG_ONLY)
@@ -77,7 +77,6 @@ class HeaderOptionsTest {
         assertEquals("dashes", Keys.HEADER_SPEED_OFFLINE.default)
         assertEquals("c", Keys.HEADER_TEMPERATURE_UNIT.default)
         assertEquals("android", Keys.HEADER_TEMPERATURE_WARN.default)
-        assertEquals("clock", Keys.HEADER_TIME_HOURS.default)
         assertFalse(Keys.HEADER_TIME_SECONDS.default)
         for (tap in Keys.HEADER_TAPS.values) assertEquals("", tap.default)
         // With the defaults, each part is as it was: no command, the figures as they were written.
@@ -97,8 +96,6 @@ class HeaderOptionsTest {
         assertNull(Keys.HEADER_STORAGE_ERROR.parse("10"))
         assertEquals("f", Keys.HEADER_TEMPERATURE_UNIT.parse("F"))
         assertNull(Keys.HEADER_TEMPERATURE_UNIT.parse("k"))
-        assertEquals("24", Keys.HEADER_TIME_HOURS.parse("24"))
-        assertNull(Keys.HEADER_TIME_HOURS.parse("13"))
         assertEquals(true, Keys.HEADER_TIME_SECONDS.parse("on"))
         // A label: up to 8 characters, no spaces, empty for none.
         assertEquals("ram", Keys.HEADER_MEMORY_LABEL.parse(" ram "))
@@ -238,17 +235,14 @@ class HeaderOptionsTest {
         assertEquals(listOf<ConfigKey<*>>(Keys.HEADER_TAPS.getValue("date")), HeaderModuleWords.rows("date"))
     }
 
-    /** The time: 12- or 24-hour of its own, and seconds. */
+    /** The time: 12- or 24-hour as the clock setting says, and seconds. */
     @Test
     fun theTimeWithSeconds() {
         assertEquals("14:02", part("time", HeaderOptions()).single().text)
         assertEquals("14:02:07", part("time", HeaderOptions(timeSeconds = true)).single().text)
-        assertEquals("2:02:07 pm", part("time", HeaderOptions(timeSeconds = true, timeHours = "12")).single().text.lowercase())
-        assertEquals("14:02", part("time", HeaderOptions(timeHours = "24"), clock24 = false).single().text)
+        assertEquals("2:02:07 pm", part("time", HeaderOptions(timeSeconds = true), clock24 = false).single().text.lowercase())
         assertEquals("2:02 pm", part("time", HeaderOptions(), clock24 = false).single().text.lowercase())
         assertEquals("HH:mm:ss", com.mtwabpin.kolahal.data.TimeFormats.clock(true, seconds = true))
-        assertTrue(HeaderOptions(timeHours = "24").clock24(false))
-        assertFalse(HeaderOptions(timeHours = "12").clock24(true))
     }
 
     /** The page's row titles are the settings' titles without the module's name. */
@@ -256,7 +250,6 @@ class HeaderOptionsTest {
     fun thePagesWords() {
         assertEquals("Warning color", HeaderModuleWords.rowTitle(Keys.HEADER_MEMORY_WARN))
         assertEquals("In the TTY style, label", HeaderModuleWords.rowTitle(Keys.HEADER_MEMORY_LABEL))
-        assertEquals("12- or 24-hour", HeaderModuleWords.rowTitle(Keys.HEADER_TIME_HOURS))
         assertEquals("While offline", HeaderModuleWords.rowTitle(Keys.HEADER_SPEED_OFFLINE))
         assertEquals("Android", HeaderModuleWords.choiceLabel(Keys.HEADER_MEMORY_ERROR, "low", false))
         assertEquals("Used/total", HeaderModuleWords.choiceLabel(Keys.HEADER_MEMORY_SHOWS, "used", false))
@@ -273,7 +266,7 @@ class HeaderOptionsTest {
         for (key in Keys.HEADER_MODULE_KEYS.values.flatten().filterIsInstance<ConfigKey.Choice>()) for (value in key.choices) {
             val label = HeaderModuleWords.choiceLabel(key, value, false)
             assertTrue("${key.key} $value: $label", label.length <= 10 && label != value || value.all(Char::isDigit))
-            val line = HeaderModuleWords.choiceLine(key, value, MonitorFigures.NONE, false, true, true)
+            val line = HeaderModuleWords.choiceLine(key, value, MonitorFigures.NONE, false, true)
             assertFalse("${key.key} $value: $line", line.endsWith("."))
         }
     }
@@ -281,8 +274,8 @@ class HeaderOptionsTest {
     /** The line under a group says the choice in full, with memory's and storage's figures, or a dash before them. */
     @Test
     fun theLinesUnderTheGroups() {
-        fun line(key: ConfigKey.Choice, value: String, figures: MonitorFigures = MonitorFigures.NONE, f: Boolean = false, clock24: Boolean = true, heat: Boolean = true) =
-            HeaderModuleWords.choiceLine(key, value, figures, f, clock24, heat)
+        fun line(key: ConfigKey.Choice, value: String, figures: MonitorFigures = MonitorFigures.NONE, f: Boolean = false, heat: Boolean = true) =
+            HeaderModuleWords.choiceLine(key, value, figures, f, heat)
         val m = MonitorFigures(memory = MemoryFigure(7_600_000_000, 2_500_000_000, false), storage = StorageFigure(41 * gb, 128 * gb))
         assertEquals("Shows 67% of memory in use", line(Keys.HEADER_MEMORY_SHOWS, "percent", m))
         assertEquals("Shows 5.1G used of 7.6G", line(Keys.HEADER_MEMORY_SHOWS, "used", m))
@@ -304,7 +297,5 @@ class HeaderOptionsTest {
         assertEquals("Warning color over 104°", line(Keys.HEADER_TEMPERATURE_WARN, "40", f = true))
         assertEquals("Warning color from Android's heat warning", line(Keys.HEADER_TEMPERATURE_WARN, "android"))
         assertEquals(HeaderModuleWords.NO_HEAT_WARNING, line(Keys.HEADER_TEMPERATURE_WARN, "android", heat = false))
-        assertEquals("Follows the clock setting (12-hour now)", line(Keys.HEADER_TIME_HOURS, "clock", clock24 = false))
-        assertEquals("24-hour", line(Keys.HEADER_TIME_HOURS, "24"))
     }
 }

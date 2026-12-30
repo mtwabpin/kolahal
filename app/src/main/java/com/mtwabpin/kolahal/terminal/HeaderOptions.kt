@@ -27,18 +27,10 @@ data class HeaderOptions(
     val speedOffline: String = Keys.HEADER_SPEED_OFFLINE.default,
     val tempUnit: String = Keys.HEADER_TEMPERATURE_UNIT.default,
     val tempWarn: String = Keys.HEADER_TEMPERATURE_WARN.default,
-    val timeHours: String = Keys.HEADER_TIME_HOURS.default,
     val timeSeconds: Boolean = Keys.HEADER_TIME_SECONDS.default,
 ) {
     /** The command a tap on [module] runs, or null when it opens its own. */
     fun tap(module: String): String? = taps[module]?.takeIf { it.isNotBlank() }
-
-    /** Whether the time module shows 24-hour time, where the clock setting says [clock24]. */
-    fun clock24(clock24: Boolean): Boolean = when (timeHours) {
-        "12" -> false
-        "24" -> true
-        else -> clock24
-    }
 
     /** Whether the temperature shows in degrees Fahrenheit. */
     val fahrenheit: Boolean get() = tempUnit == "f"
@@ -64,7 +56,6 @@ data class HeaderOptions(
             speedOffline = config[Keys.HEADER_SPEED_OFFLINE],
             tempUnit = config[Keys.HEADER_TEMPERATURE_UNIT],
             tempWarn = config[Keys.HEADER_TEMPERATURE_WARN],
-            timeHours = config[Keys.HEADER_TIME_HOURS],
             timeSeconds = config[Keys.HEADER_TIME_SECONDS],
         )
     }
