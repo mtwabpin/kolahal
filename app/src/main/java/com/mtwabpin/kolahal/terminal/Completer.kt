@@ -709,7 +709,7 @@ class Completer(private val context: Context, private val data: Data) {
      * - `feed` 1, `feed notify|history <id>` 3, `feed every <id>` 3; `notifs` 1, `notifs log` 2; `log` 1; `notes` 1;
      *   `crashes` 1; `data` 1; `unlocks` 1 (words; days are numbers);
      * - the usage-line words of commands that take only those there: `apps`, `api`, `backup`, `private`,
-     *   `work`, `restart`, `scramble`, `setup`, `skill.md`, `widget`, and the device controls (`media`,
+     *   `work`, `restart`, `scramble`, `skill.md`, `widget`, and the device controls (`media`,
      *   `torch`, `rotate`, `dnd` but `none`, `ring`, `volume`, `brightness`; a number is a value of its own).
      *
      * Left out:
@@ -2204,7 +2204,7 @@ class Completer(private val context: Context, private val data: Data) {
          * `update` is left out: it downloads and installs. `dnd` has a branch of its own (never `none`).
          */
         private val USAGE_WORDS_ONLY = setOf(
-            "apps", "api", "private", "work", "scramble", "setup", SkillText.NAME,
+            "apps", "api", "private", "work", "scramble", SkillText.NAME,
             "media", "torch", "rotate", "ring", "volume", "brightness",
         )
 

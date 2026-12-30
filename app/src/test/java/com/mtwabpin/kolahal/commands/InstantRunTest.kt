@@ -23,7 +23,7 @@ class InstantRunTest {
     )
     private val commands = mapOf(
         "settings" to "settings",
-        "setup" to "setup [text]",
+        "setup" to "setup",
         "call" to "call <name|number>",
         "help" to "help",
         "history" to "history",
@@ -169,7 +169,7 @@ class InstantRunTest {
         )
         assertFalse(
             "optional-argument commands wait for Enter",
-            InstantRun.canRun("setup", commands, emptyMap(), emptyList())
+            InstantRun.canRun("unlocks", commands + ("unlocks" to "unlocks [<days>]"), emptyMap(), emptyList())
         )
         assertFalse(InstantRun.canRun("call mom", commands, emptyMap(), emptyList()))
         // Tapped in the log (a contact, a history line) a call runs: the dialer still waits for Call.
@@ -542,7 +542,6 @@ class InstantRunTest {
             "api" to "lua js",
             "usage" to "summary week month year full yesterday",
             "log" to "only all",
-            "setup" to "text",
             "date" to "until since",
             "tts" to "stop voices",
         ).mapValues { it.value.split(" ") }

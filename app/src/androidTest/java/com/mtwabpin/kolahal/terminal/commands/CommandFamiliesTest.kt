@@ -753,12 +753,7 @@ class CommandFamiliesTest {
     }
 
     @Test
-    fun setupTextAndDeviceCommands() {
-        val setup = run("setup text")
-        assertTrue(
-            setup.toString(),
-            setup.first().startsWith("Setup") && setup.size > 1 && setup.drop(1)
-                .all { it.startsWith("[") })
+    fun deviceCommands() {
         assertTrue(run("date").single().isNotBlank())
         // The time elsewhere: each place on a line of its own, the detail in its second column.
         assertEquals(listOf("Tokyo", "New York"), run("date tokyo new york"))

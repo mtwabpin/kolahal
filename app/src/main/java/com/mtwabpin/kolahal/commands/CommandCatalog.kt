@@ -591,10 +591,9 @@ object CommandCatalog {
         ),
         CommandSpec(
             "setup",
-            "setup [text]",
-            "Setup checklist page (text: print it in the log)",
+            "setup",
+            "Setup checklist page",
             short = "Setup checklist",
-            args = "text",
             sensitive = false
         ),
         CommandSpec(

@@ -436,7 +436,7 @@ class CommandProcessor(context: Context, private val ui: TerminalUi) : CommandGr
                 "sms", "text" -> people.sms(args)
                 "contacts", "contact" -> people.listContacts(rest)
                 "crashes" -> logCommands.crashes(args)
-                "setup" -> if (args.firstOrNull() == "text") systemCommands.setupText() else ui.openScreen(Screen.SETUP)
+                "setup" -> ui.openScreen(Screen.SETUP)
                 "tour" -> ui.openScreen(Screen.ONBOARDING)
                 "status" -> scriptCommands.status(args)
                 "follow" -> followCommands.follow(args)

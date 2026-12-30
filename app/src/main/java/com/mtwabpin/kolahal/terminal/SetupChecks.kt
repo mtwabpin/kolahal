@@ -24,7 +24,7 @@ data class SetupCheck(
     val fix: String?,
 )
 
-/** The setup checks. Both the `setup` GUI page and its text form (`setup text`) use them. */
+/** The setup checks, which the `setup` page shows. */
 object SetupChecks {
     fun run(context: Context): List<SetupCheck> {
         val profiles =

@@ -11,7 +11,7 @@ import org.junit.Test
 class InstantRunAnswersTest {
     private val commands = mapOf(
         "settings" to "settings",
-        "setup" to "setup [text]",
+        "setup" to "setup",
         "call" to "call <name|number>",
         "help" to "help",
         "history" to "history",

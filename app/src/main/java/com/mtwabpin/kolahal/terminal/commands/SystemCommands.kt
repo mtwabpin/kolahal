@@ -21,7 +21,6 @@ import com.mtwabpin.kolahal.script.ScriptScheduler
 import com.mtwabpin.kolahal.terminal.GuiScreens
 import com.mtwabpin.kolahal.terminal.MonthCalendar
 import com.mtwabpin.kolahal.terminal.Screen
-import com.mtwabpin.kolahal.terminal.SetupChecks
 import com.mtwabpin.kolahal.terminal.TerminalUi
 import com.mtwabpin.kolahal.terminal.WorldClock
 import com.mtwabpin.kolahal.widgets.listing
@@ -31,7 +30,7 @@ import java.util.Date
 
 /**
  * Commands about the phone and home: `date` and `cal`, `widget` and `widgets`, `wallpaper`,
- * `tty`, `gui`, `scramble`, `fetch`, `backup`, `restart` and `setup text`.
+ * `tty`, `gui`, `scramble`, `fetch`, `backup` and `restart`.
  */
 class SystemCommands(
     context: Context,
@@ -519,27 +518,6 @@ class SystemCommands(
             }
 
             else -> usage("restart")
-        }
-    }
-
-    /** The text form of the setup checklist (`setup text`). Tapping an unchecked line runs its fix. */
-    fun setupText() {
-        info(
-            "Setup checklist\nTap an unchecked item to fix it\nRun 'setup text' again to check again",
-            LogContext.of(LogContext.COPY to "setup text"),
-        )
-        SetupChecks.run(context).forEach { c ->
-            val mark = when {
-                c.ok -> "[x]"
-                c.fix == null -> "[-]"
-                else -> "[ ]"
-            }
-            out(
-                "$mark ${c.title} — ${c.detail}",
-                LogContext(
-                    LogContext.ITEM + if (c.ok || c.fix == null) emptyMap() else mapOf(LogContext.RUN to c.fix)
-                )
-            )
         }
     }
 }
