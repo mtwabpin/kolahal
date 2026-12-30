@@ -100,9 +100,9 @@ class BaselineProfileGenerator {
         device.pressBack()
         device.waitForIdle()
 
-        // A plugin's page: Habit streak from the library, which needs no network, opened as gui opens it.
-        command("plugin%sinstall%shabit")
-        command("gui%shabit")
+        // A plugin's page: Habits from the library, which needs no network, opened as gui opens it.
+        command("plugin%sinstall%shabits")
+        command("gui%shabits")
         device.waitForIdle()
         device.swipe(w, h * 2 / 3, w, h / 3, 20)
         device.pressBack()
