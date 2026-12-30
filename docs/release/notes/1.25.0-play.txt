@@ -1,0 +1,11 @@
+What's new:
+• In the text-only TTY style, a plugin that draws a screen can be your screensaver.
+• Choose in Settings what holding the prompt does.
+
+Changed:
+• Matrix rain, Pipes, Clock and two more TTY screens are plugins now.
+• Plugins now count time in seconds. A plugin you wrote yourself may need a small change.
+
+Fixed:
+• A countdown to a date no longer shows one day too few.
+• The number on a small countdown card is no longer pushed out by its date.
