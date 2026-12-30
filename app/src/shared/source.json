@@ -1,7 +1,7 @@
 {
 	"repo": "mtwabpin/kolahal-scripts",
 	"branch": "1.25.0",
-	"commit": "db43c987f24d7b968e642a58c6962defa5814c35",
+	"commit": "579593b416e612a363db669f4f13fe036a972fb9",
 	"files": {
 		"scripts/2048.lua": "374a76c1bcabd63f96a02b95119b68d26509905c2e57499e842c76cfa3dd42f1",
 		"scripts/app-time.lua": "da29984a62eb8338a9ab2d9d6a8d764b754f8df73137f5fdc2911bbaf198dc58",
@@ -17,7 +17,7 @@
 		"scripts/chess.js": "b560bd10a54ee99c7ac33a50c0cd64f5e105f6123b0682451fe01f896c8c488f",
 		"scripts/claude.js": "4e3c74fb04cd22abe29d55cec90c26cd46f799930b1890d55749409fa7415554",
 		"scripts/coin-dice.lua": "ad36d6e0adbe6f0a1f7c97ec581d9f181619fdade402f0935d8f0c956e333fe6",
-		"scripts/countdown.lua": "287069ee1880fb9d323677fbe12abe2341b6c60a0241a6d51ce4dc48fce33a90",
+		"scripts/countdown.lua": "020371d28568499e383e64c402cd2e83b539b1d6ccf42dc2c27b689a71aca97f",
 		"scripts/counter.lua": "f538d679bea586fd6448c70b89ebdaaa90dd562cd4b2e55aa4ca8e5859ac1a31",
 		"scripts/cricket.js": "d8945064ca9ff23cf1fa33f2cd60b4fbf88d642a30cd611f14b813afc3741922",
 		"scripts/crypto.js": "4399edf019b98ac33192ee183bb38c43be1d729486f57ec1804b9eb16417cbc4",

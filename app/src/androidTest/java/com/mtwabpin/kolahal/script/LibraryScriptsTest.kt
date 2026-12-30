@@ -107,7 +107,7 @@ class LibraryScriptsTest {
         ShaderValues.forget(context, name)
     }
 
-    /** The widget counts to the nearest date: its label is "To 20 December", and its bar starts on the day it was saved. */
+    /** The widget counts to the nearest date: its label is "To 20 December" ("To 20 Dec 2027" in another year), and its bar starts on the day it was saved. */
     @Test
     fun countdownsWidgetSaysToTheDay() {
         val today = LocalDate.now()
@@ -116,7 +116,7 @@ class LibraryScriptsTest {
         val shown = shown() as Map<*, *>
         val day = trip.format(
             java.time.format.DateTimeFormatter.ofPattern(
-                if (trip.year == today.year) "d MMMM" else "d MMMM yyyy",
+                if (trip.year == today.year) "d MMMM" else "d MMM yyyy",
                 java.util.Locale.ENGLISH
             )
         )
