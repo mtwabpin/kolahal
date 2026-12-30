@@ -9093,6 +9093,94 @@ for (const item of feed.items.slice(0, 5)) log(item.title, { url: item.link });
 </TabItem>
 </Tabs>
 
+### Several feeds in one plugin
+
+This plugin checks a few feeds every hour, keeps only the titles with a word you choose, and logs up to 5 new
+items from each. The feeds and the word are its [options](/scripting/overview/#options), so you
+can change them in the plugin's sheet.
+
+- `pcall` / `try` goes around each feed, so one that fails doesn't stop the others.
+- `@connects *` lets it reach any address you add. If your feeds never change, name their sites
+  instead ([HTTP](#http)).
+- [`status`](#statustext-opts) keeps the count in the plugin's status line until a run finds nothing new. Pin the
+  plugin to see it at the top of home. [`notify`](#notifytitle-body-ctx) sends a notification.
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+-- @title My feeds
+-- @every 1h
+-- @notify
+-- @uses internet
+-- @connects *
+-- @option feeds "https://lobste.rs/rss https://lwn.net/headlines/rss" Feed addresses, separated by spaces
+-- @option word "" Only titles with this word
+local word = options.word:lower()
+local total, first = 0, nil
+
+for url in options.feeds:gmatch("%S+") do
+  local ok, feed = pcall(rss.fresh, url)
+  if ok then
+    local shown = 0
+    for _, item in ipairs(feed.items) do
+      local title = item.title or "(untitled)"
+      if shown < 5 and title:lower():find(word, 1, true) then
+        log(title, feed.title, { url = item.link })
+        shown = shown + 1
+        first = first or item
+      end
+    end
+    total = total + shown
+  else
+    log(fmt.color("bad", "Couldn't load " .. url), tostring(feed))
+  end
+end
+
+if total == 0 then
+  status(nil)
+else
+  status("Feeds: " .. total .. " new")
+  notify("Feeds: " .. total .. " new", first.title, { url = first.link })
+end
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+// @title My feeds
+// @every 1h
+// @notify
+// @uses internet
+// @connects *
+// @option feeds "https://lobste.rs/rss https://lwn.net/headlines/rss" Feed addresses, separated by spaces
+// @option word "" Only titles with this word
+const word = options.word.toLowerCase();
+const found = [];
+
+for (const url of options.feeds.split(/\s+/).filter(Boolean)) {
+  try {
+    const feed = await rss.fresh(url);
+    const items = feed.items
+      .filter((item) => (item.title || "").toLowerCase().includes(word))
+      .slice(0, 5);
+    for (const item of items) {
+      log(item.title || "(untitled)", feed.title, { url: item.link });
+    }
+    found.push(...items);
+  } catch (e) {
+    log(fmt.color("bad", "Couldn't load " + url), e.message);
+  }
+}
+
+if (found.length === 0) {
+  status(null);
+} else {
+  status(`Feeds: ${found.length} new`);
+  notify(`Feeds: ${found.length} new`, found[0].title, { url: found[0].link });
+}
+```
+</TabItem>
+</Tabs>
+
 ## Storage
 
 ### store.get(key) / store.set(key, value)
