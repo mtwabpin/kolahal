@@ -1,27 +1,24 @@
 -- @title Startup sequence
--- @desc A startup sequence typed out over the whole screen with facts from your phone, as boot shows it, written as a plugin
+-- @desc A startup sequence typed out over the whole screen with facts from your phone
 -- @author Kolahal
--- @version 1.2
+-- @version 1.3
 -- @command
 -- @usage
 -- @uses tty, apps
 -- @tags screen, boot
 -- @requires 0.5.29
 --
--- Kolahal's `boot`, written as a script, to read as an example of a screen. Run `tty-boot`: a
--- startup sequence in the style of a Linux boot log is typed out line by line, each character
--- passing through a few others before it settles, with an OK before each line. It takes 1.2
--- seconds, and the screen closes by itself.
+-- Run `tty-boot`: a startup sequence in the style of a Linux boot log is typed out line by line, each
+-- character passing through a few others before it settles, with an OK before each line. It takes 1.2
+-- seconds, and the screen closes by itself. It is also an example of a plugin that draws the whole
+-- screen.
 --
 -- The lines are made before tty.screen: the code before it has the 60 s of any run, and each call of
 -- a screen's functions only 1 s, so what a screen needs is read first. Then each character gets the moment it appears and the moment it settles, and
 -- each frame draws the lines as they are at its time t.
 --
--- What differs from the built-in, and why: a script reads only what the script API gives it.
--- - The built-in names Kolahal's version and Android's, the theme, the font and how many scripts
---   you have. A script can't read those, so this one reads the battery and the network.
--- - Its app count (`@uses apps`) is of the apps a script may list: yours, and a work profile's, which
---   it also counts apart. A private space's apps are never listed to a script.
+-- Its app count (`@uses apps`) is of the apps a plugin may list: yours, and a work profile's, which it
+-- also counts apart. A private space's apps are never listed to a plugin.
 
 -- It takes this long to type, in ms, and stays this much longer.
 local TYPE_MS, HOLD_MS = 900, 300
@@ -118,7 +115,7 @@ end
 
 tty.screen{
   title = "Startup sequence",
-  -- 30 frames a second, the most a script's screen gets (the built-in draws 60).
+  -- 30 frames a second, the most a plugin's screen gets.
   fps = 30,
   -- A few short lines: each frame clears the grid and draws all of them, which is quick.
   frame = function(g, t)

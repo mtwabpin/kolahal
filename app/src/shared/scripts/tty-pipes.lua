@@ -1,15 +1,15 @@
 -- @title Pipes
--- @desc Pipes grow across the whole screen and turn at random, as pipes draws them, written as a plugin
+-- @desc Pipes grow across the whole screen and turn at random
 -- @author Kolahal
--- @version 1.2
+-- @version 1.3
 -- @command
 -- @usage
 -- @uses tty
 -- @tags screen, pipes
 -- @requires 0.5.29
 --
--- Kolahal's `pipes`, written as a script, to read as an example of a screen. Run `tty-pipes`; a
--- tap, a key or Back closes it.
+-- Run `tty-pipes`; a tap, a key or Back closes it. It is also an example of a plugin that draws the
+-- whole screen.
 --
 -- Two pipes grow a cell at a time. After a few cells straight on, a pipe may turn left or right,
 -- never back. One that leaves the screen at an edge comes back at the other, in another color.
@@ -18,8 +18,7 @@
 -- The grid counts from 0: columns 0 to g.cols - 1 from the left, rows 0 to g.rows - 1 from the top.
 -- A cell keeps what was written to it, so each step draws one cell for each pipe and nothing else.
 --
--- What differs from the built-in: its colors are the 7 that a script can name. The built-in has
--- other ones too: the color of scripts and those of the profiles.
+-- Its colors are the 7 that a plugin can name.
 
 local PIPES = 2
 
@@ -81,7 +80,7 @@ end
 
 tty.screen{
   title = "Pipes",
-  -- 30 frames a second, the most a script's screen gets. Each frame takes the steps whose time has
+  -- 30 frames a second, the most a plugin's screen gets. Each frame takes the steps whose time has
   -- come: about one, so the pipes grow at the same speed at any frame rate.
   fps = 30,
   start = lay,
@@ -99,5 +98,5 @@ tty.screen{
       end
     end
   end,
-  -- No key or tap function: a key or a tap closes it, as it closes the built-in one.
+  -- No key or tap function: a key or a tap closes it.
 }

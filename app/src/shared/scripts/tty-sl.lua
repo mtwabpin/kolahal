@@ -1,23 +1,21 @@
 -- @title Steam locomotive
--- @desc A steam locomotive crosses the whole screen, and it closes by itself, as sl draws it, written as a plugin
+-- @desc A steam locomotive crosses the whole screen, and it closes by itself
 -- @author Kolahal
--- @version 1.2
+-- @version 1.3
 -- @command
 -- @usage
 -- @uses tty
 -- @tags screen, sl, train
 -- @requires 0.5.29
 --
--- Kolahal's `sl`, written as a script, to read as an example of a screen. Run `tty-sl`: a steam
--- locomotive crosses the screen once, right to left, with smoke from its funnel, and the screen
--- closes by itself. A tap, a key or Back closes it sooner.
+-- Run `tty-sl`: a steam locomotive crosses the screen once, right to left, with smoke from its
+-- funnel, and the screen closes by itself. A tap, a key or Back closes it sooner. It is also an
+-- example of a plugin that draws the whole screen.
 --
 -- It draws the whole picture again at each step: it clears the grid, then writes the smoke and the
 -- train. The train is one text with line breaks: g.put writes each line under the one before, from
 -- the same column. Text past an edge of the grid is cut off, so the train can drive in at the right
 -- and out at the left.
---
--- The built-in sl draws the same.
 
 -- The train moves a cell to the left every 45 ms.
 local STEP_MS = 45

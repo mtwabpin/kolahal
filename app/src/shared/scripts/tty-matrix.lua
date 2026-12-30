@@ -1,15 +1,15 @@
 -- @title Matrix rain
--- @desc Streams of characters fall down the whole screen, as matrix draws them, written as a plugin
+-- @desc Streams of characters fall down the whole screen
 -- @author Kolahal
--- @version 1.2
+-- @version 1.3
 -- @command
 -- @usage
 -- @uses tty
 -- @tags screen, matrix
 -- @requires 0.5.29
 --
--- Kolahal's `matrix`, written as a script, to read as an example of a screen. Run `tty-matrix`; a
--- tap, a key or Back closes it. template-screen is a short screen to start your own from.
+-- Run `tty-matrix`; a tap, a key or Back closes it. It is also an example of a plugin that draws the
+-- whole screen; template-screen is a short one to start your own from.
 --
 -- How a screen works: the code runs to its end, and its last call, tty.screen{…}, opens the screen.
 -- Kolahal then calls the functions it was given: start once, frame for each frame, resize when the
@@ -40,7 +40,7 @@ local function glyph() return GLYPHS[math.random(#GLYPHS)] end
 
 -- The streams for the grid's size: one for every other column. Each waits up to `most` ms before
 -- it starts. A stream keeps the characters it shows, by row, so it can draw them again in another
--- style: a script can't read a cell back from the grid.
+-- style: a plugin can't read a cell back from the grid.
 local function lay(g)
   rows, streams = g.rows, {}
   for col = 0, g.cols - 1, 2 do
@@ -109,8 +109,8 @@ end
 
 tty.screen{
   title = "Matrix rain",
-  -- Frames a second: 30 is the most a script's screen gets. Kolahal gives fewer in battery saver,
-  -- and to a script whose frames come back late.
+  -- Frames a second: 30 is the most a plugin's screen gets. Kolahal gives fewer in battery saver,
+  -- and to a plugin whose frames come back late.
   fps = 30,
   start = lay,
   -- The grid is blank by now: the streams start over.
@@ -140,7 +140,7 @@ tty.screen{
     end
     glitch(g)
   end,
-  -- It has no key or tap function, so a key or a tap closes it, as it closes the built-in one. With
+  -- It has no key or tap function, so a key or a tap closes it. With
   -- key = function(k) … end it would get the keys of a hardware keyboard instead ("a", "up",
   -- "space"…), and with tap = function(col, row) … end the taps. Returning false from either
   -- closes the screen.

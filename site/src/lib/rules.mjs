@@ -1,4 +1,4 @@
-// Copied from mtwabpin/kolahal-scripts (1.25.0, ba6a4335b00c), tools/rules.mjs, by scripts/copy-rules.mjs: change it there.
+// Copied from mtwabpin/kolahal-scripts (1.25.0, 278c2dac9106), tools/rules.mjs, by scripts/copy-rules.mjs: change it there.
 // The rules a Kolahal script (Lua or JavaScript) or shader (AGSL) is checked by, as plain functions of its
 // text: no file system, no compiler, no dependencies. It runs in Node and in a browser.
 //
@@ -149,15 +149,15 @@ export const NAME = /^[a-z0-9_-]{1,40}$/;
 // doesn't install a script of one of these names. t (Termux) isn't one: it is a command only once it is
 // turned on, and until then a plugin may have the name. Each version branch has the list of its Kolahal.
 export const RESERVED = [
-  '=', '?', 'activity', 'agenda', 'alarm', 'alarms', 'alias', 'allow', 'api', 'apps', 'backup', 'bluetooth', 'boot',
-  'brightness', 'bt', 'cal', 'call', 'calls', 'clear', 'clock', 'cls', 'config', 'contact', 'contacts', 'crashes',
+  '=', '?', 'activity', 'agenda', 'alarm', 'alarms', 'alias', 'allow', 'api', 'apps', 'backup', 'bluetooth',
+  'brightness', 'bt', 'cal', 'call', 'calls', 'clear', 'cls', 'config', 'contact', 'contacts', 'crashes',
   'data', 'date', 'decode', 'dial', 'dnd', 'echo', 'edit', 'fastfetch', 'fav', 'favs', 'feed', 'feeds', 'fetch',
   'follow', 'font', 'fresh', 'g', 'gui', 'help', 'hide', 'history', 'home', 'info', 'installs', 'js', 'launch', 'lock', 'log',
-  'ls', 'lua', 'map', 'maps', 'matrix', 'media', 'mp', 'mute', 'neofetch', 'next', 'nfc', 'note', 'notes',
-  'notifications', 'notifs', 'open', 'pin', 'pins', 'pipes', 'play', 'plugin', 'plugins', 'prefs', 'prev', 'private',
+  'ls', 'lua', 'map', 'maps', 'media', 'mp', 'mute', 'neofetch', 'next', 'nfc', 'note', 'notes',
+  'notifications', 'notifs', 'open', 'pin', 'pins', 'play', 'plugin', 'plugins', 'prefs', 'prev', 'private',
   'reboot', 'remind', 'reminders', 'rename', 'restart', 'ring', 'rotate', 'rss', 'scramble', 'screen-timeout',
   'screentime', 'script', 'scripts', 'search', 'set', 'settings', 'setup', 'shade', 'shader', 'shaders', 'shortcuts',
-  'skill.md', 'sl', 'sms', 'status', 'stopwatch', 'storage', 'store', 'system', 'text', 'theme', 'time',
+  'skill.md', 'sms', 'status', 'stopwatch', 'storage', 'store', 'system', 'text', 'theme', 'time',
   'timer', 'todo', 'toggles', 'top', 'torch', 'tour', 'tts', 'tty', 'unalias', 'unfav', 'unfollow', 'unhide', 'uninstall',
   'unlocks', 'unmute', 'unpin', 'update', 'updates', 'url', 'usage', 'vol', 'volume', 'wallpaper', 'web', 'when', 'widget',
   'widgets', 'wifi', 'wiki', 'work', 'youtube', 'yt',

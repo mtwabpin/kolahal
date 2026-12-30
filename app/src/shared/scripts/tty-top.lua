@@ -1,26 +1,26 @@
 -- @title Top
--- @desc Live facts over the whole screen: the battery, the network and today's screen time, as top shows them, written as a plugin
+-- @desc Live facts over the whole screen: the battery, the network and today's screen time
 -- @author Kolahal
--- @version 1.3
+-- @version 1.4
 -- @command
 -- @usage
 -- @uses tty, usage
 -- @tags screen, top, battery, usage
 -- @requires 0.5.29
 --
--- Kolahal's `top`, written as a script, to read as an example of a screen. Run `tty-top`; a tap,
--- a key or Back closes it.
+-- Run `tty-top`; a tap, a key or Back closes it. It is also an example of a plugin that draws the whole
+-- screen.
 --
 -- In the style of the Unix top, it shows facts about the phone and draws them again each second:
 -- a first line with the time and today's unlocks, meters with bars, and a table under an inverse
 -- header, the biggest first.
 --
--- What differs from the built-in, and why: a script reads only what the script API gives it.
--- - The built-in shows Kolahal's memory, the phone's, and how long Kolahal has run. A script can't
+-- What differs from Kolahal's own `top`, as a plugin reads only what the plugin API gives it:
+-- - `top` shows Kolahal's memory, the phone's, and how long Kolahal has run. A plugin can't
 --   read them, so this one has the network instead.
--- - The built-in's table lists your scripts and when each ran. A script can't read that either, so
+-- - `top`'s table lists your plugins and when each ran. A plugin can't read that either, so
 --   this table lists the apps you used most today, with their time (`@uses usage`).
--- - Screen time needs usage access for Kolahal (type allow usage) and this script's own "Your app
+-- - Screen time needs usage access for Kolahal (type allow usage) and this plugin's own "Your app
 --   usage" switch. Without them the screen says so, and shows the rest.
 
 -- Cells for a meter's label ("Battery", "Network"…) and the space after it.
@@ -64,7 +64,7 @@ local function count(n, noun)
   return n == 1 and "1 " .. noun or n .. " " .. noun .. "s"
 end
 
--- `top - 14:03:12, 41 unlocks`: Unix top's first line, with what a script knows.
+-- `top - 14:03:12, 41 unlocks`: Unix top's first line, with what a plugin knows.
 local function header()
   return "top - " .. os.date("%H:%M:%S") .. ", " .. count(device.unlocks(), "unlock")
 end
@@ -115,7 +115,7 @@ local function screenTime(g, row)
   end
   local t = os.date("*t")
   local sinceMidnight = t.hour * 60 + t.min + 1
-  -- From your daily limit, the bar is in the warning or error color, as the built-in's.
+  -- From your daily limit, the bar is in the warning or error color, as in `top`.
   meter(g, row, "Today", math.min(1, today.total / sinceMidnight), duration(today.total) .. " on screen", today.color or "info")
 end
 
@@ -152,7 +152,7 @@ local function mostUsed(g, top)
   for i, a in ipairs(today.apps) do
     local row = top + i
     if row >= g.rows then break end
-    -- The name first, then the numbers over its end: a script can't tell how many cells a
+    -- The name first, then the numbers over its end: a plugin can't tell how many cells a
     -- character takes (a Chinese one takes two), so a name of wide characters could run into TIME.
     g.put(1, row, cut(a.app, timeEnd - 8))
     g.fill(timeEnd - 7, row, cols - timeEnd + 7, 1)

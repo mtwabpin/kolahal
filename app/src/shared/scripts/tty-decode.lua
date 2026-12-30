@@ -1,15 +1,15 @@
 -- @title Decode
--- @desc Text that scrambles and settles in waves over the whole screen, as decode does, written as a plugin
+-- @desc Text that scrambles and settles in waves over the whole screen
 -- @author Kolahal
--- @version 1.2
+-- @version 1.3
 -- @command
 -- @usage [<text>]
 -- @uses tty
 -- @tags screen, decode, text
 -- @requires 0.5.29
 --
--- Kolahal's `decode`, written as a script, to read as an example of a screen. Run `tty-decode`, or
--- `tty-decode` and some words of your own; a tap, a key or Back closes it.
+-- Run `tty-decode`, or `tty-decode` and some words of your own; a tap, a key or Back closes it. It is
+-- also an example of a plugin that draws the whole screen.
 --
 -- Its lines scramble and settle again: each character passes through random ones and settles on
 -- the real one, from the left. First all the lines, from the top down; then, after a short rest, a
@@ -23,11 +23,11 @@
 -- only the lines that are scrambling, each as one text: one call for a whole line is far quicker
 -- than one for each cell.
 --
--- What differs from the built-in, and why:
--- - The built-in decodes home's own log lines, in their places. A script can't read the log, so
+-- What differs from Kolahal's own `decode`:
+-- - `decode` scrambles home's own log lines, in their places. A plugin can't read the log, so
 --   this one decodes its own lines, or the words you give it, at the bottom of the screen where
 --   the log would be.
--- - Only the letters, digits and signs of plain ASCII scramble. A script can't tell how many cells
+-- - Only the letters, digits and signs of plain ASCII scramble. A plugin can't tell how many cells
 --   another character takes (a Chinese one takes two), so the others stay as they are, and nothing
 --   on a line moves. A text in a right-to-left script shows its letters from the left, unjoined.
 
@@ -181,7 +181,7 @@ end
 
 tty.screen{
   title = "Decoding text",
-  -- 24 frames a second, as the built-in. Between waves a frame draws nothing.
+  -- 24 frames a second. Between waves a frame draws nothing.
   fps = 24,
   start = lay,
   -- A new size: the lines are laid out again for it, and the next wave waits FIRST ms.

@@ -1,7 +1,7 @@
 -- @title Clock
--- @desc The time in big digits over the whole screen, as clock shows it, written as a plugin
+-- @desc The time in big digits over the whole screen
 -- @author Kolahal
--- @version 1.3
+-- @version 1.4
 -- @command
 -- @usage
 -- @uses tty
@@ -9,8 +9,8 @@
 -- @requires 0.5.29
 -- @option hours 12|24 12-hour time with AM and PM, or 24-hour time
 --
--- Kolahal's `clock`, written as a plugin, to read as an example of a screen. Run `tty-clock`; a
--- tap, a key or Back closes it.
+-- Run `tty-clock`; a tap, a key or Back closes it. It is also an example of a plugin that draws the
+-- whole screen.
 --
 -- The digits are made of block cells, as big as the grid allows, with the date under them. The
 -- seconds show when they fit; without them the clock changes once a minute. The digits are
@@ -19,7 +19,7 @@
 -- A frame comes 4 times a second, but the clock draws only when the second (or the minute) it
 -- shows has changed. A frame that draws nothing costs next to nothing.
 --
--- What differs from the built-in:
+-- Good to know:
 -- - It reads 12- or 24-hour time from its hours option (`plugin set tty-clock hours 24`): a plugin
 --   can't read Kolahal's clock.24h setting.
 -- - The date is in English: os.date doesn't know the phone's language.
