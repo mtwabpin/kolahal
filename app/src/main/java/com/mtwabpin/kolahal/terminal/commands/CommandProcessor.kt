@@ -415,7 +415,6 @@ class CommandProcessor(context: Context, private val ui: TerminalUi) : CommandGr
                 // Alone, each lists the muted apps.
                 "mute", "unmute" -> feedCommands.notifs(if (args.isEmpty()) listOf("muted") else listOf(name) + args)
                 "url", "web" -> webCommands.openUrl(rest)
-                "source" -> webCommands.openUrl(com.mtwabpin.kolahal.Links.SOURCE)
                 "wallpaper" -> systemCommands.wallpaper(args)
                 "search", "g" -> webCommands.search(rest)
                 "yt", "youtube" -> webCommands.search(rest, "youtube")

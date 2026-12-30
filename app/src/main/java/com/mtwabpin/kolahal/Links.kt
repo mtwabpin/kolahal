@@ -1,7 +1,7 @@
-// REVIEWED: yes
+// REVIEWED: no
 package com.mtwabpin.kolahal
 
-/** Where Kolahal lives outside the app. Settings → About, `help` and `source` open them. */
+/** Where Kolahal lives outside the app. Settings → About and `help` open them. */
 object Links {
     /** The website. The guide is there. */
     const val GUIDE = "https://mtwabpin.github.io/kolahal/"

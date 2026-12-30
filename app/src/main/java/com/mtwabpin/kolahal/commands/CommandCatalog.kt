@@ -145,13 +145,6 @@ object CommandCatalog {
             sensitive = false
         ),
         CommandSpec(
-            "source",
-            "source",
-            "Open Kolahal's source code on GitHub",
-            short = "Source code on GitHub",
-            sensitive = true
-        ),
-        CommandSpec(
             "wallpaper",
             "wallpaper [theme|shader <name>|live]",
             "What your wallpaper is, and what it can become. theme: a plain wallpaper in your theme's color, so your wallpaper doesn't flash when you swipe home. shader: a shader as your live wallpaper. live: Android's list of live wallpapers",
@@ -1341,7 +1334,6 @@ object CommandCatalog {
             "setup",
             "tour",
             "fetch",
-            "source",
             "unlocks",
             "allow",
             "crashes",
