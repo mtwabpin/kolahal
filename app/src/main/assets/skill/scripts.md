@@ -54,7 +54,7 @@ Each run starts fresh: keep what lasts in `store`, many rows in `db`.
 | `event.name` | Other fields |
 | --- | --- |
 | `charger`, `unplug` | `level` (battery %), `plug` (`ac`, `usb`, `wireless`, `other`) while plugged in |
-| `notification` | `app`, `pkg`, `title`, `text`, `time` (ms) |
+| `notification` | `app`, `pkg`, `title`, `text`, `time` |
 | `headset` | `type` (`wired`; 1.23.0: `bluetooth`, `usb`), `device`, `mic` |
 | `boot` | `uptime` (seconds) |
 | `unlock`, `wifi`, `offline`, `screen-off`* | none |
@@ -174,7 +174,7 @@ local rows = db.query("SELECT day, kg FROM weight WHERE kg > ? ORDER BY day", { 
 | `clipboard.get()` | → text or nil; usually nil in timer runs, always for a sensitive copy. |
 | `clipboard.set(text)` | Copies up to 100,000 characters. |
 | `apps.list()` | → `[{ label, pkg, profile }]`, launchable apps; `profile`: `"personal"` or `"other"`. |
-| `notifications.recent(n?)` | → `[{ pkg, app, title, text, time }]`, newest first, 20 (up to 50); `time` in ms. |
+| `notifications.recent(n?)` | → `[{ pkg, app, title, text, time }]`, newest first, 20 (up to 50). |
 | `launcher.run(command)` | → bool. Runs a command as typed, only in a run from the prompt, 10 a run; none that changes things (`clear`, `plugin`…). |
 | `web.open(url)` | → bool. Opens an http(s) link in a user-started run; 3 a run, no secret |
 | `termux.run(line, opts?)` | → `{ stdout, stderr, code }` of a line in Termux; `opts.timeout` s (30). |

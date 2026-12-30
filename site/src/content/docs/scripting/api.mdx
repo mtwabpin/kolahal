@@ -836,7 +836,7 @@ log(
 `fmt.clock`, `fmt.day`, `fmt.ago` and `fmt.duration` write a time in the words Kolahal's own
 screens use for it. Each gives plain text, for a title, a body, a widget or a page. A time is in
 seconds since 1970, as the API gives times: `os.time()` in Lua, `Date.now() / 1000` in
-JavaScript. A notification's `time` is in milliseconds: divide it by 1000 first.
+JavaScript.
 
 | Call | Gives |
 | --- | --- |
@@ -10214,7 +10214,7 @@ notification access, it returns an empty list.
 
 Returns the most recent notifications, newest first: `[{ pkg, app, title, text, time }]`.
 
-- `time` is in milliseconds since the epoch.
+- `time` is when it came, in seconds.
 - `n` is how many, from 1 to 50, and 20 when you leave it out. A number out of that range is held
   at its nearest end; anything that isn't a number is an error that says so, as for the other lists.
 - Notifications you have dismissed stay in the list. A notification that an app updates is in it
@@ -10226,8 +10226,7 @@ Returns the most recent notifications, newest first: `[{ pkg, app, title, text, 
 ```lua
 -- @uses notifications
 for _, n in ipairs(notifications.recent(5)) do
-  -- Its time is in milliseconds.
-  local at = fmt.clock(n.time // 1000)
+  local at = fmt.clock(n.time)
   log(at .. " " .. n.app, n.title)
 end
 ```
@@ -10236,8 +10235,7 @@ end
 ```js
 // @uses notifications
 for (const n of notifications.recent(5)) {
-  // Its time is in milliseconds.
-  const at = fmt.clock(n.time / 1000);
+  const at = fmt.clock(n.time);
   log(`${at} ${n.app}`, n.title);
 }
 ```

@@ -1916,7 +1916,8 @@ class HostApi(
     }
 
     /**
-     * Recent notifications (needs notification access): [{pkg, app, title, text, time}], newest first.
+     * Recent notifications (needs notification access): [{pkg, app, title, text, time}], newest first, with
+     * `time` in seconds ([notificationRows]).
      * [n] is how many, read as every list call reads its count ([listCount]): none is [DEFAULT_NOTIFICATIONS],
      * a number is held from 1 to [MAX_NOTIFICATIONS], anything else is an error that says so.
      */
@@ -1931,7 +1932,7 @@ class HostApi(
         }
         val raw = KvStore(context, Stores.NOTIFICATIONS_MIRROR).get(listener.MIRROR_KEY)
             ?: return emptyList()
-        return (runCatching { Json.parse(raw) as? List<*> }.getOrNull() ?: emptyList<Any?>()).take(limit)
+        return notificationRows(raw, limit)
     }
 
     /** The commands this run has sent with launcher.run. */

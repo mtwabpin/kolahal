@@ -195,7 +195,7 @@ class KolahalNotificationListener : NotificationListenerService() {
                 changed = changed,
             )
         ) {
-            if (changed && !private) com.mtwabpin.kolahal.script.TriggerDispatcher.get(this).notificationChanged(payload(shown!!), payload(n))
+            if (changed && !private) com.mtwabpin.kolahal.script.TriggerDispatcher.get(this).notificationChanged(shown!!.event(), n.event())
             return
         }
         mirror()
@@ -207,12 +207,8 @@ class KolahalNotificationListener : NotificationListenerService() {
         // It may play over the app in front, unless Do Not Disturb holds this notification back.
         val held = com.mtwabpin.kolahal.BuildConfig.SHADER_OVER_APPS && heldBack(sbn, rankingMap)
         com.mtwabpin.kolahal.shader.ShaderWords.onNotification(n.title.orEmpty(), n.text.orEmpty(), this, held)
-        com.mtwabpin.kolahal.script.TriggerDispatcher.get(this).fire("notification", payload(n))
+        com.mtwabpin.kolahal.script.TriggerDispatcher.get(this).fire("notification", n.event())
     }
-
-    /** What the `notification` event tells of [n]. */
-    private fun payload(n: Notif): Map<String, Any?> =
-        mapOf("app" to n.app, "pkg" to n.pkg, "title" to n.title, "text" to n.text, "time" to n.postTime)
 
     /** Whether Do Not Disturb holds [sbn] back: its ranking in [map] says so. False when the ranking isn't known. */
     private fun heldBack(sbn: StatusBarNotification, map: RankingMap?): Boolean =

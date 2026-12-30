@@ -201,7 +201,7 @@ object ApiDocs {
         f("\"notification-action\"", "A tap on a button of its notification"),
         f("\"refresh\"", "The refresh of its status line, pinned at the top"),
         f("\"widget\"", "The widgets page asks for new content"),
-        f("time", "at: the daily time, such as 07:30. notification: when it came, in milliseconds"),
+        f("time", "at: the daily time, such as 07:30. notification: when it came, in seconds"),
         f("times", "at: all its daily times, the earliest first"),
         f("id", "schedule: the id of the run. todo and reminder: its id, a number"),
         f("at", "schedule: the time the run was set for, in seconds. alarm: the time of the next alarm, in seconds, or nothing when none is set. reminder: when it was due, in seconds"),
@@ -435,7 +435,7 @@ object ApiDocs {
             "fmt.clock",
             "fmt.clock(t) -> string",
             "A time of day as Kolahal writes it: 15:00, or 3:00 PM with clock.24h off",
-            fields = listOf(f("t", "In seconds since 1970, as the API gives times. Only a notification's time is in milliseconds")),
+            fields = listOf(f("t", "A time in seconds since 1970, as the API gives times")),
         ),
         ApiDoc(
             "fmt.day",
@@ -865,7 +865,7 @@ object ApiDocs {
                 f("app", "The app's name"),
                 f("title", "Its title"),
                 f("text", "Its text"),
-                f("time", "When it came, in milliseconds"),
+                f("time", "When it came, in seconds"),
             ),
         ),
 

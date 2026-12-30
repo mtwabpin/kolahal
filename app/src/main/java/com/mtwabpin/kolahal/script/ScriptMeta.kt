@@ -297,7 +297,7 @@ object ScriptMeta {
                 "pkg" to (pkg ?: "com.google.android.apps.messaging"),
                 "title" to "Alice",
                 "text" to "Running late, there in 10",
-                "time" to System.currentTimeMillis(),
+                "time" to System.currentTimeMillis() / 1000,
             )
         }
 

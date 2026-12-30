@@ -227,6 +227,24 @@ class HostDataTest {
         )
     }
 
+    /** `notifications.recent()`: the copy has each time in milliseconds, and a plugin gets whole seconds. */
+    @Test
+    fun aNotificationsRow() {
+        val rows = notificationRows(
+            """[{"pkg":"a.b","app":"Chat","title":"Alice","text":null,"time":1800000000999},{"pkg":"c.d","time":5000},{"pkg":"e.f","time":9}]""",
+            2,
+        )
+        assertEquals(
+            listOf(
+                mapOf("pkg" to "a.b", "app" to "Chat", "title" to "Alice", "text" to null, "time" to 1_800_000_000L),
+                mapOf("pkg" to "c.d", "time" to 5L),
+            ),
+            rows,
+        )
+        assertEquals(emptyList<Any?>(), notificationRows("[{", 5))
+        assertEquals(emptyList<Any?>(), notificationRows("{}", 5))
+    }
+
     /** `repeats` is there only for a reminder that repeats: how, in words. A rule that can't be read has none. */
     @Test
     fun aRemindersRow() {

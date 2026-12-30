@@ -7,6 +7,16 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NotifFormatTest {
+    /** What a plugin that a notification starts gets of it: the time is in whole seconds. */
+    @Test
+    fun theEventsTimeIsInSeconds() {
+        val n = Notif("k", "com.example.chat", 0, "Chat", "Alice", "Hi", postTime = 1_800_000_000_999)
+        assertEquals(
+            mapOf("app" to "Chat", "pkg" to "com.example.chat", "title" to "Alice", "text" to "Hi", "time" to 1_800_000_000L),
+            n.event(),
+        )
+    }
+
     @Test
     fun titleAndText() =
         assertEquals("Alice — see you at 6", NotifFormat.line("Alice", "see you at 6"))

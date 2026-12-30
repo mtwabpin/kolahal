@@ -171,6 +171,7 @@ class ScriptMetaTest {
         assertEquals("Chat", e["app"])
         assertEquals("notification", e["name"])
         assertEquals("Messages", ScriptMeta.sampleEvent("notification")["app"])
+        assertEquals("its time is in seconds", System.currentTimeMillis() / 1000.0, (e["time"] as Long).toDouble(), 60.0)
     }
 
     /** How the script page and `script triggers` say the events. */

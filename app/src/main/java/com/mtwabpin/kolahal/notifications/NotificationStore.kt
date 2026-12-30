@@ -58,7 +58,10 @@ object NotificationStore {
 
     fun active(): List<Notif> = _items.value.filter { !it.removed }
 
-    /** The view for scripts: simple maps, newest first. Notifications that were removed are in it too. */
+    /**
+     * The view for scripts: simple maps, newest first. Notifications that were removed are in it too.
+     * `time` is in milliseconds here: `notifications.recent` gives it in seconds ([com.mtwabpin.kolahal.script.notificationRows]).
+     */
     fun recent(
         limit: Int = 20,
         skipProfile: (Long) -> Boolean = { false }

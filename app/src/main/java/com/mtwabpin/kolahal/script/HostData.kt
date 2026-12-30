@@ -461,6 +461,18 @@ private const val MAX_ID = 9_007_199_254_740_992.0
 internal fun todoDone(done: Any?): Boolean =
     done as? Boolean ?: throw IllegalArgumentException("todos.setDone: done must be true or false")
 
+/**
+ * The first [most] notifications of [mirror], the copy the app's own process writes
+ * ([com.mtwabpin.kolahal.notifications.NotificationStore.recent]), as `notifications.recent()` gives them: `time` is in
+ * whole seconds, and in milliseconds in the copy. A copy that can't be read has none.
+ */
+internal fun notificationRows(mirror: String, most: Int): List<Any?> =
+    (runCatching { Json.parse(mirror) as? List<*> }.getOrNull() ?: emptyList<Any?>()).take(most).map { row ->
+        val fields = row as? Map<*, *>
+        val time = fields?.get("time") as? Number
+        if (fields == null || time == null) row else fields + ("time" to time.toLong() / 1000)
+    }
+
 /** A text as a row holds it: no style marks, and at most [HostData.MAX_TEXT] characters. */
 internal fun rowText(text: String): String {
     val plain = StyledText.strip(text)

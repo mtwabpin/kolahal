@@ -1086,16 +1086,14 @@ object ApiExamples {
             lua = """
             -- @uses notifications
             for _, n in ipairs(notifications.recent(5)) do
-              -- Its time is in milliseconds.
-              local at = fmt.clock(n.time // 1000)
+              local at = fmt.clock(n.time)
               log(at .. " " .. n.app, n.title)
             end
             """,
             js = """
             // @uses notifications
             for (const n of notifications.recent(5)) {
-              // Its time is in milliseconds.
-              const at = fmt.clock(n.time / 1000);
+              const at = fmt.clock(n.time);
               log(`${'$'}{at} ${'$'}{n.app}`, n.title);
             }
             """,

@@ -25,6 +25,10 @@ data class Notif(
     val message: Boolean = false,
 ) {
     val line: String get() = NotifFormat.line(title, text)
+
+    /** What the `notification` event tells a plugin of it: its time in whole seconds, as every time of the API. */
+    fun event(): Map<String, Any?> =
+        mapOf("app" to app, "pkg" to pkg, "title" to title, "text" to text, "time" to postTime / 1000)
 }
 
 /** Pure text helpers, kept free of Android types so they can be unit tested on the JVM. */
