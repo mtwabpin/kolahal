@@ -83,7 +83,6 @@ class LabTest {
             assertEquals(switch.title, SettingTitles[key.key])
             assertTrue(key.key, key.help.isNotBlank() && switch.title.isNotBlank())
         }
-        assertSame(Keys.LAB_QUICK_MENU, Lab.Feature.QUICK_MENU.switch!!.key)
     }
 
     @Test
@@ -109,7 +108,7 @@ class LabTest {
     @Test
     fun aFeatureHasASwitchOrARow() {
         for (feature in Lab.Feature.entries) assertTrue(feature.name, (feature.row == null) != (feature.switch == null))
-        assertEquals("Quick menu", SettingTitles[Keys.LAB_QUICK_MENU.key])
+        assertEquals("Card layouts", SettingTitles[Lab.Feature.CARD_LAYOUTS.switch!!.key.key])
     }
 
     @Test
@@ -225,6 +224,13 @@ class LabTest {
         assertEquals(mapOf("lab.on" to "on"), Keys.migrate(mapOf("lab.on" to "on", "lab.reply" to "on")))
     }
 
+    /** The quick menu was tried in Lab and is gone. A value saved for `lab.quick-menu` is dropped. */
+    @Test
+    fun theQuickMenuIsGone() {
+        assertNull(Keys.byName("lab.quick-menu"))
+        assertEquals(mapOf("lab.on" to "on"), Keys.migrate(mapOf("lab.on" to "on", "lab.quick-menu" to "on")))
+    }
+
     /** What these tried in Lab is there for everyone, without a setting. A value saved for one, here or in a backup, is dropped. */
     @Test
     fun theseAreAlwaysThere() {
@@ -251,10 +257,10 @@ class LabTest {
                 }
             }
             read.await()
-            setting.set(setOf(Lab.Feature.QUICK_MENU))
+            setting.set(setOf(Lab.Feature.CARD_LAYOUTS))
             Lab.follow { setting.get() }
             slow.join()
-            assertEquals(setOf(Lab.Feature.QUICK_MENU), Lab.now)
+            assertEquals(setOf(Lab.Feature.CARD_LAYOUTS), Lab.now)
         } finally {
             Lab.now = before
         }

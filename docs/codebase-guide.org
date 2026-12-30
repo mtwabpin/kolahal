@@ -871,7 +871,7 @@ shows at once. Before writing a transition of your own, find the case here:
 | content that fades through to the next (a page, a button)   | =crossFade(resize)=, for an =AnimatedContent=, on the default effects spec              |
 | a picture that comes after its place is drawn               | =Modifier.arrival(here)=                                                                |
 | an icon or button that comes and goes where it stands       | =PopIn=, or =popInSlot= in a text field's slot ([[src:ui/AppearMotion.kt::internal fun PopIn][AppearMotion.kt]])                    |
-| a floating button, or an icon that grows from nothing       | =growIn()= and =shrinkAway()=, from a corner if given (=TransformOrigin=)               |
+| a floating button, or an icon that grows from nothing       | =growIn()= and =shrinkAway()=                                                           |
 | a button or word that comes and goes beside others in a row | =widenIn()= and =narrowOut()= (=quickFade= for a fast fade)                             |
 | a line that opens its room in a column (an error)           | =OpenIn=, or =openInSlot=: =openIn(Alignment.Bottom, quick = false)=, default specs     |
 | a slot's content that comes and goes (a trailing button)    | =animatedSlot(visible, enter, exit)=: null once gone, as =popInSlot= and =openInSlot=   |
@@ -1116,7 +1116,7 @@ that says what it does) and it has a switch of its own on the Lab page, off by d
 =lab.<name>=. What it adds to a command's help goes through =LabCommands=, and a setting that belongs to it
 is named in its =settings=, so that nothing of it shows while Lab or its switch is off. The README and the release
 notes don't mention it either. The website does, from the day it is added: its text is in the page where it belongs, with the Lab tag
-(=<Lab feature="quick-menu" />=, see =site/README.md=), and it has a line on the Lab page. When the feature leaves Lab, its tags and that line
+(=<Lab feature="card-layouts" />=, see =site/README.md=), and it has a line on the Lab page. When the feature leaves Lab, its tags and that line
 go and the text stays. =SiteLabTest= compares the tags, that line and the privacy page with =Lab.Feature=. No page says how Lab's own page is made to appear.
 The privacy page says what every feature reads, stores and sends, those in Lab too (its section
 Features in Lab). So a new Lab feature, or a change to what one does with data, changes that page as well.

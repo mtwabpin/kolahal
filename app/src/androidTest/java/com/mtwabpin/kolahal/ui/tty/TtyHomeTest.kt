@@ -23,8 +23,6 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotFocused
-import androidx.compose.ui.test.assertIsNotSelected
-import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.hasAnyAncestor
@@ -808,53 +806,6 @@ class TtyHomeTest {
             compose.waitForIdle()
             assertEquals(field + s, bounds("prompt"), 1f)
         }
-    }
-
-    /** Lab's quick menu button hides while the notice of a deleted line shows, so it doesn't cover Undo. */
-    @Test
-    fun theQuickMenuHidesWhileTheNoticeShows() = quickMenuHidesForTheNotice("tty")
-
-    /** The same in the GUI style. */
-    @Test
-    fun theQuickMenuHidesWhileTheNoticeShowsInTheGui() = quickMenuHidesForTheNotice("gui")
-
-    private fun quickMenuHidesForTheNotice(style: String) {
-        config.set(Keys.LAB_ON, "on")
-        config.set(Keys.LAB_QUICK_MENU, "on")
-        val id = logs.add(LogKind.OUTPUT, "quick menu ${System.nanoTime()}")
-        val vm = show(style)
-        fun button() = compose.onAllNodes(hasContentDescription("Quick menu")).fetchSemanticsNodes().isNotEmpty()
-        fun says(text: String) = compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
-        try {
-            keyboardDown()
-            compose.waitUntil(5_000) { hasTag("line-$id") && button() }
-            val line = logs.recent(50).first { it.id == id }
-            compose.runOnIdle { vm.swipeDelete(line) }
-            compose.waitUntil(5_000) { says("Line deleted") }
-            assertFalse("the quick menu's button covers the notice's Undo", button())
-            compose.runOnIdle { vm.undo() }
-            compose.waitUntil(12_000) { !says("Line deleted") && button() }
-        } finally {
-            compose.runOnIdle { vm.undo() }
-            logs.delete(id)
-        }
-    }
-
-    /** On the open quick menu, a screen reader is told which section the outer ring shows. */
-    @Test
-    fun theQuickMenuSaysWhichSectionIsChosen() {
-        config.set(Keys.LAB_ON, "on")
-        config.set(Keys.LAB_QUICK_MENU, "on")
-        show()
-        keyboardDown()
-        val button = hasContentDescription("Quick menu") and hasClickAction()
-        compose.waitUntil(5_000) { compose.onAllNodes(button).fetchSemanticsNodes().isNotEmpty() }
-        compose.onNode(button).performClick()
-        compose.waitUntil(5_000) { compose.onAllNodes(hasContentDescription("Plugins")).fetchSemanticsNodes().isNotEmpty() }
-        compose.onNode(hasContentDescription("Plugins")).assertIsSelected()
-        compose.onNode(hasContentDescription("Commands")).assertIsNotSelected().performSemanticsAction(SemanticsActions.OnClick)
-        compose.onNode(hasContentDescription("Commands")).assertIsSelected()
-        compose.onNode(hasContentDescription("Plugins")).assertIsNotSelected()
     }
 
     private companion object {

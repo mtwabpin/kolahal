@@ -111,7 +111,7 @@ class AliasesTest {
         assertEquals("echo ret" to false, Aliases.typed("echo ret"))
     }
 
-    /** Expanded other than by typing (the quick menu, a gesture), an eager alias runs without its closing RET. */
+    /** Expanded other than by typing (a picked suggestion, a gesture), an eager alias runs without its closing RET. */
     @Test
     fun anEagerAliasRunsWithoutItsClosingRet() {
         val stored = mapOf("rrr" to "restart RET", "t" to "torch RET", "e" to "echo RET hi", "n" to "notes RET")

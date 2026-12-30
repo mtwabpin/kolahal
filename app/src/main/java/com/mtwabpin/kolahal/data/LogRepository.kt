@@ -565,26 +565,6 @@ class LogRepository private constructor(private val context: Context) {
     }
 
     /**
-     * How many times each command line was typed, over the history the log keeps (as [commandHistory] counts it), the
-     * newest [rows] lines at most. Lines of a locked private space ([locked], by serial) are skipped. Lines as stored.
-     */
-    fun commandCounts(locked: Set<Long>, rows: Int = 5_000): Map<String, Int> {
-        val out = HashMap<String, Int>()
-        db.readableDatabase.rawQuery(
-            "SELECT text, substr(ctx, 1, $MAX_FIELD) FROM logs WHERE kind = ? AND id > ? ORDER BY id DESC LIMIT ?",
-            arrayOf(LogKind.COMMAND.key, marks.long(LogMarks.HISTORY_FROM).toString(), rows.toString()),
-        ).use { c ->
-            while (c.moveToNext()) {
-                val user = if (locked.isEmpty()) null else profileOf(c.getString(1))
-                if (user != null && user in locked) continue
-                val text = c.getString(0)
-                out[text] = (out[text] ?: 0) + 1
-            }
-        }
-        return out
-    }
-
-    /**
      * [commandHistory] with the profile each command's newest line is marked with ([LogContext.USER]),
      * or null. Lines of a locked private space ([locked], by serial) are skipped, so a command typed
      * both for such an app and otherwise is still there, at the place of its newest line that shows.

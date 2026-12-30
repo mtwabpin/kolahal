@@ -49,7 +49,7 @@ import org.junit.runner.RunWith
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 
-/** Home's view model: permission answers, the quick menu and header, gestures, the prompt's keys and suggestions, log line taps and swipes, script runs. */
+/** Home's view model: permission answers, the quick actions and header, gestures, the prompt's keys and suggestions, log line taps and swipes, script runs. */
 @RunWith(AndroidJUnit4::class)
 class TerminalViewModelTest {
     @get:Rule
@@ -194,7 +194,7 @@ class TerminalViewModelTest {
     }
 
     /**
-     * The quick menu lists the header's places, top to bottom, the most used last (nearest the
+     * The quick actions list the header's places, top to bottom, the most used last (nearest the
      * thumb), and its entries open their pages or run their commands.
      */
     @Test
@@ -419,16 +419,16 @@ class TerminalViewModelTest {
         waitUntil("work on run") { added().any { it.kind == LogKind.COMMAND && it.text == "work on" } }
     }
 
-    /** A gesture set to `quick` opens the quick menu, as `$` does; one set to `none` does nothing; one set to a command runs it. */
+    /** A gesture set to `quick` opens the quick actions, as `$` does; one set to `none` does nothing; one set to a command runs it. */
     @Test
-    fun gesturesOpenTheQuickMenuOrRunTheirCommand() {
+    fun gesturesOpenTheQuickActionsOrRunTheirCommand() {
         val vm = home()
         val seen = events(vm)
         main { vm.openQuick() }
-        waitUntil("the quick menu from \$") { seen.count { it == UiEvent.ShowQuick } == 1 }
+        waitUntil("the quick actions from \$") { seen.count { it == UiEvent.ShowQuick } == 1 }
         config.set(Keys.GESTURE_SWIPE_UP, "quick")
         main { vm.onGesture(Keys.GESTURE_SWIPE_UP) }
-        waitUntil("the quick menu from the gesture") { seen.count { it == UiEvent.ShowQuick } == 2 }
+        waitUntil("the quick actions from the gesture") { seen.count { it == UiEvent.ShowQuick } == 2 }
         config.set(Keys.GESTURE_SWIPE_UP, "none")
         main { vm.onGesture(Keys.GESTURE_SWIPE_UP) }
         config.set(Keys.GESTURE_SWIPE_UP, "echo $token")

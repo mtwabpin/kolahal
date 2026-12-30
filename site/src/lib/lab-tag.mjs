@@ -1,5 +1,5 @@
 /**
- * The Lab tag: `<Lab feature="quick-menu" />` in a page's Markdown, in .md and .mdx alike, marks a heading, a list
+ * The Lab tag: `<Lab feature="card-layouts" />` in a page's Markdown, in .md and .mdx alike, marks a heading, a list
  * item or a table row as a feature that is still in Lab. It becomes a small link to the feature's line on the Lab page
  * (reference/lab.md). There, the same tag at the start of a line is only the place the link goes to.
  *

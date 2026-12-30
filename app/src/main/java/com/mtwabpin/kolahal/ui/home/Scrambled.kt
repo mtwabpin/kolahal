@@ -27,10 +27,8 @@ import com.mtwabpin.kolahal.data.StatusLine
 import com.mtwabpin.kolahal.terminal.ActionIcon
 import com.mtwabpin.kolahal.terminal.ActionPlace
 import com.mtwabpin.kolahal.terminal.LogAction
-import com.mtwabpin.kolahal.terminal.QuickMenu
 import com.mtwabpin.kolahal.terminal.Scramble
 import com.mtwabpin.kolahal.terminal.Suggestion
-import com.mtwabpin.kolahal.terminal.afterCommand
 import com.mtwabpin.kolahal.terminal.tty.screens.DecodeScreen
 import com.mtwabpin.kolahal.terminal.tty.screens.LogDecode
 import com.mtwabpin.kolahal.ui.ActionMenu
@@ -143,22 +141,6 @@ internal fun scrambledSuggestion(s: Suggestion, index: Int, scramble: Scramble):
             app = s.app?.let { it.copy(label = scramble.text(it.label, SUGGESTION + 2000 + index)) },
         )
     }
-}
-
-/**
- * [item] of the quick menu's [section], the one at [index], as its ring shows it while home is scrambled: a line you
- * typed keeps its command and has its other words scrambled, as a suggestion of it has, and an alias's name is
- * scrambled. The rest holds nothing of the user's. This is only what shows: a tap runs the real item's line.
- */
-internal fun scrambledItem(item: QuickMenu.Item, section: String, index: Int, scramble: Scramble): QuickMenu.Item {
-    val line = item.line ?: return item
-    val own = when (section) {
-        "Commands" -> if (line in QuickMenu.FILL) return item else afterCommand(line)
-        "Aliases" -> 0
-        else -> return item
-    }
-    val shown = line.take(own) + scramble.text(line.drop(own), SUGGESTION + 3000 + index)
-    return QuickMenu.Item(shown, shown)
 }
 
 /** What `log only …` shows on its bar, scrambled while home is: it can name an app, a script or a feed. */

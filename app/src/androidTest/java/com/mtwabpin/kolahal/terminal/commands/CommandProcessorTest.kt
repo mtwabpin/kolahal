@@ -132,7 +132,7 @@ class CommandProcessorTest {
         assertEquals("gui ", processor.eager("TT"))
         run("alias --eager t2 = restart RET")
         assertEquals("restart RET", processor.eager("t2"))
-        // Expanded other than by typing (a picked suggestion, the quick menu, a gesture), it runs without the RET.
+        // Expanded other than by typing (a picked suggestion, a gesture), it runs without the RET.
         assertEquals("restart", processor.abbreviation("t2"))
 
         assertEquals(listOf("alias: unknown option --eagr\nDid you mean --eager?"), run("alias t2 = ls --eagr"))

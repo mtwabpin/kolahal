@@ -8,7 +8,7 @@ import java.io.File
 
 /**
  * The website describes the features in Lab with a tag on each heading, list item and table row about them:
- * `<Lab feature="quick-menu" />` (site/src/lib/lab-tag.mjs). Its name is the feature's in [Lab.Feature], in lower case with "-"
+ * `<Lab feature="card-layouts" />` (site/src/lib/lab-tag.mjs). Its name is the feature's in [Lab.Feature], in lower case with "-"
  * for "_". The Lab page (site/src/content/docs/reference/lab.md) has a line for each, which starts with the same tag.
  * The privacy page names each too. So a feature can't come to Lab without a word on the website, and can't leave it and keep its tags.
  */

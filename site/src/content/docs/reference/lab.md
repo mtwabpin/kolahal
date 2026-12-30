@@ -17,7 +17,6 @@ table. The mark links to the feature's line below. A feature that is finished le
 
 Each of these has a switch in **Settings → Lab**.
 
-- <Lab feature="quick-menu" />[Quick menu](/getting-started/basics/#quick-menu): a button on home that opens a ring of plugins, commands, aliases and screens.
 - <Lab feature="card-layouts" />[Card layouts](/guides/widgets/#card-layouts): widgets cut fewer words and use the empty room on a card.
 
 ## Tools

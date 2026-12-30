@@ -29,7 +29,6 @@ class WholeViewModelTest {
             home/PageMenu.kt
             home/PickedLinesBar.kt
             home/Prompt.kt
-            home/QuickMenu.kt
             home/TerminalScreen.kt
             home/WindowQuestions.kt
             onboarding/OnboardingScreen.kt

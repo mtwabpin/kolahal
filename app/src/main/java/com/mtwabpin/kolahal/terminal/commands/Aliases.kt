@@ -171,7 +171,7 @@ object Aliases {
 
     /**
      * What an alias's [expansion] runs as wherever its name is expanded other than by typing it (Enter,
-     * the quick menu, a gesture, a picked suggestion): an [eager] one's closing [RET] is dropped ([typed]), as the line
+     * a gesture, a picked suggestion): an [eager] one's closing [RET] is dropped ([typed]), as the line
      * is run anyway.
      */
     fun running(expansion: String, eager: Boolean): String = if (eager) typed(expansion).first else expansion

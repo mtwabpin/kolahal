@@ -1044,9 +1044,6 @@ object Keys {
         "Lab: unfinished features that may change or go, in Settings → Lab.\nOff: they're hidden, and tapping Version in Settings → About 8 times turns Lab on again"
     )
 
-    /** Lab's quick menu ([Lab.Feature.QUICK_MENU]). The other switches of Lab's features have no name here: they are [Lab.SWITCHES]. */
-    val LAB_QUICK_MENU: ConfigKey.Bool = Lab.Feature.QUICK_MENU.switch!!.key
-
     // The Assistant (assistant/, ui/assistant): only in a build that has it (BuildConfig.ASSISTANT, [ALL]).
     // Getters, not fields: the keys live in [AssistantConfig], built only when something reads them, so
     // a build without the Assistant names nothing of it here and R8 leaves it all out.
@@ -1311,6 +1308,8 @@ object Keys {
         "lab.pick-lines" to "several lines can always be selected: tap and hold a line, then Select lines",
         // 1.21.0: always on too.
         "lab.log-days" to "a tap on the line that names a day in the log, such as Yesterday, always opens a calendar to go to another day",
+        // 1.25.0: the quick menu was tried in Lab and taken out.
+        "lab.quick-menu" to "the quick menu is gone. Tap $ at the start of the prompt for the quick actions",
     )
 
     /** `widgets.start` was a switch until 0.5.34: on opened home on page 1, off on the log. */

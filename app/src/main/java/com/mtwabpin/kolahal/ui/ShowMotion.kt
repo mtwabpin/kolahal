@@ -25,7 +25,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import kotlinx.coroutines.delay
 
@@ -56,19 +55,19 @@ internal fun closeOut(towards: Alignment.Vertical = Alignment.Top, quick: Boolea
 
 /**
  * A button or icon that comes in where it stands, as Material's floating buttons show: it grows from
- * nothing at [origin] (its middle unless given) as it fades in, in the theme's fast motion.
+ * nothing at its middle as it fades in, in the theme's fast motion.
  */
 @Composable
-internal fun growIn(origin: TransformOrigin = TransformOrigin.Center): EnterTransition {
+internal fun growIn(): EnterTransition {
     val motion = MaterialTheme.motionScheme
-    return scaleIn(motion.fastSpatialSpec(), transformOrigin = origin) + fadeIn(motion.fastEffectsSpec())
+    return scaleIn(motion.fastSpatialSpec()) + fadeIn(motion.fastEffectsSpec())
 }
 
-/** A button or icon that goes where it stands, the reverse of [growIn]: it shrinks to nothing at [origin] as it fades out. */
+/** A button or icon that goes where it stands, the reverse of [growIn]: it shrinks to nothing as it fades out. */
 @Composable
-internal fun shrinkAway(origin: TransformOrigin = TransformOrigin.Center): ExitTransition {
+internal fun shrinkAway(): ExitTransition {
     val motion = MaterialTheme.motionScheme
-    return scaleOut(motion.fastSpatialSpec(), transformOrigin = origin) + fadeOut(motion.fastEffectsSpec())
+    return scaleOut(motion.fastSpatialSpec()) + fadeOut(motion.fastEffectsSpec())
 }
 
 /**

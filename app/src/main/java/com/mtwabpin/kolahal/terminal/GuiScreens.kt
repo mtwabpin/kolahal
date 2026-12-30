@@ -72,7 +72,6 @@ object GuiScreens {
         Entry("totp", "2FA codes, behind the phone's unlock", R.drawable.ic_key, GuiWindow.TOTP, aka = listOf("2fa")),
         Entry("config", "Every setting, with its controls", R.drawable.ic_tune, screen = Screen.CONFIG),
         Entry("alias", "Your aliases, to add and edit", R.drawable.ic_shortcut, screen = Screen.ALIASES),
-        // After config and alias: the quick menu's Screens shows the first eight.
         Entry("agenda", "Events, reminders and todos of the next 14 days", R.drawable.ic_calendar, GuiWindow.AGENDA),
         Entry("when", "Your rules, to add, edit and turn off", R.drawable.ic_bolt, GuiWindow.RULES, aka = listOf("rules")),
         Entry("settings", "Kolahal settings", R.drawable.ic_settings),

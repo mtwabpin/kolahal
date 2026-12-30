@@ -81,12 +81,12 @@ the visitor's browser. A shader that needs something of a phone (a photo, the sc
 ## Features in Lab
 
 A feature that is in the app's Lab (`Lab.kt`) is documented when it is added, in the page and section where it belongs, with its tag
-on each heading, list item and table row that is about it: `### Quick menu <Lab feature="quick-menu" />`. The tag's name is the
+on each heading, list item and table row that is about it: `### Card layouts <Lab feature="card-layouts" />`. The tag's name is the
 feature's in `Lab.kt`, in lower case with `-` for `_`. The tag changes neither the heading's text nor its anchor. The feature also has
 a line on the Lab page (`reference/lab.md`), which its tags link to, and one on the privacy page, under Features in Lab.
 How to open Lab is told on Discord only: the Lab page sends readers there, and no page says how.
 
-When the feature leaves Lab, delete its tags (`grep -rn 'feature="quick-menu"' src/content/docs`) and its line on the Lab page. The
+When the feature leaves Lab, delete its tags (`grep -rn 'feature="card-layouts"' src/content/docs`) and its line on the Lab page. The
 text stays: write it so that it is right without the tag. `SiteLabTest`, among the app's unit tests, fails for a feature without a tag
 and for a tag whose feature isn't in Lab. After a change to `lib/lab-tag.mjs` itself, delete `.astro/` and `node_modules/.astro/`:
 Astro keeps the pages it rendered before.

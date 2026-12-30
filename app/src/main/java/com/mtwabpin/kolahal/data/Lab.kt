@@ -68,15 +68,6 @@ object Lab {
             Build.VERSION_CODES.P,
         ),
 
-        /** The quick menu: a button in a bottom corner of home, in both styles, that opens a ring of screens, commands, aliases and scripts. */
-        QUICK_MENU(
-            switch = Switch(
-                "quick-menu",
-                "Quick menu",
-                "A button in a bottom corner of home that opens a ring of screens, commands, aliases and plugins.\nTap it, or press it and slide to one",
-            ),
-        ),
-
         /** Cards that use their room better: nothing cut that has room, no half-empty card (`cardLayouts`, in ui.widgets). */
         CARD_LAYOUTS(
             switch = Switch(
