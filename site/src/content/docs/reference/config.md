@@ -43,8 +43,6 @@ Types:
 | `header.pinned` | bool | `on` | show the [pinned header](/getting-started/basics/#the-pinned-header), the line under the header with what's playing and the plugins you pinned. When off, it takes no room, and the plugins stay pinned |
 | `header.pinned-seconds` | number 2–60 | `5` | how many seconds each item in the pinned header shows before the next one. Not in Settings |
 | `header.pinned-dots` | number 0–10 | `3` | dots at the end of the pinned header that show which item is on the screen, for up to this many items; a tap on them shows the next one. `0`: never. Not in Settings |
-| `header.pinned-bar-above` | number 0–16 | `5` | space (dp) between the pinned header's text and its progress bar. Not in Settings |
-| `header.pinned-bar-below` | number 0–16 | `5` | space (dp) under the pinned header's progress bar, before the log. Not in Settings |
 | `clock.24h` | bool | `off` | use 24-hour time in the header and log |
 | `agenda.todos` | bool | `on` | show reminders and todos with a due day in the `agenda` command and on the [Agenda screen](/guides/productivity/#agenda-screen), among the calendar's events. On the Agenda screen's menu. An Agenda widget has this choice on its own settings page |
 | `user.name` | text | `kolahal` | your name in `name@device`, in `fetch`. Up to 32 characters, with no spaces or `@` |
@@ -172,8 +170,6 @@ you. Both are in **Settings → Header → Daily limits**.
 | `selector.row-height` | number 32–64 | `50` | height (dp) of each app in the app selector's list. Taller rows space the names out. It grows with a large text size |
 | `selector.icons` | bool | `on` | show each app's icon in the app selector's list |
 | `selector.system-font` | bool | `on` | use the system font in the app selector instead of the terminal font: in its list, the letters on the edge and the letter next to your thumb |
-| `selector.aim` | number 0–40 | `10` | with `selector.browse apps`, a slow slide along the edge moves one app for every this many dp (`0`: a slide always scrolls the whole list). Not in Settings |
-| `selector.aim-speed` | number 20–400 | `100` | slides slower than this (dp/s) move one app at a time. From 2.5 times this speed, they scroll the whole list again. Not in Settings |
 | `apps.page` | bool | `off` | show the [Apps page](/guides/apps/#the-apps-page) on home: all your apps, A to Z, right of the log (`apps` in `home.pages` puts it elsewhere). The phone's wallpaper shows through it as through the log (`log.wallpaper`). GUI home style only. Not in Settings: `config` or the Config page (`gui config`) |
 | `apps.layout` | choice: `list` `grid-letters` `grid` | `list` | how the Apps page shows your apps. `list`: a row for each app under its first letter. `grid-letters`: icons in rows of four under each letter. `grid`: one grid of icons, A to Z, without letters. Not in Settings |
 | `suggestions.max` | number 0–30 | `30` | the most suggestions shown while you type |
@@ -288,7 +284,7 @@ the start, that were only renamed, or that were removed later aren't listed. The
 | 0.5.12 | `data.plan` (`0`), `data.start-day` (`1`), `prompt.bottom-padding` (`0`) |
 | 0.5.5 | `commands.off` (empty) |
 | 0.5.0 | `log.item-spacing` (`5`) |
-| 0.4.16 | `header.below-bar` (`on`), `header.padding` (`6`), `header.left` (`time,date`), `header.right` (`alarm,todo,battery`), `header.pinned-bar-above` (`5`), `header.pinned-bar-below` (`5`), `log.tables` (`boxed`), `log.fold` (`8`) |
+| 0.4.16 | `header.below-bar` (`on`), `header.padding` (`6`), `header.left` (`time,date`), `header.right` (`alarm,todo,battery`), `log.tables` (`boxed`), `log.fold` (`8`) |
 | 0.4.14 | `header.pinned-seconds` (`5`), `header.pinned-dots` (`3`) |
 | 0.4.12 | `widgets.start` (`off`) |
 | 0.4.8 | `user.name` (`kolahal`) |
@@ -296,7 +292,7 @@ the start, that were only renamed, or that were removed later aren't listed. The
 | 0.4.6 | `selector.browse` (`apps`) |
 | 0.4.5 | `log.wallpaper` (`0`), `widgets.wallpaper` (`0`) |
 | 0.4.4 | `selector.filter` (`off`), `selector.system-font` (`on`) |
-| 0.4.3 | `log.taller-taps` (`off`), `selector.side` (`right`), `selector.position` (`bottom`), `selector.letters` (`on`), `selector.actions` (`off`), `selector.icons` (`on`), `selector.aim` (`10`), `selector.aim-speed` (`100`) |
+| 0.4.3 | `log.taller-taps` (`off`), `selector.side` (`right`), `selector.position` (`bottom`), `selector.letters` (`on`), `selector.actions` (`off`), `selector.icons` (`on`) |
 | 0.4.1 | `theme.always-dark` (`off`), `log.keep-lines` (`5000`) |
 | 0.3.1 | `header.show` (`off`) |
 | 0.3.0 | `suggestions.wrap` (`off`) |

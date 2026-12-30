@@ -64,6 +64,8 @@ import com.mtwabpin.kolahal.terminal.tty.PinnedCells
 import com.mtwabpin.kolahal.terminal.tty.filledCells
 import com.mtwabpin.kolahal.ui.home.HeaderMonitor
 import com.mtwabpin.kolahal.ui.home.LocalScramble
+import com.mtwabpin.kolahal.ui.home.PINNED_BAR_ABOVE
+import com.mtwabpin.kolahal.ui.home.PINNED_BAR_BELOW
 import com.mtwabpin.kolahal.ui.home.PinnedItem
 import com.mtwabpin.kolahal.ui.home.rememberNow
 import com.mtwabpin.kolahal.ui.home.rememberNowEachSecond
@@ -244,7 +246,7 @@ internal fun TtyPreviewFrame(content: @Composable () -> Unit) {
 /**
  * The pinned line on the grid ([PinnedCells]): what's playing and the pinned scripts' status lines,
  * taking turns as the GUI's do ([rememberPinnedLine]), each its text row and its progress row under it,
- * with `header.pinned-bar-above` and `-below` of room around the progress row. The dots stay at
+ * with [PINNED_BAR_ABOVE] and [PINNED_BAR_BELOW] of room around the progress row. The dots stay at
  * the row's end while the items slide. The same taps, long presses and words as the GUI's.
  */
 @Composable
@@ -267,8 +269,8 @@ internal fun TtyPinned(
     val seconds = remember(version) { config[Keys.HEADER_PINNED_SECONDS] }
     val dotsUpTo = remember(version) { config[Keys.HEADER_PINNED_DOTS] }
     val density = LocalDensity.current
-    val barAbove = with(density) { remember(version) { config[Keys.HEADER_PINNED_BAR_ABOVE] }.dp.roundToPx() }
-    val barBelow = with(density) { remember(version) { config[Keys.HEADER_PINNED_BAR_BELOW] }.dp.roundToPx() }
+    val barAbove = with(density) { PINNED_BAR_ABOVE.roundToPx() }
+    val barBelow = with(density) { PINNED_BAR_BELOW.roundToPx() }
     val topGap = with(density) { 4.dp.roundToPx() }
 
     val pinned = rememberPinnedLine(nowPlaying, lines, seconds, dotsUpTo, screenReader, keepLast, onRefresh) ?: return

@@ -43,7 +43,6 @@ import com.mtwabpin.kolahal.NotificationAccess
 import com.mtwabpin.kolahal.control.MediaRepository
 import com.mtwabpin.kolahal.control.NowPlaying
 import com.mtwabpin.kolahal.data.Config
-import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.shader.ShaderClock
 import com.mtwabpin.kolahal.status.DeviceStatus
 import com.mtwabpin.kolahal.ui.UserInput
@@ -327,7 +326,7 @@ class NowPlayingLineTest {
 
     /**
      * The bar goes under the line, the whole width. The line is as short as a pinned script's (the
-     * text row, the default gap and the 2 dp bar), and the next button keeps its 48 dp width.
+     * text row, the gap and the 2 dp bar), and the next button keeps its 48 dp width.
      */
     @Test
     fun theBarLeavesTheTapsTheirRoom() {
@@ -335,7 +334,7 @@ class NowPlayingLineTest {
         val row =
             with(compose.density) { maxOf(Term.small.lineHeight.toDp(), (Term.fontSize + 4).dp) }
         compose.onNodeWithTag("header-media").assertWidthIsEqualTo(360.dp)
-            .assertHeightIsEqualTo(row + Keys.HEADER_PINNED_BAR_ABOVE.default.dp + 2.dp)
+            .assertHeightIsEqualTo(row + PINNED_BAR_ABOVE + 2.dp)
         compose.onNodeWithContentDescription("Next").assertHeightIsAtLeast(row)
             .assertWidthIsAtLeast(48.dp)
         compose.onNodeWithText("Song — Band").assertHeightIsAtLeast(row)

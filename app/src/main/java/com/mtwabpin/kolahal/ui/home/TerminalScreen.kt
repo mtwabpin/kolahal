@@ -133,8 +133,6 @@ internal fun HomeAppSelector(
         icons = remember(configVersion) { config[Keys.SELECTOR_ICONS] },
         rowHeightDp = remember(configVersion) { config[Keys.SELECTOR_ROW_HEIGHT] },
         showList = showList,
-        aimDp = remember(configVersion) { config[Keys.SELECTOR_AIM] },
-        aimSpeed = remember(configVersion) { config[Keys.SELECTOR_AIM_SPEED] },
         browse = remember(configVersion) { config[Keys.SELECTOR_BROWSE] },
         filter = remember(configVersion) { config[Keys.SELECTOR_FILTER] },
         systemFont = remember(configVersion) { config[Keys.SELECTOR_SYSTEM_FONT] },

@@ -778,8 +778,6 @@ internal fun SelectorPreview(vm: TerminalViewModel) {
                 // The preview is not at the screen's edge, so a touch anywhere on the strip starts it.
                 edgeBackGesture = false,
                 icons = remember(version) { vm.config[Keys.SELECTOR_ICONS] },
-                aimDp = remember(version) { vm.config[Keys.SELECTOR_AIM] },
-                aimSpeed = remember(version) { vm.config[Keys.SELECTOR_AIM_SPEED] },
                 browse = browse,
                 filter = remember(version) { vm.config[Keys.SELECTOR_FILTER] },
                 systemFont = remember(version) { vm.config[Keys.SELECTOR_SYSTEM_FONT] },

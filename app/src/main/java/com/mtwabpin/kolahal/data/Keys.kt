@@ -123,18 +123,6 @@ object Keys {
         0..10,
         "Dots at the end of the pinned header show which item is on screen, for up to this many items. A tap on them shows the next one.\n0 turns them off"
     )
-    val HEADER_PINNED_BAR_ABOVE = ConfigKey.Num(
-        "header.pinned-bar-above",
-        5,
-        0..16,
-        "Space (dp) between the pinned header's text and its progress bar"
-    )
-    val HEADER_PINNED_BAR_BELOW = ConfigKey.Num(
-        "header.pinned-bar-below",
-        5,
-        0..16,
-        "Space (dp) under the pinned header's progress bar, before the log"
-    )
 
     // Each header module's own options (`header.<module>.<option>`). Settings shows them on the module's
     // page (Arrange the header, a tap on the module), not in its lists ([CONFIG_ONLY]). Their defaults are
@@ -516,18 +504,6 @@ object Keys {
         50,
         32..64,
         "Height (dp) of each app in the app selector's list. Taller spaces the names out.\nIt grows with a large text size"
-    )
-    val SELECTOR_AIM = ConfigKey.Num(
-        "selector.aim",
-        10,
-        0..40,
-        "With selector.browse apps, a slow slide along the edge moves one app per this many dp.\nAt 0, a slide always scrolls the whole list"
-    )
-    val SELECTOR_AIM_SPEED = ConfigKey.Num(
-        "selector.aim-speed",
-        100,
-        20..400,
-        "Slides slower than this (dp/s) move one app at a time.\nFrom 2.5 times this speed, they scroll the whole list again"
     )
 
     /**
@@ -1070,8 +1046,6 @@ object Keys {
         HEADER_PINNED,
         HEADER_PINNED_SECONDS,
         HEADER_PINNED_DOTS,
-        HEADER_PINNED_BAR_ABOVE,
-        HEADER_PINNED_BAR_BELOW,
         USER_NAME,
         CLOCK_24H,
         AGENDA_PLANS,
@@ -1110,8 +1084,6 @@ object Keys {
         SELECTOR_ICONS,
         SELECTOR_ROW_HEIGHT,
         SELECTOR_SYSTEM_FONT,
-        SELECTOR_AIM,
-        SELECTOR_AIM_SPEED,
         APPS_PAGE,
         APPS_LAYOUT,
         AUTO_LAUNCH,
@@ -1206,15 +1178,11 @@ object Keys {
         LOG_TABLES,
         DATA_PLAN,
         DATA_START_DAY,
-        SELECTOR_AIM,
-        SELECTOR_AIM_SPEED,
         SELECTOR_ACTIONS,
         BACKUP_KEEP,
         HEADER_PADDING,
         HEADER_PINNED_SECONDS,
         HEADER_PINNED_DOTS,
-        HEADER_PINNED_BAR_ABOVE,
-        HEADER_PINNED_BAR_BELOW,
         HEADER_LEFT,
         HEADER_RIGHT,
         HOME_PAGES,
@@ -1293,6 +1261,11 @@ object Keys {
         "suggestions.save-line" to "the rows that saved a typed line are gone. Start the line with remind, todo add, note or search instead: note buy milk",
         // 1.25.0: the header has no clock setting of its own.
         "header.time.hours" to "clock.24h sets 12- or 24-hour time for the header and the log",
+        // 1.25.0: fixed at what their defaults were.
+        "selector.aim" to "a slow slide along the app selector's edge always moves one app for every 10 dp",
+        "selector.aim-speed" to "slides along the app selector's edge slower than 100 dp a second always move one app at a time",
+        "header.pinned-bar-above" to "the space above the pinned header's progress bar is always 5 dp",
+        "header.pinned-bar-below" to "the space below the pinned header's progress bar is always 5 dp",
     )
 
     /** `widgets.start` was a switch until 0.5.34: on opened home on page 1, off on the log. */

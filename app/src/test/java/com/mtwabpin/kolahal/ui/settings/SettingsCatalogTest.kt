@@ -52,9 +52,7 @@ class SettingsCatalogTest {
                 "header.right",
                 "header.pinned",
                 "header.pinned-seconds",
-                "header.pinned-dots",
-                "header.pinned-bar-above",
-                "header.pinned-bar-below"
+                "header.pinned-dots"
             ), header.map { it.key })
         assertTrue(header.all { SettingTitles[it.key] != null })
     }

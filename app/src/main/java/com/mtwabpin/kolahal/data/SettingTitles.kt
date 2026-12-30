@@ -64,8 +64,6 @@ object SettingTitles {
         "header.pinned" to "Show the pinned header",
         "header.pinned-seconds" to "Seconds per item",
         "header.pinned-dots" to "Dots up to",
-        "header.pinned-bar-above" to "Space above the bar",
-        "header.pinned-bar-below" to "Space below the bar",
         "clock.24h" to "24-hour clock",
         "agenda.todos" to "Reminders and todos in the agenda",
         "user.name" to "Your name",

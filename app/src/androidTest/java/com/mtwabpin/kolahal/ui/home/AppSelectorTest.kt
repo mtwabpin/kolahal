@@ -6,7 +6,6 @@ import android.os.Process
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -110,14 +109,14 @@ class AppSelectorTest {
     }
 
     /**
-     * The app launched by touching the strip's middle, sliding [slideDp] down it at 40dp a second
-     * (slow: under the aim speed), then off the edge and lifting.
+     * The app launched by touching the strip's middle, sliding [slideDp] down it, 2dp every [stepMs], then off
+     * the edge and lifting. By default 40dp a second (slow: under the aim speed).
      */
-    private fun launchAfterSlowSlide(slideDp: Int): AppEntry? {
+    private fun launchAfterSlide(slideDp: Int, stepMs: Long = 50): AppEntry? {
         launched = null
         compose.onNodeWithTag("app-selector").performTouchInput {
             down(center)
-            repeat(slideDp / 2) { moveBy(Offset(0f, 2.dp.toPx()), delayMillis = 50) }
+            repeat(slideDp / 2) { moveBy(Offset(0f, 2.dp.toPx()), delayMillis = stepMs) }
             moveBy(Offset(-60.dp.toPx(), 0f), delayMillis = 16)
             up()
         }
@@ -125,17 +124,17 @@ class AppSelectorTest {
         return launched
     }
 
-    /** A slow slide aims, an app per selector.aim dp, where a glide would run through many more. */
+    /** A slow slide aims, an app per 10dp, where a fast one glides through many more. */
     @Test
     fun aSlowSlideAims() {
-        val list = apps.apps.value
+        val app = apps.apps.value.first()
+        val list = (100..199).map { AppEntry("App $it", ComponentName(app.pkg, "slide.Name$it"), app.profile) }
         val order = SelectorMath.build(
             list.filter { !it.hidden },
             { it.label },
             { it.key },
             { false },
             { it.profile.kind.ordinal }).map { it.item.key }
-        var aimDp by mutableIntStateOf(40)
         compose.setContent {
             Box(Modifier.size(360.dp, 700.dp)) {
                 AppSelector(
@@ -145,17 +144,15 @@ class AppSelectorTest {
                     onLongPress = {},
                     heightDp = 300,
                     edgeBackGesture = false,
-                    aimDp = aimDp,
                     browse = "apps"
                 )
             }
         }
-        val start = order.indexOf(launchAfterSlowSlide(0)!!.key)
-        val aimed = order.indexOf(launchAfterSlowSlide(80)!!.key) - start
-        compose.runOnIdle { aimDp = 0 }
-        val glided =
-            order.indexOf(launchAfterSlowSlide(80)!!.key) - order.indexOf(launchAfterSlowSlide(0)!!.key)
-        assertTrue("aimed $aimed apps", aimed in 1..3)
+        val start = order.indexOf(launchAfterSlide(0)!!.key)
+        val aimed = order.indexOf(launchAfterSlide(80)!!.key) - start
+        // 400dp a second: over 2.5 times the aim speed.
+        val glided = order.indexOf(launchAfterSlide(80, stepMs = 5)!!.key) - start
+        assertTrue("aimed $aimed apps", aimed in 7..9)
         assertTrue("glided $glided apps, aimed $aimed", glided > aimed + 1)
     }
 

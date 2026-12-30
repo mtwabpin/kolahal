@@ -88,12 +88,18 @@ internal fun pinnedItems(nowPlaying: NowPlaying?, lines: List<StatusLine>): List
  * A pinned line, from the top:
  * - [PINNED_TOP] of space,
  * - the text row ([pinnedRow]),
- * - `header.pinned-bar-above` of space, the 2 dp bar, `header.pinned-bar-below` of space.
- * At font size 14 and the default gaps that is 4 + 19 + 5 + 2 + 5 = 35 dp.
+ * - [PINNED_BAR_ABOVE] of space, the 2 dp bar, [PINNED_BAR_BELOW] of space.
+ * At font size 14 that is 4 + 19 + 5 + 2 + 5 = 35 dp.
  * Taps on the space still reach the item: Compose sends a tap near a small target to it, when
  * nothing else is under the finger.
  */
 internal val PINNED_TOP = 4.dp
+
+/** The space between a pinned item's text row and its progress bar. */
+internal val PINNED_BAR_ABOVE = 5.dp
+
+/** The space under a pinned item's progress bar, before the log. */
+internal val PINNED_BAR_BELOW = 5.dp
 
 /**
  * Height of a pinned item's text row: one line of the small text, or the now playing line's
@@ -140,8 +146,6 @@ internal fun PinnedHeader(
 ) {
     val seconds = remember(version) { config[Keys.HEADER_PINNED_SECONDS] }
     val dotsUpTo = remember(version) { config[Keys.HEADER_PINNED_DOTS] }
-    val barAbove = remember(version) { config[Keys.HEADER_PINNED_BAR_ABOVE].dp }
-    val barBelow = remember(version) { config[Keys.HEADER_PINNED_BAR_BELOW].dp }
     val row = pinnedRow()
     val line = rememberPinnedLine(nowPlaying, lines, seconds, dotsUpTo, screenReader, keepLast, onRefresh) ?: return
     val items = line.items
@@ -165,7 +169,7 @@ internal fun PinnedHeader(
                 start = 12.dp,
                 end = END_PADDING,
                 top = PINNED_TOP,
-                bottom = barBelow
+                bottom = PINNED_BAR_BELOW
             ),
         ) { item ->
             when (item) {
@@ -178,7 +182,6 @@ internal fun PinnedHeader(
                             onMediaToggle,
                             onMediaNext,
                             endPadding = dotsRoom,
-                            barAbove = barAbove,
                             onLongPress = onMediaLongPress?.let { f -> { f(item.np) } })
                     }
                 }
@@ -189,7 +192,6 @@ internal fun PinnedHeader(
                     onPinLongPress,
                     dotsRoom,
                     row,
-                    barAbove,
                     followed = item.line.name == followed,
                 )
             }
@@ -244,7 +246,6 @@ private fun PinLine(
     onLongPress: (String) -> Unit,
     endPadding: Dp,
     row: Dp,
-    barAbove: Dp,
     followed: Boolean,
 ) {
     // The whole item takes the tap, the bar too: the row is short.
@@ -282,7 +283,7 @@ private fun PinLine(
                     .size(FOLLOWED_ICON),
             )
         }
-        Spacer(Modifier.height(barAbove))
+        Spacer(Modifier.height(PINNED_BAR_ABOVE))
         // Keep the bar's space even without a bar, so every item has the same height and the log does not move.
         val progress = line.progress
         if (progress != null) ProgressTrack(

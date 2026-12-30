@@ -267,7 +267,7 @@ private fun LazyListState.scrollToPx(px: Float, rowPx: Int) {
  *   `selector.filter`, the list shows only that letter's apps.
  * - `apps` (the default): sliding moves through the whole list by app count. The top of the strip
  *   is the first app and the bottom is the last. Each letter gets room by the square root of its
- *   app count. A slow slide aims, one app at a time (`selector.aim`). The focused row is level
+ *   app count. A slow slide aims, one app at a time ([SelectorMath.AIM_STEP]). The focused row is level
  *   with the thumb.
  *
  * In both modes:
@@ -317,10 +317,6 @@ fun AppSelector(
     icons: Boolean = false,
     /** selector.row-height: the height of each row (dp). Rows get taller when the text needs it. */
     rowHeightDp: Int = com.mtwabpin.kolahal.data.Keys.SELECTOR_ROW_HEIGHT.default,
-    /** selector.aim: a slow slide moves the list one app per this many dp (apps); 0 always glides. */
-    aimDp: Int = SelectorMath.AIM_STEP,
-    /** selector.aim-speed: slides slower than this (dp per second) aim. */
-    aimSpeed: Int = SelectorMath.AIM_SPEED,
     /** selector.browse: `letters` moves one letter at a time along the edge; `apps` moves through the whole list by app. */
     browse: String = "letters",
     /** selector.filter: with letters, the list shows only the current letter's apps. */
@@ -562,7 +558,7 @@ fun AppSelector(
             val edgeZonePx = with(density) { 56.dp.toPx() }
             val edgeMaxSpeed = with(density) { 1.1.dp.toPx() } // px per ms at full depth
             val pxPerDp = density.density
-            val aimStepPx = aimDp * pxPerDp
+            val aimStepPx = SelectorMath.AIM_STEP * pxPerDp
             val restPx = with(density) { LETTER_REST.toPx() }
             val open = state.mode != Mode.CLOSED
             // The handle dims while the list is open and comes back as it closes, as home dims behind it.
@@ -932,7 +928,6 @@ fun AppSelector(
                         edge,
                         actions,
                         aimStepPx,
-                        aimSpeed,
                         byLetter,
                         onlyLetter
                     ) {
@@ -1287,10 +1282,7 @@ fun AppSelector(
                                         )
                                     lastMoveAt = change.uptimeMillis
                                     val weight =
-                                        if (!byLetter && aimStepPx > 0f) SelectorMath.aimWeight(
-                                            slideSpeed,
-                                            aimSpeed.toFloat()
-                                        ) else 0f
+                                        if (!byLetter) SelectorMath.aimWeight(slideSpeed) else 0f
                                     aiming = weight >= 0.5f
                                     if (!selecting && !byLetter) {
                                         at = SelectorMath.aim(

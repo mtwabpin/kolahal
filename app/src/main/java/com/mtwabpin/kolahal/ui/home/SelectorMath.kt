@@ -355,10 +355,10 @@ internal object SelectorMath {
         }
     }
 
-    /** A slide along the strip slower than this (dp per second) aims instead of gliding (`selector.aim-speed`). */
+    /** A slide along the strip slower than this (dp per second) aims instead of gliding. */
     const val AIM_SPEED = 100
 
-    /** While aiming, the list moves one app for every this many dp of slide (`selector.aim`; 0 means it never aims). */
+    /** While aiming, the list moves one app for every this many dp of slide. */
     const val AIM_STEP = 10
 
     /** At this many times the aim speed, a slide glides through the whole list again. */
@@ -368,12 +368,11 @@ internal object SelectorMath {
     const val SPEED_TAU_MS = 60f
 
     /**
-     * How much a slide at [speed] (dp per second) aims instead of gliding: 1 below [aimSpeed], 0 from
-     * [GLIDE_FACTOR] times [aimSpeed], with a smooth curve between.
+     * How much a slide at [speed] (dp per second) aims instead of gliding: 1 below [AIM_SPEED], 0 from
+     * [GLIDE_FACTOR] times [AIM_SPEED], with a smooth curve between.
      */
-    fun aimWeight(speed: Float, aimSpeed: Float): Float {
-        if (aimSpeed <= 0f) return 0f
-        val t = ((speed - aimSpeed) / (aimSpeed * (GLIDE_FACTOR - 1f))).coerceIn(0f, 1f)
+    fun aimWeight(speed: Float): Float {
+        val t = ((speed - AIM_SPEED) / (AIM_SPEED * (GLIDE_FACTOR - 1f))).coerceIn(0f, 1f)
         return 1f - t * t * (3f - 2f * t)
     }
 
@@ -399,8 +398,6 @@ internal object SelectorMath {
         count: Int
     ): Float {
         val end = max(0f, count - 0.01f)
-        // No step means it never aims.
-        if (stepPx <= 0f) return glideTo.coerceIn(0f, end)
         val aimed = sign(dyPx) * min(abs(dyPx) / stepPx, abs(glideTo - glideFrom))
         return (at + weight * aimed + (1f - weight) * (glideTo - at)).coerceIn(0f, end)
     }

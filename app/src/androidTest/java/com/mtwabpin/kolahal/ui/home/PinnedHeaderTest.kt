@@ -60,8 +60,6 @@ class PinnedHeaderTest {
     fun tearDown() {
         config.reset(Keys.HEADER_PINNED_SECONDS)
         config.reset(Keys.HEADER_PINNED_DOTS)
-        config.reset(Keys.HEADER_PINNED_BAR_ABOVE)
-        config.reset(Keys.HEADER_PINNED_BAR_BELOW)
     }
 
     private fun pin(
@@ -314,30 +312,12 @@ class PinnedHeaderTest {
     fun theWholeShortLineTakesTheTap() {
         show(pin("cricket", progress = 0.5f))
         compose.onNodeWithTag("pinned-header")
-            .assertHeightIsEqualTo(PINNED_TOP + row() + Keys.HEADER_PINNED_BAR_ABOVE.default.dp + 2.dp + Keys.HEADER_PINNED_BAR_BELOW.default.dp)
+            .assertHeightIsEqualTo(PINNED_TOP + row() + PINNED_BAR_ABOVE + 2.dp + PINNED_BAR_BELOW)
         compose.onNodeWithTag("pinned-header").performTouchInput { click(Offset(width * 0.3f, 1f)) }
         compose.onNodeWithTag("pinned-header")
             .performTouchInput { click(Offset(width * 0.3f, height - 1f)) }
         compose.mainClock.advanceTimeBy(1_000)
         assertEquals(listOf("cricket", "cricket"), taps)
-    }
-
-    /**
-     * header.pinned-bar-above and -below set the space over and under the bar, and the bar stays
-     * at the item's bottom; a change shows at once.
-     */
-    @Test
-    fun theBarsGapsComeFromConfig() {
-        show(pin("cricket", progress = 0.5f))
-        config.set(Keys.HEADER_PINNED_BAR_ABOVE, "10")
-        config.set(Keys.HEADER_PINNED_BAR_BELOW, "6")
-        version++
-        compose.mainClock.advanceTimeByFrame()
-        compose.onNodeWithTag("pinned-header")
-            .assertHeightIsEqualTo(PINNED_TOP + row() + 10.dp + 2.dp + 6.dp)
-        compose.onNodeWithTag("pinned-cricket").assertHeightIsEqualTo(row() + 10.dp + 2.dp)
-        val half = filled("cricket")
-        assertTrue("$half filled", half in 0.45f..0.55f)
     }
 
     /** How much of the item's width its bar's filled part takes, 0 to 1, read from its pixels. */

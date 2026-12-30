@@ -56,7 +56,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.control.NowPlaying
-import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.shader.ShaderPlay
 import com.mtwabpin.kolahal.ui.MoveWave
 import com.mtwabpin.kolahal.ui.WAVE_FPS
@@ -76,7 +75,7 @@ import kotlinx.coroutines.delay
  *   of [mediaActions], as a pinned script's line opens its actions. Without one it skips too.
  * - [endPadding] keeps the end of the line free for the pinned header's dots. The bar continues
  *   under them.
- * - Its row is [pinnedRow] tall and the bar [barAbove] under it, as a pinned script's line.
+ * - Its row is [pinnedRow] tall and the bar [PINNED_BAR_ABOVE] under it, as a pinned script's line.
  */
 @Composable
 internal fun NowPlayingLine(
@@ -84,7 +83,6 @@ internal fun NowPlayingLine(
     onToggle: () -> Unit,
     onNext: () -> Unit,
     endPadding: Dp = 0.dp,
-    barAbove: Dp = Keys.HEADER_PINNED_BAR_ABOVE.default.dp,
     onLongPress: (() -> Unit)? = null,
 ) {
     // The track progress. It is computed every 250 ms, but stored only when the filled part of the
@@ -191,7 +189,7 @@ internal fun NowPlayingLine(
             }
         }
 
-        Spacer(Modifier.height(barAbove))
+        Spacer(Modifier.height(PINNED_BAR_ABOVE))
         // The playback progress bar. When the width changes, it redraws at once, without waiting for the
         // next pixel of progress.
         // While it plays and the log is on screen, the filled part is a moving wave, as media players draw it.

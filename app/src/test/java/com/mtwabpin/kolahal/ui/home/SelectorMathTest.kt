@@ -161,13 +161,11 @@ class SelectorMathTest {
     /** Under the aim speed a slide aims; from two and a half times it, it glides; between, a blend. */
     @Test
     fun slowSlidesAimAndFastOnesGlide() {
-        assertEquals(1f, SelectorMath.aimWeight(0f, 100f), 0f)
-        assertEquals(1f, SelectorMath.aimWeight(100f, 100f), 0f)
-        assertEquals(0.5f, SelectorMath.aimWeight(175f, 100f), 0.001f)
-        assertEquals(0f, SelectorMath.aimWeight(250f, 100f), 0f)
-        assertEquals(0f, SelectorMath.aimWeight(900f, 100f), 0f)
-        // No aim speed: always a glide.
-        assertEquals(0f, SelectorMath.aimWeight(10f, 0f), 0f)
+        assertEquals(1f, SelectorMath.aimWeight(0f), 0f)
+        assertEquals(1f, SelectorMath.aimWeight(100f), 0f)
+        assertEquals(0.5f, SelectorMath.aimWeight(175f), 0.001f)
+        assertEquals(0f, SelectorMath.aimWeight(250f), 0f)
+        assertEquals(0f, SelectorMath.aimWeight(900f), 0f)
     }
 
     /** Aiming moves an app per step, never faster than the glide; a glide goes where the strip maps it. */
@@ -211,12 +209,6 @@ class SelectorMathTest {
         assertEquals(
             99.99f,
             SelectorMath.aim(99.5f, 90f, 99f, 20f, 10f, weight = 1f, count = 100),
-            0.001f
-        )
-        // A step of 0 never aims.
-        assertEquals(
-            34f,
-            SelectorMath.aim(10f, 30f, 34f, 20f, 0f, weight = 1f, count = 100),
             0.001f
         )
     }
