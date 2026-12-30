@@ -1,0 +1,6 @@
+What's new:
+• A plugin's page can have one wide main button, with round icon buttons beside it. Wikipedia, Fandom and Snippets use it.
+
+Changed:
+• The buttons at the bottom of a plugin's page take less room.
+• Tall pictures in widgets and plugin pages are cropped closer to the top, so faces are less likely to be cut off.
