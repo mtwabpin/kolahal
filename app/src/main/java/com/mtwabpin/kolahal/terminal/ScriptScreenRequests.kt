@@ -27,13 +27,17 @@ import com.mtwabpin.kolahal.terminal.tty.screens.TtyScreen
  * Hears a script that opens a screen of its own (`tty.screen`), and shows it over home with [show],
  * under a name of its own ([PREFIX]). The broadcast comes from the `:script` process
  * ([ScreenProtocol]), which is this app's own. The view model keeps one of these for home.
+ *
+ * [show] also gets the run as the screensaver the screen is of ([ScreenProtocol.Request.saver]), if it is
+ * one, and returns false when home no longer waits for that run: nothing shows then.
  */
-internal class ScriptScreenRequests(private val context: Context, private val show: (String) -> Unit) {
+internal class ScriptScreenRequests(private val context: Context, private val show: (name: String, saver: String?) -> Boolean) {
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(c: Context, intent: Intent) {
             val request = ScreenProtocol.request(intent) ?: return
+            val before = latest
             latest = request
-            show(PREFIX + request.token)
+            if (!show(PREFIX + request.token, request.saver)) latest = before
         }
     }
 
@@ -56,11 +60,23 @@ internal class ScriptScreenRequests(private val context: Context, private val sh
         @Volatile
         private var latest: ScreenProtocol.Request? = null
 
+        /** The token of the last screen that failed while it showed: its plugin did, or its process went. */
+        @Volatile
+        private var broken: String? = null
+
+        /** Whether the screen called [name] is a script's that ended with an error. */
+        fun failed(name: String): Boolean = broken?.let { name == PREFIX + it } == true
+
+        /** The screen with this [token] failed. */
+        private fun broke(token: String) {
+            broken = token
+        }
+
         /** The screen called [name] when a script asked for it, or null when it isn't a script's. */
         fun screen(context: Context, name: String): TtyScreen? {
             if (!name.startsWith(PREFIX)) return null
             val request = latest?.takeIf { name == PREFIX + it.token } ?: return null
-            val link = MessengerLink(context.applicationContext, request)
+            val link = MessengerLink(context.applicationContext, request) { broke(request.token) }
             return ScriptScreen(name, request.title, request.fps, request.keys, request.taps, link)
                 .also { link.screen = it }
         }
@@ -77,9 +93,15 @@ internal class ScriptScreenRequests(private val context: Context, private val sh
  *   front while home is. No notification and no wake lock.
  * - It stays [LINGER_MS] after the screen closed, so that the run can end: its last call, its lines, its
  *   result.
- * - If the process goes away while the screen shows, the screen ends, and a line says so.
+ * - If the process goes away while the screen shows, the screen ends, and a line says so. The screensaver
+ *   has no line: only the run's result says it.
+ * - [broke] is called when the screen ends with an error, before it does.
  */
-private class MessengerLink(private val context: Context, private val request: ScreenProtocol.Request) : ScriptScreen.Link {
+private class MessengerLink(
+    private val context: Context,
+    private val request: ScreenProtocol.Request,
+    private val broke: () -> Unit,
+) : ScriptScreen.Link {
     private val token = request.token
     private val main = Handler(Looper.getMainLooper())
 
@@ -106,7 +128,10 @@ private class MessengerLink(private val context: Context, private val request: S
         /** The `:script` process was stopped, or crashed. */
         override fun onServiceDisconnected(name: ComponentName) = lost()
         override fun onBindingDied(name: ComponentName) = lost()
-        override fun onNullBinding(name: ComponentName) = screen.ended()
+        override fun onNullBinding(name: ComponentName) {
+            broke()
+            screen.ended()
+        }
     }
 
     /** The process is gone, with the run: the screen ends, and the run's line and result say why. */
@@ -116,13 +141,14 @@ private class MessengerLink(private val context: Context, private val request: S
         unbind()
         if (!over) {
             over = true
+            broke()
             val script = request.script
             // Off the main thread: it writes to the database.
             Thread {
                 runCatching {
                     val ctx = LogContext.of(LogContext.SCRIPT to script) +
                             request.from?.let { mapOf(LogContext.FROM to it.toString()) }.orEmpty()
-                    LogRepository.get(context).add(LogKind.ERROR, "$script: $CLOSED", script, ctx)
+                    if (request.saver == null) LogRepository.get(context).add(LogKind.ERROR, "$script: $CLOSED", script, ctx)
                     val scripts = ScriptRepository.get(context)
                     scripts.byName(script)?.let { scripts.recordRun(it.id, "stopped: $LOST") }
                 }
@@ -140,6 +166,7 @@ private class MessengerLink(private val context: Context, private val request: S
     private fun receive(msg: Message) {
         when (msg.what) {
             ScreenProtocol.DRAW -> ScreenProtocol.frame(msg)?.let(screen::received)
+            ScreenProtocol.FAILED -> broke()
             ScreenProtocol.END -> {
                 over = true
                 screen.ended()
@@ -166,7 +193,10 @@ private class MessengerLink(private val context: Context, private val request: S
             Intent(context, ScriptScreenService::class.java), connection,
             Context.BIND_AUTO_CREATE or Context.BIND_IMPORTANT
         )
-        if (!bound) return screen.ended()
+        if (!bound) {
+            broke()
+            return screen.ended()
+        }
         send(ScreenProtocol.attach(token, cols, rows, inbox))
     }
 

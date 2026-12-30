@@ -392,13 +392,23 @@ sequence (`tty-boot`). `plugin get tty-clock` installs one, and `tty-clock` runs
 
 ### Screensaver
 
-With `screen.saver` set to `decode`, that screen opens over
+With `screen.saver` set to `decode`, or in the [TTY home style](/reference/config/#tty-home-style) to
+an installed [screen plugin](#plugin-screens) such as `tty-matrix`, that screen opens over
 home after `screen.saver-after` minutes (5 by default) without a touch, while the log page shows and
 nothing is open or typed. With `keyboard.on-home` on, the keyboard being up doesn't count as typing:
 the screensaver puts it away, and it comes back when the screensaver closes. The first touch or key
 only closes it. It never starts while the screen is
 off, in battery saver, or with **Remove animations** on. Your phone usually turns its screen off
 sooner, so you'll mostly see it on a charger. Set it in **Settings → Look & feel → Screensaver**.
+
+A plugin runs as when you type its name, but nothing of the run goes to the log, and it needs its
+**Full screen** access as always. It gets no taps or keys as the screensaver. A screen that closes by
+itself, such as `tty-sl`, comes again after `screen.saver-after` minutes more. If a plugin isn't
+installed, is off or fails, home stays as it is until you touch it and leave it alone again.
+`config screen.saver` and Settings say why it shows nothing. A plugin you rename stays the screensaver.
+
+If your screensaver was `matrix`, `clock` or `pipes` before Kolahal 1.25.0, it is set to the plugin
+`tty-matrix`, `tty-clock` or `tty-pipes` now, and works again once you install it.
 
 ## Turning commands off
 

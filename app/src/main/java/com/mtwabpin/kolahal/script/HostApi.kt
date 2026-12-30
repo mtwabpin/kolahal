@@ -228,6 +228,9 @@ class HostApi(
     @Volatile
     internal var job: Job? = null
 
+    /** Set for a run as the screensaver ([ScriptWorker.KEY_SAVER]): home knows its screen by this, and the run logs nothing. */
+    internal var saver: String? = null
+
     /**
      * Android stopped the run. WorkManager starts it again later, so from here on it may change
      * nothing: that would be done twice. Its code can't always be stopped at once (Lua's hook looks every
@@ -417,7 +420,8 @@ class HostApi(
         baseCtx,
         over = { over },
         // The lines of a stopped run for pictures would come after the plugin and its lines were taken away.
-        write = { lines -> if (sample && canceled) null else logs.addAll(lines) },
+        // The screensaver's run writes none.
+        write = { lines -> if (saver != null || (sample && canceled)) null else logs.addAll(lines) },
         change = { logs.updateAll(it) })
 
     /** Writes buffered lines, and the changes to lines already written. The worker calls this when the run ends (success or failure). */
@@ -650,7 +654,7 @@ class HostApi(
     /** The watchdog's last line before it stops the process. It is written at once, whatever the run logged. */
     fun logStopped(text: String) {
         flush()
-        logs.add(LogKind.ERROR, redact(text), scriptName, LogContext(baseCtx))
+        if (saver == null) logs.add(LogKind.ERROR, redact(text), scriptName, LogContext(baseCtx))
     }
 
     /** The watchdog's line about several runs, which is no single plugin's ([RunWatchdog]). */
@@ -1586,6 +1590,10 @@ class HostApi(
     /** Whether a screen can open from where this run is. */
     internal var screens = true
 
+    /** Whether home showed the run's screen. */
+    internal var screenShown = false
+        private set
+
     /**
      * `tty.screen(spec)`: the script opens a full-screen screen of its own over home. The engine passes
      * the fields of the spec ([ScreenSession.Spec.of]) but keeps the functions, and [runScreen] then
@@ -1614,6 +1622,7 @@ class HostApi(
             android.os.SystemClock::uptimeMillis,
             ::redact,
             from = baseCtx[LogContext.FROM]?.toLongOrNull(),
+            saver = saver,
         )
     }
 
@@ -1713,7 +1722,11 @@ class HostApi(
 
             override fun waiting(ms: Long) = script.waiting(ms)
         }
-        when (open.run(prompt) { handover?.shown?.complete(Unit) }) {
+        val end = open.run(prompt) {
+            screenShown = true
+            handover?.shown?.complete(Unit)
+        }
+        when (end) {
             ScreenSession.End.CLOSED -> Unit
             ScreenSession.End.ABSENT ->
                 runLog.add(LogKind.INFO, "$scriptName: its screen didn't open\nHome wasn't shown", LogContext(baseCtx))

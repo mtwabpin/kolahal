@@ -395,7 +395,9 @@ class Backup(private val context: Context) {
         }?.toMap()
         // widgets.agenda-days, from before the Agenda card kept its own days, goes onto the Agenda card below.
         val agendaDays = savedConfig?.get(com.mtwabpin.kolahal.widgets.AgendaDays.OLD_KEY)
-        val restoredConfig = savedConfig?.minus(com.mtwabpin.kolahal.widgets.AgendaDays.OLD_KEY)?.let(Keys::migrate)
+        // From 1.25.0 (code 95) on, a screensaver called clock is a plugin of that name.
+        val saversArePlugins = ((root["app"] as? Number)?.toInt() ?: 0) >= 95
+        val restoredConfig = savedConfig?.minus(com.mtwabpin.kolahal.widgets.AgendaDays.OLD_KEY)?.let { Keys.migrate(it, saversArePlugins) }
         restoredConfig?.forEach { (k, v) ->
             val key = Keys.byName(k)
             when {

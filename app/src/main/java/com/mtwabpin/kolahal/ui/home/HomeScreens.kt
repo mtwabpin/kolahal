@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.ime
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -65,27 +66,33 @@ internal fun phoneState(context: Context): ScreenSaver.Phone {
  * Opens the idle screensaver (`screen.saver`) once home has been left alone for
  * `screen.saver-after` minutes ([ScreenSaver.next]). It is part of home, so it only waits while home
  * is shown; each change to home ([sheetOpen], [typing], the page, the focus) starts the wait again.
- * Touches and keys reach it through [TerminalViewModel.lastInputAt].
+ * Touches and keys reach it through [TerminalViewModel.lastInputAt]. A plugin is run once: after one that
+ * showed no screen, it waits for a touch ([TerminalViewModel.screenSaverTried]).
  */
 @Composable
 internal fun ScreenSaverWatch(vm: TerminalViewModel, sheetOpen: Boolean, typing: Boolean) {
     val configVersion by vm.config.version.collectAsStateWithLifecycle()
-    // In the gui style a screen that draws the character grid is off: the stored value waits for the tty style.
+    // In the gui style a plugin's screen is off: the stored value waits for the tty style.
     val saver = remember(configVersion) { ScreenSaver.inEffect(vm.config[Keys.SCREEN_SAVER], HomeStyles.ttyNow(vm.config)) }
-    if (saver !in ScreenSaver.SCREENS) return
+    // Home left the composition, or the setting changed: a plugin on its way as the screensaver doesn't show any more.
+    DisposableEffect(vm, saver) { onDispose { vm.dropScreenSaver() } }
+    if (saver == ScreenSaver.OFF) return
     val after = remember(configVersion) { vm.config[Keys.SCREEN_SAVER_AFTER] }
     val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     val focused = LocalWindowInfo.current.isWindowFocused
     val screen by vm.ttyScreen.collectAsStateWithLifecycle()
+    val tried by vm.screenSaverTried.collectAsStateWithLifecycle()
     val home = ScreenSaver.Home(
         inFront = lifecycle.isAtLeast(Lifecycle.State.RESUMED) && focused,
         logPage = LocalTerminalShown.current,
         sheetOpen = sheetOpen,
         typing = typing,
         screenOpen = screen != null,
+        tried = tried,
     )
     val context = LocalContext.current
     val timing = LocalScreenSaverTiming.current
+    LaunchedEffect(home.idle) { if (!home.idle) vm.dropScreenSaver() }
     LaunchedEffect(saver, after, home, timing) {
         // Home is as it is from now: the quiet starts here at the earliest.
         val readySince = SystemClock.uptimeMillis()

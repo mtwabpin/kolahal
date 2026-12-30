@@ -4,6 +4,7 @@ package com.mtwabpin.kolahal.data
 import androidx.core.content.edit
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.mtwabpin.kolahal.ConfigReset
 import com.mtwabpin.kolahal.script.Json
 import com.mtwabpin.kolahal.script.ScriptMeta
 import com.mtwabpin.kolahal.script.SecretStore
@@ -12,6 +13,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -25,6 +27,10 @@ class ScriptLifecycleTest {
     private val repo = ScriptRepository.get(context)
     private val secrets = SecretStore(context)
     private val status = KvStore(context, Stores.STATUS)
+
+    @get:Rule
+    val configReset = ConfigReset()
+
     private val names = listOf("lc-a", "lc-b", "lc-c", "lc-d")
 
     @After
@@ -64,6 +70,19 @@ class ScriptLifecycleTest {
                 android.content.Context.MODE_PRIVATE
             ).getString("installed:lc-a", null)
         )
+    }
+
+    /** The screensaver that is a plugin follows its name. Another one's stays. */
+    @Test
+    fun theScreensaverFollowsARename() {
+        val s = repo.create("lc-a", ScriptLang.LUA, "-- @uses tty\ntty.screen{ start = function(g) end }")
+        val config = Config.get(context)
+        config.set(Keys.SCREEN_SAVER, "lc-a")
+        repo.rename(s.id, "lc-b")
+        assertEquals("lc-b", config[Keys.SCREEN_SAVER])
+        config.set(Keys.SCREEN_SAVER, "decode")
+        repo.rename(s.id, "lc-c")
+        assertEquals("decode", config[Keys.SCREEN_SAVER])
     }
 
     /**

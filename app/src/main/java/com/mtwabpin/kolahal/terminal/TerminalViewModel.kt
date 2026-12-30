@@ -374,6 +374,9 @@ class TerminalViewModel(app: Application) :
     /** False until [refreshCaches] has read the scripts for the first time. */
     private val scriptsRead = MutableStateFlow(false)
 
+    /** Whether [scriptList] was read: an empty one before that says nothing. */
+    val scriptsKnown: StateFlow<Boolean> get() = scriptsRead
+
     /** Only [widgetScripts] uses it. */
     private val widgetReader = WidgetScriptReader()
 
@@ -640,7 +643,7 @@ class TerminalViewModel(app: Application) :
     }
 
     /** A script's own screen (`tty.screen`): shown over home as the other screens are. */
-    private val scriptScreens = ScriptScreenRequests(app) { showTtyScreen(it) }
+    private val scriptScreens = ScriptScreenRequests(app, ::showScriptScreen)
 
     /** Whether the keyguard is up: the phone is locked, or its unlock is still under way. */
     private fun keyguardUp(): Boolean =
@@ -1605,7 +1608,31 @@ class TerminalViewModel(app: Application) :
     /** A touch or a key reached Kolahal's window. */
     fun onUserInput() {
         lastInputAt = android.os.SystemClock.uptimeMillis()
+        dropScreenSaver()
+        _screenSaverTried.value = false
     }
+
+    private val _screenSaverTried = MutableStateFlow(false)
+
+    /**
+     * True from when a plugin is run as the screensaver ([showScreenSaver]) until the next touch or key, or until its screen
+     * closes by itself. A plugin that fails, or opens no screen, isn't run again before that.
+     */
+    val screenSaverTried: StateFlow<Boolean> = _screenSaverTried.asStateFlow()
+
+    /** A run of a plugin as the screensaver whose screen home waits for: [id] is the run's name ([ScriptScheduler.runNow]). */
+    private class SaverRun(val id: String) {
+        /** Its work, once queued. */
+        @Volatile
+        var work: java.util.UUID? = null
+
+        /** Home no longer waits for it. */
+        @Volatile
+        var dropped = false
+    }
+
+    @Volatile
+    private var saverRun: SaverRun? = null
 
     override fun showTtyScreen(name: String) {
         _events.tryEmit(UiEvent.HideKeyboard)
@@ -1618,9 +1645,62 @@ class TerminalViewModel(app: Application) :
      * Home was left alone for `screen.saver-after` minutes ([ScreenSaver]): [name] runs over the
      * log page until any touch or key ([closeScreenSaver]). The keyboard goes down: it is up only
      * with keyboard.on-home, which keeps it up on an idle home.
+     *
+     * A plugin is run as when you type its name, but without a line in the log. Its screen comes a moment later
+     * ([showScriptScreen]), unless home was touched or left meanwhile ([dropScreenSaver]).
      */
     fun showScreenSaver(name: String) {
         if (_ttyScreen.value != null) return
+        if (!ScreenSaver.isPlugin(name)) return openScreenSaver(name)
+        dropScreenSaver()
+        val run = SaverRun(java.util.UUID.randomUUID().toString())
+        saverRun = run
+        _screenSaverTried.value = true
+        io {
+            // As it is stored now: it may have been turned off or removed since the list was read.
+            val script = scripts.byName(name) ?: return@io
+            if (run.dropped || ScreenSaver.problem(name, listOf(script), com.mtwabpin.kolahal.BuildConfig.VERSION_NAME) != null) return@io
+            val work = ScriptScheduler.runNow(context, script, saver = run.id)
+            run.work = work
+            if (run.dropped) cancelRun(work)
+        }
+    }
+
+    /**
+     * Home no longer waits for the plugin it ran as the screensaver: it was touched, or something opened over it. The run
+     * is stopped, if its screen doesn't show yet.
+     */
+    fun dropScreenSaver() {
+        val run = saverRun ?: return
+        saverRun = null
+        run.dropped = true
+        run.work?.let(::cancelRun)
+    }
+
+    private fun cancelRun(work: java.util.UUID) {
+        androidx.work.WorkManager.getInstance(context).cancelWorkById(work)
+    }
+
+    /**
+     * A plugin opened a screen of its own ([ScriptScreenRequests]): over home, as the other screens are. One that was run
+     * as the screensaver ([saver]) shows only while home waits for that run. False when it doesn't show.
+     */
+    private fun showScriptScreen(name: String, saver: String?): Boolean {
+        if (saver == null) {
+            showTtyScreen(name)
+            return true
+        }
+        if (saverRun?.id != saver) return false
+        if (_ttyScreen.value != null) {
+            dropScreenSaver()
+            return false
+        }
+        saverRun = null
+        openScreenSaver(name)
+        return true
+    }
+
+    private fun openScreenSaver(name: String) {
         _screenSaverOn.value = true
         _ttyScreen.value = name
         _events.tryEmit(UiEvent.HideKeyboard)
@@ -1631,12 +1711,18 @@ class TerminalViewModel(app: Application) :
      * else: it isn't typed, and the keyboard stays down, unless keyboard.on-home is on, which
      * brings it back as it does whenever home shows. With a hardware keyboard the prompt takes
      * the focus back, as home always gives it then, so the next key types.
+     *
+     * It opens again after `screen.saver-after` minutes more, also when it closed by itself. Not a plugin's that ended with
+     * an error: that waits for a touch first ([screenSaverTried]).
      */
     fun closeScreenSaver() {
-        if (_ttyScreen.value == null || !_screenSaverOn.value) return
+        val name = _ttyScreen.value
+        if (name == null || !_screenSaverOn.value) return
+        val failed = ScriptScreenRequests.failed(name)
         _ttyScreen.value = null
         _screenSaverOn.value = false
         onUserInput()
+        _screenSaverTried.value = failed
         val keyboard = context.resources.configuration.keyboard
         if (keyboard != android.content.res.Configuration.KEYBOARD_NOKEYS || config[Keys.FOCUS_ON_HOME]) {
             _events.tryEmit(UiEvent.FocusPrompt)

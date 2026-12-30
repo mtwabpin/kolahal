@@ -5,6 +5,8 @@ import com.mtwabpin.kolahal.BuildConfig
 import com.mtwabpin.kolahal.data.ConfigKey
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.Lab
+import com.mtwabpin.kolahal.data.Script
+import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.data.SettingTitles
 import com.mtwabpin.kolahal.terminal.LineSwipes
 import com.mtwabpin.kolahal.terminal.Screen
@@ -86,6 +88,16 @@ class SettingsCatalogTest {
         }
         assertTrue(matches(Keys.SCREEN_SAVER, "screensaver"))
         assertTrue(matches(Keys.SCREEN_SAVER, "decode"))
+    }
+
+    /** The screensaver's choices read as words, and a plugin's as its title; one that isn't installed by its name. */
+    @Test
+    fun aScreensaverPluginShowsItsTitle() {
+        val dots = Script(
+            1, "tty-dots", ScriptLang.LUA, "-- @title Dots\n-- @uses tty\ntty.screen{}\n", 0, true, notify = false, lastRun = null, lastStatus = null,
+        )
+        fun label(value: String) = choiceLabel(Keys.SCREEN_SAVER, value, listOf(dots))
+        assertEquals(listOf("Off", "Decode", "Dots", "tty-matrix"), listOf("off", "decode", "tty-dots", "tty-matrix").map(::label))
     }
 
     /** The daily limits are on the Header page, where the unlocks show; their 0 reads Off, and search finds them. */

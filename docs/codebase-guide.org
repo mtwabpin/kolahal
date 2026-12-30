@@ -809,7 +809,12 @@ deterministic: time and chance come in as arguments, so a JVM test steps one fra
 - *The screensaver.* [[src:terminal/ScreenSaver.kt::object ScreenSaver][ScreenSaver]] (pure) decides when: after =screen.saver-after= minutes with
   no touch or key, while home is in front, never with the screen off, in battery saver or with
   "Remove animations" on. Then =vm.showScreenSaver(name)= runs =screen.saver='s screen, and any
-  touch closes it. =decode= is the one there is.
+  touch closes it. =decode= is Kolahal's own; any other value is a plugin's name, in the TTY style.
+  The plugin runs through =ScriptScheduler.runNow= with a name for the run (=ScriptWorker.KEY_SAVER=),
+  which logs nothing, and home shows its screen only while it still waits for that run
+  (=vm.showScriptScreen=). A touch before that cancels it (=vm.dropScreenSaver=). One that fails or opens
+  no screen isn't run again before a touch (=vm.screenSaverTried=). =ScreenSaver.problem= says why a
+  plugin can't run, for =config= and Settings.
 - *Their data.* =top= reads [[src:terminal/TopFacts.kt::internal class TopFacts][TopFacts]] each second. =decode=
   takes over the lines home shows (=ShownLog=); in the GUI style, home's own text scrambles where
   it is (=LogDecode=).

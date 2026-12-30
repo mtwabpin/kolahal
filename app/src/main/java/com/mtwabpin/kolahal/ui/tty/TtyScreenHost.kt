@@ -284,7 +284,7 @@ fun TtyScreenHost(
                     } while (event.changes.any { it.pressed })
                     val col = ((down.position.x - areaX - state.originX) / metrics.cellW).toInt()
                     val row = ((down.position.y - areaY - state.originY) / metrics.cellH).toInt()
-                    if (!screen.tap(col, row)) close(null)
+                    if (saver || !screen.tap(col, row)) close(null)
                 }
             }
             .onKeyEvent { e -> onKey(e, screen, saver, close) }

@@ -686,6 +686,7 @@ class ScriptRepository private constructor(private val context: Context) {
      * - Its secrets and its status line (with its bar and refresh), stored by name, move with it.
      * - So does everything its widgets keep: what each one shows, and each further widget's own options.
      * - So do the files it brought ([PluginPack]).
+     * - The screensaver that is this script (`screen.saver`) follows its name.
      * - A copy from Get plugins becomes yours. It no longer gets updates.
      * - Lines already in the log keep the old name.
      */
@@ -702,6 +703,8 @@ class ScriptRepository private constructor(private val context: Context) {
         if (!Singleton.inScriptProcess) {
             ShaderParams.renameScript(context, s.name, to)
             ShaderValues.load(context)
+            // And the screensaver, when it is this plugin.
+            Config.get(context).run { if (stored(Keys.SCREEN_SAVER) == s.name) set(Keys.SCREEN_SAVER, to) }
         }
         WidgetStates.bump()
     }

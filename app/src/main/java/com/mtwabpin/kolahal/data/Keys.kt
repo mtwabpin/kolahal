@@ -40,14 +40,17 @@ sealed class ConfigKey<T>(val key: String, val default: T, val help: String) {
     /**
      * One of [fixed], or one of [added]: values that come and go while the app runs (custom themes).
      * [notes] says what a value does, in a few words; the prompt's suggestions show it beside the value.
+     * [also]: whether another text is a value too, though none of [choices], such as the name of a plugin that may not
+     * be installed (yet).
      */
     class Choice(
         key: String, default: String, private val fixed: List<String>, help: String,
         private val added: () -> List<String> = { emptyList() },
         val notes: Map<String, String> = emptyMap(),
+        private val also: (String) -> Boolean = { false },
     ) : ConfigKey<String>(key, default, help) {
         val choices: List<String> get() = fixed + added()
-        override fun parse(raw: String) = raw.lowercase().takeIf { it in choices }
+        override fun parse(raw: String) = raw.lowercase().takeIf { it in choices || also(it) }
     }
 
     /** Free text. [accept] turns what was typed into the value, or returns null when it can't be one. */
@@ -343,11 +346,14 @@ object Keys {
         "screen.saver",
         "off",
         listOf("off", "decode"),
-        "Opens a screen over home after a while without a touch (screen.saver-after). Any touch or key closes it.\nNever runs with the screen off, in battery saver or with Remove animations on",
+        "Opens a screen over home after a while without a touch (screen.saver-after). Any touch or key closes it.\nDecode runs in both home styles, plugins with a full screen only in the tty style.\nNever runs with the screen off, in battery saver or with Remove animations on",
         notes = mapOf(
             "off" to "No screensaver",
             "decode" to "The log's lines scramble and settle again",
         ),
+        // A plugin, by its name: one that draws a screen (ScreenSaver.plugins). It may not be installed (yet), and what
+        // sets one checks it. `top` is Kolahal's own screen, and no screensaver.
+        also = { it != "top" && com.mtwabpin.kolahal.script.ScriptNames.NAME.matches(it) },
     )
     val SCREEN_SAVER_AFTER = ConfigKey.Num(
         "screen.saver-after",
@@ -1268,17 +1274,29 @@ object Keys {
     /** `widgets.start` was a switch until 0.5.34: on opened home on page 1, off on the log. */
     private val OLD_START = mapOf("on" to "widgets", "true" to "widgets", "yes" to "widgets", "1" to "widgets", "off" to "off", "false" to "off", "no" to "off", "0" to "off")
 
+    /** The screensavers that were Kolahal's own before 1.25.0, and the shared plugin that each is now. */
+    val OLD_SAVERS: Map<String, String> = mapOf("matrix" to "tty-matrix", "clock" to "tty-clock", "pipes" to "tty-pipes")
+
+    /**
+     * Beside the settings in their file, once one of [OLD_SAVERS] was set as the name of a plugin of yours ([Config.set]):
+     * [migrate] then leaves it as it is.
+     */
+    const val SAVER_IS_PLUGIN = "screen.saver-is-plugin"
+
     /**
      * Saved settings ([saved]: name to raw value) as today's version reads them.
      * - Settings that were removed ([REMOVED]) are left out.
      * - `widgets.start` on or off, from when it was a switch, is page 1 (`widgets`) or `off`.
      * - `commands.off` keeps the commands there are ([com.mtwabpin.kolahal.commands.CommandsOff.known]).
+     * - `screen.saver` on a screen that is a plugin now has that plugin's name ([OLD_SAVERS]), so it runs again once the
+     *   plugin is installed. Not with [saversArePlugins]: the name is a plugin's of yours then.
      */
-    fun migrate(saved: Map<String, String>): Map<String, String> =
+    fun migrate(saved: Map<String, String>, saversArePlugins: Boolean = SAVER_IS_PLUGIN in saved): Map<String, String> =
         saved.filterKeys { it !in REMOVED }.mapValues { (name, value) ->
             when (name) {
                 WIDGETS_START.key -> OLD_START[value.lowercase()] ?: value
                 COMMANDS_OFF.key -> com.mtwabpin.kolahal.commands.CommandsOff.known(value)
+                SCREEN_SAVER.key -> if (saversArePlugins) value else OLD_SAVERS[value.lowercase()] ?: value
                 else -> value
             }
         }

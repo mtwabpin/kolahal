@@ -7773,6 +7773,9 @@ draws and what it does with a tap or a key.
 - It opens only when you start the plugin: from the prompt, with a tap, a shortcut or a gesture, or
   with Run in the editor. In any other run it is an error: a timer, an event, or another plugin's
   `launcher.run`.
+- It also opens when you chose the plugin as your [screensaver](/reference/commands/#screensaver) and
+  home has been idle long enough. That run logs nothing, and any tap or key closes the screen, whatever
+  functions the plugin has for them.
 - A run opens one screen, and goes on until it closes. The screen stays for as long as you leave it
   open. Lines a function logs are in the log at once, under the screen.
 - Any tap or key closes it, unless the plugin has a function for it. Back, Home or leaving home for
@@ -8055,7 +8058,8 @@ tty.screen({
 - A frame that takes over 50 ms, 30 times in a row, closes the screen too, with an error that says
   so. Draw less each time, or use a lower `fps`.
 - The code before the screen has the limit of any run, 60 seconds. The screen itself has none.
-- If Android stops the plugin's process, the screen closes, and a line in the log says so.
+- If Android stops the plugin's process, the screen closes, and a line in the log says so (none for a
+  screensaver).
 - `http`, `rss` and `sleep` work in a function, but they count towards its second and the screen
   stands still meanwhile. A request's `timeout` doesn't make a call longer. Fetch what a screen
   needs before `tty.screen`. In JavaScript, a call in a

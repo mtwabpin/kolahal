@@ -93,4 +93,30 @@ class TtyCommandTest {
         }
         assertEquals(emptyList<String>(), shown.toList())
     }
+
+    /** `config screen.saver` takes an installed screen plugin, and says why one shows nothing. */
+    @Test
+    fun theScreensaverIsAPluginThatIsInstalled() {
+        config.set(Keys.HOME_STYLE, "tty")
+        val none = commands.lines("config screen.saver ttytest-dots").single()
+        assertEquals("ttytest-dots isn't installed\n'plugin get ttytest-dots' installs it", none.text)
+        assertEquals("plugin get ttytest-dots", none.ctx.values[LogContext.COPY])
+        assertEquals("off", config[Keys.SCREEN_SAVER])
+
+        val scripts = ScriptRepository.get(context)
+        val script = scripts.create("ttytest-dots", ScriptLang.LUA, "-- @title Dots\n-- @uses tty\ntty.screen{ start = function(g) end }\n")
+        try {
+            assertEquals(listOf("screen.saver = ttytest-dots"), commands.run("config screen.saver ttytest-dots"))
+            assertEquals("ttytest-dots", config[Keys.SCREEN_SAVER])
+            scripts.setEnabled(script.id, false)
+            val off = commands.lines("config get screen.saver").last()
+            assertEquals("ttytest-dots is off\n'plugin on ttytest-dots' turns it on", off.text)
+            assertEquals("plugin on ttytest-dots", off.ctx.values[LogContext.COPY])
+        } finally {
+            scripts.delete(script.id)
+        }
+        // Removed, it stays set, and config says that it is gone.
+        assertEquals("ttytest-dots", config[Keys.SCREEN_SAVER])
+        assertTrue(commands.lines("config screen.saver").last().text.startsWith("ttytest-dots isn't installed"))
+    }
 }

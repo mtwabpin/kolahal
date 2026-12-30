@@ -829,7 +829,7 @@ class Completer(private val context: Context, private val data: Data) {
             keyIndex + 2 -> when (val key = Keys.byName(parts[keyIndex])) {
                 // `true`, `yes`, … are on and off too.
                 is ConfigKey.Bool -> FixedList(listOf("on", "off", "true", "false", "yes", "no"), offered = listOf("on", "off"))
-                Keys.SCREEN_SAVER -> FixedList(Keys.SCREEN_SAVER.choices, offered = ScreenSaver.choices(tty))
+                Keys.SCREEN_SAVER -> FixedList(ScreenSaver.choices(true, data.scripts), offered = ScreenSaver.choices(tty, data.scripts))
                 Keys.SCREEN_SHADER -> FixedList(Keys.SCREEN_SHADER.choices, isWhole = ::knownShader)
                 is ConfigKey.Choice -> FixedList(key.choices)
                 // A number, text, or a gesture's action: a word or any command.
@@ -1498,8 +1498,8 @@ class Completer(private val context: Context, private val data: Data) {
                         val prefix = parts.take(keyIndex + 1).joinToString(" ")
                         val values = when {
                             key is ConfigKey.Bool -> listOf("on", "off")
-                            // The screensavers of the home style: in the gui style only decode has a form there.
-                            key == Keys.SCREEN_SAVER -> ScreenSaver.choices(tty())
+                            // The screensavers of the home style: plugins only in the tty style.
+                            key == Keys.SCREEN_SAVER -> ScreenSaver.choices(tty(), scriptList)
                             key is ConfigKey.Choice -> key.choices
                             // A gesture's action is one of these words, or any command.
                             key.key.startsWith("gesture.") -> listOf(
@@ -1512,7 +1512,8 @@ class Completer(private val context: Context, private val data: Data) {
                             else -> emptyList()
                         }
                         // A choice's value says what it does beside it, where its setting has notes.
-                        val notes = (key as? ConfigKey.Choice)?.notes.orEmpty()
+                        val plugins = if (key == Keys.SCREEN_SAVER) TtyNames.listed(ScreenSaver.plugins(scriptList)).toMap() else emptyMap()
+                        val notes = plugins + (key as? ConfigKey.Choice)?.notes.orEmpty()
                         values.filter { it.starts(last) }
                             .map { Suggestion.Completion(it, "$prefix $it", help = notes[it]) }
                     }

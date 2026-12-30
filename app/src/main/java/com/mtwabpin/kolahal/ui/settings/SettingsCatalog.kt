@@ -11,6 +11,7 @@ import com.mtwabpin.kolahal.data.HomeOrder
 import com.mtwabpin.kolahal.data.HomeStyles
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.Lab
+import com.mtwabpin.kolahal.data.Script
 import com.mtwabpin.kolahal.data.SearchWords
 import com.mtwabpin.kolahal.data.SettingTitles
 import com.mtwabpin.kolahal.shader.Shaders
@@ -102,10 +103,16 @@ private val SHOWN_WHEN: Map<ConfigKey<*>, (Config) -> Boolean> = run {
 
 /**
  * The values Settings offers for a choice: every value, but for `screen.saver`, whose values follow
- * the home style ([ScreenSaver.choices]): off and decode in the gui style.
+ * the home style ([ScreenSaver.choices]): off and decode, and in the tty style the plugins among
+ * [scripts] that draw a screen, with the one that is set.
  */
-internal fun shownChoices(key: ConfigKey.Choice, config: Config): List<String> =
-    if (key == Keys.SCREEN_SAVER) ScreenSaver.choices(HomeStyles.ttyNow(config)) else key.choices
+internal fun shownChoices(key: ConfigKey.Choice, config: Config, scripts: List<Script>): List<String> =
+    if (key == Keys.SCREEN_SAVER) ScreenSaver.choices(HomeStyles.ttyNow(config), scripts, config[Keys.SCREEN_SAVER]) else key.choices
+
+/** The words for the choice [value]: a plugin's title or name for the screensaver, else [ChoiceLabels]'. */
+internal fun choiceLabel(key: ConfigKey.Choice, value: String, scripts: List<Script>): String =
+    if (key == Keys.SCREEN_SAVER && ScreenSaver.isPlugin(value)) scripts.firstOrNull { it.name == value }?.parsed?.title ?: value
+    else ChoiceLabels.of(key, value)
 
 /**
  * The value Settings marks as chosen for a choice: the stored one, but

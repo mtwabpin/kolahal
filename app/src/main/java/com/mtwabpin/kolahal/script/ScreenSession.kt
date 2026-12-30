@@ -3,6 +3,7 @@ package com.mtwabpin.kolahal.script
 
 import com.mtwabpin.kolahal.data.StyledText
 import com.mtwabpin.kolahal.data.takeWhole
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runInterruptible
 import java.util.UUID
@@ -41,6 +42,8 @@ internal class ScreenSession(
     private val limits: Limits = Limits(),
     private val inbox: Inbox = Queue(),
     val from: Long? = null,
+    /** The screensaver's run this screen is of ([ScriptWorker.KEY_SAVER]), or null. */
+    val saver: String? = null,
 ) {
     /** How long things may take. Tests make them short. */
     class Limits(
@@ -117,6 +120,9 @@ internal class ScreenSession(
     interface Out {
         fun draw(frame: ScreenFrame): Boolean
         fun end()
+
+        /** The run failed while the screen showed. [end] comes next. */
+        fun failed() = Unit
     }
 
     /** Where screens open: home. */
@@ -202,6 +208,9 @@ internal class ScreenSession(
             shown()
             loop(script, attach.out)
             return End.CLOSED
+        } catch (e: Throwable) {
+            if (e !is CancellationException) runCatching { out?.failed() }
+            throw e
         } finally {
             home.closed(this)
             runCatching { out?.end() }
@@ -273,6 +282,9 @@ internal class ScreenSession(
     companion object {
         /** The `@uses` item a script needs for `tty.screen`. */
         const val USES = "tty"
+
+        /** What a run as the screensaver that opened no screen is recorded as ([com.mtwabpin.kolahal.data.Script.lastStatus]). */
+        const val NO_SCREEN = "stopped: it opened no screen"
 
         /** The most frames a second a script's screen gets. Home may give fewer. */
         const val MAX_FPS = 30

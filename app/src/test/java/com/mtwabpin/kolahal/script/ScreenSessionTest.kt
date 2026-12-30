@@ -14,6 +14,7 @@ import org.junit.Test
 class ScreenSessionTest {
     private val sent = ArrayList<ScreenFrame>()
     private var ended = 0
+    private var failed = 0
 
     /** Home, for what the script draws. [alive] is false once home is gone. */
     private inner class Home(private val alive: () -> Boolean = { true }) : ScreenSession.Out {
@@ -24,6 +25,10 @@ class ScreenSessionTest {
 
         override fun end() {
             ended++
+        }
+
+        override fun failed() {
+            failed++
         }
     }
 
@@ -173,6 +178,19 @@ class ScreenSessionTest {
         script.session = session
         assertEquals(End.CLOSED, run(session, script))
         assertEquals(listOf("start()", "frame(1, 1)", "stop()"), script.calls)
+    }
+
+    /** Home hears that the run failed before the screen ends. A screen that closes as it should says nothing of it. */
+    @Test
+    fun aFailureIsToldBeforeTheEnd() {
+        val bad = Script("frame" to { _, _ -> error("broken") })
+        val (session, home) = session(bad, { out -> listOf(attach(out), Event.Tick(1, 1)) })
+        assertEquals("broken", runCatching { run(session, bad) }.exceptionOrNull()?.message)
+        assertEquals(listOf(1, 1, 1), listOf(failed, ended, home.closed))
+        val good = Script("frame" to { _, _ -> false })
+        val (other, _) = session(good, { out -> listOf(attach(out), Event.Tick(1, 1)) })
+        assertEquals(End.CLOSED, run(other, good))
+        assertEquals(listOf(1, 2), listOf(failed, ended))
     }
 
     /** A screen nobody is heard from ends by itself. */

@@ -94,6 +94,8 @@ class Config private constructor(private val prefs: SharedPreferences) {
                 key.key,
                 key.format(value)
             )
+            // A plugin of yours with the name of a screensaver from before 1.25.0: the next start leaves it as it is.
+            if (key == Keys.SCREEN_SAVER && (value as? String) in Keys.OLD_SAVERS.keys) putString(Keys.SAVER_IS_PLUGIN, "on")
         }
         changed()
         return true

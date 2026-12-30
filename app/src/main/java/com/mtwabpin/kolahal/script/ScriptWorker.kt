@@ -111,6 +111,9 @@ class ScriptWorker(context: Context, params: WorkerParameters) :
         /** What the plugin's page that started this run knows it by: the run's end says it ([PluginPages.ended]). */
         const val KEY_PAGE_RUN = "page_run"
 
+        /** Set for a run as the screensaver (`screen.saver`), to a name for the run: home shows the screen only while it waits for it. */
+        const val KEY_SAVER = "saver"
+
         /** Set for a run whose page, widget or lines are pictured ([ScriptScheduler.runForPictures]): its times are on the 24-hour clock. */
         const val KEY_PICTURES = "pictures"
 
@@ -222,6 +225,8 @@ internal object ScriptRun {
         val event = inputData.getString(ScriptWorker.KEY_EVENT)
             ?.let { runCatching { Json.parse(it) as? Map<*, *> }.getOrNull() }
         val from = inputData.getLong(ScriptWorker.KEY_FROM, -1L).takeIf { it >= 0 }
+        // The screensaver's run logs no line, and asks for nothing: nobody typed it. Its result is kept as any run's.
+        val saver = inputData.getString(ScriptWorker.KEY_SAVER)
         // You started the run, not a timer or an event.
         val interactive = inputData.getBoolean(ScriptWorker.KEY_INTERACTIVE, false)
         // The run may have been queued before a switch went off or the code changed. So the event, the item it needs
@@ -272,7 +277,7 @@ internal object ScriptRun {
             val timedOut = "$name: timed out after "
             val same = text == lastError || (text.startsWith(timedOut) && lastError?.startsWith(timedOut) == true)
             failed = if (same) lastError else text
-            if (!same) logs.add(LogKind.ERROR, text, name, context)
+            if (!same && saver == null) logs.add(LogKind.ERROR, text, name, context)
         }
         // Keeps this run's error for the next run, or after a run that worked, none.
         fun keepError() {
@@ -330,6 +335,7 @@ internal object ScriptRun {
         host.job = currentCoroutineContext()[Job]
         host.handover = handover
         host.screens = handover != null
+        host.saver = saver
         // A form's run: form.error refuses the values, and the run's answer goes back to the sheet.
         val formRun = script != null && inputData.getBoolean(ScriptWorker.KEY_FORM, false)
         host.formRun = formRun
@@ -361,7 +367,9 @@ internal object ScriptRun {
             // Stopped just as its code ended: its result and what it kept for its end belong to the run that comes again.
             currentCoroutineContext().ensureActive()
             host.flush()
-            if (result != null && !refresh) {
+            if (saver != null) {
+                // Nothing to say.
+            } else if (result != null && !refresh) {
                 val shown = host.result(result)
                 logs.add(
                     LogKind.OUTPUT,
@@ -382,7 +390,7 @@ internal object ScriptRun {
                 logs.add(LogKind.INFO, "$name ran: nothing to show", name, errorCtx)
             }
             host.commit()
-            "ok in ${RunClock.now() - started}ms"
+            if (saver != null && !host.screenShown) ScreenSession.NO_SCREEN else "ok in ${RunClock.now() - started}ms"
         } catch (e: CancellationException) {
             host.flush()
             // Only our own timeout is a script failure. WorkManager stopping the worker must propagate.
@@ -454,7 +462,7 @@ internal object ScriptRun {
             answer.refused = host.refusal.takeIf { error == null }
         }
         // A run you started asked for things nobody has allowed yet, and got empty answers. Offer to allow them.
-        if (script != null && host.undecided.isNotEmpty() && interactive) {
+        if (script != null && host.undecided.isNotEmpty() && interactive && saver == null) {
             ScriptAccess.askToAllow(ctx, name, host.undecided.toList(), "needs permission for")
         }
         keepError()
@@ -467,7 +475,7 @@ internal object ScriptRun {
             // The run's lines went out before its result was stored. Without this, home could show the previous run.
             logs.touch()
         }
-        if (host.notifyBlocked) reportNotifyBlocked(ctx, logs, name)
+        if (host.notifyBlocked && saver == null) reportNotifyBlocked(ctx, logs, name)
         logs.trimIfWritten()
         return true
     }

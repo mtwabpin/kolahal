@@ -249,7 +249,8 @@ object ScriptScheduler {
      * ([HostApi.pageShow]): the caller says where the run comes from
      * (a widget's tap or menu, the page itself, or `gui <plugin>`). A typed command and a line's
      * button in the log run without it, so the plugin writes to the log. [pageRun]: what the page that
-     * starts it knows the run by ([PluginPages.EXTRA_RUN]). Returns the work's id ([waitForEnd]).
+     * starts it knows the run by ([PluginPages.EXTRA_RUN]). [saver]: the run is the screensaver, by this name
+     * ([ScriptWorker.KEY_SAVER]). Returns the work's id ([waitForEnd]).
      */
     fun runNow(
         context: Context,
@@ -258,8 +259,9 @@ object ScriptScheduler {
         event: Map<String, Any?>? = null,
         page: Boolean = false,
         pageRun: String? = null,
+        saver: String? = null,
     ): UUID {
-        return ask(context, script) { nowRequest(context, script, args, event, page = page, pageRun = pageRun) }
+        return ask(context, script) { nowRequest(context, script, args, event, page = page, pageRun = pageRun, saver = saver) }
     }
 
     /**
@@ -364,11 +366,13 @@ object ScriptScheduler {
         share: String? = null,
         pageRun: String? = null,
         pictures: Boolean = false,
+        saver: String? = null,
     ): OneTimeWorkRequest.Builder =
         OneTimeWorkRequestBuilder<ScriptWorker>()
             .setInputData(remoteData(context) {
                 putLong(ScriptWorker.KEY_SCRIPT_ID, script.id)
                 putBoolean(ScriptWorker.KEY_INTERACTIVE, true)
+                saver?.let { putString(ScriptWorker.KEY_SAVER, it) }
                 if (args.isNotEmpty()) putStringArray(
                     ScriptWorker.KEY_ARGS,
                     args.toTypedArray()

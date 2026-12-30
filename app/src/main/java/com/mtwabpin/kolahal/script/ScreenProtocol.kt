@@ -13,7 +13,7 @@ import android.os.RemoteException
  * - The `:script` process asks home to open one with a broadcast ([ask]).
  * - Home then binds [ScriptScreenService] and sends it messages ([toScript]), with the token that names
  *   the screen. The first is [ATTACH], which carries the messenger that home hears on.
- * - The screen answers there with what it drew ([DRAW]) and when it ended ([END]).
+ * - The screen answers there with what it drew ([DRAW]) and when it ended ([END]), after [FAILED] when its run failed.
  * Every value is a number or a text, so nothing here depends on a class of either process.
  */
 internal object ScreenProtocol {
@@ -27,6 +27,7 @@ internal object ScreenProtocol {
 
     const val DRAW = 11
     const val END = 12
+    const val FAILED = 13
 
     private const val TOKEN = "token"
     private const val COLS = "cols"
@@ -45,6 +46,7 @@ internal object ScreenProtocol {
     private const val KEYS = "keys"
     private const val TAPS = "taps"
     private const val FROM = "from"
+    private const val SAVER = "saver"
 
     /** A script opened a screen. Sent within the app only. */
     const val ACTION_OPEN = "com.mtwabpin.kolahal.OPEN_SCREEN"
@@ -59,6 +61,8 @@ internal object ScreenProtocol {
         val taps: Boolean,
         /** The typed line that started the run, when one did. */
         val from: Long?,
+        /** The run as the screensaver that opened it ([ScriptWorker.KEY_SAVER]), or null when it is no screensaver. */
+        val saver: String?,
     )
 
     /** Asks home to show [session]. */
@@ -72,6 +76,7 @@ internal object ScreenProtocol {
                 .putExtra(KEYS, session.spec.keys)
                 .putExtra(TAPS, session.spec.taps)
                 .putExtra(FROM, session.from ?: -1L)
+                .putExtra(SAVER, session.saver)
         )
     }
 
@@ -87,6 +92,7 @@ internal object ScreenProtocol {
             keys = intent.getBooleanExtra(KEYS, false),
             taps = intent.getBooleanExtra(TAPS, false),
             from = intent.getLongExtra(FROM, -1L).takeIf { it >= 0 },
+            saver = intent.getStringExtra(SAVER),
         )
     }
 
@@ -165,6 +171,10 @@ internal object ScreenProtocol {
 
         override fun end() {
             send(Message.obtain().also { it.what = END })
+        }
+
+        override fun failed() {
+            send(Message.obtain().also { it.what = FAILED })
         }
 
         private fun send(msg: Message): Boolean = try {

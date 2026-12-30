@@ -20,13 +20,21 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.mtwabpin.kolahal.ConfigReset
+import com.mtwabpin.kolahal.LogLinesSince
 import com.mtwabpin.kolahal.TestViewModels
 import com.mtwabpin.kolahal.keyboardDown
 import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Keys
+import com.mtwabpin.kolahal.data.LogRepository
+import com.mtwabpin.kolahal.data.Script
+import com.mtwabpin.kolahal.data.ScriptLang
+import com.mtwabpin.kolahal.data.ScriptRepository
+import com.mtwabpin.kolahal.script.ScriptScheduler
 import com.mtwabpin.kolahal.terminal.ScreenSaver
+import com.mtwabpin.kolahal.terminal.ScriptScreenRequests
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.theme.KolahalTheme
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -51,6 +59,9 @@ class HomeScreensaverTest {
     @get:Rule
     val configReset = ConfigReset()
 
+    @get:Rule
+    val logLines = LogLinesSince()
+
     private val app =
         InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as Application
     private val config = Config.get(app)
@@ -61,6 +72,33 @@ class HomeScreensaverTest {
     )
 
     private val saverNode = hasContentDescription("Screensaver: Decoding log")
+    private val pluginNode = hasContentDescription("Screensaver: Dots")
+
+    private val scripts = ScriptRepository.get(app)
+    private val logs = LogRepository.get(app)
+    private val made = mutableListOf<Long>()
+
+    /** The test's plugins go, with nothing left that would run them. */
+    @After
+    fun tearDown() {
+        config.set(Keys.SCREEN_SAVER, "off")
+        made.forEach {
+            ScriptScheduler.cancel(app, it)
+            scripts.delete(it)
+        }
+    }
+
+    private fun plugin(name: String, code: String): Script =
+        scripts.create(name, ScriptLang.LUA, "-- @uses tty\n$code").also { made += it.id }
+
+    /** The result [s] had last, once a run of it has ended. */
+    private fun ended(s: Script): String {
+        compose.waitUntil(40_000) { scripts.byId(s.id)?.lastStatus != null }
+        return scripts.byId(s.id)!!.lastStatus!!
+    }
+
+    /** The log's lines since the test began that are from [s] or name it. */
+    private fun linesOf(s: Script) = logs.recent(200, afterId = logLines.start).map { it.text }.filter { s.name in it || "saver says" in it }
 
     /** The view home is drawn in, for putting the keyboard away ([keyboardDown]). */
     private var view: android.view.View? = null
@@ -152,5 +190,60 @@ class HomeScreensaverTest {
         idleFor(1_500)
         assertNull(vm.ttyScreen.value)
         assertFalse(vm.screenSaverOn.value)
+    }
+
+    /** A plugin's screen is the screensaver: a touch closes it, though the plugin has a use for taps, and the log gets no line. */
+    @Test
+    fun aPluginIsTheScreensaverAndATouchClosesIt() {
+        val s = plugin(
+            "savertest-dots",
+            """
+                log("saver says hello")
+                tty.screen{
+                  title = "Dots",
+                  start = function(g) g.put(1, 1, "dots") end,
+                  tap = function() log("saver says tap") return true end,
+                }
+            """.trimIndent(),
+        )
+        val vm = show(saver = s.name)
+        compose.waitUntil(40_000) { vm.ttyScreen.value?.startsWith(ScriptScreenRequests.PREFIX) == true }
+        assertTrue(vm.screenSaverOn.value)
+        compose.waitUntil(10_000) { compose.onAllNodes(pluginNode).fetchSemanticsNodes().isNotEmpty() }
+        // Once is enough: it would come again after the test's short minute.
+        config.set(Keys.SCREEN_SAVER, "off")
+        compose.onNode(pluginNode).performTouchInput { click(center) }
+        compose.waitUntil(10_000) { vm.ttyScreen.value == null }
+        assertFalse(vm.screenSaverOn.value)
+        assertEquals("", vm.input.text)
+        compose.waitForIdle()
+        assertTrue(ended(s).startsWith("ok"))
+        assertEquals(emptyList<String>(), linesOf(s))
+    }
+
+    /** One that fails shows nothing and says nothing in the log. It isn't run again before the next touch. */
+    @Test
+    fun aPluginThatFailsIsRunOnce() {
+        val s = plugin("savertest-bad", "error('saver says no')")
+        val vm = show(saver = s.name)
+        assertTrue(ended(s), ended(s).startsWith("error"))
+        val first = scripts.byId(s.id)!!.lastRun
+        idleFor(3_000)
+        assertNull(vm.ttyScreen.value)
+        assertEquals(first, scripts.byId(s.id)!!.lastRun)
+        assertEquals(emptyList<String>(), linesOf(s))
+        compose.runOnIdle { vm.onUserInput() }
+        compose.waitUntil(40_000) { scripts.byId(s.id)!!.lastRun != first }
+    }
+
+    /** In the gui style a plugin isn't run. The setting keeps it for the tty style. */
+    @Test
+    fun theGuiStyleRunsNoPlugin() {
+        val s = plugin("savertest-gui", "tty.screen{ title = 'Dots', start = function(g) end }")
+        val vm = show(saver = s.name, style = "gui")
+        idleFor(3_000)
+        assertNull(vm.ttyScreen.value)
+        assertNull(scripts.byId(s.id)!!.lastRun)
+        assertEquals(s.name, config[Keys.SCREEN_SAVER])
     }
 }

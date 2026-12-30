@@ -13,6 +13,7 @@ import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.Lab
 import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.MaterialYou
+import com.mtwabpin.kolahal.data.ScriptRepository
 import com.mtwabpin.kolahal.data.WidgetsStart
 import com.mtwabpin.kolahal.shader.ShaderCatalog
 import com.mtwabpin.kolahal.shader.ShaderSafety
@@ -25,6 +26,7 @@ import com.mtwabpin.kolahal.widgets.WidgetPages
 /** The `config` / `set`, `theme` and `font` commands. Like the other command groups, they live outside [CommandProcessor]. */
 class ConfigCommands(context: Context, private val ui: TerminalUi) : CommandGroup(context) {
     private val conf = Config.get(context)
+    private val scripts = ScriptRepository.get(context)
 
 
     /** [raw] is the argument text before it is split into words. This keeps free-text values intact, for example a key bar with quotes. */
@@ -56,7 +58,10 @@ class ConfigCommands(context: Context, private val ui: TerminalUi) : CommandGrou
                 )
             }
 
-            sub == "get" -> withKeys(args.drop(1)) { out("${it.key} = ${shown(it)}") }
+            sub == "get" -> withKeys(args.drop(1)) {
+                out("${it.key} = ${shown(it)}")
+                saverProblem(it)
+            }
             sub == "reset" -> {
                 if (args.size == 2 && args[1].equals("all", ignoreCase = true)) {
                     Keys.ALL.forEach(conf::reset)
@@ -134,7 +139,14 @@ class ConfigCommands(context: Context, private val ui: TerminalUi) : CommandGrou
         var value = if (at >= 0) raw.substring(at + name!!.length).trim() else parsed
         // `config set keybar.row2 ""` sets an empty text, for settings whose help allows one.
         if (key is ConfigKey.Text && (value == "\"\"" || value == "''")) value = ""
-        else if (value.isBlank()) return error("${key.key} = ${conf.display(key)}  (${hint(key)})")
+        else if (value.isBlank()) {
+            error("${key.key} = ${conf.display(key)}  (${hint(key)})")
+            return saverProblem(key)
+        }
+        // Only a plugin that is installed and draws a screen can be the screensaver.
+        if (key == Keys.SCREEN_SAVER) noSaver(value.lowercase())?.let { problem ->
+            return error(problem.text, problem.command?.let { LogContext.of(LogContext.COPY to it) } ?: LogContext.EMPTY)
+        }
         // widgets.start takes a page's number or name, and stores the page's id, which stays with it.
         if (key == Keys.WIDGETS_START) {
             val pages = WidgetHost.get(context).pages.value
@@ -161,6 +173,7 @@ class ConfigCommands(context: Context, private val ui: TerminalUi) : CommandGrou
         }
         if (conf.set(key, value)) {
             info("${key.key} = ${shown(key)}")
+            saverProblem(key)
             // Android 9 to 11 has no wallpaper colors for material-you to take. Say what it shows instead.
             if (key == Keys.THEME && MaterialYou.isOne(conf[Keys.THEME]) && !MaterialYou.supported) info(
                 MaterialYou.note(conf[Keys.THEME])
@@ -194,7 +207,29 @@ class ConfigCommands(context: Context, private val ui: TerminalUi) : CommandGrou
         return conf.display(key) + (note?.let { " ($it)" } ?: "")
     }
 
+    /** Why [name] can't be set as the screensaver: a plugin that isn't installed, or has no screen. Null for any other value. */
+    private fun noSaver(name: String): ScreenSaver.Problem? {
+        if (Keys.SCREEN_SAVER.parse(name) == null) return null
+        val all = scripts.all()
+        val plugin = all.firstOrNull { it.name == name }
+        if (plugin?.parsed?.isScreen == true) return null
+        // One that was Kolahal's own: the plugin it is now.
+        val now = Keys.OLD_SAVERS[name].takeIf { plugin == null } ?: return ScreenSaver.problem(name, all, BuildConfig.VERSION_NAME)
+        return if (all.any { it.name == now }) ScreenSaver.Problem("$name is a plugin now", "config set screen.saver $now", "uses it")
+        else ScreenSaver.Problem("$name is a plugin now", "plugin get $now", "installs it")
+    }
+
+    /** Under the value of `screen.saver`: why its plugin shows nothing, if it is one that doesn't ([ScreenSaver.problemOrLastRun]). */
+    private fun saverProblem(key: ConfigKey<*>) {
+        if (key != Keys.SCREEN_SAVER) return
+        val saver = ScreenSaver.inEffect(conf[Keys.SCREEN_SAVER], HomeStyles.ttyNow(conf))
+        if (!ScreenSaver.isPlugin(saver)) return
+        val problem = ScreenSaver.problemOrLastRun(saver, scripts.all(), BuildConfig.VERSION_NAME) ?: return
+        info(problem.text, problem.command?.let { LogContext.of(LogContext.COPY to it) } ?: LogContext.EMPTY)
+    }
+
     private fun hint(key: ConfigKey<*>) = when (key) {
+        Keys.SCREEN_SAVER -> ScreenSaver.choices(HomeStyles.ttyNow(conf), scripts.all()).joinToString("|")
         is ConfigKey.Bool -> "on|off"
         is ConfigKey.Num -> "${key.range.first}..${key.range.last}"
         is ConfigKey.Choice -> key.choices.joinToString("|")

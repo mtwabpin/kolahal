@@ -551,7 +551,8 @@ Before 1.25.0 there were five more, now shared plugins: `matrix`, `pipes`, `sl`,
   script or alias checks the style's names (`TtyCommands.reserved`); reading them back from the
   folder or a backup checks `TtyCommands.ALWAYS_RESERVED`, which leaves the two out, so none is
   dropped.
-- Screensaver: `decode`. In the GUI style it scrambles home's own log.
+- Screensaver: `decode`, which scrambles home's own log in the GUI style, or a screen plugin in the
+  TTY style.
 
 ### 6.2 Host and lifecycle (`ui/tty/TtyScreenHost`)
 
@@ -570,14 +571,18 @@ Before 1.25.0 there were five more, now shared plugins: `matrix`, `pipes`, `sl`,
   phone is hot (thermal status MODERATE or more), a moving screen shows one still frame and a hint
   instead of stopping. It never keeps the screen on.
 - A screen shows `screen.shader` over it, and a one-off shader that plays (§7).
-- Screensaver: `screen.saver` (`off`, `decode`) and
+- Screensaver: `screen.saver` (`off`, `decode`, or a screen plugin's name, which runs in the TTY
+  style only) and
   `screen.saver-after` (1 to 60 minutes, or 0 for 30 seconds; default 5), in Settings → Look & feel
   → Screensaver, in both styles. It opens after that long with no touch while home is resumed and
   focused, on the log page, with no sheet open and nothing typed; not in battery saver, with the
   screen off or with Remove animations on. Since the phone's own screen timeout usually comes
   first, it mostly shows on a charger or dock; that is intended. A touch or key only closes it, and
   leaving home or the page closes it at once. When it opens is `terminal/ScreenSaver.kt` (pure);
-  `ScreenSaverWatch` in home runs it.
+  `ScreenSaverWatch` in home runs it. A plugin's run is `ScriptScheduler.runNow` with
+  `ScriptWorker.KEY_SAVER`: it logs nothing, and its screen comes through `ScriptScreenRequests` like
+  any plugin's, but shows only while home still waits for that run. One that fails or opens no screen
+  is run again only after a touch.
 - **The lines home shows** (for `decode`): the tty home's list, for the log or a search's results,
   sets a reader on `vm.shownLog` (`ShownLogSource`) while it is on screen
   (`ui/tty/ShownLogReport`). Asked with a cell's size, it lays out the items on screen as the TTY

@@ -59,6 +59,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.mtwabpin.kolahal.BuildConfig
 import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.data.ConfigKey
 import com.mtwabpin.kolahal.data.CustomThemes
@@ -66,6 +67,7 @@ import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.SettingTitles
 import com.mtwabpin.kolahal.data.WidgetsStart
 import com.mtwabpin.kolahal.terminal.LineSwipes
+import com.mtwabpin.kolahal.terminal.ScreenSaver
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.ConnectedChoices
 import com.mtwabpin.kolahal.ui.HOLD_TO_TYPE
@@ -222,22 +224,25 @@ internal fun SettingItem(
                             val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
                             // A swipe's side follows the order home shows, which the widgets pages are part of.
                             val pages = rememberWidgetPages()
-                            val choices = run { version.value; shownChoices(key, config) }
+                            val scripts by vm.scriptList.collectAsStateWithLifecycle()
+                            val choices = run { version.value; shownChoices(key, config, scripts) }
                             val chosen = run { version.value; shownChoice(key, value, config, pages, rtl) }
                             val pick = { v: String ->
                                 choiceWrites(key, v, LineSwipes.of(config, rtl, pages)).forEach { (k, raw) -> vm.setConfig(k, raw) }
                             }
-                            if (choices.size > 4) {
+                            // A plugin's title may be long: with one among them, the choices wrap.
+                            if (choices.size > 4 || key == Keys.SCREEN_SAVER && choices.size > 2) {
                                 ChipChoices(
                                     choices,
                                     chosen,
-                                    label = { ChoiceLabels.of(key, it) }, onPick = pick)
+                                    label = { choiceLabel(key, it, scripts) }, onPick = pick)
                             } else {
                                 ConnectedChoices(
                                     choices,
                                     chosen,
                                     label = { ChoiceLabels.of(key, it) }, onPick = pick)
                             }
+                            if (key == Keys.SCREEN_SAVER) SaverProblem(vm, chosen)
                             // Widget corners: widgets page 1 under the choice, so a pick shows on the cards at once.
                             if (key == Keys.WIDGET_CORNERS) com.mtwabpin.kolahal.ui.widgets.WidgetsPagePreview(vm)
                         }
@@ -423,6 +428,18 @@ internal fun SettingItem(
             }
         }
     }
+}
+
+/** Under the screensaver's choices: why the plugin [saver] shows nothing, and the command that helps, if it is one that doesn't run. */
+@Composable
+private fun SaverProblem(vm: TerminalViewModel, saver: String) {
+    if (!ScreenSaver.isPlugin(saver)) return
+    val scripts by vm.scriptList.collectAsStateWithLifecycle()
+    val read by vm.scriptsKnown.collectAsStateWithLifecycle()
+    // An empty list may only not be read yet.
+    if (!read) return
+    val problem = remember(saver, scripts) { ScreenSaver.problemOrLastRun(saver, scripts, BuildConfig.VERSION_NAME) } ?: return
+    Text(problem.text, Modifier.padding(top = 8.dp))
 }
 
 /** For many options: single-select filter chips that wrap. [label] gives the words shown for a choice. */
