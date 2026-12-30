@@ -1,4 +1,4 @@
-// Copied from mtwabpin/kolahal-scripts (1.25.0, db43c987f24d), tools/rules.mjs, by scripts/copy-rules.mjs: change it there.
+// Copied from mtwabpin/kolahal-scripts (1.26.0, 5a414b44d46e), tools/rules.mjs, by scripts/copy-rules.mjs: change it there.
 // The rules a Kolahal script (Lua or JavaScript) or shader (AGSL) is checked by, as plain functions of its
 // text: no file system, no compiler, no dependencies. It runs in Node and in a browser.
 //
@@ -262,6 +262,7 @@ const SINCE = {
   vpn: '1.15.0', // device.vpn, @on vpn
   pager: '1.15.0', // a page's pager
   main: '1.24.0', // a page button's main
+  pictureText: '1.26.0', // shader.picture's text and tall: an older Kolahal stops at it with "no field 'text'"
   requestAuth: '1.12.0', // http.request's auth: an older Kolahal sends the request without it
   events: '1.17.0', // @on battery and the others of EVENTS_NEW: an older Kolahal doesn't know them, and never runs the plugin on them
   modules: '1.17.0', // @modules, require: an older Kolahal runs the main file without them, and stops at require
@@ -1334,6 +1335,12 @@ function wallpaperHome(body, lang) {
   return null;
 }
 
+/** Where [body] calls shader.picture with a `text` or `tall` of its own, or null. Options in a variable aren't seen. */
+function pictureText(body, lang) {
+  const gives = lang === 'js' ? /[{,]\s*(?:["']?(?:text|tall)["']?\s*:|(?:text|tall)\s*[,}])/ : /[{,;]\s*(?:text|tall)\s*=(?!=)/;
+  return callArguments(body, /(?<![.\w])shader\s*\.\s*picture\s*[({]/g).find(({ text }) => gives.test(ownFields(text)))?.index ?? null;
+}
+
 /** The strings of [code], as written with their marks. */
 function stringsOf(code, lang) {
   const out = [];
@@ -1560,6 +1567,8 @@ function libraryIssues(name, code, lang, modules = {}) {
   if (uses.includes('wallpaper')) needs(lineOf(code, 'uses'), 'It uses wallpaper', SINCE.wallpaper);
   const home = wallpaperHome(body, lang);
   if (home !== null) needs(lineAt(body, home), 'It calls wallpaper.set with home', SINCE.wallpaperHome);
+  const passage = pictureText(body, lang);
+  if (passage !== null) needs(lineAt(body, passage), 'It gives shader.picture a text', SINCE.pictureText);
   if (uses.includes('add')) needs(lineOf(code, 'uses'), 'It uses add', SINCE.add);
   // The files it brings. Whether they are there is [packIssues]' to say: a plugin alone has none to look at.
   for (const [line, what, max] of [['shaders', 'shaders', PACK_MAX], ['web', 'files', WEB_MAX]]) {
