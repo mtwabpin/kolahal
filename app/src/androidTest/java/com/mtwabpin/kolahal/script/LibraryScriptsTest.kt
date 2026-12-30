@@ -317,7 +317,8 @@ class LibraryScriptsTest {
                 "2 Days to go · ${party.dayOfMonth} ${
                     party.format(
                         java.time.format.DateTimeFormatter.ofPattern(
-                            "MMM EEEE",
+                            // The date has its year when it isn't this one.
+                            if (party.year == today.year) "MMM EEEE" else "MMM yyyy EEEE",
                             java.util.Locale.ENGLISH
                         )
                     )
@@ -2595,7 +2596,8 @@ class LibraryScriptsTest {
         run("world-clocks.lua", event = forWidget, before = luaKeepsShown)
         assertEquals(emptyList<LogEntry>(), lines())
         // The clocks never get old: the content counts as current for a week.
-        assertEquals(mapOf("icon" to "globe", "zones" to start, "staleAfter" to 604_800.0), shown())
+        val openPage = mapOf("args" to "", "page" to "plugin", "label" to "Open its page")
+        assertEquals(mapOf("icon" to "globe", "zones" to start, "staleAfter" to 604_800.0, "tap" to openPage), shown())
 
         // A label of its own, with "_" for a space. Commas work between zones too.
         run(
@@ -2653,7 +2655,11 @@ class LibraryScriptsTest {
             assertNull(t.stored(clocks.name).error)
             assertEquals(
                 WidgetSpec.Clock(
-                    WidgetBase(icon = "globe", staleAfter = 604_800),
+                    WidgetBase(
+                        icon = "globe",
+                        staleAfter = 604_800,
+                        tap = WidgetTap(args = "", label = "Open its page", toPage = true)
+                    ),
                     listOf(
                         WidgetSpec.Zone("Asia/Tokyo", "Tokyo"),
                         WidgetSpec.Zone("Europe/London", "London"),
