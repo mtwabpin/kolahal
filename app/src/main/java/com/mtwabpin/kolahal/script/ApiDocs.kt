@@ -144,6 +144,7 @@ object ApiDocs {
         f("buttons.page", "plugin, with args: the run's page opens over this one, and Back returns to this one as it was. Up to four at once"),
         f("buttons.form", "With args: a form to fill in before the run. The Forms tab has its fields"),
         f("buttons.danger", "true: it removes something, so its form's button is red"),
+        f("buttons.main", "true on one button: it is wide and filled, and the others are round with only their icons. Each of those needs an icon or a url"),
         f("refresh", "{ args }: what the plugin runs with for Refresh in the title row, and for a drag down. args may be empty"),
         f("staleAfter", "How many seconds the page counts as current, ${WidgetParser.MIN_STALE} to ${WidgetParser.MAX_STALE}, an hour without it. An older page says its age, and runs its refresh once when it comes back"),
         f("previous", "{ label, args }: the page before this one, at the start of the bottom row, and a swipe sideways. Both are needed"),

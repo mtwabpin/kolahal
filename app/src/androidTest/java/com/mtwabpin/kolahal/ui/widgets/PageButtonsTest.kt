@@ -183,6 +183,38 @@ class PageButtonsTest {
         assertEquals(before, (0..2).map { bounds(it) })
     }
 
+    /** One line of 56 dp: the main button wide with its label, the others round, each saying its label and running its own tap. */
+    @Test
+    fun theMainButtonIsWideBesideTheOthersIcons() {
+        val taps = mutableListOf<WidgetTap>()
+        val open = WidgetSpec.Button("Open on Wikipedia", WidgetTap(url = "https://example.org", label = "Open on Wikipedia"))
+        val search = WidgetSpec.Button("Search", WidgetTap(args = "find", label = "Search"), icon = "search")
+        val random = WidgetSpec.Button("Random", WidgetTap(args = "random", label = "Random"), icon = "shuffle")
+        var row by mutableStateOf(listOf(open, search, random))
+        compose.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
+                GuiTheme { Box(Modifier.requiredWidth(360.dp)) { PageButtons(row, main = row.indexOf(search)) { taps += it } } }
+            }
+        }
+        compose.waitForIdle()
+        for (i in 0..2) assertEquals(56f, bounds(i).height.value, 1f)
+        assertEquals(listOf(56f, 200f, 56f), (0..2).map { Math.round(bounds(it).width.value).toFloat() })
+        compose.onNodeWithTag(pageButtonTag(0)).assertContentDescriptionEquals("Open on Wikipedia").performClick()
+        compose.onNodeWithTag(pageButtonTag(1)).assert(hasText("Search")).performClick()
+        compose.onNodeWithTag(pageButtonTag(2)).assertContentDescriptionEquals("Random").performClick()
+        compose.waitForIdle()
+        assertEquals(listOf(open.tap, search.tap, random.tap), taps)
+
+        fontScale = 1.5f
+        compose.waitForIdle()
+        assertEquals("a large font", listOf(48f, 216f, 48f), (0..2).map { Math.round(bounds(it).width.value).toFloat() })
+
+        fontScale = 1f
+        row = listOf(search, random)
+        compose.waitFor("two buttons") { compose.onAllNodesWithTag(pageButtonTag(2)).fetchSemanticsNodes().isEmpty() }
+        assertEquals("with one icon", listOf(264f, 56f), (0..1).map { Math.round(bounds(it).width.value).toFloat() })
+    }
+
     /** The names are 48 dp tall over the button, which has the whole width; at the first page nothing moves. */
     @Test
     fun theNamesAreOverTheButton() {

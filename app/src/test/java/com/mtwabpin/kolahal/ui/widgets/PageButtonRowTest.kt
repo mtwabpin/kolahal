@@ -110,6 +110,19 @@ class PageButtonRowTest {
         assertEquals(PageButtonRow.Layout.NAMES, layout(listOf(set), null, january, PluginPage.Pager.NAMES))
     }
 
+    /** A main button is wide beside the others' icons; alone, or with previous or next, it changes nothing. */
+    @Test
+    fun aMainButtonIsWideBesideTheOthersIcons() {
+        fun slots(count: Int, main: Int?, next: PageTurn? = null) = PageButtonRow.slots(List(count) { set }, null, next, main)
+        assertEquals(PageButtonRow.Layout.MAIN, PageButtonRow.layout(slots(3, 1), PluginPage.Pager.ARROWS))
+        assertEquals(PageButtonRow.Layout.MAIN, PageButtonRow.layout(slots(2, 0), PluginPage.Pager.ARROWS))
+        assertEquals(PageButtonRow.Layout.EVEN, PageButtonRow.layout(slots(1, 0), PluginPage.Pager.ARROWS))
+        assertEquals(PageButtonRow.Layout.ARROWS, PageButtonRow.layout(slots(1, 0, january), PluginPage.Pager.ARROWS))
+        assertEquals(listOf(false, true, false), slots(3, 1).map { it.main })
+        assertEquals(200f, PageButtonRow.betweenDp(360f, 1f, icons = 2))
+        assertEquals(264f, PageButtonRow.betweenDp(360f, 1f, icons = 1))
+    }
+
     /** The arrows are 56 dp wide, and 48 dp on a narrow phone or with a large font; the button has the rest. */
     @Test
     fun theArrowsAreNarrowerWhereTheButtonNeedsTheRoom() {

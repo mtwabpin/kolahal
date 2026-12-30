@@ -337,7 +337,7 @@ private fun PluginPageBody(does: PageDoes, state: PluginPageState?, plugin: Stri
     val menus = remember(onTap) { CardMenus(open = { menu = it }, arrange = null, run = onTap) }
     // A short run changes the page and nothing else: no line comes and goes, and Refresh isn't dimmed for a moment.
     val lasting = rememberLasting(busy, RUN_SHOWS_MS)
-    val answering = page?.takeIf { busy }?.let { p -> PageButtonRow.answering(PageButtonRow.slots(p.buttons, p.previous, p.next), pressed) }
+    val answering = page?.takeIf { busy }?.let { p -> PageButtonRow.answering(PageButtonRow.slots(p.buttons, p.previous, p.next, p.main), pressed) }
     // What a run that ended without a page wrote, kept while it fades out after Try again.
     val failure = state?.failure
     val shownFailure = lastShown(failure)
@@ -427,7 +427,7 @@ private fun PluginPageBody(does: PageDoes, state: PluginPageState?, plugin: Stri
         bottomBar = {
             when {
                 page != null -> if (page.buttons.isNotEmpty() || page.previous != null || page.next != null) {
-                    PageButtons(page.buttons, page.previous, page.next, page.pager, running = pressed.takeIf { answering != null }, onTap = onButton)
+                    PageButtons(page.buttons, page.previous, page.next, page.pager, page.main, running = pressed.takeIf { answering != null }, onTap = onButton)
                 }
                 // Try again sits where the page's buttons go, within reach of a thumb.
                 failure != null && state != null -> PageButtons(listOf(TRY_AGAIN)) {
@@ -818,7 +818,8 @@ private fun PageFailure(lines: List<String>, padding: PaddingValues) {
  * One place in a page's row of buttons ([PageButtons]): a button of the page's, or its previous or
  * next ([turn]). [tap] is null for a previous or next the page doesn't have (it is at an end): the
  * place stays, dimmed, with its arrow and no [label]. A button whose tap is a link ([link]) shows the
- * app's mark for a link out in its icon's place, as the app's own Open buttons do.
+ * app's mark for a link out in its icon's place, as the app's own Open buttons do. [main]: the page's
+ * main button, wide and filled, beside which the others show only their icons.
  */
 internal data class PageSlot(
     val label: String?,
@@ -826,6 +827,7 @@ internal data class PageSlot(
     val tap: WidgetTap?,
     val turn: Turn? = null,
     val link: Boolean = false,
+    val main: Boolean = false,
 ) {
     /** Previous or next: its arrow, and what a screen reader says for the arrow. */
     enum class Turn(val icon: String, val words: String) {
@@ -840,11 +842,18 @@ internal object PageButtonRow {
     const val SIDE_DP = 16f
     const val GAP_DP = 8f
 
-    /** How the row draws its places ([PageButtons]). */
-    enum class Layout { EVEN, ARROWS, NAMES }
+    /** The room over and under the row, as in every bar at the bottom (docs/alignment.org). */
+    const val BAR_DP = 8f
 
-    /** The layout of [slots]: the page's [pager] where it has previous or next and a button of its own, else even buttons. */
+    /** How the row draws its places ([PageButtons]). */
+    enum class Layout { EVEN, ARROWS, NAMES, MAIN }
+
+    /**
+     * The layout of [slots]: the page's [pager] where it has previous or next and a button of its own, one main
+     * button beside the others' icons where the page has one, else even buttons.
+     */
     fun layout(slots: List<PageSlot>, pager: PluginPage.Pager): Layout = when {
+        slots.size > 1 && slots.none { it.turn != null } && slots.any { it.main } -> Layout.MAIN
         slots.none { it.turn != null } || slots.none { it.turn == null } -> Layout.EVEN
         pager == PluginPage.Pager.NAMES -> Layout.NAMES
         else -> Layout.ARROWS
@@ -857,8 +866,8 @@ internal object PageButtonRow {
      */
     fun arrowDp(rowDp: Float, fontScale: Float): Float = if (rowDp < 360f || fontScale > 1.3f) 48f else 56f
 
-    /** How wide the page's own button is between two arrows. */
-    fun betweenDp(rowDp: Float, fontScale: Float): Float = rowDp - 2 * (SIDE_DP + arrowDp(rowDp, fontScale) + GAP_DP)
+    /** How wide the wide button is beside [icons] arrows or icon buttons, two of them for a page with previous and next. */
+    fun betweenDp(rowDp: Float, fontScale: Float, icons: Int = 2): Float = rowDp - 2 * SIDE_DP - icons * (arrowDp(rowDp, fontScale) + GAP_DP)
 
     /** What a screen reader says for an arrow with no words beside it: "Previous, Chlorine", "Previous" at an end. */
     fun said(turn: PageSlot.Turn, label: String?): String = listOfNotNull(turn.words, label).joinToString(", ")
@@ -869,19 +878,19 @@ internal object PageButtonRow {
     /**
      * The page's [buttons] in order. With a [previous] or a [next], previous is first and next last,
      * each in its place also where the page has none, so the page's own button never moves under the
-     * thumb as the pages turn.
+     * thumb as the pages turn. [main]: the place of the main one in [buttons].
      */
-    fun slots(buttons: List<WidgetSpec.Button>, previous: PageTurn?, next: PageTurn?): List<PageSlot> {
-        val own = buttons.map { b ->
+    fun slots(buttons: List<WidgetSpec.Button>, previous: PageTurn?, next: PageTurn?, main: Int? = null): List<PageSlot> {
+        val own = buttons.mapIndexed { i, b ->
             val link = b.tap.url != null
-            PageSlot(b.label, b.icon.takeUnless { link }, b.tap, link = link)
+            PageSlot(b.label, b.icon.takeUnless { link }, b.tap, link = link, main = i == main)
         }
         if (previous == null && next == null) return own
         return listOf(turn(previous, PageSlot.Turn.PREVIOUS)) + own + turn(next, PageSlot.Turn.NEXT)
     }
 
     /** What makes a row another one: its [layout], its places and their icons. New labels change in the row as it is. */
-    fun shape(slots: List<PageSlot>, layout: Layout): Any = layout to slots.map { Triple(it.turn, it.icon, it.link) }
+    fun shape(slots: List<PageSlot>, layout: Layout): Any = layout to slots.map { listOf(it.turn, it.icon, it.link, it.main) }
 
     private fun turn(turn: PageTurn?, which: PageSlot.Turn) = PageSlot(turn?.label, which.icon, turn?.tap, which)
 
@@ -904,9 +913,10 @@ internal object PageButtonRow {
 
 /**
  * The page's [buttons] at the bottom, with its [previous] and its [next] when it has either
- * ([PageButtonRow.slots]), in one of three layouts ([PageButtonRow.layout]):
+ * ([PageButtonRow.slots]), in one of four layouts ([PageButtonRow.layout]):
  * - The page's own buttons alone, or previous and next alone: even buttons ([EvenButtons]).
- * - Both, with [pager] arrows: one line of 56 dp ([ArrowsRow]).
+ * - The page's own with a [main] one: that one wide between the others' icons, on one line of 56 dp ([IconsRow]).
+ * - Both, with [pager] arrows: one line of 56 dp ([IconsRow]).
  * - Both, with [pager] names: previous and next over the page's button ([NamesRow]).
  *
  * A button with a link has the app's mark for a link out in its icon's place ([PageSlot.link]). The
@@ -920,10 +930,11 @@ internal fun PageButtons(
     previous: PageTurn? = null,
     next: PageTurn? = null,
     pager: PluginPage.Pager = PluginPage.Pager.ARROWS,
+    main: Int? = null,
     running: WidgetTap? = null,
     onTap: (WidgetTap) -> Unit,
 ) {
-    val slots = PageButtonRow.slots(buttons, previous, next)
+    val slots = PageButtonRow.slots(buttons, previous, next, main)
     val layout = PageButtonRow.layout(slots, pager)
     // The row that goes keeps its layout too.
     ChangesInPlace(slots to layout, kind = PageButtonRow.shape(slots, layout), label = "buttons") { (shown, layout) ->
@@ -943,7 +954,7 @@ internal fun PageButtons(
                 ) {
                     when (layout) {
                         PageButtonRow.Layout.EVEN -> EvenButtons(shown, answer, rowDp, onTap)
-                        PageButtonRow.Layout.ARROWS -> ArrowsRow(shown, answer, rowDp, onTap)
+                        PageButtonRow.Layout.ARROWS, PageButtonRow.Layout.MAIN -> IconsRow(shown, answer, rowDp, onTap)
                         PageButtonRow.Layout.NAMES -> NamesRow(shown, answer, rowDp, onTap)
                     }
                 }
@@ -991,7 +1002,7 @@ private fun EvenButtons(slots: List<PageSlot>, answer: Int?, rowDp: Float, onTap
         modifier = Modifier
             .fillMaxWidth()
             .height(IntrinsicSize.Min)
-            .padding(horizontal = PageButtonRow.SIDE_DP.dp, vertical = 12.dp),
+            .padding(horizontal = PageButtonRow.SIDE_DP.dp, vertical = PageButtonRow.BAR_DP.dp),
     ) {
         slots.forEachIndexed { i, b ->
             val tap = b.tap
@@ -1051,27 +1062,29 @@ private fun EvenButtons(slots: List<PageSlot>, answer: Int?, rowDp: Float, onTap
 
 /**
  * The [slots] on one line of 56 dp: previous and next as Material's medium icon buttons at the ends
- * ([PageButtonRow.arrowDp]), the page's own button filled between them ([ActionButton]). At an end the
+ * ([PageButtonRow.arrowDp]), the page's own button filled between them ([ActionButton]). A page with a main
+ * button and no previous or next has its other buttons as those icon buttons, each in its place. At an end the
  * arrow is disabled, dimmed in its place, so nothing moves under the thumb as the pages turn. A
- * long-press on an arrow shows its words, and a screen reader says them ([PageButtonRow.said]).
+ * long-press on an arrow or an icon shows its words, and a screen reader says them ([PageButtonRow.said]).
  */
 @Composable
-private fun ArrowsRow(slots: List<PageSlot>, answer: Int?, rowDp: Float, onTap: (WidgetTap) -> Unit) {
+private fun IconsRow(slots: List<PageSlot>, answer: Int?, rowDp: Float, onTap: (WidgetTap) -> Unit) {
     val fontScale = LocalDensity.current.fontScale
     val arrow = PageButtonRow.arrowDp(rowDp, fontScale).dp
+    val wide = slots.indexOfFirst { it.main }.takeIf { it >= 0 } ?: slots.indexOfFirst { it.turn == null }
     Row(
         horizontalArrangement = Arrangement.spacedBy(PageButtonRow.GAP_DP.dp),
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = PageButtonRow.SIDE_DP.dp, vertical = 12.dp),
+            .padding(horizontal = PageButtonRow.SIDE_DP.dp, vertical = PageButtonRow.BAR_DP.dp),
     ) {
         slots.forEachIndexed { i, b ->
             val turn = b.turn
-            if (turn == null) {
-                ActionButton(b, i == answer, PageButtonRow.betweenDp(rowDp, fontScale), Modifier.weight(1f).testTag(pageButtonTag(i)), onTap)
+            if (i == wide) {
+                ActionButton(b, i == answer, PageButtonRow.betweenDp(rowDp, fontScale, slots.size - 1), Modifier.weight(1f).testTag(pageButtonTag(i)), onTap)
             } else {
-                val said = PageButtonRow.said(turn, b.label)
+                val said = if (turn != null) PageButtonRow.said(turn, b.label) else b.label.orEmpty()
                 Labeled(said) {
                     FilledTonalIconButton(
                         onClick = { b.tap?.let(onTap) },
@@ -1100,7 +1113,7 @@ private fun NamesRow(slots: List<PageSlot>, answer: Int?, rowDp: Float, onTap: (
     Column(
         Modifier
             .fillMaxWidth()
-            .padding(start = PageButtonRow.SIDE_DP.dp, end = PageButtonRow.SIDE_DP.dp, top = 4.dp, bottom = 12.dp)
+            .padding(start = PageButtonRow.SIDE_DP.dp, end = PageButtonRow.SIDE_DP.dp, top = 4.dp, bottom = PageButtonRow.BAR_DP.dp)
     ) {
         Row(Modifier.fillMaxWidth()) {
             slots.forEachIndexed { i, b ->
@@ -1283,7 +1296,7 @@ private fun SlotIcon(slot: PageSlot, runs: Boolean, size: Dp, style: TextStyle, 
             color = LocalContentColor.current,
         ) else if (slot.link) Icon(
             painterResource(R.drawable.ic_open_in_new),
-            contentDescription = null,
+            contentDescription = says,
             modifier = Modifier
                 .size(size)
                 .testTag(PAGE_LINK_MARK_TAG),

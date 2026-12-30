@@ -15,6 +15,7 @@ import com.mtwabpin.kolahal.script.Json
  * - [previous] and [next]: the pages before and after this one (last month, next round), at the
  *   ends of the row of buttons and on a sideways swipe; null at an end.
  * - [pager]: how the row shows them beside a button of the page's own ([Pager]).
+ * - [main]: which of [buttons] is the main one, wide between the others' icons; null for even buttons.
  * - [views]: the page's other ways to show the same thing (Today and Weeks), under its title, one
  *   of them on; empty for a page without.
  */
@@ -29,6 +30,7 @@ data class PluginPage(
     val next: PageTurn? = null,
     val views: List<PageView> = emptyList(),
     val pager: Pager = Pager.ARROWS,
+    val main: Int? = null,
 ) {
     /**
      * How a page with a button of its own shows [previous] and [next]:
@@ -84,7 +86,7 @@ data class PageCard(val spec: WidgetSpec, val size: WidgetSize)
  *   ([WidgetParser.parse]), and a `size`: one of [SIZES], 4 columns wide. Without it, the kind's
  *   own 4-wide size ([sizeOf]). A `table` takes no size here, as it is as tall as its rows, and nor does a
  *   `web` card, as tall as its content. At most [MAX_WEB] are web cards.
- * - `buttons`: up to [MAX_BUTTONS] `{ label, icon, args, url, page, form, danger }`, in one row at
+ * - `buttons`: up to [MAX_BUTTONS] `{ label, icon, args, url, page, form, danger, main }`, in one row at
  *   the bottom. Each runs the plugin again with its `args`, or opens its `url`, a link checked as a
  *   card's tap's is ([WidgetParser.pageButton]). With `page = "plugin"` its run's page opens over
  *   this one.
@@ -125,7 +127,7 @@ object PageParser {
     const val MAX_VIEW_LABEL = 16
 
     val FIELDS: List<String> = listOf("title", "subtitle", "cards", "buttons", "refresh", "staleAfter", "previous", "next", "pager", "views")
-    val BUTTON_FIELDS: List<String> = listOf("label", "icon", "args", "url", "page", "form", "danger")
+    val BUTTON_FIELDS: List<String> = listOf("label", "icon", "args", "url", "page", "form", "danger", "main")
     val TURN_FIELDS: List<String> = listOf("label", "args")
     val VIEW_FIELDS: List<String> = listOf("label", "args", "on")
 
@@ -170,14 +172,17 @@ object PageParser {
         if ((previous != null || next != null) && buttons.size > MAX_BUTTONS_WITH_TURNS) {
             fail("buttons has ${buttons.size} buttons: with previous or next, give $MAX_BUTTONS_WITH_TURNS at most")
         }
+        val shownCards = cards.mapIndexed { i, c -> card(c, "card ${i + 1}: ", text, link, picture) }
+        val row = buttons.mapIndexed { i, b ->
+            val map = b as? Map<*, *> ?: fail("button ${i + 1}: must be { ${BUTTON_FIELDS.joinToString()} }, not ${shown(b)}")
+            WidgetParser.pageButton(map, "button ${i + 1}: ", BUTTON_FIELDS, text, link)
+        }
         return PluginPage(
             title = title,
             subtitle = subtitle,
-            cards = cards.mapIndexed { i, c -> card(c, "card ${i + 1}: ", text, link, picture) },
-            buttons = buttons.mapIndexed { i, b ->
-                val map = b as? Map<*, *> ?: fail("button ${i + 1}: must be { ${BUTTON_FIELDS.joinToString()} }, not ${shown(b)}")
-                WidgetParser.pageButton(map, "button ${i + 1}: ", BUTTON_FIELDS, text, link)
-            },
+            cards = shownCards,
+            buttons = row,
+            main = main(buttons, row),
             refresh = refresh,
             staleAfter = staleAfter(raw["staleAfter"]),
             previous = previous,
@@ -185,6 +190,26 @@ object PageParser {
             views = views(raw, text),
             pager = pager(raw["pager"]),
         )
+    }
+
+    /**
+     * The place of the button with `main = true` in the row, null without one: one at most. The others show
+     * only their icons beside it, so each needs one; a link has Kolahal's mark for a link out.
+     */
+    private fun main(raw: List<*>, buttons: List<WidgetSpec.Button>): Int? {
+        val on = raw.mapIndexed { i, b ->
+            when (val v = (b as? Map<*, *>)?.get("main")) {
+                null -> false
+                is Boolean -> v
+                else -> fail("button ${i + 1}: main must be true or false, not ${shown(v)}")
+            }
+        }
+        if (on.count { it } > 1) fail("buttons has ${on.count { it }} with main = true: give one at most")
+        val main = on.indexOf(true).takeIf { it >= 0 } ?: return null
+        buttons.forEachIndexed { i, b ->
+            if (i != main && b.icon == null && b.tap.url == null) fail("button ${i + 1}: icon is needed: beside a main button only its icon shows")
+        }
+        return main
     }
 
     /** `pager` ([v]): one of a few words, as a card's `size` is. */
@@ -279,7 +304,7 @@ object PageParser {
 
 /**
  * A [PluginPage] as text, for the run to hand it to the main process: `{ title, subtitle, cards,
- * buttons, refresh, staleAfter, previous, next, views, pager }`, each card `{ size, spec }` with its spec as
+ * buttons, refresh, staleAfter, previous, next, views, pager, main }`, each card `{ size, spec }` with its spec as
  * [WidgetJson] stores it, the buttons as a buttons widget's stored form, previous and next each
  * `{ label, args }`, and each view `{ label, args, on }`. [decode] reads it back, and never throws.
  */
@@ -296,6 +321,7 @@ object PageJson {
             "next" to page.next?.let { turnMap(it) },
             "views" to page.views.takeIf { it.isNotEmpty() }?.map { linkedMapOf<String, Any?>("label" to it.label, "args" to it.args, "on" to it.on) },
             "pager" to page.pager.id.takeIf { page.pager != PluginPage.Pager.ARROWS },
+            "main" to page.main,
         ).filterValues { it != null }
     )
 
@@ -333,11 +359,12 @@ object PageJson {
             val previous = map["previous"]?.let { turnOf(it) ?: return null }
             val next = map["next"]?.let { turnOf(it) ?: return null }
             val views = map["views"]?.let { v -> (v as? List<*>)?.map { viewOf(it) ?: return null } ?: return null }
+            val main = map["main"]?.let { v -> (v as? Number)?.toInt()?.takeIf { it in buttons.orEmpty().indices } ?: return null }
             val pager = map["pager"]?.let { v -> PluginPage.Pager.entries.firstOrNull { it.id == v } ?: return null }
             PluginPage(
                 map["title"] as? String ?: return null, map["subtitle"] as? String, cards, buttons.orEmpty(),
                 refresh = refresh, staleAfter = staleAfter, previous = previous, next = next, views = views.orEmpty(),
-                pager = pager ?: PluginPage.Pager.ARROWS,
+                pager = pager ?: PluginPage.Pager.ARROWS, main = main,
             )
         } catch (_: Throwable) {
             null

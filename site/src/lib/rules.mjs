@@ -1,4 +1,4 @@
-// Copied from mtwabpin/kolahal-scripts (1.23.0, 477aa2bec8cd), tools/rules.mjs, by scripts/copy-rules.mjs: change it there.
+// Copied from mtwabpin/kolahal-scripts (1.24.0, 0cc76ffb804d), tools/rules.mjs, by scripts/copy-rules.mjs: change it there.
 // The rules a Kolahal script (Lua or JavaScript) or shader (AGSL) is checked by, as plain functions of its
 // text: no file system, no compiler, no dependencies. It runs in Node and in a browser.
 //
@@ -256,6 +256,7 @@ const SINCE = {
   mono: '1.15.0', // fmt.mono
   vpn: '1.15.0', // device.vpn, @on vpn
   pager: '1.15.0', // a page's pager
+  main: '1.24.0', // a page button's main
   requestAuth: '1.12.0', // http.request's auth: an older Kolahal sends the request without it
   events: '1.17.0', // @on battery and the others of EVENTS_NEW: an older Kolahal doesn't know them, and never runs the plugin on them
   modules: '1.17.0', // @modules, require: an older Kolahal runs the main file without them, and stops at require
@@ -351,6 +352,8 @@ const TAP_PAGE = new RegExp(`${NOT_DECLARED}page["']?\\s*[:=]\\s*["'\`]\\s*plugi
 // 'pager'". Kolahal takes the word in any case, with spaces around it. `p.pager = …` counts too.
 const PAGE_PAGER = /(?<!\b(?:local|const|let|var)\s{1,60})(?<![\w$])["']?pager["']?\s*[:=](?!=)(?:\s*["'`]([^"'`\n]*)["'`])?/g;
 const PAGERS = ['arrows', 'names'];
+// A page button's main, Kolahal 1.24.0: the wide one. An older Kolahal refuses the page: "no field 'main'".
+const BUTTON_MAIN = new RegExp(`${NOT_DECLARED}main["']?\\s*[:=](?!=)\\s*true\\b`);
 // Kolahal 0.5.38 too: page.log, and the time words fmt.clock, fmt.day, fmt.ago and fmt.duration. An older Kolahal
 // has none of them, so the run stops with an error, in a plugin without a page too.
 const PAGE_LOG = /(?<![.\w])page\s*\.\s*log\b/;
@@ -1706,6 +1709,8 @@ function libraryIssues(name, code, lang, modules = {}) {
     const word = m[1] === undefined ? null : textIn(m);
     if (word !== null && !PAGERS.includes(word.trim().toLowerCase())) add(lineAt(body, m.index), `pager must be ${PAGERS.join(' or ')}, not '${word}'`);
   }
+  const main = pageShow || pageLog ? firstHit(BUTTON_MAIN) : 0;
+  if (main) needs(main, 'A page\'s button is its main one', SINCE.main);
   const timeWord = TIME_WORDS.exec(body);
   if (timeWord) needs(lineAt(body, timeWord.index), `It calls fmt.${timeWord[1]}`, SINCE.pages);
 

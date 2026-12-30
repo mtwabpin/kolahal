@@ -42,6 +42,7 @@
 0.5.8 widget.clear
 0.5.38 page
 0.5.38 page.show: title, subtitle, cards, cards.kind, cards.title, cards.size, buttons, buttons.label, buttons.icon, buttons.args, buttons.url, buttons.page, buttons.form, buttons.danger, refresh, staleAfter, previous, next, pager, views, views.label, views.args, views.on, event, event.instance, page.show
+1.24.0 page.show: buttons.main
 0.5.38 page.log: title, subtitle, cards, stat, list, table, chart, buttons
 0.5.33 form
 0.5.33 form.error: message, field

@@ -143,7 +143,7 @@ class PageParserTest {
         assertEquals("page: button 1: label is needed: the button's words", button("args" to "next"))
         assertEquals("page: button 1: give args or url", button("label" to "Next"))
         assertEquals(
-            "page: button 1: no field 'link'; use label, icon, args, url, page, form, danger",
+            "page: button 1: no field 'link'; use label, icon, args, url, page, form, danger, main",
             button("label" to "Site", "link" to "https://example.com"),
         )
     }
@@ -303,6 +303,30 @@ class PageParserTest {
         assertNull(PageJson.decode(PageJson.encode(names).replace("\"names\"", "\"dots\"")))
         assertEquals("page: pager must be arrows or names, not 'dots'", refused(bare + ("pager" to "dots")))
         assertEquals("page: pager must be arrows or names, not true", refused(bare + ("pager" to true)))
+    }
+
+    /** One button can be the main one; the others then need an icon, or a link's mark. The stored form keeps it. */
+    @Test
+    fun aPageTakesItsMainButton() {
+        val open = mapOf("label" to "Open", "url" to "https://example.org")
+        val search = mapOf("label" to "Search", "icon" to "globe", "args" to "find")
+        val random = mapOf("label" to "Random", "icon" to "star", "args" to "random")
+        fun page(vararg buttons: Map<String, Any>) = mapOf("title" to "Wiki", "cards" to listOf(stat), "buttons" to buttons.toList())
+        assertNull(parse(page(open, search, random)).main)
+        assertNull(parse(page(open, search + ("main" to false), random)).main)
+        val main = parse(page(open, search + ("main" to true), random))
+        assertEquals(1, main.main)
+        assertEquals(main, PageJson.decode(PageJson.encode(main)))
+        assertNull(PageJson.decode(PageJson.encode(main).replace("\"main\":1", "\"main\":3")))
+        assertEquals(
+            "page: buttons has 2 with main = true: give one at most",
+            refused(page(search + ("main" to true), random + ("main" to true))),
+        )
+        assertEquals("page: button 2: main must be true or false, not 'yes'", refused(page(open, search + ("main" to "yes"))))
+        assertEquals(
+            "page: button 2: icon is needed: beside a main button only its icon shows",
+            refused(page(search + ("main" to true), random - "icon")),
+        )
     }
 
     /** `views` are 2 to 4 `{ label, args, on }`, exactly one on; without them a page has none. */
