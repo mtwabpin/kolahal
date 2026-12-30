@@ -1,14 +1,15 @@
 -- elements.lua: the 118 chemical elements, one each day, with a moving picture of each and a wallpaper of it. No network.
 -- @command
--- @desc All 118 chemical elements, one each day: its electron shells and its crystal lattice as moving pictures, its facts, and a wallpaper of it. A widget and a page
--- @usage [<element>] [shells|lattice] | wallpaper [<element>] | daily on|off
+-- @desc All 118 chemical elements, one each day: its electron shells and its crystal lattice as moving pictures, its facts, a wallpaper of it, and the periodic table. A widget and a page
+-- @usage [<element>] [shells|lattice|table] | wallpaper [<element>] | daily on|off
 -- @title Elements
 -- @icon science
 -- @author Kolahal
--- @version 2.5
+-- @version 2.6
 -- @widget stat 2x2
 -- @page
 -- @shaders shells, lattice
+-- @web table.html
 -- @uses wallpaper, schedule
 -- @tags element, chemistry, science, learning, periodic table, atom, wallpaper
 -- @requires 1.15.0
@@ -22,6 +23,7 @@
 --   elements daily on           each day's element as the wallpaper, until elements daily off
 --   gui elements                today's element on its page
 --   gui elements iron           one element on its page
+--   gui elements table          the periodic table, to go to any element
 --
 -- Its widget, once you placed it on the widgets page, shows today's element: its symbol large,
 -- its name and a short fact under it, and its atomic number. A tap on it opens its page. Each day
@@ -32,7 +34,8 @@
 -- The page has a moving picture of the element in one of two views. Shells shows its electrons on
 -- their shells, and Lattice how its atoms sit in its solid. Both are simplified: sizes and distances
 -- are not to scale. Under it are its facts. What is only predicted, or not known, says so. A swipe or
--- the buttons at the bottom go to the elements before and after, by atomic number.
+-- the buttons at the bottom go to the elements before and after, by atomic number. Table shows the whole
+-- periodic table: a tap picks an element, and Open goes to it (web/table.html).
 --
 -- Set as wallpaper puts a still picture of the element in that view on the lock screen and the home
 -- screen. Android can't give back the wallpaper you had before. Change wallpaper daily is off until
@@ -722,6 +725,9 @@ if act == "daily" and switch ~= "on" and switch ~= "off" then
   return log(fmt.color("muted", "Usage: elements daily on|off"), "The daily wallpaper is " .. (daily and "on" or "off"))
 end
 local last = words[#words]
+-- The periodic table, which is only on the page. It isn't a view to remember.
+local whole = last == "table"
+if whole then table.remove(words) end
 local chosen = last == "shells" or last == "lattice"
 if chosen then
   view = table.remove(words)
@@ -791,6 +797,17 @@ elseif switch == "on" then
   daily = true
 end
 
+-- The periodic table, as a card that web/table.html draws: each element's symbol, name and category.
+local function periodicTable()
+  local elements, hues = {}, {}
+  for z, e in ipairs(ELEMENTS) do elements[z] = { e[1], e[2], e[4] } end
+  for category, c in pairs(COLORS) do hues[category] = c[1] end
+  return {
+    kind = "web", file = "table.html", data = { elements = elements, hues = hues, number = x.z },
+    alt = "The periodic table needs Android 11. Type gui elements and a name, a symbol or a number to go to an element",
+  }
+end
+
 local facts = {
   { "Category", fmt.color(x.role, x.category) },
   { "Position", x.place },
@@ -830,14 +847,24 @@ end
 
 -- Today's page is old at midnight. Another element's stays right, so it says no age for a week.
 local function turn(z) return ELEMENTS[z] and { label = ELEMENTS[z][2], args = tostring(z) } or nil end
+local views = can and {
+  { label = "Shells", args = x.z .. " shells", on = not whole and view == "shells" },
+  { label = "Lattice", args = x.z .. " lattice", on = not whole and view == "lattice" },
+} or { { label = "Facts", args = tostring(x.z), on = not whole } }
+views[#views + 1] = { label = "Table", args = x.z .. " table", on = whole }
+if whole then
+  local open = page.show{
+    title = "Elements", subtitle = #ELEMENTS .. " elements",
+    cards = { periodicTable() }, views = views, staleAfter = 604800,
+  }
+  if not open then log("The periodic table is on the page", "gui elements table opens it") end
+  return
+end
 local shown = page.show{
   title = "Elements",
   subtitle = x.name .. ", " .. x.z .. " of " .. #ELEMENTS,
   cards = cards,
-  views = can and {
-    { label = "Shells", args = x.z .. " shells", on = view == "shells" },
-    { label = "Lattice", args = x.z .. " lattice", on = view == "lattice" },
-  } or nil,
+  views = views,
   buttons = can and { { label = "Set as wallpaper", icon = "wallpaper", args = "wallpaper " .. here } } or nil,
   previous = turn(x.z - 1),
   next = turn(x.z + 1),
