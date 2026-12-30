@@ -71,12 +71,12 @@ class LibraryWidgetsTest {
     }
 
     /**
-     * habit asks for nothing: its days are in its own store. A word such as `url` or `status`
+     * habits asks for nothing: its days are in its own store. A word such as `url` or `status`
      * anywhere in its code would give it a switch.
      */
     @Test
-    fun habitAsksForNoAccess() {
-        val code = sourceFile("src/shared/scripts/habit.lua").readText()
+    fun habitsAsksForNoAccess() {
+        val code = sourceFile("src/shared/scripts/habits.lua").readText()
         assertEquals(emptyList<String>(), ScriptAccess.asksFor(code))
         assertEquals(listOf(ScriptAccess.WIDGET), ScriptAccess.items(code))
         assertEquals(false, ScriptMeta.postsNotifications(code))
@@ -234,21 +234,21 @@ class LibraryWidgetsTest {
         assertEquals(null, first.base.note)
     }
 
-    /** Screen time by month: the time a day large, a bar a month, the oldest first, the newest called "now". */
+    /** Screen time with its months view: the time a day large, a bar a month, the oldest first, the newest called "Now". */
     @Test
     fun screenTimeMonths() {
         val tap = luaTable("args" to "months", "page" to "plugin", "label" to "Show the months")
         val spec = fromLua(
-            "screen-time-months.lua",
+            "screen-time.lua",
             luaTable(
                 "title" to "Screen time by month",
                 "icon" to "timer",
                 "value" to "≈1h 41m",
-                "label" to "a day · 3 months",
+                "label" to "A day · 3 months",
                 "points" to luaList(58.0, 211.0, 124.0),
                 "style" to "bars",
                 "min" to 0.0,
-                "labels" to luaList("12 Aug", "now"),
+                "labels" to luaList("12 Aug", "Now"),
                 "summary" to "12 Aug 58m, 11 Sep 3h 31m, 12 Oct 2h 4m",
                 "staleAfter" to 3600.0,
                 "tap" to tap,
@@ -263,25 +263,24 @@ class LibraryWidgetsTest {
     }
 
     /**
-     * With a daily limit, both screen-time charts draw it as their goal, in minutes as their bars
-     * are; without one, no goal. `goal` needs Kolahal 0.5.28 and their pages 0.5.38, so both scripts
-     * ask for 0.5.38.
+     * With a daily limit, both of Screen time's charts, days and months, draw it as their goal, in
+     * minutes as their bars are; without one, no goal. `goal` needs Kolahal 0.5.28 and the page
+     * 0.5.38, so the script asks for 0.5.38.
      */
     @Test
     fun screenTimeLimitIsTheGoal() {
-        for (file in listOf("screen-time.lua", "screen-time-months.lua")) {
-            val code = sourceFile("src/shared/scripts/$file").readText()
-            assertEquals(file, "0.5.38", ScriptMeta.requires(code))
-            assertTrue(file, code.contains("goal = ") && code.contains("{ value = ") && code.contains("label = \"Limit\" } or nil,"))
-        }
+        val code = sourceFile("src/shared/scripts/screen-time.lua").readText()
+        assertEquals("0.5.38", ScriptMeta.requires(code))
+        assertTrue(code.contains("goal = today.limit and { value = today.limit, label = \"Limit\" } or nil,"))
+        assertTrue(code.contains("goal = limit and { value = limit, label = \"Limit\" } or nil,"))
         // 3h limit, today 3h 22m: a bar over the line.
-        fun card(file: String, goal: Map<*, *>?) = fromLua(
-            file,
+        fun card(goal: Map<*, *>?, value: String = "3h 22m", label: String = "22m over") = fromLua(
+            "screen-time.lua",
             luaTable(
                 "title" to "Screen time",
                 "icon" to "timer",
-                "value" to "3h 22m",
-                "label" to "22m over",
+                "value" to value,
+                "label" to label,
                 "points" to luaList(200.0, 150.0, 202.0),
                 "style" to "bars",
                 "min" to 0.0,
@@ -292,33 +291,33 @@ class LibraryWidgetsTest {
                 "tap" to luaTable("args" to "today", "page" to "plugin", "label" to "Show today's apps"),
             ),
         ) as WidgetSpec.Chart
-        for (file in listOf("screen-time.lua", "screen-time-months.lua")) {
-            val limited = card(file, luaTable("value" to 180.0, "label" to "Limit"))
-            assertEquals(WidgetSpec.ChartGoal(180f, "Limit"), limited.goal)
-            // No limit: `goal = nil` leaves the field out, as before.
-            assertEquals(null, card(file, null).goal)
-        }
+        val limit = luaTable("value" to 180.0, "label" to "Limit")
+        assertEquals(WidgetSpec.ChartGoal(180f, "Limit"), card(limit).goal)
+        assertEquals(WidgetSpec.ChartGoal(180f, "Limit"), card(limit, "≈3h 4m", "A day · 3 months").goal)
+        // No limit: `goal = nil` leaves the field out, as before.
+        assertEquals(null, card(null).goal)
     }
 
     /**
-     * With a daily unlock limit, the Unlocks chart draws it as its goal, and the top of its scale
+     * With a daily unlock limit, Unlocks' chart of days draws it as its goal, and the top of its scale
      * takes it in, so the line shows over a quiet week; without one, no goal. `goal` and
      * `device.unlockLimit()` need Kolahal 0.5.28; its page needs 0.5.38, so the script asks for that.
      */
     @Test
     fun unlockLimitIsTheGoal() {
-        val code = sourceFile("src/shared/scripts/unlock-chart.lua").readText()
+        val code = sourceFile("src/shared/scripts/unlock-times.lua").readText()
         assertEquals("0.5.38", ScriptMeta.requires(code))
         assertTrue(code.contains("local limit = device.unlockLimit()"))
-        assertTrue(code.contains("if limit and limit > most then most = limit end"))
+        assertTrue(code.contains("local most, said = math.max(1, limit or 0), {}"))
         assertTrue(code.contains("goal = limit and { value = limit, label = \"Limit\" } or nil,"))
         // 40 a day, a week under it: the scale's top is the limit, not the busiest day (30).
         fun card(max: Double, summary: String, goal: Map<*, *>?) = fromLua(
-            "unlock-chart.lua",
+            "unlock-times.lua",
             luaTable(
+                "kind" to "chart",
                 "title" to "Unlocks",
                 "icon" to "unlock",
-                "value" to 8.0,
+                "value" to "8",
                 "label" to "Unlocks today",
                 "points" to luaList(12.0, 30.0, 8.0),
                 "style" to "bars",
@@ -327,15 +326,16 @@ class LibraryWidgetsTest {
                 "labels" to luaList("Sun", "Today"),
                 "summary" to summary,
                 "goal" to goal,
+                "staleAfter" to 300.0,
                 "tap" to luaTable("args" to "days", "page" to "plugin", "label" to "Show 30 days"),
             ),
         ) as WidgetSpec.Chart
-        val limited = card(40.0, "Limit 40 a day. Sun 12, Mon 30, Today 8", luaTable("value" to 40.0, "label" to "Limit"))
+        val limited = card(40.0, "Limit 40 a day. Sun 12, Mon 30, Today 8.", luaTable("value" to 40.0, "label" to "Limit"))
         assertEquals(WidgetSpec.ChartGoal(40f, "Limit"), limited.goal)
         assertEquals(40f, limited.max)
-        assertEquals("Limit 40 a day. Sun 12, Mon 30, Today 8", limited.summary)
+        assertEquals("Limit 40 a day. Sun 12, Mon 30, Today 8.", limited.summary)
         // No limit: `goal = nil` leaves the field out, as before.
-        assertEquals(null, card(30.0, "Sun 12, Mon 30, Today 8", null).goal)
+        assertEquals(null, card(30.0, "Sun 12, Mon 30, Today 8.", null).goal)
     }
 
     /** Data this month: a bar toward the plan, red when the pace is over it; with no plan, or on Android 9, a number. */
@@ -497,14 +497,16 @@ class LibraryWidgetsTest {
         )
     }
 
-    /** `device.unlocks(7)` gives whole numbers. Like every Lua number, they arrive as doubles. */
+    /** Unlocks with its days view. `device.unlocks(7)` gives whole numbers. Like every Lua number, they arrive as doubles. */
     @Test
-    fun unlockChart() {
+    fun unlockDays() {
         fun week(vararg days: Double, max: Double, label: String, summary: String) = fromLua(
-            "unlock-chart.lua",
+            "unlock-times.lua",
             luaTable(
+                "kind" to "chart",
                 "title" to "Unlocks",
-                "value" to days.last(),
+                "icon" to "unlock",
+                "value" to days.last().toInt().toString(),
                 "label" to label,
                 "points" to luaList(*days.toTypedArray()),
                 "style" to "bars",
@@ -512,6 +514,7 @@ class LibraryWidgetsTest {
                 "max" to max,
                 "labels" to luaList("Sun", "Today"),
                 "summary" to summary,
+                "staleAfter" to 300.0,
                 "tap" to luaTable("args" to "days", "page" to "plugin", "label" to "Show 30 days"),
             ),
         )
@@ -519,10 +522,10 @@ class LibraryWidgetsTest {
         val tap = WidgetTap(args = "days", label = "Show 30 days", toPage = true)
         assertEquals(
             WidgetSpec.Chart(
-                WidgetBase(title = "Unlocks", tap = tap),
+                WidgetBase(title = "Unlocks", icon = "unlock", tap = tap, staleAfter = 300),
                 points = listOf(12f, 30f, 0f, 45f, 7f, 1f, 8f), style = "bars", min = 0f, max = 45f,
                 value = "8", label = "Unlocks today", labels = listOf("Sun", "Today"),
-                summary = "Sun 12, Mon 30, Tue 0, Wed 45, Thu 7, Fri 1, Today 8",
+                summary = "Sun 12, Mon 30, Tue 0, Wed 45, Thu 7, Fri 1, Today 8.",
             ),
             week(
                 12.0,
@@ -534,7 +537,7 @@ class LibraryWidgetsTest {
                 8.0,
                 max = 45.0,
                 label = "Unlocks today",
-                summary = "Sun 12, Mon 30, Tue 0, Wed 45, Thu 7, Fri 1, Today 8"
+                summary = "Sun 12, Mon 30, Tue 0, Wed 45, Thu 7, Fri 1, Today 8."
             ),
         )
         // A week with no unlocks: the script gives 1 as the top of the scale, so it stays above the bottom (0).
@@ -548,7 +551,7 @@ class LibraryWidgetsTest {
             0.0,
             max = 1.0,
             label = "Unlocks today",
-            summary = "Sun 0, Mon 0, Tue 0, Wed 0, Thu 0, Fri 0, Today 0"
+            summary = "Sun 0, Mon 0, Tue 0, Wed 0, Thu 0, Fri 0, Today 0."
         ) as WidgetSpec.Chart
         assertEquals("0", none.value)
         assertEquals(listOf(0f, 1f), listOf(none.min, none.max))

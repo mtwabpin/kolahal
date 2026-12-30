@@ -33,8 +33,13 @@ class LibraryPagesTest {
     private val logs = LogRepository.get(context)
     private val library = SharedPlugins()
 
-    /** The files of the old library. A plugin shared only on kolahal-scripts would need a stand-in for its service here first ([setups]). */
-    private val tested = context.assets.open("library-1.15.txt").bufferedReader().use { LibraryTakeover.parsePast(it.readLines()) }.keys
+    /**
+     * The files of the old library, and the two that took in one of its plugins with a page: habits has
+     * habit's, and unlock-times has unlock-chart's. Any other plugin shared only on kolahal-scripts would
+     * need a stand-in for its service here first ([setups]).
+     */
+    private val tested = context.assets.open("library-1.15.txt").bufferedReader().use { LibraryTakeover.parsePast(it.readLines()) }.keys +
+            setOf("habits.lua", "unlock-times.lua")
     private val status = KvStore(context, Stores.STATUS)
 
     /** What a plugin's run needs besides its `@page` words: [more] words after them, its [options], and code to run first ([before]). */
@@ -199,10 +204,14 @@ class LibraryPagesTest {
     )
 
     /**
-     * Runs [entry] as `gui` runs it, with [setup]: what went wrong, or null when it showed a page
-     * that passed the parser. Its log lines, store and status line go after it.
+     * Runs [entry] as `gui` runs it, with [setup] and the words of its [page]: what went wrong, or null
+     * when it showed a page that passed the parser. Its log lines, store and status line go after it.
      */
-    private fun problem(entry: SharedPlugins.Plugin, setup: Setup): String? {
+    private fun problem(
+        entry: SharedPlugins.Plugin,
+        setup: Setup,
+        page: String = ScriptMeta.page(library.code(entry)).orEmpty(),
+    ): String? {
         val code = library.code(entry)
         val name = "libpage${System.nanoTime()}"
         // A script id of its own, so the plugin's store starts empty.
@@ -221,7 +230,7 @@ class LibraryPagesTest {
             gives = ScriptMeta.gives(code),
         )
         host.pages = true
-        val words = FormRuns.words(ScriptMeta.page(code).orEmpty() + " " + setup.more)
+        val words = FormRuns.words(page + " " + setup.more)
         return try {
             val ran = runCatching {
                 runBlocking {
@@ -251,6 +260,30 @@ class LibraryPagesTest {
         val problems = sortedMapOf<String, String>()
         withUsageAccess("allow") {
             for (entry in paged) problem(entry, setups[entry.file] ?: Setup())?.let { problems[entry.file] = it }
+        }
+        assertEquals(emptyMap<String, String>(), problems)
+    }
+
+    /** The other views of the three plugins that took in another one, with their words after `gui <plugin>`: each is a page too. */
+    @Test
+    fun theOtherViewsPassTheParser() {
+        val today = LocalDate.now()
+        fun habit(id: Int, name: String) =
+            mapOf("id" to id, "name" to name, "from" to today.minusDays(3).toString(), "marks" to "1011")
+
+        val kept = Json.stringify(listOf(habit(1, "Read"), habit(2, "Floss")))
+        val habits = Setup(before = "store.set('habits', [==[$kept]==])\n")
+        val views = listOf(
+            Triple("habits.lua", habits, listOf("days", "months", "month 1", "month 2 ${today.toString().take(7)}")),
+            Triple("screen-time.lua", Setup(), listOf("weeks", "months", "years")),
+            Triple("unlock-times.lua", Setup(), listOf("days")),
+        )
+        val problems = sortedMapOf<String, String>()
+        withUsageAccess("allow") {
+            for ((file, setup, pages) in views) {
+                val entry = library.entries.single { it.file == file }
+                for (page in pages) problem(entry, setup, page)?.let { problems["$file $page"] = it }
+            }
         }
         assertEquals(emptyMap<String, String>(), problems)
     }

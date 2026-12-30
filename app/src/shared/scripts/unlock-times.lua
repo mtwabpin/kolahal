@@ -1,21 +1,23 @@
--- unlock-times.lua — when you unlock the phone: today hour by hour, each day's first unlock, the longest stretch without one, and a page of all three. No network.
--- @title Unlock times
+-- unlock-times.lua — how often and when you unlock the phone: today hour by hour, each day's first unlock, the longest stretch without one, the last 7 days, and a page of them all. No network.
+-- @title Unlocks
 -- @icon lock_clock
--- @desc When you unlock the phone: today hour by hour, each day's first unlock, or today's longest stretch without one: a widget. Its page shows all three, with 30 days of first unlocks and of unlocks a day
+-- @desc How often and when you unlock the phone: today hour by hour, each day's first unlock, today's longest stretch without one, or the last 7 days: a widget. Its page shows them all, with 30 days, each named
 -- @author Kolahal
--- @version 1.8
+-- @version 2.0
 -- @widget chart 2x2
 -- @page today
 -- @on unlock
--- @option view hours|first|longest What a card shows: today's unlocks by the hour, the first unlock of each day, or today's longest stretch without one
+-- @option view hours|first|longest|days What a card shows: today's unlocks by the hour, the first unlock of each day, today's longest stretch without one, or the unlocks of each of the last 7 days
 -- @tags unlocks, screen time, chart
 -- @requires 0.5.38
 --
 -- Usage:
---   plugin run unlock-times      today's unlocks, the first one, and the longest stretch without one
---   gui unlock-times             its page of all three
+--   plugin run unlock-times        today's unlocks, the first one, and the longest stretch without one
+--   plugin run unlock-times days   the unlocks of each of the last 7 days, and the 7 days before
+--   gui unlock-times               its page of today
+--   gui unlock-times days          its page of the last 30 days
 --
--- Its widget, once you placed it on the widgets page, shows one of three views, picked with the
+-- Its widget, once you placed it on the widgets page, shows one of four views, picked with the
 -- view option:
 --   hours    today's unlocks large, over a bar for each hour since midnight; the label names the
 --            hour with the most
@@ -25,21 +27,28 @@
 --            last two unlocks. Today here starts at the day's first unlock: the night before it is left out,
 --            so the night's sleep is never the answer. A stretch runs from one unlock to the next,
 --            so the minutes the phone was in use after an unlock are in it too
+--   days     today's unlocks large, over a bar for each of the last 7 days, the oldest first. With a
+--            daily limit for unlocks (config set usage.unlock-limit 40), the limit is a dashed line
+--            across the bars, so the days over it stand above it
 -- To see more than one view, place the widget again and set the further card's view on its
 -- settings page, under This card. Starting a card at 2x1 suits the longest view.
--- A tap on a card opens its page: today's unlocks by the hour, the busiest hour called out;
+-- A tap on a card opens its page, which has two views: Days from the days card, Today from the
+-- others. Today: today's unlocks by the hour, the busiest hour called out;
 -- today's longest stretch without one, with when it was and the time between the last two
--- unlocks; a bar for each of the last 30 days' first unlock, each named, with their average as a
--- dashed line; and a bar for each of the last 30 days' unlocks, as the unlocks command counts them.
--- A drag down at the top shows it again. With its page switched off on its sheet, a tap logs
--- today's unlocks and turns home to the log, as a run by hand does. A run by hand writes to the
--- log; gui unlock-times opens the page.
+-- unlocks; and a bar for each of the last 30 days' first unlock, each named, with their average as a
+-- dashed line. Days: today's count with the average of the 7 days before today and that of the 7
+-- days before them; how many days were over your limit; and a bar for each of the last 30 days that Kolahal
+-- has a count for, each named, with their average, the busiest called out and those over the limit in
+-- the warning color.
+-- A drag down at the top shows it again. With its page switched off on its sheet, a tap logs the
+-- same view and turns home to the log, as a run by hand does. A run by hand writes to the log;
+-- gui unlock-times opens the page.
 --
 -- It runs at each unlock and keeps the times in its own store: today's unlocks, and the first
 -- unlock of each of the last 30 days. Android tells of an unlock at most once in 30 seconds, and
 -- the times from before the plugin was switched on can't be read, so the log starts then: until
--- it has a day or a week, the cards say since when they count. The count of today's unlocks is
--- the one the unlocks command shows. It needs no access.
+-- it has a day or a week, the cards say since when they count. The counts of today and of each day
+-- are the ones the unlocks command shows. It needs no access.
 
 -- What started this run: an unlock, the widgets page ("widget"), a tap ("action"), a tap on its
 -- page ("page"), or you (nil).
@@ -194,10 +203,22 @@ local apart = (last and previous) and (last - previous < 60 and "Under 1m" or du
 
 -- The view a card shows: its own option on a further card, the plugin's on the first one.
 local view = options.view
-if view ~= "first" and view ~= "longest" then view = "hours" end
+if view ~= "first" and view ~= "longest" and view ~= "days" then view = "hours" end
 
--- A tap on any card runs this plugin with "today" and opens the page.
+-- A tap on a card runs this plugin with the page's view that has more of it, and opens the page.
 local tap = { args = "today", page = "plugin", label = "Show today's unlocks" }
+if view == "days" then tap.args, tap.label = "days", "Show 30 days" end
+
+-- Your daily limit for unlocks, nil without one: a dashed line across the days' bars.
+local limit = device.unlockLimit()
+if limit then limit = math.floor(limit) end
+-- The unlocks of each of the last `n` days that Kolahal has a count for, as the unlocks command
+-- counts them, the oldest first: the last one is today's, the same number as on the other views.
+local function countsOf(n)
+  local counts = device.unlocks(n)
+  counts[math.max(1, #counts)] = count
+  return counts
+end
 
 local function showHours()
   local label = count == 1 and "Unlock today" or "Unlocks today"
@@ -295,19 +316,52 @@ local function showLongest()
   }
 end
 
+local function showDays()
+  local counts = countsOf(DAYS)
+  -- The top of the bars: the busiest day, or the limit, so a week under it has the line above.
+  local most, said = math.max(1, limit or 0), {}
+  for i, c in ipairs(counts) do
+    most = math.max(most, c)
+    said[i] = (i == #counts and "Today" or weekday(#counts - i)) .. " " .. math.floor(c)
+  end
+  widget.show{
+    kind = "chart", title = "Unlocks", icon = "unlock",
+    style = "bars", points = counts, min = 0, max = most,
+    value = tostring(count), label = count == 1 and "Unlock today" or "Unlocks today",
+    labels = #counts > 1 and { weekday(#counts - 1), "Today" } or nil,
+    -- A screen reader hears the limit first, then each day.
+    summary = (limit and "Limit " .. limit .. " a day. " or "") .. table.concat(said, ", ") .. ".",
+    goal = limit and { value = limit, label = "Limit" } or nil,
+    tap = tap,
+    -- A further card gets no unlock runs: it runs again when seen after 5 minutes.
+    staleAfter = 300,
+  }
+end
+
 -- Its widget: the card's view. A run you start, like an unlock's run, fills the first card when one
 -- is placed.
 if widget then
-  if view == "first" then showFirst() elseif view == "longest" then showLongest() else showHours() end
+  if view == "first" then showFirst()
+  elseif view == "longest" then showLongest()
+  elseif view == "days" then showDays()
+  else showHours() end
 end
 
--- The page: today's unlocks by the hour, each hour named; today's longest stretch without one,
--- with when it was and the time between the last two unlocks; a bar for each of the last 30 days'
--- first unlock (a later unlock is a taller bar), each named, with their average as a dashed line;
--- and a bar for each of the last 30 days' unlocks. A card with nothing to show yet is left out:
+-- The page's two views, the one that shows marked.
+local function views(on)
+  return {
+    { label = "Today", args = "today", on = on == "today" },
+    { label = "Days", args = "days", on = on == "days" },
+  }
+end
+
+-- Today's page: today's unlocks by the hour, each hour named; today's longest stretch without one,
+-- with when it was and the time between the last two unlocks; and a bar for each of the last 30
+-- days' first unlock (a later unlock is a taller bar), each named, with their average as a dashed
+-- line. A card with nothing to show yet is left out:
 -- the stretch until there is one, and the bars until there are two days; with only today's first
 -- unlock, its time. Returns false where no page can open.
-local function showPage()
+local function showToday()
   local cards = {}
   local hourNames = {}
   for h = 1, #hours do hourNames[h] = hourName(h) end
@@ -355,30 +409,10 @@ local function showPage()
     cards[#cards + 1] = { kind = "stat", size = "4x1", color = "accent", value = minutesClock(firsts[day(0)]),
       label = "First unlock today" }
   end
-  -- Each day's unlocks, as the unlocks command counts them: the last days it has a count for,
-  -- today the last of them. Your daily limit is a dashed line, the days over it in the warning color.
-  local counts = device.unlocks(KEEP)
-  local limit = device.unlockLimit()
-  if limit then limit = math.floor(limit) end
-  local countNames, total = {}, 0
-  for i, c in ipairs(counts) do
-    countNames[i] = fmt.day(noon(#counts - i))
-    total = total + c
-  end
-  if #counts > 1 then
-    cards[#cards + 1] = {
-      kind = "chart", size = "4x2", style = "bars", points = counts, min = 0,
-      title = "Each day",
-      value = tostring(math.floor(total / #counts + 0.5)),
-      label = "A day over the last " .. #counts .. " days",
-      labels = countNames,
-      goal = limit and { value = limit, label = "Limit" } or nil,
-      zones = limit and { { from = limit, color = "warn" } } or nil,
-    }
-  end
   return page.show{
-    title = "Unlock times",
+    title = "Unlocks",
     subtitle = startedToday and ("Kept since " .. clock(start)) or ("Today, " .. weekday(0) .. " " .. today.day .. " " .. MONTHS[today.month]),
+    views = views("today"),
     refresh = { args = "today" },
     -- Each unlock changes the page: it is old after 5 minutes.
     staleAfter = 300,
@@ -386,10 +420,88 @@ local function showPage()
   }
 end
 
--- A tap on a card or gui unlock-times: the page; a run by hand, or where no page opens: today's
--- unlocks in the log. Other runs log nothing.
+-- The average of the counts from the `first`th to the `last`th, rounded; nil for none.
+local function averageOf(counts, first, last)
+  local s, k = 0, 0
+  for i = math.max(1, first), last do s, k = s + counts[i], k + 1 end
+  return k > 0 and math.floor(s / k + 0.5) or nil
+end
+-- That of the 7 whole days before today, and of the 7 before them: today isn't over yet. Each is nil
+-- until there is a day of it.
+local function weeks(counts)
+  local n = #counts
+  return averageOf(counts, n - 7, n - 1), averageOf(counts, n - 14, n - 8)
+end
+
+-- The days' page: today's count with the last 7 days' average and that of the 7 days before them; how
+-- many days were over your limit; and a bar for each of the last 30 days, each named, with their average
+-- and the busiest called out, those over your limit in the warning color. With today alone there is
+-- nothing to set it against: the count, and no bars. Returns false where no page can open.
+local function showDaysPage()
+  local counts = countsOf(KEEP)
+  local n = #counts
+  local over, names = 0, {}
+  for i, c in ipairs(counts) do
+    if limit and c >= limit then over = over + 1 end
+    names[i] = fmt.day(noon(n - i))
+  end
+  local week, before = weeks(counts)
+  local more = {}
+  if week then more[1] = { value = tostring(week), label = n > 7 and "7-day average" or "daily average" } end
+  if before then more[#more + 1] = { value = tostring(before), label = "the week before" } end
+  local cards = {
+    { kind = "stat", size = "4x1", value = tostring(count), label = count == 1 and "Unlock today" or "Unlocks today",
+      more = #more > 0 and more or nil },
+  }
+  if n > 1 then
+    cards[2] = {
+      kind = "chart", size = "4x4", style = "bars", points = counts, min = 0,
+      title = "Each day",
+      value = tostring(averageOf(counts, 1, n)),
+      label = "A day over the last " .. n .. " days",
+      labels = names,
+      goal = limit and { value = limit, label = "Limit" } or nil,
+      zones = limit and { { from = limit, color = "warn" } } or nil,
+    }
+  end
+  -- The days over the limit are in the line under the title: a phone's stat has room for two values.
+  local subtitle = "Today"
+  if n > 1 then
+    subtitle = "The last " .. n .. " days"
+    if limit then subtitle = subtitle .. ", " .. (over == 0 and "none" or over) .. " over your limit" end
+  end
+  return page.show{
+    title = "Unlocks",
+    subtitle = subtitle,
+    views = views("days"),
+    refresh = { args = "days" },
+    -- Each unlock changes the count: the page is old after 5 minutes.
+    staleAfter = 300,
+    cards = cards,
+  }
+end
+
+-- The last 7 days in the log, each with its bar on one scale, and the average of the 7 days before
+-- today beside that of the 7 before them, once there is one.
+local function logDays()
+  local counts, rows = countsOf(DAYS), {}
+  for i, c in ipairs(counts) do
+    rows[i] = { i == #counts and "Today" or weekday(#counts - i), math.floor(c) }
+  end
+  local text = fmt.bars(rows)
+  local week, before = weeks(countsOf(15))
+  if before then text = text .. "\n7-day average " .. week .. ", the week before " .. before end
+  log("Unlocks in the last " .. #counts .. (#counts == 1 and " day" or " days"), text)
+end
+
+-- A tap on a card, gui unlock-times or the page's views: the page; a run by hand, or where no page
+-- opens: the same view in the log. Other runs log nothing.
 local asked = started == nil or started == "action" or started == "page"
-if asked and word == "today" and showPage() then return end
+if asked and word == "days" then
+  if not showDaysPage() then logDays() end
+  return
+end
+if asked and word == "today" and showToday() then return end
 if started == nil or (asked and word == "today") then
   local lines = {}
   if busiest then lines[#lines + 1] = "Most at " .. hourName(busiest) .. ", " .. hours[busiest] .. " of them" end

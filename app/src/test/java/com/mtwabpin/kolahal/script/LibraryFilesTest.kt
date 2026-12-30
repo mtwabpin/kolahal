@@ -33,17 +33,22 @@ class LibraryFilesTest {
         )
     }
 
-    /** The 60 that came with Kolahal until 1.15 are all shared, by the same names: copies of them update from there ([LibraryTakeover]). */
+    /**
+     * Those that came with Kolahal until 1.15 are shared by the same names: copies of them update from
+     * there ([LibraryTakeover]). Three of the 60 are not: since 1.25.0 habit is part of habits,
+     * screen-time-months of screen-time, and unlock-chart of unlock-times.
+     */
     @Test
     fun thoseOfTheLibraryAreAllThere() {
         val library = LibraryTakeover.parsePast(sourceFile("src/main/assets/library-1.15.txt").readLines()).keys
         assertEquals(60, library.size)
-        assertEquals(emptySet<String>(), library - files.map { it.first.name }.toSet())
+        val merged = setOf("habit.lua", "screen-time-months.lua", "unlock-chart.lua")
+        assertEquals(merged, library - files.map { it.first.name }.toSet())
     }
 
     /**
      * No script has the name of a built-in command or of one of its synonyms. Such a script can't
-     * be installed ([ScriptCatalog.state]). So the Unlocks widget's script is `unlock-chart`,
+     * be installed ([ScriptCatalog.state]). So the Unlocks widget's script is `unlock-times`,
      * not `unlocks`.
      */
     @Test
@@ -54,11 +59,11 @@ class LibraryFilesTest {
     }
 
     /**
-     * unlock-chart asks for nothing: the unlock counts need no access.
+     * unlock-times asks for nothing: the unlock counts need no access.
      */
     @Test
-    fun unlockChartAsksForNoAccess() {
-        val code = files.single { it.first.name == "unlock-chart.lua" }.first.readText()
+    fun unlockTimesAsksForNoAccess() {
+        val code = files.single { it.first.name == "unlock-times.lua" }.first.readText()
         assertEquals(emptyList<String>(), ScriptAccess.asksFor(code))
         assertEquals(listOf(ScriptAccess.WIDGET, "unlock"), ScriptAccess.items(code))
         assertFalse(ScriptMeta.postsNotifications(code))

@@ -1529,7 +1529,7 @@ class PluginPageTest {
     /**
      * A run another plugin started with launcher.run looks to the plugin like a command you typed
      * (no event), so page.show returns false there, and the plugin writes to the log as it does where
-     * no page can open. An error would stop a plugin such as habit that opens its page on its bare command.
+     * no page can open. An error would stop a plugin that opens its page on its bare command.
      */
     @Test
     fun aRunAnotherPluginStartedGetsFalse() {

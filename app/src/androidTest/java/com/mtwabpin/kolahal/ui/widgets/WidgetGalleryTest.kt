@@ -594,7 +594,7 @@ class WidgetGalleryTest {
         label = "Days in a row"
     )
 
-    /** The habit card as habit.lua fills it, done today: five days in a row. */
+    /** A habit's card, done today: five days in a row. */
     private val habit = WidgetSpec.Chart(
         base("Exercise", "check", ColorRole.GOOD).copy(note = "Done today"),
         habitDays,

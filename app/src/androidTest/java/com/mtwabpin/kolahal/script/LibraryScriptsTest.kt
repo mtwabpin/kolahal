@@ -435,7 +435,8 @@ class LibraryScriptsTest {
      * passes it on. Pages are off here, so `page.show` checks the page and returns false.
      */
     private val luaKeepsPage =
-        "do local show = page.show; page = { show = function(d) store.set('_page', json.encode(d)); return show(d) end } end\n"
+        "do local show, write = page.show, page.log; " +
+                "page = { show = function(d) store.set('_page', json.encode(d)); return show(d) end, log = write } end\n"
 
     /** A network that answers with [body], and a notify that says so in the log. */
     private fun standIns(body: String) =
@@ -475,6 +476,13 @@ class LibraryScriptsTest {
         val page = Json.parse(store.get("_page")!!) as Map<*, *>
         store.set("_page", null)
         return (page["cards"] as List<*>).map { it as Map<*, *> }
+    }
+
+    /** The page the last run handed to `page.show`, with every number as a double. It is forgotten once read. */
+    private fun pageShown(): Map<*, *> {
+        val page = doubles(Json.parse(store.get("_page")!!)) as Map<*, *>
+        store.set("_page", null)
+        return page
     }
 
     /** What the last run handed to `widget.show`, with every number as a double. Null when it handed nothing. It is forgotten once read. */
@@ -842,6 +850,70 @@ class LibraryScriptsTest {
         assertEquals(
             listOf("Hund  German", "Hund  English", "Hund  Alemannic German"),
             shown.filter { it.startsWith("Hund") })
+    }
+
+    /**
+     * Wiktionary's pronunciation, from the entry's own section: the one between slashes before a closer
+     * one in brackets, and the one of the language that shows. A word whose entry has none, or for
+     * which that request fails, shows without it. A ’ typed for ' finds the word.
+     */
+    @Test
+    fun wiktionaryShowsThePronunciation() {
+        val meanings =
+            """{"en":[{"partOfSpeech":"Noun","language":"English","definitions":[{"definition":"A breed"}]}],""" +
+                    """"de":[{"partOfSpeech":"Noun","language":"German","definitions":[{"definition":"dog"}]}]}"""
+        val sections =
+            """{"parse":{"sections":[{"level":"2","line":"English","index":"1"},{"level":"3","line":"Etymology","index":"2"},""" +
+                    """{"level":"4","line":"Pronunciation","index":"3"},{"level":"2","line":"German","index":"4"},{"level":"3","line":"Noun","index":"5"}]}}"""
+
+        // Answers the meanings, then the sections, then a section's text; [sections] or [text] null: that request fails.
+        fun net(sections: String?, text: String?) = """
+            const http = { get: async (url) => {
+              store.set('_asked', (store.get('_asked') || '') + url + '\n');
+              const body = url.includes('/page/definition/') ? ${Json.stringify(meanings)}
+                : url.includes('prop=sections') ? ${sections?.let(Json::stringify)}
+                : ${text?.let { Json.stringify(Json.stringify(mapOf("parse" to mapOf("text" to it)))) }};
+              if (body === null) throw new Error('offline');
+              return { ok: true, status: 200, body };
+            } };
+        """.trimIndent() + "\n"
+
+        // The addresses the last run asked for.
+        var asked = emptyList<String>()
+
+        /** Runs it for [word] in [lang]: the titles logged. */
+        fun titles(word: String, lang: String, before: String): List<String> {
+            store.set("_asked", null)
+            run("wiktionary.js", word, options = mapOf("lang" to lang), before = before)
+            asked = store.get("_asked")!!.trim().lines()
+            return lines().map { StyledText.plain(it.text) }
+        }
+
+        fun ipa(vararg sounds: String) = sounds.joinToString("", "<ul><li>", "</li></ul>") { "<span class=\"IPA nowrap\" lang=\"en\">$it</span>" }
+        val rest = listOf("noun  A breed", "1 more language on Wiktionary")
+
+        assertEquals(listOf("dog's  /dɒɡz/  English") + rest, titles("dog’s", "English", net(sections, ipa("[dɒːɡz]", "/dɒɡz/", "/dɔɡz/"))))
+        val wiki = "https://en.wiktionary.org"
+        assertEquals(
+            listOf(
+                "$wiki/api/rest_v1/page/definition/dog's",
+                "$wiki/w/api.php?action=parse&page=dog's&prop=sections&format=json&formatversion=2",
+                "$wiki/w/api.php?action=parse&page=dog's&prop=text&section=3&format=json&formatversion=2",
+            ),
+            asked,
+        )
+        // Only one in brackets.
+        assertEquals("dog  [dɒːɡ]  English", titles("dog", "English", net(sections, ipa("[dɒːɡ]"))).first())
+        // The German entry has no pronunciation, so English's isn't shown for it, nor asked for.
+        assertEquals("dog  German", titles("dog", "German", net(sections, ipa("/dɒɡ/"))).first())
+        assertEquals(2, asked.size)
+        // A section with none in it.
+        assertEquals("dog  English", titles("dog", "English", net(sections, "<p>Rhymes: -ɒɡ</p>")).first())
+
+        // The request fails, for the sections and then for the text: the word and its meanings, and no error.
+        assertEquals(listOf("dog  English") + rest, titles("dog", "English", net(null, null)))
+        assertEquals(listOf("dog  English") + rest, titles("dog", "English", net(sections, null)))
+        assertEquals(3, asked.size)
     }
 
     /** One coin: its name, then its price large and the day's change in its color. */
@@ -1573,218 +1645,792 @@ class LibraryScriptsTest {
     }
 
     /**
-     * Habit: the streak is the days in a row up to today, or up to yesterday while today is open.
-     * Its widget has a dot for each of the last 35 days, the oldest first. A tap on its widget marks
-     * today done and logs nothing. Run by hand, it logs the streak and the week.
+     * A habit as Habits keeps it: its first day, [first] days back, and a digit a day from that one to
+     * the last day done, 1 for each of [done] (in days back) and 0 for any other.
+     */
+    private fun habit(id: Int, name: String, first: Long, vararg done: Long): Map<String, Any> = mapOf(
+        "id" to id,
+        "name" to name,
+        "from" to LocalDate.now().minusDays(first).toString(),
+        "marks" to if (done.isEmpty()) "" else (first downTo done.min()).joinToString("") { if (it in done) "1" else "0" },
+    )
+
+    /** Puts [habits] in the store, in this order, in place of any there. */
+    private fun keepHabits(vararg habits: Map<String, Any>) = store.set("habits", Json.stringify(habits.toList()))
+
+    /** Checks that the store has [habits], in this order, and no other. */
+    private fun assertHabits(vararg habits: Map<String, Any>) =
+        assertEquals(doubles(habits.toList()), doubles(Json.parse(store.get("habits")!!)))
+
+    /** The days of a habit's widget from the habit's first, [first] days back, the oldest first: 1 for a day done. */
+    private fun dots(first: Long, vararg done: Long) = (first downTo 0L).map { if (it in done) 1.0 else 0.0 }
+
+    /** A tap on a widget, as the widgets page starts it, with the label of the card's tap. */
+    private fun tapped(label: String) = mapOf("name" to "action", "label" to label, "widget" to true)
+
+    /** What opens the month of the habit with this [id], in a card's or a row's menu. */
+    private fun monthOf(id: Int) = mapOf("label" to "Month", "args" to "month @$id", "page" to "plugin")
+
+    /** A day as Habits writes it: "8 Dec". */
+    private fun dayMonth(d: LocalDate) =
+        d.format(java.time.format.DateTimeFormatter.ofPattern("d MMM", java.util.Locale.ENGLISH))
+
+    /**
+     * Habits with a habit's name as its `show` option: the streak is the days in a row up to today, or
+     * up to yesterday while today is open. The widget has a dot for each of the last 35 days, the
+     * oldest first. A tap marks today done and logs nothing. Typed, a mark logs the streak.
      */
     @Test
-    fun habitCountsTheDaysInARow() {
+    fun habitsShowsOneHabitsDaysInARow() {
         val today = LocalDate.now()
-        fun days(vararg back: Long) = back.joinToString(" ") { today.minusDays(it).toString() }
-
-        // The days done as the store keeps them: the first day done, then a digit a day to the last, 1 for a day done.
-        fun history(vararg back: Long) = today.minusDays(back.max()).toString() + ":" +
-            (back.max() downTo back.min()).joinToString("") { if (it in back) "1" else "0" }
-
-        // The widget's days from the habit's first, [first] days back, the oldest first: 1 for a day done.
-        fun points(first: Long, vararg done: Long) =
-            (first downTo 0L).map { if (it in done) 1.0 else 0.0 }
-
-        // The week's line in the log: each day's name with a mark, the oldest first.
-        fun week(vararg done: Int) = (6 downTo 0).joinToString("  ") { back ->
-            val day = if (back == 0) "Today" else today.minusDays(back.toLong()).format(
-                java.time.format.DateTimeFormatter.ofPattern(
-                    "EEE",
-                    java.util.Locale.ENGLISH
-                )
-            )
-            "$day ${if (back in done) "✓" else "·"}"
-        }
-
+        val exercise = mapOf("show" to "Exercise")
         fun card() = shown() as Map<*, *>
-        // A tap on the widget, as the widgets page starts it.
-        val tap = mapOf("name" to "action", "label" to "Done today", "widget" to true)
 
         // Nothing is done yet: the habit starts today, so its widget has today's dot alone.
-        run("habit.lua", before = luaKeepsShown)
-        assertEquals(Triple("Exercise", "0 Days in a row\n${week()}", null), plainOnly())
+        run("habits.lua", "add Read")
+        run("habits.lua", "add Exercise", options = exercise, before = luaKeepsShown)
+        assertEquals(Triple("Added Exercise as #2", "'habits done 2' marks it done today", null), only())
         assertEquals(
-            listOf(0.0, listOf(0.0), "dots", null),
-            card().let { listOf(it["value"], it["points"], it["style"], it["color"]) })
-        assertEquals(today.toString(), store.get("since"))
+            listOf("0 days", "Exercise", listOf(0.0), "dots", null),
+            card().let { listOf(it["value"], it["label"], it["points"], it["style"], it["color"]) })
+        assertHabits(habit(1, "Read", 0), habit(2, "Exercise", 0))
 
-        // A store from before it kept a first day: its oldest kept day is the first. Two days in a row up
-        // to yesterday, and one before a missed day: the streak is 2 while today is open.
-        store.set("since", null)
-        store.set("days", days(4, 2, 1))
-        run("habit.lua", event = forWidget, before = luaKeepsShown)
+        // Two days in a row up to yesterday, and one before a missed day: the streak is 2 while today is open.
+        keepHabits(habit(1, "Read", 0), habit(2, "Exercise", 4, 4, 2, 1))
+        run("habits.lua", event = forWidget, options = exercise, before = luaKeepsShown)
         assertEquals(emptyList<LogEntry>(), lines())
         val shownCard = card()
         assertEquals(
             mapOf(
-                "title" to "Exercise",
-                "icon" to "check",
-                "value" to 2.0,
-                "label" to "Days in a row",
-                "points" to points(4, 4, 2, 1),
+                "kind" to "chart",
                 "style" to "dots",
-                "tap" to mapOf("args" to "done", "label" to "Done today"),
-                // Its menu: Done (or Undo), and Month, which opens the month's page at once.
+                "title" to "Habits",
+                "icon" to "check",
+                "value" to "2 days",
+                "label" to "Exercise",
+                "summary" to "Exercise, 2 days in a row",
+                "points" to dots(4, 4, 2, 1),
+                "tap" to mapOf("args" to "done @2", "label" to "Done today"),
+                // Its menu: Done today (or Undo), its month, which opens the page at once, and the page of all habits.
                 "menu" to listOf(
-                    mapOf("label" to "Done", "args" to "done"),
-                    mapOf("label" to "Month", "args" to "month", "page" to "plugin"),
+                    mapOf("label" to "Done today", "args" to "done @2"),
+                    monthOf(2),
+                    mapOf("label" to "All habits", "args" to "days", "page" to "plugin"),
                 ),
             ),
             shownCard - "staleAfter",
         )
-        // Its content is old at midnight: a second card gets no run at 00:01, so the widgets page
-        // runs it for the new day when it is next seen, at most 15 minutes later.
+        // Its content is old at midnight, and after 15 minutes at most: the widgets page then runs it
+        // for the new day when the card is next seen.
         val toMidnight = java.time.Duration.between(java.time.LocalDateTime.now(), today.plusDays(1).atStartOfDay()).seconds
         assertEquals(maxOf(60L, minOf(900L, toMidnight)).toDouble(), shownCard["staleAfter"] as Double, 5.0)
-        assertEquals(days(4), store.get("since"))
 
-        // The tap marks today done: the streak is 3, in the good color, and nothing is logged.
-        run("habit.lua", "done", event = tap, before = luaKeepsShown)
+        // The tap marks today done: the streak is 3, in the good color, and nothing is logged. The other habit stays as it was.
+        run("habits.lua", "done @2", event = tapped("Done today"), options = exercise, before = luaKeepsShown)
         assertEquals(emptyList<LogEntry>(), lines())
         assertEquals(
-            listOf(3.0, 1.0, "good", "Done today"),
-            card().let {
-                listOf(
-                    it["value"],
-                    (it["points"] as List<*>).last(),
-                    it["color"],
-                    it["note"]
-                )
-            })
-        assertEquals(history(4, 2, 1, 0), store.get("history"))
+            listOf("3 days", dots(4, 4, 2, 1, 0), "good", "Done today", "Exercise, 3 days in a row, done today"),
+            card().let { listOf(it["value"], it["points"], it["color"], it["note"], it["summary"]) })
+        assertHabits(habit(1, "Read", 0), habit(2, "Exercise", 4, 4, 2, 1, 0))
         // "done" again, from a card not yet drawn anew, changes nothing. (The card's tap is Undo now: habitsUndoTakesOnlyTodayBack.)
-        run("habit.lua", "done", event = tap, before = luaKeepsShown)
-        assertEquals(3.0, card()["value"])
-        assertEquals(history(4, 2, 1, 0), store.get("history"))
+        run("habits.lua", "done @2", event = tapped("Done today"), options = exercise, before = luaKeepsShown)
+        assertEquals("3 days", card()["value"])
+        assertHabits(habit(1, "Read", 0), habit(2, "Exercise", 4, 4, 2, 1, 0))
 
-        // Typed, it marks and unmarks today too, and logs the streak and the week.
-        run("habit.lua", "undo", before = luaKeepsShown)
-        assertEquals(Triple("Exercise", "2 Days in a row\n${week(4, 2, 1)}", null), plainOnly())
+        // Typed, it marks and unmarks today too, by the habit's number, and says so in the log.
+        run("habits.lua", "undo 2", options = exercise, before = luaKeepsShown)
+        assertEquals(Triple("Took today's mark from Exercise", null, null), only())
         assertEquals(
-            listOf(2.0, null, null),
+            listOf("2 days", null, null),
             card().let { listOf(it["value"], it["color"], it["note"]) })
-        assertEquals(history(4, 2, 1), store.get("history"))
-        run("habit.lua", "done", options = mapOf("name" to "Read"))
-        assertEquals(Triple("Read", "3 Days in a row\n${week(4, 2, 1, 0)}", null), plainOnly())
-        run("habit.lua", "skip")
+        assertHabits(habit(1, "Read", 0), habit(2, "Exercise", 4, 4, 2, 1))
+        run("habits.lua", "undo 2")
+        assertEquals("Exercise isn't done today", only().first)
+        run("habits.lua", "done 2")
+        assertEquals(Triple("Exercise done today", "3 days in a row", null), only())
+        run("habits.lua", "done 2")
+        assertEquals("Exercise is already done today", only().first)
+        run("habits.lua", "skip")
         assertEquals(
             Triple(
-                "Usage: habit [done|undo|month|set]",
-                "habit month [YYYY-MM]\nhabit set <YYYY-MM-DD> <done|clear>",
+                "Usage: habits [add|rm|done|undo|month|set|days|months]",
+                "habits add <name>\nhabits rm|done|undo <n>\nhabits month <n> [YYYY-MM]\nhabits set <n> <YYYY-MM-DD> <done|clear>",
                 StyledText.ColorRole.MUTED,
             ), only()
         )
 
-        // Yesterday was missed: the streak starts again, with "day" for one.
-        // A habit begun 30 days ago: day 40 is before its first, so it has no dot.
-        store.set("since", days(30))
-        // Kept as before 2.0, one date after another: the next run reads them and keeps them its own way.
-        store.set("history", null)
-        store.set("days", days(40, 30, 3, 2))
-        run("habit.lua", before = luaKeepsShown)
-        assertEquals("0 Days in a row", plainOnly().second!!.lines().first())
-        run("habit.lua", "done", event = tap, before = luaKeepsShown)
+        // Yesterday was missed: the streak starts again, with "day" for one. The habit began 40 days
+        // ago, and its widget shows the last 35 days.
+        keepHabits(habit(2, "Exercise", 40, 40, 30, 3, 2))
+        run("habits.lua", event = forWidget, options = exercise, before = luaKeepsShown)
+        assertEquals("0 days", card()["value"])
+        run("habits.lua", "done @2", event = tapped("Done today"), options = exercise, before = luaKeepsShown)
         assertEquals(
-            listOf(1.0, "Day in a row", points(30, 30, 3, 2, 0)),
-            card().let { listOf(it["value"], it["label"], it["points"]) })
-        // Every day done is kept, for the page: the day 40 days ago too, though it is before the first.
-        assertEquals(history(40, 30, 3, 2, 0), store.get("history"))
-
-        // At its daily time it starts the widget's new day, and logs nothing.
-        run("habit.lua", event = at("00:01"), before = luaKeepsShown)
-        assertEquals(emptyList<LogEntry>(), lines())
-        assertEquals(1.0, card()["value"])
+            listOf("1 day", dots(34, 30, 3, 2, 0)),
+            card().let { listOf(it["value"], it["points"]) })
+        // Every day done is kept, for the page: the one 40 days ago too.
+        assertHabits(habit(2, "Exercise", 40, 40, 30, 3, 2, 0))
     }
 
     /**
-     * Habit's Undo: once today is done, a tap on the card takes the mark away. The streak, the dots
-     * and the habit's first day are then as they were before the mark, and the next tap marks today
-     * again. Only today changes: a streak longer than the card's 35 days keeps every day.
+     * Habits' checklist: a row for each habit, with its checkbox and its streak. On a new day every
+     * checkbox is open again: a streak up to yesterday goes on, and one that missed yesterday is over.
+     * A tap on a row marks it, all done is the good color, and a tap on a habit that is gone shows
+     * the list as it is.
+     */
+    @Test
+    fun habitsChecklistStartsEachDayOpen() {
+        fun row(id: Int, name: String, streak: String, done: Boolean) = mapOf(
+            "title" to name, "trailing" to streak, "done" to done,
+            "tap" to if (done) mapOf("args" to "undo @$id", "label" to "Undo") else mapOf("args" to "done @$id", "label" to "Done today"),
+            "menu" to listOf(monthOf(id)),
+        )
+
+        fun card(title: String, vararg rows: Map<String, Any>, color: String? = null) = listOfNotNull(
+            "title" to title, "icon" to "check", color?.let { "color" to it },
+            "items" to rows.toList(),
+            "empty" to "No habits yet. Tap to add one",
+            "tap" to mapOf("args" to "days", "page" to "plugin", "label" to "Open the habits"),
+        ).toMap()
+
+        fun shownCard() = (shown() as Map<*, *>) - "staleAfter"
+
+        // As yesterday left them: Read done three days in a row up to it, Floss last done the day before.
+        keepHabits(habit(1, "Read", 3, 3, 2, 1), habit(2, "Floss", 2, 2))
+        run("habits.lua", event = forWidget, before = luaKeepsShown)
+        assertEquals(emptyList<LogEntry>(), lines())
+        assertEquals(card("Today · 0 of 2", row(1, "Read", "3 days", false), row(2, "Floss", "0 days", false)), shownCard())
+
+        run("habits.lua", "done @1", event = tapped("Done today"), before = luaKeepsShown)
+        assertEquals(emptyList<LogEntry>(), lines())
+        assertEquals(card("Today · 1 of 2", row(1, "Read", "4 days", true), row(2, "Floss", "0 days", false)), shownCard())
+        run("habits.lua", "done @2", event = tapped("Done today"), before = luaKeepsShown)
+        val all = card("Today · 2 of 2", row(1, "Read", "4 days", true), row(2, "Floss", "1 day", true), color = "good")
+        assertEquals(all, shownCard())
+        run("habits.lua", "done @9", event = tapped("Done today"), before = luaKeepsShown)
+        assertEquals(emptyList<LogEntry>(), lines())
+        assertEquals(all, shownCard())
+
+        // Typed, the list has each habit's number.
+        run("habits.lua")
+        assertEquals("Habits: 2 of 2 done today", only().first)
+        assertEquals(
+            listOf("#\tHabit\tToday\tStreak", "1\tRead\t✓\t4 days", "2\tFloss\t✓\t1 day"),
+            StyledText.plain(only().second!!).lines(),
+        )
+    }
+
+    /**
+     * A widget whose `show` option is a habit's name finds it in any case. A name that no habit has
+     * (it was removed, or is spelled another way) says so, and a tap opens the page.
+     */
+    @Test
+    fun habitsShowFindsTheHabitByItsName() {
+        keepHabits(habit(1, "Read", 1, 1), habit(2, "Exercise", 0))
+        fun shows(name: String): Map<*, *> {
+            run("habits.lua", event = forWidget, options = mapOf("show" to name), before = luaKeepsShown)
+            return shown() as Map<*, *>
+        }
+        assertEquals("Read", shows("Read")["label"])
+        assertEquals("Exercise", shows(" exercise ")["label"])
+        assertEquals("Today · 0 of 2", shows("Checklist")["title"])
+        assertEquals("Today · 0 of 2", shows("")["title"])
+        assertEquals(
+            mapOf(
+                "title" to "Habits", "icon" to "check",
+                "empty" to "No habit named Swim. Change it in Settings",
+                "tap" to mapOf("args" to "days", "page" to "plugin", "label" to "Open the habits"),
+            ),
+            shows("Swim") - "items" - "staleAfter",
+        )
+    }
+
+    /**
+     * Habits' Undo: once today is done, a tap on a habit's card takes the mark away. The streak, the
+     * dots and the habit's first day are then as they were before the mark, and the next tap marks
+     * today again. Only today changes: a streak longer than the card's 35 days keeps every day.
      */
     @Test
     fun habitsUndoTakesOnlyTodayBack() {
-        val today = LocalDate.now()
-        fun days(vararg back: Long) = back.joinToString(" ") { today.minusDays(it).toString() }
+        val exercise = mapOf("show" to "Exercise")
 
-        // The days done as the store keeps them: the first day done, then a digit a day to the last, 1 for a day done.
-        fun history(vararg back: Long) = today.minusDays(back.max()).toString() + ":" +
-            (back.max() downTo back.min()).joinToString("") { if (it in back) "1" else "0" }
-
-        // The widget's days from the habit's first, [first] days back, the oldest first: 1 for a day done.
-        fun points(first: Long, vararg done: Long) =
-            (first downTo 0L).map { if (it in done) 1.0 else 0.0 }
-
-        // Without staleAfter, the seconds to midnight, which go down from run to run (habitCountsTheDaysInARow checks it).
+        // Without staleAfter, the seconds to midnight, which go down from run to run (habitsShowsOneHabitsDaysInARow checks it).
         fun card() = (shown() as Map<*, *>) - "staleAfter"
         fun parts(card: Map<*, *>) =
             listOf(card["value"], card["points"], card["color"], card["note"], card["tap"])
 
-        // A tap on the widget, as the widgets page starts it, with the label of the card's tap.
-        fun tap(label: String) = mapOf("name" to "action", "label" to label, "widget" to true)
-        val mark = mapOf("args" to "done", "label" to "Done today")
-        val undo = mapOf("args" to "undo", "label" to "Undo")
+        val mark = mapOf("args" to "done @1", "label" to "Done today")
+        val undo = mapOf("args" to "undo @1", "label" to "Undo")
 
         // A habit begun 10 days ago, done 4, 2 and 1 days back: 2 days in a row while today is open.
-        store.set("since", days(10))
-        store.set("days", days(4, 2, 1))
-        run("habit.lua", event = forWidget, before = luaKeepsShown)
+        keepHabits(habit(1, "Exercise", 10, 4, 2, 1))
+        run("habits.lua", event = forWidget, options = exercise, before = luaKeepsShown)
         val open = card()
-        assertEquals(listOf(2.0, points(10, 4, 2, 1), null, null, mark), parts(open))
+        assertEquals(listOf("2 days", dots(10, 4, 2, 1), null, null, mark), parts(open))
 
         // Done: 3 in a row, today's dot filled, and a tap on the card is Undo now.
-        run("habit.lua", "done", event = tap("Done today"), before = luaKeepsShown)
-        assertEquals(listOf(3.0, points(10, 4, 2, 1, 0), "good", "Done today", undo), parts(card()))
+        run("habits.lua", "done @1", event = tapped("Done today"), options = exercise, before = luaKeepsShown)
+        assertEquals(listOf("3 days", dots(10, 4, 2, 1, 0), "good", "Done today", undo), parts(card()))
 
         // Undo: the card is as it was before the mark, its days and its first day too, and nothing is logged.
-        run("habit.lua", "undo", event = tap("Undo"), before = luaKeepsShown)
+        run("habits.lua", "undo @1", event = tapped("Undo"), options = exercise, before = luaKeepsShown)
         assertEquals(emptyList<LogEntry>(), lines())
         assertEquals(open, card())
-        assertEquals(history(4, 2, 1), store.get("history"))
-        assertEquals(days(10), store.get("since"))
+        assertHabits(habit(1, "Exercise", 10, 4, 2, 1))
         // An undo with today open changes nothing.
-        run("habit.lua", "undo", event = tap("Undo"), before = luaKeepsShown)
+        run("habits.lua", "undo @1", event = tapped("Undo"), options = exercise, before = luaKeepsShown)
         assertEquals(open, card())
-        assertEquals(history(4, 2, 1), store.get("history"))
+        assertHabits(habit(1, "Exercise", 10, 4, 2, 1))
         // The next tap marks today again.
-        run("habit.lua", "done", event = tap("Done today"), before = luaKeepsShown)
-        assertEquals(listOf(3.0, points(10, 4, 2, 1, 0), "good", "Done today", undo), parts(card()))
+        run("habits.lua", "done @1", event = tapped("Done today"), options = exercise, before = luaKeepsShown)
+        assertEquals(listOf("3 days", dots(10, 4, 2, 1, 0), "good", "Done today", undo), parts(card()))
 
         // 50 days in a row up to yesterday: a mark and an undo keep every one of them, and the card
         // shows its 35 days, the last one open.
-        val fifty = (50 downTo 1L).joinToString(" ") { today.minusDays(it).toString() }
-        store.set("since", days(60))
-        store.set("history", null)
-        store.set("days", fifty)
-        run("habit.lua", "done", event = tap("Done today"), before = luaKeepsShown)
-        assertEquals(51.0, card()["value"])
-        run("habit.lua", "undo", event = tap("Undo"), before = luaKeepsShown)
-        assertEquals(listOf(50.0, List(34) { 1.0 } + 0.0, mark),
+        val fifty = (50L downTo 1L).toList().toLongArray()
+        keepHabits(habit(1, "Exercise", 60, *fifty))
+        run("habits.lua", "done @1", event = tapped("Done today"), options = exercise, before = luaKeepsShown)
+        assertEquals("51 days", card()["value"])
+        run("habits.lua", "undo @1", event = tapped("Undo"), options = exercise, before = luaKeepsShown)
+        assertEquals(listOf("50 days", List(34) { 1.0 } + 0.0, mark),
             card().let { listOf(it["value"], it["points"], it["tap"]) })
-        assertEquals(history(*(50L downTo 1L).toList().toLongArray()), store.get("history"))
-        assertEquals(days(60), store.get("since"))
+        assertHabits(habit(1, "Exercise", 60, *fifty))
     }
 
     /**
-     * Habit's Set a day: a day set done far back makes it the habit's first; cleared again, the first
-     * day is the oldest day done after it, so the days between don't count as missed.
+     * Habits' Set a day: a day set done far back makes it the habit's first; cleared again, the first
+     * day is the oldest day done after it, so the days between don't count as missed. The page's form
+     * gives the day and its state, and a day after today is refused.
      */
     @Test
-    fun habitDaySetBackAndClearedLeavesNoMissedDays() {
-        val today = LocalDate.now()
-        val back = today.minusDays(20).toString()
-        run("habit.lua", "done")
-        assertEquals(today.toString(), store.get("since"))
-        run("habit.lua", "set $back done")
-        assertEquals(back, store.get("since"))
-        run("habit.lua", "set $back clear", before = luaKeepsShown)
-        assertEquals(today.toString(), store.get("since"))
+    fun habitsDaySetBackAndClearedLeavesNoMissedDays() {
+        val back = LocalDate.now().minusDays(20)
+        run("habits.lua", "add Exercise")
+        run("habits.lua", "done 1")
+        assertHabits(habit(1, "Exercise", 0, 0))
+        run("habits.lua", "set 1 $back done")
+        assertEquals(Triple("Exercise on ${dayMonth(back)} ${back.year}: done", "Streak 1 day, longest 1 day", null), only())
+        assertHabits(habit(1, "Exercise", 20, 20, 0))
+        run("habits.lua", "set 1 $back clear", options = mapOf("show" to "Exercise"), before = luaKeepsShown)
+        assertEquals("Exercise on ${dayMonth(back)} ${back.year}: not done", only().first)
+        assertHabits(habit(1, "Exercise", 0, 0))
         // The card has today's dot alone, done.
         assertEquals(listOf(1.0), (shown() as Map<*, *>)["points"])
+
+        fun form(day: LocalDate, state: String) = onPage + ("values" to mapOf("day" to day.toString(), "state" to state))
+        run("habits.lua", "set @1", event = form(back, "done"))
+        assertHabits(habit(1, "Exercise", 20, 20, 0))
+        run("habits.lua", "set @1", event = form(back, "clear"))
+        assertHabits(habit(1, "Exercise", 0, 0))
+        run("habits.lua", "set @1", event = form(LocalDate.now().plusDays(1), "done"))
+        assertEquals("Not after today", only().first)
+        assertHabits(habit(1, "Exercise", 0, 0))
+    }
+
+    /**
+     * A habit's month on Habits' page: a dot a day from its first day to today or the month's end, and
+     * its streaks, whose tap marks today on this month's page only. Previous goes back to the month
+     * the habit began in, and next as far as this month. Typed, the month is a grid in the log.
+     */
+    @Test
+    fun habitsPageShowsAHabitsMonth() {
+        val today = LocalDate.now()
+        val first = today.minusDays(40)
+        val thisMonth = java.time.YearMonth.from(today)
+        val done = mutableSetOf(40L, 39L, 38L, 2L, 1L)
+        fun days(n: Int) = if (n == 1) "1 day" else "$n days"
+        fun name(m: java.time.YearMonth) = m.month.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.ENGLISH)
+
+        // The dots of month [m]: the days of it from the habit's first up to today.
+        fun dotsOf(m: java.time.YearMonth) = (40L downTo 0L)
+            .filter { java.time.YearMonth.from(today.minusDays(it)) == m }
+            .map { if (it in done) 1.0 else 0.0 }
+
+        /** Checks the page that the last run showed: [m] of the habit, with its streak and what a tap on it does. */
+        fun check(m: java.time.YearMonth, streak: String, label: String, tap: Map<String, String>?) {
+            val page = pageShown()
+            val points = dotsOf(m)
+            val figure = "${points.count { it == 1.0 }} of ${days(points.size)}"
+            assertEquals("Exercise", page["title"])
+            assertEquals("${name(m)} ${m.year}, $figure done", page["subtitle"])
+            assertEquals(mapOf("args" to "month @1 $m"), page["refresh"])
+            val (chart, stat) = (page["cards"] as List<*>).map { it as Map<*, *> }
+            assertEquals(
+                mapOf(
+                    "kind" to "chart", "size" to "4x4", "style" to "dots", "points" to points, "min" to 0.0, "max" to 1.0,
+                    "last" to minOf(m.atEndOfMonth(), today).toString(), "summary" to "Done on $figure of ${name(m)}.",
+                ),
+                chart,
+            )
+            assertEquals(
+                listOf(streak, label, listOf(mapOf("value" to "3 days", "label" to "longest")), tap),
+                listOf(stat["value"], stat["label"], stat["more"], stat["tap"]),
+            )
+            fun turn(to: java.time.YearMonth) = mapOf("label" to name(to), "args" to "month @1 $to")
+            assertEquals(if (m > java.time.YearMonth.from(first)) turn(m.minusMonths(1)) else null, page["previous"])
+            assertEquals(if (m < thisMonth) turn(m.plusMonths(1)) else null, page["next"])
+        }
+
+        keepHabits(habit(1, "Exercise", 40, *done.toLongArray()))
+        run("habits.lua", "month @1", event = onPage, before = luaKeepsPage)
+        check(thisMonth, "2 days", "Current streak, tap when done today", mapOf("args" to "done @1 $thisMonth", "label" to "Done today"))
+        // The tap on the streak marks today, and the month shows again.
+        run("habits.lua", "done @1 $thisMonth", event = onPage, before = luaKeepsPage)
+        done += 0L
+        check(thisMonth, "3 days", "Current streak, done today", mapOf("args" to "undo @1 $thisMonth", "label" to "Undo"))
+        assertHabits(habit(1, "Exercise", 40, *done.toLongArray()))
+
+        // Each month before it, to the one the habit began in.
+        var m = thisMonth
+        while (m > java.time.YearMonth.from(first)) {
+            m = m.minusMonths(1)
+            run("habits.lua", "month @1 $m", event = onPage, before = luaKeepsPage)
+            check(m, "3 days", "Current streak", null)
+        }
+        run("habits.lua", "month @1 ${m.minusMonths(1)}", event = onPage, before = luaKeepsPage)
+        assertEquals("Nothing in ${name(m.minusMonths(1))}: the first day is ${dayMonth(first)}", pageCards()[0]["empty"])
+
+        // Typed: the grid has a ✓ for each day done, then the count and the streaks.
+        run("habits.lua", "month 1")
+        val (grid, count) = lines()
+        val shown = dotsOf(thisMonth)
+        assertEquals("Exercise in ${name(thisMonth)} ${thisMonth.year}", StyledText.plain(grid.text))
+        assertEquals(shown.count { it == 1.0 }, StyledText.plain(grid.ctx.body!!).count { it == '✓' })
+        assertEquals("${shown.count { it == 1.0 }} of ${days(shown.size)} done", StyledText.plain(count.text))
+        assertEquals("Streak 3, longest 3", count.ctx.body)
+        val next = thisMonth.plusMonths(1)
+        run("habits.lua", "month 1 $next")
+        assertEquals("No days of ${name(next)} ${next.year} yet", only().first)
+    }
+
+    /**
+     * Habits' page. Today: the checklist, whose rows offer Month and Remove, and with two habits a bar
+     * for each of the last 30 days with how many were done. Months: how many of the last 30 days each
+     * was done, its longest streak, and the way to its month. Add habit saves one, and none twice.
+     */
+    @Test
+    fun habitsPageHasTheChecklistAndTheMonths() {
+        fun page(words: String, event: Map<String, Any?> = onPage): Map<*, *> {
+            run("habits.lua", words, event = event, before = luaKeepsPage)
+            return pageShown()
+        }
+
+        fun cards(page: Map<*, *>) = (page["cards"] as List<*>).map { it as Map<*, *> }
+        fun rows(page: Map<*, *>) = (cards(page)[0]["items"] as List<*>).map { it as Map<*, *> }
+        fun views(on: String) = listOf("Today" to "days", "Months" to "months")
+            .map { (label, args) -> mapOf("label" to label, "args" to args, "on" to (args == on)) }
+
+        // No habit yet: a line that says how to add one, and no views to choose between.
+        store.set("habits", null)
+        val none = page("days")
+        assertNull(none["views"])
+        assertEquals(listOf("No habits yet. Tap Add habit to add one"), cards(none).map { it["empty"] })
+
+        // Read is done today and the two days before, Floss yesterday only.
+        keepHabits(habit(1, "Read", 2, 2, 1, 0), habit(2, "Floss", 1, 1))
+        val today = page("days")
+        assertEquals("1 of 2 done today", today["subtitle"])
+        assertEquals(views("days"), today["views"])
+        assertEquals(
+            listOf(listOf("Read", true, "3 days"), listOf("Floss", false, "1 day")),
+            rows(today).map { listOf(it["title"], it["done"], it["trailing"]) },
+        )
+        assertEquals(
+            listOf(
+                monthOf(2),
+                mapOf("label" to "Remove", "args" to "rm @2", "danger" to true, "form" to mapOf("title" to "Remove Floss?", "button" to "Remove")),
+            ),
+            rows(today)[1]["menu"],
+        )
+        val bars = cards(today)[1]
+        assertEquals(List(27) { 0.0 } + listOf(1.0, 2.0, 1.0), bars["points"])
+        assertEquals(listOf("1 of 2", "2 of 2", "1 of 2"), (bars["texts"] as List<*>).takeLast(3))
+        assertEquals("Today", (bars["labels"] as List<*>).last())
+        assertEquals(mapOf("value" to 2.0, "label" to "All"), bars["goal"])
+        assertEquals(listOf(mapOf("from" to 2.0, "color" to "good")), bars["zones"])
+        assertEquals("All 2 done on 1 of the last 30 days", bars["summary"])
+
+        val months = page("months")
+        assertEquals(views("months"), months["views"])
+        assertEquals(1, cards(months).size)
+        assertEquals(
+            listOf(
+                mapOf(
+                    "title" to "Read", "detail" to "3 of the last 30 days, longest 3 days",
+                    "tap" to mapOf("label" to "Open the month", "args" to "month @1", "page" to "plugin"),
+                ),
+                mapOf(
+                    "title" to "Floss", "detail" to "1 of the last 30 days, longest 1 day",
+                    "tap" to mapOf("label" to "Open the month", "args" to "month @2", "page" to "plugin"),
+                ),
+            ),
+            rows(months),
+        )
+
+        // Remove, then Add habit with its form. One habit alone has no bars.
+        val left = page("rm @1")
+        assertEquals(listOf("Floss"), rows(left).map { it["title"] })
+        assertEquals(1, cards(left).size)
+        store.set("next", "3")
+        fun named(name: String) = onPage + ("values" to mapOf("name" to name))
+        assertEquals(listOf("Floss", "Run"), rows(page("add", named(" Run "))).map { it["title"] })
+        assertHabits(habit(2, "Floss", 1, 1), habit(3, "Run", 0))
+        run("habits.lua", "add", event = named("floss"))
+        assertEquals("Already in the list", only().first)
+        assertHabits(habit(2, "Floss", 1, 1), habit(3, "Run", 0))
+    }
+
+    /**
+     * Habits 2.0 reads what 1.7 kept: each habit's last day done, the days in a row up to it, the days
+     * done in the last 60, and the longest streak that had ended. No habit and no day is lost, a run
+     * longer than those 60 days included, and the store is in the new form from the first run on.
+     */
+    @Test
+    fun habitsReadsAStoreFromBefore2() {
+        val today = LocalDate.now()
+        fun day(back: Long) = "\"${today.minusDays(back)}\""
+        fun days(back: Iterable<Long>) = back.joinToString(",", "[", "]") { day(it) }
+        store.set("next", "6")
+        store.set(
+            "habits",
+            listOf(
+                // 75 days in a row up to today, of which 1.7 kept 60 as days.
+                """{"id":1,"name":"Read","last":${day(0)},"run":75,"best":0,"days":${days(59L downTo 0L)}}""",
+                // Two in a row up to yesterday, three before them, and a longer streak whose days are gone.
+                """{"id":2,"name":"Floss","last":${day(1)},"run":2,"best":12,"days":${days(listOf(20L, 19L, 18L, 2L, 1L))}}""",
+                // Added, and never done.
+                """{"id":4,"name":"Marché à pied","run":0,"best":0,"days":[]}""",
+                // Its last mark was taken back, so it has no last day.
+                """{"id":5,"name":"Swim","run":0,"best":9,"days":${days(listOf(30L))}}""",
+            ).joinToString(",", "[", "]"),
+        )
+        val read = habit(1, "Read", 74, *(74L downTo 0L).toList().toLongArray())
+        val floss = habit(2, "Floss", 20, 20, 19, 18, 2, 1) + ("best" to 12)
+        val walk = habit(4, "Marché à pied", 0)
+        val swim = habit(5, "Swim", 30, 30) + ("best" to 9)
+
+        run("habits.lua", event = forWidget, before = luaKeepsShown)
+        assertHabits(read, floss, walk, swim)
+        fun rows(card: Any?) = ((card as Map<*, *>)["items"] as List<*>).map { it as Map<*, *> }
+        assertEquals(
+            listOf(
+                listOf("Read", true, "75 days"), listOf("Floss", false, "2 days"),
+                listOf("Marché à pied", false, "0 days"), listOf("Swim", false, "0 days"),
+            ),
+            rows(shown()).map { listOf(it["title"], it["done"], it["trailing"]) },
+        )
+        // The page's Months: the days of the last 30, and the longest streak, also one whose days weren't kept.
+        run("habits.lua", "months", event = onPage, before = luaKeepsPage)
+        assertEquals(
+            listOf(
+                "30 of the last 30 days, longest 75 days", "5 of the last 30 days, longest 12 days",
+                "0 of the last 30 days, longest 0 days", "0 of the last 30 days, longest 9 days",
+            ),
+            rows(pageCards()[0]).map { it["detail"] },
+        )
+        // A tap from a card drawn before the update finds its habit, and the rest stays.
+        run("habits.lua", "done @2", event = tapped("Done today"))
+        assertHabits(read, habit(2, "Floss", 20, 20, 19, 18, 2, 1, 0) + ("best" to 12), walk, swim)
+
+        // As 1.0 kept them: no ids and no days. Its days are those of the run.
+        store.set("next", null)
+        store.set("habits", """[{"name":"Read","last":${day(1)},"run":4},{"name":"Floss","run":0}]""")
+        run("habits.lua", event = forWidget)
+        assertHabits(habit(1, "Read", 4, 4, 3, 2, 1), habit(2, "Floss", 0))
+        assertEquals("3", store.get("next"))
+    }
+
+    // ---- Unlocks and Screen time ----
+
+    /** Code to run first: [counts] as Kolahal's unlock counts, the oldest day first and today's last, and [limit] as your daily limit. */
+    private fun luaUnlocks(limit: Int?, vararg counts: Int) = """
+        do
+          local counts = { ${counts.joinToString()} }
+          device.unlocks = function(n)
+            if n == nil then return counts[#counts] end
+            return { table.unpack(counts, math.max(1, #counts - n + 1)) }
+          end
+          device.unlockLimit = function() return ${limit ?: "nil"} end
+        end
+    """.trimIndent() + "\n"
+
+    /** The short name of the day [back] days before today: "Mon". */
+    private fun weekday(back: Int) = LocalDate.now().minusDays(back.toLong())
+        .format(java.time.format.DateTimeFormatter.ofPattern("EEE", java.util.Locale.ENGLISH))
+
+    /** 15 days of unlocks, today's 8 the last. */
+    private val fifteen = intArrayOf(5, 12, 30, 0, 45, 7, 1, 3, 9, 40, 10, 20, 30, 40, 8)
+
+    /**
+     * Unlocks with its view option on `days`: today's count over a bar for each of the last 7 days.
+     * Your daily limit is a line across the bars, and the scale takes it in; without one there is no
+     * line. A run for the widgets page logs nothing.
+     */
+    @Test
+    fun unlocksDaysCardDrawsTheLimit() {
+        val days = mapOf("view" to "days")
+        fun card(limit: Int?, vararg counts: Int): Map<*, *> {
+            run("unlock-times.lua", event = forWidget, options = days, before = luaUnlocks(limit, *counts) + luaKeepsShown)
+            assertEquals(emptyList<LogEntry>(), lines())
+            return shown() as Map<*, *>
+        }
+
+        val said = "${weekday(6)} 9, ${weekday(5)} 40, ${weekday(4)} 10, ${weekday(3)} 20, ${weekday(2)} 30, ${weekday(1)} 40, Today 8."
+        val limited = mapOf(
+            "kind" to "chart", "title" to "Unlocks", "icon" to "unlock", "style" to "bars",
+            "points" to listOf(9.0, 40.0, 10.0, 20.0, 30.0, 40.0, 8.0), "min" to 0.0, "max" to 60.0,
+            "value" to "8", "label" to "Unlocks today", "labels" to listOf(weekday(6), "Today"),
+            "summary" to "Limit 60 a day. $said",
+            "goal" to mapOf("value" to 60.0, "label" to "Limit"),
+            "tap" to mapOf("args" to "days", "page" to "plugin", "label" to "Show 30 days"),
+            "staleAfter" to 300.0,
+        )
+        assertEquals(limited, card(60, *fifteen))
+        // No limit: no line, and the busiest of the 7 days is the top.
+        assertEquals(limited - "goal" + ("max" to 40.0) + ("summary" to said), card(null, *fifteen))
+        // A week with no unlocks: the top stays above the bottom. One unlock is "Unlock".
+        val none = card(null, 0, 0, 0, 0, 0, 0, 0)
+        assertEquals(listOf("0", "Unlocks today", 0.0, 1.0), listOf(none["value"], none["label"], none["min"], none["max"]))
+        assertEquals("Unlock today", card(null, 3, 1)["label"])
+    }
+
+    /** Unlocks' other three views, each with a tap that opens the page's Today. */
+    @Test
+    fun unlocksOtherViewsOpenToday() {
+        fun card(view: String): Map<*, *> {
+            run("unlock-times.lua", event = forWidget, options = mapOf("view" to view), before = luaUnlocks(null, *fifteen) + luaKeepsShown)
+            return shown() as Map<*, *>
+        }
+
+        val today = LocalDate.now()
+        store.set("start", (System.currentTimeMillis() / 1000 - 40 * 86_400).toString())
+        store.set("firsts", "${today.minusDays(2)}=420 ${today.minusDays(1)}=480")
+        val (hours, first, longest) = listOf("hours", "first", "longest").map(::card)
+        assertEquals(listOf("chart", "Unlocks by hour", "8"), listOf(hours["kind"], hours["title"], hours["value"]))
+        // Seven and eight hours after midnight, and the average of the two. None is kept today yet.
+        assertEquals(
+            listOf("chart", "First unlock", listOf(7.0, 8.0), 7.5, "–", "No unlock yet today"),
+            listOf(first["kind"], first["title"], first["points"], (first["goal"] as Map<*, *>)["value"], first["value"], first["label"]),
+        )
+        assertEquals(
+            listOf("stat", "Longest without unlocking", "–", "No unlock yet today"),
+            listOf(longest["kind"], longest["title"], longest["value"], longest["label"]),
+        )
+        for (c in listOf(hours, first, longest)) {
+            assertEquals(mapOf("args" to "today", "page" to "plugin", "label" to "Show today's unlocks"), c["tap"])
+        }
+    }
+
+    /**
+     * Unlocks' page. Days: today's count with the averages of the 7 days before today and the 7 before
+     * them, and a bar for each day, with those over your limit in the warning color. Today: the hours.
+     * Where no page opens, and typed, the last 7 days go to the log.
+     */
+    @Test
+    fun unlocksPageHasTodayAndDays() {
+        fun page(words: String, limit: Int?, vararg counts: Int): Map<*, *> {
+            run("unlock-times.lua", words, event = onPage, before = luaUnlocks(limit, *counts) + luaKeepsPage)
+            return pageShown()
+        }
+
+        fun cards(page: Map<*, *>) = (page["cards"] as List<*>).map { it as Map<*, *> }
+        fun views(on: String) = listOf("Today" to "today", "Days" to "days")
+            .map { (label, args) -> mapOf("label" to label, "args" to args, "on" to (args == on)) }
+
+        val days = page("days", 40, *fifteen)
+        assertEquals(listOf("Unlocks", "The last 15 days, 3 over your limit"), listOf(days["title"], days["subtitle"]))
+        assertEquals(views("days"), days["views"])
+        val (stat, chart) = cards(days)
+        assertEquals("8", stat["value"])
+        assertEquals(
+            listOf(mapOf("value" to "22", "label" to "7-day average"), mapOf("value" to "14", "label" to "the week before")),
+            stat["more"],
+        )
+        assertEquals(fifteen.map { it.toDouble() }, chart["points"])
+        assertEquals("Today", (chart["labels"] as List<*>).last())
+        assertEquals(mapOf("value" to 40.0, "label" to "Limit"), chart["goal"])
+        assertEquals(listOf(mapOf("from" to 40.0, "color" to "warn")), chart["zones"])
+
+        val free = page("days", null, *fifteen)
+        assertEquals("The last 15 days", free["subtitle"])
+        assertEquals(listOf(null, null), cards(free)[1].let { listOf(it["goal"], it["zones"]) })
+        // Today alone has nothing to be set against: its count, and no bars.
+        val new = page("days", 40, 4)
+        assertEquals("Today", new["subtitle"])
+        assertEquals(listOf<Any?>("4"), cards(new).map { it["value"] })
+        assertNull(cards(new)[0]["more"])
+
+        val today = page("today", null, *fifteen)
+        assertEquals(views("today"), today["views"])
+        assertEquals(listOf("By hour", "8"), cards(today)[0].let { listOf(it["title"], it["value"]) })
+
+        run("unlock-times.lua", "days", before = luaUnlocks(null, *fifteen))
+        val week = listOf(9, 40, 10, 20, 30, 40).mapIndexed { i, n -> "${weekday(6 - i)}\t$n" }
+        assertEquals(
+            Triple("Unlocks in the last 7 days", (week + "Today\t8" + "7-day average 22, the week before 14").joinToString("\n"), null),
+            plainOnly(),
+        )
+    }
+
+    /**
+     * Code to run first: a phone's usage. Today has 1h 48m, the last 10 days end with it, and each of
+     * Android's periods has three rows, of 30 days each. [limit] is your daily limit in minutes.
+     */
+    private fun luaUsage(limit: Int?): String {
+        fun row(from: Int, to: Int, perDay: Int, more: String) =
+            "{ from = ${noonBefore(from)}, to = ${noonBefore(to)}, minutes = ${perDay * 30}, perDay = $perDay, $more }"
+        return """
+            do
+              local days = { 200, 150, 108, 60, 75, 90, 300, 252, 190, 108 }
+              usage = {
+                today = function() return { total = 108, limit = ${limit ?: "nil"}, apps = { { app = "Maps", pkg = "com.example.maps", minutes = 48 } } } end,
+                days = function(n) return { table.unpack(days, math.max(1, #days - n + 1)) } end,
+                summary = function(period)
+                  store.set("_period", period)
+                  return {
+                    perDay = 101,
+                    rows = { ${row(90, 60, 58, "unlocks = 30")}, ${row(60, 30, 211, "unlocks = 41")}, ${row(30, 0, 124, "current = true")} },
+                    top = { { app = "Maps", pkg = "com.example.maps", minutes = 7000 } },
+                  }
+                end,
+              }
+            end
+        """.trimIndent() + "\n"
+    }
+
+    /** Noon of the day [back] days before today, in seconds. */
+    private fun noonBefore(back: Int) =
+        LocalDate.now().minusDays(back.toLong()).atTime(12, 0).atZone(java.time.ZoneId.systemDefault()).toEpochSecond()
+
+    /**
+     * Screen time's two cards, picked with its view option: today over the last 7 days, and a day over
+     * Android's months. With a daily limit, both have it as a line, and say it first in their summary.
+     */
+    @Test
+    fun screenTimeCardsShowDaysOrMonths() {
+        fun card(view: String, limit: Int?): Map<*, *> {
+            run("screen-time.lua", event = forWidget, options = mapOf("view" to view), before = luaUsage(limit) + luaKeepsShown)
+            assertEquals(emptyList<LogEntry>(), lines())
+            return shown() as Map<*, *>
+        }
+
+        val line = mapOf("value" to 180.0, "label" to "Limit")
+        val week = "Most used: Maps 48m. ${weekday(6)} 1h, ${weekday(5)} 1h 15m, ${weekday(4)} 1h 30m, ${weekday(3)} 5h, " +
+            "${weekday(2)} 4h 12m, ${weekday(1)} 3h 10m, Today 1h 48m"
+        val days = mapOf(
+            "title" to "Screen time", "icon" to "timer", "value" to "1h 48m", "label" to "Screen time today", "note" to "Maps 48m",
+            "points" to listOf(60.0, 75.0, 90.0, 300.0, 252.0, 190.0, 108.0), "style" to "bars", "min" to 0.0,
+            "labels" to listOf(weekday(6), "Today"), "summary" to week, "staleAfter" to 900.0,
+            "tap" to mapOf("args" to "today", "page" to "plugin", "label" to "Show today's apps"),
+        )
+        assertEquals(days, card("days", null))
+        assertEquals(
+            days + ("label" to "1h 12m left") + ("goal" to line) + ("summary" to "1h 12m left of your 3h limit. $week"),
+            card("days", 180),
+        )
+
+        fun day(back: Int) = dayMonth(LocalDate.now().minusDays(back.toLong()))
+        val said = "${day(90)} 58m, ${day(60)} 3h 31m, ${day(30)} 2h 4m"
+        val months = mapOf(
+            "title" to "Screen time by month", "icon" to "timer", "value" to "≈1h 41m", "label" to "A day · 3 months",
+            "points" to listOf(58.0, 211.0, 124.0), "style" to "bars", "min" to 0.0,
+            "labels" to listOf(day(90), "Now"), "summary" to said, "staleAfter" to 3600.0,
+            "tap" to mapOf("args" to "months", "page" to "plugin", "label" to "Show the months"),
+        )
+        assertEquals(months, card("months", null))
+        assertEquals("month", store.get("_period"))
+        assertEquals(months + ("goal" to line) + ("summary" to "Limit 3h a day. $said"), card("months", 180))
+    }
+
+    /**
+     * Screen time's page has four views: today's apps, and Android's weeks, months and years. Each has
+     * its bars with the limit's line, and the last three a table of their periods, the newest first.
+     */
+    @Test
+    fun screenTimePageHasFourViews() {
+        fun page(words: String, limit: Int?): Map<*, *> {
+            run("screen-time.lua", words, event = onPage, before = luaUsage(limit) + luaKeepsPage)
+            return pageShown()
+        }
+
+        fun cards(page: Map<*, *>) = (page["cards"] as List<*>).map { it as Map<*, *> }
+        val names = listOf("Today" to "today", "Weeks" to "weeks", "Months" to "months", "Years" to "years")
+        fun views(on: String) = names.map { (label, args) -> mapOf("label" to label, "args" to args, "on" to (args == on)) }
+        val line = mapOf("value" to 180.0, "label" to "Limit")
+        val zones = listOf(mapOf("from" to 180.0, "color" to "warn"), mapOf("from" to 270.0, "color" to "bad"))
+
+        val today = page("today", 180)
+        assertEquals(views("today"), today["views"])
+        assertEquals(mapOf("args" to "today"), today["refresh"])
+        val (stat, apps, bars) = cards(today)
+        assertEquals("1h 48m", stat["value"])
+        assertEquals(
+            listOf(mapOf("value" to "2h 33m", "label" to "daily average"), mapOf("value" to "4 days", "label" to "over the limit")),
+            stat["more"],
+        )
+        assertEquals(
+            listOf(mapOf("title" to "Maps", "app" to "com.example.maps", "trailing" to "48m", "range" to mapOf("low" to 0.0, "high" to 48.0))),
+            apps["items"],
+        )
+        assertEquals(10, (bars["points"] as List<*>).size)
+        assertEquals(listOf(line, zones), listOf(bars["goal"], bars["zones"]))
+        assertEquals(listOf(null, null), cards(page("today", null))[2].let { listOf(it["goal"], it["zones"]) })
+
+        for ((view, period, column) in listOf(Triple("weeks", "week", "Week"), Triple("months", "month", "Month"), Triple("years", "year", "Year"))) {
+            val shown = page(view, 180)
+            assertEquals(view, period, store.get("_period"))
+            assertEquals(view, views(view), shown["views"])
+            assertEquals(view, mapOf("args" to view), shown["refresh"])
+            val (average, chart, top, table) = cards(shown)
+            assertEquals(view, listOf("≈1h 41m", "Daily average"), listOf(average["value"], average["label"]))
+            assertEquals(view, listOf(mapOf("value" to "2h 4m", "label" to "this $period")), average["more"])
+            assertEquals(view, listOf(58.0, 211.0, 124.0), chart["points"])
+            assertEquals(view, listOf("58m", "3h 31m", "2h 4m"), chart["texts"])
+            assertEquals(view, "Now", (chart["labels"] as List<*>).last())
+            assertEquals(view, listOf(line, zones), listOf(chart["goal"], chart["zones"]))
+            assertEquals(view, listOf("117h"), (top["items"] as List<*>).map { (it as Map<*, *>)["trailing"] })
+            val rows = (table["rows"] as List<*>).map { it as List<*> }
+            assertEquals(view, listOf(column, "Total", "A day", "Unlocks a day"), rows.first())
+            assertEquals(view, listOf("2h 4m", "3h 31m", "58m"), rows.drop(1).map { it[2] })
+            assertEquals(view, listOf("", "41", "30"), rows.drop(1).map { it[3] })
+            assertEquals(view, listOf(null, null), cards(page(view, null))[1].let { listOf(it["goal"], it["zones"]) })
+        }
+
+        // By hand: the apps, in the log.
+        run("screen-time.lua", before = luaUsage(null))
+        assertEquals(Triple("Screen time today: 1h 48m", "Maps\t48m", null), plainOnly())
+    }
+
+    /**
+     * Without usage access, both of Screen time's cards say so, and their taps open the page that says
+     * what to do; where no page opens, the log does.
+     */
+    @Test
+    fun screenTimeSaysItNeedsUsageAccess() {
+        val refused = "usage = { today = function() end, days = function() end, summary = function() end }\n"
+        for ((view, words) in listOf("days" to "today", "months" to "months")) {
+            run("screen-time.lua", event = forWidget, options = mapOf("view" to view), before = refused + luaKeepsShown)
+            assertEquals(view, emptyList<LogEntry>(), lines())
+            assertEquals(
+                view,
+                mapOf(
+                    "kind" to "stat", "title" to "Screen time", "icon" to "timer", "value" to "–", "label" to "Needs usage access",
+                    "tap" to mapOf("args" to words, "page" to "plugin", "label" to "Show what to do"),
+                ),
+                shown(),
+            )
+        }
+        for (view in listOf("today", "weeks", "months", "years")) {
+            run("screen-time.lua", view, event = onPage, before = refused + luaKeepsPage)
+            val page = pageShown()
+            assertEquals(view, listOf("Needs usage access", mapOf("args" to view)), listOf(page["subtitle"], page["refresh"]))
+            assertEquals(
+                view,
+                "Run allow usage, and turn on \"Your app usage\" on this plugin's sheet",
+                StyledText.plain(((page["cards"] as List<*>).single() as Map<*, *>)["text"] as String),
+            )
+            assertEquals(view, "Screen time needs usage access", only().first)
+        }
     }
 
     /** Daily counter's card, as the script sends it, without its staleAfter: today's [count], and the words − and + run it with. */
@@ -1995,7 +2641,7 @@ class LibraryScriptsTest {
     /**
      * Placed on the widgets page, the new scripts that need no access fill their widget as it is
      * done for real: the run that placing asks for, in the `:script` process, stores what it shows.
-     * A tap's run on Habit streak then marks today done, and a second one takes the mark back. On
+     * A tap's run on Habits then marks today done, and a second one takes the mark back. On
      * Daily counter, the run after a few taps sets today's count.
      */
     @Test
@@ -2017,13 +2663,17 @@ class LibraryScriptsTest {
                 t.stored(clocks.name).spec,
             )
 
-            val habit = t.place(t.create("habit", code("habit.lua")))
-            fun chart() = t.stored(habit.name).spec as WidgetSpec.Chart
-            assertNull(t.stored(habit.name).error)
+            // Habits with one habit, and its first widget about that one.
+            val made = t.create("habits", code("habits.lua"))
+            KvStore(context, ScriptRepository.scopeOf(made.id)).set("habits", Json.stringify(listOf(habit(1, "Exercise", 0))))
+            ScriptOptions(context).set(made.name, "show", "Exercise")
+            val habits = t.place(made)
+            fun chart() = t.stored(habits.name).spec as WidgetSpec.Chart
+            assertNull(t.stored(habits.name).error)
             assertEquals(
-                listOf("Exercise", "0", "Days in a row", null),
+                listOf("Habits", "0 days", "Exercise", null),
                 chart().let { listOf(it.base.title, it.value, it.label, it.base.color) })
-            assertEquals(WidgetTap(args = "done", label = "Done today"), chart().base.tap)
+            assertEquals(WidgetTap(args = "done @1", label = "Done today"), chart().base.tap)
             // A tap on a card, as the widgets page starts it: its script runs with the tap's words.
             fun tap(id: Long, args: String, label: String) = runBlocking {
                 ScriptRun.run(
@@ -2036,19 +2686,27 @@ class LibraryScriptsTest {
                     ),
                 )
             }
-            tap(habit.id, "done", "Done today")
-            assertNull(t.stored(habit.name).error)
+            tap(habits.id, "done @1", "Done today")
+            assertNull(t.stored(habits.name).error)
             assertEquals(
-                listOf("1", "Day in a row", StyledText.ColorRole.GOOD, 1f),
+                listOf("1 day", "Exercise", StyledText.ColorRole.GOOD, 1f),
                 chart().let { listOf(it.value, it.label, it.base.color, it.points.last()) })
-            assertEquals(WidgetTap(args = "undo", label = "Undo"), chart().base.tap)
+            assertEquals(WidgetTap(args = "undo @1", label = "Undo"), chart().base.tap)
             // The second tap is Undo: the card is as it was placed.
-            tap(habit.id, "undo", "Undo")
-            assertNull(t.stored(habit.name).error)
+            tap(habits.id, "undo @1", "Undo")
+            assertNull(t.stored(habits.name).error)
             assertEquals(
-                listOf("0", "Days in a row", null, 0f),
+                listOf("0 days", "Exercise", null, 0f),
                 chart().let { listOf(it.value, it.label, it.base.color, it.points.last()) })
-            assertEquals(WidgetTap(args = "done", label = "Done today"), chart().base.tap)
+            assertEquals(WidgetTap(args = "done @1", label = "Done today"), chart().base.tap)
+
+            // A further widget with an option of its own shows the checklist, and the first one stays as it was.
+            val list = t.placeAnother(habits)
+            ScriptOptions(context).set(habits.name, "show", "checklist", list.id)
+            t.refresh(habits, list)
+            assertNull(t.stored(list).error)
+            assertEquals("Today · 0 of 1", (t.stored(list).spec as WidgetSpec.Rows).base.title)
+            assertEquals("Exercise", chart().label)
 
             val counter = t.place(t.create("counter", code("counter.lua")))
             assertNull(t.stored(counter.name).error)
