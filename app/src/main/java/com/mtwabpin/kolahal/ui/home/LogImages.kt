@@ -32,6 +32,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.ImageBitmap
@@ -485,6 +486,7 @@ internal data class PictureDraw(val scale: ContentScale, val alignment: Alignmen
  * How the picture at [url] is drawn in [place], by the picture's size ([LogImages.sizeOf]):
  * - Very tall for it ([TallPictures.isTall]): its top, at the place's width (cropped from the top).
  * - Very wide for a place it covers ([TallPictures.isWide]): its start, at the place's height.
+ * - A portrait cropped to a place wider than tall: from nearer its top, so that a face stays in it ([PORTRAIT_BIAS]).
  * - Else cropped to cover the place, or whole in it, as [PicturePlace.cover] says.
  * Every place that shows a plugin's or a feed's picture draws it so, also from a picture decoded
  * for another place ([LogImages.cachedAny]).
@@ -494,10 +496,15 @@ internal fun pictureDraw(url: String, place: PicturePlace): PictureDraw {
     return when {
         size != null && TallPictures.isTall(size.width, size.height, place) -> PictureDraw(ContentScale.Crop, Alignment.TopCenter)
         size != null && TallPictures.isWide(size.width, size.height, place) -> PictureDraw(ContentScale.Crop, Alignment.CenterStart)
+        place.cover && size != null && size.height > size.width && place.widthPx > place.heightPx ->
+            PictureDraw(ContentScale.Crop, BiasAlignment(0f, PORTRAIT_BIAS))
         place.cover -> PictureDraw(ContentScale.Crop, Alignment.Center)
         else -> PictureDraw(ContentScale.Fit, Alignment.Center)
     }
 }
+
+/** Where a wide place cuts a portrait: -1 is its top, 0 its middle. A face is about a third of the way down. */
+private const val PORTRAIT_BIAS = -0.6f
 
 /** The words over the faded bottom edge of a picture that shows its top. */
 internal const val WHOLE_PICTURE_HINT = "Tap to see the whole image"

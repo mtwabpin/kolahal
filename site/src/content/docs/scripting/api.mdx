@@ -4701,6 +4701,8 @@ picture.
   wide, and more than three times the card's shape, as a long comic in a `4x2`) shows its top at
   the card's width, with either `fit`, rather than shrink to a sliver. A picture far wider than its
   card shows its start with `crop`; with `fit` it keeps fitting the width.
+- With `crop`, a portrait on a card wider than tall is cut nearer its top than its middle, so that a
+  face stays in it. Before Kolahal 1.24.0 it was cut in the middle.
 - It is checked as every link of a widget is ([Taps](#taps)): the plugin's internet access must be
   on, and a link that is refused is an error in the plugin.
 - `alt` is for a screen reader, which can't see the picture. The card also shows it while it has
