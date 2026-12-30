@@ -27,6 +27,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mtwabpin.kolahal.data.StyledText
@@ -178,20 +179,26 @@ private fun PlainCountdownLines(
         val badge = spec.cardBadge.takeIf { !small }
         if (!small && !large && bar != null && label != null) {
             // A wide card's bar takes the line under the number: the label goes at the end of the number's line, and the badge right after the number.
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(1f)) {
-                    BadgedLine(badge, roleColor(spec.base), end = false) { CountdownValue(count, large = false, style) }
+            // The number is whole first. A label that gets less than its 160 dp has two lines, and goes where hardly any room is left (a clock at 2x1).
+            val number = countWidth(count, style)
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val room = (maxWidth - number - 12.dp).coerceAtMost(160.dp)
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.weight(1f)) {
+                        BadgedLine(badge, roleColor(spec.base), end = false) { CountdownValue(count, large = false, style) }
+                    }
+                    if (room >= 40.dp) Text(
+                        label,
+                        style = type.bodySmall,
+                        color = muted,
+                        maxLines = if (room < 160.dp) 2 else 1,
+                        overflow = TextOverflow.Ellipsis,
+                        textAlign = TextAlign.End,
+                        modifier = Modifier
+                            .padding(start = 12.dp)
+                            .widthIn(max = room)
+                    )
                 }
-                Text(
-                    label,
-                    style = type.bodySmall,
-                    color = muted,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier
-                        .padding(start = 12.dp)
-                        .widthIn(max = 160.dp)
-                )
             }
         } else {
             BadgedLine(badge, roleColor(spec.base), Modifier.fillMaxWidth()) { CountdownValue(count, large, style) }
@@ -237,6 +244,15 @@ private fun PlainCountdownLines(
             }
         }
     }
+}
+
+/** The width of [CountdownValue] in [style], not large, at its full size. Its digits count as 0, so a tick doesn't change it. */
+@Composable
+private fun countWidth(count: State<WidgetWords.Count>, style: TextStyle): Dp {
+    val word by remember(count) { derivedStateOf { steadyWord(StyledText.capitalized(count.value.value)) } }
+    val unit by remember(count) { derivedStateOf { count.value.unit } }
+    val unitWidth = widestText(listOfNotNull(unit), MaterialTheme.typography.titleMedium)
+    return widestText(listOf(word), style.asValue()) + if (unit == null) 0.dp else unitWidth + 4.dp
 }
 
 /** A countdown's number big, in [style], and its unit small: "36 days". It alone is drawn again at each tick. */

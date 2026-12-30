@@ -1330,6 +1330,14 @@ class WidgetGalleryTest {
             // The larger card has a start, for its bar: 55% of the wait is over.
             Shot("countdown-date", WidgetSize.S2X2, "Goa trip", goa.copy(from = now - 44 * 86_400)),
             Shot("countdown-date", WidgetSize.S2X1, "Goa trip", goa),
+            // With a start the label is beside the number, which stays whole also beside a long date.
+            Shot("countdown-date-bar", WidgetSize.S2X1, "Goa trip", goa.copy(from = now - 44 * 86_400)),
+            Shot(
+                "countdown-long-date-bar", WidgetSize.S2X1, "Goa trip",
+                goa.copy(to = today.plusDays(267).atStartOfDay(zone).toEpochSecond(), from = now - 44 * 86_400, label = "To 23 September 2027"),
+            ),
+            Shot("countdown-date-bar", WidgetSize.S4X1, "Goa trip", goa.copy(from = now - 44 * 86_400)),
+            Shot("countdown-clock-bar", WidgetSize.S2X1, "Goa trip", goa.copy(to = now + 5 * 3600 + 720, from = now - 86_400, style = "clock")),
             Shot("countdown-date", WidgetSize.S1X1, "Goa trip", goa),
             Shot(
                 "hn", WidgetSize.S4X2, "Hacker News",
