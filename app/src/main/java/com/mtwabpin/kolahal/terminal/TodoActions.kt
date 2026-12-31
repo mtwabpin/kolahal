@@ -172,8 +172,15 @@ class TodoActions(context: Context, private val scope: CoroutineScope, private v
     /** Moves [todo] one place up ([by] −1) or down (1) among the open todos pinned as it is. */
     fun move(todo: Todo, by: Int) = write { store.move(todo.id, by) }
 
-    /** Puts the todos [ids] in this order, as a drag left them. */
-    fun reorder(ids: List<Long>) = write { store.reorder(ids) }
+    /**
+     * Puts the todos [ids] in this order, as a drag left them. When it can't be stored, the page says so
+     * and [lost] runs, on the main thread: the list goes back to the order the store has.
+     */
+    fun reorder(ids: List<Long>, lost: () -> Unit = {}) {
+        scope.launch(writes) {
+            saving(NOT_CHANGED) { store.reorder(ids) } ?: withContext(Dispatchers.Main) { lost() }
+        }
+    }
 
     /** Sets the order of the open todos: Custom or By due date. */
     fun sort(sort: TodoSort) = write { store.setSort(sort) }

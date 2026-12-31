@@ -489,6 +489,27 @@ class TodoScreenTest {
         waitUntil("moved") { mine().map { it.id } == listOf(b, a) }
     }
 
+    /** A new order that can't be stored (the phone's storage is full): the page says so, and the list goes back to the order it had. */
+    @Test
+    fun anOrderThatCantBeStoredGoesBack() {
+        val a = store.add("$MARK a")
+        val b = store.add("$MARK b")
+        show()
+        compose.waitForText("$MARK b")
+        compose.onNodeWithContentDescription("More options").performClick()
+        compose.onNodeWithTag("todo-reorder").performClick()
+        compose.waitFor("the handles") { handles() == 2 }
+        storageFull(app, "todos", MARK) {
+            dragFromRowEnd(a, b)
+            compose.waitForText("Couldn't save the change\nThe phone's storage is full")
+            compose.waitFor("shown in the old order") { top("$MARK a") < top("$MARK b") }
+            assertEquals(listOf(a, b), mine().map { it.id })
+        }
+        // The next drag is stored.
+        dragFromRowEnd(a, b)
+        waitUntil("moved") { mine().map { it.id } == listOf(b, a) }
+    }
+
     /**
      * In Reorder, a todo held near the bottom of the list scrolls it
      * ([com.mtwabpin.kolahal.ui.DragEdgeScroll]), so the todo goes past the rows that were on screen.

@@ -521,7 +521,10 @@ private fun TodoList(vm: TodoViewModel, snackbar: SnackbarHostState, onClose: ()
                                 if (!change.pressed) {
                                     haptics.play(Haptic.DROP)
                                     val moved = dragOrder
-                                    if (moved != null && moved != storedIds) actions.reorder(moved)
+                                    if (moved != null && moved != storedIds) actions.reorder(moved, lost = {
+                                        // A drag begun since goes on, and is stored as it ends.
+                                        if (dragging == null && dragOrder == moved) dragOrder = null
+                                    })
                                     break
                                 }
                                 offset.floatValue += change.position.y - last
@@ -557,7 +560,7 @@ private fun TodoList(vm: TodoViewModel, snackbar: SnackbarHostState, onClose: ()
                     onMove = { by ->
                         // With a tag picked, among the todos shown: the others keep their places.
                         if (tag == null) actions.move(todo, by)
-                        else TodoOrder.moved((if (todo.pinned) pinned else others).map { it.id }, todo.id, by)?.let(actions::reorder)
+                        else TodoOrder.moved((if (todo.pinned) pinned else others).map { it.id }, todo.id, by)?.let { actions.reorder(it) }
                     },
                     onDelete = { actions.delete(todo) },
                 )
