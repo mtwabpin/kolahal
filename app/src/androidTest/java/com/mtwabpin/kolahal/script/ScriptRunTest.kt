@@ -5,6 +5,9 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.work.workDataOf
 import com.mtwabpin.kolahal.data.KvStore
+import com.mtwabpin.kolahal.data.LogContext
+import com.mtwabpin.kolahal.data.LogEntry
+import com.mtwabpin.kolahal.data.LogKind
 import com.mtwabpin.kolahal.data.LogRepository
 import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.data.ScriptRepository
@@ -140,6 +143,43 @@ class ScriptRunTest {
         assertEquals(4, errors("offline"))
         ownRun(s.id, starts.getValue("every"))
         assertEquals(4, errors("offline"))
+    }
+
+    /** The error line of a run of [code] that you start. */
+    private fun errorOf(code: String): LogEntry {
+        scripts.byName("srtest")?.let { scripts.delete(it.id) }
+        val s = scripts.create("srtest", ScriptLang.LUA, code)
+        val from = logs.maxId()
+        runBlocking {
+            ScriptRun.run(context, workDataOf(ScriptWorker.KEY_SCRIPT_ID to s.id, ScriptWorker.KEY_INTERACTIVE to true))
+        }
+        return logs.recent(20, afterId = from).single { it.kind == LogKind.ERROR }
+    }
+
+    /** An error of one of Kolahal's calls has the line that made the call, as Lua's own errors have. */
+    @Test
+    fun aCallThatFailsSaysItsLine() {
+        val get = errorOf("-- @uses internet\nlocal x = 1\nlocal r = http.get(nil)")
+        assertEquals("srtest: http.get: argument #1 must be a string\nTap to edit line 3", get.text)
+        assertEquals("3", get.ctx.values[LogContext.LINE])
+        val show = errorOf("-- @widget stat\nlocal x = 1\nwidget.show{ lable = 1 }").text
+        assertTrue(show, show.startsWith("srtest: widget: a stat widget has no field 'lable'") && show.endsWith("\nTap to edit line 3"))
+        // In a function, the line in it. A function of Kolahal's around the call, such as db.transaction, is passed over.
+        val inside = errorOf("local function read()\n  local t = json.decode(nil)\n  return t\nend\nread()").text
+        assertEquals("srtest: json.decode: argument #1 must be a string\nTap to edit line 2", inside)
+        val around = errorOf("db.transaction(function()\n  db.exec(nil)\nend)").text
+        assertEquals("srtest: db.exec: argument #1 must be a string\nTap to edit line 2", around)
+    }
+
+    /** What `pcall` gives has no place in it, and a caught error's line isn't given to the next one. */
+    @Test
+    fun aCaughtErrorKeepsItsText() {
+        val from = logs.maxId()
+        assertEquals("srtest: other", errorOf("local ok, e = pcall(http.get)\nlog('srtest said ' .. e)\nerror('other', 0)").text)
+        assertTrue(logs.recent(20, afterId = from).any { it.text == "srtest said http.get: argument #1 must be a string" })
+        // Thrown again as it was, it is still the call's.
+        val again = errorOf("local ok, e = pcall(http.get)\nlocal x = 1\nerror(e, 0)").text
+        assertEquals("srtest: http.get: argument #1 must be a string\nTap to edit line 1", again)
     }
 
     /** Code that was changed and still fails says so. */

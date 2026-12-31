@@ -207,6 +207,16 @@ class ScriptModulesTest {
         assertEquals("a:2", line.ctx.values[LogContext.MODULE])
     }
 
+    /** A call of Kolahal's that fails in a module has the module's line. */
+    @Test
+    fun aCallThatFailsInAModuleSaysItsLine() {
+        val s = plugin("-- @modules a\nlocal x\nrequire('a')", "a" to "local x\nlocal t = json.decode(nil)\nreturn t")
+        start(s)
+        val line = LogRepository.get(context).recent(20, afterId = logLines.start).first { it.text.startsWith("smtest: ") }
+        assertEquals("smtest: json.decode: argument #1 must be a string\nTap to edit a.lua, line 2", line.text)
+        assertEquals("a:2", line.ctx.values[LogContext.MODULE])
+    }
+
     /** What a module says in a header gives nothing: neither access, nor a timer, nor a module more. */
     @Test
     fun aModulesHeaderGivesNothing() {

@@ -421,11 +421,11 @@ internal object ScriptRun {
                 stop,
                 repl,
                 host::redact,
-                errorLine = { errorLine(it, lang, name) },
+                errorLine = { errorLine(it, lang, name, host.failedCall) },
                 timeoutS = limitSeconds(started, host.stretchedTo),
                 modules = modules.keys,
                 place = {
-                    errorPlace(it.message.orEmpty(), (it as? com.dokar.quickjs.QuickJsException)?.stack, lang, name, modules.keys)
+                    errorPlace(placed(it.message.orEmpty(), host.failedCall), (it as? com.dokar.quickjs.QuickJsException)?.stack, lang, name, modules.keys)
                 },
                 ext = lang.ext)
             // An item not decided yet stopped it: the offer to allow it, below, is the only line.
@@ -555,11 +555,13 @@ internal object ScriptRun {
     internal fun errorKey(scriptId: Long?, widgetId: String): String =
         "refresh-error:" + WidgetRef(scriptId.toString(), widgetId).key
 
-    /** The source line of a script error. Lua messages carry `name:LINE:`; QuickJS exceptions carry a line number. */
-    private fun errorLine(e: Throwable, lang: ScriptLang, name: String): Int? = when (lang) {
-        ScriptLang.LUA -> Regex("(?:^|\\s)${Regex.escape(name)}:(\\d+):").find(e.message.orEmpty())?.groupValues?.get(
-            1
-        )?.toIntOrNull()
+    /**
+     * The source line of a script error. Lua messages carry `name:LINE:`, but for those of Kolahal's calls, whose line
+     * is in [failed]; QuickJS exceptions carry a line number.
+     */
+    private fun errorLine(e: Throwable, lang: ScriptLang, name: String, failed: FailedCall?): Int? = when (lang) {
+        ScriptLang.LUA -> Regex("(?:^|\\s)${Regex.escape(name)}:(\\d+):").find(placed(e.message.orEmpty(), failed))
+            ?.groupValues?.get(1)?.toIntOrNull()
         // Saved JS scripts are wrapped in one extra line (the async function header).
         ScriptLang.JS -> (e as? com.dokar.quickjs.QuickJsException)?.lineNumber?.minus(1)
             ?.takeIf { it > 0 }

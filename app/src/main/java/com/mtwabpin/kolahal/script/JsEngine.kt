@@ -189,13 +189,13 @@ class JsEngine : ScriptEngine {
         }
         js.define("http") {
             asyncFunction("get") { args ->
-                io { toJs(host.httpGet(args.req(), args.getOrNull(1) as? Map<*, *>)) }
+                io { toJs(host.httpGet(args.req("http.get"), args.getOrNull(1) as? Map<*, *>)) }
             }
             asyncFunction("cached") { args ->
                 io {
                     toJs(
                         host.httpCached(
-                            args.req(),
+                            args.req("http.cached"),
                             HostApi.cachedSeconds(args.getOrNull(1))
                         )
                     )
@@ -211,7 +211,7 @@ class JsEngine : ScriptEngine {
         }
         js.define("clipboard") {
             function("get") { host.clipboardGet() }
-            function("set") { args -> host.clipboardSet(args.req()) }
+            function("set") { args -> host.clipboardSet(args.req("clipboard.set")) }
         }
         js.define("device") {
             function("battery") { toJs(host.battery()) }
@@ -220,7 +220,7 @@ class JsEngine : ScriptEngine {
             function("unlocks") { args -> toJs(host.unlocks(args.getOrNull(0))) }
             function("unlockLimit") { host.unlockLimit() }
             function("dnd") { host.dnd() }
-            function("setDnd") { args -> host.setDnd(args.req()) }
+            function("setDnd") { args -> host.setDnd(args.req("device.setDnd")) }
             function("work") { host.work() }
             function("setWork") { args ->
                 host.setWork(
@@ -252,8 +252,8 @@ class JsEngine : ScriptEngine {
             function("recent") { args -> toJs(host.notificationsRecent(args.getOrNull(0))) }
         }
         js.define("shader") {
-            function("give") { args -> host.shaderGive(args.req(), args.getOrNull(1)) }
-            function("play") { args -> host.shaderPlay(args.req(), args.getOrNull(1)) }
+            function("give") { args -> host.shaderGive(args.req("shader.give"), args.getOrNull(1)) }
+            function("play") { args -> host.shaderPlay(args.req("shader.play"), args.getOrNull(1)) }
             function("redraw") { host.shaderRedraw() }
             // One value, so what Lua gets as its second goes to the log.
             function("picture") { args ->
@@ -262,10 +262,10 @@ class JsEngine : ScriptEngine {
                 made?.let { toJs(it) }
             }
         }
-        js.define("launcher") { function("run") { args -> host.runCommand(args.req()) } }
+        js.define("launcher") { function("run") { args -> host.runCommand(args.req("launcher.run")) } }
         // await termux.run(line, { timeout: 30 }): it waits for Termux, as a request waits, and gives { stdout, stderr, code }.
         js.define("termux") {
-            asyncFunction("run") { args -> io { toJs(host.termuxRun(args.req(), args.getOrNull(1) as? Map<*, *>)) } }
+            asyncFunction("run") { args -> io { toJs(host.termuxRun(args.req("termux.run"), args.getOrNull(1) as? Map<*, *>)) } }
         }
         // The whole backup, once a run: as one string, as a zip, or as the files of the zip. No await: like notes.list, it gives it at once.
         js.define("backup") {
@@ -275,15 +275,15 @@ class JsEngine : ScriptEngine {
         }
         // The plugin's own SQLite database (RunDb). No await, so nothing else of the plugin runs in the middle of a transaction.
         js.define("db") {
-            function("query") { args -> toJs(host.dbQuery(args.req(), args.values("db.query")).also(::exact)) }
-            function("exec") { args -> toJs(host.dbExec(args.req(), args.values("db.exec")).filterValues { it !is Long || isExact(it) }) }
+            function("query") { args -> toJs(host.dbQuery(args.req("db.query"), args.values("db.query")).also(::exact)) }
+            function("exec") { args -> toJs(host.dbExec(args.req("db.exec"), args.values("db.exec")).filterValues { it !is Long || isExact(it) }) }
             function("batch") { args ->
                 val bad = "db.batch takes a list of rows, each a list of values"
                 val rows = (args.getOrNull(1) as? List<*>)?.map { it as? List<*> ?: throw IllegalArgumentException(bad) }
-                host.dbBatch(args.req(), rows ?: throw IllegalArgumentException(bad))
+                host.dbBatch(args.req("db.batch"), rows ?: throw IllegalArgumentException(bad))
             }
             // transaction.js puts these steps around the script's function: db.transaction(fn).
-            function("transaction") { args -> host.dbTransaction(args.req()) }
+            function("transaction") { args -> host.dbTransaction(args.req("db.transaction")) }
             function("size") { host.dbSize() }
             function("export") { args -> host.dbExport(args.getOrNull(0)) }
         }
@@ -296,15 +296,15 @@ class JsEngine : ScriptEngine {
         // The plugin's own folder (PluginFolders), and the wallpaper (PluginWallpaper). No await, as for backup.text.
         js.define("files") {
             function("list") { toJs(host.filesList()) }
-            function("read") { args -> host.filesRead(args.req()) }
-            function("write") { args -> host.filesWrite(args.req(), args.str(1)) }
-            function("delete") { args -> host.filesDelete(args.req()) }
+            function("read") { args -> host.filesRead(args.req("files.read")) }
+            function("write") { args -> host.filesWrite(args.req("files.write"), args.str(1)) }
+            function("delete") { args -> host.filesDelete(args.req("files.delete")) }
             function("zip") { args -> host.filesZip(args.getOrNull(0), args.getOrNull(1)) }
         }
         js.define("wallpaper") { function("set") { args -> host.wallpaperSet(args.getOrNull(0), args.getOrNull(1)) } }
         // form.error(message, field?): in a form's run it refuses the values, elsewhere it logs an error line. It returns nothing.
         js.define("form") { function("error") { args -> host.formError(args.str(0).orEmpty(), args.str(1)) } }
-        js.define("web") { function("open") { args -> host.webOpen(args.req()) } }
+        js.define("web") { function("open") { args -> host.webOpen(args.req("web.open")) } }
         // Your own lists, each behind the `@uses` item of its name ([HostData]). They read what is on the
         // phone and wait for nothing, so they are plain functions: no await. One HostData for the run: it
         // counts the todos the run changes. Each namespace must also be in guard.js `spaces`, below.
@@ -355,13 +355,13 @@ class JsEngine : ScriptEngine {
             )
         }
         js.define("rss") {
-            asyncFunction("fetch") { args -> io { toJs(host.rssFetch(args.req())) } }
-            asyncFunction("fresh") { args -> io { toJs(host.rssFresh(args.req())) } }
-            function("parse") { args -> toJs(host.rssParse(args.req())) }
+            asyncFunction("fetch") { args -> io { toJs(host.rssFetch(args.req("rss.fetch"))) } }
+            asyncFunction("fresh") { args -> io { toJs(host.rssFresh(args.req("rss.fresh"))) } }
+            function("parse") { args -> toJs(host.rssParse(args.req("rss.parse"))) }
         }
         js.define("store") {
-            function("get") { args -> host.storeGet(args.req()) }
-            function("set") { args -> host.storeSet(args.req(), args.str(1)) }
+            function("get") { args -> host.storeGet(args.req("store.get")) }
+            function("set") { args -> host.storeSet(args.req("store.set"), args.str(1)) }
         }
         js.define("md") {
             function("log") { args ->
@@ -453,7 +453,7 @@ class JsEngine : ScriptEngine {
             function("plain") { args -> StyledText.plain(args.str(0).orEmpty()) }
         }
         js.define("secrets") {
-            function("get") { args -> host.secretGet(args.req()) }
+            function("get") { args -> host.secretGet(args.req("secrets.get")) }
         }
     }
 
@@ -492,8 +492,9 @@ class JsEngine : ScriptEngine {
         }
     }
 
-    private fun Array<Any?>.req(): String =
-        str(0) ?: throw IllegalArgumentException("argument 1 is required")
+    /** The first argument of [call] as text. */
+    private fun Array<Any?>.req(call: String): String =
+        str(0) ?: throw IllegalArgumentException("$call: argument 1 is required")
 
     /** Kotlin maps must be wrapped as [JsObject] to arrive as plain JS objects (not `Map`). */
     private fun toJs(v: Any?): Any? = when (v) {

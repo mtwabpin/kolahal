@@ -2,6 +2,7 @@
 package com.mtwabpin.kolahal.script
 
 import com.mtwabpin.kolahal.data.LogContext
+import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.data.ScriptRepository
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -157,6 +158,19 @@ class RunOutcomeTest {
     }
 
     /** A Lua error starts with where it happened. The line says the name once, and the line number at its end. */
+    /** The error of a call of Kolahal's has no place in its text: the one kept beside it counts, and only for that error. */
+    @Test
+    fun aCallsErrorGetsItsPlace() {
+        val said = "http.get: argument #1 must be a string"
+        val failed = FailedCall(said, "hn:12:")
+        assertEquals("hn:12: $said", placed(said, failed))
+        assertEquals(ErrorPlace("forecast", 7), errorPlace(placed(said, FailedCall(said, "forecast:7:")), null, ScriptLang.LUA, "hn", listOf("forecast")))
+        // The plugin caught it and ended in another, or threw it again from a line of its own.
+        assertEquals("no stories", placed("no stories", failed))
+        assertEquals("hn:40: $said", placed("hn:40: $said", failed))
+        assertEquals(said, placed(said, null))
+    }
+
     @Test
     fun aLuaErrorSaysTheNameOnce() {
         val message = "hn:12: attempt to index a nil value\nstack traceback: …"

@@ -120,11 +120,13 @@ class LuaEngine : ScriptEngine {
     /**
      * [fn] as a Lua function that never throws. An exception that left it would reach the script as a
      * Java object (LuaJava keeps it in `__jthrowable__`), with Java's reflection behind it. So an error
-     * becomes a Lua error: the text [message] gives, or [fallback] when even that fails.
+     * becomes a Lua error: the text [message] gives, or [fallback] when even that fails. [failed] gets that
+     * text first, and leaves the stack as it is.
      */
     private fun guarded(
         fallback: String,
         message: (Throwable) -> String = { fallback },
+        failed: (Lua, String) -> Unit = { _, _ -> },
         fn: (Lua) -> Int
     ) = JFunction { l ->
         try {
@@ -134,6 +136,11 @@ class LuaEngine : ScriptEngine {
                 message(e)
             } catch (_: Throwable) {
                 fallback
+            }
+            try {
+                failed(l, text)
+            } catch (_: Throwable) {
+                // The error goes without its place.
             }
             try {
                 l.push(text)
@@ -174,10 +181,31 @@ class LuaEngine : ScriptEngine {
         }
     }
 
+    /**
+     * Where the plugin's code called the function that runs now, as Lua's own errors start with it (`hn:12:`), from
+     * the prelude's `where`. Null when none of its code is on the stack.
+     */
+    private fun Lua.caller(): String? {
+        checkStack(1)
+        getField(luaNatives.registryIndex, "kolahal.where")
+        pCall(0, 1)
+        return toString(-1).also { pop(1) }
+    }
+
     private fun bindHost(lua: Lua, host: HostApi) {
-        /** Turns Kotlin exceptions into Lua errors instead of letting them cross JNI. They are masked, as the script may see them. */
-        fun safe(fn: (Lua) -> Int) =
-            guarded("host error", { e -> host.redact(e.message ?: e.javaClass.simpleName) }, fn)
+        /**
+         * Turns Kotlin exceptions into Lua errors instead of letting them cross JNI. They are masked, as the script may see them.
+         * Such an error has no place in its text, so the host keeps the place beside it ([HostApi.failedCall]).
+         */
+        fun safe(fn: (Lua) -> Int) = guarded(
+            "host error",
+            { e -> host.redact(e.message ?: e.javaClass.simpleName) },
+            { l, text ->
+                host.failedCall = null
+                host.failedCall = l.caller()?.let { FailedCall(text, it) }
+            },
+            fn,
+        )
 
         fun Lua.global(name: String, fn: (Lua) -> Int) {
             push(safe(fn))
@@ -228,12 +256,12 @@ class LuaEngine : ScriptEngine {
         }
         lua.table(
             "http",
-            "get" to { l: Lua -> l.pushValue(host.httpGet(l.checkString(), l.mapArg(2))); 1 },
+            "get" to { l: Lua -> l.pushValue(host.httpGet(l.checkString("http.get"), l.mapArg(2))); 1 },
             // Reading nil as a number would give 0: never cached.
             "cached" to { l: Lua ->
                 l.pushValue(
                     host.httpCached(
-                        l.checkString(),
+                        l.checkString("http.cached"),
                         HostApi.cachedSeconds(if (l.isNumber(2)) l.toNumber(2) else null)
                     )
                 ); 1
@@ -253,7 +281,7 @@ class LuaEngine : ScriptEngine {
         lua.table(
             "clipboard",
             "get" to { l: Lua -> l.pushValue(host.clipboardGet()); 1 },
-            "set" to { l: Lua -> host.clipboardSet(l.checkString()); 0 },
+            "set" to { l: Lua -> host.clipboardSet(l.checkString("clipboard.set")); 0 },
         )
         lua.table(
             "device",
@@ -263,7 +291,7 @@ class LuaEngine : ScriptEngine {
             "unlocks" to { l: Lua -> l.pushValue(host.unlocks(l.args().firstOrNull())); 1 },
             "unlockLimit" to { l: Lua -> l.pushValue(host.unlockLimit()); 1 },
             "dnd" to { l: Lua -> l.pushValue(host.dnd()); 1 },
-            "setDnd" to { l: Lua -> l.push(host.setDnd(l.checkString())); 1 },
+            "setDnd" to { l: Lua -> l.push(host.setDnd(l.checkString("device.setDnd"))); 1 },
             "work" to { l: Lua -> l.pushValue(host.work()); 1 },
             "setWork" to { l: Lua ->
                 val on = when (l.type(1)) {
@@ -290,7 +318,7 @@ class LuaEngine : ScriptEngine {
         lua.table(
             "shader",
             "give" to { l: Lua -> host.shaderGive(l.str(1).orEmpty(), l.args().getOrNull(1)); 0 },
-            "play" to { l: Lua -> host.shaderPlay(l.checkString(), l.args().getOrNull(1)); 0 },
+            "play" to { l: Lua -> host.shaderPlay(l.checkString("shader.play"), l.args().getOrNull(1)); 0 },
             "redraw" to { l: Lua -> host.shaderRedraw(); 0 },
             // { file, size }, or nil and the reason.
             "picture" to { l: Lua -> host.shaderPicture(l.mapArg(1)).let { (made, why) -> l.pushValue(made); l.pushValue(why) }; 2 },
@@ -306,9 +334,9 @@ class LuaEngine : ScriptEngine {
         lua.table(
             "notifications",
             "recent" to { l: Lua -> l.pushValue(host.notificationsRecent(l.args().firstOrNull())); 1 })
-        lua.table("launcher", "run" to { l: Lua -> l.push(host.runCommand(l.checkString())); 1 })
+        lua.table("launcher", "run" to { l: Lua -> l.push(host.runCommand(l.checkString("launcher.run"))); 1 })
         // termux.run(line, { timeout = 30 }): it waits for Termux, and gives { stdout, stderr, code }.
-        lua.table("termux", "run" to { l: Lua -> l.pushValue(host.termuxRun(l.checkString(), l.mapArg(2))); 1 })
+        lua.table("termux", "run" to { l: Lua -> l.pushValue(host.termuxRun(l.checkString("termux.run"), l.mapArg(2))); 1 })
         // The whole backup, once a run: as one string, as a zip, or as the files of the zip. It waits for home to make it.
         lua.table(
             "backup",
@@ -319,11 +347,11 @@ class LuaEngine : ScriptEngine {
         // The plugin's own SQLite database (RunDb). A list of values goes with its numbers as they are, and with its nils.
         lua.table(
             "db",
-            "query" to { l: Lua -> l.pushValue(host.dbQuery(l.checkString(), l.values(2, "db.query"), pad = true)); 1 },
-            "exec" to { l: Lua -> l.pushValue(host.dbExec(l.checkString(), l.values(2, "db.exec"), pad = true)); 1 },
-            "batch" to { l: Lua -> l.push(host.dbBatch(l.checkString(), l.rows(2), pad = true)); 1 },
+            "query" to { l: Lua -> l.pushValue(host.dbQuery(l.checkString("db.query"), l.values(2, "db.query"), pad = true)); 1 },
+            "exec" to { l: Lua -> l.pushValue(host.dbExec(l.checkString("db.exec"), l.values(2, "db.exec"), pad = true)); 1 },
+            "batch" to { l: Lua -> l.push(host.dbBatch(l.checkString("db.batch"), l.rows(2), pad = true)); 1 },
             // The prelude puts these steps around the script's function: db.transaction(fn).
-            "transaction" to { l: Lua -> host.dbTransaction(l.checkString()); 0 },
+            "transaction" to { l: Lua -> host.dbTransaction(l.checkString("db.transaction")); 0 },
             "size" to { l: Lua -> l.push(host.dbSize()); 1 },
             "export" to { l: Lua -> l.push(host.dbExport(l.args().firstOrNull())); 1 },
         )
@@ -338,9 +366,9 @@ class LuaEngine : ScriptEngine {
         lua.table(
             "files",
             "list" to { l: Lua -> l.pushValue(host.filesList()); 1 },
-            "read" to { l: Lua -> l.push(host.filesRead(l.checkString())); 1 },
-            "write" to { l: Lua -> host.filesWrite(l.checkString(), l.str(2)); 0 },
-            "delete" to { l: Lua -> l.push(host.filesDelete(l.checkString())); 1 },
+            "read" to { l: Lua -> l.push(host.filesRead(l.checkString("files.read"))); 1 },
+            "write" to { l: Lua -> host.filesWrite(l.checkString("files.write"), l.str(2)); 0 },
+            "delete" to { l: Lua -> l.push(host.filesDelete(l.checkString("files.delete"))); 1 },
             "zip" to { l: Lua -> l.args().let { a -> l.push(host.filesZip(a.getOrNull(0), a.getOrNull(1))) }; 1 },
         )
         lua.table(
@@ -349,7 +377,7 @@ class LuaEngine : ScriptEngine {
         )
         // form.error(message, field?): in a form's run it refuses the values, elsewhere it logs an error line. It returns nothing.
         lua.table("form", "error" to { l: Lua -> host.formError(l.str(1).orEmpty(), l.str(2)); 0 })
-        lua.table("web", "open" to { l: Lua -> l.push(host.webOpen(l.checkString())); 1 })
+        lua.table("web", "open" to { l: Lua -> l.push(host.webOpen(l.checkString("web.open"))); 1 })
         // Your own lists, each behind the `@uses` item of its name ([HostData]). One HostData for the run: it counts the todos the run changes.
         val data = HostData(host.context, host::may, host::live, host::logError, host.eventChain, host.sample)
         lua.table(
@@ -395,15 +423,15 @@ class LuaEngine : ScriptEngine {
         }
         lua.table(
             "rss",
-            "fetch" to { l: Lua -> l.pushValue(host.rssFetch(l.checkString())); 1 },
-            "fresh" to { l: Lua -> l.pushValue(host.rssFresh(l.checkString())); 1 },
-            "parse" to { l: Lua -> l.pushValue(host.rssParse(l.checkString())); 1 },
+            "fetch" to { l: Lua -> l.pushValue(host.rssFetch(l.checkString("rss.fetch"))); 1 },
+            "fresh" to { l: Lua -> l.pushValue(host.rssFresh(l.checkString("rss.fresh"))); 1 },
+            "parse" to { l: Lua -> l.pushValue(host.rssParse(l.checkString("rss.parse"))); 1 },
         )
         lua.table(
             "store",
-            "get" to { l: Lua -> l.pushValue(host.storeGet(l.checkString())); 1 },
+            "get" to { l: Lua -> l.pushValue(host.storeGet(l.checkString("store.get"))); 1 },
             // A boolean or a table is stored as text (true, JSON), not dropped as nil.
-            "set" to { l: Lua -> host.storeSet(l.checkString(), l.str(2)); 0 },
+            "set" to { l: Lua -> host.storeSet(l.checkString("store.set"), l.str(2)); 0 },
         )
         lua.table(
             "md",
@@ -470,11 +498,11 @@ class LuaEngine : ScriptEngine {
         )
         lua.table(
             "secrets",
-            "get" to { l: Lua -> l.pushValue(host.secretGet(l.checkString())); 1 },
+            "get" to { l: Lua -> l.pushValue(host.secretGet(l.checkString("secrets.get"))); 1 },
         )
         lua.table(
             "json",
-            "decode" to { l: Lua -> l.pushValue(Json.decode(l.checkString())); 1 },
+            "decode" to { l: Lua -> l.pushValue(Json.decode(l.checkString("json.decode"))); 1 },
             "encode" to { l: Lua -> l.push(Json.stringify(Json.normalizeLua(l.valueAt(1)))); 1 },
         )
     }
@@ -498,8 +526,9 @@ class LuaEngine : ScriptEngine {
         else -> toString(index)
     }
 
-    private fun Lua.checkString(): String =
-        toString(1) ?: throw IllegalArgumentException("argument #1 must be a string")
+    /** The first argument of [call] as text. A number counts as text, as in Lua. */
+    private fun Lua.checkString(call: String): String =
+        toString(1) ?: throw IllegalArgumentException("$call: argument #1 must be a string")
 
     /** `fmt.<style>(text)`: the text with [style] applied. */
     private fun Lua.styled(style: StyledText.Style) {
@@ -712,6 +741,21 @@ class LuaEngine : ScriptEngine {
               return e
             end
 
+            -- Where the plugin's code called the host function that fails, for [LuaEngine.caller]. Levels: 1 is this function,
+            -- 2 the host function, 3 what called it: the plugin, or code of Kolahal's that it called, such as log's. files has
+            -- the name of each of the plugin's own files by its source; it is filled below.
+            local files = {}
+            local function where()
+              local level = 3
+              while true do
+                local at = getinfo(level, "Sl")
+                if not at then return nil end
+                local file = files[at.source]
+                if file and at.currentline > 0 then return sformat("%s:%d:", file, at.currentline) end
+                level = level + 1
+              end
+            end
+
             -- Sandbox
             -- A Java object that ever reached the script (none should) can do nothing: its metatables
             -- keep only what frees it (__gc), and can't be read. The host functions are C closures
@@ -719,6 +763,7 @@ class LuaEngine : ScriptEngine {
             do
               local registry = debug.getregistry()
               registry["kolahal.date"], registry["kolahal.dateerror"] = os.date, dateerror
+              registry["kolahal.where"] = where
               for _, kind in ipairs({ "__jobject__", "__jclass__", "__jarray__" }) do
                 local mt = registry[kind]
                 if type(mt) == "table" then
@@ -815,6 +860,7 @@ class LuaEngine : ScriptEngine {
 
             local src, name = __kolahal_src, __kolahal_name
             __kolahal_check, __kolahal_src, __kolahal_name = nil, nil, nil
+            files["=" .. name] = name
 
             -- require("forecast"), for a script with an `@modules` line: runs the module's code in this same sandbox, once,
             -- and returns its value each time. It only looks its name up in the texts the run was given: there is no path,
@@ -822,6 +868,9 @@ class LuaEngine : ScriptEngine {
             local modules = __kolahal_modules
             __kolahal_modules = nil
             if modules then
+              -- What an error calls a module: its name, or modules/ and its name when it has the plugin's.
+              local function label(module) return module == name and "modules/" .. module or module end
+              for module in next, modules do files["=" .. label(module)] = label(module) end
               local done, opening, chain = {}, {}, {}
               -- Raises [text] with the place of the require. `return require("x")` is a tail call, which leaves no place: the
               -- next one is in this code, and says nothing.
@@ -852,7 +901,7 @@ class LuaEngine : ScriptEngine {
                   fail("modules require each other in a circle: " .. concat(names, ", ") .. ", " .. module)
                 end
                 opening[module], chain[#chain + 1] = running(), module
-                local fn, err = realload(code, "=" .. (module == name and "modules/" .. module or module), "t")
+                local fn, err = realload(code, "=" .. label(module), "t")
                 local res = fn and pack(rawpcall(fn)) or { false, err }
                 opening[module] = nil
                 for i = #chain, 1, -1 do

@@ -203,6 +203,13 @@ class HostApi(
     var stoppedBy: RunStop? = null
         private set
 
+    /**
+     * The call of this API that failed last in Lua code, with its place: the error's text has none ([LuaEngine]). It stays
+     * after the plugin caught the error, so it counts only for an error with the same text ([placed]).
+     */
+    @Volatile
+    internal var failedCall: FailedCall? = null
+
     /** Records that the run's time was up. Lua's hook calls this as it stops the run, and so do host calls that wait. */
     fun stopForTimeout() {
         stoppedBy = RunStop.Timeout
@@ -1211,7 +1218,7 @@ class HostApi(
      * in a file ([Save]), and `file` sends one.
      */
     fun httpRequest(opts: Map<*, *>): Map<String, Any?> = httpRequest(
-        url = opts["url"]?.toString() ?: throw IllegalArgumentException("url is required"),
+        url = opts["url"]?.toString() ?: throw IllegalArgumentException("http.request: url is required"),
         method = opts["method"]?.toString() ?: "GET",
         body = opts["body"]?.let { it as? String ?: Json.stringify(it) },
         bodyIsJson = opts["body"].let { it != null && it !is String },

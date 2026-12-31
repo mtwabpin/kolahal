@@ -190,6 +190,19 @@ private fun position(name: String, modules: Collection<String>) =
 private fun names(name: String, modules: Collection<String>) =
     (modules.map { ScriptEngine.moduleLabel(it, name) } + name).joinToString("|", "(?:", ")") { Regex.escape(it) }
 
+/**
+ * A call of Kolahal's that failed in Lua code: [message] is the error's text, as the script gets it from `pcall`, and
+ * [place] is where its code made the call, as Lua's own errors start with it: `hn:12:`. The text itself names no place.
+ */
+internal data class FailedCall(val message: String, val place: String)
+
+/**
+ * The text of the [error] that ended a run, with the place of [failed] in front when it is that call's error. A script can
+ * catch one error and end in another, so the texts are compared.
+ */
+internal fun placed(error: String, failed: FailedCall?): String =
+    if (failed != null && failed.message == error) "${failed.place} $error" else error
+
 /** Where in a script's code an error happened: in the module [module], by its label, or in the main file when null. */
 internal data class ErrorPlace(val module: String?, val line: Int) {
     override fun toString() = if (module == null) "$line" else "$module:$line"
