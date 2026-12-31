@@ -353,7 +353,7 @@ object Shaders {
     }
 
     /**
-     * Turns shader [name] on, also one that was turned off for being slow. Returns why it can't be
+     * Turns shader [name] on, also one that was turned off because Kolahal stopped. Returns why it can't be
      * used, and then the one that is on stays; null when it is on. Not on the main thread: it compiles.
      */
     fun use(context: Context, name: String): String? {

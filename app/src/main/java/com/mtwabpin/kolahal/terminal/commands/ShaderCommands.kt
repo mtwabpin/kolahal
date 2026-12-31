@@ -38,7 +38,7 @@ import kotlin.math.roundToInt
  * - `shader` lists them; `shader <name>` (or `use`) turns one on, if it compiles: the one that is on
  *   stays when it doesn't.
  * - `shader off` always works: the prompt takes the keys even when nothing can be read. `shader on`
- *   turns the last one on again, also after it was turned off for being slow.
+ *   turns the last one on again, also after it was turned off because Kolahal stopped.
  * - `set` changes a shader's parameters and `reset` puts them back ([ShaderParam]). How much its picture gives way to the
  *   newest lines isn't one of them: it is the setting `screen.shader-fade` ([saysFade]).
  * - `follow` makes a parameter follow a value, and `values` lists the values ([ShaderValues]).

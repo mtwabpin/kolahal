@@ -178,7 +178,7 @@ class ConfigCommands(context: Context, private val ui: TerminalUi) : CommandGrou
             if (key == Keys.THEME && MaterialYou.isOne(conf[Keys.THEME]) && !MaterialYou.supported) info(
                 MaterialYou.note(conf[Keys.THEME])
             )
-            // A shader turned off for being slow may be tried again, as with `shader on`.
+            // A shader that was turned off because Kolahal stopped may be tried again, as with `shader on`.
             if (key == Keys.SCREEN_SHADER && conf[Keys.SCREEN_SHADER] != ShaderCatalog.OFF) {
                 ShaderSafety.get(context).turnedOn()
                 if (!Shaders.supported) info("${Shaders.NEEDS}\nNothing is drawn on this phone")
