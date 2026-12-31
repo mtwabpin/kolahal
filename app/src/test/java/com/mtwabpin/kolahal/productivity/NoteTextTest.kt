@@ -68,6 +68,29 @@ class NoteTextTest {
     }
 
     @Test
+    fun aChecklistItemAsATitleHasItsBox() {
+        assertEquals("☐ oat milk", NoteText.rowTitle("- [ ] oat milk\n- [x] eggs"))
+        assertEquals("☑ eggs", NoteText.rowTitle("\n- [x] eggs\n- [ ] oat milk"))
+        assertEquals("- bread", NoteText.rowTitle("- bread"))
+    }
+
+    /**
+     * A row is drawn often, and a note may hold 150,000 characters: its title and preview are those of its first lines, and
+     * come without a look at the rest. Reading all of it 100,000 times would take minutes.
+     */
+    @Test(timeout = 20_000)
+    fun aLongNotesRowReadsOnlyItsFirstLines() {
+        val top = "- [ ] Plan\na\n\nb\nc\nd\n"
+        val long = top + "one more line\n".repeat(10_700)
+        repeat(100_000) {
+            NoteText.rowTitle(long)
+            NoteText.preview(long)
+        }
+        assertEquals("☐ Plan", NoteText.rowTitle(long))
+        assertEquals(NoteText.Preview(plain("a", "b", "c", "d…"), 1), NoteText.preview(long))
+    }
+
+    @Test
     fun aPreviewShowsListItemsByKindWithoutTheirMarkers() {
         val lines = NoteText.preview("Plan\n- [ ] oat milk\n- [x] eggs\n- bread\n3. call").lines
         assertEquals(

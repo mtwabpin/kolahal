@@ -261,8 +261,7 @@ private fun NoteRow(
     modifier: Modifier,
     actions: NoteActions,
 ) {
-    // A checklist item as its title: ☐ and ☑.
-    val title = NoteText.rowTitle(NoteLists.withBoxes(note.text))
+    val title = remember(note.text) { NoteText.rowTitle(note.text) }
     val preview = remember(note.text) { NoteText.preview(note.text) }
     var menu by remember { mutableStateOf(false) }
     Box(modifier) {

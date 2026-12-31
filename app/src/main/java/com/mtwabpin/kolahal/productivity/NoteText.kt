@@ -24,10 +24,11 @@ object NoteText {
 
     /**
      * A row's title: the first line with words, so a note whose title line is empty still shows
-     * something, and [preview] the lines after it.
+     * something, and [preview] the lines after it. A checklist item has its box, ☐ or ☑. A long note
+     * isn't read past that line.
      */
     fun rowTitle(text: String): String =
-        text.lineSequence().firstOrNull { it.isNotBlank() }?.trim().orEmpty()
+        text.lineSequence().firstOrNull { it.isNotBlank() }?.let(NoteLists::withBoxes)?.trim().orEmpty()
 
     /**
      * One line of a row's preview: its [words], without a list item's marker. [kind] is the item's
@@ -51,13 +52,14 @@ object NoteText {
      * What a row shows under its title ([rowTitle]): the lines after it, each list item as an item,
      * up to [max]. Blank lines are left out. A note with more lines than that ends the last one
      * shown with `…`. One or two lines may wrap to two rows each, more lines keep to one row each,
-     * so a preview is at most four rows tall. No lines for a title alone.
+     * so a preview is at most four rows tall. No lines for a title alone. A long note is read only as
+     * far as its preview needs.
      */
     fun preview(text: String, max: Int = PREVIEW_LINES): Preview {
-        val all = text.lines()
-        val first = all.indexOfFirst { it.isNotBlank() }
-        if (first < 0) return Preview(emptyList(), 0)
-        val rest = all.drop(first + 1).filter { it.isNotBlank() }
+        // The title, the lines shown, and one more that says whether there are others.
+        val first = text.lineSequence().filter { it.isNotBlank() }.take(max + 2).toList()
+        if (first.isEmpty()) return Preview(emptyList(), 0)
+        val rest = first.drop(1)
         val shown = rest.take(max).map { line ->
             NoteLists.item(line, 0, line.length)
                 ?.let { PreviewLine(line.substring(it.markerEnd).trim(), it.kind, it.number, it.checked) }
