@@ -17,6 +17,7 @@
 #   nothing a test does is kept, on the host's GPU (-gpu host). It stops the ones it started, unless --keep.
 # - On an emulator it didn't start (left by --keep, or started by hand) the app's data is cleared
 #   first: what an earlier run, or use by hand, left there makes tests skip.
+# - It takes away the PIN that KeystoreWrapperTest gives the emulator, if a run was killed before the test did.
 # - It warns when an emulator draws in software: the shader tests that time a one-off fail there.
 # - Window animations are off, as in Gradle's runs (testOptions.animationsDisabled).
 # - It says how many tests were skipped (an assumption that didn't hold) and names them: Android
@@ -33,6 +34,8 @@ TEST_PACKAGE=$APP_PACKAGE.test
 RUNNER=androidx.test.runner.AndroidJUnitRunner
 PICTURE_TOOL=com.mtwabpin.kolahal.PictureTool
 NIGHT_TEST=com.mtwabpin.kolahal.night.NightTest
+# KeystoreWrapperTest's PIN: change both together.
+TEST_PIN=4719
 OUT=app/build/device-tests
 
 emulators=""
@@ -45,7 +48,7 @@ while [ $# -gt 0 ]; do
     --class) classes=$2; shift 2 ;;
     --keep) keep=true; shift ;;
     --arg) extra+=(-e "${2%%=*}" "${2#*=}"); shift 2 ;;
-    -h|--help) sed -n '2,24p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,25p' "$0"; exit 0 ;;
     *) echo "Unknown option $1 (see --help)" >&2; exit 2 ;;
   esac
 done
@@ -131,6 +134,14 @@ if [ ${#software[@]} -gt 0 ]; then
   echo "Warning: ${software[*]} draws in software, so shader tests will be slow and timing tests can fail." >&2
   echo "  Start the emulator with -gpu host." >&2
 fi
+
+# A PIN left by a killed run is in the AVD's own data when that run wrote there, so an emulator started here can have it
+# too. Another PIN stays.
+for s in "${serials[@]}"; do
+  if "$ADB" -s "$s" shell locksettings clear --old "$TEST_PIN" 2>/dev/null | grep -q 'credential cleared'; then
+    echo "$s still had the PIN of a run that was killed: taken away."
+  fi
+done
 
 echo "Installing on ${serials[*]}…"
 # Wait for these installs only: a plain `wait` would also wait for the emulators started above.

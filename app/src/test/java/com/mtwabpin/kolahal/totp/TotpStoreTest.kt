@@ -267,6 +267,31 @@ class TotpStoreTest {
         assertThrows(Exception::class.java) { TotpVault.decode(byteArrayOf(0, 0, 0, 9)) }
     }
 
+    /**
+     * The accounts file as phones have it, byte for byte. The accounts are in no backup, so a version that can't read
+     * this file loses them. A new form gets a number of its own, and its own bytes here, and these are read all the same.
+     */
+    @Test
+    fun theStoredFileIsReadByEveryVersion() {
+        val accounts = listOf(
+            TotpAccount("1", "Site", "user@example.com", secret),
+            TotpAccount("2", "Café ☕", "", secret, TotpAlgorithm.SHA256, 8, 60),
+        )
+        // Form 1 and two accounts; each is its id, issuer, name, algorithm, digits, period and secret.
+        val form1 = "0000000100000002" +
+            "000131000453697465001075736572406578616d706c652e636f6d000453484131000000060000001e000000143132333435363738393031323334353637383930" +
+            "0001320009436166c3a920e2989500000006534841323536000000080000003c000000143132333435363738393031323334353637383930"
+        assertEquals(accounts, TotpVault.decode(form1.hexToByteArray()))
+
+        // The same bytes sealed, with the bytes 0 to 31 as the vault key: the IV, what it seals, the tag.
+        val sealed = "a0a1a2a3a4a5a6a7a8a9aaab" +
+            "e6187c2c45cb02bd6264b6d30329a9aa15ac4965e1d2302cf97647eb0fc7102fb1192affab711b7c6e9c04c80f7a83f9591b464876e1284d756b3d69" +
+            "9c49b581868fb15a0692dcd9c4e2fe2a8fc78fdbabc8028427590c7aee7538c9f9db7fa1b9842bab0bae8f9ba2db065091b9df1b10655799e60cab0d" +
+            "1dfcea918262ca74f5f2d0ce4a4da40a40009e65d104dfa848"
+        files.map[TotpStore.ACCOUNTS_FILE] = sealed.hexToByteArray()
+        assertEquals(accounts, TotpVault(ByteArray(TotpStore.KEY_BYTES) { it.toByte() }, files, java.security.SecureRandom()).list())
+    }
+
     /** Whatever an account can hold is read back: the longest secret and names, and the most accounts. */
     @Test
     fun theLimitsMatchOnTheWayInAndOut() {
