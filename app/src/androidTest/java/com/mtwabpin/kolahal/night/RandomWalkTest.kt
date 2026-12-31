@@ -33,6 +33,7 @@ import com.mtwabpin.kolahal.productivity.TodoStore
 import com.mtwabpin.kolahal.resumedNow
 import com.mtwabpin.kolahal.shell
 import com.mtwabpin.kolahal.ui.PagesActivity
+import com.mtwabpin.kolahal.ui.PluginPageActivity
 import com.mtwabpin.kolahal.widgets.WidgetHost
 import com.mtwabpin.kolahal.widgets.WidgetSize
 import org.junit.Rule
@@ -264,6 +265,7 @@ class RandomWalkTest {
 
     private fun closeAll() {
         closeTasksOf(PagesActivity::class.java)
+        closeTasksOf(PluginPageActivity::class.java)
         closeTasksOf(MainActivity::class.java)
         SystemClock.sleep(500)
     }

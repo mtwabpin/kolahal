@@ -6,7 +6,7 @@ import com.mtwabpin.kolahal.data.takeWhole
 import com.mtwabpin.kolahal.script.Json
 
 /**
- * A plugin's page (`page.show`), in the pages' window: a title, an optional [subtitle] line, a
+ * A plugin's page (`page.show`), in the plugin's own window: a title, an optional [subtitle] line, a
  * column of [cards] at full width, and one row of [buttons] at the bottom.
  * - [refresh]: the args of the run that shows the page again (Refresh in the title row, a drag
  *   down at its top, and one run by itself when an old page comes back); null for a page without.

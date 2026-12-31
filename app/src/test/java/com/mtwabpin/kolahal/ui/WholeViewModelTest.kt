@@ -10,7 +10,7 @@ import org.junit.Test
  * of it, which starts the media listener, a receiver and the log's reload, though most use five things of it or fewer.
  *
  * [TODAY] has the files that did on 28 December 2026. A new file takes what it needs: a value, a function, or one of the view model's
- * helpers (`vm.scriptActions`). When a file here no longer takes it, take the file off the list, so that it stays so.
+ * helpers (`vm.scriptActions`). An activity whose window shares the view model holds all of it, so it is here too. When a file here no longer takes it, take the file off the list, so that it stays so.
  */
 class WholeViewModelTest {
     private companion object {
@@ -34,6 +34,7 @@ class WholeViewModelTest {
             onboarding/TourPreviews.kt
             PagesActivity.kt
             PagesContent.kt
+            PluginPageActivity.kt
             scripts/GetMoreScreen.kt
             scripts/PluginDataScreen.kt
             scripts/ScriptCompare.kt

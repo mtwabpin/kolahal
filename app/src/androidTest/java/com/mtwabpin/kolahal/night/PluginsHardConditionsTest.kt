@@ -207,9 +207,9 @@ class PluginsHardConditionsTest {
         val checks = PageChecks(findings, net)
         for ((name, page) in pages) for (look in Look.asked()) {
             InstrumentationRegistry.getInstrumentation().runOnMainSync {
-                vm.pluginPage.value = PluginPageState(PREFIX + name, "", page, shownAt = System.currentTimeMillis())
+                vm.pluginPage(PREFIX + name).value = PluginPageState(PREFIX + name, "", page, shownAt = System.currentTimeMillis())
             }
-            checks.check("the page of $name", look) { PluginPageScreen(vm) }
+            checks.check("the page of $name", look) { PluginPageScreen(vm, PREFIX + name) }
         }
     }
 

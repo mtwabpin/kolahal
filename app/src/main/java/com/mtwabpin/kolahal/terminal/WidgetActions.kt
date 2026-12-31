@@ -255,7 +255,7 @@ class WidgetActions internal constructor(
         fun openForm(request: FormRequest)
 
         /**
-         * Opens [script]'s page in the pages' window, loading, for a tap or a menu's entry with
+         * Opens [script]'s page in its window, loading, for a tap or a menu's entry with
          * `page = "plugin"` on the widget [widget] ([WidgetRef.id]); the run with [args] fills it, and the page's taps are for that
          * widget too. Nothing opens while the plugin's page is switched off ([WidgetScript.pageOn]):
          * the run then writes to the log. Returns whether the page opened.

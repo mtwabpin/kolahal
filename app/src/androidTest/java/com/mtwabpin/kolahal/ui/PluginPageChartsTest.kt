@@ -69,6 +69,9 @@ class PluginPageChartsTest {
     private val scripts = ScriptRepository.get(context)
     private val made = mutableListOf<Long>()
 
+    /** The plugin whose page the test opens: the one it made last. */
+    private var open = ""
+
     /**
      * A page with a week of screen time as bars, a name and words for each day. A tap on the card
      * would run the plugin with "tapped", which the subtitle then says.
@@ -103,6 +106,7 @@ class PluginPageChartsTest {
     /** A plugin of [name], deleted after the test. One a killed run left behind goes first. */
     private fun script(name: String, code: String): Script {
         scripts.byName(name)?.let { scripts.delete(it.id) }
+        open = name
         return scripts.create(name, ScriptLang.LUA, code).also { made += it.id }
     }
 
@@ -116,7 +120,7 @@ class PluginPageChartsTest {
 
     private fun subtitle(vm: TerminalViewModel): String? {
         var s: String? = null
-        instrumentation.runOnMainSync { s = vm.pluginPage.value?.page?.subtitle }
+        instrumentation.runOnMainSync { s = vm.pluginPage(open).value?.page?.subtitle }
         return s
     }
 
@@ -132,7 +136,7 @@ class PluginPageChartsTest {
     /** `gui <name>` with the plugin [name], waiting for its chart's plot. */
     private fun openPage(vm: TerminalViewModel, name: String) {
         vm.runCommand("gui $name")
-        resumed(PagesActivity::class.java)
+        resumed(PluginPageActivity::class.java)
         waitUntil("the run fills the page", 30_000) { subtitle(vm) == "none" }
         waitUntil("the plot shows") { compose.onAllNodesWithTag(CHART_PLOT_TAG).fetchSemanticsNodes().isNotEmpty() }
     }

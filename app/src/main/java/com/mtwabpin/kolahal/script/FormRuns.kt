@@ -46,7 +46,10 @@ data class FormRequest(
     val page: Boolean = false,
     val toPage: Boolean = false,
     val toLog: Boolean = false,
-)
+) {
+    /** Asked on a plugin's page, in that plugin's window. */
+    val onPage: Boolean get() = event["name"] == PluginPages.EVENT
+}
 
 /**
  * Runs a script for a form that was saved, and waits for the run's answer, so the open sheet can close

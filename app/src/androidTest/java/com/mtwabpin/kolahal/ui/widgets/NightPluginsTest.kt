@@ -754,7 +754,7 @@ class NightPluginsTest {
                                     drawLayer(drawn)
                                 }
                                 .background(Term.bg)
-                        ) { PluginPageScreen(shot.vm) }
+                        ) { PluginPageScreen(shot.vm, shot.state.script) }
                     }
                 }
             }
@@ -800,7 +800,7 @@ class NightPluginsTest {
         if (!eventually(1_000) { compose.activity.hasWindowFocus() }) tasksOf(ComponentActivity::class.java).forEach { it.moveToFront() }
         compose.runOnUiThread {
             Term.palette = Palettes.named(Keys.THEME.default, dark = shot.variant.dark)
-            if (shot is Shot.Page) shot.vm.pluginPage.value = shot.state
+            if (shot is Shot.Page) shot.vm.pluginPage(shot.state.script).value = shot.state
             shown = shot
         }
         // Long enough for a wave to grow and a card to fade in.

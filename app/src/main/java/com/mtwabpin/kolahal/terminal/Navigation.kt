@@ -10,14 +10,16 @@ import kotlinx.coroutines.flow.asStateFlow
  * Which page is open, and the way back from it. The view model holds one as `navigation`. Its own
  * [openScreen], [closeScreen] and the rest hand over to it.
  *
- * Kolahal shows its screens in two windows:
+ * Kolahal shows its screens in these windows:
  * - home's (MainActivity): the log, the widgets pages and the Assistant ([Screen.TERMINAL]), and
  *   Arrange widgets ([Screen.WIDGETS]);
  * - the pages' window (PagesActivity), a task of its own with its own card in Recents: every other
- *   screen, with its own back stack ([page]).
+ *   screen, with its own back stack ([page]);
+ * - a window for each plugin's page (PluginPageActivity), a task of its own too. What it shows is
+ *   [PluginWindows]'; navigation knows only that it is in front.
  *
- * [front] says which of the two is in front, as navigation last moved it or as Android last showed
- * it (each window reports itself when it resumes). [screen] is what the window in front shows.
+ * [front] says which of them is in front, as navigation last moved it or as Android last showed
+ * it (each window reports itself when it comes to the front). [screen] is what the window in front shows.
  * When a window has to come up, go behind or close, [windowAsk] says so, and the window that can do
  * it takes the ask ([takeWindowAsk]).
  */
@@ -43,8 +45,17 @@ class Navigation(private val host: Host) {
         fun hasSharedSources(): Boolean
     }
 
-    /** One of Kolahal's two windows. */
-    enum class Window { HOME, PAGES }
+    /** One of the windows that share the view model. */
+    sealed interface Window {
+        /** Home's. */
+        data object HOME : Window
+
+        /** The pages'. */
+        data object PAGES : Window
+
+        /** The window of the plugin [script]'s page ([PluginWindows]). */
+        data class Plugin(val script: String) : Window
+    }
 
     /** What navigation needs a window to do ([windowAsk]). */
     enum class WindowAsk {
@@ -85,7 +96,7 @@ class Navigation(private val host: Host) {
     /** Arrange widgets was opened from a page: its Back brings the pages' window back. */
     private var arrangeFromPages = false
 
-    private var frontWindow = Window.HOME
+    private var frontWindow: Window = Window.HOME
     private var stackNumber = 0
 
     private val _screen = MutableStateFlow(Screen.TERMINAL)
@@ -103,7 +114,7 @@ class Navigation(private val host: Host) {
     /** The page the pages' window shows. Null while that window is closed. */
     val page: StateFlow<Shown?> = _page.asStateFlow()
 
-    private val _front = MutableStateFlow(Window.HOME)
+    private val _front = MutableStateFlow<Window>(Window.HOME)
 
     /** The window in front. */
     val front: StateFlow<Window> = _front.asStateFlow()
@@ -134,11 +145,15 @@ class Navigation(private val host: Host) {
      */
     private fun publish() {
         val top = pages.lastOrNull()
-        if (top == null) frontWindow = Window.HOME
+        if (top == null && frontWindow == Window.PAGES) frontWindow = Window.HOME
         _homeScreen.value = home
         _page.value = top?.let { Shown(it.screen, stackNumber) }
         _front.value = frontWindow
-        _screen.value = if (frontWindow == Window.PAGES && top != null) top.screen else home
+        _screen.value = when (frontWindow) {
+            Window.HOME -> home
+            Window.PAGES -> top?.screen ?: home
+            is Window.Plugin -> Screen.PLUGIN_PAGE
+        }
         asked?.let {
             asked = null
             _windowAsk.value = it
@@ -157,7 +172,9 @@ class Navigation(private val host: Host) {
             when (screen) {
                 // The log: the pages' window closes, and home forgets Arrange widgets.
                 Screen.TERMINAL -> {
-                    if (pages.isNotEmpty()) {
+                    // From a plugin's window home comes up over it, and the pages' window stays as it is.
+                    if (frontWindow is Window.Plugin) ask(WindowAsk.SHOW_HOME)
+                    else if (pages.isNotEmpty()) {
                         clearPages()
                         ask(WindowAsk.CLOSE_PAGES)
                     }
@@ -171,7 +188,10 @@ class Navigation(private val host: Host) {
                     if (frontWindow == Window.PAGES && pages.isNotEmpty()) {
                         arrangeFromPages = true
                         ask(WindowAsk.SHOW_HOME)
-                    } else if (home != Screen.WIDGETS) arrangeFromPages = false
+                    } else {
+                        if (home != Screen.WIDGETS) arrangeFromPages = false
+                        if (frontWindow is Window.Plugin) ask(WindowAsk.SHOW_HOME)
+                    }
                     home = Screen.WIDGETS
                     frontWindow = Window.HOME
                     move = ScreenMove.OPEN
@@ -261,12 +281,13 @@ class Navigation(private val host: Host) {
     /**
      * Back, in the window in front. On a page: the page it was opened from, home when home opened it,
      * and the window closes after its last page. On Arrange widgets: the page that opened it, or the log.
+     * A plugin's window has a Back of its own ([PluginPageRuns.left]).
      */
     fun closeScreen() {
         host.clearNotice()
         val shown = synchronized(lock) {
             if (frontWindow == Window.PAGES && pages.isNotEmpty()) closePage()
-            else if (home == Screen.WIDGETS) {
+            else if (frontWindow == Window.HOME && home == Screen.WIDGETS) {
                 home = Screen.TERMINAL
                 if (arrangeFromPages && pages.isNotEmpty()) {
                     frontWindow = Window.PAGES
@@ -360,6 +381,26 @@ class Navigation(private val host: Host) {
         }
     }
 
+    /** The window of the plugin [script]'s page is in front: it resumed, or it was touched beside another window. */
+    fun pluginInFront(script: String) {
+        synchronized(lock) {
+            frontWindow = Window.Plugin(script)
+            publish()
+        }
+    }
+
+    /**
+     * The window of the plugin [script]'s page closed for good. If nothing of Kolahal's came to the front since, home
+     * counts as in front: what is asked of a window then is home's to do.
+     */
+    fun pluginClosed(script: String) {
+        synchronized(lock) {
+            if (frontWindow != Window.Plugin(script)) return
+            frontWindow = Window.HOME
+            publish()
+        }
+    }
+
     /**
      * Brings the pages' window back over home, on the page it was left on. For the tour and Setup: Android goes to
      * home by itself when Kolahal is made the home app from there. Nothing when another page or none is open.
@@ -407,24 +448,21 @@ class Navigation(private val host: Host) {
 
     /**
      * Puts back the pages' stack that [savedPages] gave, when the window is built again in a new
-     * process, with [pluginPage], the plugin page kept with it. Without one (it was still loading, or
-     * can't be read), a plugin page is left out of the stack: it would show nothing. Nothing changes
-     * when the stack has pages already (the process lived on), or when [saved] names none. Returns
-     * whether it put them back.
+     * process. Nothing changes when the stack has pages already (the process lived on), or when
+     * [saved] names none. A plugin's page is left out: up to 1.27.0 it was one of these pages, and it
+     * has a window of its own now. Returns whether it put them back.
      */
-    fun restorePages(saved: List<String>, pluginPage: PluginPageState? = null): Boolean {
+    fun restorePages(saved: List<String>): Boolean {
         val entries = saved.mapNotNull { word ->
             val fromHome = word.substringBefore(DIRECT).endsWith(FROM_HOME)
             runCatching { Screen.valueOf(savedPageName(word)) }.getOrNull()
-                ?.takeIf { it != Screen.TERMINAL && it != Screen.WIDGETS }
-                ?.takeIf { it != Screen.PLUGIN_PAGE || pluginPage != null }
+                ?.takeIf { it != Screen.TERMINAL && it != Screen.WIDGETS && it != Screen.PLUGIN_PAGE }
                 ?.let { Entry(it, fromHome, direct = DIRECT in word, before = word.substringAfter(DIRECT, "").ifEmpty { null }) }
         }
         if (entries.isEmpty()) return false
         synchronized(lock) {
             if (pages.isNotEmpty()) return false
             pages.addAll(entries)
-            this.pluginPage.value = pluginPage
             stackNumber++
             move = ScreenMove.HOME
             publish()
@@ -482,28 +520,6 @@ class Navigation(private val host: Host) {
         widgetSettingsKey.value = key
         openScreen(Screen.WIDGET_SETTINGS)
     }
-
-    /**
-     * The plugin page the pages' window shows ([Screen.PLUGIN_PAGE]); null when there is none. The
-     * plugin's pages under it ([PluginPageState.under]) are one page of the pages' stack with it: Back
-     * through them is the plugin page's own ([PluginPageRuns.left]).
-     */
-    val pluginPage = mutableStateOf<PluginPageState?>(null)
-
-    /**
-     * Shows [state], a plugin's page, with the pages under it. On a plugin page already, it takes that
-     * page's place and its pages', so Back leaves it as one; otherwise it opens as a page does ([openScreen]).
-     */
-    fun openPluginPage(state: PluginPageState) {
-        pluginPage.value = state
-        openScreen(Screen.PLUGIN_PAGE)
-    }
-
-    /**
-     * Whether a plugin page is the pages' window's open page. That window may be behind home ([front]):
-     * a Home press leaves its pages there.
-     */
-    fun onPluginPage(): Boolean = synchronized(lock) { pages.lastOrNull()?.screen == Screen.PLUGIN_PAGE }
 
     /** The header module, as `header.left` names it, whose page is open ([Screen.HEADER_MODULE]). */
     val headerModule = mutableStateOf<String?>(null)

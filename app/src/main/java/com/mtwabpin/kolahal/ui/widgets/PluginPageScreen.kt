@@ -97,6 +97,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.terminal.CardMenu
 import com.mtwabpin.kolahal.terminal.GuiScreens
+import com.mtwabpin.kolahal.terminal.Navigation
 import com.mtwabpin.kolahal.terminal.PageAge
 import com.mtwabpin.kolahal.terminal.PluginPageState
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
@@ -177,8 +178,8 @@ internal object PageSaid {
 }
 
 /**
- * A plugin's page ([Screen.PLUGIN_PAGE][com.mtwabpin.kolahal.terminal.Screen.PLUGIN_PAGE]), in the
- * pages' window: what `page.show` gave ([com.mtwabpin.kolahal.widgets.PluginPage]).
+ * The page of the plugin [script], in its window ([com.mtwabpin.kolahal.ui.PluginPageActivity]): what `page.show`
+ * gave ([com.mtwabpin.kolahal.widgets.PluginPage]). [onClose] closes the window.
  * - The top bar has Back, the page's title and, under it, the plugin's title, before the page's
  *   subtitle ([PluginOwner.subtitle]); a plugin whose title reads as Kolahal's is named by its file
  *   there, and a page titled as its plugin, without a subtitle, has no line there until it is old. While the first run loads, the title is the plugin's. The bar folds as the cards scroll, and starts folded in a window under
@@ -211,7 +212,7 @@ internal object PageSaid {
  *   card: a second waits and runs, but one on previous, next or a view does nothing ([TerminalViewModel.pluginPageTap]).
  * - A run that ends without a page: on a page still loading, what it wrote to the log takes the
  *   loading indicator's place, and Try again the buttons' ([TerminalViewModel.pluginPageAgain]); on a
- *   page with its cards, a snackbar says its first line (the pages' window's notices).
+ *   page with its cards, a snackbar says its first line (the window's notices).
  * - The loading indicator cross-fades into the cards, or into what the run wrote. A run that
  *   changes the page leaves its bars, cards and buttons where they are and changes what is in them
  *   ([ChangesInPlace]); a card of another kind fades in over the one before. A card that comes or
@@ -226,20 +227,20 @@ internal object PageSaid {
  *   its title and subtitle are said ([PageSaid]). A page that changes by itself stays quiet.
  */
 @Composable
-internal fun PluginPageScreen(vm: TerminalViewModel) {
-    val state = vm.pluginPage.value
+internal fun PluginPageScreen(vm: TerminalViewModel, script: String, onClose: () -> Unit = {}) {
+    val state = vm.pluginPage(script).value
     // With a page under this one, or busy on the first page, Back is the page's: the page under comes
     // back, or the run the page waits for doesn't open it again.
-    PageBack(own = state?.busy == true || !state?.under.isNullOrEmpty()) { vm.leavePluginPage(state) }
+    PageBack(own = state?.busy == true || !state?.under.isNullOrEmpty()) { if (vm.leavePluginPage(state)) onClose() }
     // An old page with a refresh runs it once as it comes back to the front: its window returns from
     // Recents. (A page over it that closes runs it as Back takes that page away.) It shows as it was meanwhile.
     LifecycleEventEffect(Lifecycle.Event.ON_START) {
-        val shown = vm.pluginPage.value ?: return@LifecycleEventEffect
+        val shown = vm.pluginPage(script).value ?: return@LifecycleEventEffect
         if (PageAge.due(shown, System.currentTimeMillis())) shown.page?.refreshTap?.let { vm.pluginPageTap(shown, it) }
     }
     GuiTheme {
         // A run that ends without a page says its first line here, as the pages' window says its notices.
-        val snackbar = rememberNoticeSnackbar(vm)
+        val snackbar = rememberNoticeSnackbar(vm.pluginWindows.notice(script))
         // The plugin's pages by how deep each is, the one on top as it is now, the others as they were
         // last: the one Back took away draws itself from here while it goes.
         val depth = state?.under?.size ?: 0
@@ -247,14 +248,15 @@ internal fun PluginPageScreen(vm: TerminalViewModel) {
         state?.under?.forEachIndexed { i, under -> drawn[i] = under }
         if (state != null) drawn[depth] = state
         val surface = MaterialTheme.colorScheme.surface
-        val does = remember(vm) { WindowPageDoes(vm) }
+        val close by rememberUpdatedState(onClose)
+        val does = remember(vm) { WindowPageDoes(vm, close = { close() }) }
         PageStack(key = depth.toString(), depth = depth, under = { drawRect(surface) }) { key ->
             val at = key.toInt()
             val one = if (at == depth) state else drawn[at]
             val scripts by vm.widgetScripts.collectAsStateWithLifecycle()
-            PluginPageBody(does, one, one?.let { PluginOwner.title(it.script, scripts) }.orEmpty(), snackbar)
+            PluginPageBody(does, one, PluginOwner.title(script, scripts), snackbar)
         }
-        FormHost(vm)
+        FormHost(vm, Navigation.Window.Plugin(script))
     }
 }
 
@@ -267,7 +269,7 @@ internal fun PluginPageStill(state: PluginPageState, title: String) = GuiTheme {
     PluginPageBody(NoPageDoes, state, title, remember { SnackbarHostState() })
 }
 
-/** What a tap on a plugin's page does, for [PluginPageBody]: the pages' window's runs, or nothing for a picture. */
+/** What a tap on a plugin's page does, for [PluginPageBody]: its window's runs, or nothing for a picture. */
 private interface PageDoes {
     fun tap(state: PluginPageState, tap: WidgetTap)
     fun webTap(state: PluginPageState, tap: WidgetTap)
@@ -275,11 +277,13 @@ private interface PageDoes {
     fun leave(state: PluginPageState?)
 }
 
-private class WindowPageDoes(private val vm: TerminalViewModel) : PageDoes {
+private class WindowPageDoes(private val vm: TerminalViewModel, private val close: () -> Unit) : PageDoes {
     override fun tap(state: PluginPageState, tap: WidgetTap) = vm.pluginPageTap(state, tap)
     override fun webTap(state: PluginPageState, tap: WidgetTap) = vm.pluginPageWebTap(state, tap)
     override fun again(state: PluginPageState) = vm.pluginPageAgain(state)
-    override fun leave(state: PluginPageState?) = vm.leavePluginPage(state)
+    override fun leave(state: PluginPageState?) {
+        if (vm.leavePluginPage(state)) close()
+    }
 }
 
 private object NoPageDoes : PageDoes {
@@ -292,7 +296,7 @@ private object NoPageDoes : PageDoes {
 /**
  * One of a plugin's pages, [state], as [PluginPageScreen] draws it: its bars, its cards, its buttons
  * and the menu a long-press opens. Its taps are its own ([TerminalViewModel.pluginPageTap]): those on
- * a page going out do nothing. [plugin] is the plugin's title, [does] what its taps do, and [snackbar] the pages' window's notices.
+ * a page going out do nothing. [plugin] is the plugin's title, [does] what its taps do, and [snackbar] its window's notices.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -1322,6 +1326,13 @@ internal object PluginOwner {
     /** The plugin [name]'s title, as the Plugins tab shows it: its `@title`, else its name. [scripts] as the view model reads them. */
     fun title(name: String, scripts: Map<String, WidgetScript>?): String =
         scripts?.get(name)?.title?.takeIf { it.isNotBlank() } ?: name
+
+    /**
+     * The name of the plugin [name]'s window, on its card in Recents: its title, or its [name] when the title passes
+     * for one of Kolahal's screens.
+     */
+    fun window(name: String, scripts: Map<String, WidgetScript>?): String =
+        title(name, scripts).takeUnless(::passesForKolahal) ?: name
 
     /**
      * The line under a page's [title]: the [plugin]'s title, a middle dot and the page's [subtitle]

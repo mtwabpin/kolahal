@@ -1651,7 +1651,7 @@ class HostApi(
         private set
 
     /**
-     * `page.show{ title, subtitle, cards, buttons }`: the plugin's page, in the pages' window
+     * `page.show{ title, subtitle, cards, buttons }`: the plugin's page, in its own window
      * ([PageParser]). The run hands it over when it ends; a later call takes the place of an earlier.
      * - It is for a run you started, as [screenOpen] is: on a timer, an event or a refresh it is an
      *   error. The plugin sees those in its `event`.

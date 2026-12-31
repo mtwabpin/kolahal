@@ -105,7 +105,7 @@ class FullSceneTest {
         val page = PluginPage(
             title = "Scenes", cards = listOf(PageCard(spec, WidgetSize.S4X4)), next = PageTurn("Element ${n + 1}", "${n + 1}"),
         )
-        vm.pluginPage.value = PluginPageState(PLUGIN, "$n", page, shownAt = System.currentTimeMillis())
+        vm.pluginPage(PLUGIN).value = PluginPageState(PLUGIN, "$n", page, shownAt = System.currentTimeMillis())
     }
 
     private fun show(shader: String = "flat", tap: WidgetTap? = null, moves: Boolean = false) {
@@ -114,7 +114,7 @@ class FullSceneTest {
             KolahalTheme {
                 CompositionLocalProvider(
                     LocalShaderSources provides ShaderSources(phone = { ShaderClock.Phone(false, false, false, true, 100) }),
-                ) { PluginPageScreen(vm) }
+                ) { PluginPageScreen(vm, PLUGIN) }
             }
         }
     }
@@ -204,9 +204,9 @@ class FullSceneTest {
     fun aSwipeTurnsThePageUnderIt() {
         show()
         open()
-        val before = compose.runOnIdle { vm.pluginPage.value }
+        val before = compose.runOnIdle { vm.pluginPage(PLUGIN).value }
         full().performTouchInput { swipeLeft() }
-        compose.waitFor("the swipe ran nothing") { vm.pluginPage.value !== before }
+        compose.waitFor("the swipe ran nothing") { vm.pluginPage(PLUGIN).value !== before }
         put(2)
         compose.waitFor("the scene never changed", 10_000) { there(FULL_SCENE_TAG) && green() > 0.6f }
         compose.waitFor("its words never changed") {
@@ -223,7 +223,7 @@ class FullSceneTest {
         show("solid")
         open()
         assertEquals(0.5f, green(), 0.05f)
-        val before = compose.runOnIdle { vm.pluginPage.value }
+        val before = compose.runOnIdle { vm.pluginPage(PLUGIN).value }
         // A quarter of a turn or so, and the finger rests before it lifts: no glide.
         full().performTouchInput {
             down(center)
@@ -238,7 +238,7 @@ class FullSceneTest {
         compose.waitForIdle()
         assertEquals(0.5f, green(), 0.05f)
         assertTrue("a double tap hid the words", there(FULL_SCENE_WORDS_TAG))
-        assertSame("the page turned", before, compose.runOnIdle { vm.pluginPage.value })
+        assertSame("the page turned", before, compose.runOnIdle { vm.pluginPage(PLUGIN).value })
     }
 
     /** Let go in a move, it goes on after the finger. */
@@ -261,9 +261,9 @@ class FullSceneTest {
     fun aSwipeAtTheFootTurnsThePageOfASceneThatCanBeTurned() {
         show("solid")
         open()
-        val before = compose.runOnIdle { vm.pluginPage.value }
+        val before = compose.runOnIdle { vm.pluginPage(PLUGIN).value }
         full().performTouchInput { swipe(Offset(width * 0.8f, height * 0.9f), Offset(width * 0.2f, height * 0.9f)) }
-        compose.waitFor("the swipe ran nothing") { vm.pluginPage.value !== before }
+        compose.waitFor("the swipe ran nothing") { vm.pluginPage(PLUGIN).value !== before }
         // A turn would stay with the same scene on the next page.
         put(2, "solid")
         compose.waitFor("the scene turned, or went", 10_000) { there(FULL_SCENE_TAG) && green() in 0.45f..0.55f }

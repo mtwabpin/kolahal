@@ -6,7 +6,8 @@ import com.mtwabpin.kolahal.data.Script
 
 /**
  * Home's two screens, [TERMINAL] and [WIDGETS] (Arrange widgets), and the full-screen GUI pages, which
- * the pages' window shows. The script editor is separate. The screens
+ * the pages' window shows. [PLUGIN_PAGE] is no page of that window: it stands for a plugin's window
+ * ([PluginWindows]) while that is in front. The script editor is separate. The screens
  * that only the `gui` command opens are windows of their own instead ([GuiWindow], [GuiScreens]).
  */
 enum class Screen { TERMINAL, SETTINGS, SCRIPTS, GET_SCRIPTS, SCRIPT_SOURCES, SHADERS, GET_SHADERS, SETUP, ONBOARDING, FEEDS, WIDGETS, WIDGET_PICKER, WIDGET_SETTINGS, THEME_BUILDER, HEADER_PARTS, HEADER_MODULE, HOME_PAGES, PICTURE, CONFIG, ALIASES, PLUGIN_PAGE, PLUGIN_DATA }
@@ -33,8 +34,8 @@ interface TerminalUi {
     fun openTodo(id: Long)
 
     /**
-     * For `gui <plugin>` and a widget's tap with `page = "plugin"`: opens [script]'s page in the pages'
-     * window, loading, and runs it with [args] so that it may fill the page ([PluginPageRuns.open]).
+     * For `gui <plugin>` and a widget's tap with `page = "plugin"`: opens [script]'s page in a window of
+     * its own, loading, and runs it with [args] so that it may fill the page ([PluginPageRuns.open]).
      */
     fun openPluginPage(script: String, args: String)
     fun pickScriptFolder()

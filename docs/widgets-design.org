@@ -139,7 +139,7 @@ Built, and not in the design:
   each also in JavaScript). With the ones in the table below, 23 plugins and 8 templates
   have a widget.
 - *Plugin pages* (0.5.38). A plugin's page (=page.show=) draws widget cards at a page's width in
-  the pages' window, with a frame of Kolahal's: a title and the plugin's name under it, Refresh,
+  the plugin's own window (since 1.28.0; one of the pages' window before), with a frame of Kolahal's: a title and the plugin's name under it, Refresh,
   previous and next, views and up to 3 buttons. On a page a list keeps 60 rows and is
   a heading over a group of rows, as the app's own lists are; switches are rows over the whole card; a text, a stat and an agenda show all they hold; a card is named by its own title
   alone; a large chart names its points and answers a finger; a month's dots have their days; a

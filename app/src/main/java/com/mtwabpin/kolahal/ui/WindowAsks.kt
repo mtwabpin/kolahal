@@ -22,16 +22,17 @@ import kotlinx.coroutines.launch
 /**
  * What the screens ask of a window through the view model's events (`vm.events`): Android's
  * permission questions, the file and contact pickers, and the windows of their own (Notes, the
- * editors). Home's window and the pages' window each have one; only the window in front
- * ([TerminalViewModel.front]) answers an event, so one picker opens, over the window that asked,
- * and its result comes back there.
+ * editors, a plugin's page). Home's window, the pages' window and each plugin's window have one; only the
+ * window in front ([TerminalViewModel.front]) answers an event, so one picker opens, over the window that
+ * asked, and its result comes back there.
  *
  * Make it while the activity is being constructed (the pickers must be registered before it
- * starts), and call [start] in `onCreate`, after `super.onCreate`. [vm] is read only from then on.
+ * starts), and call [start] in `onCreate`, after `super.onCreate`. [vm] and [window], which window this is,
+ * are read only from then on.
  */
 class WindowAsks(
     private val activity: ComponentActivity,
-    private val window: Navigation.Window,
+    private val window: () -> Navigation.Window,
     private val vm: () -> TerminalViewModel,
 ) {
     private val notificationPermission =
@@ -140,7 +141,7 @@ class WindowAsks(
             folderFor?.let { bundleOf(KEY_FOLDER to it) } ?: bundleOf()
         }
         activity.lifecycleScope.launch {
-            vm().events.collect { if (vm().front.value == window) handle(it) }
+            vm().events.collect { if (vm().front.value == window()) handle(it) }
         }
     }
 
@@ -184,6 +185,8 @@ class WindowAsks(
             // The script and shader editors: a window of their own for each script and shader.
             is UiEvent.OpenScriptEditor -> ScriptEditorActivity.open(activity, event.id, event.line, event.module)
             is UiEvent.OpenShaderEditor -> ShaderEditorActivity.open(activity, event.name)
+            // A plugin's page: a window of its own for each plugin.
+            is UiEvent.OpenPluginPage -> PluginPageActivity.open(activity, event.script)
             // The terminal screen handles these: they are about its log, prompt and menu.
             UiEvent.ScrollToBottom, UiEvent.FocusPrompt, UiEvent.HideKeyboard, UiEvent.ShowQuick, is UiEvent.NotDeleted, is UiEvent.RemindOfLine -> Unit
         }

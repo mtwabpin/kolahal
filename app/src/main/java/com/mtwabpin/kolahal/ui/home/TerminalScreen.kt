@@ -333,7 +333,7 @@ fun TerminalScreen(
                 UiEvent.PickFont, UiEvent.PickBackupFolder, UiEvent.PickScriptFolder, is UiEvent.PickPluginFolder,
                 UiEvent.ExportBackup, UiEvent.ImportBackup, UiEvent.ImportScripts, is UiEvent.ExportScript,
                 UiEvent.PickTextFile, is UiEvent.NewTextFile, is UiEvent.OpenTextFile, is UiEvent.OpenWindow,
-                is UiEvent.OpenScriptEditor, is UiEvent.OpenShaderEditor -> Unit
+                is UiEvent.OpenScriptEditor, is UiEvent.OpenShaderEditor, is UiEvent.OpenPluginPage -> Unit
 
                 UiEvent.ShowQuick, is UiEvent.RemindOfLine -> Unit // opened by the collector below, where the menu lives
                 UiEvent.FocusPrompt -> focusPrompt(show = !currentHasHardwareKeyboard)

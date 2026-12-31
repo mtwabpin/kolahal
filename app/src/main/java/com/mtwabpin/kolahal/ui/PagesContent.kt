@@ -39,13 +39,13 @@ import com.mtwabpin.kolahal.ui.settings.ShadersOverHome
 import com.mtwabpin.kolahal.ui.settings.ThemeBuilderScreen
 import com.mtwabpin.kolahal.ui.theme.Term
 import com.mtwabpin.kolahal.ui.wallpaper.PictureScreen
-import com.mtwabpin.kolahal.ui.widgets.PluginPageScreen
 import com.mtwabpin.kolahal.ui.widgets.WidgetPickerScreen
 import com.mtwabpin.kolahal.ui.widgets.WidgetSettingsScreen
 import com.mtwabpin.kolahal.widgets.ProviderEntry
 
 /**
- * True while the page drawn is the first page of the pages' window ([PagesActivity]): Back there is
+ * True while the page drawn is the first page of the pages' window ([PagesActivity]) or of a plugin's
+ * ([PluginPageActivity]): Back there is
  * Android's, which closes the window with its own animation, so the page's Back handler stands aside
  * unless it has something of its own to close first (a search, a category, a draft). False elsewhere,
  * as on a page drawn on its own (a test): Back then closes the page itself. A page's Back is [PageBack].
@@ -53,7 +53,7 @@ import com.mtwabpin.kolahal.widgets.ProviderEntry
 val LocalFirstPage = compositionLocalOf { false }
 
 /**
- * A page's Back: it runs [onBack]. On the pages' window's first page ([LocalFirstPage]) Back is
+ * A page's Back: it runs [onBack]. On its window's first page ([LocalFirstPage]) Back is
  * Android's, which closes the window with its own animation, unless the page has something of its
  * [own] to close first (a search, a sheet, a draft): then [onBack] runs and chooses what closes.
  */
@@ -155,12 +155,10 @@ internal fun PageContent(vm: TerminalViewModel, screen: Screen, onPickWidget: (P
             Screen.ALIASES -> AliasesScreen(vm)
             // Lab's picture composer (data/Lab.kt).
             Screen.PICTURE -> PictureScreen(vm)
-            // A plugin's page (page.show).
-            Screen.PLUGIN_PAGE -> PluginPageScreen(vm)
             // A plugin's stored data, from its sheet.
             Screen.PLUGIN_DATA -> PluginDataScreen(vm)
-            // Home's own: never a page.
-            Screen.TERMINAL, Screen.WIDGETS -> Unit
+            // Home's own, and a plugin's window's: never a page here.
+            Screen.TERMINAL, Screen.WIDGETS, Screen.PLUGIN_PAGE -> Unit
         }
     }
 }

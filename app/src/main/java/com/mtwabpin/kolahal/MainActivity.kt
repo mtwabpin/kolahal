@@ -88,8 +88,8 @@ import kotlinx.coroutines.launch
 
 /**
  * Home: the log, the widgets pages and the Assistant, and Arrange widgets ([Screen.WIDGETS]). Every
- * other page opens in the pages' window ([PagesActivity]), which shares this window's view model
- * ([SharedTerminal]).
+ * other page opens in the pages' window ([PagesActivity]), and each plugin's page in one of its own
+ * ([com.mtwabpin.kolahal.ui.PluginPageActivity]). They share this window's view model ([SharedTerminal]).
  */
 class MainActivity : ComponentActivity(), HidesBars {
     private val vm: TerminalViewModel by lazy { SharedTerminal.of(this) }
@@ -98,7 +98,7 @@ class MainActivity : ComponentActivity(), HidesBars {
     override val hiddenBars: HiddenBars get() = HiddenBars.of(vm.config[Keys.SCREEN_HIDE_BARS])
 
     /** Pickers and permissions that home's screens ask for ([WindowAsks]). */
-    private val asks = WindowAsks(this, Navigation.Window.HOME) { vm }
+    private val asks = WindowAsks(this, { Navigation.Window.HOME }) { vm }
 
     /** The add-a-widget flow (bind permission and configure activity). */
     private val widgetBinder = WidgetBinder(this) { _ -> vm.widgetPlaced() }

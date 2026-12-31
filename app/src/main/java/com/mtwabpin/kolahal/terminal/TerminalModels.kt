@@ -81,6 +81,9 @@ sealed interface UiEvent {
 
     /** `shader edit`, the shader's details: opens shader [name] in the shader editor, a window of its own for each shader. */
     data class OpenShaderEditor(val name: String) : UiEvent
+
+    /** `gui <plugin>`, a widget's tap with `page = "plugin"`: brings up the window of the plugin [script]'s page ([PluginWindows]). */
+    data class OpenPluginPage(val script: String) : UiEvent
 }
 
 /** Something the user can tap in the suggestion strip. Immutable, as each kind of it is. */

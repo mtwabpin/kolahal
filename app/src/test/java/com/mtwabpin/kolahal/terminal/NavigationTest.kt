@@ -3,7 +3,6 @@ package com.mtwabpin.kolahal.terminal
 
 import com.mtwabpin.kolahal.ui.PageWay
 import com.mtwabpin.kolahal.ui.pageWay
-import com.mtwabpin.kolahal.widgets.PluginPage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -15,8 +14,8 @@ import org.junit.Test
 
 /**
  * How the open screen last changed ([Navigation.move]), which the transition between two screens
- * follows: open, back, another tab, or home. And which of the two windows shows what: home's (the log
- * and Arrange widgets) and the pages' window, with its own stack and its card in Recents.
+ * follows: open, back, another tab, or home. And which of the windows shows what: home's (the log
+ * and Arrange widgets), the pages' window, with its own stack and its card in Recents, and a plugin's.
  */
 class NavigationTest {
     private val host = object : Navigation.Host {
@@ -201,47 +200,51 @@ class NavigationTest {
         assertEquals(Screen.TERMINAL, again.screen.value)
     }
 
-    /**
-     * A plugin page comes back in a new process with the page kept for it. One kept without (it was
-     * still loading) is left off the stack: it would show nothing.
-     */
+    /** Up to 1.27.0 a plugin's page was one of the pages. An update leaves it out of what the window kept: it has a window of its own. */
     @Test
-    fun aPluginPageComesBackOnlyWithItsPage() {
-        val saved = listOf("SCRIPTS", "PLUGIN_PAGE")
-        val loading = Navigation(host)
-        assertTrue(loading.restorePages(saved))
-        assertEquals(listOf("SCRIPTS"), loading.savedPages())
-        assertNull(loading.pluginPage.value)
+    fun aPluginsPageKeptByAnOlderVersionIsLeftOut() {
+        assertTrue(navigation.restorePages(listOf("SCRIPTS", "PLUGIN_PAGE")))
+        assertEquals(listOf("SCRIPTS"), navigation.savedPages())
         assertFalse("nothing else to show", Navigation(host).restorePages(listOf("PLUGIN_PAGE")))
-        val kept = PluginPageState("air", "", PluginPage("Air", cards = emptyList()))
-        val shown = Navigation(host)
-        assertTrue(shown.restorePages(saved, kept))
-        assertEquals(Screen.PLUGIN_PAGE, shown.page.value?.screen)
-        assertEquals(kept, shown.pluginPage.value)
     }
 
-    /**
-     * A plugin's pages over one another are one page of the pages' stack: Back through them is the
-     * plugin page's own. They come back together after a restart, and a page opened from home takes
-     * the place of them all.
-     */
+    /** A plugin's window in front changes neither home nor the pages, and has a Back of its own. */
     @Test
-    fun aPluginsPagesOverOneAnotherAreOnePage() {
-        val list = PluginPageState("releases", "", PluginPage("Releases", cards = emptyList()))
-        val stacked = PluginPageStack.push(list, "repo neovim")
-        navigation.openPluginPage(list)
-        navigation.pluginPage.value = stacked
-        assertEquals(listOf("PLUGIN_PAGE"), navigation.savedPages())
-        assertTrue("the window's first page: Back there is Android's unless the page takes it", navigation.onFirstPage())
-        val restarted = Navigation(host)
-        assertTrue(restarted.restorePages(listOf("PLUGIN_PAGE"), stacked))
-        assertEquals(stacked, restarted.pluginPage.value)
-        assertEquals(listOf("PLUGIN_PAGE"), restarted.savedPages())
-        navigation.openScreen(Screen.TERMINAL)
-        val fresh = PluginPageState("releases", "", page = null, busy = true)
-        navigation.openPluginPage(fresh)
-        assertEquals(fresh, navigation.pluginPage.value)
-        assertEquals(listOf("PLUGIN_PAGE"), navigation.savedPages())
+    fun aPluginsWindowLeavesTheOthersAsTheyAre() {
+        navigation.openScreen(Screen.SETTINGS)
+        assertTrue(navigation.takeWindowAsk(Navigation.WindowAsk.SHOW_PAGES))
+        navigation.pluginInFront("elements")
+        assertEquals(Navigation.Window.Plugin("elements"), navigation.front.value)
+        assertEquals(Screen.PLUGIN_PAGE, navigation.screen.value)
+        assertEquals(listOf("SETTINGS"), navigation.savedPages())
+        navigation.closeScreen()
+        assertEquals("Back there is the plugin's own", listOf("SETTINGS"), navigation.savedPages())
+        navigation.pluginInFront("molecules")
+        navigation.pluginClosed("elements")
+        assertEquals("another one is in front", Navigation.Window.Plugin("molecules"), navigation.front.value)
+        navigation.pagesInFront()
+        assertEquals(Screen.SETTINGS, navigation.screen.value)
+        navigation.pluginInFront("molecules")
+        navigation.pluginClosed("molecules")
+        assertEquals(Navigation.Window.HOME, navigation.front.value)
+        assertNull("no window has anything to do", navigation.windowAsk.value)
+    }
+
+    /** What a plugin's window asks of the others: a page brings the pages' window up, the log and Arrange widgets bring home up. */
+    @Test
+    fun aPluginsWindowBringsUpPagesAndHome() {
+        navigation.pluginInFront("elements")
+        navigation.openScreen(Screen.SETTINGS)
+        assertEquals(Navigation.Window.PAGES, navigation.front.value)
+        assertTrue(navigation.takeWindowAsk(Navigation.WindowAsk.SHOW_PAGES))
+        for (screen in listOf(Screen.TERMINAL, Screen.WIDGETS)) {
+            navigation.pluginInFront("elements")
+            navigation.openScreen(screen)
+            assertEquals(screen, navigation.screen.value)
+            assertTrue("home comes up for $screen", navigation.takeWindowAsk(Navigation.WindowAsk.SHOW_HOME))
+            assertEquals("the pages' window keeps its page", listOf("SETTINGS"), navigation.savedPages())
+        }
+        assertTrue("Back there goes to the log", navigation.closesToHome())
     }
 
     /**

@@ -30,25 +30,25 @@ class PluginPageRunsTest {
         own: Boolean = false,
         loading: Boolean = false,
         waiting: Boolean = false,
-        pagesInFront: Boolean = false,
-        onScreen: Boolean = true,
+        shows: Boolean = false,
+        overHome: Boolean = true,
         said: Boolean = false,
         gone: Boolean = false,
     ) = PageEnds.decide(
         page = page, left = left, own = own, loading = loading, waiting = waiting,
-        pagesInFront = pagesInFront, onScreen = onScreen, said = said, gone = gone,
+        shows = shows, overHome = overHome, said = said, gone = gone,
     )
 
     /** A clock for [PageWaits], in milliseconds, that a test moves. */
     private var now = 0L
     private val waits = PageWaits(limitMs = 1_000) { now }
 
-    /** A page takes the place of its plugin's page in front: the one loading, or one it changes. Also with Kolahal off screen. */
+    /** A page takes the place of its plugin's page on screen: the one loading, or one it changes. Also beside another window. */
     @Test
-    fun aPageTakesThePlaceOfItsOwnPageInFront() {
-        assertEquals(PageEnds.Action.CHANGE, decide(own = true, loading = true, pagesInFront = true))
-        assertEquals(PageEnds.Action.CHANGE, decide(own = true, pagesInFront = true))
-        assertEquals(PageEnds.Action.CHANGE, decide(own = true, pagesInFront = true, onScreen = false))
+    fun aPageTakesThePlaceOfItsOwnPageOnScreen() {
+        assertEquals(PageEnds.Action.CHANGE, decide(own = true, loading = true, shows = true, overHome = false))
+        assertEquals(PageEnds.Action.CHANGE, decide(own = true, shows = true, overHome = false))
+        assertEquals(PageEnds.Action.CHANGE, decide(own = true, shows = true))
     }
 
     /**
@@ -59,49 +59,49 @@ class PluginPageRunsTest {
     fun aPageBehindHomeIsNotShowing() {
         assertEquals(PageEnds.Action.OPEN, decide(own = true))
         assertEquals(PageEnds.Action.OPEN, decide(own = true, loading = true))
-        assertEquals(PageEnds.Action.LINE, decide(own = true, onScreen = false))
-        assertEquals(PageEnds.Action.LINE, decide(onScreen = false))
+        assertEquals(PageEnds.Action.LINE, decide(own = true, overHome = false))
+        assertEquals(PageEnds.Action.LINE, decide(overHome = false))
     }
 
     /**
-     * A page comes up by itself only over home or in its own page's place. Over another page of the
-     * pages' window (Settings, another plugin's page) a line says it is ready instead.
+     * A page comes up by itself only over home or in its own page's place. Over another window
+     * (Settings, another plugin's page) a line says it is ready instead, its own window behind that one or not.
      */
     @Test
     fun aPageDoesNotComeUpOverAnotherPage() {
         assertEquals(PageEnds.Action.OPEN, decide())
-        assertEquals(PageEnds.Action.LINE, decide(pagesInFront = true))
-        assertEquals(PageEnds.Action.LINE, decide(pagesInFront = true, onScreen = false))
+        assertEquals(PageEnds.Action.LINE, decide(overHome = false))
+        assertEquals(PageEnds.Action.LINE, decide(own = true, loading = true, overHome = false))
     }
 
     /**
-     * A run that showed no page speaks on its own page: a loading one, in front or behind home, shows
-     * what the run wrote, with Try again, and stays; one with its cards in front keeps them and says the
+     * A run that showed no page speaks on its own page: a loading one, on screen or behind home, shows
+     * what the run wrote, with Try again, and stays; one with its cards on screen keeps them and says the
      * first line. Elsewhere it changes nothing: the log has what it wrote.
      */
     @Test
     fun aRunWithNoPageSaysWhatItWrote() {
-        assertEquals(PageEnds.Action.FAIL, decide(page = false, own = true, loading = true, pagesInFront = true))
+        assertEquals(PageEnds.Action.FAIL, decide(page = false, own = true, loading = true, shows = true))
         assertEquals(PageEnds.Action.FAIL, decide(page = false, own = true, loading = true))
         assertEquals(PageEnds.Action.FAIL, decide(page = false, own = true, loading = true, said = true))
-        assertEquals(PageEnds.Action.SAY, decide(page = false, own = true, pagesInFront = true, said = true))
+        assertEquals(PageEnds.Action.SAY, decide(page = false, own = true, shows = true, said = true))
         // A run that wrote nothing leaves a page with its cards as it was; one behind home isn't showing.
-        assertEquals(PageEnds.Action.NOTHING, decide(page = false, own = true, pagesInFront = true))
+        assertEquals(PageEnds.Action.NOTHING, decide(page = false, own = true, shows = true))
         assertEquals(PageEnds.Action.NOTHING, decide(page = false, own = true, said = true))
         // Another run the loading page waits for may still fill it.
         assertEquals(PageEnds.Action.NOTHING, decide(page = false, own = true, loading = true, waiting = true, said = true))
         assertEquals(PageEnds.Action.NOTHING, decide(page = false, said = true))
-        assertEquals(PageEnds.Action.NOTHING, decide(page = false, pagesInFront = true, said = true))
+        assertEquals(PageEnds.Action.NOTHING, decide(page = false, overHome = false, said = true))
     }
 
     /** A run whose page was left with Back changes nothing, wherever the person is now. */
     @Test
     fun aRunWhosePageWasLeftOpensNothing() {
         assertEquals(PageEnds.Action.NOTHING, decide(left = true))
-        assertEquals(PageEnds.Action.NOTHING, decide(left = true, onScreen = false))
-        assertEquals(PageEnds.Action.NOTHING, decide(left = true, own = true, pagesInFront = true))
+        assertEquals(PageEnds.Action.NOTHING, decide(left = true, overHome = false))
+        assertEquals(PageEnds.Action.NOTHING, decide(left = true, own = true, shows = true))
         // Opened again meanwhile: the new page loads for its own run, and the old run doesn't close it.
-        assertEquals(PageEnds.Action.NOTHING, decide(page = false, left = true, own = true, loading = true, pagesInFront = true))
+        assertEquals(PageEnds.Action.NOTHING, decide(page = false, left = true, own = true, loading = true, shows = true))
     }
 
     /**
@@ -312,7 +312,7 @@ class PluginPageRunsTest {
     }
 
     /**
-     * The pages' window keeps the page that shows with the pages under it, and gets them back after a
+     * The plugin's window keeps the page that shows with the pages under it, and gets them back after a
      * restart; one still loading gives way to the page under it. A page that can't be read is left out.
      */
     @Test
@@ -394,8 +394,8 @@ class PluginPageRunsTest {
         assertTrue(plus.gone(1))
         assertFalse("on the page it started on", plus.gone(0))
         assertFalse("a run nobody counted", waits.ended("days").gone(1))
-        assertEquals(PageEnds.Action.NOTHING, decide(own = true, pagesInFront = true, gone = true))
-        assertEquals(PageEnds.Action.SAY, decide(page = false, own = true, pagesInFront = true, said = true, gone = true))
+        assertEquals(PageEnds.Action.NOTHING, decide(own = true, shows = true, gone = true))
+        assertEquals(PageEnds.Action.SAY, decide(page = false, own = true, shows = true, said = true, gone = true))
     }
 
     /**

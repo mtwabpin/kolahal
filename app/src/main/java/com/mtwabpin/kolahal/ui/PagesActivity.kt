@@ -16,7 +16,6 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.mtwabpin.kolahal.MainActivity
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.terminal.Navigation
-import com.mtwabpin.kolahal.terminal.PluginPageStack
 import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.terminal.SharedTerminal
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
@@ -34,7 +33,8 @@ import kotlinx.coroutines.launch
 /**
  * The pages' window: Settings, Plugins, Shaders, Feeds, `gui config`, the tour, Setup and every other
  * page that isn't home's, in a window of its own with one card in Recents, as Android's own Settings.
- * Home (MainActivity) keeps the log, the widgets pages, the Assistant and Arrange widgets.
+ * Home (MainActivity) keeps the log, the widgets pages, the Assistant and Arrange widgets. A plugin's page has a
+ * window of its own ([PluginPageActivity]).
  *
  * - It shares home's view model ([SharedTerminal]): the same settings, scripts, notices and navigation.
  *   Navigation decides which page shows and when the window comes up, goes behind home or closes
@@ -52,7 +52,7 @@ import kotlinx.coroutines.launch
 class PagesActivity : WindowActivity() {
     private val vm: TerminalViewModel by lazy { SharedTerminal.of(this) }
 
-    private val asks = WindowAsks(this, Navigation.Window.PAGES) { vm }
+    private val asks = WindowAsks(this, { Navigation.Window.PAGES }) { vm }
 
     /** Adds an app's widget from the picker. Once placed, home shows it in Arrange widgets. */
     private val widgetBinder = WidgetBinder(this) { _ -> vm.widgetPlaced() }
@@ -194,6 +194,8 @@ class PagesActivity : WindowActivity() {
         vm.onPagesResumed()
     }
 
+    override fun onFront() = vm.onPagesInFront()
+
     override fun onPause() {
         super.onPause()
         vm.onPagesPaused()
@@ -210,27 +212,13 @@ class PagesActivity : WindowActivity() {
         }
         outState.putString(KEY_WIDGET, vm.widgetSettingsKey.value)
         outState.putString(KEY_MODULE, vm.headerModule.value)
-        // A plugin's page as it shows: its plugin, the run's words, the page, the widget whose options
-        // its taps have, and when it was shown, for its age, and the plugin's pages under it. One still
-        // loading gives way to the page under it, or isn't kept.
-        PluginPageStack.kept(vm.pluginPage.value)?.let { p ->
-            PluginPageStack.savedTop(p)?.let { top ->
-                outState.putStringArray(KEY_PLUGIN_PAGE, top)
-                outState.putLong(KEY_PLUGIN_PAGE_AT, p.shownAt)
-                outState.putStringArrayList(KEY_PLUGIN_PAGES_UNDER, PluginPageStack.saved(p))
-            }
-        }
         widgetBinder.save(outState)
     }
 
     /** The pages kept by [onSaveInstanceState], when this process didn't have them any more. */
     private fun restore(state: Bundle) {
         val pages = state.getStringArrayList(KEY_PAGES) ?: return
-        // Without its page, a plugin page is left off the stack. Its plugin's pages under it come back
-        // with it, for its widget too.
-        val pluginPage = PluginPageStack.restoredTop(state.getStringArray(KEY_PLUGIN_PAGE), state.getLong(KEY_PLUGIN_PAGE_AT, 0))
-            ?.let { PluginPageStack.restored(it, state.getStringArrayList(KEY_PLUGIN_PAGES_UNDER)) }
-        if (!vm.restorePages(pages, pluginPage)) return
+        if (!vm.restorePages(pages)) return
         vm.settingsCategory.value = state.getString(KEY_CATEGORY)
         vm.themeBuilderName.value = state.getString(KEY_THEME)
         val themeName = state.getString(KEY_THEME_NAME)
@@ -270,9 +258,6 @@ class PagesActivity : WindowActivity() {
         private const val KEY_THEME_NAME = "pages.theme-name"
         private const val KEY_THEME_COLORS = "pages.theme-colors"
         private const val KEY_WIDGET = "pages.widget"
-        private const val KEY_PLUGIN_PAGE = "pages.plugin-page"
-        private const val KEY_PLUGIN_PAGE_AT = "pages.plugin-page-at"
-        private const val KEY_PLUGIN_PAGES_UNDER = "pages.plugin-pages-under"
         private const val KEY_MODULE = "pages.module"
 
         /** How many of these windows exist now (0 or 1). Main thread. */

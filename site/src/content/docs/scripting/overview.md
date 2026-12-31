@@ -1108,7 +1108,7 @@ until you switch them off:
   `page = "plugin"` runs it, and home turns to the log.
 
 A plugin's page opens from `gui <name>`, a tap or a menu entry on its widget, and a tap on the page
-itself. A typed command writes to the log, in either home style.
+itself, in [a window of its own](/scripting/api/#a-window-for-each-plugin). A typed command writes to the log, in either home style.
 
 In the terminal: `plugin widget <name> on|off` and `plugin page <name> on|off`. The switches stay
 through an update of the plugin, and a backup and `plugin export` keep them.

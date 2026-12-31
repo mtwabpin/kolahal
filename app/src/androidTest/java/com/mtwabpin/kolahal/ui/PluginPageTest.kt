@@ -65,6 +65,7 @@ import com.mtwabpin.kolahal.script.ScriptScheduler
 import com.mtwabpin.kolahal.script.ScriptWorker
 import com.mtwabpin.kolahal.sheetAction
 import com.mtwabpin.kolahal.stays
+import com.mtwabpin.kolahal.tasksOf
 import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.terminal.SharedTerminal
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
@@ -107,7 +108,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * A plugin's page (`page.show`) in the pages' window, with Lab off. `gui <plugin>` opens it; a
+ * A plugin's page (`page.show`) in its window, with Lab off (two of them side by side: [PluginWindowsTest]). `gui <plugin>` opens it; a
  * button on it runs the plugin again, which changes the page in place; Back closes it. A typed command
  * writes to the log, and a run on a timer opens none. `gui` and a typed command run the plugin in the
  * `:script` process; the other tests start the run themselves, as the scheduler would.
@@ -130,6 +131,9 @@ class PluginPageTest {
     private val context = instrumentation.targetContext
     private val scripts = ScriptRepository.get(context)
     private val made = mutableListOf<Long>()
+
+    /** The plugin whose page the test looks at: the one it made last. */
+    private var open = ""
 
     /** A page with a count, and a button that runs the plugin with the next one. */
     private val counter = """
@@ -159,6 +163,7 @@ class PluginPageTest {
      */
     private fun script(name: String, code: String): Script {
         scripts.byName(name)?.let { scripts.delete(it.id) }
+        open = name
         return scripts.create(name, ScriptLang.LUA, code).also { made += it.id }
     }
 
@@ -176,14 +181,14 @@ class PluginPageTest {
 
     private fun subtitle(vm: TerminalViewModel): String? {
         var s: String? = null
-        instrumentation.runOnMainSync { s = vm.pluginPage.value?.page?.subtitle }
+        instrumentation.runOnMainSync { s = vm.pluginPage(open).value?.page?.subtitle }
         return s
     }
 
     /** The title of the plugin page on top, and how many of the plugin's pages are under it. */
     private fun shown(vm: TerminalViewModel): Pair<String?, Int> {
         var s: Pair<String?, Int> = null to 0
-        instrumentation.runOnMainSync { s = vm.pluginPage.value?.let { it.page?.title to it.under.size } ?: (null to 0) }
+        instrumentation.runOnMainSync { s = vm.pluginPage(open).value?.let { it.page?.title to it.under.size } ?: (null to 0) }
         return s
     }
 
@@ -192,7 +197,7 @@ class PluginPageTest {
         script("pptest", counter)
         home { vm ->
             vm.runCommand("gui pptest")
-            val pages = resumed(PagesActivity::class.java)
+            val pages = resumed(PluginPageActivity::class.java)
             assertEquals(Screen.PLUGIN_PAGE, vm.screen.value)
             waitUntil("the run fills the page", 30_000) { subtitle(vm) == "Count 1" }
             waitUntil("the page shows it, under the plugin's name") { compose.onAllNodesWithText("pptest · Count 1").fetchSemanticsNodes().isNotEmpty() }
@@ -200,13 +205,14 @@ class PluginPageTest {
             compose.onNodeWithTag(pageButtonTag(0)).performClick()
             waitUntil("the button's run changes the page", 30_000) { subtitle(vm) == "Count 2" }
             waitUntil("the page shows it") { compose.onAllNodesWithText("pptest · Count 2").fetchSemanticsNodes().isNotEmpty() }
-            // In place: still the one page, not a second one on the stack.
-            assertEquals(listOf(Screen.PLUGIN_PAGE.name), vm.savedPages().map { it.trimEnd('!') })
+            // In place: still the one page, not a second one over it.
+            assertEquals("Counter" to 0, shown(vm))
 
             compose.waitForIdle()
             instrumentation.runOnMainSync { pages.onBackPressedDispatcher.onBackPressed() }
             waitUntil("Back closes the window") { pages.isDestroyed }
-            assertNull(vm.page.value)
+            assertNull(vm.pluginPage(open).value)
+            waitUntil("and its card") { tasksOf(PluginPageActivity::class.java).isEmpty() }
         }
     }
 
@@ -231,7 +237,7 @@ class PluginPageTest {
         )
         home { vm ->
             vm.runCommand("gui ppweb")
-            resumed(PagesActivity::class.java)
+            resumed(PluginPageActivity::class.java)
             waitUntil("the run fills the page", 30_000) { subtitle(vm) == "Count 0" }
             val card = compose.onNodeWithTag(WEB_TAG, useUnmergedTree = true)
             // The page is loading for a moment, and takes no tap until its button is there.
@@ -264,8 +270,9 @@ class PluginPageTest {
         )
         home { vm ->
             for (name in listOf("ppweba", "ppwebb")) {
+                open = name
                 vm.runCommand("gui $name")
-                resumed(PagesActivity::class.java)
+                resumed(PluginPageActivity::class.java) { it.intent.data == PluginPageActivity.address(name) }
                 waitUntil("$name fills the page", 30_000) { subtitle(vm) == "$name opened" }
                 waitUntil("a tap runs $name", 60_000) {
                     runCatching { compose.onNodeWithTag(WEB_TAG, useUnmergedTree = true).performTouchInput { click() } }
@@ -295,7 +302,7 @@ class PluginPageTest {
         assertFalse(ScriptAccess.grants(s.code, s.access).allows(ScriptAccess.INTERNET))
         home { vm ->
             vm.runCommand("gui pphidden")
-            resumed(PagesActivity::class.java)
+            resumed(PluginPageActivity::class.java)
             waitUntil("the run fills the page", 30_000) { subtitle(vm) == "Hidden" }
             waitUntil("the tap says why nothing opens", 60_000) {
                 runCatching { compose.onNodeWithTag(WEB_TAG, useUnmergedTree = true).performTouchInput { click() } }
@@ -314,7 +321,7 @@ class PluginPageTest {
         )
         home { vm ->
             vm.runCommand("gui ppslow")
-            resumed(PagesActivity::class.java)
+            resumed(PluginPageActivity::class.java)
             waitUntil("the page loads") { compose.onAllNodesWithTag(PAGE_LOADING_TAG).fetchSemanticsNodes().isNotEmpty() }
             waitUntil("the run fills the page", 30_000) {
                 compose.onAllNodesWithTag(pageCardTag(0)).fetchSemanticsNodes().isNotEmpty()
@@ -335,7 +342,7 @@ class PluginPageTest {
         )
         home { vm ->
             vm.runCommand("gui ppowner")
-            resumed(PagesActivity::class.java)
+            resumed(PluginPageActivity::class.java)
             waitUntil("the page names its plugin", 30_000) {
                 compose.onAllNodesWithText("Owner plugin · Keys").fetchSemanticsNodes().isNotEmpty()
             }
@@ -355,7 +362,7 @@ class PluginPageTest {
         )
         home { vm ->
             vm.runCommand("gui ppsettings")
-            resumed(PagesActivity::class.java)
+            resumed(PluginPageActivity::class.java)
             waitUntil("the page names its plugin's file", 30_000) {
                 compose.onAllNodesWithText("ppsettings").fetchSemanticsNodes().isNotEmpty()
             }
@@ -372,7 +379,7 @@ class PluginPageTest {
         script("pplong", "-- @command\n-- @page\npage.show{ title = 'Mood', subtitle = '$subtitle', cards = { { kind = 'stat', value = 1 } } }")
         home { vm ->
             vm.runCommand("gui pplong")
-            resumed(PagesActivity::class.java)
+            resumed(PluginPageActivity::class.java)
             val line = "pplong · $subtitle"
             waitUntil("the page shows its subtitle", 30_000) {
                 compose.onAllNodesWithText(line, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
@@ -412,7 +419,7 @@ class PluginPageTest {
         script("pprefresh", refreshing)
         home { vm ->
             vm.runCommand("gui pprefresh")
-            resumed(PagesActivity::class.java)
+            resumed(PluginPageActivity::class.java)
             waitUntil("the run fills the page", 30_000) { subtitle(vm) == "opened" }
             compose.onNodeWithContentDescription(PluginPage.REFRESH).performClick()
             waitUntil("Refresh runs the page's refresh", 30_000) { subtitle(vm) == "Refresh again" }
@@ -425,7 +432,7 @@ class PluginPageTest {
         script("ppdrag", refreshing)
         home { vm ->
             vm.runCommand("gui ppdrag")
-            resumed(PagesActivity::class.java)
+            resumed(PluginPageActivity::class.java)
             waitUntil("the run fills the page", 30_000) { subtitle(vm) == "opened" }
             compose.waitForIdle()
             // Far enough for the bar to be open and the pull to pass its threshold.
@@ -442,10 +449,10 @@ class PluginPageTest {
         script("ppage", counter)
         home { vm ->
             vm.runCommand("gui ppage")
-            resumed(PagesActivity::class.java)
+            resumed(PluginPageActivity::class.java)
             waitUntil("the run fills the page", 30_000) { subtitle(vm) == "Count 1" }
             instrumentation.runOnMainSync {
-                vm.pluginPage.value = vm.pluginPage.value?.let { it.copy(shownAt = it.shownAt - 2 * HOUR_MS) }
+                vm.pluginPage(open).value = vm.pluginPage(open).value?.let { it.copy(shownAt = it.shownAt - 2 * HOUR_MS) }
             }
             waitUntil("the page says its age") {
                 compose.onAllNodesWithText("ppage · Count 1 · Updated 2 h ago").fetchSemanticsNodes().isNotEmpty()
@@ -455,7 +462,7 @@ class PluginPageTest {
 
     /**
      * An old page with a refresh runs it once by itself as it comes back to the front, here as Back
-     * closes Settings over it: it shows as it was until the run ends.
+     * closes Settings' window over it: it shows as it was until the run ends.
      */
     @Test
     fun anOldPageRunsItsRefreshAsItComesBack() {
@@ -465,18 +472,19 @@ class PluginPageTest {
         )
         home { vm ->
             vm.runCommand("gui ppstale")
-            val pages = resumed(PagesActivity::class.java)
+            resumed(PluginPageActivity::class.java)
             waitUntil("the run fills the page", 30_000) { subtitle(vm) == "opened" }
             stays("a page just shown doesn't run again") { subtitle(vm) == "opened" }
 
             instrumentation.runOnMainSync { vm.openScreen(Screen.SETTINGS) }
-            waitUntil("Settings shows over the page") { vm.screen.value == Screen.SETTINGS }
+            val settings = resumed(PagesActivity::class.java)
+            assertEquals("Settings shows over the page", Screen.SETTINGS, vm.screen.value)
             compose.waitForIdle()
             // Meanwhile the page grows two hours old.
             instrumentation.runOnMainSync {
-                vm.pluginPage.value = vm.pluginPage.value?.let { it.copy(shownAt = it.shownAt - 2 * HOUR_MS) }
+                vm.pluginPage(open).value = vm.pluginPage(open).value?.let { it.copy(shownAt = it.shownAt - 2 * HOUR_MS) }
             }
-            instrumentation.runOnMainSync { pages.onBackPressedDispatcher.onBackPressed() }
+            instrumentation.runOnMainSync { settings.onBackPressedDispatcher.onBackPressed() }
             waitUntil("Back returns to the page") { vm.screen.value == Screen.PLUGIN_PAGE }
             // The test's compose rule draws a frame only when the test asks: let the window draw the
             // page again, which is what starts the run, as a frame on the phone does.
@@ -510,7 +518,7 @@ class PluginPageTest {
         )
         home { vm ->
             vm.runCommand("gui ppturn")
-            resumed(PagesActivity::class.java)
+            resumed(PluginPageActivity::class.java)
             waitUntil("the run fills the page", 30_000) { subtitle(vm) == "Page 2" }
             compose.onNodeWithTag(pageButtonTag(0)).assertContentDescriptionEquals("Previous, Page 1")
             compose.onNodeWithTag(pageButtonTag(1)).assert(hasText("Same"))
@@ -551,7 +559,7 @@ class PluginPageTest {
         )
         home { vm ->
             vm.runCommand("gui ppviews")
-            resumed(PagesActivity::class.java)
+            resumed(PluginPageActivity::class.java)
             waitUntil("the run fills the page", 30_000) { subtitle(vm) == "today" }
             compose.onNodeWithTag(PAGE_VIEW_TAG + 0).assertIsOn()
             compose.onNodeWithTag(PAGE_VIEW_TAG + 1).assertIsOff().performClick()
@@ -579,10 +587,10 @@ class PluginPageTest {
         )
         home { vm ->
             vm.runCommand("gui ppswitch")
-            resumed(PagesActivity::class.java)
+            resumed(PluginPageActivity::class.java)
             waitUntil("the run fills the page", 30_000) { subtitle(vm) == "opened" }
             val switch = compose.onNodeWithTag(PAGE_TOGGLE_TAG + 0)
-            fun busy() = vm.pluginPage.value?.busy == true
+            fun busy() = vm.pluginPage(open).value?.busy == true
             waitUntil("the switch shows") { runCatching { switch.assertIsOff() }.isSuccess }
             switch.performClick()
             waitUntil("the switch moves with the tap") { runCatching { switch.assertIsOn() }.isSuccess }
@@ -611,13 +619,13 @@ class PluginPageTest {
         )
         home { vm ->
             vm.runCommand("gui ppoff")
-            resumed(PagesActivity::class.java)
+            resumed(PluginPageActivity::class.java)
             val switch = compose.onNodeWithTag(PAGE_TOGGLE_TAG + 0)
             waitUntil("the switch shows", 30_000) { runCatching { switch.assertIsOff() }.isSuccess }
             scripts.setEnabled(s.id, false)
             switch.performClick()
             val at = System.currentTimeMillis()
-            waitUntil("the run is refused", 5_000) { vm.pluginPage.value?.let { it.answered >= 2 && !it.busy } == true }
+            waitUntil("the run is refused", 5_000) { vm.pluginPage(open).value?.let { it.answered >= 2 && !it.busy } == true }
             waitUntil("the switch goes back", 3_000) { runCatching { switch.assertIsOff() }.isSuccess }
             assertTrue("not after its ten seconds", System.currentTimeMillis() - at < 8_000)
         }
@@ -653,7 +661,7 @@ class PluginPageTest {
         days("ppdays", seconds = 1)
         home { vm ->
             vm.runCommand("gui ppdays")
-            resumed(PagesActivity::class.java)
+            resumed(PluginPageActivity::class.java)
             waitUntil("the run fills the page", 30_000) { subtitle(vm) == "Day 1" }
             val next = compose.onNodeWithTag(pageButtonTag(1))
             next.performClick()
@@ -671,7 +679,7 @@ class PluginPageTest {
         days(name, seconds)
         home { vm ->
             vm.runCommand("gui $name")
-            resumed(PagesActivity::class.java)
+            resumed(PluginPageActivity::class.java)
             waitUntil("the run fills the page", 30_000) { subtitle(vm) == "Day 1" }
             waitUntil("the counter shows") { compose.onAllNodesWithContentDescription("More").fetchSemanticsNodes().isNotEmpty() }
             compose.onNodeWithContentDescription("More").performClick()
@@ -684,7 +692,7 @@ class PluginPageTest {
             // The test's clock moves only here: the card with the number goes, or has sent it already.
             compose.waitForIdle()
             waitUntil("the number is kept", 30_000) { logged("$name: day 1 is 1") }
-            waitUntil("no run is on", 30_000) { vm.pluginPage.value?.busy == false }
+            waitUntil("no run is on", 30_000) { vm.pluginPage(open).value?.busy == false }
             compose.waitForIdle()
             holdsFor(1_000) { assertEquals("Day 2", subtitle(vm)) }
         }
@@ -707,7 +715,7 @@ class PluginPageTest {
         script("pplink", counter)
         home { vm ->
             vm.runCommand("gui pplink")
-            resumed(PagesActivity::class.java)
+            resumed(PluginPageActivity::class.java)
             waitUntil("the run fills the page", 30_000) { subtitle(vm) == "Count 1" }
             assertTrue(
                 "a button that runs the plugin has no link mark",
@@ -715,7 +723,7 @@ class PluginPageTest {
             )
             val site = WidgetSpec.Button("Open site", WidgetTap(url = "https://example.com", label = "Open site"), icon = "star")
             instrumentation.runOnMainSync {
-                vm.pluginPage.value = vm.pluginPage.value?.let { s -> s.copy(page = s.page?.copy(buttons = listOf(site))) }
+                vm.pluginPage(open).value = vm.pluginPage(open).value?.let { s -> s.copy(page = s.page?.copy(buttons = listOf(site))) }
             }
             waitUntil("the link's button shows its mark") {
                 compose.onAllNodesWithTag(PAGE_LINK_MARK_TAG, useUnmergedTree = true).fetchSemanticsNodes().size == 1
@@ -744,7 +752,7 @@ class PluginPageTest {
         )
         home { vm ->
             vm.runCommand("gui ppfail")
-            resumed(PagesActivity::class.java)
+            resumed(PluginPageActivity::class.java)
             waitUntil("the page says what the run wrote", 30_000) {
                 compose.onAllNodesWithText("Couldn't fetch the news", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
             }
@@ -765,7 +773,7 @@ class PluginPageTest {
         script("ppboom", "-- @command\n-- @page\nerror('the feed has moved')")
         home { vm ->
             vm.runCommand("gui ppboom")
-            resumed(PagesActivity::class.java)
+            resumed(PluginPageActivity::class.java)
             waitUntil("the page shows the error", 30_000) {
                 compose.onAllNodesWithText("ppboom: the feed has moved", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
             }
@@ -795,7 +803,7 @@ class PluginPageTest {
         )
         home { vm ->
             vm.runCommand("gui ppmenu")
-            resumed(PagesActivity::class.java)
+            resumed(PluginPageActivity::class.java)
             waitUntil("the run fills the page", 30_000) { subtitle(vm) == "none" }
             waitUntil("the row shows") {
                 compose.onAllNodesWithText("Haircut", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
@@ -839,7 +847,7 @@ class PluginPageTest {
         fun listed() = logs.recent(50, afterId = logLines.start).count { StyledText.plain(it.text).contains("pprows listed") }
         home { vm ->
             vm.runCommand("gui pprows")
-            val pages = resumed(PagesActivity::class.java)
+            val pages = resumed(PluginPageActivity::class.java)
             waitUntil("the list shows", 30_000) { compose.onAllNodesWithText("Row 1").fetchSemanticsNodes().isNotEmpty() }
             // Only the rows in view are made.
             compose.onNodeWithText("Row 30").assertDoesNotExist()
@@ -882,7 +890,7 @@ class PluginPageTest {
         )
         home { vm ->
             vm.runCommand("gui ppplusc")
-            resumed(PagesActivity::class.java)
+            resumed(PluginPageActivity::class.java)
             waitUntil("the list shows", 30_000) { compose.onAllNodesWithText("Today").fetchSemanticsNodes().isNotEmpty() }
             compose.onNodeWithText("Today").performClick()
             waitUntil("the row's page opens over it", 30_000) { shown(vm) == ("Water" to 1) }
@@ -891,13 +899,13 @@ class PluginPageTest {
             // The test's clock stands still, so the counter hasn't sent its number as Back takes its page.
             compose.mainClock.autoAdvance = false
             compose.onNodeWithContentDescription("More").performClick()
-            instrumentation.runOnMainSync { vm.leavePluginPage(vm.pluginPage.value) }
+            instrumentation.runOnMainSync { vm.leavePluginPage(vm.pluginPage(open).value) }
             assertEquals("Days" to 0, shown(vm))
             assertFalse("the number was sent before Back", logged("ppplusc: set to 6"))
             compose.mainClock.autoAdvance = true
             compose.waitForIdle()
             waitUntil("the number is kept", 30_000) { logged("ppplusc: set to 6") }
-            waitUntil("no run is on", 30_000) { vm.pluginPage.value?.busy == false }
+            waitUntil("no run is on", 30_000) { vm.pluginPage(open).value?.busy == false }
             assertEquals("Days" to 0, shown(vm))
         }
     }
@@ -930,7 +938,7 @@ class PluginPageTest {
         )
         home { vm ->
             vm.runCommand("gui ppform")
-            val pages = resumed(PagesActivity::class.java)
+            val pages = resumed(PluginPageActivity::class.java)
             waitUntil("the run fills the page", 30_000) { shown(vm) == ("Fruit" to 0) }
             compose.onNodeWithTag(pageButtonTag(0)).performClick()
             waitUntil("the form opens over the page") { compose.onAllNodesWithText("Pear").fetchSemanticsNodes().isNotEmpty() }
@@ -962,7 +970,7 @@ class PluginPageTest {
         )
         home { vm ->
             vm.runCommand("gui pplist")
-            resumed(PagesActivity::class.java)
+            resumed(PluginPageActivity::class.java)
             waitUntil("the run fills the page", 30_000) {
                 compose.onAllNodesWithTag(pageCardTag(0)).fetchSemanticsNodes().isNotEmpty()
             }
@@ -994,7 +1002,7 @@ class PluginPageTest {
         )
         home { vm ->
             vm.runCommand("gui pp60")
-            resumed(PagesActivity::class.java)
+            resumed(PluginPageActivity::class.java)
             waitUntil("the run fills the page", 30_000) {
                 compose.onAllNodesWithTag(pageCardTag(1)).fetchSemanticsNodes().isNotEmpty()
             }
@@ -1029,7 +1037,7 @@ class PluginPageTest {
         )
         home { vm ->
             vm.runCommand("gui ppnames")
-            resumed(PagesActivity::class.java)
+            resumed(PluginPageActivity::class.java)
             waitUntil("the run fills the page", 30_000) {
                 compose.onAllNodesWithTag(pageCardTag(2)).fetchSemanticsNodes().isNotEmpty()
             }
@@ -1062,7 +1070,7 @@ class PluginPageTest {
         )
         home { vm ->
             vm.runCommand("gui pplong")
-            resumed(PagesActivity::class.java)
+            resumed(PluginPageActivity::class.java)
             waitUntil("the run fills the page", 30_000) {
                 compose.onAllNodesWithText(title, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
             }
@@ -1109,7 +1117,7 @@ class PluginPageTest {
         )
         home { vm ->
             vm.runCommand("gui pptext")
-            resumed(PagesActivity::class.java)
+            resumed(PluginPageActivity::class.java)
             waitUntil("the run fills the page", 30_000) {
                 compose.onAllNodesWithTag(pageCardTag(2)).fetchSemanticsNodes().isNotEmpty()
             }
@@ -1166,7 +1174,7 @@ class PluginPageTest {
         )
         home { vm ->
             vm.runCommand("gui ppitems")
-            resumed(PagesActivity::class.java)
+            resumed(PluginPageActivity::class.java)
             waitUntil("the run fills the page", 30_000) {
                 compose.onAllNodesWithTag(pageCardTag(0)).fetchSemanticsNodes().isNotEmpty()
             }
@@ -1206,7 +1214,7 @@ class PluginPageTest {
         fun said() = compose.onNodeWithTag(PAGE_SAID_TAG).fetchSemanticsNode().config.getOrNull(SemanticsProperties.ContentDescription)
         home { vm ->
             vm.runCommand("gui ppsaid")
-            resumed(PagesActivity::class.java)
+            resumed(PluginPageActivity::class.java)
             waitUntil("the loading page says so") {
                 compose.onAllNodes(hasTestTag(PAGE_LOADING_TAG) and hasContentDescription(PageSaid.LOADING)).fetchSemanticsNodes().isNotEmpty()
             }
@@ -1241,7 +1249,7 @@ class PluginPageTest {
             waitUntil("the plugin writes to the log", 30_000) { logged("pptyped: bare") }
             vm.runCommand("pptyped month")
             waitUntil("a subcommand writes to the log too", 30_000) { logged("pptyped: month") }
-            stays("no page opens") { vm.page.value == null && vm.pluginPage.value == null }
+            stays("no page opens") { vm.page.value == null && vm.pluginPage(open).value == null }
         }
     }
 
@@ -1266,12 +1274,12 @@ class PluginPageTest {
                     StyledText.plain(it.text).contains("page.show only opens when you start the plugin")
                 }
             }
-            stays("no page opens") { vm.page.value == null && vm.pluginPage.value == null }
+            stays("no page opens") { vm.page.value == null && vm.pluginPage(open).value == null }
         }
     }
 
     /**
-     * A page whose run ends while the pages' window shows another page, Settings here, doesn't come
+     * A page whose run ends while another window is in front, Settings here, doesn't come
      * up over it: a line says the page is ready, and Settings stays.
      */
     @Test
@@ -1295,7 +1303,7 @@ class PluginPageTest {
             waitUntil("a line says the page is ready") {
                 logs.recent(50, afterId = logLines.start).any { StyledText.plain(it.text).contains("Counter is ready") }
             }
-            stays("Settings stays") { vm.screen.value == Screen.SETTINGS && vm.pluginPage.value == null }
+            stays("Settings stays") { vm.screen.value == Screen.SETTINGS && vm.pluginPage(open).value == null }
         }
     }
 
@@ -1329,7 +1337,7 @@ class PluginPageTest {
         )
         home { vm ->
             vm.runCommand("gui ppquick")
-            resumed(PagesActivity::class.java)
+            resumed(PluginPageActivity::class.java)
             waitUntil("the run fills the page", 30_000) { subtitle(vm) == "Count 0" }
             compose.onNodeWithTag(pageButtonTag(0)).performClick()
             compose.onNodeWithTag(pageButtonTag(0)).performClick()
@@ -1361,7 +1369,7 @@ class PluginPageTest {
         home { vm ->
             waitUntil("the view model reads the plugin") { vm.widgetScripts.value?.get("ppmenupage") != null }
             instrumentation.runOnMainSync { vm.widgetActions.tap("ppmenupage", spec.base.menu.single()) }
-            resumed(PagesActivity::class.java)
+            resumed(PluginPageActivity::class.java)
             waitUntil("the page opens at once, loading") { compose.onAllNodesWithTag(PAGE_LOADING_TAG).fetchSemanticsNodes().isNotEmpty() }
             waitUntil("the run fills it", 30_000) { subtitle(vm) == "Month" }
         }
@@ -1382,7 +1390,7 @@ class PluginPageTest {
         home { vm ->
             waitUntil("the view model reads the plugin") { vm.widgetScripts.value?.get(s.name) != null }
             instrumentation.runOnMainSync { vm.widgetActions.tap(s.name, tap) }
-            val pages = resumed(PagesActivity::class.java)
+            val pages = resumed(PluginPageActivity::class.java)
             waitUntil("the first run is on", 30_000) { com.mtwabpin.kolahal.data.KvStore(context, ScriptRepository.scopeOf(s.id)).get("ran") != null }
             vm.runCommand("restart plugins")
             waitUntil("the plugins' process stopped", 10_000) { logged("Plugin process stopped") }
@@ -1393,7 +1401,7 @@ class PluginPageTest {
             Thread.sleep(2_500)
             instrumentation.runOnMainSync { vm.widgetActions.tap(s.name, tap) }
             waitUntil("its run fills the page", 60_000) { shown(vm).first == "Second" }
-            waitUntil("no run is on") { vm.pluginPage.value?.busy == false }
+            waitUntil("no run is on") { vm.pluginPage(open).value?.busy == false }
         }
     }
 
@@ -1422,7 +1430,7 @@ class PluginPageTest {
             instrumentation.runOnMainSync { vm.widgetActions.tap("ppcardform", spec.base.tap!!) }
             waitUntil("the form opens over home") { compose.onAllNodesWithText("Pear").fetchSemanticsNodes().isNotEmpty() }
             compose.onNodeWithText("Pear").performClick()
-            resumed(PagesActivity::class.java)
+            resumed(PluginPageActivity::class.java)
             waitUntil("the page opens on Save, loading") { compose.onAllNodesWithTag(PAGE_LOADING_TAG).fetchSemanticsNodes().isNotEmpty() }
             waitUntil("the run fills it", 30_000) { shown(vm).first == "Picked pear" }
         }
@@ -1448,7 +1456,7 @@ class PluginPageTest {
             waitUntil("the plugin writes to the log", 30_000) {
                 logs.recent(50, afterId = logLines.start).any { StyledText.plain(it.text).contains("pptapoff: no page") }
             }
-            stays("no page opens") { vm.page.value == null && vm.pluginPage.value == null }
+            stays("no page opens") { vm.page.value == null && vm.pluginPage(open).value == null }
         }
     }
 
@@ -1481,7 +1489,7 @@ class PluginPageTest {
                 )
             }
             waitUntil("the plugin writes to the log") { logged("ppoff: no page") }
-            stays("no page opens") { vm.page.value == null && vm.pluginPage.value == null }
+            stays("no page opens") { vm.page.value == null && vm.pluginPage(open).value == null }
         }
     }
 
@@ -1520,7 +1528,7 @@ class PluginPageTest {
 
             scenario.moveToState(Lifecycle.State.RESUMED)
             vm.runCommand("gui ppready")
-            resumed(PagesActivity::class.java)
+            resumed(PluginPageActivity::class.java)
             waitUntil("the page that is ready shows") { subtitle(vm) == "Args x" }
             stays("the plugin doesn't run again") { lines("ppready ran").size == 1 }
         }
@@ -1551,7 +1559,7 @@ class PluginPageTest {
                 )
             }
             waitUntil("the plugin writes to the log") { logged("ppsent: no page") }
-            stays("no page opens") { vm.page.value == null && vm.pluginPage.value == null }
+            stays("no page opens") { vm.page.value == null && vm.pluginPage(open).value == null }
         }
     }
 }

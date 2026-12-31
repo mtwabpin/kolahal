@@ -164,7 +164,7 @@ class PluginPagesGalleryTest {
                                     drawLayer(drawn)
                                 }
                                 .background(Term.bg)
-                        ) { PluginPageScreen(vm) }
+                        ) { PluginPageScreen(vm, shot.plugin) }
                     }
                 }
             }
@@ -178,7 +178,7 @@ class PluginPagesGalleryTest {
             }
             Term.palette = Palettes.named(Keys.THEME.default, dark = "light" !in variant)
             standInPictures(page)
-            instrumentation { vm.pluginPage.value = PluginPageState(plugin, "", page, shownAt = System.currentTimeMillis()) }
+            instrumentation { vm.pluginPage(plugin).value = PluginPageState(plugin, "", page, shownAt = System.currentTimeMillis()) }
             // The whole page: drawn tall first, to find where its cards end, then as tall as they need.
             val tallDp = TALL_DP
             draw(Shot(page, plugin, variant, tallDp))

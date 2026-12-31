@@ -68,6 +68,7 @@ import com.mtwabpin.kolahal.apps.AppEntry
 import com.mtwabpin.kolahal.apps.Fuzzy
 import com.mtwabpin.kolahal.script.FormRequest
 import com.mtwabpin.kolahal.script.FormRuns
+import com.mtwabpin.kolahal.terminal.Navigation
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.DayPickDialog
 import com.mtwabpin.kolahal.ui.DialogBars
@@ -113,27 +114,29 @@ internal const val FORM_TOP_TAG = "form-top"
 internal fun formFieldTag(name: String) = "form-field-$name"
 
 /**
- * The form open over home ([TerminalViewModel.form]), on the widgets pages and the log alike. Its
- * run goes through the view model ([TerminalViewModel.runForm]), off the main thread. Back, a tap
- * above the sheet, its run's end, or a Home press close it.
+ * The form open in [window] ([TerminalViewModel.form]): over home, on the widgets pages and the log alike, or over a
+ * plugin's page. Its run goes through the view model ([TerminalViewModel.runForm]), off the main thread. Back, a tap
+ * above the sheet, its run's end and leaving the screen close it, and over home a Home press.
  */
 @Composable
-fun FormHost(vm: TerminalViewModel) {
-    val request by vm.form.collectAsStateWithLifecycle()
+fun FormHost(vm: TerminalViewModel, window: Navigation.Window = Navigation.Window.HOME) {
+    val request by vm.form(window).collectAsStateWithLifecycle()
     val apps by vm.apps.collectAsStateWithLifecycle()
     val scripts by vm.widgetScripts.collectAsStateWithLifecycle()
-    // A Home press closes home's sheets, this one too. Leaving home closes it.
-    LaunchedEffect(vm) { vm.sheetCloses.drop(1).collect { vm.closeForm() } }
-    DisposableEffect(vm) { onDispose { vm.closeForm() } }
+    // A Home press closes home's sheets, this one too. Leaving home closes it. In a plugin's window it stays, with
+    // what was typed: Home leaves that window as it is.
+    val home = window == Navigation.Window.HOME
+    if (home) LaunchedEffect(vm) { vm.sheetCloses.drop(1).collect { vm.closeForm(window) } }
+    DisposableEffect(vm, window) { onDispose { vm.closeForm(window) } }
     val shown = request ?: return
-    SheetShown(vm)
+    if (home) SheetShown(vm)
     GuiTheme {
         // A new form starts afresh, also when one replaces another.
         key(shown) {
             // A form that a page or a widget opened names its plugin under its title. A log line's
             // button sits under the plugin's own line, which names it.
             val plugin = if (shown.page) PluginOwner.title(shown.script, scripts) else null
-            FormSheet(shown, run = { values -> vm.runForm(shown, values) }, onClose = vm::closeForm, apps = apps, plugin = plugin)
+            FormSheet(shown, run = { values -> vm.runForm(shown, values) }, onClose = { vm.closeForm(window) }, apps = apps, plugin = plugin)
         }
     }
 }

@@ -95,8 +95,8 @@ class WidgetFormsCardTest {
         }
         compose.waitForNode(hasContentDescription("Add"))
         compose.onNodeWithTag(CARD_BUTTON_TAG).performClick()
-        compose.waitFor("the form doesn't open") { vm.form.value != null }
-        val request = vm.form.value
+        compose.waitFor("the form doesn't open") { vm.form().value != null }
+        val request = vm.form().value
         assertNotNull(request)
         assertEquals("days-since", request!!.script)
         assertEquals("add", request.args)

@@ -283,17 +283,20 @@ class LogKept(private val eachTest: Boolean = true) : ExternalResource() {
 }
 
 /**
- * Closes the pages' window ([com.mtwabpin.kolahal.ui.PagesActivity]) before and after each test, card
- * and all. A test that opens a page from home starts that window, which outlives home's
- * ActivityScenario: left open, it would keep the shared view model alive for every later test.
+ * Closes the pages' window ([com.mtwabpin.kolahal.ui.PagesActivity]) and the plugins' windows
+ * ([com.mtwabpin.kolahal.ui.PluginPageActivity]) before and after each test, cards and all. A test that opens a
+ * page from home starts such a window, which outlives home's ActivityScenario: left open, it would keep the
+ * shared view model alive for every later test.
  */
 class PagesWindowClosed : ExternalResource() {
     override fun before() = closePagesWindow()
     override fun after() = closePagesWindow()
 }
 
-/** Finishes the pages' window's task, if there is one, and waits until the window is gone. */
+/** Finishes the tasks of the pages' window and of the plugins' windows, and waits until the windows are gone. */
 fun closePagesWindow() {
     closeTasksOf(com.mtwabpin.kolahal.ui.PagesActivity::class.java)
+    closeTasksOf(com.mtwabpin.kolahal.ui.PluginPageActivity::class.java)
     waitUntil("the pages' window is closed") { com.mtwabpin.kolahal.ui.PagesActivity.alive == 0 }
+    waitUntil("the plugins' windows are closed") { com.mtwabpin.kolahal.ui.PluginPageActivity.alive == 0 }
 }

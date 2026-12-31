@@ -745,7 +745,7 @@ private const val SEARCH_SWAP_MS = 150
 internal fun rememberNoticeSnackbar(vm: TerminalViewModel): SnackbarHostState =
     rememberNoticeSnackbar(vm.notice)
 
-/** The same, for a page that has only the [notices]. */
+/** The same, for a page that has only the [notices], or notices of its own (a plugin's page). */
 @Composable
 internal fun rememberNoticeSnackbar(notices: StateFlow<Notice?>): SnackbarHostState {
     val notice by notices.collectAsStateWithLifecycle()

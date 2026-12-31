@@ -10,11 +10,11 @@ import java.util.Collections
 import java.util.IdentityHashMap
 
 /**
- * The one [TerminalViewModel] of the process, which home's window and the pages' window share: the
- * same config, scripts, notices, peeks and navigation in both.
+ * The one [TerminalViewModel] of the process, which home's window, the pages' window and the plugins'
+ * windows share: the same config, scripts, notices, peeks and navigation in all of them.
  *
  * Each window takes it with [of] when it is created and gives it back with [release] when it is
- * destroyed. While either is there, the view model lives on; once neither is (home stopped being
+ * destroyed. While one of them is there, the view model lives on; once none is (home stopped being
  * the home app, a test closed its window), it is cleared as an activity's view model would be. So
  * its start (the receivers, the script screens, the first run's tour) runs once, whichever window
  * Android creates first, and a window built again for a configuration change keeps it.
@@ -64,9 +64,10 @@ object SharedTerminal {
 }
 
 /**
- * Which of home's windows are started. Android can have two for a moment: one opened as an app, from the Play Store or
- * another home screen, and the one the Home button opens once Kolahal is the home app. The first stops only after the
- * second shows, so what runs while home shows (reading the log, the battery, other apps' widgets) ends with the last one.
+ * Which windows of one kind are started: home's, or one plugin's ([PluginWindows]). Android can have two of home's for a
+ * moment: one opened as an app, from the Play Store or another home screen, and the one the Home button opens once
+ * Kolahal is the home app. The first stops only after the second shows, so what runs while home shows (reading the log,
+ * the battery, other apps' widgets) ends with the last one.
  *
  * Main thread only.
  */
@@ -77,6 +78,9 @@ internal class StartedWindows {
         started += window
     }
 
-    /** True when [window] was the last one started: home is no longer on screen. */
+    /** True when [window] was the last one started: none is on screen any more. */
     fun stop(window: Any): Boolean = started.remove(window) && started.isEmpty()
+
+    /** Whether one is started. */
+    val any: Boolean get() = started.isNotEmpty()
 }

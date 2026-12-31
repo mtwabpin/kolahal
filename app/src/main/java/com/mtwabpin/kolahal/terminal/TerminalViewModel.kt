@@ -1007,8 +1007,9 @@ class TerminalViewModel(app: Application) :
     private var exactAlarms: Boolean? = null
 
     fun onResume() {
-        // Home is in front again: from Home, Recents, or the pages' window closing over it.
+        // Home is in front again: from Home, Recents, or a window closing over it.
         navigation.homeInFront()
+        pluginWindows.homeInFront()
         if (choosingHome) {
             choosingHome = false
             io { if (SetupChecks.isDefaultLauncher(context)) navigation.backToSetup() }
@@ -1807,28 +1808,19 @@ class TerminalViewModel(app: Application) :
             override fun pluginPageNotRun(script: String, why: String?, run: String) = pluginPages.cardNotRun(script, why, run)
         })
 
-    private val _form = MutableStateFlow<FormRequest?>(null)
+    private val forms = OpenForms()
 
     /**
-     * The form open over home, or null: a widget's action with a form, or a log line's button with
-     * one ([openForm]). Home shows its sheet over the widgets pages and the log alike.
+     * The form open in [window], or null: over home, a widget's action with a form, or a log line's
+     * button with one ([openForm]), over the widgets pages and the log alike; in a plugin's window, one of its page's.
      */
-    val form: StateFlow<FormRequest?> = _form.asStateFlow()
+    fun form(window: Navigation.Window = Navigation.Window.HOME): StateFlow<FormRequest?> = forms.form(window)
 
-    /** What the open form's run does after it ran, beside closing the sheet: a log line marks its button. */
-    private var formRan: (() -> Unit)? = null
+    /** Opens [request]'s sheet in its window. Nothing runs until Save ([runForm]); after a run that ran, [ran] is called. */
+    fun openForm(request: FormRequest, ran: (() -> Unit)? = null) = forms.open(request, ran)
 
-    /** Opens [request]'s sheet. Nothing runs until Save ([runForm]); after a run that ran, [ran] is called. */
-    fun openForm(request: FormRequest, ran: (() -> Unit)? = null) {
-        formRan = ran
-        _form.value = request
-    }
-
-    /** Closes the form's sheet: Back, a tap above it, a Home press, or its run is over. A run that goes on isn't stopped. */
-    fun closeForm() {
-        _form.value = null
-        formRan = null
-    }
+    /** Closes the sheet of [window]'s form: Back, a tap above it, a Home press, or its run is over. A run that goes on isn't stopped. */
+    fun closeForm(window: Navigation.Window) = forms.close(window)
 
     /**
      * Runs [request]'s script with the form's [values], off the main thread, and waits for its
@@ -1839,7 +1831,7 @@ class TerminalViewModel(app: Application) :
      * ([formLost]).
      */
     suspend fun runForm(request: FormRequest, values: Map<String, Any>): FormRuns.Outcome {
-        val ran = formRan
+        val ran = forms.ran(request)
         // What a page that waits for the run knows it by.
         val pageRun = PluginPageRuns.newRun()
         // A form on a plugin's page: the page waits for its run, as for a button's.
@@ -1857,7 +1849,7 @@ class TerminalViewModel(app: Application) :
                     }
                 } else {
                     if (FormRuns.counts(outcome)) ran?.invoke()
-                    if (_form.value !== request) formLost(request, outcome)
+                    if (!forms.shows(request)) formLost(request, outcome)
                 }
             }
         }.await()
@@ -1955,11 +1947,16 @@ class TerminalViewModel(app: Application) :
     private val _notice = MutableStateFlow<Notice?>(null)
     private var noticeSeq = 0L
 
-    /** A short result message shown on the GUI screens (also logged to the terminal). */
+    /** A short result message shown on the GUI screens (also logged to the terminal). A plugin's window has its own ([PluginWindows.notice]). */
     val notice: StateFlow<Notice?> = _notice.asStateFlow()
 
+    /** Shows [text] on the GUI pages, or in the plugin's window that is in front. */
     private fun show(text: String, undo: (() -> Unit)? = null) {
-        _notice.value = Notice(text, ++noticeSeq, undo)
+        val notice = Notice(text, ++noticeSeq, undo)
+        when (val front = navigation.front.value) {
+            is Navigation.Window.Plugin -> pluginWindows.say(front.script, notice)
+            else -> _notice.value = notice
+        }
     }
 
     /** Which page is open, and the way back from it. */
@@ -1990,8 +1987,11 @@ class TerminalViewModel(app: Application) :
     @Volatile
     private var homeStarted = false
 
-    /** Plugin pages ([PluginPageRuns]): the pages' window shows them. */
-    private val pluginPages = PluginPageRuns(context, itemTaps, navigation, object : PluginPageRuns.Host {
+    /** The plugins' windows, and the page each shows. */
+    val pluginWindows = PluginWindows()
+
+    /** Plugin pages ([PluginPageRuns]): each plugin's window shows its own. */
+    private val pluginPages = PluginPageRuns(context, itemTaps, pluginWindows, object : PluginPageRuns.Host {
         override fun io(block: suspend () -> Unit) = this@TerminalViewModel.io(block)
         override fun onMain(block: () -> Unit) {
             viewModelScope.launch(Dispatchers.Main) { block() }
@@ -2004,7 +2004,11 @@ class TerminalViewModel(app: Application) :
             }
         }
 
-        override fun inFront(): Boolean = homeStarted || _pagesShown.value
+        override fun showWindow(script: String) {
+            _events.tryEmit(UiEvent.OpenPluginPage(script))
+        }
+
+        override fun overHome(): Boolean = homeStarted && navigation.front.value == Navigation.Window.HOME
 
         // Until the plugins are read, a page isn't held back: the worker checked its switch when the run started.
         override fun pageOn(script: String): Boolean =
@@ -2014,13 +2018,13 @@ class TerminalViewModel(app: Application) :
         override fun openForm(request: FormRequest) = this@TerminalViewModel.openForm(request)
 
         // The run already wrote the line to the log: the page only shows it.
-        override fun say(text: String) = show(text)
+        override fun say(script: String, text: String) = pluginWindows.say(script, Notice(text, ++noticeSeq))
     })
 
     override fun openPluginPage(script: String, args: String) = pluginPages.open(script, args)
 
-    /** The plugin page the pages' window shows ([Screen.PLUGIN_PAGE]). */
-    val pluginPage: MutableState<PluginPageState?> get() = navigation.pluginPage
+    /** The page [script]'s window shows; null while it is closed ([PluginWindows.page]). */
+    fun pluginPage(script: String): MutableState<PluginPageState?> = pluginWindows.page(script)
 
     /** A tap on the plugin page of [state]: a button, a card, a row or a menu's entry ([PluginPageRuns.tap]). */
     fun pluginPageTap(state: PluginPageState, tap: com.mtwabpin.kolahal.widgets.WidgetTap) = pluginPages.tap(state, tap)
@@ -2031,9 +2035,26 @@ class TerminalViewModel(app: Application) :
     /** Try again on the plugin page of [state], whose run ended without a page ([PluginPageRuns.again]). */
     fun pluginPageAgain(state: PluginPageState) = pluginPages.again(state)
 
-    /** Back on the plugin page of [state] ([PluginPageRuns.left]). */
-    fun leavePluginPage(state: PluginPageState?) {
-        if (state == null) navigation.closeScreen() else pluginPages.left(state)
+    /** Back on the plugin page of [state]: true when its window is to close ([PluginPageRuns.left]). */
+    fun leavePluginPage(state: PluginPageState?): Boolean = state == null || pluginPages.left(state)
+
+    /** [script]'s window was built, with the page it [kept] when Android built it again ([PluginPageRuns.created]). */
+    fun onPluginPageCreated(script: String, kept: PluginPageState?) = pluginPages.created(script, kept)
+
+    /** [script]'s [window] started (true) or stopped. */
+    fun onPluginPageStarted(script: String, window: Any, on: Boolean) {
+        pluginWindows.started(script, window, on)
+        pagesShownAgain()
+    }
+
+    /** [script]'s window is in front ([Navigation.pluginInFront]). */
+    fun onPluginPageInFront(script: String) = navigation.pluginInFront(script)
+
+    /** [script]'s window that opened as number [opening] closed for good ([PluginPageRuns.closed]), with a form left open on it. */
+    fun onPluginPageClosed(script: String, opening: Int) {
+        if (!pluginPages.closed(script, opening)) return
+        forms.close(Navigation.Window.Plugin(script))
+        navigation.pluginClosed(script)
     }
 
     private val _arrangeTurns = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
@@ -2101,7 +2122,7 @@ class TerminalViewModel(app: Application) :
     /** The page the pages' window shows; null while it is closed ([Navigation.page]). */
     val page: StateFlow<Navigation.Shown?> get() = navigation.page
 
-    /** The window in front: home's or the pages' ([Navigation.front]). */
+    /** The window in front: home's, the pages' or a plugin's ([Navigation.front]). */
     val front: StateFlow<Navigation.Window> get() = navigation.front
 
     /** What a window has to do now ([Navigation.windowAsk]). */
@@ -2125,23 +2146,33 @@ class TerminalViewModel(app: Application) :
     /** The pages' stack, for the window to keep ([Navigation.savedPages]). */
     fun savedPages(): ArrayList<String> = navigation.savedPages()
 
-    /** Puts back the pages' stack in a new process, with the plugin page kept ([Navigation.restorePages]). */
-    fun restorePages(saved: List<String>, pluginPage: PluginPageState?): Boolean = navigation.restorePages(saved, pluginPage)
+    /** Puts back the pages' stack in a new process ([Navigation.restorePages]). */
+    fun restorePages(saved: List<String>): Boolean = navigation.restorePages(saved)
 
-    /** True while the pages' window is started (on screen). */
+    /** True while the pages' window or a plugin's is started (on screen). */
     private val _pagesShown = MutableStateFlow(false)
+
+    /** Whether the pages' window is started. */
+    private var pagesStarted = false
+
+    private fun pagesShownAgain() {
+        _pagesShown.value = pagesStarted || pluginWindows.onScreen
+    }
 
     /** The pages' window started (true) or stopped. */
     fun onPagesStarted(on: Boolean) {
-        _pagesShown.value = on
+        pagesStarted = on
+        pagesShownAgain()
     }
 
+    /** The pages' window is in front ([Navigation.pagesInFront]). */
+    fun onPagesInFront() = navigation.pagesInFront()
+
     /**
-     * The pages' window resumed: it is in front. Setup and the tour check again what may have changed
+     * The pages' window resumed. Setup and the tour check again what may have changed
      * in Android's settings meanwhile, and the home-app check runs again for About.
      */
     fun onPagesResumed() {
-        navigation.pagesInFront()
         choosingHome = false // Back from Android's page, whatever was chosen there.
         val open = navigation.page.value?.screen
         if (open == Screen.SETUP || open == Screen.ONBOARDING) refreshSetup()
@@ -2321,14 +2352,14 @@ class TerminalViewModel(app: Application) :
      * above), or a script's own screen (`tty.screen`). A script run from the script editor's window can
      * ask for these while that window is in front (with `launcher.run`, or by drawing a screen), and
      * MainActivity then comes to the front, or nobody would see them. The access questions don't
-     * bring home up while the pages' window is on screen: it shows them.
+     * bring home up while the pages' window or a plugin's is on screen: it shows them.
      */
     val asksForHome: kotlinx.coroutines.flow.Flow<Boolean>
         get() = combine(
             combine(notificationAccessAsk, overlayAccessAsk, lockAccessAsk) { a, b, c -> a || b || c },
             resumeAsk, ttyScreen, _pagesShown,
         ) { access, resume, tty, pages ->
-            // The pages' window asks the access questions itself while it is on screen (Setup, the tour).
+            // These windows ask the access questions themselves while they are on screen (Setup, the tour).
             access && !pages || resume != null || tty?.startsWith(ScriptScreenRequests.PREFIX) == true
         }.distinctUntilChanged()
     override fun requestCalendarPermission() = requests.requestCalendarPermission()

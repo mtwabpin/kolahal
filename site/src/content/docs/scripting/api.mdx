@@ -8093,11 +8093,13 @@ tty.screen({
 
 ## Pages
 
-A plugin can open a page of its own in Kolahal's pages window: a title with a line under it, a
+A plugin can open a page of its own: a title with a line under it, a
 column of cards, and one row of buttons at the bottom. A page is for more than a widget holds, such
 as a month of a habit, a full table or every item of a list. The cards are the widget kinds, drawn
 at the page's width, and a [table](#a-table-on-a-page) with all its rows; the plugin places
 nothing else.
+
+Each plugin's page has [a window of its own](#a-window-for-each-plugin), with its own card in Android's Recents.
 
 A page opens only when you ask for it: with `gui <plugin>`, a tap or a menu entry on the plugin's
 widget, or a tap on the page itself. Anywhere else `page.show` returns `false` and opens nothing, so
@@ -8513,6 +8515,15 @@ A tap on the page runs the plugin again with the tapped thing's `args`, `event.n
   (`event.name` `"action"`, [Taps](#taps)), and opens the page at once, loading, so it answers
   before the run ends.
 
+### A window for each plugin
+
+- Each plugin's page opens in a window of its own, with a card in Recents named after the plugin. So the pages of two
+  plugins can be open together: go from one to the other in Recents, or put them in split screen.
+- `gui <plugin>` for a page that is open brings its window back, and runs the plugin again. A plugin has one window at
+  most: a tap on its widget opens its page there too.
+- Home leaves the window open. Back on its first page closes it, and takes its card away.
+- A form open on a page stays open while you are in another window.
+
 ### A row's own page, and Back
 
 - A tap with `page = "plugin"` on a page's button, or on a card, a row or a menu entry of the page,
@@ -8538,7 +8549,7 @@ A tap on the page runs the plugin again with the tapped thing's `args`, `event.n
   line that run wrote.
 - A run whose plugin or **Page** switch was turned off while it ran opens no page.
 - A page comes up by itself only over home, or in the place of its own page. A run that ends after
-  you left Kolahal, or while another page shows (Settings, another plugin's page), opens nothing: a
+  you left Kolahal, or while another window is in front (Settings, another plugin's page), brings nothing up: a
   line in the log says "Mood is ready". A tap on it runs `gui <plugin>`, which shows that page as it
   is, without running the plugin again.
 - A page you left with Home shows as it was when you come back to it, with the pages under it, also

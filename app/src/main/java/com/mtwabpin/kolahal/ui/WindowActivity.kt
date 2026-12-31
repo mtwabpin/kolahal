@@ -11,6 +11,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.annotation.RequiresApi
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
@@ -30,8 +31,8 @@ import kotlinx.coroutines.launch
 /**
  * A window of Kolahal's own beside home, as a separate app's would be: the text editor
  * ([TextEditorActivity]), the script and shader editors ([com.mtwabpin.kolahal.ui.editor.ScriptEditorActivity],
- * [com.mtwabpin.kolahal.ui.editor.ShaderEditorActivity]), the screens [GuiWindows] opens, and the
- * pages' window ([PagesActivity]: Settings and the other pages).
+ * [com.mtwabpin.kolahal.ui.editor.ShaderEditorActivity]), the screens [GuiWindows] opens, the
+ * pages' window ([PagesActivity]: Settings and the other pages), and a plugin's page ([PluginPageActivity]).
  *
  * Why windows of their own. Home ([com.mtwabpin.kolahal.MainActivity]) is one task that is cleared
  * when you press Home and is kept out of Recents, so a page inside it is lost when you leave, and only
@@ -84,7 +85,7 @@ abstract class WindowActivity : ComponentActivity(), HidesBars {
 
     /**
      * Names the window's card in Recents [label], in place of the activity's label: an editor's window
-     * is named after its file.
+     * is named after its file, a plugin's page after the plugin.
      */
     protected fun nameWindow(label: String) {
         @Suppress("DEPRECATION") // The builder is from Android 13.
@@ -110,7 +111,18 @@ abstract class WindowActivity : ComponentActivity(), HidesBars {
     override fun onResume() {
         super.onResume()
         shownAt = SystemClock.uptimeMillis()
+        // Beside another window, both resume, in any order: Android then says which one is in front.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || !isInMultiWindowMode) onFront()
     }
+
+    @RequiresApi(Build.VERSION_CODES.Q)
+    override fun onTopResumedActivityChanged(isTopResumedActivity: Boolean) {
+        super.onTopResumedActivityChanged(isTopResumedActivity)
+        if (isTopResumedActivity) onFront()
+    }
+
+    /** The window is in front: it came up, or it was touched beside another one (split screen). It may be told twice. */
+    protected open fun onFront() = Unit
 
     override fun onUserInteraction() {
         super.onUserInteraction()

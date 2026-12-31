@@ -84,8 +84,8 @@ MVVM (Model, View, ViewModel) separates the three.
 | Role      | Its job                                                                                                                                 | It knows about   | In Kolahal                                                               |
 |-----------+-----------------------------------------------------------------------------------------------------------------------------------------+------------------+--------------------------------------------------------------------------|
 | Model     | The data and the rules. Reads and writes storage, talks to Android services.                                                            | Nothing above it | Repositories and stores: =LogRepository=, =Config=, =AppRepository=, ... |
-| ViewModel | Holds the screen's state and exposes it as observable streams. Receives user actions as function calls and turns them into Model calls. | The Model        | =TerminalViewModel= (one for home and the pages' window) and its helpers |
-| View      | Draws the current state. Forwards user actions to the ViewModel.                                                                        | The ViewModel    | Compose functions in =ui/=, and the activities that host them (=MainActivity=, =PagesActivity=) |
+| ViewModel | Holds the screen's state and exposes it as observable streams. Receives user actions as function calls and turns them into Model calls. | The Model        | =TerminalViewModel= (one for home, the pages' window and the plugins' windows) and its helpers |
+| View      | Draws the current state. Forwards user actions to the ViewModel.                                                                        | The ViewModel    | Compose functions in =ui/=, and the activities that host them (=MainActivity=, =PagesActivity=, =PluginPageActivity=) |
 
 The dependency arrows only point *down*: the View knows the ViewModel, the ViewModel knows the
 Model, and nothing points back up. In packages: =ui/= is the View, =terminal/= is the ViewModel
@@ -220,8 +220,8 @@ A ViewModel deliberately outlives screens, so it must never hold a reference to 
 So the ViewModel /asks/ and the Activity /does/:
 
 1. The ViewModel emits an event, e.g. =UiEvent.RequestContactsPermission=.
-2. The window in front collects =vm.events= and launches the system dialog. Home's window and the
-   pages' window each have a [[src:ui/WindowAsks.kt::class WindowAsks][WindowAsks]] for this; only the one in front (=vm.front=) answers.
+2. The window in front collects =vm.events= and launches the system dialog. Home's window, the
+   pages' window and each plugin's have a [[src:ui/WindowAsks.kt::class WindowAsks][WindowAsks]] for this; only the one in front (=vm.front=) answers.
 3. The dialog's result comes back to that window, which calls =vm.onContactsPermission(granted)=.
 
 Look at the block of =registerForActivityResult= declarations at the top of =WindowAsks=:
@@ -237,11 +237,11 @@ less here. The ViewModel still earns its place:
 
 - it is the one place where screen state and screen logic live, apart from drawing code;
 - =viewModelScope= gives coroutines that are cancelled when the ViewModel is cleared;
-- home's window and the pages' window share one ViewModel ([[src:terminal/SharedTerminal.kt::object SharedTerminal][SharedTerminal]]), so a page and
+- home's window, the pages' window and the plugins' windows share one ViewModel ([[src:terminal/SharedTerminal.kt::object SharedTerminal][SharedTerminal]]), so a page and
   home see the same state, and it outlives either window.
 
 What must survive /process death/ is kept by a window, in its saved state: the pages' window keeps
-its stack, and the window that opened the "save as" picker keeps the id of the script waiting for it
+its stack, a plugin's window the page it shows, and the window that opened the "save as" picker keeps the id of the script waiting for it
 ([[src:terminal/ScriptActions.kt::fun beginExportScript][beginExportScript]], [[src:ui/WindowAsks.kt::fun start()][WindowAsks.start]]), because the system may kill the app while the
 picker is open.
 
@@ -277,7 +277,7 @@ picker is open.
 #+begin_example
 ┌──────────────────────── main process: com.mtwabpin.kolahal ─────────────────────────┐
 │                                                                                     │
-│  VIEW        MainActivity (home) · PagesActivity (the pages), each with             │
+│  VIEW        MainActivity (home) · PagesActivity · PluginPageActivity, each with    │
 │                 │ host        a WindowAsks (permissions, pickers, windows)          │
 │                 ▼                                                                   │
 │              home: TerminalScreen (GuiHome or TtyHome) · widgets pages · ...        │
@@ -670,9 +670,30 @@ task of its own (=taskAffinity= =.pages=, =singleTask=), with one card named Kol
   shader lets it through (=homePicture=). Home leaves the place of the sheet's Back and name free there
   (=CoveredTop=, =UnderCover=).
 - *Process death.* The window keeps its stack and the open category, theme, widget, header
-  module and plugin page in its saved state, and puts them back when the new ViewModel has no pages.
+  module in its saved state, and puts them back when the new ViewModel has no pages.
 - *Questions.* The access questions ([[src:ui/home/WindowQuestions.kt::fun WindowQuestions][WindowQuestions]]) show over the window in front, so
   Setup's =allow …= asks over Setup.
+
+*** A window for each plugin
+
+Each plugin's page is in a window of its own, [[src:ui/PluginPageActivity.kt::class PluginPageActivity][PluginPageActivity]], with a card in Recents named after the
+plugin, so two plugins' pages are open side by side. The window's address is =kolahal://page/<plugin>= and
+its =documentLaunchMode= is =intoExisting=: Android keeps one task for each address.
+=PluginPageManifestTest= keeps the attributes in place, and =PluginWindowsTest= tries two at once.
+
+- *One ViewModel here too.* The window takes =SharedTerminal='s, as home and the pages' window do.
+  [[src:terminal/PluginWindows.kt::class PluginWindows][PluginWindows]] keeps what each window shows: its page (=page=), its line at the bottom (=notice=), and whether it is
+  on screen. A window asked for counts as on screen until home is in front, so a run that ends before Android showed
+  the window finds its page there.
+- *In front.* =Navigation.front= is =Window.Plugin(script)= while a plugin's window is in front, set as Android
+  shows it (=WindowActivity.onFront=: in split screen, the window last touched), not as it is asked for: =gui a && gui b= opens both
+  (Android builds the one behind once you go to it, and until then its card is empty and named Kolahal).
+  Settings opened from there comes up in the pages' window, and Back in that one returns to the plugin's.
+- *Forms.* [[src:terminal/OpenForms.kt::class OpenForms][OpenForms]] keeps one form for each window: a page's form in its plugin's window, a widget's or a log
+  line's over home.
+- *Closing.* Back on the first page closes the window and its card, and the page is forgotten (=PluginPageRuns.closed=).
+  Android may report a window destroyed after the next one opened; each has the number of its opening, so the
+  late report leaves the next one's page.
 
 *** Notes, Todo, Reminders, Usage, Feeds, 2FA and Agenda: windows of their own
 
@@ -1042,8 +1063,8 @@ in the pages' window. The plugin runs in =:script= and never draws; its page tra
    kept page without a run). A run that showed no page: a page still loading shows its lines with
    Try again, one with its cards says the first in a snackbar. A run whose end never comes is waited
    for no longer than =RUN_LIMIT_MS=; a page still loading then says the plugin stopped.
-5. *On screen.* =Navigation.openPluginPage= keeps the page (=pluginPage=) and opens
-   =Screen.PLUGIN_PAGE= in the pages' window; =PageContent= draws it with [[src:ui/widgets/PluginPageScreen.kt::internal fun PluginPageScreen][PluginPageScreen]]: the
+5. *On screen.* [[src:terminal/PluginWindows.kt::class PluginWindows][PluginWindows]] keeps the page of each plugin, and =UiEvent.OpenPluginPage= opens the plugin's
+   own window (see [[*A window for each plugin][A window for each plugin]]), which draws it with [[src:ui/widgets/PluginPageScreen.kt::internal fun PluginPageScreen][PluginPageScreen]]: the
    top bar, whose line under the title starts with the plugin's title ([[src:ui/widgets/PluginPageScreen.kt::internal object PluginOwner][PluginOwner]], or its file
    name, which the plugin can't make one of Kolahal's, when the plugin's title reads as Kolahal's or one of its screens; a form
    that a page or a widget opened names it too), the views, the cards
@@ -1073,12 +1094,12 @@ in the pages' window. The plugin runs in =:script= and never draws; its page tra
    with its =args= and its label as =event.label=.
 9. *A page over a page.* A tap on a page with =page = "plugin"= opens its run's page over the one
    that shows ([[src:terminal/PluginPageRuns.kt::internal object PluginPageStack][PluginPageStack]]): the pages under it are =PluginPageState.under=, so
-   navigation keeps one entry for all of them and Back through them is the page's own
+   Back through them is the page's own
    (=PluginPageRuns.left=). Opening one drops the runs the page under waited for, as Back does, so
    a late run never fills the wrong page; a tap on a page going out does nothing (=onTop=).
    =PluginPageScreen= draws each page on its own in a =PageStack=, keyed by how deep it is, so the
    page under keeps its scroll place, as Settings' pages do.
-10. *A restart.* The pages' window keeps the page on top, the pages under it (at most as much as
+10. *A restart.* The plugin's window keeps the page on top, the pages under it (at most as much as
     one page may be: =PluginPageStack.saved=) and when each was shown, so a page comes back as it
     was after Android stopped Kolahal in the background.
 
@@ -1500,7 +1521,7 @@ from "fixing" deliberate choices, and from copying shortcuts where they don't fi
    terminal, Settings, Scripts, Shaders, Feeds and Widgets pages share =TerminalViewModel=. The
    upside is that shared state (config, scripts, the notice line, the back stack) needs no
    plumbing; the cost is a file of over 2,000 lines. The helpers with narrow interfaces (Part 3) are how it
-   stays readable. The pages' window is another activity, and shares it ([[src:terminal/SharedTerminal.kt::object SharedTerminal][SharedTerminal]]). The
+   stays readable. The pages' window and the plugins' windows are other activities, and share it ([[src:terminal/SharedTerminal.kt::object SharedTerminal][SharedTerminal]]). The
    windows of their own have their own (the text editor, the script and shader editors, Notes,
    Todo): each is another activity, and shares nothing with home but the settings and the stores.
 

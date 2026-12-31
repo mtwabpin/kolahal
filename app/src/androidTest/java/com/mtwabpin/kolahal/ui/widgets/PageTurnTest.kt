@@ -93,7 +93,7 @@ class PageTurnTest {
     )
 
     private fun show(page: PluginPage, args: String) = compose.runOnUiThread {
-        vm.pluginPage.value = PluginPageState(PLUGIN, args, page, shownAt = System.currentTimeMillis())
+        vm.pluginPage(PLUGIN).value = PluginPageState(PLUGIN, args, page, shownAt = System.currentTimeMillis())
     }
 
     private fun bounds(tag: String): Rect = compose.onNode(hasTestTag(tag), useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
@@ -123,7 +123,7 @@ class PageTurnTest {
     private fun turns(shader: String) {
         vm = viewModels.terminal(context.applicationContext as Application)
         show(page(1, 0.2f, "flat"), "1")
-        compose.setContent { KolahalTheme { PluginPageScreen(vm) } }
+        compose.setContent { KolahalTheme { PluginPageScreen(vm, PLUGIN) } }
         var seen: Any? = null
         val drawn = runCatching {
             compose.waitUntil(10_000) {
@@ -191,7 +191,7 @@ class PageTurnTest {
     fun whatYouSetOnACardGoesWithItsPage() {
         vm = viewModels.terminal(context.applicationContext as Application)
         fun state(args: String, page: PluginPage, turn: Int) = compose.runOnUiThread {
-            vm.pluginPage.value = PluginPageState(PLUGIN, args, page, shownAt = System.currentTimeMillis(), turn = turn)
+            vm.pluginPage(PLUGIN).value = PluginPageState(PLUGIN, args, page, shownAt = System.currentTimeMillis(), turn = turn)
         }
         fun set() {
             compose.onNode(hasTestTag(PAGE_TABLE_TAG), useUnmergedTree = true).performSemanticsAction(SemanticsActions.ScrollBy) { it(300f, 0f) }
@@ -205,7 +205,7 @@ class PageTurnTest {
             assertTrue("the clock takes an hour", hourPicked())
         }
         state("1", cards(1), turn = 0)
-        compose.setContent { KolahalTheme { PluginPageScreen(vm) } }
+        compose.setContent { KolahalTheme { PluginPageScreen(vm, PLUGIN) } }
         compose.waitForIdle()
         set()
         state("refresh", cards(1, footer = "Again"), turn = 0)
