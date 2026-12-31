@@ -298,7 +298,7 @@ BY TOUCH
 • Swipe a line right to copy it, left to delete it.
 • Gestures that run any command: a double-tap, a swipe up on the prompt, a swipe down on the header if shown.
 • Up to ten widgets pages a swipe away, and a touch key bar while you type.
-• Notes, to-dos, usage and the plugin and shader editors open in their own windows, for Recents and split screen.
+• Notes, todos, usage and the plugin and shader editors open in their own windows, for Recents and split screen.
 • Double-tap to lock the screen, with an optional accessibility service that only locks it.
 
 BY TYPING
@@ -314,13 +314,13 @@ ALSO IN THE LOG
 LITTLE TOOLS BUILT IN
 • A calculator with units and currencies: = 2^10, = 5 km in mi, = 100 usd in eur
 • Call and text people by name: pick them once from your contacts
-• Notes, to-dos, screen time with unlocks and daily limits: gui notes, gui todo, gui usage
+• Notes, todos, screen time with unlocks and daily limits: gui notes, gui todo, gui usage
 • Reminders, timers, alarms and your calendar's agenda
 • Torch, volume, ring mode, Do Not Disturb, brightness and rotation from the prompt
 • An RSS and Atom reader with unread counts and OPML import and export
 
 WIDGETS
-• Kolahal's own widgets for to-dos, shortcuts, your agenda, notes and what's playing, and other apps' widgets.
+• Kolahal's own widgets for todos, shortcuts, your agenda, notes and what's playing, and other apps' widgets.
 • Plugins fill widgets too: weather, a countdown, a habit streak and more.
 • Each widget has its size, color and look, such as Bold, Shape or Poster.
 
