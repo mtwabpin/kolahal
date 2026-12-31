@@ -11,7 +11,8 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
  *   tap's link). Anything else is an error that says what is wrong ([address]).
  * - When: only in a run you started, as `launcher.run`: from the prompt, `script run`, a one-liner,
  *   a tap on the script's widget, button or line, Run in the editor. Not in a timer, event or
- *   refresh run, nor in one another script started. A script can't put a page in front of you by itself.
+ *   refresh run, in one another script or a rule started, or as the screensaver. A script can't put a
+ *   page in front of you by itself.
  * - How often: at most [MAX_PER_RUN] links a run, so a loop can't open a tab for each turn ([Turns]).
  */
 internal object WebOpen {
@@ -56,8 +57,8 @@ internal object WebOpen {
     }
 
     /**
-     * One run's links. [started]: you started the run ([HostApi]'s `interactive`); [byScript]:
-     * another script's `launcher.run` started it.
+     * One run's links. [started]: you started the run ([startedByPerson]); [byScript]:
+     * another script's `launcher.run` started it, or a rule, which is said in words of its own.
      */
     class Turns(private val started: Boolean, private val byScript: Boolean) {
         private var opened = 0
@@ -66,8 +67,8 @@ internal object WebOpen {
         /** The next link's turn. [holdsSecret]: the link contains one of the script's secrets, which never leave the run. */
         fun next(holdsSecret: Boolean): Turn {
             val why = when {
-                !started -> NOT_STARTED
                 byScript -> BY_SCRIPT
+                !started -> NOT_STARTED
                 holdsSecret -> SECRET
                 opened >= MAX_PER_RUN -> TOO_MANY
                 else -> {

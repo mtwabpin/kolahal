@@ -402,9 +402,10 @@ off, in battery saver, or with **Remove animations** on. Your phone usually turn
 sooner, so you'll mostly see it on a charger. Set it in **Settings → Look & feel → Screensaver**.
 
 A plugin runs as when you type its name, but nothing of the run goes to the log, and it needs its
-**Full screen** access as always. It gets no taps or keys as the screensaver. A screen that closes by
-itself, such as `tty-sl`, comes again after `screen.saver-after` minutes more. If a plugin isn't
-installed, is off or fails, home stays as it is until you touch it and leave it alone again.
+**Full screen** access as always. It gets no taps or keys as the screensaver. As nobody is there, it
+can't run commands or open links either, and can change your wallpaper once every 15 minutes at most.
+A screen that closes by itself, such as `tty-sl`, comes again after `screen.saver-after` minutes more.
+If a plugin isn't installed, is off or fails, home stays as it is until you touch it and leave it alone again.
 `config screen.saver` and Settings say why it shows nothing. A plugin you rename stays the screensaver.
 
 If your screensaver was `matrix`, `clock` or `pipes` before Kolahal 1.25.0, it is set to the plugin

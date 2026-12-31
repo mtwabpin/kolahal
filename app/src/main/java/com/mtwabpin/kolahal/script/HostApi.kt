@@ -92,9 +92,9 @@ class HostApi(
     val scriptName: String,
     private val scriptId: Long?,
     private val notifyEnabled: Boolean,
-    /** The user started the run from the prompt (not a timer). Only then may the script drive the launcher with launcher.run. */
+    /** The run isn't a timer's, an event's or a refresh's: it was typed, tapped, sent ([byScript]) or run as the screensaver ([saver]). [started] says whether a person did. */
     private val interactive: Boolean = false,
-    /** Another script's launcher.run started this run. It may not send commands itself, so scripts can't start each other without end. */
+    /** Another script's launcher.run, or a rule, started this run. It may not send commands itself, so scripts can't start each other without end. */
     private val byScript: Boolean = false,
     /** What the script declares and the user allows ([ScriptAccess]). Null for code typed at the prompt, which may use anything. */
     private val grants: ScriptAccess.Grants? = null,
@@ -131,8 +131,16 @@ class HostApi(
      * and changes nothing that stays when it is gone: `todos.setDone`, `web.open` and `shader.redraw` do nothing.
      */
     internal val sample: Boolean = false,
+    /** Set for a run as the screensaver ([ScriptWorker.KEY_SAVER]): home knows its screen by this, and the run logs nothing. */
+    private val saver: String? = null,
 ) {
     class Secrets(val declared: List<ScriptMeta.Secret>, val values: Map<String, String>)
+
+    /**
+     * A person started this run ([startedByPerson]). `launcher.run` and `web.open` work only then, and only then
+     * `wallpaper.set` and `shader.redraw` may be used as often as the run asks.
+     */
+    private val started = startedByPerson(interactive, byScript, saver)
 
     /** When the run must end ([startClock]), on [RunClock] as every time here. Host calls that wait stop by then. */
     @Volatile
@@ -227,9 +235,6 @@ class HostApi(
     /** The coroutine this run is in. The worker sets it; null for a run without one. */
     @Volatile
     internal var job: Job? = null
-
-    /** Set for a run as the screensaver ([ScriptWorker.KEY_SAVER]): home knows its screen by this, and the run logs nothing. */
-    internal var saver: String? = null
 
     /**
      * Android stopped the run. WorkManager starts it again later, so from here on it may change
@@ -1159,7 +1164,7 @@ class HostApi(
             val picture = picture(name)
             val home = asked.home?.let(::picture)
             live()
-            PluginWallpaper.set(context, scriptId, picture, asked.where, home, started = interactive, now = TimeFormats.Now.system(clock24))
+            PluginWallpaper.set(context, scriptId, picture, asked.where, home, started = started, now = TimeFormats.Now.system(clock24))
             effects++
         } finally {
             copies.forEach { it.delete() }
@@ -1377,7 +1382,7 @@ class HostApi(
         }
         if (redrawn || sample) return
         redrawn = true
-        ShaderStill.request(context, interactive)
+        ShaderStill.request(context, started)
     }
 
     /** This run asked for the shader to be drawn again. */
@@ -1938,19 +1943,19 @@ class HostApi(
     /** The commands this run has sent with launcher.run. */
     private var commands = 0
 
-    /** Runs a terminal command in the launcher. Only for scripts started from the prompt. */
+    /** Runs a terminal command in the launcher. Only in a run that a person started ([started]). */
     fun runCommand(sent: String): Boolean {
         // Split and checked the same way home will run it ([com.mtwabpin.kolahal.terminal.commands.CommandProcessor.run]).
         val command = com.mtwabpin.kolahal.commands.CommandParsing.spaces(sent)
         live()
         // Commands (and through them, other scripts) are only for scripts that declare them and are allowed them.
         if (!may("commands", "launcher.run")) return false
-        if (!interactive) {
-            logError("launcher.run didn't run the command\nIt works only when the plugin is run from the prompt")
-            return false
-        }
         if (byScript) {
             logError("launcher.run didn't run the command\nIt doesn't work in a plugin another plugin started")
+            return false
+        }
+        if (!started) {
+            logError("launcher.run didn't run the command\nIt works only when you start the plugin")
             return false
         }
         // Each command of a `&&` line counts, and each is checked below as if sent alone.
@@ -2141,14 +2146,14 @@ class HostApi(
     }
 
     /** This run's links for `web.open`: when it may open one, and how many it has ([WebOpen.Turns]). */
-    private val webOpens = WebOpen.Turns(started = interactive, byScript = byScript)
+    private val webOpens = WebOpen.Turns(started = started, byScript = byScript)
 
     /**
      * `web.open(url)`: opens a web link as a tap on a line's link does. Home opens it ([ACTION_OPEN_URL]),
      * with the address alone. True when the link went to home to open.
      * - A link that isn't an http or https address of at most [WebOpen.MAX_LENGTH] characters is an error.
      * - Like every link, it needs the internet: without it, the run stops as at a request.
-     * - Only in a run you started, not one another script started, at most [WebOpen.MAX_PER_RUN] a run, and
+     * - Only in a run that a person started ([started]), at most [WebOpen.MAX_PER_RUN] a run, and
      *   never with a secret in it. Otherwise it logs why (once a run, but a secret each time) and returns false.
      */
     fun webOpen(url: String): Boolean {
@@ -2630,6 +2635,15 @@ class HostApi(
             description?.extras?.getBoolean(CLIP_SENSITIVE, false) == true
     }
 }
+
+/**
+ * Whether a person started a run: they typed the plugin's name, or tapped its widget, page, line or button. Not a
+ * timer or an event ([interactive] is false), not another plugin or a rule ([byScript]), and not home itself, which
+ * runs the screensaver ([saver]) while nobody is there.
+ * It is outside [HostApi] so a JVM test can call it without Android.
+ */
+internal fun startedByPerson(interactive: Boolean, byScript: Boolean, saver: String?): Boolean =
+    interactive && !byScript && saver == null
 
 /**
  * What `device.unlockLimit()` gives for the setting's [value]: the limit, or null for 0 (none).

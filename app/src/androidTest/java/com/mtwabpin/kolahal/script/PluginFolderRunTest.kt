@@ -521,6 +521,22 @@ class PluginFolderRunTest {
         run(next, code, host(next, started = false)).getOrThrow()
     }
 
+    /** A run that a rule or another plugin started, and the screensaver's, wait as a timer's does: nobody asked for them. */
+    @Test
+    fun aRulesRunAndTheScreensaversWaitToo() = withWallpapers {
+        File(folder.dir, "photo.png").writeBytes(png)
+        val script = plugin(ScriptLang.LUA, uses = "files, wallpaper")
+        val code = "wallpaper.set('photo.png')"
+        fun host(byScript: Boolean = false, saver: String? = null) = HostApi(
+            folder.context, script.name, script.id, notifyEnabled = false, interactive = true, byScript = byScript,
+            grants = script.grants, saver = saver,
+        )
+        run(script, code, host(byScript = true)).getOrThrow()
+        assertFails("The wallpaper can change again at ", run(script, code, host(byScript = true)))
+        assertFails("The wallpaper can change again at ", run(script, code, host(saver = "a")))
+        run(script, code, host()).getOrThrow()
+    }
+
     @Test
     fun whatCantBeAWallpaperIsRefused() = withWallpapers { wallpapers ->
         File(folder.dir, "notes.txt").writeText("not a picture")

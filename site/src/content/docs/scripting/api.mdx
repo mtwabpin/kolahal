@@ -7798,7 +7798,7 @@ draws and what it does with a tap or a key.
   `launcher.run`.
 - It also opens when you chose the plugin as your [screensaver](/reference/commands/#screensaver) and
   home has been idle long enough. That run logs nothing, and any tap or key closes the screen, whatever
-  functions the plugin has for them.
+  functions the plugin has for them. You didn't start it, so `launcher.run` and `web.open` return `false` in it.
 - A run opens one screen, and goes on until it closes. The screen stays for as long as you leave it
   open. Lines a function logs are in the log at once, under the screen.
 - Any tap or key closes it, unless the plugin has a function for it. Back, Home or leaving home for
@@ -9920,8 +9920,9 @@ Sets a picture as your wallpaper. It returns nothing. Android can't bring the ol
 - Needs `@uses wallpaper`, and its switch, **Change your wallpaper**, on the plugin's sheet. When it is off,
   the call stops the plugin, with a line you can tap to allow it.
 - Needs Kolahal 1.13.0. A plugin that uses it has `@requires 1.13.0`.
-- A run you start can set it as often as it likes. A run you didn't start (a timer, an event, a time it set)
-  can change the wallpaper once every 15 minutes. After that, the error says when it can change again.
+- A run you start can set it as often as it likes. A run you didn't start (a timer, an event, a time it set,
+  a rule, another plugin or the screensaver) can change the wallpaper once every 15 minutes. After that, the
+  error says when it can change again.
 - The picture is at most 64 megapixels, and at most 16,384 pixels a side. A larger one, or a file that isn't a
   picture, is an error.
 - When the phone, or an admin of it, doesn't allow a change of the wallpaper, the error says so.
@@ -11012,8 +11013,9 @@ for that link. Returns `true` if the link went to open, `false` if it didn't.
 
 - It opens a link **only in a run you started**: a command plugin, `plugin run`, a one-liner, a tap
   on the plugin's widget, button or line, or Run in the editor. In a timer or event run, a widget's
-  own refresh, or a run another plugin started, it opens nothing. It logs an error once and returns
-  `false`.
+  own refresh, or a run another plugin or a rule started, it opens nothing. It logs an error once and
+  returns `false`. As your [screensaver](/reference/commands/#screensaver) it opens nothing either, and
+  logs nothing.
 - The link is an `http` or `https` address, up to 2000 characters. Anything else is an error, and
   nothing opens: another kind of address (`intent:`, `tel:`, `content:`, `file:`, `javascript:` and
   so on), an empty link, one with spaces, or a longer one.

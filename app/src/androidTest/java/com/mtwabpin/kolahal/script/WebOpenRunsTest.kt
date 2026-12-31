@@ -13,6 +13,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.work.workDataOf
 import com.mtwabpin.kolahal.LogLinesSince
 import com.mtwabpin.kolahal.TestViewModels
+import com.mtwabpin.kolahal.data.KvStore
 import com.mtwabpin.kolahal.data.LogKind
 import com.mtwabpin.kolahal.data.LogRepository
 import com.mtwabpin.kolahal.data.Script
@@ -51,11 +52,11 @@ class WebOpenRunsTest {
     private val launcher = app.getSharedPreferences("launcher", Context.MODE_PRIVATE)
     private val toured = launcher.contains("intro_shown")
 
-    /** The links runs handed to home ([HostApi.ACTION_OPEN_URL]). */
+    /** The links and commands runs handed to home ([HostApi.ACTION_OPEN_URL], [HostApi.ACTION_RUN_COMMAND]). */
     private val sent = CopyOnWriteArrayList<String>()
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(c: Context, intent: Intent) {
-            sent += intent.getStringExtra(HostApi.EXTRA_URL).orEmpty()
+            sent += (intent.getStringExtra(HostApi.EXTRA_URL) ?: intent.getStringExtra(HostApi.EXTRA_COMMAND)).orEmpty()
         }
     }
 
@@ -78,7 +79,8 @@ class WebOpenRunsTest {
     fun setUp() {
         launcher.edit().putBoolean("intro_shown", true).commit()
         ContextCompat.registerReceiver(
-            app, receiver, IntentFilter(HostApi.ACTION_OPEN_URL), ContextCompat.RECEIVER_NOT_EXPORTED
+            app, receiver, IntentFilter(HostApi.ACTION_OPEN_URL).apply { addAction(HostApi.ACTION_RUN_COMMAND) },
+            ContextCompat.RECEIVER_NOT_EXPORTED
         )
         instrumentation.addMonitor(monitor)
     }
@@ -148,5 +150,35 @@ class WebOpenRunsTest {
         Thread.sleep(1_000)
         assertEquals(emptyList<String>(), sent)
         assertEquals(emptyList<Intent>(), viewed)
+    }
+
+    /**
+     * Home runs the screensaver while nobody is there: it opens no link and sends no command. It logs nothing, so the
+     * plugin keeps what the calls returned. The same code as a run you started does both.
+     */
+    @Test
+    fun theScreensaversRunOpensAndSendsNothing() {
+        for (lang in ScriptLang.entries) {
+            val mark = if (lang == ScriptLang.LUA) "--" else "//"
+            val join = if (lang == ScriptLang.LUA) ".." else "+"
+            val text = if (lang == ScriptLang.LUA) "tostring" else "String"
+            val s = scripts.create(
+                name(lang), lang,
+                "$mark @uses internet, commands\n" +
+                    "store.set('said', $text(web.open('https://example.org')) $join ' ' $join $text(launcher.run('webopen-none')))",
+            )
+            fun said() = KvStore(app, ScriptRepository.scopeOf(s.id)).get("said")
+            sent.clear()
+            run(s, ScriptWorker.KEY_INTERACTIVE to true, ScriptWorker.KEY_SAVER to "webopen")
+            assertEquals(lang.name, "false false", said())
+            // Long enough for a broadcast to have arrived, had there been one.
+            Thread.sleep(1_000)
+            assertEquals(lang.name, emptyList<String>(), sent)
+            assertEquals(lang.name, emptyList<String>(), added().filter { it.source == s.name }.map { it.text })
+
+            run(s, ScriptWorker.KEY_INTERACTIVE to true)
+            assertEquals(lang.name, "true true", said())
+            waitUntil("$lang: the link and the command were sent") { sent.toSet() == setOf("https://example.org", "webopen-none") }
+        }
     }
 }

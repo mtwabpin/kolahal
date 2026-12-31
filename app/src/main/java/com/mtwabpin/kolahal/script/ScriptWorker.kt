@@ -227,7 +227,7 @@ internal object ScriptRun {
         val from = inputData.getLong(ScriptWorker.KEY_FROM, -1L).takeIf { it >= 0 }
         // The screensaver's run logs no line, and asks for nothing: nobody typed it. Its result is kept as any run's.
         val saver = inputData.getString(ScriptWorker.KEY_SAVER)
-        // You started the run, not a timer or an event.
+        // The run was asked for (typed, tapped, or as the screensaver), not a timer's or an event's.
         val interactive = inputData.getBoolean(ScriptWorker.KEY_INTERACTIVE, false)
         // The run may have been queued before a switch went off or the code changed. So the event, the item it needs
         // ([ScriptMeta.EVENT_USES]) and the apps its `@on notification` line names are checked again when the run starts.
@@ -331,11 +331,11 @@ internal object ScriptRun {
             eventChain = chain,
             always24 = inputData.getBoolean(ScriptWorker.KEY_PICTURES, false),
             sample = script != null && com.mtwabpin.kolahal.pictures.Left.isSample(ctx, script.id),
+            saver = saver,
         )
         host.job = currentCoroutineContext()[Job]
         host.handover = handover
         host.screens = handover != null
-        host.saver = saver
         // A form's run: form.error refuses the values, and the run's answer goes back to the sheet.
         val formRun = script != null && inputData.getBoolean(ScriptWorker.KEY_FORM, false)
         host.formRun = formRun
