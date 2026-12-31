@@ -129,6 +129,9 @@ class ScriptUsesTest {
             ScriptAccess.help("todos"),
             "marks to-dos done or open" in ScriptAccess.help("todos")
         )
+        // A tap starts a run that sends commands, as the typed name does, so what you allow names both.
+        val commands = ScriptAccess.help("commands")
+        for (way in listOf("from the prompt", "with a tap", "widget", "page", "buttons")) assertTrue(commands, way in commands)
         // No item has the name of an event, or of a switch that no `@uses` line has.
         val others = ScriptMeta.EVENTS + listOf(
             ScriptAccess.HEADER,

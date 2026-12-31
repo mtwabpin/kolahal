@@ -177,7 +177,7 @@ local rows = db.query("SELECT day, kg FROM weight WHERE kg > ? ORDER BY day", { 
 | `clipboard.set(text)` | Copies up to 100,000 characters. |
 | `apps.list()` | → `[{ label, pkg, profile }]`, launchable apps; `profile`: `"personal"` or `"other"`. |
 | `notifications.recent(n?)` | → `[{ pkg, app, title, text, time }]`, newest first, 20 (up to 50). |
-| `launcher.run(command)` | → bool. Runs a command as typed, only in a run from the prompt, 10 a run; none that changes things (`clear`, `plugin`…). |
+| `launcher.run(command)` | → bool. Runs a command as typed, only in a user-started run, 10 a run; none that changes things (`clear`, `plugin`…). |
 | `web.open(url)` | → bool. Opens an http(s) link in a user-started run; 3 a run, no secret |
 | `termux.run(line, opts?)` | → `{ stdout, stderr, code }` of a line in Termux; `opts.timeout` s (30). |
 | `wallpaper.set(file, { where?, home? })` | Sets an answer's `file` or a name in its folder. `where`: `"lock"` (default), `"home"` or `"both"`. `home` (1.15.0): home's own file. If not user-started, once in 15 minutes. |

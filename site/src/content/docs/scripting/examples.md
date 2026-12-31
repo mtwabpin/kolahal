@@ -154,7 +154,7 @@ notify("Good morning", summary)
 
 ## Morning routine (Lua, command driving the launcher)
 
-`launcher.run` works only when the plugin starts from the prompt, so it suits command plugins.
+`launcher.run` works only when you start the plugin, so it suits command plugins.
 Commands that change settings or data (`work`, `notifs`, `clear`, `plugin` and similar) must be
 typed by you. A plugin can't run them.
 

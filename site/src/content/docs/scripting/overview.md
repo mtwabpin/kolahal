@@ -1061,7 +1061,7 @@ Kolahal doesn't look for these in the code: what a plugin may ask for is what th
 | `notifications` | [`notifications.recent`](/scripting/api/#notificationsrecentn) and the [`@on notification`](#notifications-from-some-apps) trigger |
 | `clipboard` | [`clipboard.get` and `clipboard.set`](/scripting/api/#clipboardget--clipboardsettext) |
 | `apps` | [`apps.list`](/scripting/api/#appslist) |
-| `commands` | [`launcher.run`](/scripting/api/#launcherruncommand): terminal commands, and other plugins by name, when you start the plugin from the prompt. It includes `internet`, as a search sends its words to a site |
+| `commands` | [`launcher.run`](/scripting/api/#launcherruncommand): terminal commands, and other plugins by name, when you start the plugin, from the prompt or with a tap on its widget, page or buttons. It includes `internet`, as a search sends its words to a site |
 | `dnd` | [`device.dnd` and `device.setDnd`](/scripting/api/#devicednd--devicesetdndmode): reading and setting Do Not Disturb |
 | `todos` | [`todos.list`](/scripting/api/#todoslist) and [`todos.setDone`](/scripting/api/#todossetdoneid-done): reading your todos, and marking one done or open again. Also the [`@on todo`](#todos-and-reminders) trigger |
 | `notes` | [`notes.list`](/scripting/api/#noteslistn): reading your notes |

@@ -118,7 +118,7 @@ object ScriptAccess {
         "notifications" -> "Reads your recent notifications; when off, it sees none"
         "apps" -> "Lists your installed apps; when off, it sees none"
         "clipboard" -> "Reads and sets the clipboard; when off, it can't"
-        "commands" -> "Runs terminal commands and other plugins when you start it from the prompt; when off, it can't"
+        "commands" -> "Runs terminal commands and other plugins when you start it, from the prompt or with a tap on its widget, page or buttons; when off, it can't"
         "dnd" -> "Reads and turns Do Not Disturb on and off; when off, it can't"
         "work" -> "Reads, pauses and resumes the work profile; when off, it can't"
         "todos" -> "Reads your to-do list, and marks to-dos done or open; when off, it sees none and changes none"
