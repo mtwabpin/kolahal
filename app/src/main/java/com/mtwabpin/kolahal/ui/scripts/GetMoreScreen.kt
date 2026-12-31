@@ -396,6 +396,7 @@ internal fun needsDownload(state: ScriptCatalog.State?): Boolean = when (state) 
  * What the sheet of a shared script or shader offers, by where it stands ([state]).
  * - [version] and [requires] are its entry's; [taken] says why its name can't be used.
  * - [ready]: its code is downloaded and matches the list. Until then nothing can be tapped.
+ * - [busy]: it is being installed or updated, which takes a while for a plugin with many files. The button says so.
  * - [installed]: what one that is installed and up to date has before Uninstall.
  */
 @Composable
@@ -409,6 +410,7 @@ internal fun SharedButtons(
     onUpdate: () -> Unit,
     onReplace: () -> Unit,
     onUninstall: () -> Unit,
+    busy: Boolean = false,
     installed: @Composable () -> Unit = {},
 ) {
     WrapRow {
@@ -416,23 +418,23 @@ internal fun SharedButtons(
             ScriptCatalog.State.NOT_INSTALLED, null -> Button(
                 shapes = ButtonDefaults.shapes(),
                 onClick = onInstall,
-                enabled = ready,
+                enabled = ready && !busy,
             ) {
-                IconLabel(R.drawable.ic_download, INSTALL)
+                IconLabel(R.drawable.ic_download, if (busy) "Installing" else INSTALL)
             }
 
             ScriptCatalog.State.UPDATE_AVAILABLE -> Button(
                 shapes = ButtonDefaults.shapes(),
                 onClick = onUpdate,
-                enabled = ready
+                enabled = ready && !busy
             ) {
-                Text("$UPDATE to $version")
+                Text(if (busy) "Updating" else "$UPDATE to $version")
             }
 
             ScriptCatalog.State.MODIFIED -> ErrorTextButton(
                 onClick = onReplace,
                 modifier = Modifier.wordsAtStart(),
-                enabled = ready
+                enabled = ready && !busy
             ) {
                 Text("Replace your edited copy")
             }
@@ -739,9 +741,6 @@ internal fun SharedPageFrame(
     }
 }
 
-/** What Get more downloads of one plugin: its code, and the text of each file it brings, by name. */
-private class SharedFiles(val code: String, val brings: Map<String, String>)
-
 /** What a plugin's sheets say of the files it brings ([names]), after "Brings". Null for none. */
 internal fun bringsWords(names: Collection<String>): String? {
     val web = names.count(PluginPack::isWeb)
@@ -774,13 +773,13 @@ private fun SharedPage(
     // The service lines read in About this service before the access dialog, to remember with the install.
     var installSeen by remember(e.key) { mutableStateOf<String?>(null) }
     // Download the file and check it against the list, so the user can read it before installing.
-    // So are the files it brings: it is ready to install when it has them all.
+    // The files it brings may be hundreds. They are downloaded as they are looked at, and all of them by the install.
     var tries by remember(e.key) { mutableIntStateOf(0) }
-    val files by produceState<Result<SharedFiles>?>(null, e.stamp, tries) {
+    val code by produceState<Result<String>?>(null, e.stamp, tries) {
         value = null
-        value = resultOf { SharedFiles(vm.scriptActions.sharedScriptCode(e), vm.scriptActions.sharedScriptFiles(e)) }
+        value = resultOf { vm.scriptActions.sharedScriptCode(e) }
     }
-    val code = files?.map { it.code }
+    val getting by vm.scriptActions.getting.collectAsStateWithLifecycle()
     // About this service comes first, when it is due: before a new install, and before an update or a
     // replace that changes the service lines ([ServiceAsks.before]). Cancel installs nothing.
     fun afterNotice(then: (String?) -> Unit) {
@@ -806,6 +805,7 @@ private fun SharedPage(
                 taken = shared?.takenBy?.let { "You installed ${e.name} from $it." }
                     ?: "One of your plugins, a command or an app already has the name ${e.name}.",
                 ready = code?.isSuccess == true,
+                busy = e.key in getting,
                 onInstall = {
                     afterNotice { seen ->
                         installSeen = seen
@@ -820,7 +820,7 @@ private fun SharedPage(
         },
         pictures = { SharedPictures(vm.scriptActions.scriptCatalog, e, enabled = rests, tries) },
     ) {
-        if (needsDownload(state)) files?.exceptionOrNull()?.let { failed -> DownloadFailed(failed) { tries++ } }
+        if (needsDownload(state)) code?.exceptionOrNull()?.let { failed -> DownloadFailed(failed) { tries++ } }
         Fact(
             "Runs",
             remember(text) { text?.let { scriptRuns(it) } ?: runs(e) }.ifEmpty { "manually" })
@@ -839,7 +839,7 @@ private fun SharedPage(
         Spacer(Modifier.height(16.dp))
         SharedCode(code) {
             ReadOnlyCode(it, e.lang)
-            files?.getOrNull()?.let { PluginFilesCode(it.brings) }
+            PluginFilesCode(e.files.map { f -> f.name }, version = e.stamp) { name -> vm.scriptActions.sharedScriptFile(e, e.files.first { f -> f.name == name }) }
         }
     }
 

@@ -126,7 +126,7 @@ class ScriptEditorViewModel @JvmOverloads constructor(
     /** Reads script [id]. Null when the phone can't read it now, which the log then says. */
     private suspend fun stored(id: Long): Stored? = withContext(io) {
         var stored: Stored? = null
-        Quietly.storing(getApplication(), "Reading a plugin") { stored = Stored(edits.read(id)) }
+        Quietly.storing(getApplication(), "Reading a plugin") { stored = Stored(edits.read(id, had = _script.value)) }
         stored
     }
 

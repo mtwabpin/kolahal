@@ -12,9 +12,11 @@ import com.mtwabpin.kolahal.data.ScriptRepository
 import com.mtwabpin.kolahal.data.StyledText
 import com.mtwabpin.kolahal.data.Stores
 import com.mtwabpin.kolahal.data.sha256Hex
+import com.mtwabpin.kolahal.data.utf8Size
 import com.mtwabpin.kolahal.shader.ShaderCatalog
 import com.mtwabpin.kolahal.shader.SharedShader
 import com.mtwabpin.kolahal.shader.SharedShaders
+import kotlinx.coroutines.runBlocking
 import okhttp3.Request
 import java.io.File
 import java.io.IOException
@@ -356,8 +358,18 @@ class ScriptCatalog(private val context: Context) {
         bytes
     }
 
-    /** Downloads every file that [e] brings: the text of each, by name. */
-    fun downloadFiles(e: Entry): Map<String, String> = e.files.associate { it.name to download(e, it) }
+    /**
+     * The text of every file that [e] brings, by name: all of them, or it throws ([PackDownload]). A file that the plugin has on
+     * the phone as the list has it isn't downloaded again, nor is one that [here] gives. [code] is its main file, from [download]:
+     * when that names other files than the list, nothing is downloaded, as [install] would refuse them all.
+     */
+    suspend fun files(e: Entry, code: String, here: (PackFile) -> String? = { null }): Map<String, String> {
+        if (!namesFilesOf(e, code)) throw IllegalStateException(mismatch(e))
+        return PackDownload.all(e.files, { here(it) ?: PluginPack.text(context, e.name, it.name) }) { download(e, it) }
+    }
+
+    /** [files], for a thread of its own. An interrupt of it ends the downloads. */
+    fun downloadFiles(e: Entry, code: String): Map<String, String> = runBlocking { files(e, code) }
 
     /**
      * Downloads the file of [e] at [path] in its source, at most [max] bytes, and checks it against
@@ -371,9 +383,7 @@ class ScriptCatalog(private val context: Context) {
         max: Long,
         kind: String
     ): String {
-        val bytes = get(address(e, path), max)
-        if (sha256Hex(bytes) != sha256) throw IOException("${e.name} doesn't match the $kind list; refresh it and try again")
-        return bytes.toString(Charsets.UTF_8)
+        return checked(get(address(e, path), max), sha256, e.name, kind)
     }
 
     /** The address of the file of [e] at [path]: under the folder of the list [e] is in. */
@@ -431,18 +441,16 @@ class ScriptCatalog(private val context: Context) {
         val repo = ScriptRepository.get(context)
         // What installing grants comes from the file, so the file must declare what the list (and the sheet) says.
         val uses = ScriptMeta.uses(code)
-        val modules = PluginModules.named(code, e.lang)
-        val brings = (ScriptMeta.shaders(code) + ScriptMeta.web(code) + modules).toSet()
         // The internet is left out: a list that an older tool made doesn't know the name. The sheet and `plugin get` ask by the file.
-        if (uses - ScriptAccess.INTERNET != e.uses.toSet() - ScriptAccess.INTERNET || brings != e.files.map { it.name }.toSet() || brings != files.keys)
-            throw IllegalStateException("${e.name} doesn't match the plugin list; refresh it and try again")
+        if (uses - ScriptAccess.INTERNET != e.uses.toSet() - ScriptAccess.INTERNET || !namesFilesOf(e, code) || e.files.mapTo(HashSet()) { it.name } != files.keys)
+            throw IllegalStateException(mismatch(e))
         if (ScriptMeta.needsNewer(
                 code,
                 BuildConfig.VERSION_NAME
             )
         ) throw IllegalStateException("${e.name} needs Kolahal ${ScriptMeta.requires(code)}")
         val existing = repo.byName(e.name)
-        val installed = Origin(e.stamp, code, e.source, PluginModules.texts(files, e.lang), files.filterKeys(PluginPack::isWeb))
+        val installed = Origin(e.stamp, code, e.source, PluginModules.texts(files, e.lang), PluginPack.sumsOf(files))
         val script = if (existing == null) {
             ScriptNames.clash(context, e.name)?.let { throw IllegalStateException(it) }
             changing(e.name, installed) { repo.create(e.name, e.lang, code, enabled = false, serviceSeen = serviceSeen, files = files) }.also { s ->
@@ -559,12 +567,18 @@ class ScriptCatalog(private val context: Context) {
     /**
      * A copy installed from here: its entry's [Entry.stamp] then ([sha256]) and the [code] installed, and the [source] it came
      * from. A record from before sources has no source: it came from kolahal-scripts. [modules]: those installed with it, text
-     * by name; without any, the record says nothing of them. [web]: the same for its web files. A record from before the editor
-     * opened them has none, also of a plugin that brought some ([recordWeb]). [undone]: the version that the user undid ([UndoneUpdate]).
+     * by name; without any, the record says nothing of them.
+     *
+     * [webSums]: the SHA-256 of each web file installed with it, by name. All records are in memory together, so they don't have
+     * the texts, which may be several MB. A record from before the editor opened web files has none, also of a plugin that
+     * brought some ([recordWeb]). [web]: the texts, as they were installed, of web files that the editor changed since. A record
+     * of Kolahal 1.27 or older has the text of each one there, and no [webSums]: they are made from those ([originIn]).
+     *
+     * [undone]: the version that the user undid ([UndoneUpdate]).
      */
     internal data class Origin(
         val sha256: String, val code: String, val source: String, val modules: Map<String, String> = emptyMap(),
-        val web: Map<String, String> = emptyMap(), val undone: String? = null,
+        val webSums: Map<String, String> = emptyMap(), val web: Map<String, String> = emptyMap(), val undone: String? = null,
     ) {
         /**
          * As it is stored ([originIn]). [before]: the record of the version that this one is about to replace, for as long as
@@ -577,31 +591,42 @@ class ScriptCatalog(private val context: Context) {
             put("code", code)
             put("source", source)
             if (modules.isNotEmpty()) put("modules", modules)
+            if (webSums.isNotEmpty()) put("webSums", webSums)
             if (web.isNotEmpty()) put("web", web)
             putAll(UndoneUpdate.field(undone))
         }
 
         /** Whether you changed [s] since it was installed: its main file, one of its modules, or one of its web files, if the record has them. */
-        fun edited(s: Script): Boolean = s.code != code || s.modules != modules || web.isNotEmpty() && s.web != web
+        fun edited(s: Script): Boolean = s.code != code || s.modules != modules || webSums.isNotEmpty() && s.webSums != webSums
     }
 
     /**
-     * To be called before a web file of the plugin [name] is changed in the editor. The record of a copy installed before the
-     * editor opened web files doesn't have them. Nobody could change them until now, so those here are the ones installed, and
-     * they are recorded as that: from then on the copy counts as edited when they differ ([Origin.edited]). Throws when that
-     * can't be stored, as an update would then write over the change.
+     * To be called before the web files [changing] of the plugin [name] are changed in the editor. Their texts are kept in the
+     * record, as they were installed, to compare with later ([compare]). Past [MAX_KEPT] together they aren't: Compare
+     * downloads such a file.
+     *
+     * The record of a copy installed before the editor opened web files doesn't say anything of them. Nobody could change them until
+     * now, so those here are the ones installed, and they are recorded as that: from then on the copy counts as edited when they
+     * differ ([Origin.edited]). Throws when that can't be stored, as an update would then write over the change.
      */
-    fun recordWeb(name: String) {
-        val origin = origin(name)?.takeIf { it.web.isEmpty() } ?: return
-        val web = webOf(name, origin).ifEmpty { return }
-        commit(name, origin.copy(web = web).text())
+    fun recordWeb(name: String, changing: Set<String>) {
+        if (changing.isEmpty()) return
+        val origin = origin(name) ?: return
+        val sums = webOf(name, origin).ifEmpty { return }
+        val web = LinkedHashMap(origin.web)
+        var left = MAX_KEPT - web.values.sumOf(::utf8Size)
+        for (file in changing - web.keys) {
+            val text = PluginPack.web(context, name, file) ?: continue
+            if (sha256Hex(text.toByteArray()) != sums[file] || utf8Size(text) > left) continue
+            left -= utf8Size(text)
+            web[file] = text
+        }
+        if (sums != origin.webSums || web != origin.web) commit(name, origin.copy(webSums = sums, web = web).text())
     }
 
-    /** The web files that [name] was installed with, [origin]: those recorded, else those here that the code installed names ([recordWeb]). */
-    private fun webOf(name: String, origin: Origin): Map<String, String> = origin.web.ifEmpty {
-        val named = ScriptMeta.web(origin.code)
-        if (named.isEmpty()) emptyMap() else PluginPack.all(context, name).filterKeys { it in named }
-    }
+    /** The SHA-256 of the web files that [name] was installed with, [origin]: those recorded, else those here that the code installed names ([recordWeb]). */
+    private fun webOf(name: String, origin: Origin): Map<String, String> =
+        origin.webSums.ifEmpty { PluginPack.webSums(context, name, origin.code) }
 
     /** What was installed from here under [name], if anything. [PluginUpdates] reads it too. */
     internal fun origin(name: String): Origin? = originIn(records.getString("installed:$name", null)) { ScriptRepository.get(context).byName(name) }
@@ -616,13 +641,38 @@ class ScriptCatalog(private val context: Context) {
         return fetch(latest)
     }
 
-    /** The modules and web files that go with [sourceCode], text by name as in [Script.others]: those installed, or the ones of [latest]. */
-    fun sourceFiles(name: String, latest: Entry?, fetch: (Entry, PackFile) -> String = { e, f -> download(e, f) }): Map<String, String> {
-        val origin = origin(name) ?: return emptyMap()
-        if (latest == null || latest.source != origin.source || latest.stamp == origin.sha256) return origin.modules + webOf(name, origin)
-        val files = (latest.modules + latest.web).associate { it.name to fetch(latest, it) }
-        return PluginModules.texts(files, latest.lang) + files.filterKeys(PluginPack::isWeb)
+    /**
+     * What differs between your copy [s] and its source's version ([sourceCode]): in its main file, its modules and its web
+     * files ([PluginModules.compare]). Of the web files, only those that differ are read or downloaded, by their SHA-256. Null when it
+     * wasn't installed from here. Throws an [IOException] when a file can't be downloaded.
+     */
+    suspend fun compare(
+        s: Script, latest: Entry?, fetch: (Entry) -> String = { download(it) }, fetchFile: (Entry, PackFile) -> String = { e, f -> download(e, f) },
+    ): List<PluginModules.FileDiff>? {
+        val origin = origin(s.name) ?: return null
+        val code = sourceCode(s.name, latest, fetch) ?: return null
+        // The version compared with, when it isn't the one installed.
+        val other = latest?.takeIf { it.source == origin.source && it.stamp != origin.sha256 }
+        if (other != null && !namesFilesOf(other, code)) throw IOException(mismatch(other))
+        val web = other?.web?.associate { it.name to it.sha256 } ?: webOf(s.name, origin)
+        val differ = (web.keys + s.webSums.keys).filter { web[it] != s.webSums[it] }.toSet()
+        val theirs = if (other != null) {
+            val files = PackDownload.all(other.modules + other.web.filter { it.name in differ }, here = { null }) { fetchFile(other, it) }
+            PluginModules.texts(files, other.lang) + files.filterKeys(PluginPack::isWeb)
+        } else origin.modules + differ.filter { it in web }.associateWith { name -> installedWeb(s.name, name, web.getValue(name), origin, latest, fetchFile) }
+        val yours = differ.filter { it in s.webSums }.associateWith { PluginPack.web(context, s.name, it).orEmpty() }
+        return PluginModules.compare(s.copy(web = yours), code, theirs)
     }
+
+    /**
+     * The text of the web file [file] of [name] as it was installed, with the SHA-256 [sum]: the one here, when only the `@web` line
+     * no longer names it, else the one recorded ([recordWeb]), else a download, while [latest], the plugin's entry in the list, has it.
+     */
+    private fun installedWeb(name: String, file: String, sum: String, origin: Origin, latest: Entry?, fetch: (Entry, PackFile) -> String): String =
+        PluginPack.web(context, name, file)?.takeIf { sha256Hex(it.toByteArray()) == sum }
+            ?: origin.web[file]
+            ?: latest?.web?.firstOrNull { it.name == file && it.sha256 == sum }?.let { fetch(latest, it) }
+            ?: throw IOException("the list no longer has the $file you installed")
 
     /** Downloads [url], at most [max] bytes, over https only ([request]). An address that doesn't exist throws [ScriptSources.Missing]. */
     private fun get(url: String, max: Long): ByteArray {
@@ -674,12 +724,14 @@ class ScriptCatalog(private val context: Context) {
         }
 
         private fun originOf(m: Map<*, *>): Origin? {
+            val web = texts(m["web"])
             return Origin(
                 m["sha256"]?.toString() ?: return null,
                 m["code"]?.toString() ?: return null,
                 m["source"]?.toString() ?: SOURCE,
                 texts(m["modules"]),
-                texts(m["web"]),
+                texts(m["webSums"]).ifEmpty { PluginPack.sumsOf(web) },
+                web,
                 UndoneUpdate.of(m),
             )
         }
@@ -702,7 +754,23 @@ class ScriptCatalog(private val context: Context) {
         private const val FORMAT = 1
         private const val KEEP_MS = 60 * 60 * 1000L
 
-        private const val MAX_INDEX = 2L * 1024 * 1024
+        /** The largest list read. A plugin with 300 files takes about 60 KB of it, as each has its name, path, size and SHA-256. */
+        private const val MAX_INDEX = 8L * 1024 * 1024
+
+        /** The most that a record keeps of the texts of changed web files, together ([recordWeb]). */
+        private const val MAX_KEPT = 256 * 1024L
+
+        /** Whether the main file [code] names the files that the list has for [e], and no others. */
+        internal fun namesFilesOf(e: Entry, code: String): Boolean =
+            (ScriptMeta.shaders(code) + ScriptMeta.web(code) + PluginModules.named(code, e.lang)).toSet() == e.files.mapTo(HashSet()) { it.name }
+
+        private fun mismatch(e: Entry) = "${e.name} doesn't match the plugin list; refresh it and try again"
+
+        /** The text of a downloaded file of [name], from its [bytes], when its SHA-256 is the list's. [kind] is as for [download]. */
+        internal fun checked(bytes: ByteArray, sha256: String, name: String, kind: String): String {
+            if (sha256Hex(bytes) != sha256) throw IOException("$name doesn't match the $kind list; refresh it and try again")
+            return bytes.toString(Charsets.UTF_8)
+        }
 
         /** The repository's check allows 64 KB per script (rules.mjs's MAX_BYTES). */
         internal const val MAX_SCRIPT = 64L * 1024

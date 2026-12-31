@@ -901,16 +901,17 @@ class ScriptActionsTest {
         val countdown = shared.named("countdown")
         shared.install(countdown)
         shared.offline = true
+        val mine = repo.byName("countdown")!!
         runBlocking {
-            assertEquals(shared.code(countdown), actions.sourceCode("countdown", entry("countdown")))
-            assertEquals(shared.code(countdown), actions.sourceCode("countdown", null))
-            assertNull(actions.sourceCode("sa-one", null))
+            assertEquals(0, actions.compare(mine, entry("countdown"))!!.size)
+            assertEquals(0, actions.compare(mine, null)!!.size)
+            assertNull(actions.compare(mine.copy(name = "sa-one"), null))
             // Installed as an older version: the newer one has to be downloaded.
             shared.record("countdown", "-- older")
-            assertEquals("-- older", actions.sourceCode("countdown", null))
-            assertTrue(runCatching { actions.sourceCode("countdown", entry("countdown")) }.isFailure)
+            assertEquals(listOf("countdown.${mine.lang.ext}"), actions.compare(mine, null)!!.map { it.file })
+            assertTrue(runCatching { actions.compare(mine, entry("countdown")) }.isFailure)
             shared.offline = false
-            assertEquals(shared.code(countdown), actions.sourceCode("countdown", entry("countdown")))
+            assertEquals(0, actions.compare(mine, entry("countdown"))!!.size)
         }
     }
 

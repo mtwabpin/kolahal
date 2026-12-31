@@ -2,6 +2,7 @@
 package com.mtwabpin.kolahal.script
 
 import com.mtwabpin.kolahal.data.ScriptLang
+import com.mtwabpin.kolahal.data.sha256Hex
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -64,13 +65,122 @@ class PluginFilesBroughtTest {
         for (name in listOf("quiz", "quiz.png", "../quiz.js", "Quiz.js", "a/quiz.js", ".js", "quiz.js.exe", "a_b.css")) assertNull(name, web(name to 9))
         assertNull(ScriptCatalog.packFiles("atoms", "web", listOf(listed("quiz.js", "scripts/atoms/shaders/quiz.js"))))
         assertNull(web("quiz.js" to 0))
-        assertNull(web("quiz.js" to 64 * 1024 + 1))
-        val names = (1..13).map { "f$it.html" to 1 }.toTypedArray()
-        assertNull(web(*names))
-        assertEquals(12, web(*names.copyOf(12).requireNoNulls())?.size)
-        val large = (1..4).map { "f$it.svg" to 64 * 1024 }.toTypedArray()
-        assertEquals(4, web(*large)?.size)
-        assertNull(web(*large, "g.svg" to 1))
+    }
+
+    /** How many there are has no limit. Their sizes have one, for a list that is damaged. */
+    @Test
+    fun aListCanNameAnyNumberOfWebFiles() {
+        assertEquals(300, web(*(1..300).map { "f$it.html" to 5000 }.toTypedArray())?.size)
+        assertEquals(1, web("quiz.js" to MB)?.size)
+        assertNull("one over 1 MB", web("quiz.js" to MB + 1))
+        val large = (1..16).map { "f$it.svg" to MB }.toTypedArray()
+        assertEquals(16, web(*large)?.size)
+        assertNull("over 16 MB together", web(*large, "g.svg" to 1))
+    }
+
+    /** What a backup has of a plugin ([PluginPack.saved]) is read back whole, and refused over the same limits. */
+    @Test
+    fun aBackupKeepsThemAll() {
+        val files = many + ("shells" to "one")
+        val saved = listOf(mapOf("shells" to "one"), many)
+        assertEquals(files, PluginPack.read(saved))
+        assertNull(PluginPack.read(listOf(many + ("large.html" to "x".repeat(MB + 1)))))
+        assertNull(PluginPack.read(listOf((1..17).associate { "f$it.html" to "x".repeat(MB) })))
+    }
+
+    /** Their checksums say which ones changed, without the files being read. */
+    @Test
+    fun theirChecksumsAreRead() {
+        val names = many.keys.toList()
+        val code = names.chunked(10).joinToString("") { "-- @web ${it.joinToString(", ")}\n" }
+        fun sums(code: String) = PluginPack.webSums(folder.root, "atoms", code)
+        assertEquals(emptyMap<String, String>(), sums(code))
+        put(*many.toList().toTypedArray(), "shells" to "one", "old.css" to "p {}")
+        assertEquals(many + ("old.css" to "p {}") + ("shells" to "one"), all())
+        val first = sums(code)
+        assertEquals("in the line's order, and only its names", names, first.keys.toList())
+        assertEquals(PluginPack.sumsOf(many), first)
+        assertEquals(emptyMap<String, String>(), sums("log(1)"))
+        put(*(many + ("lesson-7.html" to "<p>mine</p>")).toList().toTypedArray())
+        assertEquals(setOf("lesson-7.html"), names.filter { sums(code)[it] != first[it] }.toSet())
+        // A folder from before there were any: they are made from the files.
+        assertTrue(folder.root.resolve("atoms/.web").delete())
+        assertEquals(PluginPack.sumsOf(many + ("lesson-7.html" to "<p>mine</p>")), sums(code))
+        // And the same files again are no change.
+        val before = PluginPack.versions.value["atoms"]
+        put(*(many + ("lesson-7.html" to "<p>mine</p>")).toList().toTypedArray())
+        assertEquals(before, PluginPack.versions.value["atoms"])
+        assertTrue(folder.root.resolve("atoms/.web").isFile)
+    }
+
+    /** A folder that an older Kolahal wrote has no checksums. The start writes them once, and nothing else about the plugin changes. */
+    @Test
+    fun theStartWritesMissingChecksums() {
+        val code = "-- @web lesson.html, quiz.js"
+        val files = mapOf("lesson.html" to "<p>1</p>", "quiz.js" to "let n = 1", "shells" to "one")
+        put(*files.toList().toTypedArray())
+        PluginPack.put(folder.root, "rings", mapOf("shells" to "one")) {}
+        val sums = folder.root.resolve("atoms/.web")
+        val written = sums.readText()
+        assertTrue(sums.delete())
+        val before = PluginPack.versions.value["atoms"]
+        fun start() = PluginPack.settle(folder.root, setOf("atoms", "rings", "none")) { null }
+        start()
+        assertEquals(written.lines().toSet(), sums.readText().lines().toSet())
+        assertEquals(PluginPack.sumsOf(files), PluginPack.webSums(folder.root, "atoms", code))
+        assertEquals(files, all())
+        assertEquals(setOf("shells.agsl", "lesson.html", "quiz.js", ".web"), folder.root.resolve("atoms").list()?.toSet())
+        assertEquals("no web files, no checksums", listOf("shells.agsl"), folder.root.resolve("rings").list()?.toList())
+        assertEquals(setOf("atoms", "rings"), folder.root.list()?.toSet())
+        assertEquals("no page loads again", before, PluginPack.versions.value["atoms"])
+        // What is there isn't written again.
+        sums.writeText("kept")
+        start()
+        assertEquals("kept", sums.readText())
+        // The next change of the files brings its own.
+        put("lesson.html" to "<p>2</p>")
+        assertEquals(PluginPack.sumsOf(mapOf("lesson.html" to "<p>2</p>")), PluginPack.webSums(folder.root, "atoms", code))
+    }
+
+    /** One that can't be read keeps them unwritten: they would say for good that it isn't there. */
+    @Test
+    fun checksumsAreWrittenForAllOrNone() {
+        put("lesson.html" to "<p>1</p>", "quiz.js" to "let n = 1")
+        val at = folder.root.resolve("atoms")
+        assertTrue(at.resolve(".web").delete())
+        // A folder in the file's place can't be read as one.
+        assertTrue(at.resolve("quiz.js").delete() && at.resolve("quiz.js").mkdir())
+        PluginPack.settle(folder.root, setOf("atoms")) { null }
+        assertEquals(setOf("lesson.html", "quiz.js"), at.list()?.toSet())
+    }
+
+    /** While files are changed and read, the start's checksums are always those of the files there. */
+    @Test
+    fun checksumsAreRightWhileTheFilesChange() {
+        val code = "-- @web lesson.html"
+        val texts = (0..1).map { "<p>$it</p>" }
+        val right = texts.map { PluginPack.sumsOf(mapOf("lesson.html" to it)) }
+        put("lesson.html" to texts[0])
+        val changes = kotlin.concurrent.thread {
+            repeat(200) {
+                put("lesson.html" to texts[it % 2])
+                folder.root.resolve("atoms/.web").delete()
+            }
+        }
+        while (changes.isAlive) {
+            PluginPack.settle(folder.root, setOf("atoms")) { null }
+            assertTrue(PluginPack.webSums(folder.root, "atoms", code).let { it.isEmpty() || it in right })
+        }
+        changes.join()
+        PluginPack.settle(folder.root, setOf("atoms")) { null }
+        assertEquals(right[1], PluginPack.webSums(folder.root, "atoms", code))
+        assertEquals(sha256Hex(all().getValue("lesson.html").toByteArray()), folder.root.resolve("atoms/.web").readText().substringBefore(' '))
+    }
+
+    private val many = (1..300).associate { "lesson-$it.html" to "<p>$it</p>".repeat(300) }
+
+    private companion object {
+        const val MB = 1024 * 1024
     }
 
     private fun entry(vararg shaders: Pair<String, String>) = ScriptCatalog.Entry(
@@ -94,6 +204,18 @@ class PluginFilesBroughtTest {
         val lesson = one.copy(web = listOf(ScriptCatalog.PackFile("lesson.html", "scripts/atoms/web/lesson.html", 1, sha)))
         assertNotEquals(one.stamp, lesson.stamp)
         assertEquals(listOf("shells", "lattice", "lesson.html"), lesson.files.map { it.name })
+    }
+
+    /** The main file and the list name the same files. Else nothing is downloaded: a list could name any number of others. */
+    @Test
+    fun theMainFileNamesTheListsFiles() {
+        val e = entry("shells" to sha).copy(web = listOf(ScriptCatalog.PackFile("lesson.html", "scripts/atoms/web/lesson.html", 1, sha)))
+        fun names(code: String) = ScriptCatalog.namesFilesOf(e, code)
+        assertTrue(names("-- @web lesson.html\n-- @shaders shells\nlog(1)"))
+        assertFalse("the list has one more", names("-- @shaders shells\nlog(1)"))
+        assertFalse("the main file has one more", names("-- @web lesson.html, quiz.js\n-- @shaders shells\nlog(1)"))
+        assertFalse(names("-- @web lesson.html\n-- @shaders shells\n-- @modules forecast\nlog(1)"))
+        assertTrue(ScriptCatalog.namesFilesOf(entry(), "log(1)"))
     }
 
     @Test
@@ -142,7 +264,7 @@ class PluginFilesBroughtTest {
     @Test
     fun anEmptyWebFileFits() {
         assertTrue(PluginPack.fits(mapOf("lesson.html" to 0L)))
-        assertFalse(PluginPack.fits(mapOf("lesson.html" to 64 * 1024L + 1)))
+        assertFalse(PluginPack.fits(mapOf("lesson.html" to 1024 * 1024L + 1)))
         assertFalse(PluginPack.fits(mapOf("shells" to 0L)))
     }
 
@@ -153,7 +275,7 @@ class PluginFilesBroughtTest {
         assertEquals(mapOf("lattice" to "two", "shells" to "one"), all())
         // A shader and a web file of one name are two files.
         put("shells" to "one", "shells.html" to "page")
-        assertEquals(setOf("shells.agsl", "shells.html"), folder.root.resolve("atoms").list()?.toSet())
+        assertEquals(setOf("shells.agsl", "shells.html", ".web"), folder.root.resolve("atoms").list()?.toSet())
         assertEquals(mapOf("shells" to "one", "shells.html" to "page"), all())
         put("shells" to "three") { assertEquals("in place when the plugin changes", mapOf("shells" to "three"), all()) }
         assertEquals(mapOf("shells" to "three"), all())

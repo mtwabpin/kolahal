@@ -442,7 +442,7 @@ class EditorFilesTest {
         assertEquals(listOf("lesson.html"), files.unsaved)
         val sent = files.toSave()
         assertEquals(mapOf("lesson.html" to SaveRequest("<p>2</p>", "<p>1</p>")), sent.others)
-        assertEquals("Saved, but not lesson.html: it is over 64 KB", files.held(mapOf("lesson.html" to "it is over 64 KB"), saved = true))
+        assertEquals("Saved, but not lesson.html: it is over 1 MB", files.held(mapOf("lesson.html" to "it is over 1 MB"), saved = true))
 
         val saver = EditorFiles.saver(lesson, drafts)
         val back = saver.restore(with(saver) { SaverScope { true }.save(files)!! })!!

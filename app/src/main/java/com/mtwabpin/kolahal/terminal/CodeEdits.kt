@@ -193,8 +193,11 @@ class ScriptEdits @VisibleForTesting internal constructor(context: Context, priv
     private val scripts = ScriptRepository.get(app)
     private val logs = LogRepository.get(app)
 
-    /** Script [id] as it is stored now, or null when it was deleted. */
-    fun read(id: Long): Script? = byId(id)
+    /**
+     * Script [id] as it is stored now, with the texts of its web files, or null when it was deleted. [had]: as it was read
+     * before, so that they are only read again when one changed.
+     */
+    fun read(id: Long, had: Script? = null): Script? = byId(id)?.let { scripts.withWeb(it, had) }
 
     /** The texts of script [id] that the editor's last save didn't write ([saveFiles]), or null for none. */
     fun unsaved(id: Long): FilesToSave? = UnsavedTexts.of(app, id).read()
@@ -265,7 +268,7 @@ class ScriptEdits @VisibleForTesting internal constructor(context: Context, priv
         val code = naming(files.others.keys - held.keys)
         return FilesSave(
             try {
-                if (after.any { (name, text) -> PluginPack.isWeb(name) && stored[name] != text }) ScriptCatalog(app).recordWeb(before.name)
+                ScriptCatalog(app).recordWeb(before.name, after.filter { (name, text) -> PluginPack.isWeb(name) && stored[name] != text }.keys)
                 CodeSave.Done(saveCode(before, code, after.takeIf { it != stored })).also { EditorSaves.tell(EditorSaves.Saved.Script(id)) }
             } catch (_: ScriptRepository.CodeChanged) {
                 return compareAndSave(id, files)
@@ -290,7 +293,7 @@ class ScriptEdits @VisibleForTesting internal constructor(context: Context, priv
         for ((name, text) in texts.entries.sortedBy { bytes(it.value) - bytes(stored[PluginPack.editorFile(it.key, s.lang)]) }) {
             val more = files + (PluginPack.editorFile(name, s.lang) to text)
             val most = if (PluginPack.isWeb(name)) PluginPack.MAX_WEB_FILE else PluginPack.MAX_MODULE
-            val why = if (bytes(text) > most) "it is over ${most / 1024} KB" else tooLarge(s.name, main, s.lang, more)
+            val why = if (bytes(text) > most) "it is over ${size(most)}" else tooLarge(s.name, main, s.lang, more)
             if (why == null) files = more else held[name] = why.replaceFirstChar(Char::lowercase)
         }
         return files to held
@@ -442,22 +445,28 @@ class ScriptEdits @VisibleForTesting internal constructor(context: Context, priv
         }
     }
 
-    /** [tooLarge], for the web files alone. The editor doesn't delete one, so its words say how to empty it. */
+    /**
+     * [tooLarge], for the web files alone. The editor doesn't delete one, so its words say how to empty it. A plugin can have
+     * many: of those that no line names, only a few are named.
+     */
     private fun webTooLarge(plugin: String, code: String, sizes: Map<String, Long>): String? {
         if (PluginPack.fits(sizes)) return null
         val large = sizes.entries.firstOrNull { it.value > PluginPack.MAX_WEB_FILE }
         val named = ScriptMeta.web(code).toSet()
         val kept = sizes.keys - named
         return when {
-            large != null -> "${large.key} is over ${PluginPack.MAX_WEB_FILE / 1024} KB"
-            sizes.size > PluginPack.MAX_WEB -> "A plugin can have ${PluginPack.MAX_WEB} web files"
+            large != null -> "${large.key} is over ${size(PluginPack.MAX_WEB_FILE)}"
             kept.isNotEmpty() && PluginPack.fits(sizes - kept) -> {
                 val (take, them) = if (kept.size == 1) "takes" to "it" else "take" to "them"
-                "$plugin still has ${kept.joinToString(" and ")}, which $take up the room. To empty $them, add ${kept.joinToString(" and ")} to its @web line"
+                val names = if (kept.size > 3) kept.take(3).joinToString() + " and ${kept.size - 3} more" else kept.joinToString(" and ")
+                "$plugin still has $names, which $take up the room. To empty $them, add $names to its @web line"
             }
-            else -> "The web files are over ${PluginPack.MAX_WEB_BYTES / 1024} KB together"
+            else -> "The web files are over ${size(PluginPack.MAX_WEB_BYTES)} together"
         }
     }
+
+    /** `64 KB`, `1 MB`. */
+    private fun size(bytes: Long) = if (bytes < 1024 * 1024) "${bytes / 1024} KB" else "${bytes / (1024 * 1024)} MB"
 
     /** What script [name] logged from [since] on, oldest first: a run's output, for the editor. */
     fun runLines(name: String, since: Long): List<LogEntry> =
@@ -477,7 +486,7 @@ class ScriptEdits @VisibleForTesting internal constructor(context: Context, priv
      * Returns what changed, such as "runs every 1h", or null.
      */
     private fun saveCode(before: Script, code: String, others: Map<String, String>? = null): String? {
-        val files = others?.let { PluginPack.all(app, before.name).filterKeys(PluginPack::isShader) + it }
+        val files = others?.let { PluginPack.all(app, before.name, web = false).filterKeys(PluginPack::isShader) + it }
         scripts.saveCode(before.id, code, byUser = true, files = files, base = before.code)
         val notes = ArrayList<String>()
         val minutes = ScriptMeta.intervalAfter(before.code, code, before.intervalMin)

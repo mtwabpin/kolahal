@@ -1701,7 +1701,7 @@ class HostApi(
         val page = PageParser.parse(raw, text = ::redact, link = ::widgetLink, picture = { it.also(::reachLink) })
         checkShaders("page", page.cards.map { it.spec })
         for (web in page.cards.mapNotNull { it.spec as? WidgetSpec.Web }) {
-            if (web.file != null && PluginPack.web(context, scriptName, web.file) == null) throw IllegalArgumentException(
+            if (web.file != null && !PluginPack.has(context, scriptName, web.file)) throw IllegalArgumentException(
                 "page: $scriptName brings no web file ${web.file}\nFiles come with a shared plugin, on its @web line. In a plugin of your own, give the page in html"
             )
         }

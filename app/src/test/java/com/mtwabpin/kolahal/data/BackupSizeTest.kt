@@ -46,7 +46,7 @@ class BackupSizeTest {
         ),
     )
 
-    /** A backup too large names what to make smaller: whatever takes the most of it, a plugin's store by the plugin's name. */
+    /** A backup too large names what to make smaller: whatever takes the most of it, a plugin's store or files by the plugin's name. */
     @Test
     fun tooBigNamesWhatTakesMostOfIt() {
         val log = "Lower log.keep-lines or run 'clear all', then export again"
@@ -60,6 +60,11 @@ class BackupSizeTest {
         assertEquals(
             "Plugin anki stores 3 MB of it. See 'plugin data anki', then export again",
             BackupSize.hint(root(log = mb, stores = mapOf("hn" to 2 * mb, "anki" to 3 * mb))),
+        )
+        fun plugin(name: String, web: Int) = mapOf("name" to name, "code" to "x", "web" to mapOf("a.html" to "x".repeat(web), "b.html" to "x".repeat(web)))
+        assertEquals(
+            "The files of plugin course are 4 MB of it. Delete it if you don't use it ('plugin rm course'), then export again",
+            BackupSize.hint(root(log = mb, stores = mapOf("anki" to 3 * mb)) + ("scripts" to listOf(plugin("one", mb), mapOf("name" to "clock"), plugin("course", 2 * mb)))),
         )
         assertEquals(log, BackupSize.hint(null))
     }

@@ -3,7 +3,7 @@ package com.mtwabpin.kolahal.data
 
 /**
  * What takes the room in a backup's text ([Backup.text]). A backup that is too large to import again, or for the phone's
- * memory, then says what to make smaller: the log, the feeds, the shader photos, or the store of one plugin.
+ * memory, then says what to make smaller: the log, the feeds, the shader photos, or the store or the files of one plugin.
  */
 internal object BackupSize {
     /** About how many bytes [value] takes as JSON. Only counted: the text itself may be more than the phone has memory for. */
@@ -28,11 +28,16 @@ internal object BackupSize {
             val size = of(store)
             size to "Plugin $name stores ${size / (1024 * 1024)} MB of it. See 'plugin data $name'"
         }
+        // A plugin's web files may be several MB.
+        val files = (root?.get("scripts") as? List<*>).orEmpty().filterIsInstance<Map<*, *>>().map { plugin ->
+            val size = listOf("shaders", "web", "modules").sumOf { of(plugin[it]) }
+            size to "The files of plugin ${plugin["name"]} are ${size / (1024 * 1024)} MB of it. Delete it if you don't use it ('plugin rm ${plugin["name"]}')"
+        }
         val parts = listOf(
             of(tables?.get("logs")) to "Lower log.keep-lines or run 'clear all'",
             of(root?.get("shaderImages")) to "Remove shader photos ('shader set <name> <image> none')",
             of(tables?.get("items")) to "Feeds take the most of it. Remove some you don't read ('feed rm <id>')",
-        ) + stores
+        ) + stores + files
         // The first of equals: the log.
         return parts.maxBy { it.first }.second + ", then export again"
     }

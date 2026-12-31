@@ -96,7 +96,7 @@ class EditorFilesScreenTest {
     private fun plugin(code: String = main, modules: Map<String, String> = mapOf("forecast" to "return 'sun'", "icons" to "return 'x'")): Script =
         scripts.create(name, ScriptLang.LUA, code, files = PluginModules.files(modules, ScriptLang.LUA))
 
-    private fun now(s: Script) = scripts.byId(s.id)!!
+    private fun now(s: Script) = scripts.withWeb(scripts.byId(s.id)!!)
 
     private fun open(s: Script, line: Int? = null, module: String? = null): ScriptEditorActivity {
         ScriptEditorActivity.open(context, s.id, line, module)

@@ -6,6 +6,7 @@ import com.mtwabpin.kolahal.data.KvStore
 import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.data.Stores
 import com.mtwabpin.kolahal.data.sha256Hex
+import com.mtwabpin.kolahal.data.utf8Size
 import com.mtwabpin.kolahal.shader.ShaderCatalog
 import com.mtwabpin.kolahal.shader.ShaderMeta
 import com.mtwabpin.kolahal.shader.Shaders
@@ -32,10 +33,12 @@ object PluginPack {
     const val MAX_SHADERS = 8
     const val MAX_SHADER_BYTES = 256 * 1024L
 
-    /** How many web files one plugin can bring, the bytes of one, and their bytes together. */
-    const val MAX_WEB = 12
-    const val MAX_WEB_FILE = 64 * 1024L
-    const val MAX_WEB_BYTES = 256 * 1024L
+    /**
+     * The bytes of one web file, and of a plugin's web files together. How many there are has no limit. These are only a guard
+     * against a damaged or hostile list, zip or backup: a course of 300 lessons takes 1 or 2 MB.
+     */
+    const val MAX_WEB_FILE = 1024 * 1024L
+    const val MAX_WEB_BYTES = 16 * 1024 * 1024L
 
     /** How many modules one plugin can have, the bytes of one, and their bytes together. */
     const val MAX_MODULES = 8
@@ -58,6 +61,13 @@ object PluginPack {
      * a reader knows whether what it read is of this version. No module's name starts with a dot.
      */
     private const val VERSION = "modules/.version"
+
+    /**
+     * In the folder: a line for each web file, its SHA-256 and its name. With it a plugin's row, read at each change of the list
+     * and for each run, tells one version of the web files from another without reading them ([webSums]). A folder that an
+     * older Kolahal wrote gets it at the start ([keepSums]).
+     */
+    private const val WEB_SUMS = ".web"
 
     /** How often [modules] reads again when the files changed under it, and how long it waits before. A swap of the folders takes less, and one update rarely follows another. */
     private const val READS = 60
@@ -117,7 +127,7 @@ object PluginPack {
         return shaders.size <= MAX_SHADERS && shaders.all { isShader(it.key) && it.value in 1..ShaderMeta.MAX_BYTES } &&
                 shaders.sumOf { it.value } <= MAX_SHADER_BYTES &&
                 // A web file may be empty: you can take all of its text out in the editor.
-                web.size <= MAX_WEB && web.all { it.value in 0..MAX_WEB_FILE } && web.sumOf { it.value } <= MAX_WEB_BYTES &&
+                web.all { it.value in 0..MAX_WEB_FILE } && web.sumOf { it.value } <= MAX_WEB_BYTES &&
                 // So may a module: one you just added is.
                 modules.size <= MAX_MODULES && modules.all { it.value in 0..MAX_MODULE } && modules.sumOf { it.value } <= MAX_MODULE_BYTES
     }
@@ -133,9 +143,20 @@ object PluginPack {
     fun web(context: Context, plugin: String, name: String): String? =
         if (isWeb(name)) read(context, plugin, name) else null
 
+    /** The text of [plugin]'s file [name], of any kind, or null for none. */
+    fun text(context: Context, plugin: String, name: String): String? =
+        if (isShader(name) || isWeb(name) || isModule(name)) read(context, plugin, name) else null
+
+    /** Whether [plugin] has the file [name], of any kind. It isn't read. */
+    fun has(context: Context, plugin: String, name: String): Boolean =
+        (isShader(name) || isWeb(name) || isModule(name)) && file(context, plugin, name) != null
+
     private fun read(context: Context, plugin: String, name: String): String? =
+        runCatching { file(context, plugin, name)?.readText() }.getOrNull()
+
+    private fun file(context: Context, plugin: String, name: String): File? =
         if (!ScriptNames.NAME.matches(plugin)) null
-        else runCatching { File(current(root(context), plugin), fileOf(name)).takeIf { it.isFile }?.readText() }.getOrNull()
+        else File(current(root(context), plugin), fileOf(name)).takeIf { it.isFile }
 
     /**
      * The modules that [plugin]'s main file [code] names, text by name (`forecast`), in its order. One whose file isn't
@@ -172,7 +193,8 @@ object PluginPack {
 
     /**
      * The web files that [plugin]'s main file [code] names, text by name (`lesson.html`), in its order. One whose file isn't
-     * there is left out. Empty, with nothing read, for a plugin without an `@web` line.
+     * there is left out. Empty, with nothing read, for a plugin without an `@web` line. It reads them all, which may be several
+     * MB: for the editor. What only compares them has [webSums].
      *
      * It takes no lock, as [modules]. Only files that come with modules have a version, so it looks at the folder: when that
      * is another one after the files were read, [replace] was at work, and it reads them again.
@@ -180,17 +202,42 @@ object PluginPack {
     fun webFiles(context: Context, plugin: String, code: String): Map<String, String> =
         webFiles(root(context), plugin, code) { stored(context, plugin) }
 
-    internal fun webFiles(root: File, plugin: String, code: String, stored: () -> String? = { null }): Map<String, String> {
+    internal fun webFiles(root: File, plugin: String, code: String, stored: () -> String? = { null }): Map<String, String> =
+        ofWeb(root, plugin, code, stored) { folder, names ->
+            names.mapNotNull { name -> runCatching { File(folder, name).takeIf { it.isFile }?.readText() }.getOrNull()?.let { name to it } }.toMap()
+        }
+
+    /** The SHA-256 of each web file that [plugin]'s main file [code] names, by its name, as [webFiles]. Only [WEB_SUMS] is read, not the files. */
+    fun webSums(context: Context, plugin: String, code: String): Map<String, String> =
+        webSums(root(context), plugin, code) { stored(context, plugin) }
+
+    internal fun webSums(root: File, plugin: String, code: String, stored: () -> String? = { null }): Map<String, String> =
+        ofWeb(root, plugin, code, stored) { folder, names ->
+            val sums = sumsIn(folder)
+            names.mapNotNull { name -> sums[name]?.let { name to it } }.toMap()
+        }
+
+    /** The SHA-256 of each web file among [files], by its name. */
+    fun sumsOf(files: Map<String, String>): Map<String, String> =
+        files.filterKeys(::isWeb).mapValues { sha256Hex(it.value.toByteArray()) }
+
+    /** The SHA-256 of each web file in [folder]: as [WEB_SUMS] has them, else from the files, until the next start has written it ([keepSums]). */
+    private fun sumsIn(folder: File): Map<String, String> =
+        runCatching { sums(File(folder, WEB_SUMS).readLines()) }.getOrNull()
+            ?: sumsOf(folder.list().orEmpty().filter(::isWeb).mapNotNull { name -> runCatching { name to File(folder, name).readText() }.getOrNull() }.toMap())
+
+    /** What [read] gives of the web files that [code] names, from the folder they are in. */
+    private fun ofWeb(
+        root: File, plugin: String, code: String, stored: () -> String?, read: (folder: File, names: List<String>) -> Map<String, String>,
+    ): Map<String, String> {
         val names = ScriptMeta.parse(code).web
         if (names.isEmpty() || !ScriptNames.NAME.matches(plugin)) return emptyMap()
         fun now() = folderFor(root, plugin, stored).let { it to it.lastModified() }
         var found = emptyMap<String, String>()
-        repeat(READS) { read ->
-            if (read > 0) Thread.sleep(READ_AGAIN_MS)
+        repeat(READS) { tried ->
+            if (tried > 0) Thread.sleep(READ_AGAIN_MS)
             val before = now()
-            found = names.mapNotNull { name ->
-                runCatching { File(before.first, name).takeIf { it.isFile }?.readText() }.getOrNull()?.let { name to it }
-            }.toMap()
+            found = read(before.first, names)
             if (now() == before) return found
         }
         return found
@@ -198,12 +245,17 @@ object PluginPack {
 
     /** What [VERSION] says: the version's [id], and each module's SHA-256. */
     private class Version(val id: String, val sums: Map<String, String>) {
-        fun text() = (listOf(id) + sums.map { (name, sum) -> "$sum $name" }).joinToString("\n")
+        fun text() = (listOf(id) + lines(sums)).joinToString("\n")
     }
+
+    /** A line for each file of [sums], its SHA-256 and its name, as [VERSION] and [WEB_SUMS] have them. */
+    private fun lines(sums: Map<String, String>): List<String> = sums.map { (name, sum) -> "$sum $name" }
+
+    private fun sums(lines: List<String>): Map<String, String> = lines.associate { it.substringAfter(' ') to it.substringBefore(' ') }
 
     /** The version of the files in [folder]. Null for files without modules. */
     private fun versionOf(folder: File): Version? = runCatching { File(folder, VERSION).readLines() }.getOrNull()?.takeIf { it.isNotEmpty() }
-        ?.let { lines -> Version(lines.first(), lines.drop(1).associate { it.substringAfter(' ') to it.substringBefore(' ') }) }
+        ?.let { lines -> Version(lines.first(), sums(lines.drop(1))) }
 
     /**
      * The folder with the files that belong to [plugin]'s code as it is stored. It is [current], but while the old folder is
@@ -235,18 +287,44 @@ object PluginPack {
     }
 
     /**
-     * Makes the folders whole again when the process ended inside [replace] or [rename]. Called at the start, before anything
-     * changes the files, with the [names] of the plugins there are.
+     * Makes the folders whole again when the process ended inside [replace] or [rename], and writes the [WEB_SUMS] that are missing.
+     * Called at the start, before anything changes the files, with the [names] of the plugins there are.
      */
     fun settle(context: Context, names: Set<String>) = settle(root(context), names) { stored(context, it) }
 
-    internal fun settle(root: File, names: Set<String>, stored: (String) -> String?): Unit = synchronized(LOCK) {
-        val found = root.list().orEmpty()
-        found.filter { it.endsWith(FROM) }.forEach {
-            // The rename was stored, or it wasn't: then the files are where they belong.
-            if (it.removeSuffix(FROM) in names) finishRename(root, it.removeSuffix(FROM)) else File(root, it).delete()
+    internal fun settle(root: File, names: Set<String>, stored: (String) -> String?) {
+        synchronized(LOCK) {
+            val found = root.list().orEmpty()
+            found.filter { it.endsWith(FROM) }.forEach {
+                // The rename was stored, or it wasn't: then the files are where they belong.
+                if (it.removeSuffix(FROM) in names) finishRename(root, it.removeSuffix(FROM)) else File(root, it).delete()
+            }
+            found.filter { it.endsWith(OLD) }.map { it.removeSuffix(OLD) }.forEach { plugin -> settle(root, plugin) { stored(plugin) } }
         }
-        found.filter { it.endsWith(OLD) }.map { it.removeSuffix(OLD) }.forEach { plugin -> settle(root, plugin) { stored(plugin) } }
+        for (plugin in names) keepSums(root, plugin)
+    }
+
+    /**
+     * Writes the [WEB_SUMS] of [plugin]'s web files where it is missing, as in a folder that an older Kolahal wrote. Else each read of
+     * the plugin's row would read them all. No file changes meanwhile, as [replace] waits for the lock. A reader, which takes none,
+     * finds all of it or nothing. When a file can't be read, or there is no room, nothing is written: the next start tries again.
+     */
+    private fun keepSums(root: File, plugin: String): Unit = synchronized(LOCK) {
+        if (!ScriptNames.NAME.matches(plugin)) return
+        val folder = current(root, plugin)
+        val sums = File(folder, WEB_SUMS)
+        if (sums.exists()) return
+        val web = folder.list().orEmpty().filter(::isWeb)
+        if (web.isEmpty()) return
+        val made = File(folder, "$WEB_SUMS.new")
+        try {
+            made.writeText(lines(sumsOf(web.associateWith { File(folder, it).readText() })).joinToString("\n"))
+            made.renameTo(sums)
+        } catch (_: IOException) {
+            // The rows are read from the files, as before.
+        } finally {
+            made.delete()
+        }
     }
 
     internal fun settle(root: File, plugin: String, stored: () -> String?): Unit = synchronized(LOCK) {
@@ -287,17 +365,24 @@ object PluginPack {
     /** Where [replace] sets [plugin]'s files aside. No plugin's name has a dot. */
     private fun old(root: File, plugin: String) = File(root, plugin + OLD)
 
-    /** The text of each file [plugin] brought, by name. */
-    fun all(context: Context, plugin: String): Map<String, String> = all(root(context), plugin)
+    /** The text of each file [plugin] brought, by name. Without its web files, which may be several MB, with [web] false. */
+    fun all(context: Context, plugin: String, web: Boolean = true): Map<String, String> = all(root(context), plugin, web)
 
-    internal fun all(root: File, plugin: String): Map<String, String> = synchronized(LOCK) {
+    internal fun all(root: File, plugin: String, web: Boolean = true): Map<String, String> = synchronized(LOCK) {
+        files(root, plugin).filter { web || !isWeb(it.first) }.associate { (name, file) -> name to file.readText() }
+    }
+
+    /** The names of the files that [plugin] brought, in the order of [all]. None is read. */
+    fun names(context: Context, plugin: String): List<String> = synchronized(LOCK) { files(root(context), plugin).map { it.first } }
+
+    /** Each file of [plugin], with its name. The modules come last. */
+    private fun files(root: File, plugin: String): List<Pair<String, File>> {
         val folder = current(root, plugin)
-        val modules = File(folder, MODULES).listFiles().orEmpty().sortedBy { it.name }
-            .filter { isModule(MODULES + it.name) }.associate { MODULES + it.name to it.readText() }
-        folder.listFiles().orEmpty().sortedBy { it.name }.mapNotNull { file ->
+        val modules = File(folder, MODULES).listFiles().orEmpty().sortedBy { it.name }.map { MODULES + it.name to it }.filter { isModule(it.first) }
+        return folder.listFiles().orEmpty().sortedBy { it.name }.mapNotNull { file ->
             val name = file.name.removeSuffix(".${ShaderCatalog.EXT}")
-            if (if (name == file.name) isWeb(name) else isShader(name)) name to file.readText() else null
-        }.toMap() + modules
+            if (if (name == file.name) isWeb(name) else isShader(name)) name to file else null
+        } + modules
     }
 
     /**
@@ -326,7 +411,8 @@ object PluginPack {
         // Its files are still under the name it had, and can't be moved.
         if (homeOf(root, plugin) != plugin) throw IOException(FAILED)
         if (files.isEmpty() && !dir.exists()) return change("")
-        val same = runCatching { files == all(root, plugin) }.getOrDefault(false)
+        val webSums = sumsOf(files)
+        val same = runCatching { webSums == sumsIn(current(root, plugin)) && files.filterKeys { !isWeb(it) } == all(root, plugin, web = false) }.getOrDefault(false)
         val new = File(root, "$plugin.new")
         val old = old(root, plugin)
         new.deleteRecursively()
@@ -343,6 +429,7 @@ object PluginPack {
                     val sums = files.filterKeys(::isModule).mapValues { sha256Hex(it.value.toByteArray()) }
                     File(new, VERSION).writeText(Version(version, sums).text())
                 }
+                if (webSums.isNotEmpty()) File(new, WEB_SUMS).writeText(lines(webSums).joinToString("\n"))
                 for ((name, text) in files) File(new, fileOf(name)).writeText(text)
             }
             if (dir.exists() && !dir.renameTo(old)) throw IOException(FAILED)
@@ -392,7 +479,7 @@ object PluginPack {
             .takeIf { files -> files.keys.all(::isModule) && fits(sizes(files)) }
 
     /** The bytes of each of [files], for [fits]. */
-    internal fun sizes(files: Map<String, String>): Map<String, Long> = files.mapValues { it.value.toByteArray().size.toLong() }
+    internal fun sizes(files: Map<String, String>): Map<String, Long> = files.mapValues { utf8Size(it.value) }
 
     /**
      * Makes [files], shaders and web files from a backup ([read]) or a zip, the ones [plugin] has. Its modules stay: they came
@@ -402,7 +489,7 @@ object PluginPack {
         runCatching { synchronized(LOCK) { put(context, plugin, files + modulesOf(context, plugin)) {} } }.isSuccess
 
     /** The modules among the files of [plugin] ([all]), named in its `@modules` line or not. */
-    fun modulesOf(context: Context, plugin: String): Map<String, String> = all(context, plugin).filterKeys(::isModule)
+    fun modulesOf(context: Context, plugin: String): Map<String, String> = all(context, plugin, web = false).filterKeys(::isModule)
 
     /** The files among those of [plugin] ([all]) that its editor changes, its modules and web files, named in the main file or not. */
     fun editable(context: Context, plugin: String): Map<String, String> = all(context, plugin).filterKeys { isModule(it) || isWeb(it) }
