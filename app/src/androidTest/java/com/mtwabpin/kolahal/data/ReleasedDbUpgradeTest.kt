@@ -16,8 +16,8 @@ import org.junit.runner.RunWith
 /**
  * An update from a released Kolahal keeps every row, and ends with the tables a new install has. The databases are those
  * in the test assets, `databases/kolahal-<version>.sql` and `feeds-<version>.sql`: the `CREATE` statements of that release's
- * source, its number, and rows in every table. A release that raises a database's version adds its file there, and this
- * test takes it up by itself.
+ * source, its number, and rows in every table. A release that raises a database's version adds its file there (the unit
+ * test ReleasedDbFilesTest fails until it is there), and this test takes it up by itself.
  */
 @RunWith(AndroidJUnit4::class)
 class ReleasedDbUpgradeTest {
