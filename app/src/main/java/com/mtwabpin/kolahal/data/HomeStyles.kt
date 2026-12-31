@@ -31,17 +31,12 @@ object HomeStyles {
     /** The page turns (`home.page-turn`) that a shader draws: Android 13 and newer. An older phone's pages slide. */
     val SHADER_TURNS: Set<String> = setOf("curl", "dissolve", "ripple", "characters")
 
-    /** The page turn that belongs to the terminal: it is drawn with the grid's cells. */
-    private const val TTY_TURN = "characters"
-
     /**
      * The values `config` and its suggestions offer for [key]: every one, but for `home.page-turn` only those that this
-     * phone draws ([shaders]: it has shaders), and `characters` only in the tty style. Each value is still taken when it
-     * is typed in full.
+     * phone draws ([shaders]: it has shaders). Each value is still taken when it is typed in full.
      */
-    fun offered(key: ConfigKey.Choice, tty: Boolean, shaders: Boolean = Shaders.supported): List<String> =
-        if (key != Keys.HOME_PAGE_TURN) key.choices
-        else key.choices.filter { (shaders || it !in SHADER_TURNS) && (tty || it != TTY_TURN) }
+    fun offered(key: ConfigKey.Choice, shaders: Boolean = Shaders.supported): List<String> =
+        if (key != Keys.HOME_PAGE_TURN || shaders) key.choices else key.choices - SHADER_TURNS
 
     /**
      * The gap between a list's items in the tty style's log, in dp, whatever `log.item-spacing`

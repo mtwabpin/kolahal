@@ -982,7 +982,7 @@ object Keys {
             "curl" to "The page rolls up like paper",
             "dissolve" to "The page goes grain by grain",
             "ripple" to "The next page spreads from your finger, like a ring in water",
-            "characters" to "The terminal's cells turn over in a wave",
+            "characters" to "The page turns over in small cells, with a character in each",
         ),
     )
     val WIDGETS_START = ConfigKey.Text(

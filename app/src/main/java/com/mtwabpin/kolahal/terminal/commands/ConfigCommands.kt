@@ -234,7 +234,7 @@ class ConfigCommands(context: Context, private val ui: TerminalUi) : CommandGrou
         Keys.SCREEN_SAVER -> ScreenSaver.choices(HomeStyles.ttyNow(conf), scripts.all()).joinToString("|")
         is ConfigKey.Bool -> "on|off"
         is ConfigKey.Num -> "${key.range.first}..${key.range.last}"
-        is ConfigKey.Choice -> HomeStyles.offered(key, HomeStyles.ttyNow(conf)).joinToString("|")
+        is ConfigKey.Choice -> HomeStyles.offered(key).joinToString("|")
         is ConfigKey.Text -> key.help
     }
 }

@@ -230,16 +230,13 @@ class PageTurnTest {
         }
     }
 
-    /** `characters` is the terminal's, and the turns with a shader need one. Typed in full, each is taken everywhere. */
+    /** Every turn is suggested in both styles; those with a shader only on a phone that draws one. Typed in full, each is taken. */
     @Test
     fun aTurnIsOfferedWhereItBelongs() {
         val key = Keys.HOME_PAGE_TURN
-        assertEquals(key.choices, HomeStyles.offered(key, tty = true, shaders = true))
-        assertEquals(key.choices - "characters", HomeStyles.offered(key, tty = false, shaders = true))
-        for (tty in listOf(false, true)) {
-            assertEquals(key.choices - HomeStyles.SHADER_TURNS, HomeStyles.offered(key, tty, shaders = false))
-        }
+        assertEquals(key.choices, HomeStyles.offered(key, shaders = true))
+        assertEquals(key.choices - HomeStyles.SHADER_TURNS, HomeStyles.offered(key, shaders = false))
         for (value in key.choices) assertEquals(value, key.parse(value))
-        assertEquals(Keys.WIDGET_CORNERS.choices, HomeStyles.offered(Keys.WIDGET_CORNERS, tty = false, shaders = false))
+        assertEquals(Keys.WIDGET_CORNERS.choices, HomeStyles.offered(Keys.WIDGET_CORNERS, shaders = false))
     }
 }
