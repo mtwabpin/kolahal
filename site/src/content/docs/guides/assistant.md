@@ -63,8 +63,9 @@ draws it: titles, cards, rows of figures, lists, icons. For example, ask "compar
 the coast" and the answer can come back as two cards side by side.
 
 If you tap a button in an answer, the thread says so with the button's label, for example **You tapped Show three
-more**. The tap goes back to the model, and its reply changes that answer where it is. While another question waits
-for its answer, a tap does nothing and says so: tap again after the answer.
+more**. The tap goes back to the model, with what you filled in or chose in that answer and the time, and the model's
+reply changes that answer where it is. While another question waits for its answer, a tap does nothing and says so: tap
+again after the answer.
 A follow-up that changes an earlier answer changes it there too.
 
 With **Rich answers** off, the model writes an ordinary answer. It shows as text you can select and copy, with
@@ -121,7 +122,7 @@ Conversations stay on this phone. They aren't in Kolahal's backup file or in And
 ## What is sent
 
 Your questions, the conversation so far and your custom instructions go to the service you chose, with your own
-API key. Nothing else from the phone is sent: not the log, notifications, apps, files or anything a plugin wrote.
+API key. The conversation includes the buttons you tapped in an answer, with what you filled in or chose there. Nothing else from the phone is sent: not the log, notifications, apps, files or anything a plugin wrote.
 
 Each key is kept sealed on the phone, the same way as plugins' secrets, and is sent only to its own service.
 It is never in a backup. See [Privacy & permissions](/reference/privacy/#the-assistant).
