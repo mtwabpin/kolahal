@@ -2,6 +2,7 @@
 package com.mtwabpin.kolahal.ui.home
 
 import android.app.Application
+import android.os.SystemClock
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
@@ -10,6 +11,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.performTouchInput
 import androidx.activity.ComponentActivity
+import androidx.lifecycle.Lifecycle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.mtwabpin.kolahal.ConfigReset
@@ -21,11 +23,13 @@ import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.data.ScriptRepository
 import com.mtwabpin.kolahal.data.StyledText
 import com.mtwabpin.kolahal.script.ScriptScheduler
+import com.mtwabpin.kolahal.script.ScriptScreenService
 import com.mtwabpin.kolahal.terminal.ScriptScreenRequests
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.theme.KolahalTheme
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -342,6 +346,29 @@ class ScriptScreenHomeTest {
         val until = System.currentTimeMillis() + 20_000
         while (scripts.byId(s.id)!!.lastStatus?.startsWith("ok") != true && System.currentTimeMillis() < until) Thread.sleep(100)
         assertTrue("${scripts.byId(s.id)!!.lastStatus}", scripts.byId(s.id)!!.lastStatus.orEmpty().startsWith("ok"))
+    }
+
+    /**
+     * The run ends after a minute without a word from home. Home may still be away then, and closes the screen only
+     * when it is back, but it lets go of the plugin's process soon after the run's end.
+     */
+    @Test
+    fun aScreenThatEndsWhileHomeIsAwayIsLetGo() {
+        val vm = show()
+        val s = script("away", ScriptLang.LUA, life)
+        open(vm, s)
+        val manager = app.getSystemService(android.app.ActivityManager::class.java)
+        // Android gives an app its own services only.
+        @Suppress("DEPRECATION")
+        fun bound() = manager.getRunningServices(Int.MAX_VALUE).any { it.service.className == ScriptScreenService::class.java.name }
+        assertTrue("home reaches the screen through its service", bound())
+        compose.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
+        val until = SystemClock.uptimeMillis() + 150_000
+        while (bound() && SystemClock.uptimeMillis() < until) Thread.sleep(500)
+        assertFalse("still bound with the run over", bound())
+        assertTrue("the screen waits for home", vm.onScriptScreen())
+        compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+        compose.waitUntil(20_000) { vm.ttyScreen.value == null }
     }
 
     /** If the script process is stopped, the screen closes with a line that says so. */

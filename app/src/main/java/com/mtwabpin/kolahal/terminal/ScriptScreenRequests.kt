@@ -91,8 +91,8 @@ internal class ScriptScreenRequests(private val context: Context, private val sh
  * - The binding is what keeps the process while the screen shows: the run has left its worker by then
  *   ([com.mtwabpin.kolahal.script.ScreenRuns]). It is an important one, so the process counts as in
  *   front while home is. No notification and no wake lock.
- * - It stays [LINGER_MS] after the screen closed, so that the run can end: its last call, its lines, its
- *   result.
+ * - It stays [LINGER_MS] after the screen ended or closed, so that the run can end: its last call, its
+ *   lines, its result. A screen that ended while home is away closes only once home is back.
  * - If the process goes away while the screen shows, the screen ends, and a line says so. The screensaver
  *   has no line: only the run's result says it.
  * - [broke] is called when the screen ends with an error, before it does.
@@ -170,6 +170,7 @@ private class MessengerLink(
             ScreenProtocol.END -> {
                 over = true
                 screen.ended()
+                main.postDelayed(::unbind, LINGER_MS)
             }
         }
     }
