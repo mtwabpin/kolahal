@@ -17,10 +17,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.click
@@ -106,8 +108,8 @@ class TtyHomeTest {
     /** Home's focus, for taking it from the prompt. */
     private var focusManager: androidx.compose.ui.focus.FocusManager? = null
 
-    /** Home in [style] (`home.style`): the grid's by default. */
-    private fun show(style: String = "tty"): TerminalViewModel {
+    /** Home in [style] (`home.style`): the grid's by default. [screenReader]: as with TalkBack on. */
+    private fun show(style: String = "tty", screenReader: Boolean = false): TerminalViewModel {
         config.set(Keys.HOME_STYLE, style)
         val vm = vms.terminal(app)
         compose.setContent {
@@ -119,7 +121,7 @@ class TtyHomeTest {
                         .size(360.dp, 700.dp)
                         .consumeWindowInsets(WindowInsets.safeDrawing)
                 ) {
-                    TerminalScreen(vm)
+                    TerminalScreen(vm, screenReader = screenReader)
                 }
             }
         }
@@ -181,6 +183,38 @@ class TtyHomeTest {
         compose.runOnIdle { assertEquals("echo grid", vm.input.text) }
         compose.onNodeWithTag("prompt-clear").performClick()
         compose.runOnIdle { assertEquals("", vm.input.text) }
+    }
+
+    @Test
+    fun aTypedAnswerIsSaidInTheGui() = aTypedAnswerIsSaid("gui")
+
+    @Test
+    fun aTypedAnswerIsSaidOnTheGrid() = aTypedAnswerIsSaid("tty")
+
+    /**
+     * With a screen reader on, the first line of what a typed command answers is announced, and a line that comes by
+     * itself isn't.
+     */
+    private fun aTypedAnswerIsSaid(style: String) {
+        val mark = "said ${System.nanoTime()}"
+        val vm = show(style, screenReader = true)
+        val said = compose.onNodeWithTag("spoken-answer")
+        said.assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
+        said.assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.ContentDescription))
+        type(vm, "echo $mark")
+        compose.runOnIdle { vm.submit() }
+        val answer = hasTestTag("spoken-answer") and hasContentDescription(mark)
+        compose.waitUntil(10_000) { compose.onAllNodes(answer).fetchSemanticsNodes().isNotEmpty() }
+        val id = logs.add(LogKind.SCRIPT, "by itself ${System.nanoTime()}")
+        compose.waitUntil(10_000) { hasTag("line-$id") }
+        compose.onNode(answer).assertExists()
+    }
+
+    /** Without a screen reader nothing is there to announce. */
+    @Test
+    fun nothingIsSaidWithoutAScreenReader() {
+        show()
+        compose.onNodeWithTag("spoken-answer").assertDoesNotExist()
     }
 
     /** A command's suggestion reads its name and its description; a tap picks it. */

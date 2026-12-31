@@ -848,8 +848,10 @@ class TerminalViewModel(app: Application) :
      * log's sources. A reload calls it once the rows are published, so they may be one reload late.
      * A read that is whole only because a minute passed ([LogPager.Read.timed]) counts as the new
      * lines it brought: history and sources follow them, and the stores count their own writes.
+     * What a screen reader says of a typed command's answer comes from the rows' lines, so it is looked for here too.
      */
     private fun refreshAfterRows(read: LogPager.Read) {
+        typedAnswer.look(entries.value)
         // A typed command's own line puts it first in the history. Read the history again only when a
         // command may be gone: after a trim, or when a removed line was a command or is not on this page.
         // And when a private space was locked or unlocked: what it typed leaves the history or comes back.
@@ -1104,6 +1106,9 @@ class TerminalViewModel(app: Application) :
 
     // ---- prompt ---------------------------------------------------------------------------
 
+    /** What a screen reader says when a command typed at the prompt answers ([TypedAnswer]). */
+    val typedAnswer = TypedAnswer()
+
     /** The prompt's line, history, touch keys and suggestions ([PromptActions]). */
     private val prompt = PromptActions(object : PromptActions.Host {
         override fun io(block: suspend () -> Unit) = this@TerminalViewModel.io(block)
@@ -1134,7 +1139,7 @@ class TerminalViewModel(app: Application) :
             else completer.ghost(text, usages()) { rowsFor(text) }
 
         override suspend fun run(line: String) {
-            processor.run(line)
+            processor.run(line, onLogged = typedAnswer::ran)
         }
 
         override suspend fun launch(app: AppEntry) {

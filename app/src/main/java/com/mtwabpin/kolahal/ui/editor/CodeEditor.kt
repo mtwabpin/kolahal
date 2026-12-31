@@ -68,6 +68,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
@@ -88,7 +89,9 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.mtwabpin.kolahal.R
+import com.mtwabpin.kolahal.timeToAct
 import com.mtwabpin.kolahal.ui.LeftToRight
+import com.mtwabpin.kolahal.ui.announced
 import com.mtwabpin.kolahal.ui.closeOut
 import com.mtwabpin.kolahal.ui.fadeSwap
 import com.mtwabpin.kolahal.ui.openIn
@@ -215,6 +218,7 @@ internal fun CodeEditor(
     val value = state.value
     val findFocus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
+    val context = LocalContext.current
 
     LaunchedEffect(state.message) {
         val m = state.message ?: return@LaunchedEffect
@@ -224,7 +228,7 @@ internal fun CodeEditor(
             // The screen that set it ends it: it knows what it waits for.
             EditorMessage.Kind.BUSY -> Unit
             EditorMessage.Kind.INFO, EditorMessage.Kind.OK -> {
-                delay(3_000.milliseconds)
+                delay(timeToAct(context, 3_000).milliseconds)
                 if (state.message === m) state.message = null
             }
         }
@@ -735,6 +739,7 @@ internal fun CodeEditor(
                             }
                         }
                         .padding(horizontal = 12.dp, vertical = 6.dp)
+                        .announced()
                         .testTag("message"),
                 )
             } else Column { hint() }

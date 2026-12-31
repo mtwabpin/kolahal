@@ -115,8 +115,9 @@ class CommandProcessor(context: Context, private val ui: TerminalUi) : CommandGr
      * - [fromApp] = true: Kolahal itself sent it (a button, a header tap, a setup fix, a tap-to-run
      *   line). A command turned off ([CommandsOff]) still runs then. Typed lines, gestures and
      *   scripts keep the check.
+     * - [onLogged] gets the id of the line in the log before the command prints anything, or null when the line isn't logged.
      */
-    fun run(line: String, expand: Boolean = true, fromApp: Boolean = false) {
+    fun run(line: String, expand: Boolean = true, fromApp: Boolean = false, onLogged: (Long?) -> Unit = {}) {
         val typed = CommandParsing.spaces(line).trim()
         if (typed.isEmpty()) return
         // The commands to run, each with its aliases expanded. Null: `a &&`, `&& b`, nothing between two.
@@ -147,6 +148,7 @@ class CommandProcessor(context: Context, private val ui: TerminalUi) : CommandGr
             }
         }
         val commandId = logged
+        onLogged(commandId)
         // Running a command ends `log only`, because what you typed and what it prints must be visible.
         if (!ScriptScheduler.runningSentCommand && typed.substringBefore(' ')
                 .lowercase() != "log"

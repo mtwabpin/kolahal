@@ -431,6 +431,7 @@ screen. (The text editor is a window of its own, with its own small ViewModel: s
 |---------------------------------------------------+-------------------------------------------------+--------------------------------------------------------|
 | =rows=, =rowsLoaded=                              | =StateFlow<List<LogRow>>=, =StateFlow<Boolean>= | the log lines (plus day separators) to draw            |
 | =entries=                                         | =StateFlow<List<LogEntry>>=                     | the raw lines behind =rows=                            |
+| =typedAnswer=                                     | =TypedAnswer=                                   | what a screen reader says when a typed command answers |
 | =input=                                           | =TextFieldValue= (Compose state)                | the prompt's text and cursor                           |
 | =screen=                                          | =StateFlow<Screen>=                             | which page is showing                                  |
 | =search=, =filter=, =jumpTo=                      | =StateFlow=                                     | a =/words= search, =log only …=, a line to scroll to   |

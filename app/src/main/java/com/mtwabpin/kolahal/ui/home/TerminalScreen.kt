@@ -3,10 +3,12 @@ package com.mtwabpin.kolahal.ui.home
 
 import android.content.res.Configuration
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -20,6 +22,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.InterceptPlatformTextInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -30,6 +33,9 @@ import androidx.compose.ui.platform.PlatformTextInputInterceptor
 import androidx.compose.ui.platform.PlatformTextInputMethodRequest
 import androidx.compose.ui.platform.PlatformTextInputSession
 import androidx.compose.ui.platform.SoftwareKeyboardController
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
@@ -55,6 +61,7 @@ import com.mtwabpin.kolahal.terminal.UiEvent
 import com.mtwabpin.kolahal.terminal.lineDetail
 import com.mtwabpin.kolahal.ui.ActionMenu
 import com.mtwabpin.kolahal.ui.ActionSheet
+import com.mtwabpin.kolahal.ui.announced
 import com.mtwabpin.kolahal.ui.scripts.SecretDialog
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
 import com.mtwabpin.kolahal.ui.tty.MovesOverShaderBox
@@ -74,6 +81,7 @@ import com.mtwabpin.kolahal.ui.tty.rememberTtyGrid
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -200,6 +208,8 @@ private class PromptInput(private val wait: KeyboardWait, private val keyboard: 
  * [back]: where home leaves how it was when Arrange widgets takes its place, so it comes back that
  * way: the keyboard up again only if it was up on the log, and down on a widgets page.
  *
+ * [screenReader]: one is on, so home says what a typed command answers ([SpokenAnswer]).
+ *
  * This reads what home shows from the view model and keeps home's state ([HomeState]) above the
  * body that draws it ([GuiHome], or [com.mtwabpin.kolahal.ui.tty.TtyHome] on the grid). The body
  * gets only what it shows and the calls it makes
@@ -207,7 +217,12 @@ private class PromptInput(private val wait: KeyboardWait, private val keyboard: 
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun TerminalScreen(vm: TerminalViewModel, preview: TerminalViewModel.Peek? = null, back: HomeReturn? = null) {
+fun TerminalScreen(
+    vm: TerminalViewModel,
+    preview: TerminalViewModel.Peek? = null,
+    back: HomeReturn? = null,
+    screenReader: Boolean = rememberScreenReader(),
+) {
     // An install or update may change icons, so suggestions.icons loads the icons of those apps again.
     val appsRepo =
         com.mtwabpin.kolahal.apps.AppRepository.get(LocalContext.current)
@@ -794,8 +809,25 @@ fun TerminalScreen(vm: TerminalViewModel, preview: TerminalViewModel.Peek? = nul
             keyBar = keyBar,
         ) }
     }
+    if (preview == null && screenReader) SpokenAnswer(vm.typedAnswer.said, hidden = scramble != null)
 }
 
+/**
+ * Says the first line of what a typed command answered ([com.mtwabpin.kolahal.terminal.TypedAnswer]): a row added to the log
+ * isn't read out by itself. It shows nothing, over a corner of home. An answer from before home came up isn't said again.
+ * [hidden]: home is scrambled, and says nothing readable.
+ */
+@Composable
+private fun SpokenAnswer(said: StateFlow<String>, hidden: Boolean) {
+    val answer by remember(said) { said.drop(1) }.collectAsStateWithLifecycle("")
+    Box(
+        Modifier
+            .size(1.dp)
+            .testTag("spoken-answer")
+            .announced()
+            .semantics { if (answer.isNotEmpty() && !hidden) contentDescription = answer },
+    )
+}
 
 /**
  * The suggestions for the prompt's text, shown while typing or when [always] is true. The text is
