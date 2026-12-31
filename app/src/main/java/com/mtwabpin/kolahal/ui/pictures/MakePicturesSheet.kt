@@ -141,10 +141,10 @@ private fun MakePicturesSheet(ask: PictureAsks.Ask, onDismiss: () -> Unit) {
     var made by remember { mutableStateOf(kept?.takeIf { it.first === ask }?.second) }
     var failed by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(ask) {
-        val s = withContext(Dispatchers.IO) { ScriptRepository.get(context).byName(ask.plugin) } ?: return@LaunchedEffect onDismiss()
-        script = s
-        if (made != null) return@LaunchedEffect
         try {
+            val s = withContext(Dispatchers.IO) { ScriptRepository.get(context).byName(ask.plugin) } ?: return@LaunchedEffect onDismiss()
+            script = s
+            if (made != null) return@LaunchedEffect
             made = PictureMaker.make(context, PictureParts.now(context.applicationContext, s)).also { kept = ask to it }
         } catch (e: CancellationException) {
             throw e
