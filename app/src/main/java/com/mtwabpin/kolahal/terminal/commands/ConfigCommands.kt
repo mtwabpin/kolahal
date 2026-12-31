@@ -191,7 +191,7 @@ class ConfigCommands(context: Context, private val ui: TerminalUi) : CommandGrou
     /**
      * [key]'s value as `config` shows it, with a note where the home style sets it aside: a
      * screensaver the gui style doesn't run ([ScreenSaver.note]), or a setting that does nothing in
-     * the tty style ([HomeStyles.GUI_ONLY]).
+     * the tty style ([HomeStyles.GUI_ONLY]), or where this phone can't draw a page turn.
      */
     private fun shown(key: ConfigKey<*>): String {
         val tty = HomeStyles.ttyNow(conf)
@@ -202,6 +202,8 @@ class ConfigCommands(context: Context, private val ui: TerminalUi) : CommandGrou
                 WidgetsStart.index(conf[Keys.WIDGETS_START], pages)?.let { WidgetPages.title(pages, it) }
             }
             !HomeStyles.applies(key, tty) -> "does nothing in the TTY style"
+            key == Keys.HOME_PAGE_TURN && conf[Keys.HOME_PAGE_TURN] in HomeStyles.SHADER_TURNS && !Shaders.supported ->
+                "needs Android 13 or newer, so pages slide"
             else -> null
         }
         return conf.display(key) + (note?.let { " ($it)" } ?: "")
@@ -232,7 +234,7 @@ class ConfigCommands(context: Context, private val ui: TerminalUi) : CommandGrou
         Keys.SCREEN_SAVER -> ScreenSaver.choices(HomeStyles.ttyNow(conf), scripts.all()).joinToString("|")
         is ConfigKey.Bool -> "on|off"
         is ConfigKey.Num -> "${key.range.first}..${key.range.last}"
-        is ConfigKey.Choice -> key.choices.joinToString("|")
+        is ConfigKey.Choice -> HomeStyles.offered(key, HomeStyles.ttyNow(conf)).joinToString("|")
         is ConfigKey.Text -> key.help
     }
 }

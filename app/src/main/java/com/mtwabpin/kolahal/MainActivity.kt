@@ -60,9 +60,12 @@ import com.mtwabpin.kolahal.ui.home.HomeWindow
 import com.mtwabpin.kolahal.ui.home.LocalHomeWindow
 import com.mtwabpin.kolahal.ui.home.LocalTerminalShown
 import com.mtwabpin.kolahal.ui.home.LaterPickSheet
+import com.mtwabpin.kolahal.ui.home.PageTurn
 import com.mtwabpin.kolahal.ui.home.ResumeProfileDialog
 import com.mtwabpin.kolahal.ui.home.TerminalScreen
 import com.mtwabpin.kolahal.ui.home.WindowQuestions
+import com.mtwabpin.kolahal.ui.home.rememberPageTurns
+import com.mtwabpin.kolahal.ui.home.turnedBy
 import com.mtwabpin.kolahal.ui.rules.RuleSheetOverHome
 import com.mtwabpin.kolahal.ui.theme.HomePage
 import com.mtwabpin.kolahal.ui.theme.KolahalTheme
@@ -711,6 +714,9 @@ private fun HomePages(
     // takes the focus at once, and the pager would bring it into view: Back from Arrange widgets ended on the log.
     // The pages get the usual behavior back, so the log's own list still scrolls to what has the focus.
     val pageFocusSpec = androidx.compose.foundation.gestures.LocalBringIntoViewSpec.current
+    // How a page is drawn on its way (home.page-turn). Null: pages slide, as the pager places them.
+    val turn = androidx.compose.runtime.remember(version) { PageTurn.of(vm.config[Keys.HOME_PAGE_TURN]) }
+    val turns = rememberPageTurns(pager, turn)
     androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {
         androidx.compose.runtime.CompositionLocalProvider(androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides StayOnPage) {
             androidx.compose.foundation.pager.HorizontalPager(
@@ -731,7 +737,7 @@ private fun HomePages(
                         leftOf?.let { pageLeft(nameOf(it), turnTo(it)) }
                         rightOf?.let { pageRight(nameOf(it), turnTo(it)) }
                     }
-                    .pointerInput(pager, rtl) {
+                    .pointerInput(pager, rtl, turns) {
                         // In a right-to-left layout the next page is on the left, so a drag means the other way.
                         val sign = if (rtl) -1 else 1
                         val tracker = androidx.compose.ui.input.pointer.util.VelocityTracker()
@@ -740,9 +746,10 @@ private fun HomePages(
                         // from that would skip one.
                         var from = pager.currentPage
                         detectHorizontalDragGestures(
-                            onDragStart = {
+                            onDragStart = { at ->
                                 tracker.resetTracking()
                                 from = pager.currentPage
+                                turns?.touched(at)
                             },
                             onDragEnd = {
                                 val v = tracker.calculateVelocity().x * sign
@@ -766,39 +773,41 @@ private fun HomePages(
                     },
             ) { page ->
                 androidx.compose.runtime.CompositionLocalProvider(androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides pageFocusSpec) {
-                    val entry = order.at(page)
-                    if (BuildConfig.ASSISTANT && entry == HomeEntry.Assistant) {
-                        com.mtwabpin.kolahal.ui.assistant.AssistantPage(vm.config, onSettings = {
-                            vm.openSettingsCategory(com.mtwabpin.kolahal.ui.settings.ASSISTANT_CATEGORY)
-                        })
-                    } else if (entry == HomeEntry.Log) {
-                        // The prompt and the header measure the screen's corners from where they are on this page,
-                        // which slides while home turns, not from where they are in the window.
-                        val homePage = androidx.compose.runtime.remember { HomePage() }
-                        androidx.compose.runtime.CompositionLocalProvider(
-                            LocalTerminalShown provides (pager.currentPage == terminalPage),
-                            // The Assistant and the Apps page have fields of their own: the keyboard there is theirs.
-                            com.mtwabpin.kolahal.ui.home.LocalPageTypes provides (pager.currentPage == assistantPlace || pager.currentPage == appsPlace),
-                            LocalHomePage provides homePage,
-                        ) {
-                            androidx.compose.foundation.layout.Box(
-                                androidx.compose.ui.Modifier
-                                    .fillMaxSize()
-                                    .onPlaced { homePage.coordinates = it },
-                            ) { terminal() }
-                        }
-                    } else if (entry == HomeEntry.Apps && composed(page)) {
-                        // Every app, A–Z. Until its turn ([rememberPagesComposed]) the page is empty: it is off screen then.
-                        com.mtwabpin.kolahal.ui.home.AppsPage(vm, shown = pager.settledPage == page)
-                    } else if (entry is HomeEntry.Widgets && composed(page)) {
-                        // The pager keeps the pages next to the one shown composed. A page's cards move and ask
-                        // for runs only while the pager has settled on it. Until its turn ([rememberPagesComposed])
-                        // the page is empty: it is off screen then.
-                        androidx.compose.runtime.CompositionLocalProvider(
-                            LocalWidgetsShown provides (pager.settledPage == page),
-                            LocalHomeWindow provides { close -> HomeWindow(vm, close) },
-                        ) {
-                            WidgetPanel(vm, entry.page.location)
+                    androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize().turnedBy(turns, page)) {
+                        val entry = order.at(page)
+                        if (BuildConfig.ASSISTANT && entry == HomeEntry.Assistant) {
+                            com.mtwabpin.kolahal.ui.assistant.AssistantPage(vm.config, onSettings = {
+                                vm.openSettingsCategory(com.mtwabpin.kolahal.ui.settings.ASSISTANT_CATEGORY)
+                            })
+                        } else if (entry == HomeEntry.Log) {
+                            // The prompt and the header measure the screen's corners from where they are on this page,
+                            // which slides while home turns, not from where they are in the window.
+                            val homePage = androidx.compose.runtime.remember { HomePage() }
+                            androidx.compose.runtime.CompositionLocalProvider(
+                                LocalTerminalShown provides (pager.currentPage == terminalPage),
+                                // The Assistant and the Apps page have fields of their own: the keyboard there is theirs.
+                                com.mtwabpin.kolahal.ui.home.LocalPageTypes provides (pager.currentPage == assistantPlace || pager.currentPage == appsPlace),
+                                LocalHomePage provides homePage,
+                            ) {
+                                androidx.compose.foundation.layout.Box(
+                                    androidx.compose.ui.Modifier
+                                        .fillMaxSize()
+                                        .onPlaced { homePage.coordinates = it },
+                                ) { terminal() }
+                            }
+                        } else if (entry == HomeEntry.Apps && composed(page)) {
+                            // Every app, A–Z. Until its turn ([rememberPagesComposed]) the page is empty: it is off screen then.
+                            com.mtwabpin.kolahal.ui.home.AppsPage(vm, shown = pager.settledPage == page)
+                        } else if (entry is HomeEntry.Widgets && composed(page)) {
+                            // The pager keeps the pages next to the one shown composed. A page's cards move and ask
+                            // for runs only while the pager has settled on it. Until its turn ([rememberPagesComposed])
+                            // the page is empty: it is off screen then.
+                            androidx.compose.runtime.CompositionLocalProvider(
+                                LocalWidgetsShown provides (pager.settledPage == page),
+                                LocalHomeWindow provides { close -> HomeWindow(vm, close) },
+                            ) {
+                                WidgetPanel(vm, entry.page.location)
+                            }
                         }
                     }
                 }

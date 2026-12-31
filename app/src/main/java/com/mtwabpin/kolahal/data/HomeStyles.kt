@@ -1,6 +1,8 @@
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
+import com.mtwabpin.kolahal.shader.Shaders
+
 /**
  * What the home style (`home.style`: gui or tty) changes outside home's drawing. The style can
  * change while the app runs (`config set home.style tty`), so each check reads it when it is made.
@@ -25,6 +27,21 @@ object HomeStyles {
 
     /** Whether [key] is a setting of the style: every setting is, but [GUI_ONLY] in the tty style. */
     fun applies(key: ConfigKey<*>, tty: Boolean): Boolean = !tty || key.key !in GUI_ONLY
+
+    /** The page turns (`home.page-turn`) that a shader draws: Android 13 and newer. An older phone's pages slide. */
+    val SHADER_TURNS: Set<String> = setOf("curl", "dissolve", "ripple", "characters")
+
+    /** The page turn that belongs to the terminal: it is drawn with the grid's cells. */
+    private const val TTY_TURN = "characters"
+
+    /**
+     * The values `config` and its suggestions offer for [key]: every one, but for `home.page-turn` only those that this
+     * phone draws ([shaders]: it has shaders), and `characters` only in the tty style. Each value is still taken when it
+     * is typed in full.
+     */
+    fun offered(key: ConfigKey.Choice, tty: Boolean, shaders: Boolean = Shaders.supported): List<String> =
+        if (key != Keys.HOME_PAGE_TURN) key.choices
+        else key.choices.filter { (shaders || it !in SHADER_TURNS) && (tty || it != TTY_TURN) }
 
     /**
      * The gap between a list's items in the tty style's log, in dp, whatever `log.item-spacing`

@@ -839,7 +839,7 @@ class Completer(private val context: Context, private val data: Data) {
                 is ConfigKey.Bool -> FixedList(listOf("on", "off", "true", "false", "yes", "no"), offered = listOf("on", "off"))
                 Keys.SCREEN_SAVER -> FixedList(ScreenSaver.choices(true, data.scripts), offered = ScreenSaver.choices(tty, data.scripts))
                 Keys.SCREEN_SHADER -> FixedList(Keys.SCREEN_SHADER.choices, isWhole = ::knownShader)
-                is ConfigKey.Choice -> FixedList(key.choices)
+                is ConfigKey.Choice -> FixedList(key.choices, offered = HomeStyles.offered(key, tty))
                 // A number, text, or a gesture's action: a word or any command.
                 else -> null
             }
@@ -1503,7 +1503,7 @@ class Completer(private val context: Context, private val data: Data) {
                             key is ConfigKey.Bool -> listOf("on", "off")
                             // The screensavers of the home style: plugins only in the tty style.
                             key == Keys.SCREEN_SAVER -> ScreenSaver.choices(tty(), scriptList)
-                            key is ConfigKey.Choice -> key.choices
+                            key is ConfigKey.Choice -> HomeStyles.offered(key, tty())
                             // A gesture's action is one of these words, or any command.
                             key.key.startsWith("gesture.") -> listOf(
                                 "lock",

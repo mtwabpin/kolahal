@@ -104,10 +104,12 @@ private val SHOWN_WHEN: Map<ConfigKey<*>, (Config) -> Boolean> = run {
 /**
  * The values Settings offers for a choice: every value, but for `screen.saver`, whose values follow
  * the home style ([ScreenSaver.choices]): off and decode, and in the tty style the plugins among
- * [scripts] that draw a screen, with the one that is set.
+ * [scripts] that draw a screen, with the one that is set. `home.page-turn` leaves out what this phone or style doesn't
+ * offer ([HomeStyles.offered]), but for the one that is set.
  */
 internal fun shownChoices(key: ConfigKey.Choice, config: Config, scripts: List<Script>): List<String> =
-    if (key == Keys.SCREEN_SAVER) ScreenSaver.choices(HomeStyles.ttyNow(config), scripts, config[Keys.SCREEN_SAVER]) else key.choices
+    if (key == Keys.SCREEN_SAVER) ScreenSaver.choices(HomeStyles.ttyNow(config), scripts, config[Keys.SCREEN_SAVER])
+    else HomeStyles.offered(key, HomeStyles.ttyNow(config)).let { offered -> key.choices.filter { it in offered || it == config[key] } }
 
 /** The words for the choice [value]: a plugin's title or name for the screensaver, else [ChoiceLabels]'. */
 internal fun choiceLabel(key: ConfigKey.Choice, value: String, scripts: List<Script>): String =

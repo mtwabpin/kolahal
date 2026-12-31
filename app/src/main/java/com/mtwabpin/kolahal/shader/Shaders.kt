@@ -433,6 +433,13 @@ object Shaders {
         )
     }
 
+    /** Logs that home's pages slide, as this phone can't draw the page turn [name] (`home.page-turn`), and why ([problem]): once while Kolahal runs. */
+    fun reportTurn(context: Context, name: String, problem: String) {
+        if (reported.add("$name: page turn")) log(
+            context, LogKind.ERROR, "The page turn $name can't be drawn, so pages slide\n${problem.replaceFirstChar { it.uppercase() }}", "config ${Keys.HOME_PAGE_TURN.key}",
+        )
+    }
+
     /**
      * The log's words when shader [name] can't be used for [problem] (what [use] or [problem] returns, or a
      * compiler's error): that it can't be used, then the problem on the line under it.

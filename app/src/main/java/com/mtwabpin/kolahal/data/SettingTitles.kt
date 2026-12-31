@@ -69,6 +69,7 @@ object SettingTitles {
         "user.name" to "Your name",
         "widgets.show" to "Show the widgets pages",
         "home.pages" to "Page order",
+        "home.page-turn" to "Page turn",
         "widgets.page-name" to "Page name in the strip",
         "widgets.start" to "Start on a widgets page",
         "widgets.wallpaper" to "Transparency (%)",

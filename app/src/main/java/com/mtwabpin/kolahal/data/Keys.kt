@@ -958,6 +958,33 @@ object Keys {
         "The order of home's pages from the left: log, widgets (page 1), widgets:2 and on (later pages), assistant and apps, separated by commas.\nEmpty: the Assistant, the widgets pages from the last to page 1, then the log, with the Apps page right of it when it is on.\nA page left out goes where that order puts it",
         HomeOrder::parse,
     )
+    val HOME_PAGE_TURN = ConfigKey.Choice(
+        "home.page-turn",
+        "slide",
+        listOf(
+            "slide", "fade", "cover", "reveal", "depth", "zoom", "cube", "room", "book", "flip", "carousel", "accordion",
+            "curl", "dissolve", "ripple", "characters",
+        ),
+        "How home's pages turn when you swipe sideways. The swipe itself stays the same.\nCurl, dissolve, ripple and characters need Android 13 or newer. Pages slide on an older one.\nPages also slide with Android's Remove animations on, and with a screen reader",
+        notes = mapOf(
+            "slide" to "The pages move side by side",
+            "fade" to "One page fades out, the other fades in",
+            "cover" to "The next page slides over the one that stays",
+            "reveal" to "The page slides away from the one under it",
+            "depth" to "The page sinks back and fades as the next slides in",
+            "zoom" to "Both pages step back, pass, and come forward",
+            "cube" to "The pages are the sides of a cube that turns",
+            "room" to "The same cube, seen from the inside",
+            "book" to "The page turns on its left edge",
+            "flip" to "A card turns over, with the next page on its back",
+            "carousel" to "The pages are on a ring that turns",
+            "accordion" to "One page is squeezed while the other opens",
+            "curl" to "The page rolls up like paper",
+            "dissolve" to "The page goes grain by grain",
+            "ripple" to "The next page spreads from your finger, like a ring in water",
+            "characters" to "The terminal's cells turn over in a wave",
+        ),
+    )
     val WIDGETS_START = ConfigKey.Text(
         "widgets.start",
         WidgetsStart.OFF,
@@ -1156,6 +1183,7 @@ object Keys {
         WIDGETS_SHOW,
         WIDGETS_PAGE_NAME,
         HOME_PAGES,
+        HOME_PAGE_TURN,
         WIDGETS_START,
         WIDGETS_WALLPAPER,
         WIDGET_CORNERS,
@@ -1198,6 +1226,8 @@ object Keys {
         HEADER_LEFT,
         HEADER_RIGHT,
         HOME_PAGES,
+        // How home's pages turn: only `config` and the Config page change it.
+        HOME_PAGE_TURN,
         // The Apps page: only `config` and the Config page (`gui config`) turn it on and choose its look.
         APPS_PAGE,
         APPS_LAYOUT,
