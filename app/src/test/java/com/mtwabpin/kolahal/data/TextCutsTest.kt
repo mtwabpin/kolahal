@@ -27,6 +27,7 @@ class TextCutsTest {
         /** The code of each cut that may stay, and why. */
         val NOT_SHOWN = mapOf(
             "sha256Hex(uri.toByteArray()).take(32)" to "a hash",
+            "text.lineSequence().filter { it.isNotBlank() }.take(max + 2)" to "whole lines of a note",
             "words.take(PluginPictures.Kind.PAGE.most)" to "a list",
             "text.take(LogRepository.MAX_FIELD + 1)" to "one more than the log keeps, so that the log sees it is too long and cuts it whole",
             "part.text.take(1).uppercase()" to "the first letter of a profile's name, in Kolahal's own words",

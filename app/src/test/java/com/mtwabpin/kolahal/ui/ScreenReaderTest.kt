@@ -75,8 +75,8 @@ class ScreenReaderTest {
     /** A text field says what it is for: a label or a placeholder, or a name of its own where it shows neither. */
     @Test
     fun everyTextFieldSaysWhatItIsFor() {
-        // Every field has noAutofill() ([NoAutofillTest]). Without it, the name stands in a comment.
-        val fields = (calls("BasicTextField") + calls("TextField")).filter { "noAutofill()" in it.arguments }
+        // Every field has noAutofill() ([NoAutofillTest]). Without it, the name stands in a comment, as in noAutofill()'s own.
+        val fields = (calls("BasicTextField") + calls("TextField")).filter { "noAutofill()" in it.arguments && !it.at.startsWith("NoAutofill.kt:") }
         assertTrue("few fields found: ${fields.size}", fields.size >= 30)
         val name = Regex("""\blabel =|\bplaceholder =|\.fieldName\(""")
         val silent = fields.filterNot { name.containsMatchIn(it.arguments) }
