@@ -74,9 +74,8 @@ Notification access is in (since 0.4.6): notifications in the log, =notifs=, med
 Data policy wants an in-app disclosure with consent before the access, so =allow read-notifications= (from the
 prompt, Setup or the tour) shows what Kolahal reads, what for and that it stays on the phone, and
 opens Android's Notification access screen only on *Allow* (=NotificationAccessDialog=). The Data
-safety answer stays "no data collected": Kolahal sends no notification anywhere. (Lab's =reply= hands the text you type to the
-notification's own app, on the phone, when you press Enter; a reminder or todo made from a message is in the backup file the
-user saves.) The Play-build APK on
+safety answer stays "no data collected": Kolahal sends no notification anywhere. (A reminder or todo made from a message is in
+the backup file the user saves.) The Play-build APK on
 GitHub has it too, so Play Protect can block it when sideloaded in India and some other countries,
 like the full build.
 
@@ -222,6 +221,9 @@ of Play Console, and put the row back in the table above.
    | Target audience | 18 and over                                                                                                                                                         |
    | Data safety     | No data collected or shared: nothing is sent to the developer; feeds and searches go to the sites people chose; crash reports leave only as an email the user sends |
    | Category        | Personalization                                                                                                                                                     |
+   The app opens the privacy policy from Settings → About. Two requests go to sites that nobody chose, with nothing about the
+   person in them: currency rates (open.er-api.com, the currency only), and the list of plugins and shaders
+   (GitHub Pages, at most once a day, with Kolahal's version).
 5. *Store listing*: paste the texts under [[*Store listing text][Store listing text]] below.
 6. *Graphics*: upload the files in =graphics/=, as under [[*Graphics][Graphics]] below.
 7. *Internal testing*: upload the bundle from a Release run; install it from the test link; read
