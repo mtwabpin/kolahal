@@ -18,7 +18,6 @@ import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.WavyProgressIndicatorDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -202,7 +201,7 @@ internal fun NarrowBarsOr(spec: WidgetSpec.Progress, box: WidgetSizes.Box, color
 /**
  * A ring from 0 to 1 in [color], [side] across, with a line [line] wide: a bigger ring gets a thicker one, an eighth
  * of its side. It moves to a new value on the theme's spring.
- * Like [LevelBar], it is a wave only with [moving] and in view, and it is no item for a screen reader.
+ * Like [LevelBar], it is a wave only with [moving] and in view ([WavyRing]), and it is no item for a screen reader.
  */
 @Composable
 internal fun Ring(
@@ -217,20 +216,24 @@ internal fun Ring(
         MaterialTheme.motionScheme.defaultSpatialSpec(),
         label = "ring"
     )
+    val track = color.copy(alpha = 0.24f)
+    if (moving) {
+        val seen = cardSeen()
+        WavyRing({ shown.coerceIn(0f, 1f) }, waves = seen, runs = seen, color, track, line, Modifier.size(side))
+        return
+    }
     val stroke = with(LocalDensity.current) { Stroke(width = line.toPx(), cap = StrokeCap.Round) }
-    val wave = moving && cardSeen()
     CircularWavyProgressIndicator(
         progress = { shown.coerceIn(0f, 1f) },
         modifier = Modifier
             .size(side)
             .clearAndSetSemantics {},
         color = color,
-        trackColor = color.copy(alpha = 0.24f),
+        trackColor = track,
         stroke = stroke,
         trackStroke = stroke,
-        amplitude = if (wave) WavyProgressIndicatorDefaults.indicatorAmplitude else STILL,
-        wavelength = WavyProgressIndicatorDefaults.CircularWavelength,
-        waveSpeed = if (wave) WavyProgressIndicatorDefaults.CircularWavelength else 0.dp,
+        amplitude = STILL,
+        waveSpeed = 0.dp,
     )
 }
 

@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.WavyProgressIndicatorDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.FloatState
+import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -52,12 +54,7 @@ internal fun WavyBar(
     modifier: Modifier = Modifier,
 ) {
     val now by rememberUpdatedState(level)
-    val height by remember(waves) {
-        derivedStateOf { if (waves) WavyProgressIndicatorDefaults.indicatorAmplitude(now()) else 0f }
-    }
-    val swell = animateFloatAsState(height, if (height > 0f) GROWS else SHRINKS, label = "wave")
-    val phase = remember { mutableFloatStateOf(0f) }
-    if (runs && height > 0f) MoveWave(phase, PERIOD_MS, rests)
+    val wave = rememberWave(level, waves, runs, rests)
     val path = remember { Path() }
     Spacer(
         modifier
@@ -66,8 +63,27 @@ internal fun WavyBar(
             .height(WavyProgressIndicatorDefaults.LinearContainerHeight)
             // A layer of its own: a frame of the wave draws the bar again, not the card.
             .graphicsLayer()
-            .drawBehind { drawBar(path, now(), swell.value, phase.floatValue, color, track, line.toPx(), wavelength.toPx()) }
+            .drawBehind { drawBar(path, now(), wave.swell.value, wave.phase.floatValue, color, track, line.toPx(), wavelength.toPx()) }
     )
+}
+
+/** A wave to draw: [swell] is how much of its height it has, 0 to 1, and [phase] how far it has moved, 0 to 1 of its length. */
+internal class Wave(val swell: State<Float>, val phase: FloatState)
+
+/**
+ * The wave of a [WavyBar] or a [WavyRing] at [level], 0 to 1: with [waves] it has its height, but none near both ends. With
+ * [runs] it moves while it has one, paced and only while somebody can be looking ([MoveWave]; so are [rests]).
+ */
+@Composable
+internal fun rememberWave(level: () -> Float, waves: Boolean, runs: Boolean, rests: Boolean): Wave {
+    val now by rememberUpdatedState(level)
+    val height by remember(waves) {
+        derivedStateOf { if (waves) WavyProgressIndicatorDefaults.indicatorAmplitude(now()) else 0f }
+    }
+    val swell = animateFloatAsState(height, if (height > 0f) GROWS else SHRINKS, label = "wave")
+    val phase = remember { mutableFloatStateOf(0f) }
+    if (runs && height > 0f) MoveWave(phase, PERIOD_MS, rests)
+    return remember(swell, phase) { Wave(swell, phase) }
 }
 
 /** The bar at [level], its wave [swell] (0 to 1) of its height and moved by [phase] of a [wavelength]. */

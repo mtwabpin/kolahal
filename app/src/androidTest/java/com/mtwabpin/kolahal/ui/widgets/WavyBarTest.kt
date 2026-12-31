@@ -37,31 +37,31 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
+/**
+ * How many pixels of [a] have nothing like them in [b] within [reach] pixels, and the other way round. Like it is a
+ * color less than half way from the bar's to the ground's, so a soft edge counts for the side it is nearer to.
+ */
+internal fun wavesApart(a: PixelMap, b: PixelMap, reach: Int = 0): Int {
+    assertEquals(a.width to a.height, b.width to b.height)
+    fun off(p: Color, q: Color) = maxOf(abs(p.red - q.red), abs(p.green - q.green), abs(p.blue - q.blue)) > 0.4f
+    fun alone(from: PixelMap, to: PixelMap) = (0 until from.height).sumOf { y ->
+        (0 until from.width).count { x ->
+            off(from[x, y], to[x, y]) && (-reach..reach).all { dy ->
+                (-reach..reach).all { dx ->
+                    off(from[x, y], to[(x + dx).coerceIn(0, to.width - 1), (y + dy).coerceIn(0, to.height - 1)])
+                }
+            }
+        }
+    }
+    return alone(a, b) + alone(b, a)
+}
+
 /** The widgets' bar: it looks as Material's own, and asks for frames only while its wave moves. */
 class WavyBarTest {
     @get:Rule
     val compose = createComposeRule()
 
     private fun picture(tag: String): PixelMap = compose.onNodeWithTag(tag).captureToImage().toPixelMap()
-
-    /**
-     * How many pixels of [a] have nothing like them in [b] within [reach] pixels, and the other way round. Like it is a
-     * color less than half way from the bar's to the ground's, so a soft edge counts for the side it is nearer to.
-     */
-    private fun apart(a: PixelMap, b: PixelMap, reach: Int = 0): Int {
-        assertEquals(a.width to a.height, b.width to b.height)
-        fun off(p: Color, q: Color) = maxOf(abs(p.red - q.red), abs(p.green - q.green), abs(p.blue - q.blue)) > 0.4f
-        fun alone(from: PixelMap, to: PixelMap) = (0 until from.height).sumOf { y ->
-            (0 until from.width).count { x ->
-                off(from[x, y], to[x, y]) && (-reach..reach).all { dy ->
-                    (-reach..reach).all { dx ->
-                        off(from[x, y], to[(x + dx).coerceIn(0, to.width - 1), (y + dy).coerceIn(0, to.height - 1)])
-                    }
-                }
-            }
-        }
-        return alone(a, b) + alone(b, a)
-    }
 
     @Test
     fun itLooksAsMaterialsOwn() {
@@ -103,7 +103,7 @@ class WavyBarTest {
             compose.waitForIdle()
             // Material cuts its wave by its length along the curve, this one by its width, as a flat bar is: on the same
             // wave each end is up to 0.4 dp off, about a pixel, so a pixel or two of its corner can be alone.
-            val many = apart(picture("material"), picture("ours"), reach = 1)
+            val many = wavesApart(picture("material"), picture("ours"), reach = 1)
             if (many > if (w) 4 else 0) wrong += "$d ${if (w) "wave" else "flat"} at $l: $many pixels"
         }
         assertTrue(wrong.joinToString("\n"), wrong.isEmpty())
@@ -122,7 +122,7 @@ class WavyBarTest {
         compose.mainClock.advanceTimeBy(500)
         val before = picture("bar")
         compose.mainClock.advanceTimeBy(300)
-        return apart(before, picture("bar")) > 0
+        return wavesApart(before, picture("bar")) > 0
     }
 
     @Test
@@ -146,11 +146,11 @@ class WavyBarTest {
         compose.mainClock.advanceTimeBy(500)
         val flat = picture("bar")
         compose.mainClock.advanceTimeBy(300)
-        assertEquals(0, apart(flat, picture("bar")))
+        assertEquals(0, wavesApart(flat, picture("bar")))
         compose.runOnUiThread { level = 0.3f }
         compose.mainClock.advanceTimeBy(1_000)
         val waving = picture("bar")
         compose.mainClock.advanceTimeBy(300)
-        assertNotEquals(0, apart(waving, picture("bar")))
+        assertNotEquals(0, wavesApart(waving, picture("bar")))
     }
 }
