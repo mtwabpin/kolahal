@@ -62,7 +62,7 @@ object LibraryTakeover {
             origin(
                 s,
                 library = library.getString(INSTALLED + s.name, null),
-                shared = ScriptCatalog.originIn(catalog.getString(INSTALLED + s.name, null)),
+                shared = ScriptCatalog.originIn(catalog.getString(INSTALLED + s.name, null)) { s },
                 past = past["${s.name}.${s.lang.ext}"],
             )?.let { s.name to it }
         }

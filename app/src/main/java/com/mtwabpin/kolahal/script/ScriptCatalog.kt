@@ -442,12 +442,10 @@ class ScriptCatalog(private val context: Context) {
             )
         ) throw IllegalStateException("${e.name} needs Kolahal ${ScriptMeta.requires(code)}")
         val existing = repo.byName(e.name)
-        // Recorded as soon as the code and its files are in place: what comes after can fail without making it an edited copy.
-        fun placed() = record(e.name, Origin(e.stamp, code, e.source, PluginModules.texts(files, e.lang), files.filterKeys(PluginPack::isWeb)).text())
+        val installed = Origin(e.stamp, code, e.source, PluginModules.texts(files, e.lang), files.filterKeys(PluginPack::isWeb))
         val script = if (existing == null) {
             ScriptNames.clash(context, e.name)?.let { throw IllegalStateException(it) }
-            repo.create(e.name, e.lang, code, enabled = false, serviceSeen = serviceSeen, files = files).also { s ->
-                placed()
+            changing(e.name, installed) { repo.create(e.name, e.lang, code, enabled = false, serviceSeen = serviceSeen, files = files) }.also { s ->
                 repo.applySuggested(s.id, code)
                 if (switchOn) {
                     allow.filterKeys { it in uses }
@@ -465,8 +463,7 @@ class ScriptCatalog(private val context: Context) {
             if (origin.edited(existing) && !replace) throw IllegalStateException("you edited ${e.name}; replace it to install this version")
             // Read before the code changes, so the update doesn't switch it off to ask again.
             serviceSeen?.let { repo.setServiceSeen(existing.id, it) }
-            repo.saveCode(existing.id, code, files = files)
-            placed()
+            changing(e.name, installed) { repo.saveCode(existing.id, code, files = files) }
             repo.followSuggested(existing.id, origin.code, code)
             existing
         }
@@ -499,8 +496,14 @@ class ScriptCatalog(private val context: Context) {
         return Copy(edited = origin.edited(s), newer = newer, source = origin.source)
     }
 
-    /** What was recorded when [name] was installed from here, as stored. Undo after an update puts it back with [record]. */
-    fun recorded(name: String): String? = records.getString("installed:$name", null)
+    /**
+     * What was recorded when [name] was installed from here, as stored. Undo after an update puts it back with [record]. Where
+     * the record has two versions ([changing]), only the one that the plugin has.
+     */
+    fun recorded(name: String): String? {
+        val raw = records.getString("installed:$name", null)
+        return if (fields(raw)?.containsKey(BEFORE) == true) origin(name)?.text() else raw
+    }
 
     /** Sets what [recorded] returned. Null forgets it. */
     fun record(name: String, raw: String?) = records.edit {
@@ -508,6 +511,31 @@ class ScriptCatalog(private val context: Context) {
             "installed:$name",
             raw
         )
+    }
+
+    /**
+     * Runs [change], which gives the plugin [name] the code and files that [origin] is the record of. The record is on the
+     * storage first, with the version before ([Origin.text]): Kolahal may end between the two, and the record fits the plugin
+     * either way. When [change] throws and the plugin is as it was, so is its record. Throws when the record can't be stored.
+     */
+    internal fun <T> changing(name: String, origin: Origin, change: () -> T): T {
+        val repo = ScriptRepository.get(context)
+        val had = repo.byName(name)?.allCode
+        // One without its plugin is of an install that was cut short.
+        val before = if (had == null) null else recorded(name)
+        val was = if (had == null) null else origin(name)
+        try {
+            commit(name, origin.text(before = was))
+            return change().also { if (was != null) record(name, origin.text()) }
+        } catch (failed: Exception) {
+            record(name, if (repo.byName(name)?.allCode == had) before else origin.text())
+            throw failed
+        }
+    }
+
+    /** Records [raw] for [name], on the storage when this returns. Throws when that can't be. */
+    private fun commit(name: String, raw: String) {
+        if (!records.edit().putString("installed:$name", raw).commit()) throw IOException("the phone's storage can't be written")
     }
 
     /**
@@ -538,17 +566,20 @@ class ScriptCatalog(private val context: Context) {
         val sha256: String, val code: String, val source: String, val modules: Map<String, String> = emptyMap(),
         val web: Map<String, String> = emptyMap(), val undone: String? = null,
     ) {
-        /** As it is stored ([originIn]). */
-        fun text(): String = Json.stringify(
-            buildMap<String, Any> {
-                put("sha256", sha256)
-                put("code", code)
-                put("source", source)
-                if (modules.isNotEmpty()) put("modules", modules)
-                if (web.isNotEmpty()) put("web", web)
-                putAll(UndoneUpdate.field(undone))
-            }
-        )
+        /**
+         * As it is stored ([originIn]). [before]: the record of the version that this one is about to replace, for as long as
+         * that isn't done ([changing]). A Kolahal that doesn't know it skips over it.
+         */
+        fun text(before: Origin? = null): String = Json.stringify(fields() + if (before != null) mapOf(BEFORE to before.fields()) else emptyMap())
+
+        private fun fields(): Map<String, Any> = buildMap {
+            put("sha256", sha256)
+            put("code", code)
+            put("source", source)
+            if (modules.isNotEmpty()) put("modules", modules)
+            if (web.isNotEmpty()) put("web", web)
+            putAll(UndoneUpdate.field(undone))
+        }
 
         /** Whether you changed [s] since it was installed: its main file, one of its modules, or one of its web files, if the record has them. */
         fun edited(s: Script): Boolean = s.code != code || s.modules != modules || web.isNotEmpty() && s.web != web
@@ -563,7 +594,7 @@ class ScriptCatalog(private val context: Context) {
     fun recordWeb(name: String) {
         val origin = origin(name)?.takeIf { it.web.isEmpty() } ?: return
         val web = webOf(name, origin).ifEmpty { return }
-        if (!records.edit().putString("installed:$name", origin.copy(web = web).text()).commit()) throw IOException("the phone's storage can't be written")
+        commit(name, origin.copy(web = web).text())
     }
 
     /** The web files that [name] was installed with, [origin]: those recorded, else those here that the code installed names ([recordWeb]). */
@@ -573,7 +604,7 @@ class ScriptCatalog(private val context: Context) {
     }
 
     /** What was installed from here under [name], if anything. [PluginUpdates] reads it too. */
-    internal fun origin(name: String): Origin? = originIn(recorded(name))
+    internal fun origin(name: String): Origin? = originIn(records.getString("installed:$name", null)) { ScriptRepository.get(context).byName(name) }
 
     /**
      * The text that your copy of [name] is compared with: its source's version. That is what was installed, unless [latest], its
@@ -629,9 +660,20 @@ class ScriptCatalog(private val context: Context) {
             else -> false
         }
 
-        /** The record [raw] of a copy ([Origin.text]), or null when there is none or it can't be read. */
-        internal fun originIn(raw: String?): Origin? {
-            val m = raw?.let { runCatching { Json.parse(it) as? Map<*, *> }.getOrNull() } ?: return null
+        /**
+         * The record [raw] of a copy ([Origin.text]), or null when there is none or it can't be read. Where it has the version
+         * before too, that one while [plugin] still has it. With a change of its shaders alone both fit, and then it is
+         * installed once more.
+         */
+        internal fun originIn(raw: String?, plugin: () -> Script? = { null }): Origin? {
+            val m = fields(raw) ?: return null
+            val origin = originOf(m) ?: return null
+            val before = (m[BEFORE] as? Map<*, *>)?.let(::originOf) ?: return origin
+            val mine = plugin() ?: return origin
+            return if (before.edited(mine)) origin else before
+        }
+
+        private fun originOf(m: Map<*, *>): Origin? {
             return Origin(
                 m["sha256"]?.toString() ?: return null,
                 m["code"]?.toString() ?: return null,
@@ -641,6 +683,12 @@ class ScriptCatalog(private val context: Context) {
                 UndoneUpdate.of(m),
             )
         }
+
+        /** The stored record [raw] as its fields. */
+        private fun fields(raw: String?): Map<*, *>? = raw?.let { runCatching { Json.parse(it) as? Map<*, *> }.getOrNull() }
+
+        /** In a record: the one of the version before ([Origin.text]). */
+        private const val BEFORE = "before"
 
         /** The files a record has under one of its keys, [saved], text by name. */
         private fun texts(saved: Any?): Map<String, String> =

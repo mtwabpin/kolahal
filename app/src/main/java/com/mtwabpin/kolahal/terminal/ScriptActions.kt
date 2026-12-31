@@ -438,8 +438,12 @@ class ScriptActions(
     private suspend fun putBack(done: List<Before>) {
         for (b in done) {
             scripts.byId(b.script.id) ?: continue
-            scripts.putBack(b.script, b.files)
-            scriptCatalog.record(b.script.name, b.sharedOrigin)
+            val origin = ScriptCatalog.originIn(b.sharedOrigin)
+            if (origin != null) scriptCatalog.changing(b.script.name, origin) { scripts.putBack(b.script, b.files) }
+            else {
+                scripts.putBack(b.script, b.files)
+                scriptCatalog.record(b.script.name, b.sharedOrigin)
+            }
             secretStore.putBack(b.script.name, b.secrets)
             scripts.byId(b.script.id)?.let { ScriptScheduler.sync(context, it) }
         }

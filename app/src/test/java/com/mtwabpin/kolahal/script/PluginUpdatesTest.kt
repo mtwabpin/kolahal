@@ -154,6 +154,38 @@ class PluginUpdatesTest {
         assertEquals(emptyList<String>(), due(listOf(mood), origins(installedFrom(mood)), emptyList()))
     }
 
+    /**
+     * Kolahal ended while a plugin was updated: the record has both versions, and the one that the plugin has counts. With the
+     * code of before it updates again, with the new code it has the update, and only other code is an edit.
+     */
+    @Test
+    fun anUpdateCutShortIsNoEdit() {
+        val before = ScriptCatalog.Origin(old, "-- mood 1.0", ScriptCatalog.SOURCE, undone = "c".repeat(64))
+        val after = ScriptCatalog.Origin(new, "-- mood 2.0", ScriptCatalog.SOURCE, modules = mapOf("day" to "return 2"))
+        val raw = after.text(before = before)
+        fun read(s: Script?) = ScriptCatalog.originIn(raw) { s }
+        val was = script("mood")
+        assertEquals(before, read(was))
+        assertEquals(listOf("mood"), due(listOf(was), { read(was) }, listOf(entry("mood"))))
+        val updated = script("mood", code = "-- mood 2.0").copy(modules = mapOf("day" to "return 2"))
+        assertEquals(after, read(updated))
+        assertEquals(emptyList<String>(), due(listOf(updated), { read(updated) }, listOf(entry("mood"))))
+        val edited = script("mood", code = "-- mine")
+        assertTrue(read(edited)!!.edited(edited))
+        assertEquals(emptyList<String>(), due(listOf(edited), { read(edited) }, listOf(entry("mood"))))
+        // Without its plugin, and for a Kolahal that doesn't know of the version before.
+        assertEquals(after, read(null))
+        assertEquals(after, ScriptCatalog.originIn(after.text()) { was })
+    }
+
+    /** Another version of its shaders alone: the plugin's code fits both, so it is installed once more. */
+    @Test
+    fun anUpdateOfItsShadersCutShortComesAgain() {
+        val mood = script("mood")
+        val raw = ScriptCatalog.Origin(new, mood.code, ScriptCatalog.SOURCE).text(before = ScriptCatalog.Origin(old, mood.code, ScriptCatalog.SOURCE))
+        assertEquals(listOf("mood"), due(listOf(mood), { ScriptCatalog.originIn(raw) { mood } }, listOf(entry("mood"))))
+    }
+
     /** Your own plugins have no record from Get plugins. */
     @Test
     fun aPluginNotInstalledFromTheListStays() {

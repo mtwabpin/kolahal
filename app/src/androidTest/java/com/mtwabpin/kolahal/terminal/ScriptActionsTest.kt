@@ -45,11 +45,13 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
+import java.io.IOException
 
 /** What the Scripts screen and a script's sheet do: each switch, timer, name, file and install changes the script and says so. */
 @RunWith(AndroidJUnit4::class)
@@ -933,6 +935,45 @@ class ScriptActionsTest {
         assertEquals("-- @command\nlog('mine')", now(installed).code)
         assertEquals(ScriptCatalog.State.MODIFIED, catalog.state(newer, repo.all()))
         assertEquals(true, catalog.copy(now(installed), newer)?.newer)
+    }
+
+    /** An update that stops partway never makes a copy you didn't touch count as edited, so it still updates by itself. */
+    @Test
+    fun aSharedUpdateCutShortIsNoEdit() {
+        val catalog = ScriptCatalog(context)
+        catalog.keep(ScriptSources.DEFAULT, catalog("sa-shared", sha = "a".repeat(64)))
+        val entry = catalog.cached()!!.single()
+        val newer = entry.copy(version = "1.1", sha256 = "b".repeat(64))
+        val v2 = "-- @command\nlog('v2')"
+        val s = catalog.install(entry, "-- @command\nlog('v1')")
+        val first = catalog.recorded("sa-shared")
+        val second = ScriptCatalog.Origin(newer.stamp, v2, newer.source)
+        fun due() = PluginUpdates.toUpdate(listOf(now(s)), catalog::origin, listOf(newer), BuildConfig.VERSION_NAME).size
+
+        // It fails before the code is stored: all is as it was.
+        assertThrows(IOException::class.java) { catalog.changing("sa-shared", second) { throw IOException("full") } }
+        assertEquals(first, catalog.recorded("sa-shared"))
+        assertEquals(1, due())
+        // Kolahal ends at that moment: the record is stored, the code isn't.
+        catalog.record("sa-shared", second.text(before = catalog.origin("sa-shared")))
+        assertEquals(ScriptCatalog.State.UPDATE_AVAILABLE, catalog.state(newer, repo.all()))
+        assertEquals(1, due())
+        // It ends just after the code is stored.
+        repo.saveCode(s.id, v2)
+        assertEquals(ScriptCatalog.State.INSTALLED, catalog.state(newer, repo.all()))
+        assertEquals(second.text(), catalog.recorded("sa-shared"))
+        assertEquals(0, due())
+
+        // A step after the code fails: it is the new version all the same.
+        catalog.record("sa-shared", first)
+        repo.saveCode(s.id, "-- @command\nlog('v1')")
+        assertThrows(IOException::class.java) { catalog.changing("sa-shared", second) { repo.saveCode(s.id, v2); throw IOException("full") } }
+        assertEquals(ScriptCatalog.State.INSTALLED, catalog.state(newer, repo.all()))
+
+        // A first install that fails leaves no record behind.
+        repo.delete(s.id)
+        assertThrows(IOException::class.java) { catalog.changing("sa-shared", second) { throw IOException("full") } }
+        assertNull(catalog.recorded("sa-shared"))
     }
 
     /**
