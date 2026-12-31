@@ -73,7 +73,8 @@ When you import a file:
   options, what it stored, its folder and the runs it set, and still gets updates.
 - What the file has of a plugin's `store` replaces what the plugin stored on the phone. A plugin that has nothing stored in
   the file keeps its own.
-- Kolahal schedules reminders, feeds and timers again, and then restarts to load everything.
+- Kolahal schedules reminders, feeds and timers again, and then restarts to load everything. The runs a plugin
+  [set itself](/scripting/api/#scheduleattime-opts) aren't in the file: it sets them again when it next runs.
 - Older backups without a `data` section still import as before.
 - Kolahal 1.12 and older can't import the zip. To use a backup there, unpack it and import `kolahal.json`, which has everything but the databases.
 - If a newer Kolahal than yours made the file, the import skips what yours doesn't know, and says so.

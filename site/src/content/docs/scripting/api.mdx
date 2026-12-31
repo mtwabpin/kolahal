@@ -9554,6 +9554,8 @@ The run:
 - A run whose time passed while the phone was off starts once, late, after the phone is on again. If
   there are several, they run one after another, the earliest first.
 - Waiting runs aren't in a backup or an exported plugin. Restoring a backup clears those on the phone.
+  A plugin that lives by them, such as one that reminds you, can have a timer too: with `@every 6h`, a run
+  that finds [`schedule.list()`](#schedulelist) empty sets the next one again.
 
 Limits. Each of these stops the plugin with an error that says what is wrong:
 
