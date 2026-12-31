@@ -47,6 +47,15 @@ settings or uninstall Kolahal.
 **Pictures in the log.** **Save image** in a line's menu puts the picture in your gallery, in `Pictures/Kolahal`, where apps that may
 see your photos can see it. It needs no permission. **Share image** hands the picture to the app you pick. Nothing is saved or shared until you tap one of them.
 
+**Pictures and icons that Kolahal keeps.** The pictures it downloads for the log, widgets, plugins' pages and feeds stay in its cache on
+the phone, up to 50 MB, and those of Get plugins, up to 20 MB. The ones shown longest ago are deleted first, and Android can empty the
+cache at any time. While Kolahal has [notification access](#special-access-you-can-grant), it also keeps the status bar icons of
+notifications, up to 400, to show them in the log. Each file is named after the app's package, so the names tell which apps notified
+you. The icons are in Kolahal's private storage, and not in the backup file or in Android's cloud backup.
+
+**2FA codes.** The accounts of your [2FA codes](/guides/two-factor-codes/#what-is-kept-and-where) are encrypted with a key kept in
+Android's Keystore. They are in no backup and in no transfer to a new phone, and no plugin can read them.
+
 **Pictures of a plugin.** The [pictures you make of a plugin](/scripting/pictures/) stay on the phone until you save or share
 them. A computer gets them only over `adb`, from a phone that allows it USB debugging, and only after you tap **Make pictures** on the phone.
 It can get them for ten minutes. Then they are deleted.
@@ -64,7 +73,8 @@ Kolahal itself makes network requests in exactly seven cases:
      or two services, such as Open-Meteo for the weather, Wikipedia, GitHub, ESPN for scores or Lichess. A plugin's page in Get
      plugins names the sites it connects to before you install it. Some use an address that you set
      in their options: `headlines` a feed, `webnumber` a page with JSON, `ollama` your own server, and `webdav-backup`
-     the server your backup goes to. The pictures come from the hosts these services name, and the lines can link to other
+     the server your backup goes to. `weather` without a city asks for the weather where your IP address is: wttr.in works out
+     the place. The pictures come from the hosts these services name, and the lines can link to other
      pages, which open in your browser.
    - Requests send the `User-Agent` `Kolahal-Launcher/0.1 (+https://github.com/mtwabpin)`, unless the plugin sets its own.
    - A [web card](/scripting/api/#a-web-card-on-a-page) on a plugin's page has no internet: Kolahal shows it in a process
@@ -86,10 +96,13 @@ Kolahal itself makes network requests in exactly seven cases:
    [sources you added](/scripting/overview/#your-own-plugins-repository), if any.
    - When you open Get plugins or Get shaders, refresh it, or run `plugin get` or `shader get`, it downloads the list of
      shared plugins and shaders from each. It keeps each list for an hour. It asks each for the list of its own version
-     first, and for the general list when there is none.
+     first, and for the general list when there is none. When you add a source, it downloads that source's list at once.
    - It downloads the file of a plugin or shader when you look at it, install it or update it, and when you compare your
      copy with a newer version.
    - When you open a plugin there, it also downloads the plugin's pictures, from the same place as the plugin.
+   - These requests, and those of the updates below, send the `User-Agent` `Kolahal/` with the version of Kolahal. So GitHub Pages,
+     or the site of a source you added, gets that version and the name of the file it is asked for, and it sees your IP address, as
+     every site does. Kolahal sends nothing else about you or your phone with them.
 5. **Updates of plugins and shaders**: at most once a day, when the home screen shows, Kolahal downloads the list of
    kolahal-scripts from GitHub Pages, and the file of each plugin and shader it
    [updates](/scripting/overview/#automatic-updates). It does this also when you installed none,
@@ -341,7 +354,8 @@ what it reads and why. It opens the screen only if you tap **Allow**.
 Notification text that Kolahal reads stays on the device:
 
 - It goes into the log and into a list in memory.
-- Kolahal keeps a copy of the 50 most recent notifications, so plugins can call `notifications.recent()`.
+- While a plugin that may read notifications is on, Kolahal keeps a copy of the 50 most recent ones on the phone, so that the plugin can
+  call `notifications.recent()`. The copy is deleted when no such plugin is on, or when you take notification access away.
 - Kolahal keeps which apps you muted and when each mute ends.
 - Only plugins that ask for it with `@uses notifications`, and that you allow, can read them. They never get the private space's notifications.
 - A reminder or a todo that you make from a notification has its text, and is stored and shared as your other reminders and
