@@ -583,7 +583,7 @@ In an event run, the plugin gets an `event` object. `event.name` is the event. M
 | Event | When it runs the plugin | Needs |
 | --- | --- | --- |
 | `unlock` | You unlock the phone | |
-| `charger`, `unplug` | The phone starts charging; the charger is unplugged | |
+| `charger`, `unplug` | The charger is plugged in, or unplugged | |
 | `wifi`, `offline` | The phone connects to Wi-Fi; it loses its network | |
 | `vpn` | A VPN goes on or off ([more](#a-vpn)) | Kolahal 1.15.0 |
 | `notification` | A notification comes ([from some apps](#notifications-from-some-apps) or all) | `@uses notifications` |

@@ -1300,7 +1300,7 @@ object ApiDocs {
     /** What each `@on` event is. One that isn't here has the words the plugin's sheet has ([ScriptAccess.help]). */
     private fun onEvent(event: String): String = when (event) {
         "unlock" -> "You unlock the phone"
-        "charger" -> "The phone starts charging"
+        "charger" -> "The charger is plugged in"
         "unplug" -> "The charger is unplugged"
         "wifi" -> "The phone connects to Wi-Fi"
         "offline" -> "The phone loses its network"
