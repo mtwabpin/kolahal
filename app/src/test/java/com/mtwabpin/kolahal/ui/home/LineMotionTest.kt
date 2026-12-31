@@ -8,7 +8,7 @@ import org.junit.Test
 
 /** The log's lines move only around a line's delete and its Undo: a clear and everything else stay at once. */
 class LineMotionTest {
-    private fun line() = UndoOffer("Line deleted", oneLine = true) {}
+    private fun line() = UndoOffer("Deleted line", oneLine = true) {}
     private fun clear() = UndoOffer("Screen cleared") {}
 
     @Test

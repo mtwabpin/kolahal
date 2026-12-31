@@ -19,7 +19,7 @@ class PickedLinesTest {
 
     @Test
     fun aDeleteSaysHowMany() {
-        assertEquals("Line deleted", PickedLines.deletedText(1))
-        assertEquals("3 lines deleted", PickedLines.deletedText(3))
+        assertEquals("Deleted line", PickedLines.deletedText(1))
+        assertEquals("Deleted 3 lines", PickedLines.deletedText(3))
     }
 }

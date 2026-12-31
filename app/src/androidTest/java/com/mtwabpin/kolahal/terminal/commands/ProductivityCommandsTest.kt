@@ -128,7 +128,7 @@ class ProductivityCommandsTest {
 
         assertEquals(listOf("[ ] pctest oat milk"), run("todo edit #${t.id} pctest oat milk"))
         assertEquals("pctest oat milk", todos.all().single { it.id == t.id }.text)
-        assertEquals(listOf("Removed todo: pctest oat milk"), run("todo rm #${t.id}"))
+        assertEquals(listOf("Deleted todo: pctest oat milk"), run("todo rm #${t.id}"))
         assertNull(todos.all().firstOrNull { it.id == t.id })
     }
 
@@ -153,7 +153,7 @@ class ProductivityCommandsTest {
 
         assertEquals(listOf("No todo '#999999'\n'todo' lists them with numbers"), run("todo rm $refs #999999"))
         assertEquals(two, two.map { todo(it.text) })
-        assertEquals(listOf("Removed todo: pctest eggs", "Removed todo: pctest flour"), run("todo rm $refs"))
+        assertEquals(listOf("Deleted todo: pctest eggs", "Deleted todo: pctest flour"), run("todo rm $refs"))
         assertTrue(todos.all().none { t -> two.any { it.id == t.id } })
         assertEquals("Deleted 2 todos", offered.single().first)
         offered.removeAt(0).second()
@@ -219,7 +219,7 @@ class ProductivityCommandsTest {
         )
         assertEquals(listOf("No note contains 'pctest-bogus'"), run("notes pctest-bogus"))
         assertEquals(listOf("No note contains 'pctest-nowhere'"), run("notes grep pctest-nowhere"))
-        assertEquals(listOf("Removed note: pctest plan"), run("notes rm #${n.id}"))
+        assertEquals(listOf("Deleted note: pctest plan"), run("notes rm #${n.id}"))
         assertTrue(notes.all().none { it.id == n.id })
     }
 
@@ -232,7 +232,7 @@ class ProductivityCommandsTest {
         val refs = mine().joinToString(" ") { "#${it.id}" }
         assertEquals(listOf("No note '#999999'\n'notes' lists them with numbers"), run("notes rm $refs #999999"))
         assertEquals(2, mine().size)
-        assertEquals(mine().map { "Removed note: ${it.text}" }, run("notes rm $refs"))
+        assertEquals(mine().map { "Deleted note: ${it.text}" }, run("notes rm $refs"))
         assertTrue(mine().isEmpty())
 
         texts.forEach { run("remind 30m $it") }
@@ -304,7 +304,8 @@ class ProductivityCommandsTest {
     fun whatWasClearedComesBack() {
         listOf("pctest milk", "pctest eggs").forEach { run("todo add $it"); run("todo done #${todo(it).id}") }
         val finished = todos.all().filter { it.done }
-        run("todo clear")
+        // The line and the Undo under it say the same.
+        assertEquals(listOf("Deleted ${finished.size} finished todos"), run("todo clear"))
         assertTrue(todos.all().none { it.done })
         assertEquals("Deleted ${finished.size} finished todos", offered.single().first)
         offered.removeAt(0).second()

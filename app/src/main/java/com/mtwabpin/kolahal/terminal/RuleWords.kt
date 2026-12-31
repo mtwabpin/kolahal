@@ -18,7 +18,7 @@ import java.util.Locale
 
 /** What the Rules page and the log say about a rule. Pure, so it is tested on the JVM (RuleWordsTest). */
 object RuleWords {
-    /** The hint under "Rule added", where the page isn't open already. */
+    /** The hint under "Added rule", where the page isn't open already. */
     const val HINT = "'gui when' shows your rules"
     const val FULL = "There are ${RuleStore.MOST} rules already\nDelete one first"
     const val GONE = "Rule was deleted"
@@ -35,7 +35,7 @@ object RuleWords {
     /** [title] inside a sentence: "a headset connects", but "Do Not Disturb goes on". */
     fun inside(title: String): String = if (title.startsWith("Do Not Disturb")) title else title.replaceFirstChar(Char::lowercase)
 
-    fun added(rule: Rule, clock24: Boolean): String = "Rule added: ${inside(title(rule, clock24))}"
+    fun added(rule: Rule, clock24: Boolean): String = "Added rule: ${inside(title(rule, clock24))}"
 
     fun deleted(rule: Rule, clock24: Boolean): String = "Deleted rule: ${inside(title(rule, clock24))}"
 

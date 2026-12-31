@@ -43,9 +43,9 @@ class RuleWordsTest {
 
     @Test
     fun whatTheLogSays() {
-        assertEquals("Rule added: a headset connects", RuleWords.added(Rule(on = RuleEvent(RuleKind.HEADSET), run = "open music"), true))
-        assertEquals("Rule added: a notification from Rides with \"arriving\"", RuleWords.added(rides, true))
-        assertEquals("Rule added: Do Not Disturb goes on", RuleWords.added(Rule(on = RuleEvent(RuleKind.DND_ON), run = "torch on"), true))
+        assertEquals("Added rule: a headset connects", RuleWords.added(Rule(on = RuleEvent(RuleKind.HEADSET), run = "open music"), true))
+        assertEquals("Added rule: a notification from Rides with \"arriving\"", RuleWords.added(rides, true))
+        assertEquals("Added rule: Do Not Disturb goes on", RuleWords.added(Rule(on = RuleEvent(RuleKind.DND_ON), run = "torch on"), true))
         assertEquals(
             "Deleted rule: the phone starts charging, after 22:00",
             RuleWords.deleted(Rule(on = RuleEvent(RuleKind.CHARGER), run = "dnd on", hours = Hours(LocalTime.of(22, 0))), true),

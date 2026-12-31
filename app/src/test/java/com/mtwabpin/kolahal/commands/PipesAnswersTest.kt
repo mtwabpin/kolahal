@@ -81,7 +81,7 @@ class PipesAnswersTest {
     fun theTextThatIsTaken() {
         assertEquals("a\nb", Pipes.text(lines("a", "b")))
         assertEquals("the hint stays out", "a", Pipes.text(lines("a") + pending(LogKind.INFO, "Tap one")))
-        assertEquals("Todo added", Pipes.text(listOf(pending(LogKind.INFO, "Todo added"))))
+        assertEquals("Added todo", Pipes.text(listOf(pending(LogKind.INFO, "Added todo"))))
         assertEquals("", Pipes.text(listOf(pending(LogKind.ERROR, "boom"))))
         // A row with its second column, and an answer's value alone.
         assertEquals("maps  1h 5m\nb", Pipes.text(listOf(pending(LogKind.OUTPUT, "maps", LogContext.of(LogContext.DESC to "1h 5m"))) + lines("b")))

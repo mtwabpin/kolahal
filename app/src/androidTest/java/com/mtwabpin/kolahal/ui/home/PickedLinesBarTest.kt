@@ -114,7 +114,7 @@ class PickedLinesBarTest {
         compose.waitUntil(5_000) { vm.line(0) == null && vm.line(2) == null }
         assertTrue(vm.line(1) != null && vm.line(3) != null)
         // One Undo for both: each back in its place, with its star.
-        compose.waitUntil(5_000) { vm.undo.value?.text == "2 lines deleted" }
+        compose.waitUntil(5_000) { vm.undo.value?.text == "Deleted 2 lines" }
         compose.runOnIdle { vm.undo() }
         compose.waitUntil(5_000) { listOf(vm.line(0), vm.line(2)) == before }
     }

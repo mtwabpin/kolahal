@@ -223,7 +223,7 @@ class CommandFamiliesTest {
         )
         others.rows.forEach { todoStore.remove(it.getAsLong("id")) }
         try {
-            assertEquals(listOf("Cleared 1 finished todo"), run("todo clear"))
+            assertEquals(listOf("Deleted 1 finished todo"), run("todo clear"))
         } finally {
             others.putBack()
         }

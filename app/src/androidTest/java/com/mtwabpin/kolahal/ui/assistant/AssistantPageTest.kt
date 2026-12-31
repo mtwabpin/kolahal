@@ -1026,7 +1026,7 @@ class AssistantPageTest {
         compose.waitForNode(hasTestTag("delete ${kept.id}"))
         compose.onNodeWithTag("delete ${kept.id}").performClick()
         compose.waitFor("not deleted") { store.list().isEmpty() }
-        compose.waitForText("Conversation deleted")
+        compose.waitForText("Deleted conversation")
         compose.onNodeWithText("Undo").performClick()
         compose.waitFor("not back") { store.list().size == 1 }
         assertEquals(kept.toJson(), store.load(kept.id)?.toJson())

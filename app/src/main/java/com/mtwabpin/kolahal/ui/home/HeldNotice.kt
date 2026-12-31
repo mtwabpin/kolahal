@@ -2,7 +2,7 @@
 package com.mtwabpin.kolahal.ui.home
 
 /**
- * The notice over the bottom of the log ("Line deleted" with Undo, "Screen cleared", "Copied"): its words stay
+ * The notice over the bottom of the log ("Deleted line" with Undo, "Screen cleared", "Copied"): its words stay
  * while it fades out after the offer has ended, when there are none to read any more. Both home styles hold one.
  */
 internal class HeldNotice {

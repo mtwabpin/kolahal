@@ -195,7 +195,7 @@ class RulesDeviceTest {
     fun theCommandAddsListsAndChangesThem() {
         assertEquals("No rules", commands.run("when").single().lineSequence().first())
         val added = commands.run("when Headset: echo hi && echo there")
-        assertEquals("Rule added: a headset connects\n'gui when' shows your rules", added.first())
+        assertEquals("Added rule: a headset connects\n'gui when' shows your rules", added.first())
         assertEquals("all after the colon", "echo hi && echo there", rules.all().single().run)
         assertTrue(commands.run("when headset: echo hi && echo there").single().startsWith("You have this rule"))
         commands.run("when wifi: echo x | count")

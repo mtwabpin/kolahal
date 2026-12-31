@@ -140,7 +140,7 @@ class ProductivityCommands(context: Context, private val ui: TerminalUi) : Comma
 
             "rm", "remove", "delete" -> {
                 if (w.size < 2) return error("Usage: todo rm <n> …")
-                val gone = (pickAll() ?: return).mapNotNull { t -> todos.take(t.id)?.also { info("Removed todo: ${t.text}") } }
+                val gone = (pickAll() ?: return).mapNotNull { t -> todos.take(t.id)?.also { info("Deleted todo: ${t.text}") } }
                 if (gone.isNotEmpty()) ui.offerUndo(if (gone.size == 1) "Deleted todo" else "Deleted ${gone.size} todos") { todos.restore(gone) }
             }
 
@@ -208,8 +208,9 @@ class ProductivityCommands(context: Context, private val ui: TerminalUi) : Comma
             "clear" -> if (w.size > 1) addTodo(rest.trim()) else {
                 val gone = todos.takeDone()
                 if (gone.isEmpty()) return info("No finished todos to clear")
-                info("Cleared ${gone.size} finished todo${if (gone.size == 1) "" else "s"}")
-                ui.offerUndo(TodoActions.deletedFinished(gone.size)) { todos.restore(gone) }
+                val said = TodoActions.deletedFinished(gone.size)
+                info(said)
+                ui.offerUndo(said) { todos.restore(gone) }
             }
 
             else -> addTodo(rest.trim())
@@ -317,7 +318,7 @@ class ProductivityCommands(context: Context, private val ui: TerminalUi) : Comma
                 val gone = picked(w.drop(1), notes.all(), "notes rm <n> …", "No note", "notes") { it.id } ?: return
                 gone.forEach { n ->
                     notes.remove(n.id)
-                    info("Removed note: ${n.text}")
+                    info("Deleted note: ${n.text}")
                 }
                 ui.offerUndo(if (gone.size == 1) "Deleted note" else "Deleted ${gone.size} notes") { gone.forEach(notes::restore) }
             }

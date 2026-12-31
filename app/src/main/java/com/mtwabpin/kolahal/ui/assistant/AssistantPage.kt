@@ -751,7 +751,7 @@ internal fun HistorySheet(
     val scope = rememberCoroutineScope { Dispatchers.Main.immediate } // As the page's: on the main thread.
     var reads by remember { mutableIntStateOf(0) }
     val list by produceIo<List<Summary>?>(null, reads, what = "Reading the conversations") { store.list() }
-    // In the sheet, as the page is behind it: "Conversation deleted" with Undo.
+    // In the sheet, as the page is behind it: "Deleted conversation" with Undo.
     val snackbar = remember { SnackbarHostState() }
 
     suspend fun sayFailed(what: String, e: Throwable) {
@@ -769,7 +769,7 @@ internal fun HistorySheet(
             reads++
             if (c == null) return@launch
             snackbar.currentSnackbarData?.dismiss()
-            val undo = snackbar.showSnackbar("Conversation deleted", actionLabel = "Undo", duration = SnackbarDuration.Long)
+            val undo = snackbar.showSnackbar("Deleted conversation", actionLabel = "Undo", duration = SnackbarDuration.Long)
             if (undo == SnackbarResult.ActionPerformed) {
                 withContext(Dispatchers.IO) { runCatching { store.save(c) } }
                     .onFailure { return@launch sayFailed("Couldn't restore the conversation", it) }

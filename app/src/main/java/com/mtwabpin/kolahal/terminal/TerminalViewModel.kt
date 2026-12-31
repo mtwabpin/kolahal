@@ -1460,7 +1460,7 @@ class TerminalViewModel(app: Application) :
         val key = DismissOnDelete.keyOf(entry.ctx, config[Keys.NOTIFS_DISMISS_ON_DELETE]) {
             com.mtwabpin.kolahal.notifications.NotificationActions.isEnabled(context)
         }
-        offerUndo(DismissOnDelete.undoOffer("Line deleted", key, dismiss = { k ->
+        offerUndo(DismissOnDelete.undoOffer("Deleted line", key, dismiss = { k ->
             viewModelScope.launch(deleteIo) {
                 runCatching {
                     com.mtwabpin.kolahal.notifications.NotificationActions.dismissIfClearable(k) { DismissOnDelete.about(entry.ts, it) }

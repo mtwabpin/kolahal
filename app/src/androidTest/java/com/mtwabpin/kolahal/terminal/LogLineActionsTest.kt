@@ -730,7 +730,10 @@ class LogLineActionsTest {
             times(story).last().run()
             val todo = todos.all().single { it.text == "Llater story" }
             assertEquals("${BASE}story", todo.description)
-            home.undos.last().second()
+            assertTrue(logs.recent(50, afterId = story.id).any { it.text == "Added todo: Llater story" })
+            val (what, undo) = home.undos.last()
+            assertEquals("Added todo", what)
+            undo()
             assertTrue(todos.all().none { it.text == "Llater story" })
         } finally {
             set().forEach {
@@ -764,11 +767,11 @@ class LogLineActionsTest {
             actions.addRule(draft.copy(run = "ring normal").rule)
             val rule = mine().single()
             assertEquals("ring normal", rule.run)
-            val said = logs.recent(50, afterId = n.id).first { it.text.startsWith("Rule added: ") }
-            assertEquals("Rule added: a notification from ${draft.app?.name} with \"Llnext driver\"\n'gui when' shows your rules", said.text)
+            val said = logs.recent(50, afterId = n.id).first { it.text.startsWith("Added rule: ") }
+            assertEquals("Added rule: a notification from ${draft.app?.name} with \"Llnext driver\"\n'gui when' shows your rules", said.text)
             assertEquals("1", said.ctx.values[LogContext.PERSONAL])
             val (what, undo) = home.undos.single()
-            assertEquals("Rule added", what)
+            assertEquals("Added rule", what)
             undo()
             assertTrue(mine().isEmpty())
             assertTrue(logs.recent(50, afterId = n.id).none { it.id == said.id })

@@ -118,7 +118,7 @@ class DeletingANotificationsLineTest {
 
         main { vm.swipeDelete(alex) }
         waitUntil("its line goes") { logs.recent(400).none { it.id == alex.id } }
-        waitUntil("its Undo") { vm.undo.value?.text == "Line deleted" }
+        waitUntil("its Undo") { vm.undo.value?.text == "Deleted line" }
         staysShowing("dd-tag-1")
 
         main { vm.swipeDelete(maya) }

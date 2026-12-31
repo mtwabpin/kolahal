@@ -76,6 +76,6 @@ class PickedLines(private val logs: LogRepository, private val host: Host) {
         /** [ids] with [id] picked, or let go. Null once none is left. */
         internal fun toggled(ids: Set<Long>, id: Long): Set<Long>? = (if (id in ids) ids - id else ids + id).takeIf { it.isNotEmpty() }
 
-        internal fun deletedText(count: Int): String = if (count == 1) "Line deleted" else "$count lines deleted"
+        internal fun deletedText(count: Int): String = if (count == 1) "Deleted line" else "Deleted $count lines"
     }
 }

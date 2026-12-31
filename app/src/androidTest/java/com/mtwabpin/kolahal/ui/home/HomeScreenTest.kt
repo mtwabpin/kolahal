@@ -719,7 +719,7 @@ class HomeScreenTest {
     }
 
     /**
-     * The notice floats over the bottom of the log: no line moves when "Copied" or "Line deleted" comes and when
+     * The notice floats over the bottom of the log: no line moves when "Copied" or "Deleted line" comes and when
      * it goes, and the notice overlaps the log's box instead of taking room under it.
      */
     @Test

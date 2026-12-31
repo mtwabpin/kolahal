@@ -30,7 +30,7 @@ class DismissOnDeleteTest {
     private val dismissed = ArrayList<String>()
     private var restored = 0
     private fun offer(key: String?) =
-        DismissOnDelete.undoOffer("Line deleted", key, dismiss = { dismissed += it }) { restored++ }
+        DismissOnDelete.undoOffer("Deleted line", key, dismiss = { dismissed += it }) { restored++ }
 
     @Test
     fun aNotificationsLineGivesItsKey() {
@@ -83,7 +83,7 @@ class DismissOnDeleteTest {
     @Test
     fun dismissedOnceUndoIsGone() {
         val offer = offer(key)
-        assertEquals("Line deleted", offer.text)
+        assertEquals("Deleted line", offer.text)
         assertTrue("nothing goes while Undo is offered", dismissed.isEmpty())
         offer.expire()
         assertEquals(listOf(key), dismissed)
@@ -149,7 +149,7 @@ class DismissOnDeleteTest {
     fun aMessageDuringUndoKeepsTheNotification() {
         val line = 2_000_040L
         var showing = 2_000_000L
-        val offer = DismissOnDelete.undoOffer("Line deleted", key, dismiss = { k ->
+        val offer = DismissOnDelete.undoOffer("Deleted line", key, dismiss = { k ->
             if (DismissOnDelete.about(line, showing)) dismissed += k
         }) { restored++ }
         showing = 2_003_000L

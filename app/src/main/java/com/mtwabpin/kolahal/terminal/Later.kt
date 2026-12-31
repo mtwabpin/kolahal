@@ -122,8 +122,8 @@ internal class LineLater(private val context: Context, private val host: LogLine
         val text = Later.text(entry)
         val todos = TodoStore.get(context)
         val id = saving("Couldn't save the todo") { todos.add(text, description = ReminderTarget.of(entry.ctx)?.url) } ?: return@io
-        val line = logs.add(LogKind.INFO, "Todo added: $text", ctx = said(entry, LogContext.TODO to id.toString(), text))
-        host.offerUndo("Todo added") {
+        val line = logs.add(LogKind.INFO, "Added todo: $text", ctx = said(entry, LogContext.TODO to id.toString(), text))
+        host.offerUndo("Added todo") {
             todos.remove(id)
             logs.delete(line)
         }

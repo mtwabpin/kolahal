@@ -721,7 +721,7 @@ class TerminalViewModelTest {
         val entry = vm.entries.value.single { it.id == id }
         main { vm.swipeDelete(entry) }
         waitUntil("the line deleted") { added().none { it.id == id } }
-        waitUntil("its Undo") { vm.undo.value?.text == "Line deleted" }
+        waitUntil("its Undo") { vm.undo.value?.text == "Deleted line" }
         main { vm.undo() }
         assertNull(vm.undo.value)
         waitUntil("the line back") { added().any { it.id == id && it.text == "$token swiped" } }
@@ -897,7 +897,7 @@ class TerminalViewModelTest {
         waitUntil("the line shown") { vm.entries.value.any { it.id == id } }
         val entry = vm.entries.value.single { it.id == id }
         main { vm.swipeDelete(entry) }
-        waitUntil("its Undo") { vm.undo.value?.text == "Line deleted" }
+        waitUntil("its Undo") { vm.undo.value?.text == "Deleted line" }
         waitUntil("the Undo gone", ms = 12_000) { vm.undo.value == null }
         assertTrue(added().none { it.id == id })
     }

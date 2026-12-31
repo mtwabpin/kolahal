@@ -20,7 +20,7 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 
 /**
- * Room under the notice over the log's bottom ("Line deleted" with Undo, "Copied"): while it shows, the log scrolls
+ * Room under the notice over the log's bottom ("Deleted line" with Undo, "Copied"): while it shows, the log scrolls
  * on past its newest line by up to the notice's height, so the line it covers comes up above it. Nothing moves when
  * the notice comes, as the room is taken only by a scroll; when it goes, the log settles back down to its bottom.
  *

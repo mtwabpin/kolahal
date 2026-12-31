@@ -81,7 +81,7 @@ internal class LineNextTime(private val context: Context, private val host: LogL
             return@io
         }
         val line = logs.add(LogKind.INFO, "${RuleWords.added(added, clock24)}\n${RuleWords.HINT}", ctx = RuleWords.context(added))
-        host.offerUndo("Rule added") {
+        host.offerUndo("Added rule") {
             store.delete(added.id)
             logs.delete(line)
         }

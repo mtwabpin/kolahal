@@ -18,7 +18,7 @@ import org.junit.Assert.assertTrue
 
 /**
  * On home in either style, with the three lines [ids] (oldest first) newest in the log: the notice over the log's
- * bottom ("Copied", "Line deleted" with Undo) moves no line when it comes and when it goes, and it is drawn over
+ * bottom ("Copied", "Deleted line" with Undo) moves no line when it comes and when it goes, and it is drawn over
  * the log's box, not under it. Deletes the newest of [ids]; the caller restores or deletes the rest.
  */
 internal fun assertNoticeFloats(compose: ComposeContentTestRule, vm: TerminalViewModel, ids: List<Long>) {
@@ -46,10 +46,10 @@ internal fun assertNoticeFloats(compose: ComposeContentTestRule, vm: TerminalVie
     val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext
     val newest = LogRepository.get(app).recent(50).first { it.id == ids[2] }
     compose.runOnIdle { vm.swipeDelete(newest) }
-    compose.waitUntil(5_000) { says("Line deleted") && !shows("line-${ids[2]}") }
+    compose.waitUntil(5_000) { says("Deleted line") && !shows("line-${ids[2]}") }
     compose.waitForIdle()
     val during = top()
-    compose.waitUntil(12_000) { vm.undo.value == null && !says("Line deleted") }
+    compose.waitUntil(12_000) { vm.undo.value == null && !says("Deleted line") }
     compose.waitForIdle()
     assertEquals("the offer's end moved the log", during, top())
 }
@@ -70,7 +70,7 @@ internal fun assertRoomUnderNotice(compose: ComposeContentTestRule, vm: Terminal
     val deleted = LogRepository.get(app).recent(50).first { it.id == ids[2] }
     compose.runOnIdle { vm.swipeDelete(deleted) }
     // The deleted line fades out, and the one above it takes its place at the bottom, under the notice.
-    compose.waitUntil(5_000) { says("Line deleted") && !shows("line-${ids[2]}") }
+    compose.waitUntil(5_000) { says("Deleted line") && !shows("line-${ids[2]}") }
     compose.waitForIdle()
     val atBottom = newest()
     val notice = compose.onNodeWithTag("undo-row").getUnclippedBoundsInRoot()
@@ -85,7 +85,7 @@ internal fun assertRoomUnderNotice(compose: ComposeContentTestRule, vm: Terminal
     assertTrue("the newest line came above the notice: $lifted, $notice", lifted.bottom <= notice.top + 1.dp)
 
     // The notice goes, and the log settles back down to its bottom.
-    compose.waitUntil(12_000) { vm.undo.value == null && !says("Line deleted") }
+    compose.waitUntil(12_000) { vm.undo.value == null && !says("Deleted line") }
     compose.waitForIdle()
     assertEquals("the log is back at its bottom", atBottom, newest())
 }

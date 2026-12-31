@@ -12,12 +12,12 @@ class HeldNoticeTest {
     fun keepsTheLastWordsWhileItFades() {
         val held = HeldNotice()
         assertFalse(held.update(null, undo = false))
-        assertTrue(held.update("Line deleted", undo = true))
-        assertEquals("Line deleted", held.text)
+        assertTrue(held.update("Deleted line", undo = true))
+        assertEquals("Deleted line", held.text)
         assertTrue(held.undo)
         // The offer ended: nothing shows, but the words stay for the fade.
         assertFalse(held.update(null, undo = false))
-        assertEquals("Line deleted", held.text)
+        assertEquals("Deleted line", held.text)
         assertTrue(held.undo)
         // A copy's note after it: its own words, with no Undo.
         assertTrue(held.update("Copied", undo = false))
