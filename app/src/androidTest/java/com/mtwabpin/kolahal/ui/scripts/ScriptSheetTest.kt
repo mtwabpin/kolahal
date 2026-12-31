@@ -694,9 +694,13 @@ class ScriptSheetTest {
         compose.onNode(row and hasText("Not set")).performScrollTo().performClick()
         compose.onNodeWithText("SST_KEY for sstest").assertExists()
         inDialog("Save").assertIsNotEnabled()
+        inDialog("At least 4 characters").assertDoesNotExist()
         compose.onNodeWithTag("secret-value").performTextInput("abc")
         inDialog("Save").assertIsNotEnabled()
+        // The dialog says why it can't be saved yet.
+        inDialog("At least 4 characters").assertExists()
         compose.onNodeWithTag("secret-value").performTextInput("d1234")
+        inDialog("At least 4 characters").assertDoesNotExist()
         compose.onNodeWithContentDescription("Show it").performClick()
         compose.onNodeWithContentDescription("Hide it").assertExists()
         inDialog("Save").assertIsEnabled().performClick()
@@ -747,6 +751,28 @@ class ScriptSheetTest {
         }
         compose.onNodeWithTag("secret-value").assertExists()
         assertTrue("the box is secure", secureWindowShows())
+    }
+
+    /** The TTY style's box says it too, where its hint was. */
+    @Test
+    fun theTtySecretBoxSaysWhatIsTooShort() {
+        compose.setContent {
+            KolahalTheme {
+                TtySecretSheet(
+                    "sstest",
+                    ScriptMeta.Secret("SST_KEY", listOf("example.com"), "Your key for the test"),
+                    isSet = false,
+                    onDismiss = {},
+                    onSave = {},
+                )
+            }
+        }
+        compose.waitForText("Paste the value")
+        compose.onNodeWithTag("secret-value").performTextInput("abc")
+        compose.waitForText("At least 4 characters")
+        compose.onNodeWithText("Paste the value").assertDoesNotExist()
+        compose.onNodeWithTag("secret-value").performTextInput("d")
+        compose.waitForText("Paste the value")
     }
 
     /** Whether one of this process's windows is secure (FLAG_SECURE). Android 10 and later. */

@@ -163,6 +163,10 @@ class SecretStore(private val context: Context) {
         /** Shorter values can't be told apart from ordinary text, so they couldn't be kept out of the log. */
         const val MIN_LENGTH = 4
 
+        /** What a box for a secret says while [value] is too short to keep; null for one that isn't, and for an empty box. */
+        fun tooShort(value: String): String? =
+            if (value.trim().length in 1 until MIN_LENGTH) "At least $MIN_LENGTH characters" else null
+
         private const val KEYSTORE = "AndroidKeyStore"
         private const val ALIAS = "kolahal-script-secrets"
         private const val TRANSFORMATION = "AES/GCM/NoPadding"

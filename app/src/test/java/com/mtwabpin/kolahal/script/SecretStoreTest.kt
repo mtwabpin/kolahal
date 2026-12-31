@@ -2,7 +2,9 @@
 package com.mtwabpin.kolahal.script
 
 import com.mtwabpin.kolahal.script.SecretStore.KeystoreFault
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.security.UnrecoverableKeyException
@@ -26,6 +28,13 @@ class SecretStoreTest {
         val value = SecretStore.Stored("value-1234", null)
         assertFalse(value.covers(ScriptMeta.Secret("KEY", listOf("api.example.com"), "")))
         assertTrue(value.covers(ScriptMeta.Secret("KEY", emptyList(), "")))
+    }
+
+    /** The boxes say it while Save is off, but not before anything is typed. */
+    @Test
+    fun aShortValueSaysHowLongItMustBe() {
+        for (value in listOf("1", "123", " 123 ")) assertEquals("At least 4 characters", SecretStore.tooShort(value))
+        for (value in listOf("", "  ", "1234", " 1234 ")) assertNull(SecretStore.tooShort(value))
     }
 
     @Test

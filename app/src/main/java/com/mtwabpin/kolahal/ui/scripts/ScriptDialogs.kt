@@ -71,6 +71,7 @@ import com.mtwabpin.kolahal.ui.IconLabel
 import com.mtwabpin.kolahal.ui.LabeledIconButton
 import com.mtwabpin.kolahal.ui.SwitchRow
 import com.mtwabpin.kolahal.ui.WrapRow
+import com.mtwabpin.kolahal.ui.announced
 import com.mtwabpin.kolahal.ui.fieldColors
 import com.mtwabpin.kolahal.ui.noAutofill
 import com.mtwabpin.kolahal.ui.onFirstLine
@@ -346,6 +347,7 @@ internal fun AccessDialog(
  * - The box is masked; the eye button shows the text. The keyboard does not learn from it.
  * - The box is never filled with the stored value.
  * - Clear deletes the stored secret.
+ * - While the value is too short to save, a line under the box says so ([SecretStore.tooShort]).
  * - The dialog is secure, as the 2FA window: no screenshot, and the window's picture in Recents
  *   doesn't show a value the eye made readable.
  */
@@ -359,6 +361,7 @@ internal fun SecretDialog(
 ) {
     var value by remember { mutableStateOf("") }
     var visible by remember { mutableStateOf(false) }
+    val tooShort = SecretStore.tooShort(value)
     AlertDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(securePolicy = SecureFlagPolicy.SecureOn),
@@ -381,6 +384,9 @@ internal fun SecretDialog(
                     onValueChange = { value = it },
                     singleLine = true,
                     placeholder = { Text(if (isSet) "Set · type a new one to replace it" else "Paste the value") },
+                    supportingText = if (tooShort != null) {
+                        { Text(tooShort, Modifier.announced()) }
+                    } else null,
                     visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(
                         keyboardType = KeyboardType.Password,

@@ -199,7 +199,9 @@ internal fun TtySecretSheet(
         val texts = buildList {
             if (secret.desc.isNotBlank()) add(secret.desc to CellStyle.of(Ink.FG))
             add("Sent only to ${secret.hosts.joinToString()}. Kept encrypted on this phone: never in the plugin, its backups or the log." to CellStyle.of(Ink.DIM))
-            add((if (isSet) "Set · type a new one to replace it" else "Paste the value") to CellStyle.of(Ink.DIM))
+            // In place of the hint while what is typed is too short: Save is off then.
+            val hint = SecretStore.tooShort(value.text) ?: if (isSet) "Set · type a new one to replace it" else "Paste the value"
+            add(hint to CellStyle.of(Ink.DIM))
         }
         for ((text, style) in texts) {
             val cells = remember(text, frame) { SheetCells.text(text, style, frame.cols, TEXT_ROWS) }
