@@ -53,7 +53,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.semantics.SemanticsPropertyReceiver
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
@@ -78,6 +77,7 @@ import com.mtwabpin.kolahal.ui.fieldColors
 import com.mtwabpin.kolahal.ui.home.rememberNow
 import com.mtwabpin.kolahal.ui.inComposer
 import com.mtwabpin.kolahal.ui.largeText
+import com.mtwabpin.kolahal.ui.fieldName
 import com.mtwabpin.kolahal.ui.noAutofill
 import com.mtwabpin.kolahal.ui.theme.navigationBarScrim
 import com.mtwabpin.kolahal.ui.theme.wordsOn
@@ -552,10 +552,8 @@ internal fun ReminderField(
                     true
                 } else false
             }
-            .semantics {
-                if (placeholder != null) contentDescription = placeholder
-                if (words != null) timeWords = words
-            }
+            .then(if (placeholder != null) Modifier.fieldName(placeholder, filled = draft.field.text.isNotEmpty()) else Modifier)
+            .semantics { if (words != null) timeWords = words }
             .testTag(tag),
     )
 }
