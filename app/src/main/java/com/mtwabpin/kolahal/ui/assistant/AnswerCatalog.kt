@@ -40,6 +40,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import com.mtwabpin.kolahal.assistant.SurfaceShapes
+import com.mtwabpin.kolahal.ui.theme.rowWords
 
 /*
  * The catalog an answer is drawn with: Google's Material 3 basic catalog, with Kolahal's look where its
@@ -92,13 +93,15 @@ private object AnswerTextComponent : A2uiBasicCatalogV1.Text {
     ) {
         val type = MaterialTheme.typography
         val colors = MaterialTheme.colorScheme
+        // In a card, which is in the rows' color.
+        val quiet = if (LocalCardDepth.current == 1) rowWords().grey else colors.onSurfaceVariant
         val (style: TextStyle, heading) = when (variant) {
             A2uiBasicCatalogV1.Text.Variant.H1 -> type.headlineSmall to true
             A2uiBasicCatalogV1.Text.Variant.H2 -> type.titleLarge to true
             A2uiBasicCatalogV1.Text.Variant.H3 -> type.titleLarge to false
             A2uiBasicCatalogV1.Text.Variant.H4 -> type.titleSmall.copy(color = colors.primary) to true
             A2uiBasicCatalogV1.Text.Variant.H5 -> type.labelLarge to true
-            A2uiBasicCatalogV1.Text.Variant.Caption -> type.labelMedium.copy(color = colors.onSurfaceVariant) to false
+            A2uiBasicCatalogV1.Text.Variant.Caption -> type.labelMedium.copy(color = quiet) to false
             A2uiBasicCatalogV1.Text.Variant.Body -> type.bodyMedium to false
         }
         val shown = remember(text, colors.primary) { answerText(text, block = false, code = colors.primary) }

@@ -1,7 +1,6 @@
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -15,6 +14,7 @@ import androidx.compose.ui.unit.dp
 import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.ui.DialogBars
 import com.mtwabpin.kolahal.ui.DialogBody
+import com.mtwabpin.kolahal.ui.GuiDialog
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
 
 /**
@@ -28,8 +28,7 @@ import com.mtwabpin.kolahal.ui.theme.GuiTheme
 @Composable
 fun OverlayAccessDialog(onAllow: () -> Unit, onDismiss: () -> Unit) {
     GuiTheme {
-        val colors = MaterialTheme.colorScheme
-        AlertDialog(
+        GuiDialog(
             onDismissRequest = onDismiss,
             modifier = Modifier.testTag("overlay-access-dialog"),
             icon = { Icon(painterResource(R.drawable.ic_shader), null) },
@@ -42,7 +41,7 @@ fun OverlayAccessDialog(onAllow: () -> Unit, onDismiss: () -> Unit) {
                     Text(
                         "Android's Display over other apps page opens next: find Kolahal there and turn it on.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = colors.onSurfaceVariant,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     RestrictedSettingHint()
                 }

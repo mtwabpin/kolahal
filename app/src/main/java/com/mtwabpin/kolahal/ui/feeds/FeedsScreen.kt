@@ -16,7 +16,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenuGroup
@@ -93,6 +92,7 @@ import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.DialogBody
 import com.mtwabpin.kolahal.ui.EmptyPage
 import com.mtwabpin.kolahal.ui.EmptyPicture
+import com.mtwabpin.kolahal.ui.GuiDialog
 import com.mtwabpin.kolahal.ui.MenuPopup
 import com.mtwabpin.kolahal.ui.SheetTitle
 import com.mtwabpin.kolahal.ui.TabTitle
@@ -758,7 +758,7 @@ private fun FeedSheet(
                 feed.lastStatus,
             ).joinToString(" · "),
             style = MaterialTheme.typography.bodySmall,
-            color = if (feed.lastStatus?.startsWith("error") == true) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outline,
+            color = if (feed.lastStatus?.startsWith("error") == true) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
         Spacer(Modifier.height(16.dp))
@@ -861,7 +861,7 @@ private fun FeedAddressDialog(
         }
     }
 
-    AlertDialog(
+    GuiDialog(
         onDismissRequest = onDismiss,
         icon = { Icon(painterResource(R.drawable.ic_rss), null) },
         title = { DialogBars(); Text(title) },

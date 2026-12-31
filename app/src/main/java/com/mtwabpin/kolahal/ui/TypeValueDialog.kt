@@ -5,7 +5,6 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -72,7 +71,7 @@ internal fun <T : Any> TypeValueDialog(
     }
 
     val focus = remember { FocusRequester() }
-    AlertDialog(
+    GuiDialog(
         onDismissRequest = onDismiss,
         title = { DialogBars(); Text(title) },
         text = {

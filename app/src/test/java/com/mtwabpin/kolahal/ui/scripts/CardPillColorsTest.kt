@@ -13,8 +13,10 @@ import com.mtwabpin.kolahal.ui.theme.WORDS_CONTRAST
 import com.mtwabpin.kolahal.ui.theme.contrastRatio
 import com.mtwabpin.kolahal.ui.theme.legibleOn
 import com.mtwabpin.kolahal.ui.theme.schemeFrom
+import com.mtwabpin.kolahal.ui.theme.schemeOn
 import com.mtwabpin.kolahal.ui.theme.wordsOn
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.abs
@@ -98,7 +100,9 @@ class CardPillColorsTest {
             for ((where, ground) in listOf(
                 "the Assistant's problem" to s.errorContainer,
                 "a tonal button and a chosen chip" to s.secondaryContainer,
-                "a row of a list or of Add widget" to s.surfaceContainerHigh,
+                "a row, a dialog or a box" to s.surfaceContainerHigh,
+                "a sheet or a menu" to s.surfaceContainerLow,
+                "the panel over a picture" to s.surfaceContainer,
                 "a chip on a todo's row" to s.surfaceContainerHighest,
                 "the long-press sheet" to palette.surface,
                 "a time in a reminder" to timeColors(s).second.compositeOver(s.surfaceContainerHigh),
@@ -112,6 +116,27 @@ class CardPillColorsTest {
         for ((word, color) in listOf("title" to on.title, "grey" to on.grey, "accent" to on.accent, "error" to on.error)) {
             assertContrast("$what, $word", color, ground, WORDS_CONTRAST)
         }
+    }
+
+    /** On a sheet, a dialog, a menu or a box only a grey or a red that doesn't read there changes; every other color is the theme's. */
+    @Test
+    fun aGroundChangesOnlyItsGreyAndItsRed() = grounds { what, s, ground ->
+        val on = schemeOn(s, ground)
+        for ((from, to) in listOf(s.onSurfaceVariant to on.onSurfaceVariant, s.error to on.error)) {
+            assertContrast(what, to, ground, WORDS_CONTRAST)
+            if (contrastRatio(from, ground) >= WORDS_CONTRAST) assertEquals(what, from, to)
+        }
+        for ((from, to) in listOf(s.primary to on.primary, s.onSurface to on.onSurface, s.outline to on.outline, s.onError to on.onError)) {
+            assertEquals(what, from, to)
+        }
+    }
+
+    /** The default theme's dark version reads on every sheet, dialog, menu and box as it is. */
+    @Test
+    fun rosePineDarkStaysAsItIs() {
+        val palette = Palettes.named("rose-pine", true)
+        val s = schemeFrom(palette)
+        for (ground in listOf(s.surfaceContainerLow, s.surfaceContainer, s.surfaceContainerHigh, palette.surface)) assertSame(s, schemeOn(s, ground))
     }
 
     @Test

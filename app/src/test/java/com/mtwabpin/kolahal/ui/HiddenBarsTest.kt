@@ -26,10 +26,10 @@ class HiddenBarsTest {
         assertEquals(HiddenBars.NONE, HiddenBars.of("other"))
     }
 
-    /** A Material sheet or dialog, or Compose's own dialog, called bare or written out. */
+    /** A Material sheet or dialog, the app's ([GuiDialog]), or Compose's own dialog, called bare or written out. */
     private val window = Regex(
         """(?<![A-Za-z.])(?:androidx\.compose\.(?:material3|ui\.window)\.)?""" +
-                """(ModalBottomSheet|AlertDialog|BasicAlertDialog|Dialog|TimePickerDialog|VibrantTimePickerDialog|DatePickerDialog)\(""",
+                """(ModalBottomSheet|GuiDialog|AlertDialog|BasicAlertDialog|Dialog|TimePickerDialog|VibrantTimePickerDialog|DatePickerDialog)\(""",
     )
 
     /** From [start], just after a call's `(`: its arguments, and the lambda after them if it has one. */
@@ -55,7 +55,10 @@ class HiddenBarsTest {
         var calls = 0
         val bare = root.walkTopDown().filter { it.extension == "kt" }.flatMap { f ->
             val text = f.readText()
-            window.findAll(text).mapNotNull { m ->
+            window.findAll(text).filterNot { m ->
+                // GuiDialog itself: each call of it hides them.
+                text.substring(0, m.range.first).endsWith("fun ") || f.name == "GuiComponents.kt" && m.groupValues[1] == "AlertDialog"
+            }.mapNotNull { m ->
                 calls++
                 val line = text.substring(0, m.range.first).count { it == '\n' } + 1
                 if ("DialogBars()" in call(text, m.range.last + 1)) null else "${f.name}:$line ${m.groupValues[1]}"

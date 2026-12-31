@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -53,6 +52,7 @@ import com.mtwabpin.kolahal.terminal.commands.Aliases
 import com.mtwabpin.kolahal.ui.DialogBody
 import com.mtwabpin.kolahal.ui.EmptyPage
 import com.mtwabpin.kolahal.ui.EmptyPicture
+import com.mtwabpin.kolahal.ui.GuiDialog
 import com.mtwabpin.kolahal.ui.animatedItem
 import com.mtwabpin.kolahal.ui.animatedItemsIndexed
 import com.mtwabpin.kolahal.ui.DialogBars
@@ -215,7 +215,7 @@ private fun AliasDialog(
     // A loop or a misspelt --eager is the expansion's mistake: it shows under that field.
     val inExpansion = request is Aliases.Request.Loop || request is Aliases.Request.UnknownOption
 
-    AlertDialog(
+    GuiDialog(
         onDismissRequest = onDismiss,
         icon = { Icon(painterResource(R.drawable.ic_shortcut), null) },
         title = { DialogBars(); Text(if (row == null) "Add alias" else "Edit alias") },

@@ -17,7 +17,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -57,6 +56,7 @@ import com.mtwabpin.kolahal.ui.DialogBars
 import com.mtwabpin.kolahal.ui.DialogBody
 import com.mtwabpin.kolahal.ui.ErrorTextButton
 import com.mtwabpin.kolahal.ui.FieldLabel
+import com.mtwabpin.kolahal.ui.GuiDialog
 import com.mtwabpin.kolahal.ui.GuiSheet
 import com.mtwabpin.kolahal.ui.LabeledIconButton
 import com.mtwabpin.kolahal.ui.SectionTitle
@@ -68,6 +68,7 @@ import com.mtwabpin.kolahal.ui.fieldColors
 import com.mtwabpin.kolahal.ui.noAutofill
 import com.mtwabpin.kolahal.ui.openIn
 import com.mtwabpin.kolahal.ui.rememberSheetCloser
+import com.mtwabpin.kolahal.ui.theme.rowWords
 import com.mtwabpin.kolahal.ui.turned
 import com.mtwabpin.kolahal.ui.wordsAtStart
 import kotlinx.coroutines.launch
@@ -92,7 +93,7 @@ internal const val WRONG_PASSWORD = "Wrong password"
  */
 @Composable
 internal fun BetaDialog(onClose: () -> Unit, onAccept: () -> Unit) {
-    AlertDialog(
+    GuiDialog(
         onDismissRequest = onClose,
         properties = DialogProperties(dismissOnClickOutside = false),
         modifier = Modifier.testTag("totp-beta"),
@@ -357,7 +358,7 @@ internal fun AddSheet(onDismiss: () -> Unit, add: suspend (TotpAccount) -> Strin
             Text(
                 "QR codes aren't scanned. On the site, pick “Can't scan?” and paste the link or the key it shows.",
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = rowWords().grey,
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(MaterialTheme.shapes.medium)
@@ -376,7 +377,7 @@ internal fun RenameDialog(account: TotpAccount, onDismiss: () -> Unit, onSave: (
     var name by remember { mutableStateOf(account.name) }
     val ok = (issuer.isNotBlank() || name.isNotBlank()) &&
         issuer.length <= TotpAccount.MAX_NAME && name.length <= TotpAccount.MAX_NAME
-    AlertDialog(
+    GuiDialog(
         onDismissRequest = onDismiss,
         modifier = Modifier.testTag("totp-rename"),
         title = { DialogBars(); Text("Rename") },
@@ -405,7 +406,7 @@ internal fun ExportPasswordDialog(onDismiss: () -> Unit, onExport: (CharArray) -
     var again by remember { mutableStateOf("") }
     val problem = if (password.isEmpty()) null else TotpText.passwordProblem(password, again)
     val ready = TotpText.passwordReady(password, again)
-    AlertDialog(
+    GuiDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(dismissOnClickOutside = false),
         modifier = Modifier.testTag("totp-export-password"),
@@ -432,7 +433,7 @@ internal fun ExportPasswordDialog(onDismiss: () -> Unit, onExport: (CharArray) -
 /** Before a plain export: what anyone with the file can do. */
 @Composable
 internal fun PlainExportDialog(onDismiss: () -> Unit, onExport: () -> Unit) {
-    AlertDialog(
+    GuiDialog(
         onDismissRequest = onDismiss,
         modifier = Modifier.testTag("totp-export-plain"),
         icon = { Icon(painterResource(R.drawable.ic_lock_open), null) },
@@ -459,7 +460,7 @@ internal fun TaskDialog(task: TotpTask, actions: TotpActions) {
                     actions.importPassword(chars)
                 }
             }
-            AlertDialog(
+            GuiDialog(
                 onDismissRequest = actions::cancelTask,
                 properties = DialogProperties(dismissOnClickOutside = false),
                 modifier = Modifier.testTag("totp-import-password"),
@@ -501,7 +502,7 @@ internal fun TaskDialog(task: TotpTask, actions: TotpActions) {
 @Composable
 private fun WorkDialog(task: TotpTask, actions: TotpActions) {
     val done = task as? TotpTask.Done
-    AlertDialog(
+    GuiDialog(
         onDismissRequest = if (done != null) actions::dismissTask else actions::cancelTask,
         properties = DialogProperties(dismissOnClickOutside = done != null),
         modifier = Modifier.testTag(if (done != null) "totp-done" else "totp-working"),

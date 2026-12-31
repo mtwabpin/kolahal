@@ -46,6 +46,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AlertDialogDefaults
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroupDefaults
@@ -143,6 +144,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.commands.CommandParsing
@@ -150,6 +152,7 @@ import com.mtwabpin.kolahal.data.Quietly
 import com.mtwabpin.kolahal.terminal.Notice
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.scripts.lineHeightDp
+import com.mtwabpin.kolahal.ui.theme.OnGround
 import com.mtwabpin.kolahal.ui.theme.navigationBarScrim
 import com.mtwabpin.kolahal.ui.theme.rememberWordsOn
 import com.mtwabpin.kolahal.ui.theme.rowWords
@@ -769,8 +772,8 @@ internal fun rememberExpandedSheetState(): SheetState =
 
 /**
  * A bottom sheet over a GUI page. It is fully open or closed ([rememberExpandedSheetState]), in
- * the sheets' color, and its content is a column with 24 dp at each side. It hides the bars that
- * home hides ([DialogBars]).
+ * the sheets' color, and its content is a column with 24 dp at each side. Its grey and red words
+ * read on that color ([OnGround]). It hides the bars that home hides ([DialogBars]).
  * - [scroll]: the column scrolls. For a sheet that can be taller than the screen.
  * - [scrimColor]: what dims the page behind it. Transparent leaves the page as it is.
  * - [foot]: the sheet's main actions, pinned at its bottom edge, near the thumb, with 24 dp at each
@@ -800,25 +803,27 @@ internal fun GuiSheet(
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
         dragHandle = { Box(closer.top) { BottomSheetDefaults.DragHandle() } },
     ) {
-        DialogBars()
-        if (foot == null) Column(
-            (if (scroll) Modifier.verticalScroll(rememberScrollState()) else Modifier)
-                .navigationBarsPadding()
-                .padding(start = sides, end = sides, bottom = 16.dp),
-        ) { content(closer) } else {
-            Column(
-                Modifier
-                    .weight(1f, fill = false)
-                    .then(if (scroll) Modifier.verticalScroll(rememberScrollState()) else Modifier)
-                    .padding(start = sides, end = sides),
-            ) { content(closer) }
-            Column(
-                Modifier
-                    .fillMaxWidth()
+        OnGround(MaterialTheme.colorScheme.surfaceContainerLow) {
+            DialogBars()
+            if (foot == null) Column(
+                (if (scroll) Modifier.verticalScroll(rememberScrollState()) else Modifier)
                     .navigationBarsPadding()
-                    .padding(start = 24.dp, end = 24.dp, top = 12.dp, bottom = 16.dp)
-                    .testTag(SHEET_FOOT_TAG),
-            ) { foot(closer) }
+                    .padding(start = sides, end = sides, bottom = 16.dp),
+            ) { content(closer) } else {
+                Column(
+                    Modifier
+                        .weight(1f, fill = false)
+                        .then(if (scroll) Modifier.verticalScroll(rememberScrollState()) else Modifier)
+                        .padding(start = sides, end = sides),
+                ) { content(closer) }
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .navigationBarsPadding()
+                        .padding(start = 24.dp, end = 24.dp, top = 12.dp, bottom = 16.dp)
+                        .testTag(SHEET_FOOT_TAG),
+                ) { foot(closer) }
+            }
         }
     }
 }
@@ -914,6 +919,35 @@ internal fun rememberSheetCloser(onDismiss: () -> Unit, state: SheetState): Shee
 internal const val SHEET_FOOT_TAG = "sheet-foot"
 
 /**
+ * The app's dialog with a title and buttons: Material's, with grey and red words that read on its color, [containerColor]
+ * ([OnGround]). Its text goes in a [DialogBody], and its title calls [DialogBars], which hides the bars that home hides.
+ */
+@Composable
+internal fun GuiDialog(
+    onDismissRequest: () -> Unit,
+    confirmButton: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+    dismissButton: @Composable (() -> Unit)? = null,
+    icon: @Composable (() -> Unit)? = null,
+    title: @Composable (() -> Unit)? = null,
+    text: @Composable (() -> Unit)? = null,
+    containerColor: Color = AlertDialogDefaults.containerColor,
+    properties: DialogProperties = DialogProperties(),
+) = OnGround(containerColor) {
+    AlertDialog(
+        onDismissRequest = onDismissRequest,
+        confirmButton = confirmButton,
+        modifier = modifier,
+        dismissButton = dismissButton,
+        icon = icon,
+        title = title,
+        text = text,
+        containerColor = containerColor,
+        properties = properties,
+    )
+}
+
+/**
  * Asks for confirmation before an action that cannot be undone.
  * - [confirm] uses the error color and runs [onConfirm].
  * - [dismiss] (Cancel unless given), Back and a tap outside run [onDismiss].
@@ -930,7 +964,7 @@ internal fun ConfirmDialog(
     onDismiss: () -> Unit,
     onConfirm: () -> Unit
 ) {
-    AlertDialog(
+    GuiDialog(
         onDismissRequest = onDismiss,
         icon = if (icon != null) {
             { Icon(painterResource(icon), null) }
@@ -1063,7 +1097,7 @@ internal fun PageHint(text: String, modifier: Modifier = Modifier, top: Dp = 16.
     Text(
         text,
         style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.outline,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = modifier.padding(start = 16.dp, top = top, end = 16.dp),
     )
 }
@@ -1381,14 +1415,14 @@ internal fun CountChip(
             Text(buildAnnotatedString {
                 append(label)
                 append(" ")
-                withStyle(SpanStyle(color = if (on) chosen.grey else if (muted) colors.outline else colors.onSurfaceVariant)) {
+                withStyle(SpanStyle(color = if (on) chosen.grey else colors.onSurfaceVariant)) {
                     append(
                         "$count"
                     )
                 }
             })
         },
-        colors = FilterChipDefaults.filterChipColors(labelColor = if (muted) colors.outline else colors.onSurfaceVariant),
+        colors = FilterChipDefaults.filterChipColors(labelColor = colors.onSurfaceVariant),
         border = FilterChipDefaults.filterChipBorder(
             enabled = true,
             selected = on,

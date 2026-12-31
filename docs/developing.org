@@ -622,6 +622,7 @@ this phone.
   | =AssistChip=, =SuggestionChip=                            | a button                                                       |
   | =ExtendedFloatingActionButton=                            | =SmallExtendedFloatingActionButton=                            |
   | =DropdownMenu=, =ExposedDropdownMenuBox=                  | =DropdownMenuPopup= and =DropdownMenuGroup=                    |
+  | =AlertDialog=, =ModalBottomSheet=, =DatePickerDialog=     | =GuiDialog=, =GuiSheet=, =DayPickDialog= (=DialogBodyTest= fails on the others) |
   | =ListItem(headlineContent = …)=, a row of your own        | =SegmentedListItem=, or =ListItem= with =content= (=onClick=, =checked=) |
   | =FilterChip=, =ElevatedFilterChip=, =InputChip=           | the same with =shapes = FilterChipDefaults.shapes()= (=InputChipDefaults.shapes()=); a filter chip keeps its colors with =colors = FilterChipDefaults.filterChipColors()= |
   | =TimePickerDialog=                                        | =VibrantTimePickerDialog=                                      |

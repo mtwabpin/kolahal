@@ -11,7 +11,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
@@ -67,6 +66,7 @@ import com.mtwabpin.kolahal.ui.DialogBars
 import com.mtwabpin.kolahal.ui.DialogBody
 import com.mtwabpin.kolahal.ui.DialogButtons
 import com.mtwabpin.kolahal.ui.ErrorTextButton
+import com.mtwabpin.kolahal.ui.GuiDialog
 import com.mtwabpin.kolahal.ui.IconLabel
 import com.mtwabpin.kolahal.ui.LabeledIconButton
 import com.mtwabpin.kolahal.ui.SwitchRow
@@ -152,7 +152,7 @@ private fun RestoreDialog(
 ) {
     val update = copy.state == CopyState.NEW_VERSION
     var comparing by remember { mutableStateOf(false) }
-    AlertDialog(
+    GuiDialog(
         onDismissRequest = onDismiss,
         icon = { Icon(painterResource(R.drawable.ic_refresh), null) },
         title = { DialogBars(); Text("${if (update) "Update" else "Reset"} ${s.name}.${s.lang.ext}?") },
@@ -212,12 +212,12 @@ internal fun UpdateAllDialog(
     val ticked = remember { mutableStateMapOf<Long, Boolean>() }
     fun isOn(s: Script, c: ScriptCopy) = ticked[s.id] ?: (c.state == CopyState.NEW_VERSION)
     val picked = copies.filter { (s, c) -> isOn(s, c) }
-    val colors = MaterialTheme.colorScheme
-    AlertDialog(
+    GuiDialog(
         onDismissRequest = onDismiss,
         icon = { Icon(painterResource(R.drawable.ic_refresh), null) },
         title = { DialogBars(); Text("Update plugins") },
         text = {
+            val colors = MaterialTheme.colorScheme
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text(
                     "Ticked plugins get the shared version. Options, access and timers you changed are kept.",
@@ -304,7 +304,7 @@ internal fun AccessDialog(
             }
         }
     }
-    AlertDialog(
+    GuiDialog(
         onDismissRequest = onDismiss,
         title = { DialogBars(); Text(title) },
         text = {
@@ -363,7 +363,7 @@ internal fun SecretDialog(
     var value by remember { mutableStateOf("") }
     var visible by remember { mutableStateOf(false) }
     val tooShort = SecretStore.tooShort(value)
-    AlertDialog(
+    GuiDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(securePolicy = SecureFlagPolicy.SecureOn),
         title = { DialogBars(); Text("${secret.name} for $script") },
@@ -465,7 +465,7 @@ internal fun OptionDialog(
         return
     }
     var value by remember { mutableStateOf(TextFieldValue(current, TextRange(current.length))) }
-    AlertDialog(
+    GuiDialog(
         onDismissRequest = onDismiss,
         title = { DialogBars(); Text(title) },
         text = {
@@ -545,7 +545,7 @@ internal fun RenameDialog(
     val problem =
         if (clean.isEmpty() || clean == s.name) null else ScriptNames.invalid(clean, builtIns) { it in existing }
     val valid = clean.isNotEmpty() && clean != s.name && problem == null
-    AlertDialog(
+    GuiDialog(
         onDismissRequest = onDismiss,
         icon = { Icon(painterResource(R.drawable.ic_edit), null) },
         title = { DialogBars(); Text("Rename ${s.name}.${s.lang.ext}") },
@@ -636,7 +636,7 @@ internal fun NewScriptDialog(
     // The same checks and words as `plugin new`, shown while the user types.
     val problem = if (clean.isEmpty()) null else ScriptNames.invalid(clean, builtIns) { it in existing }
     val valid = clean.isNotEmpty() && problem == null
-    AlertDialog(
+    GuiDialog(
         onDismissRequest = onDismiss,
         icon = { Icon(painterResource(R.drawable.ic_extension), null) },
         title = { DialogBars(); Text("New plugin") },

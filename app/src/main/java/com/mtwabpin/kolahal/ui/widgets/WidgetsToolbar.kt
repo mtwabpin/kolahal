@@ -63,6 +63,7 @@ import com.mtwabpin.kolahal.ui.home.colorOf
 import com.mtwabpin.kolahal.ui.saysChoice
 import com.mtwabpin.kolahal.ui.lineRoom
 import com.mtwabpin.kolahal.ui.shrinkToFit
+import com.mtwabpin.kolahal.ui.theme.OnGround
 import com.mtwabpin.kolahal.widgets.PlacedWidget
 import com.mtwabpin.kolahal.widgets.WidgetKind
 import com.mtwabpin.kolahal.widgets.WidgetLayout
@@ -198,7 +199,7 @@ internal fun WidgetToolbar(
     onRemove: () -> Unit,
     onDone: () -> Unit,
     moveTo: List<PageMove> = emptyList(),
-) {
+) = OnGround(MaterialTheme.colorScheme.surfaceContainerHigh) {
     val own = w.source != null
     // Only the looks that change this kind of card ([WidgetLook.offeredFor]); one it doesn't offer draws Plain.
     // One of Kolahal's own widgets has a look of its own too: Next for Todos, Stack for Notes.

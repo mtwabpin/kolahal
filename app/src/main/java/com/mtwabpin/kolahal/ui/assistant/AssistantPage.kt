@@ -36,7 +36,6 @@ import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenuGroup
@@ -112,6 +111,7 @@ import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.Saving
 import com.mtwabpin.kolahal.ui.ComposerAdd
+import com.mtwabpin.kolahal.ui.GuiDialog
 import com.mtwabpin.kolahal.ui.SheetTitle
 import com.mtwabpin.kolahal.ui.copyText
 import com.mtwabpin.kolahal.ui.ComposerBar
@@ -141,6 +141,7 @@ import com.mtwabpin.kolahal.ui.settings.VERSION_TEXT
 import com.mtwabpin.kolahal.ui.settings.emailDeveloper
 import com.mtwabpin.kolahal.ui.settings.openLink
 import com.mtwabpin.kolahal.ui.shrinkAway
+import com.mtwabpin.kolahal.ui.theme.OnGround
 import com.mtwabpin.kolahal.ui.theme.rememberWordsOn
 import com.mtwabpin.kolahal.ui.wordsAtStart
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
@@ -577,7 +578,7 @@ private fun ReportDialog(onDismiss: () -> Unit, onReport: (reason: String, note:
     var reason by remember { mutableStateOf(AnswerReport.REASONS.first()) }
     var note by remember { mutableStateOf("") }
     var email by remember { mutableStateOf(false) }
-    AlertDialog(
+    GuiDialog(
         onDismissRequest = onDismiss,
         title = {
             DialogBars()
@@ -641,7 +642,7 @@ private fun TableBlock(rows: List<List<String>>, code: Color) = LeftToRight {
 
 /** The field for [service]'s key, where it has none. The key is kept sealed on this phone. */
 @Composable
-private fun KeyEntry(service: Service, onSave: (String) -> Unit) {
+private fun KeyEntry(service: Service, onSave: (String) -> Unit) = OnGround(MaterialTheme.colorScheme.surfaceContainerHigh) {
     var key by remember(service) { mutableStateOf("") }
     val fits = key.isEmpty() || KeyRule.fits(key)
     val ok = key.length >= AssistantKeys.MIN_LENGTH && fits

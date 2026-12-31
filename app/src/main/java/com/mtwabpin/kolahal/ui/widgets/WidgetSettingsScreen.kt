@@ -23,7 +23,6 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.BottomAppBarDefaults
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -83,6 +82,7 @@ import com.mtwabpin.kolahal.ui.BackButton
 import com.mtwabpin.kolahal.ui.ConnectedChoices
 import com.mtwabpin.kolahal.ui.DialogBars
 import com.mtwabpin.kolahal.ui.GroupHeader
+import com.mtwabpin.kolahal.ui.GuiDialog
 import com.mtwabpin.kolahal.ui.clearOfSides
 import com.mtwabpin.kolahal.ui.produceIo
 import com.mtwabpin.kolahal.ui.PageBack
@@ -789,7 +789,7 @@ private fun SceneDialog(chosen: String?, script: String?, onDismiss: () -> Unit,
     val scenes by produceIo<List<String>?>(null, files, what = "Reading the shaders") { ShaderStore(context).scenes() }
     val choices = remember(script, scenes) { scenes?.let { CardScenes.choices(script, it, chosen) } ?: CardScenes.choices(script, emptyList()) }
     val checked = CardScenes.checked(chosen, script)
-    AlertDialog(
+    GuiDialog(
         onDismissRequest = onDismiss,
         title = { DialogBars(); Text(CardScenes.LABEL) },
         text = {

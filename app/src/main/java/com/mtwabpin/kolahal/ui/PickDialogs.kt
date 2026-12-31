@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.mtwabpin.kolahal.ui.forms.FormDays
+import com.mtwabpin.kolahal.ui.theme.OnGround
 import java.time.LocalDate
 import java.time.LocalTime
 
@@ -99,7 +100,7 @@ internal fun DayPickDialog(
     years: IntRange = DatePickerDefaults.YearRange,
     selectable: SelectableDates = DatePickerDefaults.AllDates,
     confirmTag: String? = null,
-) {
+) = OnGround(MaterialTheme.colorScheme.surfaceContainerHigh) {
     val state = rememberDatePickerState(
         initialSelectedDateMillis = day?.let(FormDays::millis),
         initialDisplayedMonthMillis = FormDays.millis(opens),

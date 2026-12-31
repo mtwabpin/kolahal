@@ -4,6 +4,7 @@ package com.mtwabpin.kolahal.ui.theme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ListItemColors
 import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MotionScheme
@@ -140,6 +141,20 @@ internal fun rowWords(): WordsOn {
 /** The words made last, with their scheme: the scheme rarely changes, and every row asks. */
 @Volatile
 private var lastRowWords: Pair<ColorScheme, WordsOn>? = null
+
+/**
+ * [content] on [ground], a color other than the page's: a sheet, a dialog, a menu, a box. The theme's grey and red are the ones
+ * that read there ([schemeOn]), in Material's own parts too. A color read from the scheme outside [content] is still the page's.
+ */
+@Composable
+internal fun OnGround(ground: Color, content: @Composable () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    // A theme sets its own text style; here the one around it stays.
+    val style = LocalTextStyle.current
+    MaterialExpressiveTheme(colorScheme = remember(scheme, ground) { schemeOn(scheme, ground) }) {
+        CompositionLocalProvider(LocalTextStyle provides style, content = content)
+    }
+}
 
 /**
  * Shapes for grouped rows (Android 16 style).

@@ -59,6 +59,16 @@ internal fun wordsOn(scheme: ColorScheme, ground: Color): WordsOn {
     )
 }
 
+/**
+ * [scheme] for what is on [ground]: its grey and its red are the ones that read there ([wordsOn]). The same scheme where
+ * both read already. No other color of it changes.
+ */
+internal fun schemeOn(scheme: ColorScheme, ground: Color): ColorScheme {
+    val words = wordsOn(scheme, ground)
+    return if (words.grey == scheme.onSurfaceVariant && words.error == scheme.error) scheme
+    else scheme.copy(onSurfaceVariant = words.grey, error = words.error)
+}
+
 /** How many times the contrast of the grey words a title has at least. */
 private const val OVER_GREY = 1.2f
 

@@ -4,8 +4,15 @@ package com.mtwabpin.kolahal.ui.theme
 import android.app.Application
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.material3.DropdownMenuGroup
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.SemanticsActions
@@ -25,15 +32,33 @@ import com.mtwabpin.kolahal.ui.AccessNeeded
 import com.mtwabpin.kolahal.ui.AccessNeeds
 import com.mtwabpin.kolahal.ui.ActionMenu
 import com.mtwabpin.kolahal.ui.ActionSheet
+import com.mtwabpin.kolahal.ui.ComposerBar
+import com.mtwabpin.kolahal.ui.DayPickDialog
+import com.mtwabpin.kolahal.ui.ErrorTextButton
 import com.mtwabpin.kolahal.ui.FoldHeader
+import com.mtwabpin.kolahal.ui.GuiDialog
+import com.mtwabpin.kolahal.ui.GuiSheet
+import com.mtwabpin.kolahal.ui.MenuPopup
+import com.mtwabpin.kolahal.ui.PageHint
+import com.mtwabpin.kolahal.ui.SwitchRow
+import com.mtwabpin.kolahal.ui.ValueRow
+import com.mtwabpin.kolahal.ui.fieldColors
+import com.mtwabpin.kolahal.ui.inComposer
+import com.mtwabpin.kolahal.ui.scripts.CopiesBanner
 import com.mtwabpin.kolahal.ui.settings.SettingItem
+import com.mtwabpin.kolahal.ui.widgets.WidgetToolbar
+import com.mtwabpin.kolahal.widgets.PlacedWidget
+import java.time.LocalDate
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** The grey and red words on the app's grouped rows and on the long-press sheet read in every built-in theme, dark and light. */
+/**
+ * The grey and red words on the app's grouped rows and on what has another color than the page, as sheets, dialogs, menus and boxes
+ * ([OnGround]), read in every built-in theme, dark and light.
+ */
 @RunWith(AndroidJUnit4::class)
 class RowWordsTest {
     @get:Rule
@@ -121,5 +146,101 @@ class RowWordsTest {
         compose.setContent { KolahalTheme { ActionSheet(menu, onDismiss = {}) } }
         val sheet = { p: Palette -> p.surface }
         reads("Llwords line" to sheet, "Llwords detail" to sheet, "Llwords delete" to sheet)
+    }
+
+    @Test
+    fun aDialogReads() {
+        compose.setContent {
+            GuiTheme {
+                GuiDialog(
+                    onDismissRequest = {},
+                    title = { Text("The question") },
+                    text = {
+                        Column {
+                            Text("What it does")
+                            Text("A note", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("What is wrong", color = MaterialTheme.colorScheme.error)
+                        }
+                    },
+                    confirmButton = { ErrorTextButton(onClick = {}) { Text("Delete it") } },
+                )
+            }
+        }
+        val dialog = { p: Palette -> schemeOf(p).surfaceContainerHigh }
+        reads("The question" to dialog, "What it does" to dialog, "A note" to dialog, "What is wrong" to dialog, "Delete it" to dialog)
+    }
+
+    @Test
+    fun theDayPickerReads() {
+        compose.setContent {
+            GuiTheme { DayPickDialog("Pick a day", day = null, opens = LocalDate.of(2026, 1, 1), onDismiss = {}, onPick = {}) }
+        }
+        reads("Pick a day" to { schemeOf(it).surfaceContainerHigh })
+    }
+
+    @Test
+    fun aSheetReads() {
+        compose.setContent {
+            GuiTheme {
+                GuiSheet(onDismiss = {}, scroll = true, foot = { Text("Its foot", color = MaterialTheme.colorScheme.error) }) {
+                    Text("A note", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("What is wrong", color = MaterialTheme.colorScheme.error)
+                    SwitchRow("A switch", "What it switches", checked = false) {}
+                    ValueRow("A value", "What it is for", "12", MaterialTheme.colorScheme.onSurfaceVariant) {}
+                    PageHint("A hint")
+                }
+            }
+        }
+        val sheet = { p: Palette -> schemeOf(p).surfaceContainerLow }
+        reads(
+            "A note" to sheet, "What is wrong" to sheet, "What it switches" to sheet, "What it is for" to sheet, "12" to sheet,
+            "A hint" to sheet, "Its foot" to sheet,
+        )
+    }
+
+    @Test
+    fun aMenuReads() {
+        compose.setContent {
+            GuiTheme {
+                MenuPopup(expanded = true, onDismissRequest = {}) {
+                    DropdownMenuGroup(shapes = MenuDefaults.groupShape(0, 1)) {
+                        DropdownMenuItem(
+                            text = { Text("Remove it") },
+                            trailingContent = { Text("3") },
+                            shape = MenuDefaults.itemShape(0, 1).shape,
+                            colors = MenuDefaults.itemColors(textColor = MaterialTheme.colorScheme.error),
+                            onClick = {},
+                        )
+                    }
+                }
+            }
+        }
+        val menu = { p: Palette -> schemeOf(p).surfaceContainerLow }
+        reads("Remove it" to menu, "3" to menu)
+    }
+
+    @Test
+    fun theBoxesInTheRowsColorRead() {
+        val widget = PlacedWidget(id = 1, provider = "a.b/.C", profileSerial = 0, heightDp = 100, order = 0)
+        compose.setContent {
+            GuiTheme {
+                Column {
+                    CopiesBanner(newer = 2, edited = 0, canUpdate = true, onReview = {}, onUpdateAll = {}, onHide = {})
+                    ComposerBar("composer") {
+                        TextField(
+                            state = rememberTextFieldState(),
+                            placeholder = { Text("Write here") },
+                            shape = TextFieldDefaults.roundedShape,
+                            colors = fieldColors().inComposer(),
+                        )
+                    }
+                    WidgetToolbar(widget, "A widget", kind = null, onLook = {}, edit = null, onRemove = {}, onDone = {})
+                }
+            }
+        }
+        val box = { p: Palette -> schemeOf(p).surfaceContainerHigh }
+        reads(
+            "2 new versions" to box, "Write here" to box, "Long-press and drag to move. Drag a handle to resize." to box, "Remove" to box,
+        )
     }
 }

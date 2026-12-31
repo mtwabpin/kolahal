@@ -48,6 +48,7 @@ import com.mtwabpin.kolahal.ui.DialogBars
 import com.mtwabpin.kolahal.ui.home.TtyParts
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
 import com.mtwabpin.kolahal.ui.theme.cutoutSafePadding
+import com.mtwabpin.kolahal.ui.theme.rowWords
 import com.mtwabpin.kolahal.ui.tty.TtyServiceSheet
 
 /** The page's tag, and its buttons': tests find them by these. */
@@ -176,6 +177,7 @@ internal fun ServiceNoticeText(notice: ServiceNotice) {
         }
         notice.terms?.let { terms ->
             val uri = LocalUriHandler.current
+            val quiet = rowWords().grey
             Surface(
                 onClick = { runCatching { uri.openUri(terms) } },
                 modifier = Modifier.fillMaxWidth(),
@@ -185,9 +187,9 @@ internal fun ServiceNoticeText(notice: ServiceNotice) {
                 Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(notice.termsLabel, style = type.titleSmall)
-                        Text(notice.termsShown.orEmpty(), style = type.bodySmall, color = colors.onSurfaceVariant)
+                        Text(notice.termsShown.orEmpty(), style = type.bodySmall, color = quiet)
                     }
-                    Icon(painterResource(R.drawable.ic_open_in_new), null, tint = colors.onSurfaceVariant)
+                    Icon(painterResource(R.drawable.ic_open_in_new), null, tint = quiet)
                 }
             }
         }

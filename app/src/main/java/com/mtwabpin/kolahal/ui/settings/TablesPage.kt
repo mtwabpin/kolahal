@@ -568,7 +568,6 @@ private fun GridRow(grid: Grid, shown: IntRange, modifier: Modifier, cell: @Comp
 private fun RowSheet(table: String, fields: List<Tables.Field>, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val style = Term.code.copy(color = MaterialTheme.colorScheme.onSurface)
-    val quiet = MaterialTheme.colorScheme.onSurfaceVariant
     val pieces = remember(fields) { fields.map { Tables.pieces(it.cell.text) } }
     GuiSheet(
         onDismiss,
@@ -583,6 +582,7 @@ private fun RowSheet(table: String, fields: List<Tables.Field>, onDismiss: () ->
             )
         },
     ) {
+        val quiet = MaterialTheme.colorScheme.onSurfaceVariant
         LazyColumn(Modifier.testTag("table-row-sheet")) {
             fields.forEachIndexed { f, field ->
                 item {

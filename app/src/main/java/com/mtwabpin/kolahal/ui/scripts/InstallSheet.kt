@@ -69,7 +69,6 @@ internal fun InstallAskHost() {
 private fun InstallSheet(consent: InstallConsent, onCancel: () -> Unit, onAgree: () -> Unit) {
     val e = consent.entry
     val type = MaterialTheme.typography
-    val quiet = MaterialTheme.colorScheme.onSurfaceVariant
     GuiSheet(
         onCancel,
         scroll = true,
@@ -112,7 +111,7 @@ private fun InstallSheet(consent: InstallConsent, onCancel: () -> Unit, onAgree:
                 Text(
                     sharedFacts(e),
                     style = type.bodyMedium.copy(fontFamily = FontFamily.Monospace),
-                    color = quiet,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             consent.source?.let {

@@ -104,6 +104,7 @@ import com.mtwabpin.kolahal.ui.saysChoice
 import com.mtwabpin.kolahal.ui.saysValue
 import com.mtwabpin.kolahal.ui.stepAsideGround
 import com.mtwabpin.kolahal.ui.stepsAside
+import com.mtwabpin.kolahal.ui.theme.OnGround
 import com.mtwabpin.kolahal.ui.wordsAtStart
 import com.mtwabpin.kolahal.ui.widgets.fitLabel
 import com.mtwabpin.kolahal.ui.widgets.sized
@@ -157,7 +158,7 @@ internal fun PictureOver(
     place: PicturePlace, width: Dp, height: Dp, shown: Boolean, aside: StepAside,
     top: @Composable (Modifier) -> Unit, panel: @Composable (Modifier) -> Unit, messages: @Composable (Modifier) -> Unit,
     part: Float = if (largeText()) PANEL_PART_LARGE else PANEL_PART,
-) {
+) = OnGround(MaterialTheme.colorScheme.surfaceContainer) {
     val ground = Modifier.stepAsideGround(aside, MaterialTheme.colorScheme.surfaceContainer, STEP_ASIDE_SHAPE)
     val room = Modifier.fillMaxSize().windowInsetsPadding(controlInsets()).padding(horizontal = 8.dp)
     PanelWords {

@@ -41,6 +41,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mtwabpin.kolahal.R
+import com.mtwabpin.kolahal.ui.theme.OnGround
 
 /** The composer's shape: fully rounded ends at its one-line height (56 dp), kept as it grows. */
 private val ComposerShape = RoundedCornerShape(28.dp)
@@ -71,8 +72,7 @@ internal fun ComposerBar(
             .background(colors.surfaceContainerHigh)
             .border(1.dp, if (error) colors.error else colors.surfaceContainerHighest, ComposerShape)
             .testTag(tag),
-        content = content,
-    )
+    ) { OnGround(colors.surfaceContainerHigh) { content() } }
 }
 
 /**

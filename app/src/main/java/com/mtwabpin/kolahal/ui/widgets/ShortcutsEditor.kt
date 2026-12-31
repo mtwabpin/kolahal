@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -47,6 +46,7 @@ import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.DialogBars
 import com.mtwabpin.kolahal.ui.DialogBody
 import com.mtwabpin.kolahal.ui.EmptyNote
+import com.mtwabpin.kolahal.ui.GuiDialog
 import com.mtwabpin.kolahal.ui.GuiSheet
 import com.mtwabpin.kolahal.ui.LabeledIconButton
 import com.mtwabpin.kolahal.ui.RowEndIconButton
@@ -108,9 +108,9 @@ internal fun ShortcutsEditor(vm: TerminalViewModel, onDismiss: () -> Unit) {
     val list = stored.orEmpty()
     // The place in the list that is being changed. The list's size means a new shortcut.
     var editing by rememberSaveable { mutableStateOf<Int?>(null) }
-    val muted = MaterialTheme.colorScheme.onSurfaceVariant
 
     GuiSheet(onDismiss = onDismiss, scroll = true) {
+        val muted = MaterialTheme.colorScheme.onSurfaceVariant
         SheetTitle("Shortcuts")
         Text(
             "Each button runs a command, as if you typed it and pressed Enter.",
@@ -251,7 +251,7 @@ private fun ShortcutDialog(
         imeAction = ImeAction.Next
     )
 
-    AlertDialog(
+    GuiDialog(
         onDismissRequest = onDismiss,
         title = { DialogBars(); Text(if (initial == null) "Add shortcut" else "Change shortcut") },
         text = {

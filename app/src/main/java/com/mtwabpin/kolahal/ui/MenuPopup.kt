@@ -31,13 +31,15 @@ import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import com.mtwabpin.kolahal.ui.theme.OnGround
 import kotlinx.coroutines.flow.first
 
 /**
  * The app's menu: Material's [DropdownMenuPopup], which takes at most the room it has above or below
  * its anchor and scrolls, so every item can be reached however many there are (a long list of feeds
- * or tags). Its groups keep their shapes and shadows. Every menu in the app opens through this one;
- * a picked item gets [inViewAtOpen], so it is in view when the menu opens.
+ * or tags). Its groups keep their shapes and shadows, and grey and red words read on their color
+ * ([OnGround]). Every menu in the app opens through this one; a picked item gets [inViewAtOpen], so it
+ * is in view when the menu opens.
  */
 @Composable
 fun MenuPopup(
@@ -54,15 +56,17 @@ fun MenuPopup(
     DropdownMenuPopup(expanded = expanded, onDismissRequest = onDismissRequest, popupPositionProvider = provider) {
         val pad = provider.pad
         CompositionLocalProvider(LocalMenuRoom provides provider) {
-            Column(
-                Modifier
-                    .heightIn(max = with(density) { (provider.room + 2 * pad).toDp() })
-                    .verticalScroll(rememberScrollState())
-                    // Room for the groups' shadows, which the scroll would cut off at its edges.
-                    .padding(SHADOW_ROOM)
-                    .then(modifier),
-                content = content,
-            )
+            OnGround(MenuDefaults.groupStandardContainerColor) {
+                Column(
+                    Modifier
+                        .heightIn(max = with(density) { (provider.room + 2 * pad).toDp() })
+                        .verticalScroll(rememberScrollState())
+                        // Room for the groups' shadows, which the scroll would cut off at its edges.
+                        .padding(SHADOW_ROOM)
+                        .then(modifier),
+                    content = content,
+                )
+            }
         }
     }
 }

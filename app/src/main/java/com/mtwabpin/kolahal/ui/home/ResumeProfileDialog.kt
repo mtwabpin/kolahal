@@ -1,7 +1,6 @@
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -15,6 +14,7 @@ import com.mtwabpin.kolahal.apps.AppEntry
 import com.mtwabpin.kolahal.apps.ProfileKind
 import com.mtwabpin.kolahal.ui.DialogBars
 import com.mtwabpin.kolahal.ui.DialogBody
+import com.mtwabpin.kolahal.ui.GuiDialog
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
 
 /**
@@ -29,7 +29,7 @@ import com.mtwabpin.kolahal.ui.theme.GuiTheme
 fun ResumeProfileDialog(app: AppEntry, onResume: () -> Unit, onDismiss: () -> Unit) {
     val private = app.profile.kind == ProfileKind.PRIVATE
     GuiTheme {
-        AlertDialog(
+        GuiDialog(
             onDismissRequest = onDismiss,
             modifier = Modifier.testTag("resume-profile-dialog"),
             icon = {

@@ -17,8 +17,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilterChip
@@ -73,6 +73,7 @@ import com.mtwabpin.kolahal.ui.DayPickDialog
 import com.mtwabpin.kolahal.ui.DialogBars
 import com.mtwabpin.kolahal.ui.DialogButtons
 import com.mtwabpin.kolahal.ui.FieldLabel
+import com.mtwabpin.kolahal.ui.GuiDialog
 import com.mtwabpin.kolahal.ui.GuiSheet
 import com.mtwabpin.kolahal.ui.NoMatchNote
 import com.mtwabpin.kolahal.ui.PlainSwitchRow
@@ -192,9 +193,12 @@ fun FormSheet(
     }
     val typed = remember(form) { FormFill.typed(form) }
     val focus = remember { FocusRequester() }
+    // Read outside the sheet, whose red is the one its words need: the button keeps the theme's own.
+    val button = if (request.danger) MaterialTheme.colorScheme.let { ButtonDefaults.buttonColors(containerColor = it.error, contentColor = it.onError) }
+    else ButtonDefaults.buttonColors()
     val foot: (@Composable ColumnScope.(SheetCloser) -> Unit)? = if (form.savesOnPick) null else {
         {
-            SaveButton(FormFill.button(form), request.danger, fill.canSave, fill.running) { save(fill) }
+            SaveButton(FormFill.button(form), button, fill.canSave, fill.running) { save(fill) }
         }
     }
     GuiSheet(onDismiss = onClose, scroll = true, closer = closer, foot = foot) {
@@ -265,20 +269,18 @@ fun FormSheet(
 }
 
 /**
- * The sheet's button: full width, in thumb reach, 56 dp tall. It is red with [danger], off while
+ * The sheet's button: full width, in thumb reach, 56 dp tall, in [colors]. It is off while
  * a field isn't right ([enabled]), and while [running] it shows that the run is working.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun SaveButton(word: String, danger: Boolean, enabled: Boolean, running: Boolean, onClick: () -> Unit) {
-    val scheme = MaterialTheme.colorScheme
+private fun SaveButton(word: String, colors: ButtonColors, enabled: Boolean, running: Boolean, onClick: () -> Unit) {
     val size = ButtonDefaults.MediumContainerHeight
     Button(
         onClick = onClick,
         shapes = ButtonDefaults.shapesFor(size),
         enabled = enabled,
-        colors = if (danger) ButtonDefaults.buttonColors(containerColor = scheme.error, contentColor = scheme.onError)
-        else ButtonDefaults.buttonColors(),
+        colors = colors,
         contentPadding = ButtonDefaults.contentPaddingFor(size),
         modifier = Modifier
             .fillMaxWidth()
@@ -650,7 +652,7 @@ internal fun AppPicker(
         val folded = Fuzzy.fold(query.trim())
         if (folded.isEmpty()) listed else listed.filter { folded in it.lower }
     }
-    AlertDialog(
+    GuiDialog(
         onDismissRequest = onDismiss,
         title = { DialogBars(); Text(title) },
         text = {

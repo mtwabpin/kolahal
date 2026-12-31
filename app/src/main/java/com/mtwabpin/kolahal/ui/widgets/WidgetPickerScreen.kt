@@ -77,6 +77,7 @@ import com.mtwabpin.kolahal.ui.SearchPageBack
 import com.mtwabpin.kolahal.ui.largeText
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
 import com.mtwabpin.kolahal.ui.theme.rememberWordsOn
+import com.mtwabpin.kolahal.ui.theme.rowWords
 import com.mtwabpin.kolahal.widgets.PlacedIds
 import com.mtwabpin.kolahal.widgets.ProviderEntry
 import com.mtwabpin.kolahal.widgets.WidgetHost
@@ -611,7 +612,7 @@ private fun KolahalWidgetLine(title: String, what: String, size: WidgetSize, add
                 Text(
                     what,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = rowWords().grey,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -623,7 +624,7 @@ private fun KolahalWidgetLine(title: String, what: String, size: WidgetSize, add
         Text(
             "${size.cells}×${size.rows}",
             style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.outline,
+            color = rowWords().grey,
             modifier = dim,
         )
     }
@@ -744,14 +745,14 @@ private fun ProviderCard(
                 Text(
                     widgets.sizeLabel(info),
                     style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.outline
+                    color = rowWords().grey
                 )
             }
             if (!description.isNullOrBlank()) {
                 Text(
                     description,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = rowWords().grey,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )

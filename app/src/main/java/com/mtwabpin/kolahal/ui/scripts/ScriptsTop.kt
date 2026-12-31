@@ -53,6 +53,7 @@ import com.mtwabpin.kolahal.ui.SectionTitle
 import com.mtwabpin.kolahal.ui.SheetTitle
 import com.mtwabpin.kolahal.ui.WrapRow
 import com.mtwabpin.kolahal.ui.inViewAtOpen
+import com.mtwabpin.kolahal.ui.theme.OnGround
 import com.mtwabpin.kolahal.ui.wordsAtEnd
 
 /*
@@ -184,7 +185,7 @@ internal fun CopiesBanner(
     onReview: () -> Unit,
     onUpdateAll: () -> Unit,
     onHide: () -> Unit
-) {
+) = OnGround(MaterialTheme.colorScheme.surfaceContainerHigh) {
     val colors = MaterialTheme.colorScheme
     val n = newer + edited
     Surface(
@@ -267,7 +268,6 @@ internal fun FilterSheet(
     onClear: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val colors = MaterialTheme.colorScheme
     GuiSheet(
         onDismiss,
         foot = { closer ->
@@ -290,7 +290,7 @@ internal fun FilterSheet(
         Text(
             "In a group: any of the chips. Across groups: all of them.",
             style = MaterialTheme.typography.bodySmall,
-            color = colors.onSurfaceVariant,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         FilterGroups(groups, counts, chosen, onToggle)
     }

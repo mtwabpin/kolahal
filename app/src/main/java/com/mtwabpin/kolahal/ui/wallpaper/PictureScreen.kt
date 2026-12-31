@@ -25,7 +25,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -94,6 +93,7 @@ import com.mtwabpin.kolahal.ui.ConnectedChoices
 import com.mtwabpin.kolahal.ui.DialogBars
 import com.mtwabpin.kolahal.ui.DialogBody
 import com.mtwabpin.kolahal.ui.ErrorTextButton
+import com.mtwabpin.kolahal.ui.GuiDialog
 import com.mtwabpin.kolahal.ui.LocalStepAside
 import com.mtwabpin.kolahal.ui.PageBack
 import com.mtwabpin.kolahal.ui.home.rememberScreenReader
@@ -486,7 +486,7 @@ private fun PictureComposer(name: String, config: Config, onBack: () -> Unit, on
 
     asking?.let { a ->
         var where by remember(a) { mutableStateOf(PictureWallpaper.Where.BOTH) }
-        AlertDialog(
+        GuiDialog(
             onDismissRequest = { asking = null },
             icon = { Icon(painterResource(R.drawable.ic_wallpaper), null) },
             title = { DialogBars(); Text(PictureMath.QUESTION) },

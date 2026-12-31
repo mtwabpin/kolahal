@@ -143,6 +143,7 @@ import com.mtwabpin.kolahal.ui.rememberMissing
 import com.mtwabpin.kolahal.ui.rememberStepAside
 import com.mtwabpin.kolahal.ui.scripts.Fact
 import com.mtwabpin.kolahal.ui.shrinkToFit
+import com.mtwabpin.kolahal.ui.theme.rowWords
 import com.mtwabpin.kolahal.ui.tty.rememberShaderFps
 import com.mtwabpin.kolahal.ui.stepsAside
 import com.mtwabpin.kolahal.ui.wordsAtStart
@@ -746,6 +747,7 @@ private fun ShaderWordsField(name: String, actions: ShaderActions, onAskNotifica
 @Composable
 private fun SuitsRow(suits: Map<ShaderSurface, ShaderFit>, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
+    val words = rowWords()
     // A build without drawing over other apps (BuildConfig.SHADER_OVER_APPS) shows no rating for them, nor does a
     // low-memory phone, which can't give the access (ShaderOverApps.phoneGives).
     val context = LocalContext.current
@@ -781,11 +783,11 @@ private fun SuitsRow(suits: Map<ShaderSurface, ShaderFit>, modifier: Modifier = 
                                 ShaderSurface.APPS -> R.drawable.ic_apps
                             }
                         ),
-                        null, Modifier.size(20.dp), tint = colors.onSurfaceVariant,
+                        null, Modifier.size(20.dp), tint = words.grey,
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        surface.label, style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant, maxLines = 1,
+                        surface.label, style = MaterialTheme.typography.labelMedium, color = words.grey, maxLines = 1,
                         autoSize = shrinkToFit(MaterialTheme.typography.labelMedium),
                     )
                     Text(
@@ -793,7 +795,7 @@ private fun SuitsRow(suits: Map<ShaderSurface, ShaderFit>, modifier: Modifier = 
                         color = when (fit) {
                             ShaderFit.GOOD -> colors.primary
                             ShaderFit.FAIR -> colors.onSurface
-                            ShaderFit.POOR -> colors.error
+                            ShaderFit.POOR -> words.error
                         },
                     )
                 }

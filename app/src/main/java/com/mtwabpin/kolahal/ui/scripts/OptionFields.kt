@@ -1,7 +1,6 @@
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -20,6 +19,7 @@ import com.mtwabpin.kolahal.script.ScriptMeta
 import com.mtwabpin.kolahal.ui.DialogBars
 import com.mtwabpin.kolahal.ui.DialogBody
 import com.mtwabpin.kolahal.ui.DialogButtons
+import com.mtwabpin.kolahal.ui.GuiDialog
 import com.mtwabpin.kolahal.ui.TimePickDialog
 import com.mtwabpin.kolahal.ui.forms.AppPicker
 import com.mtwabpin.kolahal.ui.forms.DayPicker
@@ -140,7 +140,7 @@ private fun NumberDialog(
             says = true
         }
     }
-    AlertDialog(
+    GuiDialog(
         onDismissRequest = onDismiss,
         title = { DialogBars(); Text(title) },
         text = {

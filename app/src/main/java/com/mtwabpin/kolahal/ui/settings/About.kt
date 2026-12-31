@@ -300,7 +300,7 @@ internal fun CrashSheet(
             "Emailing or sharing it includes the whole report: the app and Android versions, the phone model and the error. " +
                     "It opens in the other app, and nothing is sent until you send it.",
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.outline,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.height(16.dp))
         WrapRow {

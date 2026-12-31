@@ -91,6 +91,7 @@ import com.mtwabpin.kolahal.ui.home.colorOf
 import com.mtwabpin.kolahal.ui.saidBySlider
 import com.mtwabpin.kolahal.ui.saysValue
 import com.mtwabpin.kolahal.ui.theme.Term
+import com.mtwabpin.kolahal.ui.theme.rowWords
 import com.mtwabpin.kolahal.ui.tty.ArmWhileShown
 import com.mtwabpin.kolahal.ui.tty.CHECK_MS
 import com.mtwabpin.kolahal.ui.tty.LocalShaderSources
@@ -393,7 +394,7 @@ internal fun SceneSliders(controls: SceneControls) {
                     Text(
                         words,
                         style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = rowWords().grey,
                         modifier = Modifier.saidBySlider(),
                     )
                 }

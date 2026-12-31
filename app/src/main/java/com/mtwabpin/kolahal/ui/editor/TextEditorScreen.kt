@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -33,6 +32,7 @@ import com.mtwabpin.kolahal.ui.ActionMenu
 import com.mtwabpin.kolahal.ui.ActionSheet
 import com.mtwabpin.kolahal.ui.DialogBars
 import com.mtwabpin.kolahal.ui.DialogBody
+import com.mtwabpin.kolahal.ui.GuiDialog
 import com.mtwabpin.kolahal.ui.crossFade
 import com.mtwabpin.kolahal.ui.editor.TextEditorViewModel.Phase
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
@@ -213,7 +213,7 @@ internal fun EditorQuestion(
     onCancel: () -> Unit
 ) {
     GuiTheme {
-        AlertDialog(
+        GuiDialog(
             onDismissRequest = onCancel,
             title = { DialogBars(); Text(title) },
             text = { DialogBody { Text(text) } },

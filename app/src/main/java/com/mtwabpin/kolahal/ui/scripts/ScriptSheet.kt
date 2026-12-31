@@ -396,7 +396,7 @@ private fun ScriptSheetPage(
             s.lastRun?.let { "Last run ${relative(it)} · ${s.lastStatus.orEmpty()}" }
                 ?: "Never run",
             style = MaterialTheme.typography.bodySmall,
-            color = if (s.failed()) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outline,
+            color = if (s.failed()) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 4,
             overflow = TextOverflow.Ellipsis,
         )

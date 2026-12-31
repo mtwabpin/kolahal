@@ -20,7 +20,6 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AlertDialogDefaults
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -73,6 +72,7 @@ import com.mtwabpin.kolahal.script.PlannedRuns
 import com.mtwabpin.kolahal.script.PluginShare
 import com.mtwabpin.kolahal.ui.DialogBars
 import com.mtwabpin.kolahal.ui.DialogBody
+import com.mtwabpin.kolahal.ui.GuiDialog
 import com.mtwabpin.kolahal.ui.Labeled
 import com.mtwabpin.kolahal.ui.closeOut
 import com.mtwabpin.kolahal.ui.fieldColors
@@ -209,12 +209,11 @@ internal fun RunWithDialog(
     var chosen by remember { mutableStateOf<Pair<String, String?>?>(null) }
     val accent = if (material) MaterialTheme.colorScheme.primary else Term.prompt
     val fg = if (material) MaterialTheme.colorScheme.onSurface else Term.fg
-    val dim = if (material) MaterialTheme.colorScheme.onSurfaceVariant else Term.dim
     val body = if (material) MaterialTheme.typography.bodyLarge else Term.phoneText
     // Use the GUI theme's full color scheme, as Go to line does. The editor's own scheme sets only a
     // few roles, so the Arguments field drawn with it is dark on a light theme.
     GuiTheme {
-        AlertDialog(
+        GuiDialog(
             onDismissRequest = onDismiss,
             title = {
                 DialogBars()
@@ -228,6 +227,7 @@ internal fun RunWithDialog(
             },
             containerColor = if (material) AlertDialogDefaults.containerColor else Term.surface,
             text = {
+                val dim = MaterialTheme.colorScheme.onSurfaceVariant
                 DialogBody {
                     TextField(
                         shape = TextFieldDefaults.roundedShape,
@@ -490,7 +490,7 @@ internal fun GotoLineDialog(lineCount: Int, onDismiss: () -> Unit, onGo: (Int) -
     // Use the GUI theme's full color scheme. The editor's own scheme sets only a few roles, so a
     // dialog drawn with it is unreadable on a light theme.
     GuiTheme {
-        AlertDialog(
+        GuiDialog(
             onDismissRequest = onDismiss,
             title = { DialogBars(); Text("Go to line") },
             text = {
