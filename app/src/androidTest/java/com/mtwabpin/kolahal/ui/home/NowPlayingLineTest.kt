@@ -192,8 +192,15 @@ class NowPlayingLineTest {
         val device = DeviceStatus.get(phone.targetContext)
         shell("dumpsys battery unplug")
         try {
-            compose.runOnUiThread { device.watchBattery(true) }
-            compose.waitUntil(5_000) { !device.status.value.charging }
+            // Android may hold the change back for a process that has only just started. One that starts to listen gets
+            // what counts now at once, as home does when it returns.
+            compose.waitUntil(5_000) {
+                compose.runOnUiThread {
+                    device.watchBattery(false)
+                    device.watchBattery(true)
+                }
+                !device.status.value.charging
+            }
             compose.mainClock.autoAdvance = false
             compose.setContent {
                 KolahalTheme {
