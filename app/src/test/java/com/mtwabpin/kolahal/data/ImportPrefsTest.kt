@@ -39,6 +39,18 @@ class ImportPrefsTest {
         assertEquals(mapOf("theme" to "amber", "size" to 5), put)
     }
 
+    /** A backup has nothing of a private space's apps, so a restore leaves this phone's as they are. */
+    @Test
+    fun aPrivateSpacesAppsKeepTheirLaunches() {
+        val here = mapOf("launch:bank/.Main#11" to mapOf("s" to "3.0:9"), "launch:maps/.Main#0" to mapOf("s" to "1.0:9"))
+        val backup = mapOf("launch:maps/.Main#0" to mapOf("s" to "7.0:5"))
+        assertEquals(
+            mapOf("launch:maps/.Main#0" to mapOf("s" to "7.0:5"), "launch:bank/.Main#11" to mapOf("s" to "3.0:9")),
+            FullBackup.keepingPrivateApps(backup, here) { it == 11L },
+        )
+        assertEquals("no private space", backup, FullBackup.keepingPrivateApps(backup, here) { false })
+    }
+
     /** On a full phone Android only answers false. The restore must not say that the settings came in. */
     @Test
     fun aWriteThatFailsStopsTheRestore() {

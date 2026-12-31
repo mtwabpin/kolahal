@@ -173,6 +173,8 @@ object FullBackup {
             }
             if (refused > 0) skipped += "$refused of the file's ${t.what}"
         }
+        // Pins, labels and hidden flags of a private space's apps are in a file that no restore touches, and are there now.
+        AppPrefs.get(context).sortPrivate()
         (data["prefs"] as? Map<*, *>)?.forEach { (file, entries) ->
             if (file !is String || !replaces(file) || entries !is Map<*, *>) return@forEach
             val safe = when (file) {
@@ -184,6 +186,7 @@ object FullBackup {
                 // Settings are text. A number or a switch there (only an edited file has one) would
                 // break home at every start.
                 "config" -> entries.filterValues { tagged -> (tagged as? Map<*, *>)?.keys?.none { it in TYPED } == true }
+                "app_usage" -> keepingPrivateApps(entries, exportPrefs(context, Stores.APP_USAGE), ProfileMemory.privateCheck(context))
                 else -> entries
             }
             importPrefs(PREFS.getValue(file).open(context), safe)
@@ -459,6 +462,13 @@ object FullBackup {
                     AppPrefs.parsePinned(pinned).filterNot { isPrivateApp(it, isPrivate) })
             ) else tagged
         }
+
+    /**
+     * [entries] of a backup's file with what this phone has [here] of the apps of a private space, both tagged as [exportPrefs]
+     * tags them: a backup leaves those out ([withoutPrivateApps]), so a restore must not take them away.
+     */
+    internal fun keepingPrivateApps(entries: Map<*, *>, here: Map<String, Any?>, isPrivate: (Long) -> Boolean): Map<*, *> =
+        entries + here.filterKeys { isPrivateApp(it, isPrivate) }
 
     /** A restored reminder opens only a web page or an app, as one made here does ([com.mtwabpin.kolahal.productivity.ReminderTarget]). */
     private fun withSafeOpens(row: Map<*, *>): Map<*, *> {

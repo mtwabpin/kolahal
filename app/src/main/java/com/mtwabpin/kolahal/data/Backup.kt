@@ -436,7 +436,10 @@ class Backup(private val context: Context) {
                     v?.toString()
                 )
             }
-            (apps["pinned"] as? List<*>)?.forEach { prefs.setPinned(it.toString(), true) }
+            // The raw data has pinned them in this order, but for an edited file. Pinned again, each would go behind the pins
+            // of this phone's private space, which stay.
+            val pinned = (apps["pinned"] as? List<*>)?.map { it.toString() }.orEmpty()
+            if (prefs.pinned().filter { it in pinned } != pinned) pinned.forEach { prefs.setPinned(it, true) }
         }
 
         var count = 0

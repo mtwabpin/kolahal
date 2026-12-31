@@ -1234,6 +1234,52 @@ class BackupAndLibraryTest {
         }
     }
 
+    /**
+     * A backup leaves out what is kept of a private space's apps, and a restore of it on the same phone leaves that alone: they
+     * stay hidden, keep their names, their launches and their place among the pins. Also what an older version kept with the
+     * other apps' and that wasn't moved yet.
+     */
+    @Test
+    fun aRestoreLeavesAPrivateSpacesAppsAlone() {
+        org.junit.Assume.assumeTrue(com.mtwabpin.kolahal.apps.ProfileMemory.hasPrivateSpaces)
+        val theirs = "com.example.bkgone/.Main#987654"
+        val first = "com.example.bkfirst/.Main#0"
+        val last = "com.example.bklast/.Main#0"
+        val usage = Stores.APP_USAGE.open(context)
+        val apps = Stores.APPS.open(context)
+        val file = File(context.cacheDir, "kolahal-backup-private-apps.json")
+        try {
+            for (key in listOf(first, theirs, last)) prefs.setPinned(key, true)
+            prefs.setHidden(theirs, true)
+            prefs.setLabel(theirs, "bk label")
+            prefs.recordLaunch(theirs)
+            val pins = prefs.pinned()
+            val launch = usage.getString("launch:$theirs", null)
+            assertNotNull(launch)
+            Backup(context).export(Uri.fromFile(file))
+            for (older in listOf(false, true)) {
+                if (older) {
+                    Stores.PRIVATE_APPS.open(context).edit().clear().commit()
+                    apps.edit().putBoolean("hidden:$theirs", true).putString("label:$theirs", "bk label")
+                        .putString(AppPrefs.PINNED, AppPrefs.formatPinned(pins)).commit()
+                }
+                Backup(context).import(Uri.fromFile(file))
+                assertTrue(prefs.isHidden(theirs))
+                assertEquals("bk label", prefs.label(theirs))
+                assertEquals(launch, usage.getString("launch:$theirs", null))
+                assertEquals(pins, prefs.pinned())
+            }
+        } finally {
+            for (key in listOf(first, theirs, last)) {
+                prefs.setHidden(key, false)
+                prefs.setLabel(key, null)
+                prefs.setPinned(key, false)
+            }
+            usage.edit().remove("launch:$theirs").commit()
+            file.delete()
+        }
+    }
+
     /** A repeat this version can't read must not come back to crash the app when it's due. */
     @Test
     fun aReminderRepeatItCantReadComesBackWithoutIt() {
