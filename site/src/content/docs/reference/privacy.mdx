@@ -193,7 +193,8 @@ keeps that file in its cache until you share the next one.
 
 :::note[Android's own backup]
 The app allows Android's system backup. If device backup is on in your Android settings, Android
-can include Kolahal's data in it, as it does for other apps. Kolahal's own
+can include Kolahal's data in it, as it does for other apps. Its cloud copy leaves out the pins, labels and hidden flags of
+private space apps, which apps you muted, and your launch history. Kolahal's own
 [backup file](/guides/backup/) is separate: a zip with your data as JSON, and the plugins' databases. It is not encrypted.
 Kolahal writes it only where you choose. A plugin gets the same only
 with `@uses backup` and your approval of **Your full backup** ([Your backup](/scripting/api/#your-backup)), and sends it

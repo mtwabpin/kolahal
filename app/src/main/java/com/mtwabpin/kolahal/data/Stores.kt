@@ -47,12 +47,17 @@ object Stores {
     val CONFIG = Prefs("config", inBackup = true)
     val ALIASES = Prefs("aliases", inBackup = true)
 
-    /** Hidden apps, labels, pins. */
+    /** Hidden apps, labels, pins. Those of a private space's apps are in [PRIVATE_APPS]. */
     val APPS = Prefs("apps", inBackup = true)
+
+    /** The same for the apps of a private space ([com.mtwabpin.kolahal.apps.AppPrefs]): their names are not for the cloud, nor for a backup file. */
+    val PRIVATE_APPS = Prefs("private_apps", inBackup = false, toCloud = false)
 
     /** Which apps you open and when: not for the cloud. */
     val APP_USAGE = Prefs("app_usage", inBackup = true, toCloud = false)
-    val NOTIF_PREFS = Prefs("notif_prefs", inBackup = true)
+
+    /** Which apps are muted: not for the cloud. */
+    val NOTIF_PREFS = Prefs("notif_prefs", inBackup = true, toCloud = false)
 
     /**
      * What the plugins from the library that came with Kolahal until 1.15 were installed as. Empty since: they are in
@@ -136,6 +141,7 @@ object Stores {
         CONFIG,
         ALIASES,
         APPS,
+        PRIVATE_APPS,
         APP_USAGE,
         NOTIF_PREFS,
         SCRIPT_LIBRARY,

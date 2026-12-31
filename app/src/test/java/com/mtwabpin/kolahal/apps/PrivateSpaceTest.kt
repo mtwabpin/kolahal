@@ -140,6 +140,32 @@ class PrivateSpaceTest {
         )
     }
 
+    /** The pinned apps are kept in two files, those of a private space in their own, and come together in the same order. */
+    @Test
+    fun pinsKeepTheirOrderInTwoFiles() {
+        fun isPrivate(key: String) = key.endsWith("#11")
+        val lists = listOf(
+            listOf("a#0", "s#11", "b#0"), listOf("s#11", "t#11", "a#0"), listOf("a#0", "b#0", "s#11", "c#10", "t#11", "u#11"),
+            listOf("s#11"), listOf("a#0"), emptyList(),
+        )
+        for (pins in lists) {
+            val (ordinary, private) = AppPrefs.splitPins(pins, ::isPrivate)
+            assertEquals(pins.filterNot(::isPrivate), ordinary)
+            assertEquals(pins, AppPrefs.joinPins(ordinary, private))
+            assertEquals("still in both, as after a stop in between", pins, AppPrefs.joinPins(pins, private))
+        }
+        assertEquals(listOf("a#0") to "s#11\ta#0", AppPrefs.splitPins(listOf("a#0", "s#11"), ::isPrivate))
+    }
+
+    /** Another list of ordinary pins, as a restored backup brings, keeps its order, and a private one stays behind its neighbor. */
+    @Test
+    fun aPrivatePinStaysBehindItsNeighbor() {
+        val private = AppPrefs.splitPins(listOf("a#0", "s#11", "b#0")) { it == "s#11" }.second
+        assertEquals(listOf("b#0", "a#0", "s#11", "c#0"), AppPrefs.joinPins(listOf("b#0", "a#0", "c#0"), private))
+        assertEquals("its neighbor is gone", listOf("b#0", "c#0", "s#11"), AppPrefs.joinPins(listOf("b#0", "c#0"), private))
+        assertEquals(listOf("a#0"), AppPrefs.joinPins(listOf("a#0"), null))
+    }
+
     /** What names an app hides with the private space only when no other profile has the app. */
     @Test
     fun anAppInNoOtherProfileIsThePrivateSpaces() {

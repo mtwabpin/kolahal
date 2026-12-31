@@ -240,7 +240,8 @@ This carries your settings and everything else: plugins and their databases, tod
 
 Plugin secrets don't work on the new phone, because only the old phone's Keystore can read them. Set them again.
 
-Android's cloud backup carries only your settings. For everything else, use the backup file.
+Android's cloud backup carries only your settings, and not your muted apps, your launch history, or the pins, labels and
+hidden flags of private space apps. For everything else, use the backup file.
 
 ## Single plugin files
 

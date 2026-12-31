@@ -290,6 +290,8 @@ class AppRepository private constructor(private val context: Context) {
             val profiles = loadProfiles()
             // Before they show: what hides a private space's lines reads this too.
             runCatching { remember(profiles) }
+            // The kinds are known now.
+            if (profiles.isNotEmpty()) runCatching { prefs.sortPrivate() }
             val apps = profiles.flatMap { profile ->
                 runCatching { launcherApps.getActivityList(null, profile.user) }
                     .getOrDefault(emptyList())

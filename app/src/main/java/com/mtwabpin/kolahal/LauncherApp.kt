@@ -188,7 +188,7 @@ class LauncherApp : Application(), Configuration.Provider {
         // Whether the last starts crashed (PlainStart), then every setting.
         Stores.CRASH, Stores.CONFIG,
         // The live wallpaper's shader (Shaders.load), and what the app list has of the user's (AppPrefs).
-        Stores.WALLPAPER_SHADER, Stores.APPS, Stores.ALIASES, Stores.APP_USAGE,
+        Stores.WALLPAPER_SHADER, Stores.APPS, Stores.PRIVATE_APPS, Stores.ALIASES, Stores.APP_USAGE,
         // Whether home shows its real text: asked in its first frame (HomeScramble).
         Stores.SCRAMBLE,
     ).forEach { it.open(this) }

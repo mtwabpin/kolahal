@@ -2,6 +2,7 @@
 package com.mtwabpin.kolahal.apps
 
 import android.content.Context
+import android.content.SharedPreferences
 import androidx.core.content.edit
 import com.mtwabpin.kolahal.apps.AppPrefs.Companion.HALF_LIFE_DAYS
 import com.mtwabpin.kolahal.data.Singleton
@@ -19,10 +20,21 @@ import kotlin.math.exp
  * - custom labels
  * - launch history for frecency ranking
  *
+ * What is kept of an app in a private space is in a file of its own ([privateApps]), and everything here reads both.
+ *
  * It also stores command aliases, and which are eager.
  */
-class AppPrefs private constructor(context: Context) {
+class AppPrefs private constructor(private val context: Context) {
     private val apps = Stores.APPS.open(context)
+
+    /**
+     * Hidden flags, labels and pins of the apps in a private space, under the same keys as in [apps]: Android's cloud backup
+     * leaves this file out. The pins are the text of [splitPins]. An app may be in both files for a moment ([sortPrivate]).
+     */
+    private val privateApps = Stores.PRIVATE_APPS.open(context)
+
+    /** Held by each change of [apps] and [privateApps]. */
+    private val appLock = Any()
     private val aliasPrefs = Stores.ALIASES.open(context)
 
     /**
@@ -60,42 +72,103 @@ class AppPrefs private constructor(context: Context) {
 
     // ---- hidden / labels ------------------------------------------------------------------
 
-    fun isHidden(key: String) = apps.readOrNull { getBoolean("hidden:$key", false) } == true
+    fun isHidden(key: String) = listOf(apps, privateApps).any { it.readOrNull { getBoolean("hidden:$key", false) } == true }
 
-    fun setHidden(key: String, hidden: Boolean) {
-        apps.edit { if (hidden) putBoolean("hidden:$key", true) else remove("hidden:$key") }
-        _version.update { it + 1 }
-    }
+    fun setHidden(key: String, hidden: Boolean) =
+        set(key, "hidden:$key") { name -> if (hidden) putBoolean(name, true) else remove(name) }
 
-    fun label(key: String): String? = apps.readOrNull { getString("label:$key", null) }
+    fun label(key: String): String? =
+        listOf(apps, privateApps).firstNotNullOfOrNull { it.readOrNull { getString("label:$key", null) } }
 
-    fun setLabel(key: String, label: String?) {
-        apps.edit {
-            if (label.isNullOrBlank()) remove("label:$key") else putString(
-                "label:$key",
-                label
-            )
+    fun setLabel(key: String, label: String?) =
+        set(key, "label:$key") { name -> if (label.isNullOrBlank()) remove(name) else putString(name, label) }
+
+    /** Changes the value [name] of the app [key] in the file it belongs in, and takes it out of the other. */
+    private fun set(key: String, name: String, change: SharedPreferences.Editor.(String) -> Unit) {
+        synchronized(appLock) {
+            val (own, other) = if (privateCheck()(key)) privateApps to apps else apps to privateApps
+            own.edit { change(name) }
+            if (other.contains(name)) other.edit { remove(name) }
         }
         _version.update { it + 1 }
     }
 
-    fun hiddenKeys(): List<String> =
-        apps.all.filter { (k, v) -> k.startsWith("hidden:") && v == true }.keys.map { it.removePrefix("hidden:") }
-            .sorted()
+    fun hiddenKeys(): List<String> = (apps.all + privateApps.all)
+        .filter { (k, v) -> k.startsWith("hidden:") && v == true }.keys.map { it.removePrefix("hidden:") }
+        .sorted()
 
-    fun labels(): Map<String, String> = apps.all.mapNotNull { (k, v) ->
+    fun labels(): Map<String, String> = (apps.all + privateApps.all).mapNotNull { (k, v) ->
         if (k.startsWith("label:") && v is String) k.removePrefix("label:") to v else null
     }.toMap()
+
+    // ---- private space ----------------------------------------------------------------------
+
+    /**
+     * Says of an app's key whether the app is in a private space, as [ProfileMemory.privateCheck] does. Android is only asked
+     * for a profile that isn't remembered.
+     */
+    private fun privateCheck(): (String) -> Boolean {
+        if (!ProfileMemory.hasPrivateSpaces) return { false }
+        val known = ProfileMemory.get(context).kinds()
+        val unknown by lazy { ProfileMemory.privateCheck(context) }
+        return { key -> serialOf(key)?.let { serial -> known[serial]?.let { it == ProfileKind.PRIVATE } ?: unknown(serial) } == true }
+    }
+
+    /**
+     * Puts what is kept of each app in the file it belongs in, once the profiles are known: an older version kept it all in
+     * [apps], and a profile may turn out to be of another kind. The file that something goes to is on the storage before it
+     * leaves the other one. So a stop in between leaves an app in both, which reads the same, and the next load ends it. Not
+     * on the main thread.
+     */
+    internal fun sortPrivate() {
+        if (!Singleton.inMainProcess) return
+        synchronized(appLock) {
+            val isPrivate = privateCheck()
+            move(apps, privateApps) { isPrivate(it) }
+            move(privateApps, apps) { !isPrivate(it) }
+            writePins(pinned(), isPrivate, atOnce = true)
+        }
+    }
+
+    /** Moves the hidden flags and labels of the apps that [moves] names. */
+    private fun move(from: SharedPreferences, to: SharedPreferences, moves: (String) -> Boolean) {
+        val moving = from.all.filter { (name, v) ->
+            (name.startsWith("hidden:") && v is Boolean || name.startsWith("label:") && v is String) && moves(name.substringAfter(':'))
+        }
+        if (moving.isEmpty()) return
+        val stored = to.edit().apply {
+            for ((name, v) in moving) if (v is Boolean) putBoolean(name, v) else putString(name, v as String)
+        }.commit()
+        if (stored) from.edit(commit = true) { moving.keys.forEach { remove(it) } }
+    }
 
     // ---- favorites ------------------------------------------------------------------------
 
     /** Pinned app keys in the user's order. They show first in the idle suggestion strip. */
-    fun pinned(): List<String> = parsePinned(apps.readOrNull { getString(PINNED, null) })
+    fun pinned(): List<String> = joinPins(parsePinned(pinsIn(apps)), pinsIn(privateApps))
+
+    private fun pinsIn(file: SharedPreferences): String? = file.readOrNull { getString(PINNED, null) }
 
     fun setPinned(key: String, pinned: Boolean) {
-        val list = pinned().filter { it != key }.let { if (pinned) it + key else it }
-        apps.edit { putString(PINNED, formatPinned(list)) }
+        synchronized(appLock) {
+            writePins(pinned().filter { it != key }.let { if (pinned) it + key else it }, privateCheck())
+        }
         _version.update { it + 1 }
+    }
+
+    /**
+     * Makes [pins] the pinned apps, each in its file. What leaves the private file is in the other one first, and the other way
+     * round, so no pin is ever in neither. [atOnce]: each write is on the storage before the next, and one that fails is the last.
+     */
+    private fun writePins(pins: List<String>, isPrivate: (String) -> Boolean, atOnce: Boolean = false) {
+        val before = joinPins(emptyList(), pinsIn(privateApps)).toSet()
+        val (ordinary, private) = splitPins(pins, isPrivate)
+        val steps = listOf(privateApps to splitPins(pins) { it in before || isPrivate(it) }.second, apps to formatPinned(ordinary), privateApps to private)
+        for ((file, text) in steps) {
+            if (text == pinsIn(file).orEmpty()) continue
+            val edit = file.edit().apply { if (text.isEmpty()) remove(PINNED) else putString(PINNED, text) }
+            if (!atOnce) edit.apply() else if (!edit.commit()) return
+        }
     }
 
     fun isPinned(key: String) = key in pinned()
@@ -212,6 +285,25 @@ class AppPrefs private constructor(context: Context) {
             raw?.split('\n')?.filter { it.isNotEmpty() }.orEmpty()
 
         fun formatPinned(keys: List<String>): String = keys.joinToString("\n")
+
+        /**
+         * The pinned apps [keys] without those of a private space, and the text those are kept as: each on a line, with the app
+         * pinned before it after a tab, so that [joinPins] gives the same order again.
+         */
+        internal fun splitPins(keys: List<String>, isPrivate: (String) -> Boolean): Pair<List<String>, String> =
+            keys.filterNot(isPrivate) to
+                keys.indices.filter { isPrivate(keys[it]) }.joinToString("\n") { "${keys[it]}\t${keys.getOrNull(it - 1).orEmpty()}" }
+
+        /** The pinned apps in order, from the two of [splitPins]. One whose place isn't pinned any more is at the end. */
+        internal fun joinPins(ordinary: List<String>, private: String?): List<String> {
+            val places = parsePinned(private).map { it.substringBefore('\t') to it.substringAfter('\t', "") }
+            val all = (ordinary - places.map { it.first }.toSet()).toMutableList()
+            for ((key, before) in places) {
+                val at = all.indexOf(before)
+                all.add(if (before.isEmpty()) 0 else if (at < 0) all.size else at + 1, key)
+            }
+            return all
+        }
 
         private const val LN2 = 0.6931471805599453
         private const val HALF_LIFE_DAYS = 7.0
