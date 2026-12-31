@@ -233,7 +233,7 @@ of Play Console, and put the row back in the table above.
 Ready to paste into Play Console → Grow users → Store presence → Main store listing. It describes
 the Play build: no calls in the log, so they aren't mentioned. The screen lock is, as Play wants for an
 accessibility service (the line under BY TOUCH). Play allows 4000 characters;
-this is 3995. Keep it in step with the app when features change.
+this is 3987. Keep it in step with the app when features change.
 
 Since 5 December 2026 the descriptions present Kolahal as a touch optimized terminal style launcher,
 the short description's words: people care little for the typing (from 24 November to then, "a home
@@ -260,7 +260,8 @@ still held an older text (the opening from before 5 December, five widgets pages
 scripts, 45 shaders), so those changes went in with them.
 The graphics and screenshots were not changed then.
 On 23 December 2026 the lines on plugins and shaders lost their numbers: from 1.16 people get both from
-kolahal-scripts, and none come with the app. Play Console has the older text until this one is pasted.
+kolahal-scripts, and none come with the app. On 31 December 2026 the line on the empty prompt was corrected: most-used and
+pinned apps show there only once that is turned on. Play Console has the older text until this one is pasted.
 
 App name (30 characters at most; this is 27):
 
@@ -301,7 +302,7 @@ BY TOUCH
 BY TYPING
 • The closest match to what you type sits right above your thumb.
 • Instant launch opens an app as soon as the letters match only that app.
-• With an empty prompt, your most-used and pinned apps are one tap away.
+• Your most-used and pinned apps can show above an empty prompt.
 • Aliases for anything you type often, app shortcuts, and every past command one ↑ away.
 
 ALSO IN THE LOG
