@@ -678,7 +678,7 @@ class SettingsScreenTest {
         compose.onNodeWithText(VERSION_TEXT, substring = true).assertExists()
         compose.waitForText("2 reports kept on this phone")
         compose.onNode(hasText("Crash reports") and hasText("2 reports kept on this phone"))
-            .performClick()
+            .performScrollTo().performClick()
         compose.waitForText("second sttest", substring = true)
 
         compose.onNodeWithText("second sttest", substring = true).performClick()
@@ -718,7 +718,7 @@ class SettingsScreenTest {
         compose.onNode(hasScrollToKeyAction()).performScrollToKey("more")
         compose.onNodeWithText("About").performClick()
         compose.onNodeWithText("Source code").assertExists()
-        compose.onNodeWithText("Crash reports").performClick()
+        compose.onNodeWithText("Crash reports").performScrollTo().performClick()
         compose.onNodeWithText("Kept on this phone").assertExists()
         compose.onNodeWithContentDescription("Back").performClick()
         compose.onNodeWithText("Source code").assertExists()
@@ -760,7 +760,7 @@ class SettingsScreenTest {
     @Test
     fun aboutOpensThePrivacyPolicy() = catching(Intent.ACTION_VIEW) { browser ->
         show(ABOUT_PAGE)
-        compose.onNodeWithText("Privacy policy").performClick()
+        compose.onNodeWithText("Privacy policy").performScrollTo().performClick()
         compose.waitUntil(5_000) { browser.intents.isNotEmpty() }
         assertEquals(Links.PRIVACY, browser.intents.single().dataString)
     }
@@ -807,7 +807,7 @@ class SettingsScreenTest {
         show(ABOUT_PAGE)
         compose.waitForText("1 report kept on this phone")
         compose.onNode(hasText("Crash reports") and hasText("1 report kept on this phone"))
-            .performClick()
+            .performScrollTo().performClick()
         compose.waitForText("shared sttest", substring = true)
         compose.onNodeWithText("shared sttest", substring = true).performClick()
 
