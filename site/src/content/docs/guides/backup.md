@@ -198,6 +198,10 @@ can damage one of them. Then:
 - If the phone's storage is full, Kolahal gives up 1 MB that it keeps for this, and then empties its cache, to make room for
   the new database.
 - If you have no backup, run `backup start-over`. Older backups and unused plugin databases are then deleted as usual.
+- The damaged file stays in Kolahal's private storage, also after an import, `backup start-over` or `clear all`. It has what was
+  in the database, such as the log and your notes. It is in no backup file and not in Android's cloud backup, but a transfer
+  to a new phone takes it along. To delete it, export everything first. Then clear Kolahal's storage in Android's settings, or
+  uninstall Kolahal: both delete everything else that Kolahal has too.
 
 ### A safety copy on the phone
 

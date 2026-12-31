@@ -38,6 +38,12 @@ doesn't have the log, feeds, Assistant conversations or the notifications kept f
 note, can stay in a copy for two weeks or longer, until newer copies replace it. The copies are never sent, and are not in the
 backup file, in Android's cloud backup or in a transfer to a new phone.
 
+**A damaged database.** If a fault in the phone's storage [damages Kolahal's database](/guides/backup/#if-kolahals-database-is-damaged),
+Kolahal moves the damaged file aside in its private storage and starts with an empty one. The moved file has what was in the
+database, such as the log and your notes, and it stays there after you import a backup or run `clear all`. It is not in the backup file
+or in Android's cloud backup. A transfer to a new phone takes it along. It is deleted when you clear Kolahal's storage in Android's
+settings or uninstall Kolahal.
+
 **Pictures in the log.** **Save image** in a line's menu puts the picture in your gallery, in `Pictures/Kolahal`, where apps that may
 see your photos can see it. It needs no permission. **Share image** hands the picture to the app you pick. Nothing is saved or shared until you tap one of them.
 
