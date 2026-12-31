@@ -27,7 +27,6 @@ import com.mtwabpin.kolahal.widgets.WidgetBase
 import com.mtwabpin.kolahal.widgets.WidgetLook
 import com.mtwabpin.kolahal.widgets.WidgetSpec
 import com.mtwabpin.kolahal.widgets.WidgetTap
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -64,7 +63,7 @@ class CardFontScaleTest {
         }
     }
 
-    /** The text [words] is on a card, and its line is not cut at the bottom. */
+    /** The text [words] is on a card, and its line is not cut at the bottom. On a narrow card it may still end in "…". */
     private fun whole(words: String) {
         fun nodes() = compose.onAllNodes(hasText(words) and SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult), useUnmergedTree = true)
             .fetchSemanticsNodes()
@@ -73,7 +72,9 @@ class CardFontScaleTest {
             val laid = mutableListOf<TextLayoutResult>()
             node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(laid)
             assertTrue("\"$words\" has no layout", laid.isNotEmpty())
-            assertFalse("\"$words\" is cut: ${laid[0].size.height} px for a line of ${laid[0].multiParagraph.height}", laid[0].didOverflowHeight)
+            val room = laid[0].size.height
+            val line = laid[0].multiParagraph.height
+            assertTrue("\"$words\" is cut: $room px for a line of $line", room >= line)
         }
     }
 

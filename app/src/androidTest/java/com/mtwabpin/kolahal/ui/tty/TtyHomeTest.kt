@@ -798,7 +798,8 @@ class TtyHomeTest {
         val newest = (0 until 80).map { logs.add(LogKind.OUTPUT, "$token $it") }.last()
         val vm = show(style)
         focusByKeys()
-        fun newestShows() = hasTag("line-$newest")
+        // A list keeps a line that went out of view for a while, without placing it.
+        fun newestShows() = compose.onAllNodesWithTag("line-$newest").fetchSemanticsNodes().any { it.layoutInfo.isPlaced }
         fun press(key: Key) = compose.onNodeWithTag("prompt", useUnmergedTree = true).performKeyInput { pressKey(key) }
         fun upAndDown() {
             compose.waitUntil(10_000) { newestShows() }
