@@ -1,0 +1,9 @@
+What's new:
+• Choose how your home pages turn: 16 effects, such as a cube, a book or a ripple. Some need Android 13.
+• Better support for screen readers and hardware keyboards.
+
+Fixed:
+• Words that were hard to read in some themes.
+• Labels on widgets that were cut off with large text.
+• A widget with a moving ring used more battery than it had to.
+• On some phones with Android 11, the home screen could close by itself.
