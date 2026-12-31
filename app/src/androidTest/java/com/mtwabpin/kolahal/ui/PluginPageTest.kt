@@ -50,6 +50,7 @@ import com.mtwabpin.kolahal.ConfigReset
 import com.mtwabpin.kolahal.LogLinesSince
 import com.mtwabpin.kolahal.MainActivity
 import com.mtwabpin.kolahal.PagesWindowClosed
+import com.mtwabpin.kolahal.data.KvStore
 import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogRepository
 import com.mtwabpin.kolahal.data.Script
@@ -87,6 +88,7 @@ import com.mtwabpin.kolahal.ui.widgets.pageCardTag
 import com.mtwabpin.kolahal.ui.widgets.pageSectionRowTag
 import com.mtwabpin.kolahal.ui.widgets.pageSectionTag
 import com.mtwabpin.kolahal.waitUntil
+import com.mtwabpin.kolahal.web.WebData
 import com.mtwabpin.kolahal.widgets.PluginPage
 import com.mtwabpin.kolahal.widgets.WidgetKind
 import com.mtwabpin.kolahal.widgets.WidgetParser
@@ -906,6 +908,16 @@ class PluginPageTest {
             compose.waitForIdle()
             instrumentation.runOnMainSync { pages.onBackPressedDispatcher.onBackPressed() }
             waitUntil("Back leads to it, and it runs", 30_000) { shown(vm) == ("Count 1 Back" to 0) }
+            // What a web card of the page's is still saving as Back comes is there for the run.
+            compose.onNodeWithText("Add one").performClick()
+            waitUntil("the page over it shows again", 30_000) { shown(vm) == ("Added" to 1) }
+            compose.waitForIdle()
+            val script = scripts.byName("ppback")!!
+            instrumentation.runOnMainSync {
+                WebData.order.work("ppback", { Thread.sleep(500); KvStore(context, ScriptRepository.scopeOf(script.id)).set("n", "9") }) {}
+                pages.onBackPressedDispatcher.onBackPressed()
+            }
+            waitUntil("the run waits for it", 30_000) { shown(vm) == ("Count 9 Back" to 0) }
         }
     }
 

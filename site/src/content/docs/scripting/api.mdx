@@ -8369,9 +8369,13 @@ The code in it has:
   but what is above. Keep what must last in [`store`](#storegetkey--storesetkey-value): with `kolahal.set`, or by a run in older versions.
 - **Its plugin's data**, from Kolahal 1.28.0: `kolahal.get`, `kolahal.set` and `kolahal.query` need no touch, no run and no
   permission, and reach only what this plugin stored. Each gives a promise. When something is wrong, it is rejected with an error
-  whose `message` says what. `store` has the same limits as in a run. A query gives up to 10,000 rows and 2 MB, and is stopped after 5
-  seconds. A page can make 100 calls a second and save 120 times a minute, and what it sends in a minute is 8 MB at most. To change
-  the database, use `db.exec` in a run. A page that closes has no time to save, so save as you go.
+  whose `message` says what. `store` has the same limits as in a run. A query gives up to 10,000 rows and 2 MB, and is stopped
+  after 5 seconds. One that can't be stopped, as in a single call of a function on a huge text, ends the page. A page can make 100
+  calls a second and save 120 times a minute, and what it sends in a minute is 8 MB at most. To change the database, use `db.exec`
+  in a run. A page that closes has no time to save, so save as you go.
+- **Save, then run.** The plugin's run finds what the page saved before it, with no `await`: `kolahal.set("answer", "b");
+  kolahal.run("next")`. So does the run of a page's `back`, for what was saved before Back.
+- **Cleared data.** When the user clears or restores what the plugin stored, an open web card loads again.
 - **Links.** A tap on an `https` link opens it outside, as a tap's `url` does, when the plugin has internet access. No other link opens.
 - **Touches.** A tap, a button, a checkbox and a slider work. A drag scrolls the page, or turns to the previous or next one,
   unless it starts on something that scrolls sideways, on a slider, or on an element whose CSS says `touch-action: none` (every drag is
@@ -8481,8 +8485,9 @@ An item:
 - With `done` on any item, every item has a ring, an empty one where `done` is left out, and each section says how many of its
   items are done: "3 of 6". Without `done` on any, there are no rings and no counts, as in a recipe book.
 - When a run changes `done`, the ring moves to its new value.
-- More sections or items than fit are an error, and so is a second `now`. A page is at most 64 KB, which long texts reach
-  before 600 items do.
+- More sections or items than fit are an error, and so is a second `now`. A page is at most 64 KB, so 600 items fit
+  when the `title`, the `detail` and the tap's `args` of each are about 35 characters together, and 300 when they are about 140.
+  A letter outside English takes the room of two or three.
 - `title` and `detail` keep the styles and tags that a list's row keeps. The card takes no `size`, `title`, `tap` or other
   field: the page's title names it.
 

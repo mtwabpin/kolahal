@@ -7,6 +7,10 @@ import com.mtwabpin.kolahal.data.Script
 import com.mtwabpin.kolahal.data.ScriptRepository
 import com.mtwabpin.kolahal.data.StyledText
 import com.mtwabpin.kolahal.data.takeWhole
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 
 /**
  * What a plugin keeps: its store ([com.mtwabpin.kolahal.data.Stores.SCRIPT_PREFIX], "script:<id>"),
@@ -133,12 +137,12 @@ object PluginData {
 
     /**
      * Clears what [script] keeps, and returns what it held, for [restore]. Off the main thread. Throws, with nothing
-     * cleared, when a run of the plugin keeps the database for longer than this waits.
+     * cleared, when a run of the plugin keeps the database for longer than this waits. [deleted]: the plugin goes with it.
      */
-    fun clear(context: Context, script: Script): Kept {
+    fun clear(context: Context, script: Script, deleted: Boolean = false): Kept {
         // The database first: it is the one that can be in use.
         val database = PluginDb.clear(context, script.id)
-        return Kept(store(context, script).takeAll(), database)
+        return Kept(store(context, script).takeAll(), database).also { if (!deleted) changed(script) }
     }
 
     /** Puts back exactly [kept], what [clear] returned: what the plugin kept since goes. Off the main thread. Throws as [clear] does. */
@@ -146,7 +150,22 @@ object PluginData {
         if (kept.database == null) PluginDb.delete(context, script.id)
         else if (!PluginDb.restore(context, script.id, kept.database)) throw java.io.IOException("The database of ${script.name} is no longer kept")
         store(context, script).replaceAll(kept.store)
+        changed(script)
     }
+
+    private val _replaced = MutableStateFlow(emptyMap<String, Int>())
+
+    /**
+     * How often what each plugin keeps was cleared or put back in this process, by its name: a web card's page made before
+     * shows what is gone, and would save it again. All of it happens in the main process, where the cards are. With a plugin
+     * that is deleted nothing is counted: a page still open then keeps what it shows ([PluginPack.versions]).
+     */
+    val replaced: StateFlow<Map<String, Int>> = _replaced.asStateFlow()
+
+    fun replaced(plugin: String): Int = _replaced.value[plugin] ?: 0
+
+    /** What [script] keeps isn't what it was: cleared, put back or restored. */
+    fun changed(script: Script) = _replaced.update { it + (script.name to (it[script.name] ?: 0) + 1) }
 
     /** The summary of a store that holds nothing. */
     const val NONE = "None"

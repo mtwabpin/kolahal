@@ -6,8 +6,8 @@ import com.mtwabpin.kolahal.script.Json
 import com.mtwabpin.kolahal.script.RunDb
 
 /**
- * What a page asks of its plugin's data. Each gets one [WebAnswer], from home ([WebData]). Pure, with [WebLimits], so JVM
- * tests cover it.
+ * What a page asks of its plugin's data. Each gets one [WebAnswer]: from home ([WebData]), or for a query from the page's own
+ * process ([WebQueries]). Pure, with [WebLimits], so JVM tests cover it.
  */
 internal sealed interface WebAsk {
     /** `kolahal.get(key)`. */

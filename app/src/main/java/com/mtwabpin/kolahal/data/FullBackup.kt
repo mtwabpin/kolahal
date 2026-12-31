@@ -22,6 +22,7 @@ import com.mtwabpin.kolahal.data.FullBackup.exportPrefs
 import com.mtwabpin.kolahal.data.FullBackup.importPrefs
 import com.mtwabpin.kolahal.feeds.FeedDb
 import com.mtwabpin.kolahal.script.HostApi
+import com.mtwabpin.kolahal.script.PluginData
 import com.mtwabpin.kolahal.script.ScriptOptions
 import com.mtwabpin.kolahal.widgets.WidgetRef
 import java.io.IOException
@@ -302,6 +303,7 @@ object FullBackup {
                 .filterNot { (k, _) -> k.startsWith(HostApi.HTTP_CACHE) }.toMap()
             val fits = KvStore.fitting(stored)
             KvStore(context, ScriptRepository.scopeOf(script.id)).replaceAll(fits)
+            PluginData.changed(script)
             if (fits.size < stored.size) skipped += "${stored.size - fits.size} of the values plugin $name stored"
         }
     }

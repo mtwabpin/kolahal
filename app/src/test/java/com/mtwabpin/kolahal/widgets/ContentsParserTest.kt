@@ -61,6 +61,16 @@ class ContentsParserTest {
         assertEquals(page, PageJson.decode(PageJson.encode(page)))
     }
 
+    /** As many items as a card may have fit into a page with a short text each: 35 characters of title, detail and args. */
+    @Test
+    fun sixHundredItemsFitIntoAPage() {
+        val items = Array(60) { item("Fourteen chars", "detail" to "Twelve chars", "done" to 0.45, "tap" to mapOf("args" to "lesson 12", "page" to "plugin")) }
+        val page = page(contents(*Array(10) { section(*items, title = "Section $it") }))
+        val stored = PageJson.encode(page)
+        assertTrue("${stored.length}", stored.toByteArray().size <= PageParser.MAX_BYTES)
+        assertEquals(page, PageJson.decode(stored))
+    }
+
     @Test
     fun doneIsHeldFromZeroToOne() {
         fun done(v: Any?) = parse(contents(section(item("a", "done" to v)))).sections[0].items[0].done

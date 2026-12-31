@@ -1,6 +1,7 @@
 // REVIEWED: no
 package com.mtwabpin.kolahal.web
 
+import android.app.ActivityManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -10,6 +11,7 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.Messenger
+import android.os.Process
 import android.os.SystemClock
 import androidx.annotation.VisibleForTesting
 
@@ -39,8 +41,11 @@ internal object WebHold {
         /** Close the page: it was away too long, or too many are. */
         fun close()
 
-        /** The process ended, and the page with it. */
-        fun stopped()
+        /** The process ended, and the page with it. [again]: for a query of another page's, so this one may load again at once. */
+        fun stopped(again: Boolean = false)
+
+        /** The process is about to be ended for a query of this page's ([watch]). */
+        fun tooLong()
     }
 
     enum class Level { NONE, AWAY, FRONT }
@@ -79,6 +84,12 @@ internal object WebHold {
         kept.due(now(), longestMs).forEach { it.close() }
         next()
     }
+
+    /** What ends the process for each query that goes on in it, by the query's number. */
+    private val watches = HashMap<Int, Runnable>()
+
+    /** The cards whose query the process is being ended for. */
+    private val blamed = HashSet<Card>()
 
     private var tie: Tie? = null
     private var service: Messenger? = null
@@ -134,15 +145,43 @@ internal object WebHold {
         if (!settle(context.applicationContext)) endStay()
     }
 
+    /**
+     * The page of [card] has the query [number] going on in the process. If it still does [at] that time
+     * ([SystemClock.uptimeMillis]), when it should long have stopped, nothing but the end of the process stops it. Then that page
+     * says so, and the others load again. It holds also once the page is gone, as the query goes on without it.
+     */
+    fun watch(context: Context, card: Card, number: Int, at: Long) {
+        val late = Runnable {
+            watches -= number
+            blamed += card
+            card.tooLong()
+            kill(context)
+        }
+        watches[number] = late
+        main.postAtTime(late, at)
+    }
+
+    /** The query [number] is over. */
+    fun ended(number: Int) {
+        watches.remove(number)?.let(main::removeCallbacks)
+    }
+
+    /** Ends the process, which may be too busy to do so itself. [lost] follows once Android says that it is gone. */
+    fun kill(context: Context) {
+        context.getSystemService(ActivityManager::class.java).runningAppProcesses.orEmpty()
+            .firstOrNull { it.processName.endsWith(":web") }?.let { Process.killProcess(it.pid) }
+    }
+
     /** The process ended, or can't be reached: every page is gone, and home lets go, or Android would start it again for nothing. */
     fun lost() {
         val all = inFront + kept.pages
+        val by = blamed.toSet()
         inFront.clear()
         kept.pages.forEach { kept.back(it) }
         endStay()
         next()
         letGo()
-        all.forEach { it.stopped() }
+        all.forEach { it.stopped(again = by.isNotEmpty() && it !in by) }
     }
 
     private fun stay(ms: Long) {
@@ -188,6 +227,10 @@ internal object WebHold {
     }
 
     private fun letGo() {
+        // The queries in it end with it.
+        watches.values.forEach(main::removeCallbacks)
+        watches.clear()
+        blamed.clear()
         tie?.unbind()
         tie = null
         service = null

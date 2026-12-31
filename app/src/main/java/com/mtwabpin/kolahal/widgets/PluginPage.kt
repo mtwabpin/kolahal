@@ -321,7 +321,7 @@ object PageParser {
 /**
  * A [PluginPage] as text, for the run to hand it to the main process: `{ title, subtitle, cards,
  * buttons, refresh, back, staleAfter, previous, next, views, pager, main }`, each card `{ size, spec }` with its spec as
- * [WidgetJson] stores it, the buttons as a buttons widget's stored form, previous and next each
+ * [WidgetJson] stores it, an object and not a text, the buttons as a buttons widget's stored form, previous and next each
  * `{ label, args }`, and each view `{ label, args, on }`. [decode] reads it back, and never throws.
  */
 object PageJson {
@@ -329,8 +329,8 @@ object PageJson {
         linkedMapOf<String, Any?>(
             "title" to page.title,
             "subtitle" to page.subtitle,
-            "cards" to page.cards.map { linkedMapOf("size" to it.size.id, "spec" to WidgetJson.encode(it.spec)) },
-            "buttons" to page.buttons.takeIf { it.isNotEmpty() }?.let { WidgetJson.encode(WidgetSpec.Buttons(WidgetBase(), it)) },
+            "cards" to page.cards.map { linkedMapOf("size" to it.size.id, "spec" to WidgetJson.stored(it.spec)) },
+            "buttons" to page.buttons.takeIf { it.isNotEmpty() }?.let { WidgetJson.stored(WidgetSpec.Buttons(WidgetBase(), it)) },
             "refresh" to page.refresh,
             "back" to page.back,
             "staleAfter" to page.staleAfter,
@@ -368,9 +368,9 @@ object PageJson {
             val cards = (map["cards"] as? List<*>)?.map { c ->
                 val card = c as? Map<*, *> ?: return null
                 val size = PageParser.SIZES.firstOrNull { it.id == card["size"] } ?: return null
-                PageCard(WidgetJson.decode(card["spec"] as? String, page = true) ?: return null, size)
+                PageCard(WidgetJson.read(card["spec"], page = true) ?: return null, size)
             } ?: return null
-            val buttons = (map["buttons"] as? String)?.let { (WidgetJson.decode(it) as? WidgetSpec.Buttons)?.items ?: return null }
+            val buttons = map["buttons"]?.let { (WidgetJson.read(it) as? WidgetSpec.Buttons)?.items ?: return null }
             val refresh = map["refresh"]?.let { it as? String ?: return null }
             val back = map["back"]?.let { it as? String ?: return null }
             val staleAfter = map["staleAfter"]?.let { (it as? Number)?.toInt() ?: return null }

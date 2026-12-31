@@ -924,6 +924,20 @@ object WidgetJson {
         return runCatching { Json.stringify(toMap(spec)) }.getOrDefault("")
     }
 
+    /** [spec] as [encode] writes it, for JSON that holds more than one: as text inside other JSON each quote would take two bytes. "" where that gives "". */
+    fun stored(spec: WidgetSpec): Any = if (kindOf(spec).script) runCatching { toMap(spec) }.getOrDefault("") else ""
+
+    /** What [stored] gave, read back as [decode] reads it. Also a text of [encode]'s, which a page kept over an update from before 1.28.0 holds. */
+    fun read(stored: Any?, page: Boolean = false): WidgetSpec? = when (stored) {
+        is String -> decode(stored, page)
+        is Map<*, *> -> try {
+            fromMap(stored, page)
+        } catch (_: Throwable) {
+            null
+        }
+        else -> null
+    }
+
     /**
      * The description stored as [text]. Null for anything that isn't one: it never throws. With [page],
      * a card of a plugin's page ([PageJson]): a list keeps [WidgetParser.MAX_PAGE_ITEMS] rows there.

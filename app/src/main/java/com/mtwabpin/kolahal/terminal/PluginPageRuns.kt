@@ -16,6 +16,7 @@ import com.mtwabpin.kolahal.script.ScriptAccess
 import com.mtwabpin.kolahal.script.ScriptMeta
 import com.mtwabpin.kolahal.script.ScriptScheduler
 import com.mtwabpin.kolahal.script.ScriptWorker
+import com.mtwabpin.kolahal.web.WebData
 import com.mtwabpin.kolahal.widgets.PageJson
 import com.mtwabpin.kolahal.widgets.PageParser
 import com.mtwabpin.kolahal.widgets.PluginPage
@@ -208,8 +209,9 @@ class PluginPageRuns(
      * Back on the plugin page of [state]. The runs it waits for go on, but their page doesn't open
      * afterwards: you left it. With a page under it ([PluginPageState.under]), that page shows again
      * as it was, with no run; one with a `back` runs that ([PluginPage.backTap]), and an old one with a refresh runs it once, as a
-     * page whose window comes back does ([PageAge.due]). Without one it returns true: the window is to close. Back on a page that
-     * is going out (one opened over it is coming in) does nothing: the page on top has its own Back.
+     * page whose window comes back does ([PageAge.due]). That run finds what a web card's page saved just before Back ([WebData.order]).
+     * Without a page under it, it returns true: the window is to close. Back on a page that is going out (one opened over it is coming
+     * in) does nothing: the page on top has its own Back.
      */
     fun left(state: PluginPageState): Boolean {
         val top = page(state.script)
@@ -218,7 +220,9 @@ class PluginPageRuns(
         val below = top?.let(PluginPageStack::pop) ?: return true
         change(below)
         val shown = below.page
-        (shown?.backTap ?: shown?.refreshTap?.takeIf { PageAge.due(below, System.currentTimeMillis()) })?.let { tap(below, it) }
+        val tap = shown?.backTap ?: shown?.refreshTap?.takeIf { PageAge.due(below, System.currentTimeMillis()) } ?: return false
+        // With no gate, as Back is no quick second tap.
+        WebData.order.after(state.script, SAVED_MS) { if (PluginPageStack.onTop(page(state.script), below)) start(below, tap) }
         return false
     }
 
@@ -309,24 +313,26 @@ class PluginPageRuns(
             return
         }
         if (tap.toPage && onTop) return opened(state, args, tap.label)
-        val start = { to: String? ->
-            val here = PluginPageStack.onTop(page(state.script), state)
-            ready -= state.script
-            val id = newRun()
-            started(state.script, id, shows = here, turn = state.turn, to = to)
-            run(state.script, args, PluginPages.event(tap.label, state.widget), id)
-        }
         // Previous, next and views say where to go: a second tap while the first one's run is on asks for
         // the same page. Run later, it would bring that page back over the one you went on to.
         if (state.page?.turnsWith(tap) == true) {
-            if (!waits.turning(state.script, args)) start(args)
+            if (!waits.turning(state.script, args)) start(state, tap, to = args)
             return
         }
         // Quick taps count, as a card's do: a second one within the gate's 2 seconds waits and runs when
         // they are over (two quick taps on a counter's Add one add two), and a third is dropped. A tap
         // that waited still runs if its page went meanwhile (Back, a page opened over it): it does what
         // it does, but its page doesn't show where you are now.
-        taps.runOrWait("page:${state.script}:$args") { start(null) }
+        taps.runOrWait("page:${state.script}:$args") { start(state, tap) }
+    }
+
+    /** Starts the run of [tap] on the page of [state], which waits for it if it still shows. [to]: as [started] takes it. */
+    private fun start(state: PluginPageState, tap: WidgetTap, to: String? = null) {
+        val here = PluginPageStack.onTop(page(state.script), state)
+        ready -= state.script
+        val id = newRun()
+        started(state.script, id, shows = here, turn = state.turn, to = to)
+        run(state.script, tap.args.orEmpty(), PluginPages.event(tap.label, state.widget), id)
     }
 
     /**
@@ -467,6 +473,9 @@ class PluginPageRuns(
          * start. Then a run whose end never came is waited for no more ([PageWaits]).
          */
         const val RUN_LIMIT_MS = ScriptWorker.MAX_TIMEOUT_MS + 30_000
+
+        /** How long the run of Back waits at most for what the plugin's web cards are saving. */
+        private const val SAVED_MS = 1_000L
 
         /**
          * An id for a run that a page waits for, also one a card or a form starts. It is never used again, also after

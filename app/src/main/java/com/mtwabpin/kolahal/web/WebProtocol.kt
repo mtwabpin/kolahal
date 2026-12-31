@@ -41,6 +41,9 @@ internal object WebProtocol {
     /** What the page asked for as [NUMBER] ([ASK]): the value, or with [OK] false why not, as JSON in [MEMORY]. */
     const val ANSWER = 20
 
+    /** The query that the page asked for as [NUMBER] may run: on the database of the plugin [ID], [UNTIL] that time ([android.os.SystemClock.uptimeMillis]) at the latest. */
+    const val QUERY = 21
+
     // From the service.
 
     /** The [SURFACE] to show. */
@@ -70,6 +73,9 @@ internal object WebProtocol {
     /** The page asks for something of its plugin's data: its message as it came, in [MEMORY], and a [NUMBER] for the [ANSWER]. */
     const val ASK = 19
 
+    /** Nothing of the query [NUMBER] goes on any more ([QUERY]). Also from a page that is closed. */
+    const val ENDED = 22
+
     const val PLUGIN = "plugin"
     const val FILE = "file"
     const val HTML = "html"
@@ -95,6 +101,8 @@ internal object WebProtocol {
     const val NUMBER = "number"
     const val OK = "ok"
     const val MEMORY = "memory"
+    const val ID = "id"
+    const val UNTIL = "until"
 
     /** Sends [what] to [to], with what [fill] puts in. False when the other side is gone. */
     fun send(to: Messenger, what: Int, from: Messenger? = null, fill: Bundle.() -> Unit = {}): Boolean = try {

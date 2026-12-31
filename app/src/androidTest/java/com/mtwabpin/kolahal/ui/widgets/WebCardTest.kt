@@ -49,6 +49,7 @@ import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.data.ScriptRepository
 import com.mtwabpin.kolahal.eventually
 import com.mtwabpin.kolahal.script.HostApi
+import com.mtwabpin.kolahal.script.PluginData
 import com.mtwabpin.kolahal.script.PluginDb
 import com.mtwabpin.kolahal.script.PluginPack
 import com.mtwabpin.kolahal.script.RunDb
@@ -104,6 +105,9 @@ class WebCardTest {
     private val http get() = "127.0.0.1:${tcp.localPort}"
 
     private val taps = mutableListOf<WidgetTap>()
+
+    /** What else a tap of [show]'s card does. */
+    private var tapped: () -> Unit = {}
     private lateinit var area: WebArea
     private var plugin by mutableStateOf(PLUGIN)
     private var spec by mutableStateOf(WidgetSpec.Web(WidgetBase(), "words", html = "<p>Hi</p>"))
@@ -137,7 +141,7 @@ class WebCardTest {
         compose.setContent {
             KolahalTheme {
                 GuiTheme {
-                    area = rememberWebArea(spec, plugin) { taps += it }
+                    area = rememberWebArea(spec, plugin) { taps += it; tapped() }
                     CompositionLocalProvider(LocalOnPage provides true, LocalWebArea provides area) {
                         Box(Modifier.width(360.dp)) {
                             WidgetCard(title = "", height = area.heightDp.dp, spec = spec, note = null, description = "words")
@@ -518,12 +522,12 @@ class WebCardTest {
         run(script, "db.exec('CREATE TABLE t (n)') db.exec('INSERT INTO t VALUES (1)')")
         val out = gives(
             script,
-            "const said=[];for(const sql of ['SELECT * FROM nothing','DELETE FROM t','INSERT INTO t VALUES (2) RETURNING n','DROP TABLE t'," +
+            "const said=[];for(const sql of ['SELECT * FROM nowhere','DELETE FROM t','INSERT INTO t VALUES (2) RETURNING n','DROP TABLE t'," +
                     "\"ATTACH 'a.db' AS a\",'SELECT ?','SELECT 9223372036854775807 AS n'])" +
                     "try{await kolahal.query(sql);said.push('it ran')}catch(e){said.push(e.message.split('\\n')[0])}return said.join('|')",
         )
         assertEquals(
-            "no such table: nothing|kolahal.query only reads|kolahal.query only reads|kolahal.query only reads|SQL can't start with attach|The SQL has 1 ?, and got 0 values|" +
+            "no such table: nowhere|kolahal.query only reads|kolahal.query only reads|kolahal.query only reads|ATTACH can't be used here|The SQL has 1 ?, and got 0 values|" +
                     "n has a number too large for JavaScript",
             out,
         )
@@ -567,6 +571,126 @@ class WebCardTest {
             ),
         )
         assertEquals(WebArea.State.SHOWN, state())
+    }
+
+    /** Reading and saving don't wait for a query of the same page. */
+    @Test
+    fun aSlowQueryKeepsNothingElseWaiting() {
+        val script = plugin()
+        assertEquals(
+            "b first",
+            gives(
+                script,
+                "const slow=kolahal.query('$SLOW').catch(()=>'query');await kolahal.set('a','b');const a=await kolahal.get('a');" +
+                        "return a+' '+(await Promise.race([slow,kolahal.get('a').then(()=>'first')]))",
+            ),
+        )
+    }
+
+    /**
+     * SQLite can't be stopped within one call of a function. The page hears that it took too long, its process is ended, and
+     * its card says that it stopped. The page beside it loads again, and the database is free.
+     */
+    @Test
+    fun aQueryThatNothingStopsEndsItsProcess() {
+        val script = plugin()
+        run(script, "db.exec('CREATE TABLE t (n)')")
+        showCards(mapOf(
+            PLUGIN to web("<script>document.body.style.height='100px';addEventListener('click',()=>{document.body.style.height='101px';if(kolahal.data)" +
+                    "kolahal.query(\"$ENDLESS\").catch(e=>kolahal.set('out',e.message))})</script>").copy(data = "true"),
+            OTHER to PAGE,
+        ))
+        tapUntilTaller(OTHER, 1)
+        val first = process()
+        tapUntilTaller(PLUGIN, 0)
+        compose.waitFor("the page never stopped", 20_000) { stateOf(PLUGIN) == WebArea.State.STOPPED }
+        assertEquals("The statement took too long", store(script).get("out"))
+        waitForReload(OTHER)
+        assertNotEquals("the query goes on", first, process())
+        assertEquals("it loads again by itself", WebArea.State.STOPPED, stateOf(PLUGIN))
+        PluginDb.clear(compose.activity, script.id)
+    }
+
+    /** Its page is gone before anybody knows how long the query takes: the process still ends for it. */
+    @Test
+    fun aQueryThatNothingStopsEndsAfterItsPage() {
+        plugin()
+        showCards(mapOf(
+            OTHER to PAGE,
+            PLUGIN to web("<script>document.body.style.height='100px';addEventListener('click',()=>{document.body.style.height='101px';kolahal.query(\"$ENDLESS\")})</script>"),
+        ))
+        tapUntilTaller(OTHER, 0)
+        val first = process()
+        tapUntilTaller(PLUGIN, 1)
+        compose.runOnUiThread { cards = cards - PLUGIN }
+        compose.waitFor("the query goes on", 20_000) { process() != first }
+        waitForReload(OTHER)
+    }
+
+    /** A run that the page asks for right after it saved finds what it saved, also with a query of the page's under way. */
+    @Test
+    fun aRunComesAfterWhatWasSavedBeforeIt() {
+        val script = plugin()
+        val found = mutableListOf<String?>()
+        tapped = { found += store(script).get("answer") }
+        show(
+            "<button style=\"width:100%;height:300px\" onclick=\"kolahal.query('$SLOW').catch(()=>0);for(let i=0;i<20;i++)kolahal.set('answer','a'.repeat(1e5));" +
+                    "kolahal.set('answer','b');kolahal.run('next')\">Next</button>",
+        )
+        waitForHeight(300)
+        assertTrue("the page takes no taps", eventually(10_000) {
+            touch()
+            eventually(1_000) { compose.runOnUiThread { taps.isNotEmpty() } }
+        })
+        assertEquals("b", compose.runOnUiThread { found.first() })
+    }
+
+    /** Switched off while its page is open: the page hears so, and nothing is saved. */
+    @Test
+    fun aPluginThatIsOffHasNoData() {
+        val script = plugin()
+        scripts.setEnabled(script.id, false)
+        assertFalse(scripts.isOn(script.id))
+        show(
+            "<script>document.body.style.height='300px';(async()=>{const said=[];" +
+                    "for(const f of [()=>kolahal.get('a'),()=>kolahal.set('a','b'),()=>kolahal.query('SELECT 1')])try{await f()}catch(e){said.push(e.message)}" +
+                    "document.body.style.height=said.filter(s=>s==='This plugin is off').length+400+'px'})()</script>",
+        )
+        waitForHeight(403)
+        assertEquals(emptyMap<String, String>(), store(script).all())
+    }
+
+    /** What the plugin keeps was cleared, and put back: the open page loads again each time, and saves nothing of before. */
+    @Test
+    fun aPageLoadsAgainOnceItsDataIsCleared() {
+        val script = plugin()
+        store(script).set("n", "7")
+        show("<script>(async()=>{document.body.style.height=(300+Number(await kolahal.get('n')))+'px'})()</script>")
+        waitForHeight(307)
+        val before = compose.runOnUiThread { area }
+        val kept = PluginData.clear(compose.activity, script)
+        waitForHeight(300)
+        assertNotEquals(before, compose.runOnUiThread { area })
+        PluginData.restore(compose.activity, script, kept)
+        waitForHeight(307)
+    }
+
+    /** One that was away meanwhile saves nothing as it comes back, before its card makes another. */
+    @Test
+    fun aPageAwayDoesntSaveOverClearedData() {
+        val script = plugin()
+        store(script).set("n", "7")
+        // What it has from before is what it saves: the page made after it has nothing.
+        show(
+            "<script>let n;kolahal.get('n').then(v=>{n=v;document.body.style.height='300px'});" +
+                    "document.addEventListener('visibilitychange',()=>{if(!document.hidden)kolahal.set('n',n)})</script>",
+        )
+        waitForHeight(300)
+        goAway()
+        PluginData.clear(compose.activity, script)
+        comeBack()
+        waitForReturn(300)
+        stays("the page from before saved") { store(script).get("n") == null }
     }
 
     /** Past its saves for a minute a page hears so, and goes on. Reading still works. */
@@ -1207,6 +1331,12 @@ class WebCardTest {
     private companion object {
         const val PLUGIN = "zz-web"
         const val OTHER = "zz-web-other"
+
+        /** A query without an end, which SQLite can stop. */
+        const val SLOW = "WITH RECURSIVE c(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM c) SELECT count(*) AS n FROM c"
+
+        /** A query of hours, all of it in one call of a function, which nothing stops. */
+        const val ENDLESS = "SELECT instr(printf('%.100000000c','a'), printf('%.50000000c','a')||'b') AS n"
 
         private fun web(html: String) = WidgetSpec.Web(WidgetBase(), "words", html = "<style>body{padding:0}</style><body>$html")
 

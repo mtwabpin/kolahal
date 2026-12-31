@@ -1,0 +1,60 @@
+// REVIEWED: no
+package com.mtwabpin.kolahal.web
+
+import android.content.Context
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import com.mtwabpin.kolahal.script.RunDb
+import java.util.concurrent.Executors
+import kotlin.concurrent.thread
+
+/**
+ * `kolahal.query` of one page, in the `:web` process: SQLite can't be stopped within one call of a function, which can take
+ * hours or all memory there is. Home may end this process for it ([WebHold.watch]), and not itself.
+ * - Home says when a query may run, and on the database of which plugin ([id]): it has looked then whether the plugin is
+ *   there and on ([WebData]). It lets one run at a time.
+ * - The connection is the page's own and can only read ([RunDb]). In WAL mode a reader and a run that writes don't wait for
+ *   each other. What keeps the file from a backup meanwhile holds between processes, and goes with this one.
+ *
+ * [done] gets the answer to a query, and [ended] hears that nothing of it goes on any more. That can be later: a statement
+ * that doesn't stop goes on after its answer. Both come on the main thread, also after [close].
+ */
+internal class WebQueries(context: Context, id: Long, private val done: (Int, WebAnswer) -> Unit, private val ended: (Int) -> Unit) {
+    private val main = Handler(Looper.getMainLooper())
+    private val worker = Executors.newSingleThreadExecutor { work -> Thread(work, "web-query").apply { isDaemon = true } }
+
+    /** When the query at hand has to be over, on the clock of [SystemClock.uptimeMillis]. */
+    @Volatile
+    private var until = 0L
+    private val db = RunDb(context, id, exists = { true }, remaining = ::remaining, readOnly = true)
+
+    private fun remaining(): Long =
+        (until - SystemClock.uptimeMillis()).takeIf { it > 0 } ?: throw IllegalStateException("The statement took too long")
+
+    /** Runs [query], which home knows by [number], [until] that time at the latest. */
+    fun run(number: Int, query: WebAsk.Query, until: Long) = worker.execute {
+        this.until = until
+        val answer = try {
+            WebAnswer.rows(db.query(query.sql, query.values, pad = false))
+        } catch (e: Exception) {
+            WebAnswer.refused(e.message ?: "The call failed")
+        } catch (_: OutOfMemoryError) {
+            WebAnswer.refused("There isn't enough memory for this call")
+        }
+        main.post { done(number, answer) }
+        while (db.busy) Thread.sleep(STEP_MS)
+        main.post { ended(number) }
+    }
+
+    /** The page is gone. */
+    fun close() {
+        worker.shutdown()
+        // It waits for a statement to stop, which the main thread mustn't.
+        thread(name = "web-query-end") { db.close() }
+    }
+
+    private companion object {
+        const val STEP_MS = 50L
+    }
+}

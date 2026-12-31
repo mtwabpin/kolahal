@@ -122,6 +122,11 @@ class ScriptRepository private constructor(private val context: Context) {
         if (c.moveToFirst()) c.getLong(0) else null
     }
 
+    /** Whether the script [id] is there and on. */
+    fun isOn(id: Long): Boolean = db.readableDatabase.rawQuery("SELECT enabled FROM scripts WHERE id = ?", arrayOf(id.toString())).use { c ->
+        c.moveToFirst() && c.getInt(0) != 0
+    }
+
     /** [s] with the texts of its web files ([Script.web]). Those of [had], as it was read before, are taken when they are the same. */
     fun withWeb(s: Script, had: Script? = null): Script = when {
         s.webSums.isEmpty() -> s
@@ -901,7 +906,7 @@ class ScriptRepository private constructor(private val context: Context) {
         // No timer starts it from here on.
         ScriptScheduler.cancel(context, id)
         val data = try {
-            PluginData.clear(context, s)
+            PluginData.clear(context, s, deleted = true)
         } catch (_: IOException) {
             delete(id)
             turnOffRules(s, rulesOff)

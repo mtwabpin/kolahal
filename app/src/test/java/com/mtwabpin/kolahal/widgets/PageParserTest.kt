@@ -1,6 +1,7 @@
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
+import com.mtwabpin.kolahal.script.Json
 import com.mtwabpin.kolahal.script.ScriptMeta
 import com.mtwabpin.kolahal.terminal.PluginPageRuns
 import org.junit.Assert.assertEquals
@@ -406,6 +407,23 @@ class PageParserTest {
         assertNull(PageJson.decode("{}"))
         assertNull(PageJson.decode("not json"))
         assertNull(PageJson.decode(null))
+    }
+
+    /** Before 1.28.0 each card was stored as text in the page's own: a page kept over the update has it so. */
+    @Test
+    fun aPageStoredBeforeReadsBackToo() {
+        val page = parse(mapOf("title" to "Mood", "cards" to listOf(dots, stat), "buttons" to listOf(mapOf("label" to "Set a day", "args" to "set"))))
+        val stored = PageJson.encode(page)
+        assertTrue(stored, "\\\"" !in stored)
+        val before = Json.stringify(
+            mapOf(
+                "title" to page.title,
+                "cards" to page.cards.map { mapOf("size" to it.size.id, "spec" to WidgetJson.encode(it.spec)) },
+                "buttons" to WidgetJson.encode(WidgetSpec.Buttons(WidgetBase(), page.buttons)),
+            )
+        )
+        assertEquals(page, PageJson.decode(before))
+        assertNull(PageJson.decode(before.replace("\"buttons\":\"", "\"buttons\":\"x")))
     }
 
     @Test

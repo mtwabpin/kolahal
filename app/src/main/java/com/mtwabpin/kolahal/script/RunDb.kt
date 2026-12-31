@@ -41,7 +41,7 @@ import java.util.concurrent.TimeoutException
  * [id]: the plugin, or [PluginDb.PROMPT]. [exists]: whether the plugin is still there. [remaining]: the time left in the
  * run, which throws when there is none.
  *
- * [readOnly]: not a run's, but for what the page of a web card asks ([com.mtwabpin.kolahal.web.WebData]): only [query],
+ * [readOnly]: not a run's, but for what the page of a web card asks ([com.mtwabpin.kolahal.web.WebQueries]): only [query],
  * only to read, and fewer MB of rows.
  */
 internal class RunDb(
@@ -84,6 +84,9 @@ internal class RunDb(
     @Volatile
     var inTransaction = false
         private set
+
+    /** Whether a statement goes on, also one that its call doesn't wait for any more: some can't be stopped. */
+    val busy: Boolean get() = signal != null
 
     /** Why the open transaction can't go on, once a failure in it has undone it. */
     private var undone: String? = null

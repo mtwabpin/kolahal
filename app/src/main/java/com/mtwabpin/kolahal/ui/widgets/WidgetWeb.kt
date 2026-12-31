@@ -1,7 +1,6 @@
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
-import android.app.ActivityManager
 import android.content.Context
 import android.os.Build
 import android.os.Bundle
@@ -9,9 +8,8 @@ import android.os.Handler
 import android.os.Looper
 import android.os.Message
 import android.os.Messenger
-import android.os.Process
 import android.os.SharedMemory
-import android.system.ErrnoException
+import android.os.SystemClock
 import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.SurfaceControlViewHost
@@ -67,9 +65,9 @@ import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogKind
 import com.mtwabpin.kolahal.data.LogRepository
 import com.mtwabpin.kolahal.data.StyledText
+import com.mtwabpin.kolahal.script.PluginData
 import com.mtwabpin.kolahal.script.PluginPack
 import com.mtwabpin.kolahal.ui.home.colorOf
-import com.mtwabpin.kolahal.web.WebAnswer
 import com.mtwabpin.kolahal.web.WebCardService
 import com.mtwabpin.kolahal.web.WebData
 import com.mtwabpin.kolahal.web.WebDrags
@@ -99,12 +97,15 @@ internal const val WEB_AGAIN_TAG = "web-again"
  * - One that stops while its card is on the screen doesn't load again by itself: it could do the same each time. The card
  *   waits for Load again. Only one that another page took along does ([WebProtocol.AGAIN]).
  * - The page ends as its card goes.
- * - What it asks of its plugin's data is answered by [WebData], for [plugin] alone.
+ * - What it asks of its plugin's data is answered by [WebData], for [plugin] alone. A query of its that nothing stops ends the
+ *   process ([WebHold.watch]), and the card then says that the page stopped.
  */
 internal class WebArea(
     private val context: Context,
     private val plugin: String,
     private val spec: WidgetSpec.Web,
+    /** [PluginData.replaced] as the page was made. */
+    private val replaced: Int,
 ) : WebHold.Card {
     enum class State { LOADING, SHOWN, STOPPED, ABSENT }
 
@@ -168,8 +169,7 @@ internal class WebArea(
         val answered = placed
         if (answered) send(WebProtocol.CLOSE)
         stopped()
-        if (!answered) context.getSystemService(ActivityManager::class.java).runningAppProcesses.orEmpty()
-            .firstOrNull { it.processName.endsWith(":web") }?.let { Process.killProcess(it.pid) }
+        if (!answered) WebHold.kill(context)
     }
 
     /** The card's surface is there: the page comes into it. */
@@ -352,7 +352,8 @@ internal class WebArea(
     }
 
     /** The page ended by itself, or its process did. One that nobody looked at loads again as it comes back. */
-    override fun stopped() {
+    override fun stopped(again: Boolean) {
+        if (again) spare = true
         endAsks()
         if (Build.VERSION.SDK_INT >= 30 && view != null && spare) {
             spare = false
@@ -364,31 +365,42 @@ internal class WebArea(
         state = if (view != null) State.STOPPED else State.LOADING
     }
 
+    /** It could ask the same again each time it loads. */
+    override fun tooLong() {
+        spare = false
+        report("kolahal.query took too long and couldn't be stopped")
+    }
+
     /** False when it can't be sent, as to a page that is away. */
     private fun send(what: Int, fill: Bundle.() -> Unit = {}): Boolean =
         WebHold.serviceFor(this)?.let { WebProtocol.send(it, what, home, fill) } ?: false
 
     /** False while the page is away. */
-    private fun answer(number: Int, answer: WebAnswer): Boolean {
-        if (WebHold.serviceFor(this) == null) return false
-        val memory = try {
-            WebProtocol.pack(answer.json)
-        } catch (_: ErrnoException) {
-            // Without it the service says that there isn't enough memory.
-            null
-        }
-        return send(WebProtocol.ANSWER) {
+    private fun answer(number: Int, ok: Boolean, json: SharedMemory?): Boolean = send(WebProtocol.ANSWER) {
+        putInt(WebProtocol.NUMBER, number)
+        putBoolean(WebProtocol.OK, ok)
+        putParcelable(WebProtocol.MEMORY, json)
+    }
+
+    /** Lets the page's query [number] run on the database of the plugin [id]. False while the page is away. */
+    private fun query(number: Int, id: Long): Boolean {
+        val until = SystemClock.uptimeMillis() + WebData.QUERY_MS
+        val sent = send(WebProtocol.QUERY) {
             putInt(WebProtocol.NUMBER, number)
-            putBoolean(WebProtocol.OK, answer.ok)
-            putParcelable(WebProtocol.MEMORY, memory)
-        }.also { memory?.close() }
+            putLong(WebProtocol.ID, id)
+            putLong(WebProtocol.UNTIL, until)
+        }
+        if (sent) WebHold.watch(context, this, number, until + WebData.STOP_MS)
+        return sent
     }
 
     /** What the service says. The page's own words in it were checked there, and what they do is checked here again. */
     @RequiresApi(30)
     private fun heard(msg: Message) {
-        if (!WebHold.has(this)) return
         val said = msg.data
+        // Also of a page that is gone.
+        if (msg.what == WebProtocol.ENDED) WebHold.ended(said.getInt(WebProtocol.NUMBER))
+        if (!WebHold.has(this)) return
         when (msg.what) {
             WebProtocol.SHOWN -> {
                 @Suppress("DEPRECATION")
@@ -419,21 +431,19 @@ internal class WebArea(
             }
 
             WebProtocol.RUN -> said.getString(WebProtocol.ARGS)?.takeIf { it.length <= WidgetParser.MAX_ARGS && view != null }
-                ?.let { onTap(WidgetTap(args = it)) }
+                // What the page saved before it is there for the run.
+                ?.let { args -> WebData.order.after(plugin) { onTap(WidgetTap(args = args)) } }
 
             WebProtocol.LINK -> said.getString(WebProtocol.URL)?.takeIf { WebGate.opens(it) && view != null }?.let { onTap(WidgetTap(url = it)) }
             WebProtocol.ASK -> {
                 @Suppress("DEPRECATION")
                 val ask = said.getParcelable<SharedMemory>(WebProtocol.MEMORY) ?: return
-                (asks ?: WebData(context, plugin, ::answer).also { asks = it }).ask(said.getInt(WebProtocol.NUMBER), ask)
+                (asks ?: WebData(context, plugin, replaced, ::answer, ::query).also { asks = it }).ask(said.getInt(WebProtocol.NUMBER), ask)
             }
 
+            WebProtocol.ENDED -> asks?.ended(said.getInt(WebProtocol.NUMBER))
             WebProtocol.ERROR -> report(StyledText.strip(said.getString(WebProtocol.TEXT).orEmpty()))
-            WebProtocol.STOPPED -> {
-                if (said.getBoolean(WebProtocol.AGAIN)) spare = true
-                stopped()
-            }
-
+            WebProtocol.STOPPED -> stopped(again = said.getBoolean(WebProtocol.AGAIN))
             WebProtocol.ABSENT -> {
                 WebHold.absent = said.getBoolean(WebProtocol.LASTS)
                 letGo()
@@ -484,7 +494,10 @@ internal fun rememberWebArea(spec: WidgetSpec.Web, plugin: String, onTap: (Widge
     // The plugin's files changed (an update, an Undo): a page made of one loads again.
     val packs by PluginPack.versions.collectAsStateWithLifecycle()
     val pack = if (spec.file != null) packs[plugin] else null
-    val area = remember(plugin, spec.file, spec.html, pack) { WebArea(context, plugin, spec) }
+    // What the plugin keeps was cleared or put back: a page from before would show the old, and save it again.
+    val counts by PluginData.replaced.collectAsStateWithLifecycle()
+    val replaced = counts[plugin] ?: 0
+    val area = remember(plugin, spec.file, spec.html, pack, replaced) { WebArea(context, plugin, spec, replaced) }
     SideEffect {
         area.onTap = onTap
         area.give(spec.data)
