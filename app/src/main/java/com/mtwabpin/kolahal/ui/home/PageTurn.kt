@@ -35,6 +35,12 @@ internal enum class PageTurn(val id: String, val shaded: Boolean = false, val st
     RIPPLE("ripple", shaded = true),
     CHARACTERS("characters", shaded = true);
 
+    /**
+     * Whether it settles slowly ([turnTo]): the turns that step back, and Characters. A cell shows its character for an
+     * eighth of the way, which in a quick turn is less than a frame.
+     */
+    val slow: Boolean get() = stepsBack || this == CHARACTERS
+
     companion object {
         /** The turn named [id]; [SLIDE] for any other text. */
         fun of(id: String): PageTurn = entries.firstOrNull { it.id == id } ?: SLIDE

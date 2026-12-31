@@ -212,7 +212,7 @@ internal class PageTurns(
     }
 }
 
-/** How quickly a turn with a step back settles, as a spring's stiffness: in about half a second. The others take half of that. */
+/** How quickly a slow turn ([PageTurn.slow]) settles, as a spring's stiffness: in about half a second. The others take half of that. */
 private const val CALM = 150f
 
 /**
@@ -221,7 +221,7 @@ private const val CALM = 150f
  * others are too quick for that to be seen.
  */
 internal suspend fun PagerState.turnTo(page: Int, turns: PageTurns?, speed: Float = 0f) {
-    if (turns?.turn?.stepsBack != true) return animateScrollToPage(page)
+    if (turns?.turn?.slow != true) return animateScrollToPage(page)
     val way = (page - currentPage - currentPageOffsetFraction) * (layoutInfo.pageSize + layoutInfo.pageSpacing)
     if (speed == 0f || abs(way) > layoutInfo.pageSize) return animateScrollToPage(page, animationSpec = spring(stiffness = CALM))
     // Faster than this it would go past the page.

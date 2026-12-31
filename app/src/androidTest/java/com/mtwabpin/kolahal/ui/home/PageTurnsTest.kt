@@ -226,7 +226,7 @@ class PageTurnsTest {
     @Test
     fun aSwipeEndsOnThePage() {
         show()
-        for (next in PageTurn.entries.filter { it.stepsBack }) for (speed in listOf(1_500f, 60_000f, -900f)) {
+        for (next in PageTurn.entries.filter { it.slow && (!it.shaded || Shaders.supported) }) for (speed in listOf(1_500f, 60_000f, -900f)) {
             start(next)
             compose.runOnIdle { pager.dispatchRawDelta(pager.layoutInfo.pageSize * 0.2f) }
             compose.runOnIdle { scope.launch { pager.turnTo(1, turns, speed) } }
