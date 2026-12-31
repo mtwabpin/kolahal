@@ -65,6 +65,7 @@ import com.mtwabpin.kolahal.ui.home.ResumeProfileDialog
 import com.mtwabpin.kolahal.ui.home.TerminalScreen
 import com.mtwabpin.kolahal.ui.home.WindowQuestions
 import com.mtwabpin.kolahal.ui.home.rememberPageTurns
+import com.mtwabpin.kolahal.ui.home.turnTo
 import com.mtwabpin.kolahal.ui.home.turnedBy
 import com.mtwabpin.kolahal.ui.rules.RuleSheetOverHome
 import com.mtwabpin.kolahal.ui.theme.HomePage
@@ -611,6 +612,10 @@ private fun HomePages(
                 (order.at(place) as? HomeEntry.Widgets)?.page?.let { widgets.addTo = it.location }
             }
     }
+    // How a page is drawn on its way (home.page-turn). Null: pages slide, as the pager places them.
+    val turns = rememberPageTurns(pager, androidx.compose.runtime.remember(version) { PageTurn.of(vm.config[Keys.HOME_PAGE_TURN]) })
+    // The effects below keep running when the setting changes.
+    val turnsNow by androidx.compose.runtime.rememberUpdatedState(turns)
     val homePresses by vm.homePresses.collectAsStateWithLifecycle()
     // A Home press, or a change of home's first page, returns to it. Not the first run:
     // that is home appearing again, on the page it had.
@@ -618,25 +623,25 @@ private fun HomePages(
         androidx.compose.runtime.remember { java.util.concurrent.atomic.AtomicBoolean(true) }
     androidx.compose.runtime.LaunchedEffect(homePresses, widgetsFirst, startIndex) {
         if (firstRun.getAndSet(false)) return@LaunchedEffect
-        if (pager.currentPage != homePage) pager.animateScrollToPage(homePage)
+        if (pager.currentPage != homePage) pager.turnTo(homePage, turnsNow)
     }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     // From any page, Back goes straight to home's first page, in one step.
     BackHandler(enabled = pager.currentPage != homePage) {
-        scope.launch { pager.animateScrollToPage(homePage) }
+        scope.launch { pager.turnTo(homePage, turnsNow) }
     }
     // A widget's tap whose run prints in the log turns home to the log.
     // Each turn runs in its own coroutine, as Back's does. A swipe during the turn cancels it, and
     // that must not end this collector: later taps must still turn the page.
     androidx.compose.runtime.LaunchedEffect(pager, terminalPage) {
-        vm.logTurns.collect { this@LaunchedEffect.launch { pager.animateScrollToPage(terminalPage) } }
+        vm.logTurns.collect { this@LaunchedEffect.launch { pager.turnTo(terminalPage, turnsNow) } }
     }
     // `widget page` and `widget page 2` turn home to a widgets page.
     androidx.compose.runtime.LaunchedEffect(pager, terminalPage) {
         vm.widgetsTurns.collect { page ->
             if (pages.isEmpty()) return@collect
             val to = placeOf((page - 1).coerceIn(0, pages.size - 1))
-            this@LaunchedEffect.launch { pager.animateScrollToPage(to) }
+            this@LaunchedEffect.launch { pager.turnTo(to, turnsNow) }
         }
     }
     // Arrange widgets from the log (the `widgets` command, the Widgets quick action, a log line's action):
@@ -655,7 +660,7 @@ private fun HomePages(
                 var landed = false
                 try {
                     if (to >= 0) {
-                        val turn = this@LaunchedEffect.launch { pager.animateScrollToPage(to) }
+                        val turn = this@LaunchedEffect.launch { pager.turnTo(to, turnsNow) }
                         while (turn.isActive && !near()) androidx.compose.runtime.withFrameNanos { }
                         landed = near()
                     }
@@ -682,7 +687,7 @@ private fun HomePages(
     val leftOf = if (rtl) after else before
     val rightOf = if (rtl) before else after
     fun turnTo(place: Int): () -> Boolean = {
-        scope.launch { pager.animateScrollToPage(place) }
+        scope.launch { pager.turnTo(place, turnsNow) }
         true
     }
     if (widgetsFirst) {
@@ -701,9 +706,7 @@ private fun HomePages(
             // A turn to the log that a key before this one began goes on.
             val away = pager.currentPage != terminalPage && pager.targetPage != terminalPage
             if (text.isNotEmpty() && away) this@LaunchedEffect.launch {
-                pager.animateScrollToPage(
-                    terminalPage
-                )
+                pager.turnTo(terminalPage, turnsNow)
             }
         }
     }
@@ -714,9 +717,6 @@ private fun HomePages(
     // takes the focus at once, and the pager would bring it into view: Back from Arrange widgets ended on the log.
     // The pages get the usual behavior back, so the log's own list still scrolls to what has the focus.
     val pageFocusSpec = androidx.compose.foundation.gestures.LocalBringIntoViewSpec.current
-    // How a page is drawn on its way (home.page-turn). Null: pages slide, as the pager places them.
-    val turn = androidx.compose.runtime.remember(version) { PageTurn.of(vm.config[Keys.HOME_PAGE_TURN]) }
-    val turns = rememberPageTurns(pager, turn)
     androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {
         androidx.compose.runtime.CompositionLocalProvider(androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides StayOnPage) {
             androidx.compose.foundation.pager.HorizontalPager(
@@ -762,9 +762,9 @@ private fun HomePages(
                                         ).toInt()
                                     }
                                 }.coerceIn(0, count - 1)
-                                scope.launch { pager.animateScrollToPage(target) }
+                                scope.launch { pager.turnTo(target, turns, speed = -v) }
                             },
-                            onDragCancel = { scope.launch { pager.animateScrollToPage(pager.currentPage) } },
+                            onDragCancel = { scope.launch { pager.turnTo(pager.currentPage, turns) } },
                         ) { change, dx ->
                             tracker.addPosition(change.uptimeMillis, change.position)
                             change.consume()

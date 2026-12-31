@@ -84,6 +84,31 @@ class PageTurnTest {
         }
     }
 
+    /** Nor while pages step back less than all the way, as in a quick swipe. */
+    @Test
+    fun noPlaceShowsBothPagesHoweverFarTheyStepBack() {
+        for (turn in turns.filter { it.stepsBack }) for (tenth in 0..10) for (f in places) {
+            fun shown(offset: Float) = (PageTurnMath.look(turn, offset, width, dp, back = tenth / 10f)
+                ?: PageLook(left = offset * width, from = 0f, to = width)).shown(width)
+            val (leaving, comes) = shown(-f) to shown(1f - f)
+            if (leaving.first == leaving.second || comes.first == comes.second) continue
+            assertTrue("${turn.id} at $f, $tenth: $leaving and $comes", leaving.second <= comes.first + 1f)
+        }
+    }
+
+    /** The turns that make pages smaller are those that take their time for it, and without a step back pages keep their size. */
+    @Test
+    fun whatStepsBackIsWhatGetsSmaller() {
+        for (turn in turns.filter { !it.shaded }) {
+            val least = places.minOf { f -> minOf(drawn(turn, -f).scaleY, drawn(turn, 1f - f).scaleY) }
+            assertEquals("${turn.id}: $least", turn.stepsBack, least < 0.99f)
+            if (turn.stepsBack) for (f in places) for (offset in listOf(-f, 1f - f)) {
+                val look = PageTurnMath.look(turn, offset, width, dp, back = 0f) ?: continue
+                assertEquals("${turn.id} at $offset", 1f, look.scaleY, 0f)
+            }
+        }
+    }
+
     /** Cover, Reveal and Book leave nothing out either: the two pages fill the screen. */
     @Test
     fun coverRevealAndBookFillTheScreen() {

@@ -14,19 +14,21 @@ import kotlin.math.sin
 /**
  * How home's pages turn (`home.page-turn`), by its value there ([id]). [shaded]: the pages are drawn by a shader
  * ([TurnShaders]), which needs Android 13. The others only move, turn, fade or clip what is drawn ([PageLook]).
+ * [stepsBack]: pages get smaller on the way. That takes its time ([PageTurns.back], [turnTo]): at the pace of a quick
+ * swipe the whole screen would shrink and grow again within a quarter of a second.
  */
-internal enum class PageTurn(val id: String, val shaded: Boolean = false) {
+internal enum class PageTurn(val id: String, val shaded: Boolean = false, val stepsBack: Boolean = false) {
     SLIDE("slide"),
     FADE("fade"),
     COVER("cover"),
     REVEAL("reveal"),
-    DEPTH("depth"),
-    ZOOM("zoom"),
-    CUBE("cube"),
-    ROOM("room"),
+    DEPTH("depth", stepsBack = true),
+    ZOOM("zoom", stepsBack = true),
+    CUBE("cube", stepsBack = true),
+    ROOM("room", stepsBack = true),
     BOOK("book"),
-    FLIP("flip"),
-    CAROUSEL("carousel"),
+    FLIP("flip", stepsBack = true),
+    CAROUSEL("carousel", stepsBack = true),
     ACCORDION("accordion"),
     CURL("curl", shaded = true),
     DISSOLVE("dissolve", shaded = true),
@@ -112,11 +114,12 @@ internal object PageTurnMath {
     /**
      * How the page that is [offset] pages from its settled place (-1 to 1; more than 0: after it) is drawn, on a page
      * [width] px wide where a dp is [dp] px. Null when it is drawn as the pager placed it: a settled page, a page out of
-     * sight, and one that only slides.
+     * sight, and one that only slides. [back]: how much of its step back a turn that has one takes ([PageTurn.stepsBack]),
+     * 0 (the pages keep their size) to 1.
      */
-    fun look(turn: PageTurn, offset: Float, width: Float, dp: Float, rtl: Boolean = false): PageLook? {
+    fun look(turn: PageTurn, offset: Float, width: Float, dp: Float, rtl: Boolean = false, back: Float = 1f): PageLook? {
         if (turn == PageTurn.SLIDE || offset == 0f || abs(offset) >= 1f || width <= 0f) return null
-        val look = if (offset < 0f) leaving(turn, -offset, width, dp) else coming(turn, 1f - offset, width, dp)
+        val look = if (offset < 0f) leaving(turn, -offset, width, dp, back) else coming(turn, 1f - offset, width, dp, back)
         return if (rtl) look?.mirrored(width) else look
     }
 
@@ -125,44 +128,44 @@ internal object PageTurnMath {
     else ceil(at).toInt().let { TurnStep(it, it - 1, it - at) }
 
     /** The page at the left of the turn, which goes away to the left as [f] goes from 0 to 1. */
-    private fun leaving(turn: PageTurn, f: Float, w: Float, dp: Float): PageLook? = when (turn) {
+    private fun leaving(turn: PageTurn, f: Float, w: Float, dp: Float, back: Float): PageLook? = when (turn) {
         // Gone before the other is far in, so two texts are never read at once.
         PageTurn.FADE -> PageLook(0f, alpha = 1f - smooth(f / 0.7f), from = 0f, to = w)
         PageTurn.COVER -> PageLook(0f, shade = 0.5f * f, from = 0f, to = w * (1f - f), edge = EDGE * smooth(f / 0.15f))
         PageTurn.DEPTH -> PageLook(
-            0f, scaleX = 1f - 0.3f * f, scaleY = 1f - 0.3f * f, alpha = 1f - f.pow(1.6f),
-            corner = 28f * dp * smooth(f / 0.2f), from = 0f, to = w * (1f - f),
+            0f, scaleX = 1f - 0.3f * f * back, scaleY = 1f - 0.3f * f * back, alpha = 1f - f.pow(1.6f),
+            corner = 28f * dp * smooth(f / 0.2f) * back, from = 0f, to = w * (1f - f),
         )
-        PageTurn.CUBE -> cube(f, w, dp).let {
+        PageTurn.CUBE -> cube(f, w, dp, back).let {
             it.copy(left = it.left - w, pivot = 1f, angle = -90f * f, shade = 0.42f * cubeShade(f))
         }
-        PageTurn.ROOM -> room(f, w).let { it.copy(left = it.left - w, pivot = 1f, angle = 90f * f, shade = roomShade(f)) }
+        PageTurn.ROOM -> room(f, w, back).let { it.copy(left = it.left - w, pivot = 1f, angle = 90f * f, shade = roomShade(f)) }
         PageTurn.BOOK -> book(f, w)
         // The back of the card, so nothing of it is seen in the second half.
-        PageTurn.FLIP -> if (f >= 0.5f) gone(w) else flip(f, w, dp).let { it.copy(angle = -it.angle) }
+        PageTurn.FLIP -> if (f >= 0.5f) gone(w) else flip(f, w, dp, back).let { it.copy(angle = -it.angle) }
         PageTurn.ACCORDION -> PageLook(0f, pivot = 0f, scaleX = 1f - f, shade = 0.5f * f, from = 0f, to = w)
-        PageTurn.ZOOM -> zoom(-f, f, w, dp)
-        PageTurn.CAROUSEL -> carousel(-f, f, w, dp)
+        PageTurn.ZOOM -> zoom(-f, f, w, dp, back)
+        PageTurn.CAROUSEL -> carousel(-f, f, w, dp, back)
         PageTurn.CURL, PageTurn.DISSOLVE, PageTurn.RIPPLE, PageTurn.CHARACTERS -> inPlace(w)
         PageTurn.SLIDE, PageTurn.REVEAL -> null
     }
 
     /** The page at the right of the turn, which comes in from the right as [f] goes from 0 to 1. */
-    private fun coming(turn: PageTurn, f: Float, w: Float, dp: Float): PageLook? = when (turn) {
+    private fun coming(turn: PageTurn, f: Float, w: Float, dp: Float, back: Float): PageLook? = when (turn) {
         PageTurn.FADE -> PageLook(0f, alpha = smooth((f - 0.3f) / 0.7f), from = 0f, to = w)
         PageTurn.REVEAL ->
             PageLook(0f, shade = 0.5f * (1f - f), from = w * (1f - f), to = w, edge = EDGE * smooth((1f - f) / 0.15f))
-        PageTurn.CUBE -> cube(f, w, dp).let { it.copy(pivot = 0f, angle = 90f * (1f - f), shade = 0.8f * cubeShade(1f - f)) }
-        PageTurn.ROOM -> room(f, w).let { it.copy(pivot = 0f, angle = -90f * (1f - f), shade = roomShade(1f - f)) }
+        PageTurn.CUBE -> cube(f, w, dp, back).let { it.copy(pivot = 0f, angle = 90f * (1f - f), shade = 0.8f * cubeShade(1f - f)) }
+        PageTurn.ROOM -> room(f, w, back).let { it.copy(pivot = 0f, angle = -90f * (1f - f), shade = roomShade(1f - f)) }
         // Cut at the edge of the page that turns over it.
         PageTurn.BOOK -> PageLook(
             0f, shade = 0.55f * (1f - f), from = book(f, w).onScreen(w, w).coerceIn(0f, w), to = w,
             edge = EDGE * smooth((1f - f) / 0.15f),
         )
-        PageTurn.FLIP -> if (f < 0.5f) gone(w) else flip(1f - f, w, dp)
+        PageTurn.FLIP -> if (f < 0.5f) gone(w) else flip(1f - f, w, dp, back)
         PageTurn.ACCORDION -> PageLook(0f, pivot = 1f, scaleX = f, shade = 0.5f * (1f - f), from = 0f, to = w)
-        PageTurn.ZOOM -> zoom(1f - f, f, w, dp)
-        PageTurn.CAROUSEL -> carousel(1f - f, f, w, dp)
+        PageTurn.ZOOM -> zoom(1f - f, f, w, dp, back)
+        PageTurn.CAROUSEL -> carousel(1f - f, f, w, dp, back)
         PageTurn.CURL, PageTurn.DISSOLVE, PageTurn.RIPPLE, PageTurn.CHARACTERS -> inPlace(w)
         PageTurn.SLIDE, PageTurn.COVER, PageTurn.DEPTH -> null
     }
@@ -173,16 +176,16 @@ internal object PageTurnMath {
     private fun gone(w: Float) = PageLook(0f, alpha = 0f, from = 0f, to = w)
 
     /** Both pages step back, pass, and come forward. [offset]: the page's, in pages. */
-    private fun zoom(offset: Float, f: Float, w: Float, dp: Float): PageLook {
-        val back = smooth(min(f, 1f - f) / 0.3f)
-        val scale = 1f - 0.2f * back
-        val apart = (w + 20f * dp * back) * scale
-        return PageLook(offset * apart, scaleX = scale, scaleY = scale, corner = 28f * dp * back, from = 0f, to = w)
+    private fun zoom(offset: Float, f: Float, w: Float, dp: Float, back: Float): PageLook {
+        val step = back * hill(f) * hill(f)
+        val scale = 1f - 0.2f * step
+        val apart = (w + 20f * dp * step) * scale
+        return PageLook(offset * apart, scaleX = scale, scaleY = scale, corner = 28f * dp * step, from = 0f, to = w)
     }
 
     /** The edge that the two sides of the cube share, as the page at its right; its other values are both sides'. */
-    private fun cube(f: Float, w: Float, dp: Float): PageLook {
-        val scale = 1f - 0.17f * hill(f)
+    private fun cube(f: Float, w: Float, dp: Float, back: Float): PageLook {
+        val scale = 1f - 0.17f * hill(f) * back
         return PageLook(
             toMiddle((1f - f) * w, scale, w), scaleX = scale, scaleY = scale, camera = w * 1100f / DRAWN_WIDTH,
             corner = 14f * dp * hill(f), from = 0f, to = w,
@@ -190,8 +193,8 @@ internal object PageTurnMath {
     }
 
     /** As [cube], for the corner between two walls. */
-    private fun room(f: Float, w: Float): PageLook {
-        val scale = 1f - 0.3f * hill(f)
+    private fun room(f: Float, w: Float, back: Float): PageLook {
+        val scale = 1f - 0.3f * hill(f) * back
         return PageLook(
             toMiddle((1f - f) * w, scale, w), scaleX = scale, scaleY = scale, camera = w * 1100f / DRAWN_WIDTH,
             from = 0f, to = w,
@@ -211,8 +214,8 @@ internal object PageTurnMath {
      * The side of the card that is seen, [f] (0 to a half) from lying flat. It turns slowly at first and is on its edge
      * only for a moment, so there is always something to see.
      */
-    private fun flip(f: Float, w: Float, dp: Float): PageLook {
-        val scale = 1f - 0.14f * hill(f)
+    private fun flip(f: Float, w: Float, dp: Float, back: Float): PageLook {
+        val scale = 1f - 0.14f * hill(f) * back
         return PageLook(
             0f, scaleX = scale, scaleY = scale, angle = 82f * (2f * f).pow(1.7f), camera = w * 1000f / DRAWN_WIDTH,
             shade = 0.2f * hill(f) * hill(f), corner = 28f * dp * smooth(f / 0.15f), from = 0f, to = w,
@@ -220,19 +223,19 @@ internal object PageTurnMath {
     }
 
     /** Pages on a ring, the one at [offset] turned away from the eye. */
-    private fun carousel(offset: Float, f: Float, w: Float, dp: Float): PageLook {
-        val back = smooth(min(f, 1f - f) / 0.3f)
+    private fun carousel(offset: Float, f: Float, w: Float, dp: Float, back: Float): PageLook {
+        val step = back * hill(f) * hill(f)
         val ring = 415f
         val eye = 1400f
         val turned = offset * 50f
         val near = eye / (eye + ring * (1f - cos(turned * RADIANS)))
-        val size = 1f - 0.31f * back
+        val size = 1f - 0.31f * step
         val across = ring * sin(turned * RADIANS) * near * size * w / DRAWN_WIDTH
-        val scale = mix(1f, near * size, back)
+        val scale = mix(1f, near * size, step)
         return PageLook(
             // They come together a little after they got smaller: at the same pace they would overlap at first.
-            mix(offset * w, across, back * back), scaleX = scale, scaleY = scale, angle = turned * back, camera = w * eye / DRAWN_WIDTH,
-            shade = 0.42f * abs(offset) * back, corner = 26f * dp * back, from = 0f, to = w,
+            mix(offset * w, across, step * step), scaleX = scale, scaleY = scale, angle = turned * step, camera = w * eye / DRAWN_WIDTH,
+            shade = 0.42f * abs(offset) * step, corner = 26f * dp * step, from = 0f, to = w,
         )
     }
 

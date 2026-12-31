@@ -132,7 +132,7 @@ class PageTurnsTest {
         val rtl = direction == LayoutDirection.Rtl
         val width = picture.width.toFloat()
         fun shown(offset: Float): Pair<Float, Float> {
-            val look = PageTurnMath.look(turn, offset, width, density, rtl)
+            val look = PageTurnMath.look(turn, offset, width, density, rtl, if (turn.stepsBack) turns!!.back else 1f)
                 ?: PageLook(left = (if (rtl) -offset else offset) * width, from = 0f, to = width)
             return look.shown(width)
         }
@@ -220,6 +220,41 @@ class PageTurnsTest {
             }
             assertSettled(next, Color.Red)
         }
+    }
+
+    /** A finger that lets go: the pages end exactly on the next one, also when it was fast, or went the other way. */
+    @Test
+    fun aSwipeEndsOnThePage() {
+        show()
+        for (next in PageTurn.entries.filter { it.stepsBack }) for (speed in listOf(1_500f, 60_000f, -900f)) {
+            start(next)
+            compose.runOnIdle { pager.dispatchRawDelta(pager.layoutInfo.pageSize * 0.2f) }
+            compose.runOnIdle { scope.launch { pager.turnTo(1, turns, speed) } }
+            compose.waitForIdle()
+            assertEquals("${next.id} at $speed", 1f, position(), 0.0002f)
+            compose.runOnIdle { assertEquals(1, pager.settledPage) }
+            assertSettled(next, Color.Blue)
+        }
+    }
+
+    /** Pages get smaller with the time a turn takes, not at once with a quick finger. At rest it starts over. */
+    @Test
+    fun aStepBackTakesItsTime() {
+        show()
+        start(PageTurn.ZOOM)
+        compose.mainClock.autoAdvance = false
+        try {
+            compose.runOnIdle { pager.dispatchRawDelta(pager.layoutInfo.pageSize * 0.4f) }
+            repeat(3) { compose.mainClock.advanceTimeByFrame() }
+            assertTrue("after three frames: ${turns!!.back}", turns!!.back < 0.1f)
+            compose.mainClock.advanceTimeBy(600)
+            assertEquals(1f, turns!!.back, 0f)
+        } finally {
+            compose.mainClock.autoAdvance = true
+        }
+        compose.runOnIdle { scope.launch { pager.turnTo(0, turns) } }
+        compose.waitForIdle()
+        assertEquals(0f, turns!!.back, 0f)
     }
 
     /** Slide has nothing to draw with: pages are drawn exactly as the pager has them. */

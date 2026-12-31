@@ -5,6 +5,9 @@ import android.animation.ValueAnimator
 import android.graphics.RuntimeShader
 import android.os.Build
 import androidx.annotation.RequiresApi
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -12,6 +15,7 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -52,7 +56,9 @@ import com.mtwabpin.kolahal.ui.tty.rememberTtyGrid
 import kotlin.math.abs
 import kotlin.math.min
 import kotlin.math.roundToInt
+import kotlin.math.sqrt
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.withContext
 
 /**
@@ -128,6 +134,13 @@ internal class PageTurns(
     var failed: String? by mutableStateOf(null)
         private set
 
+    /**
+     * How much of its step back a turn takes ([PageTurn.stepsBack]), 0 to 1. It grows with the time since the turn began,
+     * not with the finger: pages get a little smaller in a quick swipe, and all the way in a slow one.
+     */
+    var back by mutableFloatStateOf(0f)
+        private set
+
     /** The page home was settled on last: a turn starts there. */
     private var settled = pager.currentPage
 
@@ -150,10 +163,14 @@ internal class PageTurns(
     private val atRest: Boolean get() = abs(pager.currentPageOffsetFraction) < AT_REST
 
     /** Follows the page home is settled on, until it is cancelled. */
-    suspend fun follow() = snapshotFlow { if (atRest) pager.currentPage else null }.collect { page ->
-        if (page == null) return@collect
+    suspend fun follow() = snapshotFlow { if (atRest) pager.currentPage else null }.collectLatest { page ->
+        if (page == null) {
+            if (turn.stepsBack) animate(back, 1f, animationSpec = tween(STEP_BACK)) { value, _ -> back = value }
+            return@collectLatest
+        }
         settled = page
         finger = null
+        back = 0f
     }
 
     /** How far [page] is from its settled place, in px, on pages [width] px wide: as the pager places it, in whole px. */
@@ -165,7 +182,7 @@ internal class PageTurns(
         // Before the checks: what reads this must hear of the next move also while pages slide.
         val offset = if (width > 0f) placed(page, width) / width else 0f
         if (failed != null || turn.shaded && shader == null || !animated()) return null
-        return PageTurnMath.look(turn, offset, width, density, rtl)
+        return PageTurnMath.look(turn, offset, width, density, rtl, if (turn.stepsBack) back else 1f)
     }
 
     /** What the turn's shader draws over [page] now. Null for a turn without one, and when it can't be drawn. */
@@ -189,6 +206,30 @@ internal class PageTurns(
     private companion object {
         /** Less than half a px of any phone's page, in pages. */
         const val AT_REST = 0.0002f
+
+        /** How long a step back takes, in milliseconds. */
+        const val STEP_BACK = 450
+    }
+}
+
+/** How quickly a turn with a step back settles, as a spring's stiffness: in about half a second. The others take half of that. */
+private const val CALM = 150f
+
+/**
+ * Turns to [page], at the pace that suits [turns]. [speed]: how fast the finger that let go moved the pages, in px a
+ * second, more than 0 toward the page after. A slow turn goes on from it, as it would seem to stop for a moment; the
+ * others are too quick for that to be seen.
+ */
+internal suspend fun PagerState.turnTo(page: Int, turns: PageTurns?, speed: Float = 0f) {
+    if (turns?.turn?.stepsBack != true) return animateScrollToPage(page)
+    val way = (page - currentPage - currentPageOffsetFraction) * (layoutInfo.pageSize + layoutInfo.pageSpacing)
+    if (speed == 0f || abs(way) > layoutInfo.pageSize) return animateScrollToPage(page, animationSpec = spring(stiffness = CALM))
+    // Faster than this it would go past the page.
+    val most = sqrt(CALM) * abs(way)
+    scroll {
+        updateTargetPage(page)
+        var gone = 0f
+        animate(0f, way, speed.coerceIn(-most, most), spring(stiffness = CALM)) { at, _ -> gone += scrollBy(at - gone) }
     }
 }
 
