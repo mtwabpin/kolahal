@@ -1068,7 +1068,7 @@ the size it gets when its =@widget= line names none. A card draws for any box it
 | =deck=      | up to 10 cards in one place; a tap turns it    | 2×2, 4×1, 4×2           | 4×1     |
 | =shader=    | a shader's scene with words; moves on a page   | 2×2, 4×2, 4×4           | 4×4     |
 
-A plugin's page can also have the kind =web=, HTML of the plugin's own, which is never a widget (=WidgetKind.pageOnly=).
+A plugin's page can also have the kinds =web=, HTML of the plugin's own, and =contents=, sections that fold, which are never widgets (=WidgetKind.pageOnly=).
 
 The kinds from =tiles= on have one drawing each, so they offer Plain and Tonal alone. Some keep a tap on
 the card: a =choice= fills the tapped option at once, until the run answers; a =counter= adds up quick

@@ -1,4 +1,4 @@
-// Copied from mtwabpin/kolahal-scripts (1.28.0, 7e85980dec33), tools/rules.mjs, by scripts/copy-rules.mjs: change it there.
+// Copied from mtwabpin/kolahal-scripts (1.28.0, 8b998b6d1ebc), tools/rules.mjs, by scripts/copy-rules.mjs: change it there.
 // The rules a Kolahal script (Lua or JavaScript) or shader (AGSL) is checked by, as plain functions of its
 // text: no file system, no compiler, no dependencies. It runs in Node and in a browser.
 //
@@ -88,7 +88,7 @@ export const PRIVATE = {
   notes: 'notes', reminders: 'reminders', calendar: 'calendar', feeds: 'feeds', usage: 'app usage', termux: 'Termux files',
   backup: 'full backup', files: 'files in its folder',
 };
-// As Kolahal's WidgetKind.forWidgets, in its order, and WidgetSize. A page has the kind web too, which no widget has.
+// As Kolahal's WidgetKind.forWidgets, in its order, and WidgetSize. A page has the kinds web and contents too, which no widget has.
 export const WIDGET_KINDS = ['stat', 'text', 'list', 'progress', 'chart', 'countdown', 'buttons', 'toggles', 'clock', 'agenda', 'image', 'versus', 'sky',
   'tiles', 'columns', 'table', 'code', 'terminal', 'choice', 'counter', 'share', 'trip', 'deck', 'shader'];
 export const WIDGET_SIZES = ['1x1', '2x1', '2x2', '4x1', '4x2', '4x4'];
@@ -267,6 +267,7 @@ const SINCE = {
   pager: '1.15.0', // a page's pager
   main: '1.24.0', // a page button's main
   webMore: '1.28.0', // more or larger web files than WEB_OLD: an older Kolahal doesn't install the plugin
+  contents: '1.28.0', // a page's card of kind contents: an older Kolahal refuses the page with "no kind 'contents'"
   pictureText: '1.26.0', // shader.picture's text and tall: an older Kolahal stops at it with "no field 'text'"
   requestAuth: '1.12.0', // http.request's auth: an older Kolahal sends the request without it
   events: '1.17.0', // @on battery and the others of EVENTS_NEW: an older Kolahal doesn't know them, and never runs the plugin on them
@@ -1600,6 +1601,8 @@ function libraryIssues(name, code, lang, modules = {}) {
   for (const { file, text } of own) out.push(...inModule(file, [...oddBreaks(text, 'library'), ...sizes(text, sizeOf(text), 'library')]));
   const webCard = firstHit(new RegExp(`${NOT_DECLARED}kind["']?\\s*[:=]\\s*["'\`]\\s*web\\s*["'\`]`, 'i'));
   if (webCard) needs(webCard, 'It has a web card', SINCE.pack);
+  const contentsCard = firstHit(new RegExp(`${NOT_DECLARED}kind["']?\\s*[:=]\\s*["'\`]\\s*contents\\s*["'\`]`, 'i'));
+  if (contentsCard) needs(contentsCard, 'It has a contents card', SINCE.contents);
   const shaderCard = firstHit(new RegExp(`${NOT_DECLARED}kind["']?\\s*[:=]\\s*["'\`]\\s*shader\\s*["'\`]`, 'i'));
   const shaderLine = /^shader(\s|$)/i.test(every(code, 'widget')[0]?.rest.trim() ?? '') ? lineOf(code, 'widget') : null;
   if (shaderCard ?? shaderLine) needs(shaderCard ?? shaderLine, 'It has a shader card', SINCE.pack);

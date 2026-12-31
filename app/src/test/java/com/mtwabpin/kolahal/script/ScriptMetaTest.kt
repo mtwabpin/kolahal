@@ -653,6 +653,7 @@ class ScriptMetaTest {
                 "deck",
                 "shader",
                 "web",
+                "contents",
                 "media"
             ), WidgetKind.entries.map { it.id })
         assertEquals(WidgetSize.S4X1, WidgetSize.named(" 4X1 "))
@@ -695,11 +696,13 @@ class ScriptMetaTest {
                 "trip",
                 "deck",
                 "shader",
-                "web"
+                "web",
+                "contents"
             ), WidgetKind.forScripts.map { it.id })
-        // A web card is for a page alone: no widget is of its kind.
-        assertEquals(WidgetKind.forScripts - WidgetKind.WEB, WidgetKind.forWidgets)
+        // A web card and a contents card are for a page alone: no widget is of their kind.
+        assertEquals(WidgetKind.forScripts - WidgetKind.WEB - WidgetKind.CONTENTS, WidgetKind.forWidgets)
         assertNull(ScriptMeta.widget("-- @widget web"))
+        assertNull(ScriptMeta.widget("-- @widget contents"))
         assertTrue(ScriptCheck.widgetKindIssue("-- @widget web")!!.startsWith("@widget web isn't a kind: stat"))
         assertEquals(listOf(WidgetKind.MEDIA), WidgetKind.entries.filterNot { it.script })
         assertNull(WidgetKind.named("media"))

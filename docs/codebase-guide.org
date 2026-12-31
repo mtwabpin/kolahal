@@ -1121,6 +1121,12 @@ reader the plot is an adjustable item. A month's dots there have the day under e
 picked the same way. A picture that shows whole tells the page its shape once it has loaded
 ([[src:ui/widgets/WidgetImage.kt::internal class PagePictures][PagePictures]]), and its card takes that height.
 
+A contents card (=kind = "contents"=, a page's alone as a web card is) is items of the page's list too:
+[[src:ui/widgets/PageContents.kt::internal fun LazyListScope.pageContents][pageContents]] adds each section's header and the items of the open ones, each drawing its part of the
+section's card, so a page of 600 items makes only the rows in view. What the user folded is kept by the sections' titles
+(=ContentsFolds=) while the page is open: a run that shows the page again changes none of it, but opens the section that
+=now= has moved to. [[src:widgets/ContentsWords.kt::object ContentsWords][ContentsWords]] says which start open and how much is done, for the page and for =page.log=.
+
 A table (=kind = "table"=) has two drawings. On a widget,
 [[src:ui/widgets/WidgetCardTable.kt::internal fun CardTableBody][CardTableBody]] shows the rows that fit, the marked one always among them. On a page, =TableBody=
 (below) shows them all. Its rows follow =fmt.table='s rules (the

@@ -33,7 +33,9 @@ import kotlin.math.roundToInt
  *   - choice: each option, the chosen one marked; counter: its number and its goal;
  *   - share: what it says of the whole, and its parts with their values;
  *   - trip: its stops with their times, its status and what is left, and its facts;
- *   - deck: every card, its text and its back.
+ *   - deck: every card, its text and its back;
+ *   - contents: each section's name with its detail and how many of its items are done, over a table of its items: one
+ *     that is done as `[x]`, how much of one is done as a percent, and "now" where the user is.
  *   - buttons: nothing, as a line's text has nothing to tap. Nor does a kind this file doesn't name.
  * - The words a card and this line both write come from one place ([CardWords]): an empty list's
  *   and an empty agenda's, a value with its unit, a change's arrow, and an agenda's days and times.
@@ -115,6 +117,7 @@ object PageText {
         is WidgetSpec.Trip -> trip(spec, now)
         is WidgetSpec.Shader -> listOfNotNull(spec.value, spec.label, spec.caption).ifEmpty { listOf(spec.alt) }
         is WidgetSpec.Web -> listOf(spec.alt)
+        is WidgetSpec.Contents -> contents(spec)
         is WidgetSpec.Deck -> spec.items.map { listOfNotNull(it.title, it.text, it.back).joinToString(" · ") }
         // Buttons are for a tap: the page's own buttons go under the line. A media card is Kolahal's only.
         is WidgetSpec.Buttons, is WidgetSpec.Media -> emptyList()
@@ -133,6 +136,25 @@ object PageText {
                 listOfNotNull(m.top, if (values) m.value.orEmpty() else null, if (details) m.detail.orEmpty() else null)
             }
         )
+    }
+
+    /** Each section's line, "Molecules · 6 lessons · 3 of 6", and its items as a table. A longer section is several tables, which join. */
+    private fun contents(c: WidgetSpec.Contents): List<String> {
+        val marked = ContentsWords.hasDone(c)
+        return c.sections.flatMap { s ->
+            val heading = listOfNotNull(
+                StyledText.wrap(StyledText.Style.BOLD, s.title), s.detail, if (marked) ContentsWords.count(s) else null,
+            ).joinToString(" · ")
+            val detail = s.items.any { it.detail != null }
+            val ends = s.items.map { i -> listOfNotNull(ContentsWords.percent(i.done), "now".takeIf { i.now }).joinToString(", ") }
+            val trailing = ends.any { it.isNotEmpty() }
+            val rows = s.items.mapIndexed { n, i ->
+                val mark = if (!marked) "" else if (ContentsWords.isDone(i)) "[x] " else "[ ] "
+                listOfNotNull(mark + i.title, if (detail) i.detail.orEmpty() else null, if (trailing) ends[n] else null)
+            }
+            val align = "l" + (if (detail) "l" else "") + (if (trailing) "r" else "")
+            listOf(heading) + rows.chunked(StyledText.TABLE_ROWS).flatMap { table(it, align = align) }
+        }
     }
 
     /** The share's value with its label as a big number, and its parts in a table: "Rent  € 800". */

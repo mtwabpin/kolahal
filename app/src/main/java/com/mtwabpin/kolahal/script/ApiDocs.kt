@@ -133,9 +133,9 @@ object ApiDocs {
         f("title", "Needed. The page's name, up to ${WidgetParser.MAX_TITLE} characters"),
         f("subtitle", "A line under the title, after the plugin's title, up to ${PageParser.MAX_SUBTITLE} characters"),
         f("cards", "Needed. 1 to ${PageParser.MAX_CARDS} cards, top to bottom, each with a kind and its fields, as widget.show takes them. A list keeps ${WidgetParser.MAX_PAGE_ITEMS} rows here, a text ${WidgetParser.MAX_PAGE_TEXT} characters"),
-        f("cards.kind", "Any kind of the Widgets tab. web, a card with HTML of the plugin's own, is for a page alone"),
+        f("cards.kind", "Any kind of the Widgets tab. web, a card with HTML of the plugin's own, and contents, sections that fold, are for a page alone"),
         f("cards.title", "The card's name, shown over it. Without one, the card has none"),
-        f("cards.size", "${wordsOf(PageParser.SIZES.map { it.id })}. A list, a text, a stat and an agenda grow to show all they hold, with the size as their least height. Not on a table or a web card, which are as tall as what they hold"),
+        f("cards.size", "${wordsOf(PageParser.SIZES.map { it.id })}. A list, a text, a stat and an agenda grow to show all they hold, with the size as their least height. Not on a table, a web or a contents card, which are as tall as what they hold"),
         f("buttons", "Up to ${PageParser.MAX_BUTTONS} in a row at the bottom, or ${PageParser.MAX_BUTTONS_WITH_TURNS} with previous or next. More is an error, as with cards"),
         f("buttons.label", "Needed. The button's text, up to ${WidgetParser.MAX_TAP_LABEL} characters"),
         f("buttons.icon", "An icon's name, or an emoji or a letter"),
@@ -172,6 +172,7 @@ object ApiDocs {
         f("list", "A table of title, detail and trailing"),
         f("table", "As fmt.table writes it"),
         f("chart", "Its summary"),
+        f("contents", "Each section's title and how many of its items are done, over a table of its items"),
         f("buttons", "Those with args are the line's buttons"),
     )
 

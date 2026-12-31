@@ -16,6 +16,7 @@ class SiteWidgetFieldsTest {
     /** What the page says of [kind]: from its name to the next kind's, or to the next section. */
     private fun part(kind: WidgetKind): String =
         if (kind == WidgetKind.WEB) page.substringAfter("\n### A web card on a page\n", "").substringBefore("\n### ")
+        else if (kind == WidgetKind.CONTENTS) page.substringAfter("\n### A table of contents on a page\n", "").substringBefore("\n### ")
         else page.substringAfter("\n### Kinds and their fields\n").substringAfter("\n**`${kind.id}`**", "").substringBefore("\n### ").substringBefore("\n**`")
 
     /** The first column of the first table of fields in [text]. A cell may name two: "`min`, `max`". */

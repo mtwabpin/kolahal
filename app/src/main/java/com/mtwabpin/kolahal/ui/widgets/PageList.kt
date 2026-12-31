@@ -75,7 +75,10 @@ internal object PageListRows {
      * Whether [row] ends with an arrow: only where a tap opens a page (`page = "plugin"`). One that runs the plugin in
      * place, opens a link or asks with a form has none, as a row of the app's own lists.
      */
-    fun opensPage(row: WidgetSpec.Row, cardTap: WidgetTap?): Boolean = tap(row, cardTap)?.let { it.toPage && it.form == null } == true
+    fun opensPage(row: WidgetSpec.Row, cardTap: WidgetTap?): Boolean = opensPage(tap(row, cardTap))
+
+    /** Whether [tap] opens a page: a row's, or a contents card's item's ([pageContents]). */
+    fun opensPage(tap: WidgetTap?): Boolean = tap != null && tap.toPage && tap.form == null
 
     /** Whether the trailing texts, the widest of them [trailingDp], go under the words in rows with [roomDp] for both. */
     fun trailingUnder(trailingDp: Float, roomDp: Float, largeText: Boolean): Boolean =

@@ -97,6 +97,9 @@ enum class WidgetKind(val id: String, val size: WidgetSize, val script: Boolean 
     /** HTML, CSS and JavaScript the plugin brings: a lesson, a diagram, a quiz. It is as tall as its content. */
     WEB("web", WidgetSize.S4X4, pageOnly = true),
 
+    /** A table of contents: sections that fold, each with its items and how much of them is done. It is as tall as its rows. */
+    CONTENTS("contents", WidgetSize.S4X4, pageOnly = true),
+
     /** What is playing. A script can't see that and may not send media commands, so only Kolahal fills it. */
     MEDIA("media", WidgetSize.S4X1, script = false);
 
@@ -125,7 +128,7 @@ enum class WidgetKind(val id: String, val size: WidgetSize, val script: Boolean 
             CODE, TRIP, DECK -> listOf(WidgetSize.S2X2, WidgetSize.S4X1, WidgetSize.S4X2)
             SHADER -> listOf(WidgetSize.S2X2, WidgetSize.S4X2, WidgetSize.S4X4)
             // On a page it has the page's width, and is as tall as its content.
-            WEB -> listOf(WidgetSize.S4X4)
+            WEB, CONTENTS -> listOf(WidgetSize.S4X4)
             CHOICE, COUNTER -> listOf(WidgetSize.S2X1, WidgetSize.S2X2, WidgetSize.S4X1)
             MEDIA -> listOf(WidgetSize.S2X1, WidgetSize.S4X1, WidgetSize.S4X2)
         }
@@ -809,6 +812,24 @@ sealed interface WidgetSpec {
     ) : WidgetSpec
 
     /**
+     * Kind `contents`, only on a plugin's page: a table of contents. It has at least one section, and at most one item
+     * is [SectionItem.now] ([ContentsWords] says which sections start open, and how much is done).
+     */
+    data class Contents(override val base: WidgetBase, val sections: List<Section>) : WidgetSpec
+
+    /** A section of a [Contents]: a course's chapter, with its lessons. [open]: it starts unfolded. It has at least one item. */
+    data class Section(val title: String, val detail: String? = null, val open: Boolean = false, val items: List<SectionItem>)
+
+    /** An item of a [Section]. [done] is from 0 to 1, or null where the plugin says nothing of it. [now]: the user is here. */
+    data class SectionItem(
+        val title: String,
+        val detail: String? = null,
+        val done: Float? = null,
+        val now: Boolean = false,
+        val tap: WidgetTap? = null,
+    )
+
+    /**
      * Kind `media`: what is playing, with its controls. Made by Kolahal only; never parsed, never stored.
      * Times are in milliseconds. [position] was right at the moment [positionAt] (on the phone's clock,
      * `System.currentTimeMillis`), and moves at [speed] while [playing]. A [duration] of 0 or less
@@ -946,6 +967,7 @@ object WidgetJson {
         is WidgetSpec.Deck -> WidgetKind.DECK
         is WidgetSpec.Shader -> WidgetKind.SHADER
         is WidgetSpec.Web -> WidgetKind.WEB
+        is WidgetSpec.Contents -> WidgetKind.CONTENTS
         is WidgetSpec.Media -> WidgetKind.MEDIA
     }
 

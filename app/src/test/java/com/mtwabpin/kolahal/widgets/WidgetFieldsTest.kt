@@ -260,6 +260,20 @@ class WidgetFieldsTest {
             mapOf("kind" to "web", "file" to "lesson.html", "data" to mapOf("right" to 3), "alt" to "A question"),
             mapOf("html" to "<p>Why?</p>", "alt" to "A question"),
         ),
+        WidgetKind.CONTENTS to listOf(
+            mapOf(
+                "kind" to "contents",
+                "sections" to listOf(
+                    mapOf(
+                        "title" to "Molecules", "detail" to "2 lessons", "open" to true,
+                        "items" to listOf(
+                            mapOf("title" to "Atoms", "detail" to "Their parts", "done" to 0.4, "now" to true, "tap" to mapOf("args" to "atoms", "page" to "plugin")),
+                            mapOf("title" to "Ions", "done" to 0),
+                        ),
+                    ),
+                ),
+            ),
+        ),
         WidgetKind.DECK to listOf(
             base - "tap" + mapOf(
                 "items" to listOf(

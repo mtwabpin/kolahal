@@ -85,7 +85,7 @@ data class PageCard(val spec: WidgetSpec, val size: WidgetSize)
  * - `cards`: 1 to [MAX_CARDS], top to bottom. Each is a widget's description with its `kind`
  *   ([WidgetParser.parse]), and a `size`: one of [SIZES], 4 columns wide. Without it, the kind's
  *   own 4-wide size ([sizeOf]). A `table` takes no size here, as it is as tall as its rows, and nor does a
- *   `web` card, as tall as its content. At most [MAX_WEB] are web cards.
+ *   `web` card, as tall as its content, or a `contents` card, as tall as its rows. At most [MAX_WEB] are web cards.
  * - `buttons`: up to [MAX_BUTTONS] `{ label, icon, args, url, page, form, danger, main }`, in one row at
  *   the bottom. Each runs the plugin again with its `args`, or opens its `url`, a link checked as a
  *   card's tap's is ([WidgetParser.pageButton]). With `page = "plugin"` its run's page opens over
@@ -267,9 +267,10 @@ object PageParser {
         val kindName = map["kind"] ?: fail("${at}kind is needed: ${WidgetKind.forScripts.joinToString { it.id }}")
         val kind = WidgetKind.named(kindName as? String)
             ?: fail("${at}no kind ${shown(kindName)}; use ${WidgetKind.forScripts.joinToString { it.id }}")
-        // A table is as tall as its rows, and a web card as its content: a size would say nothing.
+        // A table and a contents card are as tall as their rows, and a web card as its content: a size would say nothing.
         if (kind == WidgetKind.TABLE && map["size"] != null) fail("${at}a table takes no size: it is as tall as its rows")
         if (kind == WidgetKind.WEB && map["size"] != null) fail("${at}a web card takes no size: it is as tall as its content")
+        if (kind == WidgetKind.CONTENTS && map["size"] != null) fail("${at}a contents card takes no size: it is as tall as its rows")
         val size = map["size"]?.let { s ->
             SIZES.firstOrNull { it.id == (s as? String)?.trim()?.lowercase() }
                 ?: fail("${at}size must be ${SIZES.dropLast(1).joinToString { it.id }} or ${SIZES.last().id}, not ${shown(s)}")

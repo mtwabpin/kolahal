@@ -166,6 +166,7 @@ internal object ReferenceSearch {
         WidgetKind.DECK -> "Up to 10 cards in one: a tap turns to the next"
         WidgetKind.SHADER -> "A shader's scene with a few words over it, moving on a plugin's page"
         WidgetKind.WEB -> "HTML, CSS and JavaScript of the plugin's own, on a plugin's page alone"
+        WidgetKind.CONTENTS -> "Sections that fold, each with its items and how much of them is done, on a plugin's page alone"
         WidgetKind.MEDIA -> "What is playing"
     }
 }

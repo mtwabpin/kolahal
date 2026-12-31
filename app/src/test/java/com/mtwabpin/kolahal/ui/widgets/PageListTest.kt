@@ -27,6 +27,10 @@ class PageListTest {
         assertFalse("a link", PageListRows.opensPage(row(WidgetTap(url = "https://example.org")), cardTap = null))
         assertFalse("a form comes first", PageListRows.opensPage(row(page.copy(form = WidgetForm(title = "Edit", fields = emptyList()))), cardTap = null))
         assertFalse("no tap", PageListRows.opensPage(row(null), cardTap = null))
+        // A contents card's item asks with its tap alone.
+        assertTrue(PageListRows.opensPage(page))
+        assertFalse(PageListRows.opensPage(null))
+        assertFalse(PageListRows.opensPage(WidgetTap(args = "run")))
         // The card's tap is every row's that has none.
         assertTrue(PageListRows.opensPage(row(null), cardTap = page))
         assertFalse(PageListRows.opensPage(row(WidgetTap(args = "run")), cardTap = page))
@@ -62,6 +66,8 @@ class PageListTest {
         // A stat keeps its wide layout while every value fits in it.
         assertFalse(growsOnPage(WidgetSpec.Stat(WidgetBase(), value = "1")))
         assertFalse(growsOnPage(null))
+        // Its sections are items of the page's list, and no card draws them.
+        assertFalse(growsOnPage(WidgetSpec.Contents(WidgetBase(), listOf(WidgetSpec.Section("A", items = listOf(WidgetSpec.SectionItem("a")))))))
     }
 
     /** For a screen reader a page's list says its heading and how many rows follow it, each an item of its own. */

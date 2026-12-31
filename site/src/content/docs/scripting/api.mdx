@@ -1526,8 +1526,9 @@ widget.show({
 
 Kolahal has one more kind, `media`, for its own
 [Now playing widget](/guides/widgets/#kolahals-own-widgets). A plugin can't use it: it is an error
-on the `@widget` line and in `kind`. And `web`, HTML of the plugin's own, is a card of a
-[page](#a-web-card-on-a-page) alone.
+on the `@widget` line and in `kind`. And two are cards of a [page](#pages) alone: `web`, HTML of
+the plugin's own ([a web card](#a-web-card-on-a-page)), and `contents`, sections that fold
+([a table of contents](#a-table-of-contents-on-a-page)).
 
 ### widget.show(desc)
 
@@ -7375,6 +7376,7 @@ What a description keeps, and what it refuses.
 | `shader`: `params` | 24 values | an error |
 | `shader`: `data` | 4 lists of 64 numbers | an error |
 | `shader`: `sliders` | 3 sliders | an error |
+| `contents`: `sections` | 1 to 60 sections, each with 1 to 60 items, and 600 items in all | an error: nothing is cut |
 | `staleAfter` | 60 to 604800 seconds | held between them |
 | `refresh` | 10 to 3600 seconds | held between them |
 | A tap's `args` | 200 characters | an error: args are never cut; keep the long part in `store` |
@@ -8120,7 +8122,7 @@ Then write to the log instead. A plugin has a page only when its code has an `@p
 | --- | --- | --- |
 | `title` | text, up to 40 | Needed. The page's name, in its top bar. |
 | `subtitle` | text, up to 80 | Which part the page shows, such as a month: the line under the title, after the plugin's title ([the page's frame](#the-pages-frame)). |
-| `cards` | a list of 1 to 8 cards | Needed. Top to bottom, each as wide as the page: what [`widget.show`](#widgetshowdesc) takes, with its `kind` (needed here), and a `size`: `4x1`, `4x2` or `4x4`. Without a size, the kind's own size where it is 4 wide, else its first 4-wide size, else `4x2`. A `table` and a [`web` card](#a-web-card-on-a-page) take no size ([the cards on a page](#the-cards-on-a-page)). |
+| `cards` | a list of 1 to 8 cards | Needed. Top to bottom, each as wide as the page: what [`widget.show`](#widgetshowdesc) takes, with its `kind` (needed here), and a `size`: `4x1`, `4x2` or `4x4`. Without a size, the kind's own size where it is 4 wide, else its first 4-wide size, else `4x2`. A `table`, a [`web` card](#a-web-card-on-a-page) and a [`contents` card](#a-table-of-contents-on-a-page) take no size ([the cards on a page](#the-cards-on-a-page)). |
 | `buttons` | a list of up to 3 `{ label, icon, args, url, page, form, danger, main }` | The page's own acts, in one row at the bottom. `label` is needed, up to 24 characters, and one of `args`, which runs the plugin again, and `url`, a link it opens. `page` can only be `"plugin"`, with `args`. With `previous` or `next`, one button at most. `main = true` on one of them makes it wide and the others round, with only their icons ([the page's frame](#the-pages-frame)); it needs Kolahal 1.24.0. |
 | `refresh` | `{ args }` | The run that shows the page again: **Refresh** in the title row, and a drag down at the top. `args` is needed, and may be empty. A number is an error: a page has no timer. |
 | `staleAfter` | seconds, 60 to 604800 | How long the page counts as current, as a card's `staleAfter`: held between them, and an hour without it. |
@@ -8436,6 +8438,106 @@ How large is the third?</p>
 </TabItem>
 </Tabs>
 
+### A table of contents on a page
+
+A course with chapters and lessons, a recipe book, a bird guide: `kind = "contents"` shows what is in it, in sections that
+fold, and how far the user is. It is a card of a page alone: never a widget. Needs Kolahal 1.28.0, so the plugin says
+`@requires 1.28.0`.
+
+| Field | Value | What it is |
+| --- | --- | --- |
+| `sections` | a list of 1 to 60 `{ title, detail, open, items }` | Needed. Each is a card of its own, one under the other. |
+
+A section:
+
+| Field | Value | What it is |
+| --- | --- | --- |
+| `title` | text, up to 80 | Needed. Its name. |
+| `detail` | text, up to 120 | A line under its name, such as "6 lessons". |
+| `open` | `true` | It starts open. Without it on any section, the one with the `now` item starts open, else the first. |
+| `items` | a list of 1 to 60 items | Needed. What is in it. All sections together hold 600 at most. |
+
+An item:
+
+| Field | Value | What it is |
+| --- | --- | --- |
+| `title` | text, up to 80 | Needed. |
+| `detail` | text, up to 120 | A second line. |
+| `done` | a number from 0 to 1, or `true` | How much of it is done. A ring in front fills with it, and is a check at 1. |
+| `now` | `true` | The user is here: the item is drawn in the theme's color. On one item at most. |
+| `tap` | [a tap](#taps) | What a tap does, as on a list's row: `args`, also with `page = "plugin"` or a `form`, or a `url`. |
+
+- A tap on a section's title folds and unfolds it, with no run. What the user folded or opened stays so while the page is
+  open, also when a run shows the page again and after Back from a page over it.
+- With `done` on any item, every item has a ring, an empty one where `done` is left out, and each section says how many of its
+  items are done: "3 of 6". Without `done` on any, there are no rings and no counts, as in a recipe book.
+- When a run changes `done`, the ring moves to its new value.
+- More sections or items than fit are an error, and so is a second `now`. A page is at most 64 KB, which long texts reach
+  before 600 items do.
+- `title` and `detail` keep the styles and tags that a list's row keeps. The card takes no `size`, `title`, `tap` or other
+  field: the page's title names it.
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+page.show{
+  title = "Chemistry",
+  subtitle = "3 of 5 lessons done",
+  cards = { {
+    kind = "contents",
+    sections = {
+      { title = "From atoms to molecules",
+        detail = "3 lessons", open = true, items = {
+        { title = "What atoms are made of",
+          detail = "Build one from its parts", done = 1,
+          tap = { args = "lesson atoms", page = "plugin" } },
+        { title = "Electron shells", done = true,
+          tap = { args = "lesson shells", page = "plugin" } },
+        { title = "Ions", done = 0.4, now = true,
+          tap = { args = "lesson ions", page = "plugin" } },
+      } },
+      { title = "Reactions", detail = "2 lessons", items = {
+        { title = "Acids and bases", done = 1,
+          tap = { args = "lesson acids", page = "plugin" } },
+        { title = "Rust",
+          tap = { args = "lesson rust", page = "plugin" } },
+      } },
+    },
+  } },
+}
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+page.show({
+  title: "Chemistry",
+  subtitle: "3 of 5 lessons done",
+  cards: [{
+    kind: "contents",
+    sections: [
+      { title: "From atoms to molecules",
+        detail: "3 lessons", open: true, items: [
+        { title: "What atoms are made of",
+          detail: "Build one from its parts", done: 1,
+          tap: { args: "lesson atoms", page: "plugin" } },
+        { title: "Electron shells", done: true,
+          tap: { args: "lesson shells", page: "plugin" } },
+        { title: "Ions", done: 0.4, now: true,
+          tap: { args: "lesson ions", page: "plugin" } },
+      ] },
+      { title: "Reactions", detail: "2 lessons", items: [
+        { title: "Acids and bases", done: 1,
+          tap: { args: "lesson acids", page: "plugin" } },
+        { title: "Rust",
+          tap: { args: "lesson rust", page: "plugin" } },
+      ] },
+    ],
+  }],
+});
+```
+</TabItem>
+</Tabs>
+
 ### The page's frame
 
 What is around the cards is Kolahal's, the same on every page.
@@ -8602,6 +8704,7 @@ a timer's too. It returns nothing. Needs Kolahal 0.5.38.
 | `deck` | every card: its title, text and back |
 | `shader` | its value, label and caption, or its `alt` without them |
 | `web` | its `alt` |
+| `contents` | each section's title with its `detail` and how many of its items are done, over a table of its items: `[x]` or `[ ]`, title, detail, and how much of one is done |
 | `buttons` | nothing: a line's text has nothing to tap |
 
 <Tabs syncKey="lang">

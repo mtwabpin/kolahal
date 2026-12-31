@@ -5,6 +5,7 @@ import com.mtwabpin.kolahal.data.StyledText
 import com.mtwabpin.kolahal.data.TimeFormats
 import com.mtwabpin.kolahal.ui.widgets.WidgetWords
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertNull
 import org.junit.Test
 import java.time.LocalDate
@@ -308,6 +309,39 @@ class PageTextTest {
         assertEquals(listOf("Fe", "Iron"), body(WidgetSpec.Shader(base, "shells", "Iron's shells", value = "Fe", label = "Iron")))
         assertEquals(listOf("Iron's shells"), body(WidgetSpec.Shader(base, "shells", "Iron's shells")))
         assertEquals(listOf("A question"), body(WidgetSpec.Web(base, "A question", html = "<p>Why?</p>")))
+    }
+
+    /** Each section is a line with its count, over a table of its items. More items than a table has rows are all there. */
+    @Test
+    fun aContentsCardIsATableForEachSection() {
+        fun bold(s: String) = StyledText.wrap(StyledText.Style.BOLD, s)
+        fun table(vararg rows: List<String>, align: String) = StyledText.table(rows.toList(), header = false, align = align).split('\n')
+        val course = WidgetSpec.Contents(
+            WidgetBase(),
+            listOf(
+                WidgetSpec.Section(
+                    "Molecules", "3 lessons",
+                    items = listOf(
+                        WidgetSpec.SectionItem("Atoms", "Their parts", done = 1f),
+                        WidgetSpec.SectionItem("Shells", done = 0.4f, now = true),
+                        WidgetSpec.SectionItem("Ions"),
+                    ),
+                ),
+                WidgetSpec.Section("Reactions", items = listOf(WidgetSpec.SectionItem("Rust"))),
+            ),
+        )
+        assertEquals(
+            listOf("${bold("Molecules")} · 3 lessons · 1 of 3") +
+                    table(listOf("[x] Atoms", "Their parts", ""), listOf("[ ] Shells", "", "40%, now"), listOf("[ ] Ions", "", ""), align = "llr") +
+                    "${bold("Reactions")} · 0 of 1" + table(listOf("[ ] Rust"), align = "l"),
+            body(course),
+        )
+        // Without `done` there is nothing to count or tick.
+        val recipes = WidgetSpec.Contents(WidgetBase(), listOf(WidgetSpec.Section("Soups", items = List(60) { WidgetSpec.SectionItem("Soup ${it + 1}") })))
+        val lines = body(recipes)!!
+        assertEquals(bold("Soups"), lines.first())
+        assertEquals(61, lines.size)
+        assertTrue(lines.last().endsWith("Soup 60"))
     }
 
     @Test

@@ -432,6 +432,14 @@ class WidgetStoredFormGoldenTest {
             )
         )
         p("web/full", WidgetKind.WEB, mapOf("file" to "lesson.html", "data" to listOf(1, 2), "alt" to "A question"))
+        p(
+            "contents/full", WidgetKind.CONTENTS, mapOf(
+                "sections" to listOf(
+                    mapOf("title" to "A", "detail" to "2 lessons", "open" to true, "items" to listOf(mapOf("title" to "a", "detail" to "b", "done" to true, "now" to true), mapOf("title" to "c", "done" to 0))),
+                    mapOf("title" to "B", "items" to listOf(mapOf("title" to "d", "done" to 0.25, "tap" to mapOf("args" to "go")))),
+                ),
+            )
+        )
 
         // Media is never stored.
         h(
@@ -881,6 +889,12 @@ class WidgetStoredFormGoldenTest {
         r("web/no-alt", s("web", "'file':'lesson.html'"))
         r("web/file-odd", s("web", "'file':'../lesson.html','alt':'A question'"))
         r("web/data-odd", s("web", "'file':'lesson.html','data':[1],'alt':'A question'"))
+        r("contents/least", s("contents", "'sections':[{'title':'A','items':[{'title':'a'}]}]"))
+        r("contents/missing", s("contents", ""))
+        r("contents/no-items", s("contents", "'sections':[{'title':'A','items':[]}]"))
+        r("contents/two-now", s("contents", "'sections':[{'title':'A','items':[{'title':'a','now':true},{'title':'b','now':true}]}]"))
+        r("contents/done-odd", s("contents", "'sections':[{'title':'A','items':[{'title':'a','done':'half'}]}]"))
+        r("contents/done-over", s("contents", "'sections':[{'title':'A','items':[{'title':'a','done':7}]}]"))
         r("shader/least", s("shader", "'shader':'pond','alt':'A pond'"))
         r("shader/no-alt", s("shader", "'shader':'pond'"))
         r("shader/name-odd", s("shader", "'shader':'../pond','alt':'A pond'"))
@@ -907,7 +921,7 @@ class WidgetStoredFormGoldenTest {
      * button, the menus, a chart's and a series' `texts`, a chart's `empty`, a row's app and its mark tap, a countdown's `up`, a table's marks) are left out where they hold nothing, as 0.5.30 had none: the recorded lines stay as they were.
      */
     private fun read(text: String): String = escaped(
-        (WidgetJson.decode(text, page = "\"kind\":\"web\"" in text)?.toString() ?: "null")
+        (WidgetJson.decode(text, page = "\"kind\":\"web\"" in text || "\"kind\":\"contents\"" in text)?.toString() ?: "null")
             // What an entry of Kolahal's Agenda card is (never stored either) comes after an event's menu.
             .replace(", plan=null)", ")")
             // A chart's last bar stands out, unless it says not to (1.17.0).

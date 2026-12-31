@@ -34,7 +34,8 @@ class WidgetLookTest {
         // Drawn as one thing of their own: a look only colors them.
         listOf(
             WidgetKind.TILES, WidgetKind.COLUMNS, WidgetKind.TABLE, WidgetKind.CODE, WidgetKind.TERMINAL, WidgetKind.CHOICE,
-            WidgetKind.COUNTER, WidgetKind.SHARE, WidgetKind.TRIP, WidgetKind.DECK, WidgetKind.SHADER, WidgetKind.WEB
+            WidgetKind.COUNTER, WidgetKind.SHARE, WidgetKind.TRIP, WidgetKind.DECK, WidgetKind.SHADER, WidgetKind.WEB,
+            WidgetKind.CONTENTS
         )
             .forEach { assertEquals(it.id, listOf(WidgetLook.PLAIN, WidgetLook.TONAL), WidgetLook.offeredFor(it)) }
         assertEquals(

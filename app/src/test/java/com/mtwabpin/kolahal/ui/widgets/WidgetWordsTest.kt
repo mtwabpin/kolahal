@@ -2212,6 +2212,9 @@ class WidgetWordsTest {
         assertEquals("2 cards, Which way?, Left, A hint", said(WidgetSpec.Deck(base, listOf(WidgetSpec.DeckCard("Which way?"), WidgetSpec.DeckCard("Left", "A hint", "Back")))))
         assertEquals("Iron's shells, Fe, Iron, Number 26", said(WidgetSpec.Shader(base, "shells", "Iron's shells", value = "Fe", label = "Iron", caption = "Number 26")))
         assertEquals("A question", said(WidgetSpec.Web(base, "A question", html = "<p>Why?</p>")))
+        val atoms = WidgetSpec.SectionItem("Atoms", done = 1f)
+        val sections = listOf(WidgetSpec.Section("Molecules", "2 lessons", items = listOf(atoms, WidgetSpec.SectionItem("Ions"))), WidgetSpec.Section("Reactions", items = listOf(atoms)))
+        assertEquals("Molecules, 2 lessons, 1 of 2 done, Reactions, 1 of 1 done", said(WidgetSpec.Contents(base, sections)))
     }
 
     /** A trip says its stops, its status and what is left of it, as its card does, and is said again each minute. */

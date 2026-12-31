@@ -93,7 +93,7 @@ class PageParserTest {
     @Test
     fun aCardIsAWidgetsDescriptionWithItsKind() {
         assertEquals(
-            "page: card 1: kind is needed: stat, text, list, progress, chart, countdown, buttons, toggles, clock, agenda, image, versus, sky, tiles, columns, table, code, terminal, choice, counter, share, trip, deck, shader, web",
+            "page: card 1: kind is needed: stat, text, list, progress, chart, countdown, buttons, toggles, clock, agenda, image, versus, sky, tiles, columns, table, code, terminal, choice, counter, share, trip, deck, shader, web, contents",
             refused(mapOf("title" to "a", "cards" to listOf(mapOf("value" to 1)))),
         )
         assertEquals(

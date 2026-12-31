@@ -207,6 +207,15 @@ internal object OddCards {
 
         WidgetKind.WEB -> mapOf("html" to "<p>x</p>", "alt" to named(text))
 
+        WidgetKind.CONTENTS -> mapOf(
+            "sections" to List(3) { s ->
+                mapOf(
+                    "title" to text, "detail" to text, "open" to true,
+                    "items" to List(WidgetParser.MAX_SECTION_ITEMS) { mapOf("title" to text, "detail" to text, "done" to it / 50.0, "now" to (s == 0 && it == 1), "tap" to tap("$s $it")) },
+                )
+            },
+        )
+
         // Only Kolahal fills it ([media]).
         WidgetKind.MEDIA -> emptyMap()
     }
@@ -382,6 +391,8 @@ internal object OddCards {
                 "sliders" to listOf(mapOf("param" to "p", "label" to "p", "min" to -1e38, "max" to 1e38, "step" to TINY)),
             ),
         )
+
+        WidgetKind.CONTENTS -> listOf("one item, nothing done" to mapOf("sections" to listOf(mapOf("title" to "One", "items" to listOf(mapOf("title" to "a"))))))
 
         WidgetKind.WEB, WidgetKind.MEDIA -> emptyList()
     }

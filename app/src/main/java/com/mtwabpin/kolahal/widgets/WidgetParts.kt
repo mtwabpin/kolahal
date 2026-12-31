@@ -149,6 +149,7 @@ object WidgetSpecs {
         is WidgetSpec.Deck -> spec.copy(base = base)
         is WidgetSpec.Shader -> spec.copy(base = base)
         is WidgetSpec.Web -> spec.copy(base = base)
+        is WidgetSpec.Contents -> spec.copy(base = base)
         is WidgetSpec.Media -> spec.copy(base = base)
     }
 }

@@ -2351,6 +2351,16 @@ class WidgetParserTest {
             assertThrows(IllegalArgumentException::class.java) {
                 PageParser.parse(mapOf("title" to "a", "cards" to listOf(mapOf("kind" to "web", "nope" to 1))), { it }, { it })
             }.message,
+            // So is a contents card: its own field, a section's and an item's.
+            *listOf(
+                mapOf("nope" to 1),
+                mapOf("sections" to listOf(mapOf("nope" to 1))),
+                mapOf("sections" to listOf(mapOf("title" to "a", "items" to listOf(mapOf("nope" to 1))))),
+            ).map { fields ->
+                assertThrows(IllegalArgumentException::class.java) {
+                    PageParser.parse(mapOf("title" to "a", "cards" to listOf(mapOf("kind" to "contents") + fields)), { it }, { it })
+                }.message
+            }.toTypedArray(),
             // A menu's action, the card's button, a form, a form's field, a choice.
             refused(mapOf("value" to 1, "menu" to listOf(mapOf("nope" to 1)))),
             refused(mapOf("text" to "a", "button" to mapOf("nope" to 1)), WidgetKind.TEXT),
