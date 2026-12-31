@@ -16,24 +16,40 @@ object AnswerTexts {
     }
 
     /**
-     * The label of button [componentId] on surface [surfaceId], as [answers] (rich answers, in their
-     * order) left it: the words of its child Text, or of the first Text inside its child, without
-     * Markdown's marks. Null when there is no such button, or its label has no words of its own.
+     * The labels of buttons, as the rich answers [add]ed so far, in their order, left them. An answer is read when a label
+     * is asked for after it, and once however many are asked for. [messages] reads one ([Prompts.messages]).
      */
-    fun label(answers: List<String>, surfaceId: String, componentId: String): String? {
-        val components = HashMap<String, JSONObject>()
-        for (answer in answers) {
-            val messages = runCatching { Prompts.messages(answer) }.getOrNull() ?: continue
-            for (m in messages) {
+    class Labels(private val messages: (String) -> List<String> = { Prompts.messages(it) }) {
+        private val unread = ArrayList<String>()
+
+        /** Each surface's components, by id, in their latest state. */
+        private val surfaces = HashMap<String, HashMap<String, JSONObject>>()
+
+        fun add(answer: String) {
+            unread += answer
+        }
+
+        /**
+         * The label of button [componentId] on surface [surfaceId]: the words of its child Text, or of the first Text
+         * inside its child, without Markdown's marks. Null when there is no such button, or its label has no words of its own.
+         */
+        fun of(surfaceId: String, componentId: String): String? {
+            unread.forEach { read(it) }
+            unread.clear()
+            val components = surfaces[surfaceId] ?: return null
+            val button = components[componentId] ?: return null
+            val words = firstText(components, button.optString("child"), depth = 0) ?: return null
+            return MARKS.replace(words, "").trim().ifEmpty { null }
+        }
+
+        private fun read(answer: String) {
+            for (m in runCatching { messages(answer) }.getOrNull() ?: return) {
                 val update = runCatching { JSONObject(m) }.getOrNull()?.optJSONObject("updateComponents") ?: continue
-                if (update.optString("surfaceId") != surfaceId) continue
                 val list = update.optJSONArray("components") ?: continue
+                val components = surfaces.getOrPut(update.optString("surfaceId")) { HashMap() }
                 for (i in 0 until list.length()) list.optJSONObject(i)?.let { c -> components[c.optString("id")] = c }
             }
         }
-        val button = components[componentId] ?: return null
-        val words = firstText(components, button.optString("child"), depth = 0) ?: return null
-        return MARKS.replace(words, "").trim().ifEmpty { null }
     }
 
     /** Markdown's marks for bold, italics and code. */

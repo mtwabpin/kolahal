@@ -224,15 +224,21 @@ internal class AssistantSession(
         if (!talk.open(c)) return false
         cleared()
         var question = ""
-        for ((n, e) in c.entries.withIndex()) {
+        // As the answers before each tap left them: a later one can change a button's label.
+        val labels = AnswerTexts.Labels()
+        for (e in c.entries) {
             // An answer kept before answers had their own: the conversation's.
             val service = Services.byId(e.service ?: c.service)
             val model = e.model ?: c.model
             when (e.kind) {
-                Kind.QUESTION, Kind.ACTION -> {
-                    val before = c.entries.subList(0, n)
-                    question = questionOf(e, before)
-                    items += if (e.kind == Kind.QUESTION) Item.Asked(e.text) else Item.Tapped(tapName(e.text, before))
+                Kind.QUESTION -> {
+                    question = e.text
+                    items += Item.Asked(e.text)
+                }
+                Kind.ACTION -> {
+                    val name = tapName(e.text, labels)
+                    question = tapQuestion(name)
+                    items += Item.Tapped(name)
                 }
                 Kind.PLAIN -> {
                     byLine(items.size, service, model)
@@ -240,6 +246,7 @@ internal class AssistantSession(
                     items += Item.Answer(Kind.PLAIN, e.text, question, service, model, e.reported != null, e)
                 }
                 Kind.RICH -> {
+                    labels.add(e.text)
                     val at = items.size
                     if (draw(e.text, replay = true)) {
                         byLine(at, service, model)
@@ -282,7 +289,7 @@ internal class AssistantSession(
             return
         }
         items += Item.Asked(text)
-        send(with, Entry(Kind.QUESTION, text, talk.takeNotes()), items.lastIndex)
+        send(with, Entry(Kind.QUESTION, text, talk.takeNotes()), items.lastIndex, text)
     }
 
     /**
@@ -301,8 +308,9 @@ internal class AssistantSession(
     fun tapped(with: AskWith, event: A2uiClientEventMessage): Boolean {
         if (busy) return false
         val action = Entry(Kind.ACTION, actionJson(event), talk.takeNotes())
-        items += Item.Tapped(tapName(action.text, talk.entries))
-        send(with, action, null)
+        val name = tapName(action.text, labelsAfter(talk.entries))
+        items += Item.Tapped(name)
+        send(with, action, null, tapQuestion(name))
         return true
     }
 
@@ -351,13 +359,14 @@ internal class AssistantSession(
         if (r.answer != null && !talk.takeBack(r.answer)) return
         items[index] = Item.Dropped
         r.asked?.let { i -> (items.getOrNull(i) as? Item.Asked)?.let { items[i] = it.copy(notSent = false) } }
-        send(with, r.entry, r.asked)
+        send(with, r.entry, r.asked, questionOf(r.entry, talk.entries))
     }
 
-    /** [entry] goes, a question at [asked] in the thread or a tap (null). */
-    private fun send(with: AskWith, entry: Entry, asked: Int?) {
-        // Before the answer, which can change the button's label.
-        val question = questionOf(entry, talk.entries)
+    /**
+     * [entry] goes, a question at [asked] in the thread or a tap (null). [question]: what it asks, in the thread's words
+     * ([questionOf]), worked out before the answer, which can change the button's label.
+     */
+    private fun send(with: AskWith, entry: Entry, asked: Int?, question: String) {
         val ticket = talk.ask(entry) ?: return
         busy = true
         answerTaken = false
@@ -503,19 +512,27 @@ internal class AssistantSession(
             return json.toString()
         }
 
-        /** What [e], a question or a tap, asked, in the thread's words: what a report says the answer was to. */
-        fun questionOf(e: Entry, before: List<Entry>): String =
-            if (e.kind == Kind.ACTION) "You tapped ${tapName(e.text, before).ifEmpty { "a button" }}" else e.text
+        /** What [e], a question or a tap after the entries [before], asked, in the thread's words: what a report says the answer was to. */
+        private fun questionOf(e: Entry, before: List<Entry>): String =
+            if (e.kind == Kind.ACTION) tapQuestion(tapName(e.text, labelsAfter(before))) else e.text
+
+        /** What a tap called [name] ([tapName]) asked, in the thread's words. */
+        private fun tapQuestion(name: String): String = "You tapped ${name.ifEmpty { "a button" }}"
+
+        /** The labels of buttons as the rich answers among [entries] left them. */
+        private fun labelsAfter(entries: List<Entry>): AnswerTexts.Labels {
+            val labels = AnswerTexts.Labels()
+            for (e in entries) if (e.kind == Kind.RICH) labels.add(e.text)
+            return labels
+        }
 
         /**
          * What a tap is called, from its action's JSON: the label of the button tapped, as the rich answers
-         * [before] it left it ([AnswerTexts.label]), or the event's name when it has none.
+         * before it left it ([labels]), or the event's name when it has none.
          */
-        fun tapName(json: String, before: List<Entry>): String {
+        private fun tapName(json: String, labels: AnswerTexts.Labels): String {
             val action = runCatching { JSONObject(json).getJSONObject("action") }.getOrNull() ?: return ""
-            val answers = before.filter { it.kind == Kind.RICH }.map { it.text }
-            return AnswerTexts.label(answers, action.optString("surfaceId"), action.optString("sourceComponentId"))
-                ?: action.optString("name")
+            return labels.of(action.optString("surfaceId"), action.optString("sourceComponentId")) ?: action.optString("name")
         }
     }
 }

@@ -33,31 +33,54 @@ class AnswerTextsTest {
         assertEquals("Train or car\n€38\nShow **more**", AnswerTexts.of("Here it is:\n```json\n$answer\n```"))
     }
 
-    /** A tap is called by its button's label, without Markdown's marks, as the latest answer left it. */
-    @Test
-    fun aButtonsLabel() {
-        assertEquals("Show more", AnswerTexts.label(listOf(answer), "s1", "go"))
-        // Relabelled by a later answer; an icon and words inside a row.
-        val relabel = """[{"version":"v0.9","updateComponents":{"surfaceId":"s1","components":[
+    /** The label of button [componentId] on [surfaceId] after [answers]. */
+    private fun label(answers: List<String>, surfaceId: String, componentId: String): String? {
+        val labels = AnswerTexts.Labels()
+        answers.forEach { labels.add(it) }
+        return labels.of(surfaceId, componentId)
+    }
+
+    /** The button "go" relabelled: an icon and words inside a row. */
+    private val relabel = """[{"version":"v0.9","updateComponents":{"surfaceId":"s1","components":[
 {"id":"go","component":"Button","child":"go_r","action":{"event":{"name":"more"}}},
 {"id":"go_r","component":"Row","children":["go_i","go_w"]},
 {"id":"go_i","component":"Icon","name":"add"},
 {"id":"go_w","component":"Text","text":"Show three more"}
 ]}}]"""
-        assertEquals("Show three more", AnswerTexts.label(listOf(answer, relabel), "s1", "go"))
+
+    /** A tap is called by its button's label, without Markdown's marks, as the latest answer left it. */
+    @Test
+    fun aButtonsLabel() {
+        assertEquals("Show more", label(listOf(answer), "s1", "go"))
+        assertEquals("Show three more", label(listOf(answer, relabel), "s1", "go"))
+    }
+
+    /** A conversation opened again asks for a label at each tap: each is the one its button had then, and no answer is read twice. */
+    @Test
+    fun labelsAlongAConversationReadEachAnswerOnce() {
+        val read = ArrayList<String>()
+        val labels = AnswerTexts.Labels { read += it; Prompts.messages(it) }
+        assertEquals(null, labels.of("s1", "go"))
+        labels.add(answer)
+        assertEquals(emptyList<String>(), read)
+        repeat(30) { assertEquals("Show more", labels.of("s1", "go")) }
+        labels.add("Sorry, no JSON")
+        labels.add(relabel)
+        repeat(30) { assertEquals("Show three more", labels.of("s1", "go")) }
+        assertEquals(listOf(answer, "Sorry, no JSON", relabel), read)
     }
 
     /** No label to read: another surface, no such button, or a label bound to the data model. */
     @Test
     fun noLabelWithoutWords() {
-        assertEquals(null, AnswerTexts.label(listOf(answer), "s2", "go"))
-        assertEquals(null, AnswerTexts.label(listOf(answer), "s1", "stop"))
+        assertEquals(null, label(listOf(answer), "s2", "go"))
+        assertEquals(null, label(listOf(answer), "s1", "stop"))
         val bound = """[{"version":"v0.9","updateComponents":{"surfaceId":"s1","components":[
 {"id":"go","component":"Button","child":"go_t","action":{"event":{"name":"more"}}},
 {"id":"go_t","component":"Text","text":{"path":"/label"}}
 ]}}]"""
-        assertEquals(null, AnswerTexts.label(listOf(bound), "s1", "go"))
-        assertEquals(null, AnswerTexts.label(listOf("[not json"), "s1", "go"))
+        assertEquals(null, label(listOf(bound), "s1", "go"))
+        assertEquals(null, label(listOf("[not json"), "s1", "go"))
     }
 
     @Test

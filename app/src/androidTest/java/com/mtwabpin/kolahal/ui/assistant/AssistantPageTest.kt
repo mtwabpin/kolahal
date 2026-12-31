@@ -63,7 +63,9 @@ import com.mtwabpin.kolahal.ConfigReset
 import com.mtwabpin.kolahal.assistant.AnswerTexts
 import com.mtwabpin.kolahal.assistant.Anthropic
 import com.mtwabpin.kolahal.assistant.AssistantKeys
+import com.mtwabpin.kolahal.assistant.Conversation
 import com.mtwabpin.kolahal.assistant.ConversationStore
+import com.mtwabpin.kolahal.assistant.Entry
 import com.mtwabpin.kolahal.assistant.Google
 import com.mtwabpin.kolahal.assistant.Kind
 import com.mtwabpin.kolahal.assistant.KvShelf
@@ -943,6 +945,30 @@ class AssistantPageTest {
         waitIdle(asker, 2)
         compose.waitForText("You tapped Show three more", ms = 10_000)
         compose.onNodeWithText("You tapped more_dinners").assertDoesNotExist()
+    }
+
+    /** A conversation opened again calls each tap by the label its button had then, also when a later answer changed it. */
+    @Test
+    fun anOpenedConversationNamesItsTapsAsTheyWere() {
+        val tap = Entry(Kind.ACTION, """{"action":{"name":"more_dinners","surfaceId":"s4","sourceComponentId":"more"}}""")
+        val relabel = """[{"version":"v0.9","updateComponents":{"surfaceId":"s4","components":[{"id":"more_t","component":"Text","text":"Show the rest"}]}}]"""
+        val c = Conversation(
+            "opened", 1, 2, Anthropic.id, "m",
+            listOf(Entry(Kind.QUESTION, "Dinner ideas?"), Entry(Kind.RICH, Answers.MORE), tap, Entry(Kind.RICH, relabel), tap, Entry(Kind.PLAIN, "That's all")),
+        )
+        var items = emptyList<Item>()
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            val session = AssistantSession(app, FakeAsker(), store)
+            session.open(c)
+            items = session.items.toList()
+            session.close()
+        }
+        assertEquals(listOf("Show three more", "Show the rest"), items.filterIsInstance<Item.Tapped>().map { it.name })
+        // What a report says each answer was to.
+        assertEquals(
+            listOf("Dinner ideas?", "You tapped Show three more", "You tapped Show the rest"),
+            items.filterIsInstance<Item.Answer>().map { it.question },
+        )
     }
 
     /** Conversations are kept: a new one starts empty, an earlier one opens where it was, and one can be deleted. */
