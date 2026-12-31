@@ -1244,7 +1244,7 @@ const json = JSON.stringify(payload).replace(/</g, '\\u003c');
 	import { around, isNewer, nameIn, toQuery } from '../tools/shader-list.js';
 	import { needsTouch, sampleOf, sampleValues, drawPhoto, PHOTO } from '../tools/shader-sample.js';
 	import { keptPicture } from '../tools/shader-pictures.js';
-	import { make, SHORTEST, LONGEST } from '../tools/shader-maker.js';
+	import { make, madeWords, SHORTEST, LONGEST } from '../tools/shader-maker.js';
 	import { getCode, getList, keptFilters, savesData, wantsStill } from '../tools/shader-store.js';
 
 	type Palette = Record<string, string>;
@@ -1586,7 +1586,7 @@ const json = JSON.stringify(payload).replace(/</g, '\\u003c');
 			say.textContent = '';
 			load(said.name || nameOf(said.code), said.code);
 			before = was;
-			sayMake(current?.problem ? `${state.name} still has a mistake. The log under the code says where` : `${state.name} is ready${said.text ? `. ${said.text}` : ''}`);
+			sayMake(madeWords(state.name, { problem: !!current?.problem, checked: !!ck, text: said.text }));
 			makeDone.hidden = undoBtn.hidden = false;
 		});
 		makeCopy.addEventListener('click', async () => {

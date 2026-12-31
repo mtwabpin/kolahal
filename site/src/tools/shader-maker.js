@@ -35,6 +35,15 @@ const SAID = {
 
 const failure = (error, message) => ({ error, message: message || SAID[error] });
 
+/**
+ * What the page says of the shader [name] once it is in the editor. [problem]: it doesn't compile. [checked]: the compiler
+ * looked at it; without that, nobody knows whether it works. [text]: Claude's own words about it, or ''.
+ */
+export function madeWords(name, { problem, checked, text }) {
+	if (problem) return `${name} still has a mistake. The log under the code says where`;
+	return (checked ? `${name} is ready` : `${name} is written, but not checked: the compiler isn't running`) + (text ? `. ${text}` : '');
+}
+
 /** [value] as one line of plain text, or '' when it isn't text. */
 const line = (value, most) => (typeof value === 'string' ? value.replace(/\s+/g, ' ').trim().slice(0, most) : '');
 

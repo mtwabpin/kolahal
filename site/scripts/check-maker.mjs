@@ -2,7 +2,7 @@
 // and what comes of each answer, a broken connection, a cancel and a server that never answers. Nothing goes out. Part of
 // `pnpm build`. Exits 1 on any problem.
 import { deepStrictEqual as same } from 'node:assert';
-import { make, MAKER } from '../src/tools/shader-maker.js';
+import { make, madeWords, MAKER } from '../src/tools/shader-maker.js';
 
 const code = 'uniform shader content;\nhalf4 main(float2 p) { return content.eval(p); }';
 let sent;
@@ -49,6 +49,12 @@ const cases = {
 		same(await error(async (_, { signal }) => { signal.throwIfAborted(); }, { signal: stop.signal }), 'cancelled');
 	},
 	'a server that never answers': async () => same(await error(silent, { giveUp: 10 }), 'timeout'),
+	'only a shader that the compiler looked at is ready': async () => {
+		same(madeWords('rain', { problem: false, checked: true, text: 'Soft rain.' }), 'rain is ready. Soft rain.');
+		same(madeWords('rain', { problem: false, checked: true, text: '' }), 'rain is ready');
+		same(madeWords('rain', { problem: false, checked: false, text: '' }).includes('ready'), false);
+		same(madeWords('rain', { problem: true, checked: false, text: 'Soft rain.' }).includes('mistake'), true);
+	},
 };
 
 let wrong = 0;
