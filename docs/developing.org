@@ -287,7 +287,7 @@ kolahal/
 ├── tools/scenes/               the scene renderer: a shader drawn off-screen, as the app draws it
 ├── tools/site-palette.mjs      the website's copy of the app's palette (--k-* in site.css)
 ├── tools/site-scenes.sh        every still of the app's scenes the project uses (docs/pictures.org)
-├── .github/workflows/          build.yml (pushes that change the app, pull requests), release.yml (version tags), fdroid.yml (after a release), site.yml (the website, also after a release)
+├── .github/workflows/          build.yml (pushes that change the app, pull requests), release.yml (version tags), fdroid.yml (after a release), site.yml (the website, also after a release), site-check.yml (pull requests that change the website)
 ├── .github/ISSUE_TEMPLATE/     the bug report and feature request forms, and links to security, Discord and the guide
 └── README.org                  the front page: links, status, help, the AI policy and the test coverage
 #+end_example

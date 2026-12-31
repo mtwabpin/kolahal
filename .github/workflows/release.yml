@@ -241,7 +241,7 @@ jobs:
             --title "Kolahal $VERSION" --notes-file out/notes.md "${files[@]}"
 
       # Tells the Discord server's #releases channel, through its webhook. Skipped while the
-      # DISCORD_RELEASES_WEBHOOK secret isn't set. A failed post never stops the release.
+      # DISCORD_RELEASES_WEBHOOK secret isn't set. A failed post never stops the release: the run's summary says so.
       - name: Post to Discord
         continue-on-error: true
         env:
@@ -272,7 +272,10 @@ jobs:
           # Discord's limit is 2000 characters. No mentions, whatever the notes say.
           jq -n --rawfile text out/discord.txt \
             '{content: ($text | rtrimstr("\n") | .[0:2000]), allowed_mentions: {parse: []}}' > out/discord.json
-          curl -fsS -X POST -H 'Content-Type: application/json' --data @out/discord.json "$WEBHOOK" > /dev/null
+          curl -fsS -X POST -H 'Content-Type: application/json' --data @out/discord.json "$WEBHOOK" > /dev/null || {
+            echo "**The post to Discord failed.** The log of the step Post to Discord says why." >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          }
 
   # The bundle, to Google Play: a draft to roll out in Play Console, or with PLAY_SEND_FOR_REVIEW true,
   # rolled out and sent for review. The release above keeps the bundle, to upload by hand when this fails.

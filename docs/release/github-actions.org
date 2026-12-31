@@ -2,14 +2,15 @@
 #+STARTUP: showall
 
 GitHub builds every push and publishes every release, so a release doesn't depend on this
-computer. Four workflows live in =.github/workflows/=.
+computer. Five workflows live in =.github/workflows/=.
 
-| Workflow      | Runs on                                                              | Does                                                                                                                   |
-|---------------+----------------------------------------------------------------------+------------------------------------------------------------------------------------------------------------------------|
-| =build.yml=   | every push that changes the app, every pull request, and by hand     | the unit tests, both builds, the Play check; keeps the full APK and the Play bundle for 14 days                        |
-| =release.yml= | a pushed tag =v*=, such as =v0.3.1=                                  | the same, signed, then publishes the GitHub release, keeps the Play bundle 90 days, and uploads it to Play when set up |
-| =site.yml=    | a push to =master= of the site's files, the Release run, by hand     | builds the website, checking its internal links, and publishes it to GitHub Pages; not on forks                        |
-| =fdroid.yml=  | the Release run, after the release; by hand on a =v*= tag            | builds the F-Droid repository from the last three releases and publishes it ([[file:fdroid.org][fdroid.org]])                         |
+| Workflow         | Runs on                                                          | Does                                                                                                                   |
+|------------------+------------------------------------------------------------------+------------------------------------------------------------------------------------------------------------------------|
+| =build.yml=      | every push that changes the app, every pull request, and by hand | the unit tests, both builds, the Play check; keeps the full APK and the Play bundle for 14 days                        |
+| =release.yml=    | a pushed tag =v*=, such as =v0.3.1=                              | the same, signed, then publishes the GitHub release, keeps the Play bundle 90 days, and uploads it to Play when set up |
+| =site.yml=       | a push to =master= of the site's files, the Release run, by hand | builds the website, checking its internal links, and publishes it to GitHub Pages; not on forks                        |
+| =site-check.yml= | a pull request that changes the site's files                     | builds the website and checks its internal links; publishes nothing                                                    |
+| =fdroid.yml=     | the Release run, after the release; by hand on a =v*= tag        | builds the F-Droid repository from the last three releases and publishes it ([[file:fdroid.org][fdroid.org]])                               |
 
 A push "changes the app" when it changes a file the build or a unit test reads. That is every file
 but these: =site/= other than the guide's pages (=site/src/content/docs/=, but its blog) and the
@@ -19,7 +20,7 @@ three files of site data the tests read (=themes.json=, =api-names.json=, =rules
 in step with the code (=OldAccessFormsTest= reads every page), so a change to one is checked too.
 The list is =paths= in =build.yml=: a test that reads another file left out there needs it taken back in.
 
-The site's files, for =site.yml=, are =site/=, the workflow, the app's shaders
+The site's files, for =site.yml= and =site-check.yml=, are =site/=, the workflow itself, the app's shaders
 (=app/src/main/assets/shaders/=), which the site's shader preview and shader check read, and the
 shared plugins and shaders (=app/src/shared/=), which the home page counts. The site links the APKs of
 the version in =site/package.json=, so a push whose version isn't released yet deploys nothing: its first job,
@@ -83,8 +84,9 @@ failing doesn't hold up the others. Step by step:
    =PUBLISH_APKS= at the top of =release.yml= is =true=. It is on since 0.5.33, and goes
    together with =DIRECT_DOWNLOADS_ON= in =site/src/release.ts=.
 9. *Posts to Discord*, when the =DISCORD_RELEASES_WEBHOOK= secret is set: a message in the
-   server's =#releases= channel with the version, the Play notes (=X.Y.Z-play.txt=, when there is
-   one), and links to Google Play (the APK with =PUBLISH_APKS=) and the release. A failed post doesn't stop the run.
+   server's =#releases= channel with the version, the notes for Discord (=X.Y.Z-discord.md=; the Play notes,
+   =X.Y.Z-play.txt=, when there is none), and links to Google Play, the APK (with =PUBLISH_APKS=) and the
+   release. A failed post doesn't stop the run; the run's summary says so.
 10. *Uploads to Google Play* (the =play= job), when =PLAY_WIF_PROVIDER= and =PLAY_SERVICE_ACCOUNT= are set: the
     bundle on the track =PLAY_TRACK= names (=alpha= when unset): a draft to roll out in Play Console, or sent for review with
     =PLAY_SEND_FOR_REVIEW= =true= ([[file:google-play.org][google-play.org]] → Uploads from the workflow). With
@@ -181,8 +183,7 @@ These need an emulator or a phone, so they stay out of GitHub Actions:
   only);
 - starting the Play build once before each release (=tools/play-start-check.sh=);
 - the coverage figure in README.org → Tests (=tools/coverage.pl=), about once a week, apart from releases;
-- regenerating the startup (baseline) profile;
-- installing the release on the maintainer's phone.
+- regenerating the startup (baseline) profile.
 
 * The same builds here
 

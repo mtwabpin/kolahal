@@ -204,6 +204,14 @@ android {
     }
 }
 
+kotlin {
+    compilerOptions {
+        // "Unused return value": a runCatching whose failure doesn't matter, hundreds of times. The few warnings
+        // that mean something would be lost among them.
+        freeCompilerArgs.add("-Xwarning-level=RETURN_VALUE_NOT_USED:disabled")
+    }
+}
+
 dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)

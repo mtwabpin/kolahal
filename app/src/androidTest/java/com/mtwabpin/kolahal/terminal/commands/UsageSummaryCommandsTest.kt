@@ -13,6 +13,8 @@ import com.mtwabpin.kolahal.withUsageAccess
 import com.mtwabpin.kolahal.waitUntil
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeFalse
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -32,12 +34,12 @@ class UsageSummaryCommandsTest {
         assertEquals("allow usage", denied.ctx.values[LogContext.RUN])
     }
 
-    /** `summary`: a line for each level that has data, each a tap that runs more; or that there is none yet. */
+    /** `summary`: a line for each level that has data, each a tap that runs more. Skipped while Android has recorded none. */
     @Test
     fun theOverview() = withUsageAccess("allow") {
         val shown = commands.ownLines("usage summary")
         val first = StyledText.plain(shown.first().text)
-        if (first == "No usage recorded yet") return@withUsageAccess
+        assumeFalse("no usage is recorded here yet", first == "No usage recorded yet")
         // A dim header over the columns, then the lines: no sentences around them.
         assertTrue(first, first.contains("since") && first.endsWith("≈ a day"))
         val rows = shown.drop(1)
@@ -56,12 +58,13 @@ class UsageSummaryCommandsTest {
         }
     }
 
-    /** `week` and `month` start with big numbers, ≈ before the time a day, then a table; no footnote. */
+    /** `week` and `month` start with big numbers, ≈ before the time a day, then a table; no footnote. Skipped when neither has data. */
     @Test
     fun weeksAndMonths() = withUsageAccess("allow") {
-        for (word in listOf("week", "month")) {
-            val shown = texts("usage $word")
-            if (shown.size == 1 && shown.single().startsWith("No usage recorded")) continue
+        val recorded = listOf("week", "month").map { it to texts("usage $it") }
+            .filterNot { (_, shown) -> shown.size == 1 && shown.single().startsWith("No usage recorded") }
+        assumeTrue("no week or month is recorded here yet", recorded.isNotEmpty())
+        for ((word, shown) in recorded) {
             // The time a day needs a week or a month that is over, or a week of the current one: a new emulator has neither.
             val over = shown.any { Regex(" – (?!now)").containsMatchIn(it) }
             val aDay = if (over) "≈(\\d+h( \\d+m)?|\\d+m) A day .*" else ""
@@ -81,13 +84,11 @@ class UsageSummaryCommandsTest {
         assertTrue(shown.toString(), parts.all { it > 0 } && parts == parts.sorted())
     }
 
-    /** `year`: the big numbers, then a row for each year. */
+    /** `year`: the big numbers, then a row for each year. Skipped while Android has recorded none. */
     @Test
     fun years() = withUsageAccess("allow") {
         val shown = texts("usage year")
-        if (shown.size == 1 && shown.single()
-                .startsWith("No usage recorded")
-        ) return@withUsageAccess
+        assumeFalse("no year is recorded here yet", shown.size == 1 && shown.single().startsWith("No usage recorded"))
         assertTrue(shown.first(), shown.first().contains("Total"))
         val rows = shown.first { it.startsWith("Year\tTotal\tA day") }.lines().drop(1)
         assertTrue(
