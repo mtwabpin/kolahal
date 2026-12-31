@@ -16,11 +16,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.input.InputModeManager
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsFocused
@@ -33,6 +37,7 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -40,12 +45,15 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.test.withKeyDown
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.IntOffset
@@ -108,6 +116,9 @@ class TtyHomeTest {
     /** Home's focus, for taking it from the prompt. */
     private var focusManager: androidx.compose.ui.focus.FocusManager? = null
 
+    /** Whether home's window is in touch mode ([focusByKeys]). */
+    private var inputModes: InputModeManager? = null
+
     /** Home in [style] (`home.style`): the grid's by default. [screenReader]: as with TalkBack on. */
     private fun show(style: String = "tty", screenReader: Boolean = false): TerminalViewModel {
         config.set(Keys.HOME_STYLE, style)
@@ -115,6 +126,7 @@ class TtyHomeTest {
         compose.setContent {
             view = androidx.compose.ui.platform.LocalView.current
             focusManager = androidx.compose.ui.platform.LocalFocusManager.current
+            inputModes = androidx.compose.ui.platform.LocalInputModeManager.current
             KolahalTheme {
                 Box(
                     Modifier
@@ -719,6 +731,78 @@ class TtyHomeTest {
         settle()
         assertEquals(1, count())
         compose.runOnIdle { assertEquals("ab", vm.input.text) }
+    }
+
+    @Test
+    fun shiftTabLeavesThePromptInTheGui() = shiftTabLeavesThePrompt("gui")
+
+    @Test
+    fun shiftTabLeavesThePromptOnTheGrid() = shiftTabLeavesThePrompt("tty")
+
+    /** Tab completes, and Shift+Tab moves the focus to what is before the prompt. Tab from there comes back. */
+    @OptIn(ExperimentalTestApi::class)
+    private fun shiftTabLeavesThePrompt(style: String) = withKeyboardFocus {
+        val vm = show(style)
+        focusByKeys()
+        val prompt = compose.onNodeWithTag("prompt", useUnmergedTree = true)
+        fun focused() = compose.onAllNodes(hasTestTag("prompt") and isFocused(), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+        prompt.performKeyInput { withKeyDown(Key.ShiftLeft) { pressKey(Key.Tab) } }
+        compose.waitUntil(5_000) { !focused() }
+        compose.runOnIdle { assertEquals("Shift+Tab typed or completed something", "", vm.input.text) }
+        prompt.performKeyInput { pressKey(Key.Tab) }
+        compose.waitUntil(5_000) { focused() }
+    }
+
+    @Test
+    fun pageKeysScrollTheLogInTheGui() = pageKeysScrollTheLog("gui")
+
+    @Test
+    fun pageKeysScrollTheLogOnTheGrid() = pageKeysScrollTheLog("tty")
+
+    /** Page Up and Page Down at the prompt scroll the log, and a search's results while they are in its place. */
+    @OptIn(ExperimentalTestApi::class)
+    private fun pageKeysScrollTheLog(style: String) = withKeyboardFocus {
+        val token = "paged${System.nanoTime()}"
+        val newest = (0 until 80).map { logs.add(LogKind.OUTPUT, "$token $it") }.last()
+        val vm = show(style)
+        focusByKeys()
+        fun newestShows() = hasTag("line-$newest")
+        fun press(key: Key) = compose.onNodeWithTag("prompt", useUnmergedTree = true).performKeyInput { pressKey(key) }
+        fun upAndDown() {
+            compose.waitUntil(10_000) { newestShows() }
+            press(Key.PageUp)
+            compose.waitUntil(5_000) { !newestShows() }
+            press(Key.PageDown)
+            compose.waitUntil(5_000) { newestShows() }
+        }
+        upAndDown()
+        type(vm, "/$token")
+        compose.waitUntil(10_000) { vm.search.value?.rows?.isNotEmpty() == true }
+        compose.waitForIdle()
+        upAndDown()
+    }
+
+    /**
+     * Runs [test] with home's window out of touch mode, as a hardware keyboard's keys leave it: only then can a button have
+     * the focus. The keys a test sends don't do that by themselves.
+     */
+    private fun withKeyboardFocus(test: () -> Unit) {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        try {
+            test()
+        } finally {
+            instrumentation.setInTouchMode(true)
+        }
+    }
+
+    /** Puts the focus in the prompt, then takes the window out of touch mode ([withKeyboardFocus]). */
+    private fun focusByKeys() {
+        compose.onNodeWithTag("prompt").performTouchInput { click() }
+        compose.onNodeWithTag("prompt").assertIsFocused()
+        val modes = checkNotNull(inputModes)
+        compose.runOnUiThread { modes.requestInputMode(InputMode.Keyboard) }
+        compose.waitUntil(5_000) { modes.inputMode == InputMode.Keyboard }
+        compose.onNodeWithTag("prompt").assertIsFocused()
     }
 
     /** With a hardware keyboard the prompt has the focus from the start, and keeps it when `home.style` changes, either way. */

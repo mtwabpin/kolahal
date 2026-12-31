@@ -759,6 +759,7 @@ fun TerminalScreen(
                     today = today,
                     swipes = swipes,
                     modifier = found,
+                    list = state.scroll.rememberResults(),
                 ) else TtyLog(
                     rows = reversedRows,
                     state = state,

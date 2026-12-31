@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -94,10 +95,10 @@ fun LogSearchResults(
     onSwipe: (LogEntry, LineSwipe) -> Unit = { _, _ -> },
     swipeDoes: (LogEntry, LineSwipe) -> Boolean = { e, does -> does.doesOn(e) },
     modifier: Modifier = Modifier,
+    state: LazyListState = rememberLazyListState(),
 ) {
     val reversed = remember(search.rows) { search.rows.asReversed() }
     val today = rememberToday()
-    val state = rememberLazyListState()
     // When what is asked for changes, scroll back to the newest match, next to the prompt.
     LaunchedEffect(search.query) { state.scrollToItem(0) }
     LazyColumn(

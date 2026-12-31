@@ -398,7 +398,8 @@ buttons move in by whole cells, and their targets still reach the row's ends (`H
 pixels. Both prompts and both headers take their x on home's page (`cornerX`, `LocalHomePage`), not
 in the window, so while home turns to the widgets page their ends move with the page. Keys: Enter,
 ↑/↓ history, Tab, Esc and Ctrl+U clear, Ctrl+L clears the screen, Ctrl+A and Ctrl+E
-(`PromptKeys`). A swipe up on the row runs `gesture.swipe-up`, a swipe down `gesture.swipe-down`,
+(`PromptKeys`). Shift+Tab leaves the field, and Page Up and Page Down scroll the log from
+anywhere on home (`rememberPageKeys` in `ui/home/LogScroll.kt`). A swipe up on the row runs `gesture.swipe-up`, a swipe down `gesture.swipe-down`,
 as on the header; both prompts share the detector (`promptSwipes` in `ui/home/Prompt.kt`).
 
 ### 3.7 Suggestions and the app selector

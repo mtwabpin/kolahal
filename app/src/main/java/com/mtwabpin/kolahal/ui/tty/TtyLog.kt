@@ -202,9 +202,9 @@ internal fun TtySearchResults(
     today: LocalDate,
     swipes: LineSwipes,
     modifier: Modifier,
+    list: LazyListState = rememberLazyListState(),
 ) {
     val reversed = remember(search.rows) { search.rows.asReversed() }
-    val list = rememberLazyListState()
     // When what is asked for changes, scroll back to the newest match, next to the prompt.
     LaunchedEffect(search.query) { list.scrollToItem(0) }
     val lineCalls = remember(calls) {

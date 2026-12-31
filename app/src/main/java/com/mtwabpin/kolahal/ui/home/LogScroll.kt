@@ -1,22 +1,32 @@
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.mtwabpin.kolahal.terminal.LogRow
+import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.milliseconds
 
 /**
@@ -38,6 +48,9 @@ internal class LogScroll(val list: LazyListState) {
     /** A day's first line, by id, that the log is to go to: the line that names the day goes to the top, with the day under it. */
     var dayToTop: Long? = null
 
+    /** The list of a search's results while they are in the log's place ([rememberResults]). */
+    var results: LazyListState? = null
+
     /** Whether the list is scrolled away from the newest lines, so "Scroll to bottom" shows. */
     val awayFromBottom by derivedStateOf { list.firstVisibleItemIndex > 2 }
 
@@ -49,6 +62,51 @@ internal class LogScroll(val list: LazyListState) {
     fun toNewest() {
         followNewest = true
         list.requestScrollToItem(0)
+    }
+
+    /** Scrolls a page, up to [older] lines or down: the log, or a search's results in its place. A tenth of what shows stays in view. */
+    suspend fun page(older: Boolean) {
+        val shown = results ?: list
+        val page = shown.layoutInfo.viewportSize.height * 0.9f
+        // The lists are reversed: forward is up, to older lines.
+        shown.scrollBy(if (older) page else -page)
+        // The scroll is over before the effect that watches the user's scrolls can see it.
+        if (shown === list) followNewest = list.atNewestLine
+    }
+}
+
+/** At the newest line, or close enough to follow it. */
+private val LazyListState.atNewestLine: Boolean
+    get() = firstVisibleItemIndex == 0 && firstVisibleItemScrollOffset < 48
+
+/** The state for the list of a search's results in the log's place, which [LogScroll.page] scrolls while it shows. */
+@Composable
+internal fun LogScroll.rememberResults(): LazyListState {
+    val found = rememberLazyListState()
+    DisposableEffect(this, found) {
+        results = found
+        onDispose { if (results === found) results = null }
+    }
+    return found
+}
+
+/**
+ * Page Up and Page Down on a hardware keyboard scroll the log ([LogScroll.page]), wherever the focus is on home: the
+ * prompt has no use for them. Made once, so home's body isn't rebuilt for it.
+ */
+@Composable
+internal fun rememberPageKeys(scroll: LogScroll): Modifier {
+    val scope = rememberCoroutineScope()
+    return remember(scroll, scope) {
+        Modifier.onPreviewKeyEvent { e ->
+            val older = when (e.key) {
+                Key.PageUp -> true
+                Key.PageDown -> false
+                else -> return@onPreviewKeyEvent false
+            }
+            if (e.type == KeyEventType.KeyDown) scope.launch { scroll.page(older) }
+            true
+        }
     }
 }
 
@@ -83,8 +141,7 @@ internal fun rememberLogScroll(
     val dayHeight = with(LocalDensity.current) { DAY_HEIGHT.roundToPx() }
     LaunchedEffect(list) {
         snapshotFlow {
-            list.isScrollInProgress to
-                    (list.firstVisibleItemIndex == 0 && list.firstVisibleItemScrollOffset < 48)
+            list.isScrollInProgress to list.atNewestLine
         }.collect { (scrolling, atBottom) ->
             // Also check when the list has stopped at the bottom. A fling that stops at the newest
             // line can end in the same frame it arrives, with no "scrolling and at bottom" state

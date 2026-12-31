@@ -229,9 +229,11 @@ internal fun GuiHome(
     // Nothing of the phone's wallpaper shows on this page: a live one needn't draw behind it.
     if (!preview) CoverWallpaper(share == 0 && Term.bg.alpha == 1f && LocalTerminalShown.current)
 
+    val pageKeys = rememberPageKeys(state.scroll)
     Column(
         Modifier
             .fillMaxSize()
+            .then(if (preview) Modifier else pageKeys)
             .then(played)
             .then(shader)
             // Marked while a shader reads it, so text and pictures keep their colors ([ShaderMeta.PAGE_ALPHA]).
@@ -398,6 +400,7 @@ internal fun GuiHome(
                         onSwipe = calls.onSwipe,
                         swipeDoes = calls.swipeDoes,
                         modifier = resultsModifier,
+                        state = state.scroll.rememberResults(),
                     ) else LazyColumn(
                         state = state.scroll.list,
                         reverseLayout = true,

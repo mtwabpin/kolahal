@@ -31,6 +31,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.ColorFilter
@@ -433,6 +434,8 @@ internal fun Prompt(
                 within = { at -> at.x >= fieldSides[0] && at.x < fieldSides[1] },
                 onLongPress = longPress,
             )
+            // A hardware keyboard's focus passes the row by: it only leads to the field in it.
+            .focusProperties { canFocus = false }
             .clickable(onClick = onTapPrompt)
             // The vertical space comes from [height] (centered), so small values really make the line
             // shorter. There is no side padding: the $ and ⌨ targets reach the screen edges and pad
@@ -496,6 +499,9 @@ internal fun Prompt(
 
                             // At the end of the line, as in fish. Anywhere else it moves the cursor.
                             e.key == Key.DirectionRight && !e.isShiftPressed && !e.isCtrlPressed -> vm.fillGhost()
+
+                            // To what is before the prompt, as on any screen.
+                            e.key == Key.Tab && e.isShiftPressed -> false
 
                             e.key == Key.Tab -> {
                                 vm.complete(); true

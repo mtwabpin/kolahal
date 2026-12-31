@@ -79,6 +79,7 @@ import com.mtwabpin.kolahal.ui.home.LogArea
 import com.mtwabpin.kolahal.ui.home.UnderCover
 import com.mtwabpin.kolahal.ui.home.rememberHasPinned
 import com.mtwabpin.kolahal.ui.home.rememberNoticeRoom
+import com.mtwabpin.kolahal.ui.home.rememberPageKeys
 import com.mtwabpin.kolahal.ui.home.pinchToZoomFont
 import com.mtwabpin.kolahal.ui.home.swipeDownOnStillLog
 import com.mtwabpin.kolahal.ui.home.rememberFontSizeToast
@@ -176,10 +177,12 @@ internal fun TtyHome(
     // Nothing of the phone's wallpaper shows on this page: a live one needn't draw behind it.
     if (!preview) CoverWallpaper(share == 0 && Term.bg.alpha == 1f && LocalTerminalShown.current)
 
+    val pageKeys = rememberPageKeys(state.scroll)
     CompositionLocalProvider(LocalTtyFrame provides frame) {
         Column(
             Modifier
                 .fillMaxSize()
+                .then(if (preview) Modifier else pageKeys)
                 .then(played)
                 .then(shader)
                 // Marked while a shader reads it, so text and pictures keep their colors ([ShaderMeta.PAGE_ALPHA]).

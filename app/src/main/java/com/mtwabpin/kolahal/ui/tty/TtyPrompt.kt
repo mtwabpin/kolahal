@@ -25,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
@@ -89,14 +90,15 @@ private val CORNER_GAP = 4.dp
 /**
  * What the prompt's keys do, besides typing: the same calls the GUI's prompt makes. Enter submits,
  * ↑ and ↓ go through the history, Tab completes, Esc and Ctrl+U clear, Ctrl+L clears the screen,
- * Ctrl+A and Ctrl+E go to the start and the end.
+ * Ctrl+A and Ctrl+E go to the start and the end. Shift+Tab leaves the field, to what is before it.
  */
 @Immutable
 internal class PromptKeys(
     val onSubmit: () -> Unit,
     val onHistoryUp: () -> Unit,
     val onHistoryDown: () -> Unit,
-    val onComplete: () -> Unit,
+    /** Null where there is nothing to complete: Tab then leaves the field, to what is after it. */
+    val onComplete: (() -> Unit)?,
     val onEscape: () -> Unit,
     val onClearScreen: () -> Unit,
     val onKeyBar: (KeyBarKey) -> Unit,
@@ -227,6 +229,8 @@ internal fun TtyPrompt(
             }
             .promptSwipes(onSwipeUp, onSwipeDown)
             .ghostSwipe(ghost, pull, onTakeGhost)
+            // A hardware keyboard's focus passes the row by: it only leads to the field in it.
+            .focusProperties { canFocus = false }
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onTapPrompt)
             .drawBehind {
                 // Turned around in a right-to-left layout: the `$` on the right, the buttons on the left.
@@ -359,7 +363,8 @@ private fun PromptField(
                                 e.key == Key.DirectionUp -> keys.onHistoryUp()
                                 e.key == Key.DirectionDown -> keys.onHistoryDown()
                                 e.key == Key.DirectionRight && !e.isShiftPressed && !e.isCtrlPressed -> return@onPreviewKeyEvent keys.onRight()
-                                e.key == Key.Tab -> keys.onComplete()
+                                e.key == Key.Tab && (e.isShiftPressed || keys.onComplete == null) -> return@onPreviewKeyEvent false
+                                e.key == Key.Tab -> keys.onComplete?.invoke()
                                 e.key == Key.Escape -> keys.onEscape()
                                 e.key == Key.Enter || e.key == Key.NumPadEnter -> keys.onSubmit()
                                 e.isCtrlPressed && e.key == Key.L -> keys.onClearScreen()
@@ -438,7 +443,7 @@ internal fun TtyField(
                 paintCells(frame.grid, cells.grid, x.toFloat(), top.toFloat())
             },
     ) {
-        val keys = remember(onSubmit, onEscape) { PromptKeys(onSubmit, {}, {}, {}, onEscape, {}, {}) }
+        val keys = remember(onSubmit, onEscape) { PromptKeys(onSubmit, {}, {}, null, onEscape, {}, {}) }
         PromptField(
             value = value,
             onValueChange = onValueChange,
