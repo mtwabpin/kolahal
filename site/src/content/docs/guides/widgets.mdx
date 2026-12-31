@@ -139,6 +139,40 @@ The row is there while home has more than one page.
   { src: arrangePages, alt: "Arrange widgets with Page 1 small in a frame and Travel at the screen's left edge; the Battery and network card chosen, its handles on its edges, and its toolbar under the frame: its name, Bold, the Look row, and Settings, Move to, Remove and Done, with the Move to menu open on Health and Travel", width: 280, caption: "The page in its frame, and Move to" },
 ]} />
 
+### Page turns
+
+`home.page-turn` sets how home's pages turn when you swipe sideways. It works for every page of home, and the
+swipe itself stays the same. It isn't in Settings:
+
+```sh
+config set home.page-turn cube
+config reset home.page-turn       # slide again
+```
+
+| Value | What you see |
+| --- | --- |
+| `slide` | The pages move side by side. The default |
+| `fade` | One page fades out, then the other fades in. Nothing moves |
+| `cover` | The next page slides over the one that stays |
+| `reveal` | The page slides away from the one under it |
+| `depth` | The page sinks back and fades while the next one slides in |
+| `zoom` | Both pages step back, pass, and come forward |
+| `cube` | The pages are the sides of a cube that turns |
+| `room` | The same cube, seen from the inside |
+| `book` | The page turns on its left edge, like a page of a book |
+| `flip` | A card turns over, with the next page on its back |
+| `carousel` | The pages are on a ring that turns |
+| `accordion` | One page is squeezed while the other opens |
+| `curl` | The page rolls up like paper and shows its blank back |
+| `dissolve` | The page goes grain by grain |
+| `ripple` | The next page spreads from your finger, like a ring in water |
+| `characters` | The terminal's cells turn over in a wave, each showing a character on the way |
+
+- `curl`, `dissolve`, `ripple` and `characters` need Android 13 or newer. On an older one the pages slide.
+- `characters` is suggested in the [TTY style](/reference/config/#tty-home-style) only. Typed in full, it works in the GUI style too.
+- In a right-to-left layout, every turn is mirrored.
+- With Android's **Remove animations** on, and with TalkBack, pages slide.
+
 ### A page's background
 
 Any widgets page can show a [shader](/scripting/shaders/) behind its widgets, from edge to edge. A page

@@ -1190,6 +1190,11 @@ turns it into a short menu with the services in a row at its top.
   one ordered list, [[src:data/HomeOrder.kt::class HomeOrder][HomeOrder]]: the default order while =home.pages= is empty, that
   setting's order when it isn't (Settings → Widgets → Page order, =ui/settings/HomePagesScreen.kt=).
   A new kind of page is one more case of =HomeEntry=.
+- How the pages turn (=home.page-turn=) changes only how they are drawn. The pager places them as ever, so
+  swipes and touches don't change. [[src:ui/home/PageTurn.kt::internal object PageTurnMath][PageTurnMath]] is the math: a page's offset in, what its layer does out
+  (=PageLook=). [[src:ui/home/PageTurns.kt::internal fun Modifier.turnedBy(][turnedBy]] draws each page so, in a layer it has only during a turn. Four turns are shaders
+  ([[src:ui/home/TurnShaders.kt::internal object TurnShaders][TurnShaders]]), one over each of the two pages, and what the one shows, the other leaves out: pages are
+  see-through, so neither may count on hiding the other.
 - A full-screen screen isn't a =Screen= either: it runs over the log page (=vm.ttyScreen=).
 
 ** Five processes

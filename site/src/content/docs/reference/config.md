@@ -198,6 +198,7 @@ See [Widgets](/guides/widgets/).
 | --- | --- | --- | --- |
 | `widgets.show` | bool | `on` | show the widgets pages next to the terminal. Swipe sideways on the home screen to reach them, a page at a time. `home.pages` sets where they are |
 | `home.pages` | text | (empty) | the order of home's pages from the left, separated by commas: `log`, `widgets` (widgets page 1), `widgets:2` and on (a later page, by an id that stays with it when a page before it is removed; page 2 becomes `widgets` when page 1 is removed), `assistant` and `apps`. Empty: the Assistant, the widgets pages from the last to page 1, then the log, with the Apps page right of it when it is on. An id of no page is refused, with the ids there are. A page left out goes where the empty order puts it, next to its neighbor. In Settings → Widgets → Page order |
+| `home.page-turn` | choice: `slide` `fade` `cover` `reveal` `depth` `zoom` `cube` `room` `book` `flip` `carousel` `accordion` `curl` `dissolve` `ripple` `characters` | `slide` | how home's pages turn when you swipe sideways ([what each one does](/guides/widgets/#page-turns)). `curl`, `dissolve`, `ripple` and `characters` need Android 13 or newer; on an older one pages slide. `characters` is suggested in the TTY style only, and works in both. With Android's **Remove animations** on, and with a screen reader, pages slide. Not in Settings |
 | `widgets.page-name` | bool | `on` | show the page's name in the strip at the top of a widgets page. `off` shows only the page dots; the strip keeps its height. Only `config` changes it |
 | `widgets.start` | text | `off` | the widgets page home opens on, by its number or name: `config widgets.start 2`. Home and Back return to it. It is stored as the page's id (`widgets`, `widgets:3`), so it stays with the page when the page is renamed or moved. `off`: home opens on the log. If the page is removed, page 1. Needs the app selector (`selector.rail`) |
 | `widgets.wallpaper` | number 0–100 | `0` | how much of the phone's wallpaper shows behind the widgets page, in percent. `0` is none. A higher number shows less of the theme's color |
@@ -264,6 +265,7 @@ the start, that were only renamed, or that were removed later aren't listed. The
 
 | Version | Options |
 | --- | --- |
+| 1.27.0 | `home.page-turn` (`slide`) |
 | 1.23.0 | `header.pinned` (`on`), `gesture.prompt-long-press` (`none`) |
 | 1.20.0 | `prompt.ghost` (`on`) |
 | 1.19.0 | `agenda.todos` (`on`) |
