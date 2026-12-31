@@ -89,9 +89,9 @@ class LauncherApp : Application(), Configuration.Provider {
 
     /**
      * When Android is short of memory, we drop the log pictures and the app icons kept in memory for
-     * scrolling back. The pictures on disk stay: that cache is trimmed by its size as pictures are
-     * saved. The less memory home uses, the less likely Android closes it. If it is closed, the
-     * return to home is a cold start.
+     * scrolling back, and the photos of shaders. The pictures on disk stay: that cache is trimmed by
+     * its size as pictures are saved. The less memory home uses, the less likely Android closes it.
+     * If it is closed, the return to home is a cold start.
      *
      * We don't drop them as soon as another app covers home, because pictures would then load again
      * after every visit. We drop them after [AWAY_TRIM_MS] away. From Android 14, the home app never
@@ -133,7 +133,7 @@ class LauncherApp : Application(), Configuration.Provider {
     }
 
     /**
-     * Drops what the screen keeps in memory ([keepsInMemory]): the log pictures and the app icons.
+     * Drops what the screen keeps in memory ([keepsInMemory]): log pictures, app icons, shaders' photos.
      * After time [away], the icons of the most-used apps stay (about 1 MB at most): they are the first
      * you type, and would pop in late otherwise. When Android is short of memory, everything goes.
      */

@@ -8,6 +8,8 @@ import android.graphics.ImageDecoder
 import android.net.Uri
 import android.os.Build
 import android.view.WindowManager
+import com.mtwabpin.kolahal.LauncherApp
+import com.mtwabpin.kolahal.data.Singleton
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -127,6 +129,11 @@ object ShaderImages {
         synchronized(cache) {
             cache[key] = stamp to bitmap
             while (cache.size > CACHED) cache.remove(cache.keys.first())
+            // In home's process only: what is kept after time away is chosen by the apps used most, which no other process knows.
+            if (!letsGo && Singleton.inMainProcess) {
+                letsGo = true
+                LauncherApp.keepsInMemory { synchronized(cache) { cache.clear() } }
+            }
         }
         return bitmap
     }
@@ -140,9 +147,15 @@ object ShaderImages {
         return synchronized(cache) { cache["$shader/${image.name}"]?.second }
     }
 
-    /** The photos decoded last, by shader and image, with their [stamp]. */
+    /**
+     * The photos decoded last, by shader and image, with their [stamp]: up to 16 MB each. Let go when home is away a while
+     * or memory is short; a surface that draws one holds it itself.
+     */
     private val cache = LinkedHashMap<String, Pair<Long, Bitmap>>()
     private const val CACHED = 2
+
+    /** Whether [cache] is one of those the app lets go ([LauncherApp.keepsInMemory]). Read and set under the lock on [cache]. */
+    private var letsGo = false
 
     /**
      * Decodes the photo at [uri] (from Android's photo picker), upright as its EXIF says and as small as [fit] keeps

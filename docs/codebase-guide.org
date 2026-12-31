@@ -108,7 +108,7 @@ Model. Things to know:
 - The character grid has two rules of its own: =terminal/tty/= is plain Kotlin (no Android
   drawing, no Compose UI), and =ui/tty/= uses no Material component. See [[*Home's two styles: GUI and TTY][Home's two styles]].
 - The root files other than =MainActivity= (=LauncherApp=, =CrashReports=, =PlainStart=, =Links=) sit with the
-  Model. The screen's caches (log pictures, app icons) add themselves to =LauncherApp=
+  Model. The screen's caches (log pictures, app icons, shaders' photos) add themselves to =LauncherApp=
   (=keepsInMemory=), which lets them go when home is away a while or memory is short.
 - The text editor's window is the screen's, so its activity and its small ViewModel are in =ui/=
   (=TextEditorActivity=, =TextEditorViewModel=). What it does with files is in the Model

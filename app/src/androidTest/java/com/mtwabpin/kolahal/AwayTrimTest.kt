@@ -6,6 +6,8 @@ import android.graphics.Bitmap
 import android.os.SystemClock
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.mtwabpin.kolahal.shader.ShaderImages
+import com.mtwabpin.kolahal.shader.ShaderMeta
 import com.mtwabpin.kolahal.ui.home.LogImages
 import org.junit.After
 import org.junit.Assert.assertNotNull
@@ -16,7 +18,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
 
-/** The log pictures kept for scrolling back: let go under memory pressure, or a while after home went away. */
+/** The log pictures kept for scrolling back, and shaders' photos: let go under memory pressure, or a while after home went away. */
 @RunWith(AndroidJUnit4::class)
 class AwayTrimTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
@@ -63,6 +65,27 @@ class AwayTrimTest {
         assertTrue(
             "still kept after the time away",
             eventually(5_000) { LogImages.cached(url, width) == null })
+    }
+
+    /** The photos of shaders go too: up to 16 MB each, also of a shader that isn't drawn any more. */
+    @Test
+    fun aWhileAwayLetsShadersPhotosGo() {
+        val shader = "away-trim"
+        val meta = ShaderMeta.parse("// @image photo Photo\nuniform shader photo;\nuniform float2 photoSize;")
+        try {
+            ShaderImages.save(context, shader, "photo", Bitmap.createBitmap(64, 48, Bitmap.Config.ARGB_8888))
+            assertNotNull(ShaderImages.read(context, shader, meta))
+            assertNotNull(ShaderImages.peek(shader, meta))
+            trim(ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN)
+            assertTrue(
+                "still kept after the time away",
+                eventually(5_000) { ShaderImages.peek(shader, meta) == null })
+            assertNotNull("the photo in storage stays", ShaderImages.read(context, shader, meta))
+            @Suppress("DEPRECATION") trim(ComponentCallbacks2.TRIM_MEMORY_BACKGROUND)
+            assertNull(ShaderImages.peek(shader, meta))
+        } finally {
+            ShaderImages.removeAll(context, shader)
+        }
     }
 
     /**
