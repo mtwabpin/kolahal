@@ -209,18 +209,11 @@ private fun ShortcutRow(
         },
         trailingContent = {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                LabeledIconButton(
-                    R.drawable.ic_arrow_up,
-                    "Move ${shortcut.label} earlier",
-                    onClick = { onMove(-1) },
-                    enabled = index > 0
-                )
-                LabeledIconButton(
-                    R.drawable.ic_arrow_down,
-                    "Move ${shortcut.label} later",
-                    onClick = { onMove(1) },
-                    enabled = index < count - 1
-                )
+                // The first and the last one keep the room of the arrow they don't have: the others stay in line.
+                if (index > 0) LabeledIconButton(R.drawable.ic_arrow_up, "Move ${shortcut.label} earlier", onClick = { onMove(-1) })
+                else if (count > 1) Spacer(Modifier.width(48.dp))
+                if (index < count - 1) LabeledIconButton(R.drawable.ic_arrow_down, "Move ${shortcut.label} later", onClick = { onMove(1) })
+                else if (count > 1) Spacer(Modifier.width(48.dp))
                 // The button's own room before its icon, which it doesn't take here.
                 Spacer(Modifier.width(8.dp))
                 RowEndIconButton(

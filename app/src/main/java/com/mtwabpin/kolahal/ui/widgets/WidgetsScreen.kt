@@ -1353,13 +1353,11 @@ private fun PendingRow(
         },
         trailingContent = {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                FilledTonalButton(
-                    shapes = ButtonDefaults.shapes(),
-                    onClick = { found?.let { onReAdd(it, w) } },
-                    enabled = found != null
-                ) { Text("Add again") }
-                // The button's own room before its icon, which it doesn't take here.
-                Spacer(Modifier.width(8.dp))
+                if (found != null) {
+                    FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = { onReAdd(found, w) }) { Text("Add again") }
+                    // The button's own room before its icon, which it doesn't take here.
+                    Spacer(Modifier.width(8.dp))
+                }
                 RowEndIconButton(R.drawable.ic_delete, "Forget", onClick = onDismiss)
             }
         },

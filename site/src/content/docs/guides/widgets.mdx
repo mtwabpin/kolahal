@@ -129,7 +129,8 @@ The row is there while home has more than one page.
 - A page you add later, or the Assistant or the Apps page turned on later, goes next to its neighbor: a new widgets
   page beyond the last one, the Assistant beyond the widgets pages, the Apps page right of the log.
 - **Reset to default** puts the pages back in the default order: the Assistant, the widgets pages
-  from the last to page 1, then the log, with the Apps page right of it when it is on.
+  from the last to page 1, then the log, with the Apps page right of it when it is on. It shows once
+  you have moved a page.
 - In the terminal: `config set home.pages widgets,log,assistant` ([the ids](/reference/config/#widgets)).
 
 <Cards items={[
@@ -573,7 +574,7 @@ the page. Back returns to Arrange widgets, with the widget still chosen.
   the card is plain: on Android 12 and older, and with TalkBack on. A scene that can take a
   [photo](/scripting/shaders/#a-photo), such as snowfall, is drawn on a card without it, in the
   theme's colors; Photo frame, which needs one, is no scene.
-- **Reset to default**: its own color, shape, name and icon again, Last updated off, album
+- **Reset to default**, once something here is changed: its own color, shape, name and icon again, Last updated off, album
   art None, its own scene, on the Agenda card 14 days, and on the Todos card **All**. A
   plugin's options keep their values; its look and size stay. **Undo** in the message that follows
   puts them back.

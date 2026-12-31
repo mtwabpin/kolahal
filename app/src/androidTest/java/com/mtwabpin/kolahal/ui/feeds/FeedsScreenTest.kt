@@ -56,6 +56,7 @@ import com.mtwabpin.kolahal.ui.WindowPages
 import com.mtwabpin.kolahal.downloadedPicture
 import com.mtwabpin.kolahal.stays
 import com.mtwabpin.kolahal.waitFor
+import com.mtwabpin.kolahal.waitForNode
 import com.mtwabpin.kolahal.waitForText
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -194,8 +195,8 @@ class FeedsScreenTest {
     }
 
     /**
-     * With no feeds, the tab says how to start, Refresh all and Export OPML (in the title row's menu)
-     * can't be used, and Add feed, the one button for it, opens the box for an address.
+     * With no feeds, the tab says how to start, Refresh all can't be used, the title row's menu has no
+     * Export OPML, and Add feed, the one button for it, opens the box for an address.
      */
     @Test
     fun withNoFeedsItSaysHowToStart() {
@@ -204,14 +205,13 @@ class FeedsScreenTest {
         compose.waitForText("No feeds yet", substring = true)
         compose.onNodeWithContentDescription("Refresh all").assertIsNotEnabled()
         compose.onNodeWithContentDescription("More options").performClick()
-        compose.waitForText("Export OPML")
         // The page's own Import OPML row says what OPML is; the menu's item is the word alone.
-        compose.onNode(hasText("Export OPML") and hasClickAction()).assertIsNotEnabled()
-        compose.onNode(hasText("Import OPML") and hasClickAction() and !hasText("another feed reader", substring = true))
-            .assertIsEnabled()
+        val importItem = hasText("Import OPML") and hasClickAction() and !hasText("another feed reader", substring = true)
+        compose.waitForNode(importItem)
+        compose.onNodeWithText("Export OPML").assertDoesNotExist()
         // The menu is a focused popup: Back closes it.
         InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
-        compose.waitFor("the menu is still open") { compose.onAllNodesWithText("Export OPML").fetchSemanticsNodes().isEmpty() }
+        compose.waitFor("the menu is still open") { compose.onAllNodes(importItem).fetchSemanticsNodes().isEmpty() }
         compose.onNodeWithText("Add a feed").assertDoesNotExist()
         // The button's words are its icon's description, for a screen reader: the text beside it is left out there.
         compose.onNode(hasContentDescription("Add feed") and hasClickAction()).performClick()
@@ -362,7 +362,7 @@ class FeedsScreenTest {
         compose.waitForText("Marked KT Alpha read")
         assertEquals(0, repo.unreadCount(f.id))
         compose.waitForText("0 unread of 3", substring = true)
-        compose.onNodeWithText("Mark all read").assertIsNotEnabled()
+        compose.onNodeWithText("Mark all read").assertDoesNotExist()
     }
 
     /** Turning a feed's notifications on asks for the permission to post them. */

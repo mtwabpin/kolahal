@@ -278,12 +278,12 @@ internal fun FilterSheet(
             ) { Text(if (shown == 1) "Show 1 plugin" else "Show $shown plugins") }
         },
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        // As tall as the button, so the chips stay where they are when the first is chosen.
+        Row(Modifier.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
             SheetTitle("Filters", Modifier.weight(1f))
-            TextButton(
+            if (chosen.isNotEmpty()) TextButton(
                 shapes = ButtonDefaults.shapes(),
                 onClick = onClear,
-                enabled = chosen.isNotEmpty(),
                 modifier = Modifier.wordsAtEnd(),
             ) { Text("Clear all") }
         }

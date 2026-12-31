@@ -521,7 +521,7 @@ class WidgetsScreenTest {
             compose.waitForText("Private space widget")
             compose.onNodeWithText(t.label(clock)).assertDoesNotExist()
             compose.onAllNodesWithText(clock.packageName, substring = true).assertCountEquals(0)
-            compose.onNodeWithText("Add again").assertIsEnabled()
+            compose.waitForText("Add again")
         } finally {
             repo.standInForTests(null)
         }
@@ -1343,7 +1343,7 @@ class WidgetsScreenTest {
         val pending = t.restore("com.example.kolahal.gone/.ClockWidget", serial, height = 120)
         show()
         compose.onNodeWithText("App not installed").performScrollTo()
-        compose.onNodeWithText("Add again").assertIsNotEnabled()
+        compose.onNodeWithText("Add again").assertDoesNotExist()
         compose.onNodeWithContentDescription("Forget").performClick()
         compose.waitForIdle()
         assertNull(t.get(pending.key))

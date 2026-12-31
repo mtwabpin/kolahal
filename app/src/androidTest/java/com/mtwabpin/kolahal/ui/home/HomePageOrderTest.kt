@@ -6,8 +6,6 @@ package com.mtwabpin.kolahal.ui.home
 import android.view.View
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsEnabled
-import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
@@ -313,7 +311,7 @@ class HomePageOrderTest {
         }
     }
 
-    /** Page order lists the pages; a move sets home.pages, Reset to default empties it, and Undo puts it back. */
+    /** Page order lists the pages; a move sets home.pages and brings Reset to default, which empties it, and Undo puts it back. */
     @Test
     fun pageOrderMovesAPageAndResets() {
         config.set(Keys.WIDGETS_SHOW, "on")
@@ -329,11 +327,11 @@ class HomePageOrderTest {
             compose.waitUntil(5_000) { vm.screen.value == Screen.HOME_PAGES }
             compose.onNodeWithTag("page-widgets").assertIsDisplayed()
             compose.onNodeWithTag("page-log").assertIsDisplayed()
-            compose.onNodeWithTag("home-pages-reset").assertIsNotEnabled()
+            compose.onNodeWithTag("home-pages-reset").assertDoesNotExist()
             // Widgets page 1 is left of the log: moving the log up puts it first.
             compose.onNodeWithTag("page-log").performCustomAccessibilityActionWithLabel("Move up")
             compose.waitUntil(5_000) { config[Keys.HOME_PAGES] == "log,widgets" }
-            compose.onNodeWithTag("home-pages-reset").assertIsEnabled().performClick()
+            compose.onNodeWithTag("home-pages-reset").performClick()
             compose.waitUntil(5_000) { config.isDefault(Keys.HOME_PAGES) }
             assertEquals("", config[Keys.HOME_PAGES])
             // Undo puts the order back.

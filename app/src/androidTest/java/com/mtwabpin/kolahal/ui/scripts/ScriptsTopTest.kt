@@ -164,9 +164,12 @@ class ScriptsTopTest {
         compose.waitForNode(hasTestTag("filter:command") and hasText("Command 2"))
         compose.onNode(hasTestTag("filter:timer") and hasText("Timer 1")).assertExists()
         compose.onNode(hasTestTag("filter:off") and hasText("Off 1")).assertExists()
+        // Clear all is there once a chip is chosen.
+        compose.onNodeWithText("Clear all").assertDoesNotExist()
         compose.onNodeWithTag("filter:js").performScrollTo().assert(hasText("JavaScript 1"))
         compose.onNodeWithTag("filter:command").performScrollTo().performClick()
         compose.waitForText("Show 2 plugins")
+        compose.onNodeWithText("Clear all").assertExists()
         // Another group narrows: Command and JavaScript. Timer counts with JavaScript only: none, grayed but there.
         compose.onNodeWithTag("filter:js").performScrollTo().performClick()
         compose.waitForText("Show 1 plugin")

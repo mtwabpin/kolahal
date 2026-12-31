@@ -117,6 +117,8 @@ class HeaderModuleScreenTest {
     fun memoryShowsGbFreeThenResets() {
         show("memory")
         compose.waitUntil(5_000) { said("memory").endsWith("in use") }
+        // Nothing is changed yet, so there is nothing to reset.
+        compose.onNodeWithTag("module-reset").assertDoesNotExist()
         click("header.memory.shows free")
         compose.waitUntil(5_000) { said("memory").contains(" free") }
         compose.runOnIdle { assertEquals("free", config[Keys.HEADER_MEMORY_SHOWS]) }

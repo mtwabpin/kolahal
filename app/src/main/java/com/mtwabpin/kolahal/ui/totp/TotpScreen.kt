@@ -715,32 +715,32 @@ private fun AccountMenu(
     onMove: (Int) -> Unit,
     onRemove: () -> Unit,
 ) {
+    val count = 2 + (if (canMoveUp) 1 else 0) + (if (canMoveDown) 1 else 0)
     MenuPopup(expanded = expanded, onDismissRequest = onDismiss) {
         DropdownMenuGroup(shapes = MenuDefaults.groupShape(0, 1)) {
+            var i = 0
             DropdownMenuItem(
                 text = { Text("Rename") },
                 leadingIcon = { Icon(painterResource(R.drawable.ic_edit), null) },
-                shape = MenuDefaults.itemShape(0, 4).shape,
+                shape = MenuDefaults.itemShape(i++, count).shape,
                 onClick = onRename,
             )
-            DropdownMenuItem(
+            if (canMoveUp) DropdownMenuItem(
                 text = { Text("Move up") },
                 leadingIcon = { Icon(painterResource(R.drawable.ic_arrow_up), null) },
-                shape = MenuDefaults.itemShape(1, 4).shape,
-                enabled = canMoveUp,
+                shape = MenuDefaults.itemShape(i++, count).shape,
                 onClick = { onMove(-1) },
             )
-            DropdownMenuItem(
+            if (canMoveDown) DropdownMenuItem(
                 text = { Text("Move down") },
                 leadingIcon = { Icon(painterResource(R.drawable.ic_arrow_down), null) },
-                shape = MenuDefaults.itemShape(2, 4).shape,
-                enabled = canMoveDown,
+                shape = MenuDefaults.itemShape(i++, count).shape,
                 onClick = { onMove(1) },
             )
             DropdownMenuItem(
                 text = { Text("Remove") },
                 leadingIcon = { Icon(painterResource(R.drawable.ic_delete), null) },
-                shape = MenuDefaults.itemShape(3, 4).shape,
+                shape = MenuDefaults.itemShape(i, count).shape,
                 colors = MenuDefaults.itemColors(
                     textColor = MaterialTheme.colorScheme.error,
                     leadingIconColor = MaterialTheme.colorScheme.error,

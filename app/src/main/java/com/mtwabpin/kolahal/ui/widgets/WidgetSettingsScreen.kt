@@ -964,12 +964,15 @@ private fun SizeGroup(widgets: WidgetHost, w: PlacedWidget, snackbar: SnackbarHo
 }
 
 /**
- * Reset to default: its color, its shape and what shows, album art (None), the scene, the days (14) and the tag (All) too. Only
- * when one of them is set. Then [undo] shows "Reset “[title]”" with Undo, which puts them back as
+ * Reset to default: its color, its shape and what shows, album art (None), the scene, the days (14) and the tag (All) too. It is
+ * there only when one of them is set. Then [undo] shows "Reset “[title]”" with Undo, which puts them back as
  * they were.
  */
 @Composable
 private fun ResetOwn(widgets: WidgetHost, w: PlacedWidget, hasOptions: Boolean, title: String, undo: UndoMessage) {
+    val changed = w.color != null || w.shape != null || w.hidden.isNotEmpty() || w.art != AlbumArt.NONE || w.scene != null ||
+            w.shown.any { it in WidgetParts.OFF } || w.days != null || w.tag != null
+    if (!changed) return
     Spacer(Modifier.height(24.dp))
     OutlinedButton(
         shapes = ButtonDefaults.shapes(),
@@ -978,8 +981,6 @@ private fun ResetOwn(widgets: WidgetHost, w: PlacedWidget, hasOptions: Boolean, 
             widgets.resetOwn(w.key)
             undo(WidgetSettingsWords.resetDone(title)) { widgets.restoreOwn(before) }
         },
-        enabled = w.color != null || w.shape != null || w.hidden.isNotEmpty() || w.art != AlbumArt.NONE || w.scene != null ||
-                w.shown.any { it in WidgetParts.OFF } || w.days != null || w.tag != null,
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 48.dp)

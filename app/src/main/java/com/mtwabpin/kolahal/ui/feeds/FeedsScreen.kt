@@ -555,22 +555,23 @@ private fun FeedListPage(
             var menu by remember { mutableStateOf(false) }
             Box {
                 LabeledIconButton(R.drawable.ic_more_vert, "More options", onClick = { menu = true })
+                // Without a feed there is nothing to export.
+                val exports = !feeds.isNullOrEmpty()
                 MenuPopup(expanded = menu, onDismissRequest = { menu = false }) {
                     DropdownMenuGroup(shapes = MenuDefaults.groupShape(0, 1)) {
                         DropdownMenuItem(
                             text = { Text("Import OPML") },
                             leadingIcon = { Icon(painterResource(R.drawable.ic_upload), null) },
-                            shape = MenuDefaults.itemShape(0, 2).shape,
+                            shape = MenuDefaults.itemShape(0, if (exports) 2 else 1).shape,
                             onClick = {
                                 menu = false
                                 onImport()
                             },
                         )
-                        DropdownMenuItem(
+                        if (exports) DropdownMenuItem(
                             text = { Text("Export OPML") },
                             leadingIcon = { Icon(painterResource(R.drawable.ic_download), null) },
                             shape = MenuDefaults.itemShape(1, 2).shape,
-                            enabled = !feeds.isNullOrEmpty(),
                             onClick = {
                                 menu = false
                                 onExport()
@@ -765,11 +766,7 @@ private fun FeedSheet(
             Button(shapes = ButtonDefaults.shapes(), onClick = onRefresh) {
                 IconLabel(R.drawable.ic_refresh, "Refresh now")
             }
-            FilledTonalButton(
-                shapes = ButtonDefaults.shapes(),
-                onClick = onMarkAllRead,
-                enabled = feed.unread > 0
-            ) {
+            if (feed.unread > 0) FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = onMarkAllRead) {
                 IconLabel(R.drawable.ic_done_all, "Mark all read")
             }
             // Its items, in the Feeds window with its chip picked.

@@ -519,13 +519,14 @@ private fun OptionField(vm: TerminalViewModel, key: ConfigKey<String>, version: 
 }
 
 /**
- * Reset to default: every option of [module], while one is changed. Then [undo] shows "Reset “[title]”"
+ * Reset to default: every option of [module]. It is there only while one is changed. Then [undo] shows "Reset “[title]”"
  * with Undo, which sets them as they were. [onReset]: the page forgets that A command was chosen.
  */
 @Composable
 private fun ResetRow(vm: TerminalViewModel, module: String, title: String, version: Int, undo: UndoMessage, onReset: () -> Unit) {
     val config = vm.config
     val changed = remember(version) { HeaderModuleWords.changed(config, module) }
+    if (changed.isEmpty()) return
     Spacer(Modifier.height(24.dp))
     OutlinedButton(
         shapes = ButtonDefaults.shapes(),
@@ -535,7 +536,6 @@ private fun ResetRow(vm: TerminalViewModel, module: String, title: String, versi
             onReset()
             undo(HeaderModuleWords.resetDone(title)) { before.forEach { (key, raw) -> vm.setConfig(key, raw) } }
         },
-        enabled = changed.isNotEmpty(),
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 48.dp)

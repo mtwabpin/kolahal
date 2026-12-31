@@ -2,7 +2,6 @@
 package com.mtwabpin.kolahal.ui.totp
 
 import androidx.compose.ui.test.assertIsFocused
-import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
@@ -320,7 +319,28 @@ class TotpScreenTest {
         }
     }
 
-    /** Long-press: Rename, Move up (off for the first), Move down, and Remove with Undo. */
+    /** The last account's menu has no Move down. */
+    @Test
+    fun theLastAccountsMenuHasNoMoveDown() {
+        show(TotpListStyle.ROWS)
+        compose.onNodeWithTag("totp-${bank.id}").performTouchInput { longClick() }
+        compose.waitForText("Move up")
+        compose.onNodeWithText("Move down").assertDoesNotExist()
+        compose.onNodeWithText("Remove").assertExists()
+    }
+
+    /** Alone, an account has nowhere to go: its menu is Rename and Remove. */
+    @Test
+    fun aLoneAccountsMenuHasNoMoves() {
+        show(TotpListStyle.CARDS, accounts = listOf(github))
+        compose.onNodeWithTag("totp-${github.id}").performTouchInput { longClick() }
+        compose.waitForText("Rename")
+        compose.onNodeWithText("Remove").assertExists()
+        compose.onNodeWithText("Move up").assertDoesNotExist()
+        compose.onNodeWithText("Move down").assertDoesNotExist()
+    }
+
+    /** Long-press: Rename, Move up (not for the first), Move down, and Remove with Undo. */
     @Test
     fun theLongPressMenu() {
         show(TotpListStyle.ROWS)
@@ -328,7 +348,7 @@ class TotpScreenTest {
         compose.waitForText("Move down")
         compose.onNodeWithText("Rename").assertExists()
         compose.onNodeWithText("Remove").assertExists()
-        compose.onNodeWithText("Move up").assertIsNotEnabled()
+        compose.onNodeWithText("Move up").assertDoesNotExist()
         compose.onNodeWithText("Move down").performClick()
         compose.runOnIdle { assertEquals(listOf("a" to 1), fake.moves) }
 

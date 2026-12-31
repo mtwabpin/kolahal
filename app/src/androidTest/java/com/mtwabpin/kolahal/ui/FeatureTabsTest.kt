@@ -223,6 +223,8 @@ class FeatureTabsTest {
     @Test
     fun theActionsAreInTheTitleRow() {
         addScript()
+        // With a feed the menu has Export OPML.
+        feeds.add("http://127.0.0.1:9/$MARK/${System.nanoTime()}.xml", "Tabs")
         show(Screen.SETTINGS)
         val near = with(compose.density) { 96.dp.toPx() }
         val actions = mapOf(
@@ -242,7 +244,6 @@ class FeatureTabsTest {
                 assertTrue("$label: $name is at ${box.top}, Back at ${back.top}", box.top < near && box.bottom > back.top)
             }
         }
-        // With no feeds, the page itself has an Import OPML row too: the menu adds one.
         fun imports() = compose.onAllNodes(hasText("Import OPML")).fetchSemanticsNodes().size
         val before = imports()
         compose.onNodeWithText("Export OPML").assertDoesNotExist()

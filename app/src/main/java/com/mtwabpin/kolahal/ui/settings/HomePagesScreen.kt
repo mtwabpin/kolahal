@@ -219,7 +219,7 @@ internal fun HomePagesScreen(vm: TerminalViewModel) {
                     ) { Text(title) }
                 }
             }
-            item(key = "reset") {
+            if (listed.isNotEmpty()) item(key = "reset") {
                 Spacer(Modifier.height(8.dp))
                 OutlinedButton(
                     onClick = {
@@ -228,7 +228,6 @@ internal fun HomePagesScreen(vm: TerminalViewModel) {
                         undo("Reset “Page order”") { vm.setConfig(Keys.HOME_PAGES, before) }
                     },
                     shapes = ButtonDefaults.shapes(),
-                    enabled = listed.isNotEmpty(),
                     modifier = Modifier.testTag("home-pages-reset"),
                 ) { Text("Reset to default") }
             }

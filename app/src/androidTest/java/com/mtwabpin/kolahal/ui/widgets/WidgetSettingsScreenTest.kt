@@ -385,7 +385,7 @@ class WidgetSettingsScreenTest {
         t.host.setLook(key, WidgetLook.SHAPE)
         val vm = show(s)
         open(vm, "Wopts Air")
-        compose.onNodeWithTag("reset-own").performScrollTo().assertIsNotEnabled()
+        compose.onNodeWithTag("reset-own").assertDoesNotExist()
 
         // Default (its own color) is chosen until another is.
         compose.onNodeWithTag("color own").performScrollTo().assertIsSelected()
@@ -410,7 +410,7 @@ class WidgetSettingsScreenTest {
             t.entry(s.name)?.hidden == setOf(WidgetParts.ICON, WidgetParts.NAME)
         }
 
-        compose.onNodeWithTag("reset-own").performScrollTo().assertIsEnabled().performClick()
+        compose.onNodeWithTag("reset-own").performScrollTo().performClick()
         compose.waitFor("Reset didn't give the card its own") {
             t.entry(s.name)?.let { it.color == null && it.shape == null && it.hidden.isEmpty() } == true
         }
@@ -472,6 +472,8 @@ class WidgetSettingsScreenTest {
         fun shaped(suffix: String, title: String): Script {
             val s = t.place(t.create(suffix, "-- @title $title\n-- @widget stat 2x2\nwidget.show{ value = 118, label = \"AQI\", icon = \"sun\" }"))
             t.host.setLook(t.entry(s.name)!!.key, WidgetLook.SHAPE)
+            // With a color of its own the page has Reset to default at its end.
+            t.host.setColor(t.entry(s.name)!!.key, ColorRole.LINK)
             return s
         }
         val vm = show(shaped("-air", "Wopts Air"), shaped("-rain", "Wopts Rain"))
@@ -508,7 +510,7 @@ class WidgetSettingsScreenTest {
         choice(AlbumArt.BUTTON).assertIsOff()
         choice(AlbumArt.BACKGROUND).assertIsOff()
         assertEquals(AlbumArt.NONE, art())
-        compose.onNodeWithTag("reset-own").performScrollTo().assertIsNotEnabled()
+        compose.onNodeWithTag("reset-own").assertDoesNotExist()
 
         for (a in listOf(AlbumArt.BUTTON, AlbumArt.BACKGROUND, AlbumArt.NONE)) {
             choice(a).performScrollTo().performClick()
@@ -519,7 +521,7 @@ class WidgetSettingsScreenTest {
 
         choice(AlbumArt.BUTTON).performScrollTo().performClick()
         compose.waitFor("album art Play button isn't kept") { art() == AlbumArt.BUTTON }
-        compose.onNodeWithTag("reset-own").performScrollTo().assertIsEnabled().performClick()
+        compose.onNodeWithTag("reset-own").performScrollTo().performClick()
         compose.waitFor("Reset didn't give album art None") { art() == AlbumArt.NONE }
         choice(AlbumArt.NONE).performScrollTo().assertIsOn()
         compose.waitForText(WidgetSettingsWords.resetDone(WidgetSource.builtinTitle(WidgetSource.MEDIA)!!))
@@ -547,7 +549,7 @@ class WidgetSettingsScreenTest {
         compose.onNodeWithTag(part).performScrollTo().assertIsOff()
         compose.onNodeWithText(WidgetParts.label(WidgetParts.UPDATED)).assertExists()
         compose.onNodeWithText(WidgetParts.detail(WidgetParts.UPDATED)).assertExists()
-        compose.onNodeWithTag("reset-own").performScrollTo().assertIsNotEnabled()
+        compose.onNodeWithTag("reset-own").assertDoesNotExist()
 
         compose.onNodeWithTag(part).performScrollTo().performClick()
         compose.waitFor("Last updated isn't kept") { t.entry(s.name)?.shown == setOf(WidgetParts.UPDATED) }
@@ -556,7 +558,7 @@ class WidgetSettingsScreenTest {
         // The card above says when its content was set, a versus card at 4×1 too.
         compose.waitForNode(hasText("Updated ", substring = true) and hasAnyAncestor(hasTestTag("widget-preview")))
 
-        compose.onNodeWithTag("reset-own").performScrollTo().assertIsEnabled().performClick()
+        compose.onNodeWithTag("reset-own").performScrollTo().performClick()
         compose.waitFor("Reset didn't turn Last updated off") { t.entry(s.name)?.shown?.isEmpty() == true }
         compose.onNodeWithTag(part).performScrollTo().assertIsOff()
         compose.waitForText(WidgetSettingsWords.resetDone("Wopts Match"))
@@ -603,7 +605,7 @@ class WidgetSettingsScreenTest {
         rest.forEach { compose.onNodeWithTag(it).assertDoesNotExist() }
         assertTrue(t.entry(other.name)!!.hidden.isEmpty())
 
-        compose.onNodeWithTag("reset-own").performScrollTo().assertIsEnabled().performClick()
+        compose.onNodeWithTag("reset-own").performScrollTo().performClick()
         compose.waitFor("Reset didn't bring the card back") { t.entry(s.name)?.hidden?.isEmpty() == true }
         compose.onNodeWithTag(card).performScrollTo().assertIsOn()
         compose.waitForNode(caption)
@@ -660,7 +662,7 @@ class WidgetSettingsScreenTest {
         compose.runOnUiThread { t.host.setLook(key, WidgetLook.SPLIT) }
         compose.waitForNode(hasText(CardScenes.why(WidgetLook.SPLIT)!!, substring = true))
 
-        compose.onNodeWithTag("reset-own").performScrollTo().assertIsEnabled().performClick()
+        compose.onNodeWithTag("reset-own").performScrollTo().performClick()
         compose.waitFor("Reset didn't take the scene away") {
             t.entry(s.name)?.scene == null
         }
@@ -690,7 +692,7 @@ class WidgetSettingsScreenTest {
         // A scene as on every card.
         compose.onNodeWithTag(SCENE_ROW_TAG).performScrollTo().assertExists()
 
-        compose.onNodeWithTag("reset-own").performScrollTo().assertIsEnabled().performClick()
+        compose.onNodeWithTag("reset-own").performScrollTo().performClick()
         compose.waitFor("Reset didn't give the card 14 days") { days() == null }
         compose.onNodeWithTag("days 14").performScrollTo().assertIsSelected()
         compose.onNodeWithText("Undo").performClick()
@@ -699,7 +701,7 @@ class WidgetSettingsScreenTest {
 
     /**
      * An Agenda card shows reminders and todos, and its page has the switch. Turned off, Reset turns it
-     * on again; a new card with nothing changed has nothing to reset.
+     * on again; a new card with nothing changed has no Reset.
      */
     @Test
     fun theAgendaHasRemindersAndTodosOnItsPage() {
@@ -710,11 +712,11 @@ class WidgetSettingsScreenTest {
         open(vm, WidgetSource.builtinTitle(WidgetSource.AGENDA)!!)
         val part = "part ${WidgetParts.PLANS}"
         compose.waitForNode(hasTestTag(part))
-        compose.onNodeWithTag("reset-own").performScrollTo().assertIsNotEnabled()
+        compose.onNodeWithTag("reset-own").assertDoesNotExist()
         compose.onNodeWithTag(part).performScrollTo().assertIsOn().performClick()
         compose.waitFor("Reminders and todos aren't off") { hidden() == setOf(WidgetParts.PLANS) }
         compose.onNodeWithTag(part).assertIsOff()
-        compose.onNodeWithTag("reset-own").performScrollTo().assertIsEnabled().performClick()
+        compose.onNodeWithTag("reset-own").performScrollTo().performClick()
         compose.waitFor("Reset didn't turn them on again") { hidden() == emptySet<String>() }
     }
 
@@ -737,7 +739,7 @@ class WidgetSettingsScreenTest {
             compose.waitFor("the tag isn't kept with the card") { tag() == "wtagtest" }
             compose.onNodeWithTag("todo-tag wtagtest").assertIsSelected()
 
-            compose.onNodeWithTag("reset-own").performScrollTo().assertIsEnabled().performClick()
+            compose.onNodeWithTag("reset-own").performScrollTo().performClick()
             compose.waitFor("Reset didn't give the card all tags") { tag() == null }
             compose.onNodeWithText("Undo").performClick()
             compose.waitFor("Undo didn't put the tag back") { tag() == "wtagtest" }
@@ -840,6 +842,8 @@ class WidgetSettingsScreenTest {
         placeFresh(WidgetSource.BATTERY, WidgetSize.S1X1)
         val battery = WidgetSource.builtin(WidgetSource.BATTERY)
         fun card() = t.host.widgets.value.first { it.source == battery }
+        // With a color of its own the page has Reset to default at its end.
+        t.host.setColor(card().key, ColorRole.LINK)
         val vm = show(height = height)
         open(vm, WidgetSource.builtinTitle(WidgetSource.BATTERY)!!)
         compose.onNodeWithText(WidgetSettingsWords.RESET).performScrollTo()
@@ -875,6 +879,8 @@ class WidgetSettingsScreenTest {
     @Test
     fun theCardStaysInViewWhileThePageScrolls() {
         placeFresh(WidgetSource.BATTERY, WidgetSize.S4X4)
+        // With a color of its own the page has Reset to default at its end.
+        t.host.setColor(t.host.widgets.value.first { it.source == WidgetSource.builtin(WidgetSource.BATTERY) }.key, ColorRole.LINK)
         val vm = show()
         open(vm, WidgetSource.builtinTitle(WidgetSource.BATTERY)!!)
         fun card() = compose.onNodeWithTag("widget-preview-card").assertIsDisplayed().getUnclippedBoundsInRoot()
