@@ -362,14 +362,16 @@
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|smallestScreenSize|uiMode|density|assetsPaths"
             android:windowSoftInputMode="adjustResize|stateAlwaysHidden" />
 
-        <!-- A shader as the live wallpaper (Android 13 and newer), in a process of its own: one that crashes doesn't take home along. -->
+        <!-- A shader as the live wallpaper (Android 13 and newer), in a process of its own: one that crashes doesn't take home along.
+             Off on an older Android (@bool/shader_wallpaper). -->
         <service
             android:name=".ui.wallpaper.ShaderWallpaper"
             android:enabled="@bool/shader_wallpaper"
             android:exported="true"
             android:label="@string/shader_wallpaper_label"
             android:permission="android.permission.BIND_WALLPAPER"
-            android:process=":wallpaper">
+            android:process=":wallpaper"
+            tools:targetApi="33">
             <intent-filter>
                 <action android:name="android.service.wallpaper.WallpaperService" />
             </intent-filter>
