@@ -43,6 +43,20 @@ class LogTrimTest {
         assertEquals("$token output 100", outputs.first())
     }
 
+    /** A typed command stays past `log.keep-days` and past `clear history`, which only empties ↑ recall. `clear all` deletes it. */
+    @Test
+    fun aTypedCommandStaysUntilAllIsCleared() {
+        logs.add(LogKind.COMMAND, "$token command")
+        logs.add(LogKind.OUTPUT, "$token output")
+        Thread.sleep(5)
+        logs.trim(keep = 50_000, maxAgeDays = 0)
+        assertEquals(listOf("$token command"), mine().map { it.text })
+        logs.clearHistory()
+        assertEquals(listOf("$token command"), mine().map { it.text })
+        logs.clearAll()
+        assertTrue(mine().isEmpty())
+    }
+
     /** Both kinds past the cap, mixed: each keeps its newest, and a second trim takes nothing more. */
     @Test
     fun eachKindKeepsItsNewestHoweverMixed() {

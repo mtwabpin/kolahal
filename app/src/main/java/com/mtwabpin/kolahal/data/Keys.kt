@@ -786,7 +786,7 @@ object Keys {
         "log.keep-days",
         60,
         1..365,
-        "Delete log lines older than this many days.\nTyped commands are kept for ↑ history: 'clear history' deletes them. Starred lines are kept"
+        "Delete log lines older than this many days.\nTyped commands are kept for ↑ history until 'clear all' or log.keep-lines deletes them. Starred lines are kept"
     )
     val LOG_KEEP_LINES = ConfigKey.Num(
         "log.keep-lines",

@@ -33,6 +33,14 @@ class SettingHelpTest {
         }
     }
 
+    /** What deletes typed commands (LogTrimTest). Not `clear history`: it empties ↑ recall and leaves the lines. */
+    @Test
+    fun keepDaysSaysWhatDeletesTypedCommands() {
+        val help = Keys.LOG_KEEP_DAYS.help
+        assertTrue(help, "'clear all'" in help && "log.keep-lines" in help)
+        assertFalse(help, "clear history" in help)
+    }
+
     private companion object {
         val SENTENCE_IN_BRACKETS = Regex("""\([^)]*\. [^)]*\)""")
     }
