@@ -91,7 +91,7 @@ const json = JSON.stringify(payload).replace(/</g, '\\u003c');
 			<button type="button" class="sp-btn" hidden data-make-stop>Cancel</button>
 		</div>
 		<p class="sp-make-count" hidden data-make-count></p>
-		<div class="sp-make-now" hidden data-make-now>
+		<div class="sp-make-now">
 			<p role="status" data-make-say></p>
 			<span class="sp-make-clock" aria-hidden="true" hidden data-make-clock></span>
 			<div class="sp-make-done" hidden data-make-done>
@@ -401,11 +401,14 @@ const json = JSON.stringify(payload).replace(/</g, '\\u003c');
 	.sp-make .sp-make-count {
 		margin-top: 0.375rem;
 	}
+	/* Always there, so that a screen reader says the first words too; without any it takes no room. */
 	.sp-make-now {
-		margin-top: 0.75rem;
 		max-width: 80ch;
 		color: var(--s-ink);
 		overflow-wrap: anywhere;
+	}
+	.sp-make-now:has([data-make-say]:not(:empty)) {
+		margin-top: 0.75rem;
 	}
 	.sp-make-now p {
 		display: inline;
@@ -1496,7 +1499,6 @@ const json = JSON.stringify(payload).replace(/</g, '\\u003c');
 		const makeGo = $<HTMLButtonElement>('[data-make-go]');
 		const makeStop = $<HTMLButtonElement>('[data-make-stop]');
 		const makeCount = $('[data-make-count]');
-		const makeNow = $('[data-make-now]');
 		const makeSay = $('[data-make-say]');
 		const makeClock = $('[data-make-clock]');
 		const makeDone = $('[data-make-done]');
@@ -1508,7 +1510,6 @@ const json = JSON.stringify(payload).replace(/</g, '\\u003c');
 		let before: { name: string; original: string; shared: boolean; text: string } | null = null;
 
 		function sayMake(words: string) {
-			makeNow.hidden = !words;
 			makeSay.textContent = words;
 			makeDone.hidden = true;
 		}
