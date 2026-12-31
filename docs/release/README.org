@@ -94,16 +94,17 @@ version bump + notes/X.Y.Z.md ── commit, tag vX.Y.Z ── push branch, mast
      GitHub release: the mapping zip, and           kolahal-X.Y.Z-play.aab, kept
      both APKs if PUBLISH_APKS is on                with the run for 90 days
                            │                                    │
-     the website's APK buttons point at it          the run uploads it to Google Play
-     when DIRECT_DOWNLOADS_ON is on                 (or you do, in Play Console)
-     (site/src/release.ts)
+     the run deploys the website, whose             the run uploads it to Google Play
+     APK buttons point at the release when          (or you do, in Play Console)
+     DIRECT_DOWNLOADS_ON is on (site/src/release.ts)
 #+end_example
 
 * Making a release
 
 1. Bump =versionCode= (by one) and =versionName= in =app/build.gradle.kts= (from =X.Y.Z-dev= to
-   =X.Y.Z=), and =version= in =site/package.json=. The website reads that version (its download
-   buttons, when they are on, point at the new APK as soon as the site deploys): tag right after pushing.
+   =X.Y.Z=), and =version= in =site/package.json=. The website reads that version: its download
+   buttons, when they are on, point at that release's APKs. A push doesn't deploy the site while its
+   version has no release; the Release run does, once the APKs are there.
    Between releases =versionName= says the next version with =-dev= (=0.4.6-dev=), so builds from
    the branch say what they are; =site/package.json= keeps the released one until the release.
    Scripts' =@requires= compares the numbers only, so =0.4.6-dev= counts as 0.4.6.
@@ -156,8 +157,8 @@ version bump + notes/X.Y.Z.md ── commit, tag vX.Y.Z ── push branch, mast
    (=PLAY_SEND_FOR_REVIEW=) or as a draft to roll out in Play Console.
    By hand, when the upload isn't set up or failed: download the bundle (=gh run download <run
    id> -n kolahal-X.Y.Z-play=), upload it in Play Console, and paste the notes.
-8. Check the website deployed (the Website workflow) and its install button works, and that the
-   F-Droid run, which the Release run starts, put the new version in the F-Droid repository ([[file:fdroid.org][fdroid.org]]).
+8. Check that the Website run, which the Release run starts, deployed the site and its install button
+   works, and that the F-Droid run, which it starts too, put the new version in the F-Droid repository ([[file:fdroid.org][fdroid.org]]).
 9. The post, when there is one: a page of the website, =site/src/content/docs/blog/X-Y-Z.mdx= (dashes:
    the site drops dots from addresses), with a =date= in its front matter, its pictures under
    =site/src/assets/blog/X-Y-Z/= shown with =Shots=, and =prev: false= in its front matter. Its line

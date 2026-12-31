@@ -8,7 +8,7 @@ computer. Four workflows live in =.github/workflows/=.
 |---------------+----------------------------------------------------------------------+------------------------------------------------------------------------------------------------------------------------|
 | =build.yml=   | every push that changes the app, every pull request, and by hand     | the unit tests, both builds, the Play check; keeps the full APK and the Play bundle for 14 days                        |
 | =release.yml= | a pushed tag =v*=, such as =v0.3.1=                                  | the same, signed, then publishes the GitHub release, keeps the Play bundle 90 days, and uploads it to Play when set up |
-| =site.yml=    | a push to =master= that touches the site's files, and by hand        | builds the website, checking its internal links, and publishes it to GitHub Pages; not on forks                        |
+| =site.yml=    | a push to =master= of the site's files, the Release run, by hand     | builds the website, checking its internal links, and publishes it to GitHub Pages; not on forks                        |
 | =fdroid.yml=  | the Release run, after the release; by hand on a =v*= tag            | builds the F-Droid repository from the last three releases and publishes it ([[file:fdroid.org][fdroid.org]])                         |
 
 A push "changes the app" when it changes a file the build or a unit test reads. That is every file
@@ -21,7 +21,9 @@ The list is =paths= in =build.yml=: a test that reads another file left out ther
 
 The site's files, for =site.yml=, are =site/=, the workflow, the app's shaders
 (=app/src/main/assets/shaders/=), which the site's shader preview and shader check read, and the
-shared plugins and shaders (=app/src/shared/=), which the home page counts.
+shared plugins and shaders (=app/src/shared/=), which the home page counts. The site links the APKs of
+the version in =site/package.json=, so a push whose version isn't released yet deploys nothing: its first job,
+=released=, asks GitHub. The Release run starts =site.yml= when the release is out. A run by hand always deploys.
 
 Builds use Temurin JDK 25 (the same version as Android Studio's JDK here) and the Gradle wrapper,
 and install the NDK version =app/build.gradle.kts= pins (=ndkVersion=): it strips the native
@@ -50,8 +52,8 @@ Pull requests and manual runs (=workflow_dispatch=) always build.
 
 * What a release run does
 
-=release.yml= has three jobs: =release=, then =play= and =fdroid=, which need only the first, so one
-failing doesn't hold up the other. Step by step:
+=release.yml= has four jobs: =release=, then =play=, =fdroid= and =website=, which need only the first, so one
+failing doesn't hold up the others. Step by step:
 
 1. *Checks the tag, the version and the notes*: the tag must be =v= + =versionName= from
    =app/build.gradle.kts=, and =docs/release/notes/X.Y.Z.md= must exist. =versionCode= must be higher
@@ -83,6 +85,7 @@ failing doesn't hold up the other. Step by step:
     =PLAY_WIF_PROVIDER= set, step 1 also wants =docs/release/notes/X.Y.Z-play.txt=, so a missing
     file stops the run before anything is published.
 11. *Updates the F-Droid repository* (the =fdroid= job, =fdroid.yml=): [[file:fdroid.org][fdroid.org]].
+12. *Deploys the website* (the =website= job, =site.yml= on =master=): its APK buttons point at the new release then.
 
 * Who can release
 
@@ -158,9 +161,10 @@ gh run download <run id> -n kolahal-X.Y.Z-apks    # both APKs, signed with the r
   ([[file:google-play.org][google-play.org]] → Each release on Play); the run's log has Google's answer.
 - *The =fdroid= job fails*: rerun it in the same way, or =gh workflow run fdroid.yml --ref vX.Y.Z=
   ([[file:fdroid.org][fdroid.org]] → When the job fails). F-Droid apps stay on the version before until then.
-- A run that fails before the GitHub release publishes nothing. The website takes its version from
-  =site/package.json=, so with direct downloads on (=DIRECT_DOWNLOADS_ON= in =site/src/release.ts=)
-  its APK buttons already point at the missing release: fix it soon. Then move the tag to the fix:
+- *The =website= job fails*, or the Website run it starts: rerun it, or =gh workflow run site.yml=. The website
+  stays on the version before until then, and its APK buttons still work.
+- A run that fails before the GitHub release publishes nothing, and the website stays as it is. Move the tag to the
+  fix:
   =git tag -d vX.Y.Z=, =git push origin :refs/tags/vX.Y.Z=, and tag and push again.
 
 * Still done on this computer

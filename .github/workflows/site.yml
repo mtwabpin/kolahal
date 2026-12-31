@@ -10,6 +10,7 @@ on:
       - 'app/src/main/assets/shaders/**'
       - 'app/src/shared/**'
       - '.github/workflows/site.yml'
+  # By hand, and from the Release run once the release is out (release.yml → website). Both always deploy.
   workflow_dispatch:
 
 # Each job gets only what it needs: npm's packages run in the build, so it has no identity token.
@@ -21,9 +22,40 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  build:
-    # Not on forks: they have no Pages, so the run could only fail. Deploying needs this job, so it goes too.
+  # Whether to deploy. The pages link the APKs of the version in site/package.json, and a release's push comes about 20
+  # minutes before the release itself. So a push whose version isn't released yet leaves the site as it is: the Release
+  # run starts this workflow again when the APKs are there, and one that fails starts nothing.
+  released:
+    # Not on forks: they have no Pages, so the run could only fail. The other jobs need this one, so they go too.
     if: github.repository == 'mtwabpin/kolahal'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      deploy: ${{ steps.look.outputs.deploy }}
+    steps:
+      - id: look
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" != push ]; then echo "deploy=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          package=$(gh api -H 'Accept: application/vnd.github.raw+json' \
+            "repos/$GITHUB_REPOSITORY/contents/site/package.json?ref=$GITHUB_SHA")
+          version=$(jq -er .version <<<"$package")
+          # Only a published release is found by its tag: a draft is not, and one that is missing is not.
+          if answer=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/v$version" 2>&1); then
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+          elif grep -q 'HTTP 404' <<<"$answer"; then
+            echo "deploy=false" >> "$GITHUB_OUTPUT"
+            echo "Kolahal $version isn't released yet, so the site stays as it is. The Release run deploys it." | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            echo "$answer"
+            echo "::error::GitHub didn't say whether v$version is released. Run this again."
+            exit 1
+          fi
+
+  build:
+    needs: released
+    if: needs.released.outputs.deploy == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read

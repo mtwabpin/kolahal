@@ -2,7 +2,8 @@
 
 The website and user guide for Kolahal, built with [Astro](https://astro.build) and
 [Starlight](https://starlight.astro.build). It is published to GitHub Pages by
-`.github/workflows/site.yml` on every push to `master` that touches `site/`. (The maintainer's
+`.github/workflows/site.yml` on every push to `master` that touches `site/`, once the version in
+`package.json` is released: until then the Release run deploys it. (The maintainer's
 own notes, on the code and on releases, are in `docs/` at the repository root; they aren't part of
 the site.)
 

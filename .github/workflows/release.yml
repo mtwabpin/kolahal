@@ -14,8 +14,8 @@ name: Release
 # Secrets, in the release environment (tools/make-keys.sh --secrets stores them):
 # RELEASE_KEYSTORE_BASE64, RELEASE_STORE_PASSWORD, RELEASE_KEY_ALIAS, RELEASE_KEY_PASSWORD, and the
 # same four for UPLOAD_.
-# Google Play and the F-Droid repository (fdroid.yml) are jobs of their own, after the release: when one
-# fails, the other still runs, and "Re-run failed jobs" repeats that one alone.
+# Google Play, the F-Droid repository (fdroid.yml) and the website (site.yml) are jobs of their own, after the
+# release: when one fails, the others still run, and "Re-run failed jobs" repeats that one alone.
 # How it all fits together: docs/release/README.org.
 # Variable, optional but recommended: RELEASE_CERT_SHA256, the release key's certificate digest;
 # when set, both APKs must carry it, so a release can never go out under another key.
@@ -322,3 +322,19 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh workflow run fdroid.yml --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME"
+
+  # The website, once the release and its APKs are out: its pages link them, so the push that carried the tag left the
+  # old site (site.yml). This starts site.yml on master, the only branch that may deploy, as a run of its own.
+  website:
+    needs: release
+    if: github.repository == 'mtwabpin/kolahal'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      # To start a workflow.
+      actions: write
+    steps:
+      - name: Start the Website run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run site.yml --repo "$GITHUB_REPOSITORY" --ref master
