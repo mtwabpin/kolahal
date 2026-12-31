@@ -2,12 +2,28 @@
 package com.mtwabpin.kolahal.terminal
 
 import com.mtwabpin.kolahal.data.Backup
+import com.mtwabpin.kolahal.terminal.commands.ScriptCommands
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** What is asked before a backup is restored: from when it is, and what it replaces. */
+/** What is asked before a backup is restored: from when it is, and what it replaces. And what is said once one is written. */
 class BackupQuestionTest {
+    /** One plugin is "1 plugin", in a backup and in the plugin folder. */
+    @Test
+    fun aSavedBackupCountsWhatItHas() {
+        fun saved(plugins: Int, databases: Int = 0) = BackupActions.saved(Backup.Exported(plugins, databases, emptyList(), damaged = false)).lines()
+        assertEquals(
+            listOf("Backup saved", "Settings, apps, 1 plugin, todos, notes, reminders, feeds and the log", "With the database of 1 plugin", "Without notifications and calls"),
+            saved(1, databases = 1),
+        )
+        assertEquals("Settings, apps, 0 plugins, todos, notes, reminders, feeds and the log", saved(0)[1])
+        assertEquals("Settings, apps, 12 plugins, todos, notes, reminders, feeds and the log", saved(12)[1])
+        assertEquals("Exported 1 plugin + kolahal.json", ScriptCommands.exported(1, 0))
+        assertEquals("Exported 2 plugins + kolahal.json + 1 shader", ScriptCommands.exported(2, 1))
+        assertEquals("Exported 0 plugins + kolahal.json + 3 shaders", ScriptCommands.exported(0, 3))
+    }
+
     private fun about(text: String, made: Long? = null) = Backup.about(Backup.rootOf(text), made)
     private fun question(about: Backup.About) = BackupActions.question(about) { "day $it" }
 

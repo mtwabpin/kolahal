@@ -145,7 +145,7 @@ class ScriptCommands(
             // Folder sync can be slow on SAF providers, so run it outside the serial command queue.
             "export" -> background("export") {
                 val shaders = folder.exportShaders()
-                info("Exported ${folder.export()} plugins + kolahal.json" + if (shaders > 0) " + $shaders shaders" else "")
+                info(exported(folder.export(), shaders))
             }
             "import" -> background("import") {
                 val r = folder.import()
@@ -1194,6 +1194,14 @@ class ScriptCommands(
 
         /** How many of the runs a plugin set `plugin list` names before it counts the rest. */
         private const val PLANNED_SHOWN = 3
+
+        /** What `plugin export` says: how many plugins and shaders are in the folder. */
+        internal fun exported(plugins: Int, shaders: Int): String =
+            "Exported $plugins ${if (plugins == 1) "plugin" else "plugins"} + kolahal.json" + when (shaders) {
+                0 -> ""
+                1 -> " + 1 shader"
+                else -> " + $shaders shaders"
+            }
 
         /** The subcommands that keep a secret. */
         internal val SECRET = setOf("secret", "secrets")

@@ -27,21 +27,7 @@ class BackupActions(
     fun exportBackup(uri: Uri?) {
         if (uri == null) return
         fileOp("backup") {
-            val saved = Backup(context).export(uri)
-            notice(
-                listOfNotNull(
-                    "Backup saved",
-                    "Settings, apps, ${saved.plugins} plugins, todos, notes, reminders, feeds and the log",
-                    when (saved.databases) {
-                        0 -> null
-                        1 -> "With the database of 1 plugin"
-                        else -> "With the databases of ${saved.databases} plugins"
-                    },
-                    "Without notifications and calls",
-                    BackupZip.without(saved.leftOut),
-                    DamagedDb.WITHOUT.takeIf { saved.damaged },
-                ).joinToString("\n")
-            )
+            notice(saved(Backup(context).export(uri)))
         }
     }
 
@@ -82,8 +68,6 @@ class BackupActions(
             }
             AppRepository.get(context).refresh()
             scripts.refreshScriptCaches()
-            fun count(n: Int, one: String, many: String = one + "s") =
-                "$n ${if (n == 1) one else many}"
             // What happened first, then one line for each count or note.
             notice(
                 listOfNotNull(
@@ -91,7 +75,7 @@ class BackupActions(
                     "${count(r.settings, "setting")}, ${count(r.aliases, "alias", "aliases")}, ${count(r.scripts, "plugin")}" +
                             (if (r.shaders > 0) ", ${count(r.shaders, "shader")}" else "") +
                             (if (r.databases > 0) ", ${count(r.databases, "plugin database")}" else "") +
-                            if (r.full) ", ${r.restored} saved items (todos, notes, reminders, feeds, log…)" else "",
+                            if (r.full) ", ${count(r.restored, "saved item")} (todos, notes, reminders, feeds, log…)" else "",
                     when {
                         r.disabled == 1 -> "1 new plugin is off: turn it on in Plugins"
                         r.disabled > 1 -> "${r.disabled} new plugins are off: turn them on in Plugins"
@@ -173,6 +157,22 @@ class BackupActions(
     companion object {
         private fun dayAndTime(ms: Long): String =
             DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(ms))
+
+        private fun count(n: Int, one: String, many: String = one + "s") = "$n ${if (n == 1) one else many}"
+
+        /** What is said of a backup that was written: what it has, and what it is without. */
+        internal fun saved(saved: Backup.Exported): String = listOfNotNull(
+            "Backup saved",
+            "Settings, apps, ${count(saved.plugins, "plugin")}, todos, notes, reminders, feeds and the log",
+            when (saved.databases) {
+                0 -> null
+                1 -> "With the database of 1 plugin"
+                else -> "With the databases of ${saved.databases} plugins"
+            },
+            "Without notifications and calls",
+            BackupZip.without(saved.leftOut),
+            DamagedDb.WITHOUT.takeIf { saved.damaged },
+        ).joinToString("\n")
 
         /** What the question before a restore says of the backup [about]. [day] writes a time as the user reads it. */
         internal fun question(about: Backup.About, day: (Long) -> String): String = listOfNotNull(

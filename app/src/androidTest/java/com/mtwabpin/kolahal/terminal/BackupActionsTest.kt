@@ -109,7 +109,7 @@ class BackupActionsTest {
         assertTrue(text, text.startsWith("{") && "\"kolahal\":3" in text)
         assertEquals(
             RecordingHost.Notice(
-                "Backup saved\nSettings, apps, ${repo.all().size} plugins, todos, notes, reminders, feeds and the log\nWithout notifications and calls",
+                "Backup saved\nSettings, apps, ${repo.all().size.let { if (it == 1) "1 plugin" else "$it plugins" }}, todos, notes, reminders, feeds and the log\nWithout notifications and calls",
                 false,
             ),
             host.lastNotice(),
