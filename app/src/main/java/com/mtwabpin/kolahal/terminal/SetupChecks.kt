@@ -86,15 +86,15 @@ object SetupChecks {
     /**
      * Whether this user can make Kolahal its home app. Android chooses the home app per full user, so a
      * work profile, a private space or a clone profile can't: the personal profile's home serves them.
-     * - Android 11 and newer: whether this user is a profile ([UserManager.isProfile]), which covers every kind.
-     * - Android 10: whether Android offers the home role here ([RoleManager.isRoleAvailable]).
+     * - Android 13 and newer: whether this user is a profile ([UserManager.isProfile]), which covers every kind.
+     * - Android 10 to 12: whether Android offers the home role here ([RoleManager.isRoleAvailable]).
      * - Android 9: whether this is the phone's first user ([UserManager.isSystemUser]). It also says no for a
      *   second full user (Settings → System → Multiple users), which could choose a home app of its own.
      */
     fun canBeHome(context: Context): Boolean = canBeHomeForTest ?: runCatching {
         val users = context.getSystemService(UserManager::class.java)
         when {
-            Build.VERSION.SDK_INT >= 30 -> !users.isProfile
+            Build.VERSION.SDK_INT >= 33 -> !users.isProfile
             Build.VERSION.SDK_INT >= 29 ->
                 context.getSystemService(RoleManager::class.java).isRoleAvailable(RoleManager.ROLE_HOME)
             else -> users.isSystemUser
