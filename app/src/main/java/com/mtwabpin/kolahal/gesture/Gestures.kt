@@ -24,7 +24,8 @@ object Gestures {
     /** Whether a gesture set to [value] does anything. One that doesn't gets no detector, so it holds up no tap. */
     fun isSet(value: String): Boolean = action(value) != NONE
 
-    private val BUILT_IN = setOf(LOCK, SHADE, QUICK, NONE)
+    /** The words that are actions, whatever command or plugin has the name. */
+    val BUILT_IN = setOf(LOCK, SHADE, QUICK, NONE)
 
     /**
      * Pulls down the notification shade. It uses a hidden API that most launchers use.

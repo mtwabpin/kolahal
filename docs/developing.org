@@ -538,6 +538,9 @@ this phone.
   keeps it). Declare it in =Stores=, and say whether a backup has it. Add it to =fill= in =PluginLeftoversTest= (a device
   test), which looks for what a deleted plugin left behind; nothing fails while it isn't there. A new column
   of =scripts= is in the backup or in =BackupPluginRowTest='s list of those left out, with why.
+- Something new that holds a command of the user's :: a plugin may be in it, by name. Rewrite it in =PluginMentions.renamed=
+  (=data/PluginMentions.kt=), and if it runs by itself, turn it off in =turnOffRules= and on again in
+  =ScriptRepository.undelete=. A setting only needs to be in =Keys.YOUR_COMMANDS=. =PluginWords= (=commands/=) reads the lines.
 - New process :: a component with =android:process= in the manifest, and the process in its =<processes>= list: without
   it Android refuses to install the app (=WebPageTest= compares them). =LauncherApp.onCreate= runs in it too, up to the check for the
   main process, and a class marked =mainOnly= throws there. Add it to the table in [[file:codebase-guide.org::*Five processes][Five processes]].

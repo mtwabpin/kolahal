@@ -94,8 +94,13 @@ internal class ScriptChanges(private val context: Context) {
      */
     fun delete(s: Script, said: String = "Deleted"): Pair<String, ScriptRepository.Deleted?> {
         var inUse = false
-        val deleted = scripts.deleteForUndo(s.id) { inUse = true }
-        return "$said ${s.name}" + (if (inUse) "\nIt can't come back: its database was in use" else "") to deleted
+        var rules = 0
+        val deleted = scripts.deleteForUndo(s.id, rulesOff = { rules = it }) { inUse = true }
+        return listOfNotNull(
+            "$said ${s.name}",
+            rulesOff(rules),
+            if (inUse) "It can't come back: its database was in use" else null,
+        ).joinToString("\n") to deleted
     }
 
     /**
@@ -154,6 +159,15 @@ internal class ScriptChanges(private val context: Context) {
 
     private fun sync(s: Script) {
         scripts.byId(s.id)?.let { ScriptScheduler.sync(context, it) }
+    }
+
+    companion object {
+        /** What a delete says of the [count] rules that ran the plugin and are off with it. Null for none. */
+        fun rulesOff(count: Int): String? = when (count) {
+            0 -> null
+            1 -> "1 rule that ran it is off"
+            else -> "$count rules that ran it are off"
+        }
     }
 }
 

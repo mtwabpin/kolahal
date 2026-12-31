@@ -186,6 +186,21 @@ class AppPrefs private constructor(context: Context) {
         _version.update { it + 1 }
     }
 
+    /**
+     * Has the aliases stand for [to] where they stood for [was], each by its name, in one write that is on the storage when
+     * this returns: a plugin has another name. An eager one stays eager, and one that was changed since stays as it is.
+     */
+    fun rewriteAliases(was: Map<String, String>, to: Map<String, String>) {
+        synchronized(aliasLock) {
+            val now = aliases()
+            val changed = to.filter { (name, text) -> now[name] == was[name] && text != now[name] }
+            if (changed.isEmpty()) return
+            aliasPrefs.edit(commit = true) { changed.forEach { (name, text) -> putString(name, text) } }
+            aliasCache = null
+        }
+        _version.update { it + 1 }
+    }
+
     companion object : Singleton<AppPrefs>(::AppPrefs, mainOnly = true) {
         /** The key of the pinned apps in the "apps" file: their keys, one per line, in order. */
         const val PINNED = "pinned"

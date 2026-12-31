@@ -119,4 +119,6 @@ Opened Music
 - **Open an app while Kolahal isn't your home app.** Android lets only the home app do that from the background. While the phone is
   locked, an app that a rule opens waits behind the lock screen.
 
+When you rename a plugin, the rules that run it get its new name. When you delete it, they are turned off.
+
 Your rules are in [your backup](/guides/backup/).

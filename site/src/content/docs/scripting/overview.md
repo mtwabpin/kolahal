@@ -1519,6 +1519,8 @@ Tap the ✎ next to a plugin's name in its sheet (Plugins → tap the plugin), o
 
 - A command plugin then runs by its new name.
 - Its timers, access switches, stored data, keys and status line stay with it.
+- Your [rules](/guides/rules/), aliases, gestures and header taps that run it get the new name. Buttons of the Shortcuts
+  widget keep the old one: change those in the widget's list.
 - A plugin from Get plugins becomes yours. It no longer gets updates, and you
   can install the original again.
 - Lines already in the log keep the old name.

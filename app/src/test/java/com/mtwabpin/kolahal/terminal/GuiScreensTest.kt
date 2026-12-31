@@ -3,6 +3,8 @@ package com.mtwabpin.kolahal.terminal
 
 import com.mtwabpin.kolahal.commands.CommandCatalog
 import com.mtwabpin.kolahal.commands.InstantRun
+import com.mtwabpin.kolahal.commands.PluginWords
+import com.mtwabpin.kolahal.commands.TtyCommands
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -35,6 +37,15 @@ class GuiScreensTest {
         // Every window is one that `gui` opens.
         assertEquals(GuiWindow.entries.toSet(), windows.toSet())
         assertTrue(GuiScreens.names.all { it == it.lowercase() && ' ' !in it })
+    }
+
+    /** `gui <name>` with a screen's name is the screen, never a plugin of that name: a rename of the plugin leaves such a line alone. */
+    @Test
+    fun aScreensNameIsNoPlugins() {
+        for (name in GuiScreens.ALL.flatMap { it.names }) {
+            assertFalse(name, PluginWords(name, command = true, emptyMap(), TtyCommands.ALWAYS_RESERVED).isIn("gui $name"))
+        }
+        assertTrue(PluginWords("habits", command = true, emptyMap(), TtyCommands.ALWAYS_RESERVED).isIn("gui habits"))
     }
 
     /**

@@ -6,6 +6,7 @@ import android.content.Context
 import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import androidx.core.database.sqlite.transaction
+import com.mtwabpin.kolahal.rules.RuleStore
 import com.mtwabpin.kolahal.script.KeptInternet
 import com.mtwabpin.kolahal.script.PlannedRun
 import com.mtwabpin.kolahal.script.PlannedRuns
@@ -686,7 +687,8 @@ class ScriptRepository private constructor(private val context: Context) {
      * - Its secrets and its status line (with its bar and refresh), stored by name, move with it.
      * - So does everything its widgets keep: what each one shows, and each further widget's own options.
      * - So do the files it brought ([PluginPack]).
-     * - The screensaver that is this script (`screen.saver`) follows its name.
+     * - What names it in a command of yours follows its name: rules, aliases, gestures and header taps, and the
+     *   screensaver that is this script ([PluginMentions]).
      * - A copy from Get plugins becomes yours. It no longer gets updates.
      * - Lines already in the log keep the old name.
      */
@@ -703,8 +705,7 @@ class ScriptRepository private constructor(private val context: Context) {
         if (!Singleton.inScriptProcess) {
             ShaderParams.renameScript(context, s.name, to)
             ShaderValues.load(context)
-            // And the screensaver, when it is this plugin.
-            Config.get(context).run { if (stored(Keys.SCREEN_SAVER) == s.name) set(Keys.SCREEN_SAVER, to) }
+            Quietly.run(context, "Renaming ${s.name} in your commands") { PluginMentions(context, s).renamed(to) }
         }
         WidgetStates.bump()
     }
@@ -867,13 +868,18 @@ class ScriptRepository private constructor(private val context: Context) {
         internal val unsaved: String?,
         /** The highest id given to one of its further widgets ([WidgetHost.exportGiven]), or null when none was. */
         internal val given: Int?,
-    )
+    ) {
+        /** The rules that ran it, which the delete turned off, by their ids. */
+        internal var rules: List<Long> = emptyList()
+    }
 
     /**
      * Deletes the script [id] as [delete] does, and returns what brings it back ([undelete]). Null when nothing can: it was
      * gone already, or a run keeps its database open for long ([inUse]), and then it is deleted all the same.
+     * The rules that ran it are turned off, as they would open an app of a similar name from then on, or fail each time
+     * ([PluginMentions]). [rulesOff] is told how many, when there were any.
      */
-    fun deleteForUndo(id: Long, inUse: () -> Unit = {}): Deleted? {
+    fun deleteForUndo(id: Long, rulesOff: (Int) -> Unit = {}, inUse: () -> Unit = {}): Deleted? {
         val s = byId(id) ?: return null
         val row = rows("scripts", "id = ?", listOf(id.toString())).firstOrNull() ?: return null
         val named = named(s.name).flatMap { (where, args) -> rows("kv", where, args) }
@@ -884,12 +890,22 @@ class ScriptRepository private constructor(private val context: Context) {
             PluginData.clear(context, s)
         } catch (_: IOException) {
             delete(id)
+            turnOffRules(s, rulesOff)
             inUse()
             return null
         }
         val deleted = Deleted(s, row, named, runs, PluginPack.all(context, s.name), ScriptCatalog(context).recorded(s.name), data, EditorTexts.take(context, id), runCatching { widgetsPage?.exportGiven()?.get(s.name) }.getOrNull())
         delete(id, keep = data.database)
+        deleted.rules = turnOffRules(s, rulesOff)
         return deleted
+    }
+
+    /** Turns off the rules that ran [s], which is deleted, tells [rulesOff] how many, and returns their ids. Never throws: the Undo comes after it. */
+    private fun turnOffRules(s: Script, rulesOff: (Int) -> Unit): List<Long> {
+        var off = emptyList<Long>()
+        Quietly.run(context, "Turning off the rules of ${s.name}") { off = PluginMentions(context, s).turnOffRules() }
+        if (off.isNotEmpty()) rulesOff(off.size)
+        return off
     }
 
     /**
@@ -898,6 +914,7 @@ class ScriptRepository private constructor(private val context: Context) {
      * removed since stays that widget's alone: its id isn't given again ([com.mtwabpin.kolahal.widgets.GivenIds]). The caller sets its timers again ([ScriptScheduler.sync]).
      * - Its folder can't come back, as Kolahal gave up the access to it: its files are off until it has one ([PluginFolders]).
      * - Its place on the widgets page is as the placed list has it now ([placedAccess]).
+     * - The rules that ran it are on again.
      * False, with nothing changed, when a script has taken its name since. Throws when only what it stored couldn't be put back.
      */
     fun undelete(deleted: Deleted): Boolean {
@@ -921,6 +938,7 @@ class ScriptRepository private constructor(private val context: Context) {
         changed()
         if (!Singleton.inScriptProcess) ShaderValues.load(context)
         WidgetStates.bump()
+        if (deleted.rules.isNotEmpty()) RuleStore.get(context).setEnabled(deleted.rules, on = true)
         PluginData.restore(context, s, deleted.data)
         return true
     }

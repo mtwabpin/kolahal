@@ -51,11 +51,33 @@ class RuleStore private constructor(context: Context) {
         return change(rule.id) { rule.copy(ranAt = it.ranAt) }
     }
 
+    private fun check(rule: Rule) = require(kept(rule)) { "This rule can't be kept: ${RuleText.event(rule.on, rule.hours)}" }
+
     /** A rule is stored as its line, so one whose line reads as something else would be gone after the next start. */
-    private fun check(rule: Rule) = require(fromJson(toJson(listOf(rule))) == listOf(rule.copy(ranAt = null))) { "This rule can't be kept: ${RuleText.event(rule.on, rule.hours)}" }
+    private fun kept(rule: Rule) = fromJson(toJson(listOf(rule))) == listOf(rule.copy(ranAt = null))
 
     @Synchronized
     fun setEnabled(id: Long, on: Boolean): Boolean = change(id) { it.copy(enabled = on) }
+
+    /** Turns those of [ids] on or off, in one write that is on the storage when this returns. Returns the ones it changed. */
+    @Synchronized
+    fun setEnabled(ids: Collection<Long>, on: Boolean): List<Long> {
+        val now = all()
+        val changed = now.filter { it.id in ids && it.enabled != on }.map { it.id }
+        if (changed.isNotEmpty()) write(now.map { if (it.id in changed) it.copy(enabled = on) else it }, atOnce = true)
+        return changed
+    }
+
+    /**
+     * Gives the rules that run a command of [lines] what it stands for there, in one write that is on the storage when this
+     * returns: a plugin has another name. A rule that couldn't be kept so stays as it is.
+     */
+    @Synchronized
+    fun rewrite(lines: Map<String, String>) {
+        val now = all()
+        val next = now.map { r -> lines[r.run]?.let { r.copy(run = it) }?.takeIf(::kept) ?: r }
+        if (next != now) write(next, atOnce = true)
+    }
 
     /** Deletes it, and returns what [putBack] needs to undo that. Null when it is gone. */
     @Synchronized
@@ -99,8 +121,8 @@ class RuleStore private constructor(context: Context) {
         return true
     }
 
-    private fun write(rules: List<Rule>) {
-        prefs.edit { putString(LIST, toJson(rules, unread)) }
+    private fun write(rules: List<Rule>, atOnce: Boolean = false) {
+        prefs.edit(commit = atOnce) { putString(LIST, toJson(rules, unread)) }
         _rules.value = rules
     }
 

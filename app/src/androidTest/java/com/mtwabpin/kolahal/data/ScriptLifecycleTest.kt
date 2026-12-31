@@ -5,9 +5,14 @@ import androidx.core.content.edit
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.mtwabpin.kolahal.ConfigReset
+import com.mtwabpin.kolahal.apps.AppPrefs
+import com.mtwabpin.kolahal.rules.RuleEvent
+import com.mtwabpin.kolahal.rules.RuleKind
+import com.mtwabpin.kolahal.rules.RuleStore
 import com.mtwabpin.kolahal.script.Json
 import com.mtwabpin.kolahal.script.ScriptMeta
 import com.mtwabpin.kolahal.script.SecretStore
+import com.mtwabpin.kolahal.terminal.ScriptChanges
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -40,7 +45,15 @@ class ScriptLifecycleTest {
             secrets.clear(name)
             status.set(name, null)
         }
+        for (rule in rules.all()) if (rule.id !in rulesBefore) rules.delete(rule.id)
+        for (alias in listOf("lcx", "lcy")) prefs.setAlias(alias, null)
     }
+
+    private val rules = RuleStore.get(context)
+    private val rulesBefore = rules.all().map { it.id }
+    private val prefs = AppPrefs.get(context)
+
+    private fun rule(run: String) = rules.add(com.mtwabpin.kolahal.rules.Rule(on = RuleEvent(RuleKind.VPN_ON), run = run))!!.id
 
     private val key = ScriptMeta.Secret("KEY", listOf("api.example.com"), "")
 
@@ -83,6 +96,56 @@ class ScriptLifecycleTest {
         config.set(Keys.SCREEN_SAVER, "decode")
         repo.rename(s.id, "lc-c")
         assertEquals("decode", config[Keys.SCREEN_SAVER])
+    }
+
+    /** What runs a plugin by its name runs it after a rename too: rules, aliases, gestures and header taps. */
+    @Test
+    fun yourCommandsFollowARename() {
+        val s = repo.create("lc-a", ScriptLang.LUA, "-- @command\nreturn 1")
+        val config = Config.get(context)
+        val tap = Keys.HEADER_TAPS.getValue("battery")
+        prefs.setAlias("lcx", "lc-a today", eager = true)
+        val direct = rule("lc-a && echo lc-a")
+        val aliased = rule("lcx")
+        config.set(Keys.GESTURE_SWIPE_UP, "gui lc-a")
+        config.set(tap, "plugin run lc-a")
+
+        repo.rename(s.id, "lc-b")
+
+        assertEquals("lc-b && echo lc-a", rules.byId(direct)?.run)
+        assertEquals("lcx", rules.byId(aliased)?.run)
+        assertEquals("lc-b today", prefs.alias("lcx"))
+        assertTrue(prefs.isEager("lcx"))
+        assertEquals("gui lc-b", config[Keys.GESTURE_SWIPE_UP])
+        assertEquals("plugin run lc-b", config[tap])
+        // As they are stored, not only as they are kept in memory.
+        rules.reload()
+        assertEquals("lc-b && echo lc-a", rules.byId(direct)?.run)
+        assertEquals("lc-b today", Stores.ALIASES.open(context).getString("lcx", null))
+        assertTrue("both are still on", listOf(direct, aliased).all { rules.byId(it)!!.enabled })
+    }
+
+    /** A rule of a deleted plugin is turned off, and says so: it would open an app of a similar name from then on. Undo turns it on again. */
+    @Test
+    fun theRulesOfADeletedPluginAreOff() {
+        val s = repo.create("lc-a", ScriptLang.LUA, "-- @command\nreturn 1")
+        prefs.setAlias("lcx", "lcy")
+        prefs.setAlias("lcy", "lc-a today")
+        val direct = rule("lc-a")
+        val aliased = rule("echo hi && lcx")
+        val other = rule("echo lc-a")
+        val off = rule("lc-a now").also { rules.setEnabled(it, false) }
+        val changes = ScriptChanges(context)
+
+        val (said, deleted) = changes.delete(s)
+        assertEquals("Deleted lc-a\n2 rules that ran it are off", said)
+        fun on() = listOf(direct, aliased, other, off).map { rules.byId(it)!!.enabled }
+        assertEquals(listOf(false, false, true, false), on())
+
+        assertFalse("undone", changes.undelete(deleted!!).second)
+        assertEquals("one that was off before stays off", listOf(true, true, true, false), on())
+        rules.reload()
+        assertEquals(listOf(true, true, true, false), on())
     }
 
     /**

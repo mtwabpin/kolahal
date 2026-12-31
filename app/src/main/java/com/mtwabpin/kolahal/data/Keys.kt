@@ -1040,6 +1040,15 @@ object Keys {
         "Swipe up on the prompt: $GESTURE_ACTIONS, quick or none.\nIt's none by default, because a swipe up is easy to make by accident. The apps command opens the app grid"
     )
 
+    /** The settings that hold a command of yours: the gestures' and the header taps'. */
+    val YOUR_COMMANDS: List<ConfigKey.Text> = listOf(
+        GESTURE_DOUBLE_TAP,
+        GESTURE_PROMPT_DOUBLE_TAP,
+        GESTURE_PROMPT_LONG_PRESS,
+        GESTURE_SWIPE_DOWN,
+        GESTURE_SWIPE_UP,
+    ) + HEADER_TAPS.values
+
     val ALL: List<ConfigKey<*>> = listOf(
         HEADER_SHOW,
         HEADER_BELOW_BAR,
