@@ -5,10 +5,11 @@
 -- @title Left on
 -- @icon notifications_off
 -- @author Kolahal
--- @version 1.0
+-- @version 1.1
 -- @widget list 2x2
 -- @page page
 -- @on ringer, do-not-disturb, airplane, power-saver
+-- @every 6h
 -- @uses schedule
 -- @modules things, cards
 -- @notify
@@ -137,6 +138,7 @@ if event and (word == "later" or word == "leave" or word == "off") then
     or word == "leave" and "No more reminders until it goes on again" or "Noted: it is off"
 end
 
+-- Every run plans anew, the timer's too: a restored backup, or this plugin switched off and on, has no planned run.
 plan()
 
 -- ---- what it shows ----------------------------------------------------------------------------------------

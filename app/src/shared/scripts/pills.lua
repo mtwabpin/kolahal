@@ -5,9 +5,10 @@
 -- @title Medicines
 -- @icon pill
 -- @author Kolahal
--- @version 1.0
+-- @version 1.1
 -- @widget list 4x2
 -- @page list
+-- @every 6h
 -- @uses schedule
 -- @notify
 -- @option again 30 [number 0..240 minutes] Remind again after this long when it isn't ticked off; under 5 counts as 5, 0 for never
@@ -210,6 +211,14 @@ local function remind()
   if not second and AGAIN > 0 then store.set("again", tostring(now + AGAIN * 60)) end
 end
 
+-- A restored backup, or this plugin switched off and on, has no planned run. The timer plans it again, and says what
+-- came due without one.
+if started == "every" and allowed("schedule") and #schedule.list() == 0 then
+  local told = tonumber(store.get("told")) or 0
+  for _, one in ipairs(doses()) do
+    if not one.state and one.at <= now and one.at > told then remind() break end
+  end
+end
 if started == "schedule" then remind() end
 
 -- ---- the card and the page --------------------------------------------------------------------------------
@@ -398,7 +407,7 @@ end
 local word = ((args or {})[1] or ""):lower()
 local GONE = "This medicine was deleted"
 
-if started == "schedule" or started == "widget" then
+if started == "schedule" or started == "widget" or started == "every" then
   plan()
   return fillWidget()
 end

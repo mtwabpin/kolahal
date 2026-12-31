@@ -5,10 +5,11 @@
 -- @title Tonight's sky
 -- @icon planet
 -- @author Kolahal
--- @version 1.0
+-- @version 1.1
 -- @widget shader 4x2
 -- @page
 -- @shaders sky
+-- @every 6h
 -- @uses wallpaper, schedule
 -- @tags sky, night, stars, constellations, planets, moon, astronomy, wallpaper
 -- @requires 1.16.0
@@ -714,7 +715,7 @@ local name, lat, lon = (store.get("place") or ""):match("^(.-)|(.-)|(.-)$")
 if not name then
   widget.show{ kind = "text", title = "Tonight's sky", icon = "planet", text = "Pick your city to see its sky",
     tap = { args = "place", label = "Pick your city", form = cityForm }, staleAfter = 604800 }
-  if started == "widget" or started == "refresh" or started == "schedule" then return end
+  if started == "widget" or started == "refresh" or started == "schedule" or started == "every" then return end
   if page.show{
     title = "Tonight's sky",
     cards = { { kind = "list", items = {}, empty = "No city yet. Tap City to pick yours", emptyDetail = "It is kept on this phone" } },
@@ -774,7 +775,7 @@ if started == "schedule" then
   end
   return
 end
--- A restored backup has the choice but no planned run.
+-- A restored backup, or this plugin switched off and on, has the choice but no planned run. The timer is there for that.
 if hourly and #schedule.list() == 0 then plan() end
 
 -- Its widget: the sky at the best moment for what to look for tonight, and when that is.
@@ -790,7 +791,7 @@ do
   p.tap, p.staleAfter = open, 3600
   widget.show(p)
 end
-if started == "widget" or started == "refresh" then return end
+if started == "widget" or started == "refresh" or started == "every" then return end
 -- The city, picked on the card.
 if act == "place" and event and event.widget then return end
 

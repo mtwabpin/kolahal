@@ -5,9 +5,10 @@
 -- @title Highlights
 -- @icon format_quote
 -- @author Kolahal
--- @version 1.0
+-- @version 1.1
 -- @page
 -- @shaders hills, page
+-- @every 12h
 -- @uses wallpaper, schedule
 -- @tags quote, book, reading, highlight, lock screen, wallpaper
 -- @requires 1.26.0
@@ -139,8 +140,9 @@ if started == "schedule" then
   end
   return
 end
--- A restored backup has the choice but no planned run.
+-- A restored backup, or this plugin switched off and on, has the choice but no planned run. The timer is there for that.
 if daily and #schedule.list() == 0 then plan() end
+if started == "every" then return end
 
 -- The words it was started with: wallpaper or daily first, and a quote's number last.
 local words = {}

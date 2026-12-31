@@ -5,11 +5,12 @@
 -- @title Elements
 -- @icon science
 -- @author Kolahal
--- @version 2.6
+-- @version 2.8
 -- @widget stat 2x2
 -- @page
 -- @shaders shells, lattice
 -- @web table.html
+-- @every 12h
 -- @uses wallpaper, schedule
 -- @tags element, chemistry, science, learning, periodic table, atom, wallpaper
 -- @requires 1.15.0
@@ -33,7 +34,8 @@
 --
 -- The page has a moving picture of the element in one of two views. Shells shows its electrons on
 -- their shells, and Lattice how its atoms sit in its solid. Both are simplified: sizes and distances
--- are not to scale. Under it are its facts. What is only predicted, or not known, says so. A swipe or
+-- are not to scale. A tap opens the picture over the whole screen, where a finger turns the lattice
+-- (Kolahal 1.27.0). Under it are its facts. What is only predicted, or not known, says so. A swipe or
 -- the buttons at the bottom go to the elements before and after, by atomic number. Table shows the whole
 -- periodic table: a tap picks an element, and Open goes to it (web/table.html).
 --
@@ -712,9 +714,9 @@ if started == "schedule" then
   end
   return
 end
--- A restored backup has the choice but no planned run.
+-- A restored backup, or this plugin switched off and on, has the choice but no planned run. The timer is there for that.
 if daily and #schedule.list() == 0 then plan() end
-if started == "widget" or started == "refresh" then return end
+if started == "widget" or started == "refresh" or started == "every" then return end
 
 -- The words it was started with: wallpaper or daily first, a view last, and the element between.
 local words = {}

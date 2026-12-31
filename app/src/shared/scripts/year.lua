@@ -5,7 +5,7 @@
 -- @title Your year
 -- @icon calendar_month
 -- @author Kolahal
--- @version 1.1
+-- @version 1.2
 -- @widget stat 2x1
 -- @page start
 -- @every 1h
@@ -83,6 +83,15 @@ if db.query("PRAGMA user_version")[1].user_version == 0 then
     db.exec("ALTER TABLE minutes RENAME TO screen")
     db.exec("PRAGMA user_version = 1")
   end)
+end
+-- Kolahal 1.25.0 gives seconds, and 1.0 could still write them down as minutes: those days came out 60 times too long.
+-- No day has more than a day. Without `last`, the look below reads all the days Android has again.
+if db.query("PRAGMA user_version")[1].user_version == 1 then
+  db.transaction(function()
+    db.exec("UPDATE screen SET n = n / 60 WHERE n > 86400")
+    db.exec("PRAGMA user_version = 2")
+  end)
+  store.set("last", nil)
 end
 -- What was seen in each list: its number and the day it counts on, NULL for what was there before.
 db.exec("CREATE TABLE IF NOT EXISTS seen (list TEXT, id INTEGER, day TEXT, PRIMARY KEY (list, id))")

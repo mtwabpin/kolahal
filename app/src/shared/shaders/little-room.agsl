@@ -1,0 +1,1212 @@
+// @name Little room
+// @description A desk by a window with a sheet of paper for each open todo, a candle as tall as the battery is full and a lamp that is lit while the phone charges. The sky, the light and the wall clock follow the hour
+// @author Kolahal
+// @version 1.0
+// @license MIT
+// @requires 1.12.0
+// @tags scene, room, light, clock, todo, battery
+// @suits dark good, light good, wallpaper poor
+// @param papers 0..7 = 3 Open todos @follow todos
+// @param candle 0..100 = 80 Height of the candle @follow battery
+// @param lamp 0.0..1.0 = 0.0 Desk lamp @follow charging
+// @param letters 0..4 = 2 Letters on the sill
+// @param fade 0.0..1.0 = 1.0 Fade toward the newest lines
+// @animated
+// @fps 10
+//
+// The desk shows how the phone is doing: a sheet for each open todo, up to seven, a candle that is as tall as the battery
+// is full, and a lamp that is lit, with its plug in the socket, while the phone charges. Up to four letters stand on the
+// sill. They have only a slider: let them follow a number that a plugin gives, such as how much is unread.
+// The hour is in the window, on the wall clock, and in where the sun or the moon falls: on the desk in the morning, on
+// the right wall toward the evening, when the sun has left the window on the left.
+//
+// How it is drawn: the eye never moves, so nothing is searched for. A pixel asks only the things whose place on the
+// screen holds it, from the front to the back, and each is met exactly: boxes, upright round things, rods and flat
+// sheets. Each says how much of the pixel it covers, and the two that cover most are lit and mixed, which makes smooth
+// edges from one ray. Every light has its own shadows: the way to the light is measured against the few things that can
+// stand in it, softer where that way is long.
+// Only the flame, its glow and the dust in the light move. Every motion makes whole turns in the 6283 seconds after which
+// Kolahal's clock begins again, so it never jumps.
+//
+// Over the log the room is held to what text reads on, darker in a dark theme and paler in a light one, and it gives way
+// to the page toward the newest lines, as much as `fade` says.
+
+uniform shader content;
+uniform float2 resolution;
+uniform float time;
+uniform float4 date;
+uniform float dark;
+uniform float wallpaper;
+uniform float papers;
+uniform float candle;
+uniform float lamp;
+uniform float letters;
+uniform float fade;
+layout(color) uniform half4 bg;
+layout(color) uniform half4 fg;
+layout(color) uniform half4 dim;
+
+// Times a whole number, this is a motion that ends where it began when Kolahal's clock begins again.
+const float WHOLE = 0.001000029;
+
+// The eye, and what is to its right. It looks along (0.5, 0, -0.866), a little down. Lengths are in meters: x is to the
+// right along the back wall, y up from the floor and z from the back wall toward the eye.
+const float3 EYE = float3(-1.30, 1.86, 2.60);
+const float3 RIGHT = float3(0.8660, 0.0, 0.5);
+
+const float WALL = 0.62;                                   // the right wall
+const float DESK = 0.75;                                   // the desk's top
+const float DEEP = 0.09;                                   // how deep the window sits in the back wall
+const float4 HOLE = float4(-0.50, 0.93, 0.15, 1.84);       // the window: left, bottom, right, top
+const float2 CANDLE = float2(-0.29, 0.27);                 // where things stand: x and z
+const float2 CUP = float2(0.17, 0.47);
+const float2 FOOT = float2(0.41, 0.15);                    // the lamp's foot
+const float3 ELBOW = float3(0.47, 1.03, 0.12);
+const float3 HEAD = float3(0.30, 1.155, 0.24);
+const float3 AIM = float3(-0.3015, -0.9045, 0.3015);       // where the lamp points
+const float2 POT = float2(-0.375, 0.035);
+const float SILL = 0.945;
+
+float sat(float x) {
+    return clamp(x, 0.0, 1.0);
+}
+
+float2 sat2(float2 x) {
+    return clamp(x, 0.0, 1.0);
+}
+
+float hash1(float n) {
+    n = fract(n * 0.1031);
+    n *= n + 33.33;
+    n *= n + n;
+    return fract(n);
+}
+
+// A number from 0 to 1 that looks random for each p (Dave Hoskins' hash without sine).
+float hash2(float2 p) {
+    float3 q = fract(float3(p.xyx) * 0.1031);
+    q += dot(q, q.yzx + 33.33);
+    return fract((q.x + q.y) * q.z);
+}
+
+float noise(float2 p) {
+    float2 i = floor(p);
+    float2 f = p - i;
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash2(i), hash2(i + float2(1.0, 0.0)), f.x),
+               mix(hash2(i + float2(0.0, 1.0)), hash2(i + float2(1.0, 1.0)), f.x), f.y);
+}
+
+// How far p is outside the rectangle around c with half the size h: below 0 inside.
+float rect(float2 p, float2 c, float2 h) {
+    float2 d = abs(p - c) - h;
+    return max(d.x, d.y);
+}
+
+// p turned by an angle, given as its cosine and sine.
+float2 turned(float2 p, float2 cs) {
+    return float2(cs.x * p.x - cs.y * p.y, cs.y * p.x + cs.x * p.y);
+}
+
+float3 lit3(float3 darkOne, float3 lightOne) {
+    return mix(lightOne, darkOne, dark);
+}
+
+// ---- The hour
+
+// The sky's color high, in the middle and low, the sun's or the moon's light, and the light in the room.
+struct Day {
+    float3 high;
+    float3 middle;
+    float3 low;
+    float3 sun;
+    float3 room;
+};
+
+Day between(Day a, Day b, float t) {
+    return Day(mix(a.high, b.high, t), mix(a.middle, b.middle, t), mix(a.low, b.low, t), mix(a.sun, b.sun, t), mix(a.room, b.room, t));
+}
+
+Day night() {
+    return Day(float3(0.001, 0.002, 0.017), float3(0.007, 0.014, 0.078), float3(0.037, 0.062, 0.205), float3(0.117, 0.162, 0.311), float3(0.005, 0.006, 0.025));
+}
+
+Day firstLight() {
+    return Day(float3(0.007, 0.013, 0.078), float3(0.087, 0.078, 0.259), float3(0.536, 0.205, 0.243), float3(0.0), float3(0.013, 0.012, 0.045));
+}
+
+Day sunrise() {
+    return Day(float3(0.041, 0.070, 0.243), float3(0.399, 0.223, 0.369), float3(0.916, 0.442, 0.259), float3(0.550, 0.197, 0.064), float3(0.059, 0.039, 0.086));
+}
+
+Day morning() {
+    return Day(float3(0.106, 0.267, 0.536), float3(0.384, 0.548, 0.708), float3(0.932, 0.745, 0.536), float3(1.900, 1.214, 0.540), float3(0.140, 0.140, 0.210));
+}
+
+Day noon() {
+    return Day(float3(0.056, 0.231, 0.548), float3(0.243, 0.488, 0.737), float3(0.652, 0.797, 0.859), float3(1.500, 1.313, 1.041), float3(0.168, 0.202, 0.293));
+}
+
+Day afternoon() {
+    return Day(float3(0.066, 0.208, 0.488), float3(0.344, 0.511, 0.680), float3(0.875, 0.730, 0.536), float3(1.400, 1.012, 0.544), float3(0.152, 0.152, 0.228));
+}
+
+Day evening() {
+    return Day(float3(0.056, 0.066, 0.243), float3(0.548, 0.198, 0.293), float3(1.000, 0.431, 0.122), float3(1.350, 0.408, 0.064), float3(0.054, 0.036, 0.094));
+}
+
+Day sunset() {
+    return Day(float3(0.017, 0.025, 0.145), float3(0.220, 0.101, 0.284), float3(0.875, 0.259, 0.117), float3(0.350, 0.069, 0.012), float3(0.021, 0.016, 0.057));
+}
+
+Day lastLight() {
+    return Day(float3(0.005, 0.009, 0.066), float3(0.058, 0.046, 0.190), float3(0.488, 0.139, 0.198), float3(0.0), float3(0.008, 0.008, 0.033));
+}
+
+Day dayAt(float h) {
+    if (h < 5.0 || h > 21.2) return night();
+    if (h < 5.8) return between(night(), firstLight(), (h - 5.0) / 0.8);
+    if (h < 6.6) return between(firstLight(), sunrise(), (h - 5.8) / 0.8);
+    if (h < 8.2) return between(sunrise(), morning(), (h - 6.6) / 1.6);
+    if (h < 12.0) return between(morning(), noon(), (h - 8.2) / 3.8);
+    if (h < 16.0) return between(noon(), afternoon(), (h - 12.0) / 4.0);
+    if (h < 18.3) return between(afternoon(), evening(), (h - 16.0) / 2.3);
+    if (h < 19.4) return between(evening(), sunset(), (h - 18.3) / 1.1);
+    if (h < 20.0) return between(sunset(), lastLight(), (h - 19.4) / 0.6);
+    return between(lastLight(), night(), (h - 20.0) / 1.2);
+}
+
+// All that lights the room.
+struct Lights {
+    Day day;
+    float3 sky;        // what the window gives
+    float3 toSun;      // the way to the sun or the moon
+    float2 disc;       // where it stands in the window
+    float moon;        // 1 for the moon
+    float night;
+    float hour;
+    float tall;        // the candle's height
+    float3 flame;      // the middle of the flame
+    float breath;      // how bright it is right now
+};
+
+Lights lightsNow() {
+    float h = date.w / 3600.0;
+    Day day = dayAt(h);
+    float late = h < 12.0 ? 1.0 - sat((h - 5.0) / 1.6) : sat((h - 18.6) / 2.0);
+    float moon = h < 5.8 || h >= 20.0 ? 1.0 : 0.0;
+    float x = moon > 0.5 ? mod(h + 4.0, 24.0) / 9.8 : (h - 5.8) / 14.2;
+    float up = sin(3.14159 * sat(x));
+    // The sun comes in from the right in the morning. In the afternoon it leaves the window on the left, and its light
+    // reaches the right wall.
+    float3 to = moon > 0.5 ? float3(0.42 - 0.5 * x, 0.5 + 0.4 * up, -0.62)
+                           : float3(0.48 - 0.72 * x - 2.05 * max(x - 0.5, 0.0), 0.13 + 0.75 * up, -0.62);
+    float2 disc = moon > 0.5 ? float2(0.50 - 0.14 * x, 0.10 + 0.11 * up) : float2(0.52 - 0.40 * x, -0.035 + 0.27 * up);
+    float3 sky = mix(day.middle, day.low, 0.35) * 1.15;
+    if (dark < 0.5) {
+        // The same light on paler paint.
+        day.high = mix(day.high, float3(0.36, 0.44, 0.74), 0.5);
+        day.middle = mix(day.middle, float3(0.72, 0.58, 0.74), 0.5);
+        day.low = mix(day.low, float3(1.0, 0.74, 0.56), 0.45);
+        day.room = mix(day.room, float3(0.80, 0.66, 0.60), 0.8) * (1.0 - 0.25 * late);
+        sky = sky * 0.75 + 0.08;
+        day.sun *= 0.95;
+    } else {
+        // A dark theme's day is a dull one, more so where text stands on it. The candle keeps its strength.
+        float dull = mix(1.0, mix(0.34, 0.80, wallpaper), sat(day.room.g * 9.0));
+        day.high *= dull;
+        day.middle *= dull;
+        day.low *= dull;
+        day.sun *= dull;
+        day.room *= mix(1.0, dull, 0.6);
+        sky *= dull;
+    }
+    float tall = 0.030 + 0.0033 * clamp(candle, 0.0, 100.0);
+    float t = time * WHOLE;
+    float breath = 1.0 + 0.05 * sin(1700.0 * t) + 0.03 * sin(2900.0 * t + 1.0) + 0.015 * sin(5300.0 * t);
+    return Lights(day, sky, normalize(to), disc, moon, late, h, tall, float3(CANDLE.x, DESK + tall + 0.052, CANDLE.y), breath);
+}
+
+// ---- What a pixel meets
+
+// The two things that cover most of a pixel are kept, each with its share w.
+struct Hit {
+    float w;
+    float t;       // how far along the ray
+    float id;
+    float3 n;      // the way it faces
+    float2 uv;
+};
+
+void put(inout Hit a, inout Hit b, inout float rest, Hit h) {
+    h.w *= rest;
+    rest -= h.w;
+    if (h.w > a.w) {
+        b = a;
+        a = h;
+    } else if (h.w > b.w) {
+        b = h;
+    }
+}
+
+// How far one pixel reaches along n in a level plane.
+float across(float2 n, float3 ray, float pixel) {
+    return pixel * length(float2(dot(n, RIGHT.xz), dot(n, ray.xz) / ray.y));
+}
+
+// A box around c with half the size h. ps is a pixel's size one meter away.
+void box(inout Hit a, inout Hit b, inout float rest, float3 ray, float ps, float3 c, float3 h, float id) {
+    float3 k = 1.0 / ray;
+    float3 m = (c - EYE) * k;
+    float3 s = abs(k) * h;
+    float3 n = m - s;
+    float3 f = m + s;
+    // Where the ray goes in and out, and how both move from pixel to pixel: their difference is the distance to the edge.
+    float3 way = float3(-0.8660 * k.x, -k.y, -0.5 * k.z);
+    float3 g = n * way;
+    float3 o = f * way;
+    float tn;
+    float t2;
+    float2 gn;
+    float2 g2;
+    float3 n1;
+    float3 n3;
+    float3 nx = float3(-sign(ray.x), 0.0, 0.0);
+    float3 ny = float3(0.0, -sign(ray.y), 0.0);
+    // The near side is always the front, toward the eye.
+    float3 nz = float3(0.0, 0.0, 1.0);
+    if (n.y > n.x && n.y > n.z) {
+        tn = n.y;
+        gn = float2(0.0, g.y);
+        n1 = ny;
+        bool xNext = n.x > n.z;
+        t2 = xNext ? n.x : n.z;
+        g2 = float2(xNext ? g.x : g.z, 0.0);
+        n3 = xNext ? nx : nz;
+    } else {
+        bool xFirst = n.x > n.z;
+        tn = xFirst ? n.x : n.z;
+        gn = float2(xFirst ? g.x : g.z, 0.0);
+        n1 = xFirst ? nx : nz;
+        float other = xFirst ? n.z : n.x;
+        bool yNext = n.y > other;
+        t2 = yNext ? n.y : other;
+        g2 = yNext ? float2(0.0, g.y) : float2(xFirst ? g.z : g.x, 0.0);
+        n3 = yNext ? ny : (xFirst ? nz : nx);
+    }
+    float tf = min(f.x, min(f.y, f.z));
+    float2 gf = f.y <= tf ? float2(0.0, o.y) : float2(f.x <= tf ? o.x : o.z, 0.0);
+    float cover = sat((tf - tn) / (ps * length(gn - gf) + 1e-6) + 0.5);
+    if (cover <= 0.0) return;
+    float first = sat((tn - t2) / (ps * length(gn - g2) + 1e-6) + 0.5);
+    put(a, b, rest, Hit(cover * first, tn, id, n1, float2(0.0)));
+    if (first < 1.0) put(a, b, rest, Hit(cover, t2, id, n3, float2(0.0)));
+}
+
+// An upright round thing on the height y at c, r wide and h high. Its top has the number id + 0.5.
+void drum(inout Hit a, inout Hit b, inout float rest, float3 ray, float ps, float2 c, float y, float r, float h, float id) {
+    float2 o = EYE.xz - c;
+    float aa = dot(ray.xz, ray.xz);
+    float e = o.x * ray.z - o.y * ray.x;
+    float t = (-dot(o, ray.xz) - sqrt(max(aa * r * r - e * e, 0.0))) / aa;
+    float side = sat((r - abs(e) / sqrt(aa)) / (t * ps) + 0.5);
+    if (side <= 0.0) return;
+    float up = EYE.y + t * ray.y - y;
+    float tt = (y + h - EYE.y) / ray.y;
+    float2 q = o + ray.xz * tt;
+    float l = max(length(q), 0.0001);
+    float top = sat((r - l) / across(q / l, ray, tt * ps) + 0.5);
+    if (top > 0.0) put(a, b, rest, Hit(top, tt, id + 0.5, float3(0.0, 1.0, 0.0), q));
+    if (up < h) put(a, b, rest, Hit(side * sat(up / (t * ps) + 0.5), t, id, float3(o.x + ray.x * t, 0.0, o.y + ray.z * t) / r, float2(e / (sqrt(aa) * r), up)));
+}
+
+// A round rod between two places on the screen, r wide there, `away` from the eye.
+void rod(inout Hit a, inout Hit b, inout float rest, float2 u, float ps, float2 p, float2 q, float r, float away, float id) {
+    float2 v = q - p;
+    float2 o = u - p;
+    o -= v * sat(dot(o, v) / max(dot(v, v), 1e-8));
+    float cover = sat((r - length(o)) / ps + 0.5);
+    if (cover <= 0.0) return;
+    o /= r;
+    float z = sqrt(max(1.0 - dot(o, o), 0.0));
+    put(a, b, rest, Hit(cover, away, id, RIGHT * o.x + float3(0.0, o.y, 0.0) + float3(-0.5, 0.0, 0.866) * z, float2(0.0)));
+}
+
+// The plant's leaves: the cosine and sine of its turn, its length, and how it bends.
+float4 leaf(float i) {
+    if (i < 0.5) return float4(0.3391, -0.9407, 0.190, -1.30);
+    if (i < 1.5) return float4(0.5787, -0.8156, 0.205, -1.55);
+    if (i < 2.5) return float4(0.7310, -0.6824, 0.235, -1.75);
+    if (i < 3.5) return float4(0.8737, -0.4865, 0.215, -1.45);
+    if (i < 4.5) return float4(0.9695, -0.2452, 0.245, -1.95);
+    if (i < 5.5) return float4(0.9994, -0.0342, 0.240, -0.70);
+    if (i < 6.5) return float4(0.9730, 0.2307, 0.215, 1.10);
+    if (i < 7.5) return float4(0.9014, 0.4330, 0.245, 1.70);
+    if (i < 8.5) return float4(0.7941, 0.6078, 0.205, 1.40);
+    if (i < 9.5) return float4(0.6200, 0.7846, 0.225, 1.75);
+    return float4(0.4342, 0.9008, 0.180, 1.15);
+}
+
+// The leaves on an upright plane, p from the back wall's corner: how far p is outside of them, the leaf's number, and the
+// place across it from -1 to 1.
+float3 plant(float2 p) {
+    p -= float2(POT.x, SILL + 0.06);
+    if (abs(p.x) > 0.22 || p.y < -0.03 || p.y > 0.30) return float3(0.05, 0.0, 0.0);
+    float3 best = float3(0.05, 0.0, 0.0);
+    for (int i = 0; i < 11; i++) {
+        float4 k = leaf(float(i));
+        float2 u = float2(k.x * p.x - k.y * p.y, k.y * p.x + k.x * p.y);
+        u.x -= k.w * u.y * u.y;
+        float v = u.y / k.z;
+        if (v < -0.05 || v > 1.05) continue;
+        float s = sat((v - 0.33) / 0.67);
+        // Round at the stalk, pointed at its end.
+        float w = 0.0016 + 0.058 * sqrt(s) * (1.0 - s);
+        float d = max(abs(u.x) - w, max(-u.y, u.y - k.z));
+        if (d < best.x) best = float3(d, float(i), u.x / w);
+    }
+    return best;
+}
+
+// The books on the shelf, from the corner on: where along the wall, half its thickness, half its height, half its depth.
+float4 book(float i) {
+    if (i < 0.5) return float4(0.1431, 0.0131, 0.1007, 0.0576);
+    if (i < 1.5) return float4(0.1696, 0.0134, 0.1099, 0.0636);
+    if (i < 2.5) return float4(0.1994, 0.0164, 0.1061, 0.0615);
+    if (i < 3.5) return float4(0.2381, 0.0222, 0.1044, 0.0525);
+    if (i < 4.5) return float4(0.2761, 0.0157, 0.1171, 0.0639);
+    if (i < 5.5) return float4(0.3106, 0.0188, 0.0909, 0.0614);
+    return float4(0.3500, 0.0206, 0.1138, 0.0562);
+}
+
+// A letter's middle, and the cosine and sine of its turn.
+float4 letter(float i) {
+    if (i < 0.5) return float4(0.0550, 0.9940, 0.9944, 0.1061);
+    if (i < 1.5) return float4(-0.0070, 0.9977, 0.9995, -0.0320);
+    if (i < 2.5) return float4(-0.0690, 0.9942, 0.9992, 0.0400);
+    return float4(-0.1310, 0.9962, 0.9999, 0.0112);
+}
+
+// A sheet's middle on the desk, and the cosine and sine of its turn.
+float4 sheet(float i) {
+    if (i < 0.5) return float4(-0.070, 0.405, 0.9888, 0.1494);
+    if (i < 1.5) return float4(0.088, 0.285, 0.9950, -0.0998);
+    if (i < 2.5) return float4(-0.120, 0.172, 0.9801, 0.1987);
+    if (i < 3.5) return float4(0.052, 0.515, 0.9968, -0.0799);
+    if (i < 4.5) return float4(-0.235, 0.470, 0.9553, -0.2955);
+    if (i < 5.5) return float4(0.045, 0.105, 0.9988, 0.0500);
+    return float4(0.245, 0.290, 0.9689, 0.2474);
+}
+
+const float2 PAPER = float2(0.066, 0.090);
+
+// Finds what the pixel u shows, from the front to the back.
+void look(inout Hit a, inout Hit b, float2 u, float3 ray, float ps, float tall) {
+    float rest = 1.0;
+
+    if (u.y > -0.055 && u.y < 0.194 && u.x > -0.152 && u.x < 0.116) {
+        // The candle in its dish.
+        if (abs(u.x + 0.1151) < 0.036 && u.y > -0.055 && u.y < 0.150) {
+            drum(a, b, rest, ray, ps, CANDLE, DESK + 0.004, 0.036, tall - 0.004, 10.0);
+            if (rest > 0.0) drum(a, b, rest, ray, ps, CANDLE, DESK, 0.082, 0.011, 11.0);
+        }
+        // The cup and its handle.
+        if (abs(u.x - 0.087) < 0.028 && abs(u.y - 0.006) < 0.036) {
+            drum(a, b, rest, ray, ps, CUP, DESK, 0.044, 0.082, 12.0);
+            float2 v = (u - float2(0.0807, 0.0110)) * 2.58 - float2(0.046, 0.0);
+            float ring = length(v * float2(1.0, 0.85));
+            float d = 0.0055 - abs(ring - 0.022);
+            if (rest > 0.0 && d > -0.002) {
+                float z = (ring - 0.022) / 0.0055;
+                float3 n = (RIGHT * v.x + float3(0.0, v.y, 0.0)) / max(ring, 0.001) * z + float3(-0.5, 0.0, 0.866) * sqrt(max(1.0 - z * z, 0.0));
+                put(a, b, rest, Hit(sat(d / (2.58 * ps) + 0.5), 2.58, 12.0, n, float2(0.0, 0.03)));
+            }
+        }
+        // The lamp.
+        if (u.x > 0.036 && u.x < 0.114 && u.y > 0.036 && u.y < 0.194) {
+            float2 p = u - float2(0.0723, 0.1771);
+            if (abs(u.x - 0.0688) < 0.030 && abs(u.y - 0.1321) < 0.008) {
+                // The open side of the shade.
+                float away = -0.4313 / dot(ray, AIM);
+                float3 q = EYE + ray * away - float3(0.2623, 1.0419, 0.2777);
+                float l = max(length(q), 0.0001);
+                float3 n = q / l;
+                float k = dot(n, ray) / dot(ray, AIM);
+                float w = away * ps * length(float2(dot(n, RIGHT) - k * dot(AIM, RIGHT), n.y - k * AIM.y));
+                float cover = sat((0.0775 - l) / w + 0.5);
+                if (cover > 0.0) put(a, b, rest, Hit(cover, away, 15.0, AIM, float2(l / 0.0775, 0.0)));
+            }
+            float along = dot(p, float2(-0.0796, -0.9968));
+            float side = dot(p, float2(0.9968, -0.0796));
+            if (along > 0.0085 && along < 0.0447) {
+                float v = side / (0.622 * along);
+                float cover = sat((0.622 * along - abs(side)) * 0.85 / ps + 0.5) * sat((along - 0.0098) / ps + 0.5);
+                v = clamp(v, -1.0, 1.0);
+                float3 n = (RIGHT * v + float3(-0.413, 0.409, 0.815) * sqrt(1.0 - v * v)) * 0.85 - AIM * 0.527;
+                if (cover > 0.0) put(a, b, rest, Hit(cover, 2.82, 14.0, n, float2(along / 0.0447, 0.0)));
+            }
+            rod(a, b, rest, u, ps, float2(0.0715, 0.1690), float2(0.0715, 0.1690), 0.0078, 2.83, 14.0);
+            rod(a, b, rest, u, ps, float2(0.0966, 0.1513), float2(0.0966, 0.1513), 0.0042, 3.0, 13.0);
+            rod(a, b, rest, u, ps, float2(0.0860, 0.0560), float2(0.0966, 0.1513), 0.0021, 3.0, 13.0);
+            rod(a, b, rest, u, ps, float2(0.0966, 0.1513), float2(0.0723, 0.1771), 0.0021, 2.9, 13.0);
+            if (rest > 0.0 && u.y < 0.075) drum(a, b, rest, ray, ps, FOOT, DESK, 0.068, 0.013, 13.0);
+        }
+    }
+    // The desk: its top, the drawers under it, and its legs.
+    if (rest > 0.0 && u.x > -0.280 && u.x < 0.230 && u.y < 0.080) {
+        // How far the pixel is above the lower edge in front, which runs down to the left, or above the one at the side.
+        float over = u.y - max(-0.1332 + 0.2888 * (u.x + 0.1936), -0.1332 - 1.449 * (u.x + 0.1936));
+        // Well inside the top there is no edge to look for.
+        float t = (DESK - EYE.y) / ray.y;
+        float inside = -rect(EYE.xz + ray.xz * t, float2(-0.05, 0.31), float2(0.57, 0.32));
+        if (inside > 8.0 * ps) {
+            put(a, b, rest, Hit(1.0, t, 4.0, float3(0.0, 1.0, 0.0), float2(0.0)));
+            return;
+        }
+        if (over > 0.0) box(a, b, rest, ray, ps, float3(-0.05, DESK - 0.014, 0.31), float3(0.57, 0.014, 0.32), 4.0);
+        if (rest > 0.0 && over > -0.064 && over < 0.070) box(a, b, rest, ray, ps, float3(-0.05, DESK - 0.092, 0.31), float3(0.535, 0.064, 0.29), 4.2);
+        if (rest > 0.0 && over < 0.0 && (u.x < -0.155 || (u.x > 0.067 && u.x < 0.093) || (u.x > 0.177 && u.x < 0.206))) {
+            // No two legs are in the same part of the screen.
+            float2 at = u.x < -0.22 ? float2(-0.555, 0.05) : (u.x < 0.0 ? float2(-0.555, 0.57) : (u.x < 0.12 ? float2(0.455, 0.05) : float2(0.455, 0.57)));
+            box(a, b, rest, ray, ps, float3(at.x, 0.33, at.y), float3(0.024, 0.33, 0.024), 4.4);
+        }
+    }
+    // The sill, with the plant and the letters.
+    if (rest > 0.0 && u.x < 0.018 && u.x > -0.30 && u.y > 0.050 && u.y < 0.250) {
+        float away = (POT.y - EYE.z) / ray.z;
+        if (u.x < -0.085 && u.y > 0.095) {
+            float3 q = plant(EYE.xy + ray.xy * away);
+            float cover = sat(0.5 - q.x / (away * ps));
+            if (cover > 0.0) put(a, b, rest, Hit(cover, away, 17.0, float3(q.z * 0.55 + 0.2 * sin(q.y * 3.0), 0.35, 0.80), q.yz));
+        }
+        if (abs(u.x + 0.1794) < 0.018 && u.y < 0.115) drum(a, b, rest, ray, ps, POT, SILL, 0.042, 0.062, 16.0);
+        if (u.x > -0.135 && u.y < 0.150) {
+            for (int i = 0; i < 4; i++) {
+                float f = float(i);
+                float there = sat(letters - f);
+                if (there <= 0.0 || rest <= 0.0) break;
+                float4 k = letter(f);
+                away = (0.052 - 0.009 * f - EYE.z) / ray.z;
+                float2 q = turned(EYE.xy + ray.xy * away - k.xy - float2(0.0, 0.03 * (1.0 - there)), k.zw);
+                float cover = sat(0.5 - rect(q, float2(0.0), float2(0.068, 0.046)) / (away * ps)) * there;
+                if (cover > 0.0) put(a, b, rest, Hit(cover, away, 18.0, float3(0.0, 0.18, 0.98), q));
+            }
+        }
+        if (rest > 0.0 && u.y < 0.128) box(a, b, rest, ray, ps, float3(-0.175, 0.935, 0.03), float3(0.365, 0.0095, 0.065), 7.0);
+    }
+    // The shelf and its books.
+    if (rest > 0.0 && u.x > 0.088 && u.y > 0.15 && u.y < 0.36) {
+        if (u.x < 0.185 && u.y > 0.235) {
+            for (int i = 6; i >= 0; i--) {
+                if (rest <= 0.0) break;
+                float4 k = book(float(i));
+                box(a, b, rest, ray, ps, float3(WALL - 0.012 - k.w, 1.361 + k.z, k.x), float3(k.w, k.z, k.y - 0.0005), 9.0 + 0.01 * float(i));
+            }
+        }
+        if (rest > 0.0) box(a, b, rest, ray, ps, float3(WALL - 0.075, 1.352, 0.6), float3(0.075, 0.009, 0.5), 8.0);
+    }
+    if (rest <= 0.0) return;
+
+    // The room itself.
+    float back = -EYE.z / ray.z;
+    float right = (WALL - EYE.x) / ray.x;
+    bool isRight = ray.x > 0.0 && (right < back || back < 0.0);
+    float away = isRight ? right : back;
+    float foot = sat((EYE.y + ray.y * away) / (away * ps) + 0.5);
+    if (foot < 1.0) put(a, b, rest, Hit(1.0 - foot, -EYE.y / min(ray.y, -0.01), 3.0, float3(0.0, 1.0, 0.0), float2(0.0)));
+    if (rest <= 0.0) return;
+    if (isRight) {
+        put(a, b, rest, Hit(1.0, away, 2.0, float3(-1.0, 0.0, 0.0), float2(0.0)));
+        return;
+    }
+    float2 p = EYE.xy + ray.xy * away;
+    float hole = rect(p, 0.5 * (HOLE.xy + HOLE.zw), 0.5 * (HOLE.zw - HOLE.xy)) / (away * ps);
+    if (hole > -0.5) put(a, b, rest, Hit(sat(hole + 0.5), away, 1.0, float3(0.0, 0.0, 1.0), float2(0.0)));
+    if (hole >= 0.5) return;
+    // Through the hole: its sides, the frame, and the glass.
+    away = (-DEEP - EYE.z) / ray.z;
+    p = EYE.xy + ray.xy * away;
+    if (p.x > HOLE.z) {
+        put(a, b, rest, Hit(1.0, (HOLE.z - EYE.x) / ray.x, 5.5, float3(-1.0, 0.0, 0.0), float2(0.0)));
+        return;
+    }
+    if (p.y < HOLE.y) {
+        put(a, b, rest, Hit(1.0, (HOLE.y - EYE.y) / ray.y, 5.5, float3(0.0, 1.0, 0.0), float2(0.0)));
+        return;
+    }
+    float2 size = HOLE.zw - HOLE.xy;
+    p -= HOLE.xy;
+    float2 bar = abs(p - float2(0.5, 0.36) * size);
+    float d = min(-rect(p, 0.5 * size, 0.5 * size - 0.028), min(bar.x - 0.013, min(bar.y, abs(p.y - 0.68 * size.y)) - 0.007));
+    float frame = sat(0.5 - d / (away * ps));
+    if (frame > 0.0) put(a, b, rest, Hit(frame, away, 5.0, float3(0.0, 0.2, 0.98), float2(d, 0.0)));
+    if (rest > 0.0) put(a, b, rest, Hit(1.0, away, 6.0, float3(0.0, 0.0, 1.0), float2(0.0)));
+}
+
+// ---- Shadows: how much of a light of the size r at p + d is seen from p
+
+// Past an upright round thing, w wide, between two heights.
+float post(float3 p, float3 d, float2 c, float w, float low, float high, float r) {
+    float s = sat(dot(c - p.xz, d.xz) / max(dot(d.xz, d.xz), 0.0001));
+    float e = r * s + 0.003;
+    float y = p.y + d.y * s;
+    float hid = 1.0 - smoothstep(w - e, w + e, length(p.xz + d.xz * s - c));
+    return 1.0 - hid * smoothstep(low - e, low + e, y) * (1.0 - smoothstep(high - e, high + e, y));
+}
+
+// Past a rod from a to b, w wide.
+float past(float3 p, float3 d, float3 a, float3 b, float w, float r) {
+    float3 v = b - a;
+    float3 o = p - a;
+    float dd = dot(d, d);
+    float vv = dot(v, v);
+    float dv = dot(d, v);
+    float ov = dot(v, o);
+    float od = dot(d, o);
+    float s = sat((dv * ov - od * vv) / max(dd * vv - dv * dv, 0.000001));
+    float t = sat((dv * s + ov) / vv);
+    s = sat((dv * t - od) / dd);
+    float e = r * s + 0.002;
+    return smoothstep(w - e, w + e, length(o + d * s - v * t));
+}
+
+// Past a level board on the height y, q its left, back, right and front.
+float board(float3 p, float3 d, float y, float4 q, float r) {
+    float s = (y - p.y) / d.y;
+    if (s <= 0.0 || s >= 1.0) return 1.0;
+    float2 h = p.xz + d.xz * s;
+    float w = r * s + 0.004;
+    float2 e = smoothstep(float2(-w), float2(w), h - q.xy) * smoothstep(float2(-w), float2(w), q.zw - h);
+    return 1.0 - e.x * e.y;
+}
+
+float underDesk(float3 p, float3 d, float r) {
+    return board(p, d, DESK - 0.02, float4(-0.62, -0.01, 0.52, 0.63), r);
+}
+
+float shadows(float3 p, float3 d, float r, float id, float tall) {
+    if (p.y < DESK - 0.02) return underDesk(p, d, r);
+    float s = 1.0;
+    // Every light is higher than what stands on the desk, so only what is lower than its top can be in its shadow.
+    if (p.y < DESK + tall && (id < 10.0 || id > 10.9)) s *= post(p, d, CANDLE, 0.035, DESK, DESK + tall - 0.02, r);
+    if (p.y < DESK + 0.09 && (id < 12.0 || id > 12.9)) s *= post(p, d, CUP, 0.045, DESK, DESK + 0.08, r);
+    if (p.x > 0.28 && (id < 13.0 || id > 15.9)) {
+        if (p.y < 1.42 && p.z < 1.0) {
+            s *= past(p, d, float3(FOOT.x, DESK + 0.02, FOOT.y), ELBOW, 0.007, r) * past(p, d, ELBOW, HEAD, 0.007, r);
+            s *= past(p, d, HEAD + AIM * 0.05, HEAD + AIM * 0.09, 0.052, r);
+        }
+        s *= board(p, d, 1.352, float4(0.47, 0.10, 0.64, 1.10), r);
+    }
+    return s;
+}
+
+// The light that the window lets through at q, blurred by w.
+float pane(float2 q, float w) {
+    float2 size = HOLE.zw - HOLE.xy;
+    q -= HOLE.xy;
+    float2 a = smoothstep(float2(-w), float2(w), q - 0.028) * smoothstep(float2(-w), float2(w), size - 0.028 - q);
+    float b = 1.0 - 0.013 / max(w, 0.013) * (1.0 - smoothstep(0.013 - w, 0.013 + w, abs(q.x - 0.5 * size.x)));
+    b *= 1.0 - 0.007 / max(w, 0.007) * (1.0 - smoothstep(0.007 - w, 0.007 + w, abs(q.y - 0.36 * size.y)));
+    b *= 1.0 - 0.007 / max(w, 0.007) * (1.0 - smoothstep(0.007 - w, 0.007 + w, abs(q.y - 0.68 * size.y)));
+    return a.x * a.y * b;
+}
+
+// The sun or the moon at p, through the window and past the plant.
+float sunAt(float3 p, float3 to) {
+    float2 k = to.xy / -to.z;
+    float w = 0.003 + 0.011 * (p.z + DEEP);
+    float2 q = p.xy + k * p.z;
+    float2 e = smoothstep(float2(-w), float2(w), q - HOLE.xy) * smoothstep(float2(-w), float2(w), HOLE.zw - q);
+    float m = e.x * e.y;
+    if (m <= 0.0) return 0.0;
+    m *= pane(q + k * DEEP, w);
+    if (m > 0.01 && p.z > POT.y + 0.02) {
+        q = p.xy + k * (p.z - POT.y);
+        m *= smoothstep(-0.6 * w, 1.2 * w, plant(q).x);
+        m *= smoothstep(-w, w, rect(q, float2(POT.x, SILL + 0.03), float2(0.042, 0.032)));
+    }
+    return m;
+}
+
+// ---- Outside the window
+
+float3 outside(float3 ray, Lights l, float ps) {
+    float2 s = ray.xy / -ray.z + float2(0.0, 0.285);
+    float e = 1.1 * ps;
+    Day day = l.day;
+    float3 c = mix(day.low, day.middle, smoothstep(0.0, 0.13, s.y));
+    c = mix(c, day.high, smoothstep(0.10, 0.30, s.y));
+    float cloud = noise(float2(s.x * 16.0 + 3.0, s.y * 85.0)) * 0.6 + noise(float2(s.x * 37.0, s.y * 170.0 + 7.0)) * 0.4;
+    cloud = smoothstep(0.5, 0.85, cloud) * smoothstep(0.02, 0.09, s.y) * (1.0 - smoothstep(0.15, 0.29, s.y));
+    c = mix(c, mix(day.low * 1.15, day.middle * 0.7, l.night), cloud * 0.55);
+    if (l.night > 0.0 && s.y > 0.04) {
+        float2 g = s * 95.0;
+        float2 i = floor(g);
+        float2 at = 0.5 + 0.5 * (float2(hash2(i + 3.0), hash2(i + 5.0)) - 0.5);
+        c += float3(0.8, 0.85, 1.0) * l.night * step(0.9, hash2(i + 11.0)) * (1.0 - smoothstep(0.02, 0.16, length(g - i - at)))
+            * (0.25 + 0.75 * hash2(i + 9.0)) * smoothstep(0.04, 0.12, s.y);
+    }
+    float d = length(s - l.disc);
+    float m = 1.0 - smoothstep(0.0165 - e, 0.0165 + e, d);
+    float3 face = l.day.sun * float3(1.5, 0.75, 0.9) + float3(0.25, 0.03, 0.02);
+    if (l.moon > 0.5) {
+        m *= smoothstep(0.0150 - e, 0.0150 + 1.5 * e, length(s - l.disc - float2(-0.0075, 0.0045)));
+        face = float3(0.95, 0.93, 0.84);
+    }
+    c += face * (m + length(day.sun) * (0.11 * exp(-d * 13.0) + 0.12 * exp(-d * 45.0))) * (l.moon > 0.5 ? l.night : 1.0);
+    if (s.y > 0.06) return c;
+    // Hills, a wood, and roofs.
+    float3 air = mix(day.low, day.middle, 0.45);
+    float h = 0.030 + 0.013 * sin(s.x * 19.0 + 1.0) + 0.005 * sin(s.x * 47.0);
+    c = mix(c, mix(air, day.high * 0.55, 0.45), smoothstep(-e, e, h - s.y));
+    h = 0.008 + 0.012 * sin(s.x * 27.0 + 4.2) + 0.0035 * noise(float2(s.x * 330.0, 1.0)) + 0.003 * sin(s.x * 71.0);
+    c = mix(c, mix(air * 0.6, day.high * 0.32, 0.62), smoothstep(-e, e, h - s.y));
+    float x = s.x / 0.052 + 0.35;
+    float i = floor(x);
+    x = (x - i - 0.5) * 0.052;
+    float r = hash1(i + 5.0);
+    float y = s.y + 0.040 - 0.022 * r;
+    float3 tile = day.high * 0.12 + day.low * 0.035;
+    float roof = min(0.017 - 0.8 * y - abs(x) * 0.62, 0.0245 - abs(x));
+    roof = max(roof, -rect(float2(x, y), float2(r > 0.5 ? 0.011 : -0.011, 0.014), float2(0.0022, 0.0085)));
+    roof = max(roof, -s.y - 0.047);
+    c = mix(c, tile * (1.0 + 0.5 * step(0.0, -y)), smoothstep(-0.7 * e, 0.7 * e, roof));
+    float2 q = float2(x, y + 0.0135);
+    float window = max(1.0 - smoothstep(-0.6 * e, 0.6 * e, rect(q, float2(-0.0095, 0.0), float2(0.0032, 0.0042))),
+                       step(0.4, r) * (1.0 - smoothstep(-0.6 * e, 0.6 * e, rect(q, float2(0.0075, 0.0), float2(0.0032, 0.0042)))));
+    return mix(c, mix(tile * 2.0, float3(1.5, 0.75, 0.24), smoothstep(0.15, 0.8, l.night)), window * step(0.2, hash1(i + 2.0)));
+}
+
+// ---- What things are made of
+
+float3 wood(float2 p, float s) {
+    float g = noise(p * float2(5.0, 70.0) + s * 9.0) * 0.5 + noise(p * float2(14.0, 210.0) + s) * 0.3;
+    g += 0.175 * sin(p.y * 60.0 + 3.0 * noise(p * float2(3.0, 9.0) + s));
+    return mix(float3(0.30, 0.150, 0.095), float3(0.135, 0.062, 0.050), sat(g));
+}
+
+// What a surface gives back (color), what it gives by itself (glow), its shine, how open it is to the room, and how much
+// light goes through it.
+struct Stuff {
+    float3 color;
+    float3 glow;
+    float3 n;
+    float shine;
+    float open;
+    float thin;
+};
+
+float3 plaster() {
+    return lit3(float3(0.42, 0.37, 0.44), float3(0.88, 0.82, 0.77));
+}
+
+void walls(inout Stuff m, float3 p, float id, float px, float hour) {
+    bool right = id > 1.5;
+    float2 q = right ? p.zy : p.xy;
+    m.open = 0.35 + 0.65 * (1.0 - exp(-(right ? max(p.z, 0.0) : max(WALL - p.x, 0.0)) * 9.0));
+    m.open *= 0.4 + 0.6 * (1.0 - exp(-max(p.y, 0.0) * 9.0));
+    float3 paint = plaster();
+    float rail = sat((0.86 - q.y) / px + 0.5);
+    float3 boards = float3(0.0);
+    if (rail > 0.0) {
+        // Boards up to a rail, and a skirting.
+        boards = paint * 0.62;
+        float b = abs(fract(q.x / 0.12) - 0.5) * 0.12;
+        boards *= 1.0 - 0.45 * (1.0 - smoothstep(0.001, 0.004, b));
+        boards *= 1.0 - 0.5 * smoothstep(0.856, 0.86, q.y) + 0.35 * (1.0 - smoothstep(0.0, 0.012, abs(q.y - 0.838)));
+        boards = mix(boards, paint * 0.7 * (1.0 - 0.5 * smoothstep(0.102, 0.11, q.y)), sat((0.11 - q.y) / px + 0.5));
+    }
+    if (rail < 1.0) {
+        // Paper with stripes and small leaves.
+        m.color = lit3(float3(0.235, 0.195, 0.300), float3(0.80, 0.72, 0.66));
+        float i = floor(q.x / 0.058 + 0.5);
+        float2 g = float2(q.x / 0.058 + 0.5 - i - 0.5, fract(q.y / 0.09 + 0.5 * mod(i, 2.0)) - 0.5) * float2(0.058, 0.09);
+        m.color *= 1.0 - 0.16 * (1.0 - smoothstep(0.035, 0.06, 0.5 - abs(g.x) / 0.058));
+        float2 side = float2(abs(g.x) - 0.006, g.y + 0.006);
+        float mark = min(length(g * float2(1.7, 0.8) - float2(0.0, 0.002)), length(side * float2(1.0, 1.5)));
+        m.color *= 1.0 + 0.32 * (1.0 - smoothstep(0.0035, 0.0052, mark));
+    }
+    m.color = mix(m.color, boards, rail);
+    if (right) return;
+
+    float d = rect(p.xy, 0.5 * (HOLE.xy + HOLE.zw), 0.5 * (HOLE.zw - HOLE.xy) + 0.034);
+    if (d < 0.0) {
+        m.color = paint * (1.0 - 0.4 * smoothstep(-0.006, 0.0, d) - 0.25 * (1.0 - smoothstep(0.0, 0.003, abs(d + 0.024))));
+    } else {
+        m.color *= 1.0 - 0.4 * exp(-d * 70.0);
+    }
+    // The clock.
+    float2 c = p.xy - float2(0.385, 1.53);
+    float r = length(c - float2(0.012, -0.014));
+    if (r < 0.125) {
+        m.color *= 1.0 - 0.55 * (1.0 - smoothstep(0.09, 0.125, r));
+        r = length(c);
+        float rim = sat((0.096 - r) / px + 0.5);
+        if (rim > 0.0) {
+            float3 face = mix(float3(0.24, 0.115, 0.07), lit3(float3(0.62, 0.55, 0.50), float3(0.95, 0.9, 0.84)), sat((0.081 - r) / px + 0.5));
+            face *= 1.0 - 0.4 * (1.0 - smoothstep(0.0, 0.006, abs(r - 0.083)));
+            float tick = abs(fract(atan(c.x, c.y) * 1.909859 + 0.5) - 0.5) * 0.523599 * r;
+            face = mix(face, float3(0.06, 0.04, 0.07), sat((0.0017 - tick) / px + 0.5) * step(0.066, r) * step(r, 0.075));
+            float a = hour * 0.523599;
+            float2 q2 = turned(c, float2(cos(a), sin(a)));
+            float hand = rect(q2, float2(0.0, 0.020), float2(0.0032, 0.026));
+            a = fract(hour) * 6.283185;
+            q2 = turned(c, float2(cos(a), sin(a)));
+            hand = min(min(hand, rect(q2, float2(0.0, 0.029), float2(0.002, 0.036))), r - 0.006);
+            m.color = mix(m.color, mix(face, float3(0.05, 0.03, 0.06), sat(0.5 - hand / px)), rim);
+        }
+    }
+    // The socket, and the lamp's plug in it while the lamp is lit.
+    float2 o = p.xy - float2(0.545, 0.90);
+    if (abs(o.x) < 0.05 && o.y < 0.06) {
+        float b = rect(o, float2(0.0), float2(0.026, 0.036)) - 0.004;
+        m.color *= 1.0 - 0.4 * (1.0 - smoothstep(0.0, 0.012, b));
+        float3 plate = paint * 1.25 * (1.0 - 0.6 * (1.0 - smoothstep(0.0016, 0.0026, length(float2(abs(o.x) - 0.008, o.y)))));
+        m.color = mix(m.color, plate, sat(0.5 - b / px));
+        float x = -0.018 * sin(3.14159 * sat(-o.y / 0.15));
+        float cord = o.y < 0.0 && p.y > DESK - 0.01 ? abs(o.x - x) - 0.0035 : 9.0;
+        cord = min(cord, rect(o, float2(0.0, -0.004), float2(0.014, 0.014)) - 0.003);
+        m.color = mix(m.color, float3(0.035, 0.03, 0.045), sat(0.5 - cord / px) * smoothstep(0.0, 0.1, lamp));
+    }
+}
+
+void floorBoards(inout Stuff m, float3 p, float px) {
+    float b = p.x / 0.115;
+    float i = floor(b);
+    float z = p.z / 1.1 + hash1(i + 40.0) * 1.7;
+    float j = floor(z);
+    m.color = wood(float2(z * 0.55, p.x * 0.6), i + j * 7.0) * (0.75 + 0.5 * hash1(i * 3.0 + j + 90.0)) * mix(2.5, 1.0, dark);
+    m.color *= 1.0 - 0.75 * (1.0 - smoothstep(0.008, 0.022 + px * 4.0, 0.5 - abs(b - i - 0.5)));
+    m.color *= 1.0 - 0.6 * (1.0 - smoothstep(0.001, 0.004, (0.5 - abs(z - j - 0.5)) * 1.1));
+    // The rug.
+    float2 q = turned(p.xz - float2(-0.18, 1.12), float2(0.9988, 0.0500));
+    float r = rect(q, float2(0.0), float2(0.62, 0.40));
+    m.color *= 1.0 - 0.4 * (1.0 - smoothstep(0.0, 0.03, r));
+    if (r < 0.0) {
+        float3 c = lit3(float3(0.17, 0.075, 0.10), float3(0.62, 0.42, 0.42));
+        float rowAt = floor(q.y / 0.092 + 0.5);
+        float x = q.x / 0.092 + 0.5 * mod(rowAt, 2.0);
+        float2 k = float2(x - floor(x) - 0.5, q.y / 0.092 + 0.5 - rowAt - 0.5);
+        float lozenge = dot(abs(k), float2(0.092));
+        float whole = step(abs(q.x - k.x * 0.092), 0.51) * step(abs(rowAt), 3.0);
+        float line = 1.0 - smoothstep(0.002, 0.004, abs(-r - 0.035)) + 1.0 - smoothstep(0.001, 0.002, abs(-r - 0.048));
+        line += 0.55 * (1.0 - smoothstep(0.0025, 0.0045, abs(lozenge - 0.028))) * whole;
+        c = mix(c, lit3(float3(0.36, 0.25, 0.20), float3(0.85, 0.74, 0.64)), sat(line));
+        m.color = c * (0.86 + 0.28 * noise(q * float2(420.0, 90.0)));
+    }
+    m.open = (0.3 + 0.7 * (1.0 - exp(-max(p.z, 0.0) * 4.0))) * (0.4 + 0.6 * (1.0 - exp(-max(WALL - p.x, 0.0) * 7.0)));
+}
+
+// The desk's top with what lies on it.
+void deskTop(inout Stuff m, float3 p, float3 ray, float px) {
+    m.open = 0.5 + 0.5 * (1.0 - exp(-max(p.z, 0.0) * 16.0));
+    m.open *= 1.0 - 0.55 * (1.0 - smoothstep(0.0, 0.05, length(p.xz - CUP) - 0.04)) - 0.45 * (1.0 - smoothstep(0.0, 0.05, length(p.xz - FOOT) - 0.062))
+        - 0.45 * (1.0 - smoothstep(0.0, 0.05, length(p.xz - CANDLE) - 0.078));
+    if (lamp > 0.0 && p.x > 0.38 && p.z < 0.14) {
+        // The lamp's cord, to the socket.
+        float x = sat(p.z / 0.15);
+        float cord = abs(p.x - mix(0.545, 0.46, x * x * (3.0 - 2.0 * x))) - 0.0035;
+        m.color = mix(m.color, float3(0.03, 0.025, 0.035), sat(0.5 - cord / px) * smoothstep(0.0, 0.1, lamp));
+    }
+    if (p.x > 0.24 && p.z > 0.44) {
+        // A pencil.
+        float2 q = turned(p.xz - float2(0.325, 0.535), float2(0.8139, 0.5810));
+        float2 w = float2(across(float2(0.8139, -0.5810), ray, px), across(float2(0.5810, 0.8139), ray, px));
+        float d = max(abs(q.x) - 0.0062 * (1.0 - smoothstep(0.066, 0.082, -q.y)), abs(q.y) - 0.080);
+        m.open *= 1.0 - 0.5 * (1.0 - smoothstep(0.0, 0.014, d));
+        float cover = sat(0.5 - (abs(q.x) - 0.0062 * smoothstep(-0.084, -0.064, q.y)) / w.x) * sat(0.5 - (abs(q.y) - 0.080) / w.y);
+        float3 c = q.y < -0.064 ? float3(0.62, 0.44, 0.28) : (q.y > 0.068 ? float3(0.50, 0.20, 0.25) : float3(0.66, 0.27, 0.13));
+        if (q.y < -0.077) c = float3(0.08, 0.06, 0.08);
+        m.color = mix(m.color, c * (1.25 - 0.6 * abs(q.x / 0.0062 + 0.3)), cover);
+    }
+    // A sheet for each todo.
+    if (papers <= 0.0 || p.x < -0.36 || p.x > 0.36) return;
+    for (int i = 0; i < 7; i++) {
+        float f = float(i);
+        float there = sat(papers - f);
+        if (there <= 0.0) break;
+        float4 k = sheet(f);
+        float2 q = p.xz - k.xy - float2(0.0, 0.12 * (1.0 - there));
+        if (abs(q.x) + abs(q.y) > 0.18) continue;
+        q = turned(q, k.zw);
+        float2 e = abs(q) - PAPER;
+        float d = max(e.x, e.y);
+        there = smoothstep(0.0, 0.4, there);
+        m.open *= 1.0 - 0.5 * there * (1.0 - smoothstep(-0.004, 0.016, max(abs(q.x - 0.003) - PAPER.x, abs(q.y - 0.003) - PAPER.y)));
+        float2 w = float2(across(float2(k.z, -k.w), ray, px), across(float2(k.w, k.z), ray, px));
+        float cover = sat(0.5 - e.x / w.x) * sat(0.5 - e.y / w.y) * there;
+        if (cover <= 0.0) continue;
+        float3 c = mix(lit3(float3(0.60, 0.54, 0.50), float3(0.97, 0.94, 0.90)), float3(0.75, 0.55, 0.42), 0.12 * hash1(f + 4.0));
+        // Its lines, its name, and a box to check.
+        float row = (q.y + 0.062) / 0.0150;
+        float n = floor(row);
+        float line = 1.0 - smoothstep(0.11, 0.11 + 0.5 * w.y / 0.0150 + 0.04, abs(row - n - 0.5));
+        float3 ink = float3(0.13, 0.10, 0.19);
+        if (n > 0.5 && n < 8.5) {
+            float end = -0.036 + 0.086 * (0.45 + 0.55 * hash1(n + f * 13.0 + 7.0));
+            c = mix(c, ink, 0.72 * line * sat(0.5 + (end - q.x) / w.x) * sat(0.5 + (q.x + 0.036) / w.x));
+        }
+        float2 o = abs(q - float2(-0.045, -0.063));
+        if (n < 0.5 && q.x > -0.030) c = mix(c, ink, 0.88 * (1.0 - smoothstep(0.0024, 0.0024 + w.y, abs(q.y + 0.063))) * step(q.x, 0.028));
+        float2 inside = sat2(0.5 + (0.0085 - o) / w);
+        float2 hollow = sat2(0.5 + (0.0055 - o) / w);
+        c = mix(c, float3(0.58, 0.12, 0.17), inside.x * inside.y * (1.0 - hollow.x * hollow.y));
+        c *= 1.0 - 0.22 * smoothstep(-0.004, 0.0, d);
+        m.color = mix(m.color, c, cover);
+        m.open = mix(m.open, 0.92, cover);
+        m.shine *= 1.0 - cover;
+    }
+}
+
+Stuff stuffOf(Hit h, float3 p, float3 ray, float ps, Lights l) {
+    Stuff m = Stuff(float3(0.03), float3(0.0), h.n, 0.0, 1.0, 0.0);
+    float id = h.id;
+    float px = h.t * ps;
+    float pale = 1.0 - dark;
+    float3 paint = plaster();
+    if (id < 2.5) {
+        walls(m, p, id, px, l.hour);
+    } else if (id < 3.5) {
+        floorBoards(m, p, px);
+    } else if (id < 5.0) {
+        // Along the grain first, then across it.
+        float2 q = h.n.y > 0.5 ? p.xz : (h.n.z > 0.5 ? p.xy : p.zy);
+        if (id > 4.3) q = q.yx;
+        m.color = wood(q, h.n.y > 0.5 ? 1.0 : (h.n.z > 0.5 ? 2.0 : 3.0)) * mix(2.3, 1.0, dark);
+        m.shine = 0.25;
+        if (id < 4.1) {
+            if (h.n.y > 0.5) deskTop(m, p, ray, px);
+            else m.color *= 1.15;
+        } else if (id < 4.3) {
+            m.open = 0.75;
+            if (h.n.z > 0.5) {
+                // Two drawers.
+                float2 o = float2(abs(p.x + 0.05) - 0.262, p.y - 0.655);
+                m.color *= 1.0 - 0.75 * (1.0 - smoothstep(0.0015, 0.004, abs(rect(o, float2(0.0), float2(0.235, 0.043)))));
+                m.color *= 1.0 - 0.5 * (1.0 - smoothstep(0.010, 0.024, length(o - float2(0.0, -0.007))));
+                float knob = length(o);
+                float cover = sat((0.012 - knob) / px + 0.5);
+                if (cover > 0.0) {
+                    m.color = mix(m.color, float3(0.62, 0.38, 0.17) * (1.2 - knob * 50.0), cover);
+                    m.n = normalize(float3((p.x > -0.05 ? o.x : -o.x) * 70.0, o.y * 70.0, 1.0));
+                    m.shine = 1.0;
+                }
+            }
+        } else {
+            m.open = 0.45 + 0.55 * (1.0 - exp(-max(0.61 - p.y, 0.0) * 8.0)) * (1.0 - exp(-max(p.y, 0.0) * 14.0));
+        }
+    } else if (id < 5.2) {
+        m.color = paint * (0.75 + 0.45 * smoothstep(-0.012, -0.002, h.uv.x));
+        m.open = 0.8;
+    } else if (id < 6.0) {
+        m.color = paint;
+        m.open = 0.55 + 0.45 * smoothstep(-DEEP, 0.0, p.z);
+    } else if (id < 8.0) {
+        m.color = paint * 1.05;
+        m.open = h.n.y > 0.5 ? 1.0 - 0.5 * (1.0 - smoothstep(0.0, 0.03, length(p.xz - POT) - 0.04)) : 0.8;
+    } else if (id < 9.0) {
+        m.color = wood(p.zx, 5.0) * mix(2.3, 1.0, dark);
+        m.open = h.n.y > 0.5 ? 0.5 : 1.0;
+    } else if (id < 10.0) {
+        float i = floor((id - 9.0) * 100.0 + 0.5);
+        float4 k = book(i);
+        float y = (p.y - 1.361) / (2.0 * k.z);
+        m.color = i < 0.5 || i > 5.5 ? float3(0.33, 0.075, 0.095) : (i < 1.5 ? float3(0.48, 0.42, 0.38) : (i < 2.5 ? float3(0.045, 0.16, 0.21) : (i < 3.5 ? float3(0.17, 0.13, 0.27)
+            : (i < 4.5 ? float3(0.40, 0.25, 0.105) : float3(0.045, 0.16, 0.21)))));
+        m.color *= 1.0 + 0.7 * pale;
+        if (h.n.x < -0.5) {
+            // Its back is a little round, with gold lines and a label.
+            float x = (p.z - k.x) / k.y;
+            m.n = normalize(float3(-1.0, 0.0, 0.7 * x * x * x));
+            m.color *= 1.0 - 0.35 * x * x * x * x;
+            m.color = mix(m.color, float3(0.75, 0.55, 0.30), 0.8 * (1.0 - smoothstep(0.010, 0.018, min(abs(y - 0.12), abs(y - 0.86)))));
+            if (i > 0.5 && (i < 3.5 || i > 4.5)) m.color = mix(m.color, float3(0.75, 0.6, 0.42), 0.55 * (1.0 - smoothstep(0.10, 0.12, abs(y - 0.6))));
+        } else if (h.n.y > 0.5) {
+            m.color = float3(0.6, 0.54, 0.46);
+        }
+        m.open = 0.55 + 0.45 * smoothstep(0.0, 0.35, y);
+    } else if (id < 11.0) {
+        m.color = float3(0.80, 0.70, 0.58);
+        m.shine = 0.3;
+        if (id > 10.2) {
+            m.glow = float3(1.5, 0.62, 0.2) * (1.1 - 0.5 * smoothstep(0.01, 0.034, length(h.uv)));
+        } else {
+            // Wax that has run down, and the flame's light in it.
+            float down = l.tall - h.uv.y - 0.004;
+            float run = down - noise(float2(h.uv.x * 3.2 + 7.0, 1.0)) * 0.09;
+            m.color *= 1.0 - 0.25 * (1.0 - smoothstep(0.0, 0.007, abs(run)));
+            m.glow = float3(1.25, 0.47, 0.13) * (exp(-down * 17.0) + 0.10 * exp(-down * 4.0)) * (1.0 + 0.25 * (1.0 - smoothstep(-0.004, 0.004, run)));
+        }
+        m.glow *= l.breath;
+    } else if (id < 12.0) {
+        m.color = float3(0.52, 0.32, 0.14);
+        m.shine = 1.2;
+        if (id > 11.2) {
+            float r = length(h.uv);
+            m.open = 1.0 - 0.5 * (1.0 - smoothstep(0.0, 0.03, r - 0.036));
+            m.color *= 1.0 + 0.5 * (1.0 - smoothstep(0.0, 0.004, abs(r - 0.077)));
+        }
+    } else if (id < 13.0) {
+        m.color = lit3(float3(0.42, 0.19, 0.20), float3(0.75, 0.42, 0.40));
+        m.shine = 0.7;
+        if (id > 12.2) {
+            float r = length(h.uv);
+            float inner = 1.0 - smoothstep(0.0375, 0.0375 + px, r);
+            m.color = mix(m.color * 1.5, float3(0.12, 0.045, 0.02) * (0.7 + 0.5 * smoothstep(0.030, 0.037, r)), inner);
+            m.open = 1.0 - 0.2 * inner;
+        } else {
+            m.color = mix(m.color, float3(0.7, 0.62, 0.55), sat((0.003 - abs(h.uv.y - 0.055)) / px + 0.5));
+            m.open = 0.6 + 0.4 * smoothstep(0.0, 0.03, h.uv.y);
+        }
+    } else if (id < 14.0) {
+        m.color = float3(0.36, 0.22, 0.11);
+        m.shine = 1.3;
+    } else if (id < 15.0) {
+        m.color = lit3(float3(0.035, 0.15, 0.19), float3(0.10, 0.33, 0.40));
+        m.shine = 1.0;
+        m.glow = float3(0.10, 0.13, 0.07) * lamp * smoothstep(0.4, 0.96, h.uv.x);
+    } else if (id < 16.0) {
+        m.color = float3(0.6, 0.55, 0.48) * (0.7 + 0.3 * h.uv.x);
+        m.glow = float3(3.4, 2.1, 1.0) * lamp;
+    } else if (id < 17.0) {
+        m.color = lit3(float3(0.33, 0.13, 0.075), float3(0.70, 0.36, 0.26));
+        if (id > 16.2) m.color = mix(float3(0.06, 0.04, 0.035), m.color * 1.25, smoothstep(0.035, 0.037, length(h.uv)));
+        else m.color *= h.uv.y > 0.045 ? 1.25 : 1.0 - 0.4 * smoothstep(0.037, 0.045, h.uv.y);
+    } else if (id < 18.0) {
+        m.color = lit3(float3(0.050, 0.105, 0.062), float3(0.22, 0.36, 0.22)) * (0.72 + 0.65 * hash1(h.uv.x + 12.0));
+        m.color *= 1.0 + 0.7 * (1.0 - smoothstep(0.05, 0.16, abs(h.uv.y)));
+        m.thin = 0.55;
+    } else {
+        // An envelope with a seal.
+        float2 q = h.uv;
+        float2 s = float2(abs(q.x), q.y);
+        m.color = lit3(float3(0.62, 0.54, 0.48), float3(0.97, 0.92, 0.86));
+        m.color *= 1.0 - 0.35 * (1.0 - smoothstep(0.0, 0.003, -rect(q, float2(0.0), float2(0.068, 0.046))));
+        float flap = s.y + 0.004 - s.x * 0.62;
+        m.color *= 1.0 - 0.45 * (1.0 - smoothstep(0.0008, 0.0022, abs(flap))) * step(-0.006, s.y) - 0.10 * step(0.0, flap)
+            - 0.18 * (1.0 - smoothstep(0.0006, 0.0018, abs(s.y + 0.006 + s.x * 0.56))) * step(s.y, -0.006);
+        float r = length(q - float2(0.0, -0.004));
+        m.color = mix(m.color, float3(0.50, 0.055, 0.11) * (1.0 + 0.5 * (1.0 - smoothstep(0.0, 0.003, abs(r - 0.006)))), sat((0.0105 - r) / px + 0.5));
+        m.thin = 0.12;
+    }
+    return m;
+}
+
+// The color of one thing in the light of the window, the sun or moon, the candle and the lamp.
+float3 shade(Hit h, float3 ray, float ps, Lights l) {
+    if (h.id > 5.9 && h.id < 6.5) {
+        // The glass gives the flame back.
+        float3 c = outside(ray, l, ps);
+        float2 o = float2(ray.x - 0.5, ray.y + 0.425) - float2(-0.1845, (l.flame.y - EYE.y) / 3.136 + 0.425);
+        o *= 3.1;
+        return c + float3(1.0, 0.42, 0.12) * (0.0006 / (dot(o, o) + 0.006) + 0.35 * exp(-dot(o, o * float2(9.0, 1.0)) * 900.0)) * (0.25 + 0.75 * l.night) * l.breath;
+    }
+    float3 p = EYE + ray * h.t;
+    Stuff m = stuffOf(h, p, ray, ps, l);
+    float3 n = m.n;
+    float3 v = -normalize(ray);
+    float3 e = l.day.room * m.open * (0.72 + 0.28 * n.y);
+    float3 s = float3(0.0);
+    bool low = p.y < DESK - 0.02;
+
+    // The sky in the window.
+    float3 w = float3(-0.175, 1.39, -0.03) - p;
+    float d2 = dot(w, w);
+    float d = sqrt(d2);
+    float seen = low ? underDesk(p, w, 0.42) : 1.0;
+    e += l.sky * (max(dot(n, w) / d * 0.85 + 0.15, 0.0) * max(p.z + 0.06, 0.0) / d * 0.62 / (d2 + 0.12) * seen + m.thin * 0.9) * (0.4 + 0.6 * m.open);
+
+    // The sun or the moon.
+    if (l.day.sun.r > 0.004) {
+        float c = dot(n, l.toSun);
+        float cc = max(c, 0.0) + m.thin * max(-c, 0.0);
+        float k = 0.0;
+        if (cc > 0.0) k = p.z <= 0.0 ? (h.id > 5.2 && c > 0.0 ? 1.0 : 0.0) : sunAt(p, l.toSun);
+        if (k > 0.004) {
+            if (p.z > 0.05) k *= shadows(p, l.toSun * 2.5, 0.05, h.id, l.tall);
+            e += l.day.sun * cc * k * 2.4;
+            if (m.shine > 0.0) s += l.day.sun * m.shine * k * pow(max(dot(n, normalize(v + l.toSun)), 0.0), 40.0) * step(0.0, c);
+        }
+        // What the bright patch on the right wall gives back.
+        if (l.toSun.x < 0.0 && (h.id < 1.5 || h.id > 2.5)) {
+            float3 b = float3(WALL - 0.06, 1.05, 0.45) - p;
+            float bb = dot(b, b);
+            float bl = sqrt(bb);
+            e += l.day.sun * float3(1.0, 0.72, 0.62) * max(dot(n, b) * 0.7 + 0.3 * bl, 0.0) * -l.toSun.x * 0.030 / (bb * bl + 0.05) * m.open;
+        }
+    }
+
+    // The candle.
+    w = l.flame - p;
+    d2 = dot(w, w);
+    d = sqrt(d2);
+    float c = dot(n, w) / d;
+    c = max(c, 0.0) + m.thin * 0.6 * max(-c, 0.0);
+    if (c > 0.0) {
+        float3 fire = float3(1.0, 0.47, 0.155) * mix(0.085, 0.150, dark) * mix(0.95, 1.15, l.night) * l.breath * shadows(p, w, 0.022, h.id, l.tall);
+        e += fire * c / (d2 + 0.012) * (0.35 + 0.65 * m.open);
+        if (m.shine > 0.0) s += fire * m.shine * pow(max(dot(n, normalize(v + w / d)), 0.0), 50.0) / (d2 + 0.03) * 0.6;
+    }
+
+    // The lamp.
+    if (lamp > 0.01 && (h.id < 13.0 || h.id > 15.9)) {
+        w = HEAD + AIM * 0.075 - p;
+        d2 = dot(w, w);
+        d = sqrt(d2);
+        c = dot(n, w) / d;
+        c = max(c, 0.0) + m.thin * 0.6 * max(-c, 0.0);
+        if (c > 0.0) {
+            float k = smoothstep(0.82, 0.90, -dot(w, AIM) / d) + 0.05;
+            float hid = low ? underDesk(p, w, 0.03) : 1.0;
+            if (!low && (h.id < 12.0 || h.id > 12.9)) hid = post(p, w, CUP, 0.045, DESK, DESK + 0.08, 0.03);
+            if (!low && (h.id < 10.0 || h.id > 10.9)) hid *= post(p, w, CANDLE, 0.035, DESK, DESK + l.tall - 0.02, 0.03);
+            float3 bulb = float3(1.0, 0.72, 0.40) * lamp * mix(0.25, 0.42, dark) * k * hid;
+            e += bulb * c / (d2 + 0.03);
+            if (m.shine > 0.0) s += bulb * m.shine * pow(max(dot(n, normalize(v + w / d)), 0.0), 50.0) / (d2 + 0.05);
+        }
+        if (!low) {
+            w = float3(0.05, DESK + 0.03, 0.36) - p;
+            d2 = dot(w, w);
+            e += float3(1.0, 0.70, 0.42) * lamp * 0.045 * max(dot(n, w) / sqrt(d2) * 0.7 + 0.3, 0.0) / (d2 + 0.12);
+        }
+    }
+    return m.color * e + s * 0.35 + m.glow;
+}
+
+// ---- The picture
+
+half4 scene(float2 xy) {
+    // The screen's height is the measure, so a wide screen shows more of the room to both sides.
+    float ps = 0.980 / resolution.y;
+    float2 u = (xy - 0.5 * resolution) * float2(ps, -ps);
+    float3 ray = float3(0.5 + 0.8660 * u.x, u.y - 0.425, 0.5 * u.x - 0.8660);
+    if (abs(ray.x) < 0.0001) ray.x = 0.0001;
+    Lights l = lightsNow();
+    
+    Hit a = Hit(0.0, 1.0, 1.0, float3(0.0, 0.0, 1.0), float2(0.0));
+    Hit b = a;
+    look(a, b, u, ray, ps, l.tall);
+    float first = b.w > 0.05 ? a.w / (a.w + b.w) : 1.0;
+    float3 c = float3(0.0);
+    for (int i = 0; i < 2; i++) {
+        c += min(shade(i == 0 ? a : b, ray, ps, l), float3(3.0)) * (i == 0 ? first : 1.0 - first);
+        if (first >= 1.0) break;
+    }
+
+    // The flame stands on a plane that faces the eye, 2.523 m away. First the wick.
+    float t = time * WHOLE;
+    float2 q = float2(u.x + 0.1151, u.y - 0.425) * 2.523 + float2(0.0, EYE.y - l.flame.y);
+    if (abs(q.x) < 0.05 && q.y > -0.060 && q.y < 0.055) {
+        float wick = sat((0.0022 - abs(q.x - 0.0015 * sat((q.y + 0.052) / 0.016))) / (2.523 * ps) + 0.5) * sat((-0.034 - q.y) / 0.002) * step(-0.056, q.y);
+        c = mix(c, float3(0.03, 0.015, 0.015), wick);
+        float y = (q.y + 0.043) / (0.088 * (1.0 + 0.035 * sin(1700.0 * t) + 0.02 * sin(2900.0 * t + 1.0)));
+        if (y > 0.0 && y < 1.0) {
+            float x = q.x - (0.0055 * sin(900.0 * t) + 0.003 * sin(2300.0 * t)) * y * y;
+            float d = abs(x) / (0.0345 * pow(y, 0.55) * pow(1.0 - y, 0.95) + 0.0008);
+            float solid = (1.0 - smoothstep(0.45, 1.1, d)) * smoothstep(0.0, 0.07, y) * (1.0 - smoothstep(0.86, 1.0, y));
+            float3 fire = mix(float3(2.6, 0.85, 0.16), float3(4.2, 2.9, 1.35), (1.0 - smoothstep(0.1, 1.0, d)) * (1.0 - smoothstep(0.35, 1.0, y)));
+            fire = mix(float3(0.25, 0.3, 0.75), fire, smoothstep(0.04, 0.27, y));
+            fire *= solid * mix(0.55, 1.0, smoothstep(0.0, 0.3, y));
+            c = mix(c, c * 0.25, min(fire.r * 0.35, 1.0)) + fire;
+        }
+    }
+    // The air around it, and around the lamp.
+    float g = dot(q, q) * 0.92;
+    float near1 = 0.00042 / (g + 0.0022) + 0.0010 / (g + 0.03);
+    c += float3(1.0, 0.45, 0.13) * near1 * l.breath * mix(0.45, 1.0, dark) * mix(0.7, 1.0, l.night);
+    float2 o = (u - float2(0.0690, 0.1355)) * 2.79;
+    g = dot(o, o) * 0.92;
+    float near2 = lamp * (0.0004 / (g + 0.003) + 0.0011 / (g + 0.04));
+    c += float3(1.0, 0.66, 0.32) * near2 * mix(0.4, 1.0, dark);
+
+    // The light that comes through the window shows in the air. Seen along its own way, it is a box.
+    float shaft = 0.0;
+    if (l.day.sun.r > 0.004) {
+        float2 k = l.toSun.xy / -l.toSun.z;
+        float2 from1 = EYE.xy + k * EYE.z;
+        float2 way = ray.xy + k * ray.z;
+        float2 m = (HOLE.xy - from1) / way;
+        float2 n = (HOLE.zw - from1) / way;
+        float2 lo = min(m, n);
+        float2 hi = max(m, n);
+        float t0 = max(max(lo.x, lo.y), 0.0);
+        float t1 = min(min(hi.x, hi.y), min(a.t, -EYE.z / ray.z));
+        if (t1 > t0) {
+            float mid = 0.5 * (t0 + t1);
+            float2 at = (from1 + way * mid - HOLE.xy) / (HOLE.zw - HOLE.xy);
+            float2 e = smoothstep(float2(0.0), float2(0.30), 0.5 - abs(at - 0.5));
+            shaft = (1.0 - exp(-(t1 - t0) * 2.2)) * exp(-max(EYE.z + ray.z * mid, 0.0) * 2.6) * e.x * e.y;
+            c += mix(l.day.sun, float3(l.day.sun.r), 0.25) * 0.10 * shaft * mix(0.7, 1.0, dark);
+        }
+    }
+    // Dust, a mote in every other cell of a grid, where there is light to show it.
+    float air = 0.9 * shaft * l.day.sun.r + 9.0 * near2 + 5.0 * near1;
+    if (air > 0.03 && u.y > -0.12) {
+        float2 k = u * 26.0 + float2(0.0, 26.0 * 0.05 * sin(20.0 * t));
+        float2 i = floor(k);
+        float r = hash2(i + 60.0);
+        if (r > 0.45) {
+            float2 at = 0.5 + 0.34 * float2(sin(110.0 * t + r * 40.0), sin(83.0 * t + r * 90.0));
+            float size = 0.022 + 0.030 * fract(r * 37.0);
+            float d = length(k - i - at) / size;
+            c += (float3(1.0, 0.80, 0.55) * 0.6) * min(air, 1.0) * (1.0 - smoothstep(0.25, 1.0, d)) * (0.6 + 0.4 * sin(310.0 * t + r * 60.0));
+        }
+    }
+
+    // To the screen's colors, as a photo does it.
+    c = 1.0 - exp(-max(c, 0.0) * mix(mix(3.0, 2.05, wallpaper), 1.69, dark));
+    c = pow(c, float3(0.4545));
+    float2 corner1 = xy / resolution - 0.5;
+    c *= 1.0 - mix(0.12, 0.55, dark) * dot(corner1, corner1);
+    return half4(half3(c), 1.0);
+}
+
+// How much c, a pixel of what is drawn on the page, belongs to a picture rather than to text: 0 on the way
+// from the page to the text's color or the dim text's, 1 away from both.
+float picture(float3 c, float3 paper, float3 ink, float3 faint) {
+    float3 o = c - paper;
+    float3 a = ink - paper;
+    float3 b = faint - paper;
+    float off = min(length(o - a * clamp(dot(o, a) / max(dot(a, a), 0.0001), 0.0, 1.0)),
+                    length(o - b * clamp(dot(o, b) / max(dot(b, b), 0.0001), 0.0, 1.0)));
+    return smoothstep(0.015, 0.045, off);
+}
+
+half4 main(float2 xy) {
+    float4 under = float4(content.eval(xy));
+    float y = xy.y / resolution.y;
+    if (y > 0.90 && wallpaper < 0.5 && fade >= 1.0) return half4(under);
+
+    // How far the room gives way to the page, toward the newest lines. As a live wallpaper it doesn't.
+    float page = sat(fade) * (0.86 * smoothstep(0.48, 0.76, y) + 0.14 * smoothstep(0.76, 0.90, y)) * (1.0 - wallpaper);
+
+    // Text and pictures (icons, photos, emoji) are opaque, and Kolahal draws the page a step under opaque: a pixel at full
+    // alpha is covered. Faint text gets more contrast over the room, up to the full text's. A picture keeps its colors.
+    float3 paper = float3(bg.rgb) * under.a;
+    float ink = length(under.rgb - paper);
+    float full = length(float3(fg.rgb) - float3(bg.rgb));
+    float gain = 1.0 + (clamp(full * 0.85 / max(ink, 0.001), 1.0, 2.1) - 1.0) * (1.0 - page);
+    if (gain > 1.0 && ink > 0.008) gain = mix(gain, 1.0, picture(under.rgb, paper, float3(fg.rgb) * under.a, float3(dim.rgb) * under.a));
+    float3 words = clamp(paper + (under.rgb - paper) * gain, 0.0, 1.0);
+    float amount = (1.0 - sat(ink * 5.0)) * (1.0 - step(0.999, under.a));
+    if (amount <= 0.0) return half4(float4(words, under.a));
+
+    float3 c = float3(scene(xy).rgb);
+    // Over the log nothing is brighter than light text stands on, or darker than dark text does. A live wallpaper has
+    // more of its range.
+    float light = max(dot(c, float3(0.299, 0.587, 0.114)), 0.001);
+    if (dark > 0.5) {
+        float knee = mix(0.25, 0.62, wallpaper);
+        float room = mix(0.16, 0.34, wallpaper);
+        if (light > knee) c *= (knee + room * (1.0 - exp(-(light - knee) / room)) + 0.14 * (1.0 - wallpaper) * smoothstep(0.86, 0.98, light)) / light;
+    } else {
+        float knee = mix(0.86, 0.50, wallpaper);
+        float room = mix(0.17, 0.30, wallpaper);
+        float least = knee - room * (1.0 - exp(-max(knee - light, 0.0) / room));
+        c += max(least - light, 0.0);
+    }
+    c = mix(c, float3(bg.rgb), page);
+    c = mix(words, c, amount) + (hash2(xy) + hash2(xy + 41.0) - 1.0) / 255.0;
+    float alpha = mix(under.a, 1.0, amount);
+    return half4(float4(clamp(c, 0.0, alpha), alpha));
+}

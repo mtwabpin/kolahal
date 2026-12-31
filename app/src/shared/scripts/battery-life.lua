@@ -5,7 +5,7 @@
 -- @title Battery life
 -- @icon battery
 -- @author Kolahal
--- @version 1.1
+-- @version 1.2
 -- @widget stat 2x1
 -- @page page
 -- @on charger, unplug, battery, unlock, screen-off

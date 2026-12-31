@@ -12,7 +12,7 @@ local function upper(s) return (s:gsub("^%l", string.upper)) end
 
 -- What is to come: "about 14h left", "full in about 40m", or nil while that isn't known.
 local function outlook(f)
-  if f.charging then return f.level and f.level >= 100 and "full" or f.full and "full in " .. about(f.full) or "charging" end
+  if f.charging then return f.level and f.level >= 100 and "full" or f.held and "plugged in" or f.full and "full in " .. about(f.full) or "charging" end
   return f.left and about(f.left) .. " left" or nil
 end
 

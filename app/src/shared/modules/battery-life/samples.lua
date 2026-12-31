@@ -93,7 +93,11 @@ function samples.facts(now)
     f.since, f.from = from.at, from.level
     if f.charging then
       local gained, took = f.level - from.level, now - from.at
-      if f.level < 100 and gained >= 3 and took >= 300 then f.full = (100 - f.level) / gained * took end
+      -- Plugged in, but the level stands still: a charge limit, or a charger that is too weak.
+      local rose = from.at
+      for i = turn + 1, #rows do if rows[i].level > rows[i - 1].level then rose = rows[i].at end end
+      f.held = f.level < 100 and now - rose > math.max(1800, gained > 0 and 3 * (rose - from.at) / gained or 0)
+      if f.level < 100 and not f.held and gained >= 3 and took >= 300 then f.full = (100 - f.level) / gained * took end
     else
       f.used, f.usedInUse = 0, 0
       losses(table.move(rows, turn, #rows, 1, {}), function(_, lostNow, use, _, _)
