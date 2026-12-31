@@ -18,6 +18,7 @@ import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasAnyDescendant
@@ -1073,9 +1074,14 @@ class TodoScreenTest {
         // Time and Remind me are left out until there is a day and a time.
         assertTrue(compose.onAllNodes(hasTestTag(TodoPageTags.TIME)).fetchSemanticsNodes().isEmpty())
         assertTrue(compose.onAllNodes(hasTestTag(TodoPageTags.REMIND)).fetchSemanticsNodes().isEmpty())
+        fun dayWidth() = compose.onNodeWithTag("${TodoPageTags.DAYS}-tomorrow").fetchSemanticsNode().size.width
+        val width = dayWidth()
         compose.onNodeWithTag("${TodoPageTags.DAYS}-tomorrow").performScrollTo().performClick()
         waitUntil("the day kept at once") { store.byId(id)?.dueDay == LocalDate.now().plusDays(1) }
         compose.waitFor("Time") { compose.onAllNodes(hasTestTag(TodoPageTags.TIME)).fetchSemanticsNodes().isNotEmpty() }
+        // The picked day is filled and has no check mark, so the days after it stay in place.
+        compose.onNodeWithTag("${TodoPageTags.DAYS}-tomorrow").assertIsSelected()
+        assertEquals(width, dayWidth())
         compose.onNodeWithTag(TodoPageTags.TIME).performScrollTo().performClick()
         compose.waitFor("the time picker") { compose.onAllNodes(hasTestTag("todo-time-ok")).fetchSemanticsNodes().isNotEmpty() }
         // It opens on 9:00.

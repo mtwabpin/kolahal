@@ -390,6 +390,20 @@ class RemindersScreenTest {
         assertEquals(at, mine().single().at)
     }
 
+    /** A chosen chip is filled and has no check mark: it keeps its width, so the ones after it stay in place. */
+    @Test
+    fun aChosenChipKeepsItsWidth() {
+        show()
+        for (tag in listOf("reminder-add-when-tomorrow", "reminder-add-repeat-day")) {
+            fun width() = compose.onNodeWithTag(tag).fetchSemanticsNode().size.width
+            compose.onNodeWithTag(tag).assertIsNotSelected()
+            val before = width()
+            tap(tag)
+            compose.onNodeWithTag(tag).assertIsSelected()
+            assertEquals(tag, before, width())
+        }
+    }
+
     /** More…: days of the week; the Repeat row shows them on More…. */
     @Test
     fun moreSetsDaysOfTheWeek() {

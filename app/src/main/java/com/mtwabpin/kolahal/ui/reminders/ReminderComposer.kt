@@ -260,7 +260,10 @@ internal fun SummaryLine(
     )
 }
 
-/** A chip of the When or Repeat row: filled in the accent color when chosen, with a check mark unless [check] is false. */
+/**
+ * A chip of the When or Repeat row: filled in the accent color when chosen. [check] adds a check mark to a chosen one,
+ * for a row where several can be chosen.
+ */
 @Composable
 internal fun ChoiceChip(
     label: String,
@@ -268,7 +271,7 @@ internal fun ChoiceChip(
     tag: String,
     onClick: () -> Unit,
     trailingIcon: Int? = null,
-    check: Boolean = true,
+    check: Boolean = false,
 ) {
     val colors = MaterialTheme.colorScheme
     FilterChip(

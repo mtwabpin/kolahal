@@ -357,17 +357,16 @@ private fun AtPart(draft: RuleDraft, clock24: Boolean, onChange: (RuleDraft) -> 
     Column {
         FieldLabel("At", chips = true)
         WrapRow {
-            ChoiceChip("Any time", hours == null, "rule-any-time", check = false, onClick = {
+            ChoiceChip("Any time", hours == null, "rule-any-time", onClick = {
                 same = false
                 onChange(draft.copy(hours = null))
             })
             val after = hours?.takeIf { it.to == null }
-            ChoiceChip(if (after != null) "After ${clock(after.from)}" else "After…", after != null, "rule-after", check = false, onClick = { pick(Picks.AFTER) })
+            ChoiceChip(if (after != null) "After ${clock(after.from)}" else "After…", after != null, "rule-after", onClick = { pick(Picks.AFTER) })
             ChoiceChip(
                 if (hours != null && to != null) "Between ${clock(hours.from)} and ${clock(to)}" else "Between…",
                 to != null,
                 "rule-between",
-                check = false,
                 onClick = { pick(Picks.FROM) },
             )
         }

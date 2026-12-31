@@ -314,12 +314,6 @@ private fun FieldMessage(message: String?, start: Dp = 16.dp) {
     }
 }
 
-/** A chip's check while it is picked, at the chip's icon size. */
-@Composable
-private fun Picked() {
-    Icon(painterResource(R.drawable.ic_check), null, Modifier.size(FilterChipDefaults.IconSize))
-}
-
 /**
  * A text or a number field: one line, its label inside it, the hint while it is empty, a number's
  * unit at its end from the start. A text says its length near its limit ([FormFill.counter]).
@@ -429,9 +423,6 @@ private fun DateField(
                     shapes = FilterChipDefaults.shapes(),
                     colors = FilterChipDefaults.filterChipColors(),
                     enabled = enabled,
-                    leadingIcon = if (on) {
-                        { Picked() }
-                    } else null,
                 )
             }
             FilterChip(
@@ -444,9 +435,6 @@ private fun DateField(
                 shapes = FilterChipDefaults.shapes(),
                 colors = FilterChipDefaults.filterChipColors(),
                 enabled = enabled,
-                leadingIcon = if (picked != null) {
-                    { Picked() }
-                } else null,
             )
         }
         FieldMessage(message)
@@ -574,17 +562,9 @@ private fun ChoiceField(
                     shapes = FilterChipDefaults.shapes(),
                     colors = FilterChipDefaults.filterChipColors(),
                     enabled = enabled,
-                    leadingIcon = when {
-                        icon != null -> {
-                            { WidgetIconText(icon, MaterialTheme.typography.labelLarge, size = FilterChipDefaults.IconSize) }
-                        }
-
-                        on -> {
-                            { Picked() }
-                        }
-
-                        else -> null
-                    },
+                    leadingIcon = if (icon != null) {
+                        { WidgetIconText(icon, MaterialTheme.typography.labelLarge, size = FilterChipDefaults.IconSize) }
+                    } else null,
                 )
             }
         }

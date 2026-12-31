@@ -305,7 +305,7 @@ internal fun MoreSheet(
             WrapRow {
                 for (d in DayOfWeek.entries) {
                     val on = dated == null && d in days
-                    ChoiceChip(d.getDisplayName(TextStyle.SHORT, Locale.getDefault()), on, "$tag-more-${ReminderChoice.dayWord(d)}", onClick = {
+                    ChoiceChip(d.getDisplayName(TextStyle.SHORT, Locale.getDefault()), on, "$tag-more-${ReminderChoice.dayWord(d)}", check = true, onClick = {
                         days = if (dated != null) setOf(d) else if (on) days - d else days + d
                         dated = null
                     })

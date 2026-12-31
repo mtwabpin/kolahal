@@ -9,6 +9,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasTestTag
@@ -100,6 +102,26 @@ class FormSheetTest {
         compose.onNodeWithText("Good").performClick()
         compose.waitFor("the sheet closes") { !open }
         assertEquals(listOf(mapOf<String, Any>("mood" to "good")), runs.toList())
+    }
+
+    /** A picked day or choice is filled and has no check mark: its chip keeps its width, so the ones after it stay in place. */
+    @Test
+    fun aPickedChipKeepsItsWidth() {
+        val day = FormField.Date("day", label = "Day")
+        val mood = FormField.Choice(
+            "mood",
+            label = "Mood",
+            choices = listOf(FormField.Choice.Option("good", "Good"), FormField.Choice.Option("bad", "Bad")),
+        )
+        show(WidgetForm(title = "Add a day", button = "Add", fields = listOf(day, mood)))
+        for (word in listOf("Yesterday", "Good")) {
+            fun width() = compose.onNodeWithText(word).fetchSemanticsNode().size.width
+            compose.onNodeWithText(word).assertIsNotSelected()
+            val before = width()
+            compose.onNodeWithText(word).performClick()
+            compose.onNodeWithText(word).assertIsSelected()
+            assertEquals(word, before, width())
+        }
     }
 
     /** The script refused the value: its message is under the field, the value stays, and Add is on again. */

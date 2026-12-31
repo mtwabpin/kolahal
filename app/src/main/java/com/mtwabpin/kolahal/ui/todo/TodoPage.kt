@@ -386,7 +386,7 @@ private fun TodoPageContent(todo: Todo, known: List<String>, vm: TodoViewModel, 
     }
 }
 
-/** A day's chip, tagged [TodoPageTags.DAYS] and [tag]: its check while it is the picked one, as a form's date field has them. */
+/** A day's chip, tagged [TodoPageTags.DAYS] and [tag]: filled while it is the picked one, as a form's date field has them. */
 @Composable
 private fun DayChip(word: String, on: Boolean, tag: String, onClick: () -> Unit) {
     FilterChip(
@@ -396,8 +396,5 @@ private fun DayChip(word: String, on: Boolean, tag: String, onClick: () -> Unit)
         label = { Text(word) },
         shapes = FilterChipDefaults.shapes(),
         colors = FilterChipDefaults.filterChipColors(),
-        leadingIcon = if (on) {
-            { Icon(painterResource(R.drawable.ic_check), null, Modifier.size(FilterChipDefaults.IconSize)) }
-        } else null,
     )
 }
