@@ -1217,6 +1217,20 @@ class CompleterReviewTest {
         entersAs("script set offb icon dr", null)
     }
 
+    /** `follow` takes the plugins it offers: on, with a status line. Those that are off, or set none, count too. */
+    @Test
+    fun aPluginsNameAfterFollow() {
+        entersAs("follow st", "follow stad")
+        entersAs("follow pi", "follow pinc")
+        // A whole name runs as typed, a file's name too.
+        entersAs("follow stad", null)
+        entersAs("follow stad.lua", null)
+        // ona sets no line; offb, offs and offp are off.
+        entersAs("follow on", null)
+        entersAs("follow of", null)
+        entersAs("follow offs", null)
+    }
+
     /** A setting's key, and the value of a key with a few choices or on/off. */
     @Test
     fun aSettingsKeyAndValue() {

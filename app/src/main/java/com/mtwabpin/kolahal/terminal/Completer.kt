@@ -705,6 +705,7 @@ class Completer(private val context: Context, private val data: Data) {
      *   option's choices), `script secret <name>` 3, `script deny <name>` 3…;
      * - `shader` 1 (the subcommands but `reset`, and the shaders), 2 after `use`, `set`, `follow`, `words`,
      *   `check`, `edit`;
+     * - `follow` 1, the plugins that are on and have a status line or set one;
      * - `wallpaper` 1 (and Lab's `picture`); `allow` 1 (the accesses, by any part of the word, as offered);
      * - `feed` 1, `feed notify|history <id>` 3, `feed every <id>` 3; `notifs` 1, `notifs log` 2; `log` 1; `notes` 1;
      *   `crashes` 1; `data` 1; `unlocks` 1 (words; days are numbers);
@@ -761,6 +762,8 @@ class Completer(private val context: Context, private val data: Data) {
             "config" -> configChoice(parts)
             "plugin" -> scriptChoice(parts, scripts)
             "shader" -> shaderChoice(parts.map { it.lowercase() })
+            // `follow hn.lua`: a file's name is taken as it is.
+            "follow" -> if (place == 1) FixedList(scripts.map { it.name }, offered = followable(scripts), isWhole = { '.' in it }) else null
             "wallpaper" -> if (place == 1) {
                 val lab = LabCommands.words(cmd, Lab.features(config))
                 FixedList(usageChoices(cmd, 0) + lab)
@@ -810,6 +813,11 @@ class Completer(private val context: Context, private val data: Data) {
     /** The names of the plugins whose page `gui` opens ([GuiScreens.pagePlugins]). */
     private fun pagePlugins(scripts: List<Script>, offered: List<GuiScreens.Entry>): List<String> =
         GuiScreens.pagePlugins(scripts, offered).map { it.name }
+
+    /** The names of the plugins `follow` offers, of those that are on: the ones with a line, then the ones that set one. */
+    private fun followable(scripts: List<Script>): List<String> =
+        (data.statusNames.sorted() + scripts.filter { it.parsed.setsStatus }.map { it.name }.sorted()).distinct()
+            .filter { name -> scripts.any { it.name == name && it.enabled } }
 
     /** `config …`: the subcommands and keys, then a key's value when it is on/off or one of a few choices. `config reset` is left out. */
     private fun configChoice(parts: List<String>): FixedList? {
@@ -1284,12 +1292,7 @@ class Completer(private val context: Context, private val data: Data) {
                 R.drawable.ic_extension
             ) else emptyList()
 
-            // Those with a line now, then those that set one.
-            "follow" -> if (parts.size == 2) words(
-                (data.statusNames.sorted() + data.scripts.filter { it.parsed.setsStatus }.map { it.name }.sorted()).distinct()
-                    .filter { name -> data.scripts.any { it.name == name && it.enabled } },
-                R.drawable.ic_extension
-            ) else emptyList()
+            "follow" -> if (parts.size == 2) words(followable(data.scripts), R.drawable.ic_extension) else emptyList()
 
             "feed" -> when (if (parts[1] in FeedCommands.TAKE_SEVERAL) minOf(parts.size, 3) else parts.size) {
                 // `feed untag` takes only a feed that has a tag. Where a tag can stand for its feeds
