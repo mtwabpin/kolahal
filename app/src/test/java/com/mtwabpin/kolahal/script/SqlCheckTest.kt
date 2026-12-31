@@ -1,6 +1,7 @@
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
+import com.mtwabpin.kolahal.script.SqlCheck.Data
 import com.mtwabpin.kolahal.script.SqlCheck.Kind
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -403,6 +404,125 @@ class SqlCheckTest {
         assertNull(why("SELECT changes()", inTransaction = true))
         assertNull(why("INSERT INTO b VALUES (last_insert_rowid())", inTransaction = true))
         assertNull(why("CREATE TRIGGER t AFTER INSERT ON a BEGIN INSERT INTO b VALUES (last_insert_rowid()); END"))
+    }
+
+    // ---- with a data database ---------------------------------------------------------------
+
+    private fun sent(sql: String, data: Data) = SqlCheck.statement(sql, data = data).sql
+
+    private fun refusedWith(data: Data, vararg sqls: String) {
+        for (sql in sqls) assertNotNull("this passed: $sql", runCatching { SqlCheck.statement(sql, data = data) }.exceptionOrNull() as? SqlCheck.Refused)
+    }
+
+    /** `data` is read by any run of a plugin that has it, also in a change of the plugin's own tables. */
+    @Test
+    fun dataIsReadAnywhere() {
+        for (data in listOf(Data.READ, Data.WRITE)) for (sql in listOf(
+            "SELECT * FROM data.words WHERE id = ?",
+            "SELECT w.word, s.seen FROM data.words w JOIN main.seen s ON s.id = w.id",
+            "WITH a AS (SELECT * FROM data.words) SELECT count(*) FROM a",
+            "SELECT data FROM words",
+            "SELECT * FROM (SELECT id FROM data.words) WHERE id IN (SELECT id FROM seen)",
+            "PRAGMA data.table_info(words)",
+            "PRAGMA data.user_version",
+            "EXPLAIN QUERY PLAN SELECT * FROM data.words",
+        )) {
+            assertEquals(sql, Kind.READ, SqlCheck.statement(sql, data = data).kind)
+            assertEquals("SQLite gets it as it is", sql, sent(sql, data))
+        }
+    }
+
+    /** SQLite looks for a table in each database, so a change says which: a plugin's own. */
+    @Test
+    fun aChangeIsOfThePluginsOwnTables() {
+        for ((sql, sent) in listOf(
+            "INSERT INTO seen SELECT id FROM data.words" to "INSERT INTO main.seen SELECT id FROM data.words",
+            "INSERT OR REPLACE INTO seen(id) VALUES (?)" to "INSERT OR REPLACE INTO main.seen(id) VALUES (?)",
+            "REPLACE INTO \"seen\" VALUES (?)" to "REPLACE INTO main.\"seen\" VALUES (?)",
+            "UPDATE seen SET n = n + 1" to "UPDATE main.seen SET n = n + 1",
+            "UPDATE OR IGNORE seen SET n = 1" to "UPDATE OR IGNORE main.seen SET n = 1",
+            "DELETE FROM seen WHERE id IN (SELECT id FROM data.words)" to "DELETE FROM main.seen WHERE id IN (SELECT id FROM data.words)",
+            "WITH a AS (SELECT 1) DELETE FROM seen" to "WITH a AS (SELECT 1) DELETE FROM main.seen",
+            "WITH replace(x) AS (SELECT 1) UPDATE seen SET n = 2" to "WITH replace(x) AS (SELECT 1) UPDATE main.seen SET n = 2",
+            "DROP TABLE seen" to "DROP TABLE main.seen",
+            "DROP INDEX IF EXISTS by_n" to "DROP INDEX IF EXISTS main.by_n",
+            "ALTER TABLE seen ADD COLUMN note TEXT" to "ALTER TABLE main.seen ADD COLUMN note TEXT",
+            "DELETE FROM main.seen" to "DELETE FROM main.seen",
+        )) {
+            assertEquals(sql, sent, sent(sql, Data.READ).replace("  ", " "))
+            assertFalse(sql, SqlCheck.statement(sql, data = Data.READ).onlyData)
+            // A plugin without data files has one database: nothing is added.
+            if ("data." !in sql) assertEquals(sql, sent(sql, Data.NONE))
+        }
+    }
+
+    @Test
+    fun onlyASetupChangesData() {
+        val changes = listOf(
+            "INSERT INTO data.words VALUES (?, ?)",
+            "INSERT OR REPLACE INTO data.words(id) VALUES (?)",
+            "REPLACE INTO DATA.words VALUES (?)",
+            "insert into \"data\".words values (1)",
+            "INSERT INTO [data].words VALUES (1)",
+            "INSERT INTO `data`.words VALUES (1)",
+            "INSERT INTO data /* a note */ . words VALUES (1)",
+            "UPDATE data.words SET word = 'x'",
+            "UPDATE OR IGNORE data.words SET word = 'x'",
+            "DELETE FROM data.words",
+            "WITH a AS (SELECT 1) DELETE FROM data.words",
+            "CREATE TABLE data.words (id INTEGER PRIMARY KEY, word TEXT)",
+            "CREATE TABLE IF NOT EXISTS data.words (id)",
+            "CREATE TABLE data.copy AS SELECT * FROM words",
+            "CREATE INDEX data.by_word ON words (word)",
+            "CREATE VIEW data.short AS SELECT * FROM words",
+            "CREATE VIRTUAL TABLE data.found USING fts4(word)",
+            "DROP TABLE data.words",
+            "DROP INDEX IF EXISTS data.by_word",
+            "ALTER TABLE data.words ADD COLUMN note TEXT",
+            "PRAGMA data.user_version = 3",
+            "REINDEX data.words",
+            "ANALYZE data",
+            "ANALYZE data.words",
+        )
+        refusedWith(Data.READ, *changes.toTypedArray())
+        refusedWith(Data.NONE, *changes.filter { it.startsWith("CREATE") }.toTypedArray())
+        for (sql in changes) assertTrue(sql, SqlCheck.statement(sql, data = Data.WRITE).onlyData)
+        assertEquals(
+            "data can only be changed in a setup\nKeep your own tables in main, without data. before the name",
+            runCatching { SqlCheck.statement("DELETE FROM data.words", data = Data.READ) }.exceptionOrNull()?.message,
+        )
+        // Without a name these would be of both.
+        refusedWith(Data.READ, "REINDEX", "ANALYZE")
+    }
+
+    /** A plugin attaches nothing itself, in a setup neither, and reaches no third database. */
+    @Test
+    fun noDataDatabaseOpensAWayOut() {
+        for (data in Data.entries) refusedWith(
+            data,
+            "ATTACH DATABASE 'kolahal.db' AS k",
+            "ATTACH 'x' AS data",
+            "DETACH data",
+            "DETACH DATABASE data",
+            "VACUUM data",
+            "VACUUM data INTO 'x'",
+            "PRAGMA data.journal_mode = DELETE",
+            "PRAGMA data.writable_schema = 1",
+            "PRAGMA data.max_page_count = 100",
+            "CREATE TABLE temp.words (id)",
+            "CREATE TABLE k.words (id)",
+            "INSERT INTO data.words VALUES (1); ATTACH 'x' AS k",
+        )
+    }
+
+    /** What a setup's statement changes decides whether the plugin gets a database of its own. */
+    @Test
+    fun aSetupCanChangeBoth() {
+        for (sql in listOf("INSERT INTO words VALUES (1)", "CREATE TABLE seen (id)", "UPDATE main.seen SET n = 1", "DROP TABLE seen", "REINDEX", "ANALYZE")) {
+            assertFalse(sql, SqlCheck.statement(sql, data = Data.WRITE).onlyData)
+        }
+        assertTrue(SqlCheck.statement("INSERT INTO data.a SELECT * FROM data.b", data = Data.WRITE).selects)
+        assertFalse(SqlCheck.statement("INSERT INTO data.a VALUES (?)", data = Data.WRITE).selects)
     }
 
     // ---- a database from a backup ----------------------------------------------------------

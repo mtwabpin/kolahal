@@ -5,6 +5,7 @@ import android.content.ContentValues
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.mtwabpin.kolahal.script.PlannedRuns
+import com.mtwabpin.kolahal.script.PluginDataFiles
 import com.mtwabpin.kolahal.script.PluginDb
 import com.mtwabpin.kolahal.script.PluginPack
 import com.mtwabpin.kolahal.script.ScriptCatalog
@@ -59,6 +60,8 @@ class PluginLeftoversTest {
             put("at", System.currentTimeMillis() + 86_400_000)
         })
         PluginDb.file(context, id).apply { parentFile!!.mkdirs() }.writeText("a database")
+        PluginDataFiles.want(context, id, listOf(PluginDataFiles.take(context, id, "words.json", "[]".byteInputStream())))
+        PluginDataFiles.database(context, id).writeText("a database")
         EditorTexts.unsaved(context, id).apply { parentFile!!.mkdirs() }.writeText("{}")
     }
 

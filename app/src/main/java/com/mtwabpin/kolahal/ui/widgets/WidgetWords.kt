@@ -39,6 +39,9 @@ internal object WidgetWords {
     /** What a card says while its script is switched off. */
     const val OFF = "Plugin is off"
 
+    /** What a card says while its plugin has to be set up first. */
+    const val NOT_SET_UP = "Not set up yet"
+
     /** What a card says while its script is on and its widget is switched off. */
     const val WIDGET_OFF = "Widget is off"
 

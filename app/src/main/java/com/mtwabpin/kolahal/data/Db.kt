@@ -6,6 +6,7 @@ import android.content.Context
 import android.database.DatabaseUtils
 import android.database.sqlite.SQLiteDatabase
 import com.mtwabpin.kolahal.data.Db.Companion.VERSION
+import com.mtwabpin.kolahal.script.PluginDataFiles
 import com.mtwabpin.kolahal.script.PluginDb
 
 /**
@@ -70,7 +71,7 @@ class Db internal constructor(context: Context, name: String) : KeptDb(context, 
             db,
             fast = "logs",
             slow = listOf("scripts", "todos", "notes", "reminders", com.mtwabpin.kolahal.productivity.ReminderStore.PAST),
-            above = mapOf("scripts" to PluginDb.highestId(app)),
+            above = mapOf("scripts" to maxOf(PluginDb.highestId(app), PluginDataFiles.highestId(app))),
         )
     }
 

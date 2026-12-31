@@ -45,6 +45,10 @@ class SkillTextTest {
     private val pagesApi = setOf("page.show", "page.log")
     private val pagesDirectives = setOf("page", "web")
 
+    /** Data files and the setup, left out of the tables for room as well: the widgets guide has them under "Data files". */
+    private val dataApi = setOf("db.load", "db.read", "setup.step")
+    private val dataDirectives = setOf("data", "setup")
+
     /** Each guide's text, as the command copies it. */
     private val guides: Map<Guide, String> =
         Guide.entries.associateWith { g -> g.assemble { sourceFile("src/main/assets/$it").readText() } }
@@ -115,6 +119,15 @@ class SkillTextTest {
         for (word in pagesApi + pagesDirectives.map { "@$it" } + "page = \"plugin\"") assertTrue(word, word in pages)
     }
 
+    /** As [theWidgetsGuideHasPluginPages], for [dataApi]. */
+    @Test
+    fun theWidgetsGuideHasDataFiles() {
+        assertEquals(listOf(Guide.WIDGETS), having("#### Data files"))
+        val data = section(Guide.WIDGETS, "#### Data files")
+        for (word in dataApi + dataDirectives.map { "@$it" }) assertTrue(word, word in data)
+        assertTrue("data files" in guides.getValue(Guide.ALL))
+    }
+
     @Test
     fun eachPieceIsInAGuide() {
         val files = sourceFile("src/main/assets/${SkillText.FOLDER}").listFiles().orEmpty().map { it.name }.sorted()
@@ -177,7 +190,7 @@ class SkillTextTest {
     fun namesEveryFunctionOfTheScriptApi() {
         for (guide in having("### Plugin API")) {
             val named = spans(section(guide, "### Plugin API"))
-            val missing = (api - pagesApi).filter { name ->
+            val missing = (api - pagesApi - dataApi).filter { name ->
                 named.none { it == name || Regex("^(await )?${Regex.escape(name)}[ ({]").containsMatchIn(it) }
             }
             assertEquals(guide.command, emptyList<String>(), missing.sorted())
@@ -197,7 +210,7 @@ class SkillTextTest {
             assertEquals(guide.command, emptyList<String>(), calls.filter { it !in api }.distinct())
             val table = sectionOrNull(text, "### Plugin API") ?: continue
             val rows = firstCells(table).flatMap(::spans).mapNotNull { lead.find(it)?.groupValues?.get(1) }
-            assertTrue(rows.toString(), rows.size >= (api - pagesApi).size)
+            assertTrue(rows.toString(), rows.size >= (api - pagesApi - dataApi).size)
             assertEquals(guide.command, emptyList<String>(), rows.filter { it !in api })
             assertTrue(calls.toString(), "http.get" in calls && "widget.show" in calls)
         }
@@ -210,7 +223,7 @@ class SkillTextTest {
         for (guide in having("### Plugin header")) {
             val header = section(guide, "### Plugin header")
             val said = word.findAll(header).map { it.groupValues[1] }.toSet()
-            val directives = ScriptCheck.DIRECTIVES - pagesDirectives
+            val directives = ScriptCheck.DIRECTIVES - pagesDirectives - dataDirectives
             assertEquals(guide.command, emptyList<String>(), directives.filter { it !in said }.sorted())
             val rows = firstCells(header).flatMap { cell -> word.findAll(cell).map { it.groupValues[1] }.toList() }
             assertEquals(guide.command, directives.sorted(), rows.distinct().sorted())

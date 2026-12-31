@@ -391,7 +391,7 @@ class TerminalViewModel(app: Application) :
     val widgetScripts: StateFlow<Map<String, WidgetScript>?> = combine(
         scriptList,
         scriptsRead
-    ) { list, read -> if (read) widgetReader.read(list) else null }
+    ) { list, read -> if (read) widgetReader.read(list) { ScriptRepository.get(context).notSetUp(it) } else null }
         .keptInPlainStart("Reading the plugins' widgets")
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
@@ -1773,6 +1773,7 @@ class TerminalViewModel(app: Application) :
             override fun io(block: suspend () -> Unit) = this@TerminalViewModel.io(block)
             override fun openUrl(url: String) = this@TerminalViewModel.openUrl(url)
             override fun openScreen(screen: Screen) = this@TerminalViewModel.openScreen(screen)
+            override fun openPluginPage(script: String) = this@TerminalViewModel.openPluginPage(script, "")
             override fun openWindow(window: GuiWindow) = this@TerminalViewModel.openWindow(window)
             override fun openTodo(id: Long) = this@TerminalViewModel.openTodo(id)
             override fun showLog() {
@@ -2034,6 +2035,12 @@ class TerminalViewModel(app: Application) :
 
     /** Try again on the plugin page of [state], whose run ended without a page ([PluginPageRuns.again]). */
     fun pluginPageAgain(state: PluginPageState) = pluginPages.again(state)
+
+    /** Set up, or Try again after a setup that failed, on the plugin page of [state] ([PluginPageSetup]). */
+    fun pluginPageSetUp(state: PluginPageState) = pluginPages.setUp(state)
+
+    /** Cancel on the plugin page of [state] while the plugin is set up. */
+    fun pluginPageCancelSetUp(state: PluginPageState) = pluginPages.cancelSetUp(state)
 
     /** Back on the plugin page of [state]: true when its window is to close ([PluginPageRuns.left]). */
     fun leavePluginPage(state: PluginPageState?): Boolean = state == null || pluginPages.left(state)

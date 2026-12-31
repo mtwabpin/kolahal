@@ -11,11 +11,13 @@ import com.mtwabpin.kolahal.script.KeptInternet
 import com.mtwabpin.kolahal.script.PlannedRun
 import com.mtwabpin.kolahal.script.PlannedRuns
 import com.mtwabpin.kolahal.script.PluginData
+import com.mtwabpin.kolahal.script.PluginDataFiles
 import com.mtwabpin.kolahal.script.PluginDb
 import com.mtwabpin.kolahal.script.PluginFolders
 import com.mtwabpin.kolahal.script.PluginModules
 import com.mtwabpin.kolahal.script.PluginParts
 import com.mtwabpin.kolahal.script.PluginPack
+import com.mtwabpin.kolahal.script.PluginSetups
 import com.mtwabpin.kolahal.script.PluginWallpaper
 import com.mtwabpin.kolahal.script.ScriptAccess
 import com.mtwabpin.kolahal.script.ScriptCatalog
@@ -141,6 +143,9 @@ class ScriptRepository private constructor(private val context: Context) {
         }
         return s
     }
+
+    /** Whether [script] has to be set up before anything of it runs ([PluginSetups.blocked]). */
+    internal fun notSetUp(script: Script): Boolean = PluginSetups.blocked(context, script)
 
     /** When script [id]'s code last changed ([Script.changedAt]): 0 for never, or when it is gone. No code is read. */
     fun changedAtOf(id: Long): Long =
@@ -816,8 +821,8 @@ class ScriptRepository private constructor(private val context: Context) {
         delete(id, keep = null)
     }
 
-    /** Deletes the script [id] with all that is its own, but for [keep], its database moved aside ([deleteForUndo]). */
-    private fun delete(id: Long, keep: PluginDb.Aside?) {
+    /** Deletes the script [id] with all that is its own, but for [keep], its database and data files moved aside ([deleteForUndo]). */
+    private fun delete(id: Long, keep: PluginData.Kept?) {
         // Its timers, secrets, options, status line and widget content are deleted with it.
         ScriptScheduler.cancel(context, id)
         val name = byId(id)?.also {
@@ -844,7 +849,8 @@ class ScriptRepository private constructor(private val context: Context) {
         // By its id, which the next plugin may get. After its row is gone, so no run of it finds them again.
         PluginFolders.clear(context, id)
         PluginWallpaper.forget(context, id)
-        PluginDb.delete(context, id, except = keep)
+        PluginDb.delete(context, id, except = keep?.database)
+        PluginDataFiles.delete(context, id, except = keep?.files)
         EditorTexts.delete(context, id)
         // The last errors of its quiet runs, its further widgets' too, and of the runs Kolahal started by itself.
         val error = ScriptRun.errorKey(id, "")
@@ -887,7 +893,7 @@ class ScriptRepository private constructor(private val context: Context) {
         // No timer starts it from here on.
         ScriptScheduler.cancel(context, id)
         val data = try {
-            PluginData.clear(context, s)
+            PluginData.clear(context, s, deleted = true)
         } catch (_: IOException) {
             delete(id)
             turnOffRules(s, rulesOff)
@@ -895,7 +901,7 @@ class ScriptRepository private constructor(private val context: Context) {
             return null
         }
         val deleted = Deleted(s, row, named, runs, PluginPack.all(context, s.name), ScriptCatalog(context).recorded(s.name), data, EditorTexts.take(context, id), runCatching { widgetsPage?.exportGiven()?.get(s.name) }.getOrNull())
-        delete(id, keep = data.database)
+        delete(id, keep = data)
         deleted.rules = turnOffRules(s, rulesOff)
         return deleted
     }

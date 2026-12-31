@@ -111,7 +111,7 @@ private class DataViews(val of: String, val beautified: String?, val parsed: Str
 /**
  * A plugin's Stored data ([PluginData]), opened from its sheet: what it keeps with `store.set`, and
  * what Kolahal keeps for it there (the items `rss.fresh` saw, `http.cached`'s responses), and how large its
- * database is.
+ * database is, and its data files.
  * - Each key, sorted, in the code font, with its value as text under it. A long value shows its first
  *   lines; a tap on its row shows all of it (a very long one up to a limit, [opened]), and another tap its first lines
  *   again. A long-press opens a menu: Copy, and for stringified JSON Beautify as JSON or Parse and beautify
@@ -137,9 +137,9 @@ internal fun PluginDataScreen(vm: TerminalViewModel) {
     val data by produceIo<Map<String, String>?>(null, s.id, s.lastRun, version, what = "Reading a plugin's stored data") {
         vm.scriptActions.storedData(s)
     }
-    val database by produceIo(0L, s.id, s.lastRun, version, what = "Reading the size of a plugin's database") {
+    val (database, files) = produceIo(0L to 0L, s.id, s.lastRun, version, what = "Reading the size of a plugin's database") {
         vm.scriptActions.databaseBytes(s)
-    }
+    }.value
     var confirm by rememberSaveable { mutableStateOf(false) }
     val title = remember(s.code, s.name) { ScriptMeta.title(s.code) ?: s.name }
 
@@ -147,7 +147,7 @@ internal fun PluginDataScreen(vm: TerminalViewModel) {
         val snackbar = rememberNoticeSnackbar(vm)
         val shown = data
         // Counted once a read, not at each recomposition: every key and value is encoded to count it.
-        val size = remember(shown, database) { shown?.let { PluginData.size(it).copy(database = database) } }
+        val size = remember(shown, database, files) { shown?.let { PluginData.size(it).copy(database = database, files = files) } }
         GuiListPage(
             title = { Text(STORED_DATA) },
             subtitle = {
@@ -167,7 +167,7 @@ internal fun PluginDataScreen(vm: TerminalViewModel) {
         ) {
             when {
                 shown == null -> Unit
-                shown.isEmpty() -> if (database == 0L) animatedItem(key = "none") {
+                shown.isEmpty() -> if (database == 0L && files == 0L) animatedItem(key = "none") {
                     EmptyPage(EmptyPicture.DATA, "No stored data", "What this plugin saves is listed here")
                 }
                 else -> {
@@ -181,6 +181,9 @@ internal fun PluginDataScreen(vm: TerminalViewModel) {
             if (database > 0) animatedItem(key = "database") {
                 PageHint("Its database takes ${PluginData.bytes(database)}: the tables it made with db.exec.")
             }
+            if (files > 0) animatedItem(key = "files") {
+                PageHint("Its data files take ${PluginData.bytes(files)}, with the tables its setup made of them. They aren't in a backup.")
+            }
             if (size?.isNone == false) animatedItem(key = "about") {
                 PageHint(
                     "What the plugin keeps between runs, with store.set and db.exec. Clear data leaves its code, options, " +
@@ -191,7 +194,7 @@ internal fun PluginDataScreen(vm: TerminalViewModel) {
 
         if (confirm) ConfirmDialog(
             "Clear data?",
-            PluginData.clearText(title, shown?.size ?: 0, database > 0),
+            PluginData.clearText(title, shown?.size ?: 0, database > 0, files > 0),
             "Clear",
             icon = R.drawable.ic_delete,
             onDismiss = { confirm = false },

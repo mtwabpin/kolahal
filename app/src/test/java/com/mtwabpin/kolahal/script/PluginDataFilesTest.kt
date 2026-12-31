@@ -1,0 +1,135 @@
+// REVIEWED: no
+package com.mtwabpin.kolahal.script
+
+import com.mtwabpin.kolahal.data.Script
+import com.mtwabpin.kolahal.data.ScriptLang
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
+
+/** The data files a plugin brings: their names and limits ([PluginDataFiles]), in a plugin list ([ScriptCatalog.dataFiles]) and in a zip ([PluginFile]). */
+class PluginDataFilesTest {
+    @get:Rule
+    val folder = TemporaryFolder()
+
+    private val sha = "a".repeat(64)
+    private val mb = 1024L * 1024
+
+    private fun listed(name: String, size: Any? = 9, hash: Any? = sha, path: String = "scripts/words/data/$name") =
+        mapOf("name" to name, "size" to size, "sha256" to hash, "path" to path)
+
+    private fun read(vararg files: Map<String, Any?>) = ScriptCatalog.dataFiles("words", files.toList())
+
+    @Test
+    fun aDataFilesName() {
+        for (good in listOf("words.json", "a.jsonl", "9-birds.json", "a".repeat(40) + ".json")) assertTrue(good, PluginDataFiles.isData(good))
+        for (bad in listOf("words", "words.csv", "Words.json", "../words.json", "a/b.json", ".json", "-a.json", "a_b.json", "a.json.zip", "a".repeat(41) + ".json", "a.json\n")) {
+            assertFalse(bad, PluginDataFiles.isData(bad))
+        }
+    }
+
+    @Test
+    fun theyHaveLimits() {
+        assertTrue(PluginDataFiles.fits(emptyMap()))
+        assertTrue(PluginDataFiles.fits(mapOf("a.json" to 64 * mb)))
+        assertFalse(PluginDataFiles.fits(mapOf("a.json" to 64 * mb + 1)))
+        assertFalse(PluginDataFiles.fits(mapOf("a.json" to 0L)))
+        val four = (1..4).associate { "f$it.json" to 64 * mb }
+        assertTrue(PluginDataFiles.fits(four))
+        assertFalse(PluginDataFiles.fits(four + ("g.json" to 1L)))
+        assertFalse(PluginDataFiles.fits((1..21).associate { "f$it.json" to 1L }))
+    }
+
+    @Test
+    fun aListNamesThem() {
+        assertEquals(emptyList<ScriptCatalog.PackFile>(), ScriptCatalog.dataFiles("words", null))
+        assertEquals(
+            listOf(ScriptCatalog.PackFile("words.json", "scripts/words/data/words.json", 9, sha)),
+            read(listed("words.json", 9.0, sha.uppercase())),
+        )
+        // An entry that can't be right isn't read at all, so the plugin isn't in the list.
+        assertNull(read(listed("words.csv")))
+        assertNull(read(listed("words.json", null)))
+        assertNull(read(listed("words.json", 0)))
+        assertNull(read(listed("words.json", 64 * mb + 1)))
+        assertNull(read(listed("words.json", hash = "abc")))
+        assertNull(read(listed("words.json", path = "scripts/other/data/words.json")))
+        assertNull(read(listed("words.json"), listed("words.json")))
+        assertNull(ScriptCatalog.dataFiles("words", "words.json"))
+        assertNull(ScriptCatalog.dataFiles("words", listOf(1)))
+    }
+
+    /** Another data file is another version, and a plugin without any is recorded as before. */
+    @Test
+    fun aChangedDataFileIsAnotherVersion() {
+        val plain = ScriptCatalog.Entry(
+            "words", ScriptLang.LUA, "scripts/words/words.lua", title = "Words", desc = "", author = "", version = "1.0",
+            tags = emptyList(), uses = emptyList(), on = emptyList(), command = false, every = null, at = emptyList(),
+            requires = null, sha256 = sha,
+        )
+        fun with(hash: String) = plain.copy(data = listOf(ScriptCatalog.PackFile("words.json", "scripts/words/data/words.json", 9, hash)))
+        assertEquals(sha, plain.stamp)
+        assertNotEquals(sha, with(sha).stamp)
+        assertNotEquals(with(sha).stamp, with("b".repeat(64)).stamp)
+        assertEquals("they aren't installed with it", emptyList<ScriptCatalog.PackFile>(), with(sha).files)
+    }
+
+    // ---- a zip -----------------------------------------------------------------------------
+
+    private val code = "-- @data words.json, birds.jsonl\n-- @setup\nlog(1)"
+
+    private fun zip(vararg files: Pair<String, ByteArray>) = ByteArrayOutputStream().also { out ->
+        ZipOutputStream(out).use { zip ->
+            for ((name, bytes) in files) {
+                zip.putNextEntry(ZipEntry(name))
+                zip.write(bytes)
+            }
+        }
+    }.toByteArray()
+
+    private fun datas(zip: ByteArray): Map<String, String> {
+        val read = PluginFile.read(ByteArrayInputStream(zip))
+        val out = LinkedHashMap<String, String>()
+        PluginFile.eachData(ByteArrayInputStream(zip), read.data) { name, input -> out[name] = input.readBytes().toString(Charsets.UTF_8) }
+        return out
+    }
+
+    @Test
+    fun aZipHasThem() {
+        val files = arrayOf("words.lua" to code.toByteArray(), "data/words.json" to "[1]".toByteArray(), "data/birds.jsonl" to "2".toByteArray())
+        assertEquals(mapOf("words.json" to "[1]", "birds.jsonl" to "2"), datas(zip(*files)))
+        assertEquals("a folder zipped whole", mapOf("words.json" to "[1]", "birds.jsonl" to "2"), datas(zip(*files.map { (name, b) -> "words/$name" to b }.toTypedArray())))
+        assertEquals("one is missing", mapOf("words.json" to "[1]"), datas(zip(files[0], files[1])))
+        // One that isn't named, or in another place, is left out.
+        assertEquals(
+            emptyMap<String, String>(),
+            datas(zip(files[0], "data/other.json" to "3".toByteArray(), "words.json" to "3".toByteArray(), "x/data/words.json" to "3".toByteArray())),
+        )
+    }
+
+    @Test
+    fun aPluginWithDataFilesIsOneZip() {
+        val s = Script(1, "words", ScriptLang.LUA, code, 0, true, false, null, null)
+        assertTrue(PluginFile.isZip(s))
+        val bytes = ByteArray(100_000) { (it * 31).toByte() }
+        val file = File(folder.root, "f").apply { writeBytes(bytes) }
+        val out = ByteArrayOutputStream()
+        PluginFile.write(s, emptyMap(), out, mapOf("words.json" to file))
+        val back = PluginFile.read(ByteArrayInputStream(out.toByteArray()))
+        assertEquals("words", back.name)
+        assertEquals(code, back.code)
+        assertEquals(mapOf("data/words.json" to "words.json"), back.data)
+        PluginFile.eachData(ByteArrayInputStream(out.toByteArray()), back.data) { _, input -> assertArrayEquals(bytes, input.readBytes()) }
+    }
+}

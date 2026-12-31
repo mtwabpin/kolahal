@@ -28,7 +28,7 @@ object SkillText {
     const val MAX_CHARS = 44_000
 
     /** The most characters the widgets guide may have: it holds the whole script API, widgets in depth and forms. */
-    const val MAX_CHARS_WIDGETS = 64_000
+    const val MAX_CHARS_WIDGETS = 65_000
 
     /**
      * A guide: the word after `skill.md` that gives it ([word]; none for the whole guide), its

@@ -192,6 +192,7 @@ object ApiDocs {
 
     private val EVENT_FIELDS = listOf(
         f("name", "An @on event, such as charger or vpn (@on lists them), or one of the names in quotes below"),
+        f("\"setup\"", "The plugin's setup, with @setup"),
         f("\"every\"", "The plugin's timer"),
         f("\"at\"", "One of its daily times"),
         f("\"schedule\"", "A run it set itself with schedule.at"),
@@ -201,6 +202,7 @@ object ApiDocs {
         f("\"notification-action\"", "A tap on a button of its notification"),
         f("\"refresh\"", "The refresh of its status line, pinned at the top"),
         f("\"widget\"", "The widgets page asks for new content"),
+        f("first", "setup: true when it was never set up on this phone"),
         f("time", "at: the daily time, such as 07:30. notification: when it came, in seconds"),
         f("times", "at: all its daily times, the earliest first"),
         f("id", "schedule: the id of the run. todo and reminder: its id, a number"),
@@ -728,7 +730,7 @@ object ApiDocs {
         ApiDoc("store", "store", "Persistent per-plugin strings: get, set", kind = NS),
         ApiDoc("store.get", "store.get(key) -> string?", "Read a stored string"),
         ApiDoc("store.set", "store.set(key, value)", "Store a string; nil/null deletes it"),
-        ApiDoc("db", "db", "This plugin's own SQLite database: query, exec, batch, transaction, size, export", kind = NS),
+        ApiDoc("db", "db", "This plugin's own SQLite database: query, exec, batch, transaction, load, read, size, export", kind = NS),
         ApiDoc(
             "db.query",
             "db.query(sql, values?) -> { row }",
@@ -758,6 +760,32 @@ object ApiDocs {
             "db.transaction(function) -> what the function gives",
             "Run a function whose changes are kept together when it returns, and undone when it raises an error. Not one inside another",
             fields = listOf(f("function", "Keep it short, and make requests before it. In JavaScript, not an async one")),
+        ),
+        ApiDoc(
+            "db.load",
+            "db.load(file, sql, fields) -> number",
+            "In a setup: run one INSERT for each item of a data file, with the values of its fields. How many items it had. Kolahal reads the file bit by bit, so it may be large",
+            fields = listOf(
+                f("file", "A name on the @data line: a .json file with a list of objects, or a .jsonl file with one object on each line"),
+                f("sql", "One INSERT or REPLACE, with a ? for each field: INSERT INTO data.words VALUES (?, ?)"),
+                f("fields", "A list of names. A missing field is NULL. A list or an object is stored as JSON text"),
+            ),
+        ),
+        ApiDoc(
+            "db.read",
+            "db.read(file) -> string",
+            "The text of a data file, up to ${PluginDataFiles.MAX_READ / (1024 * 1024)} MB, in any run",
+            fields = listOf(f("file", "A name on the @data line")),
+        ),
+        ApiDoc("setup", "setup", "The plugin's setup, with @setup: step", kind = NS),
+        ApiDoc(
+            "setup.step",
+            "setup.step(text, done?, total?)",
+            "In a setup: say what it does now, on the plugin's page",
+            fields = listOf(
+                f("text", "One short line, such as Reading words"),
+                f("done, total", "Numbers, both or none: how much of it is done, such as 3 of 10"),
+            ),
         ),
         ApiDoc("db.size", "db.size() -> number", "How much of the phone the database takes, in bytes; 0 without one"),
         ApiDoc(
@@ -1412,6 +1440,16 @@ object ApiDocs {
             "modules", "<name>, …",
             "Its other code files, up to ${PluginPack.MAX_MODULES}, which the code takes in with require. Needs Kolahal ${ScriptMeta.MODULES_SINCE}",
             example = "@modules forecast, icons",
+        ),
+        Directive(
+            "data", "<file>, …",
+            "The data files it brings, .json or .jsonl, for db.load and db.read. They are downloaded when it is set up. Needs Kolahal ${ScriptMeta.DATA_SINCE}",
+            example = "@data words.json, birds.jsonl",
+        ),
+        Directive(
+            "setup", "<number>",
+            "It is set up before its first use: it runs with event.name \"setup\", for up to 10 minutes. The number may be left out; a higher one sets it up again. Needs Kolahal ${ScriptMeta.DATA_SINCE}",
+            example = "@setup 2",
         ),
         Directive("every", "<15m|1h|1d>", "The timer it suggests, set when it is added: 15m at the shortest, a week at most, or off", example = "@every 30m"),
         Directive("at", "<HH:mm>, …", "The daily times it suggests", example = "@at 07:30, 21:00"),

@@ -13,7 +13,7 @@ import com.mtwabpin.kolahal.data.ScriptRepository
  */
 internal object PluginTaps {
     /**
-     * The plugin [name] when it is there and on. Otherwise the log says why, with the command that
+     * The plugin [name] when it is there, on, and set up ([PluginSetups]). Otherwise the log says why, with the command that
      * helps as what Copy gives, [refused] gets the line's first line (a plugin's page shows it), and
      * it returns null. Reads the database: not on the main thread.
      */
@@ -27,6 +27,7 @@ internal object PluginTaps {
                 LogContext.of(LogContext.COMMAND to "plugin on $name", LogContext.COPY to "plugin on $name"),
             )
 
+            scripts.notSetUp(s) -> PluginSetups.line(s).let { (line, context) -> Triple(LogKind.INFO, line, context) }
             else -> return s
         }
         logs.add(kind, text, ctx = ctx)

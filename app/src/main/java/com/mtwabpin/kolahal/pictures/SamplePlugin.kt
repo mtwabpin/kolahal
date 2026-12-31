@@ -6,6 +6,7 @@ import com.mtwabpin.kolahal.data.takeWhole
 import com.mtwabpin.kolahal.script.PluginFile
 import com.mtwabpin.kolahal.script.PluginModules
 import com.mtwabpin.kolahal.script.PluginPictures
+import com.mtwabpin.kolahal.script.PluginSetup
 import com.mtwabpin.kolahal.script.ScriptMeta
 import com.mtwabpin.kolahal.script.ScriptNames
 import com.mtwabpin.kolahal.shader.ShaderCatalog
@@ -42,6 +43,7 @@ internal class SamplePlugin(
             val web = ScriptMeta.web(read.code).filter { it !in read.files }
             require(web.isEmpty()) { "$name names files that aren't in its folder: ${web.joinToString { "web/$it" }}." }
             require(!ScriptMeta.isScreen(read.code)) { SCREEN }
+            require(!PluginSetup.needed(ScriptMeta.parse(read.code))) { "$name has to be set up before it runs. Set it up on the phone, and add --as-is to picture it as it is." }
             val drawn = ScriptMeta.widget(read.code) != null || ScriptMeta.hasPage(read.code) || ScriptMeta.isCommand(read.code)
             require(drawn) { "$name has no widget, page or command, so there is nothing to make a picture of." }
             val sample = read.beside[SampleEntries.FILE]?.let(SampleEntries::parse) ?: SampleEntries()

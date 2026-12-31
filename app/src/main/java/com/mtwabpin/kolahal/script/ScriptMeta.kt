@@ -45,6 +45,8 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
  *   -- @shaders <name>[, ...] — the shaders it brings ([shaders], [PluginPack])
  *   -- @web <file>[, ...]  — the web files it brings, for its page's web cards ([web], [PluginPack])
  *   -- @modules <name>[, ...] — its other code files, for `require` ([modules], [PluginModules])
+ *   -- @data <file>[, ...] — the data files it brings, `.json` or `.jsonl`, for `db.load` and `db.read` ([data], [PluginDataFiles])
+ *   -- @setup [<number>]   — it is set up before its first use, and again when the number changes ([setup], [PluginSetup])
  *   -- @widget <kind> [<size>] — it has a widget for the widgets page ([Widget]): `@widget stat 2x1`
  *   -- @page [<args>]      — it has a page (`page.show`): `gui <name>` runs it with these arguments ([page])
  *   -- @share <kind>[, ...] — it takes what you share from another app: text, link, image ([shares], [PluginShare])
@@ -55,6 +57,9 @@ object ScriptMeta {
      * Kolahal would run its main file without them.
      */
     const val MODULES_SINCE = "1.17.0"
+
+    /** The Kolahal that knows `@data` and `@setup` lines ([PluginSetup]). */
+    const val DATA_SINCE = "1.28.0"
 
     /**
      * What a script's code says of itself, each read once, when first asked ([parse]). The script list
@@ -83,6 +88,8 @@ object ScriptMeta {
         val shaders by lazy { shaders(code) }
         val web by lazy { web(code) }
         val modules by lazy { modules(code) }
+        val data by lazy { data(code) }
+        val setup by lazy { setup(code) }
         val goesOnline get() = names.any { it.online }
         val connects by lazy { connects(code) }
         val service by lazy { service(code) }
@@ -308,6 +315,7 @@ object ScriptMeta {
         "at" -> (time ?: "09:00").let { t ->
             mapOf("name" to name, "time" to t, "times" to (times?.takeIf { t in it } ?: listOf(t)))
         }
+        SetupRun.EVENT -> mapOf("name" to name, "first" to true)
         PlannedRuns.USES -> mapOf(
             "name" to name,
             "id" to PlannedRuns.DEFAULT_ID,
@@ -656,6 +664,31 @@ object ScriptMeta {
 
     /** The names of its modules, from its header's `@modules` lines: `forecast`, for `modules/forecast.lua`. At most [PluginPack.MAX_MODULES]. */
     fun modules(code: String): List<String> = modulesWords(code).filter(PluginPack::isModuleName).take(PluginPack.MAX_MODULES)
+
+    private val dataLine = Regex("""^[ \t]*(--|//)[ \t]*@data\b(.*)$""")
+    private val setupLine = Regex("""^[ \t]*(--|//)[ \t]*@setup\b(.*)$""")
+
+    /** What follows [found] on the lines of [code]'s header. Below it, a shader in a string may have an `@data` line of its own. */
+    private fun inHeader(code: String, key: String, found: Regex): List<String> {
+        if (key !in code) return emptyList()
+        val lines = code.split("\n")
+        return lines.take(headerSize(lines)).mapNotNull { found.find(it.removeSuffix("\r"))?.groupValues?.get(2) }
+    }
+
+    /** The names of its data files, from its header's `@data` lines: `words.json`. At most [PluginDataFiles.MAX_FILES]. */
+    fun data(code: String): List<String> = dataNames(code).take(PluginDataFiles.MAX_FILES)
+
+    /** As [data], but all of them. */
+    internal fun dataNames(code: String): List<String> = inHeader(code, "@data", dataLine).flatMap(::usesNames).distinct().filter(PluginDataFiles::isData)
+
+    /**
+     * The number on its `@setup` line: 1 without one there, or with a word that is no number ([setupNumber]). Null without the
+     * line. A plugin with a screen of its own is set up as any other.
+     */
+    fun setup(code: String): Int? = inHeader(code, "@setup", setupLine).firstOrNull()?.let { setupNumber(it) ?: 1 }
+
+    /** The number that [rest], the text after `@setup`, says: 1 for none, null for anything else than a whole number from 1 on. */
+    internal fun setupNumber(rest: String): Int? = rest.trim().let { if (it.isEmpty()) 1 else it.toIntOrNull()?.takeIf { n -> n >= 1 } }
 
     /**
      * [code] with its `@modules` lines naming [names], and nothing else changed. The first line is written anew where it

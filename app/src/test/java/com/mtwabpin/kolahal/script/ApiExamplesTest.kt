@@ -123,6 +123,8 @@ class ApiExamplesTest {
             assertEquals(listOf("rings", "waves"), ScriptMeta.shaders(code))
             assertEquals(listOf("lesson.html", "lesson.css", "quiz.js"), ScriptMeta.web(code))
             assertEquals(listOf("forecast", "icons"), ScriptMeta.modules(code))
+            assertEquals(listOf("words.json", "birds.jsonl"), ScriptMeta.data(code))
+            assertEquals(2, ScriptMeta.setup(code))
             assertEquals(setOf("link", "image"), ScriptMeta.shares(code))
             assertEquals(30, ScriptMeta.every(code))
             assertEquals(listOf("07:30", "21:00"), ScriptMeta.at(code))

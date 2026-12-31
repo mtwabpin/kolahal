@@ -102,6 +102,25 @@ Where its Page switch is off, `page.show` returns false and opens nothing, so lo
 - `page.log(page)` writes the same page to the log as one line, for where `page.show` returns false: `if not page.show(p) then page.log(p) end`. The title and subtitle are the line; each card follows in the log's form (a chart as its `summary`); buttons with `args` are the line's buttons.
 - A large `chart` on a page writes its names along the bottom, as many as fit, where `labels` has one for each point, and calls out its highest point (a line its lowest too) by its `texts` (or number) where it has names or `texts` and no `marks`. With names or `texts`, a finger on the plot shows the point under it in the card's head (words for `value`, name for `label`) until it lifts; it runs nothing. Large `dots` there write the day of the month under each dot, and a finger on a dot shows its day and `texts`. An `image` with `fit = "fit"` there is as tall as its shape needs, its `size` only until it loads.
 
+#### Data files
+
+For a plugin shared as a folder with large lists (1.28.0): `@data words.json` names `data/words.json` (a list of objects; `.jsonl`: one a line), `@setup` a run before its first use, up to 10 minutes. That run fills `data`, a database other runs only read:
+
+```lua
+-- @data words.json
+-- @setup
+if event and event.name == "setup" then
+  db.exec("CREATE TABLE data.words (word TEXT PRIMARY KEY, meaning TEXT)")
+  setup.step("Reading words")
+  db.load("words.json", "INSERT INTO data.words VALUES (?, ?)", { "word", "meaning" })
+  return
+end
+local rows = db.query("SELECT meaning FROM data.words WHERE word = ?", { argline })
+log(#rows > 0 and rows[1].meaning or "Not found")
+```
+
+`db.read(file)` gives a data file's text, up to 4 MB, in any run.
+
 #### How a page is laid out
 
 Kolahal's `template-page` follows these.

@@ -42,6 +42,8 @@ data class WidgetScript(
     val online: Boolean = false,
     val widgetOn: Boolean = true,
     val pageOn: Boolean = true,
+    /** It has to be set up before anything of it runs ([com.mtwabpin.kolahal.script.PluginSetups.blocked]). */
+    val notSetUp: Boolean = false,
 )
 
 /**
@@ -52,8 +54,8 @@ data class WidgetScript(
 internal class WidgetScriptReader {
     private var known: Map<String, WidgetScript> = emptyMap()
 
-    /** [scripts] by name. A script that did not change keeps the object it had, so an equal list gives the same map's objects. */
-    fun read(scripts: List<Script>): Map<String, WidgetScript> = scripts.associate { s ->
+    /** [scripts] by name. A script that did not change keeps the object it had, so an equal list gives the same map's objects. [notSetUp]: whether one has to be set up first. */
+    fun read(scripts: List<Script>, notSetUp: (Script) -> Boolean = { false }): Map<String, WidgetScript> = scripts.associate { s ->
         val p = s.parsed
         val fresh =
             WidgetScript(
@@ -61,6 +63,7 @@ internal class WidgetScriptReader {
                 online = p.widget != null && p.goesOnline,
                 widgetOn = s.widgetOn,
                 pageOn = s.pageOn,
+                notSetUp = notSetUp(s),
             )
         s.name to (known[s.name]?.takeIf { it == fresh } ?: fresh)
     }.also { known = it }
@@ -103,6 +106,9 @@ interface WidgetCardActions {
      * its `@widget` line. Opens the Scripts screen, where it is switched on or edited.
      */
     fun openScripts()
+
+    /** A tap on a card whose plugin, [script], isn't set up yet: opens its page, which sets it up. */
+    fun setUp(script: String) = openScripts()
 
     /** A long-press on a card: opens the screen to arrange widgets. */
     fun longPress()
@@ -216,6 +222,9 @@ class WidgetActions internal constructor(
         /** Opens a web link. Anything else is ignored. */
         fun openUrl(url: String)
         fun openScreen(screen: Screen)
+
+        /** Opens the page of the plugin [script], as `gui <plugin>` does. */
+        fun openPluginPage(script: String)
 
         /** Opens [window] beside home, as `gui todo` does: the Todos and Notes cards' tap. */
         fun openWindow(window: GuiWindow)
@@ -360,6 +369,8 @@ class WidgetActions internal constructor(
     }
 
     override fun openScripts() = host.openScreen(Screen.SCRIPTS)
+
+    override fun setUp(script: String) = host.openPluginPage(script)
 
     override fun longPress() = host.openScreen(Screen.WIDGETS)
 

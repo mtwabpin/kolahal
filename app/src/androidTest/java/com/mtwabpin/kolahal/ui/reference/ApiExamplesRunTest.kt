@@ -141,7 +141,7 @@ class ApiExamplesRunTest {
     private companion object {
         val NOT_RUN = setOf(
             // A second file, which an example alone doesn't have.
-            "require",
+            "require", "db.read",
             // The network, or a site that isn't there.
             "http.get", "http.cached", "http.request", "rss.fetch", "rss.fresh", "rss.parse",
             "secrets.get", "backup.text", "backup.zip", "backup.files", "http.base64",

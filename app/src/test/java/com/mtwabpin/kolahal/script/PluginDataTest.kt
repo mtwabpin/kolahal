@@ -48,6 +48,21 @@ class PluginDataTest {
         )
     }
 
+    /** What a setup made is one more: without it, the plugin has to be set up again. */
+    @Test
+    fun theSummaryHasTheDataFiles() {
+        assertEquals("12 keys · 3 kB · database 1.2 MB · data files 40 MB", PluginData.summary(PluginData.Size(12, 3_000, 1_200_000, 40_000_000)))
+        assertEquals("Data files 40 MB", PluginData.summary(PluginData.Size(0, 0, 0, 40_000_000)))
+        assertFalse(PluginData.Size(0, 0, 0, 1).isNone)
+        assertEquals("12 keys, its database and its data files", PluginData.what(12, database = true, files = true))
+        assertEquals("1 key and its data files", PluginData.what(1, database = false, files = true))
+        assertEquals("its data files", PluginData.what(0, database = false, files = true))
+        assertEquals(
+            "Clears what Words keeps, its data files. Its code and settings stay. It has to be set up again.",
+            PluginData.clearText("Words", 0, files = true),
+        )
+    }
+
     @Test
     fun clearSaysWhatGoesAndWhatStays() {
         assertEquals(

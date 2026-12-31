@@ -319,6 +319,7 @@ class SystemCommands(
      *   ([GuiScreens.pagePlugins]): it runs with the words after its name, or with its `@page` line's.
      *   With no words, a page whose run ended while Kolahal wasn't in front shows as it is
      *   ([com.mtwabpin.kolahal.terminal.PluginPageRuns.open]). A built-in screen's name wins.
+     * - A plugin that was never set up opens its page for that, also one without a page of its own ([com.mtwabpin.kolahal.terminal.PluginPageSetup]).
      * - A plugin with an `@page` line whose page is switched off ([com.mtwabpin.kolahal.data.Script.pageOn])
      *   runs as its typed command does, with the same words, and writes to the log.
      */
@@ -330,6 +331,8 @@ class SystemCommands(
         val plugins = com.mtwabpin.kolahal.data.ScriptRepository.get(context).all()
         val pages = GuiScreens.pagePlugins(plugins, offered)
         if (other == null && asked != null && offered.none { it.name == asked }) {
+            plugins.firstOrNull { it.enabled && it.name.lowercase() == asked && com.mtwabpin.kolahal.data.ScriptRepository.get(context).notSetUp(it) }
+                ?.let { return ui.openPluginPage(it.name, args.drop(1).joinToString(" ")) }
             pages.firstOrNull { it.name.lowercase() == asked }?.let { script ->
                 if (!script.enabled) return pluginOff(script.name)
                 // With no words, the page that is ready shows, or the run takes the `@page` line's words.

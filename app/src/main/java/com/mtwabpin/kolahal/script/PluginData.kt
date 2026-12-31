@@ -13,7 +13,8 @@ import com.mtwabpin.kolahal.data.takeWhole
  * as a plugin's sheet, its Stored data page and `plugin data` show it. That is every key it set with
  * `store.set`, and what Kolahal keeps there for it: the items `rss.fresh` has seen (`rss.seen:…`)
  * and the responses `http.cached` keeps (`http.cache:…`). With it goes its database, the tables it made with
- * `db.exec` ([PluginDb]), as one item with a size.
+ * `db.exec` ([PluginDb]), as one item with a size, and its data files with the database its setup made of them
+ * ([PluginDataFiles]), as another: without them it has to be set up again.
  *
  * Clearing it leaves everything else: its code, options, secrets, access, on or off, timers and
  * times, its widget's last card and its status line. A run makes those last two again.
@@ -21,10 +22,10 @@ import com.mtwabpin.kolahal.data.takeWhole
 object PluginData {
     /**
      * How much a plugin keeps: [keys], and [bytes] of keys and values as stored (UTF-8), as its limits count them.
-     * [database]: what its database takes on the phone, 0 without one.
+     * [database]: what its database takes on the phone, 0 without one. [files]: the same for its data files.
      */
-    data class Size(val keys: Int, val bytes: Long, val database: Long = 0) {
-        val isNone get() = keys == 0 && database == 0L
+    data class Size(val keys: Int, val bytes: Long, val database: Long = 0, val files: Long = 0) {
+        val isNone get() = keys == 0 && database == 0L && files == 0L
     }
 
     /** The size of [data], counted as the store counts toward its limits ([KvStore.MAX_SCOPE]). */
@@ -38,13 +39,17 @@ object PluginData {
     fun summary(size: Size): String {
         val store = if (size.keys == 0) null else "${keys(size.keys)} · ${bytes(size.bytes)}"
         val database = if (size.database == 0L) null else "database ${bytes(size.database)}"
-        return listOfNotNull(store, if (store == null) database?.replaceFirstChar { it.uppercase() } else database)
-            .joinToString(" · ").ifEmpty { NONE }
+        val files = if (size.files == 0L) null else "data files ${bytes(size.files)}"
+        return listOfNotNull(store, database, files).joinToString(" · ").replaceFirstChar { it.uppercase() }.ifEmpty { NONE }
     }
 
-    /** What is cleared or put back: "12 keys", "12 keys and its database", "its database". */
-    fun what(keys: Int, database: Boolean): String =
-        listOfNotNull(keys(keys).takeIf { keys > 0 || !database }, "its database".takeIf { database }).joinToString(" and ")
+    /** What is cleared or put back: "12 keys", "12 keys and its database", "12 keys, its database and its data files". */
+    fun what(keys: Int, database: Boolean, files: Boolean = false): String {
+        val parts = listOfNotNull(
+            keys(keys).takeIf { keys > 0 || !database && !files }, "its database".takeIf { database }, "its data files".takeIf { files },
+        )
+        return (listOf(parts.dropLast(1).joinToString(", ")).filter { it.isNotEmpty() } + parts.last()).joinToString(" and ")
+    }
 
     /** [n] bytes as Android writes a size, in units of 1000: "980 B", "3 kB", "4.5 MB". */
     fun bytes(n: Long): String {
@@ -62,8 +67,9 @@ object PluginData {
     private val UNITS = listOf("B", "kB", "MB", "GB")
 
     /** What Clear data's dialog says: what goes, and what stays. */
-    fun clearText(title: String, keys: Int, database: Boolean = false): String =
-        "Clears what $title keeps, ${what(keys, database)}. Its code and settings stay."
+    fun clearText(title: String, keys: Int, database: Boolean = false, files: Boolean = false): String =
+        "Clears what $title keeps, ${what(keys, database, files)}. Its code and settings stay." +
+            if (files) " It has to be set up again." else ""
 
     /**
      * [value] on one line for the log's table: each run of line breaks and tabs is one space, and a
@@ -118,33 +124,43 @@ object PluginData {
      * reading what it keeps, and the size of its own database. Off the main thread.
      */
     fun size(context: Context, script: Script): Size =
-        store(context, script).size().let { (keys, bytes) -> Size(keys, bytes, PluginDb.bytes(context, script.id)) }
+        store(context, script).size().let { (keys, bytes) -> Size(keys, bytes, PluginDb.bytes(context, script.id), PluginDataFiles.bytes(context, script.id)) }
 
     /** What [script] keeps, sorted by key. Off the main thread: it reads the database. */
     fun read(context: Context, script: Script): Map<String, String> = store(context, script).all()
 
-    /** What [clear] took away: the keys and their values, and the database, moved aside. */
-    class Kept internal constructor(internal val store: Map<String, String>, internal val database: PluginDb.Aside?) {
-        val isEmpty get() = store.isEmpty() && database == null
+    /** What [clear] took away: the keys and their values, and the database and the data files, moved aside. */
+    class Kept internal constructor(
+        internal val store: Map<String, String>,
+        internal val database: PluginDb.Aside?,
+        internal val files: PluginDataFiles.Aside? = null,
+    ) {
+        val isEmpty get() = store.isEmpty() && database == null && files == null
 
         /** As [PluginData.what]. */
-        val what: String get() = what(store.size, database != null)
+        val what: String get() = what(store.size, database != null, files != null && files.bytes > 0)
     }
 
     /**
      * Clears what [script] keeps, and returns what it held, for [restore]. Off the main thread. Throws, with nothing
-     * cleared, when a run of the plugin keeps the database for longer than this waits.
+     * cleared, when a run of the plugin keeps the database for longer than this waits. [deleted]: the plugin goes with it.
      */
-    fun clear(context: Context, script: Script): Kept {
+    fun clear(context: Context, script: Script, deleted: Boolean = false): Kept {
         // The database first: it is the one that can be in use.
         val database = PluginDb.clear(context, script.id)
-        return Kept(store(context, script).takeAll(), database)
+        PluginSetups.cancel(context, script.id)
+        val files = PluginDataFiles.clear(context, script.id, keepWanted = !deleted)
+        return Kept(store(context, script).takeAll(), database, files)
     }
 
     /** Puts back exactly [kept], what [clear] returned: what the plugin kept since goes. Off the main thread. Throws as [clear] does. */
     fun restore(context: Context, script: Script, kept: Kept) {
         if (kept.database == null) PluginDb.delete(context, script.id)
         else if (!PluginDb.restore(context, script.id, kept.database)) throw java.io.IOException("The database of ${script.name} is no longer kept")
+        if (kept.files != null) {
+            PluginSetups.cancel(context, script.id)
+            if (!PluginDataFiles.restore(context, script.id, kept.files)) throw java.io.IOException("The data files of ${script.name} are no longer kept")
+        }
         store(context, script).replaceAll(kept.store)
     }
 

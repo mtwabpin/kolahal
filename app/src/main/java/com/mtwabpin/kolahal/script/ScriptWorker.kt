@@ -11,6 +11,7 @@ import com.mtwabpin.kolahal.data.KvStore
 import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogKind
 import com.mtwabpin.kolahal.data.LogRepository
+import com.mtwabpin.kolahal.data.Script
 import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.data.ScriptRepository
 import com.mtwabpin.kolahal.data.Stores
@@ -75,6 +76,9 @@ class ScriptWorker(context: Context, params: WorkerParameters) :
      * work fails, with the error's first line.
      */
     private suspend fun work(): Result {
+        if (inputData.getString(KEY_SETUP) != null) {
+            return if (SetupRun.run(applicationContext, inputData, runAttemptCount)) Result.success() else Result.failure()
+        }
         val answer = FormAnswer()
         val ran = ScriptRun.runForWorker(applicationContext, inputData, answer)
         val out = answer.data()
@@ -116,6 +120,9 @@ class ScriptWorker(context: Context, params: WorkerParameters) :
 
         /** Set for a run whose page, widget or lines are pictured ([ScriptScheduler.runForPictures]): its times are on the 24-hour clock. */
         const val KEY_PICTURES = "pictures"
+
+        /** Set for a plugin's setup, to the part of it to do ([SetupRun]). */
+        const val KEY_SETUP = "setup"
 
         /** Set for a run you started that needs the plugin to be on ([ScriptScheduler.runIfOn]). */
         const val KEY_IF_ON = "if_on"
@@ -211,6 +218,12 @@ internal object ScriptRun {
                 false
             )
         ) {
+            return true
+        }
+        // Nothing of a plugin runs before it is set up. One that you started says so; timers and events are left out.
+        if (script != null && PluginSetups.blocked(ctx, script)) {
+            share?.let { PluginShare.drop(ctx, it) }
+            if (inputData.getBoolean(ScriptWorker.KEY_INTERACTIVE, false)) notSetUp(ctx, inputData, script, answer)
             return true
         }
         val lang =
@@ -332,6 +345,7 @@ internal object ScriptRun {
             always24 = inputData.getBoolean(ScriptWorker.KEY_PICTURES, false),
             sample = script != null && com.mtwabpin.kolahal.pictures.Left.isSample(ctx, script.id),
             saver = saver,
+            dataNames = script?.parsed?.takeIf(PluginSetup::needed)?.data,
         )
         host.job = currentCoroutineContext()[Job]
         host.handover = handover
@@ -480,6 +494,23 @@ internal object ScriptRun {
         return true
     }
 
+    /** A run you started of [script], which isn't set up yet: a line in the log says so, and what waits for the run is told. */
+    private fun notSetUp(ctx: Context, inputData: Data, script: Script, answer: FormAnswer?) {
+        // Home shows no screensaver then, and nobody typed it.
+        if (inputData.getString(ScriptWorker.KEY_SAVER) != null) return ScriptRepository.get(ctx).recordRun(script.id, ScreenSession.NO_SCREEN)
+        val (line, context) = PluginSetups.line(script)
+        val from = inputData.getLong(ScriptWorker.KEY_FROM, -1L).takeIf { it >= 0 }
+        LogRepository.get(ctx).add(
+            LogKind.INFO, line, script.name,
+            context + (from?.let { mapOf(LogContext.FROM to it.toString()) } ?: emptyMap()),
+        )
+        if (inputData.getBoolean(ScriptWorker.KEY_FORM, false)) answer?.failed = line.substringBefore('\n')
+        if (inputData.getBoolean(ScriptWorker.KEY_PAGE, false)) PluginPages.ended(
+            ctx, script.name, inputData.getNullableStringArray(ScriptWorker.KEY_ARGS)?.filterNotNull().orEmpty(), null, "",
+            listOf(line.substringBefore('\n')), inputData.getString(ScriptWorker.KEY_PAGE_RUN),
+        )
+    }
+
     /**
      * The end of a script's run, for the widget the run filled ([HostApi.widgetKey]).
      * - What the run set last with `widget.show` or `widget.clear` is stored. After a run that [failed]
@@ -559,7 +590,7 @@ internal object ScriptRun {
      * The source line of a script error. Lua messages carry `name:LINE:`, but for those of Kolahal's calls, whose line
      * is in [failed]; QuickJS exceptions carry a line number.
      */
-    private fun errorLine(e: Throwable, lang: ScriptLang, name: String, failed: FailedCall?): Int? = when (lang) {
+    internal fun errorLine(e: Throwable, lang: ScriptLang, name: String, failed: FailedCall?): Int? = when (lang) {
         ScriptLang.LUA -> Regex("(?:^|\\s)${Regex.escape(name)}:(\\d+):").find(placed(e.message.orEmpty(), failed))
             ?.groupValues?.get(1)?.toIntOrNull()
         // Saved JS scripts are wrapped in one extra line (the async function header).

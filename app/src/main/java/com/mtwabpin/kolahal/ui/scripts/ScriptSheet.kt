@@ -61,6 +61,7 @@ import com.mtwabpin.kolahal.productivity.TodoDue
 import com.mtwabpin.kolahal.script.PlannedRun
 import com.mtwabpin.kolahal.script.PlannedRuns
 import com.mtwabpin.kolahal.script.PluginData
+import com.mtwabpin.kolahal.script.PluginDataFiles
 import com.mtwabpin.kolahal.script.PluginFolders
 import com.mtwabpin.kolahal.script.PluginParts
 import com.mtwabpin.kolahal.script.PluginPack
@@ -392,6 +393,14 @@ private fun ScriptSheetPage(
             )
             SharedCode(Result.success(files), "files") { all -> PluginFilesCode(all) }
         }
+        val downloads by produceIo(0L, s.id, s.lastRun, what = "Reading a plugin's data files") {
+            PluginDataFiles.missing(context, s.id, PluginDataFiles.state(context, s.id).wanted.filter { it.name in s.parsed.data }).sumOf { it.size }
+        }
+        if (downloads > 0) Text(
+            "Downloads ${downloadsWords(downloads)}",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
         Spacer(Modifier.height(4.dp))
         Text(
             s.lastRun?.let { "Last run ${relative(it)} · ${s.lastStatus.orEmpty()}" }

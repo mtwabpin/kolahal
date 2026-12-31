@@ -59,6 +59,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.DpSize
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mtwabpin.kolahal.R
+import com.mtwabpin.kolahal.script.PluginData
 import com.mtwabpin.kolahal.script.PluginPack
 import com.mtwabpin.kolahal.script.ScriptAccess
 import com.mtwabpin.kolahal.script.ScriptCatalog
@@ -754,6 +755,9 @@ internal fun bringsWords(names: Collection<String>): String? {
     ).takeIf { it.isNotEmpty() }?.joinToString("; ")
 }
 
+/** What a plugin's sheets say of the data files its setup downloads, [bytes] of them, after "Downloads". */
+internal fun downloadsWords(bytes: Long): String = "${PluginData.bytes(bytes)} when it is set up"
+
 /**
  * One shared script's page of the sheet: what it is, its pictures, how it runs, what it uses, its code, and
  * Install, Update or Uninstall ([onUninstall]). [place] is where it is in the list ("3 of 40"). It scrolls on its own.
@@ -831,6 +835,7 @@ private fun SharedPage(
             })
         code?.getOrNull()?.let(::keysWords)?.let { Fact("Keys", it) }
         bringsWords(e.files.map { it.name })?.let { Fact("Brings", it) }
+        if (e.data.isNotEmpty()) Fact("Downloads", downloadsWords(e.data.sumOf { it.size }))
         if (e.tags.isNotEmpty()) Fact("Tags", e.tags.joinToString(", "))
         addedSource(e)?.let { Fact("From", "$it, a source you added") }
         // Installed, it gets what you allow of its @uses items.

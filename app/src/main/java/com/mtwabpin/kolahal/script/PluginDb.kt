@@ -324,13 +324,14 @@ object PluginDb {
 
     /**
      * What went wrong, for a plugin's log line: SQLite's own words, without its codes, the statement Android repeats
-     * after them, and the path of [file].
+     * after them, and the path of [file]. [data]: the statement wrote to the data database ([PluginDataFiles]), which holds more.
      */
-    internal fun words(e: SQLiteException, file: File): String = when (e) {
+    internal fun words(e: SQLiteException, file: File, data: Boolean = false): String = when (e) {
         is android.database.sqlite.SQLiteDatabaseCorruptException -> DAMAGED
         is android.database.sqlite.SQLiteFullException ->
             // SQLite says the same for its own limit and for a phone without room.
             if ((file.parentFile?.usableSpace ?: Long.MAX_VALUE) < ROOM) "The phone's storage is full"
+            else if (data) "The data is full (${PluginDataFiles.MAX_DB / (1024 * 1024)} MB)\nLeave out what the plugin doesn't need"
             else "The database is full (${MAX_BYTES / (1024 * 1024)} MB)\nDelete what the plugin no longer needs"
         is android.database.sqlite.SQLiteDatabaseLockedException -> "The database is busy\nAnother run of this plugin is writing to it"
         is android.database.sqlite.SQLiteCantOpenDatabaseException -> "The database can't be opened"

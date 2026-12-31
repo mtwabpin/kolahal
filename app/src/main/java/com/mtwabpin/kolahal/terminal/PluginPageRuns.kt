@@ -36,7 +36,8 @@ import java.util.UUID
  * on the last opened this one over them, and Back returns to it ([PluginPageStack]). Empty for a
  * first page. [turn]: how many times previous, next or a view has shown another page in this one's
  * place; any other run changes the page that shows, whatever its args. [answered]: how many of the
- * runs it waited for have ended, also those that showed nothing.
+ * runs it waited for have ended, also those that showed nothing. [setup]: the plugin has to be set up first, and the
+ * page shows that in place of everything else ([PluginPageSetup]). Null otherwise.
  */
 data class PluginPageState(
     val script: String,
@@ -49,6 +50,7 @@ data class PluginPageState(
     val under: List<PluginPageState> = emptyList(),
     val turn: Int = 0,
     val answered: Int = 0,
+    val setup: SetupShown? = null,
 )
 
 /**
@@ -69,6 +71,8 @@ data class PluginPageState(
  *   a form, once the form is saved ([formSaved]). A quick second tap waits and then runs, as a
  *   card's does ([TapGate.runOrWait]); one on previous, next or a view is dropped ([PageWaits.turning]).
  *   What a run started on a page that has been turned since shows is dropped too ([PageWaits.Run.gone]).
+ * - A plugin that was never set up shows its setup first ([PluginPageSetup], [setUp], [cancelSetUp]); once that has ended
+ *   well, its page opens as it would have.
  * - [again]: Try again on a page whose run ended without one runs that again.
  * - [left]: Back on the page: the page under it shows again as it was, or its window closes. The runs
  *   it waits for go on, and their page doesn't open. A page still loading when the longest a run
@@ -117,6 +121,17 @@ class PluginPageRuns(
 
     /** The pages whose run ended while Kolahal wasn't in front, by plugin: the "is ready" line shows one ([open]). */
     private val ready = HashMap<String, PluginPageState>()
+
+    private val setup = PluginPageSetup(context, host, ::page, ::change) { state ->
+        change(state.copy(page = null, busy = true, failure = null, setup = null))
+        first(state.script, state.args)
+    }
+
+    /** Set up, or Try again after a setup that failed, on the plugin page of [state]. */
+    fun setUp(state: PluginPageState) = setup.start(state.script)
+
+    /** Cancel on the plugin page of [state] while its setup goes on. */
+    fun cancelSetUp(state: PluginPageState) = setup.cancel(state.script)
 
     /** The page [script]'s window shows, or null while it is closed. */
     private fun page(script: String): PluginPageState? = windows.page(script).value
@@ -421,7 +436,7 @@ class PluginPageRuns(
     private fun expired(script: String) {
         if (waits.count(script) > 0) return
         val own = page(script)
-        if (own != null && own.page == null && own.failure == null) change(own.copy(failure = listOf(stoppedLine(script))))
+        if (own != null && own.page == null && own.failure == null && own.setup == null) change(own.copy(failure = listOf(stoppedLine(script))))
         mark(script)
     }
 
@@ -430,6 +445,12 @@ class PluginPageRuns(
      * runs with its `@page` line's words, as `gui <plugin>` does. Its end comes with [id].
      */
     private fun run(script: String, args: String, event: Map<String, Any?>?, id: String, pageLine: Boolean = false) = host.io {
+        val first = scripts.byName(script)?.takeIf { it.enabled && scripts.notSetUp(it) }
+        if (first != null) return@io host.onMain {
+            // No run comes: the page waits for the setup.
+            waits.ended(script, id)
+            setup.begin(first)
+        }
         var why: String? = null
         val s = PluginTaps.startable(scripts, logs, script) { why = it } ?: return@io notRun(script, listOfNotNull(why), id)
         val words = if (pageLine && args.isEmpty()) ScriptMeta.page(s.code).orEmpty() else args

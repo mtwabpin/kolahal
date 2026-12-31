@@ -19,7 +19,9 @@ import com.mtwabpin.kolahal.data.Stores
 import com.mtwabpin.kolahal.script.InstallConsent
 import com.mtwabpin.kolahal.script.LineFollower
 import com.mtwabpin.kolahal.script.PlannedRuns
+import com.mtwabpin.kolahal.script.DataFile
 import com.mtwabpin.kolahal.script.PluginData
+import com.mtwabpin.kolahal.script.PluginDataFiles
 import com.mtwabpin.kolahal.script.PluginDb
 import com.mtwabpin.kolahal.script.PluginFolders
 import com.mtwabpin.kolahal.script.PluginParts
@@ -394,6 +396,8 @@ class ScriptActions(
         val sharedOrigin: String?,
         val secrets: Map<String, String>,
         val files: Map<String, String>,
+        /** The data files its version has. Those of the newer one go with its next setup. */
+        val data: List<DataFile>,
     )
 
     private suspend fun restoreNow(list: List<Restore>) {
@@ -409,6 +413,7 @@ class ScriptActions(
                 UndoneUpdate.mark(scriptCatalog.recorded(now.name), r.shared.stamp),
                 secretStore.kept(now.name),
                 PluginPack.all(context, now.name),
+                PluginDataFiles.state(context, now.id).wanted,
             )
             runCatching {
                 val copy = scriptCatalog.copy(now, r.shared)
@@ -445,6 +450,7 @@ class ScriptActions(
                 scriptCatalog.record(b.script.name, b.sharedOrigin)
             }
             secretStore.putBack(b.script.name, b.secrets)
+            PluginDataFiles.want(context, b.script.id, b.data)
             scripts.byId(b.script.id)?.let { ScriptScheduler.sync(context, it) }
         }
         logs.onStatusChanged()
@@ -528,8 +534,8 @@ class ScriptActions(
     /** What [s] keeps ([PluginData]), sorted by key. Off the main thread. */
     fun storedData(s: Script): Map<String, String> = PluginData.read(context, s)
 
-    /** How much of the phone the database of [s] takes, in bytes: 0 without one. Off the main thread. */
-    fun databaseBytes(s: Script): Long = PluginDb.bytes(context, s.id)
+    /** How much of the phone the database of [s] takes, in bytes, and its data files: 0 without. Off the main thread. */
+    fun databaseBytes(s: Script): Pair<Long, Long> = PluginDb.bytes(context, s.id) to PluginDataFiles.bytes(context, s.id)
 
     /**
      * Clear data on the Stored data page: clears what [s] keeps, and says so with Undo, which puts back

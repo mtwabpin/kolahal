@@ -780,6 +780,8 @@ them, and [Kolahal's plugins](/scripting/library/) have them too.
 | `@shaders <name>[, …]` | The [shaders the plugin brings](#shaders-a-plugin-brings) with it. |
 | `@web <file>[, …]` | The [web files the plugin brings](#web-files-a-plugin-brings) for its page. |
 | `@modules <name>[, …]` | The plugin's [other code files](#several-code-files). |
+| `@data <file>[, …]` | The [data files the plugin brings](/scripting/api/#data-files-and-setup), `.json` or `.jsonl`. They are downloaded when it is set up. |
+| `@setup [<number>]` | The plugin is [set up](/scripting/api/#data-files-and-setup) before its first use. A higher number sets it up again. |
 | `@widget <kind> [<size>]` | The plugin has a [widget](#widgets) for the widgets page, of this kind. The size is the one it starts with. |
 | `@page [<args>]` | The plugin has a [page](/scripting/api/#pages): `gui <name>` runs it with these arguments to open it. |
 | `@share <kind>[, …]` | The plugin takes what you [share with it](#share-with-a-plugin): `text`, `link`, `image`. |
@@ -1011,6 +1013,7 @@ access.
 Plugins run in a separate `:script` process. If an engine crashes, the home screen keeps working.
 
 - A run can take at most **60 seconds** and use at most **64 MB** of memory.
+  - A [setup](/scripting/api/#data-files-and-setup) can take up to 10 minutes.
   - A request with a longer [`timeout`](/scripting/api/#httprequestopts) makes the run longer, so
     the wait fits, up to 120 seconds in all.
   - A [screen of its own](/scripting/api/#ttyscreenspec) goes on after the code, for as long as you leave it
@@ -1353,7 +1356,9 @@ status line show what they showed until its next run. **Undo** puts back what wa
 From the terminal, `plugin data <name>` lists the keys and values, and the size of the database, and `plugin data <name> clear`
 clears them, with **Undo** under the log for a few seconds.
 
-Stored data goes into the [backup file](/guides/backup/) and is deleted with the plugin.
+Stored data goes into the [backup file](/guides/backup/) and is deleted with the plugin. The data a plugin
+[was set up with](/scripting/api/#data-files-and-setup) isn't in the backup. **Stored data** counts it, and **Clear data** takes it away too: the plugin
+has to be set up again.
 
 <span id="getting-scripts-from-others"></span>
 

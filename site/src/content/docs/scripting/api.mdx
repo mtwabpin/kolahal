@@ -115,6 +115,9 @@ each function. A tap on an example copies it, or puts it in the plugin you are e
 | [`db.transaction(fn)`](#dbtransactionfn) | what `fn` returns; keeps all of its changes, or none |
 | [`db.size()`](#dbsize) | the size of the database in bytes |
 | [`db.export(save)`](#dbexportsave) | the database as a file |
+| [`db.load(file, sql, fields)`](#dbloadfile-sql-fields) | how many items it had; adds a [data file](#data-files-and-setup)'s items to a table, in a setup |
+| [`db.read(file)`](#dbreadfile) | the text of a small data file |
+| [`setup.step(text, done?, total?)`](#setupsteptext-done-total) | nothing; says what a setup is doing |
 | [`secrets.get(name)`](#secretsgetname) | string or nil |
 | [`json.encode(v)` / `json.decode(s)`](#jsonencodev--jsondecodes) | Lua only |
 | [`schedule.at(time, opts?)`](#scheduleattime-opts) | nothing; sets one run of this plugin at a time |
@@ -9535,6 +9538,144 @@ log("Saved weight.db", db.size() + " bytes");
 </TabItem>
 </Tabs>
 
+## Data files and setup
+
+A plugin can bring data files, for a list that is too long for its code: a dictionary, birds, recipes. When it is set up,
+Kolahal downloads them and the plugin puts them in a second database, `data`, which its other runs read with `db.query`.
+Only a plugin from Get plugins, a zip or a folder can bring data files.
+
+- `@data words.json, birds.jsonl` names the files, which are in the plugin's `data` folder.
+- `@setup` says that the plugin is set up before its first use. It then runs once with `event.name` `"setup"`.
+- Needs Kolahal 1.28.0. A plugin with either line has `@requires 1.28.0`.
+
+A complete plugin, a small dictionary. Its folder has `words.lua` and `data/words.json`:
+
+```json
+[
+  { "word": "dusk", "meaning": "The time just after sunset" },
+  { "word": "ember", "meaning": "A glowing piece of a fire" }
+]
+```
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+-- @title Words
+-- @command
+-- @usage <word>
+-- @page dusk
+-- @data words.json
+-- @setup
+-- @requires 1.28.0
+if event and event.name == "setup" then
+  db.exec("CREATE TABLE data.words (word TEXT PRIMARY KEY, meaning TEXT)")
+  setup.step("Reading words")
+  db.load("words.json", "INSERT OR REPLACE INTO data.words VALUES (?, ?)", { "word", "meaning" })
+  return
+end
+
+local rows = db.query("SELECT meaning FROM data.words WHERE word = ?", { argline:lower() })
+local meaning = rows[1] and rows[1].meaning or "Not in the list"
+page.show{ title = argline, cards = { { kind = "text", text = meaning } } }
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+// @title Words
+// @command
+// @usage <word>
+// @page dusk
+// @data words.json
+// @setup
+// @requires 1.28.0
+if (event?.name === "setup") {
+  db.exec("CREATE TABLE data.words (word TEXT PRIMARY KEY, meaning TEXT)");
+  setup.step("Reading words");
+  db.load("words.json", "INSERT OR REPLACE INTO data.words VALUES (?, ?)", ["word", "meaning"]);
+  return;
+}
+
+const rows = db.query("SELECT meaning FROM data.words WHERE word = ?", [argline.toLowerCase()]);
+const meaning = rows[0]?.meaning ?? "Not in the list";
+page.show({ title: argline, cards: [{ kind: "text", text: meaning }] });
+```
+</TabItem>
+</Tabs>
+
+**The files.** A name has small letters, digits and `-`, at most 40, and ends in `.json` or `.jsonl`. A `.json` file for
+`db.load` is a list of objects. A `.jsonl` file has one object on each line. At most 20 files, 64 MB each and 256 MB together.
+Kolahal checks each one against the size and the checksum in the plugin list.
+
+**When it is set up.** The first time you open its page. Under 5 MB of downloads the setup starts at once. From 5 MB on, the
+page says how much it downloads and has a **Set up** button. It goes on when you leave the page. Until it is done:
+
+- A command of the plugin only logs that it isn't set up yet, with `gui words` to set it up.
+- Its widget says so too, and a tap opens the page.
+- Its timers and events don't run it.
+
+It is set up again when a data file changes or when the number on the `@setup` line does: `@setup` is 1, so write `@setup 2` when
+only the setup's code changed. After an update this happens by itself, and the plugin goes on with its old data until then. From
+5 MB on, it waits for a network that isn't metered. **Clear data** on the plugin's [Stored data](/scripting/overview/#stored-data) page takes the data away, and the next use of
+its page sets it up again.
+
+**The `data` database**
+
+- Only a setup changes it: `CREATE TABLE data.words …`, `INSERT INTO data.words …`, `CREATE INDEX data.by_meaning ON words (meaning)`.
+  Every other run can only read it, in one query together with the plugin's own tables if it likes.
+- A setup starts with an empty one. It takes the place of the old one when the setup ends without an error. When it fails or is
+  canceled, the old one stays.
+- Tables without `data.` before the name are in the plugin's own [database](#database), as always. They stay when it is set up again.
+- It holds up to 512 MB. It isn't in the [backup file](/guides/backup/): after a restore, the plugin is set up again.
+
+**A setup run** can take up to 10 minutes, with the usual 64 MB of memory. `event.first` is `true` when the plugin was never
+set up on this phone. It can use the rest of the API as any other run.
+
+A plugin with `@data` and no `@setup` line has its files downloaded in the same way, and no setup run. It reads them with `db.read`.
+
+### db.load(file, sql, fields)
+
+Runs one `INSERT` or `REPLACE` for each item of a data file and returns how many items there were. Only in a setup.
+
+- `file` is a name on the `@data` line.
+- `sql` has one `?` for each of `fields`, in the same order.
+- `fields` is a list of the names to take from each item. One that is missing is NULL. A list or an object is stored as JSON text, and true and
+  false as 1 and 0.
+- Kolahal reads the file bit by bit, so a large one fits in the run's memory. One item has at most 4 MB.
+- It keeps the rows a few thousand at a time, so it can't be used inside `db.transaction`.
+- A mistake in the file stops the setup, and the error names its line.
+
+### db.read(file)
+
+Returns the text of a data file, up to 4 MB, in any run. Parse it with `json.decode` or `JSON.parse`.
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+-- @command
+-- @data tips.json
+-- @requires 1.28.0
+local tips = json.decode(db.read("tips.json"))
+log(tips[math.random(#tips)])
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+// @command
+// @data tips.json
+// @requires 1.28.0
+const tips = JSON.parse(db.read("tips.json"));
+log(tips[Math.floor(Math.random() * tips.length)]);
+```
+</TabItem>
+</Tabs>
+
+### setup.step(text, done?, total?)
+
+Says what the setup is doing, on the plugin's page: `setup.step("Reading words", 3, 10)`. Only in a setup.
+
+- `text` is one short line.
+- `done` and `total` are numbers, both or none. With them, the page shows how much is done.
+
 ## Schedule
 
 A plugin can choose when it runs next: 10 minutes before an event starts, or 45 minutes from now.
@@ -11243,6 +11384,8 @@ Other runs:
   A plugin can stay quiet on its timer when nothing changed, and still answer when you type it.
 - A run that a [status line](#statustext-opts) asks for with `refresh` gets `event.name`
   `"refresh"`.
+- The [setup](#data-files-and-setup) of a plugin with an `@setup` line gets `event.name` `"setup"`, and `event.first` is `true` when it was never set
+  up on this phone. Needs Kolahal 1.28.0.
 - A run that a [button](#buttons) under one of the plugin's lines starts gets `event.name`
   `"action"` and `event.label`, the button's label. Its arguments are in `args`.
 - A run that a [tap on the plugin's widget](#taps) starts gets the same, and `event.widget` is

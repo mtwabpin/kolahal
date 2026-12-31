@@ -42,6 +42,7 @@ import com.mtwabpin.kolahal.productivity.StartScheduling
 import com.mtwabpin.kolahal.productivity.TodoStore
 import com.mtwabpin.kolahal.script.LibraryTakeover
 import com.mtwabpin.kolahal.script.LineFollower
+import com.mtwabpin.kolahal.script.PluginDataFiles
 import com.mtwabpin.kolahal.script.PluginDb
 import com.mtwabpin.kolahal.script.PluginShare
 import com.mtwabpin.kolahal.script.PluginUpdates
@@ -259,6 +260,7 @@ class LauncherApp : Application(), Configuration.Provider {
             ShareTargets.sync(this)
             // Databases of plugins that are gone, and those kept for an Undo of an earlier process.
             runCatching { PluginDb.sweep(this) }
+            runCatching { PluginDataFiles.sweep(this) }
             // Unsaved text of plugins that are gone.
             runCatching { EditorTexts.sweep(this) }
             // These must not stop each other, but a failure is logged (once a day): a reminder not set again stays unseen otherwise.

@@ -20,9 +20,9 @@ class ApiAccessTest {
                 "md.escape fmt.bold fmt.italic fmt.underline fmt.strike fmt.mono fmt.code fmt.color fmt.list fmt.table fmt.tag " +
                 "fmt.bar fmt.bars fmt.ranges fmt.stats fmt.plain fmt.clock fmt.day fmt.ago fmt.duration rss.parse json.encode json.decode",
             "has a switch of its own on the plugin's sheet, and no @uses item" to "notify status widget.show widget.clear page.show page.log",
-            "is about the run itself" to "allowed form.error sleep require",
+            "is about the run itself" to "allowed form.error sleep require setup.step",
             "gives the plugin's own values to shaders, or draws a picture for its own cards" to "shader.give shader.redraw shader.picture",
-            "keeps what is the plugin's own" to "store.get store.set db.query db.exec db.batch db.transaction db.size secrets.get",
+            "keeps what is the plugin's own" to "store.get store.set db.query db.exec db.batch db.transaction db.size db.load db.read secrets.get",
             "makes or reads a file of its run; a name in the plugin's folder needs @uses files (ScriptCheck.namedFiles)" to
                 "http.base64 db.export files.zip",
             "tells how the phone is, and nothing you did or wrote" to "device.battery device.network device.vpn",

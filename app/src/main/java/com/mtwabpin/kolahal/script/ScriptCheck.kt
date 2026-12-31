@@ -16,7 +16,8 @@ import com.mtwabpin.kolahal.widgets.WidgetSize
  *   `@on notification com.example/chat`, `@widget graph`, `@icon sunn`, `@connects https://x.com/`,
  *   `@option goal 30 [number 0..20] …`).
  * - a `sleep` of more than it takes, most likely meant as milliseconds (`sleep(300)`),
- * - `@modules` and `require` that don't agree ([modulesIssues]).
+ * - `@modules` and `require` that don't agree ([modulesIssues]),
+ * - calls of a setup without the `@setup` line ([setupIssues]), and `db.load` or `db.read` with a file that isn't on the `@data` line.
  * A plugin's modules are read as its main file is, but for the header, which only the main file has.
  * These are hints, not errors. The script is saved either way.
  */
@@ -30,7 +31,7 @@ object ScriptCheck {
     /** Every `@` line the header may have ([ScriptMeta]). */
     internal val DIRECTIVES = setOf(
         "command", "desc", "usage", "on", "uses", "secret", "option",
-        "title", "author", "version", "tags", "every", "at", "notify", "requires", "widget", "page", "shaders", "web", "modules", "share", "gives", "icon",
+        "title", "author", "version", "tags", "every", "at", "notify", "requires", "widget", "page", "shaders", "web", "modules", "data", "setup", "share", "gives", "icon",
         "connects", "service", "terms", "content",
     )
 
@@ -193,7 +194,17 @@ object ScriptCheck {
     /** `require` where it is called or named, but not a field or a method of that name. */
     private val requireRef = Regex("""(?<![.\w:$])require\b(?!\s*(?::|=(?!=)))""")
     private val ownRequire = Regex("""\b(?:local|let|const|var|function)\s+require\b""")
-    private val requiredName = Regex("""\s*\(?\s*(["'`])([^"'`\\\n]*)\1""")
+    private val textArgument = Regex("""\s*(?:\(\s*(["'`])([^"'`\\\n]*)\1(?=\s*[,)])|(["'`])([^"'`\\\n]*)\3)""")
+
+    /**
+     * The first argument of the call whose name ends at [at] of [code], when it is a plain text. Null for any other, which only
+     * the run knows: a variable, a template with ${…} in it, or a text joined with more.
+     */
+    private fun firstText(code: String, at: Int): String? {
+        val m = textArgument.matchAt(code, at) ?: return null
+        val said = m.groups[2]?.value ?: m.groups[4]?.value ?: return null
+        return said.takeUnless { "\${" in it && m.value.endsWith("`") }
+    }
 
     /** How many `require` calls of one file are read: enough for any plugin, and odd text ends soon. */
     private const val REQUIRES_MAX = 500
@@ -202,7 +213,7 @@ object ScriptCheck {
     private fun requires(code: String, body: String): List<Pair<Int, String?>> =
         if (ownRequire.containsMatchIn(body)) emptyList()
         else requireRef.findAll(body).take(REQUIRES_MAX).map { m ->
-            m.range.first to requiredName.matchAt(code, m.range.last + 1)?.groupValues?.get(2)
+            m.range.first to firstText(code, m.range.last + 1)
         }.toList()
 
     /** `sleep` with a plain number, its first group (also `1_500`, `1e3` and `.3`): the only call whose length can be told from the code. */
@@ -343,6 +354,21 @@ object ScriptCheck {
                         ?.let { out += Issue(i + 1, "@modules $it isn't a module's name: small letters, digits and -, at most 40, without its ending") }
                 }
 
+                "data" -> {
+                    val names = ScriptMeta.usesNames(rest)
+                    val files = names.filter(PluginDataFiles::isData)
+                    // Below the header, a shader in a string may have an `@data` line of its own.
+                    if (i >= ScriptMeta.headerSize(lines)) {
+                        if (files.isNotEmpty()) out += Issue(i + 1, "@data counts only at the top, above the code")
+                    } else if (names.isEmpty()) out += Issue(i + 1, "@data needs the names of its data files, such as words.json, birds.jsonl")
+                    else if (files.size < names.size) out += Issue(
+                        i + 1, "@data ${names.first { it !in files }} isn't a data file's name: small letters, digits and -, at most 40, then .json or .jsonl"
+                    )
+                }
+
+                "setup" -> if (i >= ScriptMeta.headerSize(lines)) out += Issue(i + 1, "@setup counts only at the top, above the code")
+                else if (ScriptMeta.setupNumber(rest) == null) out += Issue(i + 1, "@setup ${rest.trim()} isn't a number: @setup, or @setup 2 to set it up again")
+
                 "gives" -> ScriptMeta.usesNames(rest).firstOrNull { !ShaderValues.NAME.matches(it) }
                     ?.let { out += Issue(i + 1, "@gives $it isn't a name: small letters, digits, - and _, at most 20") }
 
@@ -377,7 +403,12 @@ object ScriptCheck {
             )
         }
 
+        ScriptMeta.dataNames(code).takeIf { it.size > PluginDataFiles.MAX_FILES }?.let { names ->
+            out += Issue(lines.indexOfFirst { directive.find(it)?.groupValues?.get(2) == "data" } + 1, "@data names ${names.size} files: at most ${PluginDataFiles.MAX_FILES}")
+        }
         out += modulesIssues(code, lang, modules)
+        out += setupIssues(code, code, lang, file = null)
+        for ((file, text) in modules.orEmpty()) if (text != null) out += setupIssues(code, text, lang, file)
         val uses = ScriptMeta.uses(code)
         out += codeIssues(code, lang, uses, file = null)
         val inModules = modules.orEmpty().flatMap { (file, text) ->
@@ -385,6 +416,33 @@ object ScriptCheck {
             else (headerIssues(file, text) + codeIssues(text, lang, uses, file) + out.filter { it.file == file }).distinct().sortedBy { it.line }
         }
         return out.filter { it.file == null }.distinct().sortedBy { it.line } + inModules
+    }
+
+    private val setupCall = Regex("""(?<![.\w])(db\s*\.\s*load|setup\s*\.\s*step)\b""")
+    private val dataCall = Regex("""(?<![.\w])db\s*\.\s*(load|read)\b""")
+
+    /** A table of the plugin's own by the name of one of ours, which has the functions it likes. */
+    private fun hasOwn(body: String, space: String) = Regex("""(?<![.\w])$space\s*=[^=]""").containsMatchIn(body)
+
+    /**
+     * What the setup calls in [code], the main file [main] or its module [file], need of the main file's header: the `@setup`
+     * line, and each data file on the `@data` line. kolahal-scripts' tools/rules.mjs says the same.
+     */
+    private fun setupIssues(main: String, code: String, lang: ScriptLang, file: String?): List<Issue> {
+        val out = ArrayList<Issue>()
+        val body = CodeText.codeOnly(code, lang)
+        val mark = if (lang == ScriptLang.LUA) "--" else "//"
+        val own = listOf("db", "setup").filterTo(HashSet()) { hasOwn(body, it) }
+        if (ScriptMeta.setup(main) == null) setupCall.findAll(body)
+            .firstOrNull { it.value.substringBefore('.').trim() !in own }
+            ?.let { out += Issue(lineAt(body, it.range.first), "${it.value.replace(Regex("\\s"), "")} needs a `$mark @setup` line", file) }
+        if ("db" in own) return out
+        val named = ScriptMeta.data(main)
+        for (hit in dataCall.findAll(body).take(REQUIRES_MAX)) {
+            val name = firstText(code, hit.range.last + 1) ?: continue
+            if (name !in named) out += Issue(lineAt(body, hit.range.first), "db.${hit.groupValues[1]}: '$name' isn't on the @data line", file)
+        }
+        return out
     }
 
     /** Whether [code] has a line of a plugin's header. */

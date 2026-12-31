@@ -16,6 +16,7 @@ import android.database.sqlite.SQLiteException
 import android.database.sqlite.SQLiteFullException
 import android.database.sqlite.SQLiteOutOfMemoryException
 import android.database.sqlite.SQLiteProgram
+import android.database.sqlite.SQLiteStatement
 import android.os.CancellationSignal
 import android.os.OperationCanceledException
 import java.io.File
@@ -28,6 +29,9 @@ import java.util.concurrent.ThreadFactory
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 
+/** A plugin's data database for one run: its [file], there or not, and whether the run is a setup, which [writes] it. */
+internal class RunData(val file: File, val writes: Boolean)
+
 /**
  * One run's use of its plugin's database ([PluginDb]): `db.query`, `db.exec`, `db.batch` and `db.transaction`.
  * - Every statement passes [SqlCheck] first, and SQLite gets what that gives back, never the plugin's own text.
@@ -36,12 +40,26 @@ import java.util.concurrent.TimeoutException
  * - The file is made at the first statement that writes. Until then a plugin reads an empty database in memory.
  * - The connection is closed when no call follows for a moment, and at once when home waits for the file ([DbGate]). So
  *   each run has one of its own, and a run that waits for a web site keeps nobody from a backup.
+ * - A plugin with data files or a setup has a second database, attached as `data` ([RunData], [PluginDataFiles]). Android has more
+ *   than one connection to a database in WAL mode, and attaches to one of them, so the plugin's own is in SQLite's older mode
+ *   then. The connection of a plugin that has no database of its own yet is to an empty one in memory.
  * - A statement still going when the run's time is up is stopped, so the process needn't be killed for it.
  *
  * [id]: the plugin, or [PluginDb.PROMPT]. [exists]: whether the plugin is still there. [remaining]: the time left in the
- * run, which throws when there is none.
+ * run, which throws when there is none. [data]: its data database, or null for a plugin that has none.
  */
-internal class RunDb(private val context: Context, private val id: Long, private val exists: () -> Boolean, private val remaining: () -> Long) {
+internal class RunDb(
+    private val context: Context,
+    private val id: Long,
+    private val exists: () -> Boolean,
+    private val remaining: () -> Long,
+    private val data: RunData? = null,
+) {
+    private val access = when {
+        data == null -> SqlCheck.Data.NONE
+        data.writes -> SqlCheck.Data.WRITE
+        else -> SqlCheck.Data.READ
+    }
     private val file: File get() = PluginDb.file(context, id)
 
     @Volatile
@@ -58,6 +76,12 @@ internal class RunDb(private val context: Context, private val id: Long, private
 
     /** Whether the open connection has the database's largest size ([beginWrite]). */
     private var limited = false
+
+    /** Whether the open connection is to the empty database in memory, with `data` beside it. */
+    private var inMemory = false
+
+    /** Whether the statement at hand changes `data`: a full database is that one then. */
+    private var changesData = false
 
     /** What the plugin set with `PRAGMA foreign_keys`, for each connection of the run. */
     private var foreignKeys = false
@@ -84,7 +108,7 @@ internal class RunDb(private val context: Context, private val id: Long, private
      * missing at the end are NULL ([values]).
      */
     fun query(sql: String, params: List<Any?>, pad: Boolean): List<Map<String, Any?>> {
-        val statement = SqlCheck.statement(sql, inTransaction)
+        val statement = SqlCheck.statement(sql, inTransaction, access)
         if (statement.kind != SqlCheck.Kind.READ && !statement.returning) throw IllegalArgumentException("db.query takes a statement that gives rows\nUse db.exec for this one")
         val values = values(params, statement.params, pad)
         return call {
@@ -92,7 +116,7 @@ internal class RunDb(private val context: Context, private val id: Long, private
                 val db = open(create = false)
                 if (db != null) rows(db, statement, values)
                 else PluginDb.openEmpty().use { rows(it, statement, values) }
-            } else change { rows(it, statement, values) }
+            } else change(statement) { rows(it, statement, values) }
         }
     }
 
@@ -101,7 +125,7 @@ internal class RunDb(private val context: Context, private val id: Long, private
 
     /** `db.exec`: runs a statement that changes something. */
     fun exec(sql: String, params: List<Any?>, pad: Boolean): Done {
-        val statement = SqlCheck.statement(sql, inTransaction)
+        val statement = SqlCheck.statement(sql, inTransaction, access)
         if (statement.kind == SqlCheck.Kind.READ || statement.returning) throw IllegalArgumentException("db.exec gives no rows\nUse db.query for this statement")
         val values = values(params, statement.params, pad)
         return call {
@@ -112,14 +136,14 @@ internal class RunDb(private val context: Context, private val id: Long, private
                     db?.setForeignKeyConstraintsEnabled(foreignKeys)
                     Done(0, null)
                 }
-                SqlCheck.Kind.OTHER -> change {
+                SqlCheck.Kind.OTHER -> change(statement) {
                     // CREATE TABLE IF NOT EXISTS, which many plugins begin with, mostly changes nothing.
                     val before = schema(it)
                     rows(it, statement, values)
                     if (schema(it) != before) changed++
                     Done(0, null)
                 }
-                else -> change { db ->
+                else -> change(statement) { db ->
                     rows(db, statement, values)
                     // On the same connection and before the commit, so these are of this statement.
                     cursor(db, "SELECT changes(), last_insert_rowid()", emptyList()).use { c ->
@@ -137,7 +161,7 @@ internal class RunDb(private val context: Context, private val id: Long, private
      * `db.transaction`, a batch that fails undoes that transaction.
      */
     fun batch(sql: String, rows: List<List<Any?>>, pad: Boolean): Long {
-        val statement = SqlCheck.statement(sql, inTransaction)
+        val statement = SqlCheck.statement(sql, inTransaction, access)
         if (statement.kind != SqlCheck.Kind.CHANGE || statement.returning) {
             throw IllegalArgumentException("db.batch takes INSERT, REPLACE, UPDATE or DELETE\nWithout RETURNING")
         }
@@ -151,7 +175,7 @@ internal class RunDb(private val context: Context, private val id: Long, private
         }
         if (all.isEmpty()) return 0
         return call {
-            change(whole = true) { db ->
+            change(statement, whole = true) { db ->
                 db.compileStatement("SELECT changes()").use { changes ->
                     all.sumOf { row ->
                         // Android's own way to run a change can't be stopped, and one row may take forever.
@@ -163,11 +187,70 @@ internal class RunDb(private val context: Context, private val id: Long, private
         }
     }
 
+    /**
+     * `db.load`: runs one INSERT for each item that [items] gives, with the item's values. Returns how many there were.
+     * - In transactions of [LOAD_ROWS] rows, as a file may have more than one can hold in memory. So it isn't undone when it
+     *   fails: a setup builds `data` anew each time, and a failed one leaves the old in place.
+     * - An INSERT of plain values runs in Android's quicker way, which can't be stopped but takes no time. One that reads
+     *   other rows can.
+     */
+    fun load(sql: String, fields: Int, items: ((List<Any?>) -> Unit) -> Long): Long {
+        if (inTransaction) throw IllegalStateException("db.load can't be used inside db.transaction\nIt has transactions of its own")
+        val statement = SqlCheck.statement(sql, false, access)
+        if (statement.kind != SqlCheck.Kind.CHANGE || !statement.inserts || statement.returning) {
+            throw IllegalArgumentException("db.load takes one INSERT or REPLACE\nWithout RETURNING")
+        }
+        if (statement.params != fields) throw IllegalArgumentException(
+            "The SQL has ${statement.params} ${if (statement.params == 1) "?" else "? marks"}, and db.load got $fields ${if (fields == 1) "field" else "fields"}"
+        )
+        return call {
+            var insert: SQLiteStatement? = null
+            var db: SQLiteDatabase? = null
+            var rows = 0
+            fun end(open: SQLiteDatabase) {
+                insert?.close()
+                insert = null
+                open.setTransactionSuccessful()
+                open.endTransaction()
+                db = null
+                rows = 0
+            }
+            try {
+                val count = items { item ->
+                    signal?.throwIfCanceled()
+                    val open = db ?: begun(statement).also { db = it }
+                    val values = item.map { value(it) }
+                    if (statement.selects) cursor(open, statement.sql, values).use { it.count }
+                    else (insert ?: open.compileStatement(statement.sql).also { insert = it }).let {
+                        it.clearBindings()
+                        bind(it, values)
+                        it.executeUpdateDelete()
+                    }
+                    if (++rows == LOAD_ROWS) end(open)
+                }
+                db?.let(::end)
+                count
+            } catch (e: Throwable) {
+                runCatching { insert?.close() }
+                // The rows of the last part go. Whatever state SQLite is in, the next call has a connection of its own.
+                if (db != null) disconnect()
+                throw e
+            }
+        }
+    }
+
+    /** The database for the change [statement], in a transaction of its own that has just begun. */
+    private fun begun(statement: SqlCheck.Statement): SQLiteDatabase {
+        changesData = statement.onlyData
+        return open(create = !statement.onlyData)!!.also(::beginWrite)
+    }
+
     /** `db.transaction`: the engines run the plugin's function between these ([LuaEngine], [JsEngine]). */
     fun begin() {
         if (inTransaction) throw IllegalStateException("db.transaction can't be used inside another one")
         call {
             beginWrite(open(create = true)!!)
+            changesData = false
             undone = null
             inTransaction = true
         }
@@ -273,6 +356,8 @@ internal class RunDb(private val context: Context, private val id: Long, private
     /** The database, opened if it isn't. Null when there is no file and [create] is false. */
     private fun open(create: Boolean): SQLiteDatabase? {
         if (inTransaction) undone?.let { throw IllegalStateException(it) }
+        // A plugin that had no database gets one now, in place of the empty one in memory.
+        if (create && inMemory) disconnect()
         db?.let { return it }
         if (!DbGate.enter(context, id, minOf(remaining(), ENTER_MS))) throw IllegalStateException("The database is in use\nKolahal is copying or restoring it")
         var opened: SQLiteDatabase? = null
@@ -280,16 +365,39 @@ internal class RunDb(private val context: Context, private val id: Long, private
             // The next plugin may get the id of a deleted one, so nothing is made for a plugin that is gone.
             if (id != PluginDb.PROMPT && !exists()) throw IllegalStateException("This plugin was deleted")
             if (PluginDb.gone(context, id)) throw IllegalStateException("The database is in use\nTry again in a moment")
-            if (!create && !file.exists()) return null
-            opened = PluginDb.open(file)
+            if (data == null) {
+                if (!create && !file.exists()) return null
+                opened = PluginDb.open(file)
+            } else {
+                inMemory = !create && !file.exists()
+                opened = if (inMemory) PluginDb.openEmpty() else PluginDb.open(file, OLD_JOURNAL)
+                // SQLite writes nothing to a new file until something is in it. An empty file would be no database, for a backup too.
+                if (!inMemory && file.length() == 0L) opened.execSQL("PRAGMA user_version = 0")
+                attach(opened, data)
+            }
             if (foreignKeys) opened.setForeignKeyConstraintsEnabled(true)
             db = opened
             return opened
         } finally {
             if (db == null) {
                 opened?.let { runCatching { it.close() } }
+                inMemory = false
                 DbGate.leave(id)
             }
+        }
+    }
+
+    /**
+     * Attaches the data database to [db], as `data`. Before the first setup there is none, and a query of one of its tables says
+     * that the table isn't there. A setup's own is thrown away if it fails or the process ends, so its journal is in memory and
+     * nothing waits for the disk ([PluginDataFiles.finish] does).
+     */
+    private fun attach(db: SQLiteDatabase, data: RunData) {
+        val there = data.writes || data.file.exists()
+        if (data.writes) data.file.parentFile?.mkdirs()
+        db.execSQL("ATTACH DATABASE ? AS data", arrayOf(if (there) data.file.path else ":memory:"))
+        if (data.writes) for (setting in listOf("journal_mode = MEMORY", "synchronous = OFF")) {
+            db.rawQuery("PRAGMA data.$setting", null).use { it.moveToFirst() }
         }
     }
 
@@ -308,7 +416,11 @@ internal class RunDb(private val context: Context, private val id: Long, private
         }
         if (limited) return
         try {
-            db.setMaximumSize(PluginDb.MAX_BYTES)
+            if (!inMemory) db.setMaximumSize(PluginDb.MAX_BYTES)
+            if (data?.writes == true) {
+                val page = one(db, "PRAGMA data.page_size")
+                one(db, "PRAGMA data.max_page_count = ${PluginDataFiles.MAX_DB / page}")
+            }
             limited = true
         } finally {
             if (!limited) db.endTransaction()
@@ -317,6 +429,7 @@ internal class RunDb(private val context: Context, private val id: Long, private
 
     private fun disconnect() {
         limited = false
+        inMemory = false
         changed = 0
         window?.close()
         window = null
@@ -346,8 +459,10 @@ internal class RunDb(private val context: Context, private val id: Long, private
      *   too, and Android isn't told. After those ([undoes]) the transaction is over, and every call in it says so. With
      *   [whole], any failure is one: what [block] did before it can't be taken back alone.
      */
-    private fun <T> change(whole: Boolean = false, block: (SQLiteDatabase) -> T): T {
-        val db = open(create = true)!!
+    private fun <T> change(statement: SqlCheck.Statement, whole: Boolean = false, block: (SQLiteDatabase) -> T): T {
+        changesData = statement.onlyData
+        // One that only changes `data` makes no database of the plugin's own.
+        val db = open(create = !statement.onlyData)!!
         if (inTransaction) return try {
             block(db)
         } catch (e: Throwable) {
@@ -426,7 +541,11 @@ internal class RunDb(private val context: Context, private val id: Long, private
         }
 
     /** The number that SQLite counts up each time a table, an index, a view or a trigger is made, changed or dropped. */
-    private fun schema(db: SQLiteDatabase): Long = cursor(db, "PRAGMA schema_version", emptyList()).use { c ->
+    private fun schema(db: SQLiteDatabase): Long =
+        one(db, "PRAGMA main.schema_version") + if (data?.writes == true) one(db, "PRAGMA data.schema_version") else 0
+
+    /** The one number that [sql] gives. */
+    private fun one(db: SQLiteDatabase, sql: String): Long = cursor(db, sql, emptyList()).use { c ->
         c.moveToFirst()
         c.getLong(0)
     }
@@ -465,7 +584,7 @@ internal class RunDb(private val context: Context, private val id: Long, private
     private fun told(e: RuntimeException): RuntimeException = when (e) {
         is OperationCanceledException -> IllegalStateException(if (closed) OVER else "The statement took too long")
         is SQLiteBlobTooBigException -> IllegalStateException(ROW, e)
-        is SQLiteException -> IllegalStateException(PluginDb.words(e, file), e)
+        is SQLiteException -> IllegalStateException(PluginDb.words(e, file, changesData).let { if (data == null) it else it.replace(data.file.path, "the data") }, e)
         is IllegalStateException, is IllegalArgumentException -> e
         // Android's own, when it has no memory for a window.
         else -> IllegalStateException(PluginDb.plain(e.message, file.path), e)
@@ -476,6 +595,12 @@ internal class RunDb(private val context: Context, private val id: Long, private
         const val MAX_ROWS = 10_000
         private const val MAX_MB = 8
         private const val WINDOW = MAX_MB * 1024L * 1024
+
+        /** How many rows `db.load` adds in one transaction. */
+        private const val LOAD_ROWS = 5_000
+
+        /** SQLite's older way to keep a change whole, for a database with another one attached: Android has one connection then. */
+        private const val OLD_JOURNAL = "TRUNCATE"
 
         /** How long the connection stays open for a next call. */
         private const val IDLE_MS = 300L

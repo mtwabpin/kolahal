@@ -43,12 +43,13 @@ object ScriptScheduler {
 
     private fun uniqueName(id: Long) = "script-$id"
 
-    /** Schedules or cancels the interval and daily runs for [script], and those it set for itself, based on its settings. */
+    /** Schedules or cancels the interval and daily runs for [script], and those it set for itself, based on its settings. Starts its setup when an update made it due. */
     fun sync(context: Context, script: Script) {
         val wm = WorkManager.getInstance(context)
         syncDaily(context, script)
         syncInterval(context, wm, script)
         PlannedRuns.sync(context, script)
+        PluginSetups.sync(context, script)
     }
 
     private fun syncInterval(context: Context, wm: WorkManager, script: Script) {
@@ -224,6 +225,7 @@ object ScriptScheduler {
             com.mtwabpin.kolahal.data.Quietly.run(context, "Scheduling ${s.name}") {
                 syncDaily(context, s)
                 syncInterval(context, wm, s)
+                PluginSetups.sync(context, s)
             }
         }
         // Not in the loop: its table is read once, and few scripts are in it.
@@ -242,6 +244,7 @@ object ScriptScheduler {
             prefs.edit { remove(dailyKey(scriptId)) }
         }
         PlannedRuns.forget(context, scriptId)
+        PluginSetups.cancel(context, scriptId)
     }
 
     /**
@@ -640,7 +643,7 @@ object ScriptScheduler {
         LogRepository.get(context).currentCause?.let { putLong(ScriptWorker.KEY_FROM, it) }
     }
 
-    private fun remoteData(context: Context, block: Data.Builder.() -> Unit): Data =
+    internal fun remoteData(context: Context, block: Data.Builder.() -> Unit): Data =
         Data.Builder()
             .putString(RemoteListenableWorker.ARGUMENT_PACKAGE_NAME, context.packageName)
             .putString(

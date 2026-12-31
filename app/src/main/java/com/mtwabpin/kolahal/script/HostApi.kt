@@ -77,6 +77,7 @@ import kotlin.time.Duration.Companion.milliseconds
  *   termux.run(line, opts)      -> { stdout, stderr, code }: a command line run in Termux ([termuxRun])
  *   http.base64(file)           -> a mark for a request's body, where the file goes as Base64 ([httpBase64])
  *   db.query(sql, params) / db.exec(sql, params) / db.batch(sql, rows) / db.transaction(fn) / db.size() / db.export(save)
+ *   db.load(file, sql, fields) / setup.step(text, done, total) — in a setup (@setup); db.read(file) — a data file (@data)
  *                               -> this script's own SQLite database ([RunDb])
  *   backup.text()               -> the whole backup as JSON text, once a run ([backupText])
  *   backup.zip() / backup.files() -> the backup with the plugins' databases, as a zip or as its files ([backupZip])
@@ -133,6 +134,10 @@ class HostApi(
     internal val sample: Boolean = false,
     /** Set for a run as the screensaver ([ScriptWorker.KEY_SAVER]): home knows its screen by this, and the run logs nothing. */
     private val saver: String? = null,
+    /** The names on its `@data` line, for a plugin that is set up ([PluginSetup]): it has the `data` database then. Null for any other. */
+    private val dataNames: List<String>? = null,
+    /** Set for a setup run ([SetupRun]), to what `setup.step` says: only such a run writes to `data`. */
+    private val setup: SetupSteps? = null,
 ) {
     class Secrets(val declared: List<ScriptMeta.Secret>, val values: Map<String, String>)
 
@@ -282,7 +287,12 @@ class HostApi(
 
     /** This run's use of its plugin's own database ([RunDb]). Code typed at the prompt has one for all of it, as it has a store. */
     private val dbId = scriptId ?: PluginDb.PROMPT
-    private val runDb = RunDb(context, dbId, exists = { ScriptRepository.get(context).accessOf(dbId) != null }, remaining = ::remainingMs)
+    private val runDb = RunDb(
+        context, dbId, exists = { ScriptRepository.get(context).accessOf(dbId) != null }, remaining = ::remainingMs,
+        data = dataNames?.let {
+            if (setup != null) RunData(PluginDataFiles.building(context, dbId), writes = true) else RunData(PluginDataFiles.database(context, dbId), writes = false)
+        },
+    )
 
     /** The requests under way that save or send a file. They may take as long as the run, so its end stops them. */
     private val fileCalls: MutableSet<okhttp3.Call> = ConcurrentHashMap.newKeySet()
@@ -1129,6 +1139,50 @@ class HostApi(
             runDb.commit()
         }
         else -> runDb.rollback()
+    }
+
+    /**
+     * `db.load(file, sql, fields)`: runs [sql], one INSERT, for each item of the data file [name], with the values of its
+     * [fields]. Only in a setup. Returns how many items there were. The file is read bit by bit ([DataItems]).
+     */
+    fun dbLoad(name: String, sql: String, fields: List<*>?): Long {
+        live()
+        if (setup == null) throw IllegalStateException("db.load only works in a setup\nThe plugin needs a line @setup, and event.name is \"setup\" then")
+        val names = fields?.map { (it as? String)?.takeIf(String::isNotBlank) }
+        require(!names.isNullOrEmpty() && null !in names) { "db.load takes the names of the fields as its third argument, a list" }
+        noSecrets("db.load", sql, null)
+        val file = PluginDataFiles.find(context, dbId, dataName("db.load", name), setup = true) ?: throw IllegalStateException("$name isn't on this phone")
+        flush() // show what was logged before the wait
+        var count = 0
+        return runDb.load(sql, names.size) { take ->
+            DataItems.read(name, PluginDataFiles.file(context, dbId, file).inputStream(), names.filterNotNull()) { item ->
+                if (++count % 256 == 0) goesOn()
+                take(item)
+            }
+        }
+    }
+
+    /** `db.read(file)`: the text of the data file [name], in any run ([PluginDataFiles.read]). */
+    fun dbRead(name: String): String {
+        live()
+        return PluginDataFiles.read(context, dbId, dataName("db.read", name), setup = setup != null)
+    }
+
+    /** [name] when it is on the plugin's `@data` line. */
+    private fun dataName(call: String, name: String): String {
+        require(dataNames?.contains(name) == true) {
+            "$call: '$name' isn't on the @data line" + (dataNames?.takeIf { it.isNotEmpty() }?.let { "\nIt has: ${it.joinToString(", ")}" } ?: "")
+        }
+        return name
+    }
+
+    /** `setup.step(text, done?, total?)`: what the setup is at, for the plugin's page. [text] is one short line, as a status is. */
+    fun setupStep(text: String?, done: Any?, total: Any?) {
+        live()
+        val to = setup ?: throw IllegalStateException("setup.step only works in a setup\nThe plugin needs a line @setup, and event.name is \"setup\" then")
+        val line = text?.let { StyledText.plain(redact(it)).lines().firstOrNull(String::isNotBlank) }?.trim()?.takeWhole(ScriptRepository.STATUS_MAX)
+        require(!line.isNullOrEmpty()) { "setup.step needs a text, such as setup.step(\"Reading words\", 3, 10)" }
+        to.say(SetupStep.of(line, done, total))
     }
 
     /** `db.size()`: what its database takes on the phone, in bytes. */

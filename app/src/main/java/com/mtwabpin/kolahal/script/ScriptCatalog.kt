@@ -63,6 +63,8 @@ class ScriptCatalog(private val context: Context) {
         val web: List<PackFile> = emptyList(),
         /** Its modules, as its `@modules` line names them. */
         val modules: List<PackFile> = emptyList(),
+        /** The data files its setup downloads, as its `@data` line names them ([PluginDataFiles]). They aren't among [files]: those are installed with it. */
+        val data: List<PackFile> = emptyList(),
         /** Its pictures, in their order. They are no part of [files] nor of [stamp]: another picture is no update. */
         val pictures: List<CatalogPicture> = emptyList(),
     ) : ScriptSources.Listed {
@@ -74,10 +76,10 @@ class ScriptCatalog(private val context: Context) {
 
         /**
          * Tells this version from another: the file's SHA-256, or with files it brings, one hash of the file's and of
-         * each of theirs. What was installed is recorded with it, so a changed shader alone is an update.
+         * each of theirs, its data files' too. What was installed is recorded with it, so a changed shader alone is an update.
          */
-        val stamp: String = if (files.isEmpty()) sha256 else sha256Hex(
-            (listOf(sha256) + files.sortedBy { it.name }.map { "${it.name} ${it.sha256}" }).joinToString("\n").toByteArray()
+        val stamp: String = if (files.isEmpty() && data.isEmpty()) sha256 else sha256Hex(
+            (listOf(sha256) + (files + data).sortedBy { it.name }.map { "${it.name} ${it.sha256}" }).joinToString("\n").toByteArray()
         )
     }
 
@@ -315,6 +317,7 @@ class ScriptCatalog(private val context: Context) {
                 // They are in the script's own language, so that one name is one file.
                 val modules = packFiles(name, "modules", m["modules"])
                     ?.takeIf { files -> files.all { it.name.endsWith(".${lang.ext}") } } ?: return@mapNotNull null
+                val data = dataFiles(name, m["data"]) ?: return@mapNotNull null
                 Entry(
                     name = name,
                     lang = lang,
@@ -337,6 +340,7 @@ class ScriptCatalog(private val context: Context) {
                     shaders = shaders,
                     web = web,
                     modules = modules,
+                    data = data,
                     pictures = CatalogPicture.read(name, m["pictures"]),
                 )
             }.distinctBy { it.name }
@@ -358,6 +362,9 @@ class ScriptCatalog(private val context: Context) {
 
     /** Downloads every file that [e] brings: the text of each, by name. */
     fun downloadFiles(e: Entry): Map<String, String> = e.files.associate { it.name to download(e, it) }
+
+    /** The data files of [e] as the phone keeps them, each with the address its setup downloads it from. */
+    internal fun dataFiles(e: Entry): List<DataFile> = e.data.map { DataFile(it.name, it.size, it.sha256, address(e, it.path)) }
 
     /**
      * Downloads the file of [e] at [path] in its source, at most [max] bytes, and checks it against
@@ -434,7 +441,8 @@ class ScriptCatalog(private val context: Context) {
         val modules = PluginModules.named(code, e.lang)
         val brings = (ScriptMeta.shaders(code) + ScriptMeta.web(code) + modules).toSet()
         // The internet is left out: a list that an older tool made doesn't know the name. The sheet and `plugin get` ask by the file.
-        if (uses - ScriptAccess.INTERNET != e.uses.toSet() - ScriptAccess.INTERNET || brings != e.files.map { it.name }.toSet() || brings != files.keys)
+        if (uses - ScriptAccess.INTERNET != e.uses.toSet() - ScriptAccess.INTERNET || brings != e.files.map { it.name }.toSet() || brings != files.keys ||
+            ScriptMeta.data(code).toSet() != e.data.map { it.name }.toSet())
             throw IllegalStateException("${e.name} doesn't match the plugin list; refresh it and try again")
         if (ScriptMeta.needsNewer(
                 code,
@@ -468,6 +476,8 @@ class ScriptCatalog(private val context: Context) {
             existing
         }
         return repo.byId(script.id)!!.also {
+            // Its setup downloads them. Before the timers are set, which starts the setup that an update needs.
+            PluginDataFiles.want(context, it.id, dataFiles(e))
             ScriptScheduler.sync(context, it)
             // A script left off asks for its secrets when it is switched on.
             if (it.enabled) ScriptAccess.askForSecrets(context, it)
@@ -747,6 +757,22 @@ class ScriptCatalog(private val context: Context) {
             }
             val sizes = files.associate { it.name to it.size }
             return files.takeIf { sizes.size == it.size && PluginPack.fits(sizes) }
+        }
+
+        /** The data files of the script [plugin]'s entry in a list ([list]), as [packFiles] reads the others: they are in its `data` folder. */
+        internal fun dataFiles(plugin: String, list: Any?): List<PackFile>? {
+            if (list == null) return emptyList()
+            val files = (list as? List<*> ?: return null).map { item ->
+                val m = item as? Map<*, *> ?: return null
+                val name = m["name"]?.toString()?.takeIf(PluginDataFiles::isData) ?: return null
+                val size = (m["size"] as? Number)?.toLong() ?: return null
+                val sha = m["sha256"]?.toString()?.lowercase()?.takeIf(SHA::matches) ?: return null
+                val path = "scripts/$plugin/${PluginDataFiles.DATA_FILES}$name"
+                if (m["path"] != path) return null
+                PackFile(name, path, size, sha)
+            }
+            val sizes = files.associate { it.name to it.size }
+            return files.takeIf { sizes.size == it.size && PluginDataFiles.fits(sizes) }
         }
 
         /**

@@ -39,6 +39,8 @@ class ScriptNotesTest {
     @Test
     fun aWidgetSwitchedOffSaysSo() {
         assertEquals(CardNote.WIDGET_OFF, scriptNote(read = true, script = weather.copy(widgetOn = false)))
+        assertEquals(CardNote.NOT_SET_UP, scriptNote(read = true, script = weather.copy(notSetUp = true)))
+        assertEquals(CardNote.OFF, scriptNote(read = true, script = weather.copy(enabled = false, notSetUp = true)))
         assertEquals(CardNote.OFF, scriptNote(read = true, script = weather.copy(enabled = false, widgetOn = false)))
         assertEquals(CardNote.NO_WIDGET, scriptNote(read = true, script = weather.copy(widget = null, widgetOn = false)))
     }

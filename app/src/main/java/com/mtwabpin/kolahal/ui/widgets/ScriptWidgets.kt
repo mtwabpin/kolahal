@@ -241,6 +241,9 @@ internal enum class CardNote {
     /** The card's script is switched off. */
     OFF,
 
+    /** The script has to be set up before it runs ([com.mtwabpin.kolahal.script.PluginSetups]). */
+    NOT_SET_UP,
+
     /** The script is on, and its widget is switched off ([com.mtwabpin.kolahal.script.PluginParts]). */
     WIDGET_OFF,
 
@@ -255,6 +258,7 @@ internal enum class CardNote {
  * - A null [script] means that no script has the name.
  * - A script without its `@widget` line can't fill a widget.
  * - A script whose widget you switched off ([com.mtwabpin.kolahal.script.PluginParts]) leaves its cards placed, saying so.
+ * - A script that was never set up runs nothing before that.
  * Such a card asks for no runs: they would do nothing. A tap on it leads to where it is put right ([noteTap]).
  */
 internal fun scriptNote(read: Boolean, script: WidgetScript?): CardNote? = when {
@@ -263,6 +267,7 @@ internal fun scriptNote(read: Boolean, script: WidgetScript?): CardNote? = when 
     !script.enabled -> CardNote.OFF
     script.widget == null -> CardNote.NO_WIDGET
     !script.widgetOn -> CardNote.WIDGET_OFF
+    script.notSetUp -> CardNote.NOT_SET_UP
     else -> null
 }
 
@@ -1172,6 +1177,7 @@ private fun CardBody(
         CardNote.REMOVED -> NoteLine(WidgetWords.REMOVED, small)
         CardNote.OFF -> NoteLine(WidgetWords.OFF, small)
         CardNote.WIDGET_OFF -> NoteLine(WidgetWords.WIDGET_OFF, small)
+        CardNote.NOT_SET_UP -> NoteLine(WidgetWords.NOT_SET_UP, small)
         CardNote.NO_WIDGET -> NoteLine(WidgetWords.NO_WIDGET, small)
         null -> if (spec != null) KindBody(spec, box, onTap, stamp)
 
@@ -1215,17 +1221,28 @@ private val NO_TAP = WidgetTap()
  *   opens the screen where the widget is removed.
  * - The script or its widget is off, or it has no `@widget` line: a tap opens the Scripts screen,
  *   where it is switched on or edited.
+ * - The script isn't set up yet: a tap opens its page, which does that. [key] is the widget's.
  */
-private fun noteTap(note: CardNote, actions: WidgetCardActions): () -> Unit =
-    if (note == CardNote.REMOVED) {
+private fun noteTap(note: CardNote, key: String, actions: WidgetCardActions): () -> Unit = when (note) {
+    CardNote.REMOVED -> {
         { actions.longPress() }
-    } else {
-        { actions.openScripts() }
     }
 
+    CardNote.NOT_SET_UP -> {
+        { WidgetRef.parse(key)?.let { actions.setUp(it.script) } }
+    }
+
+    else -> {
+        { actions.openScripts() }
+    }
+}
+
 /** What a screen reader says [noteTap] does. */
-private fun noteTapLabel(note: CardNote): String =
-    if (note == CardNote.REMOVED) "arrange widgets" else "open plugins"
+private fun noteTapLabel(note: CardNote): String = when (note) {
+    CardNote.REMOVED -> "arrange widgets"
+    CardNote.NOT_SET_UP -> "set it up"
+    else -> "open plugins"
+}
 
 /**
  * How long a card with nothing stored shows the loading shape. After that it says "Not loaded yet",
@@ -1515,6 +1532,7 @@ private fun ScriptWidget(
             note == CardNote.REMOVED -> "$title: ${WidgetWords.REMOVED}"
             note == CardNote.OFF -> "$title: ${WidgetWords.OFF}"
             note == CardNote.WIDGET_OFF -> "$title: ${WidgetWords.WIDGET_OFF}"
+            note == CardNote.NOT_SET_UP -> "$title: ${WidgetWords.NOT_SET_UP}"
             note == CardNote.NO_WIDGET -> "$title: ${WidgetWords.NO_WIDGET}"
             else -> title
         }
@@ -1524,7 +1542,7 @@ private fun ScriptWidget(
     val onClick: (() -> Unit)? = remember(actions, key, tap, missing, toScripts) {
         actions?.let { a ->
             when {
-                missing != null -> noteTap(missing, a)
+                missing != null -> noteTap(missing, key, a)
                 toScripts -> {
                     { a.openScripts() }
                 }

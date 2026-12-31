@@ -39,10 +39,21 @@ internal object SqlCheck {
     }
 
     /**
+     * What a run may do with its plugin's data database, which is attached as `data` ([PluginDataFiles]).
+     * - [NONE]: the plugin has none.
+     * - [READ]: read it. SQLite looks for a table without a database's name in each of them, so a change of one is written
+     *   with `main` in what SQLite gets, and never reaches `data`.
+     * - [WRITE]: change it too, as in a setup.
+     */
+    enum class Data { NONE, READ, WRITE }
+
+    /**
      * A statement that passed. [sql] is what SQLite gets.
      * - [params]: how many `?` it has.
      * - [inserts]: whether it adds rows, so that the last rowid is its own.
      * - [returning]: a change that gives rows.
+     * - [onlyData]: it changes `data` and nothing else, and names it.
+     * - [selects]: a part of it reads rows, which can take any time.
      */
     class Statement(
         val sql: String,
@@ -51,6 +62,8 @@ internal object SqlCheck {
         val inserts: Boolean = false,
         val returning: Boolean = false,
         val on: Boolean = false,
+        val onlyData: Boolean = false,
+        val selects: Boolean = false,
     )
 
     /** Why a statement doesn't pass, for the plugin's log line. */
@@ -60,6 +73,7 @@ internal object SqlCheck {
     const val MAX_CHARS = 1_000_000
 
     private const val ONE = "One statement a call\nUse db.transaction for several"
+    private const val ONLY_SETUP = "data can only be changed in a setup\nKeep your own tables in main, without data. before the name"
     private const val USE_TRANSACTION = "Use db.transaction, which commits by itself"
 
     private val READS = setOf("select", "values")
@@ -126,16 +140,16 @@ internal object SqlCheck {
 
     /**
      * Checks [sql], one statement of a plugin. [inTransaction]: whether it runs in the plugin's `db.transaction`, on the
-     * connection of the statement before. Throws [Refused].
+     * connection of the statement before. [data]: what the run may do with its data database. Throws [Refused].
      */
-    fun statement(sql: String, inTransaction: Boolean = false): Statement = Check(sql, inTransaction, false).run()
+    fun statement(sql: String, inTransaction: Boolean = false, data: Data = Data.NONE): Statement = Check(sql, inTransaction, false, data).run()
 
     /**
      * Why [sql], a line of a database's own list of what is in it (`sqlite_master`), isn't what a plugin could have
      * written, or null when it is.
      */
     fun schema(sql: String): String? = try {
-        if (Check(sql, false, true).run().kind == Kind.OTHER) null else "not a CREATE statement"
+        if (Check(sql, false, true, Data.NONE).run().kind == Kind.OTHER) null else "not a CREATE statement"
     } catch (e: Refused) {
         e.message
     }
@@ -294,13 +308,20 @@ internal object SqlCheck {
     // ---- the check -------------------------------------------------------------------------
 
     /** The check of one statement. [stored]: it is of a database's own list, not of a plugin's call. */
-    private class Check(sql: String, private val inTransaction: Boolean, private val stored: Boolean) {
+    private class Check(sql: String, private val inTransaction: Boolean, private val stored: Boolean, private val data: Data) {
         private val reader = Reader(sql).apply { read() }
         private val parts: List<Part> = reader.parts.dropWhile { it.sign(";") }.dropLastWhile { it.sign(";") }
 
         /** Where a name before a parenthesis is the name of what is made, or of a PRAGMA, not of a function. */
         private val made = HashSet<Int>()
         private var trigger = false
+
+        /** The changed tables without a database's name, which get `main` ([target]): where they are in the reader's text. */
+        private val mains = ArrayList<Int>()
+
+        /** Whether a table of `data` is changed, and whether another one is or may be. */
+        private var inData = false
+        private var inMain = false
 
         /** The part at [i], or one that is nothing after the end. */
         private operator fun get(i: Int): Part = parts.getOrNull(i) ?: NOTHING
@@ -321,20 +342,74 @@ internal object SqlCheck {
         }
 
         private fun done(kind: Kind, inserts: Boolean = false, returning: Boolean = false, on: Boolean = false) = Statement(
-            reader.out.substring(parts.first().at, parts.last().end), kind, parts.count { it.type == Type.PARAM }, inserts, returning, on,
+            text(), kind, parts.count { it.type == Type.PARAM }, inserts, returning, on,
+            onlyData = inData && !inMain, selects = parts.any { it.word("select", "with") },
         )
+
+        /** What SQLite gets: the statement as it is, with `main.` before each of [mains]. */
+        private fun text(): String {
+            val text = StringBuilder(reader.out.substring(parts.first().at, parts.last().end))
+            for (at in mains.sortedDescending()) text.insert(at - parts.first().at, " main.")
+            return text.toString()
+        }
+
+        /**
+         * The table, index, view or trigger whose name begins at [i] is changed. Without a data database there is only one it
+         * can be in. With one, it is `data`'s when it says so, which only a setup may; without a database's name, it is
+         * `main`'s, but in a setup, where SQLite may look for it in both. A name that is missing is SQLite's to complain of.
+         */
+        private fun target(i: Int) {
+            if (data == Data.NONE || !this[i].isName) return
+            if (this[i + 1].sign(".")) {
+                if (this[i].value != "data") inMain = true
+                else if (data == Data.READ) throw Refused(ONLY_SETUP)
+                else inData = true
+                return
+            }
+            inMain = true
+            if (data == Data.READ) mains += this[i].at
+        }
+
+        /**
+         * Where the change of a `WITH …` that begins at [from] is: after its tables. Read by SQLite's own grammar, as a table
+         * there can be called `replace`.
+         */
+        private fun afterWith(from: Int): Int {
+            var i = from + 1
+            if (this[i].word("recursive")) i++
+            while (true) {
+                if (!this[i].isName) throw Refused(WITH)
+                i++
+                if (this[i].sign("(")) i = closing(i) + 1
+                if (!this[i++].word("as")) throw Refused(WITH)
+                if (this[i].word("not")) i++
+                if (this[i].word("materialized")) i++
+                if (!this[i].sign("(")) throw Refused(WITH)
+                i = closing(i) + 1
+                if (!this[i].sign(",")) return i
+                i++
+            }
+        }
 
         private fun one(first: Int): Statement {
             val word = this[first]
             if (word.type != Type.WORD) throw Refused(startsWith(reader.out.substring(word.at, word.end)))
             return when (word.value) {
                 in READS -> done(Kind.READ)
-                in WRITES -> change(word.value)
+                in WRITES -> change(first)
+                "with" if data != Data.NONE -> {
+                    val at = afterWith(first)
+                    when {
+                        this[at].word(*READS.toTypedArray()) -> done(Kind.READ)
+                        this[at].word(*WRITES.toTypedArray()) -> change(at)
+                        else -> throw Refused(WITH)
+                    }
+                }
                 "with" -> {
                     // What comes after the tables it names. A table named `replace` is taken for a change, which only asks for db.exec.
-                    val verb = parts.drop(first).firstOrNull { it.depth == 0 && it.type == Type.WORD && (it.value in READS || it.value in WRITES) }
-                        ?: throw Refused("WITH needs a SELECT, INSERT, UPDATE or DELETE")
-                    if (verb.value in READS) done(Kind.READ) else change(verb.value)
+                    val verb = (first until parts.size).firstOrNull { this[it].depth == 0 && this[it].type == Type.WORD && (this[it].value in READS || this[it].value in WRITES) }
+                        ?: throw Refused(WITH)
+                    if (this[verb].value in READS) done(Kind.READ) else change(verb)
                 }
                 "create" -> {
                     create(first + 1)
@@ -342,13 +417,24 @@ internal object SqlCheck {
                 }
                 "drop" -> {
                     if (!this[first + 1].word("table", "view", "trigger", "index")) throw Refused("DROP takes TABLE, VIEW, TRIGGER or INDEX")
+                    target(if (this[first + 2].word("if") && this[first + 3].word("exists")) first + 4 else first + 2)
                     done(Kind.OTHER)
                 }
                 "alter" -> {
                     if (!this[first + 1].word("table")) throw Refused("ALTER takes TABLE")
+                    target(first + 2)
                     done(Kind.OTHER)
                 }
-                "reindex", "analyze" -> done(Kind.OTHER)
+                "reindex" -> {
+                    // Without a name it is of every database.
+                    if (data == Data.READ && first == parts.size - 1) throw Refused("REINDEX needs a table's name here: REINDEX weight")
+                    target(first + 1)
+                    done(Kind.OTHER)
+                }
+                "analyze" -> {
+                    analyze(first + 1)
+                    done(Kind.OTHER)
+                }
                 "pragma" -> pragma(first + 1)
                 "begin", "commit", "end", "savepoint", "release", "rollback" -> throw Refused("${word.value.uppercase()} can't be used here\n$USE_TRANSACTION")
                 "attach", "detach" -> throw Refused("${word.value.uppercase()} can't be used here\nA plugin has one database of its own")
@@ -359,9 +445,34 @@ internal object SqlCheck {
 
         private fun startsWith(what: String) = "SQL can't start with ${what.takeWhole(40)}"
 
-        private fun change(verb: String) = done(
-            Kind.CHANGE, inserts = verb == "insert" || verb == "replace", returning = parts.any { it.depth == 0 && it.word("returning") },
-        )
+        /** The change whose first word is at [at]. */
+        private fun change(at: Int): Statement {
+            var i = at + 1
+            when (this[at].value) {
+                // `UPDATE OR IGNORE weight`, `INSERT OR REPLACE INTO weight`.
+                "update" -> if (this[i].word("or")) i += 2
+                "delete" -> if (this[i].word("from")) i++
+                else -> {
+                    if (this[i].word("or")) i += 2
+                    if (this[i].word("into")) i++
+                }
+            }
+            target(i)
+            val inserts = this[at].word("insert", "replace")
+            return done(Kind.CHANGE, inserts = inserts, returning = parts.any { it.depth == 0 && it.word("returning") })
+        }
+
+        /** `ANALYZE`, `ANALYZE main` or `ANALYZE weight`: alone, it would write to every database. */
+        private fun analyze(i: Int) {
+            if (data == Data.NONE) return
+            when {
+                i == parts.size -> if (data == Data.READ) throw Refused("ANALYZE needs a name here: ANALYZE main") else inMain = true
+                i < parts.size - 1 || this[i].value != "main" && this[i].value != "data" -> target(i)
+                this[i].value == "main" -> inMain = true
+                data == Data.READ -> throw Refused(ONLY_SETUP)
+                else -> inData = true
+            }
+        }
 
         // ---- CREATE ------------------------------------------------------------------------
 
@@ -377,17 +488,22 @@ internal object SqlCheck {
             when (what.value) {
                 // Its columns follow, or AS SELECT.
                 "table", "view" -> made += i
-                "index" -> if (this[i + 1].word("on")) made += named(i + 2)
+                // Its table is in the database that the index is in, and can't have its name.
+                "index" -> if (this[i + 1].word("on") && this[i + 2].isName) made += if (this[i + 3].sign(".")) i + 4 else i + 2
                 "virtual" -> module(i + 1)
                 "trigger" -> body(i + 1)
             }
         }
 
-        /** Where the name at [i] ends: `main.weight` has three parts. No other schema than `main` can be named. */
+        /** Where the name at [i] ends: `main.weight` has three parts. No other schema than `main` can be named, but `data` in a setup. */
         private fun named(i: Int): Int {
             if (!this[i].isName) throw Refused("The name after CREATE is missing")
-            if (!this[i + 1].sign(".")) return i
-            if (this[i].value != "main") throw Refused("There is no database named ${this[i].value.takeWhole(40)}\nA plugin has one, main")
+            // SQLite makes what has no database's name in main.
+            if (!this[i + 1].sign(".")) return i.also { inMain = true }
+            if (this[i].value == "data" && data == Data.WRITE) inData = true
+            else if (this[i].value == "data" && data == Data.READ) throw Refused(ONLY_SETUP)
+            else if (this[i].value == "main") inMain = true
+            else throw Refused("There is no database named ${this[i].value.takeWhole(40)}\nA plugin has one, main")
             if (!this[i + 2].isName) throw Refused("The name after CREATE is missing")
             return i + 2
         }
@@ -423,7 +539,8 @@ internal object SqlCheck {
 
         private fun pragma(from: Int): Statement {
             var i = from
-            if (this[i].word("main") && this[i + 1].sign(".")) i += 2
+            val ofData = data != Data.NONE && this[i].word("data") && this[i + 1].sign(".")
+            if (ofData || this[i].word("main") && this[i + 1].sign(".")) i += 2
             // `user_version(3)` calls nothing.
             made += i
             val name = this[i++]
@@ -443,7 +560,11 @@ internal object SqlCheck {
                 }
                 "user_version" -> when {
                     value.isEmpty() -> done(Kind.READ)
-                    value.last().type == Type.NUMBER && (value.size == 1 || value.size == 2 && (value[0].sign("-") || value[0].sign("+"))) -> done(Kind.OTHER)
+                    value.last().type == Type.NUMBER && (value.size == 1 || value.size == 2 && (value[0].sign("-") || value[0].sign("+"))) -> {
+                        if (ofData && data == Data.READ) throw Refused(ONLY_SETUP)
+                        if (ofData) inData = true else inMain = true
+                        done(Kind.OTHER)
+                    }
                     else -> throw Refused("PRAGMA user_version takes a number, not a ?")
                 }
                 "foreign_keys" -> when {
@@ -532,6 +653,7 @@ internal object SqlCheck {
         }
     }
 
+    private const val WITH = "WITH needs a SELECT, INSERT, UPDATE or DELETE"
     private val NOTHING = Part(Type.SIGN, "", 0, 0, 0)
     private val PLAIN_NAME = Regex("[a-z0-9_]+")
     private val PRAGMAS = "This PRAGMA can't be used here\nThese can: ${READ_PRAGMAS.joinToString()}, user_version, foreign_keys"

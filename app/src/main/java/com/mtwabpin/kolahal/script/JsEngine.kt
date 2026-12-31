@@ -284,9 +284,13 @@ class JsEngine : ScriptEngine {
             }
             // transaction.js puts these steps around the script's function: db.transaction(fn).
             function("transaction") { args -> host.dbTransaction(args.req("db.transaction")) }
+            // The plugin's data files (PluginDataFiles): into a table in its setup, or one as text.
+            function("load") { args -> host.dbLoad(args.req("db.load"), args.str(1).orEmpty(), args.getOrNull(2) as? List<*>) }
+            function("read") { args -> host.dbRead(args.req("db.read")) }
             function("size") { host.dbSize() }
             function("export") { args -> host.dbExport(args.getOrNull(0)) }
         }
+        js.define("setup") { function("step") { args -> host.setupStep(args.str(0), args.getOrNull(1), args.getOrNull(2)) } }
         // The plugin's own next runs (PlannedRuns). No await: they only write to the database.
         js.define("schedule") {
             function("at") { args -> host.scheduleAt(args.getOrNull(0), args.getOrNull(1)) }
@@ -604,7 +608,7 @@ class JsEngine : ScriptEngine {
               const g = globalThis;
               for (const name of ["log", "logs", "status", "allowed", "notify", "__kolahal_done", "__kolahal_set", "__kolahal_screen_done"]) install(g, name, false);
               install(g, "sleep", true);
-              const spaces = ["console", "http", "clipboard", "device", "apps", "notifications", "launcher", "termux", "backup", "db", "schedule", "files", "wallpaper", "web", "form", "rss", "store", "md", "fmt", "secrets", "widget", "page", "todos", "notes", "reminders", "calendar", "feeds", "usage", "shader", "tty", "__kolahal_grid"];
+              const spaces = ["console", "http", "clipboard", "device", "apps", "notifications", "launcher", "termux", "backup", "db", "setup", "schedule", "files", "wallpaper", "web", "form", "rss", "store", "md", "fmt", "secrets", "widget", "page", "todos", "notes", "reminders", "calendar", "feeds", "usage", "shader", "tty", "__kolahal_grid"];
               for (const ns of spaces) {
                 const o = g[ns];
                 const ks = names(o);

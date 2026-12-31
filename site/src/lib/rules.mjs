@@ -1,4 +1,4 @@
-// Copied from mtwabpin/kolahal-scripts (1.27.0, 14b92b9d3c07), tools/rules.mjs, by scripts/copy-rules.mjs: change it there.
+// Copied from mtwabpin/kolahal-scripts (learn-data, 19ba4f4918af), tools/rules.mjs, by scripts/copy-rules.mjs: change it there.
 // The rules a Kolahal script (Lua or JavaScript) or shader (AGSL) is checked by, as plain functions of its
 // text: no file system, no compiler, no dependencies. It runs in Node and in a browser.
 //
@@ -35,7 +35,7 @@ export const EVENTS = ['unlock', 'charger', 'unplug', 'wifi', 'offline', 'vpn', 
 export const EVENTS_NEW = EVENTS.slice(EVENTS.indexOf('battery'));
 export const EVENTS_NEW_USES = { todo: 'todos', reminder: 'reminders' };
 // As Kolahal's ScriptCheck.DIRECTIVES: every `@` line a script's header may have, in its order.
-export const DIRECTIVES = ['command', 'desc', 'usage', 'on', 'uses', 'secret', 'option', 'title', 'author', 'version', 'tags', 'every', 'at', 'notify', 'requires', 'widget', 'page', 'shaders', 'web', 'modules', 'share', 'gives', 'icon', 'connects', 'service', 'terms', 'content'];
+export const DIRECTIVES = ['command', 'desc', 'usage', 'on', 'uses', 'secret', 'option', 'title', 'author', 'version', 'tags', 'every', 'at', 'notify', 'requires', 'widget', 'page', 'shaders', 'web', 'modules', 'data', 'setup', 'share', 'gives', 'icon', 'connects', 'service', 'terms', 'content'];
 // As Kolahal's ScriptCheck.SCREEN_REFUSES: a script with a screen of its own runs only when you start it.
 export const SCREEN_REFUSES = ['every', 'at', 'on', 'widget', 'share'];
 // As Kolahal's ScriptMeta.SHARES: what an @share line may take from another app's share menu.
@@ -140,6 +140,11 @@ export const PACK_BYTES = 256 * 1024;
 // Its modules, in modules/ and on its `@modules` line: each as large as a script, and PACK_BYTES together. A module's name
 // is a shader's (PACK_NAME), without the ending.
 export const MODULES_MAX = 8;
+// As Kolahal's PluginDataFiles: a plugin's data files, in its folder's data/ and on its `@data` line. Its setup downloads them.
+const DATA_NAME = /^[a-z0-9][a-z0-9-]{0,39}\.(json|jsonl)$/;
+export const DATA_FILES_MAX = 20;
+export const DATA_FILE_BYTES = 64 * 1024 * 1024;
+export const DATA_BYTES = 256 * 1024 * 1024;
 // As Kolahal's WidgetIcons.isName, in shape only: an icon's name is lower-case letters, digits and _, perhaps with
 // .fill, at most 48 characters with it (MaterialSymbols.MAX_NAME). Whether the font has the name isn't checked:
 // its 4,000 names stay in the app, so `@icon sunn` passes here and Kolahal's editor points it out.
@@ -269,6 +274,7 @@ const SINCE = {
   optionKinds: '1.18.0', // an option's [number], [date], [time] or [app]: an older Kolahal shows the brackets in its description
   chartHighlight: '1.17.0', // a chart's highlight, CHART_HIGHLIGHT: an older Kolahal refuses the field
   widgetKinds: '1.12.0', // the widget kinds of KINDS_NEW, and a countdown's since
+  setup: '1.28.0', // @data, @setup, db.load, db.read, setup.step: an older Kolahal has none of them
 };
 // Widgets of Kolahal 0.5.17: the versus and sky kinds, a progress widget's gauge, rings and stages, and a
 // stat's scene, each found in the code with its kind or field. A stat's `points` and a ring's `unit` and
@@ -985,6 +991,15 @@ const headerSize = (code) => {
 const modulesLines = (code) => every(code, 'modules').filter(({ line }) => line <= headerSize(code));
 /** As Kolahal's ScriptMeta.modules: the names of its modules, from its header's `@modules` lines. */
 const modulesOf = (code) => [...new Set(modulesLines(code).flatMap(({ rest }) => usesNames(rest)).filter((n) => PACK_NAME.test(n)))].slice(0, MODULES_MAX);
+/** As Kolahal's ScriptMeta.dataNames: the names of its data files, from its header's `@data` lines. A shader in a string may have an `@data` line of its own. */
+const dataOf = (code) => [...new Set(every(code, 'data').filter(({ line }) => line <= headerSize(code)).flatMap(({ rest }) => usesNames(rest)).filter((n) => DATA_NAME.test(n)))];
+/** As Kolahal's ScriptMeta.setupNumber: the number that the text after `@setup` says, 1 for none, or null. */
+const setupNumber = (rest) => (!rest.trim() ? 1 : /^\+?\d+$/.test(rest.trim()) && Number(rest) >= 1 && Number(rest) < 2 ** 31 ? Number(rest) : null);
+/** As Kolahal's ScriptMeta.setup: the number on its header's `@setup` line, or null without the line. */
+const setupOf = (code) => {
+  const line = every(code, 'setup').find(({ line }) => line <= headerSize(code));
+  return line ? setupNumber(line.rest) ?? 1 : null;
+};
 /** The texts of [modules], by name, that the main file [code] names: the others never run. */
 const ownModules = (code, modules = {}) => Object.fromEntries(modulesOf(code).filter((n) => Object.hasOwn(modules, n)).map((n) => [n, modules[n]]));
 /** The switches on a script's page in Kolahal, in its order, but for its events ([ACCESS_LABELS]). [reads]: [readsOf]'s. */
@@ -1056,15 +1071,25 @@ function widgetIssue(rest) {
   return null;
 }
 
+/**
+ * As Kolahal's ScriptCheck.firstText: the first argument of the call whose name ends at [at] of [code], when it is a plain text. Null for
+ * any other, which only the run knows: a variable, a template with ${…} in it, or a text joined with more.
+ */
+function firstText(code, at) {
+  const text = /\s*(?:\(\s*(["'`])([^"'`\\\n]*)\1(?=\s*[,)])|(["'`])([^"'`\\\n]*)\3)/y;
+  text.lastIndex = at;
+  const m = text.exec(code);
+  if (!m) return null;
+  const said = m[2] ?? m[4];
+  return (m[1] ?? m[3]) === '`' && said.includes('${') ? null : said;
+}
+
 /** As Kolahal's ScriptCheck.requires: each `require` in [code], as { line, name }, whose name is null when it isn't a text. */
 function requiresOf(code, lang) {
   const body = codeOnly(code, lang);
   if (/\b(?:local|let|const|var|function)\s+require\b/.test(body)) return [];
-  const text = /\s*\(?\s*(["'`])([^"'`\\\n]*)\1/y;
-  return [...body.matchAll(/(?<![.\w:$])require\b(?!\s*(?::|=(?!=)))/g)].slice(0, REQUIRES_MAX).map((m) => {
-    text.lastIndex = m.index + 'require'.length;
-    return { line: lineAt(body, m.index), name: text.exec(code)?.[2] ?? null };
-  });
+  return [...body.matchAll(/(?<![.\w:$])require\b(?!\s*(?::|=(?!=)))/g)].slice(0, REQUIRES_MAX)
+    .map((m) => ({ line: lineAt(body, m.index), name: firstText(code, m.index + 'require'.length) }));
 }
 
 /**
@@ -1095,6 +1120,31 @@ function modulesIssues(code, lang, modules) {
   return out;
 }
 
+/** A table of the plugin's own by the name of one of the API's, which has the functions it likes. */
+const hasOwn = (body, space) => new RegExp(`(?<![.\\w])${space}\\s*=[^=]`).test(body);
+
+/**
+ * As Kolahal's ScriptCheck.setupIssues: what the setup calls in [code], the main file [main] or its module [file], need of the
+ * main file's header: the `@setup` line, and each data file on the `@data` line.
+ */
+function setupIssues(main, code, lang, file) {
+  const out = [];
+  const add = (line, text) => out.push(...(file ? inModule(file, [issue(line, text, 'kolahal')]) : [issue(line, text, 'kolahal')]));
+  const body = codeOnly(code, lang);
+  const own = { db: hasOwn(body, 'db'), setup: hasOwn(body, 'setup') };
+  if (setupOf(main) === null) {
+    const call = [...body.matchAll(/(?<![.\w])(db\s*\.\s*load|setup\s*\.\s*step)\b/g)].find((m) => !own[m[0].split('.')[0].trim()]);
+    if (call) add(lineAt(body, call.index), `${call[0].replace(/\s/g, '')} needs a \`${lang === 'lua' ? '--' : '//'} @setup\` line`);
+  }
+  if (own.db) return out;
+  const named = dataOf(main).slice(0, DATA_FILES_MAX);
+  for (const m of [...body.matchAll(/(?<![.\w])db\s*\.\s*(load|read)\b/g)].slice(0, REQUIRES_MAX)) {
+    const name = firstText(code, m.index + m[0].length);
+    if (name !== null && !named.includes(name)) add(lineAt(body, m.index), `db.${m[1]}: '${name}' isn't on the @data line`);
+  }
+  return out;
+}
+
 /** [issues] without one said twice on its line, in the order of their lines. */
 function tidy(issues) {
   const seen = new Set();
@@ -1108,7 +1158,10 @@ function tidy(issues) {
  */
 function editorIssues(code, lang, api, modules) {
   const uses = usesOf(code);
-  const between = modulesIssues(code, lang, modules);
+  const between = [
+    ...modulesIssues(code, lang, modules), ...setupIssues(code, code, lang),
+    ...Object.entries(ownModules(code, modules)).flatMap(([file, text]) => setupIssues(code, text, lang, file)),
+  ];
   return [
     ...tidy([...headerIssues(code), ...between.filter((x) => !x.file), ...codeIssues(code, lang, api, uses)]),
     ...Object.entries(ownModules(code, modules)).flatMap(([file, text]) => tidy([
@@ -1193,6 +1246,19 @@ function headerIssues(code) {
       const bad = names.find((n) => !PACK_NAME.test(n));
       if (bad !== undefined) add(i + 1, `@modules ${bad} isn't a module's name: small letters, digits and -, at most 40, without its ending`);
     }
+    if (name === 'data') {
+      const names = usesNames(rest);
+      const bad = names.find((n) => !DATA_NAME.test(n));
+      // Below the header, a shader in a string may have an `@data` line of its own.
+      if (i >= headerSize(code)) {
+        if (names.some((n) => DATA_NAME.test(n))) add(i + 1, '@data counts only at the top, above the code');
+      } else if (!names.length) add(i + 1, '@data needs the names of its data files, such as words.json, birds.jsonl');
+      else if (bad !== undefined) add(i + 1, `@data ${bad} isn't a data file's name: small letters, digits and -, at most 40, then .json or .jsonl`);
+    }
+    if (name === 'setup') {
+      if (i >= headerSize(code)) add(i + 1, '@setup counts only at the top, above the code');
+      else if (setupNumber(rest) === null) add(i + 1, `@setup ${rest.trim()} isn't a number: @setup, or @setup 2 to set it up again`);
+    }
     if (name === 'gives') {
       const bad = usesNames(rest).find((g) => !GIVES_NAME.test(g));
       if (bad) add(i + 1, `@gives ${bad} isn't a name: small letters, digits, - and _, at most 20`);
@@ -1213,6 +1279,9 @@ function headerIssues(code) {
       add(i + 1, rest.trim() ? `@content ${rest.trim()} isn't a kind: ${CONTENT.join(', ')}` : `@content needs a kind: ${CONTENT.join(', ')}`);
     }
   });
+
+  const data = dataOf(code);
+  if (data.length > DATA_FILES_MAX) add(lineOf(code, 'data'), `@data names ${data.length} files: at most ${DATA_FILES_MAX}`);
 
   // A script with a screen of its own is a command only: these lines count for nothing in it.
   if (isScreen(code)) {
@@ -1582,6 +1651,8 @@ function libraryIssues(name, code, lang, modules = {}) {
     if (twice) add(lineOf(code, line), `@${line} names ${twice} twice`);
   }
   if (has(code, 'modules')) needs(lineOf(code, 'modules'), 'It has an @modules line', SINCE.modules);
+  if (dataOf(code).length) needs(lineOf(code, 'data'), 'It has an @data line', SINCE.setup);
+  if (setupOf(code) !== null) needs(lineOf(code, 'setup'), 'It has an @setup line', SINCE.setup);
   const kindOf = every(code, 'option').map(({ line, rest }) => ({ line, option: optionLine(rest) })).find(({ option }) => option?.field);
   if (kindOf) needs(kindOf.line, `Its option ${kindOf.option.name} says what it takes in brackets`, SINCE.optionKinds);
   const requested = every(code, 'modules').flatMap(({ rest }) => usesNames(rest));
@@ -1705,6 +1776,8 @@ function libraryIssues(name, code, lang, modules = {}) {
   if (webOpen) needs(webOpen, 'It calls web.open', SINCE.webOpen);
   for (const [ns, names, version] of [
     ['db', 'query|exec|batch|transaction|size|export', SINCE.db],
+    ['db', 'load|read', SINCE.setup],
+    ['setup', 'step', SINCE.setup],
     ['backup', 'zip|files', SINCE.zip],
     ['files', 'zip', SINCE.zip],
     ['http', 'base64', SINCE.base64],
@@ -1841,6 +1914,8 @@ export function scriptHeader(code, modules) {
     shaders: [...new Set(every(code, 'shaders').flatMap(({ rest }) => usesNames(rest)).filter((n) => PACK_NAME.test(n)))],
     web: [...new Set(every(code, 'web').flatMap(({ rest }) => usesNames(rest)).filter((n) => WEB_NAME.test(n)))],
     modules: modulesOf(code),
+    data: dataOf(code).slice(0, DATA_FILES_MAX),
+    setup: setupOf(code),
     gives: [...new Set(every(code, 'gives').flatMap(({ rest }) => usesNames(rest)).filter((g) => GIVES_NAME.test(g)))].slice(0, GIVES_MAX),
   };
 }
@@ -1866,9 +1941,10 @@ export function checkScript({ name, code, lang, fileName, api, modules } = {}) {
 /**
  * What is wrong between a plugin's `@shaders` line and [files], the shaders in its folder's shaders/ as { name, bytes }, and
  * between its `@web` line and [web], the files in web/, whose names have their endings: each one named has its file, each
- * file is named, and together they aren't too large. Each shader itself is [checkShader]'s, with `pack`.
+ * file is named, and together they aren't too large. Each shader itself is [checkShader]'s, with `pack`. The same between its
+ * `@data` line and [data], the files in data/, which may be much larger.
  */
-export function packIssues(code, files, web = []) {
+export function packIssues(code, files, web = [], data = []) {
   const out = [];
   const header = scriptHeader(code);
   for (const [line, list, ending, what] of [['shaders', files, '.agsl', 'shaders'], ['web', web, '', 'web files']]) {
@@ -1879,6 +1955,16 @@ export function packIssues(code, files, web = []) {
     const bytes = list.reduce((n, f) => n + f.bytes, 0);
     if (bytes > PACK_BYTES) add(`The ${what} are ${bytes} bytes together\nThe library takes at most ${PACK_BYTES}`);
   }
+  const add = (text) => out.push(issue(lineOf(code, 'data'), text, 'library'));
+  const mb = (n) => n / (1024 * 1024);
+  for (const n of header.data) if (!data.some((f) => f.name === n)) add(`@data names ${n}, and there is no data/${n}`);
+  for (const f of data) {
+    if (!header.data.includes(f.name)) add(`data/${f.name} isn't on the plugin's @data line`);
+    if (!f.bytes) add(`data/${f.name} is empty`);
+    if (f.bytes > DATA_FILE_BYTES) add(`data/${f.name} is ${f.bytes} bytes\nA data file has at most ${mb(DATA_FILE_BYTES)} MB`);
+  }
+  const all = data.reduce((n, f) => n + f.bytes, 0);
+  if (all > DATA_BYTES) add(`The data files are ${all} bytes together\nA plugin can have at most ${mb(DATA_BYTES)} MB`);
   for (const f of web) if (!f.bytes || f.bytes > MAX_BYTES) out.push(issue(lineOf(code, 'web'), `web/${f.name} is ${f.bytes} bytes\nA file has 1 to ${MAX_BYTES}`, 'library'));
   return out;
 }

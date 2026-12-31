@@ -63,6 +63,7 @@
 0.1.0 args
 0.1.0 argline
 0.1.0 event: name, time, times, id, at, label, widget, values, instance, level, plug, app, pkg, kind, title, text, url, file, network, on, low, mode, dark, done, pinned, tags, description, due, allDay, repeats, type, device, mic, uptime
+1.28.0 event: !first
 0.4.7 options
 0.1.0 http
 0.1.0 http.get: status, ok, body, headers
@@ -83,6 +84,10 @@
 1.13.0 db.transaction: function
 1.13.0 db.size
 1.13.0 db.export: save
+1.28.0 db.load: file, sql, fields
+1.28.0 db.read: file
+1.28.0 setup
+1.28.0 setup.step: text, done, total
 0.4.0 secrets
 0.4.0 secrets.get
 0.1.0 clipboard
@@ -173,6 +178,8 @@
 1.15.0 shaders
 1.15.0 web
 1.17.0 modules
+1.28.0 data
+1.28.0 setup
 1.14.0 share
 0.5.17 gives
 0.5.31 icon

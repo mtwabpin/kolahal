@@ -81,6 +81,11 @@ class ScriptCommands(
             pluginOff(script.name)
             return Unit
         }
+        if (scripts.notSetUp(script)) {
+            val (line, ctx) = com.mtwabpin.kolahal.script.PluginSetups.line(script)
+            info(line, scriptCtx(script) + ctx.values)
+            return Unit
+        }
         // A typed command writes to the log in either style: page.show gets false. `gui <name>` opens the page.
         ScriptScheduler.runNow(context, script, args)
         return Unit
@@ -545,6 +550,7 @@ class ScriptCommands(
         // An app with the plugin's name opens by its name alone: the line says how to reach each.
         val shared = ScriptNames.appNamed(context, s.name)?.let { "\n" + ScriptNames.sharedWithApp(s.name, it) }.orEmpty()
         info("Installed ${s.name}.${s.lang.ext} from ${entry.source}" + shared + timer.joinToString("") { "\n$it" }, scriptCtx(s))
+        if (scripts.notSetUp(s)) com.mtwabpin.kolahal.script.PluginSetups.line(s).let { (line, ctx) -> info(line, scriptCtx(s) + ctx.values) }
         canUse(s)
     }
 

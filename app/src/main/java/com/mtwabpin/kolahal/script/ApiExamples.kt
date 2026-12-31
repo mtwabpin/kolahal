@@ -834,6 +834,50 @@ object ApiExamples {
             """,
         )
         add(
+            "db.load", "setup.step",
+            lua = """
+            -- @data words.json
+            -- @setup
+            if event and event.name == "setup" then
+              db.exec("CREATE TABLE data.words" ..
+                " (word TEXT PRIMARY KEY, meaning TEXT)")
+              setup.step("Reading words")
+              local n = db.load("words.json",
+                "INSERT INTO data.words VALUES (?, ?)",
+                { "word", "meaning" })
+              log(n .. " words")
+            end
+            """,
+            js = """
+            // @data words.json
+            // @setup
+            if (event?.name === "setup") {
+              db.exec("CREATE TABLE data.words" +
+                " (word TEXT PRIMARY KEY, meaning TEXT)");
+              setup.step("Reading words");
+              const n = db.load("words.json",
+                "INSERT INTO data.words VALUES (?, ?)",
+                ["word", "meaning"]);
+              log(n + " words");
+            }
+            """,
+        )
+        add(
+            "db.read",
+            lua = """
+            -- @command
+            -- @data tips.json
+            local tips = json.decode(db.read("tips.json"))
+            log(tips[1])
+            """,
+            js = """
+            // @command
+            // @data tips.json
+            const tips = JSON.parse(db.read("tips.json"));
+            log(tips[0]);
+            """,
+        )
+        add(
             "db.size", "db.export",
             lua = """
             -- @command

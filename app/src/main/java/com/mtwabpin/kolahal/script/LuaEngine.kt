@@ -352,9 +352,13 @@ class LuaEngine : ScriptEngine {
             "batch" to { l: Lua -> l.push(host.dbBatch(l.checkString("db.batch"), l.rows(2), pad = true)); 1 },
             // The prelude puts these steps around the script's function: db.transaction(fn).
             "transaction" to { l: Lua -> host.dbTransaction(l.checkString("db.transaction")); 0 },
+            // The plugin's data files (PluginDataFiles): into a table in its setup, or one as text.
+            "load" to { l: Lua -> l.push(host.dbLoad(l.checkString("db.load"), l.str(2).orEmpty(), l.listArg(3))); 1 },
+            "read" to { l: Lua -> l.push(host.dbRead(l.checkString("db.read"))); 1 },
             "size" to { l: Lua -> l.push(host.dbSize()); 1 },
             "export" to { l: Lua -> l.push(host.dbExport(l.args().firstOrNull())); 1 },
         )
+        lua.table("setup", "step" to { l: Lua -> l.args().let { a -> host.setupStep(l.str(1), a.getOrNull(1), a.getOrNull(2)) }; 0 })
         // The plugin's own next runs (PlannedRuns). at takes the time and { id, args }: the arguments go as they are, and what is wrong with them is said there.
         lua.table(
             "schedule",

@@ -709,6 +709,8 @@
 				if (h.gives.length) out.push(item(`Gives shaders: ${h.gives.join(', ')}`));
 				if (h.shaders.length) out.push(item(`Brings shaders: ${h.shaders.join(', ')}`));
 				if (h.modules.length) out.push(item(`Modules: ${h.modules.join(', ')}`));
+				if (h.data.length) out.push(item(`Data files: ${h.data.join(', ')}`));
+				if (h.setup !== null || h.data.length) out.push(item('It is set up before its first use'));
 				const unnamed = files.slice(1).map((f) => f.name).filter((n) => !h.modules.includes(n));
 				if (unnamed.length) out.push(item(`Not on the @modules line, so not read: ${unnamed.map((n) => n || 'a file without a name').join(', ')}`, 'warn'));
 				if (h.web.length) out.push(item(`Brings web files: ${h.web.join(', ')}`));
