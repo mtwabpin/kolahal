@@ -25,10 +25,6 @@ object ReminderPhrase {
     const val USAGE_EVERY =
         "Usage: remind every <when> [time] <text>\nWhen: day, weekday, weekend, mon,thu, month 1st or year dec 3\n'at' may come before the time"
 
-    /** What the Reminders window's When field says for words that aren't a time. */
-    const val NOT_A_TIME =
-        "Can't read this time\nFor example: in 20 min, 18:30, tomorrow 9:00, fri 8am, dec 3 10:00 or every mon 19:00"
-
     /** [line] in words, as the prompt splits them. */
     fun words(line: String): List<String> = line.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
 
