@@ -231,6 +231,21 @@ class TtyHomeTest {
         compose.onNodeWithTag("spoken-answer").assertDoesNotExist()
     }
 
+    /** The prompt has a name in both styles, beside what is typed: a description would be read in place of it. */
+    @Test
+    fun thePromptSaysWhatItIsFor() {
+        val vm = show("gui")
+        type(vm, "echo named")
+        fun check() = compose.onNodeWithTag("prompt", useUnmergedTree = true)
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.HintText, "Command"))
+            .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.ContentDescription))
+            .assert(hasText("echo named"))
+        check()
+        compose.runOnIdle { config.set(Keys.HOME_STYLE, "tty") }
+        waitForGrid("tty-home")
+        check()
+    }
+
     /** A command's suggestion reads its name and its description; a tap picks it. */
     @Test
     fun suggestionsShowWithTheirDescriptions() {

@@ -73,6 +73,7 @@ import com.mtwabpin.kolahal.ui.home.promptDoubleTap
 import com.mtwabpin.kolahal.ui.home.promptKeyboard
 import com.mtwabpin.kolahal.ui.home.promptLongPress
 import com.mtwabpin.kolahal.ui.home.promptSwipes
+import com.mtwabpin.kolahal.ui.fieldName
 import com.mtwabpin.kolahal.ui.noAutofill
 import com.mtwabpin.kolahal.ui.theme.LocalBottomCorners
 import com.mtwabpin.kolahal.ui.theme.LocalHomePage
@@ -244,6 +245,7 @@ internal fun TtyPrompt(
             },
     ) {
         PromptField(
+            name = "Command",
             value = value,
             onValueChange = onValueChange,
             readOnly = readOnly,
@@ -288,6 +290,8 @@ internal fun TtyPrompt(
  */
 @Composable
 private fun PromptField(
+    /** What a screen reader calls the field. */
+    name: String,
     value: TextFieldValue,
     onValueChange: (TextFieldValue) -> Unit,
     readOnly: Boolean,
@@ -341,6 +345,7 @@ private fun PromptField(
                     keyboardOptions = keyboardOptions,
                     keyboardActions = KeyboardActions(onGo = { keys.onSubmit() }),
                     modifier = Modifier.noAutofill()
+                        .fieldName(name)
                         .layout { measurable, constraints ->
                             val p = measurable.measure(Constraints(minWidth = fieldW, maxWidth = fieldW, maxHeight = height))
                             layout(constraints.maxWidth, height) { p.place(-first * m.cellW, (height - p.height) / 2) }
@@ -395,10 +400,11 @@ internal fun gridTextStyle(frame: TtyFrame): TextStyle {
 /**
  * A text field drawn on the grid inside a sheet (a script's secret): [prompt] and the typed text,
  * each character a `•` while [masked], with the same field under the cells as the prompt has.
- * [cols] wide from [x]; tag [tag].
+ * [cols] wide from [x]; tag [tag]. A screen reader calls it [name].
  */
 @Composable
 internal fun TtyField(
+    name: String,
     value: TextFieldValue,
     onValueChange: (TextFieldValue) -> Unit,
     masked: Boolean,
@@ -437,6 +443,7 @@ internal fun TtyField(
     ) {
         val keys = remember(onSubmit, onEscape) { PromptKeys(onSubmit, {}, {}, null, onEscape, {}, {}) }
         PromptField(
+            name = name,
             value = value,
             onValueChange = onValueChange,
             readOnly = false,

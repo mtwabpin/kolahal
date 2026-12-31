@@ -226,6 +226,18 @@ class EditorBarsTest {
         assertEquals("pear pie\nbanana pear\npear cider", text())
     }
 
+    /** Once something is typed the placeholders are gone: the fields still say which is which, and the code says what it is. */
+    @Test
+    fun theFieldsSayWhatTheyAreFor() {
+        show()
+        find("apple", "1/3")
+        openReplace("pear")
+        for ((tag, name) in listOf("find" to "Find", "replace" to "Replace with", "editor" to "Code")) {
+            compose.onNodeWithTag(tag, useUnmergedTree = true)
+                .assert(SemanticsMatcher.expectValue(SemanticsProperties.HintText, name))
+        }
+    }
+
     /** All with nothing found says so and leaves the code alone. */
     @Test
     fun replaceAllWithNoMatchSaysSo() {

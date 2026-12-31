@@ -78,6 +78,7 @@ import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.terminal.KeyBarKey
 import com.mtwabpin.kolahal.terminal.Scramble
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
+import com.mtwabpin.kolahal.ui.fieldName
 import com.mtwabpin.kolahal.ui.noAutofill
 import com.mtwabpin.kolahal.ui.theme.LocalBottomCorners
 import com.mtwabpin.kolahal.ui.theme.LocalHomePage
@@ -482,6 +483,7 @@ internal fun Prompt(
                 onTextLayout = { typedEnd[0] = it.getCursorRect(it.layoutInput.text.length).left },
                 decorationBox = { field -> GhostLine(ghost, pull, promptStyle, { typedEnd[0] }, field) },
                 modifier = Modifier.noAutofill()
+                    .fieldName("Command")
                     .weight(1f)
                     // Where the field is on the line, for the double tap. Kept without state: nothing is drawn from it.
                     .onPlaced {

@@ -94,6 +94,7 @@ import com.mtwabpin.kolahal.ui.LeftToRight
 import com.mtwabpin.kolahal.ui.announced
 import com.mtwabpin.kolahal.ui.closeOut
 import com.mtwabpin.kolahal.ui.fadeSwap
+import com.mtwabpin.kolahal.ui.fieldName
 import com.mtwabpin.kolahal.ui.openIn
 import com.mtwabpin.kolahal.ui.noAutofill
 import com.mtwabpin.kolahal.ui.theme.Term
@@ -675,6 +676,7 @@ internal fun CodeEditor(
                                     keyboardType = KeyboardType.Text,
                                 ),
                                 modifier = (if (wrap) Modifier.fillMaxWidth() else Modifier.width(fieldWidth)).noAutofill()
+                                    .fieldName("Code")
                                     .padding(end = 12.dp)
                                     .focusRequester(state.focus)
                                     .onFocusChanged {

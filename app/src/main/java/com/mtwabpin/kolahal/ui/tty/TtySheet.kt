@@ -211,6 +211,7 @@ internal fun TtySecretSheet(
         Box {
             TtyBand(sides, fieldHeight)
             TtyField(
+                name = "Value",
                 value = value,
                 onValueChange = { value = it },
                 masked = !visible,

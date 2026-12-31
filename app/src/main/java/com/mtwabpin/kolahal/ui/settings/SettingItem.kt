@@ -80,6 +80,7 @@ import com.mtwabpin.kolahal.ui.TypeValueDialog
 import com.mtwabpin.kolahal.ui.TypedNumber
 import com.mtwabpin.kolahal.ui.WrapRow
 import com.mtwabpin.kolahal.ui.fieldColors
+import com.mtwabpin.kolahal.ui.fieldName
 import com.mtwabpin.kolahal.ui.home.rememberWidgetPages
 import com.mtwabpin.kolahal.ui.saysChoice
 import com.mtwabpin.kolahal.ui.withText
@@ -418,6 +419,7 @@ internal fun SettingItem(
                                         onClick = { vm.setConfig(key, text) })
                                 },
                                 modifier = Modifier.noAutofill()
+                                    .fieldName(title)
                                     .fillMaxWidth()
                                     .onFocusChanged { if (!it.isFocused) applyTyped.value() }
                                     .testTag("field ${key.key}"),

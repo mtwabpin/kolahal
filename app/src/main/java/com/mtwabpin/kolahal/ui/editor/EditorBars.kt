@@ -76,6 +76,7 @@ import com.mtwabpin.kolahal.ui.DialogBody
 import com.mtwabpin.kolahal.ui.Labeled
 import com.mtwabpin.kolahal.ui.closeOut
 import com.mtwabpin.kolahal.ui.fieldColors
+import com.mtwabpin.kolahal.ui.fieldName
 import com.mtwabpin.kolahal.ui.noAutofill
 import com.mtwabpin.kolahal.ui.openIn
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
@@ -380,7 +381,10 @@ private fun BarField(
                 inner()
             }
         },
-        modifier = modifier.noAutofill().onPreviewKeyEvent(onKey),
+        modifier = modifier.noAutofill()
+            // While it is empty, the placeholder says it.
+            .then(if (value.text.isEmpty()) Modifier else Modifier.fieldName(placeholder))
+            .onPreviewKeyEvent(onKey),
     )
 }
 

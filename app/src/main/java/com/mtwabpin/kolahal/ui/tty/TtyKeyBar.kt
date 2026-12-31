@@ -148,7 +148,7 @@ private fun TtyKeyRow(spec: String, rowHeight: Dp, onKey: (KeyBarKey) -> Unit, o
                         .testTag("key-${token.lowercase()}")
                         .semantics {
                             role = Role.Button
-                            if (named != null) contentDescription = named.name.lowercase() else text = AnnotatedString(token)
+                            if (named != null) contentDescription = named.spoken else text = AnnotatedString(token)
                             onClick { press(i); true }
                         }
                         .pointerInput(i, named, token) {

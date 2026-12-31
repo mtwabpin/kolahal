@@ -125,6 +125,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.hideFromAccessibility
+import androidx.compose.ui.semantics.hintText
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
@@ -1106,6 +1107,12 @@ internal fun Modifier.saysValue(name: String, value: String): Modifier = semanti
 
 /** A result or a problem that comes by itself: a screen reader says it as it shows, without looking for it. */
 internal fun Modifier.announced(): Modifier = semantics { liveRegion = LiveRegionMode.Polite }
+
+/**
+ * On a text field that shows no label: a screen reader says [name] with what is typed. A contentDescription would be read in
+ * place of the text, letter by letter too.
+ */
+internal fun Modifier.fieldName(name: String): Modifier = semantics { hintText = name }
 
 /**
  * On a name or a value beside a slider that says both ([saysValue]): a screen reader passes it by, so each is heard once.

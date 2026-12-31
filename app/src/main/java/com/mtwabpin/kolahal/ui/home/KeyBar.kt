@@ -191,7 +191,7 @@ private fun KeyRow(
             if (icon != null) {
                 Image(
                     painterResource(icon),
-                    contentDescription = named.name.lowercase(),
+                    contentDescription = named.spoken,
                     colorFilter = ColorFilter.tint(Term.fg),
                     modifier = Modifier
                         .padding(horizontal = 8.dp)

@@ -9,6 +9,14 @@ enum class KeyBarKey(val label: String) {
     ESC("ESC"), TAB("TAB"), UP("↑"), DOWN("↓"), LEFT("←"), RIGHT("→"),
     HOME("⇤"), END("⇥"), ENTER("⏎"), KBD("⌨"), SPACE("␣"), BKSP("⌫");
 
+    /** What a screen reader says for the key, where the bar draws a symbol: its name, or the word a short name stands for. */
+    val spoken: String
+        get() = when (this) {
+            KBD -> "keyboard"
+            BKSP -> "backspace"
+            else -> name.lowercase()
+        }
+
     companion object {
         fun of(token: String) = entries.firstOrNull { it.name.equals(token, ignoreCase = true) }
     }
