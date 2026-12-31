@@ -5,6 +5,7 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import androidx.core.net.toUri
+import com.mtwabpin.kolahal.data.LogContext
 
 /**
  * `update` in a build that doesn't update itself ([com.mtwabpin.kolahal.BuildConfig.SELF_UPDATE] is false):
@@ -25,7 +26,7 @@ internal class PlayUpdate(context: Context) : CommandGroup(context) {
     fun run(args: List<String>) {
         when {
             args.isEmpty() -> open()
-            args == listOf("install") -> info("Updates come from Google Play\n'update' opens its page")
+            args == listOf("install") -> info("Updates come from Google Play\n'update' opens its page", LogContext.of(LogContext.COPY to "update"))
             else -> usage("update")
         }
     }

@@ -317,7 +317,7 @@ class ShaderActions(
             val (name, path) = ShaderCommands.fromTemplate(context, folder, template)
             forgetProblems(listOf(name))
             if (path == null) pickFolder("Added $name\nPick a plugin folder, then Save to folder in its details writes its file")
-            else host.notice("Added $name to $path\n'shader reload' reads a file you changed elsewhere")
+            else host.notice("Added $name to $path\n'shader reload' reads a file you changed elsewhere", copy = "shader reload")
         }
     }
 

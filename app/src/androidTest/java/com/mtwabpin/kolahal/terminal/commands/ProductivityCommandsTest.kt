@@ -303,6 +303,9 @@ class ProductivityCommandsTest {
     @Test
     fun whatWasClearedComesBack() {
         listOf("pctest milk", "pctest eggs").forEach { run("todo add $it"); run("todo done #${todo(it).id}") }
+        // Copy on the last line of the whole list gives the command it names.
+        assertEquals("todo clear", commands.lines("todo all").last().ctx.values[LogContext.COPY])
+        assertNull(commands.lines("todo").last().ctx.values[LogContext.COPY])
         val finished = todos.all().filter { it.done }
         // The line and the Undo under it say the same.
         assertEquals(listOf("Deleted ${finished.size} finished todos"), run("todo clear"))

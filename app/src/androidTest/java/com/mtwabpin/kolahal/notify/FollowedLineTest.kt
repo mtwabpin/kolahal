@@ -12,6 +12,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.mtwabpin.kolahal.CommandRunner
 import com.mtwabpin.kolahal.LogLinesSince
+import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogKind
 import com.mtwabpin.kolahal.data.LogRepository
 import com.mtwabpin.kolahal.data.Script
@@ -139,7 +140,11 @@ class FollowedLineTest {
             line(name, "$name line")
         }
         commands.run("follow fl-one")
-        assertEquals("Following fl-two\nStopped following fl-one\n'unfollow' stops it", commands.run("follow fl-two").first())
+        val said = commands.lines("follow fl-two").first()
+        assertEquals("Following fl-two\nStopped following fl-one\n'unfollow' stops it", said.text)
+        // Copy gives the command, here and where `follow` says what is followed.
+        assertEquals("unfollow", said.ctx.values[LogContext.COPY])
+        assertEquals("unfollow", commands.lines("follow").first().ctx.values[LogContext.COPY])
         showsTitle("fl-two line")
     }
 

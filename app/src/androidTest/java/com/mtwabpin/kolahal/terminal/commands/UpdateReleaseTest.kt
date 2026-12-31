@@ -5,11 +5,15 @@ import android.Manifest
 import android.content.pm.PackageInfo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.mtwabpin.kolahal.LogLinesSince
+import com.mtwabpin.kolahal.data.LogContext
+import com.mtwabpin.kolahal.data.LogRepository
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
@@ -17,7 +21,18 @@ import java.io.File
 /** On a device: GitHub's answer is read with Android's JSON, and an APK file's signers depend on the Android version. */
 @RunWith(AndroidJUnit4::class)
 class UpdateReleaseTest {
+    @get:Rule
+    val logLines = LogLinesSince()
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
+
+    /** `update install` in the build from Google Play names the command that opens its page, and Copy gives it. */
+    @Test
+    fun thePlayBuildSaysWhereUpdatesComeFrom() {
+        PlayUpdate(context).run(listOf("install"))
+        val said = LogRepository.get(context).recent(50, afterId = logLines.start).single { it.text.startsWith("Updates come from") }
+        assertEquals("Updates come from Google Play\n'update' opens its page", said.text)
+        assertEquals("update", said.ctx.values[LogContext.COPY])
+    }
 
     private fun answer(
         tag: String = "v0.4.11",

@@ -252,10 +252,12 @@ class ProductivityCommands(context: Context, private val ui: TerminalUi) : Comma
             )
         }
         shown.forEach { t -> todoLine(t, all.indexOf(t) + 1) }
+        val clears = doneCount > 0 && includeDone
         info(
             "${all.size - doneCount} open" + (if (doneCount > 0) ", $doneCount done" else "") +
                     "\nTap one to toggle it, long-press to edit or delete" +
-                    if (doneCount > 0 && includeDone) "\n'todo clear' removes the done ones" else ""
+                    if (clears) "\n'todo clear' removes the done ones" else "",
+            LogContext.of(LogContext.COPY to "todo clear".takeIf { clears }),
         )
     }
 

@@ -66,7 +66,7 @@ internal class FollowCommands(context: Context, private val background: (String,
         val every = line.refresh?.let { FollowRules.everyWords(FollowRules.every(it, saver = false)) }
         info(
             listOfNotNull("Following ${script.name}", every, before?.let { "Stopped following $it" }, "'unfollow' stops it").joinToString("\n"),
-            LogContext.of(LogContext.SCRIPT to script.name),
+            LogContext.of(LogContext.SCRIPT to script.name, LogContext.COPY to "unfollow"),
         )
         if (FollowedNotification.liveUpdatesOff(context)) {
             info("Live Updates are off for Kolahal\nTap to allow them", LogContext.of(LogContext.RUN to "allow ${AllowCommands.LIVE_UPDATES}"))
@@ -78,7 +78,7 @@ internal class FollowCommands(context: Context, private val background: (String,
         val f = follower.followed.value ?: return info("$NOTHING\n'follow <plugin>' shows a plugin's status line as a notification")
         info(
             "Following ${f.name} since ${Config.get(context).shortTime(f.sinceClock)}\n'unfollow' stops it",
-            LogContext.of(LogContext.SCRIPT to f.name),
+            LogContext.of(LogContext.SCRIPT to f.name, LogContext.COPY to "unfollow"),
         )
     }
 
