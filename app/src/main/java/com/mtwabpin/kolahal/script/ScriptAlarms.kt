@@ -21,6 +21,7 @@ import com.mtwabpin.kolahal.data.Script
 import com.mtwabpin.kolahal.data.ScriptRepository
 import com.mtwabpin.kolahal.notify.Notifier
 import com.mtwabpin.kolahal.productivity.ReminderScheduler
+import com.mtwabpin.kolahal.status.NetworkKind
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -236,19 +237,13 @@ class ScriptRunService : Service() {
          * - the script goes online and there's no network. The queue then waits for one.
          */
         fun start(context: Context, script: Script, event: String, args: List<String> = emptyList()): Boolean {
-            if (script.parsed.goesOnline && !online(context)) return false
+            if (script.parsed.goesOnline && !NetworkKind.online(context)) return false
             val intent = Intent(context, ScriptRunService::class.java)
                 .putExtra(EXTRA_ID, script.id)
                 .putExtra(EXTRA_NAME, script.name)
                 .putExtra(EXTRA_EVENT, event)
                 .putExtra(EXTRA_ARGS, args.toTypedArray())
             return runCatching { ContextCompat.startForegroundService(context, intent) }.isSuccess
-        }
-
-        private fun online(context: Context): Boolean {
-            val cm = context.getSystemService(android.net.ConnectivityManager::class.java)
-            return cm.getNetworkCapabilities(cm.activeNetwork)
-                ?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
         }
     }
 }

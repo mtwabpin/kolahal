@@ -6,6 +6,7 @@ import android.net.NetworkCapabilities.TRANSPORT_CELLULAR
 import android.net.NetworkCapabilities.TRANSPORT_ETHERNET
 import android.net.NetworkCapabilities.TRANSPORT_VPN
 import android.net.NetworkCapabilities.TRANSPORT_WIFI
+import com.mtwabpin.kolahal.sourceFile
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Test
@@ -31,6 +32,22 @@ class NetworkKindTest {
         assertEquals("cell", kind(TRANSPORT_VPN, TRANSPORT_CELLULAR))
         assertEquals("eth", kind(TRANSPORT_VPN, TRANSPORT_ETHERNET))
         assertEquals("vpn", kind(TRANSPORT_VPN))
+    }
+
+    /** Some phones with Android 11 refuse a question about the networks, which ended home as it came to the front. */
+    @Test
+    fun aRefusedQuestionIsNotKnown() {
+        assertEquals("not known", NetworkKind.asked("not known") { throw SecurityException("Package android does not belong to 10123") })
+        assertEquals("wifi", NetworkKind.asked("not known") { "wifi" })
+    }
+
+    /** Nothing else asks Android for a network's capabilities: a question of its own would have no answer for a refusal. */
+    @Test
+    fun onlyNetworkKindAsksAndroid() {
+        val asking = sourceFile("src/main/java/com/mtwabpin/kolahal").walkTopDown()
+            .filter { f -> f.extension == "kt" && f.readLines().any { "getNetworkCapabilities(" in it && !it.trimStart().startsWith("*") } }
+            .map { it.name }.toList()
+        assertEquals(listOf("NetworkKind.kt"), asking)
     }
 
     @Test

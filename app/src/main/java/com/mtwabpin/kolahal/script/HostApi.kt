@@ -1791,9 +1791,7 @@ class HostApi(
     }
 
     /** The active network's kind, as the header names it ([com.mtwabpin.kolahal.status.NetworkKind]). */
-    fun network(): String = com.mtwabpin.kolahal.status.NetworkKind.of(
-        com.mtwabpin.kolahal.status.NetworkKind.active(context)
-    )
+    fun network(): String = com.mtwabpin.kolahal.status.NetworkKind.now(context)
 
     /** `device.vpn()`: whether a VPN is on, whatever is under it. */
     fun vpn(): Boolean = com.mtwabpin.kolahal.status.NetworkKind.vpn(context)

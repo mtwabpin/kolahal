@@ -105,15 +105,15 @@ class DeviceStatus private constructor(private val context: Context) {
         })
     }
 
-    /** [active]: whether the active network is known to be a VPN. */
-    private fun refreshVpn(active: Boolean = false) {
-        val on = active || NetworkKind.vpn(context)
+    /** [active]: whether the active network is known to be a VPN. [unknown]: what counts when Android doesn't say whether one is on. */
+    private fun refreshVpn(active: Boolean = false, unknown: Boolean = false) {
+        val on = active || NetworkKind.vpn(context, unknown)
         _status.update { it.copy(vpn = on) }
     }
 
     /** Home is on screen again: before Android 12, a VPN that leaves Kolahal out may have gone on or off. */
     fun homeShown() {
-        if (!VPN_CALLBACK) refreshVpn()
+        if (!VPN_CALLBACK) refreshVpn(unknown = _status.value.vpn)
     }
 
     private val battery = object : BroadcastReceiver() {

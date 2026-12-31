@@ -418,7 +418,8 @@ class TriggerDispatcher private constructor(private val context: Context) {
 
     private fun registerNetwork() {
         val cm = context.getSystemService(ConnectivityManager::class.java) ?: return
-        netState = kindOf(cm.getNetworkCapabilities(cm.activeNetwork))
+        // When Android doesn't say, as if Kolahal started under a VPN: the Wi-Fi it reports next may not be new ([netEvent]).
+        netState = netKind(NetworkKind.now(context, unknown = "vpn"))
         val recheckOffline = Runnable {
             if (cm.activeNetwork == null) transition("offline")
         }
@@ -443,7 +444,7 @@ class TriggerDispatcher private constructor(private val context: Context) {
         val status = DeviceStatus.get(context).status
         scope.launch {
             vpnChanges(status.map { it.vpn }, VPN_SETTLE_MS) {
-                runCatching { NetworkKind.vpn(context) }.getOrDefault(status.value.vpn)
+                NetworkKind.vpn(context, unknown = status.value.vpn)
             }.collect { on -> fire("vpn", mapOf("on" to on)) }
         }
     }
