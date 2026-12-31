@@ -13,6 +13,7 @@ import com.mtwabpin.kolahal.SharedPlugins
 import com.mtwabpin.kolahal.apps.AppPrefs
 import com.mtwabpin.kolahal.calls.CallEvents
 import com.mtwabpin.kolahal.eventually
+import com.mtwabpin.kolahal.productivity.reminderAlarmSet
 import com.mtwabpin.kolahal.script.Json
 import com.mtwabpin.kolahal.script.PlannedRuns
 import com.mtwabpin.kolahal.script.PluginFolders
@@ -1253,6 +1254,29 @@ class BackupAndLibraryTest {
             assertNull(back.single { it.text == "bkrem-bad" }.repeat)
         } finally {
             store.all().filter { it.text.startsWith("bkrem-") }.forEach { store.remove(it.id) }
+        }
+    }
+
+    /** A restore sets the alarms of the backup's reminders: one deleted here since then has its alarm again. */
+    @Test
+    fun aRestoreSetsTheRemindersAlarms() {
+        val store = com.mtwabpin.kolahal.productivity.ReminderStore.get(context)
+        val file = File(context.cacheDir, "kolahal-backup-alarms.json")
+        val at = System.currentTimeMillis() + 3 * 3_600_000L
+        val r = store.add(at, "bkalarm")
+        try {
+            Backup(context).export(Uri.fromFile(file))
+            store.remove(r.id)
+            Backup(context).import(Uri.fromFile(file))
+            val back = store.all().single { it.text == "bkalarm" }
+            assertEquals(at, back.at)
+            assertTrue("its alarm isn't set", reminderAlarmSet(context, back.id))
+        } finally {
+            store.all().filter { it.text == "bkalarm" }.forEach {
+                com.mtwabpin.kolahal.productivity.ReminderScheduler.cancel(context, it.id)
+                store.remove(it.id)
+            }
+            file.delete()
         }
     }
 

@@ -1,6 +1,7 @@
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
+import android.app.AlarmManager
 import android.content.Intent
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -82,6 +83,45 @@ class ReminderFiringTest {
         assertNotEquals(at, store.byId(r.id)!!.at)
         // Set without its time (before 0.4.12): it keeps the time it fired at from now on.
         assertEquals(localTime(at).toString(), store.byId(r.id)!!.time)
+        // Without its next alarm, a daily one would go off once.
+        waitUntil("its next alarm is set") { reminderAlarmSet(context, r.id) }
+    }
+
+    /**
+     * Android forgets every alarm at a restart and a force stop. The start that follows ([StartScheduling]) sets each
+     * again, for the time it is stored with.
+     */
+    @Test
+    fun aStartSetsTheAlarmsAgain() {
+        val once = store.add(System.currentTimeMillis() + 3 * 60 * 60_000L, "firing-start")
+        val nine = LocalDate.now().plusDays(1).atTime(9, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        val daily = store.add(nine, "firing-start-daily", "day", "09:00")
+        for (r in listOf(once, daily)) {
+            ReminderScheduler.schedule(context, r)
+            assertTrue("${r.text}: no alarm to start from", reminderAlarmSet(context, r.id))
+            ReminderScheduler.cancel(context, r.id)
+            assertFalse("${r.text}: its alarm is still set", reminderAlarmSet(context, r.id))
+        }
+        StartScheduling.again(context)
+        for (r in listOf(once, daily)) {
+            assertEquals(r, store.byId(r.id))
+            assertTrue("${r.text}: its alarm isn't set again", reminderAlarmSet(context, r.id))
+        }
+    }
+
+    /** Android starts Kolahal to set them again after a restart, after an update, and when exact alarms are allowed. */
+    @Test
+    fun aRestartAndAnUpdateReachKolahal() {
+        val actions = listOf(
+            Intent.ACTION_BOOT_COMPLETED,
+            Intent.ACTION_MY_PACKAGE_REPLACED,
+            AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED,
+        )
+        for (action in actions) {
+            val told = context.packageManager.queryBroadcastReceivers(Intent(action).setPackage(context.packageName), 0)
+                .map { it.activityInfo.name }
+            assertTrue("$action: $told", ReminderBootReceiver::class.java.name in told)
+        }
     }
 
     /** An alarm that comes while the reminder's time is still ahead (a second one, just after it fired): nothing fires, and no day is skipped. */
@@ -268,6 +308,7 @@ class ReminderFiringTest {
         val older = store.add(elsewhere, "firing-older", "day")
         ReminderScheduler.followZone(context)
         assertEquals(LocalTime.of(9, 0), localTime(store.byId(asked.id)!!.at))
+        assertTrue("its alarm isn't set for the new time", reminderAlarmSet(context, asked.id))
         assertEquals(elsewhere, store.byId(older.id)!!.at)
     }
 
@@ -293,6 +334,7 @@ class ReminderFiringTest {
         val next = store.byId(ahead.id)!!.at
         assertTrue("next at $next", next > now.clock && next <= at(LocalDate.now().plusDays(1)))
         assertEquals(LocalTime.of(9, 0), localTime(next))
+        assertTrue("its alarm isn't set for the new time", reminderAlarmSet(context, ahead.id))
         assertEquals(at(far), store.byId(later.id)!!.at)
         // The note goes with the reminder.
         store.remove(ahead.id)
@@ -351,9 +393,11 @@ class ReminderFiringTest {
             prefs.edit().putString(ReminderScheduler.KEY_ZONE, ZoneId.systemDefault().id).commit()
             ReminderScheduler.rescheduleAll(context)
             assertEquals(elsewhere, store.byId(asked.id)!!.at)
+            assertTrue("its alarm isn't set", reminderAlarmSet(context, asked.id))
             prefs.edit().putString(ReminderScheduler.KEY_ZONE, other).commit()
             ReminderScheduler.rescheduleAll(context)
             assertEquals(LocalTime.of(9, 0), localTime(store.byId(asked.id)!!.at))
+            assertTrue("its alarm isn't set for the new time", reminderAlarmSet(context, asked.id))
             assertEquals(
                 ZoneId.systemDefault().id,
                 prefs.getString(ReminderScheduler.KEY_ZONE, null)

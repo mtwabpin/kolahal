@@ -229,10 +229,10 @@ class TodoStoreTest {
 
         store.update(id, TodoStore.Fields(text, description = "2 of them", dueDay = yesterday, dueTime = nine, remind = true))
         assertEquals(r.copy(at = passed), reminders.byId(r.id))
-        assertTrue("its alarm is gone", reminderAlarmSet(context, r.id))
+        assertTrue("its alarm is gone", reminderAlarmSet(context, r.id, r.at))
         store.edit(id, "$text, both")
         assertEquals(r.copy(at = passed, text = "$text, both"), reminders.byId(r.id))
-        assertTrue("its alarm is gone", reminderAlarmSet(context, r.id))
+        assertTrue("its alarm is gone", reminderAlarmSet(context, r.id, r.at))
 
         store.setDone(id, true)
         assertNull(reminders.byId(r.id))
