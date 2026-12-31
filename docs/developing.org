@@ -274,6 +274,7 @@ kolahal/
 ├── tools/app-icons.sh         makes the icons of the app's screens (res/drawable/ic_*.xml) from the Material Symbols fonts; a new icon is one line
 ├── tools/make-keys.sh          the release and upload keys, and the GitHub secrets for them
 ├── tools/check-play-build.sh   checks the Play build leaves out what Play's policy rules out
+├── tools/play-start-check.sh   starts the Play build on an emulator, before each release (docs/release/README.org)
 ├── tools/play-graphics.sh      renders the Play store icon, feature graphic and screenshots (docs/release/graphics/)
 ├── tools/play-upload.sh        uploads the Play bundle to Google Play (the release workflow runs it)
 ├── tools/fdroid-repo.sh        builds the F-Droid repository from the last three releases (the F-Droid workflow runs it)

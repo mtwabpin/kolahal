@@ -122,11 +122,20 @@ version bump + notes/X.Y.Z.md ── commit, tag vX.Y.Z ── push branch, mast
      Then the baseline profile (=:app:generateReleaseBaselineProfile=),
      and the startup benchmark (=StartupBenchmark=, see =docs/developing.org=) on the emulator, for this
      version and the last release back to back: the cold and warm medians say whether startup got slower.
+   - *Every release*: start the Play build once, on the emulator. Google Play sends it to everybody, and
+     nothing else starts it: the tests run the debug build, and the =fast= build has parts it leaves out.
+     #+begin_src sh
+     ./gradlew -PplayApk :app:assemblePlay
+     tools/play-start-check.sh emulator-5554
+     #+end_src
+     It opens home, waits ten seconds, and fails when home's process died or the log has a crash. Don't
+     tag then.
    - Not for a release: the coverage figure in README.org → Tests. It is measured about once a week,
      with the commands given there.
-   - Not here: the Play build's check (=tools/check-play-build.sh=) and the release build. The
-     Release run does both and publishes nothing when one fails. Run them here only after a
-     change to the build file, the manifests or what the Play build leaves out.
+   - Not here: the Play build's check by itself (=tools/check-play-build.sh=, which the start check
+     runs first) and the release build. The Release run does both and publishes nothing when one
+     fails. Build the release here only after a change to the build file, the manifests or what the
+     Play build leaves out.
 4. Commit =Version X.Y.Z (versionCode N)= with the notes. First check that
    GitHub's master is in the branch (=git fetch origin master && git merge-base --is-ancestor
    FETCH_HEAD HEAD=): a commit made on master since the branch left it makes the push of step 6
