@@ -1,4 +1,4 @@
-// Copied from mtwabpin/kolahal-scripts (1.28.0, 9c8b2a6adfc6), tools/rules.mjs, by scripts/copy-rules.mjs: change it there.
+// Copied from mtwabpin/kolahal-scripts (1.28.0, 12002a13b080), tools/rules.mjs, by scripts/copy-rules.mjs: change it there.
 // The rules a Kolahal script (Lua or JavaScript) or shader (AGSL) is checked by, as plain functions of its
 // text: no file system, no compiler, no dependencies. It runs in Node and in a browser.
 //
@@ -273,6 +273,7 @@ const SINCE = {
   main: '1.24.0', // a page button's main
   webMore: '1.28.0', // more or larger web files than WEB_OLD: an older Kolahal doesn't install the plugin
   contents: '1.28.0', // a page's card of kind contents: an older Kolahal refuses the page with "no kind 'contents'"
+  back: '1.28.0', // a page's back, run as Back leads to it: an older Kolahal refuses the page with "no field 'back'"
   pictureText: '1.26.0', // shader.picture's text and tall: an older Kolahal stops at it with "no field 'text'"
   requestAuth: '1.12.0', // http.request's auth: an older Kolahal sends the request without it
   events: '1.17.0', // @on battery and the others of EVENTS_NEW: an older Kolahal doesn't know them, and never runs the plugin on them
@@ -372,6 +373,8 @@ const PAGE_PAGER = /(?<!\b(?:local|const|let|var)\s{1,60})(?<![\w$])["']?pager["
 const PAGERS = ['arrows', 'names'];
 // A page button's main, Kolahal 1.24.0: the wide one. An older Kolahal refuses the page: "no field 'main'".
 const BUTTON_MAIN = new RegExp(`${NOT_DECLARED}main["']?\\s*[:=](?!=)\\s*true\\b`);
+// A page's back, Kolahal 1.28.0: its run as Back leads to the page. An older Kolahal refuses the page: "no field 'back'".
+const PAGE_BACK = new RegExp(`${NOT_DECLARED}back["']?\\s*[:=](?!=)\\s*\\{`);
 // Kolahal 0.5.38 too: page.log, and the time words fmt.clock, fmt.day, fmt.ago and fmt.duration. An older Kolahal
 // has none of them, so the run stops with an error, in a plugin without a page too.
 const PAGE_LOG = /(?<![.\w])page\s*\.\s*log\b/;
@@ -1817,6 +1820,8 @@ function libraryIssues(name, code, lang, modules = {}) {
   }
   const main = pageShow || pageLog ? firstHit(BUTTON_MAIN) : 0;
   if (main) needs(main, 'A page\'s button is its main one', SINCE.main);
+  const back = pageShow || pageLog ? firstHit(PAGE_BACK) : 0;
+  if (back) needs(back, 'It uses a page\'s back', SINCE.back);
   const timeWord = TIME_WORDS.exec(body);
   if (timeWord) needs(lineAt(body, timeWord.index), `It calls fmt.${timeWord[1]}`, SINCE.pages);
 
