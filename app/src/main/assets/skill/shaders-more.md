@@ -18,6 +18,7 @@
 - `cell`, `grid` and `origin` match the text only in the TTY style. In the GUI style, as the wallpaper and on screens, they come from the TTY font's cell, with the grid centered: use them for sizes, not to line things up with text.
 - `dark` over home is 1 when the theme's background is darker than its text. `accent` is the prompt's color.
 - `tilt` is smoothed, and "level" follows how the phone is held over about 6 seconds: a lean held still goes back to 0. It is 0 while the clock is stopped.
+- `turn` grows to the right and down with the finger; the screen's width is half a turn. Use `sin(turn.x)` and `cos(turn.x)`, as `turn.x` steps from π to -π, and make the shader look complete at `0, 0`. Touch switched off doesn't stop it.
 - `corner` and `cutout` are 0 on anything smaller than the screen, such as a preview.
 - A still shader is drawn again on a touch, too.
 

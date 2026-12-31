@@ -150,6 +150,13 @@ object ShaderClock {
     fun tiltFps(pace: Pace, moves: Boolean, most: Int): Int = if (moves) maxOf(ShaderTilt.FPS, minOf(pace.fps, most)) else ShaderTilt.FPS
 
     /**
+     * How many times a second a scene is drawn while it glides on after a finger turned it ([ShaderTurn]), whatever its header
+     * says: under the user's maximum [most], and [WARM_FPS] on a [phone] that is warm or hot. Nothing else of the phone stops
+     * it, as a finger started it and it is over in two seconds. Its own clock isn't part of it.
+     */
+    fun turnFps(phone: Phone, most: Int): Int = if (phone.warm || phone.hot) minOf(most, WARM_FPS) else most
+
+    /**
      * How long a shader has moved, from [start] seconds on. The steps are added up in whole ns, so it keeps time however
      * long the shader is on: a float of seconds loses part of each step after a day, and stands still after twelve. Whole
      * ms would make steps of 16 and 17 at 60 frames a second, where the frames are as far apart as each other.

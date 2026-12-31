@@ -8,7 +8,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
@@ -75,6 +75,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.roundToIntRect
@@ -184,19 +185,25 @@ internal val LocalFullScenePage = compositionLocalOf<FullScenePage?> { null }
 /**
  * The scene of a shader's card over the whole screen, under Android's bars, in a window of its own. The card calls it
  * while [full] is open, and gives it its own [draw] and [move], so the time, the sliders and pause go on both ways. [asks]:
- * how many frames a second it asks the screen for ([asksScreen]).
+ * how many frames a second it asks the screen for ([asksScreen]). [turning]: how far a finger turned it, null for a shader
+ * that can't be turned.
  * - It grows from the card and goes back to it, drawn at each size. On the way back its time stands still, so the
  *   card shows the same frame as the window goes.
  * - Over its foot are the card's words and Play or Pause, and Back is at its top. A tap hides them and Android's bars,
  *   and another brings them back, as in a photo viewer. They also come back when the scene pauses by itself.
  * - A sideways swipe turns the page. The card under it changes as always, and this with it.
+ * - A scene that can be turned ([SceneTurn]) has the drags instead, in every direction, and a double tap takes it back to the
+ *   start. Where the page has a previous or a next, the foot of the screen ([SCRIM_FULL_FROM]), where the words are, stays the
+ *   page's: a swipe there turns the page, with the words hidden too. On its way back to the card the scene goes back to the
+ *   start, which is how the card shows it.
  * - Back closes it, and the scene follows the gesture a little.
  */
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun FullSceneView(
     full: FullScene, spec: WidgetSpec.Shader, name: String?, box: WidgetSizes.Box, colors: LookColors, controls: SceneControls?,
-    animated: Boolean, rests: String?, asks: Int, draw: DrawScope.() -> Unit, move: @Composable () -> Unit,
+    animated: Boolean, rests: String?, asks: Int, turning: SceneTurn?,
+    draw: DrawScope.(turn: Offset) -> Unit, move: @Composable () -> Unit,
 ) {
     // The card stays while a rotation puts it out of sight.
     val pins = LocalPinnableContainer.current
@@ -212,6 +219,7 @@ internal fun FullSceneView(
     val close = {
         if (!full.closing) {
             full.closing = true
+            turning?.hold()
             scope.launch {
                 grown.animateTo(0f, motion)
                 full.shut()
@@ -272,6 +280,12 @@ internal fun FullSceneView(
         fun place() = FullScene.between(full.card, origin ?: Offset.Zero, room, grown.value)
         val focus = remember { FocusRequester() }
         LaunchedEffect(Unit) { focus.requestFocus() }
+        val glides = glideScene(turning)
+        // Someone is looking: a moving scene goes on.
+        val touched by rememberUpdatedState { controls?.touchedAt = SystemClock.uptimeMillis() }
+        val takes by rememberUpdatedState { at: Offset, size: IntSize ->
+            !full.closing && (page?.turn?.value == null || at.y < size.height * SCRIM_FULL_FROM)
+        }
         Box(
             Modifier
                 .fillMaxSize()
@@ -283,6 +297,8 @@ internal fun FullSceneView(
                 .tabSwipes(rtl) { turn }
                 // A drag up or down is no tap.
                 .draggable(rememberDraggableState { }, Orientation.Vertical)
+                // After the two in the chain, so it sees each move before them.
+                .then(if (turning != null) Modifier.turnsScene(turning, { at, size -> takes(at, size) }) { touched() } else Modifier)
         ) {
             Box(
                 Modifier
@@ -293,20 +309,28 @@ internal fun FullSceneView(
                         val placed = scene.measure(Constraints.fixed(at.width.coerceAtLeast(0), at.height.coerceAtLeast(0)))
                         layout(limits.maxWidth, limits.maxHeight) { placed.place(at.left, at.top) }
                     }
-                    .asksScreen(asks)
+                    .asksScreen(maxOf(asks, glides))
                     .graphicsLayer {
                         clip = grown.value < 1f
                         shape = RoundedCornerShape((corner * (1f - grown.value)).coerceAtLeast(0f).dp)
                     }
                     .background(colors.card)
-                    .drawBehind(draw)
+                    .drawBehind { draw(turning?.let { it.at * grown.value } ?: Offset.Zero) }
+                    .then(if (turning != null) Modifier.turnsSceneByKeys(turning) { touched() } else Modifier)
                     .focusRequester(focus)
-                    .clickable(
+                    .combinedClickable(
                         interactionSource = null,
                         indication = null,
                         onClickLabel = if (shown) "Hide controls" else "Show controls",
+                        // Only where it does something: with it, a tap waits to see whether another follows.
+                        onDoubleClick = turning?.let {
+                            {
+                                touched()
+                                it.goBack()
+                            }
+                        },
                     ) {
-                        controls?.touchedAt = SystemClock.uptimeMillis()
+                        touched()
                         wanted = !wanted
                     }
                     .semantics {

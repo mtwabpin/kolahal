@@ -45,6 +45,7 @@ import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
@@ -177,7 +178,8 @@ internal fun rememberSceneControls(spec: WidgetSpec.Shader): SceneControls {
  * - Where the scene can't be drawn (Android 12 and older, a shader that isn't there, doesn't compile or was turned off
  *   after a crash), the card has its texts alone. Kolahal's log says once what is wrong with a shader.
  * - The scene takes no touch, so a sideways swipe on it turns the page. On a page a tap opens it over the whole screen
- *   ([FullScene]), with this card's scene, clock and controls: the card then stands still under it.
+ *   ([FullScene]), with this card's scene, clock and controls: the card then stands still under it. Only there a finger
+ *   turns a shader that declares `turn` ([SceneTurn]).
  */
 @Composable
 internal fun ShaderCardBody(
@@ -203,9 +205,12 @@ internal fun ShaderCardBody(
             }
             val stands = { drawn.controls?.playing != true || !drawn.spec.moves || !drawn.scene.meta.animated || clock.rests != null }
             val asks = if (stands()) 0 else ShaderClock.fps(drawn.scene.pace, null, rememberShaderFps()) ?: 0
-            SceneSurface(drawn.scene, full, draw, if (full?.open == true) 0 else asks) { full?.open == true || stands() }
+            SceneSurface(drawn.scene, full, { draw(Offset.Zero) }, if (full?.open == true) 0 else asks) { full?.open == true || stands() }
             if (full?.open != true) move()
-            else FullSceneView(full, spec, name, box, colors, controls, drawn.scene.meta.animated, clock.rests, asks, draw, move)
+            else FullSceneView(
+                full, spec, name, box, colors, controls, drawn.scene.meta.animated, clock.rests, asks,
+                rememberSceneTurn(drawn.scene, drawn.scene.meta.turns), draw, move,
+            )
             // The words read over any scene: it fades to the card's own color down to their first line, and stays so under them.
             if (texts) Box(
                 Modifier
@@ -495,10 +500,13 @@ private fun rememberScene(spec: WidgetSpec.Shader, controls: SceneControls?): Dr
     return drawn[0]
 }
 
-/** What draws [drawn] on the card and on the whole screen alike, at the moment of [clock]. [card] is the color it draws on, the card's own. */
+/**
+ * What draws [drawn] on the card and on the whole screen alike, at the moment of [clock], turned as far as it is told
+ * ([SceneTurn.at]; not at all on the card). [card] is the color it draws on, the card's own.
+ */
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
 @Composable
-private fun sceneDrawing(drawn: DrawnScene, clock: SceneClock, card: Color): DrawScope.() -> Unit {
+private fun sceneDrawing(drawn: DrawnScene, clock: SceneClock, card: Color): DrawScope.(turn: Offset) -> Unit {
     val scene = drawn.scene
     val spec = drawn.spec
     val controls = drawn.controls
@@ -523,12 +531,12 @@ private fun sceneDrawing(drawn: DrawnScene, clock: SceneClock, card: Color): Dra
     // The widgets page's still frame shows the minute, and is drawn again as it changes.
     val dated = controls == null && uniforms.usesDate
     if (dated) HomeClock.Hold()
-    return {
+    return { turn ->
         val seconds = clock.seconds
         val minute = if (dated) LocalDateTime.ofInstant(HomeClock.now.toInstant(), ZoneId.systemDefault()) else null
         val values = params
         drawIntoCanvas { canvas ->
-            scene.draw(canvas.nativeCanvas, size.width, size.height, seconds, uniforms, card.toArgb(), values, minute)?.let { why ->
+            scene.draw(canvas.nativeCanvas, size.width, size.height, seconds, turn, uniforms, card.toArgb(), values, minute)?.let { why ->
                 if (plugin != null) Shaders.reportCard(context, plugin, spec.shader, scene.id, why)
             }
         }
@@ -640,17 +648,19 @@ private class Scene @RequiresApi(Build.VERSION_CODES.TIRAMISU) constructor(priva
     }
 
     /**
-     * Draws it, [page] being the color under it. Its date is the start of [minute], or this moment with none. Returns why
-     * Android refuses it, once: it isn't drawn again then, until it gets other [uniforms].
+     * Draws it, turned by [turn] ([SceneTurn.at]), [page] being the color under it. Its date is the start of [minute], or
+     * this moment with none. Returns why Android refuses it, once: it isn't drawn again then, until it gets other [uniforms].
      */
     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
-    fun draw(canvas: Canvas, width: Float, height: Float, seconds: Float, uniforms: ShaderUniforms, page: Int, params: List<Float>, minute: LocalDateTime?): String? {
+    fun draw(canvas: Canvas, width: Float, height: Float, seconds: Float, turn: Offset, uniforms: ShaderUniforms, page: Int, params: List<Float>, minute: LocalDateTime?): String? {
         // A shader needs the GPU: a picture taken of the card without it has the words alone.
         if (failed || width < 1f || height < 1f || !canvas.isHardwareAccelerated) return null
         return try {
             frame.width = width
             frame.height = height
             frame.seconds = seconds
+            frame.turnX = turn.x
+            frame.turnY = turn.y
             frame.date = minute?.let(ShaderDate::minuteOf)
             givePage(runtime, page)
             uniforms.set(frame) { params.getOrElse(it) { 0f } }

@@ -121,6 +121,9 @@ class ShaderMeta private constructor(
     /** It follows how the phone leans ([ShaderTilt]), so the motion sensor is read while it shows. */
     val tilt: Boolean = uses(ShaderTilt.NAME)
 
+    /** A finger can turn what it shows ([ShaderTurn]), where a drag has nothing else to do: in a scene over the whole screen. */
+    val turns: Boolean = uses(ShaderTurn.NAME)
+
     /**
      * On home, the app selector is drawn under it with the rest of home: true for one that works on the
      * text itself ([text]), as a CRT's curve and lines cover the whole screen. Any other is a picture
@@ -263,6 +266,7 @@ class ShaderMeta private constructor(
             "dark" to listOf(1),
             ShaderDate.NAME to listOf(ShaderDate.FLOATS),
             ShaderTilt.NAME to listOf(ShaderTilt.FLOATS),
+            ShaderTurn.NAME to listOf(ShaderTurn.FLOATS),
             PRESSED to listOf(1),
             BATTERY to listOf(1),
             CHARGING to listOf(1),

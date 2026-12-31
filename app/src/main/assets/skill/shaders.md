@@ -45,27 +45,28 @@ Declare only those you use; Kolahal sets them. A uniform of another name stays 0
 
 | Uniform | Type | What it is |
 | --- | --- | --- |
-| `content` | `shader` | what is on the screen. Required |
+| `content` | `shader` | the screen. Required |
 | `resolution` | `float2` | the surface's size in pixels |
 | `cell` | `float2` | one character cell's size in pixels, to size things like the text |
 | `grid` | `float2` | columns and rows of cells that fit |
 | `origin` | `float2` | where the first column starts, in pixels from the left, and 0 |
-| `time` | `float` | seconds since it was turned on or saved; moves only with `@animated` while home is in front. Not the time of day (`date`). Wrap it: `mod(time, 3141.59265)` |
+| `time` | `float` | seconds since it was turned on or saved; moves only with `@animated` while home is in front. Wrap it: `mod(time, 3141.59265)` |
 | `progress` | `float` | how far a one-off has come, 0 to 1 |
 | `touch` | `float2` | the last touch, in pixels; `-1, -1` before the first |
 | `touchAge` | `float` | seconds since that touch, only with `@animated`; 1000 before the first |
 | `pressed` | `float` | 1 while a finger is down, else 0 |
-| `tilt` | `float2` | how far the phone leans, about -1 to 1 (x: right side lower, y: bottom edge lower); `0, 0` when level. An offset for what is behind text, never for text |
+| `tilt` | `float2` | how far the phone leans, about -1 to 1 (x: right side lower, y: bottom edge lower). To shift what is behind text, never text |
+| `turn` | `float2` | how far a finger turned a thing in 3D, in radians; only over the whole screen (1.27.0) |
 | `battery` | `float` | how full the battery is, 0 to 1 |
 | `charging` | `float` | 1 while plugged in, else 0 |
-| `corner` | `float` | the radius of the screen's rounded corners in pixels; 0 when square or in a preview |
-| `cutout` | `float4` | the camera cutout at the top: left, top, right, bottom in pixels; all 0 without one |
+| `corner` | `float` | the screen's corner radius in pixels; 0 when square or in a preview |
+| `cutout` | `float4` | the camera cutout: left, top, right, bottom in pixels; 0 without one |
 | `wallpaper` | `float` | 1 as the live wallpaper (then `content` is the theme's background alone), else 0 |
 | `dark` | `float` | 1 in a dark theme, 0 in a light one |
 | `date` | `float4` | year, month (1 to 12), day of the month, seconds since midnight, local time. A still shader with it is drawn again each minute; with `screen.shader-still` on it gets no seconds |
 | `bg` `surface` `fg` `dim` `accent` `error` `warn` `good` `info` `link` | `half4` | the theme's colors; declare each as `layout(color) uniform half4 accent;` |
 
-A still shader (no `@animated`) is drawn again when `pressed`, `battery`, `charging`, `tilt` or a parameter changes.
+A still shader (no `@animated`) is drawn again when `pressed`, `battery`, `charging`, `tilt`, `turn` or a parameter changes.
 
 ### Parameters
 

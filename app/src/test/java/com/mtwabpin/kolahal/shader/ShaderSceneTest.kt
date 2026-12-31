@@ -60,6 +60,16 @@ class ShaderSceneTest {
         assertNotNull(of(head + scene + main.replace("c.a >", "touch.x + c.a >")))
     }
 
+    /** The turn is as the touch, where it is the uniform. A variable of that name, as shaders from before it have, is nothing. */
+    @Test
+    fun aSceneThatReadsTheTurnIsDrawnWhole() {
+        val turns = head + "uniform float2 turn;\n"
+        assertNull(of(turns + scene.replace("half4(0.0)", "half4(turn.x)") + main))
+        assertNull(of(turns + "float other(float2 p) { return turn.y; }\n" + scene + main))
+        assertNotNull(of(turns + scene + main.replace("c.a >", "turn.x + c.a >")))
+        assertNotNull(of(head + "float other(float turn) { return turn; }\n" + scene + main))
+    }
+
     /** The picture holds each pixel's own place only. */
     @Test
     fun aSceneAskedForElsewhereIsDrawnWhole() {

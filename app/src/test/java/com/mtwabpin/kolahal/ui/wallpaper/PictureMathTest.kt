@@ -154,7 +154,7 @@ class PictureMathTest {
     @Test
     fun aFrameGetsTheMomentTheHourAndTheSeedAndNoTouch() {
         val old = ShaderFrame().apply {
-            touchX = 5f; touchY = 6f; touchAge = 0.2f; pressed = true; tiltX = 0.3f; corner = 40f; cutout[1] = 12f; cols = 40
+            touchX = 5f; touchY = 6f; touchAge = 0.2f; pressed = true; tiltX = 0.3f; turnX = 1f; turnY = 0.5f; corner = 40f; cutout[1] = 12f; cols = 40
         }
         val f = PictureMath.frame(look(), 2160, 4800, old)
         assertEquals(2160f, f.width)
@@ -167,6 +167,8 @@ class PictureMathTest {
         assertEquals(ShaderFrame.NEVER, f.touchAge)
         assertFalse(f.pressed)
         assertEquals(0f, f.tiltX)
+        assertEquals(0f, f.turnX)
+        assertEquals(0f, f.turnY)
         assertEquals(0f, f.corner)
         assertArrayEquals(FloatArray(4), f.cutout, 0f)
         assertEquals(0, f.cols)

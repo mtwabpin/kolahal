@@ -228,6 +228,22 @@ class ShaderClockTest {
         assertEquals(30, ShaderClock.tiltFps(pace("// @fps 60"), moves = false, 120))
     }
 
+    /**
+     * A shader that a finger can turn has no clock of it: a still one stays still, and one that moves keeps its own rate.
+     * The frames of a glide come at the user's maximum, fewer on a warm phone, and also where nothing else moves.
+     */
+    @Test
+    fun aTurnHasFramesOfItsOwn() {
+        val slow = pace("// @animated", "// @fps 10", uniforms = "uniform float time; uniform float2 turn;")
+        assertEquals(pace("// @animated", "// @fps 10"), slow)
+        assertFalse(slow.readsTouch)
+        assertFalse(ShaderMeta.parse("uniform shader content; uniform float2 turn;").animated)
+        assertEquals(listOf(30, 60, 120), listOf(30, 60, 120).map { ShaderClock.turnFps(calm, it) })
+        assertEquals(60, ShaderClock.turnFps(calm.copy(batterySaver = true, animationsOff = true, batteryPercent = 5), 60))
+        assertEquals(ShaderClock.WARM_FPS, ShaderClock.turnFps(calm.copy(warm = true), 60))
+        assertEquals(ShaderClock.WARM_FPS, ShaderClock.turnFps(calm.copy(hot = true), 60))
+    }
+
     /** A one-off shader is drawn as often as the maximum lets it, or as its header says; a touch changes nothing. */
     @Test
     fun aOneOffShaderIsAsSmoothAsItCanBe() {

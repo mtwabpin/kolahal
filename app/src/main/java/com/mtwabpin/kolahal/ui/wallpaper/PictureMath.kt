@@ -198,7 +198,7 @@ object PictureMath {
 
     /**
      * [frame] filled for one picture [width] × [height] of [look]: its moment, hour and arrangement, the phone's
-     * battery, no touch, level, and no corner or cutout (a picture isn't the screen). The same frame, larger,
+     * battery, no touch, level, not turned, and no corner or cutout (a picture isn't the screen). The same frame, larger,
      * is the same picture larger, with the same [grid].
      */
     fun frame(look: PictureLook, width: Int, height: Int, frame: ShaderFrame = ShaderFrame()): ShaderFrame = frame.apply {
@@ -215,6 +215,8 @@ object PictureMath {
         charging = if (look.charging) 1f else 0f
         tiltX = 0f
         tiltY = 0f
+        turnX = 0f
+        turnY = 0f
         corner = 0f
         cutout.fill(0f)
         date = look.date

@@ -5,16 +5,24 @@ import android.app.Application
 import android.os.Build
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.swipeLeft
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -37,7 +45,9 @@ import com.mtwabpin.kolahal.widgets.WidgetSize
 import com.mtwabpin.kolahal.widgets.WidgetSpec
 import com.mtwabpin.kolahal.widgets.WidgetTap
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Before
@@ -70,7 +80,15 @@ class FullSceneTest {
             uniform float green[1];
             half4 main(float2 at) { return half4(1.0, green[0], 0.0 * time, 1.0); }
         """.trimIndent()
-        PluginPack.put(context, PLUGIN, mapOf("flat" to flat)) {}
+        // Half green at the start, more of it turned to the right and less turned to the left. It stands still by itself.
+        val solid = """
+            // @name Solid
+            // @description One color, as far as it is turned
+            uniform shader content;
+            uniform float2 turn;
+            half4 main(float2 at) { return half4(1.0, half(0.5 + 0.4 * sin(turn.x)), 0.0, 1.0); }
+        """.trimIndent()
+        PluginPack.put(context, PLUGIN, mapOf("flat" to flat, "solid" to solid)) {}
         vm = viewModels.terminal(context.applicationContext as Application)
     }
 
@@ -78,8 +96,10 @@ class FullSceneTest {
     fun tearDown() = PluginPack.delete(context, PLUGIN)
 
     private fun put(n: Int, shader: String = "flat", tap: WidgetTap? = null, moves: Boolean = false) = compose.runOnUiThread {
+        // Solid takes none.
+        val data = if (shader == "solid") emptyMap<String, List<Float>>() else mapOf("green" to listOf(if (n == 1) 0.2f else 0.8f))
         val spec = WidgetSpec.Shader(
-            WidgetBase(tap = tap), shader, "A color", data = mapOf("green" to listOf(if (n == 1) 0.2f else 0.8f)),
+            WidgetBase(tap = tap), shader, "A color", data = data,
             value = "E$n", label = "Element $n", moves = moves,
         )
         val page = PluginPage(
@@ -191,6 +211,81 @@ class FullSceneTest {
         compose.waitFor("the scene never changed", 10_000) { there(FULL_SCENE_TAG) && green() > 0.6f }
         compose.waitFor("its words never changed") {
             compose.onAllNodes(hasTestTag(FULL_SCENE_TAG) and hasContentDescription("Element 2", substring = true)).fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    /**
+     * A drag turns a shader that declares `turn`, and not the page; a double tap takes it back. The test waits for the page to
+     * come to rest each time, so a frame after the glide would keep it from ending.
+     */
+    @Test
+    fun aDragTurnsTheSceneAndADoubleTapTakesItBack() {
+        show("solid")
+        open()
+        assertEquals(0.5f, green(), 0.05f)
+        val before = compose.runOnIdle { vm.pluginPage.value }
+        // A quarter of a turn or so, and the finger rests before it lifts: no glide.
+        full().performTouchInput {
+            down(center)
+            repeat(10) { moveBy(Offset(width / 20f, 0f)) }
+            advanceEventTime(300)
+            up()
+        }
+        compose.waitForIdle()
+        assertTrue("not turned: ${green()}", green() > 0.75f)
+        assertTrue("the words went", there(FULL_SCENE_WORDS_TAG))
+        full().performTouchInput { doubleClick() }
+        compose.waitForIdle()
+        assertEquals(0.5f, green(), 0.05f)
+        assertTrue("a double tap hid the words", there(FULL_SCENE_WORDS_TAG))
+        assertSame("the page turned", before, compose.runOnIdle { vm.pluginPage.value })
+    }
+
+    /** Let go in a move, it goes on after the finger. */
+    @Test
+    fun aFlingGlidesOn() {
+        show("solid")
+        open()
+        // To the left, an eighth of the width: without a glide that is a turn of 22 degrees at most.
+        full().performTouchInput {
+            down(center)
+            repeat(5) { moveBy(Offset(-width / 40f, 0f)) }
+            up()
+        }
+        compose.waitForIdle()
+        assertTrue("it stopped with the finger: ${green()}", green() < 0.3f)
+    }
+
+    /** The foot of the screen stays the page's: a swipe there runs its next. */
+    @Test
+    fun aSwipeAtTheFootTurnsThePageOfASceneThatCanBeTurned() {
+        show("solid")
+        open()
+        val before = compose.runOnIdle { vm.pluginPage.value }
+        full().performTouchInput { swipe(Offset(width * 0.8f, height * 0.9f), Offset(width * 0.2f, height * 0.9f)) }
+        compose.waitFor("the swipe ran nothing") { vm.pluginPage.value !== before }
+        // A turn would stay with the same scene on the next page.
+        put(2, "solid")
+        compose.waitFor("the scene turned, or went", 10_000) { there(FULL_SCENE_TAG) && green() in 0.45f..0.55f }
+    }
+
+    /** With a keyboard in use, as only then the scene has the focus: nine presses are an eighth of a turn. */
+    @OptIn(ExperimentalTestApi::class)
+    @Test
+    fun theArrowKeysTurnIt() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        instrumentation.setInTouchMode(false)
+        try {
+            show("solid")
+            open()
+            compose.waitFor("the scene never had the focus") {
+                compose.onAllNodes(hasTestTag(FULL_SCENE_TAG) and isFocused()).fetchSemanticsNodes().isNotEmpty()
+            }
+            full().performKeyInput { repeat(9) { pressKey(Key.DirectionRight) } }
+            compose.waitForIdle()
+            assertEquals(0.5f + 0.4f * 0.707f, green(), 0.05f)
+        } finally {
+            instrumentation.setInTouchMode(true)
         }
     }
 

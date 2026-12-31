@@ -28,9 +28,12 @@ class ShaderScene private constructor(val scene: String, val over: String) {
          */
         private val BARRED = Regex("""\b(?:${ShaderMeta.INPUT}|touch|touchAge|${ShaderMeta.PRESSED}|${ShaderTilt.NAME}|$PICTURE)\b""")
 
+        /** Barred as well, but only in a shader that declares it: others have a variable of that name. */
+        private val TURN = Regex("""\b${ShaderTurn.NAME}\b""")
+
         /**
          * [source] taken apart, or null when it has no scene of its own: no `half4 scene(float2 xy)`, one that reads
-         * something it can't ([BARRED]), or a `main` that asks for it anywhere but at its own pixel.
+         * something it can't ([BARRED], [TURN]), or a `main` that asks for it anywhere but at its own pixel.
          */
         fun of(source: String): ShaderScene? {
             // As long as the source, so a place in one is the same place in the other.
@@ -42,6 +45,7 @@ class ShaderScene private constructor(val scene: String, val over: String) {
             val inMain = code.substring(main.body)
             val beside = UNIFORM.replace(code.replaceRange(main.whole, " "), " ")
             if (BARRED.containsMatchIn(beside)) return null
+            if (TURN.containsMatchIn(beside) && ShaderMeta.uniforms(source).any { it.name == ShaderTurn.NAME }) return null
             // Its definition is the only other place that names it.
             if (CALL.findAll(beside).count() != 1) return null
             val calls = CALL.findAll(inMain).count()

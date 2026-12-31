@@ -179,6 +179,22 @@ class ShaderMetaTest {
         )
     }
 
+    /** How far a finger turned it: two floats that Kolahal sets. Only a shader that declares them can be turned. */
+    @Test
+    fun onlyAShaderThatDeclaresTheTurnCanBeTurned() {
+        assertEquals(listOf(2), ShaderMeta.KNOWN[ShaderTurn.NAME])
+        val good = "uniform shader content; uniform float2 turn;"
+        assertEquals(emptyList<String>(), ShaderMeta.problems(good))
+        assertEquals(emptyList<String>(), ShaderMeta.parse(good).unset())
+        assertTrue(ShaderMeta.parse(good).turns)
+        assertFalse(ShaderMeta.parse("uniform shader content; // uniform float2 turn;\nhalf4 main(float2 p) { float turn = p.x; return half4(turn); }").turns)
+        assertEquals(listOf("'turn' must be a float2, not float"), ShaderMeta.problems("uniform shader content; uniform float turn;"))
+        assertEquals(
+            listOf("'turn' can't be a parameter: Kolahal sets it"),
+            ShaderMeta.problems("// @param turn 0.0..1.0 = 0.5 Turn\nuniform shader content; uniform float2 turn;"),
+        )
+    }
+
     /** Only a shader that declares `tilt` uses it: a word in a comment or in a name doesn't. */
     @Test
     fun onlyADeclaredTiltCounts() {

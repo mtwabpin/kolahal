@@ -41,6 +41,10 @@ class ShaderFrame {
     var tiltX = 0f
     var tiltY = 0f
 
+    /** How far a finger turned it ([ShaderTurn]), in radians: 0 everywhere but in a scene over the whole screen. */
+    var turnX = 0f
+    var turnY = 0f
+
     /** The radius of the screen's rounded corners, in px; 0 when they are square or the surface isn't the whole screen. */
     var corner = 0f
 
@@ -179,6 +183,7 @@ class ShaderUniforms(
         float1(ShaderMeta.CORNER, f.corner)
         float4(ShaderMeta.CUTOUT, f.cutout)
         float2(ShaderTilt.NAME, f.tiltX, f.tiltY)
+        float2(ShaderTurn.NAME, f.turnX, f.turnY)
         float1(ShaderMeta.SEED, f.seed)
         if (usesDate) {
             val now = f.date ?: ShaderDate.of(LocalDateTime.now())
