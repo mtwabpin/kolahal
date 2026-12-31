@@ -8362,10 +8362,12 @@ The code in it has:
 - **No access.** It has no storage, cookies, files, clipboard, camera, microphone or location, and no part of the plugin API but the three
   above. Keep what must last in [`store`](#storegetkey--storesetkey-value), by a run.
 - **Links.** A tap on an `https` link opens it outside, as a tap's `url` does, when the plugin has internet access. No other link opens.
-- **Touches.** A tap, a button, a checkbox and a slider work, with one finger. A drag scrolls the page, or turns to the previous or next one,
+- **Touches.** A tap, a button, a checkbox and a slider work. A drag scrolls the page, or turns to the previous or next one,
   unless it starts on something that scrolls sideways, on a slider, or on an element whose CSS says `touch-action: none` (every drag is
   its own then), `pan-y` (the sideways ones) or `pan-x` (the others). In a card taller than three quarters of the window, an element
   keeps the drags up and down only when it is at most half the window tall, so there is always a place to scroll by.
+- **Two fingers**, from Kolahal 1.28.0: an element with `touch-action: none` gets a second finger too, each with its own `pointerId`, so
+  a page can zoom with a pinch. Everywhere else, and in older versions, the page gets the first finger only.
 - **Not in it:** typing, `<select>`, dialogs, forms, windows, downloads, full screen, sound and selecting text.
 - It runs while the page is in front, and closes 3 seconds after you leave: it then starts again from its `data`. Scrolled off the
   screen it rests: `document.visibilityState` is `hidden`, `requestAnimationFrame` stops, and it goes on as it comes back. A page that hangs or uses too much memory is

@@ -237,26 +237,35 @@ internal class WebArea(
         send(WebProtocol.THEME) { putString(WebProtocol.CSS, css) }
     }
 
-    /** Hands [change] over as a touch of [action], for the gesture that began at [downTime]. */
-    fun touch(action: Int, change: PointerInputChange, downTime: Long) {
+    /**
+     * Hands [fingers] over as one touch of [action], for the gesture that began at [downTime]. [of] is the finger that
+     * came or left, by its place among them.
+     */
+    fun touch(action: Int, fingers: List<WebFinger>, downTime: Long, of: Int = 0) {
         if (action == MotionEvent.ACTION_DOWN) {
             sideways = false
             upDown = false
         }
-        // As a finger: the page asks for it as `pointerType`.
-        val finger = MotionEvent.PointerProperties().apply { toolType = MotionEvent.TOOL_TYPE_FINGER }
-        val place = MotionEvent.PointerCoords().apply {
-            x = change.position.x
-            y = change.position.y
-            pressure = 1f
-            size = 1f
+        // As fingers: the page asks for it as `pointerType`.
+        val ids = fingers.map { f -> MotionEvent.PointerProperties().apply { id = f.number; toolType = MotionEvent.TOOL_TYPE_FINGER } }
+        val places = fingers.map { f ->
+            MotionEvent.PointerCoords().apply {
+                x = f.change.position.x
+                y = f.change.position.y
+                pressure = 1f
+                size = 1f
+            }
         }
         val event = MotionEvent.obtain(
-            downTime, change.uptimeMillis, action, 1, arrayOf(finger), arrayOf(place), 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_TOUCHSCREEN, 0,
+            downTime, fingers.maxOf { it.change.uptimeMillis }, action or (of shl MotionEvent.ACTION_POINTER_INDEX_SHIFT), fingers.size,
+            ids.toTypedArray(), places.toTypedArray(), 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_TOUCHSCREEN, 0,
         )
         send(WebProtocol.TOUCH) { putParcelable(WebProtocol.EVENT, event) }
         event.recycle()
     }
+
+    /** Whether what is under the first finger takes every drag, so a second finger is the page's too ([WebProtocol.HOLD]). */
+    val holdsAll: Boolean get() = sideways && upDown
 
     /**
      * Whether a drag that went [so] far is the page's: what is under the finger there takes drags of that way
@@ -513,30 +522,49 @@ private fun Stopped(area: WebArea, colors: LookColors) = Column(
     FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = area::again, modifier = Modifier.testTag(WEB_AGAIN_TAG)) { Text("Load again") }
 }
 
+/** A finger on a web card: the [number] its page knows it by, and its last [change]. */
+internal class WebFinger(val number: Int, var change: PointerInputChange)
+
 /**
- * Hands the first finger's touch to [area]. A drag that something else took (the list's scroll, a swipe to the next
- * page) is cancelled there, so the page never takes it for a tap. [window] is the window's height in pixels.
+ * Hands the first finger's touch to [area], and a second one's where the page takes every drag ([WebArea.holdsAll]), so
+ * it can zoom with two. The card hears a moment after the touch began whether the page does, so the second finger
+ * waits for that. A drag that something else took (the list's scroll, a swipe to the next page) is cancelled
+ * there, so the page never takes it for a tap. [window] is the window's height in pixels.
  */
 private fun Modifier.handsTouches(area: WebArea, window: Int): Modifier = pointerInput(area, window) {
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false)
         area.begins(down.position.y, window, density)
-        area.touch(MotionEvent.ACTION_DOWN, down, down.uptimeMillis)
-        var last = down
+        val fingers = mutableListOf(WebFinger(0, down))
+        area.touch(MotionEvent.ACTION_DOWN, fingers, down.uptimeMillis)
         var held = false
         while (true) {
-            val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id }
-            if (change != null) last = change
-            if (!held && change?.pressed == true) held = area.holds(change.position - down.position, viewConfiguration.touchSlop)
-            if (held) change?.consume()
+            val changes = awaitPointerEvent().changes
+            var gone = false
+            for (f in fingers) changes.firstOrNull { it.id == f.change.id }?.let { f.change = it } ?: run { gone = true }
+            val first = fingers.first().change
+            if (!held && first.pressed) held = area.holds(first.position - down.position, viewConfiguration.touchSlop)
+            val second = changes.firstOrNull { c -> c.pressed && fingers.none { it.change.id == c.id } }
+                ?.takeIf { fingers.size == 1 && area.holdsAll }
+            if (second != null) held = true
+            if (held) changes.forEach { it.consume() }
             // By now the list and the swipe around it have seen this move too.
             awaitPointerEvent(PointerEventPass.Final)
-            if (change == null || !held && change.isConsumed) {
-                area.touch(MotionEvent.ACTION_CANCEL, last, down.uptimeMillis)
+            if (gone || !held && first.isConsumed) {
+                area.touch(MotionEvent.ACTION_CANCEL, fingers, down.uptimeMillis)
                 break
             }
-            area.touch(if (change.pressed) MotionEvent.ACTION_MOVE else MotionEvent.ACTION_UP, change, down.uptimeMillis)
-            if (!change.pressed) break
+            if (fingers.any { it.change.pressed }) area.touch(MotionEvent.ACTION_MOVE, fingers, down.uptimeMillis)
+            for (f in fingers.filterNot { it.change.pressed }) {
+                val last = fingers.size == 1
+                area.touch(if (last) MotionEvent.ACTION_UP else MotionEvent.ACTION_POINTER_UP, fingers, down.uptimeMillis, of = fingers.indexOf(f))
+                fingers -= f
+            }
+            if (fingers.isEmpty()) break
+            if (second != null) {
+                fingers += WebFinger(1 - fingers.first().number, second)
+                area.touch(MotionEvent.ACTION_POINTER_DOWN, fingers, down.uptimeMillis, of = fingers.lastIndex)
+            }
         }
     }
 }

@@ -479,6 +479,62 @@ class WebCardTest {
         assertTrue("the rest of the page doesn't scroll", offset() > 0)
     }
 
+    /**
+     * Two fingers on a graph that takes every drag are both the page's, also when they come at once, before the card
+     * knows whose the drag is: they can zoom it, and the page around it doesn't scroll. The one that stays goes on alone.
+     */
+    @Test
+    fun aGraphThatTakesEveryDragGetsTwoFingers() {
+        showInList(
+            "$TAPPED<div id=g style='position:absolute;top:100px;height:240px;width:100%;touch-action:none'></div><script>" +
+                    "const on=new Map();let start=0,alone=0;const apart=()=>{const[a,b]=[...on.values()];return Math.hypot(a.x-b.x,a.y-b.y)};" +
+                    "g.onpointerdown=e=>{on.set(e.pointerId,e);if(on.size===2)start=apart()};" +
+                    "g.onpointermove=e=>{if(!on.has(e.pointerId))return;on.set(e.pointerId,e);" +
+                    "if(on.size===2&&apart()>start*2)document.body.style.height='1102px';" +
+                    "if(on.size===1&&start&&++alone===3)document.body.style.height='1103px'};" +
+                    "g.onpointerup=g.onpointercancel=e=>on.delete(e.pointerId)</script>"
+        )
+        waitForTouches()
+        val card = compose.onNode(hasTestTag(WEB_TAG), useUnmergedTree = true)
+        card.performTouchInput {
+            down(0, Offset(center.x, 200.dp.toPx()))
+            down(1, Offset(center.x, 240.dp.toPx()))
+        }
+        repeat(12) {
+            Thread.sleep(60)
+            card.performTouchInput {
+                updatePointerBy(0, Offset(0f, -5.dp.toPx()))
+                updatePointerBy(1, Offset(0f, 7.dp.toPx()))
+                move()
+            }
+        }
+        waitForHeight(1_102)
+        card.performTouchInput { up(0) }
+        repeat(6) {
+            Thread.sleep(30)
+            card.performTouchInput { moveBy(1, Offset(0f, -8.dp.toPx())) }
+        }
+        waitForHeight(1_103)
+        card.performTouchInput { up(1) }
+        compose.waitForIdle()
+        assertEquals("the page scrolled", 0, offset())
+    }
+
+    /** Where the page leaves drags to Kolahal, a second finger isn't handed over. */
+    @Test
+    fun aSecondFingerElsewhereIsNotThePages() {
+        showInList("$TAPPED<script>addEventListener('pointerdown',e=>{if(!e.isPrimary)document.body.style.height='1102px'})</script>")
+        waitForTouches()
+        val card = compose.onNode(hasTestTag(WEB_TAG), useUnmergedTree = true)
+        card.performTouchInput { down(0, Offset(center.x, 200.dp.toPx())) }
+        Thread.sleep(500)
+        card.performTouchInput { down(1, Offset(center.x, 260.dp.toPx())) }
+        card.performTouchInput { moveBy(1, Offset(0f, 2.dp.toPx())) }
+        card.performTouchInput { up(1) }
+        card.performTouchInput { up(0) }
+        assertFalse("the page got the second finger", eventually(1_500) { height() == 1_102 })
+    }
+
     /** One that asks for every drag gets none up and down: the person can always scroll past, and the page's own drag is cancelled. */
     @Test
     fun aTallCardThatAsksForEveryDragScrolls() {
