@@ -2247,18 +2247,20 @@ class HostApi(
         keep(key, value)
     }
 
-    /**
-     * Sets [key] in the store. Cached responses count toward the store's limits. When it is full, the other ones make room:
-     * they are only a cache, and must not keep out what the script itself stores.
-     */
-    private fun keep(key: String, value: String?) = try {
-        store.set(key, value)
-    } catch (_: KvStore.Full) {
-        store.deleteStartingWith(HTTP_CACHE, except = key)
-        store.set(key, value)
-    }
+    private fun keep(key: String, value: String?) = keep(store, key, value)
 
     companion object {
+        /**
+         * Sets [key] in [store], a plugin's. Cached responses count toward the store's limits. When it is full, the other ones
+         * make room: they are only a cache, and must not keep out what the plugin itself stores.
+         */
+        internal fun keep(store: KvStore, key: String, value: String?) = try {
+            store.set(key, value)
+        } catch (_: KvStore.Full) {
+            store.deleteStartingWith(HTTP_CACHE, except = key)
+            store.set(key, value)
+        }
+
         /**
          * `ctx.actions`, as stored ([LogContext.ACTIONS]): up to [MAX_ACTIONS] buttons, each
          * `{ label, args }`, or with names, `{ label = …, args = …, form = …, danger = …, style = … }`.

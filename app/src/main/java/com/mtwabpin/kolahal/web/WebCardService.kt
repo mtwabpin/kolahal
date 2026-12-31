@@ -17,6 +17,7 @@ import android.os.Looper
 import android.os.Message
 import android.os.Messenger
 import android.os.Process
+import android.os.SharedMemory
 import android.os.SystemClock
 import android.system.ErrnoException
 import android.system.Os
@@ -59,6 +60,7 @@ import java.io.ByteArrayInputStream
  *   ([PageClient.shouldInterceptRequest]). [WebPage.HEADERS] keep the page to them.
  * - There is no JavaScript interface. The page has one message port, and what comes through it is checked ([WebSaid]) and
  *   counted ([WebGate]).
+ * - What a page asks of its plugin's data goes to home, which alone knows whose card it is and has the answer ([WebData]).
  * - The process has no clipboard ([com.mtwabpin.kolahal.LauncherApp.getSystemService]).
  * - Home draws the page's surface in its card, and hands the touches in it over ([WebProtocol]). A crash here takes a card
  *   along, not home. A page can bring one about at will: a text of hundreds of MB in its console is one before any code
@@ -93,6 +95,9 @@ class WebCardService : Service() {
     /** This phone can never show a page. */
     private var never = false
 
+    /** The number of the last ask that went to home. One count for all pages, so an answer for a page before finds nothing. */
+    private var asked = 0
+
     private val messenger by lazy {
         Messenger(Handler(Looper.getMainLooper()) { msg -> if (Build.VERSION.SDK_INT >= 30) heard(msg); true })
     }
@@ -121,12 +126,20 @@ class WebCardService : Service() {
             }
 
             WebProtocol.GIVE -> page?.give(data.getString(WebProtocol.DATA))
+            WebProtocol.ANSWER -> answer(page, data)
             WebProtocol.THEME -> page?.theme(data.getString(WebProtocol.CSS).orEmpty())
             WebProtocol.HIDE -> page?.hide()
             WebProtocol.REST -> page?.rest()
             WebProtocol.WAKE -> page?.wake()
             WebProtocol.CLOSE -> page?.close()
         }
+    }
+
+    @RequiresApi(30)
+    private fun answer(page: Page?, data: Bundle) {
+        @Suppress("DEPRECATION")
+        val json = data.getParcelable<SharedMemory>(WebProtocol.MEMORY)?.let(WebProtocol::unpack)
+        page?.answer(data.getInt(WebProtocol.NUMBER), data.getBoolean(WebProtocol.OK) && json != null, json ?: "\"There isn't enough memory for the answer\"")
     }
 
     @RequiresApi(30)
@@ -188,6 +201,9 @@ class WebCardService : Service() {
 
         /** The page began to load, and has no port yet. */
         private var loading = false
+
+        /** What the page asked and has no answer to, by its number in home: the page's own. */
+        private val asks = HashMap<Int, Int>()
 
         /** The height to tell home, not sent yet. */
         private var tall: Int? = null
@@ -302,6 +318,12 @@ class WebCardService : Service() {
             port?.postMessage(WebMessage("{\"data\":${WebPage.quoted(json ?: "null")}}"))
         }
 
+        /** Home's answer. One to a page that has loaded itself again since is nobody's. */
+        fun answer(number: Int, ok: Boolean, json: String) {
+            val id = asks.remove(number) ?: return
+            port?.postMessage(WebMessage("{\"answer\":[$id,$ok,$json]}"))
+        }
+
         fun theme(css: String) {
             this.css = css
             port?.postMessage(WebMessage("{\"css\":${WebPage.quoted(css)}}"))
@@ -394,6 +416,7 @@ class WebCardService : Service() {
         /** The page is there: it gets its port. A page that loads itself again gets another. */
         private fun connect() {
             port?.close()
+            asks.clear()
             val (ours, its) = web.createWebMessageChannel()
             port = ours
             ours.setWebMessageCallback(object : WebMessagePort.WebMessageCallback() {
@@ -410,9 +433,10 @@ class WebCardService : Service() {
         private fun said(message: WebMessage?) {
             if (closed) return
             val now = SystemClock.uptimeMillis()
+            val text = runCatching { message?.data }.getOrNull()
             ranAt = now
-            if (gate.floods(now)) return stopped()
-            when (val said = WebSaid.read(runCatching { message?.data }.getOrNull())) {
+            if (gate.floods(now, WebSaid.asks(text))) return stopped()
+            when (val said = WebSaid.read(text)) {
                 is WebSaid.Run -> if (gate.spend(now)) WebProtocol.send(home, WebProtocol.RUN) { putString(WebProtocol.ARGS, said.args) }
                 is WebSaid.Height -> {
                     if (tall == null) main.postDelayed(tell, HEIGHT_MS)
@@ -427,7 +451,26 @@ class WebCardService : Service() {
                     putInt(WebProtocol.BOTTOM, said.upDown?.last ?: 0)
                 }
 
+                is WebSaid.Ask -> ask(said.id, text!!)
                 null -> Unit
+            }
+        }
+
+        /** Hands the ask [id] on to home as it came: home reads it anew. */
+        private fun ask(id: Int, text: String) {
+            // The page's own `kolahal` never has more waiting.
+            if (asks.size >= WebLimits.MAX_WAITING) return
+            val number = ++service.asked
+            asks[number] = id
+            try {
+                WebProtocol.pack(text).use { memory ->
+                    WebProtocol.send(home, WebProtocol.ASK) {
+                        putInt(WebProtocol.NUMBER, number)
+                        putParcelable(WebProtocol.MEMORY, memory)
+                    }
+                }
+            } catch (_: ErrnoException) {
+                answer(number, false, "\"There isn't enough memory for this call\"")
             }
         }
 

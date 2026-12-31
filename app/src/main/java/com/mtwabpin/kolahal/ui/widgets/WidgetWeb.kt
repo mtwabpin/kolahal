@@ -10,6 +10,8 @@ import android.os.Looper
 import android.os.Message
 import android.os.Messenger
 import android.os.Process
+import android.os.SharedMemory
+import android.system.ErrnoException
 import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.SurfaceControlViewHost
@@ -67,7 +69,9 @@ import com.mtwabpin.kolahal.data.LogRepository
 import com.mtwabpin.kolahal.data.StyledText
 import com.mtwabpin.kolahal.script.PluginPack
 import com.mtwabpin.kolahal.ui.home.colorOf
+import com.mtwabpin.kolahal.web.WebAnswer
 import com.mtwabpin.kolahal.web.WebCardService
+import com.mtwabpin.kolahal.web.WebData
 import com.mtwabpin.kolahal.web.WebDrags
 import com.mtwabpin.kolahal.web.WebGate
 import com.mtwabpin.kolahal.web.WebHold
@@ -95,6 +99,7 @@ internal const val WEB_AGAIN_TAG = "web-again"
  * - One that stops while its card is on the screen doesn't load again by itself: it could do the same each time. The card
  *   waits for Load again. Only one that another page took along does ([WebProtocol.AGAIN]).
  * - The page ends as its card goes.
+ * - What it asks of its plugin's data is answered by [WebData], for [plugin] alone.
  */
 internal class WebArea(
     private val context: Context,
@@ -131,6 +136,9 @@ internal class WebArea(
     private var spare = false
     private val settled = Runnable { spare = false }
     private var data = spec.data
+
+    /** What answers the open page, once it asks for something. */
+    private var asks: WebData? = null
     private var css = ""
     private var dark = false
     private var sideways = false
@@ -213,6 +221,8 @@ internal class WebArea(
         }
         // The process ended a moment ago.
         if (!sent) return WebHold.lost()
+        // After the page is there to get them.
+        asks?.back()
         // A page that is still loading isn't put to rest, or it would never say its height.
         if (state == State.SHOWN && !seen) send(WebProtocol.REST)
     }
@@ -328,14 +338,22 @@ internal class WebArea(
     }
 
     private fun letGo(well: Boolean = false) {
+        endAsks()
         for (r in listOf(away, late, settled)) main.removeCallbacks(r)
         waits = false
         placed = false
         WebHold.leave(this, well)
     }
 
+    /** What the page asked is nobody's any more: the next one counts its own. */
+    private fun endAsks() {
+        asks?.close()
+        asks = null
+    }
+
     /** The page ended by itself, or its process did. One that nobody looked at loads again as it comes back. */
     override fun stopped() {
+        endAsks()
         if (Build.VERSION.SDK_INT >= 30 && view != null && spare) {
             spare = false
             placed = false
@@ -349,6 +367,22 @@ internal class WebArea(
     /** False when it can't be sent, as to a page that is away. */
     private fun send(what: Int, fill: Bundle.() -> Unit = {}): Boolean =
         WebHold.serviceFor(this)?.let { WebProtocol.send(it, what, home, fill) } ?: false
+
+    /** False while the page is away. */
+    private fun answer(number: Int, answer: WebAnswer): Boolean {
+        if (WebHold.serviceFor(this) == null) return false
+        val memory = try {
+            WebProtocol.pack(answer.json)
+        } catch (_: ErrnoException) {
+            // Without it the service says that there isn't enough memory.
+            null
+        }
+        return send(WebProtocol.ANSWER) {
+            putInt(WebProtocol.NUMBER, number)
+            putBoolean(WebProtocol.OK, answer.ok)
+            putParcelable(WebProtocol.MEMORY, memory)
+        }.also { memory?.close() }
+    }
 
     /** What the service says. The page's own words in it were checked there, and what they do is checked here again. */
     @RequiresApi(30)
@@ -388,6 +422,12 @@ internal class WebArea(
                 ?.let { onTap(WidgetTap(args = it)) }
 
             WebProtocol.LINK -> said.getString(WebProtocol.URL)?.takeIf { WebGate.opens(it) && view != null }?.let { onTap(WidgetTap(url = it)) }
+            WebProtocol.ASK -> {
+                @Suppress("DEPRECATION")
+                val ask = said.getParcelable<SharedMemory>(WebProtocol.MEMORY) ?: return
+                (asks ?: WebData(context, plugin, ::answer).also { asks = it }).ask(said.getInt(WebProtocol.NUMBER), ask)
+            }
+
             WebProtocol.ERROR -> report(StyledText.strip(said.getString(WebProtocol.TEXT).orEmpty()))
             WebProtocol.STOPPED -> {
                 if (said.getBoolean(WebProtocol.AGAIN)) spare = true

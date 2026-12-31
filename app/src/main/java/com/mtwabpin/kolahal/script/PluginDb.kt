@@ -302,17 +302,18 @@ object PluginDb {
      * Opens [file], and makes it when it isn't there. The caller holds the gate, or has the file for itself.
      * - Android deletes a database it finds damaged, unless it is told not to: the error handler here does nothing.
      * - Without Android's own collations, which would add a table of Android's to every plugin's database.
+     * - [readOnly]: SQLite itself refuses every change, and nothing is made. The file keeps the journal mode it has.
      */
-    internal fun open(file: File, journal: String = "WAL"): SQLiteDatabase {
-        file.parentFile?.mkdirs()
-        return SQLiteDatabase.openDatabase(file, params(journal))
+    internal fun open(file: File, journal: String = "WAL", readOnly: Boolean = false): SQLiteDatabase {
+        if (!readOnly) file.parentFile?.mkdirs()
+        return SQLiteDatabase.openDatabase(file, params(journal.takeUnless { readOnly }, readOnly))
     }
 
     /** An empty database in memory: what a plugin that has none reads from. */
     internal fun openEmpty(): SQLiteDatabase = SQLiteDatabase.createInMemory(params(null))
 
-    private fun params(journal: String?): SQLiteDatabase.OpenParams = SQLiteDatabase.OpenParams.Builder()
-        .addOpenFlags(SQLiteDatabase.CREATE_IF_NECESSARY or SQLiteDatabase.NO_LOCALIZED_COLLATORS)
+    private fun params(journal: String?, readOnly: Boolean = false): SQLiteDatabase.OpenParams = SQLiteDatabase.OpenParams.Builder()
+        .addOpenFlags((if (readOnly) SQLiteDatabase.OPEN_READONLY else SQLiteDatabase.CREATE_IF_NECESSARY) or SQLiteDatabase.NO_LOCALIZED_COLLATORS)
         .setErrorHandler(DatabaseErrorHandler { })
         .apply {
             if (journal != null) {

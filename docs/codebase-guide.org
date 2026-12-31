@@ -1248,6 +1248,9 @@ How they cooperate:
   plugins share one renderer, so one that hangs or crashes it takes the others along; after a hang only the busy one says that it stopped, and the others load again. Its pages
   are a stranger's code, so the manifest denies the process the internet (=<processes>=). It draws into a surface that home places in the
   card ([[src:ui/widgets/WidgetWeb.kt::class WebArea][WebArea]]), and home sends it the touches.
+  What a page asks of its plugin's data (=kolahal.get=, =set= and =query=, [[src:web/WebAsk.kt::internal sealed interface WebAsk][WebAsk]]) goes to home as shared memory and is answered
+  there on a thread of its own ([[src:web/WebData.kt::internal class WebData][WebData]]), for the plugin of home's own card and within [[src:web/WebAsk.kt::internal class WebLimits][WebLimits]]. A query has a read-only connection
+  of its own ([[src:script/RunDb.kt::internal class RunDb][RunDb]] with =readOnly=).
   The process has no clipboard ([[src:LauncherApp.kt::class LauncherApp][LauncherApp.getSystemService]]) and ends without a crash report, as a page can end it at will. Every process Kolahal has must be in that =<processes>= list:
   a component in one that isn't makes the app impossible to install.
 - The manifest runs WorkManager's =RemoteWorkerService= in =:script=; [[src:script/ScriptWorker.kt::class ScriptWorker][ScriptWorker]] extends

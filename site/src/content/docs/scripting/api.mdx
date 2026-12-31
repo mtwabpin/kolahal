@@ -8352,6 +8352,9 @@ The code in it has:
 | `kolahal.data` | The card's `data`, or `null`. |
 | `kolahal.ondata = fn` | Called with the new `data` after a run that shows the page again with the same `file` or `html`. The page isn't loaded again, so it keeps its state. |
 | `kolahal.run("args")` | Runs the plugin with these args (up to 200 characters), as a [tap on a page](#taps-on-a-page) does. It works within a second after a touch in the card, once for each touch. |
+| `await kolahal.get("key")` | The text that the plugin's [`store`](#storegetkey--storesetkey-value) has for the key, or `null`. From Kolahal 1.28.0. |
+| `await kolahal.set("key", "value")` | Saves a text in the plugin's `store`, so `store.get` gives it in the next run. `null` takes the key away. From Kolahal 1.28.0. |
+| `await kolahal.query(sql, values)` | The rows of a `SELECT` on the plugin's own [database](#database), as `db.query` gives them. It only reads. From Kolahal 1.28.0. |
 
 - **Colors and font.** The page starts with the theme's: `var(--card)`, `--text`, `--muted`, `--accent`, `--on-accent`,
   `--tile`, `--line`, `--good`, `--warn`, `--bad`, `--info`, `--link`, and `--font`, `--mono` and `--text-size`. Headings, links,
@@ -8361,8 +8364,13 @@ The code in it has:
   href="lesson.css">`, `<img src="circle.svg">`. An image can also be a `data:` address.
 - **No internet.** Nothing in it loads from or sends to a site: no `fetch`, no web fonts, no pictures from the web. The plugin
   itself can fetch and hand the answer over in `data`.
-- **No access.** It has no storage, cookies, files, clipboard, camera, microphone or location, and no part of the plugin API but the three
-  above. Keep what must last in [`store`](#storegetkey--storesetkey-value), by a run.
+- **No access.** It has no storage, cookies, files, clipboard, camera, microphone or location of its own, and no part of the plugin API
+  but what is above. Keep what must last in [`store`](#storegetkey--storesetkey-value): with `kolahal.set`, or by a run in older versions.
+- **Its plugin's data**, from Kolahal 1.28.0: `kolahal.get`, `kolahal.set` and `kolahal.query` need no touch, no run and no
+  permission, and reach only what this plugin stored. Each gives a promise. When something is wrong, it is rejected with an error
+  whose `message` says what. `store` has the same limits as in a run. A query gives up to 10,000 rows and 2 MB, and is stopped after 5
+  seconds. A page can make 100 calls a second and save 120 times a minute, and what it sends in a minute is 8 MB at most. To change
+  the database, use `db.exec` in a run. A page that closes has no time to save, so save as you go.
 - **Links.** A tap on an `https` link opens it outside, as a tap's `url` does, when the plugin has internet access. No other link opens.
 - **Touches.** A tap, a button, a checkbox and a slider work. A drag scrolls the page, or turns to the previous or next one,
   unless it starts on something that scrolls sideways, on a slider, or on an element whose CSS says `touch-action: none` (every drag is
@@ -8537,6 +8545,34 @@ page.show({
 ```
 </TabItem>
 </Tabs>
+This page counts taps by itself and keeps the count. It needs `@requires 1.28.0`:
+
+```html
+<button id="more">One more</button>
+<p id="count"></p>
+<script>
+  (async () => {
+    let n = Number(await kolahal.get("count"));
+    const show = () => { count.textContent = n + " so far"; };
+    show();
+    more.onclick = async () => {
+      n++;
+      show();
+      await kolahal.set("count", n);
+    };
+  })();
+</script>
+```
+
+And this reads the plugin's database. The values take the places of the `?`:
+
+```js
+const rows = await kolahal.query(
+  "SELECT word, meaning FROM words WHERE lesson = ? ORDER BY word",
+  [3],
+);
+for (const row of rows) console.log(row.word, row.meaning);
+```
 
 ### The page's frame
 

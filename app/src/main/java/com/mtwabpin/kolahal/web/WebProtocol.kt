@@ -5,6 +5,7 @@ import android.os.Bundle
 import android.os.Message
 import android.os.Messenger
 import android.os.RemoteException
+import android.os.SharedMemory
 
 /**
  * The messages between home's window and [WebCardService], each with its fields in a Bundle. A web card is one
@@ -37,6 +38,9 @@ internal object WebProtocol {
     /** A web card may come soon: load WebView meanwhile. It is no card's, so nothing answers it. */
     const val WARM = 10
 
+    /** What the page asked for as [NUMBER] ([ASK]): the value, or with [OK] false why not, as JSON in [MEMORY]. */
+    const val ANSWER = 20
+
     // From the service.
 
     /** The [SURFACE] to show. */
@@ -63,6 +67,9 @@ internal object WebProtocol {
     /** This phone can't show web cards: never, or not now, as while its WebView is being updated ([LASTS]). */
     const val ABSENT = 18
 
+    /** The page asks for something of its plugin's data: its message as it came, in [MEMORY], and a [NUMBER] for the [ANSWER]. */
+    const val ASK = 19
+
     const val PLUGIN = "plugin"
     const val FILE = "file"
     const val HTML = "html"
@@ -85,6 +92,9 @@ internal object WebProtocol {
     const val TEXT = "text"
     const val LASTS = "lasts"
     const val AGAIN = "again"
+    const val NUMBER = "number"
+    const val OK = "ok"
+    const val MEMORY = "memory"
 
     /** Sends [what] to [to], with what [fill] puts in. False when the other side is gone. */
     fun send(to: Messenger, what: Int, from: Messenger? = null, fill: Bundle.() -> Unit = {}): Boolean = try {
@@ -92,5 +102,26 @@ internal object WebProtocol {
         true
     } catch (_: RemoteException) {
         false
+    }
+
+    /** [text] for a message. It goes as shared memory, as a message itself holds much less than a value of a store does. Close it once it is sent. */
+    fun pack(text: String): SharedMemory {
+        val bytes = text.toByteArray()
+        // Never empty, which can't be made.
+        val memory = SharedMemory.create("web", maxOf(bytes.size, 1))
+        val room = memory.mapReadWrite()
+        room.put(bytes)
+        SharedMemory.unmap(room)
+        return memory
+    }
+
+    /** The text in [memory], which this closes. */
+    fun unpack(memory: SharedMemory): String = memory.use {
+        val room = it.mapReadOnly()
+        try {
+            ByteArray(it.size).also(room::get).decodeToString()
+        } finally {
+            SharedMemory.unmap(room)
+        }
     }
 }

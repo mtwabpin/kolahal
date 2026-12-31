@@ -117,6 +117,11 @@ class ScriptRepository private constructor(private val context: Context) {
 
     fun byId(id: Long): Script? = query("id = ?", arrayOf(id.toString())).firstOrNull()
 
+    /** Only the id of the script [name], or null when there is none: a check a web card's page makes at each call ([com.mtwabpin.kolahal.web.WebData]). */
+    fun idOf(name: String): Long? = db.readableDatabase.rawQuery("SELECT id FROM scripts WHERE name = ?", arrayOf(name)).use { c ->
+        if (c.moveToFirst()) c.getLong(0) else null
+    }
+
     /** [s] with the texts of its web files ([Script.web]). Those of [had], as it was read before, are taken when they are the same. */
     fun withWeb(s: Script, had: Script? = null): Script = when {
         s.webSums.isEmpty() -> s

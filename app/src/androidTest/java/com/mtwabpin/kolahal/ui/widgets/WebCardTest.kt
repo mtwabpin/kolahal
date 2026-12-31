@@ -42,9 +42,17 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.mtwabpin.kolahal.CrashReports
 import com.mtwabpin.kolahal.LogLinesSince
+import com.mtwabpin.kolahal.data.KvStore
 import com.mtwabpin.kolahal.data.LogRepository
+import com.mtwabpin.kolahal.data.Script
+import com.mtwabpin.kolahal.data.ScriptLang
+import com.mtwabpin.kolahal.data.ScriptRepository
 import com.mtwabpin.kolahal.eventually
+import com.mtwabpin.kolahal.script.HostApi
+import com.mtwabpin.kolahal.script.PluginDb
 import com.mtwabpin.kolahal.script.PluginPack
+import com.mtwabpin.kolahal.script.RunDb
+import com.mtwabpin.kolahal.script.ScriptEngine
 import com.mtwabpin.kolahal.stays
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
 import com.mtwabpin.kolahal.ui.theme.KolahalTheme
@@ -52,10 +60,12 @@ import com.mtwabpin.kolahal.waitFor
 import com.mtwabpin.kolahal.web.WebCardService
 import com.mtwabpin.kolahal.web.WebGate
 import com.mtwabpin.kolahal.web.WebHold
+import com.mtwabpin.kolahal.web.WebLimits
 import com.mtwabpin.kolahal.web.WebPage
 import com.mtwabpin.kolahal.widgets.WidgetBase
 import com.mtwabpin.kolahal.widgets.WidgetSpec
 import com.mtwabpin.kolahal.widgets.WidgetTap
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -113,7 +123,10 @@ class WebCardTest {
         compose.runOnUiThread { WebHold.longestMs = WebHold.LONGEST_MS }
         tcp.close()
         udp.close()
-        for (name in listOf(PLUGIN, OTHER)) PluginPack.delete(compose.activity, name)
+        for (name in listOf(PLUGIN, OTHER)) {
+            scripts.byName(name)?.let { scripts.delete(it.id) }
+            PluginPack.delete(compose.activity, name)
+        }
     }
 
     /** Shows [html] in a card, with no padding of its own, so the page's height is what its code sets. */
@@ -427,6 +440,208 @@ class WebCardTest {
         waitForHeight(300)
         Thread.sleep(2_000)
         assertEquals(emptyList<WidgetTap>(), compose.runOnUiThread { taps.toList() })
+    }
+
+    // ---- its plugin's data ---------------------------------------------------------------------
+
+    private val scripts get() = ScriptRepository.get(compose.activity)
+
+    /** A plugin of the name [name], with nothing stored. */
+    private fun plugin(name: String = PLUGIN): Script {
+        scripts.byName(name)?.let { scripts.delete(it.id) }
+        return scripts.create(name, ScriptLang.LUA, "-- nothing")
+    }
+
+    private fun store(script: Script) = KvStore(compose.activity, ScriptRepository.scopeOf(script.id))
+
+    /** Runs [code] as [script], as a tap would. */
+    private fun run(script: Script, code: String): String? {
+        val host = HostApi(compose.activity.applicationContext, script.name, script.id, notifyEnabled = false, interactive = true, grants = script.grants)
+        return try {
+            runBlocking { ScriptEngine.forLang(script.lang).run(code, script.name, host, 20_000, false) }
+        } finally {
+            host.finish()
+        }
+    }
+
+    /**
+     * Shows a page that runs [code], which gives a text, and waits for the text, or for the message of what it threw. The page
+     * hands it over as its plugin's `out`.
+     */
+    private fun gives(script: Script, code: String): String? {
+        store(script).set("out", null)
+        show("<script>document.body.style.height='300px';(async()=>{let out;try{out=await(async()=>{$code})()}catch(e){out=e.message}await kolahal.set('out',String(out))})()</script>")
+        page("the page never gave anything", 30_000) { store(script).get("out") != null }
+        return store(script).get("out")
+    }
+
+    @Test
+    fun aPageReadsWhatARunStoredAndARunWhatThePageSaved() {
+        val script = plugin()
+        run(script, "store.set('from', 'the run é日🙂')")
+        val out = gives(
+            script,
+            "const had=[await kolahal.get('from'),await kolahal.get('nothing')];await kolahal.set('page','<b>\\\"1\\\"</b>');await kolahal.set('from',null);" +
+                    "had.push(await kolahal.get('from'),await kolahal.get('page'));return JSON.stringify(had)",
+        )
+        assertEquals("[\"the run é日🙂\",null,null,\"<b>\\\"1\\\"</b>\"]", out)
+        assertEquals("<b>\"1\"</b> nil", run(script, "return store.get('page') .. ' ' .. tostring(store.get('from'))"))
+    }
+
+    /** As large as a value of a store may be, both ways, which no message between two processes carries. One larger is refused. */
+    @Test
+    fun aLargeValueGoesBothWays() {
+        val script = plugin()
+        val out = gives(
+            script,
+            "const big='a'.repeat(${KvStore.MAX_VALUE});await kolahal.set('big',big);const same=await kolahal.get('big')===big;" +
+                    "try{await kolahal.set('big',big+'a')}catch(e){return same+' '+e.message}",
+        )
+        assertEquals("true value too large (over 1024 KB)", out)
+        assertEquals(KvStore.MAX_VALUE, store(script).get("big")?.length)
+    }
+
+    @Test
+    fun aPageQueriesItsPluginsDatabase() {
+        val script = plugin()
+        run(script, "db.exec('CREATE TABLE t (id INTEGER PRIMARY KEY, word, n)') db.batch('INSERT INTO t (word, n) VALUES (?, ?)', { { 'one', 1 }, { 'two', 2.5 }, { 'three' } })")
+        assertEquals(
+            "[{\"word\":\"one\",\"n\":1},{\"word\":\"two\",\"n\":2.5},{\"word\":\"three\",\"n\":null}]",
+            gives(script, "return JSON.stringify(await kolahal.query('SELECT word, n FROM t WHERE id < ? AND ? ORDER BY id',[9,true]))"),
+        )
+    }
+
+    /** Each wrong statement says what is wrong, and changes nothing. */
+    @Test
+    fun aQueryOnlyReads() {
+        val script = plugin()
+        run(script, "db.exec('CREATE TABLE t (n)') db.exec('INSERT INTO t VALUES (1)')")
+        val out = gives(
+            script,
+            "const said=[];for(const sql of ['SELECT * FROM nothing','DELETE FROM t','INSERT INTO t VALUES (2) RETURNING n','DROP TABLE t'," +
+                    "\"ATTACH 'a.db' AS a\",'SELECT ?','SELECT 9223372036854775807 AS n'])" +
+                    "try{await kolahal.query(sql);said.push('it ran')}catch(e){said.push(e.message.split('\\n')[0])}return said.join('|')",
+        )
+        assertEquals(
+            "no such table: nothing|kolahal.query only reads|kolahal.query only reads|kolahal.query only reads|SQL can't start with attach|The SQL has 1 ?, and got 0 values|" +
+                    "n has a number too large for JavaScript",
+            out,
+        )
+        assertEquals("1", run(script, "return tostring(db.query('SELECT count(*) AS n FROM t')[1].n)"))
+    }
+
+    /** A plugin that has stored nothing has an empty store and an empty database, and a page makes no file by reading. */
+    @Test
+    fun nothingStoredYetIsNothing() {
+        val script = plugin()
+        assertEquals("null 1 no such table: t", gives(script, "const a=await kolahal.get('a'),b=await kolahal.query('SELECT 1 AS n');try{await kolahal.query('SELECT * FROM t')}catch(e){return a+' '+b[0].n+' '+e.message}"))
+        assertFalse(PluginDb.file(compose.activity, script.id).exists())
+    }
+
+    /** A run in the middle of a transaction keeps no page waiting, and the page doesn't keep the run from its end. */
+    @Test
+    fun aPageReadsWhileARunWrites() {
+        val script = plugin()
+        val writes = RunDb(compose.activity, script.id, exists = { true }, remaining = { 20_000 })
+        try {
+            writes.exec("CREATE TABLE t (n)", emptyList(), pad = false)
+            writes.begin()
+            writes.exec("INSERT INTO t VALUES (1)", emptyList(), pad = false)
+            assertEquals("0", gives(script, "return (await kolahal.query('SELECT count(*) AS n FROM t'))[0].n"))
+            writes.commit()
+            assertEquals(1L, writes.query("SELECT count(*) AS n FROM t", emptyList(), pad = false).single()["n"])
+        } finally {
+            writes.close()
+        }
+    }
+
+    @Test
+    fun aLongQueryIsStopped() {
+        val script = plugin()
+        assertEquals(
+            "The statement took too long 1",
+            gives(
+                script,
+                "try{await kolahal.query('WITH RECURSIVE c(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM c) SELECT count(*) AS n FROM c')}" +
+                        "catch(e){return e.message+' '+(await kolahal.query('SELECT 1 AS n'))[0].n}",
+            ),
+        )
+        assertEquals(WebArea.State.SHOWN, state())
+    }
+
+    /** Past its saves for a minute a page hears so, and goes on. Reading still works. */
+    @Test
+    fun aPageThatSavesWithoutEndIsRefused() {
+        val script = plugin()
+        show(
+            "<script>document.body.style.height='300px';(async()=>{let n=0;try{for(;n<500;n++){await kolahal.set('n',n);await new Promise(y=>setTimeout(y,15))}}" +
+                    "catch(e){if(e.message.startsWith('Over ')&&await kolahal.get('n')===String(n-1))document.body.style.height=(400+n)+'px'}})()</script>",
+        )
+        waitForHeight(400 + WebLimits.MAX_SAVES, 40_000)
+        assertEquals("${WebLimits.MAX_SAVES - 1}", store(script).get("n"))
+        assertEquals(WebArea.State.SHOWN, state())
+    }
+
+    /** All at once, more than may wait: each has an answer, and the page isn't stopped. */
+    @Test
+    fun manyCallsAtOnceAreEachAnswered() {
+        val script = plugin()
+        val out = gives(
+            script,
+            "const all=await Promise.allSettled(Array.from({length:300},()=>kolahal.get('a')));await new Promise(y=>setTimeout(y,1500));" +
+                    "return all.length+' '+all.filter(a=>a.status==='fulfilled').length",
+        )
+        assertEquals("300 ${WebLimits.MAX_WAITING}", out)
+        assertEquals(WebArea.State.SHOWN, state())
+    }
+
+    /** Whatever a page says, it gets its own plugin's data: there is no way to name another. */
+    @Test
+    fun anotherPluginsDataIsOutOfReach() {
+        val script = plugin()
+        val other = plugin(OTHER)
+        store(other).set("secret", "theirs")
+        run(other, "db.exec('CREATE TABLE theirs (n)')")
+        val out = gives(
+            script,
+            "const a=[await kolahal.get('secret'),await kolahal.get('script:${other.id}/secret')];" +
+                    "for(const sql of ['SELECT * FROM theirs',\"SELECT * FROM 'plugins/${other.id}.db'.theirs\"])try{a.push(await kolahal.query(sql))}catch(e){a.push('refused')}return a.join('|')",
+        )
+        assertEquals("||refused|refused", out)
+        assertEquals(mapOf("secret" to "theirs"), store(other).all())
+    }
+
+    /** The plugin is deleted while its page is there: the page hears so, and the next plugin with its id finds nothing of it. */
+    @Test
+    fun aDeletedPluginHasNoData() {
+        val script = plugin()
+        show(
+            "<script>document.body.style.height='300px';kolahal.ondata=async()=>{const said=[];" +
+                    "for(const f of [()=>kolahal.get('a'),()=>kolahal.set('a','b'),()=>kolahal.query('SELECT 1')])try{await f()}catch(e){said.push(e.message)}" +
+                    "document.body.style.height=said.filter(s=>s==='This plugin was deleted').length+400+'px'};kolahal.get('a')</script>",
+        )
+        waitForHeight(300)
+        // The page has asked once: its plugin is known.
+        Thread.sleep(1_000)
+        scripts.delete(script.id)
+        compose.runOnUiThread { spec = spec.copy(data = "1") }
+        waitForHeight(403)
+        assertEquals(emptyMap<String, String>(), store(script).all())
+    }
+
+    /** What a page saves as it goes off the screen is saved, and its promise is kept as it comes back. */
+    @Test
+    fun whatItAsksAsItGoesIsAnsweredAsItComesBack() {
+        val script = plugin()
+        show(
+            "<script>document.body.style.height='300px';document.addEventListener('visibilitychange',()=>{if(document.hidden)" +
+                    "kolahal.set('left','yes').then(()=>kolahal.get('left')).then(v=>{document.body.style.height=v==='yes'?'301px':'302px'})})</script>",
+        )
+        waitForHeight(300)
+        goAway()
+        assertTrue("it was never saved", eventually { store(script).get("left") == "yes" })
+        comeBack()
+        waitForReturn(301)
     }
 
     // ---- in a page that scrolls ----------------------------------------------------------------

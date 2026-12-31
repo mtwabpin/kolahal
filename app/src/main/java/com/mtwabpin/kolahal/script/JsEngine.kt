@@ -275,8 +275,8 @@ class JsEngine : ScriptEngine {
         }
         // The plugin's own SQLite database (RunDb). No await, so nothing else of the plugin runs in the middle of a transaction.
         js.define("db") {
-            function("query") { args -> toJs(host.dbQuery(args.req("db.query"), args.values("db.query")).also(::exact)) }
-            function("exec") { args -> toJs(host.dbExec(args.req("db.exec"), args.values("db.exec")).filterValues { it !is Long || isExact(it) }) }
+            function("query") { args -> toJs(host.dbQuery(args.req("db.query"), args.values("db.query")).also { RunDb.exact(it) }) }
+            function("exec") { args -> toJs(host.dbExec(args.req("db.exec"), args.values("db.exec")).filterValues { it !is Long || RunDb.isExact(it) }) }
             function("batch") { args ->
                 val bad = "db.batch takes a list of rows, each a list of values"
                 val rows = (args.getOrNull(1) as? List<*>)?.map { it as? List<*> ?: throw IllegalArgumentException(bad) }
@@ -480,16 +480,6 @@ class JsEngine : ScriptEngine {
     /** The second argument as the values of an SQL statement for [call], or null without one. */
     private fun Array<Any?>.values(call: String): List<Any?>? = getOrNull(1)?.let {
         it as? List<*> ?: throw IllegalArgumentException("$call takes its values as a list: [\"2026-12-22\", 71.4]")
-    }
-
-    /** Whether JavaScript has the whole number [n] exactly: its numbers are doubles. */
-    private fun isExact(n: Long) = n in -RunDb.MAX_WHOLE..RunDb.MAX_WHOLE
-
-    /** Throws for a whole number that JavaScript would change without a word. */
-    private fun exact(rows: List<Map<String, Any?>>) {
-        for (row in rows) for ((name, value) in row) {
-            if (value is Long && !isExact(value)) throw IllegalStateException("$name has a number too large for JavaScript\nSelect CAST($name AS TEXT)")
-        }
     }
 
     /** The first argument of [call] as text. */
