@@ -302,7 +302,8 @@ private fun RingBody(spec: WidgetSpec.Progress, box: WidgetSizes.Box, color: Col
         } else {
             // With no label, the card's name says what the ring is.
             val label = (spec.label ?: untitled).takeIf { box == WidgetSizes.Box.LARGE }
-            val labelRoom = if (label != null) 24.dp else 0.dp
+            // The label's line grows with the font size.
+            val labelRoom = if (label != null) maxOf(24.dp, linesDp(type.titleSmallEmphasized).dp) else 0.dp
             // With a label of its own, a large card has its name at the top with the badge at its end
             // ([NameOverLabel]), and the ring centred in the room under it.
             val named = box == WidgetSizes.Box.LARGE && namedOverLabel(spec.label)

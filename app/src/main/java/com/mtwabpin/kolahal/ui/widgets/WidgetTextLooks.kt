@@ -263,7 +263,7 @@ private fun SplitTextBody(spec: WidgetSpec.Text, box: WidgetSizes.Box) {
                 c.tile,
                 Modifier
                     .fillMaxWidth()
-                    .height(26.dp)
+                    .height(maxOf(26.dp, linesDp(type.labelMediumEmphasized).dp))
             ) {
                 Text(
                     cardText(who),

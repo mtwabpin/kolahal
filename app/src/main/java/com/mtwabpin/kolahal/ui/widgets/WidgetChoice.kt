@@ -53,6 +53,9 @@ private val OPTION_HEIGHT = 44.dp
 /** From this height, a large card has its name over the options. */
 private val NAMED_FROM = 150.dp
 
+/** The least height of the name's line there. */
+private val NAME_HEIGHT = 22.dp
+
 /**
  * `choice`: a few options, the chosen one filled. The script reports which is chosen, as a switch's does.
  * - A tap fills the option at once and hands its action to [onTap]. When the run ends ([stamp] moves),
@@ -100,7 +103,6 @@ internal fun ChoiceBody(spec: WidgetSpec.Choice, box: WidgetSizes.Box, onTap: ((
         val narrow = large && NarrowCard.isNarrow(maxWidth, maxHeight)
         // How many rows of 48 dp a narrow card has. Its name is there only where all options fit under it.
         fun rowsIn(height: Dp) = ((height + OPTION_GAP) / (48.dp + OPTION_GAP)).toInt()
-        val named = large && maxHeight >= NAMED_FROM && (!narrow || rowsIn(maxHeight - 26.dp) >= items.size)
         val columns = when {
             !large -> (maxWidth / OPTION_WIDTH).toInt()
             narrow -> 1
@@ -108,12 +110,21 @@ internal fun ChoiceBody(spec: WidgetSpec.Choice, box: WidgetSizes.Box, onTap: ((
             items.size <= 4 -> items.size
             else -> (items.size + 1) / 2
         }.coerceIn(1, items.size)
-        val rows = if (narrow) rowsIn(if (named) maxHeight - 26.dp else maxHeight).coerceAtLeast(1) else if (large) ((if (named) maxHeight - 26.dp else maxHeight) / OPTION_HEIGHT).toInt().coerceAtLeast(1) else 1
-        val fits = minOf(items.size, columns * rows)
+        // The options that fit in [height].
+        fun fitIn(height: Dp): Int {
+            val rows = if (narrow) rowsIn(height) else if (large) (height / OPTION_HEIGHT).toInt() else 1
+            return minOf(items.size, columns * rows.coerceAtLeast(1))
+        }
+        // The name's line grows with the font size. Where that would cost an option, the name is left out.
+        val nameHeight = maxOf(NAME_HEIGHT, linesDp(MaterialTheme.typography.labelMedium).dp)
+        val underName = fitIn(maxHeight - nameHeight - OPTION_GAP)
+        val named = large && maxHeight >= NAMED_FROM &&
+                underName >= if (narrow) items.size else fitIn(maxHeight - NAME_HEIGHT - OPTION_GAP)
+        val fits = if (named) underName else fitIn(maxHeight)
         // The chosen one is always among those shown.
         val shown = if (chosen != null && chosen >= fits) (0 until fits - 1) + chosen else (0 until fits).toList()
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(OPTION_GAP)) {
-            if (named) IconAndName(spec.base.icon, role, Modifier.fillMaxWidth().height(22.dp))
+            if (named) IconAndName(spec.base.icon, role, Modifier.fillMaxWidth().height(nameHeight))
             shown.chunked(columns).forEach { row ->
                 Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(OPTION_GAP)) {
                     row.forEach { OptionCell(items[it], it == chosen, role, clickOf(it), Modifier.weight(1f).fillMaxHeight(), narrow) }

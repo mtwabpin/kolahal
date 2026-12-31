@@ -1425,7 +1425,9 @@ private fun ShapeRows(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((Widg
         // With the name hidden (and no badge, which is at the title's end) a large card has no title line:
         // its rows start at the top, as low as [NAMELESS_ROW_DP], and "+3 more" is a line under them.
         val nameless = large && title == null && badge == null
-        val head = if (large && !nameless) 30.dp else 0.dp
+        // The title's line grows with the font size.
+        val titleHeight = maxOf(24.dp, linesDp(type.labelLargeEmphasized).dp)
+        val head = if (large && !nameless) titleHeight + 6.dp else 0.dp
         // A small or a wide card with a lead has room for the lead alone.
         val leadRoom = if (lead == null) 0.dp else if (large) 64.dp else maxHeight
         val room = maxHeight - head - leadRoom
@@ -1481,7 +1483,7 @@ private fun ShapeRows(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((Widg
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .height(24.dp),
+                        .height(titleHeight),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     BadgedLine(badge, role, Modifier.weight(1f)) {

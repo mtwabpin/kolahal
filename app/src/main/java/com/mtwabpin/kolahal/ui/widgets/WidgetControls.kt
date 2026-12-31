@@ -614,7 +614,7 @@ private fun ShapeGrid(
         val width = (maxWidth - gap * (grid.columns - 1)) / grid.columns
         val height = ((maxHeight - gap * (grid.rows - 1)) / grid.rows).coerceIn(
             CONTROL_MIN,
-            SHAPE_CONTROL + LABEL_UNDER + 8.dp
+            SHAPE_CONTROL + labelUnder() + 8.dp
         )
         Column(
             if (narrow) Modifier.align(Alignment.TopCenter) else Modifier,
@@ -775,8 +775,19 @@ private fun shapeRole(index: Int): Color {
     }
 }
 
-/** The room a label takes under a Shape button. */
+/** The least room a label takes under a Shape button or switch. */
 private val LABEL_UNDER = 18.dp
+
+/** The room a label takes under a Shape button or switch: [LABEL_UNDER], or its line where a larger font size makes that taller. */
+@Composable
+private fun labelUnder(): Dp = maxOf(LABEL_UNDER, linesDp(MaterialTheme.typography.labelMedium).dp)
+
+/**
+ * The room for the shape over its label in a cell [height] tall, with [label] for the label ([labelUnder]), or null where the
+ * cell has no room for a label. With a label taller than [LABEL_UNDER] the shape gets smaller, down to [SHAPE_STATED].
+ */
+internal fun shapeOverLabel(height: Dp, label: Dp): Dp? =
+    (height - label).takeIf { height >= CONTROL_MIN + LABEL_UNDER && it >= SHAPE_STATED }
 
 /** The room between two shapes in a tall card one cell wide: five fit four cells high with their labels ([ShapeGrid]). */
 private val NARROW_SHAPE_GAP = 4.dp
@@ -825,16 +836,15 @@ private fun ShapeButton(
     )
     val morph = remember(index) { pressMorph(BUTTON_SHAPES[index % BUTTON_SHAPES.size]) }
     val fill = roleContainer(role)
-    val labeled = button.icon != null && height >= CONTROL_MIN + LABEL_UNDER
+    val labelRoom = labelUnder()
+    val overLabel = if (button.icon == null) null else shapeOverLabel(height, labelRoom)
+    val labeled = overLabel != null
     // A short value takes the icon's place in the shape ([ControlValues.inShape]); a longer one is left out.
     val inside = ControlValues.inShape(button.value)
     // A label inside the shape needs a bigger one: as big as the cell, up to 80 dp.
     val most = if (button.icon == null) SHAPE_TEXT_CONTROL else SHAPE_CONTROL
-    val side = minOf(
-        most,
-        width,
-        if (labeled) height - LABEL_UNDER else height
-    ).coerceAtLeast(CONTROL_MIN)
+    val whole = minOf(most, width, height).coerceAtLeast(CONTROL_MIN)
+    val side = if (overLabel != null) minOf(whole, overLabel) else whole
     val colors = ButtonDefaults.buttonColors(
         containerColor = Color.Transparent,
         contentColor = role,
@@ -900,7 +910,7 @@ private fun ShapeButton(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier
-                        .height(LABEL_UNDER)
+                        .height(labelRoom)
                         .wrapContentHeight()
                         // The value in the shape is said after the label.
                         .then(if (inside != null) Modifier.semantics { contentDescription = ControlValues.said(button.label, inside) } else Modifier),
@@ -1272,8 +1282,10 @@ private fun ShapeToggle(
     // Under the shape, the label with "On" or "Off" under it: the shape gets a little smaller for the two lines.
     val shapeRoom = height - linesDp(label, stateStyle).dp
     val stated = cardLayouts && !beside && shapeRoom >= SHAPE_STATED
-    val under = stated || !beside && height >= CONTROL_MIN + LABEL_UNDER
-    val side = if (stated) minOf(CONTROL_MIN, shapeRoom) else CONTROL_MIN
+    val labelRoom = labelUnder()
+    val overLabel = if (stated || beside) null else shapeOverLabel(height, labelRoom)
+    val under = stated || overLabel != null
+    val side = if (stated) minOf(CONTROL_MIN, shapeRoom) else minOf(CONTROL_MIN, overLabel ?: CONTROL_MIN)
     val stateLine: @Composable () -> Unit = {
         Text(
             if (toggle.on) "On" else "Off",
@@ -1346,7 +1358,7 @@ private fun ShapeToggle(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier
-                        .then(if (stated) Modifier else Modifier.height(LABEL_UNDER))
+                        .then(if (stated) Modifier else Modifier.height(labelRoom))
                         .widthIn(max = width - 12.dp)
                         .wrapContentHeight()
                         .then(labelSaid)
@@ -1378,7 +1390,10 @@ private fun ShapeToggle(
     }
 }
 
-/** The least a Shape switch's shape gets for "On" or "Off" under its label ([ShapeToggle]). The whole switch takes the tap. */
+/**
+ * The least a Shape switch's shape gets for "On" or "Off" under its label ([ShapeToggle]), and a button's or a switch's for a
+ * label in large text ([shapeOverLabel]). The whole button or switch takes the tap.
+ */
 private val SHAPE_STATED = 40.dp
 
 /** The least room for a Shape switch's label beside its shape. */
