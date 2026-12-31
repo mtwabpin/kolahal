@@ -133,7 +133,7 @@ object UsageWatch {
         withContext(Dispatchers.IO) {
             lock.withLock {
                 // Not among what was read yet: the read that is to come counts them too.
-                if (ShaderValues.TODOS in covered) Quietly.run(context, "Counting the open to-dos for shaders") {
+                if (ShaderValues.TODOS in covered) Quietly.run(context, "Counting the open todos for shaders") {
                     hand(context, ShaderValues.use() + values(context, setOf(ShaderValues.TODOS)))
                 }
             }

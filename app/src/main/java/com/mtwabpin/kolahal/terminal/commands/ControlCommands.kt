@@ -135,7 +135,7 @@ class ControlCommands(context: Context) : CommandGroup(context) {
         val want = ControlArgs.onOff(arg)
         if (arg != null && want == null && arg != "toggle") return usage("torch")
         val t = Torch.get(context)
-        val id = t.cameraId ?: return error("No flashlight on this device")
+        val id = t.cameraId ?: return error("No torch on this device")
         val on = want ?: !t.isOn()
         runCatching { t.camera.setTorchMode(id, on) }
             .onSuccess {

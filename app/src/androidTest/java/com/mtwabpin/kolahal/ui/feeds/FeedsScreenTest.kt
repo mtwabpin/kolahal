@@ -487,7 +487,7 @@ class FeedsScreenTest {
         box.performTextReplacement(fixed)
         inDialog("Save").performClick()
         compose.waitFor("moved") { repo.byId(f.id)?.url == fixed }
-        compose.waitForText("KT Typo is at 127.0.0.1 now — fetching…")
+        compose.waitForText("KT Typo is at 127.0.0.1 now, fetching…")
         compose.onNodeWithText("Feed URL").assertDoesNotExist()
         assertEquals(2, repo.itemCount(f.id))
         compose.waitFor("the fetch done", ms = 30_000) {
@@ -514,7 +514,7 @@ class FeedsScreenTest {
             compose.onAllNodes(hasText("6 hours") and hasAnyAncestor(isDialog())).fetchSemanticsNodes().isNotEmpty()
         }
         inDialog("Subscribe").performClick()
-        compose.waitForText("Subscribed to 127.0.0.1 — fetching…")
+        compose.waitForText("Subscribed to 127.0.0.1, fetching…")
         val added = repo.byUrl(url)
         assertNotNull(added)
         assertEquals(360, added!!.intervalMin)

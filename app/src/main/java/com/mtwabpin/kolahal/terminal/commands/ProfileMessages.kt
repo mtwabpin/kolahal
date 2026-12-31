@@ -10,7 +10,7 @@ import com.mtwabpin.kolahal.apps.ProfileWords
  */
 internal object ProfileMessages {
     /** Why Android may refuse to pause or resume a profile, and the command that fixes it. */
-    const val NOT_HOME = "Is Kolahal the default launcher?\n'home' chooses the default launcher"
+    const val NOT_HOME = "Is Kolahal the default home app?\n'home' chooses the default home app"
 
     /** An app of a profile that is off, typed: the line's tap turns the profile on and opens [app]. */
     fun offOpen(kind: ProfileKind, app: String): String =
@@ -36,7 +36,7 @@ internal object ProfileMessages {
 
     /** What [none] says while the private space is hidden from Kolahal. Its Copy is `home`. */
     const val NOT_HOME_PRIVATE =
-        "Kolahal can't see a private space\nIt must be the home app to see one\n'home' chooses the default launcher"
+        "Kolahal can't see a private space\nIt must be the home app to see one\n'home' chooses the default home app"
 
     /** A profile that has no apps to list. */
     fun noApps(kind: ProfileKind): String = "No apps in the ${ProfileWords.name(kind)}"

@@ -389,7 +389,7 @@ private fun PictureComposer(name: String, config: Config, onBack: () -> Unit, on
         if (running != null) {
             running.cancel()
             job = null
-            say("Cancelled")
+            say("Canceled")
         } else if (alone) hidden = false
         else onBack()
     }

@@ -1586,7 +1586,7 @@ object ApiExamples {
             -- @uses schedule
             if args[1] == "stop" then
               local was = schedule.cancel("laundry")
-              log(was and "Cancelled" or "Nothing was set")
+              log(was and "Canceled" or "Nothing was set")
             end
             """,
             js = """
@@ -1594,7 +1594,7 @@ object ApiExamples {
             // @uses schedule
             if (args[0] === "stop") {
               const was = schedule.cancel("laundry");
-              log(was ? "Cancelled" : "Nothing was set");
+              log(was ? "Canceled" : "Nothing was set");
             }
             """,
         )

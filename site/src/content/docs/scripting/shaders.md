@@ -128,7 +128,7 @@ nothing while the screen is still.
 | `starry` | a still night sky as a long look up shows it: hundreds of faint stars, a few bright ones with a small glow, and a small cluster; on a light theme, the same sky as a photographic negative in ink dots. The number of stars can be changed. With sky set to black, a dark theme's sky is pure black, for AMOLED screens. It stands still |
 | `plant-shadow` | sunlight from a window on a plain wall, with the soft shadow of a potted plant in it. It follows the hour, and at night it is moonlight. How far the plant has grown can be changed. It stands still |
 | `stained-glass` | a tall window of stained glass in the theme's colors, in a stone hall, and the colored light it lays on the floor. The patch turns and stretches with the hour, and the moon lays a faint one at night. How clear the sky is can be changed. It stands still |
-| `paper-boats` | folded paper boats on a still canal beside an old stone quay, one for each open to-do, seven at most; when one is done, the farthest boat drifts away into the haze. It follows the hour and your open to-dos. It moves |
+| `paper-boats` | folded paper boats on a still canal beside an old stone quay, one for each open todo, seven at most; when one is done, the farthest boat drifts away into the haze. It follows the hour and your open todos. It moves |
 | `lighthouse` | a harbor lighthouse at the end of a stone pier: at night its beam turns through the haze over open sea, by day its red bands stand as high as the lamp is strong, under slow clouds. It follows the hour and your battery. The lamp and the speed can be changed. It moves |
 | `clockwork` | a clockmaker's bench seen from above: a brass gear train, geared as a real clock's, ticks once a second. A hand on the largest wheel points at the hour, and one on the smallest at the seconds. The mainspring is wound as tight as the battery is full. It moves |
 | `koi` | koi seen from above among lily pads and a lotus bud: one shy fish after a short while away from the phone, three in open water after a night. It follows the hour. The speed can be changed. It moves |
@@ -202,7 +202,7 @@ list of live wallpapers, for a phone whose wallpaper settings don't link to it.
 - It is apart from the shader over home: both can be on, or one of them.
 - Its parameters, and what they follow, are the same as on home. The setting **Fade toward the newest lines** doesn't
   change it. The theme's colors are Kolahal's.
-- Kolahal works out the values it follows (your screen time, your unlocks, your open to-dos, what plugins give) while it is your home
+- Kolahal works out the values it follows (your screen time, your unlocks, your open todos, what plugins give) while it is your home
   app or open. Behind another launcher they stay as they were when Kolahal was last open.
 - It moves only while you can see it: behind an app and with the screen off its frames stop. In battery saver, with **Remove
   animations** on, when the phone is hot or nearly out of battery, and after a minute without a touch unless it charges, a moving
@@ -632,7 +632,7 @@ A parameter can follow a value instead of its slider: tap **Follow** under it. K
 | `charging` | 0, or 1 while the phone is plugged in |
 | `day` | the time of day in hours, from 0 to 24 |
 | `night` | 0 by day and 1 at night, with a dusk and a dawn |
-| `todos` | how many of your [to-dos](/guides/productivity/) are open. A parameter takes the count itself |
+| `todos` | how many of your [todos](/guides/productivity/) are open. A parameter takes the count itself |
 | `unlocks` | how often you unlocked the phone today. 100 is a parameter's most |
 | `unlocks.usual` | today's unlocks against a usual day, the average of the six days before: 0 for none, 1 for as many, 2 at most |
 | `screen` | today's screen time, in minutes. 480 is a parameter's most |
@@ -654,7 +654,7 @@ says "Needs usage access" on the **Shaders** tab and has an **Allow usage access
 **Follow** menu says "needs usage access" beside these values. The shader still draws, on the values it was set to. A `usual` value needs a day before today. Kolahal works these
 values out only while a shader on home, behind a widgets page or on the live wallpaper follows one, or while the **Shaders** tab is open for the
 shaders it lists: after you unlock the phone, when home comes back after five minutes or more, and every five minutes
-while home stays in front. Your open to-dos are counted only then too, and again each time the list changes: on the
+while home stays in front. Your open todos are counted only then too, and again each time the list changes: on the
 Todo page, in a widget, with `todo` or by a plugin. They need no permission.
 
 Plugins give more, with [`shader.give`](/scripting/api/#shadergivename-value). The [`weather` plugin](/scripting/library/#weather) gives `weather.rain` and
@@ -662,8 +662,8 @@ Plugins give more, with [`shader.give`](/scripting/api/#shadergivename-value). T
 
 - A number is spread over the parameter's range: a full battery is its most and an empty one its least. A plugin's number
   from 0 to 1 is spread the same way. The parameter glides there in two seconds.
-- `todos` isn't spread: the parameter is the count, taken into its range. With `0..7`, 3 open to-dos are 3, and 12 are 7. A
-  parameter with words takes the word at that place, the first for none. For more to-dos than the range has, use a formula, such as `todos / 5`.
+- `todos` isn't spread: the parameter is the count, taken into its range. With `0..7`, 3 open todos are 3, and 12 are 7. A
+  parameter with words takes the word at that place, the first for none. For more todos than the range has, use a formula, such as `todos / 5`.
 - Or add a **formula** for it, with **Add formula** in its **Follow** menu: with `battery / 20`, a caravan has 5 camels at 100% and 2 at 40%. The result is the
   parameter's value, taken into its range. The value is in it by its name, and the rest is what the
   [calculator](/guides/web-and-calculator/) knows: `+ - * /`, parentheses, `min`, `max`, `round` and more.

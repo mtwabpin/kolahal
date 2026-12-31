@@ -94,7 +94,7 @@ object ScriptAccess {
         "commands" -> "Run commands"
         "dnd" -> "Do Not Disturb"
         "work" -> "Work profile"
-        "todos" -> "Your to-dos"
+        "todos" -> "Your todos"
         "notes" -> "Your notes"
         "reminders" -> "Your reminders"
         "calendar" -> "Your calendar"
@@ -121,7 +121,7 @@ object ScriptAccess {
         "commands" -> "Runs terminal commands and other plugins when you start it, from the prompt or with a tap on its widget, page or buttons; when off, it can't"
         "dnd" -> "Reads and turns Do Not Disturb on and off; when off, it can't"
         "work" -> "Reads, pauses and resumes the work profile; when off, it can't"
-        "todos" -> "Reads your to-do list, and marks to-dos done or open; when off, it sees none and changes none"
+        "todos" -> "Reads your todo list, and marks todos done or open; when off, it sees none and changes none"
         "notes" -> "Reads your notes; when off, it sees none"
         "reminders" -> "Reads your reminders; when off, it sees none"
         "calendar" -> "Reads the events of the next days from the phone's calendar; when off, it sees none"
@@ -131,7 +131,7 @@ object ScriptAccess {
         "effects" -> "Plays a one-off shader, such as hearts, over home for some seconds; when off, it plays none"
         "termux" -> "Runs shell commands in Termux and reads their output, which can hold your Termux files; when off, it can't"
         "backup" -> "Reads a full backup, everything Export everything saves; when off, a run that asks for it stops"
-        PlannedRuns.USES -> "Sets its own next runs, such as 10 minutes before a match; when off, those waiting are cancelled and it can't set any"
+        PlannedRuns.USES -> "Sets its own next runs, such as 10 minutes before a match; when off, those waiting are canceled and it can't set any"
         PluginFolders.USES -> "Saves, reads and deletes files in one folder you pick; when off, a run that needs it stops"
         PluginWallpaper.USES -> "Sets a picture as the wallpaper of the home screen, the lock screen or both, which Android can't undo; when off, a run that asks for it stops"
         PluginItems.USES -> "Adds todos, notes and reminders, and can't read, change or delete those you have; when off, a run that adds one stops"
@@ -274,7 +274,7 @@ object ScriptAccess {
         "clipboard" to Reads("clipboard", "What you copied last, which may be a password, an address or a message"),
         "apps" to Reads("app list", "The apps you installed, which can tell your bank, your health and your habits"),
         "work" to Reads("work profile status", "Whether you have a work profile, and when you pause it"),
-        "todos" to Reads("to-dos", "Your own list, in your words"),
+        "todos" to Reads("todos", "Your own list, in your words"),
         "notes" to Reads("notes", "Your own notes, in your words"),
         "reminders" to Reads("reminders", "What you set to be reminded of, and when"),
         "calendar" to Reads("calendar", "Your events: where you will be, when and with whom"),
@@ -285,7 +285,7 @@ object ScriptAccess {
         // 2FA codes never go into a backup, so a plugin can't get them this way either.
         "backup" to Reads(
             "full backup",
-            "Everything Export everything saves: your notes, to-dos, reminders, the log (without its notification and call lines), " +
+            "Everything Export everything saves: your notes, todos, reminders, the log (without its notification and call lines), " +
                 "the feeds you follow, your settings, which apps you open and when, and what every other plugin saved, which a plugin can't read otherwise. " +
                 "Plugin secrets and 2FA codes stay out",
         ),

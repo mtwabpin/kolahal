@@ -630,7 +630,7 @@ object CommandCatalog {
         CommandSpec(
             "home",
             "home",
-            "Choose the default launcher",
+            "Choose the default home app",
             short = "Choose the home app",
             sensitive = true
         ),

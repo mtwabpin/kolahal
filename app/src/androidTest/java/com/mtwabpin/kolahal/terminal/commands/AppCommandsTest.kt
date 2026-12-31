@@ -627,7 +627,7 @@ class AppCommandsTest {
         val listed = lines("shortcuts Settings")
         if (!SetupChecks.isDefaultLauncher(context)) {
             assertEquals(
-                listOf("Shortcuts need Kolahal as the home app\n'home' chooses the default launcher"),
+                listOf("Shortcuts need Kolahal as the home app\n'home' chooses the default home app"),
                 listed.map { it.text })
             assertEquals("home", listed.single().ctx.copy)
         } else if (listed.singleOrNull()?.text != "Settings has no shortcuts") {

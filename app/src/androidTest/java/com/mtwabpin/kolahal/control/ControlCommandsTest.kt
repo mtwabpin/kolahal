@@ -269,7 +269,7 @@ class ControlCommandsTest {
         val said = run("torch on").single()
         assertTrue(
             said,
-            said == "Torch on" || said == "No flashlight on this device" || said.startsWith("Torch: ")
+            said == "Torch on" || said == "No torch on this device" || said.startsWith("Torch: ")
         )
         if (said == "Torch on") assertEquals(listOf("Torch off"), run("torch off"))
         assertEquals(listOf("Usage: torch [on|off]"), run("torch maybe"))

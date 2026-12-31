@@ -34,7 +34,7 @@ To follow a value, end the line with `@follow <value>` (or a formula such as `@f
 | `charging` | 0, or 1 while plugged in |
 | `day` | time in hours, 0 to 24 |
 | `night` | 0 by day, 1 at night, with dusk and dawn |
-| `todos` | open to-dos, not spread: 3 is 3 |
+| `todos` | open todos, not spread: 3 is 3 |
 | `unlocks` | today's unlocks (100 is a parameter's most) |
 | `unlocks.usual` | today's unlocks against a usual day: 0 none, 1 as many, 2 at most |
 | `screen` | today's screen time in minutes (480 is the most) |

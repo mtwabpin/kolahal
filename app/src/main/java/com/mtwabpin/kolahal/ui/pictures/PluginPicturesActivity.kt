@@ -139,7 +139,7 @@ class PluginPicturesActivity : ComponentActivity() {
     private fun cancelOpen() {
         val name = waiting ?: return
         waiting = null
-        MadePictures(applicationContext).setStatus(name, PicturesStatus(State.CANCELLED, "Cancelled on the phone."))
+        MadePictures(applicationContext).setStatus(name, PicturesStatus(State.CANCELLED, "Canceled on the phone."))
     }
 
     private fun make(what: ComputerPictures) {

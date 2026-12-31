@@ -23,7 +23,7 @@ internal val USES_SHORT = mapOf(
     "commands" to "commands",
     "dnd" to "Do Not Disturb",
     "work" to "work profile",
-    "todos" to "to-dos",
+    "todos" to "todos",
     "notes" to "notes",
     "reminders" to "reminders",
     "calendar" to "calendar",

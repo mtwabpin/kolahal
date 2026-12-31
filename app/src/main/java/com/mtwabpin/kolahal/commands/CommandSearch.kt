@@ -50,6 +50,7 @@ object CommandSearch {
         "backup" to "export restore",
         "sms" to "message",
         "lock" to "screen off",
+        "home" to "launcher",
     )
 
     /** What people type for a command, and the line that does it: `flashlight on` is `torch on`. */

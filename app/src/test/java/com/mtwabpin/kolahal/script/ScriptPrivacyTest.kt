@@ -139,7 +139,7 @@ class ScriptPrivacyTest {
     @Test
     fun theHintIsLinesUnderTheLine() {
         assertEquals(
-            "\nIt can read your to-dos and use the internet\nOnly allow both for a plugin you trust",
+            "\nIt can read your todos and use the internet\nOnly allow both for a plugin you trust",
             ScriptAccess.warningHint(listOf("todos")),
         )
         assertEquals("", ScriptAccess.warningHint(emptyList()))

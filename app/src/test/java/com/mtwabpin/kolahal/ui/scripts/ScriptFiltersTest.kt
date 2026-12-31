@@ -221,7 +221,7 @@ class ScriptFiltersTest {
             ScriptFilters.ALL.filter { it.group == FilterGroup.USES }.map { it.id })
         val names = ScriptFilters.ALL.filter { it.group == FilterGroup.USES }.map { it.label }
         assertEquals(
-            listOf("To-dos", "Notes", "Reminders", "Calendar", "Feeds", "App usage", "Full screen", "Effects", "Termux", "Full backup", "Own schedule", "Files", "Wallpaper", "Adding items"),
+            listOf("Todos", "Notes", "Reminders", "Calendar", "Feeds", "App usage", "Full screen", "Effects", "Termux", "Full backup", "Own schedule", "Files", "Wallpaper", "Adding items"),
             names.takeLast(14)
         )
         // A script that reads your todos is found by its chip, and by no other.

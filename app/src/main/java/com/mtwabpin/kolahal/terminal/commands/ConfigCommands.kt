@@ -201,7 +201,7 @@ class ConfigCommands(context: Context, private val ui: TerminalUi) : CommandGrou
             key == Keys.WIDGETS_START -> WidgetHost.get(context).pages.value.let { pages ->
                 WidgetsStart.index(conf[Keys.WIDGETS_START], pages)?.let { WidgetPages.title(pages, it) }
             }
-            !HomeStyles.applies(key, tty) -> "does nothing in the tty style"
+            !HomeStyles.applies(key, tty) -> "does nothing in the TTY style"
             else -> null
         }
         return conf.display(key) + (note?.let { " ($it)" } ?: "")

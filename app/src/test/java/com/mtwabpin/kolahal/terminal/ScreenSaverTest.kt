@@ -168,7 +168,7 @@ class ScreenSaverTest {
         assertNull(ScreenSaver.note("decode", tty = false))
         assertNull(ScreenSaver.note("off", tty = false))
         assertNull(ScreenSaver.note("dots", tty = true))
-        assertEquals("off in the gui style, which has decode only; dots runs with home.style tty", ScreenSaver.note("dots", tty = false))
+        assertEquals("off in the GUI style, which has decode only; dots runs with home.style tty", ScreenSaver.note("dots", tty = false))
     }
 
     /** Why a plugin doesn't run, with the command that helps. */

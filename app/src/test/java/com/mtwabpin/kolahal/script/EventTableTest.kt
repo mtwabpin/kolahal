@@ -38,7 +38,7 @@ class EventTableTest {
             assertTrue(row.name, ScriptAccess.help(row.name).startsWith("Runs when ${row.happens}"))
             assertEquals(row.name, "Runs on ${row.name}", ScriptAccess.label(row.name))
         }
-        assertEquals("Runs when a todo is done, with Your to-dos allowed (@on todo)", ScriptAccess.help("todo"))
+        assertEquals("Runs when a todo is done, with Your todos allowed (@on todo)", ScriptAccess.help("todo"))
         assertEquals("Runs when the screen goes off (@on screen-off)", ScriptAccess.help("screen-off"))
     }
 

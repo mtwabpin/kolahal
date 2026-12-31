@@ -1139,7 +1139,7 @@ When a switch is off, a call returns nothing if that is a valid result. Otherwis
 | Internet | stops at its first `http`, `rss`, `termux.run` or `web.open` call, with a line you can tap to allow it again. Its lines have no links or pictures. |
 | Pinned at the top | is off until you pin it. Its `status()` line shows only on its card and in `status`, not at the top of home. |
 | Post notifications | runs as before. `notify()` returns false. |
-| An `@uses` item | gets nothing. `apps.list()`, `notifications.recent()` and the calls for [your lists](/scripting/api/#your-lists) return empty lists, `clipboard.get()` returns nil, `clipboard.set()` does nothing, and `launcher.run`, `todos.setDone` and `schedule.cancel` return false. `schedule.list()` returns an empty list, and the runs the plugin set are cancelled. `backup.text`, `schedule.at`, `termux.run`, `tty.screen`, `wallpaper.set`, `todos.add`, `notes.add`, `reminders.add` and the calls for [files](/scripting/api/#files) stop the plugin, with a line you can tap to allow it again. Switching **A folder for its files** off also gives the folder up, and the files in it stay. |
+| An `@uses` item | gets nothing. `apps.list()`, `notifications.recent()` and the calls for [your lists](/scripting/api/#your-lists) return empty lists, `clipboard.get()` returns nil, `clipboard.set()` does nothing, and `launcher.run`, `todos.setDone` and `schedule.cancel` return false. `schedule.list()` returns an empty list, and the runs the plugin set are canceled. `backup.text`, `schedule.at`, `termux.run`, `tty.screen`, `wallpaper.set`, `todos.add`, `notes.add`, `reminders.add` and the calls for [files](/scripting/api/#files) stop the plugin, with a line you can tap to allow it again. Switching **A folder for its files** off also gives the folder up, and the files in it stay. |
 | An `@on` event | doesn't run on that event. |
 
 - A plugin's [widget](#widgets) has no access switch. Placing the widget on the widgets page turns it on,
@@ -1172,7 +1172,7 @@ part of it, or its link.
 ### Internet and private data
 
 Private data here is what a plugin can read about you: your notifications, the clipboard, your app
-list, your to-dos, notes, reminders, calendar and feeds, your app usage, what a command in Termux
+list, your todos, notes, reminders, calendar and feeds, your app usage, what a command in Termux
 prints, which can be your Termux files, your full backup (your notes, lists, log and what other plugins saved, among the rest), and the status of the work profile. A plugin that can read any of these and can also use the internet is able to send what it
 reads off the phone: to the hosts its [`@connects`](#the-sites-a-plugin-reaches) lines list, or to any
 site when it has no such line.

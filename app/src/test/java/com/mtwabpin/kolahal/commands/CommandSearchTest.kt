@@ -20,6 +20,7 @@ class CommandSearchTest {
         assertTrue("ring" in find("silent"))
         assertTrue("todo" in find("tasks"))
         assertTrue("wifi" in find("network"))
+        assertTrue("home" in find("default launcher"))
         assertEquals(emptyList<String>(), find("zzzzzz"))
         assertEquals(emptyList<String>(), find("?"))
     }

@@ -76,7 +76,7 @@ const OWN_SLEEP = /\b(?:local|let|const|var|function)\s+sleep\b/;
 // `notify`, for a script that posts notifications.
 export const ACCESS_LABELS = {
   internet: 'Internet', header: 'Pinned at the top', notify: 'Post notifications', notifications: 'Your notifications', apps: 'Your app list', clipboard: 'Clipboard',
-  commands: 'Run commands', dnd: 'Do Not Disturb', work: 'Work profile', todos: 'Your to-dos', notes: 'Your notes',
+  commands: 'Run commands', dnd: 'Do Not Disturb', work: 'Work profile', todos: 'Your todos', notes: 'Your notes',
   reminders: 'Your reminders', calendar: 'Your calendar', feeds: 'Your feeds', usage: 'Your app usage',
   tty: 'Full screen', effects: 'Effects', termux: 'Run commands in Termux', backup: 'Your full backup',
   schedule: 'Choose when it runs', files: 'A folder for its files', wallpaper: 'Change your wallpaper', add: 'Add todos, notes and reminders',
@@ -84,7 +84,7 @@ export const ACCESS_LABELS = {
 // As Kolahal's ScriptAccess.PRIVATE: what an access lets a script read about you, in its order. With the internet it can
 // send that away, and Kolahal warns of the two together ([privateWarning]).
 export const PRIVATE = {
-  notifications: 'notifications', clipboard: 'clipboard', apps: 'app list', work: 'work profile status', todos: 'to-dos',
+  notifications: 'notifications', clipboard: 'clipboard', apps: 'app list', work: 'work profile status', todos: 'todos',
   notes: 'notes', reminders: 'reminders', calendar: 'calendar', feeds: 'feeds', usage: 'app usage', termux: 'Termux files',
   backup: 'full backup', files: 'files in its folder',
 };

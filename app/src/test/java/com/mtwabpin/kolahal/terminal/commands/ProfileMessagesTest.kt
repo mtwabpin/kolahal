@@ -26,7 +26,7 @@ class ProfileMessagesTest {
     fun noPrivateSpaceSaysWhyWhenKolahalIsntHome() {
         assertEquals("No private space on this device", ProfileMessages.none(private, hidden = false))
         assertEquals(
-            "Kolahal can't see a private space\nIt must be the home app to see one\n'home' chooses the default launcher",
+            "Kolahal can't see a private space\nIt must be the home app to see one\n'home' chooses the default home app",
             ProfileMessages.none(private, hidden = true),
         )
         // Android hides only the private space from a launcher that isn't home.
@@ -46,7 +46,7 @@ class ProfileMessagesTest {
         assertEquals("Unlocking the private space…\nAndroid asks for your lock first", ProfileMessages.needsLock(private))
         assertEquals("Resuming the work profile…\nAndroid asks for its PIN first", ProfileMessages.needsLock(work))
         assertEquals(
-            "Couldn't unlock the private space\nIs Kolahal the default launcher?\n'home' chooses the default launcher",
+            "Couldn't unlock the private space\nIs Kolahal the default home app?\n'home' chooses the default home app",
             ProfileMessages.refused(private, on = true),
         )
         assertEquals("Couldn't pause the work profile\n${ProfileMessages.NOT_HOME}", ProfileMessages.refused(work, on = false))

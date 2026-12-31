@@ -45,7 +45,7 @@ object ScreenSaver {
 
     /** What `config` says after `screen.saver`'s value when it is off in the gui style ([inEffect]), or null. */
     fun note(saver: String, tty: Boolean): String? =
-        if (saver != OFF && inEffect(saver, tty) == OFF) "off in the gui style, which has decode only; $saver runs with home.style tty" else null
+        if (saver != OFF && inEffect(saver, tty) == OFF) "off in the GUI style, which has decode only; $saver runs with home.style tty" else null
 
     /** Why the plugin set as the screensaver shows nothing: [why], and the [command] that does something about it, with [what] it does. */
     data class Problem(val why: String, val command: String? = null, val what: String = "") {

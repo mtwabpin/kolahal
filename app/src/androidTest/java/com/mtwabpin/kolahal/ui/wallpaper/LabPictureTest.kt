@@ -433,7 +433,7 @@ class LabPictureTest {
             ShaderValues.setUse(emptyMap())
             composer("snowfall")
             val before = preview()
-            follow("amount", "Open to-dos")
+            follow("amount", "Open todos")
             // The count itself, in the parameter's range of 0 to 2. It is 1 on its own.
             waitForValue("2")
             compose.waitFor("the picture is the same") { !preview().sameAs(before) }

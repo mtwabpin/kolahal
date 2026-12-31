@@ -42,7 +42,7 @@ class BackupUsesTest {
         assertEquals("can read your full backup and use the internet", ScriptAccess.canRead(listOf("backup")))
         // It says what a backup holds, and what it doesn't.
         val why = ScriptAccess.PRIVATE.getValue("backup").why
-        for (part in listOf("notes", "to-dos", "reminders", "the log", "feeds", "settings", "which apps you open", "every other plugin saved", "secrets and 2FA codes stay out")) {
+        for (part in listOf("notes", "todos", "reminders", "the log", "feeds", "settings", "which apps you open", "every other plugin saved", "secrets and 2FA codes stay out")) {
             assertTrue(part, part in why)
         }
     }

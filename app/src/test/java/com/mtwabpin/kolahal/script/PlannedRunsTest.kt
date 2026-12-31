@@ -179,7 +179,7 @@ class PlannedRunsTest {
     fun thePermissionAndTheEditorKnowIt() {
         assertEquals("Choose when it runs", ScriptAccess.label("schedule"))
         assertEquals(
-            "Sets its own next runs, such as 10 minutes before a match; when off, those waiting are cancelled and it can't set any",
+            "Sets its own next runs, such as 10 minutes before a match; when off, those waiting are canceled and it can't set any",
             ScriptAccess.help("schedule"),
         )
         for (call in listOf("at", "list", "cancel")) {

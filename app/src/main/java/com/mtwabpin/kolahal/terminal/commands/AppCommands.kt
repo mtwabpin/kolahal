@@ -470,7 +470,7 @@ class AppCommands(
             return if (SetupChecks.isDefaultLauncher(context)) info("${app.label} has no shortcuts")
             // A profile can't choose its home app, so 'home' can't help there.
             else if (!SetupChecks.canBeHome(context)) info("Shortcuts need Kolahal as the home app\nHome apps are chosen in your personal profile")
-            else info("Shortcuts need Kolahal as the home app\n'home' chooses the default launcher", copying("home"))
+            else info("Shortcuts need Kolahal as the home app\n'home' chooses the default home app", copying("home"))
         }
         list.forEach { s ->
             out(

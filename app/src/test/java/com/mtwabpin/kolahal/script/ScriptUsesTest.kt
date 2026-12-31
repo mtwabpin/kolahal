@@ -121,13 +121,13 @@ class ScriptUsesTest {
             )
         }
         assertEquals(
-            listOf("Your to-dos", "Your notes", "Your reminders", "Your calendar", "Your feeds"),
+            listOf("Your todos", "Your notes", "Your reminders", "Your calendar", "Your feeds"),
             lists.map(ScriptAccess::label),
         )
         // `@uses todos` covers reading and ticking, so its help says both.
         assertTrue(
             ScriptAccess.help("todos"),
-            "marks to-dos done or open" in ScriptAccess.help("todos")
+            "marks todos done or open" in ScriptAccess.help("todos")
         )
         // A tap starts a run that sends commands, as the typed name does, so what you allow names both.
         val commands = ScriptAccess.help("commands")

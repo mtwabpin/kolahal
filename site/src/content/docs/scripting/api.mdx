@@ -119,7 +119,7 @@ each function. A tap on an example copies it, or puts it in the plugin you are e
 | [`json.encode(v)` / `json.decode(s)`](#jsonencodev--jsondecodes) | Lua only |
 | [`schedule.at(time, opts?)`](#scheduleattime-opts) | nothing; sets one run of this plugin at a time |
 | [`schedule.list()`](#schedulelist) | `[{ id, at, args }]`: the runs it set that are waiting |
-| [`schedule.cancel(id?)`](#schedulecancelid) | `true` if a waiting run was cancelled |
+| [`schedule.cancel(id?)`](#schedulecancelid) | `true` if a waiting run was canceled |
 | [`files.list()`](#fileslist) | `[{ name, size, changed }]`: the files in its folder |
 | [`files.read(name)`](#filesreadname) | the text of a file in its folder |
 | [`files.write(name, text)`](#fileswritename-text) | nothing; writes a text file in its folder |
@@ -9685,7 +9685,7 @@ for (const run of schedule.list()) {
 ### schedule.cancel(id?)
 
 Cancels the waiting run with that id, or all of this plugin's waiting runs without one. Returns
-`true` if any was cancelled, `false` if none was waiting or **Choose when it runs** is off.
+`true` if any was canceled, `false` if none was waiting or **Choose when it runs** is off.
 `schedule.cancel("next")` cancels the reminder above. It never touches the plugin's timer or daily
 times. An id that is nil (null or undefined in JavaScript) is an error, so a missing value can't cancel
 them all.
@@ -9697,7 +9697,7 @@ them all.
 -- @uses schedule
 if args[1] == "stop" then
   local was = schedule.cancel("laundry")
-  log(was and "Cancelled" or "Nothing was set")
+  log(was and "Canceled" or "Nothing was set")
 end
 ```
 </TabItem>
@@ -9707,7 +9707,7 @@ end
 // @uses schedule
 if (args[0] === "stop") {
   const was = schedule.cancel("laundry");
-  log(was ? "Cancelled" : "Nothing was set");
+  log(was ? "Canceled" : "Nothing was set");
 }
 ```
 </TabItem>
@@ -11388,7 +11388,7 @@ sends the text with [`http.request`](#httprequestopts). Needs `@uses backup`, an
 backup**, on the plugin's sheet.
 
 - It holds what a [backup](/guides/backup/) holds: your settings and aliases, your apps' names, every
-  plugin and what each one saved, your to-dos, notes, reminders and feeds, the log (without notification
+  plugin and what each one saved, your todos, notes, reminders and feeds, the log (without notification
   and call lines), which apps you open and when, themes, shaders with their photos, and an imported font.
   Plugin secrets and 2FA codes are never in it.
 - Kolahal itself makes it, so it is the same text as `kolahal.json` in Export everything's zip, and **Import a backup**
@@ -11558,7 +11558,7 @@ Needs `@uses work`.
 
 Android limits this:
 
-- Only the default launcher can do it, only while it is in the foreground, and only on Android 10
+- Only the default home app can do it, only while it is in the foreground, and only on Android 10
   and newer.
 - A plugin run at one of its [daily times](/scripting/overview/#running-plugins), or at a time it set
   with [`schedule.at`](#scheduleattime-opts), counts as in the foreground when Kolahal may set exact alarms.

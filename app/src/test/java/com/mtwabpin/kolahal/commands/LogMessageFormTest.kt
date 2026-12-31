@@ -27,6 +27,8 @@ import java.io.File
  * A dash (` — ` or ` - `) fails the same way, when the side after it is a hint (it starts with tap,
  * long-press or a quoted command), or when both sides read as sentences. So a dash between values
  * stays (`Timer 5m — tea`), and so does one inside a sentence (`letters, digits, - and _`).
+ *
+ * The strings of every file are read for one more rule: a thing has one name and one spelling ([OTHER_NAMES]).
  */
 class LogMessageFormTest {
     private val base = "src/main/java/com/mtwabpin/kolahal"
@@ -135,6 +137,20 @@ class LogMessageFormTest {
             emptyList<String>(),
             found,
         )
+    }
+
+    @Test
+    fun aThingHasOneNameAndOneSpelling() {
+        val all = file("").walkTopDown().filter { it.isFile && it.extension == "kt" }.toList()
+        assertTrue(all.size.toString(), all.size > 300)
+        val found = all.flatMap { f ->
+            val src = f.readText()
+            Lexer(src).run().literals.flatMap { lit ->
+                OTHER_NAMES.filter { (other, _) -> other.containsMatchIn(lit.text) }
+                    .map { (_, name) -> "${f.name}:${line(src, lit.start)}: say $name: ${lit.text.replace("\n", "⏎")}" }
+            }
+        }
+        assertEquals(emptyList<String>(), found)
     }
 
     /** Whether [text] joins two sentences with a ` · `, by the rule in the class's description. */
@@ -330,5 +346,13 @@ class LogMessageFormTest {
         val CALL = Regex("""(?<![\w$])(info|error|fix|out|notice|logInfo|add|log)\s*\(""")
         val NEEDS_KIND = setOf("add", "log")
         val CONST = Regex("""\bconst\s+val\s+\w+\s*(?::\s*String\s*)?=""")
+
+        /** Another name or spelling for a thing, and the one the app uses. `cancelled` alone is an ID. */
+        val OTHER_NAMES = listOf(
+            Regex("""\bCancelled\b|(?<=\S )cancelled\b|\bcancelled(?= \S)""") to "canceled",
+            Regex("""(?i)\bto-dos\b|\bto-do list\b""") to "todos",
+            Regex("""(?i)\bdefault launcher\b""") to "home app",
+            Regex("""\b(tty|gui) (home )?style\b""") to "TTY style or GUI style",
+        )
     }
 }

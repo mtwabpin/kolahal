@@ -81,7 +81,7 @@ object ShaderValues {
     fun own(id: String): Boolean = id in BUILT_IN || id == TODOS || UsageValues.has(id)
 
     /** What the value [id] is called. */
-    fun label(id: String): String = BUILT_IN[id] ?: UsageValues.label(id) ?: "Open to-dos".takeIf { id == TODOS } ?: id.replace(".", " · ")
+    fun label(id: String): String = BUILT_IN[id] ?: UsageValues.label(id) ?: "Open todos".takeIf { id == TODOS } ?: id.replace(".", " · ")
 
     /**
      * The value [id] as people read it: a battery in percent, charging as yes or no, unlocks and open to-dos as a whole number,

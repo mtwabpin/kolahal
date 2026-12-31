@@ -684,7 +684,7 @@ fun SettingsScreen(vm: TerminalViewModel) {
                                 Action(
                                     R.drawable.ic_check,
                                     "Setup checklist",
-                                    "Default launcher, permissions, battery",
+                                    "Default home app, permissions, battery",
                                     chevron = true
                                 ) { vm.openScreen(Screen.SETUP) },
                                 Action(

@@ -136,7 +136,7 @@ object ScriptMeta {
      * - `commands`: launcher.run (terminal commands and other scripts)
      * - `dnd`: device.dnd and device.setDnd (Do Not Disturb)
      * - `work`: device.work and device.setWork (the work profile)
-     * - `todos`: todos.list, todos.setDone and the `@on todo` trigger (your to-do list: reading it, and marking a todo done or open)
+     * - `todos`: todos.list, todos.setDone and the `@on todo` trigger (your todo list: reading it, and marking a todo done or open)
      * - `notes`: notes.list
      * - `reminders`: reminders.list and the `@on reminder` trigger
      * - `calendar`: calendar.events (the phone's calendar; Kolahal also needs Android's calendar permission)

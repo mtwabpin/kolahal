@@ -1021,7 +1021,7 @@ fun WidgetsScreen(
                                     Spacer(Modifier.height(12.dp))
                                     GroupHeader("Restored from backup")
                                     Text(
-                                        "Widgets can't be copied between installs — add each one again with one tap.",
+                                        "Widgets can't be copied between installs. Add each one again with one tap.",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.outline,
                                         modifier = Modifier.padding(start = 16.dp, bottom = 8.dp),

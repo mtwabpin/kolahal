@@ -267,7 +267,7 @@ fun FeedsScreen(
         rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             if (uri != null) io("Import") {
                 val added = subscriptions.importOpml(Files.readText(context, uri))
-                if (added == 0) "No new feeds in that file" else "Imported $added new feed${if (added == 1) "" else "s"} — fetching…"
+                if (added == 0) "No new feeds in that file" else "Imported $added new feed${if (added == 1) "" else "s"}, fetching…"
             }
         }
     val exportOpml =
@@ -354,7 +354,7 @@ fun FeedsScreen(
                 // The address as stored (normalized), so a known feed typed another way is found too.
                 val (feed, isNew) = subscriptions.subscribe(url, minutes)
                 if (!isNew) throw IllegalArgumentException("Already subscribed to ${FeedUrl.shown(feed.url)}")
-                "Subscribed to ${feed.shortName} — fetching…"
+                "Subscribed to ${feed.shortName}, fetching…"
             },
         ) { message ->
             adding = false
@@ -369,7 +369,7 @@ fun FeedsScreen(
             onDismiss = { editingFeedId = null },
             onSubmit = { url, _ ->
                 val feed = subscriptions.moveTo(editing.id, url)
-                "${editing.displayTitle()} is at ${FeedUrl.host(feed.url)} now — fetching…"
+                "${editing.displayTitle()} is at ${FeedUrl.host(feed.url)} now, fetching…"
             },
         ) { message ->
             editingFeedId = null

@@ -871,7 +871,7 @@ object ApiDocs {
             ),
         ),
 
-        ApiDoc("todos", "todos", "Your to-do list: list, setDone, add", kind = NS),
+        ApiDoc("todos", "todos", "Your todo list: list, setDone, add", kind = NS),
         ApiDoc(
             "todos.list",
             "todos.list() -> [{ id, text, done, pinned, tags, description, due, allDay }]",

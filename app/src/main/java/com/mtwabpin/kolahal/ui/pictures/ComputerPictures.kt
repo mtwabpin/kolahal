@@ -57,7 +57,7 @@ internal class ComputerPictures private constructor(val name: String, val code: 
             val end = try {
                 making.await()
             } catch (e: Throwable) {
-                if (cancelled) PicturesStatus(State.CANCELLED, "Cancelled on the phone.")
+                if (cancelled) PicturesStatus(State.CANCELLED, "Canceled on the phone.")
                 else PicturesStatus(State.FAILED, e.message ?: "The pictures couldn't be made.")
             }
             working -= name

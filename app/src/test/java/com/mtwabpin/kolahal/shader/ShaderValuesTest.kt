@@ -228,7 +228,7 @@ class ShaderValuesTest {
     @Test
     fun theOpenTodosAreTheCountItself() {
         assertTrue(ShaderValues.own("todos"))
-        assertEquals("Open to-dos", ShaderValues.label("todos"))
+        assertEquals("Open todos", ShaderValues.label("todos"))
         assertEquals("3", ShaderValues.shown("todos", "3"))
         val stones = ShaderParam.read("stones 0..7 = 5 Stones @follow todos")!!
         assertEquals("todos" to null, stones.follow to stones.formula)

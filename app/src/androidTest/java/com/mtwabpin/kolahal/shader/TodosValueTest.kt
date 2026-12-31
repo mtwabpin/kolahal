@@ -183,7 +183,7 @@ class TodosValueTest {
         waitUntil("the value stayed") { value() == null }
         add("todos value unseen")
         val shown = ShaderActions.sources(context, series = false, fresh = true).first { it.id == ShaderValues.TODOS }
-        assertEquals("Open to-dos" to "${todos.openCount()}", shown.label to shown.value)
+        assertEquals("Open todos" to "${todos.openCount()}", shown.label to shown.value)
         // Followed again: the count as it is now.
         follow()
         waitFor("followed again", todos.openCount())

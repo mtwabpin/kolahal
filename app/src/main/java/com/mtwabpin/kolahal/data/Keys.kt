@@ -167,7 +167,7 @@ object Keys {
     val HEADER_MEMORY_LABEL = ConfigKey.Text(
         "header.memory.label",
         "mem",
-        "The word before the memory module's figure in the tty style (up to 8 characters, no spaces).\nEmpty: the figure alone",
+        "The word before the memory module's figure in the TTY style (up to 8 characters, no spaces).\nEmpty: the figure alone",
         ::headerLabel,
     )
     val HEADER_STORAGE_SHOWS = ConfigKey.Choice(
@@ -194,7 +194,7 @@ object Keys {
     val HEADER_STORAGE_LABEL = ConfigKey.Text(
         "header.storage.label",
         "disk",
-        "The word before the storage module's figure in the tty style (up to 8 characters, no spaces).\nEmpty: the figure alone",
+        "The word before the storage module's figure in the TTY style (up to 8 characters, no spaces).\nEmpty: the figure alone",
         ::headerLabel,
     )
     val HEADER_SPEED_SHOWS = ConfigKey.Choice(
@@ -346,7 +346,7 @@ object Keys {
         "screen.saver",
         "off",
         listOf("off", "decode"),
-        "Opens a screen over home after a while without a touch (screen.saver-after). Any touch or key closes it.\nDecode runs in both home styles, plugins with a full screen only in the tty style.\nNever runs with the screen off, in battery saver or with Remove animations on",
+        "Opens a screen over home after a while without a touch (screen.saver-after). Any touch or key closes it.\nDecode runs in both home styles, plugins with a full screen only in the TTY style.\nNever runs with the screen off, in battery saver or with Remove animations on",
         notes = mapOf(
             "off" to "No screensaver",
             "decode" to "The log's lines scramble and settle again",
@@ -703,13 +703,13 @@ object Keys {
         "log.spacing",
         5,
         0..40,
-        "Gap (dp) above each output group: a command and its output, or a background batch such as feeds or plugins.\nIn the tty home style, any value but 0 is one empty line"
+        "Gap (dp) above each output group: a command and its output, or a background batch such as feeds or plugins.\nIn the TTY home style, any value but 0 is one empty line"
     )
     val LOG_ITEM_SPACING = ConfigKey.Num(
         "log.item-spacing",
         5,
         0..40,
-        "Gap (dp) between the items of a list in one output group, such as stories, contacts or feed items. The color bar runs through it.\nOnly in the gui home style. The tty style has no gap there"
+        "Gap (dp) between the items of a list in one output group, such as stories, contacts or feed items. The color bar runs through it.\nOnly in the GUI home style. The TTY style has no gap there"
     )
     val LOG_GUTTER = ConfigKey.Bool(
         "log.gutter",
@@ -758,7 +758,7 @@ object Keys {
     val LOG_TALLER_TAPS = ConfigKey.Bool(
         "log.taller-taps",
         false,
-        "Make tappable lines slightly taller, so they're easier to hit.\nOff: every line is the same height.\nOnly in the gui home style. On the tty style's grid, every line is one row"
+        "Make tappable lines slightly taller, so they're easier to hit.\nOff: every line is the same height.\nOnly in the GUI home style. On the TTY style's grid, every line is one row"
     )
     val LOG_TABLES = ConfigKey.Choice(
         "log.tables",
@@ -1235,7 +1235,7 @@ object Keys {
         // 1.19.0: the settings for all feeds are on a page of Settings, not under the subscriptions.
         "lab.feeds-page" to "the feeds settings are always on Settings → Feeds, which the gear on the Feeds tab opens too",
         // 1.19.0: apps' shortcuts are among the suggestions.
-        "lab.app-shortcuts" to "the suggestions always have apps' shortcuts, when Kolahal is the default launcher",
+        "lab.app-shortcuts" to "the suggestions always have apps' shortcuts, when Kolahal is the default home app",
         // 1.19.0: `undo` was tried in Lab and taken out.
         "lab.undo" to "the undo command is gone. config reset <key> puts a setting back to its default",
         // 1.19.0: `open -` was tried in Lab and taken out.
@@ -1351,7 +1351,7 @@ internal val HEADER_TAP_DEFAULTS: Map<String, String> = mapOf(
 /** A header module's tap command ([Keys.HEADER_TAPS]): one line of up to 500 characters, or empty for its default. */
 internal fun headerTap(raw: String): String? = raw.trim().takeIf { it.length <= 500 && it.none { c -> c == '\n' || c == '\r' } }
 
-/** A word before a module's figure in the tty style ([Keys.HEADER_MEMORY_LABEL]): up to 8 characters, no spaces; empty for none. */
+/** A word before a module's figure in the TTY style ([Keys.HEADER_MEMORY_LABEL]): up to 8 characters, no spaces; empty for none. */
 internal fun headerLabel(raw: String): String? = raw.trim().takeIf { it.length <= 8 && it.none(Char::isWhitespace) }
 
 // What a keyboard's letters page doesn't have. The rest (`.`, backspace, Enter) is right below the bar.
