@@ -44,7 +44,7 @@ import java.io.IOException
 /**
  * Compare: the user's copy of a shared plugin against the shared version.
  * - The shared version is the one in the list kept from Get plugins. It is downloaded when it isn't the one installed
- *   ([com.mtwabpin.kolahal.script.ScriptCatalog.sourceCode]). Offline, it says that it can't be.
+ *   ([com.mtwabpin.kolahal.script.ScriptCatalog.compare]). Offline, it says that it can't be.
  * - It shows the changed lines, each with three unchanged lines around it.
  * - Lines only in the shared version are red.
  * - Lines only in the user's copy use the theme's color.
@@ -66,8 +66,7 @@ internal fun CompareDialog(
     val read = produceState<Result<List<PluginModules.FileDiff>>?>(null, s.allCode, copy.shared) {
         value = withContext(Dispatchers.IO) {
             try {
-                val shared = vm.scriptActions.sourceCode(s.name, copy.shared) ?: throw IOException("it isn't from Get plugins")
-                Result.success(PluginModules.compare(s, shared, vm.scriptActions.sourceFiles(s.name, copy.shared)))
+                Result.success(vm.scriptActions.compare(s, copy.shared) ?: throw IOException("it isn't from Get plugins"))
             } catch (e: IOException) {
                 Result.failure(e)
             }

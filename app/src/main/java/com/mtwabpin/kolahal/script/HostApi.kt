@@ -1755,7 +1755,7 @@ class HostApi(
         val page = PageParser.parse(raw, text = ::redact, link = ::widgetLink, picture = { it.also(::reachLink) })
         checkShaders("page", page.cards.map { it.spec })
         for (web in page.cards.mapNotNull { it.spec as? WidgetSpec.Web }) {
-            if (web.file != null && PluginPack.web(context, scriptName, web.file) == null) throw IllegalArgumentException(
+            if (web.file != null && !PluginPack.has(context, scriptName, web.file)) throw IllegalArgumentException(
                 "page: $scriptName brings no web file ${web.file}\nFiles come with a shared plugin, on its @web line. In a plugin of your own, give the page in html"
             )
         }
@@ -2301,18 +2301,20 @@ class HostApi(
         keep(key, value)
     }
 
-    /**
-     * Sets [key] in the store. Cached responses count toward the store's limits. When it is full, the other ones make room:
-     * they are only a cache, and must not keep out what the script itself stores.
-     */
-    private fun keep(key: String, value: String?) = try {
-        store.set(key, value)
-    } catch (_: KvStore.Full) {
-        store.deleteStartingWith(HTTP_CACHE, except = key)
-        store.set(key, value)
-    }
+    private fun keep(key: String, value: String?) = keep(store, key, value)
 
     companion object {
+        /**
+         * Sets [key] in [store], a plugin's. Cached responses count toward the store's limits. When it is full, the other ones
+         * make room: they are only a cache, and must not keep out what the plugin itself stores.
+         */
+        internal fun keep(store: KvStore, key: String, value: String?) = try {
+            store.set(key, value)
+        } catch (_: KvStore.Full) {
+            store.deleteStartingWith(HTTP_CACHE, except = key)
+            store.set(key, value)
+        }
+
         /**
          * `ctx.actions`, as stored ([LogContext.ACTIONS]): up to [MAX_ACTIONS] buttons, each
          * `{ label, args }`, or with names, `{ label = …, args = …, form = …, danger = …, style = … }`.

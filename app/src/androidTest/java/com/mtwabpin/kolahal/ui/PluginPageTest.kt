@@ -50,6 +50,7 @@ import com.mtwabpin.kolahal.ConfigReset
 import com.mtwabpin.kolahal.LogLinesSince
 import com.mtwabpin.kolahal.MainActivity
 import com.mtwabpin.kolahal.PagesWindowClosed
+import com.mtwabpin.kolahal.data.KvStore
 import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogRepository
 import com.mtwabpin.kolahal.data.Script
@@ -84,7 +85,10 @@ import com.mtwabpin.kolahal.ui.widgets.WEB_TAG
 import com.mtwabpin.kolahal.ui.widgets.WidgetMenus
 import com.mtwabpin.kolahal.ui.widgets.pageButtonTag
 import com.mtwabpin.kolahal.ui.widgets.pageCardTag
+import com.mtwabpin.kolahal.ui.widgets.pageSectionRowTag
+import com.mtwabpin.kolahal.ui.widgets.pageSectionTag
 import com.mtwabpin.kolahal.waitUntil
+import com.mtwabpin.kolahal.web.WebData
 import com.mtwabpin.kolahal.widgets.PluginPage
 import com.mtwabpin.kolahal.widgets.WidgetKind
 import com.mtwabpin.kolahal.widgets.WidgetParser
@@ -869,6 +873,101 @@ class PluginPageTest {
             compose.waitForIdle()
             instrumentation.runOnMainSync { pages.onBackPressedDispatcher.onBackPressed() }
             waitUntil("Back on the list closes the window") { pages.isDestroyed }
+        }
+    }
+
+    /**
+     * A page with a `back` runs it as Back takes away the page over it, however new it is: what was changed there shows at once. The
+     * run's label is "Back".
+     */
+    @Test
+    fun aPageWithABackRunsItAsBackLeadsToIt() {
+        script(
+            "ppback",
+            """
+            -- @command
+            -- @page
+            if args[1] == "add" then
+              store.set("n", tostring(tonumber(store.get("n") or "0") + 1))
+              page.show{ title = "Added", cards = { { kind = "text", text = "One more" } } }
+            else
+              local n = store.get("n") or "0"
+              page.show{
+                title = "Count " .. n .. (event and event.label and " " .. event.label or ""), back = { args = "list" },
+                cards = { { kind = "list", items = { { title = "Add one", tap = { args = "add", page = "plugin" } } } } },
+              }
+            end
+            """.trimIndent(),
+        )
+        home { vm ->
+            vm.runCommand("gui ppback")
+            val pages = resumed(PluginPageActivity::class.java)
+            waitUntil("the page shows", 30_000) { shown(vm) == ("Count 0" to 0) }
+            compose.onNodeWithText("Add one").performClick()
+            waitUntil("the page over it shows", 30_000) { shown(vm) == ("Added" to 1) }
+            compose.waitForIdle()
+            instrumentation.runOnMainSync { pages.onBackPressedDispatcher.onBackPressed() }
+            waitUntil("Back leads to it, and it runs", 30_000) { shown(vm) == ("Count 1 Back" to 0) }
+            // What a web card of the page's is still saving as Back comes is there for the run.
+            compose.onNodeWithText("Add one").performClick()
+            waitUntil("the page over it shows again", 30_000) { shown(vm) == ("Added" to 1) }
+            compose.waitForIdle()
+            val script = scripts.byName("ppback")!!
+            instrumentation.runOnMainSync {
+                WebData.order.work("ppback", { Thread.sleep(500); KvStore(context, ScriptRepository.scopeOf(script.id)).set("n", "9") }) {}
+                pages.onBackPressedDispatcher.onBackPressed()
+            }
+            waitUntil("the run waits for it", 30_000) { shown(vm) == ("Count 9 Back" to 0) }
+        }
+    }
+
+    /**
+     * A contents card (`kind = "contents"`): an item's tap opens its page over it, and Back returns to the sections as they
+     * were folded. A run that shows the page again leaves them so, and says what is done now.
+     */
+    @Test
+    fun aContentsCardKeepsItsFoldsAsRunsShowItAgain() {
+        script(
+            "ppcontents",
+            """
+            -- @command
+            -- @page
+            if args[1] == "lesson" then
+              page.show{ title = "Lesson", cards = { { kind = "text", text = "What atoms are made of" } } }
+            else
+              page.show{
+                title = "Course",
+                subtitle = args[1] or "begun",
+                cards = { { kind = "contents", sections = {
+                  { title = "Molecules", items = { { title = "Atoms", done = args[1] and 1 or 0.4, now = true } } },
+                  { title = "Reactions", items = { { title = "Rust", tap = { args = "lesson", page = "plugin" } } } },
+                } } },
+                buttons = { { label = "Finish", args = "finished" } },
+              }
+            end
+            """.trimIndent(),
+        )
+        home { vm ->
+            vm.runCommand("gui ppcontents")
+            val pages = resumed(PluginPageActivity::class.java)
+            waitUntil("the first section shows its item", 30_000) { compose.onAllNodesWithTag(pageSectionRowTag(0, 0, 0)).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithTag(pageSectionTag(0, 1)).performClick()
+            compose.onNodeWithTag(pageSectionTag(0, 0)).performClick()
+            waitUntil("the first is folded") { compose.onAllNodesWithTag(pageSectionRowTag(0, 0, 0)).fetchSemanticsNodes().isEmpty() }
+
+            compose.onNodeWithTag(pageSectionRowTag(0, 1, 0)).performClick()
+            waitUntil("the item's page opens over it", 30_000) { shown(vm) == ("Lesson" to 1) }
+            compose.waitForIdle()
+            instrumentation.runOnMainSync { pages.onBackPressedDispatcher.onBackPressed() }
+            waitUntil("Back returns to the sections") { shown(vm) == ("Course" to 0) }
+            waitUntil("the second is open") { compose.onAllNodesWithTag(pageSectionRowTag(0, 1, 0)).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithTag(pageSectionRowTag(0, 0, 0)).assertDoesNotExist()
+
+            compose.onNodeWithTag(pageButtonTag(0)).performClick()
+            waitUntil("a run shows it again", 30_000) { subtitle(vm) == "finished" }
+            waitUntil("with what is done now") { compose.onAllNodesWithText("1 of 1 done").fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithTag(pageSectionRowTag(0, 0, 0)).assertDoesNotExist()
+            compose.onNodeWithTag(pageSectionRowTag(0, 1, 0)).assertExists()
         }
     }
 

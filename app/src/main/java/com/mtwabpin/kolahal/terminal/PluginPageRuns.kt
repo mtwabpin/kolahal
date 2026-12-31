@@ -6,6 +6,7 @@ import android.os.SystemClock
 import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogKind
 import com.mtwabpin.kolahal.data.LogRepository
+import com.mtwabpin.kolahal.data.Script
 import com.mtwabpin.kolahal.data.ScriptRepository
 import com.mtwabpin.kolahal.script.FormRequest
 import com.mtwabpin.kolahal.script.FormRuns
@@ -15,6 +16,7 @@ import com.mtwabpin.kolahal.script.ScriptAccess
 import com.mtwabpin.kolahal.script.ScriptMeta
 import com.mtwabpin.kolahal.script.ScriptScheduler
 import com.mtwabpin.kolahal.script.ScriptWorker
+import com.mtwabpin.kolahal.web.WebData
 import com.mtwabpin.kolahal.widgets.PageJson
 import com.mtwabpin.kolahal.widgets.PageParser
 import com.mtwabpin.kolahal.widgets.PluginPage
@@ -111,6 +113,9 @@ class PluginPageRuns(
          * line that a run of its page already wrote to the log.
          */
         fun say(script: String, text: String)
+
+        /** A page that may have a web card is about to load: what such a card needs starts now. */
+        fun webSoon()
     }
 
     private val scripts = ScriptRepository.get(context)
@@ -181,6 +186,15 @@ class PluginPageRuns(
         ready -= script
         show(PluginPageState(script, args, page = null, busy = true, widget = widget))
         started(script, id)
+        host.io { warm(scripts.byName(script)) }
+    }
+
+    /**
+     * [s] is about to run for a page that is still loading. When it brings web files (`@web`), the page likely has a web
+     * card, whose process then starts beside the run and not after it.
+     */
+    private fun warm(s: Script?) {
+        if (s != null && s.enabled && ScriptMeta.web(s.code).isNotEmpty()) host.onMain { host.webSoon() }
     }
 
     /**
@@ -209,9 +223,10 @@ class PluginPageRuns(
     /**
      * Back on the plugin page of [state]. The runs it waits for go on, but their page doesn't open
      * afterwards: you left it. With a page under it ([PluginPageState.under]), that page shows again
-     * as it was, with no run; an old one with a refresh runs it once, as a page whose window comes
-     * back does ([PageAge.due]). Without one it returns true: the window is to close. Back on a page that
-     * is going out (one opened over it is coming in) does nothing: the page on top has its own Back.
+     * as it was, with no run; one with a `back` runs that ([PluginPage.backTap]), and an old one with a refresh runs it once, as a
+     * page whose window comes back does ([PageAge.due]). That run finds what a web card's page saved just before Back ([WebData.order]).
+     * Without a page under it, it returns true: the window is to close. Back on a page that is going out (one opened over it is coming
+     * in) does nothing: the page on top has its own Back.
      */
     fun left(state: PluginPageState): Boolean {
         val top = page(state.script)
@@ -219,7 +234,10 @@ class PluginPageRuns(
         waits.left(state.script)
         val below = top?.let(PluginPageStack::pop) ?: return true
         change(below)
-        if (PageAge.due(below, System.currentTimeMillis())) below.page?.refreshTap?.let { tap(below, it) }
+        val shown = below.page
+        val tap = shown?.backTap ?: shown?.refreshTap?.takeIf { PageAge.due(below, System.currentTimeMillis()) } ?: return false
+        // With no gate, as Back is no quick second tap.
+        WebData.order.after(state.script, SAVED_MS) { if (PluginPageStack.onTop(page(state.script), below)) start(below, tap) }
         return false
     }
 
@@ -310,24 +328,26 @@ class PluginPageRuns(
             return
         }
         if (tap.toPage && onTop) return opened(state, args, tap.label)
-        val start = { to: String? ->
-            val here = PluginPageStack.onTop(page(state.script), state)
-            ready -= state.script
-            val id = newRun()
-            started(state.script, id, shows = here, turn = state.turn, to = to)
-            run(state.script, args, PluginPages.event(tap.label, state.widget), id)
-        }
         // Previous, next and views say where to go: a second tap while the first one's run is on asks for
         // the same page. Run later, it would bring that page back over the one you went on to.
         if (state.page?.turnsWith(tap) == true) {
-            if (!waits.turning(state.script, args)) start(args)
+            if (!waits.turning(state.script, args)) start(state, tap, to = args)
             return
         }
         // Quick taps count, as a card's do: a second one within the gate's 2 seconds waits and runs when
         // they are over (two quick taps on a counter's Add one add two), and a third is dropped. A tap
         // that waited still runs if its page went meanwhile (Back, a page opened over it): it does what
         // it does, but its page doesn't show where you are now.
-        taps.runOrWait("page:${state.script}:$args") { start(null) }
+        taps.runOrWait("page:${state.script}:$args") { start(state, tap) }
+    }
+
+    /** Starts the run of [tap] on the page of [state], which waits for it if it still shows. [to]: as [started] takes it. */
+    private fun start(state: PluginPageState, tap: WidgetTap, to: String? = null) {
+        val here = PluginPageStack.onTop(page(state.script), state)
+        ready -= state.script
+        val id = newRun()
+        started(state.script, id, shows = here, turn = state.turn, to = to)
+        run(state.script, tap.args.orEmpty(), PluginPages.event(tap.label, state.widget), id)
     }
 
     /**
@@ -389,7 +409,10 @@ class PluginPageRuns(
      */
     fun formSaved(request: FormRequest, id: String) {
         if (!request.onPage) return
-        host.onMain { if (!request.toPage || !over(request.script, request.args, id)) started(request.script, id) }
+        host.onMain {
+            if (!request.toPage || !over(request.script, request.args, id)) started(request.script, id)
+            else host.io { warm(scripts.byName(request.script)) }
+        }
     }
 
     /**
@@ -444,17 +467,21 @@ class PluginPageRuns(
      * Runs [script] with [args], as a run that may open its page. With [pageLine] and no [args], it
      * runs with its `@page` line's words, as `gui <plugin>` does. Its end comes with [id].
      */
-    private fun run(script: String, args: String, event: Map<String, Any?>?, id: String, pageLine: Boolean = false) = host.io {
-        val first = scripts.byName(script)?.takeIf { it.enabled && scripts.notSetUp(it) }
-        if (first != null) return@io host.onMain {
-            // No run comes: the page waits for the setup.
-            waits.ended(script, id)
-            setup.begin(first)
+    private fun run(script: String, args: String, event: Map<String, Any?>?, id: String, pageLine: Boolean = false) {
+        val loads = page(script)?.page == null
+        host.io {
+            val first = scripts.byName(script)?.takeIf { it.enabled && scripts.notSetUp(it) }
+            if (first != null) return@io host.onMain {
+                // No run comes: the page waits for the setup.
+                waits.ended(script, id)
+                setup.begin(first)
+            }
+            var why: String? = null
+            val s = PluginTaps.startable(scripts, logs, script) { why = it } ?: return@io notRun(script, listOfNotNull(why), id)
+            if (loads) warm(s)
+            val words = if (pageLine && args.isEmpty()) ScriptMeta.page(s.code).orEmpty() else args
+            ScriptScheduler.runNow(context, s, FormRuns.words(words), event, page = true, pageRun = id)
         }
-        var why: String? = null
-        val s = PluginTaps.startable(scripts, logs, script) { why = it } ?: return@io notRun(script, listOfNotNull(why), id)
-        val words = if (pageLine && args.isEmpty()) ScriptMeta.page(s.code).orEmpty() else args
-        ScriptScheduler.runNow(context, s, FormRuns.words(words), event, page = true, pageRun = id)
     }
 
     /** Nothing ran for [script], for the reason [said] gives: its page says so, as after a run that showed none. */
@@ -467,6 +494,9 @@ class PluginPageRuns(
          * start. Then a run whose end never came is waited for no more ([PageWaits]).
          */
         const val RUN_LIMIT_MS = ScriptWorker.MAX_TIMEOUT_MS + 30_000
+
+        /** How long the run of Back waits at most for what the plugin's web cards are saving. */
+        private const val SAVED_MS = 1_000L
 
         /**
          * An id for a run that a page waits for, also one a card or a form starts. It is never used again, also after

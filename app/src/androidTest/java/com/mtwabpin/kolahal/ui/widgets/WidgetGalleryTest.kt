@@ -2122,7 +2122,8 @@ class WidgetGalleryTest {
             WidgetKind.SKY -> WidgetLook.SHAPE
             // The kinds with one drawing, which a look only colors.
             WidgetKind.TILES, WidgetKind.COLUMNS, WidgetKind.TABLE, WidgetKind.CODE, WidgetKind.TERMINAL, WidgetKind.CHOICE,
-            WidgetKind.COUNTER, WidgetKind.SHARE, WidgetKind.TRIP, WidgetKind.DECK, WidgetKind.SHADER, WidgetKind.WEB -> WidgetLook.PLAIN
+            WidgetKind.COUNTER, WidgetKind.SHARE, WidgetKind.TRIP, WidgetKind.DECK, WidgetKind.SHADER, WidgetKind.WEB,
+            WidgetKind.CONTENTS -> WidgetLook.PLAIN
         }
     }
 }

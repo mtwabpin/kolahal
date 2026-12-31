@@ -99,7 +99,7 @@ class PluginModulesKeptTest {
     }
 
     private fun install(e: ScriptCatalog.Entry, replace: Boolean = false) =
-        catalog.install(e, catalog.download(e), files = catalog.downloadFiles(e), replace = replace)
+        catalog.download(e).let { catalog.install(e, it, files = catalog.downloadFiles(e, it), replace = replace) }
 
     @Test
     fun installUpdateAndYourEdits() {

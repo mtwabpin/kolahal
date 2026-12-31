@@ -55,7 +55,7 @@ class KvStore(context: Context, private val scope: String) {
      * [set] in a script's store, within its limits. The store's size is counted once, then kept up to
      * date by each write here: a loop of store.set doesn't read the whole store (up to 16 MB) on each
      * call. The count is read again after [SIZE_FOR_MS], as the other process may have changed the store
-     * (a backup restored, the script deleted).
+     * (a backup restored, the script deleted, a web card's page saved something).
      */
     private fun setCounted(key: String, value: String?, bytes: Int) {
         val now = android.os.SystemClock.elapsedRealtime()

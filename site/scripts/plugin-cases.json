@@ -250,5 +250,6 @@
 	{"about":"A plain name in a template that isn't on the line","lang":"js","code":"// @data words.json\nlog(db.read( `bird.json` ));","reads":[],"says":["2: db.read: 'bird.json' isn't on the @data line"]},
 	{"about":"A name without brackets that isn't on the line","lang":"lua","code":"-- @data words.json\nlog(db.read \"bird.json\" .. x)","reads":[],"says":["2: db.read: 'bird.json' isn't on the @data line"]},
 	{"about":"Modules named by joined texts","lang":"lua","code":"-- @title T\n-- @modules forecast\nlog(require(\"fore\" .. x))","reads":[],"modules":{"forecast":"return { today = 1 }"},"says":[]},
-	{"about":"Modules named by a template","lang":"js","code":"// @title T\n// @modules forecast\nlog(require(`${x}cast`));","reads":[],"modules":{"forecast":"exports.today = 1;"},"says":[]}
+	{"about":"Modules named by a template","lang":"js","code":"// @title T\n// @modules forecast\nlog(require(`${x}cast`));","reads":[],"modules":{"forecast":"exports.today = 1;"},"says":[]},
+	{"about":"Many web files, on two lines","lang":"lua","code":"-- @title T\n-- @web page-1.html, page-2.html, page-3.html, page-4.html, page-5.html, page-6.html, page-7.html, page-8.html, page-9.html, page-10.html, page-11.html, page-12.html, page-13.html, page-14.html, page-15.html\n-- @web page-16.html, page-17.html, page-18.html, page-19.html, page-20.html, page-21.html, page-22.html, page-23.html, page-24.html, page-25.html, page-26.html, page-27.html, page-28.html, page-29.html, page-30.html\nlog(\"ok\")","reads":[],"modules":{},"says":[]}
 ]

@@ -83,18 +83,20 @@ data class Script(
      * isn't in it. Empty for a plugin without the line.
      */
     val modules: Map<String, String> = emptyMap(),
-    /** The web files its `@web` line names, text by name ([PluginPack.webFiles]), as [modules]: for the editor, and to compare it by. */
+    /** The SHA-256 of each web file its `@web` line names, by name ([PluginPack.webSums]): to compare it by. */
+    val webSums: Map<String, String> = emptyMap(),
+    /** The texts of these web files, by name, for the editor. Empty but in what [ScriptRepository.withWeb] returns: together they may be several MB. */
     val web: Map<String, String> = emptyMap(),
 ) {
-    /** Its files beside the main one that the editor opens: its modules by `forecast`, then its web files by `lesson.html` ([PluginPack.editorFile]). */
+    /** Its files beside the main one that the editor opens: its modules by `forecast`, then its web files by `lesson.html` ([PluginPack.editorFile]), if they were read ([web]). */
     val others: Map<String, String> get() = if (web.isEmpty()) modules else modules + web
 
     /** What its code does and its header says, read from its main file and its modules ([ScriptMeta.Parsed]). */
     val parsed: ScriptMeta.Parsed get() = ScriptMeta.parse(code, modules)
 
-    /** All its code as one text, to compare by or to keep something by: its main file, and its modules and web files after it if it has any. */
+    /** All its code as one text, to compare by or to keep something by: its main file, and its modules and the SHA-256 of its web files after it if it has any. */
     val allCode: String
-        get() = others.let { files -> if (files.isEmpty()) code else code + files.entries.joinToString("") { (name, text) -> "\u0000$name\u0000$text" } }
+        get() = (modules + webSums).let { files -> if (files.isEmpty()) code else code + files.entries.joinToString("") { (name, text) -> "\u0000$name\u0000$text" } }
 
     /** What `require` can give a run of it: each name of its `@modules` line, with its text, or null when its file is missing. */
     val required: Map<String, String?> get() = ScriptMeta.parse(code).modules.associateWith { modules[it] }
@@ -116,6 +118,23 @@ class ScriptRepository private constructor(private val context: Context) {
     fun byName(name: String): Script? = query("name = ?", arrayOf(name)).firstOrNull()
 
     fun byId(id: Long): Script? = query("id = ?", arrayOf(id.toString())).firstOrNull()
+
+    /** Only the id of the script [name], or null when there is none: a check a web card's page makes at each call ([com.mtwabpin.kolahal.web.WebData]). */
+    fun idOf(name: String): Long? = db.readableDatabase.rawQuery("SELECT id FROM scripts WHERE name = ?", arrayOf(name)).use { c ->
+        if (c.moveToFirst()) c.getLong(0) else null
+    }
+
+    /** Whether the script [id] is there and on. */
+    fun isOn(id: Long): Boolean = db.readableDatabase.rawQuery("SELECT enabled FROM scripts WHERE id = ?", arrayOf(id.toString())).use { c ->
+        c.moveToFirst() && c.getInt(0) != 0
+    }
+
+    /** [s] with the texts of its web files ([Script.web]). Those of [had], as it was read before, are taken when they are the same. */
+    fun withWeb(s: Script, had: Script? = null): Script = when {
+        s.webSums.isEmpty() -> s
+        had != null && had.webSums == s.webSums && had.web.keys == s.webSums.keys -> s.copy(web = had.web)
+        else -> s.copy(web = PluginPack.webFiles(context, s.name, s.code))
+    }
 
     /** Only the access of script [id] ([Script.access]), or null when it is gone: a check a run makes at each call, with no code to read. */
     fun accessOf(id: Long): Map<String, Boolean>? =
@@ -1015,7 +1034,7 @@ class ScriptRepository private constructor(private val context: Context) {
             else s.copy(modules = PluginPack.modules(context, s.name, s.code, s.lang))
         }.let { s ->
             if ("@web" !in s.code || ScriptMeta.parse(s.code).web.isEmpty()) s
-            else s.copy(web = PluginPack.webFiles(context, s.name, s.code))
+            else s.copy(webSums = PluginPack.webSums(context, s.name, s.code))
         }
         // A script with a screen of its own has no timers, whatever was stored before it had the screen.
         val timed = script.intervalMin > 0 || script.atTimes.isNotEmpty()

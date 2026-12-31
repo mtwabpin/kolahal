@@ -47,6 +47,9 @@ internal class RunData(val file: File, val writes: Boolean)
  *
  * [id]: the plugin, or [PluginDb.PROMPT]. [exists]: whether the plugin is still there. [remaining]: the time left in the
  * run, which throws when there is none. [data]: its data database, or null for a plugin that has none.
+ *
+ * [readOnly]: not a run's, but for what the page of a web card asks ([com.mtwabpin.kolahal.web.WebQueries]): only [query],
+ * only to read, and fewer MB of rows.
  */
 internal class RunDb(
     private val context: Context,
@@ -54,7 +57,10 @@ internal class RunDb(
     private val exists: () -> Boolean,
     private val remaining: () -> Long,
     private val data: RunData? = null,
+    private val readOnly: Boolean = false,
 ) {
+    /** The most a query gives, in MB. */
+    private val maxMb = if (readOnly) MAX_MB_PAGE else MAX_MB
     private val access = when {
         data == null -> SqlCheck.Data.NONE
         data.writes -> SqlCheck.Data.WRITE
@@ -98,6 +104,9 @@ internal class RunDb(
     var inTransaction = false
         private set
 
+    /** Whether a statement goes on, also one that its call doesn't wait for any more: some can't be stopped. */
+    val busy: Boolean get() = signal != null
+
     /** Why the open transaction can't go on, once a failure in it has undone it. */
     private var undone: String? = null
 
@@ -109,13 +118,14 @@ internal class RunDb(
      */
     fun query(sql: String, params: List<Any?>, pad: Boolean): List<Map<String, Any?>> {
         val statement = SqlCheck.statement(sql, inTransaction, access)
+        if (readOnly && statement.kind != SqlCheck.Kind.READ) throw IllegalArgumentException("kolahal.query only reads\nChange the database in a run, with db.exec")
         if (statement.kind != SqlCheck.Kind.READ && !statement.returning) throw IllegalArgumentException("db.query takes a statement that gives rows\nUse db.exec for this one")
         val values = values(params, statement.params, pad)
         return call {
             if (statement.kind == SqlCheck.Kind.READ) {
                 val db = open(create = false)
                 if (db != null) rows(db, statement, values)
-                else PluginDb.openEmpty().use { rows(it, statement, values) }
+                else connect(there = false).use { rows(it, statement, values) }
             } else change(statement) { rows(it, statement, values) }
         }
     }
@@ -365,16 +375,11 @@ internal class RunDb(
             // The next plugin may get the id of a deleted one, so nothing is made for a plugin that is gone.
             if (id != PluginDb.PROMPT && !exists()) throw IllegalStateException("This plugin was deleted")
             if (PluginDb.gone(context, id)) throw IllegalStateException("The database is in use\nTry again in a moment")
-            if (data == null) {
-                if (!create && !file.exists()) return null
-                opened = PluginDb.open(file)
-            } else {
-                inMemory = !create && !file.exists()
-                opened = if (inMemory) PluginDb.openEmpty() else PluginDb.open(file, OLD_JOURNAL)
-                // SQLite writes nothing to a new file until something is in it. An empty file would be no database, for a backup too.
-                if (!inMemory && file.length() == 0L) opened.execSQL("PRAGMA user_version = 0")
-                attach(opened, data)
-            }
+            val there = create || file.exists()
+            // With data beside it, the empty database in memory stays open as a file's would.
+            if (!there && data == null) return null
+            inMemory = !there
+            opened = connect(there)
             if (foreignKeys) opened.setForeignKeyConstraintsEnabled(true)
             db = opened
             return opened
@@ -385,6 +390,24 @@ internal class RunDb(
                 DbGate.leave(id)
             }
         }
+    }
+
+    /**
+     * A new connection, to an empty database in memory when the plugin has none [there]. Every one that a run or a page
+     * gets is made here, with the plugin's `data` attached.
+     */
+    private fun connect(there: Boolean): SQLiteDatabase {
+        if (data == null) return if (there) PluginDb.open(file, readOnly = readOnly) else PluginDb.openEmpty()
+        val db = if (there) PluginDb.open(file, OLD_JOURNAL, readOnly) else PluginDb.openEmpty()
+        try {
+            // SQLite writes nothing to a new file until something is in it. An empty file would be no database, for a backup too.
+            if (there && !readOnly && file.length() == 0L) db.execSQL("PRAGMA user_version = 0")
+            attach(db, data)
+        } catch (e: Throwable) {
+            runCatching { db.close() }
+            throw e
+        }
+        return db
     }
 
     /**
@@ -519,8 +542,8 @@ internal class RunDb(
             if (count > MAX_ROWS) throw TooMuch("Over 10,000 rows\nAdd LIMIT to the query")
             // Rows that don't fit are left out of the window without a word.
             val fit = c.window.numRows
-            if (fit == 0) throw TooMuch(ROW)
-            if (fit < count) throw TooMuch("The rows are over $MAX_MB MB\nAdd LIMIT, or select fewer columns")
+            if (fit == 0) throw TooMuch(row())
+            if (fit < count) throw TooMuch("The rows are over $maxMb MB\nAdd LIMIT, or select fewer columns")
             val names = c.columnNames
             names.groupBy { it }.values.firstOrNull { it.size > 1 }?.let {
                 throw TooMuch("Two columns are named ${it[0]}\nName one with AS")
@@ -556,7 +579,7 @@ internal class RunDb(
             SQLiteCursor(driver, table, query)
         }, sql, emptyArray<String>(), "", signal) as SQLiteCursor
         // One window for all statements of the connection. The cursor closes it, so each gets a reference of its own.
-        val shared = window ?: CursorWindow("plugin-db", WINDOW).also { window = it }
+        val shared = window ?: CursorWindow("plugin-db", maxMb * 1024L * 1024).also { window = it }
         shared.acquireReference()
         cursor.window = shared
         return cursor
@@ -580,10 +603,12 @@ internal class RunDb(
         }
     }
 
+    private fun row() = "A row is over $maxMb MB\nSelect fewer columns, or a part with substr()"
+
     /** [e] in words for the plugin's log line. */
     private fun told(e: RuntimeException): RuntimeException = when (e) {
         is OperationCanceledException -> IllegalStateException(if (closed) OVER else "The statement took too long")
-        is SQLiteBlobTooBigException -> IllegalStateException(ROW, e)
+        is SQLiteBlobTooBigException -> IllegalStateException(row(), e)
         is SQLiteException -> IllegalStateException(PluginDb.words(e, file, changesData).let { if (data == null) it else it.replace(data.file.path, "the data") }, e)
         is IllegalStateException, is IllegalArgumentException -> e
         // Android's own, when it has no memory for a window.
@@ -594,7 +619,7 @@ internal class RunDb(
         /** The most rows and bytes a query gives. */
         const val MAX_ROWS = 10_000
         private const val MAX_MB = 8
-        private const val WINDOW = MAX_MB * 1024L * 1024
+        private const val MAX_MB_PAGE = 2
 
         /** How many rows `db.load` adds in one transaction. */
         private const val LOAD_ROWS = 5_000
@@ -612,11 +637,20 @@ internal class RunDb(
         private const val CLOSE_MS = 2_000L
         private const val STOP_MS = 500L
 
-        private const val ROW = "A row is over $MAX_MB MB\nSelect fewer columns, or a part with substr()"
         private const val OVER = "the plugin has finished running"
 
         /** The largest whole number that a Double, and so JavaScript, has exactly. */
         const val MAX_WHOLE = 9_007_199_254_740_991L
+
+        /** Whether JavaScript has the whole number [n] exactly: its numbers are doubles. */
+        fun isExact(n: Long): Boolean = n in -MAX_WHOLE..MAX_WHOLE
+
+        /** Throws for a whole number in [rows] that JavaScript would change without a word. */
+        fun exact(rows: List<Map<String, Any?>>) {
+            for (row in rows) for ((name, value) in row) {
+                if (value is Long && !isExact(value)) throw IllegalStateException("$name has a number too large for JavaScript\nSelect CAST($name AS TEXT)")
+            }
+        }
 
         /**
          * [params] as SQLite gets them, for a statement with [wanted] `?`. With [pad], values missing at the end are NULL:

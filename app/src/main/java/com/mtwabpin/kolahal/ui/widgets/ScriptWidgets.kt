@@ -188,7 +188,7 @@ internal fun growsOnPage(spec: WidgetSpec?): Boolean = when (spec) {
     is WidgetSpec.Buttons, is WidgetSpec.Clock, is WidgetSpec.Image, is WidgetSpec.Versus, is WidgetSpec.Sky,
     is WidgetSpec.Tiles, is WidgetSpec.Columns, is WidgetSpec.Code, is WidgetSpec.Terminal, is WidgetSpec.Choice,
     is WidgetSpec.Counter, is WidgetSpec.Share, is WidgetSpec.Trip, is WidgetSpec.Deck, is WidgetSpec.Shader,
-    is WidgetSpec.Web, is WidgetSpec.Media -> false
+    is WidgetSpec.Web, is WidgetSpec.Contents, is WidgetSpec.Media -> false
 }
 
 /** The least height [WidgetSizes.box] lays out as large, in dp: a card that [growsOnPage] is laid out at this height or more. */

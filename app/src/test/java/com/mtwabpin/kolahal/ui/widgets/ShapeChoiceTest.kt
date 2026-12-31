@@ -81,6 +81,7 @@ class ShapeChoiceTest {
         WidgetSpec.Deck(base, listOf(WidgetSpec.DeckCard("Which way?"))),
         WidgetSpec.Shader(base, "pond", "A pond"),
         WidgetSpec.Web(base, "A question", html = "<p>Why?</p>"),
+        WidgetSpec.Contents(base, listOf(WidgetSpec.Section("Molecules", items = listOf(WidgetSpec.SectionItem("Atoms"))))),
         WidgetSpec.Media(base, "Song", "Band", "com.a", true, 0L, 0L, 1f, 1000L),
     )
 

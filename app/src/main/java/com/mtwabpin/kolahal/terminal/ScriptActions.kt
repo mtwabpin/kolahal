@@ -24,6 +24,7 @@ import com.mtwabpin.kolahal.script.PluginData
 import com.mtwabpin.kolahal.script.PluginDataFiles
 import com.mtwabpin.kolahal.script.PluginDb
 import com.mtwabpin.kolahal.script.PluginFolders
+import com.mtwabpin.kolahal.script.PluginModules
 import com.mtwabpin.kolahal.script.PluginParts
 import com.mtwabpin.kolahal.script.PluginFile
 import com.mtwabpin.kolahal.script.PluginPack
@@ -755,20 +756,25 @@ class ScriptActions(
     suspend fun sharedScriptCode(e: ScriptCatalog.Entry): String =
         withContext(Dispatchers.IO) { sharedCode.getOrPut(e.sha256) { scriptCatalog.download(e) } }
 
-    /** What your copy [name] is compared with ([ScriptCatalog.sourceCode]). A newer version, [latest], is downloaded once. */
-    suspend fun sourceCode(name: String, latest: ScriptCatalog.Entry?): String? = withContext(Dispatchers.IO) {
-        scriptCatalog.sourceCode(name, latest) { e -> sharedCode.getOrPut(e.sha256) { scriptCatalog.download(e) } }
+    /** What differs between your copy [s] and its source's version ([ScriptCatalog.compare]). Its code is downloaded once too. */
+    suspend fun compare(s: Script, latest: ScriptCatalog.Entry?): List<PluginModules.FileDiff>? = withContext(Dispatchers.IO) {
+        scriptCatalog.compare(s, latest, { e -> sharedCode.getOrPut(e.sha256) { scriptCatalog.download(e) } }, ::sharedFile)
     }
 
-    /** The modules and web files that go with [sourceCode] ([ScriptCatalog.sourceFiles]), downloaded once too. */
-    suspend fun sourceFiles(name: String, latest: ScriptCatalog.Entry?): Map<String, String> = withContext(Dispatchers.IO) {
-        scriptCatalog.sourceFiles(name, latest) { e, f -> sharedCode.getOrPut(f.sha256) { scriptCatalog.download(e, f) } }
-    }
-
-    /** The text of each file that [e] brings, by its name: downloaded once too. */
+    /**
+     * The text of each file that [e] brings, by its name ([ScriptCatalog.files]). Its modules and shaders are downloaded once too.
+     * Its web files aren't kept here: they may be several MB, and [sharedCode] stays for as long as Kolahal runs.
+     */
     suspend fun sharedScriptFiles(e: ScriptCatalog.Entry): Map<String, String> = withContext(Dispatchers.IO) {
-        e.files.associate { f -> f.name to sharedCode.getOrPut(f.sha256) { scriptCatalog.download(e, f) } }
+        scriptCatalog.files(e, sharedScriptCode(e)) { sharedCode[it.sha256] }.also { all -> (e.modules + e.shaders).forEach { sharedCode[it.sha256] = all.getValue(it.name) } }
     }
+
+    /** The text of the one file [f] that [e] brings, to read on its sheet. */
+    suspend fun sharedScriptFile(e: ScriptCatalog.Entry, f: ScriptCatalog.PackFile): String = withContext(Dispatchers.IO) { sharedFile(e, f) }
+
+    private fun sharedFile(e: ScriptCatalog.Entry, f: ScriptCatalog.PackFile): String =
+        if (PluginPack.isWeb(f.name)) sharedCode[f.sha256] ?: scriptCatalog.download(e, f)
+        else sharedCode.getOrPut(f.sha256) { scriptCatalog.download(e, f) }
 
     /** What is being downloaded and installed or updated, by [ScriptSources.Listed.key]: its row in Get more says so. */
     private val _getting = MutableStateFlow(emptySet<String>())
@@ -801,20 +807,20 @@ class ScriptActions(
         installing(e) {
             val code = sharedScriptCode(e)
             // Downloaded before the question, so that agreeing to it installs.
-            sharedScriptFiles(e)
+            val files = sharedScriptFiles(e)
             val installed = scripts.all()
             when (scriptCatalog.state(e, installed)) {
                 ScriptCatalog.State.NOT_INSTALLED -> {
                     val consent = InstallConsent.of(e, code)
-                    if (consent == null) installSharedScript(e)
+                    if (consent == null) installSharedScript(e, files = files)
                     else InstallAsks.show(consent) {
-                        installSharedScript(e, consent.allow, serviceSeen = consent.notice?.fingerprint)
+                        installSharedScript(e, consent.allow, serviceSeen = consent.notice?.fingerprint, files = files)
                     }
                 }
 
                 ScriptCatalog.State.UPDATE_AVAILABLE ->
                     ServiceAsks.before(e.name, code, installed.firstOrNull { it.name == e.name }?.serviceSeen) { seen ->
-                        installSharedScript(e, serviceSeen = seen)
+                        installSharedScript(e, serviceSeen = seen, files = files)
                     }
 
                 else -> Unit
@@ -828,21 +834,23 @@ class ScriptActions(
      * - [allow]: the user's answers for the access it declares.
      * - [replace]: overwrite your own edits.
      * - [serviceSeen]: the fingerprint of the service lines just read in About this service, if they were.
+     * - [files]: the files it brings ([sharedScriptFiles]). Null downloads them first.
      */
     fun installSharedScript(
         e: ScriptCatalog.Entry,
         allow: Map<String, Boolean> = emptyMap(),
         replace: Boolean = false,
         serviceSeen: String? = null,
+        files: Map<String, String>? = null,
     ) {
         installing(e) {
             val code = sharedScriptCode(e)
-            val files = sharedScriptFiles(e)
+            val brings = files ?: sharedScriptFiles(e)
             val update = scripts.byName(e.name) != null
             // Files turned on in the dialog ask for a folder once it is installed, and stay off until one is picked.
             val asksFolder = !update && allow[PluginFolders.USES] == true
             val answers = if (asksFolder) allow + (PluginFolders.USES to false) else allow
-            val s = scriptCatalog.install(e, code, answers, replace, serviceSeen = serviceSeen, files = files)
+            val s = scriptCatalog.install(e, code, answers, replace, serviceSeen = serviceSeen, files = brings)
             changes.noFilesWithoutFolder(s.id)
             if (asksFolder) pickPluginFolder(s)
             refreshScriptCaches()

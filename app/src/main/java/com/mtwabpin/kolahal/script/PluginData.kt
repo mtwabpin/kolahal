@@ -7,6 +7,10 @@ import com.mtwabpin.kolahal.data.Script
 import com.mtwabpin.kolahal.data.ScriptRepository
 import com.mtwabpin.kolahal.data.StyledText
 import com.mtwabpin.kolahal.data.takeWhole
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 
 /**
  * What a plugin keeps: its store ([com.mtwabpin.kolahal.data.Stores.SCRIPT_PREFIX], "script:<id>"),
@@ -150,7 +154,7 @@ object PluginData {
         val database = PluginDb.clear(context, script.id)
         PluginSetups.cancel(context, script.id)
         val files = PluginDataFiles.clear(context, script.id, keepWanted = !deleted)
-        return Kept(store(context, script).takeAll(), database, files)
+        return Kept(store(context, script).takeAll(), database, files).also { if (!deleted) changed(script) }
     }
 
     /** Puts back exactly [kept], what [clear] returned: what the plugin kept since goes. Off the main thread. Throws as [clear] does. */
@@ -162,7 +166,22 @@ object PluginData {
             if (!PluginDataFiles.restore(context, script.id, kept.files)) throw java.io.IOException("The data files of ${script.name} are no longer kept")
         }
         store(context, script).replaceAll(kept.store)
+        changed(script)
     }
+
+    private val _replaced = MutableStateFlow(emptyMap<String, Int>())
+
+    /**
+     * How often what each plugin keeps was cleared or put back in this process, by its name: a web card's page made before
+     * shows what is gone, and would save it again. All of it happens in the main process, where the cards are. With a plugin
+     * that is deleted nothing is counted: a page still open then keeps what it shows ([PluginPack.versions]).
+     */
+    val replaced: StateFlow<Map<String, Int>> = _replaced.asStateFlow()
+
+    fun replaced(plugin: String): Int = _replaced.value[plugin] ?: 0
+
+    /** What [script] keeps isn't what it was: cleared, put back or restored. */
+    fun changed(script: Script) = _replaced.update { it + (script.name to (it[script.name] ?: 0) + 1) }
 
     /** The summary of a store that holds nothing. */
     const val NONE = "None"

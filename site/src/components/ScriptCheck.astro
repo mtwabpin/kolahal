@@ -877,7 +877,9 @@
 			const chosen: { path: string; file: File }[] = [];
 			let seen = 0;
 			const walk = async (entry: FileSystemEntry, depth: number): Promise<void> => {
-				// A plugin's folder is small: a whole disk isn't read.
+				// Its web files may be hundreds, and aren't checked.
+				if (entry.isDirectory && !isCode(`${entry.fullPath}/a.js`, true)) return;
+				// The rest of a plugin's folder is small: a whole disk isn't read.
 				if (++seen > 500 || depth > 3) return;
 				if (entry.isFile) {
 					const file = await new Promise<File>((ok, no) => (entry as FileSystemFileEntry).file(ok, no));

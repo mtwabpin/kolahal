@@ -14,6 +14,7 @@ import com.mtwabpin.kolahal.terminal.CodeSave
 import com.mtwabpin.kolahal.terminal.FilesToSave
 import com.mtwabpin.kolahal.terminal.SaveRequest
 import com.mtwabpin.kolahal.terminal.ScriptEdits
+import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.After
@@ -69,7 +70,7 @@ class PluginPackTest {
     }
 
     private fun install(e: ScriptCatalog.Entry) =
-        catalog.install(e, catalog.download(e), files = catalog.downloadFiles(e))
+        catalog.download(e).let { catalog.install(e, it, files = catalog.downloadFiles(e, it)) }
 
     private fun own(plugin: String = "pk-atoms") = PluginPack.all(context, plugin)
 
@@ -89,7 +90,10 @@ class PluginPackTest {
         val second = listed(code, "pk-shells" to "three", "pk-lattice" to "two")
         assertEquals(ScriptCatalog.State.UPDATE_AVAILABLE, catalog.state(second, repo.all()))
         assertTrue(catalog.copy(s, second)!!.newer)
+        // What didn't change is taken from the phone.
+        served.keys.removeAll { it.endsWith("pk-lattice.agsl") || it.endsWith("lesson.html") }
         install(second)
+        assertEquals(LESSON, own()["lesson.html"])
         assertEquals("three", own()["pk-shells"])
         assertEquals(ScriptCatalog.State.INSTALLED, catalog.state(second, repo.all()))
 
@@ -113,6 +117,18 @@ class PluginPackTest {
         }
         assertEquals(code, repo.byName("pk-atoms")!!.code)
         assertEquals(mapOf("lesson.html" to LESSON, "pk-lattice" to "two", "pk-shells" to "one"), own())
+    }
+
+    /** A list with files that the main file doesn't name: it is refused before any of them is downloaded. */
+    @Test
+    fun aListWithOtherFilesDownloadsNone() {
+        val asked = ArrayList<String>()
+        val answers = ScriptCatalog.reader!!
+        ScriptCatalog.reader = { url -> answers(url).also { asked += url } }
+        val e = listed(code, "pk-shells" to "one", "pk-lattice" to "two", "pk-other" to "three")
+        assertThrows(IllegalStateException::class.java) { install(e) }
+        assertEquals("only the main file", listOf("pk-atoms.lua"), asked.map { it.substringAfterLast('/') })
+        assertNull(repo.byName("pk-atoms"))
     }
 
     @Test
@@ -155,7 +171,11 @@ class PluginPackTest {
         }
     }
 
-    private fun mine() = repo.byName("pk-atoms")!!
+    private fun mine() = repo.withWeb(repo.byName("pk-atoms")!!)
+
+    /** The files that Compare shows as changed, and the lines only the shared version has. */
+    private fun compared(e: ScriptCatalog.Entry): Map<String, List<String>> = runBlocking { catalog.compare(mine(), e) }!!
+        .associate { it.file to it.hunks.flatMap { hunk -> hunk.lines }.filter { line -> line.kind == LineDiff.Kind.REMOVED }.map { line -> line.text } }
     private fun edit(text: String, base: String) = ScriptEdits(context).saveFiles(
         mine().id, FilesToSave(null, mapOf("lesson.html" to SaveRequest(text, base))),
     ).result
@@ -171,11 +191,12 @@ class PluginPackTest {
 
         assertEquals(CodeSave.Done(), edit("<p>Mine</p>", LESSON))
         assertEquals(ScriptCatalog.State.MODIFIED, catalog.state(first, repo.all()))
-        assertEquals(mapOf("lesson.html" to LESSON), catalog.sourceFiles("pk-atoms", first))
+        served.clear()
+        assertEquals("nothing is downloaded for it", mapOf("web/lesson.html" to listOf(LESSON)), compared(first))
         val second = listed("$code\nlog('v2')", *shaders)
         assertThrows(IllegalStateException::class.java) { install(second) }
         assertEquals("<p>Mine</p>", mine().web["lesson.html"])
-        catalog.install(second, catalog.download(second), files = catalog.downloadFiles(second), replace = true)
+        catalog.download(second).let { catalog.install(second, it, files = catalog.downloadFiles(second, it), replace = true) }
         assertEquals(LESSON, mine().web["lesson.html"])
         assertFalse(catalog.copy(mine(), second)!!.edited)
     }
@@ -185,15 +206,15 @@ class PluginPackTest {
     fun anOlderRecordLearnsOfTheWebFiles() {
         val first = listed(code, "pk-shells" to "one", "pk-lattice" to "two")
         install(first)
-        val old = JSONObject(catalog.recorded("pk-atoms")!!).apply { remove("web") }.toString()
+        val old = JSONObject(catalog.recorded("pk-atoms")!!).apply { remove("webSums") }.toString()
         catalog.record("pk-atoms", old)
         assertFalse(catalog.copy(mine(), first)!!.edited)
-        assertEquals("compared with those here", mapOf("lesson.html" to LESSON), catalog.sourceFiles("pk-atoms", first))
+        assertEquals("compared with those here", emptyMap<String, List<String>>(), compared(first))
         assertEquals("reading it changes nothing", old, catalog.recorded("pk-atoms"))
 
         edit("<p>Mine</p>", LESSON)
         assertTrue(catalog.copy(mine(), first)!!.edited)
-        assertEquals(mapOf("lesson.html" to LESSON), catalog.sourceFiles("pk-atoms", first))
+        assertEquals(mapOf("web/lesson.html" to listOf(LESSON)), compared(first))
         // As it came again: no edit any more.
         edit(LESSON, "<p>Mine</p>")
         assertFalse(catalog.copy(mine(), first)!!.edited)

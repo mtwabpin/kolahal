@@ -103,6 +103,8 @@ import com.mtwabpin.kolahal.ui.theme.rememberWordsOn
 import com.mtwabpin.kolahal.ui.wordsAtStart
 import com.mtwabpin.kolahal.ui.theme.Term
 import com.mtwabpin.kolahal.ui.widgets.rememberClock24
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
@@ -382,16 +384,20 @@ private fun ScriptSheetPage(
                 modifier = modifier,
             )
         }
-        val files by produceIo(emptyMap<String, String>(), s.name, s.allCode, copy, what = "Reading a plugin's files") {
-            PluginPack.all(context, s.name)
+        val files by produceIo(emptyList<String>(), s.name, s.allCode, copy, what = "Reading a plugin's files") {
+            PluginPack.names(context, s.name)
         }
-        bringsWords(files.keys)?.let {
+        bringsWords(files)?.let {
             Text(
                 "Brings $it",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            SharedCode(Result.success(files), "files") { all -> PluginFilesCode(all) }
+            SharedCode(Result.success(files), "files") { all ->
+                PluginFilesCode(all, version = s.allCode to copy) { name ->
+                    withContext(Dispatchers.IO) { PluginPack.text(context, s.name, name).orEmpty() }
+                }
+            }
         }
         val downloads by produceIo(0L, s.id, s.lastRun, what = "Reading a plugin's data files") {
             PluginDataFiles.missing(context, s.id, PluginDataFiles.state(context, s.id).wanted.filter { it.name in s.parsed.data }).sumOf { it.size }

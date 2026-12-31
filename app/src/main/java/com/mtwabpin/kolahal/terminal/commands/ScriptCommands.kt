@@ -26,7 +26,6 @@ import com.mtwabpin.kolahal.script.OptionField
 import com.mtwabpin.kolahal.script.PlannedRuns
 import com.mtwabpin.kolahal.script.PluginData
 import com.mtwabpin.kolahal.script.PluginFolders
-import com.mtwabpin.kolahal.script.PluginModules
 import com.mtwabpin.kolahal.script.PluginParts
 import com.mtwabpin.kolahal.script.PluginTemplates
 import com.mtwabpin.kolahal.script.ScriptAccess
@@ -46,6 +45,7 @@ import com.mtwabpin.kolahal.terminal.ScriptChanges
 import com.mtwabpin.kolahal.terminal.ServiceAsks
 import com.mtwabpin.kolahal.terminal.TerminalUi
 import com.mtwabpin.kolahal.terminal.runNowWithText
+import kotlinx.coroutines.runBlocking
 import java.time.LocalDate
 import java.time.ZoneId
 
@@ -520,7 +520,7 @@ class ScriptCommands(
         }
         val update = scripts.byName(entry.name) != null
         val (code, files) = try {
-            catalog.download(entry) to catalog.downloadFiles(entry)
+            catalog.download(entry).let { it to catalog.downloadFiles(entry, it) }
         } catch (e: java.io.IOException) {
             if (!ScriptCatalog.unreachable(e)) throw e
             return error(ScriptCatalog.OFFLINE)
@@ -1094,8 +1094,8 @@ class ScriptCommands(
         val file = "${s.name}.${s.lang.ext}"
         val source = catalog.installedFrom(s.name)
         val entry = catalog.cached().orEmpty().firstOrNull { it.name == s.name && it.source == source }
-        val shared = try {
-            catalog.sourceCode(s.name, entry)?.let { it to catalog.sourceFiles(s.name, entry) }
+        val files = try {
+            runBlocking { catalog.compare(s, entry) }
         } catch (e: java.io.IOException) {
             if (!ScriptCatalog.unreachable(e)) throw e
             return error(ScriptCatalog.OFFLINE)
@@ -1103,9 +1103,8 @@ class ScriptCommands(
                 "$file isn't from Get plugins\nThere is nothing to compare it with",
                 scriptCtx(s)
             )
-        val files = PluginModules.compare(s, shared.first, shared.second)
         // Which file a change is in is said for a plugin with several.
-        val named = s.others.isNotEmpty() || shared.second.isNotEmpty()
+        val named = s.modules.isNotEmpty() || s.webSums.isNotEmpty() || files.any { it.file != file }
         val hunks = files.flatMap { it.hunks }
         if (hunks.isEmpty()) return info("$file matches the shared version", scriptCtx(s))
         val changed = hunks.flatMap { it.lines }

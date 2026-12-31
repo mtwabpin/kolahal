@@ -16,6 +16,7 @@ import com.mtwabpin.kolahal.script.Files
 import com.mtwabpin.kolahal.script.Json
 import com.mtwabpin.kolahal.script.KeptInternet
 import com.mtwabpin.kolahal.script.LibraryTakeover
+import com.mtwabpin.kolahal.script.PluginData
 import com.mtwabpin.kolahal.script.PluginDb
 import com.mtwabpin.kolahal.script.PluginPack
 import com.mtwabpin.kolahal.script.ScriptCatalog
@@ -626,6 +627,7 @@ class Backup(private val context: Context) {
                 database.name !in taken -> "its plugin wasn't imported"
                 else -> try {
                     PluginDb.put(context, plugin.id, database.file)
+                    PluginData.changed(plugin)
                     null
                 } catch (e: Exception) {
                     // Its first line: the names of what was skipped share one line.

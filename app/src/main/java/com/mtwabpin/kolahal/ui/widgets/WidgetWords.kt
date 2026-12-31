@@ -7,6 +7,7 @@ import com.mtwabpin.kolahal.terminal.spokenTable
 import com.mtwabpin.kolahal.ui.widgets.WidgetWords.MEDIA_TEXT_DP
 import com.mtwabpin.kolahal.ui.widgets.WidgetWords.PLAY_EXTRA_DP
 import com.mtwabpin.kolahal.widgets.CardWords
+import com.mtwabpin.kolahal.widgets.ContentsWords
 import com.mtwabpin.kolahal.widgets.WidgetParser
 import com.mtwabpin.kolahal.widgets.WidgetSpec
 import java.time.Instant
@@ -566,6 +567,10 @@ internal object WidgetWords {
                 }
 
                 is WidgetSpec.Web -> add(spec.alt)
+                is WidgetSpec.Contents -> {
+                    val marked = ContentsWords.hasDone(spec)
+                    spec.sections.forEach { add(listOfNotNull(it.title, it.detail, if (marked) "${ContentsWords.count(it)} done" else null).joinToString(", ")) }
+                }
 
                 is WidgetSpec.Media -> {
                     add(spec.title)

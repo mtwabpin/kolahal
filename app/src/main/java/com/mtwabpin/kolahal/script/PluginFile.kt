@@ -24,7 +24,9 @@ import java.util.zip.ZipInputStream
 internal object PluginFile {
     const val EXT = "zip"
 
-    private const val MAX_FILES = 200
+    /** The most a zip's files hold together, unzipped, and how many there are: a guard against a damaged or hostile zip, with room for all that a plugin can bring. */
+    private const val MAX_BYTES = PluginPack.MAX_WEB_BYTES + Files.MAX_BYTES
+    private const val MAX_FILES = 20_000
     private const val SHADERS = "shaders/"
 
     /** What is read of a zip: the main file's name without its ending ([name]) as it is written there, and the plugin's [files] as [PluginPack] has them. [beside]: the text of the files that were asked for beside them, by their path in its folder.
@@ -68,7 +70,8 @@ internal object PluginFile {
      */
     fun read(input: InputStream, beside: Set<String> = emptySet()): Read {
         val texts = LinkedHashMap<String, String>()
-        var left = Files.MAX_BYTES.toLong()
+        val names = HashSet<String>()
+        var left = MAX_BYTES
         val datas = LinkedHashMap<String, String>()
         var dataLeft = PluginDataFiles.MAX_BYTES
         var count = 0
@@ -93,7 +96,7 @@ internal object PluginFile {
                 // What a computer adds by itself.
                 if (name.startsWith("__MACOSX/") || name.substringAfterLast('/').startsWith(".")) continue
                 require(PluginZip.nameProblem(name) == null) { "it has a file whose name can't be used" }
-                require(texts.keys.none { it.equals(name, ignoreCase = true) }) { "it has two files named $name" }
+                require(names.add(name.lowercase())) { "it has two files named $name" }
                 texts[name] = out.toString(Charsets.UTF_8.name())
             }
         }

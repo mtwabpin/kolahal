@@ -1,19 +1,15 @@
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
-import android.app.ActivityManager
-import android.content.ComponentName
 import android.content.Context
-import android.content.Intent
-import android.content.ServiceConnection
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
-import android.os.IBinder
 import android.os.Looper
 import android.os.Message
 import android.os.Messenger
-import android.os.Process
+import android.os.SharedMemory
+import android.os.SystemClock
 import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.SurfaceControlViewHost
@@ -69,11 +65,14 @@ import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogKind
 import com.mtwabpin.kolahal.data.LogRepository
 import com.mtwabpin.kolahal.data.StyledText
+import com.mtwabpin.kolahal.script.PluginData
 import com.mtwabpin.kolahal.script.PluginPack
 import com.mtwabpin.kolahal.ui.home.colorOf
 import com.mtwabpin.kolahal.web.WebCardService
+import com.mtwabpin.kolahal.web.WebData
 import com.mtwabpin.kolahal.web.WebDrags
 import com.mtwabpin.kolahal.web.WebGate
+import com.mtwabpin.kolahal.web.WebHold
 import com.mtwabpin.kolahal.web.WebPage
 import com.mtwabpin.kolahal.web.WebProtocol
 import com.mtwabpin.kolahal.widgets.WidgetParser
@@ -88,24 +87,35 @@ internal const val WEB_AGAIN_TAG = "web-again"
 
 /**
  * Home's side of a web card on a plugin's page: the page itself runs in the `:web` process ([WebCardService]), which this
- * binds while the card's surface is there.
+ * holds while the card is there ([WebHold]).
  * - [heightDp] is as tall as the page says it is, within the limits of [WebGate].
- * - With its surface gone (another app in front, the screen off) the page rests, and after [AWAY_MS] it is closed. It
- *   loads again as the card comes back.
+ * - With its surface gone (another app or plugin in front, the screen off) the page rests, and comes back as it was. After
+ *   [AWAY_MS] it counts as away ([WebHold.away]): it is sent nothing any more, and data and colors that change meanwhile go
+ *   with the next [open]. One that is closed while it is away, or whose process ended, loads again as the card comes back.
+ *   So does one that never showed before its card went.
  * - Scrolled off the screen it rests, and goes on as it was when it comes back ([seen]).
- * - One that crashed never loads again by itself: it could do the same each time. The card waits for Load again.
- * - The page ends as its card goes. Its process stays a few seconds for the next page, but only after one that was well ([WebLinger]).
+ * - One that stops while its card is on the screen doesn't load again by itself: it could do the same each time. The card
+ *   waits for Load again. Only one that another page took along does ([WebProtocol.AGAIN]).
+ * - The page ends as its card goes.
+ * - What it asks of its plugin's data is answered by [WebData], for [plugin] alone. A query of its that nothing stops ends the
+ *   process ([WebHold.watch]), and the card then says that the page stopped.
  */
 internal class WebArea(
     private val context: Context,
     private val plugin: String,
     private val spec: WidgetSpec.Web,
-) {
+    /** [PluginData.replaced] as the page was made. */
+    private val replaced: Int,
+) : WebHold.Card {
     enum class State { LOADING, SHOWN, STOPPED, ABSENT }
 
-    var state by mutableStateOf(if (absent) State.ABSENT else State.LOADING)
+    var state by mutableStateOf(if (WebHold.absent) State.ABSENT else State.LOADING)
         private set
     var heightDp by mutableIntStateOf(START_DP)
+        private set
+
+    /** The page's surface is in the card. Until then there is nothing under the card's window. */
+    var placed by mutableStateOf(false)
         private set
 
     /** What the page asks for after a tap in it. The one of this page's own card, and never of the one after it. */
@@ -115,10 +125,21 @@ internal class WebArea(
     private var ended = false
     private val main = Handler(Looper.getMainLooper())
     private val home = Messenger(Handler(Looper.getMainLooper()) { msg -> if (Build.VERSION.SDK_INT >= 30) heard(msg); true })
-    private var service: Messenger? = null
-    private var bound = false
     private var view: SurfaceView? = null
+
+    /** The page is to open once the process is there. */
+    private var waits = false
+
+    /**
+     * The page may load again by itself if it stops now, once. Its process or its renderer can have ended before the card came
+     * back, and be heard of only after. So this holds until a new page has its surface, and for [SETTLE_MS] after one came back.
+     */
+    private var spare = false
+    private val settled = Runnable { spare = false }
     private var data = spec.data
+
+    /** What answers the open page, once it asks for something. */
+    private var asks: WebData? = null
     private var css = ""
     private var dark = false
     private var sideways = false
@@ -135,40 +156,49 @@ internal class WebArea(
 
     /** Some of the card is on the screen. */
     private var seen = false
-    private val away = Runnable { close() }
+    private val away = Runnable { if (state == State.SHOWN) WebHold.away(this) else close() }
 
     /**
-     * The page never showed. The WebView itself can hang as it starts (a graphics driver that doesn't answer), and its
-     * process with it, which then can't end by itself either: Android would call it not responding, and Load again would
-     * wait for the same one. So it is ended from here.
+     * The page never showed, or never came back. The WebView itself can hang as it starts (a graphics driver that doesn't
+     * answer), and its process with it, which then can't end by itself either: Android would call it not responding, and
+     * Load again would wait for the same one. So it is ended from here. One that did give the page a surface isn't hung:
+     * the page alone never said its height, and it alone is closed.
      */
     private val late = Runnable {
+        spare = false
+        val answered = placed
+        if (answered) send(WebProtocol.CLOSE)
         stopped()
-        context.getSystemService(ActivityManager::class.java).runningAppProcesses.orEmpty()
-            .firstOrNull { it.processName.endsWith(":web") }?.let { Process.killProcess(it.pid) }
-    }
-
-    private val link = object : ServiceConnection {
-        override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
-            service = Messenger(binder ?: return)
-            if (Build.VERSION.SDK_INT >= 30) open()
-        }
-
-        override fun onServiceDisconnected(name: ComponentName?) = stopped(crashed = true)
-        override fun onBindingDied(name: ComponentName?) = stopped(crashed = true)
+        if (!answered) WebHold.kill(context)
     }
 
     /** The card's surface is there: the page comes into it. */
     @RequiresApi(30)
     fun show(surface: SurfaceView) {
         if (ended) return
-        main.removeCallbacks(away)
+        if (WebHold.old(this)) close()
         view = surface
-        if (state == State.LOADING) main.postDelayed(late, LATE_MS)
-        if (service != null) return open()
-        if (bound) return
-        bound = runCatching { context.bindService(Intent(context, WebCardService::class.java), link, Context.BIND_AUTO_CREATE) }.getOrDefault(false)
-        if (!bound) stopped()
+        main.removeCallbacks(settled)
+        spare = true
+        load()
+    }
+
+    /** Opens the page in [view], at once or when the process is there ([connected]). */
+    @RequiresApi(30)
+    private fun load() {
+        main.removeCallbacks(away)
+        main.removeCallbacks(late)
+        main.postDelayed(late, LATE_MS)
+        // Before the page is sent anything: it may be in a process Android left aside.
+        if (!WebHold.front(context, this)) return stopped()
+        waits = !WebHold.ready
+        if (!waits) open()
+    }
+
+    override fun connected() {
+        if (Build.VERSION.SDK_INT < 30 || !waits || !WebHold.ready) return
+        waits = false
+        open()
     }
 
     @RequiresApi(30)
@@ -189,7 +219,10 @@ internal class WebArea(
             @Suppress("DEPRECATION")
             putBinder(WebProtocol.TOKEN, surface.hostToken)
         }
-        if (!sent) return stopped()
+        // The process ended a moment ago.
+        if (!sent) return WebHold.lost()
+        // After the page is there to get them.
+        asks?.back()
         // A page that is still loading isn't put to rest, or it would never say its height.
         if (state == State.SHOWN && !seen) send(WebProtocol.REST)
     }
@@ -217,13 +250,17 @@ internal class WebArea(
     fun hide() {
         if (ended) return
         view = null
+        placed = false
         main.removeCallbacks(late)
         send(WebProtocol.HIDE)
         main.removeCallbacks(away)
         main.postDelayed(away, AWAY_MS)
     }
 
-    /** The card's data as the last run gave it. The same data again changes nothing. */
+    /**
+     * The card's data as the last run gave it. The same data again changes nothing. A page that is away gets it as it comes
+     * back ([open]), and the [theme] too.
+     */
     fun give(json: String?) {
         if (json == data) return
         data = json
@@ -288,44 +325,94 @@ internal class WebArea(
         close()
     }
 
-    /** The page ends at once. With the last one its process ends too, a little later when the page was well ([WebLinger]). */
-    private fun close() {
-        main.removeCallbacks(away)
-        val sent = send(WebProtocol.CLOSE)
-        unbind(well = sent && state == State.SHOWN)
+    /**
+     * The page ends at once: its card went, or it was away too long. The process stays for other pages, and a moment for the
+     * next one ([WebHold.leave]).
+     */
+    override fun close() {
+        // One that is away comes to the front to be told.
+        val well = state == State.SHOWN && WebHold.front(context, this)
+        send(WebProtocol.CLOSE)
+        letGo(well)
         if (state == State.SHOWN) state = State.LOADING
     }
 
-    /** Lets go of the process, which ends at once with the last card unless this one's page was [well]. */
-    private fun unbind(well: Boolean = false) {
-        main.removeCallbacks(late)
-        service = null
-        if (!bound) return
-        bound = false
-        // Before this card lets go, or the process would end in between.
-        if (well) WebLinger.hold(context) else WebLinger.drop()
-        runCatching { context.unbindService(link) }
+    private fun letGo(well: Boolean = false) {
+        endAsks()
+        for (r in listOf(away, late, settled)) main.removeCallbacks(r)
+        waits = false
+        placed = false
+        WebHold.leave(this, well)
     }
 
-    /** The page ended by itself, or its process did ([crashed]). One that was only closed as nobody looked at it loads again as it comes back. */
-    private fun stopped(crashed: Boolean = false) {
-        unbind()
-        state = if (crashed || view != null) State.STOPPED else State.LOADING
+    /** What the page asked is nobody's any more: the next one counts its own. */
+    private fun endAsks() {
+        asks?.close()
+        asks = null
     }
 
-    /** False when it can't be sent. */
-    private fun send(what: Int, fill: Bundle.() -> Unit = {}): Boolean = service?.let { WebProtocol.send(it, what, home, fill) } ?: false
+    /** The page ended by itself, or its process did. One that nobody looked at loads again as it comes back. */
+    override fun stopped(again: Boolean) {
+        if (again) spare = true
+        endAsks()
+        if (Build.VERSION.SDK_INT >= 30 && view != null && spare) {
+            spare = false
+            placed = false
+            state = State.LOADING
+            return load()
+        }
+        letGo()
+        state = if (view != null) State.STOPPED else State.LOADING
+    }
+
+    /** It could ask the same again each time it loads. */
+    override fun tooLong() {
+        spare = false
+        report("kolahal.query took too long and couldn't be stopped")
+    }
+
+    /** False when it can't be sent, as to a page that is away. */
+    private fun send(what: Int, fill: Bundle.() -> Unit = {}): Boolean =
+        WebHold.serviceFor(this)?.let { WebProtocol.send(it, what, home, fill) } ?: false
+
+    /** False while the page is away. */
+    private fun answer(number: Int, ok: Boolean, json: SharedMemory?): Boolean = send(WebProtocol.ANSWER) {
+        putInt(WebProtocol.NUMBER, number)
+        putBoolean(WebProtocol.OK, ok)
+        putParcelable(WebProtocol.MEMORY, json)
+    }
+
+    /** Lets the page's query [number] run on the database of the plugin [id]. False while the page is away. */
+    private fun query(number: Int, id: Long): Boolean {
+        val until = SystemClock.uptimeMillis() + WebData.QUERY_MS
+        val sent = send(WebProtocol.QUERY) {
+            putInt(WebProtocol.NUMBER, number)
+            putLong(WebProtocol.ID, id)
+            putLong(WebProtocol.UNTIL, until)
+        }
+        if (sent) WebHold.watch(context, this, number, until + WebData.STOP_MS)
+        return sent
+    }
 
     /** What the service says. The page's own words in it were checked there, and what they do is checked here again. */
     @RequiresApi(30)
     private fun heard(msg: Message) {
-        if (service == null) return
         val said = msg.data
+        // Also of a page that is gone.
+        if (msg.what == WebProtocol.ENDED) WebHold.ended(said.getInt(WebProtocol.NUMBER))
+        if (!WebHold.has(this)) return
         when (msg.what) {
             WebProtocol.SHOWN -> {
                 @Suppress("DEPRECATION")
                 val surface = said.getParcelable<SurfaceControlViewHost.SurfacePackage>(WebProtocol.SURFACE) ?: return
-                view?.setChildSurfacePackage(surface) ?: surface.release()
+                val card = view ?: return surface.release()
+                card.setChildSurfacePackage(surface)
+                placed = true
+                if (state == State.SHOWN) {
+                    main.removeCallbacks(late)
+                    main.removeCallbacks(settled)
+                    main.postDelayed(settled, SETTLE_MS)
+                } else spare = false
             }
 
             WebProtocol.TALL -> {
@@ -344,14 +431,22 @@ internal class WebArea(
             }
 
             WebProtocol.RUN -> said.getString(WebProtocol.ARGS)?.takeIf { it.length <= WidgetParser.MAX_ARGS && view != null }
-                ?.let { onTap(WidgetTap(args = it)) }
+                // What the page saved before it is there for the run.
+                ?.let { args -> WebData.order.after(plugin) { onTap(WidgetTap(args = args)) } }
 
             WebProtocol.LINK -> said.getString(WebProtocol.URL)?.takeIf { WebGate.opens(it) && view != null }?.let { onTap(WidgetTap(url = it)) }
+            WebProtocol.ASK -> {
+                @Suppress("DEPRECATION")
+                val ask = said.getParcelable<SharedMemory>(WebProtocol.MEMORY) ?: return
+                (asks ?: WebData(context, plugin, replaced, ::answer, ::query).also { asks = it }).ask(said.getInt(WebProtocol.NUMBER), ask)
+            }
+
+            WebProtocol.ENDED -> asks?.ended(said.getInt(WebProtocol.NUMBER))
             WebProtocol.ERROR -> report(StyledText.strip(said.getString(WebProtocol.TEXT).orEmpty()))
-            WebProtocol.STOPPED -> stopped()
+            WebProtocol.STOPPED -> stopped(again = said.getBoolean(WebProtocol.AGAIN))
             WebProtocol.ABSENT -> {
-                absent = said.getBoolean(WebProtocol.LASTS)
-                unbind()
+                WebHold.absent = said.getBoolean(WebProtocol.LASTS)
+                letGo()
                 state = State.ABSENT
             }
         }
@@ -373,54 +468,20 @@ internal class WebArea(
         /** The card's height until the page says its own. */
         const val START_DP = 160
 
-        /** How long a page that isn't in front stays in memory. */
+        /** How long after its card left the screen a page counts as away. */
         private const val AWAY_MS = 3_000L
 
         /** A page that doesn't show within this long has stopped. */
         private const val LATE_MS = 20_000L
+
+        /**
+         * A page that came back and stops within this long had likely ended before. It is a little more than the service takes
+         * to find that a page doesn't answer.
+         */
+        private const val SETTLE_MS = 6_000L
         private const val MAX_REPORTS = 50
         private val reported = HashSet<String>()
-
-        /** This phone can't show web cards: Android 10 and older, or an old WebView. The cards have their `alt`. */
-        private var absent = Build.VERSION.SDK_INT < 30
     }
-}
-
-/**
- * Keeps the `:web` process for [LINGER_MS] after a page that was well ended ([WebArea]), with no page in it. The next
- * page, or the same one as home comes back, then needn't start a process and load WebView again. It lets go at once when
- * a page stopped or never showed, so nothing goes on in a process that isn't well. Main thread.
- */
-private object WebLinger : ServiceConnection {
-    /** Longer than the way from one page to the next. */
-    private const val LINGER_MS = 3_000L
-    private val main = Handler(Looper.getMainLooper())
-    private val end = Runnable { drop() }
-
-    /** Lets go of the process. Null while it isn't held. */
-    private var release: (() -> Unit)? = null
-
-    fun hold(context: Context) {
-        main.removeCallbacks(end)
-        if (release == null) {
-            val bound = runCatching { context.bindService(Intent(context, WebCardService::class.java), this, Context.BIND_AUTO_CREATE) }
-            if (bound.getOrDefault(false) != true) return
-            release = { runCatching { context.unbindService(this) } }
-        }
-        main.postDelayed(end, LINGER_MS)
-    }
-
-    fun drop() {
-        main.removeCallbacks(end)
-        release?.invoke()
-        release = null
-    }
-
-    override fun onServiceConnected(name: ComponentName?, binder: IBinder?) = Unit
-
-    // Or Android would start the process again for this.
-    override fun onServiceDisconnected(name: ComponentName?) = drop()
-    override fun onBindingDied(name: ComponentName?) = drop()
 }
 
 /** The page of the web card this is in ([WidgetCard]), on a plugin's page. */
@@ -433,7 +494,10 @@ internal fun rememberWebArea(spec: WidgetSpec.Web, plugin: String, onTap: (Widge
     // The plugin's files changed (an update, an Undo): a page made of one loads again.
     val packs by PluginPack.versions.collectAsStateWithLifecycle()
     val pack = if (spec.file != null) packs[plugin] else null
-    val area = remember(plugin, spec.file, spec.html, pack) { WebArea(context, plugin, spec) }
+    // What the plugin keeps was cleared or put back: a page from before would show the old, and save it again.
+    val counts by PluginData.replaced.collectAsStateWithLifecycle()
+    val replaced = counts[plugin] ?: 0
+    val area = remember(plugin, spec.file, spec.html, pack, replaced) { WebArea(context, plugin, spec, replaced) }
     SideEffect {
         area.onTap = onTap
         area.give(spec.data)
@@ -494,20 +558,27 @@ internal fun WebCardBody(colors: LookColors) {
                     .testTag(WEB_TAG)
                     .then(if (area.state == WebArea.State.SHOWN) Modifier.handsTouches(area, window) else Modifier)
             )
-            AnimatedVisibility(
-                area.state == WebArea.State.LOADING,
-                enter = EnterTransition.None,
-                exit = fadeOut(MaterialTheme.motionScheme.defaultEffectsSpec()),
-            ) {
-                Box(
-                    Modifier
-                        .fillMaxSize()
-                        .background(colors.card),
-                    contentAlignment = Alignment.Center,
-                ) { LoadingIndicator() }
-            }
+            // A page that comes back is there in a moment, and until then the card is empty rather than black.
+            Cover(!area.placed, colors) {}
+            Cover(area.state == WebArea.State.LOADING, colors) { LoadingIndicator() }
         }
     }
+}
+
+/** Over a page that isn't there yet. It fades out. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun Cover(there: Boolean, colors: LookColors, content: @Composable () -> Unit) = AnimatedVisibility(
+    there,
+    enter = EnterTransition.None,
+    exit = fadeOut(MaterialTheme.motionScheme.defaultEffectsSpec()),
+) {
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(colors.card),
+        contentAlignment = Alignment.Center,
+    ) { content() }
 }
 
 /** In place of a page that crashed, hung or used too much memory. */

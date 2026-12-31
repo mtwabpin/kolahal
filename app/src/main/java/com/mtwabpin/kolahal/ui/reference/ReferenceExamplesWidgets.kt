@@ -1641,6 +1641,86 @@ internal object ReferenceExamplesWidgets {
         ) { _, _ ->
             WidgetSpec.Web(WidgetBase(), alt = "A question about a triangle's angles", html = "<p>How large is the third?</p>", data = """{"right":3}""")
         },
+        // Of a page alone too. The reference draws its open section as a list ([com.mtwabpin.kolahal.ui.widgets.contentsRows]).
+        Widget(
+            "contents", WidgetKind.CONTENTS, WidgetSize.S4X4, "Chemistry",
+            lua = """
+            page.show{
+              title = "Chemistry",
+              subtitle = "3 of 5 lessons done",
+              cards = { {
+                kind = "contents",
+                sections = {
+                  { title = "From atoms to molecules",
+                    detail = "3 lessons", open = true, items = {
+                    { title = "What atoms are made of",
+                      detail = "Build one from its parts", done = 1,
+                      tap = { args = "lesson atoms", page = "plugin" } },
+                    { title = "Electron shells", done = true,
+                      tap = { args = "lesson shells", page = "plugin" } },
+                    { title = "Ions", done = 0.4, now = true,
+                      tap = { args = "lesson ions", page = "plugin" } },
+                  } },
+                  { title = "Reactions", detail = "2 lessons", items = {
+                    { title = "Acids and bases", done = 1,
+                      tap = { args = "lesson acids", page = "plugin" } },
+                    { title = "Rust",
+                      tap = { args = "lesson rust", page = "plugin" } },
+                  } },
+                },
+              } },
+            }
+            """,
+            js = """
+            page.show({
+              title: "Chemistry",
+              subtitle: "3 of 5 lessons done",
+              cards: [{
+                kind: "contents",
+                sections: [
+                  { title: "From atoms to molecules",
+                    detail: "3 lessons", open: true, items: [
+                    { title: "What atoms are made of",
+                      detail: "Build one from its parts", done: 1,
+                      tap: { args: "lesson atoms", page: "plugin" } },
+                    { title: "Electron shells", done: true,
+                      tap: { args: "lesson shells", page: "plugin" } },
+                    { title: "Ions", done: 0.4, now: true,
+                      tap: { args: "lesson ions", page: "plugin" } },
+                  ] },
+                  { title: "Reactions", detail: "2 lessons", items: [
+                    { title: "Acids and bases", done: 1,
+                      tap: { args: "lesson acids", page: "plugin" } },
+                    { title: "Rust",
+                      tap: { args: "lesson rust", page: "plugin" } },
+                  ] },
+                ],
+              }],
+            });
+            """,
+        ) { _, _ ->
+            fun lesson(name: String) = WidgetTap(args = "lesson $name", toPage = true)
+            WidgetSpec.Contents(
+                WidgetBase(),
+                listOf(
+                    WidgetSpec.Section(
+                        "From atoms to molecules", "3 lessons", open = true,
+                        items = listOf(
+                            WidgetSpec.SectionItem("What atoms are made of", "Build one from its parts", done = 1f, tap = lesson("atoms")),
+                            WidgetSpec.SectionItem("Electron shells", done = 1f, tap = lesson("shells")),
+                            WidgetSpec.SectionItem("Ions", done = 0.4f, now = true, tap = lesson("ions")),
+                        ),
+                    ),
+                    WidgetSpec.Section(
+                        "Reactions", "2 lessons",
+                        items = listOf(
+                            WidgetSpec.SectionItem("Acids and bases", done = 1f, tap = lesson("acids")),
+                            WidgetSpec.SectionItem("Rust", tap = lesson("rust")),
+                        ),
+                    ),
+                ),
+            )
+        },
         Widget(
             "styles", WidgetKind.LIST, WidgetSize.S4X1, "Styles",
             lua = """

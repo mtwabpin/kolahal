@@ -24,6 +24,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Rule
@@ -392,13 +393,16 @@ class ScriptModulesTest {
     private fun withWeb(code: String = "-- @modules a\n-- @web lesson.html, quiz.js\nreturn 1"): Script = repo.create(
         "smtest", ScriptLang.LUA, code,
         files = mapOf("modules/a.lua" to "return 1", "lesson.html" to "<p>1</p>", "quiz.js" to "let n = 1", "shells" to "half4 main(float2 p) { return half4(0); }"),
-    )
+    ).let { repo.withWeb(it) }
+
+    /** [s] as it is stored now, with the texts of its web files, as the editor reads it. */
+    private fun read(s: Script) = edits.read(s.id)!!
 
     /** A web file is saved as a module is, together with the others, and a change made elsewhere is asked about. */
     @Test
     fun webFilesAreSavedToo() {
         val s = withWeb()
-        fun now() = repo.byId(s.id)!!
+        fun now() = read(s)
         assertEquals(mapOf("a" to "return 1", "lesson.html" to "<p>1</p>", "quiz.js" to "let n = 1"), s.others)
         val shown = PluginPack.versions.value[s.name] ?: 0
         val one = edits.saveFiles(s.id, FilesToSave(null, mapOf("lesson.html" to SaveRequest("<p>2</p>", "<p>1</p>"), "a" to SaveRequest("return 2", "return 1"))))
@@ -420,19 +424,33 @@ class ScriptModulesTest {
     @Test
     fun aWebFileThatIsTooLargeIsHeldBack() {
         val s = withWeb()
-        val large = "x".repeat(64 * 1024 + 1)
+        val large = "x".repeat(1024 * 1024 + 1)
         val saved = edits.saveFiles(s.id, FilesToSave(null, mapOf("lesson.html" to SaveRequest(large, "<p>1</p>"), "quiz.js" to SaveRequest("let n = 2", "let n = 1"))))
-        assertEquals(mapOf("lesson.html" to "it is over 64 KB"), saved.held)
-        assertEquals(mapOf("lesson.html" to "<p>1</p>", "quiz.js" to "let n = 2"), repo.byId(s.id)!!.web)
+        assertEquals(mapOf("lesson.html" to "it is over 1 MB"), saved.held)
+        assertEquals(mapOf("lesson.html" to "<p>1</p>", "quiz.js" to "let n = 2"), read(s).web)
         assertEquals(large, edits.unsaved(s.id)!!.others.getValue("lesson.html").text)
         edits.saveFiles(s.id, FilesToSave(null))
+    }
+
+    /** A plugin's row has only the checksums of its web files. The editor's read has their texts, and takes those it had when none changed. */
+    @Test
+    fun onlyTheEditorReadsTheTextsOfWebFiles() {
+        val web = (1..300).associate { "lesson-$it.html" to "<p>$it</p>".repeat(300) }
+        val s = repo.create("smtest", ScriptLang.LUA, ScriptMeta.withWeb("return 1", ScriptLang.LUA, web.keys.toList()), files = web)
+        assertEquals(emptyMap<String, String>(), repo.byId(s.id)!!.web)
+        assertEquals(PluginPack.sumsOf(web), repo.byId(s.id)!!.webSums)
+        val first = read(s)
+        assertEquals(web, first.web)
+        assertSame(first.web, edits.read(s.id, had = first)!!.web)
+        assertEquals(CodeSave.Done(), edits.saveFiles(s.id, FilesToSave(null, mapOf("lesson-7.html" to SaveRequest("<p>mine</p>", web.getValue("lesson-7.html"))))).result)
+        assertEquals(web + ("lesson-7.html" to "<p>mine</p>"), edits.read(s.id, had = first)!!.web)
     }
 
     /** The @web line changed by hand: a file it no longer names keeps its text, saved in the same step too, and is there again with its name. */
     @Test
     fun aWebFileTheLineDoesntNameIsKept() {
         val s = withWeb()
-        fun now() = repo.byId(s.id)!!
+        fun now() = read(s)
         val line = "-- @modules a\n-- @web quiz.js, new.css\nreturn 1"
         val saved = edits.saveFiles(s.id, FilesToSave(SaveRequest(line, s.code), mapOf("lesson.html" to SaveRequest("<p>2</p>", "<p>1</p>"))))
         assertEquals(CodeSave.Done(), saved.result)
@@ -450,7 +468,7 @@ class ScriptModulesTest {
         repo.saveCode(s.id, "-- @modules a\nreturn 1", byUser = true, files = mapOf("modules/a.lua" to "return 1"))
         val files = FilesToSave(null, mapOf("lesson.html" to SaveRequest("<p>2</p>", "<p>1</p>", overwrite = true)))
         assertEquals(CodeSave.Done(), edits.saveFiles(s.id, files).result)
-        val now = repo.byId(s.id)!!
+        val now = read(s)
         assertEquals(mapOf("lesson.html" to "<p>2</p>"), now.web)
         assertEquals(mapOf("a" to "return 1"), now.modules)
     }
@@ -462,7 +480,7 @@ class ScriptModulesTest {
         val web = s.web
         fun check(edit: ModuleEdit, modules: Set<String>): ModuleUndo {
             val undo = (edit as ModuleEdit.Done).undo
-            val now = repo.byId(s.id)!!
+            val now = read(s)
             assertEquals(web to modules, now.web to now.modules.keys)
             assertEquals("what the editor shows then", now.others, undo.others(s.lang))
             assertTrue("shells" in PluginPack.all(context, s.name))
@@ -472,9 +490,9 @@ class ScriptModulesTest {
         check(edits.renameModule(s.id, "b", "c"), setOf("a", "c"))
         val deleted = check(edits.deleteModule(s.id, "c"), setOf("a"))
         assertEquals(CodeSave.Done(), edits.saveModule(s.id, "a", SaveRequest("return 3", "return 1")))
-        assertEquals(web, repo.byId(s.id)!!.web)
+        assertEquals(web, read(s).web)
         assertTrue(edits.undo(deleted) is ModuleEdit.Done)
-        assertEquals(web to setOf("a", "c"), repo.byId(s.id)!!.run { this.web to modules.keys })
+        assertEquals(web to setOf("a", "c"), read(s).run { this.web to modules.keys })
     }
 
     /** Nothing is written over code that changed after it was read, not even between the comparison and the write. */

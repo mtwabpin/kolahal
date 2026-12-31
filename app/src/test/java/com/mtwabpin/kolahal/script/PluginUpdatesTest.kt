@@ -75,10 +75,10 @@ class PluginUpdatesTest {
     /** A web file you changed is an edit, so no update writes over it. A record of an older Kolahal says nothing of web files, and the copy updates. */
     @Test
     fun aCopyWithAnEditedWebFileStays() {
-        val mood = script("mood").copy(web = mapOf("lesson.html" to "<p>1</p>"))
+        val mood = script("mood").copy(webSums = PluginPack.sumsOf(mapOf("lesson.html" to "<p>1</p>")))
         val old = installedFrom(mood).second
-        val recorded = old.copy(web = mood.web)
-        val edited = mood.copy(web = mapOf("lesson.html" to "<p>mine</p>"))
+        val recorded = old.copy(webSums = mood.webSums)
+        val edited = mood.copy(webSums = PluginPack.sumsOf(mapOf("lesson.html" to "<p>mine</p>")))
         assertEquals(listOf("mood"), due(listOf(mood), origins("mood" to recorded), listOf(entry("mood"))))
         assertEquals(emptyList<String>(), due(listOf(edited), origins("mood" to recorded), listOf(entry("mood"))))
         assertEquals(listOf("mood"), due(listOf(mood), origins("mood" to old), listOf(entry("mood"))))

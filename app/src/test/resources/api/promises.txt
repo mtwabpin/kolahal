@@ -46,7 +46,9 @@
 0.5.38 page
 0.5.38 page.show: title, subtitle, cards, cards.kind, cards.title, cards.size, buttons, buttons.label, buttons.icon, buttons.args, buttons.url, buttons.page, buttons.form, buttons.danger, refresh, staleAfter, previous, next, pager, views, views.label, views.args, views.on, event, event.instance, page.show
 1.24.0 page.show: buttons.main
+1.28.0 page.show: back
 0.5.38 page.log: title, subtitle, cards, stat, list, table, chart, buttons
+1.28.0 page.log: contents
 0.5.33 form
 0.5.33 form.error: message, field
 0.5.17 shader
@@ -258,6 +260,7 @@
 1.12.0 deck: items, items.title, items.text, items.back, items.icon, items.color, items.button, items.button.icon, items.button.tap
 1.15.0 shader: shader, alt, params, data, value, label, caption, moves, sliders, sliders.param, sliders.label, sliders.min, sliders.max, sliders.step, sliders.value, sliders.unit, sliders.color
 1.15.0 web: file, html, data, alt
+1.28.0 contents: sections, sections.title, sections.detail, sections.open, sections.items, sections.items.title, sections.items.detail, sections.items.done, sections.items.now, sections.items.tap
 
 [on every widget]
 0.5.8 card: kind, title, icon, color, shape, tap, tap.args, tap.url, tap.label, tap.page, tap.form, tap.danger, staleAfter, refresh, note, badge, footer, button, menu

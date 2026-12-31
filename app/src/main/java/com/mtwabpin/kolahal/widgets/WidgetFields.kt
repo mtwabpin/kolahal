@@ -717,15 +717,42 @@ object WidgetFields {
         )
     }
 
+    /** An item of a contents card's section. */
+    val SECTION_ITEM: List<WidgetField> = of<WidgetSpec.SectionItem> {
+        listOf(
+            f("title", "Needed. The item's text, up to ${WidgetParser.MAX_ROW_TITLE} characters") { it.title },
+            f("detail", "A second line, up to ${WidgetParser.MAX_DETAIL} characters") { it.detail },
+            f("done", "How much of it is done, from 0 to 1, or true. Without done on any item, the card has no rings") { it.done },
+            f("now", "true: the user is here. On one item at most, which is drawn in color") { it.now },
+            f("tap", "What a tap on the item does, as in a list's row") { it.tap },
+        )
+    }
+
+    /** A section of a contents card. */
+    val SECTION: List<WidgetField> = of<WidgetSpec.Section> {
+        listOf(
+            f("title", "Needed. The section's name, up to ${WidgetParser.MAX_ROW_TITLE} characters") { it.title },
+            f("detail", "A line under its name, up to ${WidgetParser.MAX_DETAIL} characters") { it.detail },
+            f("open", "true: it starts open. Without it on any, the section with now does, else the first") { it.open },
+            f("items", "Needed. Its items, 1 to ${WidgetParser.MAX_SECTION_ITEMS}", inner = SECTION_ITEM, always = true) { it.items },
+        )
+    }
+
+    val CONTENTS: List<WidgetField> = of<WidgetSpec.Contents> {
+        listOf(
+            f("sections", "Needed. 1 to ${WidgetParser.MAX_SECTIONS} sections, with ${WidgetParser.MAX_CONTENTS_ITEMS} items at most in all of them", inner = SECTION, always = true) { it.sections },
+        )
+    }
+
     /**
      * The fields every [kind] widget takes: [COMMON], but a badge on buttons and switches, whose every
      * cell is a tap, and a tap on a code, which a tap shows full screen, and on a deck, which it turns.
-     * A web card is all its own page's: it takes none of them but `kind`.
+     * A web card is all its own page's, and a contents card is its sections: they take none of them but `kind`.
      */
     fun commonOf(kind: WidgetKind): List<WidgetField> = when (kind) {
         WidgetKind.BUTTONS, WidgetKind.TOGGLES -> COMMON.filter { it.name != "badge" }
         WidgetKind.CODE, WidgetKind.DECK -> COMMON.filter { it.name != "tap" }
-        WidgetKind.WEB -> COMMON.filter { it.name == "kind" }
+        WidgetKind.WEB, WidgetKind.CONTENTS -> COMMON.filter { it.name == "kind" }
         else -> COMMON
     }
 
@@ -756,6 +783,7 @@ object WidgetFields {
         WidgetKind.DECK -> DECK
         WidgetKind.SHADER -> SHADER
         WidgetKind.WEB -> WEB
+        WidgetKind.CONTENTS -> CONTENTS
         WidgetKind.MEDIA -> throw IllegalArgumentException("widget: a plugin can't fill a ${kind.id} widget")
     }
 

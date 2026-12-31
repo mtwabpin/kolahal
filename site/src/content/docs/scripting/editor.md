@@ -112,7 +112,8 @@ Needs Kolahal 1.23.0.
   code only.
 - An open page shows the change as soon as you save.
 - A plugin whose web file you changed counts as edited, so it isn't updated automatically.
-- Each can have 64 KB. One that is larger isn't saved, as with a module.
+- Each can have 1 MB, and all of them 16 MB together. Kolahal before 1.28.0 takes 64 KB each. One that is larger isn't saved, as
+  with a module.
 - The editor can't add, rename or delete a web file. If you take a name out of the `@web` line, the file leaves the menu but
   stays with the plugin. It is there again when you put the name back.
 

@@ -20,14 +20,15 @@ import kotlin.math.abs
  *   pass unseen.
  * - Bounded. Text is cut with "…" at its limit, an icon without one. A list keeps its first items. Buttons and switches
  *   are the exception: more than their limit is an error, because one that is cut is a tap the
- *   user can't make. So are tiles, a choice's options, a deck's cards, a share's parts, whose sum is the whole, and
- *   stages, whose last one is the goal.
+ *   user can't make. So are tiles, a choice's options, a deck's cards, a contents card's sections and items, a share's
+ *   parts, whose sum is the whole, and stages, whose last one is the goal.
  * - A field with no value (`nil`, `null`, `undefined`) counts as left out.
  * - Plain, with a few exceptions. A text loses its styles (`fmt.bold`, `fmt.color`, …). Only the
  *   fields read with `styled = true` keep them: a text's text and caption, a list row's title,
- *   detail and trailing, a stat's label, an image's and a versus card's caption, a table's cells,
- *   a terminal's lines, and a shader's texts. They keep bold, italic, underline, strike, mono and the color roles; a row's three keep its
- *   tags too (`fmt.tag`), drawn as chips. A link, a code chip, a table, a bar and any other tag
+ *   detail and trailing, the title and detail of a contents card's sections and items, a stat's label, an
+ *   image's and a versus card's caption, a table's cells, a terminal's lines, and a shader's texts. They
+ *   keep bold, italic, underline, strike, mono and the color roles; a row's three, and a contents card's
+ *   two, keep their tags too (`fmt.tag`), drawn as chips. A link, a code chip, a table, a bar and any other tag
  *   are for the log: there too they lose their marks and keep their words.
  *
  * Every error is an IllegalArgumentException that starts with "widget: ". The script gets it as
@@ -212,6 +213,11 @@ object WidgetParser {
     const val MAX_SHADER_PARAMS = ShaderParam.MAX
     const val MAX_SLIDERS = 3
 
+    /** A contents card's sections, the items of one, and the items of all of them. More is an error: nothing is cut. */
+    const val MAX_SECTIONS = 60
+    const val MAX_SECTION_ITEMS = 60
+    const val MAX_CONTENTS_ITEMS = 600
+
     /** A clock keeps its first [MAX_ZONES] places, and an agenda its first [MAX_EVENTS] events. */
     const val MAX_ZONES = 4
     const val MAX_EVENTS = 20
@@ -263,6 +269,8 @@ object WidgetParser {
     private val FACT = WidgetFields.namesOf(WidgetFields.FACT)
     private val DECK_CARD = WidgetFields.namesOf(WidgetFields.DECK_CARD)
     private val SHADER_SLIDER = WidgetFields.namesOf(WidgetFields.SHADER_SLIDER)
+    private val SECTION = WidgetFields.namesOf(WidgetFields.SECTION)
+    private val SECTION_ITEM = WidgetFields.namesOf(WidgetFields.SECTION_ITEM)
 
     // An action's: a menu's actions, the card's button, a form, its fields and a choice's.
     private val MENU = WidgetFields.namesOf(WidgetFields.MENU)
@@ -451,6 +459,7 @@ object WidgetParser {
             WidgetKind.DECK -> deck(t, base)
             WidgetKind.SHADER -> shader(t, base)
             WidgetKind.WEB -> if (page) web(t, base) else t.fail("${kind.id} is a card of a page")
+            WidgetKind.CONTENTS -> if (page) contents(t, base) else t.fail("${kind.id} is a card of a page")
             WidgetKind.MEDIA -> notForScripts(kind)
         }
     }
@@ -700,6 +709,38 @@ object WidgetParser {
             html = t.html(),
             data = t.webData(),
         )
+    }
+
+    /**
+     * A table of contents: 1 to [MAX_SECTIONS] sections of 1 to [MAX_SECTION_ITEMS] items each, [MAX_CONTENTS_ITEMS] in
+     * all, and one `now` at most. More is an error: a lesson that is cut can't be opened. Its texts are a list row's.
+     */
+    private fun contents(t: Table, base: WidgetBase): WidgetSpec.Contents {
+        val section = "{ ${SECTION.joinToString()} }"
+        val item = "{ ${SECTION_ITEM.joinToString()} }"
+        count(t, "sections", MAX_SECTIONS, "sections", section)
+        val sections = t.items("sections", MAX_SECTIONS, section, SECTION).map { s ->
+            count(s, "items", MAX_SECTION_ITEMS, "items", item)
+            WidgetSpec.Section(
+                title = s.need("title", MAX_ROW_TITLE, "the section's name", styled = true, tags = true),
+                detail = s.text("detail", MAX_DETAIL, styled = true, tags = true),
+                open = s.flag("open"),
+                items = s.items("items", MAX_SECTION_ITEMS, item, SECTION_ITEM).map { i ->
+                    WidgetSpec.SectionItem(
+                        title = i.need("title", MAX_ROW_TITLE, "the item's text", styled = true, tags = true),
+                        detail = i.text("detail", MAX_DETAIL, styled = true, tags = true),
+                        done = i.done(),
+                        now = i.flag("now"),
+                        tap = i.tap(),
+                    )
+                },
+            )
+        }
+        val items = sections.sumOf { it.items.size }
+        if (items > MAX_CONTENTS_ITEMS) t.fail("sections has $items items: give $MAX_CONTENTS_ITEMS at most")
+        val here = sections.sumOf { s -> s.items.count { it.now } }
+        if (here > 1) t.fail("now is true on $here items: give it to one at most")
+        return WidgetSpec.Contents(base, sections)
     }
 
     /**
@@ -1691,6 +1732,13 @@ object WidgetParser {
         fun flagOrNull(key: String): Boolean? {
             val v = values[key] ?: return null
             return v as? Boolean ?: fail("$key must be true or false, not ${shown(v)}")
+        }
+
+        /** `done` of a contents card's item: true and false, or a number, held from 0 to 1. */
+        fun done(): Float? {
+            val v = values["done"] ?: return null
+            if (v is Boolean) return if (v) 1f else 0f
+            return number("done", "a number from 0 to 1, or true")?.toFloat()?.coerceIn(0f, 1f)
         }
 
         /**

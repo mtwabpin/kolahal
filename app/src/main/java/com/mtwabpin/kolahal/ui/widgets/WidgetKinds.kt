@@ -107,6 +107,8 @@ internal fun KindBody(
         is WidgetSpec.Shader -> ShaderTexts(spec, box)
         // Where nothing shows its page ([WebCardBody]), its words.
         is WidgetSpec.Web -> TextBody(WidgetSpec.Text(spec.base, spec.alt), box)
+        // On a page its sections are items of the page's own list ([pageContents]). Anywhere else, the first open one as a list.
+        is WidgetSpec.Contents -> RowsBody(contentsRows(spec), box, onTap)
         is WidgetSpec.Media -> MediaBody(spec, box, onTap)
     }
 }

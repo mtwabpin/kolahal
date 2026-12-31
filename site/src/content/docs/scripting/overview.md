@@ -910,7 +910,7 @@ and its pictures:
 -- @requires 1.15.0
 ```
 
-- Its sheet says how many it brings, and **Show code** shows their code below the plugin's.
+- Its sheet says how many it brings, and **Show code** has their names below the plugin's code: tap one to read it.
 - They are installed, updated, renamed and deleted with the plugin. A backup has them too.
 - They are for that plugin only, so the Shaders tab doesn't list them. A name in the plugin's code means its
   own shader first, then one of the Shaders tab's.
@@ -931,10 +931,12 @@ A plugin in Get plugins can bring HTML, CSS, JavaScript and SVG files, for the
 -- @requires 1.15.0
 ```
 
-- Up to 12 files, 64 KB each and 256 KB together. A file's name has small letters, digits and `-`, and ends in
-  `.html`, `.css`, `.js` or `.svg`.
+- As many files as you like, up to 1 MB each and 16 MB together. A file's name has small letters, digits and `-`, and ends in
+  `.html`, `.css`, `.js` or `.svg`. Many names can go on several `@web` lines.
+- More than 12 files, a file over 64 KB, or more than 256 KB together need Kolahal 1.28.0. An older Kolahal doesn't
+  install such a plugin.
 - They go with the plugin as [its shaders](#shaders-a-plugin-brings) do: its sheet says how many it brings, **Show code** (**Show files** once
-  it is installed) shows them, and an update, a new name, a deletion and a backup include them.
+  it is installed) lists them, and an update, a new name, a deletion and a backup include them.
 - The [plugin editor](/scripting/editor/#web-files) opens and changes them. The plugin then counts as edited, so it isn't updated automatically.
 - In the repository they are in the plugin's `web` folder, such as `scripts/angles/web/lesson.html`.
 - The editor can't add one, so a plugin you write on the phone has none. Give the page in the card's `html`.

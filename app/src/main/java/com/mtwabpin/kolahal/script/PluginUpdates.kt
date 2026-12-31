@@ -200,7 +200,7 @@ object PluginUpdates {
         val updated = due.mapNotNull { (_, e) ->
             try {
                 val code = catalog.download(e)
-                catalog.install(e, code, switchOn = false, files = catalog.downloadFiles(e))
+                catalog.install(e, code, switchOn = false, files = catalog.downloadFiles(e, code))
                 label(ScriptMeta.title(code) ?: e.title, ScriptMeta.version(code) ?: e.version, e.name)
             } catch (_: IOException) {
                 failed = true

@@ -1,4 +1,4 @@
-// Copied from mtwabpin/kolahal-scripts (learn-data, 19ba4f4918af), tools/rules.mjs, by scripts/copy-rules.mjs: change it there.
+// Copied from mtwabpin/kolahal-scripts (1.28.0, 9c8b2a6adfc6), tools/rules.mjs, by scripts/copy-rules.mjs: change it there.
 // The rules a Kolahal script (Lua or JavaScript) or shader (AGSL) is checked by, as plain functions of its
 // text: no file system, no compiler, no dependencies. It runs in Node and in a browser.
 //
@@ -88,7 +88,7 @@ export const PRIVATE = {
   notes: 'notes', reminders: 'reminders', calendar: 'calendar', feeds: 'feeds', usage: 'app usage', termux: 'Termux files',
   backup: 'full backup', files: 'files in its folder',
 };
-// As Kolahal's WidgetKind.forWidgets, in its order, and WidgetSize. A page has the kind web too, which no widget has.
+// As Kolahal's WidgetKind.forWidgets, in its order, and WidgetSize. A page has the kinds web and contents too, which no widget has.
 export const WIDGET_KINDS = ['stat', 'text', 'list', 'progress', 'chart', 'countdown', 'buttons', 'toggles', 'clock', 'agenda', 'image', 'versus', 'sky',
   'tiles', 'columns', 'table', 'code', 'terminal', 'choice', 'counter', 'share', 'trip', 'deck', 'shader'];
 export const WIDGET_SIZES = ['1x1', '2x1', '2x2', '4x1', '4x2', '4x4'];
@@ -131,12 +131,16 @@ export const WIDGET_SIZES_OF = {
 const GIVES_NAME = /^[a-z][a-z0-9_-]{0,19}$/;
 const GIVES_MAX = 8;
 // As Kolahal's PluginPack: the shaders a plugin brings, in its folder's shaders/ and named on its `@shaders` line, and its
-// web files, in web/ and on its `@web` line. At most so many, and so many bytes together; a file alone has MAX_BYTES.
+// web files, in web/ and on its `@web` line. At most so many shaders, and so many bytes together; a shader alone has
+// MAX_BYTES. Its web files have no limit in number: their sizes only keep a damaged list from filling the phone. Kolahal
+// before SINCE.webMore takes fewer and smaller ones (WEB_OLD), and doesn't install a plugin with more.
 const PACK_NAME = /^[a-z0-9][a-z0-9-]{0,39}$/;
 const WEB_NAME = /^[a-z0-9][a-z0-9-]{0,39}\.(html|css|js|svg)$/;
 export const PACK_MAX = 8;
-export const WEB_MAX = 12;
 export const PACK_BYTES = 256 * 1024;
+export const WEB_FILE_BYTES = 1024 * 1024;
+export const WEB_BYTES = 16 * 1024 * 1024;
+const WEB_OLD = { files: 12, fileBytes: 64 * 1024, bytes: 256 * 1024 };
 // Its modules, in modules/ and on its `@modules` line: each as large as a script, and PACK_BYTES together. A module's name
 // is a shader's (PACK_NAME), without the ending.
 export const MODULES_MAX = 8;
@@ -267,6 +271,8 @@ const SINCE = {
   vpn: '1.15.0', // device.vpn, @on vpn
   pager: '1.15.0', // a page's pager
   main: '1.24.0', // a page button's main
+  webMore: '1.28.0', // more or larger web files than WEB_OLD: an older Kolahal doesn't install the plugin
+  contents: '1.28.0', // a page's card of kind contents: an older Kolahal refuses the page with "no kind 'contents'"
   pictureText: '1.26.0', // shader.picture's text and tall: an older Kolahal stops at it with "no field 'text'"
   requestAuth: '1.12.0', // http.request's auth: an older Kolahal sends the request without it
   events: '1.17.0', // @on battery and the others of EVENTS_NEW: an older Kolahal doesn't know them, and never runs the plugin on them
@@ -1643,10 +1649,12 @@ function libraryIssues(name, code, lang, modules = {}) {
   if (passage !== null) needs(lineAt(body, passage), 'It gives shader.picture a text', SINCE.pictureText);
   if (uses.includes('add')) needs(lineOf(code, 'uses'), 'It uses add', SINCE.add);
   // The files it brings. Whether they are there is [packIssues]' to say: a plugin alone has none to look at.
-  for (const [line, what, max] of [['shaders', 'shaders', PACK_MAX], ['web', 'files', WEB_MAX]]) {
+  for (const line of ['shaders', 'web']) {
     if (has(code, line)) needs(lineOf(code, line), `It has an @${line} line`, SINCE.pack);
     const brings = every(code, line).flatMap(({ rest }) => usesNames(rest));
-    if (new Set(brings).size > max) add(lineOf(code, line), `@${line} names ${new Set(brings).size} ${what}\nAt most ${max}`);
+    const count = new Set(brings).size;
+    if (line === 'shaders' && count > PACK_MAX) add(lineOf(code, line), `@${line} names ${count} shaders\nAt most ${PACK_MAX}`);
+    if (line === 'web' && count > WEB_OLD.files) needs(lineOf(code, line), `It brings ${count} web files, more than ${WEB_OLD.files}`, SINCE.webMore);
     const twice = brings.find((n, i) => brings.indexOf(n) !== i);
     if (twice) add(lineOf(code, line), `@${line} names ${twice} twice`);
   }
@@ -1664,6 +1672,8 @@ function libraryIssues(name, code, lang, modules = {}) {
   for (const { file, text } of own) out.push(...inModule(file, [...oddBreaks(text, 'library'), ...sizes(text, sizeOf(text), 'library')]));
   const webCard = firstHit(new RegExp(`${NOT_DECLARED}kind["']?\\s*[:=]\\s*["'\`]\\s*web\\s*["'\`]`, 'i'));
   if (webCard) needs(webCard, 'It has a web card', SINCE.pack);
+  const contentsCard = firstHit(new RegExp(`${NOT_DECLARED}kind["']?\\s*[:=]\\s*["'\`]\\s*contents\\s*["'\`]`, 'i'));
+  if (contentsCard) needs(contentsCard, 'It has a contents card', SINCE.contents);
   const shaderCard = firstHit(new RegExp(`${NOT_DECLARED}kind["']?\\s*[:=]\\s*["'\`]\\s*shader\\s*["'\`]`, 'i'));
   const shaderLine = /^shader(\s|$)/i.test(every(code, 'widget')[0]?.rest.trim() ?? '') ? lineOf(code, 'widget') : null;
   if (shaderCard ?? shaderLine) needs(shaderCard ?? shaderLine, 'It has a shader card', SINCE.pack);
@@ -1941,19 +1951,31 @@ export function checkScript({ name, code, lang, fileName, api, modules } = {}) {
 /**
  * What is wrong between a plugin's `@shaders` line and [files], the shaders in its folder's shaders/ as { name, bytes }, and
  * between its `@web` line and [web], the files in web/, whose names have their endings: each one named has its file, each
- * file is named, and together they aren't too large. Each shader itself is [checkShader]'s, with `pack`. The same between its
- * `@data` line and [data], the files in data/, which may be much larger.
+ * file is named, and together they aren't too large. Web files larger than an older Kolahal takes need `@requires`, as more
+ * of them do ([libraryIssues]). Each shader itself is [checkShader]'s, with `pack`. The same between its `@data` line and
+ * [data], the files in data/, which may be much larger.
  */
 export function packIssues(code, files, web = [], data = []) {
   const out = [];
+  const together = (list) => list.reduce((n, f) => n + f.bytes, 0);
   const header = scriptHeader(code);
   for (const [line, list, ending, what] of [['shaders', files, '.agsl', 'shaders'], ['web', web, '', 'web files']]) {
     const add = (text) => out.push(issue(lineOf(code, line), text, 'library'));
     const named = header[line];
     for (const n of named) if (!list.some((f) => f.name === n)) add(`@${line} names ${n}, and there is no ${line}/${n}${ending}`);
     for (const f of list) if (!named.includes(f.name)) add(`${line}/${f.name}${ending} isn't on the plugin's @${line} line`);
-    const bytes = list.reduce((n, f) => n + f.bytes, 0);
-    if (bytes > PACK_BYTES) add(`The ${what} are ${bytes} bytes together\nThe library takes at most ${PACK_BYTES}`);
+    const bytes = together(list);
+    const most = line === 'web' ? WEB_BYTES : PACK_BYTES;
+    if (bytes > most) add(`The ${what} are ${bytes} bytes together\nThe library takes at most ${most}`);
+  }
+  for (const f of web) if (!f.bytes || f.bytes > WEB_FILE_BYTES) out.push(issue(lineOf(code, 'web'), `web/${f.name} is ${f.bytes} bytes\nA file has 1 to ${WEB_FILE_BYTES}`, 'library'));
+  const requires = value(code, 'requires');
+  if (!(requires && VERSION.test(requires) && !older(requires, SINCE.webMore))) {
+    const large = web.find((f) => f.bytes > WEB_OLD.fileBytes);
+    const what = large ? `web/${large.name} is over ${WEB_OLD.fileBytes / 1024} KB`
+      : together(web) > WEB_OLD.bytes ? `The web files are over ${WEB_OLD.bytes / 1024} KB together` : null;
+    const mark = commentLang(code) === 'js' ? '//' : '--';
+    if (what) out.push(issue(lineOf(code, requires ? 'requires' : 'web'), `${what}, so it needs \`${mark} @requires ${SINCE.webMore}\` or newer`, 'library'));
   }
   const add = (text) => out.push(issue(lineOf(code, 'data'), text, 'library'));
   const mb = (n) => n / (1024 * 1024);
@@ -1963,9 +1985,7 @@ export function packIssues(code, files, web = [], data = []) {
     if (!f.bytes) add(`data/${f.name} is empty`);
     if (f.bytes > DATA_FILE_BYTES) add(`data/${f.name} is ${f.bytes} bytes\nA data file has at most ${mb(DATA_FILE_BYTES)} MB`);
   }
-  const all = data.reduce((n, f) => n + f.bytes, 0);
-  if (all > DATA_BYTES) add(`The data files are ${all} bytes together\nA plugin can have at most ${mb(DATA_BYTES)} MB`);
-  for (const f of web) if (!f.bytes || f.bytes > MAX_BYTES) out.push(issue(lineOf(code, 'web'), `web/${f.name} is ${f.bytes} bytes\nA file has 1 to ${MAX_BYTES}`, 'library'));
+  if (together(data) > DATA_BYTES) add(`The data files are ${together(data)} bytes together\nA plugin can have at most ${mb(DATA_BYTES)} MB`);
   return out;
 }
 

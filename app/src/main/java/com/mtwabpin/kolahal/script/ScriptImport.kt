@@ -193,9 +193,8 @@ internal class ScriptImport(private val context: Context) {
      * Its other files stay. Null, for no change to them, for a plugin that names no module and has none.
      */
     private fun withModules(name: String, lang: ScriptLang, modules: Map<String, String>): Map<String, String>? {
-        val here = PluginPack.all(context, name)
-        if (modules.isEmpty() && here.keys.none(PluginPack::isModule)) return null
-        return here.filterKeys { !PluginPack.isModule(it) } + PluginModules.files(modules, lang)
+        if (modules.isEmpty() && PluginPack.names(context, name).none(PluginPack::isModule)) return null
+        return PluginPack.all(context, name).filterKeys { !PluginPack.isModule(it) } + PluginModules.files(modules, lang)
     }
 
     companion object {

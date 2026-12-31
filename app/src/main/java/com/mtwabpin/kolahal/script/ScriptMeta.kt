@@ -698,14 +698,20 @@ object ScriptMeta {
     fun withModules(code: String, lang: ScriptLang, names: List<String>): String =
         withNames(code, lang, "modules", modulesLine, names + (modulesWords(code) - modules(code).toSet() - names.toSet()))
 
-    /** [code] with the `@[key]` lines of its header, which [found] matches, as one line with [words] ([withModules]). */
+    /**
+     * [code] with the `@[key]` lines of its header, which [found] matches, as one line with [words] ([withModules]). A plugin can
+     * bring hundreds of web files: more words than fit in [LINE] characters go on, on further lines, as kolahal-scripts takes no longer ones.
+     */
     private fun withNames(code: String, lang: ScriptLang, key: String, found: Regex, words: List<String>): String {
         val mark = if (lang == ScriptLang.LUA) "--" else "//"
-        val line = if (words.isEmpty()) null else "$mark @$key ${words.joinToString(", ")}"
         val lines = code.split("\n")
         val size = headerSize(lines)
         // A file with Windows line endings keeps them.
         val end = if (lines.first().endsWith("\r")) "\r" else ""
+        val line = words.fold(emptyList<String>()) { made, word ->
+            val longer = made.lastOrNull()?.let { "$it, $word" }
+            if (longer != null && longer.length <= LINE) made.dropLast(1) + longer else made + "$mark @$key $word"
+        }.takeIf { it.isNotEmpty() }?.joinToString("$end\n")
         val at = lines.take(size).indexOfFirst { found.containsMatchIn(it.removeSuffix("\r")) }
         if (at < 0) {
             if (line == null) return code
@@ -720,6 +726,9 @@ object ScriptMeta {
             }
         }.joinToString("\n")
     }
+
+    /** The longest line [withNames] writes. */
+    private const val LINE = 300
 
     private val headerLine = Regex("""^\s*(--|//)\s*@[a-z]+\b""")
 

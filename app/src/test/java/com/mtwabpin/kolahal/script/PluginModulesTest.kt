@@ -71,7 +71,7 @@ class PluginModulesTest {
         assertTrue(changed)
         assertEquals("no folder is made for it", emptyList<String>(), folder.root.list()?.toList())
         PluginPack.put(folder.root, "clock", mapOf("rings" to "a", "page.html" to "b")) {}
-        assertEquals(setOf("rings.agsl", "page.html"), folder.root.resolve("clock").list()?.toSet())
+        assertEquals(setOf("rings.agsl", "page.html", ".web"), folder.root.resolve("clock").list()?.toSet())
         assertEquals(mapOf("page.html" to "b", "rings" to "a"), PluginPack.all(folder.root, "clock"))
     }
 
@@ -411,18 +411,28 @@ class PluginModulesTest {
         val code = "$main-- @web lesson.html, quiz.js"
         val modules = mapOf("forecast" to "return 1", "icons" to "return {}")
         val web = mapOf("lesson.html" to "<p>1</p>", "quiz.js" to "let n = 1")
-        val here = script(code, modules).copy(web = web)
-        val yours = here.copy(web = web + ("lesson.html" to "<p>2</p>"))
-        val origin = ScriptCatalog.Origin(sha, code, ScriptCatalog.SOURCE, modules, web)
+        fun with(web: Map<String, String>) = script(code, modules).copy(webSums = PluginPack.sumsOf(web), web = web)
+        val here = with(web)
+        val yours = with(web + ("lesson.html" to "<p>2</p>"))
+        val origin = ScriptCatalog.Origin(sha, code, ScriptCatalog.SOURCE, modules, PluginPack.sumsOf(web))
         assertFalse(origin.edited(here))
         assertTrue(origin.edited(yours))
-        assertTrue("one is gone", origin.edited(here.copy(web = web - "quiz.js")))
+        assertTrue("one is gone", origin.edited(with(web - "quiz.js")))
         assertEquals(origin, ScriptCatalog.originIn(origin.text()))
+        assertFalse("the texts aren't recorded", "<p>1</p>" in origin.text())
+        val kept = origin.copy(web = mapOf("lesson.html" to "<p>1</p>"))
+        assertEquals("but for one that you changed", kept, ScriptCatalog.originIn(kept.text()))
         assertTrue(here.allCode != yours.allCode)
 
+        // As Kolahal 1.27.0 recorded it, with the text of each.
+        val texts = ScriptCatalog.originIn(origin.copy(webSums = emptyMap(), web = web).text())!!
+        assertEquals(origin.webSums to web, texts.webSums to texts.web)
+        assertFalse(texts.edited(here))
+        assertTrue(texts.edited(yours))
+
         // As Kolahal recorded it before the editor opened web files.
-        val old = ScriptCatalog.originIn(origin.copy(web = emptyMap()).text())!!
-        assertFalse(old.text(), "\"web\"" in old.text())
+        val old = ScriptCatalog.originIn(origin.copy(webSums = emptyMap()).text())!!
+        assertFalse(old.text(), "\"web" in old.text())
         assertFalse(old.edited(here))
         assertTrue("the code counts as ever", old.edited(here.copy(code = "$code-- mine")))
 
@@ -450,6 +460,23 @@ class PluginModulesTest {
         assertEquals("-- @web a.html, b.js\nlog(1)", ScriptMeta.withWeb("-- @web a.html\nlog(1)", lua, listOf("a.html", "b.js")))
         assertEquals("// @web a.html\nlog(1)", ScriptMeta.withWeb("log(1)", ScriptLang.JS, listOf("a.html")))
         assertEquals("-- @web b.js, x.png\nlog(1)", ScriptMeta.withWeb("-- @web a.html, x.png\nlog(1)", lua, listOf("b.js")))
+    }
+
+    /** More names than fit in a line of 300 characters, the most that kolahal-scripts takes, go on several. All of them are read. */
+    @Test
+    fun manyNamesTakeSeveralLines() {
+        val names = (1..300).map { "lesson-$it.html" }
+        val written = ScriptMeta.withWeb("-- @title T\n-- @web old.html\nlog(1)", ScriptLang.LUA, names)
+        assertEquals(names, ScriptMeta.web(written))
+        assertTrue(written.lines().all { it.length <= 300 })
+        assertEquals(listOf("-- @title T", "log(1)"), written.lines().filterNot { "@web" in it })
+        assertTrue(written.lines().count { "@web" in it } > 1)
+        // Written again, the lines are the same, and with fewer names there are fewer.
+        assertEquals(written, ScriptMeta.withWeb(written, ScriptLang.LUA, names))
+        assertEquals("-- @title T\n-- @web a.html\nlog(1)", ScriptMeta.withWeb(ScriptMeta.withWeb(written, ScriptLang.LUA, names), ScriptLang.LUA, listOf("a.html")))
+        val windows = ScriptMeta.withWeb("-- @web old.html\r\nlog(1)\r\n", ScriptLang.LUA, names)
+        assertTrue(windows.split("\n").dropLast(1).all { it.endsWith("\r") })
+        assertEquals(names, ScriptMeta.web(windows))
     }
 
     /** The same main file with other modules is other code: it arrives switched off, as replaced code does. */
@@ -538,6 +565,23 @@ class PluginModulesTest {
         assertEquals(listOf("weather", ScriptLang.LUA, code, files), listOf(back.name, back.lang, back.code, back.files))
     }
 
+    /** Hundreds of web files go into a zip and come back. */
+    @Test
+    fun aZipTakesManyWebFiles() {
+        val web = (1..300).associate { "lesson-$it.html" to "<p>$it</p>".repeat(500) }
+        val code = ScriptMeta.withWeb(main, ScriptLang.LUA, web.keys.toList())
+        val out = ByteArrayOutputStream()
+        PluginFile.write(script(code), both + web, out)
+        val back = PluginFile.read(ByteArrayInputStream(out.toByteArray()))
+        assertEquals(both + web, back.files)
+        assertEquals(code, back.code)
+        val large = "x".repeat(1024 * 1024)
+        assertEquals(mapOf("a.html" to large), read("weather.lua" to "-- @web a.html", "web/a.html" to large).files)
+        assertEquals("its files are too large", refused("weather.lua" to "-- @web a.html", "web/a.html" to large + "x"))
+        val names = (1..17).map { "f$it.html" }
+        assertEquals("its files are too large", refused("weather.lua" to "-- @web ${names.joinToString(", ")}", *names.map { "web/$it" to large }.toTypedArray()))
+    }
+
     @Test
     fun aFolderZippedByHandIsRead() {
         val back = read("w/weather.lua" to main, "w/modules/forecast.lua" to "f", "w/modules/icons.lua" to "i", "w/README.md" to "r", "w/.DS_Store" to "", "__MACOSX/w/._weather.lua" to "x")
@@ -551,10 +595,10 @@ class PluginModulesTest {
         assertEquals("it has no plugin", refused("modules/forecast.lua" to "f", "README.md" to ""))
         assertEquals("it has several plugins, and a zip can bring one", refused("weather.lua" to main, "clock.lua" to plain))
         refused("weather.lua" to main, "Weather.lua" to main)
-        assertEquals("it has too many files", refused("weather.lua" to main, *(1..200).map { "f$it.txt" to "" }.toTypedArray()))
+        assertEquals("it has too many files", refused("weather.lua" to main, *(1..20_000).map { "f$it.txt" to "" }.toTypedArray()))
         // Packed small, and large once read: what is read counts, also for a file that isn't taken.
-        assertEquals("it is too large", refused("weather.lua" to main, "notes.txt" to "x".repeat(3 * 1024 * 1024)))
-        assertEquals("a folder's entry", "it is too large", refused("weather.lua" to main, "notes/" to "x".repeat(3 * 1024 * 1024)))
+        assertEquals("it is too large", refused("weather.lua" to main, "notes.txt" to "x".repeat(19 * 1024 * 1024)))
+        assertEquals("a folder's entry", "it is too large", refused("weather.lua" to main, "notes/" to "x".repeat(19 * 1024 * 1024)))
         assertEquals("weather", read("notes/" to "", "weather.lua" to plain).name)
         assertEquals("its files are too large", refused("weather.lua" to main, "modules/forecast.lua" to "x".repeat(65 * 1024)))
         // What the main file doesn't name isn't taken.

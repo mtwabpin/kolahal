@@ -115,7 +115,7 @@ object ShaderUses {
         val spec = ref?.let { WidgetStates.read(context, it.key).spec }
         return listOf(
             CardScenes.shown(w.scene, (spec as? WidgetSpec.Stat)?.scene),
-            (spec as? WidgetSpec.Shader)?.shader?.takeIf { it !in PluginPack.all(context, ref.script) },
+            (spec as? WidgetSpec.Shader)?.shader?.takeIf { !PluginPack.has(context, ref.script, it) },
         )
     }
 }

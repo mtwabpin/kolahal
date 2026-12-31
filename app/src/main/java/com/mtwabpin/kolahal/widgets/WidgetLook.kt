@@ -63,7 +63,7 @@ enum class WidgetLook(val id: String, val label: String) {
          * - Buttons, switches and media controls have no main value to make large: no Bold.
          * - A versus card draws each side's mark on a Material shape in every look: no Shape.
          * - The kinds that are drawn as one thing of their own (tiles, columns, a table, a code, a
-         *   terminal, a choice, a counter, a share, a trip, a deck, a shader, a web card): Plain and Tonal, the card's color alone.
+         *   terminal, a choice, a counter, a share, a trip, a deck, a shader, a web card, a contents card): Plain and Tonal, the card's color alone.
          * - Only a stat, a countdown and a clock have Poster ([withPoster]).
          * - Next and Stack are only for one of Kolahal's own widgets, by its id [builtin] ([ownLooks]).
          * - Only an agenda has Now.
@@ -75,7 +75,7 @@ enum class WidgetLook(val id: String, val label: String) {
             // One drawing each, which a look only colors.
             WidgetKind.TILES, WidgetKind.COLUMNS, WidgetKind.TABLE, WidgetKind.CODE, WidgetKind.TERMINAL,
             WidgetKind.CHOICE, WidgetKind.COUNTER, WidgetKind.SHARE, WidgetKind.TRIP, WidgetKind.DECK, WidgetKind.SHADER,
-            WidgetKind.WEB -> listOf(PLAIN, TONAL)
+            WidgetKind.WEB, WidgetKind.CONTENTS -> listOf(PLAIN, TONAL)
             // No else: a new kind has to say here which looks draw it.
             null, WidgetKind.STAT, WidgetKind.TEXT, WidgetKind.LIST, WidgetKind.PROGRESS, WidgetKind.CHART,
             WidgetKind.COUNTDOWN, WidgetKind.CLOCK, WidgetKind.AGENDA, WidgetKind.SKY -> entries

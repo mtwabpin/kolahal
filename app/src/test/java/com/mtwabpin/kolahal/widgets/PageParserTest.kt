@@ -1,6 +1,7 @@
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
+import com.mtwabpin.kolahal.script.Json
 import com.mtwabpin.kolahal.script.ScriptMeta
 import com.mtwabpin.kolahal.terminal.PluginPageRuns
 import org.junit.Assert.assertEquals
@@ -73,7 +74,7 @@ class PageParserTest {
         )
         assertEquals("page: cards is empty: give 1 to 8 cards", refused(mapOf("title" to "Mood", "cards" to emptyList<Any>())))
         assertEquals(
-            "page: no field 'cardz'; use title, subtitle, cards, buttons, refresh, staleAfter, previous, next, pager, views",
+            "page: no field 'cardz'; use title, subtitle, cards, buttons, refresh, back, staleAfter, previous, next, pager, views",
             refused(mapOf("title" to "Mood", "cardz" to listOf(stat))),
         )
     }
@@ -93,7 +94,7 @@ class PageParserTest {
     @Test
     fun aCardIsAWidgetsDescriptionWithItsKind() {
         assertEquals(
-            "page: card 1: kind is needed: stat, text, list, progress, chart, countdown, buttons, toggles, clock, agenda, image, versus, sky, tiles, columns, table, code, terminal, choice, counter, share, trip, deck, shader, web",
+            "page: card 1: kind is needed: stat, text, list, progress, chart, countdown, buttons, toggles, clock, agenda, image, versus, sky, tiles, columns, table, code, terminal, choice, counter, share, trip, deck, shader, web, contents",
             refused(mapOf("title" to "a", "cards" to listOf(mapOf("value" to 1)))),
         )
         assertEquals(
@@ -210,6 +211,18 @@ class PageParserTest {
             "page: next: no field 'url'; use label, args",
             refused(mapOf("title" to "a", "cards" to listOf(stat), "next" to mapOf("label" to "Site", "url" to "https://example.com"))),
         )
+    }
+
+    /** `back = { args }` is the run as Back leads to the page, read as a refresh's. */
+    @Test
+    fun backIsARunOfItsOwn() {
+        fun back(v: Any?) = mapOf("title" to "News", "cards" to listOf(stat), "back" to v)
+        val page = parse(back(mapOf("args" to "front")))
+        assertEquals(WidgetTap(args = "front", label = "Back"), page.backTap)
+        assertNull(page.refresh)
+        assertEquals("", parse(back(mapOf("args" to ""))).back)
+        assertNull(parse(mapOf("title" to "News", "cards" to listOf(stat))).backTap)
+        assertEquals("page: back must be { args }, not 'front'", refused(back("front")))
     }
 
     /** `refresh = { args }` is the run that shows the page again, its words read as a button's; a page without one has none. */
@@ -377,7 +390,7 @@ class PageParserTest {
             mapOf(
                 "title" to "Mood", "subtitle" to "December", "cards" to listOf(dots, stat),
                 "buttons" to listOf(mapOf("label" to "Set a day", "icon" to "calendar", "args" to "set")),
-                "refresh" to mapOf("args" to "month 2026-12"), "staleAfter" to 900,
+                "refresh" to mapOf("args" to "month 2026-12"), "back" to mapOf("args" to "month 2026-12"), "staleAfter" to 900,
                 "previous" to mapOf("label" to "November", "args" to "month 2026-11"),
                 "next" to mapOf("label" to "January", "args" to "month 2027-01"),
                 "views" to listOf(mapOf("label" to "Month", "args" to "month", "on" to true), mapOf("label" to "Year", "args" to "year")),
@@ -385,6 +398,7 @@ class PageParserTest {
         )
         assertEquals(page, PageJson.decode(PageJson.encode(page)))
         assertEquals("month 2026-12", page.refresh)
+        assertEquals("month 2026-12", page.back)
         assertEquals(900, page.staleAfter)
         assertEquals(PageTurn("January", "month 2027-01"), page.next)
         assertEquals(listOf(PageView("Month", "month", true), PageView("Year", "year", false)), page.views)
@@ -393,6 +407,23 @@ class PageParserTest {
         assertNull(PageJson.decode("{}"))
         assertNull(PageJson.decode("not json"))
         assertNull(PageJson.decode(null))
+    }
+
+    /** Before 1.28.0 each card was stored as text in the page's own: a page kept over the update has it so. */
+    @Test
+    fun aPageStoredBeforeReadsBackToo() {
+        val page = parse(mapOf("title" to "Mood", "cards" to listOf(dots, stat), "buttons" to listOf(mapOf("label" to "Set a day", "args" to "set"))))
+        val stored = PageJson.encode(page)
+        assertTrue(stored, "\\\"" !in stored)
+        val before = Json.stringify(
+            mapOf(
+                "title" to page.title,
+                "cards" to page.cards.map { mapOf("size" to it.size.id, "spec" to WidgetJson.encode(it.spec)) },
+                "buttons" to WidgetJson.encode(WidgetSpec.Buttons(WidgetBase(), page.buttons)),
+            )
+        )
+        assertEquals(page, PageJson.decode(before))
+        assertNull(PageJson.decode(before.replace("\"buttons\":\"", "\"buttons\":\"x")))
     }
 
     @Test

@@ -525,7 +525,8 @@ private fun PluginPageBody(does: PageDoes, state: PluginPageState?, plugin: Stri
 
 /**
  * The page's [cards], top to bottom, between the bars' [padding]. A list is a heading over its rows, whatever its
- * size, each row an item of the page's own list, so only the rows in view are made ([pageList]). A text is as tall as its lines ([pageTextDp]); a stat and an agenda
+ * size, each row an item of the page's own list, so only the rows in view are made ([pageList]); so are a contents card's
+ * sections and their items ([pageContents]). A text is as tall as its lines ([pageTextDp]); a stat and an agenda
  * show every value and event, at least as tall as their size ([pageStatDp], [pageAgendaDp]); a chart
  * grows with a larger font ([pageChartDp]); a web card is as tall as its page says ([WebArea.heightDp]); any other card is
  * as tall as its size. A card's own `title` is its name, and a card without one has none: no line,
@@ -572,6 +573,8 @@ private fun PageCards(
         ) {
             // How each list draws its rows, worked out once for all of them.
             val plans = cards.mapIndexed { i, c -> key(i) { (c.spec as? WidgetSpec.Rows)?.let { rememberPageList(it, pageDp) } } }
+            // Which sections of each contents card are open, read here and not in the list, as [StayAtTop] asks.
+            val contents = cards.mapIndexed { i, c -> key(i) { (c.spec as? WidgetSpec.Contents)?.let { rememberPageContents(it) } } }
             LazyColumn(
                 Modifier.fillMaxSize().testTag(PAGE_CARDS_TAG),
                 state = list,
@@ -587,6 +590,11 @@ private fun PageCards(
                     val plan = plans[i]
                     if (rows != null && plan != null) {
                         pageList(i, rows, plan, rows.base.title ?: state.page?.title.orEmpty(), menus, onTap)
+                        return@forEachIndexed
+                    }
+                    val folds = contents[i]
+                    if (shownCard.spec is WidgetSpec.Contents && folds != null) {
+                        pageContents(i, shownCard.spec, folds, onTap)
                         return@forEachIndexed
                     }
                     // A card's place is its key. It has the room over it, as the rows of a list have less.
