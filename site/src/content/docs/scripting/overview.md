@@ -1478,6 +1478,7 @@ repositories you trust. The rest works as for kolahal-scripts:
 - A plugin from a source you added names that source, in Get plugins and on its card.
 - **Install** on its row and `plugin get` always ask first: the sheet names the source and what the plugin uses.
 - Each file must match the checksum in its list, or it isn't installed.
+- The list and the files are only read over https. A source that redirects to an `http://` address can't be read.
 - Its updates come from the source you installed it from.
 - When two sources have a plugin with the same name, Get plugins shows both. One that is
   installed from the other source shows **Name taken**, and its sheet says where you installed it from.

@@ -17,6 +17,17 @@ import java.io.IOException
  * and the list of a Kolahal version.
  */
 class ScriptSourcesTest {
+    /** Lists, plugins and shaders: a source on https that redirects to plain http isn't followed there. */
+    @Test
+    fun aDownloadStopsAtAHopThatIsNotHttps() {
+        val request = ScriptCatalog.request("https://a.example.com/index.json")
+        val check = request.tag(Net.HopCheck::class.java)!!
+        check.check(request)
+        check.check(request.newBuilder().url("https://b.example.com/index.json").build())
+        val stopped = assertThrows(IOException::class.java) { check.check(request.newBuilder().url("http://a.example.com/index.json").build()) }
+        assertEquals("plugins and shaders are only fetched over https", stopped.message)
+    }
+
     /** A list's text comes from outside: a link or a tag in it shows as its text alone in Kolahal's lines. */
     @Test
     fun aListsTextMakesNoLinkOrTag() {

@@ -351,7 +351,7 @@ class ScriptCatalog(private val context: Context) {
 
     /** The bytes of [p], a picture of [e]: kept in the cache directory ([KeptPictures]), or downloaded and checked against the list. */
     fun picture(e: Entry, p: CatalogPicture): ByteArray = KeptPictures(File(context.cacheDir, KeptPictures.DIR)).bytes(p) {
-        val bytes = get(address(e, p.path), p.size, httpsHops)
+        val bytes = get(address(e, p.path), p.size)
         if (bytes.size.toLong() != p.size || sha256Hex(bytes) != p.sha256) throw IOException("a picture of ${e.name} doesn't match the plugin list")
         bytes
     }
@@ -593,16 +593,10 @@ class ScriptCatalog(private val context: Context) {
         return PluginModules.texts(files, latest.lang) + files.filterKeys(PluginPack::isWeb)
     }
 
-    /**
-     * Downloads [url], at most [max] bytes. An address that doesn't exist throws [ScriptSources.Missing]. [hops] is asked
-     * before each hop, redirects included.
-     */
-    private fun get(url: String, max: Long, hops: Net.HopCheck? = null): ByteArray {
+    /** Downloads [url], at most [max] bytes, over https only ([request]). An address that doesn't exist throws [ScriptSources.Missing]. */
+    private fun get(url: String, max: Long): ByteArray {
         reader?.let { return it(url) }
-        val request =
-            Request.Builder().url(url).header("User-Agent", "Kolahal/${BuildConfig.VERSION_NAME}")
-                .apply { hops?.let { tag(Net.HopCheck::class.java, it) } }
-                .build()
+        val request = request(url)
         Net.client.newCall(request).execute().use { resp ->
             if (!resp.isSuccessful) {
                 val why = "HTTP ${resp.code} from ${request.url.host}"
@@ -666,8 +660,15 @@ class ScriptCatalog(private val context: Context) {
         internal const val MAX_SCRIPT = 64L * 1024
         internal val SHA = Regex("^[0-9a-f]{64}$")
 
-        /** Ends a picture's download at a hop that isn't https. */
-        private val httpsHops = Net.HopCheck { hop -> if (!hop.url.isHttps) throw IOException("a plugin's picture is only fetched over https") }
+        /**
+         * The request for [url], a list or a file of a source. It ends at a hop that isn't https, so a redirect to plain http
+         * isn't followed: whoever answers there could send another list, and the code that matches it.
+         */
+        internal fun request(url: String): Request = Request.Builder().url(url).header("User-Agent", "Kolahal/${BuildConfig.VERSION_NAME}")
+            .tag(Net.HopCheck::class.java, httpsHops)
+            .build()
+
+        private val httpsHops = Net.HopCheck { hop -> if (!hop.url.isHttps) throw IOException("plugins and shaders are only fetched over https") }
 
         /**
          * The files of the script [plugin]'s entry in a list, from its [kind], `shaders`, `web` or `modules` ([list]): none without
