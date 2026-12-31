@@ -23,7 +23,7 @@ import webnumber from "../../../assets/widgets/webnumber-2x1.png";
 import football from "../../../assets/widgets/bold-kind-versus-2x2.png";
 import sun from "../../../assets/widgets/shape-kind-sky-2x2.png";
 
-Kolahal comes with no plugins. This page describes 38 of those in
+Kolahal comes with no plugins. This page describes some of those in
 [kolahal-scripts](https://github.com/mtwabpin/kolahal-scripts) on GitHub; **Get plugins** has more. Install one in **Plugins → Add plugin → Get plugins**,
 or from the prompt:
 
@@ -81,8 +81,8 @@ shared plugin does. A copy you edited stays yours, and shows as edited.
 Some plugins keep a status line (weather, countdown, cricket and others). To show it at the top of home,
 pin the plugin: run `plugin pin weather`, or long-press the line.
 
-Twenty-three of them have a [widget](#widgets) for the widgets page (weather, hn, countdown and others),
-and four [templates](#templates), each in Lua and in JavaScript, show how to make your own. Twenty-two
+Most of them have a [widget](#widgets) for the widgets page (weather, hn, countdown and others),
+and four [templates](#templates), each in Lua and in JavaScript, show how to make your own. Most
 have a [page](#pages) of their own, with more than their widget holds; the Page template shows how to make one.
 
 None of these needs an API key.
@@ -129,7 +129,7 @@ None of these needs an API key.
 
 ## Widgets
 
-Twenty-three of these plugins have a [widget](/scripting/overview/#widgets): a card on the
+Most of these plugins have a [widget](/scripting/overview/#widgets): a card on the
 [widgets page](/guides/widgets/) that the plugin fills. To use one:
 
 1. Install the plugin.
@@ -158,7 +158,7 @@ Twenty-three of these plugins have a [widget](/scripting/overview/#widgets): a c
 | [unused-apps](#unused-apps) | the apps you haven't opened for 30 days, each with its icon, the days and its size | opens its [page](#pages) |
 | [habits](#habits) | your habits as a checklist, each with its streak; or one habit's streak, over a dot for each day | on a habit: marks today done, or takes the mark away; elsewhere: opens its [page](#pages) |
 | [counter](#counter) | today's count, toward a target if you set one, with **−** and **+** | on **+**: adds one; on **−**: takes one back |
-| [world-clocks](#world-clocks) | the time in up to 4 places you list | refreshes the card |
+| [world-clocks](#world-clocks) | the time in the first 4 places you list | at 4×2, on a strip of the day: shows the times at that hour; elsewhere: opens its [page](#pages) |
 | [quick-toggles](#quick-toggles) | switches for Do Not Disturb and the work profile | on a switch: turns it on or off |
 | [webnumber](#webnumber) | one number from a JSON address you choose | opens its [page](#pages) |
 
@@ -199,7 +199,7 @@ turns to the log.
 
 ## Pages
 
-Twenty-two of these plugins have a [page](/scripting/api/#pages): a page of their own in Kolahal's pages
+Most of these plugins have a [page](/scripting/api/#pages): a page of their own in Kolahal's pages
 window, with more than their widget holds, such as a month of a habit or the whole front page. To
 open one:
 
@@ -225,6 +225,7 @@ page. A typed command writes to the log: `weather today` writes what the page sh
 | [crypto](#crypto) | its coins with their prices and the day's change, and a line for each of the first 3, over 24 hours or 7 days | a tap beside the coins |
 | [exchange](#exchange) | each of your currencies with what the amount is in it, the amount in the line under the title, and the day of the rates; **Change** converts another amount or other currencies | a tap |
 | [webnumber](#webnumber) | the number now with its change and the average of its last 60 readings, and a line of them that calls out the lowest and the highest | a tap |
+| [wikipedia](#wikipedia) | the day's featured article, in the languages that have one, and the last 20 articles you opened there; **Search** finds an article, **Random** opens any | (no widget) |
 | [xkcd](#xkcd) | the comic whole, with its title text; the comic before and after, and a random one | a tap |
 | [quote](#quote) | the whole quote, which the card may cut, and who said it; **New quote** fetches another, and the card shows it too | a tap |
 | [countdown](#countdown) | the countdowns to come and the past ones, in two lists, each with its day and the days to it or since it, and which comes next; **Add** saves one | a tap |
@@ -236,6 +237,7 @@ page. A typed command writes to the log: `weather today` writes what the page sh
 | [unused-apps](#unused-apps) | every app you haven't opened for 30 days, up to 50, each with its icon, its size and the days | a tap |
 | [habits](#habits) | **Today**: the checklist, and a bar for each of the last 30 days; **Months**: every habit, and on a tap its month: a dot a day with its date under it, the current and the longest streak, the months before and after, and **Set a day** to mark any day | a tap beside the rows |
 | [counter](#counter) | a month: a bar for each day's count, with the target as a dashed line; the month before and after; **Add one** on this month | **Month** in its menu |
+| [world-clocks](#world-clocks) | the time in all the places you list, up to 8, with a strip of your day for each | a tap beside the strips |
 
 A plugin that needs access it doesn't have, such as usage access for screen-time, says so on its
 card, and a tap opens its page, which says what to do.
@@ -429,6 +431,10 @@ plugin set webnumber label BTC
 
 - It tries the exact title first, then the best search match.
 - With no topic, it shows a random article.
+- `gui wikipedia` opens its [page](#pages), and `gui wikipedia mercury` that article there. An article has its
+  picture, its opening text and what else the search found. A tap on one of those opens it.
+- The page keeps the last 20 articles you opened on it under **Recent**, for each language. Long-press one to remove it,
+  or all of them.
 - Its `lang` option picks another language edition: `plugin set wikipedia lang de`.
 
 ## wiktionary
@@ -553,7 +559,7 @@ any other plugin.
 **Screen time**: a [widget](#widgets) with today's screen time, large, over a bar for each of the
 last 7 days, or with your screen time a day over a bar for each month Android keeps. It doesn't use
 the network. It needs `@uses usage` ("Your app usage") and usage access for Kolahal (`allow usage`).
-It works in Kolahal 0.5.38 and later.
+It works in Kolahal 1.25.0 and later.
 
 ```sh
 plugin run screen-time          # the apps you used most today
@@ -702,8 +708,8 @@ counter set 7                # make today's count 7
 
 ## world-clocks
 
-**World clocks**: a [widget](#widgets) with the time in up to 4 places. Kolahal moves the clocks
-itself, so the plugin uses no battery while you look at them. It doesn't use the network, and it
+**World clocks**: the time in up to 8 places: the first 4 on a [widget](#widgets), and all of them on its
+[page](#pages). Kolahal moves the clocks itself, without a run of the plugin. It doesn't use the network, and it
 needs no access.
 
 ```sh
@@ -712,23 +718,24 @@ plugin set world-clocks zones "Asia/Tokyo=Tokyo_office Asia/Dubai=Head_office UT
 ```
 
 - Its `zones` option lists the places: time zones by name, such as `Asia/Tokyo`,
-  `Europe/London` or `UTC`. The first 4 show.
+  `Europe/London` or `UTC`. It takes up to 8.
 - A place's name on the card is the last part of its zone: "New York" for `America/New_York`.
 - To pick the name yourself, write it after the zone: `Asia/Tokyo=Tokyo_office`. Write a space in a name
   as `_`.
 - Each place shows how far its time is from yours: "5h 30m behind", "Same time", or "Here"
   for your own time zone, with "Yesterday" or "Tomorrow" when its day isn't yours.
-- Make the card 4×2 and each place also gets a strip of your day, from 00 to 24, shaded by its
-  night, day and working hours. Tap a strip to see every place's time at that hour, or swipe
-  sideways along the strips to go hour by hour; tap **Now** to go back. A sideways swipe on the
-  strips moves the line, so turn the page by swiping beside or below them.
+- Make the card 4×2, in the Plain or Tonal look, and with two places or more each also gets a strip of
+  your day, from 00 to 24, shaded by its night, day and working hours. Tap a strip to see every place's
+  time at that hour, or swipe sideways along the strips to go hour by hour; tap **Now** to go back. A
+  sideways swipe on the strips moves the line, so turn the page by swiping beside or below them.
 - The times are in 12-hour or 24-hour form, as the header's clock is (`clock.24h`).
 - A small card shows the first place only, and a wide one as many as fit. So list the important
   place first.
 - A zone that Kolahal doesn't know makes the run fail. The card then says "Failed", and the log
   names the zone.
-- It has no timer. It runs when you place the widget and when you tap the card. So after you
-  change the option, tap the card: it then shows the new places.
+- A tap on the card, beside the strips, opens its page, as does `gui world-clocks`. The page has the same strips.
+- It has no timer. It runs when you place the widget and when you open its page. So after you
+  change the option, tap the card: its page opens, and the card shows the new places too.
 
 ## quick-toggles
 
