@@ -79,7 +79,7 @@ object RuleText {
 
                 HAS -> {
                     if (!kind.hasText) return Event.Bad("'${kind.words}' has no text to look in\nOnly a notification, a reminder and a todo do")
-                    if (said.isEmpty()) return Event.Bad("Which words?\nFor example: when notification has \"arriving\": ring normal")
+                    if (said.isEmpty()) return Event.Bad("Which words?\nFor example: when notification has \"arriving\": torch on")
                     has = said
                 }
 

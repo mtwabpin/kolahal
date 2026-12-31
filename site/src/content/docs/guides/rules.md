@@ -9,7 +9,7 @@ A rule runs a command when something happens. You write it in one line with `whe
 when headset: open music && media play
 when charger between 22:00 and 6:00: dnd on && brightness 10
 when battery low: brightness 20 && screen-timeout 15s
-when notification from rides has "arriving": ring normal && tts "Your ride is here"
+when notification from rides has "arriving": open rides && tts "Your ride is here"
 ```
 
 First comes what happens, then a colon, then the command. The command is anything you could type at the prompt: a command,
@@ -54,7 +54,7 @@ A rule for a notification can name the app and words to look for:
 ```sh
 when notification from messages: torch on
 when notification has "code": tts "A code came"
-when notification from rides has "arriving": ring normal
+when notification from rides has "arriving": open rides
 ```
 
 The words are looked for in the notification's title and text, in any case. Write an app's name as `apps` shows it, in quotes
@@ -113,6 +113,9 @@ Opened Music
   seconds are over.
 - **Start another rule.** When a rule turns on Do Not Disturb, `when dnd on` doesn't run for it. The same goes for what a plugin does
   that a rule ran.
+- **Change the volume or the ringer on Android 17 and later, unless Kolahal is on screen.** Android leaves both as they are while
+  another app is in front or the screen is off. The log says so when `volume` or `ring` changed nothing, and the commands after it in
+  the rule don't run.
 - **Open an app while Kolahal isn't your home app.** Android lets only the home app do that from the background. While the phone is
   locked, an app that a rule opens waits behind the lock screen.
 

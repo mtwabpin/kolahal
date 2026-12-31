@@ -15,6 +15,7 @@ import android.os.Looper
 import android.provider.Settings
 import com.mtwabpin.kolahal.control.ControlArgs
 import com.mtwabpin.kolahal.control.MediaRepository
+import com.mtwabpin.kolahal.control.SoundChange
 import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.Singleton
 import com.mtwabpin.kolahal.data.StyledText
@@ -198,6 +199,11 @@ class ControlCommands(context: Context) : CommandGroup(context) {
 
     // ---- sound ------------------------------------------------------------------------------
 
+    private fun mediaVolume() = SoundChange.Volume(
+        audio.getStreamVolume(AudioManager.STREAM_MUSIC),
+        audio.isStreamMute(AudioManager.STREAM_MUSIC),
+    )
+
     /** "Volume 40%" (or "Volume muted"), with the level as a bar after it. */
     private fun volumeLine(): Pair<String, LogContext> {
         val max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
@@ -212,6 +218,7 @@ class ControlCommands(context: Context) : CommandGroup(context) {
         if (arg != null && level == null) return usage("volume")
         val s = AudioManager.STREAM_MUSIC
         val flags = AudioManager.FLAG_SHOW_UI
+        val was = mediaVolume()
         runCatching {
             when (level) {
                 null -> Unit
@@ -254,6 +261,11 @@ class ControlCommands(context: Context) : CommandGroup(context) {
                 ControlArgs.Level.Auto -> Unit
             }
         }.onFailure { return error("Volume: ${it.reason()}") }
+        val max = audio.getStreamMaxVolume(s)
+        if (level != null && SoundChange.ignored(level, was, mediaVolume(), max) && SoundChange.needsScreen()) {
+            val still = if (was.muted) "muted" else "${ControlArgs.toPercent(was.step, max)}%"
+            return error(SoundChange.said("The volume is still $still"))
+        }
         val (line, bar) = volumeLine()
         out(line, bar + mapOf(LogContext.COMMAND to "volume "))
     }
@@ -288,8 +300,13 @@ class ControlCommands(context: Context) : CommandGroup(context) {
         if ((mode == AudioManager.RINGER_MODE_SILENT || audio.ringerMode == AudioManager.RINGER_MODE_SILENT) &&
             needPolicyAccess("ring silent")
         ) return
+        val was = audio.ringerMode
         runCatching { audio.ringerMode = mode }
-            .onSuccess { info("Ringer ${ringLabel()}") }
+            .onSuccess {
+                if (mode != was && audio.ringerMode == was && SoundChange.needsScreen()) {
+                    error(SoundChange.said("The ringer mode is still ${ringLabel()}"))
+                } else info("Ringer ${ringLabel()}")
+            }
             .onFailure {
                 if (it is SecurityException) needPolicyAccess("The ringer") else error(
                     "Ring: ${it.message}"

@@ -57,6 +57,10 @@ To hide it, turn off the pinned header: `config set header.pinned off`.
 | `wifi`, `bt`, `nfc`, `data` | open the Wi-Fi, Bluetooth, NFC or Internet panel | nothing |
 | `toggles` | one line per toggle, with its current state | nothing |
 
+On Android 17 and later, `volume` and `ring` change the sound only while Kolahal is on screen. In a
+[rule](/guides/rules/) that runs while another app is in front or the screen is off, they change nothing, and the log
+says so.
+
 Android doesn't let apps turn Wi-Fi, Bluetooth, NFC or mobile data on or off. So these commands
 open the system panel or settings page, where you can change it with one tap.
 

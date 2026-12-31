@@ -139,6 +139,34 @@ class ControlCommandsTest {
         assertTrue(run("ring loudly").single().startsWith("Usage: ring"))
     }
 
+    /**
+     * The log says how the sound is after `ring` and `volume`, changed or not: since Android 17, Android leaves it as it
+     * is for an app that isn't on screen, as here, without an error.
+     */
+    @Test
+    fun theSoundIsAsTheLogSays() {
+        shell("cmd notification allow_dnd $pkg")
+        val was = audio.ringerMode
+        val (word, mode) =
+            if (was == AudioManager.RINGER_MODE_NORMAL) "vibrate" to AudioManager.RINGER_MODE_VIBRATE
+            else "normal" to AudioManager.RINGER_MODE_NORMAL
+        val ring = lines("ring $word").single()
+        if (audio.ringerMode == mode) assertEquals("Ringer $word", ring.text)
+        else {
+            assertEquals(ring.text, LogKind.ERROR, ring.kind)
+            assertTrue(ring.text, ring.text.startsWith("The ringer mode is still ") && "Android 17" in ring.text)
+        }
+        val max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+        val asked = if (audio.getStreamVolume(AudioManager.STREAM_MUSIC) > max / 2) 20 else 80
+        val volume = lines("volume $asked").single()
+        if (audio.getStreamVolume(AudioManager.STREAM_MUSIC) == ControlArgs.toSteps(asked, max)) {
+            assertEquals(volume.text, LogKind.OUTPUT, volume.kind)
+        } else {
+            assertEquals(volume.text, LogKind.ERROR, volume.kind)
+            assertTrue(volume.text, volume.text.startsWith("The volume is still ") && "Android 17" in volume.text)
+        }
+    }
+
     @Test
     fun doNotDisturbEachWay() {
         shell("cmd notification disallow_dnd $pkg")
