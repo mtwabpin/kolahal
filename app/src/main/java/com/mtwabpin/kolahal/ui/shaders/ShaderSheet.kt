@@ -793,7 +793,7 @@ private fun SuitsRow(suits: Map<ShaderSurface, ShaderFit>, modifier: Modifier = 
                     Text(
                         fit.label, style = MaterialTheme.typography.titleSmall,
                         color = when (fit) {
-                            ShaderFit.GOOD -> colors.primary
+                            ShaderFit.GOOD -> words.accent
                             ShaderFit.FAIR -> colors.onSurface
                             ShaderFit.POOR -> words.error
                         },

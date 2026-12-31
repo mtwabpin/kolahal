@@ -54,6 +54,7 @@ import com.mtwabpin.kolahal.ui.SheetTitle
 import com.mtwabpin.kolahal.ui.WrapRow
 import com.mtwabpin.kolahal.ui.inViewAtOpen
 import com.mtwabpin.kolahal.ui.theme.OnGround
+import com.mtwabpin.kolahal.ui.theme.rowWords
 import com.mtwabpin.kolahal.ui.wordsAtEnd
 
 /*
@@ -222,7 +223,11 @@ internal fun CopiesBanner(
                     .align(Alignment.End)
                     .padding(end = 8.dp)
             ) {
-                TextButton(shapes = ButtonDefaults.shapes(), onClick = onReview) { Text("Review") }
+                TextButton(
+                    shapes = ButtonDefaults.shapes(),
+                    colors = ButtonDefaults.textButtonColors(contentColor = rowWords().accent),
+                    onClick = onReview,
+                ) { Text("Review") }
                 if (canUpdate) FilledTonalButton(
                     shapes = ButtonDefaults.shapes(),
                     onClick = onUpdateAll

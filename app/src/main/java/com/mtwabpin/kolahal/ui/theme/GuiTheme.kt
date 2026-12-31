@@ -129,7 +129,7 @@ fun segColors(): ListItemColors {
 
 /**
  * The word colors on a grouped row ([segColors]) and on a card in the rows' color: the theme's own where they read there
- * ([wordsOn]). A row's text that sets a grey or red of its own takes it from here, as the scheme's are made for the page.
+ * ([wordsOn]). A row's text that sets a grey, red or accent of its own takes it from here, as the scheme's are made for the page.
  */
 @Composable
 internal fun rowWords(): WordsOn {

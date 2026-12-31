@@ -139,6 +139,7 @@ import com.mtwabpin.kolahal.ui.onFirstLine
 import com.mtwabpin.kolahal.ui.produceIo
 import com.mtwabpin.kolahal.ui.rememberNoticeSnackbar
 import com.mtwabpin.kolahal.ui.rememberPageMotion
+import com.mtwabpin.kolahal.ui.tagInk
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
 import com.mtwabpin.kolahal.ui.theme.navigationBarScrim
 import com.mtwabpin.kolahal.ui.theme.rememberWordsOn
@@ -933,7 +934,7 @@ private fun todoColors(done: Boolean): ListItemColors {
  */
 @Composable
 internal fun TagChip(tag: String, dimmed: Boolean = false, modifier: Modifier = Modifier) {
-    val color = if (dimmed) chipWords().grey else MaterialTheme.colorScheme.secondary
+    val color = if (dimmed) chipWords().grey else tagInk()
     Text(
         "#$tag",
         style = MaterialTheme.typography.labelMedium,
@@ -1040,7 +1041,7 @@ private fun TagSuggestions(tags: List<String>, onPick: (String) -> Unit) {
                     shapes = InputChipDefaults.shapes(),
                     colors = InputChipDefaults.inputChipColors(
                         containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                        labelColor = MaterialTheme.colorScheme.secondary,
+                        labelColor = tagInk(),
                     ),
                     border = null,
                     modifier = Modifier.testTag("todo-tag-suggestion-$t"),

@@ -492,7 +492,7 @@ private fun ScriptOptions(vm: TerminalViewModel, ref: WidgetRef, title: String) 
                             apps.firstOrNull { it.pkg == pkg }?.label
                         },
                         style = MaterialTheme.typography.labelLarge,
-                        color = if (own) MaterialTheme.colorScheme.primary else rowWords().grey,
+                        color = rowWords().let { if (own) it.accent else it.grey },
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.onFirstLine().widthIn(max = 160.dp),

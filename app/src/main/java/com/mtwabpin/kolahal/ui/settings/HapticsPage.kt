@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -31,6 +30,7 @@ import com.mtwabpin.kolahal.ui.PageBar
 import com.mtwabpin.kolahal.ui.PageIntro
 import com.mtwabpin.kolahal.ui.copyText
 import com.mtwabpin.kolahal.ui.rowGap
+import com.mtwabpin.kolahal.ui.theme.rowWords
 import com.mtwabpin.kolahal.ui.theme.segColors
 import com.mtwabpin.kolahal.ui.theme.segShapes
 
@@ -140,7 +140,7 @@ private fun KindRow(kind: HapticsLab.Kind, index: Int, count: Int, state: Haptic
                 kind.use?.let { Text(it) }
                 Text(HapticsLab.since(kind, Build.VERSION.SDK_INT))
                 HapticsLab.result(state.returned[kind.name])?.let {
-                    Text(it, color = MaterialTheme.colorScheme.primary)
+                    Text(it, color = rowWords().accent)
                 }
                 Spacer(Modifier.height(8.dp))
                 ConnectedChoices(

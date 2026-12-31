@@ -27,6 +27,7 @@ import com.mtwabpin.kolahal.TestViewModels
 import com.mtwabpin.kolahal.commands.Accesses
 import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Keys
+import com.mtwabpin.kolahal.feeds.FeedWords
 import com.mtwabpin.kolahal.terminal.LogAction
 import com.mtwabpin.kolahal.ui.AccessNeeded
 import com.mtwabpin.kolahal.ui.AccessNeeds
@@ -42,10 +43,13 @@ import com.mtwabpin.kolahal.ui.MenuPopup
 import com.mtwabpin.kolahal.ui.PageHint
 import com.mtwabpin.kolahal.ui.SwitchRow
 import com.mtwabpin.kolahal.ui.ValueRow
+import com.mtwabpin.kolahal.ui.feeds.ItemDetails
 import com.mtwabpin.kolahal.ui.fieldColors
 import com.mtwabpin.kolahal.ui.inComposer
 import com.mtwabpin.kolahal.ui.scripts.CopiesBanner
+import com.mtwabpin.kolahal.ui.settings.ChoiceLabels
 import com.mtwabpin.kolahal.ui.settings.SettingItem
+import com.mtwabpin.kolahal.ui.todo.TagChip
 import com.mtwabpin.kolahal.ui.widgets.WidgetToolbar
 import com.mtwabpin.kolahal.widgets.PlacedWidget
 import java.time.LocalDate
@@ -241,6 +245,30 @@ class RowWordsTest {
         val box = { p: Palette -> schemeOf(p).surfaceContainerHigh }
         reads(
             "2 new versions" to box, "Write here" to box, "Long-press and drag to move. Drag a handle to resize." to box, "Remove" to box,
+        )
+    }
+
+    /** Words in one of the accents: on a row, on a box in the rows' color and on a tag's chip. */
+    @Test
+    fun theAccentWordsRead() {
+        val key = Keys.FONT_SIZE
+        val vm = vms.terminal(app)
+        val widget = PlacedWidget(id = 1, provider = "a.b/.C", profileSerial = 0, heightDp = 100, order = 0)
+        compose.setContent {
+            GuiTheme {
+                Column {
+                    SettingItem(vm, key, vm.config.version.collectAsState(), 0, 1)
+                    ItemDetails(feed = null, author = null, time = "2 h", comments = 214, read = false)
+                    TagChip("work")
+                    CopiesBanner(newer = 2, edited = 0, canUpdate = true, onReview = {}, onUpdateAll = {}, onHide = {})
+                    WidgetToolbar(widget, "A widget", kind = null, onLook = {}, edit = null, onRemove = {}, onDone = {})
+                }
+            }
+        }
+        val row = { p: Palette -> schemeOf(p).surfaceContainerHigh }
+        reads(
+            ChoiceLabels.of(key, vm.config[key]) to row, " · " + FeedWords.comments(214) to row, "Review" to row, "Done" to row,
+            "#work" to { schemeOf(it).surfaceContainerHighest },
         )
     }
 }

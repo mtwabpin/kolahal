@@ -64,6 +64,7 @@ import com.mtwabpin.kolahal.ui.saysChoice
 import com.mtwabpin.kolahal.ui.lineRoom
 import com.mtwabpin.kolahal.ui.shrinkToFit
 import com.mtwabpin.kolahal.ui.theme.OnGround
+import com.mtwabpin.kolahal.ui.theme.rowWords
 import com.mtwabpin.kolahal.widgets.PlacedWidget
 import com.mtwabpin.kolahal.widgets.WidgetKind
 import com.mtwabpin.kolahal.widgets.WidgetLayout
@@ -119,7 +120,7 @@ internal fun RowScope.ArrangeAction(
     val word = when (tone) {
         ActionTone.TONAL -> scheme.onSurface
         ActionTone.DANGER -> scheme.error
-        ActionTone.DONE -> scheme.primary
+        ActionTone.DONE -> rowWords().accent
     }
     val source = remember { MutableInteractionSource() }
     Column(

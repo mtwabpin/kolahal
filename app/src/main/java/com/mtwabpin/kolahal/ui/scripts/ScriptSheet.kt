@@ -98,6 +98,7 @@ import com.mtwabpin.kolahal.ui.SheetAction
 import com.mtwabpin.kolahal.ui.SheetActions
 import com.mtwabpin.kolahal.ui.SheetSection
 import com.mtwabpin.kolahal.ui.WrapRow
+import com.mtwabpin.kolahal.ui.theme.rememberWordsOn
 import com.mtwabpin.kolahal.ui.wordsAtStart
 import com.mtwabpin.kolahal.ui.theme.Term
 import com.mtwabpin.kolahal.ui.widgets.rememberClock24
@@ -770,12 +771,16 @@ private fun OptionRow(
         option.name,
         OptionWords.detail(option, unused),
         value,
-        if (changed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+        if (changed) sheetAccent() else MaterialTheme.colorScheme.onSurfaceVariant,
         // A value can be long (an address, a list): it gets one line, and the name keeps the rest.
         valueMaxWidth = 160.dp,
         onClick = onClick,
     )
 }
+
+/** The accent of a value on the sheet, as it reads there. */
+@Composable
+private fun sheetAccent() = rememberWordsOn(MaterialTheme.colorScheme.surfaceContainerLow).accent
 
 /** One secret on a script's sheet: its name, what it is for, where it is sent, and whether it is set. */
 @Composable
@@ -787,7 +792,7 @@ private fun SecretRow(secret: ScriptMeta.Secret, isSet: Boolean, onClick: () -> 
             "sent only to ${secret.hosts.joinToString()}"
         ).filter { it.isNotBlank() }.joinToString(" · "),
         if (isSet) "Set" else "Not set",
-        if (isSet) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+        if (isSet) sheetAccent() else MaterialTheme.colorScheme.error,
         onClick = onClick,
     )
 }

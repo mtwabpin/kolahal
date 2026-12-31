@@ -29,6 +29,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
@@ -40,9 +41,14 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.productivity.TodoTags
+import com.mtwabpin.kolahal.ui.theme.rememberLegible
 
 /** The most tags [TagsRow] offers at once: typing narrows them. */
 private const val OFFERED = 8
+
+/** The color of a tag's name on a filled chip, in the highest container color: the theme's second accent, as it reads there. */
+@Composable
+internal fun tagInk(): Color = MaterialTheme.colorScheme.let { rememberLegible(it.surfaceContainerHighest, it.secondary) }
 
 /** What is typed in the field of a [TagsRow] and not entered yet ([typed]), and whether the field shows ([open]). */
 @Stable
@@ -184,7 +190,7 @@ internal fun TagsRow(
                 shapes = InputChipDefaults.shapes(),
                 colors = if (fieldOpen) InputChipDefaults.inputChipColors(
                     containerColor = scheme.surfaceContainerHighest,
-                    labelColor = accent,
+                    labelColor = tagInk(),
                 ) else InputChipDefaults.tonalInputChipColors(),
                 border = if (fieldOpen) null else InputChipDefaults.inputChipBorder(enabled = true, selected = false),
                 modifier = Modifier.testTag("$id-new-tag-$tag"),

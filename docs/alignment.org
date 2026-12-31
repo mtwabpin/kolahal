@@ -53,7 +53,7 @@ Each keeps one of the lines above. Don't write its padding again: a copy is what
 | One button at the foot of a page with a list    | =PageBar(end = …)=                                         | =PageBar=                   |
 | What a bottom bar holds                         | =Modifier.bottomBarRoom()=                                 | =PageBar=                   |
 | A line under a composer's bar, where its words start | =COMPOSER_TEXT_START=                                 | =ComposerBar=               |
-| Words on a row in a grey or red of their own    | =rowWords()=, not the scheme's, which are made for the page | =theme/GuiTheme=            |
+| Words on a row in a grey, red or accent of their own | =rowWords()=, not the scheme's, which are made for the page | =theme/GuiTheme= |
 | What is on another color than the page's (=GuiSheet=, =GuiDialog= and =MenuPopup= have it already) | =OnGround(color)= around it: the scheme's grey and red read there. Read them inside it, not before it | =theme/GuiTheme= |
 
 If none fits, make a shared piece and add it here, then use it in every place built the same way.

@@ -109,6 +109,7 @@ import com.mtwabpin.kolahal.ui.saidBySlider
 import com.mtwabpin.kolahal.ui.saysChoice
 import com.mtwabpin.kolahal.ui.saysValue
 import com.mtwabpin.kolahal.ui.stepsAside
+import com.mtwabpin.kolahal.ui.theme.rowWords
 import com.mtwabpin.kolahal.ui.turned
 import com.mtwabpin.kolahal.ui.theme.segColors
 import com.mtwabpin.kolahal.ui.theme.segShapes
@@ -327,7 +328,7 @@ private fun ParamRow(
                 Text(
                     param.text(value),
                     style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = rowWords().accent,
                     modifier = hold,
                 )
             }
@@ -362,7 +363,7 @@ private fun ParamRow(
                 Text(
                     param.text(value),
                     style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = rowWords().accent,
                     maxLines = 1,
                 )
             },

@@ -349,7 +349,7 @@ internal fun SettingItem(
                             Text(
                                 ChoiceLabels.of(key, current.roundToInt()),
                                 style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.primary,
+                                color = rowWords().accent,
                                 modifier = hold,
                             )
                         },

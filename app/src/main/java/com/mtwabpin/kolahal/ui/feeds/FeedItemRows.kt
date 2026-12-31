@@ -66,6 +66,7 @@ import com.mtwabpin.kolahal.ui.home.detectLineSwipe
 import com.mtwabpin.kolahal.ui.home.markMatches
 import com.mtwabpin.kolahal.ui.largeText
 import com.mtwabpin.kolahal.ui.shrinkAway
+import com.mtwabpin.kolahal.ui.theme.rememberLegible
 import com.mtwabpin.kolahal.ui.theme.rowWords
 import com.mtwabpin.kolahal.ui.theme.segColors
 import com.mtwabpin.kolahal.ui.theme.segShapes
@@ -403,7 +404,7 @@ internal fun ItemDetails(
             maxLines = 1,
         )
         val commentsColor by animateColorAsState(
-            if (read) grey else MaterialTheme.colorScheme.tertiary,
+            if (read) grey else MaterialTheme.colorScheme.let { rememberLegible(it.surfaceContainerHigh, it.tertiary) },
             MaterialTheme.motionScheme.defaultEffectsSpec(),
             label = "comments",
         )

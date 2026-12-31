@@ -143,6 +143,7 @@ import com.mtwabpin.kolahal.ui.settings.openLink
 import com.mtwabpin.kolahal.ui.shrinkAway
 import com.mtwabpin.kolahal.ui.theme.OnGround
 import com.mtwabpin.kolahal.ui.theme.rememberWordsOn
+import com.mtwabpin.kolahal.ui.theme.rowWords
 import com.mtwabpin.kolahal.ui.wordsAtStart
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
 import com.mtwabpin.kolahal.ui.theme.cutoutSafePadding
@@ -656,7 +657,7 @@ private fun KeyEntry(service: Service, onSave: (String) -> Unit) = OnGround(Mate
             )
             // The app's own link to the service's key page: answers never open anything.
             val context = LocalContext.current
-            val link = MaterialTheme.colorScheme.primary
+            val link = rowWords().accent
             Text(
                 remember(service, link) {
                     buildAnnotatedString {

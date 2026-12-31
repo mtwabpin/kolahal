@@ -19,7 +19,6 @@ import androidx.compose.material3.DropdownMenuGroup
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
@@ -325,7 +324,7 @@ private fun RowTime(row: AgendaList.Row, overdue: Boolean = false) {
         row.shownTime,
         color = when {
             overdue -> words.error
-            row.now -> MaterialTheme.colorScheme.primary
+            row.now -> words.accent
             else -> words.grey
         },
         modifier = Modifier.clearAndSetSemantics {},

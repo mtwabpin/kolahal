@@ -69,6 +69,13 @@ internal fun schemeOn(scheme: ColorScheme, ground: Color): ColorScheme {
     else scheme.copy(onSurfaceVariant = words.grey, error = words.error)
 }
 
+/**
+ * [color], one of the theme that [WordsOn] doesn't have, as words in it read on [ground] ([legibleOn]). Worked out again only when
+ * one of the two changes.
+ */
+@Composable
+internal fun rememberLegible(ground: Color, color: Color): Color = remember(ground, color) { legibleOn(ground, color, WORDS_CONTRAST) }
+
 /** How many times the contrast of the grey words a title has at least. */
 private const val OVER_GREY = 1.2f
 

@@ -459,6 +459,6 @@ private fun LazyListScope.apps(
             modifier = Modifier
                 .fillMaxWidth()
                 .testTag("usage-all"),
-        ) { Text(words.all(b), color = MaterialTheme.colorScheme.primary) }
+        ) { Text(words.all(b), color = rowWords().accent) }
     }
 }

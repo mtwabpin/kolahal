@@ -94,17 +94,19 @@ private object AnswerTextComponent : A2uiBasicCatalogV1.Text {
         val type = MaterialTheme.typography
         val colors = MaterialTheme.colorScheme
         // In a card, which is in the rows' color.
-        val quiet = if (LocalCardDepth.current == 1) rowWords().grey else colors.onSurfaceVariant
+        val words = if (LocalCardDepth.current == 1) rowWords() else null
+        val quiet = words?.grey ?: colors.onSurfaceVariant
+        val accent = words?.accent ?: colors.primary
         val (style: TextStyle, heading) = when (variant) {
             A2uiBasicCatalogV1.Text.Variant.H1 -> type.headlineSmall to true
             A2uiBasicCatalogV1.Text.Variant.H2 -> type.titleLarge to true
             A2uiBasicCatalogV1.Text.Variant.H3 -> type.titleLarge to false
-            A2uiBasicCatalogV1.Text.Variant.H4 -> type.titleSmall.copy(color = colors.primary) to true
+            A2uiBasicCatalogV1.Text.Variant.H4 -> type.titleSmall.copy(color = accent) to true
             A2uiBasicCatalogV1.Text.Variant.H5 -> type.labelLarge to true
             A2uiBasicCatalogV1.Text.Variant.Caption -> type.labelMedium.copy(color = quiet) to false
             A2uiBasicCatalogV1.Text.Variant.Body -> type.bodyMedium to false
         }
-        val shown = remember(text, colors.primary) { answerText(text, block = false, code = colors.primary) }
+        val shown = remember(text, accent) { answerText(text, block = false, code = accent) }
         Text(
             shown,
             modifier.then(if (heading) Modifier.semantics { heading() } else Modifier),

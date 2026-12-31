@@ -562,11 +562,10 @@ private fun AccountItem(
     val counter = Totp.counter(now, account.period)
     val code = remember(account, counter) { Totp.code(account, counter * account.period * 1000L) }
     val urgent = TotpText.urgent(now, account.period)
-    val color by animateColorAsState(
-        if (urgent) rowWords().error else MaterialTheme.colorScheme.primary,
-        tick(),
-        label = "totp-urgent",
-    )
+    val words = rowWords()
+    val color by animateColorAsState(if (urgent) words.error else MaterialTheme.colorScheme.primary, tick(), label = "totp-urgent")
+    // The code is words to read; the ring and the bar have the accent as it is.
+    val ink by animateColorAsState(if (urgent) words.error else words.accent, tick(), label = "totp-urgent-code")
     val hidden = hideCodes && !TotpText.revealed(revealedUntil, now)
     val shownCode = ShownCode(hidden, TotpText.spaced(code), TotpText.dots(account.digits))
     // Read only where it is drawn, so its frames redraw the ring or bar and nothing else.
@@ -574,7 +573,7 @@ private fun AccountItem(
     val title = TotpText.title(account)
     val subtitle = TotpText.subtitle(account)
     Box(modifier) {
-        if (style == TotpListStyle.CARDS) CodeCard(account, title, subtitle, shownCode, color, { fraction }, { onTap(code) }, { menu = true })
+        if (style == TotpListStyle.CARDS) CodeCard(account, title, subtitle, shownCode, ink, color, { fraction }, { onTap(code) }, { menu = true })
         else SegmentedListItem(
             onClick = { onTap(code) },
             onLongClick = { menu = true },
@@ -586,7 +585,7 @@ private fun AccountItem(
             },
             trailingContent = {
                 Row(Modifier.onFirstLine(), verticalAlignment = Alignment.CenterVertically) {
-                    CodeText(shownCode, color, codeStyle(MaterialTheme.typography.titleLarge), "totp-code-${account.id}")
+                    CodeText(shownCode, ink, codeStyle(MaterialTheme.typography.titleLarge), "totp-code-${account.id}")
                     Spacer(Modifier.width(12.dp))
                     CountdownRing({ fraction }, color, Modifier.testTag("totp-ring-${account.id}"))
                 }
@@ -608,8 +607,8 @@ private fun AccountItem(
 }
 
 /**
- * The cards style: the names, a bigger code (or its dots, [ShownCode]), and a thin bar along the
- * bottom for the time left, in [color].
+ * The cards style: the names, a bigger code (or its dots, [ShownCode]) in [ink], and a thin bar along
+ * the bottom for the time left, in [color].
  */
 @Composable
 private fun CodeCard(
@@ -617,6 +616,7 @@ private fun CodeCard(
     title: String,
     subtitle: String,
     shownCode: ShownCode,
+    ink: Color,
     color: Color,
     fraction: () -> Float,
     onTap: () -> Unit,
@@ -647,7 +647,7 @@ private fun CodeCard(
             )
             CodeText(
                 shownCode,
-                color,
+                ink,
                 codeStyle(MaterialTheme.typography.displaySmall),
                 "totp-code-${account.id}",
                 Modifier.padding(top = 8.dp),
