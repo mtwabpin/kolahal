@@ -15,7 +15,8 @@
  *   One too heavy for the visitor's device is drawn at fewer pixels.
  * - Controls: its parameters, the theme (every theme in data/themes.json, dark and light), home or the live
  *   wallpaper, the phone's wallpaper behind the log (log.wallpaper), the clock, touches (a click, a tap, Enter),
- *   and more inputs (battery, charging, tilt, the hour and the day).
+ *   and more inputs (battery, charging, tilt, the hour and the day). A drag on the screen turns a shader that declares
+ *   `turn`, and a double click takes it back, as over the whole screen in the app.
  *
  * Wide, the code, the phone and the controls are side by side; narrow, the screen stays at the top while the
  * controls under it are used, then the code.
@@ -979,6 +980,11 @@ const json = JSON.stringify(payload).replace(/</g, '\\u003c');
 	.look .sp-screen:not([role]) {
 		cursor: default;
 	}
+	/* A drag turns it, up and down too, so it doesn't scroll the page. */
+	.sp .sp-screen.turns {
+		cursor: grab;
+		touch-action: pinch-zoom;
+	}
 	.look .sp-status {
 		top: calc(var(--high) * 0.0125);
 		inset-inline: calc(var(--high) * 0.0375);
@@ -1304,6 +1310,8 @@ const json = JSON.stringify(payload).replace(/</g, '\\u003c');
 			battery: 0.64,
 			charging: false,
 			tilt: [0, 0],
+			/** How far a drag turned it (`turn`), in radians. */
+			turn: [0, 0],
 			now: true,
 			hour: 21,
 			day: '',
@@ -1387,6 +1395,7 @@ const json = JSON.stringify(payload).replace(/</g, '\\u003c');
 			values.clear();
 			forceParams = true;
 			state.seconds = 0;
+			state.turn = [0, 0];
 			touch = null;
 			const meta = M.parse(source);
 			if (shared) for (const [k, v] of sampleValues(meta)) values.set(k, v);
@@ -1807,6 +1816,7 @@ const json = JSON.stringify(payload).replace(/</g, '\\u003c');
 			screen.tabIndex = on ? 0 : -1;
 			if (on) screen.setAttribute('role', 'button');
 			else screen.removeAttribute('role');
+			screen.classList.toggle('turns', turnable());
 		}
 		const photoRow = $('[data-photo-row]');
 		const photoBox = $<HTMLInputElement>('[data-photo]');
@@ -2027,6 +2037,7 @@ const json = JSON.stringify(payload).replace(/</g, '\\u003c');
 				touch,
 				pressed,
 				tilt: state.tilt,
+				turn: state.turn,
 				wallpaper: state.on === 'wallpaper',
 				battery: state.battery,
 				charging: state.charging,
@@ -2145,15 +2156,35 @@ const json = JSON.stringify(payload).replace(/</g, '\\u003c');
 			ringTimer = window.setTimeout(() => ring.classList.add('gone'), 300);
 			dirty = true;
 		}
-		/** Whether a touch does something: always in the tool; while looking, for a shader that reads touches. */
-		const touchable = () => !state.look || !!good?.meta.pace.readsTouch;
+		/** Whether a drag turns it: it declares `turn`. */
+		const turnable = () => !!good?.meta.uses('turn');
+		/** Whether a touch does something: for a shader that reads touches, and in the tool for any that a drag doesn't turn. */
+		const touchable = () => !!good?.meta.pace.readsTouch || (!state.look && !turnable());
+		/** The finger or mouse that turns it, and where it was last. */
+		let turner: { id: number; x: number; y: number } | null = null;
 		screen.addEventListener('pointerdown', (e) => {
-			if (!touchable()) return;
+			if (!touchable() && !turnable()) return;
 			screen.setPointerCapture(e.pointerId);
-			touchAt(e.clientX, e.clientY);
+			if (turnable() && !turner) turner = { id: e.pointerId, x: e.clientX, y: e.clientY };
+			if (touchable()) touchAt(e.clientX, e.clientY);
 		});
-		screen.addEventListener('pointerup', release);
-		screen.addEventListener('pointercancel', release);
+		screen.addEventListener('pointermove', (e) => {
+			if (turner?.id !== e.pointerId) return;
+			state.turn = M.turned(state.turn, e.clientX - turner.x, e.clientY - turner.y, Math.max(1, screen.clientWidth));
+			Object.assign(turner, { x: e.clientX, y: e.clientY });
+			dirty = true;
+		});
+		const lifted = (e: PointerEvent) => {
+			if (turner?.id === e.pointerId) turner = null;
+			release();
+		};
+		screen.addEventListener('pointerup', lifted);
+		screen.addEventListener('pointercancel', lifted);
+		screen.addEventListener('dblclick', () => {
+			if (!turnable()) return;
+			state.turn = [0, 0];
+			dirty = true;
+		});
 		screen.addEventListener('keydown', (e) => {
 			if ((e.key === 'Enter' || e.key === ' ') && !e.repeat && touchable()) {
 				e.preventDefault();
@@ -2343,7 +2374,7 @@ const json = JSON.stringify(payload).replace(/</g, '\\u003c');
 		});
 
 		// A finger's swipe over the phone, or beside it, goes on, as on the app's sheet: left to the next one. On a shader that
-		// reads touches the phone is the shader's, and only beside and under it is swiped.
+		// reads touches, or that a drag turns, the phone is the shader's, and only beside and under it is swiped.
 		const view = $('.sp-view');
 		const phone = $('[data-phone]');
 		/** How far a swipe goes, in px. */
@@ -2352,7 +2383,7 @@ const json = JSON.stringify(payload).replace(/</g, '\\u003c');
 		view.addEventListener('pointerdown', (e) => {
 			swipe = null;
 			const at = e.target as Element;
-			if (!state.look || e.pointerType === 'mouse' || !e.isPrimary || at.closest('a, fieldset') || (touchable() && screen.contains(at))) return;
+			if (!state.look || e.pointerType === 'mouse' || !e.isPrimary || at.closest('a, fieldset') || ((touchable() || turnable()) && screen.contains(at))) return;
 			swipe = { id: e.pointerId, x: e.clientX, y: e.clientY, across: false };
 		});
 		view.addEventListener('pointermove', (e) => {

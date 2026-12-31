@@ -47,7 +47,7 @@ export const COLORS = ['bg', 'surface', 'fg', 'dim', 'accent', 'error', 'warn', 
 export const KNOWN = {
 	resolution: [2], cell: [2], grid: [2], origin: [2], time: [1], touch: [2], touchAge: [1], dark: [1],
 	date: [4], tilt: [2], pressed: [1], battery: [1], charging: [1], progress: [1], wallpaper: [1],
-	corner: [1], cutout: [4], seed: [1],
+	corner: [1], cutout: [4], seed: [1], turn: [2],
 	...Object.fromEntries(COLORS.map((c) => [c, [4]])),
 };
 
@@ -345,6 +345,18 @@ export function wallpaperProblem(name, meta) {
 	if (meta.once !== null) return `${name} is a one-off: it plays once`;
 	if (meta.text) return `${name} works on text, and a wallpaper has none`;
 	return null;
+}
+
+// ---- ShaderTurn -----------------------------------------------------------------------------
+
+/** The furthest a finger turns a shader up and down: 80 degrees (ShaderTurn.MOST_Y). */
+const MOST_TURN_Y = (80 * Math.PI) / 180;
+
+/** `turn` after a drag of [dx], [dy] over a surface [width] wide, from [x], [y]: the width is half a turn (ShaderTurn.drag). */
+export function turned([x, y], dx, dy, width) {
+	const whole = 2 * Math.PI;
+	const across = x + (dx / width) * Math.PI;
+	return [across - whole * Math.round(across / whole), clamp(y + (dy / width) * Math.PI, -MOST_TURN_Y, MOST_TURN_Y)];
 }
 
 // ---- ShaderClock ----------------------------------------------------------------------------

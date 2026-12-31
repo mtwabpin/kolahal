@@ -565,7 +565,7 @@ The picture is made again when the size, the theme, a parameter, the photo, the 
 changes. The shader looks the same either way. Kolahal does this on home and the full-screen screens, when:
 
 - The function is `half4 scene(float2 xy)`, and `main` calls it as `scene(xy)`, with its own `xy` unchanged.
-- Neither it nor any function beside `main` reads `content`, `touch`, `touchAge`, `pressed` or `tilt`. `main` can.
+- Neither it nor any function beside `main` reads `content`, `touch`, `touchAge`, `pressed`, `tilt` or `turn`. `main` can.
 - Its colors are from 0 to 1 and premultiplied, as `main`'s are: the picture keeps no others.
 
 Otherwise the shader is drawn whole each time, as without the function.
@@ -590,7 +590,7 @@ Comments at the top say what the shader is. All are optional:
 | `// @version 1.0` | its version |
 | `// @license MIT` | its license |
 | `// @tags glow, retro` | words that find it in Get shaders |
-| `// @requires 0.5.17` | the oldest Kolahal it works with: 1.3.0 for more than 8 [parameters](#parameters), 1.4.0 for a [photo](#a-photo) |
+| `// @requires 0.5.17` | the oldest Kolahal it works with: 1.3.0 for more than 8 [parameters](#parameters), 1.4.0 for a [photo](#a-photo), 1.27.0 for [`turn`](#turning-with-a-finger) |
 | `// @image photo Photo` | a photo the person picks, drawn through `uniform shader photo;`; optional, or `required` at the end. See [A photo](#a-photo) |
 
 ### Parameters
@@ -709,6 +709,7 @@ of another name stays 0. `shader check` lists both.
 | `touchAge` | `float` | seconds since that touch, only in an `@animated` shader. 1000 before the first touch |
 | `pressed` | `float` | 1 while a finger is down on the surface, otherwise 0. A shader that isn't `@animated` is drawn again when it changes |
 | `tilt` | `float2` | how far the phone leans, from about -1 to 1 each way: `x` is positive when the right side is lower, `y` when the bottom edge is. `0, 0` when the phone is level or has no motion sensor. See [Tilt and power](#tilt-and-power) |
+| `turn` | `float2` | how far a finger turned the shader, in radians: `x` around the upright axis, `y` up and down. `0, 0` everywhere but over the whole screen from a plugin's page. See [Turning with a finger](#turning-with-a-finger) |
 | `battery` | `float` | how full the battery is, from 0 to 1 |
 | `charging` | `float` | 1 while the phone is plugged in, otherwise 0 |
 | `corner` | `float` | the radius of the screen's rounded corners, in pixels: the largest, where they differ. 0 when they are square, and where the surface isn't the whole screen, as on a card. Use it to keep what you draw at the edges inside the screen |
@@ -750,6 +751,58 @@ table it isn't drawn at all.
   phone is hard to read, and a tap misses it.
 - Use `tilt` as a place, such as an offset. `time * tilt` jumps when the phone moves.
 - A shader with `tilt` must look right at `0, 0`.
+
+### Turning with a finger
+
+A shader that shows a thing in 3D can be turned with a finger: it declares `uniform float2 turn;`. This works where a plugin's
+page shows the shader on a [card](/scripting/api/#widgets) and a tap opened it over the whole screen.
+
+- A drag over the width of the screen is half a turn. `x` grows as the finger goes to the right, and `y` as it goes down.
+- `x` goes on without an end. It stays between -π and π, so use it in `sin` and `cos`, where the step from one end to the
+  other doesn't show. `y` stops at about 80 degrees each way.
+- Let go, the shader glides to a stop. A double tap takes it back to the start. The arrow keys of a keyboard turn it too.
+- On a page with a previous or a next page, a sideways swipe over the lowest fifth of the screen still turns the page.
+- Everywhere else `turn` is `0, 0`: on home, on the card itself, as the live wallpaper and in a picture. So the shader must look
+  complete at `0, 0`.
+- A shader that isn't `@animated` is drawn only while it turns. **React to touch**, battery saver and
+  [Battery optimization mode](#battery-optimization-mode) don't stop it. With **Remove animations** on it doesn't glide.
+
+This one draws a cube with a light on it:
+
+```glsl
+// @name Cube
+// @description A cube that a finger turns
+// @requires 1.27.0
+
+uniform shader content;
+uniform float2 resolution;
+uniform float2 turn;
+layout(color) uniform half4 accent;
+
+// From the screen to the cube: the turn taken back. At 0, 0 three of its sides show.
+float3 back(float3 v) {
+    float2 s = sin(turn + float2(0.6, 0.5));
+    float2 c = cos(turn + float2(0.6, 0.5));
+    v = float3(v.x, v.y * c.y + v.z * s.y, v.z * c.y - v.y * s.y);
+    return float3(v.x * c.x + v.z * s.x, v.y, v.z * c.x - v.x * s.x);
+}
+
+half4 main(float2 xy) {
+    float2 p = (xy - 0.5 * resolution) / min(resolution.x, resolution.y) * 4.0;
+    float3 way = back(float3(0.0, 0.0, 1.0));             // where the eye looks
+    float3 middle = -back(float3(p, 0.0)) / way;
+    float3 enters = middle - abs(1.0 / way);              // into each pair of sides, and out
+    float3 leaves = middle + abs(1.0 / way);
+    float enter = max(max(enters.x, enters.y), enters.z);
+    if (enter > min(min(leaves.x, leaves.y), leaves.z)) return content.eval(xy);
+    float3 side = -sign(way) * step(float3(enter), enters);
+    float3 light = back(normalize(float3(-0.4, -0.8, -0.5)));
+    return half4(accent.rgb * half(0.35 + 0.65 * max(dot(side, light), 0.0)), 1.0);
+}
+```
+
+A shader with `turn` says `// @requires 1.27.0`. Without that line an older Kolahal takes it as well and shows it at `0, 0`, but a
+finger doesn't turn it.
 
 ### A photo
 

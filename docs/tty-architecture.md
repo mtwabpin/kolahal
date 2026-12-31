@@ -686,8 +686,8 @@ Screens, is the reference).
   return has it. `date` is the minute's start for what is kept still (`ShaderDate.minuteOf`), on a card too.
   The live wallpaper gets the count as `WallpaperState.redraw`. What a still shader is drawn again for
   keeps the moment, so a slider doesn't make the picture jump. No frame loop, touch or sensor runs.
-- *A still scene as a picture*: a still shader, or one kept still, with `half4 scene(float2 xy)` that reads neither `content`, the touch nor
-  the lean is made into two programs (`ShaderScene`, pure): one draws only the scene, into a hardware bitmap as large as
+- *A still scene as a picture*: a still shader, or one kept still, with `half4 scene(float2 xy)` that reads neither `content`, the touch,
+  the lean nor the turn is made into two programs (`ShaderScene`, pure): one draws only the scene, into a hardware bitmap as large as
   the surface; the other is the shader with the scene read from it. `KeepScene` makes the picture 0.3 s after what it
   shows last changed (`SceneKey`), off the main thread; until then, and when anything fails, the whole shader is drawn.
   Only home and the screens do this, each surface with a picture of its own, let go when home stops.
@@ -753,6 +753,7 @@ Another name stays 0 (`shader check` lists those).
 | `touchAge` | `float` | seconds since it in an `@animated` shader, 0 in a still one, 1000 before a touch |
 | `pressed` | `float` | 1 while a finger is down on the surface |
 | `tilt` | `float2` | the phone's lean, about -1 to 1 each way (`ShaderTilt`) |
+| `turn` | `float2` | how far a finger turned it, radians (`ShaderTurn`): x around the upright axis, y up and down. Only in a scene over the whole screen from a plugin's page (`SceneTurn` in `ui/widgets/`), else `0, 0`; `screen.shader-touch` doesn't count |
 | `battery`, `charging` | `float` | 0 to 1, and 1 while plugged in (the header's `DeviceStatus`) |
 | `corner` | `float` | the radius of the screen's rounded corners, px, the largest of the four: on home and a screen `WindowInsets.getRoundedCorner` of the window when the surface is as large as the window (`WindowCorner` in `ui/tty/TtyShader.kt`, read once), else 0 (a small sample); in the live wallpaper `Display.getRoundedCorner`. It draws nothing again |
 | `cutout` | `float4` | the camera's cutout at the top of the screen, px: left, top, right, bottom. On home and a screen `DisplayCutout.getBoundingRectTop` of the window's insets when the surface is as large as the window (`WindowCorner.cutout`, read again when the window's size changes), else 0; in the live wallpaper `Display.getCutout`, read with the surface's size. All 0 with no cutout at the top, as in landscape. It draws nothing again |

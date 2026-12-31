@@ -123,7 +123,7 @@ export const dateOf = (t) => [
 /**
  * The uniforms that a compiled shader declares, as ShaderUniforms.set gives them, for one frame [f]:
  * - `w`, `h`, `scale` (px for one dp), `palette`;
- * - `seconds` (its clock), `touch` ({ x, y, at }: px, and the clock then; or null), `pressed`, `tilt`;
+ * - `seconds` (its clock), `touch` ({ x, y, at }: px, and the clock then; or null), `pressed`, `tilt`, `turn`;
  * - `wallpaper`, `battery` (0 to 1), `charging`, `corner`, `cutout`, `date` (dateOf);
  * - `values` (the parameters set, by name), `photo` (its width and height, or null).
  */
@@ -155,6 +155,7 @@ export function uniformsOf(meta, { slots, count }, f) {
 	put('corner', f.corner ?? 0);
 	if (!meta.declared('cutout')?.color) put('cutout', ...(f.cutout ?? [0, 0, 0, 0]));
 	put('tilt', ...(f.tilt ?? [0, 0]));
+	put('turn', ...(f.turn ?? [0, 0]));
 	put('seed', 0);
 	if (meta.declared('date')?.floats === 4) put('date', ...f.date);
 	if (meta.image) put(meta.image.size, ...(f.photo ?? [0, 0]));

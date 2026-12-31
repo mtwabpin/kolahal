@@ -124,7 +124,7 @@ def page(w, h, colors, text):
 def main(argv):
     src_path, out_path = argv[0], argv[1]
     opt = dict(size='1080x2400', hour=None, dark=False, wallpaper=False, time=12.0, sets={}, text=False,
-               touch=None, theme=None, themes=THEMES_FILE, bench=0, tilt='0,0')
+               touch=None, theme=None, themes=THEMES_FILE, bench=0, tilt='0,0', turn='0,0')
     i = 2
     while i < len(argv):
         a = argv[i]
@@ -151,7 +151,7 @@ def main(argv):
     vals = dict(resolution=(float(w), float(h)), content_size=(float(w), float(h)), time=float(opt['time']),
                 dark=float(dark), wallpaper=1.0 if opt['wallpaper'] else 0.0,
                 touch=(-1.0, -1.0), touchAge=1e6, pressed=0.0, battery=0.8, charging=0.0, progress=0.5,
-                tilt=tuple(float(v) for v in opt['tilt'].split(',')),
+                tilt=tuple(float(v) for v in opt['tilt'].split(',')), turn=tuple(float(v) for v in opt['turn'].split(',')),
                 cell=(w / 48.0, w / 48.0 * 2.13), grid=(48.0, float(int(h / (w / 48.0 * 2.13)))), origin=(0.0, 0.0))
     if opt.get('cell'):
         vals['cell'] = tuple(float(v) for v in opt['cell'].split(','))
