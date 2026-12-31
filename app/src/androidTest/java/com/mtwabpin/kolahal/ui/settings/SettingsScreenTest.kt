@@ -756,6 +756,15 @@ class SettingsScreenTest {
         assertEquals(Links.SOURCE, browser.intents.single().dataString)
     }
 
+    /** About: Privacy policy opens its page on the website. */
+    @Test
+    fun aboutOpensThePrivacyPolicy() = catching(Intent.ACTION_VIEW) { browser ->
+        show(ABOUT_PAGE)
+        compose.onNodeWithText("Privacy policy").performClick()
+        compose.waitUntil(5_000) { browser.intents.isNotEmpty() }
+        assertEquals(Links.PRIVACY, browser.intents.single().dataString)
+    }
+
     /**
      * About: the home app's row says whether Kolahal is it. While it isn't, a tap asks with Android's
      * dialog and, after a "no", opens Android's page for the home app; while it is, the page at once.

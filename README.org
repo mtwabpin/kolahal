@@ -39,7 +39,7 @@ The user guide is at [[https://mtwabpin.github.io/kolahal/][mtwabpin.github.io/k
   [[https://mtwabpin.github.io/kolahal/guides/profiles/][Work profile & private space]]
 - Plugins :: [[https://mtwabpin.github.io/kolahal/scripting/overview/][Overview]] · [[https://mtwabpin.github.io/kolahal/scripting/api/][API reference]] · [[https://mtwabpin.github.io/kolahal/scripting/library/][Kolahal's plugins]] · [[https://mtwabpin.github.io/kolahal/scripting/editor/][Editor]] ·
   [[https://mtwabpin.github.io/kolahal/scripting/examples/][Examples]]
-- Reference :: [[https://mtwabpin.github.io/kolahal/reference/commands/][Commands]] · [[https://mtwabpin.github.io/kolahal/reference/config/][Configuration keys]] · [[https://mtwabpin.github.io/kolahal/reference/privacy/][Privacy & permissions]] ·
+- Reference :: [[https://mtwabpin.github.io/kolahal/reference/commands/][Commands]] · [[https://mtwabpin.github.io/kolahal/reference/config/][Configuration keys]] · [[https://mtwabpin.github.io/kolahal/reference/privacy/][Privacy policy & permissions]] ·
   [[https://mtwabpin.github.io/kolahal/reference/security/][Security]]
 
 * Help

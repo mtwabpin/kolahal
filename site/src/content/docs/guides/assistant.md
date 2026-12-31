@@ -125,4 +125,4 @@ Your questions, the conversation so far and your custom instructions go to the s
 API key. The conversation includes the buttons you tapped in an answer, with what you filled in or chose there. Nothing else from the phone is sent: not the log, notifications, apps, files or anything a plugin wrote.
 
 Each key is kept sealed on the phone, the same way as plugins' secrets, and is sent only to its own service.
-It is never in a backup. See [Privacy & permissions](/reference/privacy/#the-assistant).
+It is never in a backup. See the [privacy policy](/reference/privacy/#the-assistant).

@@ -55,7 +55,7 @@ import com.mtwabpin.kolahal.ui.PageIntro
 import com.mtwabpin.kolahal.ui.WrapRow
 import com.mtwabpin.kolahal.ui.asWideAsShown
 
-// Settings → About: the guide, crash reports and a way to contact the developer.
+// Settings → About: the guide, the privacy policy, crash reports and a way to contact the developer.
 
 /** The page id (in [com.mtwabpin.kolahal.terminal.TerminalViewModel.settingsCategory]) of the crash list. */
 internal const val CRASHES_PAGE = "crashes"
@@ -133,8 +133,8 @@ private class LabNote(val text: String)
 internal const val LAB_NOTE_MS = 2_500L
 
 /**
- * The About page's rows: the guide, the tour, the home app, Discord, the source code, crash
- * reports, email and the version.
+ * The About page's rows: the guide, the tour, the home app, Discord, the source code, the privacy
+ * policy, crash reports, email and the version.
  * - [crashCount]: how many crash reports are kept. Null while they are read.
  * - [isHome]: whether Kolahal is the home app now. [onRefreshIsHome] reads that again.
  * - [canBeHome]: whether this user can make Kolahal its home app. In a work profile, a private space or a clone it
@@ -215,6 +215,13 @@ internal fun LazyListScope.aboutItems(
                 },
                 Action(R.drawable.ic_code, "Source code", "Kolahal on GitHub") {
                     if (!openLink(context, Links.SOURCE)) say("No browser to open ${Links.SOURCE}")
+                },
+                Action(
+                    R.drawable.ic_privacy_tip,
+                    "Privacy policy",
+                    "What stays on your phone, and what each permission is for"
+                ) {
+                    if (!openLink(context, Links.PRIVACY)) say("No browser to open ${Links.PRIVACY}")
                 },
                 Action(
                     R.drawable.ic_bug,

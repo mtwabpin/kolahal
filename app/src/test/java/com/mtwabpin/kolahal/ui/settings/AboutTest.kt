@@ -1,12 +1,14 @@
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
+import com.mtwabpin.kolahal.Links
+import com.mtwabpin.kolahal.sourceFile
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Settings → About: the home app's row. */
+/** Settings → About: the home app's row, and the page that Privacy policy opens. */
 class AboutTest {
     /** Android's dialog is asked only while Kolahal isn't the home app, and only where Android has it. */
     @Test
@@ -28,5 +30,21 @@ class AboutTest {
         assertTrue(homeAppLine(true).endsWith("tap to change"))
         assertTrue(homeAppLine(false).contains("isn't your home app"))
         assertTrue(homeAppLine(false).endsWith("tap to make it"))
+    }
+
+    /**
+     * The website has the page that Privacy policy opens, and the page has what Google Play asks of a policy: the
+     * words in its title, how long things are kept and how to delete them, and how to ask a question.
+     */
+    @Test
+    fun thePrivacyPolicyIsAPageOfTheWebsite() {
+        assertTrue(Links.PRIVACY, Links.PRIVACY.startsWith(Links.GUIDE) && Links.PRIVACY.endsWith("/"))
+        val page = Links.PRIVACY.removePrefix(Links.GUIDE).removeSuffix("/")
+        val lines = sourceFile("../site/src/content/docs/$page.mdx").readLines()
+        val title = lines.first { it.startsWith("title:") }
+        assertTrue(title, title.contains("Privacy policy"))
+        listOf("## How long things are kept, and how to delete them", "## Questions").forEach {
+            assertTrue("the privacy page has no part \"$it\"", it in lines)
+        }
     }
 }

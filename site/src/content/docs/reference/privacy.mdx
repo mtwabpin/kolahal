@@ -1,12 +1,14 @@
 ---
-title: Privacy & permissions
-description: What each permission is for, and what leaves the device.
+title: Privacy policy & permissions
+description: "Kolahal's privacy policy: what stays on your phone, what leaves it, what each permission is for, and how to delete what Kolahal keeps."
 ---
 
 import Downloads from '../../../components/Downloads.astro';
 
-Kolahal has no account, no analytics, no ads and no crash reporting service. A
-[crash report](#crash-reports) stays on your phone until you share it.
+This is the privacy policy of the Kolahal app. **Settings → About → Privacy policy** opens it.
+
+Kolahal has no account, no analytics, no ads and no crash reporting service. It sends nothing about you or your phone to its
+developer. A [crash report](#crash-reports) stays on your phone until you share it.
 
 Kolahal uses these libraries: AndroidX, Jetpack Compose, WorkManager, OkHttp and the two plugin engines (LuaJava and quickjs-kt).
 Your log, settings, plugins, feeds and notifications are stored in the app's private storage on the phone.
@@ -197,6 +199,33 @@ Kolahal writes it only where you choose. A plugin gets the same only
 with `@uses backup` and your approval of **Your full backup** ([Your backup](/scripting/api/#your-backup)), and sends it
 where its code says, so allow that only for a plugin you trust.
 :::
+
+## How long things are kept, and how to delete them
+
+What Kolahal keeps is in its private storage on your phone. Files you save or export, such as backups, are where you put them, and
+files a plugin saves in a folder you picked are there.
+
+| What | How long it is kept | To delete it |
+| --- | --- | --- |
+| Lines in the log, such as notifications, calls and what plugins print | 60 days (`log.keep-days`), and at most the newest 5000 (`log.keep-lines`). Lines you starred stay | **Delete** in the line's menu, `clear` for the lines without a star, or `clear all` for the whole log |
+| Commands you typed | the newest 5000 (`log.keep-lines`), however old they are | **Delete** in the line's menu, or `clear all`. `clear history` only empties what ↑ recalls |
+| Notes, todos and reminders | until you delete them. A reminder that went off is under **Past** | in Notes, Todo and Reminders, or with their commands |
+| Feed items | up to 300 for each feed, and the ones you saved | remove the feed, and **Unsave** the items you saved |
+| Plugins, with their options, secrets and what they stored | until you delete the plugin | **Delete** on the plugin's sheet |
+| Settings, aliases, rules, themes, and shaders with their photos | until you change or delete them | where you set them |
+| Crash reports | the newest 10 | `crashes clear`, or **Settings → About → Crash reports** |
+| Assistant conversations | the newest 50, while **Keep history** is on | **Settings → Assistant → Delete all conversations** |
+| 2FA accounts | until you remove them | **Remove** in the account's menu |
+| How often you open each app and when you last did, and the number of unlocks of each day | until you delete everything | see below |
+| Safety copies of the database | the last two | newer copies replace them, or see below |
+| Automatic backups, if you turn them on | the newest 7 (`backup.keep`) | delete the files in the folder you picked |
+
+To delete everything at once, open Kolahal's page in Android's settings, then **Storage** and **Clear storage** (on some phones
+**Clear data**), or uninstall Kolahal. Files you saved or exported stay: delete them where you put them. A copy made by Android's own
+backup is managed in Android's backup settings.
+
+The developer has no copy of any of this, so there is nothing to ask them to delete. What you asked the Assistant, and what a plugin
+sent to a service, is with that service, under its own terms.
 
 ## Screen recordings
 
@@ -407,6 +436,12 @@ Lab also has four tools without a switch of their own. Each does something only 
 - **Folder access** lists the folders and files you let Kolahal open, what uses each one, and takes the access away.
 - **Tables** shows what Kolahal and your plugins keep in their databases, the log and your lists among it. It only
   reads, and sends nothing. Values that look like keys, tokens or passwords are hidden. **Copy** puts a row on the clipboard.
+
+## Questions
+
+To ask something about this policy or about your data, use **Settings → About → Email us**, or open an
+[issue on GitHub](https://github.com/mtwabpin/kolahal/issues/new/choose), which everyone can read. **Email us** opens a draft in your
+mail app, with Kolahal's version, the Android version and the phone's model under your text. You read it and send it yourself.
 
 ## This website
 
