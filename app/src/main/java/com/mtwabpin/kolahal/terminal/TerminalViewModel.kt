@@ -2614,6 +2614,10 @@ class TerminalViewModel(app: Application) :
             }
             prefs.edit { putBoolean(Stores.INTRO_SHOWN, true) }
             if (firstRun == true) {
+                // The clock starts as the phone's. The tour's Clock row shows it, and changes it.
+                if (config.isDefault(Keys.CLOCK_24H) && android.text.format.DateFormat.is24HourFormat(context)) {
+                    config.set(Keys.CLOCK_24H, "on")
+                }
                 Quietly.storing(context, "Writing the welcome") {
                     logs.add(
                         LogKind.INFO,

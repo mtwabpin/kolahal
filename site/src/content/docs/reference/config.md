@@ -43,7 +43,7 @@ Types:
 | `header.pinned` | bool | `on` | show the [pinned header](/getting-started/basics/#the-pinned-header), the line under the header with what's playing and the plugins you pinned. When off, it takes no room, and the plugins stay pinned |
 | `header.pinned-seconds` | number 2–60 | `5` | how many seconds each item in the pinned header shows before the next one. Not in Settings |
 | `header.pinned-dots` | number 0–10 | `3` | dots at the end of the pinned header that show which item is on the screen, for up to this many items; a tap on them shows the next one. `0`: never. Not in Settings |
-| `clock.24h` | bool | `off` | use 24-hour time in the header and log |
+| `clock.24h` | bool | `off` | use 24-hour time in the header and log. On a phone set to 24 hours, a new installation starts with it on |
 | `agenda.todos` | bool | `on` | show reminders and todos with a due day in the `agenda` command and on the [Agenda screen](/guides/productivity/#agenda-screen), among the calendar's events. On the Agenda screen's menu. An Agenda widget has this choice on its own settings page |
 | `user.name` | text | `kolahal` | your name in `name@device`, in `fetch`. Up to 32 characters, with no spaces or `@` |
 
