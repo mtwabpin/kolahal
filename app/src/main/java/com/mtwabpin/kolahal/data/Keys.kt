@@ -939,7 +939,7 @@ object Keys {
     )
     val IME_SUGGESTIONS = ConfigKey.Bool(
         "keyboard.suggestions", false,
-        "Keyboard suggestions in the prompt.\nOff: no autocorrect, because the prompt is then a password-type field. Some keyboards type only Latin letters there",
+        "Keyboard suggestions in the prompt.\nOff: no autocorrect, because the prompt is then a password-type field. Some keyboards type only Latin letters there, and some have no voice typing.\nWith a screen reader on, it is a text field either way",
     )
 
     val WIDGETS_SHOW = ConfigKey.Bool(

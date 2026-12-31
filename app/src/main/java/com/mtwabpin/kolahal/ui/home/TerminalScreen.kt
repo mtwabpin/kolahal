@@ -584,7 +584,7 @@ fun TerminalScreen(
         }
         // Same prompt.height while typing or not, so the line doesn't jump under the finger when the keyboard opens.
         val height = remember(configVersion) { config[Keys.PROMPT_HEIGHT_TYPING].dp }
-        val imeSuggestions = remember(configVersion) { config[Keys.IME_SUGGESTIONS] }
+        val keyboardOptions = remember(configVersion, screenReader) { promptKeyboard(config[Keys.IME_SUGGESTIONS], screenReader) }
         // gesture.swipe-up and gesture.swipe-down on the prompt line. Set to none, the line has no
         // detector for it, so it cannot misfire.
         val swipeUp: (() -> Unit)? = remember(configVersion) {
@@ -627,7 +627,7 @@ fun TerminalScreen(
                     onValueChange = if (preview?.typing == true) { _ -> } else vm::onInputChange,
                     readOnly = preview?.typing == true,
                     focus = state.focus,
-                    imeSuggestions = imeSuggestions,
+                    keyboardOptions = keyboardOptions,
                     onFocus = { state.promptFocused = it },
                     height = height,
                     keyBarOn = keyBarOn,
@@ -648,7 +648,7 @@ fun TerminalScreen(
                 vm = vm,
                 focus = state.focus,
                 previewText = if (preview?.typing == true) PREVIEW_INPUT else null,
-                imeSuggestions = imeSuggestions,
+                keyboardOptions = keyboardOptions,
                 onFocus = { state.promptFocused = it },
                 height = height,
                 keyBarOn = keyBarOn,

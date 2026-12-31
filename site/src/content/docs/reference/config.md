@@ -230,7 +230,7 @@ Settings → Assistant or on the page, and `config` neither shows nor changes th
 | `keybar.row1` | text | `/,@,\|,=,+,-,*,UP,DOWN` | touch keys, separated by commas: `ESC` `TAB` `UP` `DOWN` `LEFT` `RIGHT` `HOME` `END` `BKSP` `ENTER` `SPACE` `KBD` or any text |
 | `keybar.row2` | text | empty | second key bar row (same format; empty by default) |
 | `keyboard.on-home` | bool | `off` | open the on-screen keyboard every time the home screen appears |
-| `keyboard.suggestions` | bool | `off` | keyboard suggestions in the prompt. When off, the prompt is a password-type field: there is no autocorrect, but some keyboards then type only Latin letters |
+| `keyboard.suggestions` | bool | `off` | keyboard suggestions in the prompt. When off, the prompt is a password-type field: there is no autocorrect, but some keyboards then type only Latin letters, and some have no voice typing. With a screen reader on, it is a text field either way |
 
 ## Text to speech
 

@@ -47,9 +47,6 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.VisualTransformation
@@ -73,6 +70,7 @@ import com.mtwabpin.kolahal.ui.home.ghostAction
 import com.mtwabpin.kolahal.ui.home.ghostSwipe
 import com.mtwabpin.kolahal.ui.home.LongPressLeft
 import com.mtwabpin.kolahal.ui.home.promptDoubleTap
+import com.mtwabpin.kolahal.ui.home.promptKeyboard
 import com.mtwabpin.kolahal.ui.home.promptLongPress
 import com.mtwabpin.kolahal.ui.home.promptSwipes
 import com.mtwabpin.kolahal.ui.noAutofill
@@ -136,7 +134,7 @@ internal fun TtyPrompt(
     onValueChange: (TextFieldValue) -> Unit,
     readOnly: Boolean,
     focus: FocusRequester,
-    imeSuggestions: Boolean,
+    keyboardOptions: KeyboardOptions,
     onFocus: (Boolean) -> Unit,
     height: Dp,
     keyBarOn: Boolean,
@@ -250,7 +248,7 @@ internal fun TtyPrompt(
             onValueChange = onValueChange,
             readOnly = readOnly,
             focus = focus,
-            imeSuggestions = imeSuggestions,
+            keyboardOptions = keyboardOptions,
             onFocus = { focused = it; onFocus(it) },
             keys = keys,
             frame = frame,
@@ -294,7 +292,7 @@ private fun PromptField(
     onValueChange: (TextFieldValue) -> Unit,
     readOnly: Boolean,
     focus: FocusRequester,
-    imeSuggestions: Boolean,
+    keyboardOptions: KeyboardOptions,
     onFocus: (Boolean) -> Unit,
     keys: PromptKeys,
     frame: TtyFrame,
@@ -340,13 +338,7 @@ private fun PromptField(
                     cursorBrush = SolidColor(Color.Transparent),
                     // A secret's field is a password's, for TalkBack and the keyboard too.
                     visualTransformation = if (mask) PasswordVisualTransformation() else VisualTransformation.None,
-                    keyboardOptions = KeyboardOptions(
-                        autoCorrectEnabled = imeSuggestions && !mask,
-                        capitalization = KeyboardCapitalization.None,
-                        // The Password type is the reliable way to turn off the keyboard's corrections and suggestions.
-                        keyboardType = if (imeSuggestions && !mask) KeyboardType.Text else KeyboardType.Password,
-                        imeAction = ImeAction.Go,
-                    ),
+                    keyboardOptions = keyboardOptions,
                     keyboardActions = KeyboardActions(onGo = { keys.onSubmit() }),
                     modifier = Modifier.noAutofill()
                         .layout { measurable, constraints ->
@@ -449,7 +441,8 @@ internal fun TtyField(
             onValueChange = onValueChange,
             readOnly = false,
             focus = focus,
-            imeSuggestions = false,
+            // A password's field, with a screen reader on too.
+            keyboardOptions = promptKeyboard(suggestions = false, screenReader = false),
             onFocus = { focused = it },
             keys = keys,
             frame = frame,

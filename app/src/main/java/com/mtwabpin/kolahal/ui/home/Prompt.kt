@@ -325,6 +325,18 @@ private fun Modifier.room(atStart: Boolean, extra: () -> Int) = layout { measura
 }
 
 /**
+ * What the prompt asks of the on-screen keyboard, in both styles. With no [suggestions] (`keyboard.suggestions`) it is a
+ * password's field: that is the reliable way to turn corrections and suggestions off. But some keyboards have no voice typing
+ * there and don't say the key under the finger, so with a [screenReader] on it is a text field, which asks for no corrections.
+ */
+internal fun promptKeyboard(suggestions: Boolean, screenReader: Boolean) = KeyboardOptions(
+    autoCorrectEnabled = suggestions,
+    capitalization = KeyboardCapitalization.None,
+    keyboardType = if (suggestions || screenReader) KeyboardType.Text else KeyboardType.Password,
+    imeAction = ImeAction.Go,
+)
+
+/**
  * The prompt line: `$ ` (quick actions), the text field, the clear button while there is text, and
  * the key bar toggle. When the line stands where the screen's rounded bottom corners cut it (the
  * keyboard down, the line at the screen's bottom), the `$` and the toggle move in past what the
@@ -338,7 +350,7 @@ internal fun Prompt(
     focus: FocusRequester,
     /** Text shown read-only instead of the typed input. Used when Settings previews home as if typing. */
     previewText: String? = null,
-    imeSuggestions: Boolean,
+    keyboardOptions: KeyboardOptions,
     onFocus: (Boolean) -> Unit,
     height: Dp,
     keyBarOn: Boolean,
@@ -465,13 +477,7 @@ internal fun Prompt(
                 singleLine = true,
                 textStyle = promptStyle,
                 cursorBrush = SolidColor(Term.prompt),
-                keyboardOptions = KeyboardOptions(
-                    autoCorrectEnabled = imeSuggestions,
-                    capitalization = KeyboardCapitalization.None,
-                    // The Password type is the reliable way to turn off IME autocorrect and suggestions.
-                    keyboardType = if (imeSuggestions) KeyboardType.Text else KeyboardType.Password,
-                    imeAction = ImeAction.Go,
-                ),
+                keyboardOptions = keyboardOptions,
                 keyboardActions = KeyboardActions(onGo = { vm.submit() }),
                 onTextLayout = { typedEnd[0] = it.getCursorRect(it.layoutInput.text.length).left },
                 decorationBox = { field -> GhostLine(ghost, pull, promptStyle, { typedEnd[0] }, field) },
