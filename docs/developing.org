@@ -17,6 +17,7 @@ publishing.
 ./gradlew :app:connectedDebugAndroidTest  # on-device: engines, sandbox, :script process, commands, screens
 tools/device-tests.sh                     # the same without the picture tools, on one or two emulators, each running half
 ./gradlew :app:lintRelease                # Android lint
+./gradlew -PnewApiOnly :app:lintRelease   # only calls that Android 9 doesn't have, made without a check of the version
 #+end_src
 
 The on-device tests install the debug build and change its settings: run them on an emulator, never
@@ -59,7 +60,7 @@ Android's summary counts as passed. What each build type leaves out:
   key the bundle stays unsigned. Why there are two keys, and the whole release setup:
   =docs/release/README.org=.
 - GitHub Actions :: =build.yml= runs the unit tests, builds both and runs the Play check on every
-  push that changes the app (once per commit) and on pull requests.
+  push that changes the app (once per commit) and on pull requests, and lint's =NewApi= beside them.
   =release.yml= runs on a version tag (=v0.3.1=): it checks the tag against =versionName=, builds
   and signs, checks the signatures, publishes the GitHub release with =docs/release/notes/0.3.1.md= as its
   notes (the APKs only with =PUBLISH_APKS= on), keeps the Play bundle with the run for Play Console,

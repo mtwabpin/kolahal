@@ -174,6 +174,10 @@ android {
         buildConfig = true
     }
 
+    // -PnewApiOnly: `lintRelease` looks for one thing, a call that minSdk's Android doesn't have with no check of the
+    // version around it. The Build workflow runs it so on every push. Without it, lint by hand looks at everything.
+    if (providers.gradleProperty("newApiOnly").isPresent) lint { checkOnly += "NewApi" }
+
     // Files that the libraries bring and nothing in the app reads.
     packaging {
         resources {

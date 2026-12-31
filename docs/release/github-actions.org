@@ -50,6 +50,12 @@ master often get the same commit, and a release builds it anyway. While such a r
 =once= waits for it (up to 45 minutes); if it fails or is cancelled, this Build builds after all.
 Pull requests and manual runs (=workflow_dispatch=) always build.
 
+Its other job, =older-android=, runs lint with one check alone, =NewApi= (=-PnewApiOnly :app:lintRelease=): a
+call that Android 9 doesn't have, made without a check of the version, fails it. Nothing else finds one, as the
+tests run on newer Androids. It runs each time, also for a commit that a Release run builds. A failed one keeps
+lint's report (=lint-report=, 14 days). A call that is safe for a reason lint can't see takes
+=@ChecksSdkIntAtLeast= or =@RequiresApi= where the reason is, or =@SuppressLint("NewApi")= with a note.
+
 * What a release run does
 
 =release.yml= has four jobs: =release=, then =play=, =fdroid= and =website=, which need only the first, so one

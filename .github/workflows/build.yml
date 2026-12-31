@@ -1,8 +1,9 @@
 name: Build
 
-# Every push and pull request: the unit tests and both builds (the full APK for GitHub and the
-# Google Play bundle). No keys here: the APK is signed with the runner's own debug key and the
-# bundle is left unsigned, so these are for checking, not for installing over a release.
+# Every push and pull request: the unit tests, both builds (the full APK for GitHub and the Google
+# Play bundle), and lint's check for calls that older Androids don't have. No keys here: the APK is
+# signed with the runner's own debug key and the bundle is left unsigned, so these are for checking,
+# not for installing over a release.
 on:
   push:
     branches: ['**']
@@ -138,4 +139,34 @@ jobs:
           path: |
             app/build/outputs/apk/release/app-release.apk
             app/build/outputs/bundle/play/app-play.aab
+          retention-days: 14
+
+  # Whether the app calls something that Android 9, the oldest it runs on (minSdk), doesn't have, with no check of the
+  # version around it. Such a call compiles and passes every test, as those run on a newer Android, and crashes on the
+  # older phone. A job of its own that doesn't wait for [once]: a Release run doesn't ask this.
+  older-android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      # The token isn't saved in .git/config, as in the build above.
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 25
+
+      - uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5.0.2, as above
+
+      - name: No call is newer than Android 9 without a check
+        run: ./gradlew --no-daemon -PnewApiOnly :app:lintRelease
+
+      - name: Keep lint's report
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: lint-report
+          path: app/build/reports/lint-results-release.*
           retention-days: 14
