@@ -495,7 +495,8 @@ Kolahal does, with its parameters, the themes and touches.
 | `template-once` | Burst: a [one-off](#one-off-shaders) with `@once` and `progress`, and the words that play it |
 
 To have an AI assistant write one, type `skill.md shaders` in full and paste the guide it copies into
-the assistant ([more](/scripting/overview/#writing-one-with-an-assistant)).
+the assistant ([more](/scripting/overview/#writing-one-with-an-assistant)). Or describe it on the
+[Shader preview](/tools/shader-preview/) page, which has Claude write it and shows it at once.
 
 Or start from nothing. This one tints the screen with the theme's accent color:
 
