@@ -233,7 +233,7 @@ The old forms `script` and `gui scripts` still work when typed in full.
 | `help learn [next\|list\|<command>]` |  | learn the commands one at a time, each with a line to try. `next` goes on without trying it, `list` shows the ones that are left, and a command's name shows its lesson |
 | `history` | | recent commands (tap one to use it again) |
 | `clear [history\|all]` | `cls` | clear the screen, the ↑ history, or both |
-| `backup [now\|every <daily\|weekly\|off>\|dir]` | | write the [backup file](/guides/backup/#automatic-backups), a zip, to your backup folder now, set automatic backups, or pick the folder |
+| `backup [now\|every <daily\|weekly\|off>\|dir]` | | write the [backup file](/guides/backup/#automatic-backups), a zip, to your backup folder now, set automatic backups, or pick the folder. `backup safety-copy` says of which day the last [safety copy](/guides/backup/#a-safety-copy-on-the-phone) is, and brings it back when the database is damaged |
 | `log only <name\|kind>` / `log all` | | show only the lines of one plugin, feed or app, or of one kind (`commands`, `plugins`, `feeds`, `notifications`, `apps`, `calls`, `reminders`, `links`, `starred`). This lasts until `log all`, ✕, Back or another command |
 | `/<words> @<day\|links>` |  | [search the log by day and kind](/getting-started/basics/#searching-by-day-and-kind): `/parcel @yesterday`, `/@links @fri`, `/@xkcd @12dec` |
 | `fresh` | | show a clean screen now, like `log.fresh`. Nothing is deleted: "▴ N earlier lines" brings it back. Not added to the log |

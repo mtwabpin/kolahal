@@ -118,7 +118,8 @@ Some things can't move between phones, so they are not in the file:
 
 - the folder you picked with `plugin dir` (you must grant this storage permission again)
 - the folder you picked for a plugin's [files](/scripting/api/#files), and the files in it (pick it again on the plugin's sheet)
-- the live ids of home-screen widgets (the widgets are listed, so you can add them again)
+- the live ids of other apps' widgets (the widgets are listed, so you can [add them again](/guides/widgets/#backups)).
+  Kolahal's own widgets and your plugins' come back by themselves
 
 Some things always stay on the phone:
 

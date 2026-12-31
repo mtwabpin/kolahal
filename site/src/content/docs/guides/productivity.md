@@ -455,7 +455,7 @@ Tomorrow · Sun 18 Oct
   "All day" between.
 - Tap an event to open it in your calendar app.
 - The first time, `agenda` prints a line. Tap it to grant the **Calendar** permission. You can
-  also grant it in the [setup checklist](/getting-started/setup/) (**Calendar (agenda)**).
+  also grant it in the [setup checklist](/getting-started/setup/) (**Calendar**).
 - Declined events and hidden calendars are skipped.
 
 ### One day in the agenda
