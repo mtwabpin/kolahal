@@ -797,7 +797,7 @@ object ApiDocs {
             "The battery",
             fields = listOf(
                 f("level", "Percent, or nil/null when unknown"),
-                f("charging", "true while it charges"),
+                f("charging", "true while the phone is plugged in"),
             ),
         ),
         ApiDoc(
