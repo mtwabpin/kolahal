@@ -210,12 +210,12 @@ class WidgetHost private constructor(context: Context) {
     private val _redrawn = MutableStateFlow(0)
 
     /**
-     * Increases when the phone's dark mode or colors change ([redraw]). Each app's widget is drawn
-     * again then: it took its colors from the configuration its view was made in.
+     * Increases when the phone's dark mode, colors or Display size change ([redraw]). Each app's widget is drawn
+     * again then: it took its colors and sizes from the configuration its view was made in.
      */
     val redrawn: StateFlow<Int> = _redrawn.asStateFlow()
 
-    /** Dark mode or the wallpaper's colors changed: every app's widget is made again once. */
+    /** Dark mode, the wallpaper's colors or the Display size changed: every app's widget is made again once. */
     fun redraw() {
         _redrawn.update { it + 1 }
     }

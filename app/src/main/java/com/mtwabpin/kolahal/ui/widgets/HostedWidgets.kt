@@ -183,7 +183,7 @@ internal fun HostedWidget(
         return
     }
     val info = remember(id, providersVersion) { widgets.cachedInfo(id) }
-    // Dark mode or the wallpaper's colors changed: the view is made again, in the new colors.
+    // Dark mode, the wallpaper's colors or the Display size changed: the view is made again, in the new colors and sizes.
     val redrawn by widgets.redrawn.collectAsStateWithLifecycle()
     if (info == null) {
         placeholder(WidgetWords.UNAVAILABLE)

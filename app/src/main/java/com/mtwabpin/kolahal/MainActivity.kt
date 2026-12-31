@@ -402,18 +402,15 @@ class MainActivity : ComponentActivity(), HidesBars {
     /** The configuration home last had, so [onConfigurationChanged] can tell what changed. */
     private var shownConfig: android.content.res.Configuration? = null
 
-    // uiMode and assetsPaths are in configChanges. So a dark mode change, or a new wallpaper's
-    // colors, calls this instead of restarting the activity.
+    // uiMode, assetsPaths and density are in configChanges. So a dark mode change, a new wallpaper's
+    // colors or another Display size calls this instead of restarting the activity.
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
         super.onConfigurationChanged(newConfig)
         applyPhoneColors()
-        // Other apps' widgets took their colors from the configuration their views were made in.
         val changed = shownConfig?.diff(newConfig) ?: 0
         window.barIconsAgain(shownConfig, newConfig, ::lightPage)
         shownConfig = android.content.res.Configuration(newConfig)
-        if (changed and (android.content.pm.ActivityInfo.CONFIG_UI_MODE or CONFIG_ASSETS_PATHS) != 0) WidgetHost.get(
-            this
-        ).redraw()
+        if (remakesAppWidgets(changed)) WidgetHost.get(this).redraw()
     }
 
     /**
@@ -528,6 +525,14 @@ private fun HomePager(
  */
 internal fun isHomePress(focused: Boolean, broughtToFront: Boolean, stopped: Boolean, ownWindowOpen: Boolean): Boolean =
     !broughtToFront && (focused || ownWindowOpen && !stopped)
+
+/**
+ * Whether other apps' widgets are made again after the [changed] parts of the configuration (ActivityInfo's `CONFIG_`
+ * values). Their views took their colors, and the sizes of their text and pictures, from the configuration they were
+ * made in. Not for a rotation: it would make all of them again each time, and few have another layout for it.
+ */
+internal fun remakesAppWidgets(changed: Int): Boolean = changed and
+    (android.content.pm.ActivityInfo.CONFIG_UI_MODE or CONFIG_ASSETS_PATHS or android.content.pm.ActivityInfo.CONFIG_DENSITY) != 0
 
 /**
  * The place home's pager opens on. [keptId] is the page it showed last ([TerminalViewModel.homePageShown]),
