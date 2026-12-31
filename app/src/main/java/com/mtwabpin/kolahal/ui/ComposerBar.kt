@@ -196,6 +196,7 @@ internal fun RowScope.ComposerSearch(
         shape = TextFieldDefaults.roundedShape,
         colors = fieldColors().inComposer(),
         modifier = Modifier.noAutofill()
+            .fieldName(placeholder, filled = state.text.isNotEmpty())
             .weight(1f)
             .then(if (focus != null) Modifier.focusRequester(focus) else Modifier)
             .testTag(tag),

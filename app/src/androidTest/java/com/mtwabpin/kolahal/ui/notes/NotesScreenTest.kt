@@ -207,7 +207,7 @@ class NotesScreenTest {
         compose.waitFor("only the notes with milk") { compose.onAllNodesWithTextCount("$MARK books") == 0 }
 
         compose.onNodeWithText("$MARK buy milk").performClick()
-        compose.waitForNode(hasContentDescription("Note"))
+        compose.waitForNode(hasTestTag("note-body"))
         compose.waitForIdle()
         back()
         waitForList()
@@ -221,7 +221,7 @@ class NotesScreenTest {
     fun aNewNoteIsSavedWhenTypedAndLeft() {
         show()
         newNote()
-        compose.waitForNode(hasContentDescription("Title"))
+        compose.waitForNode(hasTestTag("note-title"))
         compose.onNodeWithTag("note-title").performTextInput("$MARK trip")
         compose.onNodeWithTag("note-body").performTextInput("passport\ntickets")
         back()
@@ -242,7 +242,7 @@ class NotesScreenTest {
     fun aNoteThatCantBeStoredStaysInTheEditor() {
         show()
         newNote()
-        compose.waitForNode(hasContentDescription("Title"))
+        compose.waitForNode(hasTestTag("note-title"))
         val typed = "$MARK trip"
         storageFull(app, "notes", MARK) {
             compose.onNodeWithTag("note-title").performTextInput(typed)
@@ -253,7 +253,7 @@ class NotesScreenTest {
             compose.waitFor("the editor is open again") {
                 vm.actions.draft.value.let { it != null && it === draft && it.title.text.toString() == typed }
             }
-            compose.waitForNode(hasContentDescription("Title"))
+            compose.waitForNode(hasTestTag("note-title"))
             assertTrue(mine().isEmpty())
         }
         back()
@@ -268,7 +268,7 @@ class NotesScreenTest {
         show()
         compose.waitForText("$MARK books")
         compose.onNodeWithText("$MARK books").performClick()
-        compose.waitForNode(hasContentDescription("Note"))
+        compose.waitForNode(hasTestTag("note-body"))
         storageFull(app, "notes", MARK) {
             compose.onNodeWithTag("note-body").performTextInput("The Dispossessed")
             compose.waitForText("Couldn't save the note\nThe phone's storage is full")
@@ -283,7 +283,7 @@ class NotesScreenTest {
         val before = store.all().size
         show()
         newNote()
-        compose.waitForNode(hasContentDescription("Title"))
+        compose.waitForNode(hasTestTag("note-title"))
         back()
         waitForList()
         Thread.sleep(1_000)
@@ -298,7 +298,7 @@ class NotesScreenTest {
         show()
         compose.waitForText("$MARK old one")
         compose.onNodeWithText("$MARK old one").performClick()
-        compose.waitForNode(hasContentDescription("Note"))
+        compose.waitForNode(hasTestTag("note-body"))
         compose.onNodeWithTag("note-body").performTextReplacement("first words, and more")
         // Saved as it is typed, before the editor closes.
         waitUntil("saved while typed") { store.byId(old)?.text == "$MARK old one\nfirst words, and more" }
@@ -332,7 +332,7 @@ class NotesScreenTest {
         show()
         compose.waitForText("$MARK emptied")
         compose.onNodeWithText("$MARK emptied").performClick()
-        compose.waitForNode(hasContentDescription("Title"))
+        compose.waitForNode(hasTestTag("note-title"))
         compose.onNodeWithTag("note-title").performTextReplacement("")
         compose.onNodeWithTag("note-body").performTextReplacement("")
         back()
@@ -352,7 +352,7 @@ class NotesScreenTest {
         show()
         waitForList()
         instrumentation.runOnMainSync { vm.actions.openById(id) }
-        compose.waitForNode(hasText("$MARK by id") and hasContentDescription("Title"))
+        compose.waitForNode(hasText("$MARK by id") and hasTestTag("note-title"))
         assertEquals(id, vm.actions.draft.value?.start?.id)
         store.remove(id)
         back()
@@ -378,7 +378,7 @@ class NotesScreenTest {
         show()
         compose.waitForText("$MARK links")
         compose.onNodeWithText("$MARK links").performClick()
-        compose.waitForNode(hasContentDescription("Note"))
+        compose.waitForNode(hasTestTag("note-body"))
         val field = compose.onNodeWithTag("note-body")
         field.performClick()
         fun button() = compose.onAllNodesWithTag("note-open-link").fetchSemanticsNodes()
@@ -431,7 +431,7 @@ class NotesScreenTest {
         val title = text.substringBefore('\n')
         compose.waitForText(title)
         compose.onNodeWithText(title).performClick()
-        compose.waitForNode(hasContentDescription("Note"))
+        compose.waitForNode(hasTestTag("note-body"))
         return id
     }
 

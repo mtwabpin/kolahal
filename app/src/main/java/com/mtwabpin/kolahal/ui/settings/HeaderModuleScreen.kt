@@ -66,6 +66,7 @@ import com.mtwabpin.kolahal.ui.LIST_TOP
 import com.mtwabpin.kolahal.ui.PageBack
 import com.mtwabpin.kolahal.ui.closeOut
 import com.mtwabpin.kolahal.ui.fieldColors
+import com.mtwabpin.kolahal.ui.fieldName
 import com.mtwabpin.kolahal.ui.home.HeaderMonitor
 import com.mtwabpin.kolahal.ui.noAutofill
 import com.mtwabpin.kolahal.ui.openIn
@@ -513,6 +514,7 @@ private fun OptionField(vm: TerminalViewModel, key: ConfigKey<String>, version: 
         ),
         keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
         modifier = modifier.noAutofill()
+            .fieldName(SettingTitles[key.key] ?: key.key)
             .fillMaxWidth()
             .testTag("field ${key.key}"),
     )

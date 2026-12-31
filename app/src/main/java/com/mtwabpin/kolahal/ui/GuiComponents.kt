@@ -1120,9 +1120,9 @@ internal fun Modifier.announced(): Modifier = semantics { liveRegion = LiveRegio
 
 /**
  * On a text field that shows no label: a screen reader says [name] with what is typed. A contentDescription would be read in
- * place of the text, letter by letter too.
+ * place of the text, letter by letter too. [filled]: for a field whose placeholder says the same while it is empty.
  */
-internal fun Modifier.fieldName(name: String): Modifier = semantics { hintText = name }
+internal fun Modifier.fieldName(name: String, filled: Boolean = true): Modifier = semantics { if (filled) hintText = name }
 
 /**
  * On a name or a value beside a slider that says both ([saysValue]): a screen reader passes it by, so each is heard once.
@@ -1353,7 +1353,7 @@ internal fun SearchField(
         },
         keyboardOptions = keyboardOptions,
         keyboardActions = keyboardActions,
-        modifier = modifier.noAutofill(),
+        modifier = modifier.noAutofill().fieldName(placeholder, filled = query.isNotEmpty()),
     )
 }
 

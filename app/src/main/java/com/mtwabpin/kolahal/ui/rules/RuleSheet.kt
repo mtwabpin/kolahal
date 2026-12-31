@@ -38,7 +38,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
@@ -77,6 +76,7 @@ import com.mtwabpin.kolahal.ui.TimePickDialog
 import com.mtwabpin.kolahal.ui.WrapRow
 import com.mtwabpin.kolahal.ui.announced
 import com.mtwabpin.kolahal.ui.fieldColors
+import com.mtwabpin.kolahal.ui.fieldName
 import com.mtwabpin.kolahal.ui.forms.AppPicker
 import com.mtwabpin.kolahal.ui.home.AppIcon
 import com.mtwabpin.kolahal.ui.home.NotificationAccessDialog
@@ -305,7 +305,7 @@ private fun DoPart(draft: RuleDraft, apps: List<AppEntry>, problem: String?, onC
             modifier = Modifier
                 .noAutofill()
                 .fillMaxWidth()
-                .semantics { contentDescription = "Command" }
+                .fieldName("Command")
                 .testTag("rule-run"),
         )
         WrapRow {

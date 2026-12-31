@@ -78,11 +78,12 @@ class ScreenReaderTest {
         // Every field has noAutofill() ([NoAutofillTest]). Without it, the name stands in a comment.
         val fields = (calls("BasicTextField") + calls("TextField")).filter { "noAutofill()" in it.arguments }
         assertTrue("few fields found: ${fields.size}", fields.size >= 30)
-        val name = Regex("""\blabel =|\bplaceholder =|\.fieldName\(|\bcontentDescription =""")
+        val name = Regex("""\blabel =|\bplaceholder =|\.fieldName\(""")
         val silent = fields.filterNot { name.containsMatchIn(it.arguments) }
-            // The one field of a dialog whose title names it.
-            .filterNot { it.at.startsWith("TypeValueDialog.kt:") }
         assertEquals("add fieldName(name)", emptyList<String>(), silent.map { it.at })
+        // It is read in place of what is typed.
+        val described = fields.filter { "contentDescription =" in it.arguments.substringAfter("modifier =") }
+        assertEquals("use fieldName(name), not contentDescription", emptyList<String>(), described.map { it.at })
     }
 
     /** A sheet's title is a heading, as [SheetTitle] is: any other text of a title's size says so itself. */

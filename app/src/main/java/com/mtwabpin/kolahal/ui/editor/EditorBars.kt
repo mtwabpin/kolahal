@@ -383,7 +383,7 @@ private fun BarField(
         },
         modifier = modifier.noAutofill()
             // While it is empty, the placeholder says it.
-            .then(if (value.text.isEmpty()) Modifier else Modifier.fieldName(placeholder))
+            .fieldName(placeholder, filled = value.text.isNotEmpty())
             .onPreviewKeyEvent(onKey),
     )
 }

@@ -130,6 +130,7 @@ import com.mtwabpin.kolahal.ui.closeOut
 import com.mtwabpin.kolahal.ui.composerTextPadding
 import com.mtwabpin.kolahal.ui.fadeSwap
 import com.mtwabpin.kolahal.ui.fieldColors
+import com.mtwabpin.kolahal.ui.fieldName
 import com.mtwabpin.kolahal.ui.growIn
 import com.mtwabpin.kolahal.ui.inComposer
 import com.mtwabpin.kolahal.ui.noAutofill
@@ -725,7 +726,8 @@ private fun AskBar(busy: Boolean, keyed: Boolean, onStop: () -> Unit, onFocus: (
             shape = TextFieldDefaults.roundedShape,
             colors = fieldColors().inComposer(),
             contentPadding = composerTextPadding(chip = false),
-            modifier = Modifier.noAutofill().weight(1f).onFocusChanged { onFocus(it.isFocused) }.testTag("assistant-ask"),
+            modifier = Modifier.noAutofill().fieldName("Ask", filled = field.text.isNotEmpty()).weight(1f)
+                .onFocusChanged { onFocus(it.isFocused) }.testTag("assistant-ask"),
         )
         // Ask and Stop cross-fade in one place.
         AnimatedContent(targetState = busy, transitionSpec = fadeSwap(), label = "ask or stop") { waiting ->

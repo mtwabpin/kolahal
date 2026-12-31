@@ -75,6 +75,7 @@ import com.mtwabpin.kolahal.productivity.NoteLists
 import com.mtwabpin.kolahal.ui.Labeled
 import com.mtwabpin.kolahal.ui.fadeSwap
 import com.mtwabpin.kolahal.ui.fieldColors
+import com.mtwabpin.kolahal.ui.fieldName
 import com.mtwabpin.kolahal.ui.noAutofill
 import com.mtwabpin.kolahal.ui.theme.navigationBarScrim
 import kotlin.math.roundToInt
@@ -133,7 +134,7 @@ internal fun NoteBody(
             modifier = Modifier.noAutofill()
                 .fillMaxSize()
                 .onFocusChanged { onFocus(it.isFocused) }
-                .semantics { contentDescription = "Note" }
+                .fieldName("Note")
                 .testTag("note-body"),
         )
         if (boxes.isNotEmpty()) ChecklistBoxes(

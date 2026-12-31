@@ -73,6 +73,7 @@ import com.mtwabpin.kolahal.ui.SwitchRow
 import com.mtwabpin.kolahal.ui.WrapRow
 import com.mtwabpin.kolahal.ui.announced
 import com.mtwabpin.kolahal.ui.fieldColors
+import com.mtwabpin.kolahal.ui.fieldName
 import com.mtwabpin.kolahal.ui.noAutofill
 import com.mtwabpin.kolahal.ui.onFirstLine
 import com.mtwabpin.kolahal.ui.produceIo
@@ -401,6 +402,7 @@ internal fun SecretDialog(
                         )
                     },
                     modifier = Modifier.noAutofill()
+                        .fieldName("Value", filled = value.isNotEmpty())
                         .fillMaxWidth()
                         .testTag("secret-value"),
                 )
@@ -494,6 +496,7 @@ internal fun OptionDialog(
                         singleLine = true,
                         placeholder = { if (fallback.isNotEmpty()) Text(fallback) },
                         modifier = Modifier.noAutofill()
+                            .fieldName("Value")
                             .fillMaxWidth()
                             .testTag("option-value"),
                     )

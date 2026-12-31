@@ -94,6 +94,7 @@ internal fun <T : Any> TypeValueDialog(
                     ),
                     keyboardActions = KeyboardActions(onDone = { applyTyped() }),
                     modifier = Modifier.noAutofill()
+                        .fieldName(title)
                         .fillMaxWidth()
                         .focusRequester(focus)
                         // Enter on a keyboard that sends keys rather than Done.

@@ -109,6 +109,7 @@ import com.mtwabpin.kolahal.terminal.TodoViewModel
 import com.mtwabpin.kolahal.ui.CommandScreen
 import com.mtwabpin.kolahal.ui.EmptyPage
 import com.mtwabpin.kolahal.ui.EmptyPicture
+import com.mtwabpin.kolahal.ui.fieldName
 import com.mtwabpin.kolahal.ui.onHandle
 import com.mtwabpin.kolahal.ui.pageSides
 import com.mtwabpin.kolahal.ui.rememberStartPress
@@ -463,7 +464,7 @@ private fun TodoList(vm: TodoViewModel, snackbar: SnackbarHostState, onClose: ()
                                 }
                                 .onFocusChanged { fieldFocused = it.isFocused }
                                 .focusRequester(addFocus)
-                                .semantics { contentDescription = "Add a todo" }
+                                .fieldName("Add a todo")
                                 .testTag("todo-add"),
                         )
                         // Add, as Enter does: dimmed and off while there is nothing to add.

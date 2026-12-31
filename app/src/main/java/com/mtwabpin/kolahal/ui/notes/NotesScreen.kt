@@ -53,8 +53,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -85,6 +83,7 @@ import com.mtwabpin.kolahal.ui.PageWay
 import com.mtwabpin.kolahal.ui.SearchField
 import com.mtwabpin.kolahal.ui.clearOfSides
 import com.mtwabpin.kolahal.ui.fieldColors
+import com.mtwabpin.kolahal.ui.fieldName
 import com.mtwabpin.kolahal.ui.home.rememberToday
 import com.mtwabpin.kolahal.ui.noAutofill
 import com.mtwabpin.kolahal.ui.noMatchText
@@ -493,7 +492,7 @@ private fun NoteEditor(draft: NoteActions.Draft, actions: NoteActions, snackbar:
                     .fillMaxWidth()
                     .focusRequester(titleFocus)
                     .onFocusChanged { inTitle = it.isFocused }
-                    .semantics { contentDescription = "Title" }
+                    .fieldName("Title")
                     .testTag("note-title"),
             )
             NoteBody(
