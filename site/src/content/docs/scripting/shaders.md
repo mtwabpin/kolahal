@@ -368,6 +368,10 @@ There are three ways to add one, all under **Shaders → Add shader**:
   in its `shaders` folder. [`plugin import`](/scripting/overview/#moving-plugins) reads it as well.
 - **Start from a template.** A short shader to edit, with comments. See [Writing one](#writing-one).
 
+To add code you copied, such as a shader made on the [Shader preview](/tools/shader-preview/), start from the template
+**Empty**. Tap the shader it makes, `my-empty.agsl`, then **Edit**. Select all of its code, paste yours over it and tap
+**Save**. The shader stays `my-empty.agsl`, and the list shows the `@name` of your code under that.
+
 Your shaders are listed under **Shaders → Your shaders**, and are part of the
 [backup file](/guides/backup/).
 
