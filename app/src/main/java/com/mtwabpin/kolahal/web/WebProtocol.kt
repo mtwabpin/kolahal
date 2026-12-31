@@ -13,7 +13,7 @@ import android.os.RemoteException
 internal object WebProtocol {
     // From home.
 
-    /** Show the page: its [PLUGIN], [FILE] or [HTML], [DATA], [CSS] and [DARK], in a surface of [WIDTH] by [HEIGHT] pixels ([TOKEN], [DISPLAY]), its texts at [FONT_SCALE]. A page that is open already comes back as it was. */
+    /** Show the page: its [PLUGIN], [FILE] or [HTML], [DATA], [CSS] and [DARK], in a surface of [WIDTH] by [HEIGHT] pixels ([TOKEN], [DISPLAY]), its texts at [FONT_SCALE]. A page that is open already comes back as it was, and gets the data and the CSS that changed meanwhile. */
     const val OPEN = 1
     const val SIZE = 2
 
@@ -33,6 +33,9 @@ internal object WebProtocol {
     /** The card was scrolled off the screen: the page rests, and its surface keeps the picture. [WAKE] as it comes back. */
     const val REST = 8
     const val WAKE = 9
+
+    /** A web card may come soon: load WebView meanwhile. It is no card's, so nothing answers it. */
+    const val WARM = 10
 
     // From the service.
 
@@ -54,7 +57,7 @@ internal object WebProtocol {
     /** The page's first error ([TEXT]), for the log. */
     const val ERROR = 16
 
-    /** The page was stopped: its renderer crashed, hung or was closed. */
+    /** The page was stopped: its renderer crashed or hung, or it sent too much, or its file isn't there. With [AGAIN] another page brought that about, and this one may load again at once. */
     const val STOPPED = 17
 
     /** This phone can't show web cards: never, or not now, as while its WebView is being updated ([LASTS]). */
@@ -81,6 +84,7 @@ internal object WebProtocol {
     const val URL = "url"
     const val TEXT = "text"
     const val LASTS = "lasts"
+    const val AGAIN = "again"
 
     /** Sends [what] to [to], with what [fill] puts in. False when the other side is gone. */
     fun send(to: Messenger, what: Int, from: Messenger? = null, fill: Bundle.() -> Unit = {}): Boolean = try {

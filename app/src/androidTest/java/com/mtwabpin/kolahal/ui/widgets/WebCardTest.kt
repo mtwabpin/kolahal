@@ -7,12 +7,16 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.graphics.Color
 import android.os.Build
+import android.os.Process
+import android.view.SurfaceView
+import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -20,6 +24,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -31,6 +36,7 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
+import androidx.core.view.children
 import androidx.lifecycle.Lifecycle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -39,11 +45,13 @@ import com.mtwabpin.kolahal.LogLinesSince
 import com.mtwabpin.kolahal.data.LogRepository
 import com.mtwabpin.kolahal.eventually
 import com.mtwabpin.kolahal.script.PluginPack
+import com.mtwabpin.kolahal.stays
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
 import com.mtwabpin.kolahal.ui.theme.KolahalTheme
 import com.mtwabpin.kolahal.waitFor
 import com.mtwabpin.kolahal.web.WebCardService
 import com.mtwabpin.kolahal.web.WebGate
+import com.mtwabpin.kolahal.web.WebHold
 import com.mtwabpin.kolahal.web.WebPage
 import com.mtwabpin.kolahal.widgets.WidgetBase
 import com.mtwabpin.kolahal.widgets.WidgetSpec
@@ -51,6 +59,7 @@ import com.mtwabpin.kolahal.widgets.WidgetTap
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Before
@@ -101,6 +110,7 @@ class WebCardTest {
 
     @After
     fun tearDown() {
+        compose.runOnUiThread { WebHold.longestMs = WebHold.LONGEST_MS }
         tcp.close()
         udp.close()
         for (name in listOf(PLUGIN, OTHER)) PluginPack.delete(compose.activity, name)
@@ -616,12 +626,59 @@ class WebCardTest {
         assertTrue("$lines", lines.none { "stopped unexpectedly" in it.text })
     }
 
-    /** A page that never says how tall it is never shows, nor does one whose WebView hangs as it starts: the card gives up, and the process is ended. */
+    /** A page that never says how tall it is never shows: the card gives up. Another plugin's page beside it stays as it was. */
     @Test
     fun aPageThatNeverShowsIsStopped() {
-        show("<script>JSON.stringify=()=>''</script>")
+        showCards(mapOf(OTHER to PAGE, PLUGIN to web("<script>JSON.stringify=()=>''</script>")))
+        tapUntilTaller(OTHER, 0)
+        val first = process()
         waitForStop(30_000)
-        assertTrue("its process goes on", eventually(2_000) { !running() })
+        assertEquals(WebArea.State.STOPPED, stateOf(PLUGIN))
+        stays("the other page went along") { stateOf(OTHER) == WebArea.State.SHOWN && heightOf(OTHER) == 101 && process() == first }
+    }
+
+    /** Its plugin was deleted, say. The card says so at once, and another plugin's page beside it stays as it was. */
+    @Test
+    fun aPageWithoutItsFileIsStoppedAtOnce() {
+        showCards(mapOf(OTHER to PAGE))
+        tapUntilTaller(OTHER, 0)
+        val first = process()
+        compose.runOnUiThread { cards = cards + (PLUGIN to WidgetSpec.Web(WidgetBase(), "words", file = "gone.html")) }
+        // Much sooner than a page that never says its height.
+        waitForStop(10_000)
+        assertEquals(WebArea.State.STOPPED, stateOf(PLUGIN))
+        stays("the other page went along") { stateOf(OTHER) == WebArea.State.SHOWN && heightOf(OTHER) == 101 && process() == first }
+    }
+
+    /** Its card left the screen, and it hangs the renderer that both have. The page in front did nothing: it loads again by itself. */
+    @Test
+    fun aBusyPageThatWasLeftStopsNoOther() {
+        showCards(mapOf(PLUGIN to web("<script>document.body.style.height='100px';document.addEventListener('visibilitychange',()=>{if(document.hidden)for(;;);})</script>"), OTHER to PAGE))
+        tapUntilTaller(OTHER, 1)
+        fun surfaces(of: View): List<SurfaceView> = if (of is SurfaceView) listOf(of) else (of as? ViewGroup)?.children?.flatMap(::surfaces)?.toList().orEmpty()
+        val surface = compose.runOnUiThread { surfaces(compose.activity.window.decorView).first() }
+        compose.runOnUiThread { surface.visibility = View.INVISIBLE }
+        waitForReload(OTHER)
+        assertEquals("the busy page was kept", WebArea.State.LOADING, stateOf(PLUGIN))
+        compose.runOnUiThread { surface.visibility = View.VISIBLE }
+        waitForReload(PLUGIN)
+    }
+
+    /** Both are on the screen, and one hangs after a tap. It alone says that it stopped. */
+    @Test
+    fun aBusyPageStopsAloneBesideAnother() {
+        showCards(mapOf(
+            PLUGIN to web("<script>let on=0;document.body.style.height='100px';kolahal.ondata=()=>{on=1;document.body.style.height='102px'};" +
+                    "addEventListener('click',()=>{if(on)for(;;);document.body.style.height='101px'})</script>"),
+            OTHER to PAGE,
+        ))
+        tapUntilTaller(PLUGIN, 0)
+        tapUntilTaller(OTHER, 1)
+        compose.runOnUiThread { areas.getValue(PLUGIN).give("true") }
+        compose.waitFor("the data never came") { heightOf(PLUGIN) == 102 }
+        tap(0)
+        waitForReload(OTHER)
+        assertEquals(WebArea.State.STOPPED, stateOf(PLUGIN))
     }
 
     /** The `:web` process, or null when it isn't there. */
@@ -682,18 +739,6 @@ class WebCardTest {
         assertTrue("its process goes on", eventually(1_500) { !running() })
     }
 
-    /** Its sound too, which a page that only rests plays on: the process is gone, and starts again as the card comes back. */
-    @Test
-    fun itEndsSoonAfterItsCardLeavesTheScreen() {
-        show("<script>document.body.style.height='300px'</script>")
-        waitForHeight(300)
-        assertTrue(running())
-        compose.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
-        assertTrue("its process goes on", eventually(8_000) { !running() })
-        compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
-        compose.waitFor("it never came back", 20_000) { state() == WebArea.State.SHOWN }
-    }
-
     @Test
     fun aPageThatFloodsIsStopped() {
         show("<script>document.body.style.height='300px';setTimeout(()=>setInterval(()=>{for(let i=0;i<50;i++)kolahal.run('a')},10),500)</script>")
@@ -723,9 +768,235 @@ class WebCardTest {
         assertTrue(lines().single().text, "nope is not defined" in lines().single().text)
     }
 
+    // ---- away and back -------------------------------------------------------------------------
+
+    private val areas = HashMap<String, WebArea>()
+
+    /** The cards on the screen, one under the other, as in split screen, by their plugin. */
+    private var cards by mutableStateOf(emptyMap<String, WidgetSpec.Web>())
+
+    private fun showCards(all: Map<String, WidgetSpec.Web>) {
+        cards = all
+        compose.setContent {
+            KolahalTheme {
+                GuiTheme {
+                    Column(Modifier.width(360.dp)) {
+                        for ((name, each) in cards) {
+                            val own = rememberWebArea(each, name) { taps += it }
+                            SideEffect { areas[name] = own }
+                            CompositionLocalProvider(LocalOnPage provides true, LocalWebArea provides own) {
+                                WidgetCard(title = "", height = own.heightDp.dp, spec = each, note = null, description = "words")
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /** A card of each of [plugins] at once with [PAGE], each tapped. */
+    private fun showEach(plugins: List<String>) {
+        showCards(plugins.associateWith { PAGE })
+        compose.waitFor("not every page came", 30_000) { plugins.all { heightOf(it) == 100 && stateOf(it) == WebArea.State.SHOWN } }
+        for ((i, name) in plugins.withIndex()) tapUntilTaller(name, i)
+    }
+
+    private fun tap(card: Int) =
+        compose.onAllNodes(hasTestTag(WEB_TAG), useUnmergedTree = true)[card].performTouchInput { click(Offset(60f, 60f)) }
+
+    /** Waits for the page of [plugin], the [card]th, and taps it until it is 101 dp tall. */
+    private fun tapUntilTaller(plugin: String, card: Int) {
+        compose.waitFor("$plugin never came", 30_000) { heightOf(plugin) == 100 && stateOf(plugin) == WebArea.State.SHOWN }
+        assertTrue("$plugin takes no taps", eventually(10_000) {
+            tap(card)
+            eventually(500) { heightOf(plugin) == 101 }
+        })
+    }
+
+    /** Waits until the page of [plugin] shows as it was before any tap. Its card never says that it stopped. */
+    private fun waitForReload(plugin: String) = compose.waitFor("$plugin never loaded again", 30_000) {
+        assertNotEquals("$plugin says that it stopped", WebArea.State.STOPPED, stateOf(plugin))
+        stateOf(plugin) == WebArea.State.SHOWN && heightOf(plugin) == 100
+    }
+
+    private fun heightOf(plugin: String) = compose.runOnUiThread { areas.getValue(plugin).heightDp }
+    private fun stateOf(plugin: String) = compose.runOnUiThread { areas.getValue(plugin).state }
+    private fun level() = compose.runOnUiThread { WebHold.level }
+
+    /** Another app comes in front, for long enough that the pages count as away. */
+    private fun goAway() {
+        compose.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
+        // The time until then, and the process's own after a page that was closed.
+        assertTrue("its process is still held as one in front", eventually(15_000) { level() == WebHold.Level.AWAY })
+    }
+
+    private fun comeBack() {
+        compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+    }
+
+    /** Waits until the page shows again, which it does without Load again. */
+    private fun waitForReturn(dp: Int) = page("it never came back", 20_000) {
+        assertNotEquals("the card says that the page stopped", WebArea.State.STOPPED, state())
+        state() == WebArea.State.SHOWN && height() == dp
+    }
+
+    /** It keeps what its code has, and what the plugin gave it meanwhile comes once: the last of it. */
+    @Test
+    fun aPageAwayComesBackAsItWas() {
+        show(
+            "<script>let taps=0,given=0;document.body.style.height='300px';addEventListener('click',()=>{taps=10;document.body.style.height='301px'});" +
+                    "kolahal.ondata=d=>{given++;document.body.style.height=(d.h+taps+given)+'px'}</script>",
+            data = """{"h":200}""",
+        )
+        waitForHeight(300)
+        assertTrue("the page takes no taps", eventually(10_000) {
+            touch()
+            eventually(500) { height() == 301 }
+        })
+        goAway()
+        assertEquals(WebArea.State.SHOWN, state())
+        for (h in listOf(400, 500)) compose.runOnUiThread {
+            spec = spec.copy(data = """{"h":$h}""")
+            // The card itself may be drawn only as it comes back.
+            area.give(spec.data)
+        }
+        comeBack()
+        // 500, 10 for the tap from before, and 1 for the one time it was given data.
+        waitForReturn(511)
+        stays("the data came again") { height() == 511 }
+    }
+
+    /** Each has its own state, and its own touches. */
+    @Test
+    fun twoPluginsPagesRunSideBySide() {
+        showEach(listOf(PLUGIN, OTHER))
+        stays("one stopped the other") { listOf(PLUGIN, OTHER).all { stateOf(it) == WebArea.State.SHOWN && heightOf(it) == 101 } }
+        goAway()
+        comeBack()
+        compose.waitFor("they never came back", 20_000) { compose.runOnUiThread { areas.values.all { it.placed } } }
+        for (name in listOf(PLUGIN, OTHER)) assertEquals("$name was loaded again", 101, heightOf(name))
+    }
+
+    /** Three pages stay while they are away. A fourth takes the place of the one away longest, which loads again. */
+    @Test
+    fun theFourthPageAwayIsClosed() {
+        val all = listOf(PLUGIN, OTHER, "zz-web-3", "zz-web-4")
+        showEach(all)
+        goAway()
+        val closed = all.filter { stateOf(it) == WebArea.State.LOADING }
+        assertEquals("$closed", 1, closed.size)
+        comeBack()
+        compose.waitFor("it never loaded again", 20_000) { stateOf(closed.single()) == WebArea.State.SHOWN && heightOf(closed.single()) == 100 }
+        for (name in all - closed.toSet()) assertEquals("$name was loaded again", 101, heightOf(name))
+    }
+
+    /** The time is over: the page closes, its process ends, and it loads again as its card comes back. */
+    @Test
+    fun aPageAwayTooLongIsClosed() {
+        compose.runOnUiThread { WebHold.longestMs = 500 }
+        show("<script>document.body.style.height='300px'</script>")
+        waitForHeight(300)
+        assertTrue(running())
+        compose.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
+        assertTrue("its process goes on", eventually(15_000) { !running() })
+        assertEquals(WebArea.State.LOADING, state())
+        comeBack()
+        waitForReturn(300)
+    }
+
+    /** The phone slept: the time is over by the clock, and nothing ran to close the page. It isn't shown again as it was. */
+    @Test
+    fun aPageThatIsTooOldAsItComesBackLoadsAgain() {
+        showEach(listOf(PLUGIN))
+        goAway()
+        assertEquals(WebArea.State.SHOWN, stateOf(PLUGIN))
+        compose.runOnUiThread { WebHold.longestMs = 0 }
+        comeBack()
+        waitForReload(PLUGIN)
+    }
+
+    /** Android took the memory: nothing starts the process again until the card comes back, and then the page loads again. */
+    @Test
+    fun aProcessThatEndedWhileAwayStartsAgain() {
+        showEach(listOf(PLUGIN))
+        area = areas.getValue(PLUGIN)
+        goAway()
+        Process.killProcess(process()!!)
+        assertTrue("home holds on to a process that ended", eventually { level() == WebHold.Level.NONE })
+        stays("it started again for nothing") { !running() }
+        comeBack()
+        waitForReturn(100)
+    }
+
+    /** As it comes back, before home has heard of it. */
+    @Test
+    fun aProcessThatEndsAsTheCardComesBackStartsAgain() {
+        showEach(listOf(PLUGIN))
+        area = areas.getValue(PLUGIN)
+        goAway()
+        Process.killProcess(process()!!)
+        comeBack()
+        waitForReturn(100)
+    }
+
+    /** A page that is busy as it is hidden isn't kept. It loads again as its card comes back. */
+    @Test
+    fun aPageThatIsBusyAsItGoesIsClosed() {
+        show("<script>document.body.style.height='300px';document.addEventListener('visibilitychange',()=>{if(document.hidden)for(;;);})</script>")
+        waitForHeight(300)
+        compose.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
+        assertTrue("it goes on", eventually(20_000) { state() == WebArea.State.LOADING })
+        comeBack()
+        waitForReturn(300)
+    }
+
+    /** Its sound stops as it goes, and plays on as it comes back: 302 says that it stopped in between. */
+    @Test
+    fun itsSoundStopsWhileItIsAway() {
+        show(
+            "<script>document.body.style.height='300px';let c,was=0;addEventListener('click',()=>{if(c)return;c=new AudioContext();" +
+                    "c.onstatechange=()=>{if(c.state==='suspended')was=1;if(c.state==='running')document.body.style.height=was?'302px':'301px'}})</script>"
+        )
+        waitForHeight(300)
+        assumeTrue("this phone plays no sound", eventually(10_000) {
+            touch()
+            eventually(1_000) { height() == 301 }
+        })
+        goAway()
+        comeBack()
+        waitForReturn(302)
+    }
+
+    // ---- before the first page -----------------------------------------------------------------
+
+    /** The process starts with the plugin's run, and the card that comes finds it. */
+    @Test
+    fun aCardFindsTheProcessThatStartedForIt() {
+        assertTrue("one from before is still there", eventually(15_000) { !running() })
+        compose.runOnUiThread { WebHold.warm(compose.activity) }
+        assertTrue("it never started", eventually { running() })
+        val first = process()
+        show("<script>document.body.style.height='300px'</script>")
+        waitForHeight(300)
+        assertEquals(first, process())
+    }
+
+    @Test
+    fun itEndsWhenNoCardComes() {
+        compose.runOnUiThread { WebHold.warm(compose.activity) }
+        assertTrue("it never started", eventually { running() })
+        assertTrue("it goes on", eventually(15_000) { !running() })
+        assertEquals(WebHold.Level.NONE, level())
+    }
+
     private companion object {
         const val PLUGIN = "zz-web"
         const val OTHER = "zz-web-other"
+
+        private fun web(html: String) = WidgetSpec.Web(WidgetBase(), "words", html = "<style>body{padding:0}</style><body>$html")
+
+        /** A page 100 dp tall, and 101 after a tap. */
+        val PAGE = web("<script>document.body.style.height='100px';addEventListener('click',()=>{document.body.style.height='101px'})</script>")
 
         /** A page 1,400 dp tall, and 1,401 after a tap. */
         const val TAPPED = "<script>document.body.style.height='1100px';addEventListener('click',()=>{document.body.style.height='1101px'})</script>"

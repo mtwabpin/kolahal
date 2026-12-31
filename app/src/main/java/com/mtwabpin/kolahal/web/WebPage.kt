@@ -13,7 +13,7 @@ import java.util.BitSet
  *   ([WebCardService]). It is http and not https, as a page that isn't secure has no service workers, clipboard,
  *   camera, microphone, location, sensors or notifications to ask for.
  * - [HEADERS] let it load its own files alone. `sandbox` gives it an origin of its own that nothing shares, so it has no
- *   storage and no cookies, and opens no window, form, dialog or download.
+ *   storage and no cookies, and opens no window, form, dialog or download. So two plugins' pages can't reach each other either.
  */
 internal object WebPage {
     private const val HOST = "plugin.invalid"
@@ -93,8 +93,8 @@ internal object WebPage {
     /**
      * The code before the page's own: `kolahal`, the page's height as it changes, and which way a drag under the finger is
      * the page's ([WebSaid.Hold]). What it sends is checked as it comes ([WebSaid.read]), as the page can send the same.
-     * The rest is for a page that means well: a link opens outside whatever its target, and a field that needs a
-     * keyboard or a list to pick from, which a card doesn't have, does nothing.
+     * The rest is for a page that means well: its sound stops while it is hidden, a link opens outside
+     * whatever its target, and a field that needs a keyboard or a list to pick from, which a card doesn't have, does nothing.
      */
     private fun script(data: String?): String = """
         (()=>{
@@ -128,6 +128,12 @@ internal object WebPage {
         near(e,'a[target]')?.removeAttribute('target');
         if(near(e,'select,textarea,input:not([type=range],[type=checkbox],[type=radio],[type=button])'))e.preventDefault()},true);
         document.execCommand=()=>false;
+        const sounds=new Set(),held=new Set();
+        for(const n of ['AudioContext','webkitAudioContext']){const A=window[n];
+        if(A)window[n]=class extends A{constructor(...a){super(...a);sounds.add(this)}}}
+        document.addEventListener('visibilitychange',()=>{
+        if(document.hidden)sounds.forEach(s=>{if(s.state==='running'){held.add(s);s.suspend()}else if(s.state==='closed')sounds.delete(s)});
+        else{held.forEach(s=>{if(s.state!=='closed')s.resume()});held.clear()}});
         })()
     """.trimIndent()
 

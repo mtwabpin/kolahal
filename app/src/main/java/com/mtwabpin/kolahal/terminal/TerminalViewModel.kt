@@ -61,6 +61,7 @@ import com.mtwabpin.kolahal.terminal.commands.failedLine
 import com.mtwabpin.kolahal.terminal.commands.reason
 import com.mtwabpin.kolahal.timeToAct
 import com.mtwabpin.kolahal.unlock.UnlockCounter
+import com.mtwabpin.kolahal.web.WebHold
 import java.time.LocalDateTime
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.Dispatchers
@@ -2019,6 +2020,7 @@ class TerminalViewModel(app: Application) :
 
         // The run already wrote the line to the log: the page only shows it.
         override fun say(script: String, text: String) = pluginWindows.say(script, Notice(text, ++noticeSeq))
+        override fun webSoon() = WebHold.warm(context)
     })
 
     override fun openPluginPage(script: String, args: String) = pluginPages.open(script, args)

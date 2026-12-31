@@ -63,15 +63,32 @@ import java.io.ByteArrayInputStream
  * - Home draws the page's surface in its card, and hands the touches in it over ([WebProtocol]). A crash here takes a card
  *   along, not home. A page can bring one about at will: a text of hundreds of MB in its console is one before any code
  *   here sees it. So the process ends without a word ([com.mtwabpin.kolahal.CrashReports.install]).
- * The process starts with the first web card that shows and ends with the last ([onDestroy]), or a few seconds after it, as
- * home lets go of it: WebView never leaves the memory of a process it was in. A page's own process, the renderer, never
- * outlives the last page ([Page.close]).
+ * The process starts with the first web card that shows, or a moment before it ([WebProtocol.WARM]), and ends as home lets go
+ * of it ([WebHold]): WebView never leaves the memory of a process it was in. A page's own process, the renderer, never outlives
+ * the last page ([Page.close]).
+ *
+ * Pages of several plugins may be open at once, side by side or one in front and others away. Each has an origin of its own
+ * ([WebPage.HEADERS]), so by the web's rules none can reach another. But they share one renderer: WebView has one for the
+ * whole process. So a page that hangs it, crashes it or fills its memory takes all the others along. Those on the screen then
+ * say so, and those away load again as they come back. After a hang only the busy page says so, and the others load again at
+ * once ([Page.hung]).
+ *
+ * A page that isn't in view, scrolled away or with another app or plugin in front, stays as it was and rests ([Page.rest]):
+ * - It is hidden to its own code, and draws no frames. Its sound stops ([WebPage]).
+ * - While no page shows, no timer runs in any.
+ * - One that is busy for [HANG_MS] as it goes, or as it is hidden, isn't kept: the renderer is ended, as for a page that hangs.
+ * - What is left: while another page shows, the timers of one that rests go on, as WebView stops them only for all pages at
+ *   once. And a page that means to can go on in other ways: by messages to itself, or with sound from a frame's code. All of
+ *   it ends as home closes the page, or as Android ends the process.
  */
 class WebCardService : Service() {
     private val main = Handler(Looper.getMainLooper())
 
     /** The open pages, by the binder of home's card. */
     private val pages = HashMap<IBinder, Page>()
+
+    /** A page closed, and the renderer has answered nothing since: code of that page's may still be busy in it. */
+    private var left = false
 
     /** This phone can never show a page. */
     private var never = false
@@ -91,6 +108,7 @@ class WebCardService : Service() {
 
     @RequiresApi(30)
     private fun heard(msg: Message) {
+        if (msg.what == WebProtocol.WARM) return warm()
         val home = msg.replyTo ?: return
         val data = msg.data
         val page = pages[home.binder]
@@ -113,18 +131,28 @@ class WebCardService : Service() {
 
     @RequiresApi(30)
     private fun open(home: Messenger, ask: Bundle, open: Page?) {
+        // Before the page wakes and is seen.
+        open?.catchUp(ask)
         val page = open ?: run {
-            val plugin = ask.getString(WebProtocol.PLUGIN).orEmpty()
-            // One plugin's pages at a time: two never share a renderer while both run.
-            pages.values.filter { it.plugin != plugin }.forEach { it.stopped() }
-            val new = Page.make(this, home, plugin, ask)
+            val new = Page.make(this, home, ask.getString(WebProtocol.PLUGIN).orEmpty(), ask)
             if (new == null) {
                 WebProtocol.send(home, WebProtocol.ABSENT) { putBoolean(WebProtocol.LASTS, never) }
                 return
             }
             new.also { pages[home.binder] = it }
         }
-        page.show(ask)
+        page.show(ask, back = open != null)
+    }
+
+    /**
+     * Loads WebView before the first page asks for it, which takes a slow phone a while. As [Page.make] does it, and in
+     * the same order: the check for the internet comes first. A card that comes meanwhile waits for it, as it would without.
+     */
+    @RequiresApi(30)
+    private fun warm() {
+        if (pages.isNotEmpty()) return
+        // A phone that can't is told so when it asks for a page.
+        runCatching { if (Page.ready(this)) CookieManager.getInstance().setAcceptCookie(false) }
     }
 
     /** One open page, for one card of home's. */
@@ -132,7 +160,7 @@ class WebCardService : Service() {
     private class Page(
         private val service: WebCardService,
         private val home: Messenger,
-        val plugin: String,
+        private val plugin: String,
         private val ask: Bundle,
         private val web: TouchedWebView,
     ) {
@@ -145,11 +173,18 @@ class WebCardService : Service() {
 
         @Volatile
         private var data = ask.getString(WebProtocol.DATA)
+
+        /** The CSS and the data that the page was loaded with. */
+        @Volatile
+        private var loadedWith: Pair<String, String?>? = null
         private var host: SurfaceControlViewHost? = null
         private var port: WebMessagePort? = null
         private var shown = false
         private var closed = false
         private var erred = false
+
+        /** Hidden to its own code. */
+        private var hidden = false
 
         /** The page began to load, and has no port yet. */
         private var loading = false
@@ -161,25 +196,60 @@ class WebCardService : Service() {
             tall = null
         }
 
+        /** When its own code last had something to do, as far as this knows. */
+        private var ranAt = SystemClock.uptimeMillis()
+
+        /** Another page hung the renderer ([hung]). */
+        private var spared = false
+
         /** A question to the page is out: a page that is busy for [HANG_MS] doesn't answer, and is stopped. */
         private var asked = false
         private val watch: Runnable = object : Runnable {
             override fun run() {
                 if (asked) {
-                    // Every page here shares the renderer, so they all stop ([PageClient.onRenderProcessGone]).
-                    web.webViewRenderProcess?.terminate()
+                    hung()
                     return
                 }
                 asked = true
+                val knew = hidden
                 web.evaluateJavascript("0") {
                     asked = false
-                    if (!shown && !closed) sleep()
+                    service.left = false
+                    if (!shown && !closed) if (knew) sleep() else hideFromIt()
                 }
                 main.postDelayed(this, HANG_MS)
             }
         }
 
-        fun show(ask: Bundle) {
+        /**
+         * The renderer doesn't answer. Every page here shares it, so none does, whoever is busy, and they all end with it
+         * ([PageClient.onRenderProcessGone]). The one held to be busy, in this order:
+         * - One that was closed and may have left code running.
+         * - One whose card left the screen and that hasn't answered since. If it was another, that one hangs again, and is alone then.
+         * - The one whose code last had something to do.
+         */
+        private fun hung() {
+            val all = service.pages.values
+            // Another page's watch found it a moment ago.
+            if (all.none { it.spared }) {
+                val busy = if (service.left) null else all.firstOrNull { it.host == null && it.asked } ?: all.maxByOrNull { it.ranAt }
+                all.forEach { it.spared = it !== busy }
+                service.left = false
+            }
+            web.webViewRenderProcess?.terminate()
+        }
+
+        /** A page that rests isn't busy, and is hidden to its own code. It is asked once more, as that code runs when it hears so. */
+        private fun hideFromIt() {
+            hidden = true
+            ranAt = SystemClock.uptimeMillis()
+            web.onPause()
+            main.removeCallbacks(watch)
+            main.postDelayed(watch, HIDDEN_MS)
+        }
+
+        /** Shows the page in the card's surface. One that comes [back] is shown once what changed meanwhile is in its picture. */
+        fun show(ask: Bundle, back: Boolean) {
             val display = service.getSystemService(DisplayManager::class.java).getDisplay(ask.getInt(WebProtocol.DISPLAY)) ?: return stopped()
             host?.release()
             // A WebView can go to another window: the page is as it was.
@@ -189,7 +259,29 @@ class WebCardService : Service() {
             made.setView(frame, ask.getInt(WebProtocol.WIDTH).coerceAtLeast(1), ask.getInt(WebProtocol.HEIGHT).coerceAtLeast(1))
             host = made
             wake()
-            if (!WebProtocol.send(home, WebProtocol.SHOWN) { putParcelable(WebProtocol.SURFACE, made.surfacePackage) }) close()
+            var told = false
+            fun tell() {
+                if (told || closed || host !== made) return
+                told = true
+                if (!WebProtocol.send(home, WebProtocol.SHOWN) { putParcelable(WebProtocol.SURFACE, made.surfacePackage) }) close()
+            }
+            if (!back) return tell()
+            // Asked first, so that the page has read what it was given before its picture is waited for.
+            web.evaluateJavascript("0") {
+                if (!closed) web.postVisualStateCallback(0, object : WebView.VisualStateCallback() {
+                    override fun onComplete(requestId: Long) = tell()
+                })
+            }
+            // A page that isn't in view may draw nothing.
+            main.postDelayed({ tell() }, PICTURE_MS)
+        }
+
+        /** What changed while the page was away, and only that. */
+        fun catchUp(ask: Bundle) {
+            val css = ask.getString(WebProtocol.CSS).orEmpty()
+            if (css != this.css) theme(css)
+            val data = ask.getString(WebProtocol.DATA)
+            if (data != this.data) give(data)
         }
 
         fun size(width: Int, height: Int) {
@@ -197,6 +289,7 @@ class WebCardService : Service() {
         }
 
         fun touch(event: MotionEvent) {
+            ranAt = SystemClock.uptimeMillis()
             if (event.actionMasked == MotionEvent.ACTION_UP) gate.touched(SystemClock.uptimeMillis())
             web.dispatchTouchEvent(event)
             event.recycle()
@@ -204,6 +297,7 @@ class WebCardService : Service() {
 
         fun give(json: String?) {
             data = json
+            ranAt = SystemClock.uptimeMillis()
             gate.fresh()
             port?.postMessage(WebMessage("{\"data\":${WebPage.quoted(json ?: "null")}}"))
         }
@@ -224,12 +318,16 @@ class WebCardService : Service() {
         fun wake() {
             if (host == null) return
             shown = true
+            hidden = false
             web.resumeTimers()
             web.onResume()
             again()
         }
 
-        /** Its card isn't in view: the page is hidden to its own code, which stops once it answers that it isn't busy ([sleep]). */
+        /**
+         * Its card isn't in view. Once the page answers that it isn't busy it is hidden to its own code ([hideFromIt]), and once
+         * it answers again it stops ([sleep]).
+         */
         fun rest() {
             shown = false
             main.removeCallbacks(watch)
@@ -239,7 +337,6 @@ class WebCardService : Service() {
 
         private fun sleep() {
             main.removeCallbacks(watch)
-            web.onPause()
             // For every WebView of the process.
             if (service.pages.values.none { it.shown }) web.pauseTimers()
         }
@@ -257,19 +354,27 @@ class WebCardService : Service() {
             main.removeCallbacks(watch)
             main.removeCallbacks(tell)
             service.pages.remove(home.binder)
+            service.left = true
             port?.close()
             host?.release()
             (web.parent as? ViewGroup)?.removeView(web)
             val renderer = web.webViewRenderProcess
             web.destroy()
-            // This process can stay for the next page. Code of this one's that is still busy, in a loop say, ends here.
-            main.postDelayed({ if (service.pages.isEmpty()) renderer?.terminate() }, LEFT_MS)
+            // Code of this page's that is still busy, in a loop say, ends here: with the renderer, which the process may outlive.
+            // With other pages in it, one of them is asked whether it still answers. One that shows is asked all the time.
+            main.postDelayed({
+                val others = service.pages.values
+                if (others.isEmpty()) {
+                    renderer?.terminate()
+                    service.left = false
+                } else if (others.none { it.shown }) others.first().rest()
+            }, LEFT_MS)
         }
 
         fun stopped() {
             if (closed) return
             close()
-            WebProtocol.send(home, WebProtocol.STOPPED)
+            WebProtocol.send(home, WebProtocol.STOPPED) { putBoolean(WebProtocol.AGAIN, spared) }
         }
 
         fun load() = web.loadUrl(WebPage.ROOT)
@@ -279,7 +384,9 @@ class WebCardService : Service() {
             val first = ask.getString(WebProtocol.FILE)
             val text = if (name.isEmpty()) {
                 val html = if (first != null) PluginPack.web(service, plugin, first) else ask.getString(WebProtocol.HTML)
-                html?.let { WebPage.of(it, css, data) }
+                val with = css to data
+                loadedWith = with
+                html?.let { WebPage.of(it, with.first, with.second) }
             } else PluginPack.web(service, plugin, name)
             return text?.let { WebResourceResponse(WebPage.type(name), "utf-8", 200, "OK", WebPage.HEADERS, ByteArrayInputStream(it.toByteArray())) }
         }
@@ -294,11 +401,16 @@ class WebCardService : Service() {
             }, main)
             // To the page's own frame alone. Its origin has no name to give here.
             web.postWebMessage(WebMessage("", arrayOf(its)), Uri.parse("*"))
+            // What came while it loaded.
+            val with = loadedWith ?: return
+            if (with.first != css) theme(css)
+            if (with.second != data) give(data)
         }
 
         private fun said(message: WebMessage?) {
             if (closed) return
             val now = SystemClock.uptimeMillis()
+            ranAt = now
             if (gate.floods(now)) return stopped()
             when (val said = WebSaid.read(runCatching { message?.data }.getOrNull())) {
                 is WebSaid.Run -> if (gate.spend(now)) WebProtocol.send(home, WebProtocol.RUN) { putString(WebProtocol.ARGS, said.args) }
@@ -330,7 +442,10 @@ class WebCardService : Service() {
             /** Everything the page asks for: its own files, or an empty answer. Never null, which would ask the network. */
             override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest): WebResourceResponse {
                 val name = WebPage.fileOf(request.url.toString())
-                return name?.let(::answer)
+                val found = name?.let(::answer)
+                // The page's own file is gone, with its plugin or in an update. Without it there is nothing that says a height.
+                if (found == null && name == "" && request.isForMainFrame) main.post { stopped() }
+                return found
                     ?: WebResourceResponse("text/plain", "utf-8", 403, "Not here", WebPage.HEADERS, ByteArrayInputStream(ByteArray(0)))
             }
 
@@ -351,6 +466,7 @@ class WebCardService : Service() {
                     return
                 }
                 loading = true
+                ranAt = SystemClock.uptimeMillis()
                 if (!closed && shown) again()
             }
 
@@ -362,6 +478,8 @@ class WebCardService : Service() {
 
             override fun onRenderProcessGone(view: WebView?, detail: RenderProcessGoneDetail?): Boolean {
                 stopped()
+                // The next page has another one.
+                service.left = false
                 return true
             }
         }
@@ -390,14 +508,19 @@ class WebCardService : Service() {
         }
 
         companion object {
+            /** Whether this process may make a WebView: Android refuses it the internet, and the phone has a WebView. */
+            fun ready(service: WebCardService): Boolean {
+                if (!offline()) service.never = true
+                if (service.never) return false
+                // Its own folder: no other process of Kolahal's has a WebView, and this keeps it so.
+                runCatching { WebView.setDataDirectorySuffix("plugin") }
+                return WebView.getCurrentWebViewPackage() != null
+            }
+
             /** A page for [ask], loading; null where this phone can't show one safely, now or ever ([never]). */
             fun make(service: WebCardService, home: Messenger, plugin: String, ask: Bundle): Page? {
-                if (!offline()) service.never = true
-                if (service.never) return null
                 return try {
-                    // Its own folder: no other process of Kolahal's has a WebView, and this keeps it so.
-                    runCatching { WebView.setDataDirectorySuffix("plugin") }
-                    if (WebView.getCurrentWebViewPackage() == null) return null
+                    if (!ready(service)) return null
                     val theme =
                         if (ask.getBoolean(WebProtocol.DARK)) android.R.style.Theme_DeviceDefault else android.R.style.Theme_DeviceDefault_Light
                     // On the display it is shown on: a plugin's pictures are drawn on one with another density than the phone's.
@@ -487,6 +610,12 @@ class WebCardService : Service() {
     companion object {
         /** A page that doesn't answer for this long is stopped, while it shows and as it goes off the screen. */
         private const val HANG_MS = 5_000L
+
+        /** How long after a page was hidden it is asked whether it is busy with that. */
+        private const val HIDDEN_MS = 500L
+
+        /** How long a page that comes back is waited for at most, until its picture has what changed. */
+        private const val PICTURE_MS = 300L
 
         /** How long after the last page closed its renderer is ended, when it didn't end with the page. */
         private const val LEFT_MS = 100L

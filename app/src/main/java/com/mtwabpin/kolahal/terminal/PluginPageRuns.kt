@@ -6,6 +6,7 @@ import android.os.SystemClock
 import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogKind
 import com.mtwabpin.kolahal.data.LogRepository
+import com.mtwabpin.kolahal.data.Script
 import com.mtwabpin.kolahal.data.ScriptRepository
 import com.mtwabpin.kolahal.script.FormRequest
 import com.mtwabpin.kolahal.script.FormRuns
@@ -107,6 +108,9 @@ class PluginPageRuns(
          * line that a run of its page already wrote to the log.
          */
         fun say(script: String, text: String)
+
+        /** A page that may have a web card is about to load: what such a card needs starts now. */
+        fun webSoon()
     }
 
     private val scripts = ScriptRepository.get(context)
@@ -166,6 +170,15 @@ class PluginPageRuns(
         ready -= script
         show(PluginPageState(script, args, page = null, busy = true, widget = widget))
         started(script, id)
+        host.io { warm(scripts.byName(script)) }
+    }
+
+    /**
+     * [s] is about to run for a page that is still loading. When it brings web files (`@web`), the page likely has a web
+     * card, whose process then starts beside the run and not after it.
+     */
+    private fun warm(s: Script?) {
+        if (s != null && s.enabled && ScriptMeta.web(s.code).isNotEmpty()) host.onMain { host.webSoon() }
     }
 
     /**
@@ -374,7 +387,10 @@ class PluginPageRuns(
      */
     fun formSaved(request: FormRequest, id: String) {
         if (!request.onPage) return
-        host.onMain { if (!request.toPage || !over(request.script, request.args, id)) started(request.script, id) }
+        host.onMain {
+            if (!request.toPage || !over(request.script, request.args, id)) started(request.script, id)
+            else host.io { warm(scripts.byName(request.script)) }
+        }
     }
 
     /**
@@ -429,11 +445,15 @@ class PluginPageRuns(
      * Runs [script] with [args], as a run that may open its page. With [pageLine] and no [args], it
      * runs with its `@page` line's words, as `gui <plugin>` does. Its end comes with [id].
      */
-    private fun run(script: String, args: String, event: Map<String, Any?>?, id: String, pageLine: Boolean = false) = host.io {
-        var why: String? = null
-        val s = PluginTaps.startable(scripts, logs, script) { why = it } ?: return@io notRun(script, listOfNotNull(why), id)
-        val words = if (pageLine && args.isEmpty()) ScriptMeta.page(s.code).orEmpty() else args
-        ScriptScheduler.runNow(context, s, FormRuns.words(words), event, page = true, pageRun = id)
+    private fun run(script: String, args: String, event: Map<String, Any?>?, id: String, pageLine: Boolean = false) {
+        val loads = page(script)?.page == null
+        host.io {
+            var why: String? = null
+            val s = PluginTaps.startable(scripts, logs, script) { why = it } ?: return@io notRun(script, listOfNotNull(why), id)
+            if (loads) warm(s)
+            val words = if (pageLine && args.isEmpty()) ScriptMeta.page(s.code).orEmpty() else args
+            ScriptScheduler.runNow(context, s, FormRuns.words(words), event, page = true, pageRun = id)
+        }
     }
 
     /** Nothing ran for [script], for the reason [said] gives: its page says so, as after a run that showed none. */

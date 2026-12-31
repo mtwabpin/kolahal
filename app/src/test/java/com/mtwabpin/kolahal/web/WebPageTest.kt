@@ -212,7 +212,7 @@ class WebPageTest {
         val service = sourceFile("src/main/java/com/mtwabpin/kolahal/web/WebCardService.kt").readText()
         for (line in listOf(
             "blockNetworkLoads = true", "allowFileAccess = false", "allowContentAccess = false", "domStorageEnabled = false", "safeBrowsingEnabled = false",
-            "setAcceptCookie(false)", "setGeolocationEnabled(false)", "setWebContentsDebuggingEnabled(BuildConfig.DEBUG)", "if (!offline()) service.never = true", "if (service.never) return null",
+            "setAcceptCookie(false)", "setGeolocationEnabled(false)", "setWebContentsDebuggingEnabled(BuildConfig.DEBUG)", "if (!offline()) service.never = true", "if (service.never) return false",
         )) assertTrue(line, line in service)
         val others = sourceFile("src/main/java").walkTopDown().filter { it.extension == "kt" }
             .filter { f -> f.readLines().any { !it.trimStart().startsWith("*") && ("addJavascriptInterface" in it || "android.webkit.WebView" in it) } }
