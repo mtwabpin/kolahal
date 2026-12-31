@@ -33,12 +33,16 @@ import kotlinx.coroutines.withContext
  *   a rename, a run's result comes in ([Script.lastRun]), and a change made elsewhere shows: the
  *   editor then reads it, or says that saving asks first.
  * - [gone] turns true when the script was deleted while its window is open. The editor keeps the text.
- * - [missing]: the script isn't there when the window opens (back from Recents after it was deleted).
+ * - When the phone can't read the script while its window is open, the one read before stays, and the log says so
+ *   ([Quietly.storing]).
+ * - [closes]: the script isn't there when the window opens (back from Recents after it was deleted), or can't be read.
  * - The editor's text is the screen's own ([com.mtwabpin.kolahal.ui.editor.ScriptEditor]): it is kept
  *   in the saved state and saved when the window goes to the background, as before.
  */
-class ScriptEditorViewModel(app: Application) : AndroidViewModel(app) {
-    private val edits = ScriptEdits(app)
+class ScriptEditorViewModel @JvmOverloads constructor(
+    app: Application,
+    private val edits: ScriptEdits = ScriptEdits(app),
+) : AndroidViewModel(app) {
     private val logs = LogRepository.get(app)
 
     /** The stores are read and written here, one call at a time and in order. */
@@ -60,10 +64,10 @@ class ScriptEditorViewModel(app: Application) : AndroidViewModel(app) {
     /** True once the script was deleted while the window is open. */
     val gone: StateFlow<Boolean> = _gone.asStateFlow()
 
-    private val _missing = MutableStateFlow(false)
+    private val _closes = MutableStateFlow<String?>(null)
 
-    /** True when the script wasn't there to open. The window closes. */
-    val missing: StateFlow<Boolean> = _missing.asStateFlow()
+    /** Why there is no script to open, once that is known: the window says it and closes. */
+    val closes: StateFlow<String?> = _closes.asStateFlow()
 
     /** Where the editor opens, the first time: an error's line. Null for none. */
     var start: CodePlace? = null
@@ -90,12 +94,16 @@ class ScriptEditorViewModel(app: Application) : AndroidViewModel(app) {
         this.id = id
         start = place
         viewModelScope.launch {
-            val s = withContext(io) {
+            withContext(io) {
                 val kept = edits.unsaved(id)
                 unsaved = if (left == null) kept else FilesToSave(left, kept?.others.orEmpty())
-                edits.read(id)
             }
-            if (s == null) _missing.value = true else _script.value = s
+            val stored = stored(id)
+            when {
+                stored == null -> _closes.value = UNREADABLE
+                stored.script == null -> _closes.value = DELETED
+                else -> _script.value = stored.script
+            }
             // A change in the log can be a run's result, a rename, a change made elsewhere or a delete.
             @OptIn(kotlinx.coroutines.FlowPreview::class)
             logs.version.drop(1).debounce(150).collect { read() }
@@ -112,9 +120,20 @@ class ScriptEditorViewModel(app: Application) : AndroidViewModel(app) {
         if (_script.value != null) viewModelScope.launch { read() }
     }
 
+    /** What is stored: [script], or null when it was deleted. */
+    private class Stored(val script: Script?)
+
+    /** Reads script [id]. Null when the phone can't read it now, which the log then says. */
+    private suspend fun stored(id: Long): Stored? = withContext(io) {
+        var stored: Stored? = null
+        Quietly.storing(getApplication(), "Reading a plugin") { stored = Stored(edits.read(id)) }
+        stored
+    }
+
     private suspend fun read() {
         val id = id ?: return
-        val s = withContext(io) { edits.read(id) }
+        val stored = stored(id) ?: return
+        val s = stored.script
         if (s == null) {
             if (_script.value != null) _gone.value = true
         } else {
@@ -144,10 +163,14 @@ class ScriptEditorViewModel(app: Application) : AndroidViewModel(app) {
         override suspend fun undo(change: ModuleUndo) = edit { edits.undo(change) }
     }
 
-    /** What the script logged from [since] on: a run's output, for the editor. */
+    /** What the script logged from [since] on: a run's output, for the editor. None when the phone can't read the log. */
     suspend fun runLines(since: Long): List<LogEntry> {
         val name = _script.value?.name ?: return emptyList()
-        return withContext(io) { edits.runLines(name, since) }
+        return withContext(io) {
+            var lines = emptyList<LogEntry>()
+            Quietly.storing(getApplication(), "Reading what a run logged") { lines = edits.runLines(name, since) }
+            lines
+        }
     }
 
     /**
@@ -165,5 +188,10 @@ class ScriptEditorViewModel(app: Application) : AndroidViewModel(app) {
     private fun say(line: String) {
         // Not on the view model's scope: the window is closing.
         CoroutineScope(Dispatchers.IO).launch { Quietly.storing(getApplication(), "Logging a message") { logs.add(LogKind.INFO, line) } }
+    }
+
+    companion object {
+        const val DELETED = "That plugin was deleted"
+        const val UNREADABLE = "Couldn't read that plugin"
     }
 }

@@ -71,6 +71,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.mtwabpin.kolahal.data.Quietly
 import com.mtwabpin.kolahal.data.StyledText.ColorRole
 import com.mtwabpin.kolahal.productivity.TodoStore
 import com.mtwabpin.kolahal.productivity.TodoTags
@@ -425,6 +426,9 @@ private fun ThisCard(
     }
 }
 
+/** What the log calls a read of a widget's options that failed. */
+private const val READING_OPTIONS = "Reading a widget's options"
+
 /** The options of the script widget [ref], named [title], as [ThisCard] says. */
 @Composable
 private fun ScriptOptions(vm: TerminalViewModel, ref: WidgetRef, title: String) {
@@ -432,25 +436,27 @@ private fun ScriptOptions(vm: TerminalViewModel, ref: WidgetRef, title: String) 
     val script = scripts.firstOrNull { it.name == ref.script }
     val options = remember(script?.code) { script?.let { ScriptMeta.options(it.code) }.orEmpty() }
     val version by vm.scriptActions.optionsVersion.collectAsStateWithLifecycle()
-    val values by produceState(
+    val values by produceIo(
         emptyMap<String, String>() to emptySet<String>(),
         script?.code,
         ref,
-        version
+        version,
+        what = READING_OPTIONS,
+        catches = Quietly::isPhones,
     ) {
-        value = script?.let { s ->
-            withContext(Dispatchers.IO) { vm.scriptActions.optionValues(s, ref.id) }
-        } ?: (emptyMap<String, String>() to emptySet())
+        script?.let { s -> vm.scriptActions.optionValues(s, ref.id) } ?: (emptyMap<String, String>() to emptySet())
     }
     // What Reset gives a further widget: the script's own values, which need not be the declared defaults.
-    val scriptValues by produceState(emptyMap<String, String>(), script?.code, ref, version) {
-        value = script?.takeIf { !ref.first }?.let { s ->
-            withContext(Dispatchers.IO) { vm.scriptActions.optionValues(s).first }
-        }.orEmpty()
+    val scriptValues by produceIo(
+        emptyMap<String, String>(), script?.code, ref, version, what = READING_OPTIONS, catches = Quietly::isPhones,
+    ) {
+        script?.takeIf { !ref.first }?.let { s -> vm.scriptActions.optionValues(s).first }.orEmpty()
     }
     // What was set and isn't used, as an update asks for a number, a day or a time where it took any text.
-    val unused by produceState(emptyMap<String, String>(), script?.code, ref, version) {
-        value = script?.let { s -> withContext(Dispatchers.IO) { vm.scriptActions.optionsUnused(s, ref.id) } }.orEmpty()
+    val unused by produceIo(
+        emptyMap<String, String>(), script?.code, ref, version, what = READING_OPTIONS, catches = Quietly::isPhones,
+    ) {
+        script?.let { s -> vm.scriptActions.optionsUnused(s, ref.id) }.orEmpty()
     }
     val apps by vm.apps.collectAsStateWithLifecycle()
     val clock24 = rememberClock24()

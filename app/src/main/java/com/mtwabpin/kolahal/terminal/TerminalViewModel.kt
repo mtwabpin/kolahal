@@ -1849,9 +1849,11 @@ class TerminalViewModel(app: Application) :
             FormRuns.run(context, request, values, pageRun = pageRun).also { outcome ->
                 if (outcome is FormRuns.Outcome.NotRun) pluginPages.formNotRun(request, pageRun)
                 if (outcome is FormRuns.Outcome.Late) viewModelScope.launch(Dispatchers.IO) {
-                    val end = FormRuns.finished(context, outcome.work)
-                    if (FormRuns.counts(end)) ran?.invoke()
-                    formLost(request, end)
+                    Quietly.storing(context, "Reading what a form's run answered") {
+                        val end = FormRuns.finished(context, outcome.work)
+                        if (FormRuns.counts(end)) ran?.invoke()
+                        formLost(request, end)
+                    }
                 } else {
                     if (FormRuns.counts(outcome)) ran?.invoke()
                     if (_form.value !== request) formLost(request, outcome)

@@ -15,7 +15,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -47,6 +46,7 @@ import com.mtwabpin.kolahal.currentHaptics
 import com.mtwabpin.kolahal.data.HomeScramble
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.LogEntry
+import com.mtwabpin.kolahal.data.Quietly
 import com.mtwabpin.kolahal.data.StyledText
 import com.mtwabpin.kolahal.gesture.Gestures
 import com.mtwabpin.kolahal.script.ScriptMeta
@@ -62,6 +62,7 @@ import com.mtwabpin.kolahal.terminal.lineDetail
 import com.mtwabpin.kolahal.ui.ActionMenu
 import com.mtwabpin.kolahal.ui.ActionSheet
 import com.mtwabpin.kolahal.ui.announced
+import com.mtwabpin.kolahal.ui.produceIo
 import com.mtwabpin.kolahal.ui.scripts.SecretDialog
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
 import com.mtwabpin.kolahal.ui.tty.MovesOverShaderBox
@@ -978,13 +979,8 @@ private fun TerminalSecretPrompt(vm: TerminalViewModel, prompt: ScriptActions.Se
         LaunchedEffect(prompt) { vm.scriptActions.closeSecretPrompt() }
         return
     }
-    val isSet by produceState(false, prompt) {
-        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            vm.scriptActions.secretStore.isSet(
-                prompt.script,
-                secret
-            )
-        }
+    val isSet by produceIo(false, prompt, what = "Reading whether a secret is set", catches = Quietly::isPhones) {
+        vm.scriptActions.secretStore.isSet(prompt.script, secret)
     }
     if (onGrid) {
         TtySecretSheet(prompt.script, secret, isSet, onDismiss = vm.scriptActions::closeSecretPrompt) { value ->

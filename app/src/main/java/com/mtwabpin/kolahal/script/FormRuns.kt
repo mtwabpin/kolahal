@@ -2,9 +2,12 @@
 package com.mtwabpin.kolahal.script
 
 import android.content.Context
+import android.database.sqlite.SQLiteException
 import androidx.work.Data
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
+import com.mtwabpin.kolahal.data.Quietly
+import com.mtwabpin.kolahal.data.Script
 import com.mtwabpin.kolahal.data.ScriptRepository
 import com.mtwabpin.kolahal.widgets.WidgetForm
 import kotlinx.coroutines.Dispatchers
@@ -74,7 +77,7 @@ object FormRuns {
          */
         data class Late(val work: UUID) : Outcome
 
-        /** The script is gone or switched off: the sheet says [message] ("health is off"), and nothing ran. */
+        /** The script is gone or switched off, or the phone can't read it: the sheet says [message] ("health is off"), and nothing ran. */
         data class NotRun(val message: String) : Outcome
     }
 
@@ -104,7 +107,9 @@ object FormRuns {
      *   ([Outcome.NotRun]), in the words a tap on a card logs.
      * - The run is queued as a tap's is ([ScriptScheduler.runForm]): interactive, with the action's
      *   args split at spaces, and `event` with `values`. Its work's output is its answer ([FormAnswer]).
-     * [pageRun]: what a page that waits for the run knows it by, as in [ScriptScheduler.runNow].
+     * - A failure of the phone's ([Quietly.isPhones]) is an outcome too: [Outcome.NotRun] before the run is queued, and
+     *   [Outcome.Failed] after, when its answer can't be read.
+     * [pageRun]: what a page that waits for the run knows it by, as in [ScriptScheduler.runNow]. [byName] looks the script up.
      */
     suspend fun run(
         context: Context,
@@ -112,17 +117,26 @@ object FormRuns {
         values: Map<String, Any>,
         timeoutMs: Long = TIMEOUT_MS,
         pageRun: String? = null,
+        byName: (String) -> Script? = { ScriptRepository.get(context).byName(it) },
     ): Outcome {
-        val script = withContext(Dispatchers.IO) { ScriptRepository.get(context).byName(request.script) }
-            ?: return Outcome.NotRun("No plugin named '${request.script}'")
-        if (!script.enabled) return Outcome.NotRun("${request.script} is off")
-        val id = withContext(Dispatchers.IO) {
-            ScriptScheduler.runForm(context, script, words(request.args), event(request, values), request.page, pageRun)
+        var queued = false
+        try {
+            val script = withContext(Dispatchers.IO) { byName(request.script) }
+                ?: return Outcome.NotRun("No plugin named '${request.script}'")
+            if (!script.enabled) return Outcome.NotRun("${request.script} is off")
+            val id = withContext(Dispatchers.IO) {
+                ScriptScheduler.runForm(context, script, words(request.args), event(request, values), request.page, pageRun)
+            }
+            queued = true
+            var ended = false
+            val info = withTimeoutOrNull(timeoutMs) { end(context, id).also { ended = true } }
+            if (!ended) return Outcome.Late(id)
+            return answer(info)
+        } catch (e: SQLiteException) {
+            if (!Quietly.isPhones(e)) throw e
+            val why = e.message ?: e.javaClass.simpleName
+            return if (queued) Outcome.Failed(why) else Outcome.NotRun("Couldn't run ${request.script}: $why")
         }
-        var ended = false
-        val info = withTimeoutOrNull(timeoutMs) { end(context, id).also { ended = true } }
-        if (!ended) return Outcome.Late(id)
-        return answer(info)
     }
 
     /**

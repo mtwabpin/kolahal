@@ -1,6 +1,8 @@
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
+import android.database.sqlite.SQLiteDiskIOException
+import android.database.sqlite.SQLiteException
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.work.workDataOf
@@ -16,6 +18,7 @@ import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -122,6 +125,14 @@ class FormRunsTest {
         assertEquals(FormRuns.Outcome.NotRun("No plugin named '$name'"), run(name, mapOf("what" to "x")))
         val s: Script = scripts.create(name, ScriptLang.LUA, lua, enabled = false)
         assertEquals(FormRuns.Outcome.NotRun("$name is off"), run(s.name, mapOf("what" to "x")))
+    }
+
+    /** When the phone can't read the plugin, nothing runs, and the sheet says why. A fault in our own SQL isn't taken for that. */
+    @Test
+    fun aPluginThatCantBeReadRunsNothing() {
+        fun answer(e: SQLiteException) = runBlocking { FormRuns.run(context, request(name), mapOf("what" to "x")) { throw e } }
+        assertEquals(FormRuns.Outcome.NotRun("Couldn't run $name: disk I/O error"), answer(SQLiteDiskIOException("disk I/O error")))
+        assertThrows(SQLiteException::class.java) { answer(SQLiteException("no such table: scripts")) }
     }
 
     /** Outside a form's run, form.error is an error line in the log, and the run has no answer. */

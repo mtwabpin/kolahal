@@ -9,6 +9,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.test.platform.app.InstrumentationRegistry
 import com.mtwabpin.kolahal.data.Stores
+import com.mtwabpin.kolahal.terminal.ScriptEdits
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import org.junit.rules.ExternalResource
 
@@ -54,7 +55,8 @@ class TestViewModels : ExternalResource() {
     fun rules(app: Application) = of { com.mtwabpin.kolahal.terminal.RulesViewModel(app, androidx.lifecycle.SavedStateHandle()) }
 
     /** The same, for a script editor's window. */
-    fun scriptEditor(app: Application) = of { com.mtwabpin.kolahal.terminal.ScriptEditorViewModel(app) }
+    fun scriptEditor(app: Application, edits: ScriptEdits = ScriptEdits(app)) =
+        of { com.mtwabpin.kolahal.terminal.ScriptEditorViewModel(app, edits) }
 
     /** The same, for a shader editor's window. */
     fun shaderEditor(app: Application) = of { com.mtwabpin.kolahal.terminal.ShaderEditorViewModel(app) }

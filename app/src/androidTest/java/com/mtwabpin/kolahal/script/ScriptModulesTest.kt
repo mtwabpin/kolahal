@@ -1,6 +1,7 @@
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
+import android.database.sqlite.SQLiteDiskIOException
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.work.workDataOf
@@ -553,6 +554,20 @@ class ScriptModulesTest {
         assertEquals("return 'mine'", edits.unsaved(s.id)!!.main!!.text)
         repo.delete(s.id)
         assertFalse(file.exists())
+    }
+
+    /** When the phone can't read what is stored, a save says so, and every text is there the next time the editor opens. */
+    @Test
+    fun textIsKeptWhenThePluginCantBeRead() {
+        val s = plugin("-- @modules a\nreturn 1", "a" to "return 1")
+        val broken = ScriptEdits(context) { throw SQLiteDiskIOException("disk I/O error") }
+        val typed = FilesToSave(SaveRequest("${s.code}\n-- mine", base = s.code), mapOf("a" to SaveRequest("return 2", "return 1")))
+        val saved = broken.saveFiles(s.id, typed)
+        assertEquals(CodeSave.Failed("disk I/O error") to true, saved.result to saved.kept)
+        assertEquals("${s.code}\n-- mine", edits.unsaved(s.id)!!.main!!.text)
+        assertEquals("return 2", edits.unsaved(s.id)!!.others.getValue("a").text)
+        assertEquals(ModuleEdit.Failed("disk I/O error"), broken.addModule(s.id, "b"))
+        assertEquals("nothing was written", s.allCode, repo.byId(s.id)!!.allCode)
     }
 
     /** What an earlier version left of a deleted plugin goes at a start; that of a plugin that is there stays. */

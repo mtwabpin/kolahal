@@ -66,8 +66,8 @@ class ScriptEditorActivity : WindowActivity() {
             vm.script.filterNotNull().map { "${it.name}.${it.lang.ext}" }.distinctUntilChanged().collect(::nameWindow)
         }
         lifecycleScope.launch {
-            vm.missing.first { it }
-            Toast.makeText(this@ScriptEditorActivity, "That plugin was deleted", Toast.LENGTH_SHORT).show()
+            val why = vm.closes.filterNotNull().first()
+            Toast.makeText(this@ScriptEditorActivity, why, Toast.LENGTH_SHORT).show()
             close()
         }
         setWindowContent { ScriptEditorWindow(vm, onClose = ::close, onScreen = ::showHome) }

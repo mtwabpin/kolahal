@@ -4,6 +4,7 @@ package com.mtwabpin.kolahal.ui.editor
 import android.app.ActivityManager
 import android.app.Application
 import android.content.Intent
+import android.database.sqlite.SQLiteDiskIOException
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -23,11 +24,13 @@ import com.mtwabpin.kolahal.ConfigReset
 import com.mtwabpin.kolahal.LogLinesSince
 import com.mtwabpin.kolahal.MainActivity
 import com.mtwabpin.kolahal.TestViewModels
+import com.mtwabpin.kolahal.data.KvStore
 import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogKind
 import com.mtwabpin.kolahal.data.LogRepository
 import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.data.ScriptRepository
+import com.mtwabpin.kolahal.data.Stores
 import com.mtwabpin.kolahal.resumed
 import com.mtwabpin.kolahal.script.ScriptScheduler
 import com.mtwabpin.kolahal.shader.Shaders
@@ -54,6 +57,8 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * The script editor and the shader editor in windows of their own ([ScriptEditorActivity],
@@ -331,6 +336,38 @@ class EditorWindowsTest {
             assertEquals("log('kept')", editorText())
             assertEquals(CodeSave.Gone, ScriptEdits(app).save(s.id, SaveRequest("x", base = "log(1)")))
         }
+    }
+
+    /** A read that the phone can't do leaves the window the script it had, and later ones show. With none to open, it says so. */
+    @Test
+    fun aReadThatFailsKeepsWhatTheWindowHas() {
+        val s = scripts.create("${token}r", ScriptLang.LUA, "log(1)")
+        val fails = AtomicBoolean()
+        val failed = AtomicInteger()
+        val edits = ScriptEdits(app) { id ->
+            if (fails.get()) {
+                failed.incrementAndGet()
+                throw SQLiteDiskIOException("disk I/O error")
+            }
+            scripts.byId(id)
+        }
+        val editor = vms.scriptEditor(app, edits)
+        instrumentation.runOnMainSync { editor.open(s.id, null) }
+        waitUntil("read") { editor.script.value != null }
+        fails.set(true)
+        logs.add(LogKind.INFO, "a line for the test")
+        waitUntil("read again") { failed.get() > 0 }
+        assertEquals("log(1)", editor.script.value!!.code)
+
+        val other = vms.scriptEditor(app, edits)
+        instrumentation.runOnMainSync { other.open(s.id, null) }
+        waitUntil("the other says why it closes") { other.closes.value == ScriptEditorViewModel.UNREADABLE }
+
+        fails.set(false)
+        scripts.saveCode(s.id, "log(2)", byUser = true)
+        logs.add(LogKind.INFO, "changed for the test")
+        waitUntil("the change shows") { editor.script.value!!.code == "log(2)" }
+        KvStore(context, Stores.WORKER).set("failed:Reading a plugin", null)
     }
 
     /** `shader edit` opens a window for each shader, named after its file; the same one twice is one window. */

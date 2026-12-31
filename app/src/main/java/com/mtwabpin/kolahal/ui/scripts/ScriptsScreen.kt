@@ -21,6 +21,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.commands.CommandParsing
 import com.mtwabpin.kolahal.data.HomeStyles
+import com.mtwabpin.kolahal.data.Quietly
 import com.mtwabpin.kolahal.data.Script
 import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.script.PlannedRun
@@ -98,17 +99,32 @@ internal class KeptRead<K, V : Any> {
 /**
  * [read] off the main thread, and again whenever [key] changes. The value is null until the first
  * read ends, unless [kept] has one for [key]. A new key keeps the old value until its own read ends.
+ *
+ * When the phone can't read the database, that is logged as "[what] failed: …" ([Quietly.storing]), and the value is what
+ * [without] makes of the one shown: the same, unless given. It isn't kept, so the page reads again when it next opens.
  */
 @Composable
-internal fun <K, V : Any> rememberRead(key: K, kept: KeptRead<K, V>, read: () -> V): State<V?> =
-    produceState(kept.of(key), key) {
-        val v = withContext(Dispatchers.IO) { read() }
+internal fun <K, V : Any> rememberRead(
+    key: K,
+    kept: KeptRead<K, V>,
+    what: String,
+    without: (V?) -> V? = { it },
+    read: () -> V,
+): State<V?> {
+    val context = LocalContext.current.applicationContext
+    return produceState(kept.of(key), key) {
+        val v = withContext(Dispatchers.IO) {
+            var got: V? = null
+            Quietly.storing(context, what) { got = read() }
+            got
+        }
         // On the main thread, as [produceIo] sets its value and for the same reason.
         withContext(Dispatchers.Main.immediate) {
-            kept.keep(key, v)
-            value = v
+            if (v != null) kept.keep(key, v)
+            value = v ?: without(value)
         }
     }
+}
 
 /** The copies from Get plugins, as the Plugins tab last read them. */
 private val keptShared = KeptRead<List<Triple<String, ScriptLang, String>>, Map<String, SharedCopy>>()
@@ -316,7 +332,7 @@ fun ScriptsScreen(vm: TerminalViewModel) {
         restoreCopy(vm, s, copy) { copyDialog = s.id to CopyDialog.CONFIRM }
 
     // Copies from Get plugins. The newest versions come from its kept list, so nothing is downloaded here.
-    val sharedRead by rememberRead(codesOf(scripts), keptShared) {
+    val sharedRead by rememberRead(codesOf(scripts), keptShared, what = "Comparing plugins with the shared ones") {
         val catalog = vm.scriptActions.scriptCatalog
         ScriptPage.sharedCopies(
             scripts,
@@ -353,7 +369,13 @@ fun ScriptsScreen(vm: TerminalViewModel) {
             secretsVersion
         )
     }
-    val secretsRead by rememberRead(secretsKey, keptSecrets) {
+    // Secrets that can't be read hold no card back: it then shows without a word on its keys.
+    val secretsRead by rememberRead(
+        secretsKey,
+        keptSecrets,
+        what = "Reading which secrets are set",
+        without = { shown -> SecretsRead(infos.mapTo(HashSet()) { it.script.id }, shown?.names.orEmpty()) },
+    ) {
         SecretsRead(
             infos.mapTo(HashSet()) { it.script.id },
             ScriptPage.secretNames(infos, isSet = vm.scriptActions::secretsSet)

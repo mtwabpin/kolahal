@@ -84,6 +84,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mtwabpin.kolahal.R
+import com.mtwabpin.kolahal.data.Quietly
 import com.mtwabpin.kolahal.shader.ShaderParam
 import com.mtwabpin.kolahal.shader.ShaderParams
 import com.mtwabpin.kolahal.shader.ShaderValues
@@ -113,6 +114,8 @@ import com.mtwabpin.kolahal.ui.theme.segColors
 import com.mtwabpin.kolahal.ui.theme.segShapes
 import com.mtwabpin.kolahal.ui.typeValueAction
 import com.mtwabpin.kolahal.ui.wordsAtEnd
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * A shader's parameters: a slider for a number, connected buttons for words. What is on screen with the
@@ -677,7 +680,16 @@ private fun FollowButton(
     modifier: Modifier = Modifier,
 ) {
     var open by remember { mutableStateOf(false) }
-    val sources by produceState(emptyList<ShaderValues.Source>(), open) { if (open) value = actions.sources() }
+    val context = LocalContext.current.applicationContext
+    // Not [produceIo]: the list stays as it was while the menu closes.
+    val sources by produceState(emptyList<ShaderValues.Source>(), open) {
+        if (open) withContext(Dispatchers.IO) {
+            Quietly.storing(context, "Reading what a shader can follow") {
+                val read = actions.sources()
+                withContext(Dispatchers.Main.immediate) { value = read }
+            }
+        }
+    }
     // A value of the phone's use says that it needs usage access, while that isn't given ([AccessNeeds.valueNote]).
     val missing = rememberMissing(remember(follow, sources) { (listOfNotNull(follow) + sources.map { it.id }).mapNotNullTo(HashSet<String>(), AccessNeeds::ofValue) })
     val noValue = follow?.let { AccessNeeds.valueNote(it, missing) }?.let { " ($it)" } ?: if (hasValue) "" else " (no value yet)"

@@ -337,7 +337,7 @@ class PluginPageRuns(
     }
 
     /**
-     * [request]'s run, [id], didn't start: its plugin is gone or off. A page that waits for it stops: one a
+     * [request]'s run, [id], didn't start: its plugin is gone or off, or can't be read. A page that waits for it stops: one a
      * page's form waits on, or one a card's form with `page = "plugin"` opened loading
      * ([FormRequest.toPage]). The sheet said why.
      */

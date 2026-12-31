@@ -2,12 +2,15 @@
 package com.mtwabpin.kolahal.terminal
 
 import android.content.Context
+import android.database.sqlite.SQLiteException
+import androidx.annotation.VisibleForTesting
 import com.mtwabpin.kolahal.commands.CommandParsing
 import com.mtwabpin.kolahal.data.EditorTexts
 import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogEntry
 import com.mtwabpin.kolahal.data.LogKind
 import com.mtwabpin.kolahal.data.LogRepository
+import com.mtwabpin.kolahal.data.Quietly
 import com.mtwabpin.kolahal.data.Script
 import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.data.ScriptRepository
@@ -183,20 +186,27 @@ object EditorSaves {
  * window ([ScriptEditorViewModel]) calls these; they read and write the stores, so each call is off
  * the main thread, one at a time.
  */
-class ScriptEdits(context: Context) {
+class ScriptEdits @VisibleForTesting internal constructor(context: Context, private val byId: (Long) -> Script?) {
+    constructor(context: Context) : this(context, ScriptRepository.get(context)::byId)
+
     private val app = context.applicationContext
     private val scripts = ScriptRepository.get(app)
     private val logs = LogRepository.get(app)
 
     /** Script [id] as it is stored now, or null when it was deleted. */
-    fun read(id: Long): Script? = scripts.byId(id)
+    fun read(id: Long): Script? = byId(id)
 
     /** The texts of script [id] that the editor's last save didn't write ([saveFiles]), or null for none. */
     fun unsaved(id: Long): FilesToSave? = UnsavedTexts.of(app, id).read()
 
-    /** Runs the script [id] as it is stored. Null once it is on its way, or [CodeSave.Gone]. */
+    /** Runs the script [id] as it is stored. Null once it is on its way, else [CodeSave.Gone], or [CodeSave.Failed] when it can't be read. */
     private fun start(id: Long, args: List<String>, event: Map<String, Any?>?): CodeSave? {
-        val script = scripts.byId(id) ?: return CodeSave.Gone
+        val script = try {
+            byId(id) ?: return CodeSave.Gone
+        } catch (e: SQLiteException) {
+            if (!Quietly.isPhones(e)) throw e
+            return failed(e)
+        }
         runNowWithText(app, script, args, event)
         logs.add(LogKind.INFO, runningText(script.name), ctx = LogContext.of(LogContext.SCRIPT to script.name))
         return null
@@ -213,10 +223,15 @@ class ScriptEdits(context: Context) {
      * and is there again once the line names it.
      *
      * A file there is no room for holds up no other file: it isn't written, and [FilesSave.held] says why. Every text that
-     * wasn't written is kept for the next time the editor opens ([unsaved]), but for a plugin that was deleted.
+     * wasn't written is kept for the next time the editor opens ([unsaved]), but for a plugin that was deleted. That holds too
+     * when the phone can't read what is stored.
      */
     fun saveFiles(id: Long, files: FilesToSave): FilesSave = PluginPack.holding {
-        val saved = compareAndSave(id, files)
+        val saved = try {
+            compareAndSave(id, files)
+        } catch (e: Exception) {
+            FilesSave(failed(e))
+        }
         val left = when (saved.result) {
             CodeSave.Gone -> FilesToSave(null)
             is CodeSave.Done -> FilesToSave(null, files.others.filterKeys { it in saved.held })
@@ -226,8 +241,11 @@ class ScriptEdits(context: Context) {
         saved.copy(kept = runCatching { UnsavedTexts.of(app, id).keep(left) }.isSuccess)
     }
 
+    /** What a save came to that [e] ended. */
+    private fun failed(e: Exception) = CodeSave.Failed(e.message ?: e.javaClass.simpleName)
+
     private fun compareAndSave(id: Long, files: FilesToSave): FilesSave {
-        val before = scripts.byId(id) ?: return FilesSave(CodeSave.Gone)
+        val before = byId(id) ?: return FilesSave(CodeSave.Gone)
         val stored = PluginPack.editable(app, before.name)
         fun file(name: String) = PluginPack.editorFile(name, before.lang)
         fun changed(request: SaveRequest, now: String?) = !request.overwrite && now != request.base && now != request.text
@@ -251,8 +269,6 @@ class ScriptEdits(context: Context) {
                 CodeSave.Done(saveCode(before, code, after.takeIf { it != stored })).also { EditorSaves.tell(EditorSaves.Saved.Script(id)) }
             } catch (_: ScriptRepository.CodeChanged) {
                 return compareAndSave(id, files)
-            } catch (e: Exception) {
-                return FilesSave(CodeSave.Failed(e.message ?: e.javaClass.simpleName))
             },
             names = namesIn(code),
             main = code,
@@ -296,18 +312,18 @@ class ScriptEdits(context: Context) {
      * [CodeSave.Gone] when the plugin was deleted, or no longer has the module.
      */
     fun saveModule(id: Long, module: String, request: SaveRequest): CodeSave = PluginPack.holding {
-        val before = scripts.byId(id) ?: return@holding CodeSave.Gone
-        val stored = before.modules[module] ?: return@holding CodeSave.Gone
-        if (!request.overwrite && stored != request.base && stored != request.text) return@holding CodeSave.Changed(stored)
-        if (stored == request.text) return@holding CodeSave.Done()
-        val files = PluginPack.editable(app, before.name) + (PluginPack.moduleFile(module, before.lang) to request.text)
-        tooLarge(before.name, before.code, before.lang, files)?.let { return@holding CodeSave.Failed(it) }
         try {
+            val before = byId(id) ?: return@holding CodeSave.Gone
+            val stored = before.modules[module] ?: return@holding CodeSave.Gone
+            if (!request.overwrite && stored != request.base && stored != request.text) return@holding CodeSave.Changed(stored)
+            if (stored == request.text) return@holding CodeSave.Done()
+            val files = PluginPack.editable(app, before.name) + (PluginPack.moduleFile(module, before.lang) to request.text)
+            tooLarge(before.name, before.code, before.lang, files)?.let { return@holding CodeSave.Failed(it) }
             CodeSave.Done(saveCode(before, before.code, files)).also { EditorSaves.tell(EditorSaves.Saved.Script(id)) }
         } catch (_: ScriptRepository.CodeChanged) {
             saveModule(id, module, request)
         } catch (e: Exception) {
-            CodeSave.Failed(e.message ?: e.javaClass.simpleName)
+            failed(e)
         }
     }
 
@@ -383,8 +399,8 @@ class ScriptEdits(context: Context) {
 
     /** Makes one change to the modules of the plugin [id]: [change] gets and gives its modules and web files, and gives its main file. Both are written, or neither. */
     private fun editModules(id: Long, change: (Script, Map<String, String>) -> Pair<String, Map<String, String>>): ModuleEdit = PluginPack.holding {
-        val s = scripts.byId(id) ?: return@holding ModuleEdit.Gone
         try {
+            val s = byId(id) ?: return@holding ModuleEdit.Gone
             val files = PluginPack.editable(app, s.name)
             val (main, after) = change(s, files)
             tooLarge(s.name, main, s.lang, after)?.let { throw Refused(it) }
