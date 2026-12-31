@@ -207,8 +207,8 @@ class PluginPageRuns(
     /**
      * Back on the plugin page of [state]. The runs it waits for go on, but their page doesn't open
      * afterwards: you left it. With a page under it ([PluginPageState.under]), that page shows again
-     * as it was, with no run; an old one with a refresh runs it once, as a page whose window comes
-     * back does ([PageAge.due]). Without one it returns true: the window is to close. Back on a page that
+     * as it was, with no run; one with a `back` runs that ([PluginPage.backTap]), and an old one with a refresh runs it once, as a
+     * page whose window comes back does ([PageAge.due]). Without one it returns true: the window is to close. Back on a page that
      * is going out (one opened over it is coming in) does nothing: the page on top has its own Back.
      */
     fun left(state: PluginPageState): Boolean {
@@ -217,7 +217,8 @@ class PluginPageRuns(
         waits.left(state.script)
         val below = top?.let(PluginPageStack::pop) ?: return true
         change(below)
-        if (PageAge.due(below, System.currentTimeMillis())) below.page?.refreshTap?.let { tap(below, it) }
+        val shown = below.page
+        (shown?.backTap ?: shown?.refreshTap?.takeIf { PageAge.due(below, System.currentTimeMillis()) })?.let { tap(below, it) }
         return false
     }
 

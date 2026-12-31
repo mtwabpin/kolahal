@@ -875,6 +875,41 @@ class PluginPageTest {
     }
 
     /**
+     * A page with a `back` runs it as Back takes away the page over it, however new it is: what was changed there shows at once. The
+     * run's label is "Back".
+     */
+    @Test
+    fun aPageWithABackRunsItAsBackLeadsToIt() {
+        script(
+            "ppback",
+            """
+            -- @command
+            -- @page
+            if args[1] == "add" then
+              store.set("n", tostring(tonumber(store.get("n") or "0") + 1))
+              page.show{ title = "Added", cards = { { kind = "text", text = "One more" } } }
+            else
+              local n = store.get("n") or "0"
+              page.show{
+                title = "Count " .. n .. (event and event.label and " " .. event.label or ""), back = { args = "list" },
+                cards = { { kind = "list", items = { { title = "Add one", tap = { args = "add", page = "plugin" } } } } },
+              }
+            end
+            """.trimIndent(),
+        )
+        home { vm ->
+            vm.runCommand("gui ppback")
+            val pages = resumed(PluginPageActivity::class.java)
+            waitUntil("the page shows", 30_000) { shown(vm) == ("Count 0" to 0) }
+            compose.onNodeWithText("Add one").performClick()
+            waitUntil("the page over it shows", 30_000) { shown(vm) == ("Added" to 1) }
+            compose.waitForIdle()
+            instrumentation.runOnMainSync { pages.onBackPressedDispatcher.onBackPressed() }
+            waitUntil("Back leads to it, and it runs", 30_000) { shown(vm) == ("Count 1 Back" to 0) }
+        }
+    }
+
+    /**
      * A contents card (`kind = "contents"`): an item's tap opens its page over it, and Back returns to the sections as they
      * were folded. A run that shows the page again leaves them so, and says what is done now.
      */

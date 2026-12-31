@@ -146,6 +146,7 @@ object ApiDocs {
         f("buttons.danger", "true: it removes something, so its form's button is red"),
         f("buttons.main", "true on one button: it is wide and filled, and the others are round with only their icons. Each of those needs an icon or a url"),
         f("refresh", "{ args }: what the plugin runs with for Refresh in the title row, and for a drag down. args may be empty"),
+        f("back", "{ args }: what the plugin runs with to show the page again as Back takes away a page over it. Without it the page shows as it was. Since 1.28.0"),
         f("staleAfter", "How many seconds the page counts as current, ${WidgetParser.MIN_STALE} to ${WidgetParser.MAX_STALE}, an hour without it. An older page says its age, and runs its refresh once when it comes back"),
         f("previous", "{ label, args }: the page before this one, at the start of the bottom row, and a swipe sideways. Both are needed"),
         f("next", "{ label, args }: the page after this one, at the end of the bottom row, and a swipe the other way. Both are needed"),

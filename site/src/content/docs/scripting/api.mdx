@@ -8125,6 +8125,7 @@ Then write to the log instead. A plugin has a page only when its code has an `@p
 | `cards` | a list of 1 to 8 cards | Needed. Top to bottom, each as wide as the page: what [`widget.show`](#widgetshowdesc) takes, with its `kind` (needed here), and a `size`: `4x1`, `4x2` or `4x4`. Without a size, the kind's own size where it is 4 wide, else its first 4-wide size, else `4x2`. A `table`, a [`web` card](#a-web-card-on-a-page) and a [`contents` card](#a-table-of-contents-on-a-page) take no size ([the cards on a page](#the-cards-on-a-page)). |
 | `buttons` | a list of up to 3 `{ label, icon, args, url, page, form, danger, main }` | The page's own acts, in one row at the bottom. `label` is needed, up to 24 characters, and one of `args`, which runs the plugin again, and `url`, a link it opens. `page` can only be `"plugin"`, with `args`. With `previous` or `next`, one button at most. `main = true` on one of them makes it wide and the others round, with only their icons ([the page's frame](#the-pages-frame)); it needs Kolahal 1.24.0. |
 | `refresh` | `{ args }` | The run that shows the page again: **Refresh** in the title row, and a drag down at the top. `args` is needed, and may be empty. A number is an error: a page has no timer. |
+| `back` | `{ args }` | The run that shows this page again each time Back takes away a page over it: a list whose item was just changed on its own page. Without it the page shows as it was. Needs Kolahal 1.28.0. |
 | `staleAfter` | seconds, 60 to 604800 | How long the page counts as current, as a card's `staleAfter`: held between them, and an hour without it. |
 | `previous` | `{ label, args }` | The page before this one, such as last month, at the start of the row at the bottom. Both fields are needed; `label`, up to 24 characters, says where it goes. |
 | `next` | `{ label, args }` | The page after this one, at the end of the row. |
@@ -8631,6 +8632,7 @@ A tap on the page runs the plugin again with the tapped thing's `args`, `event.n
 | a button of the page | its `label` |
 | **Refresh**, or a drag down | `"Refresh"` |
 | previous or next, or a swipe | its `label` |
+| Back, to a page with a `back` | `"Back"` |
 | a view | its `label` |
 | a card, a row, an event, or a button or a switch inside a card | the tap's `label`, when it has one |
 | an entry of a long-press menu | its `label` |
@@ -8676,8 +8678,8 @@ A tap on the page runs the plugin again with the tapped thing's `args`, `event.n
 - A tap with `page = "plugin"` on a page's button, or on a card, a row or a menu entry of the page,
   opens its run's page over the one that shows, loading at once: a repository's releases over the
   list of repositories.
-- Back returns to the page under it as it was, scrolled where it was, without a run; one older than
-  its `staleAfter` with a `refresh` runs it once. A run still going on for the page under doesn't
+- Back returns to the page under it as it was, scrolled where it was, without a run; one with a `back` runs that, with
+  `event.label` `"Back"`, and one older than its `staleAfter` with a `refresh` runs it once. A run still going on for the page under doesn't
   change it once a page is over it.
 - Up to four pages lie one over another, and a page opened from the fourth takes its place.
 - A page opened from a widget or with `gui <plugin>` has none under it: Back leaves it, and a run
