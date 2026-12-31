@@ -57,6 +57,7 @@ import com.mtwabpin.kolahal.shader.Shaders
 import com.mtwabpin.kolahal.status.DeviceStatus
 import com.mtwabpin.kolahal.status.Status
 import com.mtwabpin.kolahal.terminal.commands.CommandProcessor
+import com.mtwabpin.kolahal.terminal.commands.failedLine
 import com.mtwabpin.kolahal.terminal.commands.reason
 import com.mtwabpin.kolahal.timeToAct
 import com.mtwabpin.kolahal.unlock.UnlockCounter
@@ -2205,10 +2206,7 @@ class TerminalViewModel(app: Application) :
     private fun fileOp(label: String, block: suspend () -> Unit) {
         viewModelScope.launch(Dispatchers.IO) {
             runCatching { block() }.onFailure {
-                notice(
-                    "$label failed: ${it.reason()}",
-                    error = true
-                )
+                notice(failedLine(label, it), error = true)
             }
         }
     }

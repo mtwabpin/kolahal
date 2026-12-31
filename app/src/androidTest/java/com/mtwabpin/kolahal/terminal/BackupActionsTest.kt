@@ -344,7 +344,7 @@ class BackupActionsTest {
 
         actions.onBackupFolderPicked(ungranted)
         val (label, why) = host.failures.single()
-        assertEquals("backup folder", label)
+        assertEquals("setting the backup folder", label)
         assertTrue(why, "permission" in why.lowercase())
         assertNull(AutoBackup.folder(context))
         assertNull(AutoBackup.last(context))

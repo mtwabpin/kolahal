@@ -183,7 +183,7 @@ class ScriptActions(
      */
     fun onPluginFolderPicked(id: Long, uri: Uri?) {
         if (uri == null) return
-        fileOp("plugin folder") {
+        fileOp("setting the plugin's folder") {
             // Deleted, or edited so that it uses none, while the picker was open.
             val s = scripts.byId(id)?.takeIf { PluginFolders.USES in ScriptMeta.uses(it.code) } ?: return@fileOp
             val refused = PluginFolders.set(context, id, uri)
@@ -368,7 +368,7 @@ class ScriptActions(
         pendingExport = null
         if (uri == null) return
         fileOp("export") {
-            val s = scripts.byId(id) ?: throw IllegalStateException("plugin was deleted")
+            val s = scripts.byId(id) ?: throw IllegalStateException("the plugin was deleted")
             ScriptFiles(context).export(s, uri)
             notice("Exported ${PluginFile.nameFor(s)}")
         }
@@ -715,7 +715,7 @@ class ScriptActions(
             if (!scriptCatalog.add(source)) return@io notice("${source.name} is a source already")
             showShared(emptyList(), loading = true)
             // Reading it uses the network, so it runs outside the serial command queue: commands don't wait for a slow site.
-            fileOp("add source") {
+            fileOp("adding the source") {
                 val read = scriptCatalog.listing(source)
                 showShared(listOf(read), loading = false)
                 val has = listOf(ScriptSources.scriptCount(read.offered.size)) +

@@ -316,7 +316,7 @@ class ThemeBuilderTest {
         // Not a theme: nothing is kept.
         shared.writeText("{ \"background\": \"#000000\" }")
         vm.importTheme(Uri.fromFile(shared))
-        compose.waitUntil(5_000) { vm.notice.value?.text?.startsWith("theme import failed") == true }
+        compose.waitUntil(5_000) { vm.notice.value?.text?.startsWith("Theme import failed") == true }
         assertEquals(before, CustomThemes.names)
     }
 

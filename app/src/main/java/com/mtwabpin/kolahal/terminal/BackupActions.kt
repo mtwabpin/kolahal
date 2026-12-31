@@ -142,7 +142,7 @@ class BackupActions(
         val thenBackUp = backUpOncePicked
         backUpOncePicked = false
         if (uri == null) return
-        fileOp("backup folder") {
+        fileOp("setting the backup folder") {
             com.mtwabpin.kolahal.data.AutoBackup.setFolder(context, uri)
             _backupVersion.value++
             notice("Backups now save to ${com.mtwabpin.kolahal.data.AutoBackup.folderName(context) ?: "that folder"}")

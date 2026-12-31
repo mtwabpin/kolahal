@@ -64,7 +64,7 @@ object FontFiles {
 
     /** Makes [file], in [dir], the imported font under [name], in place of the one before. That one goes only once this worked. */
     private fun putInPlace(file: File, dir: File, name: String) {
-        if (!file.renameTo(File(dir, name))) throw java.io.IOException("could not save the font")
+        if (!file.renameTo(File(dir, name))) throw java.io.IOException("couldn't save the font")
         (CUSTOM_FILES - name).forEach { File(dir, it).delete() }
     }
 
@@ -110,12 +110,12 @@ object FontFiles {
         val named = name?.substringAfterLast('.', "")?.lowercase()?.takeIf { it.matches(EXTENSION) }
         // Some providers give no display name, or a name without an extension. Then the file header decides.
         if (named != null && named != "ttf" && named != "otf") throw IllegalArgumentException("pick a .ttf or .otf file (got $name)")
-        if (size > MAX_BYTES) throw IllegalArgumentException("font is larger than 10 MB")
+        if (size > MAX_BYTES) throw IllegalArgumentException("the font is larger than 10 MB")
         val dir = dir(context).apply { mkdirs() }
         val tmp = File(dir, "import.tmp")
         try {
             val input =
-                resolver.openInputStream(uri) ?: throw java.io.IOException("cannot open the file")
+                resolver.openInputStream(uri) ?: throw java.io.IOException("can't open the file")
             input.use { inp ->
                 tmp.outputStream().use { out ->
                     val buf = ByteArray(64 * 1024)
@@ -124,7 +124,7 @@ object FontFiles {
                         val n = inp.read(buf)
                         if (n < 0) break
                         total += n
-                        if (total > MAX_BYTES) throw IllegalArgumentException("font is larger than 10 MB")
+                        if (total > MAX_BYTES) throw IllegalArgumentException("the font is larger than 10 MB")
                         out.write(buf, 0, n)
                     }
                 }
@@ -148,9 +148,9 @@ object FontFiles {
                     )
                 ) || magic.contentEquals("true".toByteArray()) -> "ttf"
 
-                else -> throw IllegalArgumentException("${name ?: "the file"} is not a TrueType/OpenType font")
+                else -> throw IllegalArgumentException("${name ?: "the file"} isn't a TrueType/OpenType font")
             }
-            if (loadTypeface(tmp) == null) throw IllegalArgumentException("${name ?: "the file"} is not a font Android can load")
+            if (loadTypeface(tmp) == null) throw IllegalArgumentException("${name ?: "the file"} isn't a font Android can load")
             putInPlace(tmp, dir, "custom.$ext")
         } finally {
             tmp.delete()

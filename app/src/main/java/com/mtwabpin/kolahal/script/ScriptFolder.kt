@@ -47,9 +47,9 @@ class ScriptFolder(private val context: Context) {
     }
 
     private fun folder(): DocumentFile {
-        val tree = uri ?: throw IllegalStateException("no plugin folder\nRun 'plugin dir' to pick one")
+        val tree = uri ?: throw IllegalStateException("there is no plugin folder\nRun 'plugin dir' to pick one")
         val dir = DocumentFile.fromTreeUri(context, tree)
-        if (dir == null || !dir.canWrite()) throw IllegalStateException("plugin folder is not accessible\nRun 'plugin dir' to pick it again")
+        if (dir == null || !dir.canWrite()) throw IllegalStateException("the plugin folder can't be opened\nRun 'plugin dir' to pick it again")
         return dir
     }
 

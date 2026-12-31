@@ -142,7 +142,7 @@ class FontImportTest {
     @Test
     fun aNameWithNoExtensionIsTakenByItsHeader() {
         assertEquals(
-            "Mono is not a TrueType/OpenType font",
+            "Mono isn't a TrueType/OpenType font",
             refusal(picked("Mono", "hello, world".toByteArray()))
         )
         assertNothingSaved()
@@ -159,12 +159,12 @@ class FontImportTest {
     @Test
     fun aFontOverTenMegabytesIsRefused() {
         assertEquals(
-            "font is larger than 10 MB",
+            "the font is larger than 10 MB",
             refusal(picked("Big.ttf", size = FontFiles.MAX_BYTES + 1))
         )
         assertNothingSaved()
         assertEquals(
-            "font is larger than 10 MB",
+            "the font is larger than 10 MB",
             refusal(unnamed(jetbrains, size = FontFiles.MAX_BYTES + 1))
         )
         assertNothingSaved()
@@ -174,7 +174,7 @@ class FontImportTest {
     @Test
     fun tenMegabytesIsNotTooBig() {
         assertEquals(
-            "Big.ttf is not a TrueType/OpenType font",
+            "Big.ttf isn't a TrueType/OpenType font",
             refusal(picked("Big.ttf", size = FontFiles.MAX_BYTES))
         )
         assertNothingSaved()
@@ -184,15 +184,15 @@ class FontImportTest {
     @Test
     fun aFileThatIsntAFontIsRefused() {
         assertEquals(
-            "Mono.ttf is not a TrueType/OpenType font",
+            "Mono.ttf isn't a TrueType/OpenType font",
             refusal(picked("Mono.ttf", "hello, world".toByteArray()))
         )
         assertEquals(
-            "the file is not a TrueType/OpenType font",
+            "the file isn't a TrueType/OpenType font",
             refusal(unnamed("hello, world".toByteArray()))
         )
         assertEquals(
-            "Mono.ttf is not a TrueType/OpenType font",
+            "Mono.ttf isn't a TrueType/OpenType font",
             refusal(picked("Mono.ttf", ByteArray(0)))
         )
         assertNothingSaved()
@@ -204,10 +204,10 @@ class FontImportTest {
         val truetype = byteArrayOf(0, 1, 0, 0) + ByteArray(4096) { 0x5A }
         val opentype = byteArrayOf(0x4F, 0x54, 0x54, 0x4F) + ByteArray(4096) { 0x5A }
         assertEquals(
-            "Mono.ttf is not a font Android can load",
+            "Mono.ttf isn't a font Android can load",
             refusal(picked("Mono.ttf", truetype))
         )
-        assertEquals("the file is not a font Android can load", refusal(unnamed(opentype)))
+        assertEquals("the file isn't a font Android can load", refusal(unnamed(opentype)))
         assertNothingSaved()
     }
 

@@ -31,8 +31,8 @@ class ShaderEditFolderTest {
     @Test
     fun aFolderThatFailsSaysWhy() {
         assertEquals(
-            "not saved to the plugin folder: plugin folder is not accessible",
-            ShaderCommands.saveInFolder("my-tint", "new", names = { throw IllegalStateException("plugin folder is not accessible") }) { _, _ -> },
+            "not saved to the plugin folder: the plugin folder can't be opened",
+            ShaderCommands.saveInFolder("my-tint", "new", names = { throw IllegalStateException("the plugin folder can't be opened") }) { _, _ -> },
         )
         assertEquals(
             "not saved to the plugin folder: can't create my-tint.agsl",

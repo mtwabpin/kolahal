@@ -616,7 +616,7 @@ class ScriptActionsTest {
         repo.delete(s.id)
         val out = File(files.apply { mkdirs() }, "sa-one.lua")
         actions.finishExportScript(Uri.fromFile(out))
-        assertEquals(listOf("export" to "plugin was deleted"), host.failures.toList())
+        assertEquals(listOf("export" to "the plugin was deleted"), host.failures.toList())
         assertFalse(out.exists())
     }
 

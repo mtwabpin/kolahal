@@ -73,7 +73,7 @@ class HomeScramble internal constructor(
         const val COPY = "scramble off"
         const val OFF = "Scramble off"
         const val ALREADY_OFF = "Scramble is off"
-        const val NOT_KEPT = "Scramble is off: it could not be saved"
+        const val NOT_KEPT = "Scramble is off: it couldn't be saved"
 
         private const val SEED = "seed"
 

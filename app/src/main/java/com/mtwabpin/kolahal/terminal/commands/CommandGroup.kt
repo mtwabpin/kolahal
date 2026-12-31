@@ -23,6 +23,9 @@ import java.time.LocalDate
 internal fun Throwable.reason(): String =
     if (this is ActivityNotFoundException) "No app on this phone can open this" else message ?: javaClass.simpleName
 
+/** What is said of an act on a file that [e] ended, such as "font import": "Font import failed: can't open the file". */
+internal fun failedLine(act: String, e: Throwable): String = "${act.replaceFirstChar(Char::uppercase)} failed: ${e.reason()}"
+
 /** Base class for each group of commands. It gives them ways to print to the log and to start other screens. */
 abstract class CommandGroup(protected val context: Context) {
     protected val logs = LogRepository.get(context)

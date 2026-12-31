@@ -695,7 +695,7 @@ class TerminalViewModelTest {
                 )
             )
         }
-        waitUntil("the notice") { vm.notice.value?.text?.startsWith("font import failed: ") == true }
+        waitUntil("the notice") { vm.notice.value?.text?.startsWith("Font import failed: ") == true }
         assertEquals(LogKind.ERROR, line(vm.notice.value!!.text).kind)
         assertNotEquals(FontFiles.CUSTOM, config[Keys.FONT])
     }
