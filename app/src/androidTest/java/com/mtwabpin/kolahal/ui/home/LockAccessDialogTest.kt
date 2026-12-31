@@ -2,6 +2,7 @@
 package com.mtwabpin.kolahal.ui.home
 
 import android.app.Application
+import android.os.Build
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -48,6 +49,8 @@ class LockAccessDialogTest {
         compose.onNodeWithText("doesn't read the screen, what you type or other apps", substring = true).assertExists()
         compose.onNodeWithText("collects nothing and sends nothing", substring = true).assertExists()
         compose.onNodeWithText("Android's Accessibility settings open next", substring = true).assertExists()
+        // The tests' own build is never from Google Play.
+        if (Build.VERSION.SDK_INT >= 33) compose.onNodeWithText(RESTRICTED_SETTING).assertExists()
         compose.onNodeWithText("Not now").performClick()
         assertEquals(false, answer)
         compose.onNodeWithText("Allow").performClick()

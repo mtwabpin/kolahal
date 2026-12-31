@@ -44,6 +44,7 @@ fun OverlayAccessDialog(onAllow: () -> Unit, onDismiss: () -> Unit) {
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.onSurfaceVariant,
                     )
+                    RestrictedSettingHint()
                 }
             },
             confirmButton = {
