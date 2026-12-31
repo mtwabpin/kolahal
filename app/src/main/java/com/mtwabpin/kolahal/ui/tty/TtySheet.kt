@@ -39,9 +39,11 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.text
+import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
@@ -349,12 +351,21 @@ private fun TtyDialog(
         BoxWithConstraints(
             Modifier
                 .fillMaxSize()
-                // Tells it from the GUI's sheets, which have no tag (`tty.quick-actions`, `tty.menu`). On the
-                // clickable: what is under it is read as part of it.
-                .testTag("tty-sheet")
-                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onDismiss),
+                // Tells it from the GUI's sheets, which have no tag (`tty.quick-actions`, `tty.menu`).
+                .testTag("tty-sheet"),
             contentAlignment = Alignment.BottomCenter,
         ) {
+            // The screen behind the box: a tap there closes it. Beside the box, not around it: around it, a screen
+            // reader takes all of the box's words as this one button's. It comes after the box there.
+            Box(
+                Modifier
+                    .matchParentSize()
+                    .semantics {
+                        contentDescription = "Close"
+                        traversalIndex = 1f
+                    }
+                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClickLabel = "close", onClick = onDismiss),
+            )
             val margin = with(LocalDensity.current) { GRID_MARGIN.roundToPx() }
             val frame = remember(grid, constraints.maxWidth) { TtyFrame.of(grid, constraints.maxWidth, margin) }
             CompositionLocalProvider(LocalTtyFrame provides frame) {

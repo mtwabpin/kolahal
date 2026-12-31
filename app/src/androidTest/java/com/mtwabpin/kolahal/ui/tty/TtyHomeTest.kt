@@ -27,6 +27,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.click
@@ -42,6 +43,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -330,24 +332,39 @@ class TtyHomeTest {
         compose.waitUntil(5_000) { compose.onAllNodesWithText("Quick actions").fetchSemanticsNodes().isEmpty() }
     }
 
-    /**
-     * A tap on the sheet's border runs nothing and leaves the sheet open. The unmerged node is the
-     * border's own row: merged, the title belongs to the whole dialog, whose middle is an action.
-     */
+    /** A tap on the sheet's border runs nothing and leaves the sheet open. One on the screen behind the sheet closes it. */
     @Test
     fun aTapOnTheSheetsBorderKeepsIt() {
+        allOnTheGrid()
         show()
         compose.onNodeWithTag("prompt-quick").performClick()
-        compose.waitUntil(5_000) { compose.onAllNodesWithText("Quick actions").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithText("Quick actions", useUnmergedTree = true).performTouchInput {
+        waitForGrid("tty-sheet")
+        compose.onNodeWithText("Quick actions").performTouchInput {
             down(center)
             moveBy(Offset(1f, 1f), delayMillis = 30)
             up()
         }
-        compose.onNodeWithText("Quick actions", useUnmergedTree = true).performTouchInput { click() }
+        compose.onNodeWithText("Quick actions").performTouchInput { click() }
         compose.waitForIdle()
         compose.onNodeWithText("Quick actions").assertExists()
         compose.onNodeWithText("Unlocks this week").assertExists()
+        compose.onNodeWithContentDescription("Close").performTouchInput { click(Offset(centerX, 1f)) }
+        compose.waitUntil(5_000) { !hasTag("tty-sheet") }
+    }
+
+    /**
+     * A screen reader reads the box a row at a time: the title is a heading of its own, not a part of one button as large as
+     * the screen.
+     */
+    @Test
+    fun theSheetsTitleIsAHeadingOfItsOwn() {
+        allOnTheGrid()
+        show()
+        compose.onNodeWithTag("prompt-quick").performClick()
+        waitForGrid("tty-sheet")
+        compose.onNodeWithText("Quick actions")
+            .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
+            .assertHasNoClickAction()
     }
 
     /** The app selector opens on the grid: a slide along the edge brings its list in. */
