@@ -20,7 +20,11 @@ import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.mtwabpin.kolahal.apps.AppRepository
 import com.mtwabpin.kolahal.ui.theme.KolahalTheme
+import com.mtwabpin.kolahal.waitFor
+import com.mtwabpin.kolahal.withAnimations
+import com.mtwabpin.kolahal.withoutAnimations
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
@@ -68,7 +72,7 @@ class TourPreviewsTest {
 
     /** The typing demo plays only while it shows: behind another app it would wake twice a second and search the apps. */
     @Test
-    fun theTypingDemoStopsOffScreen() {
+    fun theTypingDemoStopsOffScreen() = withAnimations {
         val vm = vms.terminal(app)
         val owner = object : LifecycleOwner {
             val registry = LifecycleRegistry.createUnsafe(this)
@@ -103,5 +107,19 @@ class TourPreviewsTest {
         val stopped = shown()
         repeat(20) { compose.mainClock.advanceTimeBy(500) }
         assertEquals(stopped, shown())
+    }
+
+    /** With Android's animations off (Remove animations) the typing demo shows the lines it leaves, and nothing changes after. */
+    @Test
+    fun withAnimationsOffTheTypingDemoStandsStill() = withoutAnimations {
+        AppRepository.get(app).refresh()
+        val vm = vms.terminal(app)
+        compose.setContent { KolahalTheme { Column { TypingPreview(vm) } } }
+        compose.waitFor("the finished lines", 15_000) { shown().let { "Launched " in it && "OS  Android" in it } }
+        val still = shown()
+        repeat(20) {
+            compose.mainClock.advanceTimeBy(500)
+            assertEquals(still, shown())
+        }
     }
 }

@@ -1,6 +1,7 @@
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.onboarding
 
+import android.animation.ValueAnimator
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.RepeatMode
@@ -312,6 +313,8 @@ private fun rememberApps(): List<AppEntry> {
  *
  * Each one runs when `launch.instant` would run it (home uses the same check), or else when Enter
  * is pressed. The suggestions above the prompt follow `suggestions.style`.
+ *
+ * With Android's animations off nothing is typed: it shows the lines both leave.
  */
 @Composable
 internal fun TypingPreview(vm: TerminalViewModel) {
@@ -392,28 +395,43 @@ internal fun TypingPreview(vm: TerminalViewModel) {
             return false
         }
 
+        fun launched() {
+            lines += "Launched ${demo.label}" to false
+        }
+
+        /** `fetch` and its first output lines. */
+        fun fetched() {
+            lines += "fetch" to true
+            lines += "${vm.config[Keys.USER_NAME]}@${android.os.Build.DEVICE}" to false
+            lines += "OS  Android ${android.os.Build.VERSION.RELEASE} · API ${android.os.Build.VERSION.SDK_INT}" to false
+        }
+
         // Runs only while the tour is visible. Otherwise, if the tour stayed open behind another app, it would wake twice a second and search the apps.
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             // When the tour is visible again, start from the beginning, not from where it stopped.
             lines.clear()
             opened = null
             enter = false
+            if (!ValueAnimator.areAnimatorsEnabled()) {
+                typed = ""
+                launched()
+                fetched()
+                return@repeatOnLifecycle
+            }
             while (isActive) {
                 typed = ""
                 delay(900.milliseconds)
                 type(appWord)
                 typed = ""
                 opened = demo
-                lines += "Launched ${demo.label}" to false
+                launched()
                 delay(1500.milliseconds)
                 opened = null
                 delay(500.milliseconds)
-                // fetch takes no arguments, so it can run by itself (in `all` mode). Below are its first output lines.
+                // fetch takes no arguments, so it can run by itself (in `all` mode).
                 type("fetch")
                 typed = ""
-                lines += "fetch" to true
-                lines += "${vm.config[Keys.USER_NAME]}@${android.os.Build.DEVICE}" to false
-                lines += "OS  Android ${android.os.Build.VERSION.RELEASE} · API ${android.os.Build.VERSION.SDK_INT}" to false
+                fetched()
                 delay(2200.milliseconds)
                 lines.clear()
             }
