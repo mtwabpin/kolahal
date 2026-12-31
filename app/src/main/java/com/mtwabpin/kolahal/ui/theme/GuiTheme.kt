@@ -2,7 +2,10 @@
 package com.mtwabpin.kolahal.ui.theme
 
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.ListItemColors
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialExpressiveTheme
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
@@ -108,11 +111,35 @@ fun schemeFrom(p: Palette): ColorScheme {
 internal fun onColor(color: Color, p: Palette, container: Boolean = false): Color =
     if (container) readableOn(color, p.fg, p.bg) else readableOn(color, p.bg, p.fg)
 
-/** Segmented list rows use a raised container color, so each group looks like a set of rounded cards. */
+/**
+ * Segmented list rows use a raised container color, so each group looks like a set of rounded cards. The words around a row's
+ * title are in the grey that reads on it ([rowWords]).
+ */
 @Composable
-fun segColors() = androidx.compose.material3.ListItemDefaults.segmentedColors(
-    containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh,
-)
+fun segColors(): ListItemColors {
+    val grey = rowWords().grey
+    return ListItemDefaults.segmentedColors(
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        trailingContentColor = grey,
+        overlineContentColor = grey,
+        supportingContentColor = grey,
+    )
+}
+
+/**
+ * The word colors on a grouped row ([segColors]) and on a card in the rows' color: the theme's own where they read there
+ * ([wordsOn]). A row's text that sets a grey or red of its own takes it from here, as the scheme's are made for the page.
+ */
+@Composable
+internal fun rowWords(): WordsOn {
+    val scheme = MaterialTheme.colorScheme
+    return lastRowWords?.takeIf { it.first === scheme }?.second
+        ?: wordsOn(scheme, scheme.surfaceContainerHigh).also { lastRowWords = scheme to it }
+}
+
+/** The words made last, with their scheme: the scheme rarely changes, and every row asks. */
+@Volatile
+private var lastRowWords: Pair<ColorScheme, WordsOn>? = null
 
 /**
  * Shapes for grouped rows (Android 16 style).

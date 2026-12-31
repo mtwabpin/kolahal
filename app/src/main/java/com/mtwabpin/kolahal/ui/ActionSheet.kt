@@ -62,6 +62,7 @@ import com.mtwabpin.kolahal.terminal.MenuLayout
 import com.mtwabpin.kolahal.ui.home.BatteryGlyph
 import com.mtwabpin.kolahal.ui.home.ShortcutIcon
 import com.mtwabpin.kolahal.ui.theme.Term
+import com.mtwabpin.kolahal.ui.theme.rememberWordsOn
 
 /**
  * A long-press menu.
@@ -146,6 +147,7 @@ fun ActionSheet(menu: ActionMenu, onDismiss: () -> Unit) {
     // The first tap wins: the sheet takes no other while it slides down.
     val closer = rememberSheetCloser(onDismiss, sheet)
     val top = closer.top
+    val dim = sheetWords().grey
     TermSheet(closer::dismissRequest, sheet) {
         // The size follows the terminal's text size, like the icons.
         val menuStyle = MaterialTheme.typography.bodyLarge.copy(
@@ -155,7 +157,7 @@ fun ActionSheet(menu: ActionMenu, onDismiss: () -> Unit) {
         val title = @Composable {
             Text(
                 menu.title,
-                style = (if (menu.systemFont) menuStyle else Term.text).copy(color = Term.dim),
+                style = (if (menu.systemFont) menuStyle else Term.text).copy(color = dim),
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
@@ -171,7 +173,7 @@ fun ActionSheet(menu: ActionMenu, onDismiss: () -> Unit) {
             menu.detail?.let { detail ->
                 Text(
                     detail,
-                    style = Term.text.copy(color = Term.dim, fontSize = (Term.fontSize - 2).sp),
+                    style = Term.text.copy(color = dim, fontSize = (Term.fontSize - 2).sp),
                     // The time is at its end.
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
@@ -231,11 +233,18 @@ fun ActionSheet(menu: ActionMenu, onDismiss: () -> Unit) {
     }
 }
 
-/** An action's icon color: as the header colors it, red for a destructive one, else [plain]. */
-private fun tint(action: LogAction, plain: Color): Color {
+/**
+ * The sheet's grey and red words: the theme's own where they read on the sheet's color, which is nearer to them than the
+ * log's ([rememberWordsOn]).
+ */
+@Composable
+private fun sheetWords() = rememberWordsOn(Term.surface)
+
+/** An action's icon color: as the header colors it, [red] for a destructive one, else [plain]. */
+private fun tint(action: LogAction, plain: Color, red: Color): Color {
     val icon = action.icon as? ActionIcon.Drawable
     return when {
-        action.destructive || icon?.alert == true -> Term.error
+        action.destructive || icon?.alert == true -> red
         icon?.profile != null -> Term.profileColor(icon.profile)
         else -> plain
     }
@@ -247,6 +256,7 @@ private fun tint(action: LogAction, plain: Color): Color {
  */
 @Composable
 private fun IconRow(row: List<LogAction?>, run: (LogAction) -> Unit) {
+    val words = sheetWords()
     Row(
         Modifier
             .fillMaxWidth()
@@ -255,7 +265,7 @@ private fun IconRow(row: List<LogAction?>, run: (LogAction) -> Unit) {
         row.forEach { action ->
             Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                 if (action != null) {
-                    val color = if (action.destructive) Term.error else Term.fg
+                    val color = if (action.destructive) words.error else Term.fg
                     TextButton(
                         onClick = { run(action) },
                         shapes = ButtonDefaults.shapes(),
@@ -271,7 +281,7 @@ private fun IconRow(row: List<LogAction?>, run: (LogAction) -> Unit) {
                                 Icon(
                                     painterResource(it.id),
                                     contentDescription = null,
-                                    tint = tint(action, color),
+                                    tint = tint(action, color, words.error),
                                     modifier = Modifier.size(24.dp),
                                 )
                             }
@@ -279,7 +289,7 @@ private fun IconRow(row: List<LogAction?>, run: (LogAction) -> Unit) {
                             Text(
                                 action.short,
                                 style = MaterialTheme.typography.labelMedium.copy(fontSize = (Term.fontSize - 2).sp),
-                                color = if (action.destructive) Term.error else Term.dim,
+                                color = if (action.destructive) words.error else words.grey,
                                 textAlign = TextAlign.Center,
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
@@ -300,12 +310,13 @@ private fun IconRow(row: List<LogAction?>, run: (LogAction) -> Unit) {
 @Composable
 private fun ActionChip(action: LogAction, run: (LogAction) -> Unit) {
     val size = ButtonDefaults.MinHeight
-    val color = if (action.destructive) Term.error else Term.fg
+    val red = sheetWords().error
+    val color = if (action.destructive) red else Term.fg
     OutlinedButton(
         onClick = { run(action) },
         shapes = ButtonDefaults.shapesFor(size),
         colors = ButtonDefaults.outlinedButtonColors(contentColor = color),
-        border = BorderStroke(1.dp, if (action.destructive) Term.error.copy(alpha = 0.6f) else Term.dim.copy(alpha = 0.4f)),
+        border = BorderStroke(1.dp, if (action.destructive) red.copy(alpha = 0.6f) else Term.dim.copy(alpha = 0.4f)),
         contentPadding = ButtonDefaults.contentPaddingFor(size, hasStartIcon = action.icon != null),
         modifier = Modifier
             .heightIn(min = size)
@@ -315,11 +326,11 @@ private fun ActionChip(action: LogAction, run: (LogAction) -> Unit) {
         if (icon is ActionIcon.Drawable || icon is ActionIcon.Shortcut) {
             val iconSize = ButtonDefaults.iconSizeFor(size)
             // A shortcut's own picture, in full color: not in the header's color.
-            if (icon is ActionIcon.Shortcut) ShortcutIcon(icon, iconSize, tint(action, Term.dim))
+            if (icon is ActionIcon.Shortcut) ShortcutIcon(icon, iconSize, tint(action, Term.dim, red))
             else if (icon is ActionIcon.Drawable) Icon(
                 painterResource(icon.id),
                 contentDescription = null,
-                tint = tint(action, Term.dim),
+                tint = tint(action, Term.dim, red),
                 modifier = Modifier.size(iconSize),
             )
             Spacer(Modifier.width(ButtonDefaults.iconSpacingFor(size)))
@@ -345,6 +356,7 @@ private fun WordRows(actions: List<LogAction>, menuStyle: TextStyle, divided: Bo
     // The header's icon size.
     val iconSize = (Term.fontSize + 3).dp
     val iconColumn = actions.any { it.icon != null }
+    val red = sheetWords().error
     actions.forEachIndexed { i, action ->
         if ((action.destructive || (divided && i == 0)) && !dividerShown) {
             HorizontalDivider(
@@ -353,7 +365,7 @@ private fun WordRows(actions: List<LogAction>, menuStyle: TextStyle, divided: Bo
             )
             dividerShown = true
         }
-        val color = if (action.destructive) Term.error else Term.fg
+        val color = if (action.destructive) red else Term.fg
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
@@ -370,7 +382,7 @@ private fun WordRows(actions: List<LogAction>, menuStyle: TextStyle, divided: Bo
                             contentDescription = null,
                             colorFilter = ColorFilter.tint(
                                 when {
-                                    icon.alert -> Term.error
+                                    icon.alert -> red
                                     icon.profile != null -> Term.profileColor(icon.profile)
                                     else -> Term.dim
                                 },
@@ -383,7 +395,7 @@ private fun WordRows(actions: List<LogAction>, menuStyle: TextStyle, divided: Bo
                             icon.charging,
                             when {
                                 icon.charging -> Term.prompt
-                                icon.pct <= 15 -> Term.error
+                                icon.pct <= 15 -> red
                                 else -> Term.dim
                             },
                             iconSize,

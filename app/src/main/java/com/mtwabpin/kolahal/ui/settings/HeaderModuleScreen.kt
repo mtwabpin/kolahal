@@ -75,6 +75,7 @@ import com.mtwabpin.kolahal.ui.saysSwitch
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
 import com.mtwabpin.kolahal.ui.theme.Term
 import com.mtwabpin.kolahal.ui.theme.navigationBarScrim
+import com.mtwabpin.kolahal.ui.theme.rowWords
 import com.mtwabpin.kolahal.ui.theme.segColors
 import com.mtwabpin.kolahal.ui.theme.segShapes
 
@@ -471,7 +472,7 @@ private fun TapRow(
 private fun ChoiceLine(text: String, key: ConfigKey<*>) = Text(
     text,
     style = MaterialTheme.typography.bodySmall,
-    color = MaterialTheme.colorScheme.onSurfaceVariant,
+    color = rowWords().grey,
     modifier = Modifier
         .padding(top = 8.dp)
         .testTag("line ${key.key}"),

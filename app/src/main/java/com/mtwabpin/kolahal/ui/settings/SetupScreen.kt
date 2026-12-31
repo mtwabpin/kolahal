@@ -35,6 +35,7 @@ import com.mtwabpin.kolahal.ui.PageBack
 import com.mtwabpin.kolahal.ui.PageBar
 import com.mtwabpin.kolahal.ui.narrowOut
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
+import com.mtwabpin.kolahal.ui.theme.rowWords
 import com.mtwabpin.kolahal.ui.theme.segColors
 import com.mtwabpin.kolahal.ui.theme.segShapes
 import com.mtwabpin.kolahal.ui.widenIn
@@ -106,8 +107,8 @@ fun SetupScreen(vm: TerminalViewModel) {
 internal fun StatusDot(ok: Boolean, informational: Boolean) {
     val color = when {
         ok -> MaterialTheme.colorScheme.primary
-        informational -> MaterialTheme.colorScheme.outline
-        else -> MaterialTheme.colorScheme.error
+        informational -> rowWords().grey
+        else -> rowWords().error
     }
     val shown by animateColorAsState(color, MaterialTheme.motionScheme.defaultEffectsSpec(), label = "dot")
     Box(

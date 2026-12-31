@@ -21,6 +21,7 @@ import com.mtwabpin.kolahal.shader.ShaderParam
 import com.mtwabpin.kolahal.shader.ShaderParams
 import com.mtwabpin.kolahal.shader.UsageValues
 import com.mtwabpin.kolahal.terminal.SetupChecks
+import com.mtwabpin.kolahal.ui.theme.rowWords
 import com.mtwabpin.kolahal.usage.UsageAccess
 
 /**
@@ -89,7 +90,7 @@ internal fun AccessNeeded(word: String, onAsk: (Access) -> Unit, modifier: Modif
         Text(
             AccessNeeds.line(access),
             style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.error,
+            color = rowWords().error,
         )
         FilledTonalButton(onClick = { onAsk(access) }, shapes = ButtonDefaults.shapes()) { Text(AccessNeeds.button(access)) }
     }

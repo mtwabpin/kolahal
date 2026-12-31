@@ -63,6 +63,7 @@ import com.mtwabpin.kolahal.ui.produceIo
 import com.mtwabpin.kolahal.ui.settings.ChipChoices
 import com.mtwabpin.kolahal.ui.settings.SettingItem
 import com.mtwabpin.kolahal.ui.settings.UndoMessage
+import com.mtwabpin.kolahal.ui.theme.rowWords
 import com.mtwabpin.kolahal.ui.theme.segColors
 import com.mtwabpin.kolahal.ui.theme.segShapes
 import kotlinx.coroutines.Dispatchers
@@ -153,7 +154,7 @@ private fun ServiceRows(vm: TerminalViewModel, version: State<Int>, say: (String
                         Text(
                             "Needs ${article(service.company)} ${service.company} API key",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.error,
+                            color = rowWords().error,
                         )
                         FilledTonalButton(onClick = { adding = true }, shapes = ButtonDefaults.shapes(), modifier = Modifier.testTag("needs-key ${service.id}")) {
                             Text("Add ${article(service.company)} ${service.company} API key")

@@ -108,7 +108,7 @@ import com.mtwabpin.kolahal.ui.settings.PEEK_FADE_MS
 import com.mtwabpin.kolahal.ui.settings.PeekButton
 import com.mtwabpin.kolahal.ui.settings.PeekHint
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
-import com.mtwabpin.kolahal.ui.theme.rememberWordsOn
+import com.mtwabpin.kolahal.ui.theme.rowWords
 import com.mtwabpin.kolahal.ui.theme.segColors
 import com.mtwabpin.kolahal.ui.theme.segShapes
 import com.mtwabpin.kolahal.ui.tty.LocalShaderSources
@@ -500,7 +500,7 @@ private fun ShaderChoice(
 ) {
     val on = row.name == inUse
     val colors = MaterialTheme.colorScheme
-    val words = rememberWordsOn(colors.surfaceContainerHigh)
+    val words = rowWords()
     SegmentedListItem(
         onClick = onDetails,
         shapes = segShapes(index, count),
@@ -526,7 +526,7 @@ private fun ShaderChoice(
                     color = when {
                         row.turnedOff -> words.error
                         on || row.origin?.newer == true -> words.accent
-                        else -> colors.onSurfaceVariant
+                        else -> words.grey
                     }
                 )
                 problem?.let { Text("Can't be used: $it", color = words.error) }

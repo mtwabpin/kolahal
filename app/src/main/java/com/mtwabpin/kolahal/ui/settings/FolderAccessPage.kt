@@ -3,7 +3,6 @@ package com.mtwabpin.kolahal.ui.settings
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -16,6 +15,7 @@ import com.mtwabpin.kolahal.ui.GroupHeader
 import com.mtwabpin.kolahal.ui.PageIntro
 import com.mtwabpin.kolahal.ui.RowEndIconButton
 import com.mtwabpin.kolahal.ui.rowGap
+import com.mtwabpin.kolahal.ui.theme.rowWords
 import com.mtwabpin.kolahal.ui.theme.segColors
 import com.mtwabpin.kolahal.ui.theme.segShapes
 
@@ -61,7 +61,7 @@ private fun GrantRow(grant: FolderAccess.Grant, index: Int, count: Int, onRemove
             Column {
                 FolderAccess.usedBy(grant.uses).forEach { Text(it) }
                 if (grant.readOnly) Text("Read only")
-                if (!grant.opens) Text("Can't be opened", color = MaterialTheme.colorScheme.error)
+                if (!grant.opens) Text("Can't be opened", color = rowWords().error)
             }
         },
         trailingContent = { RowEndIconButton(R.drawable.ic_close, "Remove access to ${grant.name}", onClick = onRemove) },

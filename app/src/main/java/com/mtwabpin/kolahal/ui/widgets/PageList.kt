@@ -49,6 +49,7 @@ import com.mtwabpin.kolahal.ui.animatedItem
 import com.mtwabpin.kolahal.ui.home.colorOf
 import com.mtwabpin.kolahal.ui.largeText
 import com.mtwabpin.kolahal.ui.onFirstLine
+import com.mtwabpin.kolahal.ui.theme.rowWords
 import com.mtwabpin.kolahal.ui.theme.segColors
 import com.mtwabpin.kolahal.ui.theme.segShapes
 import com.mtwabpin.kolahal.widgets.WidgetBase
@@ -176,7 +177,7 @@ internal fun LazyListScope.pageList(
         }
     } else if (spec.items.isEmpty()) animatedItem("$index:empty") {
         PageSegment(0, count, own, place(0, pageWordsTag(index)), supporting = spec.emptyDetail?.let { { Text(it) } }) {
-            Text(spec.empty ?: WidgetWords.NOTHING, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(spec.empty ?: WidgetWords.NOTHING, color = rowWords().grey)
         }
     }
     val first = count - spec.items.size
@@ -345,7 +346,7 @@ private fun PageListRow(
 ) {
     val type = MaterialTheme.typography
     val scheme = MaterialTheme.colorScheme
-    val muted = scheme.onSurfaceVariant
+    val muted = rowWords().grey
     val color = row.color?.let { colorOf(it) }
     val arrow = PageListRows.opensPage(row, own.tap)
     val value = row.trailing.takeIf { !plan.under }

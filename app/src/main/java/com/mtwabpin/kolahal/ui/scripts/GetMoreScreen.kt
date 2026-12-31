@@ -97,6 +97,7 @@ import com.mtwabpin.kolahal.ui.SheetPager
 import com.mtwabpin.kolahal.ui.WrapRow
 import com.mtwabpin.kolahal.ui.wordsAtStart
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
+import com.mtwabpin.kolahal.ui.theme.rowWords
 import com.mtwabpin.kolahal.ui.theme.segColors
 import com.mtwabpin.kolahal.ui.theme.segShapes
 
@@ -529,7 +530,6 @@ private fun SharedRow(
                     ).joinToString(" · "),
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 if (under) button()
             }
@@ -583,7 +583,7 @@ private fun RowButton(
         ScriptCatalog.State.UPDATE_AVAILABLE -> UPDATE
         ScriptCatalog.State.INSTALLED -> UNINSTALL
         else -> return Box(Modifier.padding(padding)) {
-            CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurfaceVariant) {
+            CompositionLocalProvider(LocalContentColor provides rowWords().grey) {
                 label(shortStateLabel(shared, e.requires).orEmpty())
             }
         }

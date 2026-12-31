@@ -29,6 +29,7 @@ import com.mtwabpin.kolahal.ui.pageSides
 import com.mtwabpin.kolahal.ui.produceIo
 import com.mtwabpin.kolahal.ui.scripts.ListLoading
 import com.mtwabpin.kolahal.ui.theme.navigationBarScrim
+import com.mtwabpin.kolahal.ui.theme.rowWords
 import com.mtwabpin.kolahal.ui.theme.segColors
 import com.mtwabpin.kolahal.ui.theme.segShapes
 import com.mtwabpin.kolahal.usage.AndroidBuckets
@@ -186,7 +187,7 @@ private fun Fields(fields: List<Pair<String, String>>) {
                         Text(
                             name,
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = rowWords().grey,
                         )
                         Text(value, style = MaterialTheme.typography.bodyMedium)
                     }

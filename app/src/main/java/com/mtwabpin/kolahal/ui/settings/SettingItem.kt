@@ -91,6 +91,8 @@ import com.mtwabpin.kolahal.ui.saysSwitch
 import com.mtwabpin.kolahal.ui.saysValue
 import com.mtwabpin.kolahal.ui.touchArea
 import com.mtwabpin.kolahal.ui.theme.Palettes
+import com.mtwabpin.kolahal.ui.theme.rememberWordsOn
+import com.mtwabpin.kolahal.ui.theme.rowWords
 import com.mtwabpin.kolahal.ui.theme.segColors
 import com.mtwabpin.kolahal.ui.theme.segShapes
 import com.mtwabpin.kolahal.ui.typeValueAction
@@ -150,6 +152,8 @@ internal fun SettingItem(
     // - The icon is in the same place on every row, whatever is on the right of the title.
     // - An icon, not a Reset button, keeps this line short, so it never narrows the controls below.
     val supporting: @Composable () -> Unit = {
+        // A switch that is on has a row of another color.
+        val words = if (key is ConfigKey.Bool && value == "on") rememberWordsOn(MaterialTheme.colorScheme.secondaryContainer) else rowWords()
         Column {
             Text(key.help.replaceFirstChar { it.uppercase() })
             Row(
@@ -159,7 +163,7 @@ internal fun SettingItem(
                 Text(
                     key.key,
                     style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
-                    color = MaterialTheme.colorScheme.outline,
+                    color = words.grey,
                 )
                 // It fades and grows in at the first change, and out again on a reset.
                 PopIn(changed && key !is ConfigKey.Bool) {

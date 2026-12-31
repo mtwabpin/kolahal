@@ -94,6 +94,7 @@ import com.mtwabpin.kolahal.ui.produceIo
 import com.mtwabpin.kolahal.ui.rememberNoticeSnackbar
 import com.mtwabpin.kolahal.ui.rememberPageMotion
 import com.mtwabpin.kolahal.ui.theme.navigationBarScrim
+import com.mtwabpin.kolahal.ui.theme.rowWords
 import com.mtwabpin.kolahal.ui.theme.segColors
 import com.mtwabpin.kolahal.ui.theme.segShapes
 import com.mtwabpin.kolahal.ui.widgets.rememberClock24
@@ -329,7 +330,7 @@ private fun NoteRow(
  */
 @Composable
 private fun NotePreview(preview: NoteText.Preview) {
-    val muted = MaterialTheme.colorScheme.outline
+    val muted = rowWords().grey
     Column(Modifier.testTag("note-preview")) {
         preview.lines.forEach { line ->
             val mark = when (line.kind) {

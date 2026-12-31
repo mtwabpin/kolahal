@@ -61,6 +61,7 @@ import com.mtwabpin.kolahal.ui.home.AppIcons
 import com.mtwabpin.kolahal.ui.installedIcon
 import com.mtwabpin.kolahal.ui.keptIcon
 import com.mtwabpin.kolahal.ui.rememberLoaded
+import com.mtwabpin.kolahal.ui.theme.rowWords
 import com.mtwabpin.kolahal.ui.widgets.olderBars
 import com.mtwabpin.kolahal.usage.AndroidBuckets
 import com.mtwabpin.kolahal.usage.BucketEvents
@@ -100,7 +101,7 @@ internal fun ChartCard(
         Text(
             caption,
             style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = rowWords().grey,
             modifier = Modifier
                 .padding(bottom = 8.dp)
                 .testTag("usage-chart-caption"),
@@ -131,7 +132,7 @@ internal fun BarChart(
     val primary = MaterialTheme.colorScheme.primary
     val muted = olderBars(primary)
     val hairline = MaterialTheme.colorScheme.outlineVariant
-    val quiet = MaterialTheme.colorScheme.onSurfaceVariant
+    val quiet = rowWords().grey
     val measurer = rememberTextMeasurer()
     val guideStyle = MaterialTheme.typography.labelSmall.copy(color = quiet)
     val max = bars.maxOfOrNull { it.value } ?: 0L
@@ -295,7 +296,7 @@ internal fun TimelineCard(timeline: BucketEvents.Timeline, names: Map<String, St
                     Text(
                         words.hour(t.hour),
                         style = MaterialTheme.typography.labelSmall,
-                        color = scheme.onSurfaceVariant,
+                        color = rowWords().grey,
                     )
                 }
             },

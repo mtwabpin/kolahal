@@ -95,6 +95,7 @@ import com.mtwabpin.kolahal.ui.scripts.OptionWords
 import com.mtwabpin.kolahal.ui.settings.UndoMessage
 import com.mtwabpin.kolahal.ui.settings.undoMessage
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
+import com.mtwabpin.kolahal.ui.theme.rowWords
 import com.mtwabpin.kolahal.ui.theme.segColors
 import com.mtwabpin.kolahal.ui.theme.segShapes
 import com.mtwabpin.kolahal.widgets.AgendaDays
@@ -491,7 +492,7 @@ private fun ScriptOptions(vm: TerminalViewModel, ref: WidgetRef, title: String) 
                             apps.firstOrNull { it.pkg == pkg }?.label
                         },
                         style = MaterialTheme.typography.labelLarge,
-                        color = if (own) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = if (own) MaterialTheme.colorScheme.primary else rowWords().grey,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.onFirstLine().widthIn(max = 160.dp),

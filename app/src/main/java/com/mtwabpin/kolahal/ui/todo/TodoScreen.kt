@@ -140,6 +140,8 @@ import com.mtwabpin.kolahal.ui.rememberNoticeSnackbar
 import com.mtwabpin.kolahal.ui.rememberPageMotion
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
 import com.mtwabpin.kolahal.ui.theme.navigationBarScrim
+import com.mtwabpin.kolahal.ui.theme.rememberWordsOn
+import com.mtwabpin.kolahal.ui.theme.rowWords
 import com.mtwabpin.kolahal.ui.theme.segColors
 import com.mtwabpin.kolahal.ui.theme.segShapes
 import com.mtwabpin.kolahal.ui.widgets.rememberClock24
@@ -883,7 +885,7 @@ private fun TodoMenu(
  */
 @Composable
 private fun DueChip(words: String, overdue: Boolean, bell: Boolean, modifier: Modifier = Modifier) {
-    val color = if (overdue) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+    val color = chipWords().let { if (overdue) it.error else it.grey }
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
@@ -903,6 +905,10 @@ private fun DueChip(words: String, overdue: Boolean, bell: Boolean, modifier: Mo
     }
 }
 
+/** The word colors on a row's chips ([DueChip], [TagChip]). */
+@Composable
+private fun chipWords() = rememberWordsOn(MaterialTheme.colorScheme.surfaceContainerHighest)
+
 /**
  * The rows' colors: those of the app's other grouped rows ([segColors]), and a finished todo ([done])
  * on the same container, its words dimmed.
@@ -910,7 +916,7 @@ private fun DueChip(words: String, overdue: Boolean, bell: Boolean, modifier: Mo
 @Composable
 private fun todoColors(done: Boolean): ListItemColors {
     if (!done) return segColors()
-    val dim = MaterialTheme.colorScheme.onSurfaceVariant
+    val dim = rowWords().grey
     return ListItemDefaults.segmentedColors(
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         contentColor = dim,
@@ -926,7 +932,7 @@ private fun todoColors(done: Boolean): ListItemColors {
  */
 @Composable
 internal fun TagChip(tag: String, dimmed: Boolean = false, modifier: Modifier = Modifier) {
-    val color = if (dimmed) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.secondary
+    val color = if (dimmed) chipWords().grey else MaterialTheme.colorScheme.secondary
     Text(
         "#$tag",
         style = MaterialTheme.typography.labelMedium,

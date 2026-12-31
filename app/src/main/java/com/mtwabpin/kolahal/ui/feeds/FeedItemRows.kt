@@ -66,6 +66,7 @@ import com.mtwabpin.kolahal.ui.home.detectLineSwipe
 import com.mtwabpin.kolahal.ui.home.markMatches
 import com.mtwabpin.kolahal.ui.largeText
 import com.mtwabpin.kolahal.ui.shrinkAway
+import com.mtwabpin.kolahal.ui.theme.rowWords
 import com.mtwabpin.kolahal.ui.theme.segColors
 import com.mtwabpin.kolahal.ui.theme.segShapes
 import kotlin.math.abs
@@ -320,7 +321,7 @@ internal fun ItemRow(
             val accent = MaterialTheme.colorScheme.inversePrimary
             val bar by animateColorAsState(if (look.read) accent.copy(alpha = 0f) else accent, fade, label = "unread bar")
             val titleColor by animateColorAsState(
-                if (look.read) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                if (look.read) rowWords().grey else MaterialTheme.colorScheme.onSurface,
                 fade,
                 label = "title",
             )
@@ -391,7 +392,7 @@ internal fun ItemDetails(
     modifier: Modifier = Modifier,
 ) {
     val style = MaterialTheme.typography.bodySmall
-    val grey = MaterialTheme.colorScheme.outline
+    val grey = rowWords().grey
     val who = listOfNotNull(feed?.displayTitle(), author).joinToString(" · ").ifEmpty { null }
     val large = largeText()
     val rest = @Composable {

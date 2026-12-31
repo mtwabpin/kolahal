@@ -76,6 +76,7 @@ import com.mtwabpin.kolahal.ui.rememberNoticeSnackbar
 import com.mtwabpin.kolahal.ui.rememberStartPress
 import com.mtwabpin.kolahal.ui.startPress
 import com.mtwabpin.kolahal.ui.theme.navigationBarScrim
+import com.mtwabpin.kolahal.ui.theme.rowWords
 import com.mtwabpin.kolahal.ui.theme.segColors
 import com.mtwabpin.kolahal.ui.theme.segShapes
 import com.mtwabpin.kolahal.ui.todo.CHECK_REACH
@@ -319,13 +320,13 @@ private fun TodoRow(
 /** The line over a row's title: primary while it is on now, the error color once it is [overdue], as a todo's chip is. */
 @Composable
 private fun RowTime(row: AgendaList.Row, overdue: Boolean = false) {
-    val colors = MaterialTheme.colorScheme
+    val words = rowWords()
     Text(
         row.shownTime,
         color = when {
-            overdue -> colors.error
-            row.now -> colors.primary
-            else -> colors.onSurfaceVariant
+            overdue -> words.error
+            row.now -> MaterialTheme.colorScheme.primary
+            else -> words.grey
         },
         modifier = Modifier.clearAndSetSemantics {},
     )

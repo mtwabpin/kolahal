@@ -50,6 +50,7 @@ import com.mtwabpin.kolahal.ui.reminders.BigAction
 import com.mtwabpin.kolahal.ui.reminders.BigActionRow
 import com.mtwabpin.kolahal.ui.reminders.SHEET_BUTTON
 import com.mtwabpin.kolahal.ui.theme.navigationBarScrim
+import com.mtwabpin.kolahal.ui.theme.rowWords
 import com.mtwabpin.kolahal.ui.theme.segColors
 import com.mtwabpin.kolahal.ui.theme.segShapes
 import com.mtwabpin.kolahal.ui.widgets.rememberClock24
@@ -159,7 +160,6 @@ private fun RuleRow(
     onHold: () -> Unit,
     onTurn: (Boolean) -> Unit,
 ) {
-    val colors = MaterialTheme.colorScheme
     SegmentedListItem(
         onClick = onEdit,
         onLongClick = onHold,
@@ -185,7 +185,7 @@ private fun RuleRow(
             .fillMaxWidth()
             .testTag("rule-${rule.id}"),
     ) {
-        Text(title, color = if (rule.enabled) colors.onSurface else colors.onSurfaceVariant, maxLines = 3, overflow = TextOverflow.Ellipsis)
+        Text(title, color = if (rule.enabled) MaterialTheme.colorScheme.onSurface else rowWords().grey, maxLines = 3, overflow = TextOverflow.Ellipsis)
     }
 }
 

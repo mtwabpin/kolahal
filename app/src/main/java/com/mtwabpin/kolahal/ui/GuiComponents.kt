@@ -152,6 +152,7 @@ import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.scripts.lineHeightDp
 import com.mtwabpin.kolahal.ui.theme.navigationBarScrim
 import com.mtwabpin.kolahal.ui.theme.rememberWordsOn
+import com.mtwabpin.kolahal.ui.theme.rowWords
 import com.mtwabpin.kolahal.ui.theme.segColors
 import com.mtwabpin.kolahal.ui.theme.segShapes
 import com.mtwabpin.kolahal.ui.widgets.FittedLabel
@@ -495,7 +496,7 @@ internal fun FoldHeader(
             .fillMaxWidth()
             .semantics { stateDescription = if (open) "Expanded" else "Collapsed" }
             .testTag(tag),
-    ) { Text(title, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+    ) { Text(title, color = rowWords().grey) }
 }
 
 @Composable

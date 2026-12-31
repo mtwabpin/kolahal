@@ -93,11 +93,14 @@ class CardPillColorsTest {
     private fun grounds(check: (what: String, scheme: androidx.compose.material3.ColorScheme, ground: Color) -> Unit) {
         cards(check)
         for (name in Keys.BUILT_IN_THEMES) for (dark in listOf(true, false)) {
-            val s = schemeFrom(Palettes.named(name, dark))
+            val palette = Palettes.named(name, dark)
+            val s = schemeFrom(palette)
             for ((where, ground) in listOf(
                 "the Assistant's problem" to s.errorContainer,
                 "a tonal button and a chosen chip" to s.secondaryContainer,
                 "a row of a list or of Add widget" to s.surfaceContainerHigh,
+                "a chip on a todo's row" to s.surfaceContainerHighest,
+                "the long-press sheet" to palette.surface,
                 "a time in a reminder" to timeColors(s).second.compositeOver(s.surfaceContainerHigh),
             )) check("$name, ${if (dark) "dark" else "light"}, $where", s, ground)
         }

@@ -89,6 +89,7 @@ import com.mtwabpin.kolahal.ui.onFirstLine
 import com.mtwabpin.kolahal.ui.pageSides
 import com.mtwabpin.kolahal.ui.rememberPageMotion
 import com.mtwabpin.kolahal.ui.theme.navigationBarScrim
+import com.mtwabpin.kolahal.ui.theme.rowWords
 import com.mtwabpin.kolahal.ui.theme.segColors
 import com.mtwabpin.kolahal.ui.theme.segShapes
 import kotlinx.coroutines.delay
@@ -562,7 +563,7 @@ private fun AccountItem(
     val code = remember(account, counter) { Totp.code(account, counter * account.period * 1000L) }
     val urgent = TotpText.urgent(now, account.period)
     val color by animateColorAsState(
-        if (urgent) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+        if (urgent) rowWords().error else MaterialTheme.colorScheme.primary,
         tick(),
         label = "totp-urgent",
     )
@@ -640,7 +641,7 @@ private fun CodeCard(
             if (subtitle.isNotEmpty()) Text(
                 subtitle,
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = rowWords().grey,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -682,7 +683,7 @@ private fun CodeText(shown: ShownCode, color: Color, style: TextStyle, tag: Stri
         if (hidden || !shown.hidden) Text(
             if (hidden) shown.dots else shown.code,
             style = style,
-            color = if (hidden) MaterialTheme.colorScheme.onSurfaceVariant else color,
+            color = if (hidden) rowWords().grey else color,
             maxLines = 1,
             modifier = Modifier.testTag(tag),
         )

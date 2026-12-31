@@ -68,6 +68,7 @@ import com.mtwabpin.kolahal.ui.SheetTitle
 import com.mtwabpin.kolahal.ui.home.detectLineSwipe
 import com.mtwabpin.kolahal.ui.rememberSheetCloser
 import com.mtwabpin.kolahal.ui.theme.rememberWordsOn
+import com.mtwabpin.kolahal.ui.theme.rowWords
 import com.mtwabpin.kolahal.ui.theme.segColors
 import com.mtwabpin.kolahal.ui.theme.segShapes
 import com.mtwabpin.kolahal.ui.widgets.fitLabel
@@ -153,7 +154,7 @@ internal fun PastReminderRow(
             p.text,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
-            color = if (p.handled) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+            color = if (p.handled) rowWords().grey else MaterialTheme.colorScheme.onSurface,
         )
     }
 }

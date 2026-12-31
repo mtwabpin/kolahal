@@ -76,6 +76,7 @@ import com.mtwabpin.kolahal.ui.onFirstLine
 import com.mtwabpin.kolahal.ui.rowGap
 import com.mtwabpin.kolahal.ui.theme.Term
 import com.mtwabpin.kolahal.ui.theme.navigationBarScrim
+import com.mtwabpin.kolahal.ui.theme.rowWords
 import com.mtwabpin.kolahal.ui.theme.segColors
 import com.mtwabpin.kolahal.ui.theme.segShapes
 import kotlinx.coroutines.Dispatchers
@@ -112,7 +113,7 @@ internal fun LazyListScope.tablesPage(databases: List<DatabaseSummary>?, onOpen:
                 shapes = segShapes(0, 1),
                 colors = segColors(),
             ) {
-                if (problem != null) Text("Can't be read: $problem", color = MaterialTheme.colorScheme.error) else Text("No tables")
+                if (problem != null) Text("Can't be read: $problem", color = rowWords().error) else Text("No tables")
             }
         }
         database.tables.forEachIndexed { i, table ->
@@ -128,7 +129,7 @@ private fun TableListRow(table: TableSummary, index: Int, count: Int, onOpen: ()
         modifier = Modifier.rowGap(),
         shapes = segShapes(index, count),
         colors = segColors(),
-        supportingContent = { Text("Can't be read: ${table.problem}", color = MaterialTheme.colorScheme.error) },
+        supportingContent = { Text("Can't be read: ${table.problem}", color = rowWords().error) },
     ) { Text(table.name, fontFamily = Term.fontFamily) }
     else SegmentedListItem(
         onClick = onOpen,

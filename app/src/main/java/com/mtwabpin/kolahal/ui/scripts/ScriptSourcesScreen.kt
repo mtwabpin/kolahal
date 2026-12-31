@@ -49,6 +49,7 @@ import com.mtwabpin.kolahal.ui.noAutofill
 import com.mtwabpin.kolahal.ui.relative
 import com.mtwabpin.kolahal.ui.rememberNoticeSnackbar
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
+import com.mtwabpin.kolahal.ui.theme.rowWords
 import com.mtwabpin.kolahal.ui.theme.segColors
 import com.mtwabpin.kolahal.ui.theme.segShapes
 
@@ -136,8 +137,8 @@ private fun SourceRow(l: ScriptCatalog.Listing, index: Int, count: Int, onRemove
         },
         supportingContent = {
             Column {
-                Text(facts, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                l.error?.let { Text("Can't read it: $it", color = MaterialTheme.colorScheme.error) }
+                Text(facts)
+                l.error?.let { Text("Can't read it: $it", color = rowWords().error) }
             }
         },
         trailingContent = if (l.source.builtIn) null else {

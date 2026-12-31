@@ -61,6 +61,7 @@ import com.mtwabpin.kolahal.ui.produceIo
 import com.mtwabpin.kolahal.ui.rememberPageMotion
 import com.mtwabpin.kolahal.ui.scripts.ListLoading
 import com.mtwabpin.kolahal.ui.theme.navigationBarScrim
+import com.mtwabpin.kolahal.ui.theme.rowWords
 import com.mtwabpin.kolahal.ui.theme.segColors
 import com.mtwabpin.kolahal.ui.theme.segShapes
 import com.mtwabpin.kolahal.ui.widgets.rememberClock24
@@ -406,7 +407,7 @@ private fun LazyListScope.apps(
                 shapes = segShapes(0, 1),
                 colors = segColors(),
                 modifier = Modifier.fillMaxWidth(),
-            ) { Text("No apps", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            ) { Text("No apps", color = rowWords().grey) }
         }
         return
     }
@@ -437,7 +438,7 @@ private fun LazyListScope.apps(
                     Text(
                         words.span(app.inFront),
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = rowWords().grey,
                     )
                 },
             )

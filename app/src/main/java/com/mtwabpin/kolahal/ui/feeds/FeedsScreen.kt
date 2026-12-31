@@ -131,6 +131,7 @@ import com.mtwabpin.kolahal.ui.rememberSheetCloser
 import com.mtwabpin.kolahal.ui.wordsAtStart
 import com.mtwabpin.kolahal.ui.settings.FEEDS_CATEGORY
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
+import com.mtwabpin.kolahal.ui.theme.rowWords
 import com.mtwabpin.kolahal.ui.theme.segColors
 import com.mtwabpin.kolahal.ui.theme.segShapes
 import kotlin.math.abs
@@ -700,7 +701,7 @@ private fun FeedRow(
             Text(
                 buildAnnotatedString {
                     append(schedule)
-                    if (failed) withStyle(SpanStyle(color = MaterialTheme.colorScheme.error)) { append(" · last fetch failed") }
+                    if (failed) withStyle(SpanStyle(color = rowWords().error)) { append(" · last fetch failed") }
                 },
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
