@@ -75,8 +75,10 @@ for (const page of pages) {
 	}
 }
 // Links that leave the site open in a new tab (src/links.ts): every <a> to another site has
-// target="_blank" and rel="noopener"; links within the site have no target.
+// target="_blank" and rel="noopener"; links within the site have no target, except on the pages of KEEP.
 const site = (process.env.DOCS_SITE ?? 'https://mtwabpin.github.io').replace(/\/$/, '') + base;
+/** Pages with something typed that leaving would lose: a link in their text may open beside them, with rel="noopener". */
+const KEEP = new Set(['/tools/shader-preview/']);
 let tabs = 0;
 for (const page of pages) {
 	const html = readFileSync(page, 'utf8');
@@ -89,7 +91,7 @@ for (const page of pages) {
 		if (leaves && !(newTab && /\srel="[^"]*noopener/.test(tag))) {
 			console.error(`leaves the site but not in a new tab with rel="noopener": ${pageUrl} -> ${href}`);
 			tabs++;
-		} else if (!leaves && newTab) {
+		} else if (!leaves && newTab && !(KEEP.has(pageUrl) && /\srel="[^"]*noopener/.test(tag))) {
 			console.error(`within the site but opens a new tab: ${pageUrl} -> ${href}`);
 			tabs++;
 		}
