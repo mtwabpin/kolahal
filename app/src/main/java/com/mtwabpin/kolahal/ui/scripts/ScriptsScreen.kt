@@ -673,7 +673,7 @@ private fun addActions(
     Action(
         R.drawable.ic_upload,
         "Import a file",
-        ".lua or .js, or .agsl for a shader; the file name becomes its name"
+        ".lua, .js or .zip, or .agsl for a shader; the file name becomes its name"
     ) { close(onImportFiles) },
 )
 
