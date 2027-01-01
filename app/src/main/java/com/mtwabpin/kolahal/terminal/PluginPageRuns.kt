@@ -37,7 +37,8 @@ import java.util.UUID
  * page first, each with its cards and with nothing under it of its own: a tap with `page = "plugin"`
  * on the last opened this one over them, and Back returns to it ([PluginPageStack]). Empty for a
  * first page. [turn]: how many times previous, next or a view has shown another page in this one's
- * place; any other run changes the page that shows, whatever its args. [answered]: how many of the
+ * place; any other run changes the page that shows, whatever its args. [opening]: how many times before this the page was opened
+ * anew while its window was there already: each starts at its top. [answered]: how many of the
  * runs it waited for have ended, also those that showed nothing. [setup]: the plugin has to be set up first, and the
  * page shows that in place of everything else ([PluginPageSetup]). Null otherwise.
  */
@@ -51,6 +52,7 @@ data class PluginPageState(
     val shownAt: Long = 0,
     val under: List<PluginPageState> = emptyList(),
     val turn: Int = 0,
+    val opening: Int = 0,
     val answered: Int = 0,
     val setup: SetupShown? = null,
 )
@@ -141,6 +143,8 @@ class PluginPageRuns(
     /** The page [script]'s window shows, or null while it is closed. */
     private fun page(script: String): PluginPageState? = windows.page(script).value
 
+    private fun nextOpening(script: String): Int = page(script)?.let { it.opening + 1 } ?: 0
+
     /** [state] takes the place of the page its plugin's window shows. */
     private fun change(state: PluginPageState) {
         windows.page(state.script).value = state
@@ -167,7 +171,7 @@ class PluginPageRuns(
             show(kept)
             return@onMain
         }
-        show(PluginPageState(script, args, page = null, busy = true))
+        show(PluginPageState(script, args, page = null, busy = true, opening = nextOpening(script)))
         first(script, args)
     }
 
@@ -184,7 +188,7 @@ class PluginPageRuns(
      */
     fun loading(script: String, args: String, widget: String, id: String) {
         ready -= script
-        show(PluginPageState(script, args, page = null, busy = true, widget = widget))
+        show(PluginPageState(script, args, page = null, busy = true, widget = widget, opening = nextOpening(script)))
         started(script, id)
         host.io { warm(scripts.byName(script)) }
     }
@@ -269,7 +273,7 @@ class PluginPageRuns(
         // In its place among the plugin's pages: the pages under it stay.
         fun shown(page: PluginPage) = PluginPageState(
             script, args, page, widget = widget, shownAt = now, under = own?.under.orEmpty(),
-            turn = (own?.turn ?: 0) + if (run.turns) 1 else 0, answered = own?.answered ?: 0,
+            turn = (own?.turn ?: 0) + if (run.turns) 1 else 0, opening = own?.opening ?: 0, answered = own?.answered ?: 0,
         )
         when (action) {
             PageEnds.Action.NOTHING -> Unit

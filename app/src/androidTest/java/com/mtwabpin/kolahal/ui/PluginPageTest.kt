@@ -877,6 +877,36 @@ class PluginPageTest {
     }
 
     /**
+     * `gui <plugin> <words>` while the plugin's window is there opens the page anew, at its top: also when its run ends before the
+     * page of before has faded, whose list the new one then takes over.
+     */
+    @Test
+    fun aPageOpenedAnewStartsAtItsTop() {
+        script(
+            "ppanew",
+            """
+            -- @command
+            -- @page
+            local items = {}
+            for i = 1, 40 do items[i] = { title = "Row " .. i } end
+            page.show{ title = "Page " .. (args[1] or ""), cards = { { kind = "list", items = items } } }
+            """.trimIndent(),
+        )
+        home { vm ->
+            vm.runCommand("gui ppanew one")
+            resumed(PluginPageActivity::class.java)
+            waitUntil("the list shows", 30_000) { compose.onAllNodesWithText("Row 1").fetchSemanticsNodes().isNotEmpty() }
+            for (next in listOf("two", "three")) {
+                compose.onNodeWithTag(PAGE_CARDS_TAG).performScrollToNode(hasText("Row 30"))
+                compose.onNodeWithText("Row 1").assertDoesNotExist()
+                vm.runCommand("gui ppanew $next")
+                waitUntil("page $next shows", 30_000) { shown(vm) == ("Page $next" to 0) }
+                waitUntil("page $next starts at its top") { runCatching { compose.onNodeWithText("Row 1").assertIsDisplayed() }.isSuccess }
+            }
+        }
+    }
+
+    /**
      * A page with a `back` runs it as Back takes away the page over it, however new it is: what was changed there shows at once. The
      * run's label is "Back".
      */

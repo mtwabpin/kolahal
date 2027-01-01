@@ -375,6 +375,15 @@ private fun PluginPageBody(does: PageDoes, state: PluginPageState?, plugin: Stri
     val bar = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(
         rememberTopAppBarState(initialHeightOffsetLimit = -fold, initialHeightOffset = if (short) -fold else 0f)
     )
+    val opening = state?.opening ?: 0
+    val lastOpening = remember { intArrayOf(opening) }
+    SideEffect {
+        if (lastOpening[0] != opening) {
+            bar.state.heightOffset = if (short) -fold else 0f
+            bar.state.contentOffset = 0f
+        }
+        lastOpening[0] = opening
+    }
     // The page's own refresh, as Feeds has it: Refresh in the title row, and a drag down at the top.
     val refresh = page?.refreshTap
     val shownRefresh = lastShown(refresh)
@@ -535,7 +544,7 @@ private fun PluginPageBody(does: PageDoes, state: PluginPageState?, plugin: Stri
  *
  * A run that changes the page changes the card in each place, which stays where it is ([ChangesInPlace]); the
  * list stays where it was scrolled to, and at its top it stays there as rows come over the others ([StayAtTop]).
- * Another view of the page starts at the top.
+ * Another view of the page starts at the top, and so does a page opened anew, which can come before the one it replaces has faded.
  */
 @Composable
 private fun PageCards(
@@ -552,7 +561,7 @@ private fun PageCards(
     val pictures = remember { PagePictures() }
     val stamp = remember { RunStamp() }.at(state.busy, state.shownAt, state.answered)
     val list = rememberLazyListState()
-    val view = state.script to state.page?.views?.firstOrNull { it.on }?.label
+    val view = Triple(state.script, state.opening, state.page?.views?.firstOrNull { it.on }?.label)
     val lastView = remember { arrayOf(view) }
     SideEffect {
         if (lastView[0] != view) list.requestScrollToItem(0)
