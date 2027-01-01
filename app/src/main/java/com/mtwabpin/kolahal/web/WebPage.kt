@@ -93,15 +93,15 @@ internal object WebPage {
     /**
      * The code before the page's own: `kolahal`, the page's height as it changes, and which way a drag under the finger is
      * the page's ([WebSaid.Hold]). What it sends is checked as it comes ([WebSaid.read]), as the page can send the same.
-     * Each `get`, `set` and `query` is a promise that its answer keeps ([WebAnswer]). One that home would never read, or that is
-     * one too many, breaks at once.
+     * Each `get`, `set`, `query` and `speak` is a promise that its answer keeps ([WebAnswer]). One that home would never read, or that is
+     * one too many, breaks at once. `hush` is sent only while a `speak` waits, as it has nothing to stop otherwise.
      * The rest is for a page that means well: its sound stops while it is hidden, a link opens outside
      * whatever its target, and a field that needs a keyboard or a list to pick from, which a card doesn't have, does nothing.
      */
     private fun script(data: String?): String = """
         (()=>{
         let port,waiting=[],last=0;
-        const asks=new Map();let asked=0;
+        const asks=new Map();let asked=0,speaks=0;
         const send=m=>{const s=JSON.stringify(m);if(m.ask&&s.length>${WebAsk.MAX_LENGTH})return false;
         if(port)port.postMessage(s);else if(m.ask||waiting.length-asks.size<20)waiting.push(s);return true};
         const ask=(name,...a)=>new Promise((given,refused)=>{
@@ -119,7 +119,11 @@ internal object WebPage {
         return ask('set',String(key),value==null?null:String(value))},
         async query(sql,values){
         if(values!=null&&!Array.isArray(values))throw new TypeError('kolahal.query: the values are not a list');
-        return ask('query',String(sql),values??[])}};
+        return ask('query',String(sql),values??[])},
+        async speak(text,language){
+        speaks++;
+        try{return await ask('speak',String(text??''),language==null?null:String(language))}finally{speaks--}},
+        hush(){if(speaks)send({hush:true})}};
         Object.defineProperty(window,'kolahal',{value:k});
         addEventListener('message',e=>{
         if(port||!e.ports[0])return;
@@ -179,7 +183,10 @@ internal sealed interface WebSaid {
      */
     data class Hold(val sideways: Boolean, val upDown: IntRange?) : WebSaid
 
-    /** `kolahal.get`, `set` or `query`. The page knows it by [id]. */
+    /** `kolahal.hush()`. */
+    data object Hush : WebSaid
+
+    /** `kolahal.get`, `set`, `query` or `speak`. The page knows it by [id]. */
     data class Ask(val id: Int, val ask: WebAsk) : WebSaid
 
     companion object {
@@ -199,6 +206,7 @@ internal sealed interface WebSaid {
                 "height" -> (value as? Number)?.toDouble()?.takeIf { it.isFinite() }?.let { Height(it.coerceIn(0.0, 1e6).toInt()) }
                 "hold" -> (value as? List<*>)?.map { (it as? Number)?.toDouble()?.coerceIn(0.0, 1e6)?.toInt() ?: return null }
                     ?.takeIf { it.size == 3 && it[0] in 0..3 }?.let { (way, top, bottom) -> Hold(way and 1 != 0, (top..bottom).takeIf { way and 2 != 0 }) }
+                "hush" -> Hush.takeIf { value == true }
                 "ask" -> (value as? List<*>)?.takeIf { it.size > 1 }?.let { of ->
                     val id = of[0] as? Int ?: return null
                     WebAsk.read(of.drop(1))?.let { Ask(id, it) }
@@ -239,7 +247,8 @@ internal class WebDrags {
 /**
  * What one page may do, and how often. The times are in milliseconds of one clock.
  * - A run or a link needs a touch in the page just before it. One touch pays for one of them ([spend]).
- * - A page that sends more than [MAX_SECOND] messages in a second is stopped ([floods]). Of asks for its plugin's data it is
+ * - To speak it needs one touch since it loaded ([touched]), so one that merely opened says nothing.
+ * - A page that sends more than [MAX_SECOND] messages in a second is stopped ([floods]). Of asks ([WebAsk]) it is
  *   [MAX_ASKS]: home answers fewer ([WebLimits]), and a page that hears so has time to stop.
  * - Its height changes up to [MAX_HEIGHTS] times after a touch or new data ([height]): one that grows with its own
  *   room (`height: 110vh`) comes to rest.
@@ -251,10 +260,20 @@ internal class WebGate {
     private var asks = 0
     private var heights = 0
 
+    /** The page was touched since it loaded. */
+    var touched = false
+        private set
+
     /** A finger lifted in the page, or a screen reader's click on something in it. */
     fun touched(now: Long) {
         touchedAt = now
+        touched = true
         heights = 0
+    }
+
+    /** The page loads, also when it does so itself. */
+    fun loads() {
+        touched = false
     }
 
     /** New data came: the page may take its height again. */

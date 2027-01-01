@@ -116,6 +116,20 @@ class TtsTest {
         assertEquals(usBetter, Tts.choose(all, "en-us-network", null, Locale.US))
     }
 
+    /** A web card's page names the language of its text. */
+    @Test
+    fun aTextInALanguageGetsAVoiceOfIt() {
+        // The user's own voice, when it speaks the language, whatever the country.
+        assertEquals(us, Tts.chooseFor("en-GB", all, "en-us-a", "en-gb-a", Locale.UK))
+        assertEquals(german, Tts.chooseFor("de", all, "en-us-a", "en-us-a", Locale.US))
+        // The phone's own, unless another one is of the country asked for.
+        assertEquals(us, Tts.chooseFor("en", all, "", "en-us-a", Locale.US))
+        assertEquals(gb, Tts.chooseFor("en-GB", all, "", "en-us-a", Locale.US))
+        // Never one of another language, nor one that needs a network.
+        assertNull(Tts.chooseFor("ja", all, "en-us-a", "en-us-a", Locale.US))
+        assertNull(Tts.chooseFor("en", listOf(network, german), "", "en-us-network", Locale.US))
+    }
+
     @Test
     fun theSpeedsAreNumbersFromHalfToTwo() {
         assertTrue(Keys.TTS_SPEED.choices.all { it.toDouble() in 0.5..2.0 })

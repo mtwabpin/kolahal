@@ -237,8 +237,8 @@ Settings → Assistant or on the page, and `config` neither shows nor changes th
 
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
-| `tts.voice` | text | empty | the voice [`tts`](/reference/commands/#terminal) speaks with: a voice's name from `tts voices`, or a language such as `en-GB`. Empty: the voice chosen in Android's text to speech settings, or one for the phone's language. Only voices that work offline are used |
-| `tts.speed` | choice: `0.5` `0.75` `1` `1.25` `1.5` `1.75` `2` | `1` | how fast `tts` speaks. `1` is the normal speed |
+| `tts.voice` | text | empty | the voice [`tts`](/reference/commands/#terminal) and plugins' [web cards](/scripting/api/#a-web-card-on-a-page) speak with: a voice's name from `tts voices`, or a language such as `en-GB`. Empty: the voice chosen in Android's text to speech settings, or one for the phone's language. Only voices that work offline are used |
+| `tts.speed` | choice: `0.5` `0.75` `1` `1.25` `1.5` `1.75` `2` | `1` | how fast `tts` and plugins' web cards speak. `1` is the normal speed |
 
 ## Plugins
 

@@ -1252,6 +1252,8 @@ How they cooperate:
   [[src:web/WebAsk.kt::internal class WebLimits][WebLimits]]. The store is read and written there on one thread, in order ([[src:web/WebOrder.kt::internal class WebOrder][WebOrder]]), and the runs that a page or Back starts wait for it.
   A query runs in =:web= once home lets it ([[src:web/WebQueries.kt::internal class WebQueries][WebQueries]]), on a read-only connection of its own ([[src:script/RunDb.kt::internal class RunDb][RunDb]] with =readOnly=): SQLite can't be stopped
   within one call of a function, so home ends the process for one that doesn't stop ([[src:web/WebHold.kt::fun watch(][WebHold.watch]]).
+  A text that a page has read aloud (=kolahal.speak=) is spoken by home's [[src:control/Speech.kt::class Speech][Speech]] on a thread of its own, one at a time for each page ([[src:web/WebVoice.kt::internal class WebVoice][WebVoice]]): only
+  once the page was touched since it loaded, and until it leaves the view. Each text has a [[src:control/Speech.kt::class Turn][Turn]], so a page stops its own text and never what =tts= reads.
   The process has no clipboard ([[src:LauncherApp.kt::class LauncherApp][LauncherApp.getSystemService]]) and ends without a crash report, as a page can end it at will. Every process Kolahal has must be in that =<processes>= list:
   a component in one that isn't makes the app impossible to install.
 - The manifest runs WorkManager's =RemoteWorkerService= in =:script=; [[src:script/ScriptWorker.kt::class ScriptWorker][ScriptWorker]] extends

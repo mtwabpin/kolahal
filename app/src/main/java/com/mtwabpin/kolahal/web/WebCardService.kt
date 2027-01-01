@@ -62,6 +62,7 @@ import java.io.ByteArrayInputStream
  *   counted ([WebGate]).
  * - What a page asks of its plugin's data goes to home, which alone knows whose card it is ([WebData]). Its queries run here once
  *   home says so, with the plugin that home names ([WebQueries]).
+ * - A text that a page speaks is spoken by home too ([WebVoice]), while the page's card is in view and once it was touched.
  * - The process has no clipboard ([com.mtwabpin.kolahal.LauncherApp.getSystemService]).
  * - Home draws the page's surface in its card, and hands the touches in it over ([WebProtocol]). A crash here takes a card
  *   along, not home. A page can bring one about at will: a text of hundreds of MB in its console is one before any code
@@ -479,9 +480,15 @@ class WebCardService : Service() {
                     putInt(WebProtocol.BOTTOM, said.upDown?.last ?: 0)
                 }
 
+                WebSaid.Hush -> hush()
                 is WebSaid.Ask -> ask(said, text!!)
                 null -> Unit
             }
+        }
+
+        /** Home stops what the page speaks. */
+        private fun hush() {
+            WebProtocol.send(home, WebProtocol.HUSH)
         }
 
         /** Hands [said] on to home as it came ([text]): home reads it anew. */
@@ -496,6 +503,7 @@ class WebCardService : Service() {
                     WebProtocol.send(home, WebProtocol.ASK) {
                         putInt(WebProtocol.NUMBER, number)
                         putParcelable(WebProtocol.MEMORY, memory)
+                        putBoolean(WebProtocol.TOUCHED, gate.touched)
                     }
                 }
             } catch (_: ErrnoException) {
@@ -538,6 +546,8 @@ class WebCardService : Service() {
                     return
                 }
                 loading = true
+                gate.loads()
+                hush()
                 ranAt = SystemClock.uptimeMillis()
                 if (!closed && shown) again()
             }

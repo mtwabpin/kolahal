@@ -17,6 +17,7 @@ import com.mtwabpin.kolahal.data.LogRepository
 import com.mtwabpin.kolahal.waitUntil
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
@@ -121,6 +122,26 @@ class TtsCommandTest {
         } finally {
             speech.inCall = inCall
         }
+    }
+
+    /** Who speaks in a turn of its own, as a web card's page does, stops that text and no other. */
+    @Test
+    fun aTurnStopsItsOwnTextAlone() {
+        val early = Speech.Turn()
+        speech.stop(early)
+        assertFalse("stopped before it began", speech.speak("Done", "", 2f, turn = early))
+
+        offlineVoices()
+        val long = "This is a long sentence that goes on for a while. ".repeat(40)
+        val turn = Speech.Turn()
+        val text = Thread { speech.speak(long, "", 1f, turn = turn) }.apply { start() }
+        Thread.sleep(2_000)
+        speech.stop(Speech.Turn())
+        Thread.sleep(500)
+        assertTrue("another turn stopped it", text.isAlive)
+        speech.stop(turn)
+        text.join(2_000)
+        assertFalse(text.isAlive)
     }
 
     /** [Speech.speak] comes back when the text is spoken, and at once when it is stopped or a new one starts. */

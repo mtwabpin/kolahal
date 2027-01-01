@@ -11,7 +11,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** What a web card's page may ask of its plugin's data: how it is read, how it is answered, and how much of it there may be. */
+/** What a web card's page may ask of home: how it is read, how it is answered, and how much of it there may be. */
 class WebAskTest {
     private fun ask(text: String) = (WebSaid.read(text) as? WebSaid.Ask)?.ask
 
@@ -21,6 +21,8 @@ class WebAskTest {
         assertEquals(WebAsk.Save("a", "b"), ask("""{"ask":[1,"set","a","b"]}"""))
         assertEquals(WebAsk.Save("a", null), ask("""{"ask":[1,"set","a",null]}"""))
         assertEquals(WebAsk.Query("SELECT 1", emptyList()), ask("""{"ask":[1,"query","SELECT 1",[]]}"""))
+        assertEquals(WebAsk.Speak("a", "en"), ask("""{"ask":[1,"speak","a","en"]}"""))
+        assertEquals(WebAsk.Speak("a", null), ask("""{"ask":[1,"speak","a",null]}"""))
         val query = ask("""{"ask":[1,"query","SELECT ?, ?, ?, ?",[1,"a",true,null]]}""") as WebAsk.Query
         assertEquals(listOf(1L, "a", 1L, null), RunDb.values(query.values, 4, pad = false))
     }
@@ -31,6 +33,7 @@ class WebAskTest {
             """{"ask":[]}""", """{"ask":[1]}""", """{"ask":["1","get","a"]}""", """{"ask":[1,"get"]}""", """{"ask":[1,"get",2]}""", """{"ask":[1,"get","a","b"]}""",
             """{"ask":[1,"set","a"]}""", """{"ask":[1,"set","a",1]}""", """{"ask":[1,"set",null,"a"]}""", """{"ask":[1,"set","a","b","c"]}""",
             """{"ask":[1,"query","SELECT 1"]}""", """{"ask":[1,"query","SELECT 1","a"]}""", """{"ask":[1,"exec","DELETE FROM a",[]]}""", """{"ask":[null,"get","a"]}""",
+            """{"ask":[1,"speak","a"]}""", """{"ask":[1,"speak","a",1]}""", """{"ask":[1,"speak",null,null]}""",
             """{"ask":"get"}""", """{"ask":{"get":"a"}}""", """{"ask":[1,"get","a"],"run":"a"}""", """{"ask":[1,"get","a"]""",
         )) assertNull(text, WebSaid.read(text))
     }
@@ -116,7 +119,7 @@ class WebAskTest {
     fun thePagesCodeHasTheSameLimits() {
         val page = WebPage.of("", "", null)
         for (part in listOf(
-            "async get(key)", "async set(key,value)", "async query(sql,values)", "send({ask:[++asked,name,...a]})",
+            "async get(key)", "async set(key,value)", "async query(sql,values)", "async speak(text,language)", "send({ask:[++asked,name,...a]})",
             "s.length>${WebAsk.MAX_LENGTH})", "asks.size>=${WebLimits.MAX_WAITING})", "Use JSON.stringify",
         )) assertTrue(part, part in page)
         // As the page's own code writes one: read as it is.

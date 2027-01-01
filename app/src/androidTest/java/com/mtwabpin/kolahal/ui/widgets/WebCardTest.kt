@@ -42,6 +42,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.mtwabpin.kolahal.CrashReports
 import com.mtwabpin.kolahal.LogLinesSince
+import com.mtwabpin.kolahal.control.Speech
 import com.mtwabpin.kolahal.data.KvStore
 import com.mtwabpin.kolahal.data.LogRepository
 import com.mtwabpin.kolahal.data.Script
@@ -65,6 +66,7 @@ import com.mtwabpin.kolahal.web.WebGate
 import com.mtwabpin.kolahal.web.WebHold
 import com.mtwabpin.kolahal.web.WebLimits
 import com.mtwabpin.kolahal.web.WebPage
+import com.mtwabpin.kolahal.web.WebVoice
 import com.mtwabpin.kolahal.widgets.WidgetBase
 import com.mtwabpin.kolahal.widgets.WidgetSpec
 import com.mtwabpin.kolahal.widgets.WidgetTap
@@ -133,6 +135,7 @@ class WebCardTest {
     @After
     fun tearDown() {
         compose.runOnUiThread { WebHold.longestMs = WebHold.LONGEST_MS }
+        WebVoice.aloud = aloud
         tcp.close()
         udp.close()
         for (name in listOf(PLUGIN, OTHER)) {
@@ -850,6 +853,102 @@ class WebCardTest {
         assertTrue("it was never saved", eventually { store(script).get("left") == "yes" })
         comeBack()
         waitForReturn(301)
+    }
+
+    // ---- what it speaks ------------------------------------------------------------------------
+
+    private val aloud = WebVoice.aloud
+
+    /** The texts that [voice] speaks now. */
+    private val speaking = AtomicInteger()
+
+    /** In place of the phone's voice: a text goes on until it is stopped, or with [ends] it is over at once. It has none for `xx`. */
+    private fun voice(ends: Boolean = false) {
+        WebVoice.aloud = { _, ask, turn ->
+            if (ask.language == "xx") throw Speech.Failed(Speech.Problem.NO_VOICE)
+            speaking.incrementAndGet()
+            while (!ends && !turn.over) Thread.sleep(20)
+            speaking.decrementAndGet()
+            !turn.over
+        }
+    }
+
+    /** Taps the page until it speaks. */
+    private fun tapUntilItSpeaks() = assertTrue("the page never spoke", eventually(10_000) {
+        touch()
+        eventually(500) { speaking.get() == 1 }
+    })
+
+    private fun waitForSilence() = assertTrue("it speaks on", eventually { speaking.get() == 0 })
+
+    /** A page that asks to speak as it loads, which makes it 301 dp tall once that was refused, and runs [click] at a tap. */
+    private fun speaks(click: String) = "<script>const h=n=>document.body.style.height=n+'px';h(300);" +
+            "kolahal.speak('early').catch(e=>h(e.message==='A page speaks only after a touch in its card'?301:309));" +
+            "addEventListener('click',async()=>{$click})</script>"
+
+    @Test
+    fun aPageSpeaksOnceItWasTouched() {
+        plugin()
+        voice(ends = true)
+        show(speaks("const all=await kolahal.speak('Hi','en'),why=await kolahal.speak('Hi','xx').catch(e=>e.message.split('\\n')[0]);h(all===true&&why==='This phone has no offline voice for xx'?302:303)"))
+        waitForHeight(301)
+        assertTrue("the page never spoke", eventually(10_000) {
+            touch()
+            eventually(1_000) { height() == 302 }
+        })
+    }
+
+    @Test
+    fun aNewerTextAndHushStopAText() {
+        plugin()
+        voice()
+        show(speaks("const one=kolahal.speak('one'),two=kolahal.speak('two');const first=await one;kolahal.hush();h(first===false&&await two===false?302:303)"))
+        waitForHeight(301)
+        assertTrue("its promises never ended as they should", eventually(10_000) {
+            touch()
+            eventually(1_000) { height() == 302 }
+        })
+        waitForSilence()
+    }
+
+    /** Another app in front: the text stops at once, and the page hears so as it comes back. */
+    @Test
+    fun aPageThatGoesAwayIsSilent() {
+        plugin()
+        voice()
+        show(speaks("if(await kolahal.speak('long')===false)h(302)"))
+        waitForHeight(301)
+        tapUntilItSpeaks()
+        goAway()
+        waitForSilence()
+        comeBack()
+        waitForReturn(302)
+        assertEquals(0, speaking.get())
+    }
+
+    @Test
+    fun aPageScrolledAwayIsSilent() {
+        plugin()
+        voice()
+        showInList(speaks("kolahal.speak('long')"))
+        waitForHeight(301)
+        tapUntilItSpeaks()
+        compose.runOnUiThread { list.requestScrollToItem(30) }
+        compose.waitForIdle()
+        waitForSilence()
+    }
+
+    /** What it spoke stops, and the touch from before counts no more. */
+    @Test
+    fun aPageThatLoadsItselfAgainIsSilentUntilATouch() {
+        plugin()
+        voice()
+        show(speaks("h(305);kolahal.speak('long');setTimeout(()=>location.reload(),2000)"))
+        waitForHeight(301)
+        tapUntilItSpeaks()
+        waitForHeight(305)
+        waitForHeight(301)
+        waitForSilence()
     }
 
     // ---- in a page that scrolls ----------------------------------------------------------------

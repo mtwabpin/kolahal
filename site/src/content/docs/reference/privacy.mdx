@@ -339,7 +339,8 @@ another one, switch it off for the plugin or delete the plugin. What a plugin do
 own cache, and is deleted when the run ends.
 
 `tts` needs no permission. It gives the text to the text to speech engine you chose in Android's settings, and uses only
-voices that the engine says work without a network.
+voices that the engine says work without a network. A plugin's [web card](/scripting/api/#a-web-card-on-a-page) can have a text
+read aloud in the same way, only after you touched the card and while it is in view.
 
 `torch` needs no camera permission. It only switches the flash on or off.
 
@@ -359,7 +360,7 @@ Kolahal also asks Android for five lists (`<queries>` entries):
 - the apps with widgets, for the widget picker.
 - the other home apps, so that `usage` can count and name the time spent in them.
 - the apps that can crop a picture and set it as the wallpaper, for a picture you make from a shader.
-- the text to speech engines, for `tts`.
+- the text to speech engines, for `tts` and plugins' web cards.
 
 And it asks whether one app is installed: [Termux](/guides/termux/), for `t` and plugins' `termux.run`.
 

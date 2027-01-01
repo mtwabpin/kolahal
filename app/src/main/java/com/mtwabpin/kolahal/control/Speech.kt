@@ -17,8 +17,9 @@ import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
 
 /**
- * Speaks a text with the phone's own text to speech engine, for the `tts` command. One text at a time: a new one
- * stops the one before. The engine is started on the first use, and given up [IDLE_MS] after the last one.
+ * Speaks a text with the phone's own text to speech engine, for the `tts` command and the pages of web cards
+ * ([com.mtwabpin.kolahal.web.WebVoice]). One text at a time: a new one stops the one before. The engine is started on the
+ * first use, and given up [IDLE_MS] after the last one.
  */
 class Speech(private val context: Context) {
     /** Why nothing was spoken, or not all of it. */
@@ -26,8 +27,18 @@ class Speech(private val context: Context) {
 
     class Failed(val problem: Problem) : Exception(problem.name)
 
-    /** One text being spoken. Its pieces are named `<id>:0`, `<id>:1`, …, and [last] is the last one's name. */
-    private class Run(val id: String, val last: String) {
+    /**
+     * One call of [speak], for who may stop its own text and no other ([stop]). It can be stopped before it began: the
+     * call then speaks nothing.
+     */
+    class Turn {
+        @Volatile
+        var over = false
+            internal set
+    }
+
+    /** One text being spoken, in its [turn]. Its pieces are named `<id>:0`, `<id>:1`, …, and [last] is the last one's name. */
+    private class Run(val id: String, val last: String, val turn: Turn) {
         val ended = CountDownLatch(1)
 
         @Volatile
@@ -88,19 +99,21 @@ class Speech(private val context: Context) {
 
     /**
      * Speaks [text] and waits until it is spoken or stopped, so never call it on the main thread. [wanted] is
-     * `tts.voice` ([Tts.choose]), [speed] is 1 for the normal one. Throws [Failed] when it can't be spoken.
+     * `tts.voice` ([Tts.choose]), [speed] is 1 for the normal one. With a [language] the voice speaks that one
+     * ([Tts.chooseFor]). Throws [Failed] when it can't be spoken.
      * Returns whether it was spoken to its end: false when it was stopped, by [stop], a newer text, another player or a call.
      */
-    fun speak(text: String, wanted: String, speed: Float): Boolean {
+    fun speak(text: String, wanted: String, speed: Float, language: String? = null, turn: Turn = Turn()): Boolean {
         val parts = Tts.split(text, TextToSpeech.getMaxSpeechInputLength())
         val run = synchronized(this) {
+            if (turn.over) return false
             stop()
             val id = "${++runs}"
-            Run(id, "$id:${parts.lastIndex}").also { current = it }
+            Run(id, "$id:${parts.lastIndex}", turn).also { current = it }
         }
         try {
             val engine = engine()
-            val voice = choose(engine, wanted) ?: throw Failed(Problem.NO_VOICE)
+            val voice = choose(engine, wanted, language) ?: throw Failed(Problem.NO_VOICE)
             if (inCall()) throw Failed(Problem.IN_CALL)
             // Music lowers while it speaks. A call, or a player started meanwhile, stops it. Android may refuse
             // the focus to an app in the background: the text is spoken all the same.
@@ -169,6 +182,13 @@ class Speech(private val context: Context) {
         return true
     }
 
+    /** Stops the text of [turn], also one that hasn't begun yet, and no other. */
+    @Synchronized
+    fun stop(turn: Turn) {
+        turn.over = true
+        if (current?.turn === turn) stop()
+    }
+
     /** The voices that work offline, and the one that [wanted] (`tts.voice`) speaks with now. Waits for the engine. */
     fun voices(wanted: String): Pair<List<Tts.Voice>, Tts.Voice?> = try {
         val engine = engine()
@@ -178,9 +198,11 @@ class Speech(private val context: Context) {
         idle()
     }
 
-    private fun choose(engine: TextToSpeech, wanted: String): android.speech.tts.Voice? {
+    private fun choose(engine: TextToSpeech, wanted: String, language: String?): android.speech.tts.Voice? {
         val all = all(engine)
-        val chosen = Tts.choose(all.map { it.second }, wanted, default(engine), phone())
+        val voices = all.map { it.second }
+        val chosen = if (language == null) Tts.choose(voices, wanted, default(engine), phone())
+        else Tts.chooseFor(language, voices, wanted, default(engine), phone())
         return all.firstOrNull { it.second == chosen }?.first
     }
 

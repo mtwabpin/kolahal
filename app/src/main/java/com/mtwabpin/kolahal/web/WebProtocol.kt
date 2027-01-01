@@ -70,11 +70,14 @@ internal object WebProtocol {
     /** This phone can't show web cards: never, or not now, as while its WebView is being updated ([LASTS]). */
     const val ABSENT = 18
 
-    /** The page asks for something of its plugin's data: its message as it came, in [MEMORY], and a [NUMBER] for the [ANSWER]. */
+    /** The page asks for something ([WebAsk]): its message as it came, in [MEMORY], a [NUMBER] for the [ANSWER], and whether it was [TOUCHED] since it loaded. */
     const val ASK = 19
 
     /** Nothing of the query [NUMBER] goes on any more ([QUERY]). Also from a page that is closed. */
     const val ENDED = 22
+
+    /** Nothing that the page speaks goes on: it says so, or it loads anew. */
+    const val HUSH = 23
 
     const val PLUGIN = "plugin"
     const val FILE = "file"
@@ -101,6 +104,7 @@ internal object WebProtocol {
     const val NUMBER = "number"
     const val OK = "ok"
     const val MEMORY = "memory"
+    const val TOUCHED = "touched"
     const val ID = "id"
     const val UNTIL = "until"
 

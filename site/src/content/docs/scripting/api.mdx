@@ -8359,6 +8359,8 @@ The code in it has:
 | `await kolahal.get("key")` | The text that the plugin's [`store`](#storegetkey--storesetkey-value) has for the key, or `null`. From Kolahal 1.28.0. |
 | `await kolahal.set("key", "value")` | Saves a text in the plugin's `store`, so `store.get` gives it in the next run. `null` takes the key away. From Kolahal 1.28.0. |
 | `await kolahal.query(sql, values)` | The rows of a `SELECT` on the plugin's own [database](#database), as `db.query` gives them. It only reads. From Kolahal 1.28.0. |
+| `await kolahal.speak("text", "en")` | Reads a text of up to 500 characters aloud with the phone's own voice. Gives `true` once it was spoken to its end, and `false` when something stopped it. The language can be left out. From Kolahal 1.29.0. |
+| `kolahal.hush()` | Stops what this page speaks. From Kolahal 1.29.0. |
 
 - **Colors and font.** The page starts with the theme's: `var(--card)`, `--text`, `--muted`, `--accent`, `--on-accent`,
   `--tile`, `--line`, `--good`, `--warn`, `--bad`, `--info`, `--link`, and `--font`, `--mono` and `--text-size`. Headings, links,
@@ -8378,6 +8380,15 @@ The code in it has:
   in a run. A page that closes has no time to save, so save as you go.
 - **Save, then run.** The plugin's run finds what the page saved before it, with no `await`: `kolahal.set("answer", "b");
   kolahal.run("next")`. So does the run of a page's `back`, for what was saved before Back.
+- **Reading aloud**, from Kolahal 1.29.0: `kolahal.speak` needs no permission. It works once the card was touched, until the page
+  loads again, and only while the card is in view. So a page can go on from sentence to sentence, and never talks when it is merely
+  opened. One text is spoken at a time, with those of `tts`. A newer one stops the one before, and so do `kolahal.hush()`, leaving the page, a call,
+  another player and the user's `tts stop`: the promise then gives `false`, so stop there. It is rejected with an error whose
+  `message` says what is wrong: no touch yet, an empty or too long text, no voice for the language, no text to speech on the phone,
+  or a call going on. `kolahal.hush()` never stops what `tts` reads.
+- **The voice** is one that works offline, at the user's [`tts.speed`](/reference/config/#text-to-speech). The language is one
+  such as `"en"` or `"en-GB"`. The user's own `tts.voice` speaks when you name none, and when it speaks the one you name. An older
+  version has no such function, so ask first: `typeof kolahal.speak === "function"`.
 - **Cleared data.** When the user clears or restores what the plugin stored, an open web card loads again.
 - **Links.** A tap on an `https` link opens it outside, as a tap's `url` does, when the plugin has internet access. No other link opens.
 - **Touches.** A tap, a button, a checkbox and a slider work. A drag scrolls the page, or turns to the previous or next one,
@@ -8386,7 +8397,7 @@ The code in it has:
   keeps the drags up and down only when it is at most half the window tall, so there is always a place to scroll by.
 - **Two fingers**, from Kolahal 1.28.0: an element with `touch-action: none` gets a second finger too, each with its own `pointerId`, so
   a page can zoom with a pinch. Everywhere else, and in older versions, the page gets the first finger only.
-- **Not in it:** typing, `<select>`, dialogs, forms, windows, downloads, full screen, sound and selecting text.
+- **Not in it:** typing, `<select>`, dialogs, forms, windows, downloads, full screen, selecting text, and sound other than `kolahal.speak`.
 - **Away and back**, from Kolahal 1.28.0: it stays as it was when you go to another app or another plugin's page and come back,
   for up to 30 minutes while the phone has the memory for it. Up to 3 web cards stay so, and the one away longest closes first.
   One that closed starts again from its `data`, so keep what must last in [`store`](#storegetkey--storesetkey-value). New `data`
@@ -8581,6 +8592,27 @@ const rows = await kolahal.query(
   [3],
 );
 for (const row of rows) console.log(row.word, row.meaning);
+```
+
+This reads a text aloud, one sentence after the other, until it ends or something stops it. Where Kolahal can't speak, the button is
+hidden:
+
+```html
+<p id="text">The heart has four chambers. Two of them fill while the others empty.</p>
+<button id="read">Read aloud</button>
+<p id="note"></p>
+<script>
+  read.hidden = typeof kolahal.speak !== "function";
+  read.onclick = async () => {
+    try {
+      for (const sentence of text.textContent.split(/(?<=[.!?]) /)) {
+        if (!await kolahal.speak(sentence, "en")) break;
+      }
+    } catch (e) {
+      note.textContent = e.message;
+    }
+  };
+</script>
 ```
 
 ### The page's frame

@@ -86,6 +86,19 @@ object Tts {
         else offline.firstOrNull { it.name.equals(wanted, ignoreCase = true) } ?: best(offline, Locale.forLanguageTag(wanted))
     }
 
+    /**
+     * The voice for a text in [language] (`en`, `en-GB`), also one that works offline. Null when none speaks it.
+     * - The one of [choose], where that is the user's [wanted] and speaks the language, whatever its country.
+     * - The phone's own, where it speaks the language, of the country too when [language] names one.
+     * - Else the best one for it.
+     */
+    fun chooseFor(language: String, voices: List<Voice>, wanted: String, default: String?, phone: Locale): Voice? {
+        val locale = Locale.forLanguageTag(language)
+        val own = choose(voices, wanted, default, phone)?.takeIf { iso(it.locale) == iso(locale) }
+        if (own != null && (wanted.isNotEmpty() || locale.country.isEmpty() || country(own.locale) == country(locale))) return own
+        return best(voices.filter { it.offline }, locale)
+    }
+
     /** The best of [voices] for [locale]'s language: one of its country first, then by quality. */
     private fun best(voices: List<Voice>, locale: Locale): Voice? {
         if (locale.language.isEmpty()) return null

@@ -97,6 +97,7 @@ internal const val WEB_AGAIN_TAG = "web-again"
  * - One that stops while its card is on the screen doesn't load again by itself: it could do the same each time. The card
  *   waits for Load again. Only one that another page took along does ([WebProtocol.AGAIN]).
  * - The page ends as its card goes.
+ * - It speaks only while it is in view ([WebData.hush]).
  * - What it asks of its plugin's data is answered by [WebData], for [plugin] alone. A query of its that nothing stops ends the
  *   process ([WebHold.watch]), and the card then says that the page stopped.
  */
@@ -232,6 +233,7 @@ internal class WebArea(
     fun seen(now: Boolean) {
         if (now == seen) return
         seen = now
+        if (!now) asks?.hush()
         if (state == State.SHOWN && view != null) send(if (now) WebProtocol.WAKE else WebProtocol.REST)
     }
 
@@ -253,6 +255,7 @@ internal class WebArea(
         if (ended) return
         view = null
         placed = false
+        asks?.hush()
         main.removeCallbacks(late)
         send(WebProtocol.HIDE)
         main.removeCallbacks(away)
@@ -440,8 +443,12 @@ internal class WebArea(
             WebProtocol.ASK -> {
                 @Suppress("DEPRECATION")
                 val ask = said.getParcelable<SharedMemory>(WebProtocol.MEMORY) ?: return
-                (asks ?: WebData(context, plugin, id, replaced, ::answer, ::query).also { asks = it }).ask(said.getInt(WebProtocol.NUMBER), ask)
+                // In view as the page's own rest has it.
+                (asks ?: WebData(context, plugin, id, replaced, ::answer, ::query, inView = { seen && view != null }).also { asks = it })
+                    .ask(said.getInt(WebProtocol.NUMBER), ask, touched = said.getBoolean(WebProtocol.TOUCHED))
             }
+
+            WebProtocol.HUSH -> asks?.hush()
 
             WebProtocol.ENDED -> asks?.ended(said.getInt(WebProtocol.NUMBER))
             WebProtocol.ERROR -> report(StyledText.strip(said.getString(WebProtocol.TEXT).orEmpty()))

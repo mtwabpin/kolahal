@@ -95,6 +95,7 @@ class WebPageTest {
         assertEquals(WebSaid.Height(312), WebSaid.read("""{"height":312}"""))
         assertEquals(WebSaid.Height(1_000_000), WebSaid.read("""{"height":1e300}"""))
         assertEquals(WebSaid.Height(0), WebSaid.read("""{"height":-5}"""))
+        assertEquals(WebSaid.Hush, WebSaid.read("""{"hush":true}"""))
         assertEquals(WebSaid.Hold(sideways = true, upDown = null), WebSaid.read("""{"hold":[1,100000,0]}"""))
         assertEquals(WebSaid.Hold(sideways = true, upDown = 40..240), WebSaid.read("""{"hold":[3,40,240]}"""))
         // The longest args, each character as JSON's longest escape.
@@ -147,6 +148,18 @@ class WebPageTest {
         gate.touched(20_000)
         assertFalse("too late", gate.spend(20_000 + WebGate.CREDIT_MS + 1))
         assertFalse(gate.spend(20_001))
+    }
+
+    /** To speak, one touch counts until the page loads again, whatever else it paid for. */
+    @Test
+    fun aTouchIsRememberedUntilThePageLoadsAgain() {
+        val gate = WebGate()
+        assertFalse(gate.touched)
+        gate.touched(1_000)
+        assertTrue(gate.spend(1_001))
+        assertTrue(gate.touched)
+        gate.loads()
+        assertFalse(gate.touched)
     }
 
     @Test

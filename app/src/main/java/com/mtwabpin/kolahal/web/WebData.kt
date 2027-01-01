@@ -8,25 +8,29 @@ import android.os.Looper
 import android.os.SharedMemory
 import android.os.SystemClock
 import android.system.ErrnoException
+import com.mtwabpin.kolahal.control.Speech
 import com.mtwabpin.kolahal.data.KvStore
 import com.mtwabpin.kolahal.data.ScriptRepository
 import com.mtwabpin.kolahal.script.HostApi
 import com.mtwabpin.kolahal.script.PluginData
 import com.mtwabpin.kolahal.script.PluginDb
+import java.util.concurrent.Executors
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.ThreadFactory
 import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 
 /**
- * Home's answers to what the page of one web card asks of its plugin's data ([WebAsk]): the plugin's store, and whether a
- * query may run.
+ * Home's answers to what the page of one web card asks ([WebAsk]): the plugin's store, whether a query may run, and the texts it
+ * speaks.
  * - [plugin] is the card's own, from home. Nothing that the page or its process says can name another. [of] is the id of the
  *   plugin whose run showed the page, when that is known: one of the same name that came after it is another plugin.
  * - What came is checked anew here: its shape and size ([WebSaid.read]), and how often it comes ([WebLimits]).
  * - The store is read and written on one thread, in the order it was asked for ([order]), so a page reads what it saved just
  *   before.
  * - A query runs in the page's own process ([WebQueries]), one at a time, and answers the page there. Nothing else waits for it.
+ * - A text is spoken on a thread of its own ([WebVoice]), and nothing else waits for it. It is stopped as the page leaves the
+ *   view ([hush]), which [inView] tells.
  * - An answer for a page that is away waits until it is [back], and so does a query.
  * - The page is gone ([close]): what it saved before is still saved, and nothing else is answered.
  * - Once the plugin's data was cleared or put back, a page from before is refused: it would save what it still shows.
@@ -42,6 +46,7 @@ internal class WebData(
     private val replaced: Int,
     private val send: (number: Int, ok: Boolean, json: SharedMemory?) -> Boolean,
     private val query: (number: Int, id: Long) -> Boolean,
+    inView: () -> Boolean,
 ) {
     private val limits = WebLimits()
 
@@ -56,6 +61,21 @@ internal class WebData(
     private var running: Int? = null
     private var closed = false
 
+    /** The number of the last ask. */
+    private var latest = 0
+    private val voice = WebVoice(
+        inView,
+        speak = { ask, turn, then ->
+            speaking.execute {
+                val got = WebVoice.spoken(context, ask, turn)
+                main.post { then(got) }
+            }
+        },
+        // Not here: the engine is another process.
+        stop = { turn -> speaking.execute { Speech.get(context).stop(turn) } },
+        answer = { number, got -> order.work(plugin, { pack(got) }) { answered(number, it) } },
+    )
+
     // These belong to the thread.
     private val context = context.applicationContext
     private val scripts = ScriptRepository.get(context)
@@ -63,21 +83,39 @@ internal class WebData(
     /** The plugin's id, or the one it had as its page first asked. Once it is deleted another one may get its name ([plugin]). */
     private val id: Long? by lazy(LazyThreadSafetyMode.NONE) { of ?: scripts.idOf(plugin) }
 
-    /** An answer, and its JSON in the memory it goes in. */
-    private class Packed(val answer: WebAnswer, val memory: SharedMemory?)
+    /** What the thread makes of an ask. */
+    private sealed interface Step
 
-    /** The page asked for [said], a message of its own as it sent it, and knows it by [number]. */
-    fun ask(number: Int, said: SharedMemory) {
+    /** An answer, and its JSON in the memory it goes in. */
+    private class Packed(val answer: WebAnswer, val memory: SharedMemory?) : Step
+
+    /** A query, which may wait for the one before. */
+    private data object Waits : Step
+
+    /** A text to speak. */
+    private class Says(val ask: WebAsk.Speak) : Step
+
+    /** The page asked for [said], a message of its own as it sent it, and knows it by [number]. [touched]: it was, since it loaded. */
+    fun ask(number: Int, said: SharedMemory, touched: Boolean) {
+        latest = number
         // The page and its process both keep to this ([WebPage], [WebCardService]).
         if (waiting >= WebLimits.MAX_WAITING) return said.close()
         waiting++
         val refused = limits.ask(SystemClock.uptimeMillis(), said.size)
-        order.work(plugin, { if (refused == null) answer(said) else said.use { pack(WebAnswer.refused(refused)) } }) { answer ->
-            if (answer != null) return@work answered(number, answer)
-            queries += number
-            next()
+        order.work(plugin, { if (refused == null) answer(said, touched) else said.use { pack(WebAnswer.refused(refused)) } }) { step ->
+            when (step) {
+                is Packed -> answered(number, step)
+                is Says -> voice.say(number, step.ask)
+                Waits -> {
+                    queries += number
+                    next()
+                }
+            }
         }
     }
+
+    /** Nothing that the page speaks goes on, nor what it asked to speak until now. */
+    fun hush() = voice.hush(latest)
 
     private fun answered(number: Int, answer: Packed) {
         val sent = answer.memory.use { !closed && send(number, answer.answer.ok, it) }
@@ -124,24 +162,35 @@ internal class WebData(
 
     fun close() {
         closed = true
+        hush()
         held.clear()
         queries.clear()
     }
 
     // ---- on the thread ---------------------------------------------------------------------
 
-    /** The answer to [said]. Null for a query, which may run. */
-    private fun answer(said: SharedMemory): Packed? = answering {
-        when (val ask = (WebSaid.read(WebProtocol.unpack(said)) as? WebSaid.Ask)?.ask) {
-            is WebAsk.Save -> {
-                limits.save(SystemClock.uptimeMillis())?.let { throw IllegalStateException(it) }
-                HostApi.keep(store(), ask.key, ask.value)
-                WebAnswer.given(null)
+    /** The answer to [said], or what is to do for it. */
+    private fun answer(said: SharedMemory, touched: Boolean): Step {
+        var step: Step = Waits
+        return answering {
+            when (val ask = (WebSaid.read(WebProtocol.unpack(said)) as? WebSaid.Ask)?.ask) {
+                is WebAsk.Save -> {
+                    limits.save(SystemClock.uptimeMillis())?.let { throw IllegalStateException(it) }
+                    HostApi.keep(store(), ask.key, ask.value)
+                    WebAnswer.given(null)
+                }
+                is WebAsk.Get -> WebAnswer.given(store().get(ask.key))
+                is WebAsk.Query -> null
+                is WebAsk.Speak -> {
+                    WebVoice.wrong(ask, touched)?.let { throw IllegalStateException(it) }
+                    // As for everything else: of a plugin that is there and on.
+                    plugin()
+                    step = Says(ask)
+                    null
+                }
+                null -> WebAnswer.refused("Kolahal can't read this call")
             }
-            is WebAsk.Get -> WebAnswer.given(store().get(ask.key))
-            is WebAsk.Query -> null
-            null -> WebAnswer.refused("Kolahal can't read this call")
-        }
+        } ?: step
     }
 
     /** What [block] gives, or why it failed. */
@@ -190,9 +239,15 @@ internal class WebData(
         /** How many characters of answers wait for a page that is away. */
         private const val MAX_HELD = 4_000_000
 
+        private val main = Handler(Looper.getMainLooper())
+
+        /** The threads that speak and stop: one for each page that speaks, and a moment one more. They end when there is nothing to do. */
+        private val speaking by lazy(LazyThreadSafetyMode.NONE) {
+            Executors.newCachedThreadPool { work -> Thread(work, "web-speech").apply { isDaemon = true } }
+        }
+
         /** The work of all pages, on a thread that ends when none asks for anything. */
         val order: WebOrder by lazy(LazyThreadSafetyMode.NONE) {
-            val main = Handler(Looper.getMainLooper())
             val thread = ThreadPoolExecutor(1, 1, 10, TimeUnit.SECONDS, LinkedBlockingQueue(), ThreadFactory { work -> Thread(work, "web-data").apply { isDaemon = true } })
             thread.allowCoreThreadTimeOut(true)
             WebOrder({ thread.execute(it) }, { main.post(it) }, { ms, block -> main.postDelayed(block, ms) })

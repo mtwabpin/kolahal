@@ -6,8 +6,8 @@ import com.mtwabpin.kolahal.script.Json
 import com.mtwabpin.kolahal.script.RunDb
 
 /**
- * What a page asks of its plugin's data. Each gets one [WebAnswer]: from home ([WebData]), or for a query from the page's own
- * process ([WebQueries]). Pure, with [WebLimits], so JVM tests cover it.
+ * What a page asks of home: of its plugin's data, or to speak. Each gets one [WebAnswer]: from home ([WebData]), or for a query
+ * from the page's own process ([WebQueries]). Pure, with [WebLimits], so JVM tests cover it.
  */
 internal sealed interface WebAsk {
     /** `kolahal.get(key)`. */
@@ -18,6 +18,9 @@ internal sealed interface WebAsk {
 
     /** `kolahal.query(sql, values)`. [RunDb.values] checks what the values are. */
     data class Query(val sql: String, val values: List<Any?>) : WebAsk
+
+    /** `kolahal.speak(text, language)`. Null: in the language of the user's own voice. */
+    data class Speak(val text: String, val language: String?) : WebAsk
 
     companion object {
         /** The longest one read: the largest value and key of a store, each character as an escape of six, and the words around them. */
@@ -30,6 +33,7 @@ internal sealed interface WebAsk {
             return when (said[0]) {
                 "get" -> if (said.size == 2) Get(first) else null
                 "set" -> if (said.size == 3 && (second == null || second is String)) Save(first, second as String?) else null
+                "speak" -> if (said.size == 3 && (second == null || second is String)) Speak(first, second as String?) else null
                 "query" -> if (said.size == 3 && second is List<*>) Query(first, second) else null
                 else -> null
             }
@@ -44,6 +48,9 @@ internal data class WebAnswer(val ok: Boolean, val json: String) {
         private const val MAX_NAMES = 2_000_000
 
         fun given(text: String?) = WebAnswer(true, Json.stringify(text))
+
+        /** Whether a text was spoken to its end. */
+        fun spoken(whole: Boolean) = WebAnswer(true, "$whole")
 
         fun refused(why: String) = WebAnswer(false, Json.stringify(why))
 
