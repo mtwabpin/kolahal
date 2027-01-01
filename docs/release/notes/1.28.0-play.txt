@@ -1,0 +1,8 @@
+What's new:
+• Learn: 500+ lessons in math, science and programming, from grade 6 to first-year engineering. In the Plugins tab, tap Add plugin, then Get plugins. It needs Android 11.
+• Each plugin's page opens in its own window, so you can switch between them in Recents or use split screen.
+• Interactive plugin pages stay as they were when you go to another app and come back soon after.
+• Some plugins let you zoom with two fingers.
+
+Fixed:
+• A plugin's page could open already scrolled down.
